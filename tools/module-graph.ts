@@ -10,13 +10,16 @@
  * repository's root alone, so no consumer of plate installs it) and reads every top-level `import`
  * declaration and every `export … from`, and the loads its code makes at run time beyond them: a
  * dynamic `import(…)` and a CommonJS `require(…)` of a written specifier, `module.require(…)`,
- * `process.getBuiltinModule(…)` and `createRequire(…)(…)` among them. A module that does not
- * parse, a declaration it does not classify, a load of a specifier its code computes, and a
- * `require` function `createRequire` makes and the code keeps are reported as unreadable, never
- * skipped, so a check that reads a module's imports fails on a form
- * of import the reader does not know instead of passing it. Plate's graph follows declarations
- * alone, as a React Server Components bundler cuts a page's graph; crust's run time follows every
- * load.
+ * `process.getBuiltinModule(…)` and `createRequire(…)(…)` among them. A module that does not parse,
+ * a declaration it does not classify, a load of a specifier its code computes, and a `require`
+ * function `createRequire` makes and the code keeps are reported as unreadable, never skipped, so a
+ * check that reads a module's imports fails on a form of import the reader does not know instead of
+ * passing it. A host's walk of plate ({@link hostClosure}) follows every load a bundler follows,
+ * through plate's imports map as the build's conditions choose, as does crust's run time; so the
+ * modules a page loads are derived from the page builds' walks, and refused, not shortened, where a
+ * walk cannot read a line or follow a specifier. Plate's graph of declarations ({@link
+ * valueClosure}) follows declarations alone, as a React Server Components bundler cuts a page's
+ * graph.
  *
  * A declaration loads its module at run time unless it is type-only as a whole (`import type`,
  * `export type`): under `verbatimModuleSyntax`, `import { type A } from "x"` is kept as
@@ -29,7 +32,7 @@ import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Array as Arr, Effect, Option, Order, Record, Schema, String as Str } from "effect";
+import { Array as Arr, Effect, Option, Order, Record, Result, Schema, String as Str } from "effect";
 import { parseSync, Visitor } from "oxc-parser";
 import type { Argument, Program } from "oxc-parser";
 
@@ -1445,19 +1448,70 @@ const isUiModule = (module: string): boolean =>
   module.startsWith("src/ui/") || (module.startsWith("src/alpha/") && module.endsWith(".tsx"));
 
 /**
- * Plate's modules outside the UI that a `"use client"` module loads, and so a page: what the
- * islands import from the core, and what that imports in turn, by path from the repository's root
- * ({@link clientModules}, {@link valueClosure}), less the UI's own ({@link isUiModule}), in path
- * order.
+ * The walks of the modules a page loads met a line they could not read or a specifier they could
+ * not follow ({@link plateClientModulesOf}): a list of those modules would lack every module past
+ * it, so it is refused, never shortened.
+ */
+export class PageClosureUnread extends Schema.TaggedError<PageClosureUnread>()(
+  "PageClosureUnread",
+  {
+    unreadable: Schema.Array(Schema.Struct({ line: Schema.Number, module: Schema.String })),
+    unresolved: Schema.Array(Schema.Struct({ module: Schema.String, specifier: Schema.String })),
+  },
+) {
+  /**
+   * Each line the walks could not read and each specifier they could not follow, and the repair.
+   */
+  override get message(): string {
+    const unfollowed = [
+      ...this.unreadable.map(
+        ({ line, module }) =>
+          `line ${String(line)} of packages/plate/${module} does not parse or loads a specifier its code computes`,
+      ),
+      ...this.unresolved.map(
+        ({ module, specifier }) =>
+          `packages/plate/${module} loads ${specifier}, which names no module of plate's src/`,
+      ),
+    ];
+
+    return `The modules a page loads cannot be derived from plate's "use client" modules: ${unfollowed.join("; ")}. Write each load as a written specifier that names a module of plate's src/ (or a package), or remove it.`;
+  }
+}
+
+/**
+ * Plate's modules outside the UI that a `"use client"` module loads, and so a page: every module
+ * a page build's walk from the islands reaches ({@link clientModules}, {@link pageBuilds},
+ * {@link hostClosure}), through every load a bundler follows, a dynamic `import()` and plate's
+ * conditional imports map among them, by path from the repository's root, less the UI's own
+ * ({@link isUiModule}), each once, in path order.
  *
  * @param modules Plate's modules, by path under the package ({@link plateModules}).
- * @returns The paths, each `packages/plate/src/<x>`.
+ * @returns The paths, each `packages/plate/src/<x>`; refused where a walk could not read a line or
+ *   follow a specifier, since the list would lack what lies past it.
  */
-export const plateClientModulesOf = (modules: ReadonlyMap<string, string>): readonly string[] =>
-  valueClosure(modules, clientModules(modules))
-    .filter((module) => !isUiModule(module))
-    .map((module) => `packages/plate/${module}`)
-    .toSorted();
+export const plateClientModulesOf = (
+  modules: ReadonlyMap<string, string>,
+): Result.Result<readonly string[], PageClosureUnread> => {
+  const islands = clientModules(modules);
+  const walks = pageBuilds.map((build) => hostClosure(modules, islands, build));
+  const unreadable = Arr.dedupeWith(
+    walks.flatMap((walk) => walk.unreadable),
+    (one, other) => one.line === other.line && one.module === other.module,
+  );
+  const unresolved = Arr.dedupeWith(
+    walks.flatMap((walk) => walk.unresolved),
+    (one, other) => one.module === other.module && one.specifier === other.specifier,
+  );
+
+  return Arr.isReadonlyArrayNonEmpty(unreadable) || Arr.isReadonlyArrayNonEmpty(unresolved)
+    ? Result.fail(new PageClosureUnread({ unreadable, unresolved }))
+    : Result.succeed(
+        [...new Set(walks.flatMap((walk) => walk.reached))]
+          .filter((module) => !isUiModule(module))
+          .map((module) => `packages/plate/${module}`)
+          .toSorted(),
+      );
+};
 
 /**
  * What a data leaf's source states, read by its shape alone: one `export const <name> = { ... } as

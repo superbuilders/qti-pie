@@ -5,9 +5,12 @@
  * - The serving entries, plate's `.` and the UI's `./ui` and `./ui/client`, load no committed JSON
  *   but the tables serving reads ({@link servedTables}), so no cold start parses a table for
  *   nothing; and a planted table is refused.
- * - The modules a page loads are the islands' closure outside `src/ui/`, derived, not kept: a planted
- *   import in an island adds its module, and an island's import taken out drops the module only it
- *   reached.
+ * - The modules a page loads are what the page builds' walks from the islands reach outside
+ *   `src/ui/`, derived, not kept, MathLive's page module, which the math field's island loads by
+ *   `import()` through plate's imports map, among them: a declaration or an `import()` planted in
+ *   an island adds its module, a planted load of a module plate lacks or of a computed specifier
+ *   refuses the derivation, naming what the walk could not follow, and an island's import taken out
+ *   drops the module only it reached.
  * - The Hotspot's island and the responses context, the entries a host outside qti-pie's workspace
  *   imports from plate's sources (`./ui/hotspot`, `./ui/responses`), load no module of crust's and
  *   so none of grizzle-text's: such a host installs UI SDK, effect, arkregex and React, and needs
@@ -50,10 +53,14 @@ import { regex } from "arkregex";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { element } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { closuresAt, repoPathOf } from "@bjornpagen/testing/closure";
-import { Array as Arr, Effect, Option, Schema } from "effect";
+import { Array as Arr, Duration, Effect, Formatter, Option, Result, Schema } from "effect";
 import { mediaPolicy } from "@qti-pie/pantry/qti/media-policy.ts";
 import type { Closure } from "#tools/module-graph.ts";
 import {
@@ -173,52 +180,166 @@ describe("plate's serving entries", () => {
   });
 });
 
-describe("the modules a page loads, derived from the islands' closure", () => {
-  it("are plate's modules outside the UI that an island loads, the placement machine, the area geometry and Alpha's math field among them, and no UI module nor Alpha React module", () => {
-    const derived = plateClientModulesOf(modules);
+/**
+ * Lines an island may come to stand on, by how each loads a module: a declaration and an `import()`
+ * of a plate module the islands did not reach, which the modules a page loads gain; and a load of a
+ * plate module plate does not hold and one of a specifier the code computes, which refuse the
+ * derivation.
+ */
+const islandLoads = {
+  "a computed import()": {
+    derived: "unreadable",
+    line: 'const at = ["#plate", "digest.ts"].join("/");\nvoid import(at);',
+  },
+  "a declaration": {
+    derived: "gains",
+    line: 'import { sha256Hex } from "#plate/digest.ts";\nsha256Hex;',
+  },
+  "an import()": { derived: "gains", line: 'void import("#plate/digest.ts");' },
+  "an import() of a module plate lacks": {
+    derived: "unresolved",
+    line: 'void import("#plate/absent.ts");',
+  },
+} as const;
 
+/**
+ * The ways an island's new line loads a module.
+ */
+const islandLoadForms = [
+  "a declaration",
+  "an import()",
+  "an import() of a module plate lacks",
+  "a computed import()",
+] as const;
+
+/**
+ * The island a case plants a load in.
+ */
+const plantedIsland = "src/ui/graphic-gap-match/graphic-gap-match.tsx";
+
+/**
+ * The modules a page loads, derived from some of plate's sources, or the walks' refusal of them
+ * as the case reads it: what they could not read or follow.
+ *
+ * @param sources The modules' sources, by path under the package (`src/<x>`).
+ * @returns The paths, or what the walks could not read or follow.
+ */
+const pageModulesOf = (
+  sources: ReadonlyMap<string, string>,
+):
+  | { readonly kind: "derived"; readonly paths: readonly string[] }
+  | {
+      readonly kind: "refused";
+      readonly unreadable: readonly { readonly line: number; readonly module: string }[];
+      readonly unresolved: readonly { readonly module: string; readonly specifier: string }[];
+    } =>
+  Result.match(plateClientModulesOf(sources), {
+    onFailure: ({ unreadable, unresolved }) => ({
+      kind: "refused" as const,
+      unreadable,
+      unresolved,
+    }),
+    onSuccess: (paths) => ({ kind: "derived" as const, paths }),
+  });
+
+describe("the modules a page loads, derived from the islands' closure", () => {
+  it("are plate's modules outside the UI that an island loads, the placement machine, the area geometry, Alpha's math field and MathLive's page module the field's island loads by import() among them, and no UI module nor Alpha React module", () => {
+    const derived = pageModulesOf(modules);
+    const paths = derived.kind === "derived" ? derived.paths : [];
+
+    assert.deepStrictEqual(derived.kind === "refused" ? derived : "derived", "derived");
     assert.includeMembers(
-      [...derived],
+      [...paths],
       [
         "packages/plate/src/placement/machine.ts",
         "packages/plate/src/graphic/geometry.ts",
         "packages/plate/src/alpha/math-entry/field.ts",
+        "packages/plate/src/alpha/math-entry/mathlive.ts",
       ],
     );
-    assert.isFalse(derived.some((module) => module.startsWith("packages/plate/src/ui/")));
+    assert.isFalse(paths.some((module) => module.startsWith("packages/plate/src/ui/")));
     assert.isFalse(
-      derived.some(
+      paths.some(
         (module) => module.startsWith("packages/plate/src/alpha/") && module.endsWith(".tsx"),
       ),
     );
-    assert.notInclude([...derived], "packages/plate/src/vocabulary.ts");
-  });
-
-  it("gain a module an island starts to load (the plant)", () => {
-    const island = "src/ui/graphic-gap-match/graphic-gap-match.tsx";
-    const before = new Set(plateClientModulesOf(modules));
-
-    assert.include(modules.get(island) ?? "", '"use client"');
-    assert.deepStrictEqual(
-      plateClientModulesOf(
-        planted(island, 'import { sha256Hex } from "#plate/digest.ts";\nsha256Hex;'),
-      ).filter((module) => !before.has(module)),
-      ["packages/plate/src/digest.ts"],
+    assert.notIncludeMembers(
+      [...paths],
+      ["packages/plate/src/vocabulary.ts", "packages/plate/src/alpha/math-entry/no-mathlive.ts"],
     );
   });
 
+  it.effect(
+    "gain a module an island starts to load by a declaration or an import(), and are refused, naming the line, once an island loads what the walk cannot follow (the plant)",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "one line planted in one island: a declaration or an import() of a plate module no island reached, an import() of a module plate lacks, or an import() of a computed specifier",
+            caseHang: Duration.seconds(60),
+            coverage: requiredInSpace<(typeof islandLoadForms)[number]>(islandLoadForms),
+            generator: (source) => ({ form: source.draw(element(islandLoadForms)) }),
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "plateClientModulesOf's documentation: every module a page build's walk from the islands reaches, through every load a bundler follows, and refused where a walk cannot read a line or follow a specifier",
+            },
+            suite: "tools/module-graph/page-modules",
+          },
+          ({ form }, c) =>
+            Effect.sync(() => {
+              const { derived, line } = islandLoads[form];
+              const before = pageModulesOf(modules);
+              const known = new Set(before.kind === "derived" ? before.paths : []);
+              const after = pageModulesOf(planted(plantedIsland, line));
+              const lastLine = `${modules.get(plantedIsland) ?? ""}\n${line}`.split("\n").length;
+
+              c.note(form);
+              assert.include(modules.get(plantedIsland) ?? "", '"use client"');
+              assert.deepStrictEqual(
+                after.kind === "derived"
+                  ? {
+                      gained: after.paths.filter((module) => !known.has(module)),
+                      kind: "derived" as const,
+                    }
+                  : after,
+                {
+                  gains: { gained: ["packages/plate/src/digest.ts"], kind: "derived" as const },
+                  unreadable: {
+                    kind: "refused" as const,
+                    unreadable: [{ line: lastLine, module: plantedIsland }],
+                    unresolved: [],
+                  },
+                  unresolved: {
+                    kind: "refused" as const,
+                    unreadable: [],
+                    unresolved: [{ module: plantedIsland, specifier: "#plate/absent.ts" }],
+                  },
+                }[derived],
+              );
+            }),
+        ),
+      ),
+  );
+
   it("lose a module once no island loads it (the plant)", () => {
+    const board = "packages/plate/src/placement/match-board.ts";
     const withoutBoard = new Map(
       [...modules].map(([module, source]) => [
         module,
-        source.replaceAll('from "#plate/placement/match-board.ts"', 'from "#plate/absent.ts"'),
+        source.replaceAll(
+          'from "#plate/placement/match-board.ts"',
+          'from "#plate/placement/machine.ts"',
+        ),
       ]),
     );
 
-    assert.include(plateClientModulesOf(modules), "packages/plate/src/placement/match-board.ts");
-    assert.notInclude(
-      plateClientModulesOf(withoutBoard),
-      "packages/plate/src/placement/match-board.ts",
+    assert.deepStrictEqual(
+      [pageModulesOf(modules), pageModulesOf(withoutBoard)].map((derived) =>
+        derived.kind === "derived" ? derived.paths.filter((module) => module === board) : derived,
+      ),
+      [[board], []],
     );
   });
 });

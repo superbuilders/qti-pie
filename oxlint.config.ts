@@ -9,6 +9,7 @@ import type {
 } from "@bjornpagen/devtools/preset";
 import { CASE_LISTS } from "@bjornpagen/testing/oxlint";
 import { defineConfig } from "oxlint";
+import { Result } from "effect";
 import { plateClientModulesOf, plateModules } from "#tools/module-graph.ts";
 import workspace from "#tools/lint-plugin.ts";
 import toolchain from "#toolchain.config.ts";
@@ -329,18 +330,27 @@ const bootWaitProperties: ReadonlyArray<RestrictedProperty> = [
 /**
  * Plate's modules outside `src/ui/` that a `"use client"` module loads, and so a page, by path from
  * the repository's root, derived as the configuration loads by the root's one reader of plate's
- * module graph (`plateClientModulesOf`): every `"use client"` module, and every module reached from
- * one through a declaration that loads its module, less the UI's own. A module that joins the
- * closure joins the list; nothing keeps it by hand.
+ * module graph (`plateClientModulesOf`): every module a page build's walk from the `"use client"`
+ * modules reaches, through every load a bundler follows (a dynamic `import()` and plate's
+ * conditional imports map among them), less the UI's own. A module that joins the closure joins the
+ * list; nothing keeps it by hand. A walk that cannot read a line or follow a specifier fails the
+ * configuration's load, naming each, so the list is never shorter than what a page loads.
  */
-const plateClientModules: ReadonlyArray<string> = plateClientModulesOf(plateModules());
+const plateClientModules: ReadonlyArray<string> = Result.getOrThrow(
+  plateClientModulesOf(plateModules()),
+);
 
 /**
  * What a module a page loads may load beside its place's lists: from `effect` only what costs a
  * page little, no Schema, no Effect runtime, no Brand, and nothing but effect, arkregex, plate's
- * own modules and crust's re-exports of grizzle-text. A type-only import loads nothing.
+ * own modules, crust's re-exports of grizzle-text, processing's value model and its lexical forms,
+ * and the packages its place names as its own. A type-only import loads nothing.
+ *
+ * @param own The packages beyond those the module may load, each by its specifier: the page's
+ *   module that loads that package alone, as the math field's loads MathLive.
+ * @returns The lists.
  */
-const pageLoadsLittle: RestrictedImports = {
+const pageLoads = (own: ReadonlyArray<string>): RestrictedImports => ({
   paths: [
     {
       allowImportNames: ["Array", "Data", "Option", "Result", "pipe"],
@@ -362,12 +372,24 @@ const pageLoadsLittle: RestrictedImports = {
         "!@qti-pie/crust/text.ts",
         "!@qti-pie/processing/lexical.ts",
         "!@qti-pie/processing/value.ts",
+        ...own.map((name) => `!${name}`),
       ],
-      message:
-        "A page loads this module: load only effect, arkregex (the one form of a regular expression, a typed new RegExp), plate's own modules, crust's re-exports of grizzle-text, and @qti-pie/processing's value model and its lexical forms.",
+      message: `A page loads this module: load only ${[
+        "effect",
+        "arkregex (the one form of a regular expression, a typed new RegExp)",
+        "plate's own modules",
+        "crust's re-exports of grizzle-text",
+        "@qti-pie/processing's value model and its lexical forms",
+        ...own,
+      ].join(", ")}.`,
     },
   ],
-};
+});
+
+/**
+ * What every module a page loads may load ({@link pageLoads}), no package of its own beside.
+ */
+const pageLoadsLittle: RestrictedImports = pageLoads([]);
 
 /**
  * No lists of a restriction's own: its files keep the root's alone.
@@ -456,8 +478,9 @@ const processingTests: ReadonlyArray<string> = [
  * tests, the modules a page loads), then the `alpha/` folders, which keep their package's lists
  * without the `alpha/` ban, and the check ETL (`packages/checks/`), Alpha's whole, which runs
  * Alpha's check registry and keeps the server's UI ban, and last the places inside them, each
- * restating its package's lists: processing's leaves keep the effect-free globals, and plate's
- * core leaves keep the `alpha/` ban.
+ * restating its package's lists: processing's leaves keep the effect-free globals, plate's core
+ * leaves keep the `alpha/` ban, and Alpha's modules a page loads keep a page's lists, the math
+ * field's page module loading MathLive beside them.
  */
 const restrictions: ReadonlyArray<Restriction> = [
   importsOn(["./"], coreRefusesAlpha),
@@ -553,6 +576,10 @@ const restrictions: ReadonlyArray<Restriction> = [
   importsOn(
     plateClientModules.filter((module) => module.startsWith("packages/plate/src/alpha/")),
     joined(plateCore, pageLoadsLittle),
+  ),
+  importsOn(
+    ["packages/plate/src/alpha/math-entry/mathlive.ts"],
+    joined(plateCore, pageLoads(["mathlive"])),
   ),
   importsOn(
     ["packages/plate/src/alpha/pci-modules.ts"],
