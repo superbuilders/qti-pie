@@ -40,6 +40,7 @@ import {
   primedConnection,
 } from "#pantry/db/connection.ts";
 import type { MigrationConnection, PasswordCommandError } from "#pantry/db/connection.ts";
+import { describeFailure } from "#pantry/cli/errors.ts";
 
 /**
  * The folder each run's scratch CA and secrets folders are made in, the package's git-ignored
@@ -559,7 +560,8 @@ const attemptCause = (
 
 /**
  * Assert that a password command's refusal is its own error, whose message, which the command line
- * prints, names the command, the role and `QTI_PIE_PG_PASSWORD_COMMAND`.
+ * prints, names the command, the role and `QTI_PIE_PG_PASSWORD_COMMAND`, and whose kind there is
+ * `config`.
  *
  * @param refusal - The command's error.
  * @param command - The command the case set.
@@ -576,6 +578,11 @@ const assertReported = (
   assert.include(message, role);
   assert.include(message, "QTI_PIE_PG_PASSWORD_COMMAND");
   assert.notInclude(message, "pnpm pg");
+  assert.strictEqual(
+    describeFailure(refusal).kind,
+    "config",
+    "a command that gave no password is the local set-up's fault, which the command line ends with 78 (EX_CONFIG)",
+  );
 };
 
 /**
