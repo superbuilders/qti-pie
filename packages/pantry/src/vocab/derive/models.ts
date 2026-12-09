@@ -60,6 +60,7 @@ import {
   firstXs,
   isAbstract,
   isCompositor,
+  isEmptyContent,
   isXs,
   listAttributeOf,
   loadSchemaSet,
@@ -599,28 +600,6 @@ const particleOf = (
     }
 
     return yield* refuse(`an ${node.qname} stands where a particle is read`);
-  });
-
-/**
- * Whether one model group a type's content writes is empty content, as XML Schema 1.0 Part 1,
- * §3.4.2, clause 2.1, reads it: an `xs:all` or `xs:sequence` with no particle (2.1.2), an
- * `xs:choice` with no particle and `minOccurs` 0 (2.1.3), or any of the four, a group reference
- * included, with `maxOccurs` 0 (2.1.4). A group reference whose group's compositor is empty is not:
- * it is a particle, so the content is element-only, and admits whitespace.
- *
- * @param node - An `xs:all`, `xs:choice`, `xs:sequence` or `xs:group` reference among a type's or a
- *   derivation step's children.
- * @returns Whether it is empty content, or an {@link XsdReadingError} for an unread bound.
- */
-const isEmptyContent = (node: Element): Result.Result<boolean, XsdReadingError> =>
-  Result.map(occursOf(node), (occurs) => {
-    const held = particlesOf(node).length > 0;
-
-    return (
-      Option.contains(occurs.max, 0) ||
-      ((isXs(node, "all") || isXs(node, "sequence")) && !held) ||
-      (isXs(node, "choice") && !held && occurs.min === 0)
-    );
   });
 
 /**
