@@ -8,7 +8,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Effect, Option } from "effect";
 import { registeredCharsets } from "#crust/charset.dictionary.ts";
 import type { RegisteredCharset } from "#crust/charset.dictionary.ts";
-import { classify } from "#crust/charset.ts";
+import { classify, writableCharset } from "#crust/charset.ts";
 import { encode } from "#crust/encode.ts";
 import { readXml } from "#crust/read.ts";
 import { boxHolds } from "#crust/test/box.ts";
@@ -122,7 +122,12 @@ describe("encode", () => {
                 );
 
                 const name = `${charset.label} ${declared}`;
-                const read = yield* readXml(yield* encode(documentOf(declared), charset.label));
+                const read = yield* readXml(
+                  yield* encode(
+                    documentOf(declared),
+                    Option.getOrThrow(writableCharset(charset.label)),
+                  ),
+                );
 
                 assert.strictEqual(classify(read.charset), charset.class, name);
                 assert.deepStrictEqual(read.root, root, name);

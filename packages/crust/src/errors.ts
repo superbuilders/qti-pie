@@ -61,11 +61,66 @@ export type MiscHolder =
   | { readonly _tag: "prolog" };
 
 /**
+ * Spell a code point as `U+` and at least four hexadecimal digits, as the Unicode Standard writes
+ * one.
+ *
+ * @param codePoint - The code point.
+ * @returns Its spelling.
+ */
+const codePointText = (codePoint: number): string =>
+  `U+${codePoint.toString(16).toUpperCase().padStart(4, "0")}`;
+
+/**
+ * Word where a comment or a processing instruction stands.
+ *
+ * @param holder - Where it stands.
+ * @returns The words, after the construct they place.
+ */
+const holderText = (holder: MiscHolder): string => {
+  switch (holder._tag) {
+    case "element": {
+      return `in the element ${holder.qname}`;
+    }
+    case "epilog": {
+      return "after the root element";
+    }
+    case "prolog": {
+      return "before the root element";
+    }
+  }
+};
+
+/**
+ * Word the rule a construct breaks and its repair.
+ *
+ * @param rule - The rule.
+ * @returns The words, after the construct that breaks it.
+ */
+const ruleText = (
+  rule: CharRule | { readonly _tag: "Comment" } | { readonly _tag: "PI" | "PITarget" },
+): string => {
+  switch (rule._tag) {
+    case "Char": {
+      return `holds ${codePointText(rule.codePoint)}, a character XML 1.0 allows in no document (Char, section 2.2) and no character reference writes. Remove the character.`;
+    }
+    case "Comment": {
+      return `holds "--" or ends in "-", which a comment cannot (Comment, XML 1.0 [15]). Change the comment's text.`;
+    }
+    case "PI": {
+      return `holds "?>" in its data, which ends an instruction (PI, XML 1.0 [16]). Change the instruction's data.`;
+    }
+    case "PITarget": {
+      return `has a target that is no NCName or is "xml" in some letter case (PITarget, XML 1.0 [17]). Rename the target.`;
+    }
+  }
+};
+
+/**
  * The writer refused a document no XML 1.0 text can write, which crust's reader would refuse: `at`
  * names the construct and the production it breaks. An attribute value or a text run breaks only
  * `Char`; a comment `Char` or `Comment` ([15]: it holds `--` or ends in `-`); a processing
- * instruction `Char`, `PI` ([16]: its data holds `?>`) or `PITarget` ([17]: its target is `xml` in
- * any case).
+ * instruction `Char`, `PI` ([16]: its data holds `?>`) or `PITarget` ([17]: its target is no
+ * NCName, or is `xml` in any case).
  */
 export class WriteRefusal extends Data.TaggedError("WriteRefusal")<{
   readonly at:
@@ -87,18 +142,44 @@ export class WriteRefusal extends Data.TaggedError("WriteRefusal")<{
         readonly target: string;
       }
     | { readonly _tag: "text"; readonly element: string; readonly rule: CharRule };
-}> {}
+}> {
+  /**
+   * The construct, the rule it breaks, and its repair.
+   */
+  override get message(): string {
+    switch (this.at._tag) {
+      case "attribute": {
+        return `The writer cannot write the attribute ${this.at.name} of the element ${this.at.element}: its value ${ruleText(this.at.rule)}`;
+      }
+      case "comment": {
+        return `The writer cannot write a comment ${holderText(this.at.holder)}: it ${ruleText(this.at.rule)}`;
+      }
+      case "pi": {
+        return `The writer cannot write the processing instruction ${this.at.target} ${holderText(this.at.holder)}: it ${ruleText(this.at.rule)}`;
+      }
+      case "text": {
+        return `The writer cannot write a text run of the element ${this.at.element}: it ${ruleText(this.at.rule)}`;
+      }
+    }
+  }
+}
 
 /**
- * The encoder could not write the document in the label it was given.
+ * The encoder could not write the document in the charset it was given.
  *
  * `where` names the construct that cannot carry `codePoint` (`"doctype"` is the doctype text, which
  * is source text where no character reference applies), whose value lies above `threshold`,
- * the highest code point the label's encoder class represents; `where: "label"` means the label
- * itself has no encoder and both numbers are 0.
+ * the highest code point the charset's encoder class represents.
  */
 export class EncodeError extends Data.TaggedError("EncodeError")<{
   readonly codePoint: number;
   readonly threshold: number;
-  readonly where: "label" | "doctype" | "name" | "comment" | "pi" | "text" | "attribute";
-}> {}
+  readonly where: "doctype" | "name" | "comment" | "pi" | "text" | "attribute";
+}> {
+  /**
+   * The construct, the code point it holds, the charset's limit, and the charset that writes it.
+   */
+  override get message(): string {
+    return `The encoder cannot write the document's ${this.where} in its charset: it holds ${codePointText(this.codePoint)}, and the charset writes code points up to ${codePointText(this.threshold)} there. Write the document in UTF-8, which carries every code point.`;
+  }
+}

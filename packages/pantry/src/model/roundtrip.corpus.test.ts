@@ -340,9 +340,7 @@ const erasuresIn = (root: Element, replaced: readonly boolean[]): ReadonlySet<Er
  * @returns Its export bytes, or crust's `EncodeError`.
  */
 const exportBytes = (doc: XmlDocument): Effect.Effect<Uint8Array, EncodeError> =>
-  encode(doc, exportCharset(doc.charset, doc)).pipe(
-    Effect.catchTag("WriteRefusal", Effect.die),
-  );
+  encode(doc, exportCharset(doc)).pipe(Effect.catchTag("WriteRefusal", Effect.die));
 
 /**
  * Find the first offset at which two byte strings differ.
@@ -633,7 +631,7 @@ const roundTrip = Effect.fn("roundtrip.corpus.roundTrip")(function* roundTrip(
   const holds: Readonly<Record<Reason, boolean>> = {
     "attribute order": erased.has("attribute order"),
     cdata: erased.has("cdata"),
-    charset: exportCharset(doc.charset, doc) !== doc.charset,
+    charset: exportCharset(doc).label !== doc.charset,
     runs: erased.has("runs"),
     whitespace: erased.has("whitespace"),
     writer: !Option.exists(asRead, (written) => Option.isNone(firstDifference(bytes, written))),

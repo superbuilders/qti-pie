@@ -19,7 +19,7 @@ import type { EncoderClass } from "#crust/charset.ts";
  */
 export interface RegisteredCharset {
   readonly ceiling: Option.Option<number>;
-  readonly class: Exclude<EncoderClass, "decode-only">;
+  readonly class: EncoderClass;
   readonly label: string;
   readonly names: readonly [string, ...string[]];
 }

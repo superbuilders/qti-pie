@@ -36,6 +36,7 @@ import { regex } from "arkregex";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, beforeAll, describe, it as unit, layer } from "@effect/vitest";
 import { Console, Effect, FileSystem, Layer, Option, Result } from "effect";
+import { UTF_8 } from "@qti-pie/crust/charset.ts";
 import { encode } from "@qti-pie/crust/encode.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element } from "@qti-pie/crust/tree.ts";
@@ -233,7 +234,7 @@ const judgeAll = Effect.fn("test.geneticXsd.judgeAll")(function* judgeAll(input:
   const written = yield* Effect.forEach(input.genomes, (genome, at) =>
     Effect.gen(function* writeCandidate() {
       const file = `${input.folder}/c${String(at)}.xml`;
-      const bytes = yield* Effect.option(encode(documentOf(genome), "utf-8"));
+      const bytes = yield* Effect.option(encode(documentOf(genome), UTF_8));
       if (Option.isSome(bytes)) {
         yield* fs.writeFile(file, bytes.value);
       }

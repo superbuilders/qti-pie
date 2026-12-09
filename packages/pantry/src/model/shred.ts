@@ -1206,7 +1206,7 @@ export const shred = Effect.fn("model.shred")(function* shred<V extends XdmVocab
     charset: document.charset,
     declaration: yield* declarationOf(document),
     epilog: document.epilog.map(miscOf),
-    exportCharset: exportCharset(document.charset, document),
+    exportCharset: exportCharset(document).label,
     prolog: document.prolog.map((node): XdmPrologNode =>
       node.kind === "doctype" ? { _tag: "doctype", value: node.text } : miscOf(node),
     ),
