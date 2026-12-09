@@ -147,12 +147,20 @@ interface Written {
 }
 
 /**
+ * An item of a page's first scene: its key, one of the page's items, the place the host gives it,
+ * and whether the host hides it. It stands in the page itself, never in a frame: the server writes
+ * the first scene's markup, which no frame's document holds, so a later scene moves an item into a
+ * frame.
+ */
+export type FirstEntry = Omit<Scene[number], "frame">;
+
+/**
  * A page as a suite asks for it: the items it may show, each in answering, by its key; the first
- * scene, every item of it shown, none hidden, as a host's first page shows its items; and whether
- * React renders it under `<StrictMode>`.
+ * scene, each of its items one the page shows, in the page; and whether React renders it under
+ * `<StrictMode>`.
  */
 interface PageSpec {
-  readonly scene: Scene;
+  readonly scene: readonly FirstEntry[];
   readonly shows: ReadonlyMap<string, Answering>;
   readonly strict: boolean;
 }
@@ -220,14 +228,18 @@ const written = (spec: PageSpec, clients: ReadonlyMap<unknown, string>): Written
       spec.scene.map(({ hidden, key, slot }) => {
         const show = shows.find((each) => each.key === key);
 
+        if (show === undefined) {
+          throw new Error(
+            `The first scene names the item ${key}, which the page does not show: give it among the page's shows.`,
+          );
+        }
+
         return createElement(
           "section",
           { "data-show": key, key: slot },
           hideable(
             hidden,
-            show === undefined
-              ? null
-              : answeringServed(treeFromWire(show.tree, byName), heldOf(show.answering.responses)),
+            answeringServed(treeFromWire(show.tree, byName), heldOf(show.answering.responses)),
           ),
         );
       }),
@@ -242,7 +254,7 @@ const written = (spec: PageSpec, clients: ReadonlyMap<unknown, string>): Written
     (file) => ({ file, url: servedAt(path.join(plateSource, file)) }),
   );
   const data = {
-    scene: spec.scene,
+    scene: spec.scene.map((entry): Scene[number] => ({ ...entry, frame: false })),
     shows: Object.fromEntries(
       shows.map(({ answering, key, tree }) => [
         key,
@@ -1488,14 +1500,22 @@ export type Endless = Brand.Branded<string, "Endless">;
 export type Finite = Brand.Branded<string, "Finite">;
 
 /**
- * Name a synthetic recording that never ends on its own.
+ * A recording's name, the first label of its host: one or more lowercase letters, digits and
+ * hyphens, so `recordingOfHost` reads it back from the host and no name spans two labels.
  */
-export const endlessName = Brand.nominal<Endless>();
+const recordingLabel = Schema.isPattern(regex("^[a-z0-9-]+$", "u"));
 
 /**
- * Name a synthetic recording that ends or never sounds.
+ * Name a synthetic recording that never ends on its own; it throws for a name no host label holds
+ * ({@link recordingLabel}).
  */
-export const finiteName = Brand.nominal<Finite>();
+export const endlessName = Brand.check<Endless>(recordingLabel);
+
+/**
+ * Name a synthetic recording that ends or never sounds; it throws for a name no host label holds
+ * ({@link recordingLabel}).
+ */
+export const finiteName = Brand.check<Finite>(recordingLabel);
 
 /**
  * The addresses of a page's synthetic recordings on the pages' server, each by its name, and what
@@ -2201,7 +2221,7 @@ export const hydratedPages: Effect.Effect<
     (open) => (answering: Answering) =>
       open(() =>
         Effect.succeed({
-          scene: [{ frame: false, hidden: false, key: "item", slot: "item" }],
+          scene: [{ hidden: false, key: "item", slot: "item" }],
           shows: new Map([["item", answering]]),
           strict: false,
         }),

@@ -309,16 +309,21 @@ export const hydrate = (
     return (
       <main>
         {scene.map(({ frame, hidden, key, slot }): ReactNode => {
+          const tree = trees.get(key);
+          const responses = held.get(key);
+
+          if (tree === undefined || responses === undefined) {
+            throw new Error(
+              `The scene names the item ${key}, which the page does not show: give it among the page's shows.`,
+            );
+          }
+
           const shown = hideable(
             hidden,
-            answering(
-              trees.get(key),
-              held.get(key) ?? heldOf(data.shows[key]?.responses ?? {}),
-              (next: Held) => {
-                keep(key, next);
-                setHeld((before) => new Map([...before, [key, next]]));
-              },
-            ),
+            answering(tree, responses, (next: Held) => {
+              keep(key, next);
+              setHeld((before) => new Map([...before, [key, next]]));
+            }),
           );
 
           return frame ? (

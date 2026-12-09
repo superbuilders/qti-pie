@@ -34,6 +34,7 @@ import {
 } from "#specimen/ui/hydrated.ts";
 import type {
   Answering,
+  FirstEntry,
   CrowdedRecording,
   UntoldRequest,
   HydratedScene,
@@ -733,7 +734,13 @@ const drivenOf = (hydrated: HydratedScene): Driven => {
         framed = new Set(entries.flatMap(({ frame, key }) => (frame ? [key] : [])));
         yield* attempt("moved to the next scene", () =>
           page.evaluate((scene) => {
-            window.hydrated?.scene?.(scene);
+            const move = window.hydrated?.scene;
+
+            if (move === undefined) {
+              throw new Error("The page keeps no scene to move (window.hydrated.scene).");
+            }
+
+            move(scene);
           }, entries),
         );
         yield* Effect.forEach([...framed], (show) =>
