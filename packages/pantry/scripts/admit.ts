@@ -50,14 +50,9 @@ import { Argument, Command, Flag } from "effect/cli";
 import { ImportLive, uploaderDb } from "#pantry/db/layer.ts";
 import { nonElementKinds } from "#pantry/grammar/install.ts";
 import { grammar } from "#pantry/grammar/production.ts";
-import {
-  admitPackage,
-  AdmissionVerdict,
-  asiRootOf,
-  openedRoots,
-  writeAdmissionPackage,
-} from "#pantry/test/admission.ts";
-import type { AdmissionDocument } from "#pantry/test/admission.ts";
+import { asiRootOf, writeAdmissionPackage } from "#pantry/package/admission.ts";
+import type { AdmissionDocument } from "#pantry/package/admission.ts";
+import { admitPackage, AdmissionVerdict, openedRoots } from "#pantry/test/admission.ts";
 import { parsePackagePath, StoredName } from "#pantry/qti/limits.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
 

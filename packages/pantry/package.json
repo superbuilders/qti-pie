@@ -24,6 +24,7 @@
     "./import/program.ts": "./src/import/program.ts",
     "./import/read.ts": "./src/import/read.ts",
     "./import/refusal.ts": "./src/import/refusal.ts",
+    "./package/admission.ts": "./src/package/admission.ts",
     "./package/media-laws.ts": "./src/package/media-laws.ts",
     "./package/media.ts": "./src/package/media.ts",
     "./package/read.ts": "./src/package/read.ts",
