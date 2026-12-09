@@ -156,7 +156,7 @@ export interface GraderVersion {
  * A CAT 1.0 engine the deployment calls (docs/cat/resources.md, "registry: the engines a deployment
  * knows"): its roster name, the deployment's own and never sent, the engine's identity in CAT
  * being its ref's href; and the hrefs a test's `qti-adaptive-engine-ref` names it by, each exactly
- * as a test writes it (CAT reading `cat-engine-ref`). An href names one engine, and an engine may
+ * as a test writes it (reading `cat-engine-ref`). An href names one engine, and an engine may
  * be named by several. Which code answers for the engine (metis's policy in process, an adapter)
  * the runtime binds by its name (`#ledger/cat/seam.ts` CatEngines), and is no relation.
  */

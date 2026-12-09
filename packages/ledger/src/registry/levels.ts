@@ -247,7 +247,7 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
 
   /**
    * The engine each href names (docs/cat/resources.md, `CatEngineRef (href) → engine`), with the
-   * href's text exactly as a test's `qti-adaptive-engine-ref` writes it (CAT reading
+   * href's text exactly as a test's `qti-adaptive-engine-ref` writes it (reading
    * `cat-engine-ref`): keyed by the href, so an href names one engine ("One engine an href": a
    * roster that gives one href two engines is refused when the schema compiles, as a closed
    * relation's two rows of one key with different payloads are), and its engine a `CatEngine`'s
@@ -1172,7 +1172,7 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
 
   /**
    * Each adaptive section of a test (pantry's `AdaptiveSection`) whose engine ref's href the roster
-   * holds, with the engine it names (CAT reading `cat-engine-ref`): the engine its registrations
+   * holds, with the engine it names (reading `cat-engine-ref`): the engine its registrations
    * call ("Engine of its ref").
    */
   const CatSectionEngine = g.derived(
@@ -1190,8 +1190,8 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
 
   /**
    * Each adaptive section whose engine ref's href no `CatEngineRef` holds (docs/cat/resources.md,
-   * `UnrosteredEngine`): its section is never registered, so its test, still delivered as content,
-   * is never taken ("Adaptive sections registered").
+   * `UnrosteredEngine`): its section is never registered, so every sitting of its test ends that
+   * section's session `unavailable` when it reaches it.
    */
   const UnrosteredEngine = g.derived(
     "UnrosteredEngine",

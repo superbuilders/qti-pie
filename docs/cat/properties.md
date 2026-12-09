@@ -12,10 +12,10 @@ to CAT is these properties (README, "Sources").
 
 Every property calls the seam through the scripted engine: an engine of the seam that answers each call from a script
 the property draws and records every call it receives, with its in parameters exactly. It chooses and computes
-nothing, so a property tests qti-pie's half of CAT and never an engine's (CAT reading `cat-roles`); metis's policy is
+nothing, so a property tests qti-pie's half of CAT and never an engine's (reading `cat-roles`); metis's policy is
 never under test here. A script draws, for each call:
 
-- **the transport**: an engine's answer, `notSent`, or `unknown`, the engine having acted on the request or not;
+- **the call**: an answer, or a throw, which fails the write the call is made in and leaves nothing of it;
 - **the status**: each of the twelve pairs of `imsx_codeMajor` and `imsx_severity`, the six IM App. B Table B1.1
   permits and the six it does not; code minors none, each of the seven `CodeMinor` terms alone, two of them in either
   order, a term outside the vocabulary, or an `imsx_codeMinor` with no field; a code major or severity outside its
@@ -57,8 +57,8 @@ Cases are drawn from small spaces, exhaustively where a space is finite and smal
   any call.
 
 The exhaustive spaces: pools of at most three items; at most three stages of at most three identifiers each, with every
-`stageLength` and every pattern of repeats; every status pair with no code minor and with each one alone; every crash
-point of every operation.
+`stageLength` and every pattern of repeats; every status pair with no code minor and with each one alone; every
+operation's write, committed and lost before it commits.
 
 ## The oracles
 
@@ -82,19 +82,20 @@ admitted. The breaking writes, each drawn at every position its relation allows:
 
 | Law                                          | A write that breaks it                                                                                                                                                                                    |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "One engine an href"                         | a second `CatEngineRef` of an href already held                                                                                                                                                           |
-| "Engine ref rostered"                        | a `CatEngineRef` naming no `CatEngine`                                                                                                                                                                    |
+| "One engine an href"                         | a roster giving an href it already holds a second engine, refused when the schema compiles                                                                                                                |
+| "Engine ref rostered"                        | a `CatEngineRef` naming no `CatEngine`, which its closed id cannot spell                                                                                                                                  |
 | "Registered delivered"                       | a `CatSectionRequest` of a test not delivered, of a section that is not adaptive, or of an `UnrosteredEngine`'s section                                                                                   |
 | "Engine of its ref"                          | a request whose `engine` is not its section's ref's engine                                                                                                                                                |
 | "Registrations in turn"                      | request `n` + 1 while `n` has no end, at or before `n`'s end, or with `n` missing                                                                                                                         |
-| "Section answers its request"                | a `CatSection` of no request, of another engine, or at an instant not after its request                                                                                                                   |
+| "Section answers its request"                | a `CatSection` of no request or of another engine; a request committed with neither its `CatSection` nor a `failed` end                                                                                   |
 | "Section LUID unique"                        | a `CatSection` whose `(engine, identifier)` another holds                                                                                                                                                 |
 | "Section and session LUIDs disjoint"         | a `CatSession` whose `(engine, identifier)` a `CatSection` holds, and the converse                                                                                                                        |
-| "Read after registration"                    | a read of no `CatSection`, not after it, or with `r` missing; an item or digest of no read; a read committed with no `CatSectionReadSection` or no item                                                   |
-| "Nothing after a registration's end"         | a read, an incident, or a `CatSessionRequest` naming the registration, at or after its `CatSectionEnd`                                                                                                    |
+| "Read after registration"                    | a read of no `CatSection`, before its request, or with `r` missing; an item or digest of no read; a read committed with no `CatSectionReadSection` or no item                                             |
+| "Nothing after a registration's end"         | a read at or after its registration's `CatSectionEnd`, an incident after it, or a `CatSessionRequest` naming the registration at or after it                                                              |
 | "Usage data and metadata as referenced"      | a usage data or metadata digest of a request whose section has no such ref, or a request committed without one its section's ref calls for                                                                |
 | "Registration ended once"                    | a second `CatSectionEnd`; an end of no request; `retired` or `unknown` with no `CatSection`; `failed` with one                                                                                            |
-| "Incident of a registration"                 | an incident of no request, or with `i` missing; a status, code minor, description, transport or rule row of no incident                                                                                   |
+| "Incident of a registration"                 | an incident of no request, or with `i` missing; a status, code minor, description or rule row of no incident                                                                                              |
+| "Every moment the registration's"            | a registration row whose `at` is no `CatSectionMoment` of its section                                                                                                                                     |
 | "Session in an adaptive section of its test" | a `CatSessionRequest` whose section is no adaptive section of its sitting's test                                                                                                                          |
 | "Session answers its request"                | a `CatSession` of no request, of an engine other than its registration's, or at an instant not after its request                                                                                          |
 | "Session LUID unique"                        | a `CatSession` whose `(engine, identifier)` another holds                                                                                                                                                 |
@@ -150,21 +151,21 @@ type is text:
   document's canonical XML; `qtiMetadata` the metadata file's record; each digest the SHA-256 of the text sent.
 - **`createSession`**: the PNP, demographics and prior data exactly as the application's provider gave them (zero to
   two prior pairs, each with and without a `glossaryURI`), each recorded by the digest of what was sent, and none where
-  none was given (CAT reading `cat-pnp-demographics-prior`).
+  none was given (reading `cat-pnp-demographics-prior`).
 - **`submitResults`**: `sessionState` stage `s` − 1's, byte for byte, and none where it had none; the results set the
-  maximal report (CAT reading `cat-maximal-report`), exactly:
+  maximal report (reading `cat-maximal-report`), exactly:
   - an `ItemResult` for each item closed in the session up to the claim, named by its ref's identifier, with
-    `sequenceIndex` its `MemberPlace.place`, its datestamp the instant it closed (CAT reading `cat-datestamps`), status
+    `sequenceIndex` its `MemberPlace.place`, its datestamp the instant it closed (reading `cat-datestamps`), status
     `final`, and its declared and built-in response, template and outcome variables at the claim, typed as their
-    declarations (CAT reading `cat-builtins`), and the undeclared outcomes this session's engine set on it, at their
+    declarations (reading `cat-builtins`), and the undeclared outcomes this session's engine set on it, at their
     values in force; `choiceSequence` where its interaction shuffles, no `correctResponse`, no `candidateComment`, no
-    context variable (CAT reading `cat-context-variables`); a skipped item's with no declared response variable and no
-    `SCORE` (CAT reading `cat-skipped-item`);
+    context variable (reading `cat-context-variables`); a skipped item's with no declared response variable and no
+    `SCORE` (reading `cat-skipped-item`);
   - a `TestResult` with the test's identifier, the claim's instant, the test's declared outcomes at one run of its
     outcome processing at the claim, and the undeclared outcomes this session's engine set, at their values in force;
-  - nothing another engine owns, at either level (CAT reading `cat-outcome-merge`), and no `Context`;
-  - every value in its lexical form (CAT reading `cat-value-forms`), every `DateTime` in UTC with six fractional
-    digits, and every `NormalizedString` sent with no carriage return, line feed or tab (CAT reading
+  - nothing another engine owns, at either level (reading `cat-outcome-merge`), and no `Context`;
+  - every value in its lexical form (reading `cat-value-forms`), every `DateTime` in UTC with six fractional
+    digits, and every `NormalizedString` sent with no carriage return, line feed or tab (reading
     `cat-primitive-types`).
 - **`getSection`**, **`endSection`**, **`endSession`**: the identifiers the engine handed out, as text.
 
@@ -173,20 +174,20 @@ And every item presented in a session that ended `engine` or `platform` was repo
 ### Status oracle
 
 Tests "Status of its kind". For every operation, every status pair with no code minor, with each code minor alone and
-with two in both orders, and every transport, the oracle derives by its own statement of the seam's "Outcomes" the
-outcome and the writes the answer makes, and compares: the incident's kind, its status, its code minor fields in order
-with their names, its description, its transport and its rule, each exactly as the answer gave it; a success with
-severity `warning` writes the success and a `warning` incident beside it; a retryable answer is sent again, the same
-request, up to the deployment's bound (drawn), one incident each, and is a failure after the last. A direct write
-breaking the law (a `warning` incident with another status, a `failure` one with `success`, a `transport` one with a
-status, an `invalid` one with no rule, a code minor row of no status) is refused.
+with two in both orders, the oracle derives by its own statement of the seam's "Outcomes" the outcome and the writes
+the answer makes, and compares: the incident's kind, its status, its code minor fields in order with their names, its
+description and its rule, each exactly as the answer gave it; a success with severity `warning` writes the success and
+a `warning` incident beside it; `server_busy` and `unauthorisedrequest` are failures like any other, recorded once and
+never sent again. A direct write breaking the law (a `warning` incident with another status, a `failure` one with
+`success`, an `invalid` one with no rule, a rule row of an incident of another kind, a code minor row of no status) is
+refused.
 
 ### Sequence oracle
 
 Tests "Session on a usable registration", "Closing at part end", "Session ends with its part", "One outstanding
 request" and "Adaptive sections registered". The oracle is a state machine of the protocol, written from IM §4.4's
-typical sequence, IM §2's use cases, IG §3 and the readings of the flow: a registration is unclaimed, claimed, created,
-read in agreement or not, or ended by each `CatSectionEndBy` term; a session is unrequested, claimed, at stage `s`,
+typical sequence, IM §2's use cases, IG §3 and the readings of the flow: a registration is unregistered, created, read
+in agreement or not, or ended by each `CatSectionEndBy` term; a session is unrequested, claimed, at stage `s`,
 awaiting submission `s`, waiting for processing, ended by each `CatSessionEndBy` term, owing an abort, or aborted. Run
 beside the programs over interleavings of registrations and sittings, it checks that every call the scripted engine
 receives is one the machine allows at that point, and that every write leaves the machine's next state. Its cases:
@@ -200,13 +201,13 @@ receives is one the machine allows at that point, and that every write leaves th
   nothing unreported (`platform`), a request outstanding (the answer write proceeds), an evaluation pending (the
   processing write claims);
 - two programs of one session, or of one registration, racing: the scripted engine's log shows no two calls of one
-  session or registration outstanding at once (CAT reading `cat-one-outstanding`).
+  session or registration outstanding at once (reading `cat-one-outstanding`).
 
 ### Stage oracle
 
 Tests "Staged from the pool", "New item in every stage", "Presented from the current stage", "Stage after prior
-complete" and "No instancing". From a session's stages and presentations, the oracle derives by CAT reading
-`cat-repeats`, CAT reading `cat-stage-length` and CAT reading `cat-stage-order` each stage's effective items and count,
+complete" and "No instancing". From a session's stages and presentations, the oracle derives by reading
+`cat-repeats`, reading `cat-stage-length` and reading `cat-stage-order` each stage's effective items and count,
 the items to present and in what order, and the write that must claim each submission, and compares them with
 `CatEffectiveItem`, `CatStageCount`, `CatPresented` and the submission's claim. It is exhaustive over the small spaces
 above, with an evaluation pending before, at and after the move on from a stage's last counted item, and a suspension
@@ -216,8 +217,8 @@ recorded (`stageOutsidePool`, `stageNothingNew`).
 ### Merge oracle
 
 Tests "Feeds its scope", "One owner a test outcome" and "One latest engine value". From each answer's kept outcomes and
-the declarations of their scopes, the oracle derives by CAT reading `cat-outcome-merge`, CAT reading
-`cat-variable-identifier-ref` and CAT reading `cat-engine-outcomes` each outcome's feed or cause of being ignored, each
+the declarations of their scopes, the oracle derives by reading `cat-outcome-merge`, reading
+`cat-variable-identifier-ref` and reading `cat-engine-outcomes` each outcome's feed or cause of being ignored, each
 test-level target's owner, and each variable's latest engine value, and compares them with `CatOutcomeFeeds`,
 `CatOutcomeIgnored`, `CatTestOutcomeOwner`, `CatTestOutcomeLatest` and `CatItemOutcomeLatest`. Its cases: under the
 reported name, a declaration of every kind (`externalMachine` with and without a `variable-identifier-ref`, `human`, an
@@ -245,7 +246,7 @@ sitting's programs are run again. Against its own statement of that table, the o
 Tests "Processing sees the engine". The reference engine is `@qti-pie/processing`'s public API, run outside the ledger
 over a sitting's item sessions, each fed variable started at the engine's latest value of it as the merge oracle derives
 it, not at its default. Processing itself is held to `@qti-pie/processing-oracle`, so this property tests only what CAT
-adds: which values processing starts from, and when it runs (CAT reading `cat-processing-order`, CAT reading
+adds: which values processing starts from, and when it runs (reading `cat-processing-order`, reading
 `cat-engine-value-in-force`). The run of each answer write, every stored `TestOutcomeRun` (a closing submission's after
 the end among them), and the test outcomes each report carries each equal one reference run at their instant, and a
 run with nothing new since the last gives the same values.
@@ -254,14 +255,14 @@ run with nothing new since the last gives the same values.
 
 Each operation's properties, beyond the laws: each row of the seam's "Outcomes" is reached in a case of its own.
 
-| Operation       | Its properties                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `createSection` | Called by register for each adaptive section with no live registration, never for an `UnrosteredEngine`'s; claimed, then sent with the `Section` the request oracle computes; a success writes `CatSection` and calls `getSection`; a failure (`unknownobject` among them), an invalid or unknown answer, or a spent retry ends the registration `failed`, and the section stays unusable.                                                                                                             |
-| `getSection`    | Agreement, exhaustive over pools of at most three items and reads of at most four identifiers (one outside the pool among them): `CatPoolAgreement` holds exactly where a read's items are the pool as a set, and the latest read decides `CatSectionUsable`; a repeated identifier is `itemSetForm`; `unknownobject` ends the registration `unknown` and its live sessions `section`; the `Section` returned is recorded by digest and compared with nothing (CAT reading `cat-get-section-section`). |
-| `endSection`    | Called only by retire; a success ends the registration `retired`; `unknownobject` ends it `retired` after an earlier `endSection` of unknown outcome and `unknown` otherwise; a failure or invalid answer leaves it live; an unknown one is sent again; its sessions end `section` at their next step, sending nothing more.                                                                                                                                                                           |
-| `createSession` | Called at the section's entry on its usable registration, never where none is usable (`unavailable`, no call); a success writes `CatSession` and stage 0 and presents the first effective item in the answer write; a failure, invalid, unknown or spent retry ends the session `abandoned`, sends no `endSession`, and moves the candidate on past the section; `unknownobject` ends the registration `unknown` and the session `section`.                                                            |
-| `submitResults` | Called by the write the stage oracle names, with the request oracle's report and state; a success merges the outcomes, runs the test's outcome processing, and records stage `s` or ends the session `engine`; a part ended during the call keeps the outcomes and no stage and ends the session `platform` unless the answer ended it; a failure, invalid, unknown or spent retry ends it `abandoned`, owing an `endSession`; `unknownobject` ends it `lost`.                                         |
-| `endSession`    | Called only for a `CatAbortOwed`, never for a session ended `engine`, `lost`, `section` or `unavailable`; a success or an `unknownobject` writes `CatSessionAbort`; a failure or invalid answer settles it with an incident and is not sent again; an unknown one is sent again.                                                                                                                                                                                                                       |
+| Operation       | Its properties                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `createSection` | Called by register for each adaptive section with no live registration, never for an `UnrosteredEngine`'s, with the `Section` the request oracle computes, its request recorded by the write that records its answer; a success writes `CatSection` and calls `getSection` in the same write; a failure (`unknownobject` among them) or an invalid answer ends the registration `failed`, and the section stays unusable; an identifier the engine handed before is `luidReused`, so an engine that mints its identifier from the configuration never registers a retired configuration again; an engine that throws leaves nothing. |
+| `getSection`    | Made in `createSection`'s write and by every verify. Agreement, exhaustive over pools of at most three items and reads of at most four identifiers (one outside the pool among them): `CatPoolAgreement` holds exactly where a read's items are the pool as a set, and the latest read decides `CatSectionUsable`; a repeated identifier is `itemSetForm`; `unknownobject` ends the registration `unknown` and its live sessions `section`; the `Section` returned is recorded by digest and compared with nothing (reading `cat-get-section-section`).                                                                              |
+| `endSection`    | Called only by retire; a success ends the registration `retired`; `unknownobject` ends it `unknown`; a failure or invalid answer leaves it live with its incident, and nothing is sent again until the application retires it anew; its sessions end `section` at their next step, sending nothing more.                                                                                                                                                                                                                                                                                                                             |
+| `createSession` | Called at the section's entry on its usable registration, never where none is usable (`unavailable`, no call); a success writes `CatSession` and stage 0 and presents the first effective item in the answer write; a failure, invalid, unknown or spent retry ends the session `abandoned`, sends no `endSession`, and moves the candidate on past the section; `unknownobject` ends the registration `unknown` and the session `section`.                                                                                                                                                                                          |
+| `submitResults` | Called by the write the stage oracle names, with the request oracle's report and state; a success merges the outcomes, runs the test's outcome processing, and records stage `s` or ends the session `engine`; a part ended during the call keeps the outcomes and no stage and ends the session `platform` unless the answer ended it; a failure, invalid, unknown or spent retry ends it `abandoned`, owing an `endSession`; `unknownobject` ends it `lost`.                                                                                                                                                                       |
+| `endSession`    | Called only for a `CatAbortOwed`, never for a session ended `engine`, `lost`, `section` or `unavailable`; a success or an `unknownobject` writes `CatSessionAbort`; a failure or invalid answer settles it with an incident and is not sent again; an unknown one is sent again.                                                                                                                                                                                                                                                                                                                                                     |
 
 ## Coverage
 
@@ -270,6 +271,6 @@ and terms from these documents, and fails where:
 
 - a law of [laws.md](laws.md) has no property under the oracle it names;
 - a validation rule of [engine-seam.md](engine-seam.md) is broken alone by no case;
-- a term of `CatSectionEndBy`, `CatSessionEndBy`, `CatIncidentKind`, `CatTransport`, `CatOutcomeIgnoreCause` or
+- a term of `CatSectionEndBy`, `CatSessionEndBy`, `CatIncidentKind`, `CatOutcomeIgnoreCause` or
   `AdaptiveRefusalCause` is reached by no case;
-- a row of the seam's "Outcomes" or "Crashes" is reached by no case.
+- a row of the seam's "Outcomes" is reached by no case.

@@ -10,32 +10,32 @@ delivery as the ledger does it now; every change to an existing rule is marked *
 - **pantry** stores every adaptive section as written and derives its views ([resources.md](resources.md)).
   `DeliverableTest` **amends** its blanket refusal of `qti-adaptive-selection` to the `AdaptiveRefusal` causes.
 - **`DeliveredTest`** **amends** its clauses for a test holding an adaptive section:
-  - the section is delivered only in a part of navigation mode `linear` and submission mode `individual` (CAT reading
+  - the section is delivered only in a part of navigation mode `linear` and submission mode `individual` (reading
     `cat-linear-individual`); its own clauses otherwise stand: no rubric block on it, no time limit on it;
   - its `qti-adaptive-selection` is no selection in the clause "neither selects": that clause still refuses
     `qti-selection`, which an adaptive section cannot hold (the XSD's choice);
   - pre-conditions and branch rules on its pool item refs, and branch rules targeting them, count toward neither the
-    clause "neither branches nor conditions" nor any other, since they are ignored (CAT reading
+    clause "neither branches nor conditions" nor any other, since they are ignored (reading
     `cat-branch-precondition`); on the adaptive section itself they still count, so such a test is not delivered
     until branching and pre-conditions are;
-  - the clause "of a section of item refs none of which is fixed" does not reach a pool item ref (CAT reading
+  - the clause "of a section of item refs none of which is fixed" does not reach a pool item ref (reading
     `cat-required-fixed`);
   - every pool item meets every clause the delivery level holds an item to (no adaptive item, no template processing,
     no file), as a member does ("Pool item a member").
 - **`Servable`** **amends** `ExternallyScored`: an `external-scored="externalMachine"` declaration in a pool item of an
   adaptive section, or in a test holding one, is scored by the section's engine and is no bar to service; one
-  `external-scored="human"` still is (CAT reading `cat-engine-value-in-force`).
+  `external-scored="human"` still is (reading `cat-engine-value-in-force`).
 
 ## Registration
 
-Registration is the application's act on a delivered test (CAT reading `cat-registration`), three programs of the
+Registration is the application's act on a delivered test (reading `cat-registration`), three programs of the
 ledger, each serialized per registration ([engine-seam.md](engine-seam.md)):
 
 - **register** `(package, path)`: for each adaptive section of the test that has no registration live, a
   `createSection` (claimed, [engine-seam.md](engine-seam.md)) and, on its success, a `getSection`. A section whose
   engine is unrostered (`UnrosteredEngine`) is not registered, and the program says so.
 - **verify** `(package, path, section)`: a `getSection` of the live registration; its read decides
-  `CatSectionUsable` (CAT reading `cat-pool-agreement`).
+  `CatSectionUsable` (reading `cat-pool-agreement`).
 - **retire** `(package, path, section)`: an `endSection` of the live registration. Its sessions end with it
   (IM §5.2.3; `CatSessionEnd` `section`, below).
 
@@ -49,25 +49,25 @@ calls no engine.
 
 ## Entering the section
 
-A candidate session opens when the candidate reaches the section (CAT reading `cat-flow`): the write that would
+A candidate session opens when the candidate reaches the section (reading `cat-flow`): the write that would
 present the section's first member (a move on from the member before it, the start of its part, or the start of the
 test) instead does this:
 
 1. If the section has no usable registration now (it ended since the take), it writes `CatSessionEnd` `unavailable`,
    and the candidate moves on past the section in the same write.
 2. Otherwise it claims `CatSessionRequest` on the usable registration, with the candidate data the application's
-   provider gives for the sitting (PNP, demographics, prior data; CAT reading `cat-pnp-demographics-prior`), and
+   provider gives for the sitting (PNP, demographics, prior data; reading `cat-pnp-demographics-prior`), and
    commits.
 3. `createSession` is called. Its answer write records `CatSession` and stage 0 and presents the stage's first
    effective item; or, on failure, ends the session and moves the candidate on past the section
    ([engine-seam.md](engine-seam.md), "Outcomes").
 
-The candidate waits for the answer as for any page; the part's clock runs (CAT reading `cat-engine-time`).
+The candidate waits for the answer as for any page; the part's clock runs (reading `cat-engine-time`).
 
 ## Within the section
 
 The session's current stage is its latest `CatStage`. qti-pie presents `CatStageCount` of its effective items, from
-the first, in order (CAT reading `cat-stage-order`, CAT reading `cat-stage-length` and CAT reading `cat-repeats`):
+the first, in order (reading `cat-stage-order`, reading `cat-stage-length` and reading `cat-repeats`):
 
 - **The move on from the `k`-th presented item, `k` below the count**: the item closes (reading
   `linear-individual-move-on-closes`), its response processing and the test's outcome processing run as for any
@@ -77,14 +77,14 @@ the first, in order (CAT reading `cat-stage-order`, CAT reading `cat-stage-lengt
   item of the section closed since the last submission has its closing attempt processed, the same write claims
   submission `s` (`CatSubmission`), with a `CatSubmissionAttempt` for each of those items, and commits; where one
   still awaits an evaluation, the claim is made by the write that processes the last of them, and the candidate waits
-  at the section until then (CAT reading `cat-processed-before-submit`). `submitResults` is called with the maximal
-  report as of the claim (CAT reading `cat-maximal-report`) and stage `s` − 1's state. The answer write records the
-  answer, its outcomes and its context, runs the test's outcome processing over the merged values (CAT reading
+  at the section until then (reading `cat-processed-before-submit`). `submitResults` is called with the maximal
+  report as of the claim (reading `cat-maximal-report`) and stage `s` − 1's state. The answer write records the
+  answer, its outcomes and its context, runs the test's outcome processing over the merged values (reading
   `cat-processing-order`), and then:
   - with a stage: records `CatStage` `s` and presents its first effective item;
   - with the session's end: records `CatSessionEnd` `engine`, and the candidate moves on past the section, to the next
     member of the part or, where the section is its part's last, as a move on from the part's last member goes.
-- **A skip** is a move on with a default submission (reading `linear-individual-move-on-closes`), reported as CAT
+- **A skip** is a move on with a default submission (reading `linear-individual-move-on-closes`), reported as
   reading `cat-skipped-item` says.
 - **No item is presented twice**, and no item of the section is presented after its session's end ("No instancing",
   "Nothing after a session's end").
@@ -95,7 +95,7 @@ presented; nothing more is sent for the session (IM §5.2.3).
 
 ## Membership, item sessions and places
 
-An adaptive section's selected items are the items it presents (CAT reading `cat-selected-presented`):
+An adaptive section's selected items are the items it presents (reading `cat-selected-presented`):
 
 - **Item sessions** **amends** the ledger's `ItemSession` ("one per member of its test", QTI 3.0.1 §2.2.1): a pool item
   is a member of the sitting, with an item session, from its first presentation; every other member's session exists
@@ -109,19 +109,19 @@ An adaptive section's selected items are the items it presents (CAT reading `cat
   the placed members, so the order is total and gapless over what is placed, a member's neighbour is one key probe,
   and every member before a placed one is placed. "Placed in order" holds within each run of static members, and an
   adaptive section's members are in presentation order.
-- **`sequenceIndex`** is the place (CAT reading `cat-sequence-index`): fixed when the item is presented, never 0.
+- **`sequenceIndex`** is the place (reading `cat-sequence-index`): fixed when the item is presented, never 0.
 - **Selection expressions**: `qti-number-selected`, `qti-number-presented`, `qti-test-variables`,
   `qti-outcome-maximum` and every other expression over a section's or test's items reads an adaptive section's
-  presented items only (CAT reading `cat-selected-presented`).
+  presented items only (reading `cat-selected-presented`).
 
 ## Processing
 
 - **Item response processing** is unchanged. An engine's item-level outcomes arrive after the item has closed, so they
-  never reach its own response processing (CAT reading `cat-engine-value-in-force`).
+  never reach its own response processing (reading `cat-engine-value-in-force`).
 - **Test outcome processing** **amends** reading `test-delivery`: it runs after each submission, as now, and again in
-  each answer write (CAT reading `cat-processing-order`); every run starts a fed variable at the engine's latest value
+  each answer write (reading `cat-processing-order`); every run starts a fed variable at the engine's latest value
   of it rather than its default, so the test's outcomes are a function of the item sessions and the engine's latest
-  values (CAT reading `cat-engine-value-in-force`).
+  values (reading `cat-engine-value-in-force`).
 - **Stored runs**: a `TestOutcomeRun` is stored, as now, at the end of the test's last part and by any later write that
   changes an outcome it reads (reading `outcome-once-at-sitting-end`). An engine answer recorded after the end (a
   closing submission's) is such a write: it stores a new run. A report reads the test's outcomes mid-test, the one
@@ -135,11 +135,11 @@ An adaptive section's selected items are the items it presents (CAT reading `cat
 ## Part ends
 
 A part's end (by the candidate, by time, by administration) is written as now, and closes every presented item
-(reading `part-end-closes`). For each candidate session open in the part (CAT reading `cat-part-end`):
+(reading `part-end-closes`). For each candidate session open in the part (reading `cat-part-end`):
 
 - **No request outstanding, some closed item unreported**: the end's write claims a closing submission
   (`CatSubmission` with `CatSubmissionClosing`), or, where a closed item's processing still awaits an evaluation, the
-  write that processes the last such item does (CAT reading `cat-processed-before-submit`); its answer write records
+  write that processes the last such item does (reading `cat-processed-before-submit`); its answer write records
   the outcomes and context, runs the test's outcome processing, records no stage, and ends the session `engine` where
   the answer was the end and `platform` otherwise, owing an `endSession`.
 - **No request outstanding, nothing unreported**: the end's write records `CatSessionEnd` `platform`, owing an
@@ -153,8 +153,8 @@ A failure of any of these calls ends the session `abandoned` ([engine-seam.md](e
 ## Suspension and resumption
 
 A resumption calls no engine: the ledger holds the current stage, what of it was presented, and the state to send next
-(CAT reading `cat-flow`). A sitting does not suspend with a request outstanding: its suspension is written after the
-answer write. A sitting may suspend while a submission waits for an item's processing (CAT reading
+(reading `cat-flow`). A sitting does not suspend with a request outstanding: its suspension is written after the
+answer write. A sitting may suspend while a submission waits for an item's processing (reading
 `cat-processed-before-submit`): the write that processes the item claims the submission as it would otherwise, the
 answer write records the stage, and the stage's first effective item is presented by the resumption. A claim found
 unanswered past the seam's deadline (a crashed process) is read as `unknown` by the sitting's next program
@@ -165,14 +165,14 @@ section.
 
 A session that ends `abandoned`, `lost`, `section` or `unavailable` ends the candidate's passage through the section
 with what was presented: every presented item keeps its session and its results, every engine value already fed stays
-in force, and the candidate moves on to what follows the section (CAT reading `cat-engine-failure`). The sitting is
+in force, and the candidate moves on to what follows the section (reading `cat-engine-failure`). The sitting is
 never stopped by an engine.
 
 ## The sitting's results
 
 A sitting's results are the ledger's derivation (`packages/ledger/src/results.ts`: each attempt's status, the final
 sittings, the outcome processing run in force); qti-pie writes no Results Reporting document today. They **amend**
-so, and any results report qti-pie writes from them states them so (CAT reading `cat-results-reporting`):
+so, and any results report qti-pie writes from them states them so (reading `cat-results-reporting`):
 
 - a fed declared outcome is at its value in force, reported with `external-scored="externalMachine"` and its
   `variable-identifier-ref` where it has one; an undeclared engine outcome with the type, views, interpretation and

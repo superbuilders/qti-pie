@@ -1,29 +1,29 @@
 /**
  * An engine's answer, checked whole before qti-pie keeps any of it (docs/cat/engine-seam.md,
- * "Validation"; CAT reading `cat-status`). An answer is data whatever its type claims: an engine in
+ * "Validation"; reading `cat-status`). An answer is data whatever its type claims: an engine in
  * process is code qti-pie does not own, and an adapter's answer is a binding's message read into
  * the seam's classes, so every check reads it as `unknown`.
  *
  * Each `check…` function reads one operation's answer: its status first, through IM App. B's matrix
  * (`statusTerm`, `statusPair`); a status that is not a success ends the reading there, its out
- * parameters unread (CAT reading `cat-all-parameters`); a success has its out parameters read
+ * parameters unread (reading `cat-all-parameters`); a success has its out parameters read
  * against every rule, the whole answer, and the first rule broken in `catInvalidRuleTerms`' order
  * is the one an incident records. A rule over what a structure holds is checked only where the
  * structure is whole (`luidReused` over a returned identifier of its form, `stageOutsidePool` over
  * stage identifiers that are QTI identifiers, `valueForm` over a variable of its shape). A valid
  * answer is given back as a clean copy in the seam's classes: every attribute the IM defines, of
- * its type, and nothing else (IG §6.2, "Must ignore unrecognized response fields"; CAT reading
+ * its type, and nothing else (IG §6.2, "Must ignore unrecognized response fields"; reading
  * `cat-extensions`). A `submitResults` answer that ends the session is given back with no
- * `nextItems` and no `sessionState`, whichever of the IG's end forms it spelled (CAT reading
+ * `nextItems` and no `sessionState`, whichever of the IG's end forms it spelled (reading
  * `cat-session-end`).
  *
- * The IM's primitive types are read as XML Schema's (CAT reading `cat-primitive-types`): a `String`
+ * The IM's primitive types are read as XML Schema's (reading `cat-primitive-types`): a `String`
  * is a run of XML characters, a `NormalizedString` one with no carriage return, line feed or tab,
  * an `AnyURI` any `String`, a `NonNegativeInteger` an integral number of 0 or more, a `Double` any
  * number, a `Boolean` a boolean, a `DateTime` `xs:dateTime`'s lexical form ({@link readDateTime}).
  * A LUID the engine mints is a non-empty `String` of at most 503 UTF-8 bytes; one naming a QTI
  * object (an item, a variable, a record field, the test) is a QTI identifier, an NCName of at most
- * 503 UTF-8 bytes (CAT reading `cat-luid`).
+ * 503 UTF-8 bytes (reading `cat-luid`).
  *
  * @module
  */
@@ -84,10 +84,10 @@ import type {
 import { effectiveStage } from "#ledger/cat/stage.ts";
 
 /**
- * What a valid answer's status makes of it (docs/cat/engine-seam.md, "Outcomes"; CAT reading
+ * What a valid answer's status makes of it (docs/cat/engine-seam.md, "Outcomes"; reading
  * `cat-status`): `success`, `success`/`status`; `warning`, `success`/`warning`, a success recorded
  * with a `warning` incident beside it; `unknownobject`, a failure whose code minor fields include
- * `unknownobject` (CAT reading `cat-unknownobject`); `failure`, every other `failure` or
+ * `unknownobject` (reading `cat-unknownobject`); `failure`, every other `failure` or
  * `unsupported`.
  */
 export type CatOutcomeTerm = "failure" | "success" | "unknownobject" | "warning";
@@ -115,7 +115,7 @@ export type Checked<Out> =
 
 /**
  * What a check reads beside an answer that returns an identifier the engine mints: whether the
- * engine has returned it before, for a section or a session (`luidReused`; CAT reading
+ * engine has returned it before, for a section or a session (`luidReused`; reading
  * `cat-luid`). The caller looks the answer's identifier up ({@link returnedLuid}) before it checks.
  */
 export interface LuidContext {
@@ -150,7 +150,7 @@ type Broken = Set<CatInvalidRuleTerm>;
 type Fields = { readonly [key: PropertyKey]: unknown };
 
 /**
- * The most code points a `String256` holds (IM §7.2.4.1; CAT reading `cat-primitive-types`).
+ * The most code points a `String256` holds (IM §7.2.4.1; reading `cat-primitive-types`).
  */
 const string256Points = 256;
 
@@ -209,7 +209,7 @@ const isString256 = (value: unknown): value is string =>
   isText(value) && codePoints(value).length <= string256Points;
 
 /**
- * A QTI identifier, the LUID of a QTI object (CAT reading `cat-luid`): an NCName of at most 503
+ * A QTI identifier, the LUID of a QTI object (reading `cat-luid`): an NCName of at most 503
  * UTF-8 bytes, the bound a key holds one to (reading `key-text-length`). The NCName is XML Schema
  * 1.0's, as the package reader's: XML Namespaces 1.0 (1999) over XML 1.0 Second Edition's Appendix
  * B `Letter`, so a character past the Basic Multilingual Plane starts none.
@@ -221,7 +221,7 @@ const isQtiIdentifier = (value: unknown): value is string =>
   Predicate.isString(value) && isNcName(value) && utf8Length(value) <= identifierBytes;
 
 /**
- * A LUID an engine mints (CAT reading `cat-luid`): a non-empty `String` of at most 503 UTF-8 bytes,
+ * A LUID an engine mints (reading `cat-luid`): a non-empty `String` of at most 503 UTF-8 bytes,
  * never parsed.
  *
  * @param value - The value.
@@ -240,7 +240,7 @@ const isNonNegativeInteger = (value: unknown): value is number =>
   Predicate.isNumber(value) && Number.isInteger(value) && value >= 0;
 
 /**
- * An `IdentifierList` (IM §7.2.1; CAT reading `cat-clerical`): a `NormalizedString` of identifiers
+ * An `IdentifierList` (IM §7.2.1; reading `cat-clerical`): a `NormalizedString` of identifiers
  * separated by spaces, each an NCName.
  *
  * @param value - The value.
@@ -512,7 +512,7 @@ const zoneOffset = (zone: string): number | undefined => {
 };
 
 /**
- * Read a `DateTime` (CAT reading `cat-primitive-types`): `xs:dateTime`'s lexical form, XML Schema
+ * Read a `DateTime` (reading `cat-primitive-types`): `xs:dateTime`'s lexical form, XML Schema
  * 1.1's, a year of four digits or more (no leading zero past four, a `-` before a year before
  * 0000), a month, a day within its month, a time of day (or 24:00:00, the next day's start), any
  * number of fractional digits, and a timezone, none read as UTC.
@@ -612,7 +612,7 @@ export const compareInstants = (a: DateTimeInstant, b: DateTimeInstant): -1 | 0 
 
 /**
  * Two datestamps of a valid answer in time order, the order an engine's results of one item apply
- * in (CAT reading `cat-engine-outcomes`). A datestamp outside `xs:dateTime`'s lexical form, which
+ * in (reading `cat-engine-outcomes`). A datestamp outside `xs:dateTime`'s lexical form, which
  * no valid answer holds, sorts before every other.
  *
  * @param a - The first.
@@ -779,7 +779,7 @@ const readSection = object((shape): Section | undefined => {
 });
 
 /**
- * An `ItemSet` (IM §7.1.6): at least one identifier, each a QTI identifier, none twice (CAT reading
+ * An `ItemSet` (IM §7.1.6): at least one identifier, each a QTI identifier, none twice (reading
  * `cat-pool-agreement`).
  */
 const readItemSet = object((shape) => {
@@ -814,7 +814,7 @@ const readValueShape = object((shape): Value | undefined => {
 });
 
 /**
- * Whether a value's text is in its base type's lexical space (CAT reading `cat-value-forms`): a
+ * Whether a value's text is in its base type's lexical space (reading `cat-value-forms`): a
  * `string`'s and a `file`'s any text, every other base type's as qti-pie's one lexical reader reads
  * it (`@qti-pie/processing/lexical.ts`).
  *
@@ -826,7 +826,7 @@ const inLexicalSpace = (baseType: BaseTypeTerm, text: string): boolean =>
   baseType === "string" || baseType === "file" || readValue(baseType, text).kind === "read";
 
 /**
- * Whether a variable's values are in their forms (`valueForm`; CAT reading `cat-value-forms`): a
+ * Whether a variable's values are in their forms (`valueForm`; reading `cat-value-forms`): a
  * record has no base type of its own and each value carries its field identifier and base type; any
  * other variable has a base type, no value of it carries either, and a `single` holds at most one;
  * every value's text is in its base type's lexical space.
@@ -1041,7 +1041,7 @@ const readVariables = (shape: Shape, broken: Broken): Variables => {
 
 /**
  * Whether one variable name appears twice in one result, over its response, template and outcome
- * variables (`resultNameTwice`; CAT reading `cat-engine-outcomes`).
+ * variables (`resultNameTwice`; reading `cat-engine-outcomes`).
  *
  * @param variables - The result's variables.
  * @returns Whether a name repeats.
@@ -1398,7 +1398,7 @@ export const checkGetSection = (raw: unknown): Checked<GetSectionOut> =>
 export const checkEndSection = (raw: unknown): Checked<NoOut> => checkAnswer(raw, () => ({}));
 
 /**
- * Check `createSession`'s answer (IM §5.3.1; CAT readings `cat-all-parameters`,
+ * Check `createSession`'s answer (IM §5.3.1; readings `cat-all-parameters`,
  * `cat-session-end`): a success returns a `sessionIdentifier`, a LUID the engine never returned
  * before, and a first stage of at least one item, and may return a `sessionState`.
  *
@@ -1432,7 +1432,7 @@ export const checkCreateSession = (
   });
 
 /**
- * Check `submitResults`' answer (IM §5.3.3; CAT readings `cat-all-parameters`, `cat-session-end`,
+ * Check `submitResults`' answer (IM §5.3.3; readings `cat-all-parameters`, `cat-session-end`,
  * `cat-engine-outcomes`): a success may return a next stage, an `AssessmentResult` and a
  * `sessionState`, and so may return no out parameter at all, absent or null. An absent or null
  * `nextItems`, or one of the IG's end forms, ends the session,

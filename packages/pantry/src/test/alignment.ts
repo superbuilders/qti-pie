@@ -247,6 +247,257 @@ const readingEntries = {
       "the text census `textReferenceKinds` (`src/grammar/references.ts`, `src/qti/package.ts`)",
     status: "reading",
   },
+  "cat-adaptive-section": {
+    owner:
+      "pantry's `AdaptiveSection` and `AdaptivePoolItem` (`src/qti/overlay-queries/tests.ts`): an adaptive section's pool is its own item refs, and `AdaptiveRefusal`'s `nestedSection`, `notTopLevel` and `emptyPool` hold its test from `DeliverableTest`; held by `src/qti/adaptive-sections.db.test.ts`",
+    status: "G",
+  },
+  "cat-all-parameters": {
+    owner:
+      "the ledger's answer checks (`checkCreateSection`, `checkGetSection`, `checkCreateSession`, `checkSubmitResults`, rule `outMissing`, `src/cat/validate.ts`): out parameters present on success where CAT requires them, none read from a failure; held by `src/cat/validate.test.ts`",
+    status: "G",
+  },
+  "cat-binding-out-of-scope": {
+    owner:
+      "the seam is the IM's six operations in IM terms (the ledger's `CatEngine`, `src/cat/seam.ts`); no REST/JSON binding is implemented",
+    status: "meta",
+  },
+  "cat-branch-precondition": {
+    owner:
+      "lane ADAPTIVE: the delivery level's `DeliveredTest` (`src/delivery.ts`, `undeliveredKinds`) still refuses every pre-condition and branch rule, those on pool item refs among them",
+    status: "P",
+  },
+  "cat-builtins": {
+    owner: "lane ADAPTIVE: the session's submissions",
+    status: "P",
+  },
+  "cat-clerical": {
+    owner:
+      "the ledger's seam and checks read each slip as the reading does: `QTIMetadata` (`QtiMetadata`), `qtiUsagedata`, `IdentifierList`, `error` (`src/cat/seam.ts`, `src/cat/validate.ts`); pantry's `qti-adaptive-selection` refs (`src/vocab/terms/tests.ts`)",
+    status: "G",
+  },
+  "cat-config-files": {
+    owner:
+      "pantry's `AdaptiveRef` and `AdaptiveRefTarget` and `AdaptiveRefusal`'s `noSettings` and `configOutside` (`src/qti/overlay-queries/tests.ts`); the ledger's `catSectionFilesOf` and `catSectionOf` (`src/cat/registrations.ts`): `sectionConfiguration` the Base64 of the settings file's content, a media file's bytes or a document's canonical XML, and \"Usage data and metadata as referenced\"",
+    status: "G",
+  },
+  "cat-context-variables": {
+    owner: "lane ADAPTIVE: the session's submissions and its answers' checks",
+    status: "P",
+  },
+  "cat-datestamps": {
+    owner: "lane ADAPTIVE: the session's submissions",
+    status: "P",
+  },
+  "cat-documents": {
+    owner:
+      "every CAT reading: each conflict of the IM and the IG is decided by a reading of its own",
+    status: "meta",
+  },
+  "cat-end-operations": {
+    owner:
+      "the ledger's `retireSection` (`src/cat/registrations.ts`), the only caller of `endSection`; `endSession` is sent for a session qti-pie ends, by lane ADAPTIVE's sessions",
+    status: "G",
+  },
+  "cat-engine-failure": {
+    owner:
+      "the ledger's outcomes (`outcomeOf`, `src/cat/validate.ts`; `registerSection`, `verifySection`, `retireSection`, `src/cat/registrations.ts`): nothing is repeated, a failed or invalid `createSection` ends its registration `failed`, a failed `getSection` or `endSection` leaves it as it was; the session's abandonment is lane ADAPTIVE's; held by `src/cat/registrations.db.test.ts`",
+    status: "G",
+  },
+  "cat-engine-outcomes": {
+    owner:
+      "the ledger's `checkSubmitResults` (`src/cat/validate.ts`, rules `resultForm`, `resultItemOutsidePool`, `resultItemNotStaged`, `resultDatestampTie`, `resultNameTwice`): what is kept and what is checked and dropped; the merge of what is kept is lane ADAPTIVE's",
+    status: "G",
+  },
+  "cat-engine-ref": {
+    owner:
+      'pantry\'s `AdaptiveSection.engine`, the engine ref\'s `href` as written (`src/qti/overlay-queries/tests.ts`); the ledger\'s registry `CatEngineRef` ("One engine an href", "Engine ref rostered"), `CatSectionEngine` and `UnrosteredEngine` (`src/registry/levels.ts`), and "Engine of its ref" (`src/cat/registrations.ts`)',
+    status: "G",
+  },
+  "cat-engine-time": {
+    owner: "lane ADAPTIVE: the session's writes and the part clock",
+    status: "P",
+  },
+  "cat-engine-value-in-force": {
+    owner: "lane ADAPTIVE: the outcome merge and the test's outcome processing",
+    status: "P",
+  },
+  "cat-extensions": {
+    owner:
+      "the ledger's seam (`CatEngine`, `src/cat/seam.ts`): the six operations and the IM's classes, no proprietary operation or data element",
+    status: "G",
+  },
+  "cat-flow": {
+    owner: "lane ADAPTIVE: the session's opening and submissions",
+    status: "P",
+  },
+  "cat-get-section-section": {
+    owner:
+      "the ledger's `checkGetSection` (`src/cat/validate.ts`, rule `sectionForm`) and `CatSectionReadSection`, `CatSectionReadUsagedata` and `CatSectionReadMetadata` (`src/cat/registrations.ts`), the returned `Section`'s digests, never compared with what was sent",
+    status: "G",
+  },
+  "cat-item-identifiers": {
+    owner:
+      "pantry's `AdaptivePoolItem`, by its item ref's identifier (`src/qti/overlay-queries/tests.ts`), which law \"Item ref identifier\" makes its item's",
+    status: "G",
+  },
+  "cat-linear-individual": {
+    owner:
+      "lane ADAPTIVE: the delivery level's `DeliveredTest` clause for an adaptive section's part",
+    status: "P",
+  },
+  "cat-link-data": {
+    owner: "IM §8 defines nothing; nothing lands",
+    status: "meta",
+  },
+  "cat-luid": {
+    owner:
+      'the ledger\'s `catLuid` (`src/cat/registrations.ts`) and `returnedLuid` (`src/cat/validate.ts`, rules `luidForm` and `luidReused`), "LUID bound" and "Section LUID unique"; held by `src/cat/validate.test.ts` and `src/cat/registrations.db.test.ts`',
+    status: "G",
+  },
+  "cat-maximal-report": {
+    owner: "lane ADAPTIVE: the session's submissions",
+    status: "P",
+  },
+  "cat-metadata-file": {
+    owner:
+      "pantry's `AdaptiveRefusal` `metadataNotQtiMetadata` (`src/qti/overlay-queries/tests.ts`), which refuses every metadata ref while pantry parses no standalone `qmd:qtiMetadata` document and publication records no JSON one's verdict, a stated limit; the ledger sends the `QTIMetadata` record it is passed (`QtiMetadata`, `src/cat/seam.ts`; rule `sectionForm`)",
+    status: "P",
+  },
+  "cat-not-idempotent": {
+    owner:
+      "the ledger's one write per call (`registerSection`, `verifySection`, `retireSection`, `src/cat/registrations.ts`): the request and its answer recorded together (\"Section answers its request\"), nothing sent twice; held by `src/cat/registrations.db.test.ts`; the session's calls are lane ADAPTIVE's",
+    status: "G",
+  },
+  "cat-one-outstanding": {
+    owner:
+      "the ledger's unit `CatRegistration` (`src/cat/registrations.ts`): a registration's writes take turns under it, each call one write; a session's requests are lane ADAPTIVE's, under the learner's unit",
+    status: "G",
+  },
+  "cat-outcome-merge": {
+    owner: "lane ADAPTIVE: the outcome merge",
+    status: "P",
+  },
+  "cat-part-end": {
+    owner: "lane ADAPTIVE: the session's closing submission",
+    status: "P",
+  },
+  "cat-pnp-demographics-prior": {
+    owner:
+      "lane ADAPTIVE: the session's candidate data; the seam's `Session` and `KeyValuePair` (`src/cat/seam.ts`)",
+    status: "P",
+  },
+  "cat-pool-agreement": {
+    owner:
+      "the ledger's `CatSectionRead` and its items and `CatSectionUsable` (`catSectionsUsableOf`, `src/cat/registrations.ts`; rule `itemSetForm`, `src/cat/validate.ts`): a registration is usable only while its latest read agrees with the pool as a set; held by `src/cat/registrations.db.test.ts`",
+    status: "G",
+  },
+  "cat-primitive-types": {
+    owner:
+      "the ledger's checks (`readDateTime`, rules `sectionForm`, `resultForm` and `valueForm`, `src/cat/validate.ts`): each primitive in its XML Schema type; held by `src/cat/validate.test.ts`",
+    status: "G",
+  },
+  "cat-processed-before-submit": {
+    owner: "lane ADAPTIVE: the session's submissions",
+    status: "P",
+  },
+  "cat-processing-order": {
+    owner: "lane ADAPTIVE: the session's submissions and the test's outcome processing",
+    status: "P",
+  },
+  "cat-registration": {
+    owner:
+      'the ledger\'s `registerSection`, `verifySection` and `retireSection` (`src/cat/registrations.ts`): a delivered test\'s adaptive section, by its path, place and package (`CatRegistration`), registered on the application\'s act ("Registered delivered", "Registration ended once"); held by `src/cat/registrations.db.test.ts`',
+    status: "G",
+  },
+  "cat-repeats": {
+    owner:
+      "the ledger's `effectiveStage` (`src/cat/stage.ts`) and rule `stageNothingNew` (`src/cat/validate.ts`); held by `src/cat/validate.test.ts`; presenting is lane ADAPTIVE's",
+    status: "G",
+  },
+  "cat-required-fixed": {
+    owner:
+      "lane ADAPTIVE: the session's presentation; the delivery level refuses neither, its fixed-ref clause reading only a shuffling section (`src/delivery.ts`)",
+    status: "P",
+  },
+  "cat-results-reference": {
+    owner:
+      "the ledger's seam (`AssessmentResult`, `ItemResult`, `TestResult`, `src/cat/seam.ts`), QTI 3.0 Results Reporting's classes",
+    status: "G",
+  },
+  "cat-results-reporting": {
+    owner: "lane ADAPTIVE: the sitting's results",
+    status: "P",
+  },
+  "cat-roles": {
+    owner:
+      "the ledger's seam (`CatEngine`, `src/cat/seam.ts`): qti-pie the consumer of all six operations, the engine the provider",
+    status: "meta",
+  },
+  "cat-score-declared": {
+    owner:
+      "pantry's `AdaptiveRefusal` `scoreUndeclared` (`src/qti/overlay-queries/tests.ts`, over `declarationNameRows` and `typedDeclarationNameRows`, `src/qti/names.ts`)",
+    status: "G",
+  },
+  "cat-selected-presented": {
+    owner: "lane ADAPTIVE: the sitting's members and places",
+    status: "P",
+  },
+  "cat-sequence-index": {
+    owner: "lane ADAPTIVE: the session's submissions",
+    status: "P",
+  },
+  "cat-session-end": {
+    owner:
+      "the ledger's `isSessionEnd` (`src/cat/stage.ts`) and rules `stageMissing`, `stageLength` and `stateAtEnd` (`src/cat/validate.ts`); held by `src/cat/validate.test.ts`; ending the session is lane ADAPTIVE's",
+    status: "G",
+  },
+  "cat-session-scope": {
+    owner: "lane ADAPTIVE: the session's key, by sitting and section",
+    status: "P",
+  },
+  "cat-session-state": {
+    owner:
+      "the ledger's rule `stateForm` (`src/cat/validate.ts`), the state kept verbatim; returning it is lane ADAPTIVE's",
+    status: "G",
+  },
+  "cat-skipped-item": {
+    owner: "lane ADAPTIVE: the session's submissions",
+    status: "P",
+  },
+  "cat-stage-length": {
+    owner:
+      "the ledger's `stageCount` (`src/cat/stage.ts`) and rule `stageLength` (`src/cat/validate.ts`); held by `src/cat/validate.test.ts`; presenting is lane ADAPTIVE's",
+    status: "G",
+  },
+  "cat-stage-order": {
+    owner: "lane ADAPTIVE: the session's presentation",
+    status: "P",
+  },
+  "cat-status": {
+    owner:
+      'the ledger\'s `outcomeOf` and rules `statusTerm` and `statusPair` (`src/cat/validate.ts`), `CatIncidentKind` (`src/cat/rosters.ts`) and "Status of its kind" (`src/cat/registrations.ts`); held by `src/cat/validate.test.ts`',
+    status: "G",
+  },
+  "cat-unknownobject": {
+    owner:
+      "the ledger's `outcomeOf` (`src/cat/validate.ts`) and `CatSectionEnd` `unknown` (`verifySection`, `retireSection`, `src/cat/registrations.ts`); a session's `lost` and `section` ends are lane ADAPTIVE's",
+    status: "G",
+  },
+  "cat-usagedata": {
+    owner:
+      "pantry's `AdaptiveRefusal` `usagedataNotUsageData` (`src/qti/overlay-queries/tests.ts`); the ledger's `catSectionOf` (`src/cat/registrations.ts`), `qtiUsagedata` the Base64 of the document's canonical XML",
+    status: "G",
+  },
+  "cat-value-forms": {
+    owner:
+      "the ledger's rule `valueForm` (`src/cat/validate.ts`), each value's text its lexical form in its base type; held by `src/cat/validate.test.ts`; the values sent are lane ADAPTIVE's",
+    status: "G",
+  },
+  "cat-variable-identifier-ref": {
+    owner: "lane ADAPTIVE: the outcome merge",
+    status: "P",
+  },
   "catalog-lang-uncounted": {
     owner: "R26's catalog scope (`src/qti/identity.ts`, `src/qti/names.ts`)",
     status: "reading",

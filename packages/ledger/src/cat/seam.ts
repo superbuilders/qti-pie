@@ -2,19 +2,19 @@
  * The engine seam (docs/cat/engine-seam.md): the six operations between qti-pie, CAT 1.0's
  * consumer, and an engine, its provider (IM §5), in the IM's terms. An engine is a pure,
  * synchronous function of its parameters, called in process inside the write that records its
- * answer (CAT reading `cat-roles`): it keeps no registration of its own, so every call that names a
+ * answer (reading `cat-roles`): it keeps no registration of its own, so every call that names a
  * section is handed the registration's `Section` beside its identifier, and a call's claim, the
  * call and its answer commit together or not at all. A remote engine is reached through an adapter
- * that implements the same seam (CAT reading `cat-binding-out-of-scope`).
+ * that implements the same seam (reading `cat-binding-out-of-scope`).
  *
  * Every class is its IM attributes at its IM multiplicities (IM §7.1), each primitive the
- * TypeScript value its XML Schema type reads as (CAT reading `cat-primitive-types`): a `Boolean` a
+ * TypeScript value its XML Schema type reads as (reading `cat-primitive-types`): a `Boolean` a
  * boolean, a `NonNegativeInteger` and a `Double` a number, every text type a string (a `DateTime`
  * in `xs:dateTime`'s form), a vocabulary its terms. A `LUID` (IM §7.2.2) is a string: an engine's
- * own opaque identifier, compared exactly, or a QTI object's identifier (CAT reading `cat-luid`);
+ * own opaque identifier, compared exactly, or a QTI object's identifier (reading `cat-luid`);
  * Base64 text (`sectionConfiguration`, `qtiUsagedata`, a PNP, demographics) is RFC 4648's alphabet
- * with padding and no line breaks (CAT reading `cat-config-files`); a `sessionState` (IM §7.2.3) is
- * the engine's opaque state, returned verbatim (CAT reading `cat-session-state`). What qti-pie
+ * with padding and no line breaks (reading `cat-config-files`); a `sessionState` (IM §7.2.3) is
+ * the engine's opaque state, returned verbatim (reading `cat-session-state`). What qti-pie
  * sends is typed so; what an engine answers is checked as data, whatever its type claims
  * (`#ledger/cat/validate.ts`).
  *
@@ -237,7 +237,7 @@ export interface PciContext {
 }
 
 /**
- * `QTIMetadata` (IM §7.1.11): QTI 3.0 Metadata's `QTIMetadataDType` (CAT reading
+ * `QTIMetadata` (IM §7.1.11): QTI 3.0 Metadata's `QTIMetadataDType` (reading
  * `cat-metadata-file`). `toolName`, `toolVersion` and `toolVendor` are `String256`s, at most 256
  * code points (IM §7.2.4).
  */
@@ -258,7 +258,7 @@ export interface QtiMetadata {
 /**
  * `Section` (IM §7.1.14): what `createSection` sends and `getSection` returns, aligned to the QTI
  * adaptive section: `sectionConfiguration` the Base64 of its settings file, `qtiUsagedata` of its
- * usage data file, `qtiMetadata` its metadata file's record (CAT readings `cat-config-files`,
+ * usage data file, `qtiMetadata` its metadata file's record (readings `cat-config-files`,
  * `cat-usagedata`, `cat-metadata-file`).
  */
 export interface Section {
@@ -277,8 +277,8 @@ export interface KeyValuePair {
 }
 
 /**
- * `Session` (IM §7.1.15): the candidate data `createSession` carries, every attribute optional (CAT
- * reading `cat-pnp-demographics-prior`).
+ * `Session` (IM §7.1.15): the candidate data `createSession` carries, every attribute optional
+ * (reading `cat-pnp-demographics-prior`).
  */
 export interface Session {
   readonly personalNeedsAndPreferences?: string;
@@ -287,7 +287,7 @@ export interface Session {
 }
 
 /**
- * `Value` (IM §7.1.19): one value in its base type's lexical form (CAT reading `cat-value-forms`),
+ * `Value` (IM §7.1.19): one value in its base type's lexical form (reading `cat-value-forms`),
  * a record field's with its field identifier and base type.
  */
 export interface Value {
@@ -313,7 +313,7 @@ export interface CorrectResponse {
 
 /**
  * `ResponseVariable` (IM §7.1.12). `choiceSequence` is `IdentifierList`s, each identifiers
- * separated by a space (IM §7.2.1, CAT reading `cat-clerical`).
+ * separated by a space (IM §7.2.1, reading `cat-clerical`).
  */
 export interface ResponseVariable {
   readonly identifier: string;
@@ -394,7 +394,7 @@ export interface ResultContext {
 
 /**
  * `AssessmentResult` (IM §7.1.1): QTI Results Reporting's, as `submitResults` sends it and an
- * engine returns it (CAT reading `cat-results-reference`).
+ * engine returns it (reading `cat-results-reference`).
  */
 export interface AssessmentResult {
   readonly context?: ResultContext;
@@ -419,7 +419,7 @@ export interface ItemSet {
 
 /**
  * `NextItemSet` (IM §7.1.8): a stage. One with no identifiers and a `stageLength` absent or 0 is
- * the session's end (CAT reading `cat-session-end`).
+ * the session's end (reading `cat-session-end`).
  */
 export interface NextItemSet {
   readonly itemIdentifiers: ReadonlyArray<string>;
@@ -427,7 +427,7 @@ export interface NextItemSet {
 }
 
 /**
- * `imsx_CodeMinorField` (IM §7.1.21): `name` the system that produced it, as text (CAT reading
+ * `imsx_CodeMinorField` (IM §7.1.21): `name` the system that produced it, as text (reading
  * `cat-status`).
  */
 export interface CodeMinorField {
@@ -470,7 +470,7 @@ export interface GetSectionOut {
 }
 
 /**
- * `createSession`'s out parameters on success (IM §5.3.1; CAT reading `cat-all-parameters`).
+ * `createSession`'s out parameters on success (IM §5.3.1; reading `cat-all-parameters`).
  */
 export interface CreateSessionOut {
   readonly sessionIdentifier: string;
@@ -479,7 +479,7 @@ export interface CreateSessionOut {
 }
 
 /**
- * `submitResults`' out parameters on success (IM §5.3.3; CAT reading `cat-all-parameters`): an
+ * `submitResults`' out parameters on success (IM §5.3.3; reading `cat-all-parameters`): an
  * absent `nextItems` ends the session.
  */
 export interface SubmitResultsOut {

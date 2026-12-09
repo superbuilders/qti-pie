@@ -8,7 +8,7 @@
 import type { NextItemSet } from "#ledger/cat/seam.ts";
 
 /**
- * A stage's effective items (CAT reading `cat-repeats`): its items in its order, less every item
+ * A stage's effective items (reading `cat-repeats`): its items in its order, less every item
  * the session has presented and every later listing of an item listed earlier in the stage. An item
  * staged before and never presented is effective again.
  *
@@ -34,7 +34,7 @@ export const effectiveStage = (
 };
 
 /**
- * How many of a stage's effective items qti-pie presents before it submits (CAT reading
+ * How many of a stage's effective items qti-pie presents before it submits (reading
  * `cat-stage-length`): `stageLength` where it is at least 1, but no more than the effective stage
  * holds; the whole effective stage where `stageLength` is absent or 0.
  *
@@ -46,7 +46,7 @@ export const stageCount = (effective: number, stageLength: number | undefined): 
   stageLength === undefined || stageLength < 1 ? effective : Math.min(stageLength, effective);
 
 /**
- * Whether a `submitResults` answer's `nextItems` ends the session (CAT reading `cat-session-end`):
+ * Whether a `submitResults` answer's `nextItems` ends the session (reading `cat-session-end`):
  * absent, or listing no item. A valid answer's end form has no `stageLength` above 0
  * (`stageLength`, `#ledger/cat/validate.ts`), and a validated answer carries an end as an absent
  * `nextItems`.

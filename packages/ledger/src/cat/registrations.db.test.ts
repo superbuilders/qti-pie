@@ -14,7 +14,7 @@
  * ledger keeps are node:crypto's SHA-256 of the Base64 text of each file sent, and every other row
  * is what the script and the call's place in the section's history state, written out by hand. A
  * section is usable exactly where its registration lives and its latest read agrees with its pool
- * (CAT reading `cat-pool-agreement`).
+ * (reading `cat-pool-agreement`).
  *
  * @module
  */

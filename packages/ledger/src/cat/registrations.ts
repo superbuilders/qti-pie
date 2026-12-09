@@ -1,7 +1,7 @@
 /**
  * CAT 1.0's registrations (docs/cat/resources.md, "ledger: registrations"): one `createSection` of
  * one adaptive section of a delivered test, and what follows from it, keyed `(path, section,
- * testPackage, n)`, `n` counting the section's registrations from 1 (CAT reading
+ * testPackage, n)`, `n` counting the section's registrations from 1 (reading
  * `cat-registration`): the test document's path, the section's place in it and the test's package
  * lead, the unit's heading in the order it declares them.
  *
@@ -10,19 +10,19 @@
  *   holds, and every `at` below is one of them ("Every moment the registration's").
  * - **CatSectionRequest** `(…, n) → at, engine, configuration`: the claim, the engine called (its
  *   roster name, the one its section's engine ref names, "Engine of its ref") and the SHA-256 of
- *   the `sectionConfiguration` sent, its Base64 text (CAT reading `cat-config-files`); with
+ *   the `sectionConfiguration` sent, its Base64 text (reading `cat-config-files`); with
  *   **CatSectionRequestUsagedata** and **CatSectionRequestMetadata** `(…, n) → digest`, the digests
  *   of the `qtiUsagedata` and `qtiMetadata` sent, each where the section references one.
  * - **CatSection** `(…, n) → engine, identifier`: `createSection` succeeded, the engine's
- *   `sectionIdentifier` as text (CAT reading `cat-luid`).
+ *   `sectionIdentifier` as text (reading `cat-luid`).
  * - **CatSectionRead** `(…, n, r) → at`: the registration's `r`-th `getSection` that succeeded and
  *   was valid, with **CatSectionReadItem** `(…, r, item)`, each item identifier it returned, and
  *   **CatSectionReadSection**, **CatSectionReadUsagedata** and **CatSectionReadMetadata**, the
- *   digests of the `Section` it returned, recorded and never compared (CAT reading
+ *   digests of the `Section` it returned, recorded and never compared (reading
  *   `cat-get-section-section`).
  * - **CatSectionEnd** `(…, n) → at, by`: the registration ended, by `CatSectionEndBy`.
  * - **CatSectionIncident** `(…, n, i) → at, operation, kind`: the registration's `i`-th incident,
- *   with its status, code minor fields, description and broken rule where it has them (CAT reading
+ *   with its status, code minor fields, description and broken rule where it has them (reading
  *   `cat-status`).
  *
  * The engine is called in process, a pure synchronous function, inside the write that records its
@@ -586,7 +586,7 @@ type StoredLevel = ReturnType<typeof ledgerOf>;
  * (`#ledger/item-sessions.ts`), the first above the stored relations:
  *
  * - **CatPoolAgreement** `(path, section, testPackage, n, r)`: read `r`'s items are, as a set,
- *   exactly the section's `AdaptivePoolItem` identifiers (CAT reading `cat-pool-agreement`).
+ *   exactly the section's `AdaptivePoolItem` identifiers (reading `cat-pool-agreement`).
  * - **CatSectionUsable** `(path, section, testPackage, n)`: the registration has a `CatSection`, no
  *   `CatSectionEnd`, and a read whose latest is a `CatPoolAgreement`; a section has at most one
  *   ("Registrations in turn"), which a take of its test opens a candidate session on.
@@ -964,7 +964,7 @@ export const catRegistrationRecordOf = (delivery: DeliveryLevel) =>
  * `metadata`), each by its path in the package (pantry's `AdaptiveRefTarget`): what the section's
  * `Section` is made of ({@link catSectionOf}). A media file's bytes are the content-addressed
  * store's, under the digest {@link catSectionMediaOf} reads; a document's text is its canonical XML,
- * pantry's export (CAT reading `cat-config-files`).
+ * pantry's export (reading `cat-config-files`).
  *
  * @param level - The level the read is served over.
  * @returns The read.
@@ -1160,7 +1160,7 @@ const digestOf = (text: string): g.Sha256 => g.Sha256.ofBytes(new TextEncoder().
 /**
  * A JSON value with its object members in code-point order of their names, at every depth: the one
  * text of a `QTIMetadata` record whose digest the ledger keeps, since the record has no text of its
- * own (CAT reading `cat-metadata-file`).
+ * own (reading `cat-metadata-file`).
  *
  * @param value - The value.
  * @returns Its canonical JSON.
@@ -1192,7 +1192,7 @@ export interface CatSectionFiles {
 }
 
 /**
- * The `Section` a section's `createSection` carries, and every later call names it by (CAT reading
+ * The `Section` a section's `createSection` carries, and every later call names it by (reading
  * `cat-config-files`, "Section sent as written"): `sectionConfiguration` the Base64 of the settings
  * file's content, `qtiUsagedata` that of the usage data file's, each RFC 4648's alphabet with
  * padding and no line breaks, and `qtiMetadata` the metadata file's record.
@@ -1366,7 +1366,7 @@ class RegistrationRows {
   /**
    * Record an answer that is no plain success as the registration's next incident: its kind, its
    * status where it carried one, its code minor fields in order, its description, and the rule it
-   * broke where it was invalid (CAT reading `cat-status`).
+   * broke where it was invalid (reading `cat-status`).
    *
    * @param operation - The call answered.
    * @param checked - The checked answer, a warning, a failure or invalid.
@@ -1550,9 +1550,9 @@ const readInto = (
 
 /**
  * Plan a section's next registration, its one write (docs/cat/engine-seam.md, "The writes of a
- * call"; CAT readings `cat-registration`, `cat-not-idempotent`): the request, numbered after the
+ * call"; readings `cat-registration`, `cat-not-idempotent`): the request, numbered after the
  * section's last, with the digests of the `Section` sent; the engine's `createSection`, called in
- * process, its identifier looked up first (`luidTaken`, CAT reading `cat-luid`) and its answer
+ * process, its identifier looked up first (`luidTaken`, reading `cat-luid`) and its answer
  * checked whole; on success the `CatSection` and at once a `getSection`, the registration's first
  * read; on any other answer the incident and the registration's end, `failed`. A success with
  * severity `warning` is recorded with its incident beside it. Refused before any call where a
@@ -1649,7 +1649,7 @@ const livingOf = (state: CatRegistrationState, section: Section) =>
   });
 
 /**
- * Plan a read of a section's live registration, its one write (CAT reading `cat-pool-agreement`):
+ * Plan a read of a section's live registration, its one write (reading `cat-pool-agreement`):
  * `getSection`, its valid success read `r + 1`, its `unknownobject` the registration's end,
  * `unknown`, and any other answer an incident.
  *
@@ -1682,7 +1682,7 @@ export const verifySection = (input: {
   });
 
 /**
- * Plan the retirement of a section's live registration, its one write (IM §5.2.3; CAT reading
+ * Plan the retirement of a section's live registration, its one write (IM §5.2.3; reading
  * `cat-unknownobject`): `endSection`, its success (a warning with its incident) the registration's
  * end, `retired`, its `unknownobject` its end, `unknown`, and any other answer an incident, the
  * registration living on.

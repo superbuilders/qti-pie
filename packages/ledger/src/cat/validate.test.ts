@@ -1,7 +1,7 @@
 /**
  * An engine's answer checked whole (`#ledger/cat/validate.ts`) and a stage's arithmetic
  * (`#ledger/cat/stage.ts`), against this file's own statement of docs/cat/engine-seam.md's
- * "Validation" and "Outcomes" and of CAT readings `cat-status`, `cat-luid`, `cat-primitive-types`,
+ * "Validation" and "Outcomes" and of readings `cat-status`, `cat-luid`, `cat-primitive-types`,
  * `cat-value-forms`, `cat-repeats`, `cat-stage-length` and `cat-session-end`, written from the IM
  * and the IG apart from the code (docs/cat/properties.md, "Schema oracle", "Status oracle", "Stage
  * oracle"):
@@ -1477,7 +1477,7 @@ const valueCases: Gen<ValueCase> = element(
 );
 
 /**
- * Whether a value's text is in its base type's lexical space, as CAT reading `cat-value-forms`
+ * Whether a value's text is in its base type's lexical space, as reading `cat-value-forms`
  * defines it: a `string`'s and a `file`'s any text, every other base type's as qti-pie's one
  * lexical reader reads it.
  *
@@ -1514,7 +1514,7 @@ describe("a value at the edge of its type", () => {
             literal: (value) => Formatter.format(value),
             oracle: {
               kind: "specification",
-              name: "CAT reading `cat-luid` (a non-empty String of at most 503 UTF-8 bytes) and XML 1.0 §2.2's Char, by hand (allXmlChars)",
+              name: "reading `cat-luid` (a non-empty String of at most 503 UTF-8 bytes) and XML 1.0 §2.2's Char, by hand (allXmlChars)",
             },
             suite: "ledger/cat/validate/luid",
           },
@@ -1556,7 +1556,7 @@ describe("a value at the edge of its type", () => {
           literal: (value) => Formatter.format(value),
           oracle: {
             kind: "specification",
-            name: "XML Schema 1.0's NCName over XML 1.0 Second Edition's Letter and CAT reading `cat-luid`'s 503 bytes, by hand (startCharacters)",
+            name: "XML Schema 1.0's NCName over XML 1.0 Second Edition's Letter and reading `cat-luid`'s 503 bytes, by hand (startCharacters)",
           },
           suite: "ledger/cat/validate/identifier",
         },
@@ -1601,7 +1601,7 @@ describe("a value at the edge of its type", () => {
           literal: (value) => Formatter.format(value),
           oracle: {
             kind: "specification",
-            name: "IM §7.2.4's String256 and CAT reading `cat-primitive-types`, by hand",
+            name: "IM §7.2.4's String256 and reading `cat-primitive-types`, by hand",
           },
           suite: "ledger/cat/validate/string256",
         },
@@ -1633,7 +1633,7 @@ describe("a value at the edge of its type", () => {
           literal: (value) => Formatter.format(value),
           oracle: {
             kind: "specification",
-            name: "CAT reading `cat-value-forms`: a string's and a file's any text, every other base type's as processing's one lexical reader reads it (inForm)",
+            name: "reading `cat-value-forms`: a string's and a file's any text, every other base type's as processing's one lexical reader reads it (inForm)",
           },
           suite: "ledger/cat/validate/value-form",
         },
@@ -1721,7 +1721,7 @@ describe("a value at the edge of its type", () => {
             ),
           ),
           literal: (value) => Formatter.format(value),
-          oracle: { kind: "specification", name: "CAT reading `cat-luid`, by hand" },
+          oracle: { kind: "specification", name: "reading `cat-luid`, by hand" },
           suite: "ledger/cat/validate/returned-luid",
         },
         (value, c) =>
@@ -2090,7 +2090,7 @@ describe("a DateTime", () => {
           literal: (value) => Formatter.format(value),
           oracle: {
             kind: "specification",
-            name: "XML Schema 1.1's dateTime order and CAT reading `cat-engine-outcomes`, by hand (stampOrder)",
+            name: "XML Schema 1.1's dateTime order and reading `cat-engine-outcomes`, by hand (stampOrder)",
           },
           suite: "ledger/cat/validate/datestamp-order",
         },
@@ -2231,7 +2231,7 @@ describe("a stage", () => {
             literal: (value) => Formatter.format(value),
             oracle: {
               kind: "specification",
-              name: "CAT readings `cat-repeats`, `cat-stage-length` and `cat-session-end` and IG §4.2, by hand",
+              name: "readings `cat-repeats`, `cat-stage-length` and `cat-session-end` and IG §4.2, by hand",
             },
             suite: "ledger/cat/stage/arithmetic",
           },
@@ -2320,7 +2320,7 @@ describe("a stage", () => {
             literal: (value) => Formatter.format(value),
             oracle: {
               kind: "specification",
-              name: "IG §4.2's session-end forms and CAT reading `cat-session-end`, by hand",
+              name: "IG §4.2's session-end forms and reading `cat-session-end`, by hand",
             },
             suite: "ledger/cat/stage/end",
           },

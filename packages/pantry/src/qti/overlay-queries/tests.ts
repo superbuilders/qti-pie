@@ -2564,20 +2564,20 @@ export const NamedPackageItemRef = g.derived(
 );
 
 /**
- * Each adaptive engine ref's `href`, by its place: its `value` as written (CAT reading
+ * Each adaptive engine ref's `href`, by its place: its `value` as written (reading
  * `cat-engine-ref`).
  */
 const engineHrefs = attributeValues("href", [adaptiveEngineRefKind]);
 
 /**
- * Each adaptive section of a test document (CAT reading `cat-adaptive-section`; QTI 3.0.1 §5.3), by
+ * Each adaptive section of a test document (reading `cat-adaptive-section`; QTI 3.0.1 §5.3), by
  * its place, `section`: a section holding a `qti-adaptive-selection`, with its identifier, the
  * place of the test part whose interval holds it, `part` (`TestPart.start`), and `engine`, the
  * `href` of its selection's `qti-adaptive-engine-ref` exactly as written, which names its engine
- * (CAT reading `cat-engine-ref`). The XSD requires the engine ref (`AdaptiveSelectionDType`,
+ * (reading `cat-engine-ref`). The XSD requires the engine ref (`AdaptiveSelectionDType`,
  * `minOccurs="1"`), so every adaptive section of a stored test has one, and its `href`
  * (`AdaptiveHrefDType`), so it has one row. A section whose identifier is unique in its test
- * (§4.2.1, "Structure identifier") is named by it equally (CAT reading `cat-registration`). Every
+ * (§4.2.1, "Structure identifier") is named by it equally (reading `cat-registration`). Every
  * adaptive section of the document is a row, nested, holding sections, or empty alike:
  * {@link AdaptiveRefusal} says which CAT forbids.
  */
@@ -2719,7 +2719,7 @@ export const AdaptiveRefTarget = g.derived("AdaptiveRefTarget", adaptiveRefTarge
 /**
  * Each adaptive section's item pool, its own item refs (IG §2.1: they "are the items in the 'item
  * pool'"), by the section and the ref's identifier, `item`, the LUID the engine knows the item by
- * (CAT reading `cat-item-identifiers`), with `document`, the item's document, and `start`, the
+ * (reading `cat-item-identifiers`), with `document`, the item's document, and `start`, the
  * ref's place: each a {@link TestMember} of its test whose section is the adaptive section, so it
  * meets every clause the delivery level holds a member to (laws.md, "Pool item a member", by
  * construction).
@@ -2742,7 +2742,7 @@ export const AdaptivePoolItem = g.derived("AdaptivePoolItem", adaptivePoolItemRo
 
 /**
  * The item documents that declare `SCORE` an outcome of cardinality `single` and base type `float`,
- * by the document: what an adaptive section's every pool item declares (CAT reading
+ * by the document: what an adaptive section's every pool item declares (reading
  * `cat-score-declared`, IG §4.3.1: "The SCORE outcome variable must be declared in the item").
  */
 const scoredItemRows = g.query(QtiBase).rule((r) => {
@@ -2796,8 +2796,8 @@ const nestedRule =
 
 /**
  * The adaptive section that has a ref of role `role` whose target is no document rooted at
- * `root`, refused `cause`: a usage data ref's target is a QTI Usage Data document (CAT reading
- * `cat-usagedata`), a metadata ref's a QTI Metadata record (CAT reading `cat-metadata-file`).
+ * `root`, refused `cause`: a usage data ref's target is a QTI Usage Data document (reading
+ * `cat-usagedata`), a metadata ref's a QTI Metadata record (reading `cat-metadata-file`).
  *
  * @param role - The ref's role.
  * @param root - The root kind its target's document must have.
@@ -2830,26 +2830,26 @@ const targetRootRule =
  * (`AdaptiveRefusalCause`), each a CAT 1.0 rule a valid QTI 3.0.1 test may break, so pantry stores
  * the test as written and holds it back from delivery (docs/cat/resources.md):
  *
- * - `nestedSection`: it holds a section, a section ref or an include (CAT reading
- *   `cat-adaptive-section`, IG §2.3: "An adaptive section must not have nested subsections");
+ * - `nestedSection`: it holds a section, a section ref or an include (reading `cat-adaptive-section`,
+ *   IG §2.3: "An adaptive section must not have nested subsections");
  * - `notTopLevel`: it is no child of its test part (IG §2.3: it "cannot be nested in another QTI
  *   assessment section ... must be one of the top-level sections in the QTI test part");
  * - `emptyPool`: it holds no item ref (IG §4.2: "At least one item stage, consisting of at least one
  *   item");
- * - `noSettings`: it has no `qti-adaptive-settings-ref` (CAT reading `cat-config-files`; IM
- *   §7.1.14.3, `sectionConfiguration` [1]);
- * - `configOutside`: a settings, usage data or metadata ref of it names no entry of the package (CAT
- *   reading `cat-config-files`: qti-pie fetches no remote file);
- * - `usagedataNotUsageData`: its usage data ref's target is no document rooted at `ud:usageData` (CAT
- *   reading `cat-usagedata`);
+ * - `noSettings`: it has no `qti-adaptive-settings-ref` (reading `cat-config-files`; IM §7.1.14.3,
+ *   `sectionConfiguration` [1]);
+ * - `configOutside`: a settings, usage data or metadata ref of it names no entry of the package
+ *   (reading `cat-config-files`: qti-pie fetches no remote file);
+ * - `usagedataNotUsageData`: its usage data ref's target is no document rooted at `ud:usageData`
+ *   (reading `cat-usagedata`);
  * - `metadataNotQtiMetadata`: its metadata ref's target is no document rooted at `qmd:qtiMetadata`
- *   (CAT reading `cat-metadata-file`). pantry parses no standalone QTI Metadata document today (it
+ *   (reading `cat-metadata-file`). pantry parses no standalone QTI Metadata document today (it
  *   reads `qmd:qtiMetadata` only inside a manifest), and publication records no verdict of a JSON
  *   one, so every metadata ref refuses its section until one of the two lands: a section whose
  *   metadata qti-pie cannot hand its engine as the IM's `QTIMetadata` is not delivered (docs/cat
  *   open question, a stated limit);
  * - `scoreUndeclared`: a pool item of it declares no `SCORE` of cardinality `single` and base type
- *   `float` (CAT reading `cat-score-declared`).
+ *   `float` (reading `cat-score-declared`).
  */
 const adaptiveRefusalRows = g
   .query(QtiBase)
@@ -2931,8 +2931,8 @@ export const AdaptiveRefusal = g.derived("AdaptiveRefusal", adaptiveRefusalRows)
  * QTI, stored as written (conformance §4.4 lets a system leave valid material it does not deliver
  * unaltered). An adaptive section CAT admits is delivered: its members are still the test's item
  * refs, each once, in the order its engine stages them and its candidate is presented them, which
- * no document order states (CAT reading `cat-selected-presented`), and the delivery level holds the
- * rest (CAT reading `cat-linear-individual`, its registration's usability, CAT reading
+ * no document order states (reading `cat-selected-presented`), and the delivery level holds the
+ * rest (reading `cat-linear-individual`, its registration's usability, reading
  * `cat-pool-agreement`).
  */
 const undeliverable = g

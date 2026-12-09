@@ -15,13 +15,14 @@ each holds.
   a sitting that serves items as no test's members) is a third thing and plays no part.
 - **`section`** is an adaptive section's place in its test document, its element's `start` in pantry, the key
   `MemberPlace.section` already uses. An adaptive section's `identifier` is unique in its test (QTI 3.0.1 §4.2.1), so
-  it names the section equally (CAT reading `cat-registration`).
+  it names the section equally (reading `cat-registration`).
 - **`item`** in a pantry view is an item ref's identifier, which is its item's (pantry's law "Item ref identifier") and
-  the LUID the engine knows it by (CAT reading `cat-item-identifiers`). In the ledger an item is named as the ledger
+  the LUID the engine knows it by (reading `cat-item-identifiers`). In the ledger an item is named as the ledger
   names it, `(package, path)`, its document; a stage's items are kept as the text the engine sent.
 - **Instants.** A sitting's every `at` is a moment of the sitting's clock (`TestMoment`), stamped by the insert that
-  adds it, so a session's facts are ordered as they were committed. A registration's `at` is the registration's own
-  clock, stamped by its insert, greater than every earlier instant of its registration.
+  adds it, so a session's facts are ordered as they were committed. A registration's every `at` is a moment of its
+  section's clock (`CatSectionMoment`), stamped by the write that adds it above every moment the section holds, so a
+  section's registrations are ordered as they were committed.
 - **Digests** are SHA-256, 32 raw bytes (grizzle's `sha256`), of the exact text sent or received. qti-pie keeps the
   digest of a document it sends or receives and never the document: the content is pantry's or the application's,
   and the digest proves which one travelled.
@@ -33,11 +34,11 @@ each holds.
 
 Derived views over a test's content, in pantry's `Qti` level beside `DeliverableTest`. They refuse nothing at
 admission: a test that breaks CAT is valid QTI 3.0.1, stored as written, and held back from delivery
-(CAT reading `cat-adaptive-section`).
+(reading `cat-adaptive-section`).
 
 - **AdaptiveSection** `(package, path, section) → part, identifier, engine`: a section of the test document `path`
   holding a `qti-adaptive-selection` (QTI 3.0.1 §5.3), with its part's place (`part`, the `TestPart.start`), its
-  identifier, and the text of its `qti-adaptive-engine-ref`'s `href` exactly as written (CAT reading `cat-engine-ref`).
+  identifier, and the text of its `qti-adaptive-engine-ref`'s `href` exactly as written (reading `cat-engine-ref`).
   The XSD requires the engine ref (`AdaptiveSelectionDType`, `minOccurs="1"`), so every adaptive section has one.
 - **AdaptiveRef** `(package, path, section, role) → href`: the section's other refs, by role (`AdaptiveRefRole`):
   `settings` for `qti-adaptive-settings-ref`, `usagedata` for `qti-usagedata-ref`, `metadata` for `qti-metadata-ref`,
@@ -51,7 +52,7 @@ admission: a test that breaks CAT is valid QTI 3.0.1, stored as written, and hel
 - **AdaptiveRefusal** `(package, path, section, cause)`: why the section's test is not delivered, by
   `AdaptiveRefusalCause`:
 
-  | Cause                    | The section                                                                     | CAT reading            |
+  | Cause                    | The section                                                                     | Reading                |
   | ------------------------ | ------------------------------------------------------------------------------- | ---------------------- |
   | `nestedSection`          | holds a section, a section ref, or an include                                   | `cat-adaptive-section` |
   | `notTopLevel`            | is not a child of its test part                                                 | `cat-adaptive-section` |
@@ -69,7 +70,7 @@ admission: a test that breaks CAT is valid QTI 3.0.1, stored as written, and hel
 - **DeliverableTest**, amended: `undeliverable` loses its rule that every `qti-adaptive-selection` makes its test
   undeliverable, and gains one that every test with an `AdaptiveRefusal` row is. A deliverable test's members are
   still its item refs, each once; an adaptive section's are delivered in the order its engine stages and the
-  candidate is presented them, which no document order states (CAT reading `cat-selected-presented`).
+  candidate is presented them, which no document order states (reading `cat-selected-presented`).
 
 ## registry: the engines a deployment knows
 
@@ -79,82 +80,94 @@ engine's name, and is no relation.
 
 - **CatEngine** `(engine)`: an engine the deployment calls, by its roster name. The name is the deployment's, never
   sent: the engine's identity in CAT is its ref's href.
-- **CatEngineRef** `(href) → engine`: the engine an adaptive engine ref's `href` names, by the href's text exactly as
-  a test writes it (CAT reading `cat-engine-ref`). An href names one engine; an engine may be named by several hrefs.
+- **CatEngineHref** `(href)`: the hrefs the roster names its engines by, each once, in roster order.
+- **CatEngineRef** `(href) → engine, text`: the engine an adaptive engine ref's `href` names, with the href's text
+  exactly as a test writes it (reading `cat-engine-ref`). An href names one engine; an engine may be named by
+  several hrefs. The relation is closed and keyed by its href's term, so a roster that gives one href two engines is
+  refused when the schema compiles, and its `engine` is a `CatEngine` term.
+- **CatSectionEngine** `(package, path, section) → engine`: derived in the `Registry` level, each `AdaptiveSection` with
+  the engine the `CatEngineRef` of its `engine` text names, the engine its registrations call.
 - **UnrosteredEngine** `(package, path, section)`: derived in the `Registry` level, an `AdaptiveSection` whose `engine`
-  no `CatEngineRef` holds. Its section is never registered, so its test, still delivered as content, is never taken
-  (laws.md, "Adaptive sections registered").
+  no `CatEngineRef` holds. Its section is never registered, so every sitting of its test ends that section's session
+  `unavailable` when it reaches it.
 
 ## ledger: rosters
 
 - **CatOperation**: `createSection`, `getSection`, `endSection`, `createSession`, `submitResults`, `endSession`
   (IM §5.2, §5.3).
 - **CatIncidentKind**: `warning` (success with severity `warning`), `failure` (the engine's failure or unsupported
-  status), `transport` (no answer: the seam's `notSent` or `unknown`), `invalid` (an answer that breaks CAT). CAT
-  reading `cat-status`, [engine-seam.md](engine-seam.md).
-- **CatTransport**: `notSent`, `unknown`.
+  status), `invalid` (an answer that breaks CAT). The engine is called in process inside the write that records its
+  answer, so every call has an answer and none is lost in transit. reading `cat-status`,
+  [engine-seam.md](engine-seam.md).
 - **CodeMajor**: `success`, `processing`, `failure`, `unsupported` (IM §7.3.8). **Severity**: `status`, `warning`,
   `error` (IM §7.3.10). **CodeMinor**: `fullsuccess`, `forbidden`, `internal_server_error`, `invaliddata`,
   `server_busy`, `unauthorisedrequest`, `unknownobject` (IM §7.3.9). An answer is only admitted to these relations
   once its terms are these (a term outside them is `invalid`, its text not kept).
 - **CatInvalidRule**: the names of the validation rules of [engine-seam.md](engine-seam.md), one term per rule.
 - **CatSectionEndBy**: `retired` (the application's `endSection` succeeded), `unknown` (the engine answered
-  `unknownobject`: it holds no such section), `failed` (`createSection` left no usable section: a failure, an invalid
-  answer, no answer, or retries spent).
-- **CatSessionEndBy**: `engine` (a `submitResults` answer staged nothing, CAT reading `cat-session-end`), `platform`
-  (qti-pie ended it at its part's end, CAT reading `cat-part-end`), `abandoned` (the failure policy ended it, CAT
-  reading `cat-engine-failure`), `lost` (the engine answered `unknownobject` to its `submitResults`, CAT reading
+  `unknownobject`: it holds no such section), `failed` (`createSection` left no section: a failure, `unknownobject`
+  among them, or an invalid answer).
+- **CatSessionEndBy**: `engine` (a `submitResults` answer staged nothing, reading `cat-session-end`), `platform`
+  (qti-pie ended it at its part's end, reading `cat-part-end`), `abandoned` (the failure policy ended it,
+  reading `cat-engine-failure`), `lost` (the engine answered `unknownobject` to its `submitResults`, reading
   `cat-unknownobject`), `section` (its registration ended `retired` or `unknown` while it lived: "This request ends all
   candidate sessions for the section", IM §5.2.3), `unavailable` (no usable registration when the candidate reached
   the section: no session was requested).
-- **CatOutcomeIgnoreCause**: `notMember`, `collision`, `typeMismatch`, `otherEngine` (CAT reading
-  `cat-engine-outcomes`, CAT reading `cat-outcome-merge`).
+- **CatOutcomeIgnoreCause**: `notMember`, `collision`, `typeMismatch`, `otherEngine` (reading
+  `cat-engine-outcomes`, reading `cat-outcome-merge`).
 - `View`, `BaseType` and `Cardinality` are pantry's rosters, the IM's vocabularies being QTI's (IM §7.3.1, §7.3.2,
   §7.3.7).
 
 ## ledger: registrations
 
-A registration is one `createSection` of one adaptive section of a delivered test, and what follows from it (CAT
-reading `cat-registration`), keyed `(package, path, section, n)`: `n` counts the section's registrations from 1.
+A registration is one `createSection` of one adaptive section of a delivered test, and what follows from it
+(reading `cat-registration`), keyed `(path, section, testPackage, n)`: the test document's path, the section's place in
+it and the test's package (`testPackage`, the section's `package` in pantry), then `n`, which counts the section's
+registrations from 1. Every registration of a section is one unit of the ledger, `CatRegistration`, its heading
+`(path, section, testPackage)`, which leads every key below in that order: two writes of one section's registrations
+take turns, and none waits on a learner's (open question 1). Each call of the engine is one write of its claim and its
+answer ([engine-seam.md](engine-seam.md), "The writes of a call").
 
-- **CatSectionRequest** `(package, path, section, n) → at, engine, configuration`: the claim, written before
-  `createSection` is sent (CAT reading `cat-not-idempotent`): the engine called (its roster name), and the digest of
-  the `sectionConfiguration` sent, the Base64 text (CAT reading `cat-config-files`).
-- **CatSectionRequestUsagedata** `(package, path, section, n) → digest` and **CatSectionRequestMetadata**
-  `(package, path, section, n) → digest`: the digests of the `qtiUsagedata` sent and of the `qtiMetadata` sent, in the
-  form sent, each where the section references one.
-- **CatSection** `(package, path, section, n) → at, engine, identifier`: `createSection` succeeded: the engine's
-  `sectionIdentifier`, as text (CAT reading `cat-luid`), with the engine carried from the request.
-- **CatSectionRead** `(package, path, section, n, r) → at`: the registration's `r`-th `getSection` that succeeded
-  and was valid, `r` from 1.
-- **CatSectionReadItem** `(package, path, section, n, r, item)`: each item identifier the read returned, as text; a
-  set, a repeated identifier being invalid (CAT reading `cat-pool-agreement`).
-- **CatSectionReadSection** `(package, path, section, n, r) → configuration`, **CatSectionReadUsagedata**
-  `(package, path, section, n, r) → digest`, **CatSectionReadMetadata** `(package, path, section, n, r) → digest`:
-  the digests of the `Section` the read returned, recorded and never compared (CAT reading `cat-get-section-section`).
-- **CatSectionEnd** `(package, path, section, n) → at, by`: the registration ended, by `CatSectionEndBy`.
-- **CatSectionIncident** `(package, path, section, n, i) → at, operation, kind`: the registration's `i`-th incident,
+- **CatSectionMoment** `(path, section, testPackage, at)`: the section's clock, each moment stamped by the write that
+  adds it above every moment the section holds. Every `at` below is one of its section's moments.
+- **CatSectionRequest** `(path, section, testPackage, n) → at, engine, configuration`: the claim, recorded in the
+  write that calls `createSection` and records its answer (reading `cat-not-idempotent`): the engine called (its
+  roster name, the one its section's engine ref names), and the digest of the `sectionConfiguration` sent, the Base64
+  text (reading `cat-config-files`).
+- **CatSectionRequestUsagedata** `(…, n) → digest` and **CatSectionRequestMetadata** `(…, n) → digest`: the digests of
+  the `qtiUsagedata` sent and of the `qtiMetadata` sent, in the form sent, each where the section references one.
+- **CatSection** `(…, n) → engine, identifier`: `createSection` succeeded: the engine's `sectionIdentifier`, as text
+  (reading `cat-luid`), with the engine carried from the request. It is written by its request's write, at its
+  request's instant, so it has no instant of its own.
+- **CatSectionRead** `(…, n, r) → at`: the registration's `r`-th `getSection` that succeeded and was valid, `r` from
+  1. The first is made in the write of its `createSection`, at its instant.
+- **CatSectionReadItem** `(…, n, r, item)`: each item identifier the read returned, as text; a set, a repeated
+  identifier being invalid (reading `cat-pool-agreement`).
+- **CatSectionReadSection** `(…, n, r) → configuration`, **CatSectionReadUsagedata** `(…, n, r) → digest`,
+  **CatSectionReadMetadata** `(…, n, r) → digest`: the digests of the `Section` the read returned, recorded and never
+  compared (reading `cat-get-section-section`).
+- **CatSectionEnd** `(…, n) → at, by`: the registration ended, by `CatSectionEndBy`.
+- **CatSectionIncident** `(…, n, i) → at, operation, kind`: the registration's `i`-th incident,
   `i` from 1, of a call of `operation`, of `CatIncidentKind`; with, where it applies:
   - **CatSectionIncidentStatus** `(…, i) → codeMajor, severity`: the answer's status, where it carried one in the
     vocabularies;
   - **CatSectionIncidentMinor** `(…, i, m) → field, value`: its code minor fields in order, `m` from 1, the field name
     as text (IM §7.1.21.1) and its value a `CodeMinor`;
   - **CatSectionIncidentDescription** `(…, i) → text`: its `imsx_description`;
-  - **CatSectionIncidentTransport** `(…, i) → transport`: a `CatTransport`, for kind `transport`;
   - **CatSectionIncidentInvalid** `(…, i) → rule`: the first rule the answer broke, a `CatInvalidRule`, for kind
     `invalid`.
 
 Derived:
 
-- **CatPoolAgreement** `(package, path, section, n, r)`: read `r`'s items are, as a set, exactly the section's
+- **CatPoolAgreement** `(path, section, testPackage, n, r)`: read `r`'s items are, as a set, exactly the section's
   `AdaptivePoolItem` identifiers.
-- **CatSectionUsable** `(package, path, section, n)`: the registration has a `CatSection`, no `CatSectionEnd`, and a
+- **CatSectionUsable** `(path, section, testPackage, n)`: the registration has a `CatSection`, no `CatSectionEnd`, and a
   read whose latest (greatest `r`) is a `CatPoolAgreement`. A section has at most one (laws.md, "Registrations in
   turn").
 
 ## ledger: candidate sessions
 
-A candidate session is one sitting's passage through one adaptive section of its test (CAT reading
+A candidate session is one sitting's passage through one adaptive section of its test (reading
 `cat-session-scope`), keyed `(child, stage, section)`; its test is its sitting's (`TestSession`'s `package` and
 `path`).
 
@@ -164,31 +177,31 @@ A candidate session is one sitting's passage through one adaptive section of its
   digest`: the digests of the `personalNeedsAndPreferences` and `demographics` sent, where sent.
 - **CatPriorData** `(child, stage, section, k) → key, value` and **CatPriorDataGlossary** `(child, stage, section, k)
   → uri`: each prior data pair sent, `k` from 1, and its `glossaryURI` where it had one (IM §7.1.7).
-  CAT reading `cat-pnp-demographics-prior`.
+  reading `cat-pnp-demographics-prior`.
 - **CatSession** `(child, stage, section) → at, engine, identifier`: `createSession` succeeded: the engine's
   `sessionIdentifier`, as text, with the registration's engine.
 - **CatStage** `(child, stage, section, s)`: stage `s` arrived: `s` = 0 is `createSession`'s, and `s` ≥ 1 the answer
   to submission `s`. Its instant is its answer's (`CatSession.at`, `CatSubmissionAnswer.at`).
 - **CatStageItem** `(child, stage, section, s, i) → item`: the stage's `i`-th item identifier as the engine sent it,
-  `i` from 1, repeats kept: the effective stage is derived from it (CAT reading `cat-repeats`).
+  `i` from 1, repeats kept: the effective stage is derived from it (reading `cat-repeats`).
 - **CatStageLength** `(child, stage, section, s) → length`: the stage's `stageLength`, where the answer gave one.
 - **CatSessionState** `(child, stage, section, s) → state`: the `sessionState` that came with stage `s`, verbatim
-  (CAT reading `cat-session-state`). Submission `s + 1` sends it.
+  (reading `cat-session-state`). Submission `s + 1` sends it.
 - **CatSubmission** `(child, stage, section, s) → at`: the claim of the `s`-th `submitResults`, `s` from 1, written
   before it is sent.
 - **CatSubmissionClosing** `(child, stage, section, s)`: submission `s` is the closing submission of its part's end
-  (CAT reading `cat-part-end`).
+  (reading `cat-part-end`).
 - **CatSubmissionAttempt** `(child, stage, package, path) → section, s, at`: the submission that first reported the
-  item `path`, and the instant of the attempt that closed it, a `ProcessedAttempt`'s (CAT reading
-  `cat-processed-before-submit`). One per item and sitting: an item is closed once and reported from then on (CAT
-  reading `cat-flow`). What each submission sent is derived, never stored: the report of submission `s` is every item
+  item `path`, and the instant of the attempt that closed it, a `ProcessedAttempt`'s (reading
+  `cat-processed-before-submit`). One per item and sitting: an item is closed once and reported from then on
+  (reading `cat-flow`). What each submission sent is derived, never stored: the report of submission `s` is every item
   of the section whose `CatSubmissionAttempt.s` is at most `s`, each with its values as they stood at
-  `CatSubmission.at` (CAT reading `cat-maximal-report`), and the state of stage `s − 1`.
+  `CatSubmission.at` (reading `cat-maximal-report`), and the state of stage `s − 1`.
 - **CatSubmissionAnswer** `(child, stage, section, s) → at`: the answer to submission `s` was a success (with or without
   a warning) and valid, recorded at `at`.
 - **CatOutcome** `(child, stage, section, s, o) → identifier, cardinality`: the `o`-th outcome variable the answer to
   submission `s` reported, `o` from 1 in the order qti-pie applies them (the `TestResult`'s, then the `ItemResult`s'
-  in datestamp order, each in report order, CAT reading `cat-engine-outcomes`), its name as text and its cardinality;
+  in datestamp order, each in report order, reading `cat-engine-outcomes`), its name as text and its cardinality;
   with, where the engine gave them (IM §7.1.9):
   - **CatOutcomeItem** `(…, s, o) → path`: the item document whose `ItemResult` held it; an outcome with none is the
     test's;
@@ -200,15 +213,15 @@ A candidate session is one sitting's passage through one adaptive section of its
     double;
   - **CatOutcomeValue** `(…, s, o, v) → value`: its `v`-th value, `v` from 0 in report order, a ledger value cell
     (`QtiValue`, `#ledger/scalars.ts`) whose tag is its base type: the variable's, or for a record's field the value's
-    own (CAT reading `cat-value-forms`); a variable with no value is NULL and has no row;
+    own (reading `cat-value-forms`); a variable with no value is NULL and has no row;
   - **CatOutcomeValueField** `(…, s, o, v) → fieldIdentifier`: a record value's field.
 - **CatEngineContext** `(child, stage, section, s, j) → sourceId, identifier`: the `sessionIdentifiers` of the answer's
-  `Context`, `j` from 1 (CAT reading `cat-engine-outcomes`), which the sitting's results carry (CAT reading
+  `Context`, `j` from 1 (reading `cat-engine-outcomes`), which the sitting's results carry (reading
   `cat-results-reporting`).
 - **CatSessionEnd** `(child, stage, section) → at, by, s`: the session is over for the sitting, by `CatSessionEndBy`,
   after `s` submissions.
 - **CatSessionAbort** `(child, stage, section) → at`: `endSession` succeeded, or answered `unknownobject` to a repeat
-  (CAT reading `cat-not-idempotent`).
+  (reading `cat-not-idempotent`).
 - **CatSessionIncident** `(child, stage, section, i) → at, operation, kind`, with **CatSessionIncidentStatus**,
   **CatSessionIncidentMinor**, **CatSessionIncidentDescription**, **CatSessionIncidentTransport** and
   **CatSessionIncidentInvalid**, as a registration's.
@@ -217,35 +230,35 @@ Derived:
 
 - **CatEffectiveItem** `(child, stage, section, s, k) → path`: stage `s`'s `k`-th effective item, `k` from 1: its
   listed items in order, less every item presented in the session before the stage arrived and every later listing of
-  an item listed earlier in it (CAT reading `cat-repeats`), each named by its document through `AdaptivePoolItem`.
+  an item listed earlier in it (reading `cat-repeats`), each named by its document through `AdaptivePoolItem`.
 - **CatStageCount** `(child, stage, section, s) → count`: how many items qti-pie presents of stage `s`: its
-  `stageLength` where at least 1, capped at its effective items, and else all of them (CAT reading
+  `stageLength` where at least 1, capped at its effective items, and else all of them (reading
   `cat-stage-length`).
 - **CatPresented** `(child, stage, section, s, k) → path, at`: the `k`-th item presented from stage `s`, and when, read
   from the sitting's presentations (`TestPresented`) between the stage's arrival and the next submission's claim.
 - **CatOutcomeIgnored** `(child, stage, section, s, o) → cause`: an outcome kept and ignored, by
   `CatOutcomeIgnoreCause`.
 - **CatOutcomeFeeds** `(child, stage, section, s, o, target)`: the variable of the outcome's scope it feeds, by the
-  identifier `target`: an `externalMachine` declaration's, or the reported name where it is undeclared (CAT reading
+  identifier `target`: an `externalMachine` declaration's, or the reported name where it is undeclared (reading
   `cat-outcome-merge`).
 - **CatTestOutcomeOwner** `(child, stage, target) → engine`: the engine that owns a test-level target, the first, by
   answer instant, whose report fed it.
 - **CatTestOutcomeLatest** `(child, stage, target) → section, s, o` and **CatItemOutcomeLatest**
   `(child, stage, path, target) → section, s, o`: the engine report that last fed a variable, whose value every
-  processing run starts the variable at, and which is its value in force unless a run since assigned it (CAT reading
+  processing run starts the variable at, and which is its value in force unless a run since assigned it (reading
   `cat-engine-value-in-force`).
 - **CatAbortOwed** `(child, stage, section)`: an `endSession` qti-pie owes: the session has a `CatSession`, ended
   `platform` or `abandoned`, and has neither a `CatSessionAbort` nor an `endSession` incident that settles it
   ([engine-seam.md](engine-seam.md)).
 - **CatOutstanding** `(child, stage, section) → operation`: the session's request that awaits its answer: a
   `CatSessionRequest` with neither `CatSession` nor `CatSessionEnd`, or a `CatSubmission` with neither its
-  `CatSubmissionAnswer` nor a `CatSessionEnd` after it. At most one (CAT reading `cat-one-outstanding`).
+  `CatSubmissionAnswer` nor a `CatSessionEnd` after it. At most one (reading `cat-one-outstanding`).
 
 ## What is not stored
 
 - The documents sent and received: their digests are.
 - The report each submission sent: it is a function of the ledger's facts at the claim's instant (above).
 - An engine answer's response and template variables, sequence indexes, session statuses, datestamps, comments, its
-  `TestResult` identifier and its `Context.sourcedId`: checked and dropped (CAT reading `cat-engine-outcomes`).
-- An invalid answer: nothing of it but its incident (CAT reading `cat-status`).
-- The engine's internals: none reach qti-pie (CAT reading `cat-roles`).
+  `TestResult` identifier and its `Context.sourcedId`: checked and dropped (reading `cat-engine-outcomes`).
+- An invalid answer: nothing of it but its incident (reading `cat-status`).
+- The engine's internals: none reach qti-pie (reading `cat-roles`).

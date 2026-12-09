@@ -135,7 +135,7 @@ export const ledgerLaws = {
     source: `${info}#DataCharacteristic_Ordering (§5.98: 'The sequence starts with the first item of the first section of the first test part and continues through to the last item of the last section of the last test part. This sequence is constant throughout the test.'): a part's end has the end of the part before it, a forced end writing every remaining part's at one instant (src/part-ends.ts EndedPrior)`,
   },
   "Engine of its ref": {
-    source: `${catIg} §2.2 (qti-adaptive-engine-ref's href: 'The URL prefix of the CAT engine service endpoints'): a registration calls the engine its section's engine ref names, the roster's CatEngineRef of the href as the test writes it, so a section whose href no ref holds is never registered (CAT reading cat-engine-ref; src/cat/registrations.ts CatSectionRequest; src/registry/levels.ts CatSectionEngine)`,
+    source: `${catIg} §2.2 (qti-adaptive-engine-ref's href: 'The URL prefix of the CAT engine service endpoints'): a registration calls the engine its section's engine ref names, the roster's CatEngineRef of the href as the test writes it, so a section whose href no ref holds is never registered (spec reading cat-engine-ref; src/cat/registrations.ts CatSectionRequest; src/registry/levels.ts CatSectionEngine)`,
   },
   "Evaluation application": {
     source:
@@ -214,7 +214,7 @@ export const ledgerLaws = {
     source: `${info}#DataCharacteristic_TestPart.Attr_navigation-mode (Table 5.159.4: 'the candidate [is restricted] to attempt each item in turn. Once the candidate moves on they are not permitted to return'): an attempt is of a presented member, and an individual linear part's member the candidate moved on from has its attempt, a simultaneous part's item sessions passing 'between the interacting and suspended states only' (Table 5.159.5) (src/test-laws.ts)`,
   },
   "Incident of a registration": {
-    source: `${catIm} App. B Table B1.1, §7.3.8-10: every incident of a registration is of its request, gapless from i = 1, each detail of its incident and its code minor fields gapless from m = 1 (CAT reading cat-status; src/cat/registrations.ts CatSectionIncident)`,
+    source: `${catIm} App. B Table B1.1, §7.3.8-10: every incident of a registration is of its request, gapless from i = 1, each detail of its incident and its code minor fields gapless from m = 1 (spec reading cat-status; src/cat/registrations.ts CatSectionIncident)`,
   },
   "Item of the content": {
     source:
@@ -225,7 +225,7 @@ export const ledgerLaws = {
       "src/session-control.ts ItemStageSession: every item session of a stage no test sitting holds is delivered under its stage's control, the one the application's decision writes beside it (src/ledger.ts StageControl)",
   },
   "LUID bound": {
-    source: `${catIm} §7.2.2 (LUID: 'The form of the LUID is unrestricted'): a section's and a session's identifier is non-empty text of at most 503 UTF-8 bytes, the bound of every key text the ledger holds, so an identifier past it is an invalid answer and never a row (CAT reading cat-luid; spec reading key-text-length; src/cat/registrations.ts catLuid)`,
+    source: `${catIm} §7.2.2 (LUID: 'The form of the LUID is unrestricted'): a section's and a session's identifier is non-empty text of at most 503 UTF-8 bytes, the bound of every key text the ledger holds, so an identifier past it is an invalid answer and never a row (spec reading cat-luid; spec reading key-text-length; src/cat/registrations.ts catLuid)`,
   },
   "Last beacon": {
     source:
@@ -496,14 +496,14 @@ export const ledgerLaws = {
       "src/ledger.ts SnapshotRecord: 'a record response's fields in the snapshot', of a recorded variable its item declares of record cardinality",
   },
   "Registered delivered": {
-    source: `${catIg} §2, §2.2 ('When a QTI assessment test containing adaptive sections is registered'): a registration is of an adaptive section of a delivered test (CAT reading cat-registration; src/delivery.ts)`,
+    source: `${catIg} §2, §2.2 ('When a QTI assessment test containing adaptive sections is registered'): a registration is of an adaptive section of a delivered test (spec reading cat-registration; src/delivery.ts)`,
   },
   "Registration ended once": {
-    source: `${catIm} §5.2.3: a registration ends once, by CatSectionEndBy, of its request; one retired or unknown is of a CatSection, one failed of none (CAT reading cat-unknownobject; CAT reading cat-engine-failure; src/cat/registrations.ts CatSectionEnd)`,
+    source: `${catIm} §5.2.3: a registration ends once, by CatSectionEndBy, of its request; one retired or unknown is of a CatSection, one failed of none (spec reading cat-unknownobject; spec reading cat-engine-failure; src/cat/registrations.ts CatSectionEnd)`,
   },
   "Registrations in turn": {
     source:
-      "CAT reading cat-registration: a section's registrations run gapless from n = 1, and request n + 1 follows the end of n at an earlier instant, so a section has at most one registration that has not ended (src/cat/registrations.ts CatSectionRequest, CatSectionEnd; src/item-sessions.ts)",
+      "spec reading cat-registration: a section's registrations run gapless from n = 1, and request n + 1 follows the end of n at an earlier instant, so a section has at most one registration that has not ended (src/cat/registrations.ts CatSectionRequest, CatSectionEnd; src/item-sessions.ts)",
   },
   "Reply feedback": {
     source:
@@ -559,7 +559,7 @@ export const ledgerLaws = {
       "src/graded-laws.ts UnadmittedSave: every save names its admission (SavedOn or SavedFirst), so none is stored that saveSitting did not admit",
   },
   "Section LUID unique": {
-    source: `${catIm} §7.2.2 (an LUID 'must be unique for the set of Section and Session interactions between the consumer and the CAT Engine'): an engine never hands out one section identifier twice, CatSection (engine, identifier) a key (CAT reading cat-luid)`,
+    source: `${catIm} §7.2.2 (an LUID 'must be unique for the set of Section and Session interactions between the consumer and the CAT Engine'): an engine never hands out one section identifier twice, CatSection (engine, identifier) a key (spec reading cat-luid)`,
   },
   "Section answers its request": {
     source: `${catIm} §5.2.1 (createSection returns the sectionIdentifier): every CatSection is of a CatSectionRequest of the same engine, written in its request's one write, and every request is answered, by a section or by a failed end (src/cat/registrations.ts CatSection; src/item-sessions.ts)`,
@@ -606,7 +606,7 @@ export const ledgerLaws = {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'multiple' - 'containers may contain multiple occurrences of the same value'): 'a multiple's distinct values, each with how many times it occurs' (src/ledger.ts), at least once`,
   },
   "Status of its kind": {
-    source: `${catIm} App. B Table B1.1, §7.3.8-10: over registration and session incidents alike, an incident of kind warning has the status success with severity warning, of kind failure the status failure or unsupported with severity status or error, and of kind invalid the rule its answer broke, which no other kind has; a code minor field is of a status (CAT reading cat-status; src/cat/registrations.ts CatSectionIncident)`,
+    source: `${catIm} App. B Table B1.1, §7.3.8-10: over registration and session incidents alike, an incident of kind warning has the status success with severity warning, of kind failure the status failure or unsupported with severity status or error, and of kind invalid the rule its answer broke, which no other kind has; a code minor field is of a status (spec reading cat-status; src/cat/registrations.ts CatSectionIncident)`,
   },
   "Stretches in turn": {
     source:
@@ -647,7 +647,7 @@ export const ledgerLaws = {
       "src/ledger.ts AttemptUnscored: an unscored attempt is a processed one, its grade's verdict",
   },
   "Usage data and metadata as referenced": {
-    source: `${catIm} §7.1.14.1-2 [0..1]; ${catIg} §2.2, §4.1: a registration's request carries a usage data digest exactly where its section has an AdaptiveRef of role usagedata, and a metadata digest exactly where it has one of role metadata (CAT reading cat-usagedata; CAT reading cat-metadata-file; src/cat/registrations.ts CatSectionRequestUsagedata, CatSectionRequestMetadata)`,
+    source: `${catIm} §7.1.14.1-2 [0..1]; ${catIg} §2.2, §4.1: a registration's request carries a usage data digest exactly where its section has an AdaptiveRef of role usagedata, and a metadata digest exactly where it has one of role metadata (spec reading cat-usagedata; spec reading cat-metadata-file; src/cat/registrations.ts CatSectionRequestUsagedata, CatSectionRequestMetadata)`,
   },
   "Value digest": {
     source:

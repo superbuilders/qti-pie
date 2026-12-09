@@ -21,7 +21,7 @@ import {
 export const CatOperation = g.closed.ordered("CatOperation", catOperationTerms);
 
 /**
- * What an incident records (CAT reading `cat-status`): `warning`, a success with severity
+ * What an incident records (reading `cat-status`): `warning`, a success with severity
  * `warning`; `failure`, the engine's `failure` or `unsupported` status; `invalid`, an answer that
  * breaks CAT (docs/cat/engine-seam.md, "Validation"). The engine answers in process, so every call
  * has an answer: there is no transport incident.
@@ -43,7 +43,7 @@ export const CodeMajor = g.closed.ordered("CodeMajor", codeMajorTerms);
 export const Severity = g.closed.ordered("Severity", severityTerms);
 
 /**
- * `imsx_CodeMinorValueEnum` (IM §7.3.9), the attribute's seven terms (CAT reading `cat-status`).
+ * `imsx_CodeMinorValueEnum` (IM §7.3.9), the attribute's seven terms (reading `cat-status`).
  */
 export const CodeMinor = g.closed.ordered("CodeMinor", codeMinorTerms);
 
@@ -55,8 +55,8 @@ export const CatInvalidRule = g.closed.ordered("CatInvalidRule", catInvalidRuleT
 
 /**
  * How a registration ended: `retired`, the application's `endSection` succeeded; `unknown`, the
- * engine answered `unknownobject` (CAT reading `cat-unknownobject`); `failed`, `createSection` left
- * no usable section, a failure or an invalid answer (CAT reading `cat-engine-failure`).
+ * engine answered `unknownobject` (reading `cat-unknownobject`); `failed`, `createSection` left
+ * no usable section, a failure or an invalid answer (reading `cat-engine-failure`).
  */
 export const CatSectionEndBy = g.closed.ordered("CatSectionEndBy", [
   "retired",
@@ -66,8 +66,8 @@ export const CatSectionEndBy = g.closed.ordered("CatSectionEndBy", [
 
 /**
  * How a candidate session ended (docs/cat/resources.md, "ledger: rosters"): `engine`, a
- * `submitResults` answer staged nothing (CAT reading `cat-session-end`); `platform`, its part ended
- * (CAT reading `cat-part-end`); `abandoned`, the failure policy (CAT reading `cat-engine-failure`);
+ * `submitResults` answer staged nothing (reading `cat-session-end`); `platform`, its part ended
+ * (reading `cat-part-end`); `abandoned`, the failure policy (reading `cat-engine-failure`);
  * `lost`, `unknownobject` to its `submitResults`; `section`, its registration ended while it lived
  * (IM §5.2.3); `unavailable`, no usable registration when the candidate reached the section.
  */
@@ -81,7 +81,7 @@ export const CatSessionEndBy = g.closed.ordered("CatSessionEndBy", [
 ]);
 
 /**
- * Why a kept engine outcome sets nothing (CAT reading `cat-engine-outcomes`, CAT reading
+ * Why a kept engine outcome sets nothing (reading `cat-engine-outcomes`, reading
  * `cat-outcome-merge`).
  */
 export const CatOutcomeIgnoreCause = g.closed.ordered("CatOutcomeIgnoreCause", [
