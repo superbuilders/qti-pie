@@ -11,45 +11,19 @@
  * fixed in their place. The core stays strictly QTI 3.0.1: every fallback lives in `alpha/`,
  * applied here.
  *
- * Each is a pure function of the stored text, so a host caches the compiled item by its
- * document's identifier, version and digest, one compile per item version.
+ * Each is a pure function of the stored text, and the compile refuses a hand-off by the grader
+ * hosts the service passes, so a host caches the compiled item by its document's identifier,
+ * version and digest together with its grader hosts and this package's version (which pins the
+ * vendored codemod, `#processing/alpha/timeback-xml.ts`): one compile per item version while
+ * neither changes.
  *
  * @module
  */
 import { timeBackNumberOperator } from "#processing/alpha/operators/timeback-number.ts";
-import { stringNumberComparison } from "#processing/alpha/timeback/string-number.ts";
-import {
-  outsideGraderNullScore,
-  outsideGraderRecordField,
-  outsideGraderUnreadDefault,
-} from "#processing/alpha/timeback/outside-grader-outcomes.ts";
 import { repeatedChoiceInInteraction } from "#processing/alpha/timeback/choice-scope.ts";
-import { textEntryKeys } from "#processing/alpha/timeback/text-entry-keys.ts";
-import {
-  algebraicEquivalenceOperands,
-  asyncScoreHandoff,
-  handoffRefusal,
-} from "#processing/alpha/timeback/class-keyed-operators.ts";
+import { handoffRefusal } from "#processing/alpha/timeback/class-keyed-operators.ts";
 import type { GraderHosts } from "#processing/alpha/timeback/class-keyed-operators.ts";
-import { valueLiterals } from "#processing/alpha/value-literals.ts";
-import { timeBackXml } from "#processing/alpha/timeback-xml.ts";
-import { gapCapacity } from "#processing/alpha/timeback/gap-capacity.ts";
-import { isOperatorOf, mapped } from "#processing/alpha/timeback/tree.ts";
-import {
-  asyncScoreClass,
-  externalApiScoreClass,
-  frqGraderScoreClass,
-} from "#processing/alpha/operators/outside-graders.ts";
-import {
-  fractionalPoint,
-  laterResponseIf,
-  matchContainerMember,
-  matchOperandRun,
-  memberSingleContainer,
-  numericMatchLiteral,
-  singleIntoContainerOutcome,
-  unreadableNumberLiteral,
-} from "#processing/alpha/timeback/operand-readings.ts";
+import { timeBackTree } from "#processing/alpha/timeback/stored-tree.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import { customOperatorIn, registered } from "#processing/registry.ts";
@@ -101,84 +75,20 @@ export type { GraderHosts } from "#processing/alpha/timeback/class-keyed-operato
 export const removeLegacyMaximumBy = "2026-12-31";
 
 /**
- * Whether the dated fallbacks are past their day: true from {@link removeLegacyMaximumBy} on, when
- * every fallback of this module must be gone. The instant is the caller's argument, so a host's
- * suite reads it from its clock and fails once this is true.
+ * The first instant of {@link removeLegacyMaximumBy}, UTC, in milliseconds since the epoch
+ * (`Date.UTC(2026, 11, 31)`; this package reads no clock or calendar).
+ */
+const removalInstant = 1_798_675_200_000;
+
+/**
+ * Whether the dated fallbacks are past their day: true from the first UTC instant of
+ * {@link removeLegacyMaximumBy} on, when every fallback of this module must be gone. The instant is
+ * the caller's argument, so a host's suite reads it from its clock and fails once this is true.
  *
- * @param today - The day, as `YYYY-MM-DD` in UTC.
+ * @param now - The instant, in milliseconds since the epoch (`Date.now()`'s).
  * @returns Whether they are past it.
  */
-export const legacyFallbacksExpired = (today: string): boolean => today >= removeLegacyMaximumBy;
-
-/**
- * The classes of the operators whose value a web service computes.
- */
-const outsideClasses: ReadonlySet<string> = new Set([
-  externalApiScoreClass,
-  frqGraderScoreClass,
-  asyncScoreClass,
-]);
-
-/**
- * Fallback `outside-grader-operands`: an outside grader's operands are dropped, ExternalApiScore's,
- * FRQGraderScore's and AsyncScore's alike. Their items write the grader's prompt, or the response
- * it grades, as an operand for the grader to read in the item's XML, which the host posts it; the
- * old service never evaluated them (custom-operator.ts:52-61, `graderOperands`, reads the
- * operator's parent and item, never its children; async-score.ts hands the attempt off reading only
- * the operator's `class` and `definition`), and the three take no operands.
- *
- * @param root - The item.
- * @returns The item, its outside graders' operators without operands.
- */
-const outsideGraderOperands = (root: XmlElement): XmlElement =>
-  mapped(root, (element) =>
-    isOperatorOf(element, outsideClasses) ? { ...element, children: [] } : element,
-  );
-
-/**
- * Every dated TimeBack fallback, in the order applied.
- */
-const fallbacks: readonly ((root: XmlElement) => XmlElement)[] = [
-  asyncScoreHandoff,
-  valueLiterals,
-  laterResponseIf,
-  fractionalPoint,
-  matchOperandRun,
-  numericMatchLiteral,
-  unreadableNumberLiteral,
-  matchContainerMember,
-  memberSingleContainer,
-  singleIntoContainerOutcome,
-  outsideGraderOperands,
-  outsideGraderRecordField,
-  outsideGraderUnreadDefault,
-  outsideGraderNullScore,
-  algebraicEquivalenceOperands,
-  stringNumberComparison,
-  textEntryKeys,
-  gapCapacity,
-];
-
-/**
- * An item's tree as TimeBack's entry compiles it, from the text its store holds: the dated readings
- * of the text first (`timeBackXml`: STORE-DECLARE's content rules, then its shims, full marks the
- * last), so no host can reach the tree without them; then the host's reading of that text into a
- * tree, and every dated fallback of the tree, in order. Full marks have one reading on this path:
- * the shim's, at the text.
- *
- * @param stored - The item's text, as the store holds it.
- * @param read - The host's reading of a text into its `qti-assessment-item`, numbered; it throws
- *   where the text is no XML document, as the host's parser does.
- * @returns The tree the core compiles.
- */
-export const timeBackTree = (stored: string, read: (xml: string) => XmlElement): XmlElement => {
-  let tree = read(timeBackXml(stored));
-  for (const fallback of fallbacks) {
-    tree = fallback(tree);
-  }
-
-  return tree;
-};
+export const legacyFallbacksExpired = (now: number): boolean => now >= removalInstant;
 
 /**
  * The custom operators TimeBack's items compile against: the core's registry and the dated
@@ -189,7 +99,7 @@ const timeBackOperator = customOperatorIn([...registered, timeBackNumberOperator
 
 /**
  * Compile an item TimeBack's service grades, from the text its store holds: the core's compile of
- * {@link timeBackTree}, its
+ * its tree with every dated fallback applied (`timeBackTree`), its
  * choice identifiers held to their interaction's law in place of the core entry's document-wide
  * one (`choice-identity-per-interaction`, `#processing/alpha/timeback/choice-scope.ts`); an item
  * whose hand-off names a grader URL the service does not hand off to is refused
@@ -223,16 +133,37 @@ export const compileTimeBackItem = (
 /**
  * The HTTP status the service answers a refused item with: 501 where the item is valid QTI the
  * package does not grade (an operator its registry lists none of, a template it does not hold or
- * would fetch), as the old service's `UnsupportedQti`; 422 for every other refusal, the item's own
- * fault, as its `UngradableItem`.
+ * would fetch, an interaction whose response it does not model), as the old service's
+ * `UnsupportedQti`; 422 for every other refusal, the item's own fault, as its `UngradableItem`.
  *
  * @param code - The refusal's code.
  * @returns The status.
  */
-export const refusalStatus = (code: RefusalCode): 422 | 501 =>
-  code === "unknown-operator" || code === "unknown-template" || code === "template-location"
-    ? 501
-    : 422;
+export const refusalStatus = (code: RefusalCode): 422 | 501 => refusalStatuses[code];
+
+/**
+ * Each refusal's status, by {@link refusalStatus}'s rule: a new code is a type error until it is
+ * given one.
+ */
+const refusalStatuses: Readonly<Record<RefusalCode, 422 | 501>> = {
+  arity: 422,
+  attribute: 422,
+  "duplicate-identifier": 422,
+  element: 422,
+  "key-short": 422,
+  "no-response-processing": 422,
+  "operand-type": 422,
+  "response-binding": 422,
+  "set-type": 422,
+  "template-location": 501,
+  "undeclared-scoring": 422,
+  "unenterable-key": 422,
+  "unknown-identifier": 422,
+  "unknown-operator": 501,
+  "unknown-template": 501,
+  "unmodelled-interaction": 501,
+  "value-cardinality": 422,
+};
 
 /**
  * The feedback text of the outside graders that answered: the last, by place, that wrote one, as

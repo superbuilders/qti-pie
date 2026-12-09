@@ -25,9 +25,10 @@ import {
   compileTimeBackItem,
   legacyFallbacksExpired,
   refusalStatus,
+  removeLegacyMaximumBy,
   timeBackSummary,
-  timeBackTree,
 } from "#processing/alpha/timeback.ts";
+import { timeBackTree } from "#processing/alpha/timeback/stored-tree.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import type { Checked } from "#processing/operators/operator.ts";
@@ -221,10 +222,21 @@ describe("the dated TimeBack fallbacks", () => {
         suite: "processing/alpha/timeback-expiry",
       },
       (day) => {
-        assert.strictEqual(legacyFallbacksExpired(day), day >= "2026-12-31");
+        assert.strictEqual(
+          legacyFallbacksExpired(Date.parse(`${day}T12:00:00Z`)),
+          day >= "2026-12-31",
+        );
       },
     ),
   );
+
+  it("expire at the removal day's first UTC instant, whatever the offset the instant was written in", () => {
+    assert.isTrue(legacyFallbacksExpired(Date.parse(`${removeLegacyMaximumBy}T00:00:00Z`)));
+    assert.isFalse(legacyFallbacksExpired(Date.parse("2026-12-30T23:59:59.999Z")));
+    assert.isTrue(legacyFallbacksExpired(Date.parse("2026-12-31T00:00:00.000Z")));
+    assert.isTrue(legacyFallbacksExpired(Date.parse("2026-12-30T20:00:00-05:00")));
+    assert.isFalse(legacyFallbacksExpired(Date.parse("2026-12-31T00:30:00+01:00")));
+  });
 
   it("grade an item that declares its maximum by MAXSCORE's default alone out of it, as the core compiles it (reading `declared-maximum`)", () => {
     const xml = itemXml(
@@ -544,6 +556,19 @@ describe("com.alpha-1edtech.ExternalApiScore", () => {
     );
     assert.strictEqual(unknown.ok ? undefined : unknown.refusal.code, "unknown-operator");
     assert.strictEqual(unknown.ok ? undefined : refusalStatus(unknown.refusal.code), 501);
+  });
+});
+
+describe("TimeBack's refusal status", () => {
+  it("is 501 for an interaction the package does not model, valid QTI it does not grade", () => {
+    const item = compileTimeBackItem(
+      `<qti-assessment-item xmlns="${ns}" identifier="p" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body><qti-select-point-interaction response-identifier="RESPONSE"><img xmlns="http://www.w3.org/1999/xhtml" src="a.png" alt="a"/></qti-select-point-interaction></qti-item-body><qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-processing></qti-assessment-item>`,
+      rootOf,
+      { sha256: "6".repeat(64) },
+      graderHosts,
+    );
+    assert.strictEqual(item.ok ? undefined : item.refusal.code, "unmodelled-interaction");
+    assert.strictEqual(item.ok ? undefined : refusalStatus(item.refusal.code), 501);
   });
 });
 
