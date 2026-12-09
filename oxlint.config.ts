@@ -1033,7 +1033,7 @@ export default defineConfig(
         rules: active({ "jsx-a11y/no-noninteractive-tabindex": "off" }),
       },
       {
-        files: ["packages/plate/src/ui/read-aloud/read-aloud.tsx"],
+        files: ["packages/plate/src/ui/player/player.tsx"],
         /**
          * Read-aloud's audio is a recording of text already on the page, a media alternative for
          * text, which WCAG 1.2.1 exempts from captions.

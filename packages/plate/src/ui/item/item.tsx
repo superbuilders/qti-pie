@@ -43,6 +43,7 @@ import {
 import { choiceKey, elementKey, planOf, promptKey } from "#plate/read-aloud/placement.ts";
 import type { Reference } from "#plate/read-aloud/placement.ts";
 import { modalReferences, referencesIn } from "#plate/read-aloud/references.ts";
+import { addressOf } from "#plate/speech/spoken.ts";
 import type { Sentences } from "#plate/speech/voiced.ts";
 import type { Holding, InteractionAt, VerdictAt, Walk } from "#plate/ui/item/content.tsx";
 import { glossaryOf, listing, missingInCatalog } from "#plate/ui/item/contents/catalog.tsx";
@@ -380,6 +381,7 @@ export const Item = (
     bankCaption: configuration.bankCaption,
     body: redacted.body,
     content,
+    fileAddress: (href: string) => Result.getSuccess(addressOf(href, addressing)),
     instance,
     locale: configuration.locale,
     shows: showsOf(props),

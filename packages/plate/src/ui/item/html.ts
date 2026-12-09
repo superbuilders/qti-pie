@@ -331,6 +331,15 @@ const booleanAttributes: ReadonlySet<string> = new Set([
 const falseValues: ReadonlySet<string> = new Set(["0", "false"]);
 
 /**
+ * Tell whether a boolean attribute's written value means true ({@link falseValues}), its whitespace
+ * collapsed first.
+ *
+ * @param value The attribute's value as written.
+ * @returns Whether it is set.
+ */
+export const booleanHolds = (value: string): boolean => !falseValues.has(trimmed(value));
+
+/**
  * The ARIA states the XSD types `xs:boolean` on every HTML element of the subset. ARIA reads such a
  * state only as the token `true` or `false`, while `xs:boolean`'s lexical space also holds `1` and
  * `0` and collapses the white space around a value, so the shell writes each as the ARIA token its

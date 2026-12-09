@@ -95,7 +95,7 @@ describe("rendered facts", () => {
     const Server: FunctionComponent<{ readonly content: ReactNode }> = ({ content }) =>
       createElement("div", {}, content);
     const clients: ReadonlyMap<unknown, string> = new Map<unknown, string>([
-      [Replay, "ui/media/media.tsx#MediaReplay"],
+      [Replay, "ui/player/player.tsx#MediaReplay"],
       [Nested, "ui/nested.tsx#Nested"],
     ]);
     const start = nullOf({ base: "identifier", cardinality: "single" });
@@ -133,7 +133,7 @@ describe("rendered facts", () => {
       rules.J1.check(seen).map((offence) => offence.text),
       [
         "ships the island ui/nested.tsx#Nested",
-        "hands its island ui/media/media.tsx#MediaReplay the declaration of the response RESPONSE",
+        "hands its island ui/player/player.tsx#MediaReplay the declaration of the response RESPONSE",
       ],
     );
   });

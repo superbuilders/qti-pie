@@ -4172,7 +4172,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
      of `max-plays` that "it must not be possible for the candidate to play the media object more than max-play times"
      (5.92.3), of `loop` that the media "should play continuously (subject to max-plays)" (5.92.4), and of `autostart`
      that the media "should begin as soon as the candidate starts the attempt" (5.92.1); it never says what one play is.
-     So plate's island (`#plate/media/plays.ts`, `#plate/ui/media/media.tsx`) counts a play when a playback begun at
+     So plate's island (`#plate/media/plays.ts`, `#plate/ui/player/player.tsx`) counts a play when a playback begun at
      rest, before its first playback or once it has ended, first sounds (its first `playing`), wherever the candidate
      moved the position to (upstream #359), a playback paused before it sounded being no play, and when its position
      comes back to the start from past it, a rewind (upstream #452) or a loop's wrap; a paused playback resumed is the
@@ -4533,7 +4533,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
      definition of a skipped item agrees: "An item is defined to be skipped if the candidate has not provided any
      response. In other words, all response variables are submitted with their default value or are NULL" (7.19.6,
      `allow-skipping`). A 0 that no play reported would make an untouched Media item one the candidate responded to. So
-     plate's Media island posts nothing until the first counted play (`#plate/ui/media/media.tsx`), and the Media module
+     plate's Media island posts nothing until the first counted play (`#plate/ui/player/player.tsx`), and the Media module
      gives no `absentValue` (`#plate/interactions/media.ts`), so its response starts NULL (`startingResponses`), and
      response processing reads NULL. Validation is apart: reading `media-no-play` judges `min-plays` with NULL as no play, so under
      `validateResponses` a NULL response is still refused when `min-plays` is above 0. It moves no verdict and no score:
@@ -5118,7 +5118,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
      the media object more than max-play times" (5.92.1 to 5.92.3); the response reports "the number of times the media
      object was experienced" (5.92). A review or a solution is no attempt, so none of them binds it, and nothing a
      reader does there is a play the response reports. So a review and a solution render the Media's replay island
-     (`MediaReplay`, `#plate/ui/media/media.tsx`): the attempt's parts and its Play, Pause and Captions controls, which
+     (`MediaReplay`, `#plate/ui/player/player.tsx`): the attempt's parts and its Play, Pause and Captions controls, which
      start nothing by themselves, play as often as anyone likes, ask for no play and count none, and are handed no
      entry name, so they post nothing; the count the review shows is the one the response recorded (reading `media-no-play` reads
      none as 0), and a replay never changes it. The browser's own player, which review and solution showed until now

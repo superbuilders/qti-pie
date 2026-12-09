@@ -291,7 +291,7 @@ const svgNamespace = "http://www.w3.org/2000/svg";
 
 /**
  * The parts that act on a press of their own, the primitive's chips and slots and read-aloud's
- * control beside a chip or a target (`#plate/ui/read-aloud/read-aloud.tsx`), so a child hears a
+ * control beside a chip or a target (`#plate/ui/player/player.tsx`), so a child hears a
  * choice while holding another; an area's click leaves them alone.
  */
 const buttonParts =

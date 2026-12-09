@@ -47,23 +47,22 @@ import * as client11 from "#plate/ui/hottext/hottext.tsx";
 import * as client12 from "#plate/ui/inline-choice/inline-choice.tsx";
 import * as client13 from "#plate/ui/match/match.tsx";
 import * as client14 from "#plate/ui/match/table.tsx";
-import * as client15 from "#plate/ui/media/media.tsx";
-import * as client16 from "#plate/ui/order/order.tsx";
-import * as client17 from "#plate/ui/passages/passage-tabs.tsx";
-import * as client18 from "#plate/ui/picks/eliminated.tsx";
-import * as client19 from "#plate/ui/picks/picks-group.tsx";
-import * as client20 from "#plate/ui/placement/boxes.tsx";
-import * as client21 from "#plate/ui/placement/parts.tsx";
+import * as client15 from "#plate/ui/order/order.tsx";
+import * as client16 from "#plate/ui/passages/passage-tabs.tsx";
+import * as client17 from "#plate/ui/picks/eliminated.tsx";
+import * as client18 from "#plate/ui/picks/picks-group.tsx";
+import * as client19 from "#plate/ui/placement/boxes.tsx";
+import * as client20 from "#plate/ui/placement/parts.tsx";
+import * as client21 from "#plate/ui/player/player.tsx";
 import * as client22 from "#plate/ui/portable-custom/failures.tsx";
 import * as client23 from "#plate/ui/portable-custom/portable-custom.tsx";
 import * as client24 from "#plate/ui/position-object/position-object.tsx";
 import * as client25 from "#plate/ui/presence/beacon.ts";
-import * as client26 from "#plate/ui/read-aloud/read-aloud.tsx";
-import * as client27 from "#plate/ui/read-aloud/session.tsx";
-import * as client29 from "#plate/ui/select-point/select-point.tsx";
-import * as client30 from "#plate/ui/slider/slider.tsx";
-import * as client31 from "#plate/ui/text-entry/keys.tsx";
-import * as client32 from "#plate/ui/text-entry/text-entry.tsx";
+import * as client26 from "#plate/ui/read-aloud/session.tsx";
+import * as client28 from "#plate/ui/select-point/select-point.tsx";
+import * as client29 from "#plate/ui/slider/slider.tsx";
+import * as client30 from "#plate/ui/text-entry/keys.tsx";
+import * as client31 from "#plate/ui/text-entry/text-entry.tsx";
 
 /**
  * The table's script entries, each subpath with its module's exports, in the map's order.
@@ -115,24 +114,23 @@ export const clients = Object.freeze([
   ["ui/inline-choice/inline-choice.tsx", Object.entries(client12)],
   ["ui/match/match.tsx", Object.entries(client13)],
   ["ui/match/table.tsx", Object.entries(client14)],
-  ["ui/media/media.tsx", Object.entries(client15)],
-  ["ui/order/order.tsx", Object.entries(client16)],
-  ["ui/passages/passage-tabs.tsx", Object.entries(client17)],
-  ["ui/picks/eliminated.tsx", Object.entries(client18)],
-  ["ui/picks/picks-group.tsx", Object.entries(client19)],
-  ["ui/placement/boxes.tsx", Object.entries(client20)],
-  ["ui/placement/parts.tsx", Object.entries(client21)],
+  ["ui/order/order.tsx", Object.entries(client15)],
+  ["ui/passages/passage-tabs.tsx", Object.entries(client16)],
+  ["ui/picks/eliminated.tsx", Object.entries(client17)],
+  ["ui/picks/picks-group.tsx", Object.entries(client18)],
+  ["ui/placement/boxes.tsx", Object.entries(client19)],
+  ["ui/placement/parts.tsx", Object.entries(client20)],
+  ["ui/player/player.tsx", Object.entries(client21)],
   ["ui/portable-custom/failures.tsx", Object.entries(client22)],
   ["ui/portable-custom/portable-custom.tsx", Object.entries(client23)],
   ["ui/position-object/position-object.tsx", Object.entries(client24)],
   ["ui/presence/beacon.ts", Object.entries(client25)],
-  ["ui/read-aloud/read-aloud.tsx", Object.entries(client26)],
-  ["ui/read-aloud/session.tsx", Object.entries(client27)],
+  ["ui/read-aloud/session.tsx", Object.entries(client26)],
   ["ui/responses.tsx", Object.entries(entry16)],
-  ["ui/select-point/select-point.tsx", Object.entries(client29)],
-  ["ui/slider/slider.tsx", Object.entries(client30)],
-  ["ui/text-entry/keys.tsx", Object.entries(client31)],
-  ["ui/text-entry/text-entry.tsx", Object.entries(client32)],
+  ["ui/select-point/select-point.tsx", Object.entries(client28)],
+  ["ui/slider/slider.tsx", Object.entries(client29)],
+  ["ui/text-entry/keys.tsx", Object.entries(client30)],
+  ["ui/text-entry/text-entry.tsx", Object.entries(client31)],
 ]);
 
 /**

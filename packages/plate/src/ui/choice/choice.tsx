@@ -67,7 +67,7 @@ export interface ChoiceProps extends Authored<Named> {
    * where its content names nothing, an image with no alternative text alone: "Choice n of count"
    * (`optionName` in `#plate/interactions/option-names.ts`); none where the content names it.
    * `readAloud` is read-aloud's control for the catalog the choice references, absent where the
-   * candidate hears none (`#plate/ui/read-aloud/read-aloud.tsx`).
+   * candidate hears none (`#plate/ui/player/player.tsx`).
    */
   readonly choices: readonly (Spoken & {
     readonly content: ReactNode;

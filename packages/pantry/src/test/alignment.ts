@@ -1074,7 +1074,7 @@ const readingEntries = {
   },
   "media-play-counting": {
     owner:
-      "plate counts a media interaction's plays in its island (`#plate/media/plays.ts`, `#plate/ui/media/media.tsx`) and starts an `autostart` media there once it listens; pantry stores `autostart`, `loop`, `min-plays` and `max-plays` as written and counts no play",
+      "plate counts a media interaction's plays in its island (`#plate/media/plays.ts`, `#plate/ui/player/player.tsx`) and starts an `autostart` media there once it listens; pantry stores `autostart`, `loop`, `min-plays` and `max-plays` as written and counts no play",
     status: "G",
   },
   "media-play-under-one-voice": {
@@ -1410,7 +1410,7 @@ const readingEntries = {
   },
   "review-media-replay": {
     owner:
-      "plate's `MediaReplay` (`#plate/ui/media/media.tsx`), which a review and a solution render (`#plate/ui/item/interactions/media.tsx`), handed no entry name and no limit, and plate's UI suite's J1 (`packages/specimen/src/ui/rules.ts`); pantry stores no response",
+      "plate's `MediaReplay` (`#plate/ui/player/player.tsx`), which a review and a solution render (`#plate/ui/item/interactions/media.tsx`), handed no entry name and no limit, and plate's UI suite's J1 (`packages/specimen/src/ui/rules.ts`); pantry stores no response",
     status: "G",
   },
   "review-without-solution": {

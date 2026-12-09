@@ -16,7 +16,7 @@
  *
  * @module
  */
-import { Array as Arr, Option, Predicate } from "effect";
+import { Array as Arr, Option, Predicate, Result } from "effect";
 import { createElement, Fragment } from "react";
 import type { Attributes, Key, ReactNode } from "react";
 import { formulaName } from "#plate/content/text.ts";
@@ -54,6 +54,9 @@ import { content as rubricContent } from "#plate/ui/item/contents/rubric.tsx";
 import type { SlotSize } from "#plate/content/math-slots.ts";
 import type { Credit, Formulas, Position, ReadsAloud } from "#plate/ui/item/context.ts";
 import { NestedInteraction, UnrenderedNode } from "#plate/ui/item/errors.ts";
+import { playedOf, setOn } from "#plate/ui/item/played.ts";
+import { Played } from "#plate/ui/player/player.tsx";
+import { addressOf } from "#plate/speech/spoken.ts";
 import { feedbackBlockOf, isExplanation } from "#plate/ui/item/feedback.tsx";
 import {
   headingLevelOf,
@@ -937,6 +940,14 @@ export const referentProps = (
 };
 
 /**
+ * The media elements, which only the one player draws (`Played`, `#plate/ui/player/player.tsx`):
+ * the walk hands it each as data (`playedOf`, `#plate/ui/item/played.ts`), its `loop` the
+ * author's and no `autoplay`, so nothing sounds that the candidate did not start. A Media hands
+ * the player its own media, never to the walk.
+ */
+const mediaTags: ReadonlySet<string> = new Set(["audio", "video"]);
+
+/**
  * Render an authored element and its subtree, a table inside plate's Table part (`plate-table`),
  * or, for one outside the HTML subset, what the interaction whose content it is renders in its
  * place, else nothing; a feedback block the page shows ({@link feedbackBlockTag}) is plate's
@@ -958,6 +969,15 @@ export const referentProps = (
  * @returns The element.
  */
 const elementOf = (element: BodyElement<RedactedLevel>, key: Key, walk: Walk): ReactNode => {
+  if (mediaTags.has(element.tag)) {
+    return createElement(Played, {
+      key,
+      media: playedOf(element, setOn(element, "loop"), (href) =>
+        Result.getSuccess(addressOf(href, walk.addressing)),
+      ),
+    });
+  }
+
   if (element.tag === feedbackBlockTag) {
     return feedbackOf("span", key, walk, [
       ...renderedOf(placed(element.children), walk),

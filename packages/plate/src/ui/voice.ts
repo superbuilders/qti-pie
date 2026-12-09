@@ -1,8 +1,8 @@
 /**
  * The page's one voice: of the recordings and the media a page plays, one sounds at a time. Plate's
  * players join it while they are mounted ({@link joinVoice}): read-aloud's control
- * (`#plate/ui/read-aloud/read-aloud.tsx`) and the Media interaction's island
- * (`#plate/ui/media/media.tsx`), of every item the page shows.
+ * (`#plate/ui/player/player.tsx`) and the Media interaction's island
+ * (`#plate/ui/player/player.tsx`), of every item the page shows.
  *
  * - **A press takes the voice.** A player takes the voice as it plays ({@link speak}): a press, or a
  *   Media's play its limit allows. That pauses every other media element of the page that sounds,

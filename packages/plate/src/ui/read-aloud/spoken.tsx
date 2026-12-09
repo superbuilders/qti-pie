@@ -3,7 +3,7 @@
  * choice, and how a choice's part stands beside its control. Safe to import on the server and in an
  * island alike: it holds no state, so the server shell writes a Hot Text's hottext beside its
  * control in its line as an island writes a chip beside its control in its bank. The control
- * itself is read-aloud's island (`#plate/ui/read-aloud/read-aloud.tsx`).
+ * itself is read-aloud's island (`#plate/ui/player/player.tsx`).
  *
  * @module
  */

@@ -67,7 +67,7 @@ export interface OrderProps extends Authored<NameAttributes> {
    * such as an image: its chip carries it, and announcements read it, since the primitive reads a
    * part's text, then its `aria-label`, and never an image's `alt`. `readAloud` is read-aloud's
    * control for the catalog the choice references, absent where the candidate hears none
-   * (`#plate/ui/read-aloud/read-aloud.tsx`): it stands beside the choice's chip in the bank, in
+   * (`#plate/ui/player/player.tsx`): it stands beside the choice's chip in the bank, in
    * `plate-order-choice`, never in the chip, a button, and the bank lists every choice once,
    * placed or not, so each choice is heard from one place.
    */

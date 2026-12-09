@@ -47,7 +47,9 @@
  *   island there can write the host's state. The exception is Bjorn's ruling of 2026-11-18, "replay
  *   mode is fine": a review and a solution play their media through plate's own controls, uncounted
  *   and unlimited, and record nothing; until then J1 allowed no island at all (spec reading
- *   `review-media-replay`).
+ *   `review-media-replay`). Every other `audio` or `video` of the content is the one player's
+ *   element (`Played`, Bjorn's ruling of 2026-12-09: one way to play audio, and video alike),
+ *   handed the media's data alone, so it holds no declaration either.
  *
  * The suite grades nothing: plate runs no response processing, so a review shows the responses
  * drawn under the record the attempt starts from, as the host shows a record the QTI database
@@ -619,10 +621,16 @@ export type Offence =
     };
 
 /**
- * The one island a review or a solution may ship (J1): plate's Media replay island, by its module
- * and export, as the island walk names it (`#specimen/ui/clients.ts`).
+ * The one island a review or a solution may ship for a Media (J1): plate's Media replay island, by
+ * its module and export, as the island walk names it (`#specimen/ui/clients.ts`).
  */
-const replayIsland = "ui/media/media.tsx#MediaReplay";
+const replayIsland = "ui/player/player.tsx#MediaReplay";
+
+/**
+ * The island a review or a solution may ship for any other `audio` or `video` of the content (J1):
+ * the one player's element, handed the media's data alone.
+ */
+const playedIsland = "ui/player/player.tsx#Played";
 
 /**
  * Give an offence that stands in the item, outside any one interaction's parts.
@@ -754,7 +762,13 @@ export const rules: Readonly<Record<RuleName, Rule>> = {
 
           return [
             ...[island.name, ...nested]
-              .filter((name) => !(name === replayIsland && seen.kinds.includes("media")))
+              .filter(
+                (name) =>
+                  !(
+                    (name === replayIsland && seen.kinds.includes("media")) ||
+                    name === playedIsland
+                  ),
+              )
               .map((name) => inItem(`ships the island ${name}`)),
             ...seen.drawn
               .filter(({ identifier, start }) =>

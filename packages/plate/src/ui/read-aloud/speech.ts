@@ -4,7 +4,7 @@
  * package's own, at the addresses the configuration's `assets` gives them, by the one resolver
  * (`#plate/speech/spoken.ts`; implementation guide 5.2.8.3: the audio is "an alternative to the
  * written text provided in the default content"), one `source` for each format. The control is
- * read-aloud's island (`ReadAloud` in `#plate/ui/read-aloud/read-aloud.tsx`), named by the page's
+ * read-aloud's island (`ReadAloud` in `#plate/ui/player/player.tsx`), named by the page's
  * one namer.
  *
  * @module
@@ -18,7 +18,7 @@ import { missingRecordingOf, recordingSourceOf } from "#plate/speech/spoken.ts";
 import type { Located } from "#plate/speech/spoken.ts";
 import type { RecordedPart } from "#plate/speech/said.ts";
 import type { ReadsAloud } from "#plate/ui/item/context.ts";
-import { ReadAloud } from "#plate/ui/read-aloud/read-aloud.tsx";
+import { ReadAloud } from "#plate/ui/player/player.tsx";
 
 /**
  * Find the first file of a document's said sentences that the configuration's `assets` gives no

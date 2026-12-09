@@ -1,8 +1,16 @@
 "use client";
 
 /**
+ * The one player of a page plate serves: the only module that draws an `audio` or a `video`, so
+ * every sound a candidate hears plays here (Bjorn's ruling of 2026-12-09: one way to play audio).
+ * It plays two things, each a package file at the signed address the one resolver gives
+ * (`addressOf` in `#plate/speech/spoken.ts`): a Media interaction's media ({@link Media},
+ * {@link MediaReplay}), drawn from the data the server hands it ({@link PlayedMedia}), and a said
+ * part's recorded `spoken` card ({@link ReadAloud}, read-aloud's control). Both join the page's one
+ * voice (`#plate/ui/voice.ts`).
+ *
  * The Media interaction's client island (`qti-media-interaction`, Q-14): the author's `audio` or
- * `video` as the server rendered it, a large Play control beside it, and the plays the child makes
+ * `video`, drawn from its data, a large Play control beside it, and the plays the child makes
  * counted into the response, a single `integer` (QTI 3.0 information model 5.92).
  *
  * What counts as a play, and what is refused, is `#plate/media/plays.ts`'s: the island listens
@@ -12,11 +20,11 @@
  * counted play the count is the response's one integer; until the first, the island writes nothing,
  * and the response is NULL.
  *
- * - **Autostart.** The server writes no `autoplay`: with `autostart` the island starts the media
+ * - **Autostart.** The player writes no `autoplay`: with `autostart` the island starts the media
  *   itself once it is listening, so the play is counted, and only while the response counts no play
  *   yet, so a restored attempt does not spend a play by loading. A browser that refuses an unmuted
  *   start without a gesture leaves the media for the child's press.
- * - **Loop.** The server writes the interaction's `loop` on the element, and each wrap round is a
+ * - **Loop.** The player writes the interaction's `loop` on the element, and each wrap round is a
  *   play. Once the plays reach `max-plays` the island turns the loop off, so the last play ends
  *   rather than wrapping into one more, and gives it back as rendered when it lets the media go.
  * - **Hidden or removed.** The media pauses whenever React unmounts the island or hides it (an
@@ -82,8 +90,20 @@
 import { announce, prepareAnnouncements } from "@ui-sdk/core";
 import { Button } from "@ui-sdk/react/button";
 import { Toggle } from "@ui-sdk/react/toggle";
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import {
+  createElement,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { ReactNode } from "react";
+import type { PlayedMedia } from "#plate/ui/item/played.ts";
+import type { Shown } from "#plate/read-aloud/session.ts";
+import { useReadAloudItem } from "#plate/ui/read-aloud/session.tsx";
+import type { ReadAloudPort } from "#plate/ui/read-aloud/session.tsx";
 import { flag } from "#plate/ui/attributes.ts";
 import type { Authored } from "#plate/ui/attributes.ts";
 import type { Group } from "#plate/ui/item/interactions/group.ts";
@@ -102,6 +122,44 @@ import { integerSingles, useResponse } from "#plate/ui/responses.tsx";
 import { collapsedText } from "#plate/model/whitespace.ts";
 
 /**
+ * Draw an `audio` or a `video` from its data, never `autoplay`: the one place a page plate serves
+ * makes a media element. A Media's island draws its media with it, and the shell's content walk
+ * draws every other media element of the content with it (`#plate/ui/item/content.tsx`), played by
+ * the browser's own controls, counted by nothing.
+ *
+ * @param props The media.
+ * @param props.media The media's data.
+ * @returns The element.
+ */
+export const Played = ({ media }: { readonly media: PlayedMedia }) =>
+  createElement(
+    media.kind,
+    {
+      controls: media.controls ? true : undefined,
+      height: media.height,
+      loop: media.loop ? true : undefined,
+      muted: media.muted ? true : undefined,
+      poster: media.poster,
+      width: media.width,
+    },
+    [
+      ...media.sources.map((source, index) =>
+        createElement("source", { key: `s${String(index)}`, src: source.src, type: source.type }),
+      ),
+      ...media.tracks.map((track, index) =>
+        createElement("track", {
+          default: track.default ? true : undefined,
+          key: `t${String(index)}`,
+          kind: track.kind,
+          label: track.label,
+          src: track.src,
+          srcLang: track.srclang,
+        }),
+      ),
+    ],
+  );
+
+/**
  * What the server gives a Media's island, as QTI's `qti-media-interaction` and plate's
  * presentation of it say.
  *
@@ -118,11 +176,9 @@ export interface MediaProps extends Authored<Group> {
    */
   readonly captions: boolean;
   /**
-   * The interaction's `audio` or `video`, server-rendered with its `source` and `track` children,
-   * each URL its address in the host's assets, its `controls` and `muted` as the author set them,
-   * its `loop` the interaction's and no `autoplay`.
+   * The interaction's `audio` or `video` as data ({@link PlayedMedia}), which the player draws.
    */
-  readonly children: ReactNode;
+  readonly media: PlayedMedia;
   readonly labels: Labels<typeof mediaKeys>;
   readonly least: Least;
   /**
@@ -296,7 +352,7 @@ const replayed: Tally = {
  * prompt, media and labels, and how its plays count (`tally`).
  */
 interface PlayerProps
-  extends Authored<Group>, Pick<MediaProps, "captions" | "children" | "labels" | "prompt"> {
+  extends Authored<Group>, Pick<MediaProps, "captions" | "labels" | "media" | "prompt"> {
   /**
    * What stands under the controls in a replay, the server's count of the plays recorded; nothing
    * in an attempt.
@@ -320,7 +376,7 @@ interface PlayerProps
  * @see https://ui-sdk.dev/docs/react/components/button
  */
 const Player = (props: PlayerProps) => {
-  const { captions, children, labels, naming, prompt, recorded, root, tally } = props;
+  const { captions, labels, media: played, naming, prompt, recorded, root, tally } = props;
   const { autostart, count, least, maxPlays } = tally;
   const [phase, setPhase] = useState<Phase>("rest");
   const [captioned, setCaptioned] = useState(false);
@@ -610,7 +666,7 @@ const Player = (props: PlayerProps) => {
     >
       <PromptPart prompt={prompt} />
       <div data-slot="plate-media-player" ref={player}>
-        {children}
+        <Played media={played} />
       </div>
       <div data-slot="plate-media-controls">
         <Button
@@ -687,7 +743,7 @@ export const Media = (props: MediaProps) => {
  * parts but its response and its rules for plays, which a replay has no use for.
  */
 export interface MediaReplayProps
-  extends Authored<Group>, Pick<MediaProps, "captions" | "children" | "labels" | "prompt"> {
+  extends Authored<Group>, Pick<MediaProps, "captions" | "labels" | "media" | "prompt"> {
   /**
    * The count of plays the render shows, the server's `plate-media-count` line, which no replay
    * changes; nothing where it shows none.
@@ -704,3 +760,194 @@ export interface MediaReplayProps
  * @returns The Media, replayed.
  */
 export const MediaReplay = (props: MediaReplayProps) => <Player {...props} tally={replayed} />;
+
+/**
+ * One recording file as the island plays it: its address in the configuration's `assets`, and its
+ * `mime-type` as the card's `qti-file-href` writes it.
+ */
+export interface ReadAloudSource {
+  readonly src: string;
+  readonly type: string;
+}
+
+/**
+ * What the server gives a read-aloud island, every member serializable: the control's name, from
+ * plate's message catalog, which says what it reads, and the recording's one file.
+ */
+export interface ReadAloudProps {
+  readonly label: string;
+  readonly source: ReadAloudSource;
+}
+
+/**
+ * Stop a recording and take it back to its start, so the next press reads it from the beginning.
+ *
+ * @param element The recording.
+ */
+const stop = (element: HTMLAudioElement): void => {
+  element.pause();
+  element.currentTime = 0;
+};
+
+/**
+ * Play a recording from its start, loading it again where it holds nothing it can play: once every
+ * `source` has failed, the element waits for a new one (its `networkState` is `NETWORK_NO_SOURCE`),
+ * and once a `MediaError` has reached it, it keeps that error; in neither does `play()` try the
+ * sources again, so a press that tries again would hear nothing and be told nothing. A module
+ * function, not the press handler's own lines: the React Compiler refuses a component that writes
+ * to the recording after its effect has read it.
+ *
+ * @param element The recording.
+ * @returns The promise `play()` gives.
+ * @see https://html.spec.whatwg.org/multipage/media.html#concept-media-load-algorithm
+ */
+const play = (element: HTMLAudioElement): Promise<void> => {
+  if (element.error !== null || element.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) {
+    element.load();
+  }
+
+  element.currentTime = 0;
+
+  return element.play();
+};
+
+/**
+ * Report a recording's `error` event as the refusal it is: a `MediaError` at the `audio` itself,
+ * or, at its last `source`, every source failed, since the browser tries them in order and fires
+ * `error` at each one that fails. An `error` at any other `source` leaves the next to try.
+ *
+ * @param event The `error` event, heard as it is captured on the way to its target.
+ * @param element The recording.
+ * @param port The control's port.
+ * @see https://html.spec.whatwg.org/multipage/media.html#concept-media-load-algorithm
+ */
+const reportError = (event: Event, element: HTMLAudioElement, port: ReadAloudPort): void => {
+  if (event.target === element && element.error !== null) {
+    port.refused({ code: element.error.code, kind: "media-error" });
+  } else if (event.target === element.lastElementChild) {
+    port.refused({ kind: "no-source" });
+  }
+};
+
+/**
+ * What a control shows before the page runs, as the server renders it and React hydrates it: no
+ * session has played it.
+ *
+ * @returns `resting`.
+ */
+const resting = (): Shown => "resting";
+
+/**
+ * Render the control of one recording: the island proper, whose `audio`, mounted once, holds that
+ * recording alone.
+ *
+ * A recording that plays to its end fires `pause` before `ended`, and one stopped otherwise fires
+ * `pause` alone; a `pause` that a press to play again overtook finds the recording playing, and is
+ * no stop.
+ *
+ * @param props The control's name and the recording's file ({@link ReadAloudProps}).
+ * @returns The `plate-read-aloud` part.
+ * @throws {ReadAloudOutsideItem} When it is rendered outside its item's `<ReadAloudItem>`.
+ */
+const RecordingControl = ({ label, source }: ReadAloudProps) => {
+  const { failed, mount, shown, subscribe } = useReadAloudItem();
+  const control = useId();
+  const audio = useRef<HTMLAudioElement>(null);
+  const port = useRef<ReadAloudPort>(undefined);
+  const showing = useSyncExternalStore(subscribe, () => shown(control), resting);
+  const playing = showing === "playing";
+
+  useEffect((): (() => void) | undefined => {
+    const element = audio.current ?? undefined;
+    if (element === undefined) {
+      return undefined;
+    }
+
+    const leave = joinVoice(element);
+    const reported = mount(control, {
+      play: () => {
+        speak(element);
+
+        return play(element);
+      },
+      stop: () => {
+        stop(element);
+      },
+    });
+    const listeners = new AbortController();
+    const { signal } = listeners;
+
+    element.addEventListener(
+      "pause",
+      () => {
+        if (element.paused) {
+          reported.stopped();
+        }
+      },
+      { signal },
+    );
+    element.addEventListener(
+      "error",
+      (event) => {
+        reportError(event, element, reported);
+      },
+      { capture: true, signal },
+    );
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (document.visibilityState === "hidden") {
+          stop(element);
+        }
+      },
+      { signal },
+    );
+    port.current = reported;
+
+    return () => {
+      listeners.abort();
+      stop(element);
+      reported.unmount();
+      leave();
+      port.current = undefined;
+    };
+  }, [control, mount]);
+
+  return (
+    <span data-playing={flag(playing)} data-slot="plate-read-aloud">
+      <Toggle
+        pressed={playing}
+        onPressedChange={(_next, details) => {
+          details.cancel();
+          port.current?.press();
+        }}
+      >
+        {label}
+      </Toggle>
+      <audio preload="none" ref={audio}>
+        <source src={source.src} type={source.type} />
+      </audio>
+      <span data-slot="plate-read-aloud-notice" role="alert">
+        {showing === "told" ? (
+          <>
+            <strong>{failed.title}</strong> {failed.description}
+          </>
+        ) : null}
+      </span>
+    </span>
+  );
+};
+
+/**
+ * Render the control that reads one part of the item aloud from its recording, keyed by the
+ * recording's file, so a recording other than the one rendered there before is another control,
+ * with an `audio` of its own: the one before it unmounts, which stops it, as a host that keeps one
+ * item instance across items would otherwise leave the left item's recording in the element.
+ *
+ * @param props The control's name and the recording's files ({@link ReadAloudProps}).
+ * @returns The `plate-read-aloud` part.
+ * @throws {ReadAloudOutsideItem} When it is rendered outside its item's `<ReadAloudItem>`.
+ */
+export const ReadAloud = (props: ReadAloudProps) => (
+  <RecordingControl key={props.source.src} {...props} />
+);

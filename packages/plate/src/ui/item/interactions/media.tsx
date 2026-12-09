@@ -1,14 +1,15 @@
 /**
  * Media (Q-14) in the server shell: what renders a `qti-media-interaction`'s payload node, its
  * island in `answering` and its replay island in `review` and `solution`
- * (`#plate/ui/media/media.tsx`), with the same parts and the same controls in every mode.
+ * (`#plate/ui/player/player.tsx`), with the same parts and the same controls in every mode.
  *
- * The media element is the author's, written through the shell's content walk with its `source`
- * and `track` children, each URL its address in the host's assets, and its `controls`, `muted` and
- * each track's `default` as the author set them, a written `false` unset (`propsOf` in
- * `#plate/ui/item/html.ts`). QTI's rules for it change two of its attributes (information model
- * 5.92): `loop` is the interaction's, and `autoplay` is never written, the element's own of both
- * dropped, so the element never starts or repeats what the interaction did not ask for. The island
+ * The media element is the author's, handed to the one player as data (`playedOf` in
+ * `#plate/ui/item/played.ts`), which alone draws an `audio` or a `video`: its sources and tracks,
+ * each file at the address the one resolver gives (`fileAddress`, `addressOf` in
+ * `#plate/speech/spoken.ts`), a withheld file's dropped, and its `controls`, `muted` and each
+ * track's `default` as the author set them, a written `false` unset. QTI's rules for it change two
+ * of its attributes (information model 5.92): `loop` is the interaction's, and `autoplay` is never
+ * written, so the element never starts or repeats what the interaction did not ask for. The island
  * starts it for `autostart` once it counts the plays; a replay starts nothing, as a review is no
  * attempt.
  *
@@ -42,21 +43,17 @@ import { limitOf } from "#plate/placement/limit.ts";
 import { groupOf } from "#plate/ui/item/interactions/group.ts";
 import { labelsOf, promptAt, rootOf } from "#plate/ui/item/interactions/labels.ts";
 import { mediaKeys } from "#plate/ui/media/labels.ts";
-import { Media, MediaReplay } from "#plate/ui/media/media.tsx";
-import type { Least } from "#plate/ui/media/media.tsx";
+import { Media, MediaReplay } from "#plate/ui/player/player.tsx";
+import type { Least } from "#plate/ui/player/player.tsx";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 import { bodyAttributeOf } from "#plate/model/attributes.ts";
-import type { BodyAttribute, BodyElement, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
+import type { BodyElement, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
+import { playedOf } from "#plate/ui/item/played.ts";
 
 /**
  * The media elements a browser plays and reports the plays of, which the island counts.
  */
 const playable: ReadonlySet<string> = new Set(["audio", "video"]);
-
-/**
- * The attributes of a playable element that the interaction decides, never the author's own.
- */
-const interactions: ReadonlySet<string> = new Set(["autoplay", "loop"]);
 
 /**
  * The kinds of text track a browser draws over a video, which the island's Captions toggle shows.
@@ -98,49 +95,15 @@ const playerOf = (media: readonly RedactedNode[]): BodyElement<RedactedLevel> | 
   );
 
 /**
- * Give a boolean attribute as set, in its own name, where it holds.
- *
- * @param name The attribute's name.
- * @param holds Whether it is set.
- * @returns The attribute, or none.
- */
-const setWhere = (name: string, holds: boolean): readonly BodyAttribute[] =>
-  holds ? [{ name, value: name }] : [];
-
-/**
- * Write the media element as the islands play it: `loop` the interaction's and no `autoplay`; every
- * other attribute and child as written.
- *
- * @param element The media element.
- * @param node The Media's payload, which gives `loop`.
- * @returns The element to write.
- */
-const nativeOf = (
-  element: BodyElement<RedactedLevel>,
-  node: PayloadOf<"media">,
-): BodyElement<RedactedLevel> => ({
-  ...element,
-  attributes: [
-    ...element.attributes.filter((attribute) => !interactions.has(attribute.name)),
-    ...setWhere("loop", node.loop),
-  ],
-});
-
-/**
- * Write the Media's media through the shell's walk, where flow content stands, its playable
- * element as the islands play it ({@link nativeOf}).
+ * Write a Media's media no island plays, an `object`, through the shell's walk, where flow content
+ * stands.
  *
  * @param node The Media's payload.
  * @param context What the shell knows: its content walk.
  * @returns The media, as server React elements.
  */
 const mediaOf = (node: PayloadOf<"media">, context: Pick<IslandContext, "content">): ReactNode =>
-  context.content(
-    node.media.map((each) =>
-      each.kind === "element" && playable.has(each.tag) ? nativeOf(each, node) : each,
-    ),
-    { position: "flow" },
-  );
+  context.content(node.media, { position: "flow" });
 
 /**
  * Write the count of plays a render shows, `plate-media-count`.
@@ -230,11 +193,10 @@ export const island = (paired: Paired<"media">, context: IslandContext): ReactNo
       maxPlays={limitOf(node.maxPlays)}
       naming={groupOf(prompt, node, context)}
       prompt={prompt}
+      media={playedOf(player, node.loop, context.fileAddress)}
       response={node.declared}
       root={rootOf(model, context)}
-    >
-      {mediaOf(node, context)}
-    </Media>
+    />
   );
 };
 
@@ -263,12 +225,11 @@ export const review = (paired: Paired<"media">, context: ReviewContext): ReactNo
     <MediaReplay
       captions={hasCaptions(player)}
       labels={labelsOf(mediaKeys, context.locale, {})}
+      media={playedOf(player, node.loop, context.fileAddress)}
       naming={groupOf(prompt, node, context)}
       prompt={prompt}
       recorded={countOf(shown, context.locale)}
       root={rootOf(model, context)}
-    >
-      {mediaOf(node, context)}
-    </MediaReplay>
+    />
   );
 };

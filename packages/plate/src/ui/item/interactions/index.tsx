@@ -38,6 +38,7 @@ const islandContextOf = (context: IslandContext): IslandContext => ({
   body: context.body,
   className: context.className,
   content: context.content,
+  fileAddress: context.fileAddress,
   instance: context.instance,
   locale: context.locale,
   spokenChoice: context.spokenChoice,

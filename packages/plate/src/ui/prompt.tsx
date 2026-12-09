@@ -18,7 +18,7 @@ export type PromptContent = Exclude<ReactNode, boolean | null | undefined>;
  * `#plate/ui/item/interactions/labels.ts`): its content; for a prompt that names something, the id
  * its group's or control's `aria-labelledby` names, scoped by the instance and the response it
  * binds, the same in every mode; and, where the candidate hears the prompt read aloud,
- * read-aloud's control for it (`#plate/ui/read-aloud/read-aloud.tsx`), absent otherwise. A
+ * read-aloud's control for it (`#plate/ui/player/player.tsx`), absent otherwise. A
  * `silent` prompt shows, but a name computed from it would be empty (whitespace, or a picture with
  * no alternative text), so it names nothing and carries no id: the group or control takes the
  * author's names or plate's own, as one with no prompt does. A `said` prompt shows a formula,
