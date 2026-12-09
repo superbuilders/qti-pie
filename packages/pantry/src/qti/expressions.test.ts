@@ -142,16 +142,16 @@ describe("qti/expressions.ts, its typing tables", () => {
      * `identifier`, 10 kinds.
      */
     const stated = new Set(
-      referenceDeclarations.flatMap(({ declarations, kind }) =>
-        declarations.map((declaration) => `${kind} identifier ${declaration}`),
+      referenceDeclarations.flatMap(({ attribute, declarations, kind }) =>
+        declarations.map((declaration) => `${kind} ${attribute} ${declaration}`),
       ),
     );
     const referring = processingReferences
       .filter(({ attribute }) => attribute === "identifier")
-      .map(({ kind }) => kind);
+      .map(({ attribute, kind }) => `${kind} ${attribute}`);
 
     assertThat(
-      referenceDeclarations.map(({ kind }) => kind),
+      referenceDeclarations.map(({ attribute, kind }) => `${kind} ${attribute}`),
       multisetOf([...new Set(referring)]),
     );
     assert.isTrue(referenceDeclarations.every(({ source }) => regex("^§\\d", "u").test(source)));

@@ -15,7 +15,8 @@ import { maxOccursOf } from "#pantry/grammar/content.ts";
 import { processingName } from "#pantry/grammar/references.ts";
 import type { Closed, IdField, Roster, ValueField } from "#pantry/grammar/closed.ts";
 import { contentParticle } from "#pantry/vocab/inventory/types.ts";
-import type { typedCardinalities } from "#pantry/grammar/compose.ts";
+import type { BaseTypeHandle } from "#pantry/grammar/attributes.ts";
+import type { Kind, Name, typedCardinalities } from "#pantry/grammar/compose.ts";
 import type { ContentModel, Particle } from "#pantry/vocab/inventory/types.ts";
 
 /**
@@ -23,7 +24,7 @@ import type { ContentModel, Particle } from "#pantry/vocab/inventory/types.ts";
  * order, so a handle's code is its position.
  */
 interface Rosters {
-  readonly baseTypes: Roster<string>;
+  readonly baseTypes: Roster<BaseTypeHandle>;
   readonly cardinalities: Roster<(typeof typedCardinalities)[number]>;
   readonly kinds: Roster<string>;
 }
@@ -54,7 +55,7 @@ export type OperatorMax<K extends string = string> = Closed<
  */
 export type BindingFit<K extends string = string> = Closed<
   readonly [
-    IdField<"baseType", string>,
+    IdField<"baseType", BaseTypeHandle>,
     IdField<"cardinality", (typeof typedCardinalities)[number]>,
     IdField<"kind", K>,
   ],
@@ -73,7 +74,7 @@ export type RecordBindingFit<K extends string = string> = Closed<
 /**
  * `MappableBaseType`: the set of base types a `qti-mapping` may be of.
  */
-export type MappableBaseType = Closed<readonly [IdField<"baseType", string>], readonly []>;
+export type MappableBaseType = Closed<readonly [IdField<"baseType", BaseTypeHandle>], readonly []>;
 
 /**
  * The child-expression multiplicity of one expression kind: the least count and the greatest.
@@ -98,7 +99,7 @@ export interface ArityRow extends Arity {
  * pairing of one of its base types with one of its cardinalities fits.
  */
 interface TypedFit {
-  readonly baseTypes: Arr.NonEmptyReadonlyArray<string>;
+  readonly baseTypes: Arr.NonEmptyReadonlyArray<BaseTypeHandle>;
   readonly cardinalities: Arr.NonEmptyReadonlyArray<(typeof typedCardinalities)[number]>;
   readonly kind: string;
 }
@@ -327,7 +328,7 @@ export const recordBindingFit = (input: {
  * @param baseTypes - The `BaseType` roster.
  * @returns The relation.
  */
-export const mappableBaseType = (baseTypes: Roster<string>): MappableBaseType =>
+export const mappableBaseType = (baseTypes: Roster<BaseTypeHandle>): MappableBaseType =>
   closed({
     key: [idField("baseType", baseTypes)],
     name: "MappableBaseType",
@@ -868,7 +869,7 @@ export const tableReaders = [
   { kind: "qti-map-response-point", table: "qti-area-mapping" },
   { kind: "qti-lookup-outcome-value", table: "qti-match-table" },
   { kind: "qti-lookup-outcome-value", table: "qti-interpolation-table" },
-] as const satisfies readonly { readonly kind: string; readonly table: ReferencedTable }[];
+] as const satisfies readonly { readonly kind: Kind; readonly table: ReferencedTable }[];
 
 /**
  * How an expression kind's result type follows from its operands and its attributes, beside the
@@ -903,7 +904,7 @@ export type Typing =
  * rule, as the information model's typing defers it.
  */
 export interface ExpressionTyping {
-  readonly kind: string;
+  readonly kind: Kind;
   readonly lead: readonly ValueCardinality[];
   readonly oneBase: boolean;
   readonly oneCardinality: boolean;
@@ -980,7 +981,7 @@ const sharingBoth: Sharing = { oneBase: true, oneCardinality: true };
  * @returns The typing, its result fixed unless `result` says how.
  */
 const operator = (
-  kind: string,
+  kind: Kind,
   operandBases: readonly ValueBase[],
   cardinalities: readonly ValueCardinality[],
   result: Pick<ExpressionTyping, "resultBases" | "resultCardinalities" | "typing">,
@@ -1024,7 +1025,7 @@ const fixed = (
  * @returns The typing.
  */
 const leaf = (
-  kind: string,
+  kind: Kind,
   base: ValueBase,
   cardinality: ValueCardinality,
   outcomeOnly: boolean,
@@ -1043,7 +1044,10 @@ const predicate = fixed("boolean", "single");
  * (normative), "the result has cardinality multiple and base-type float", NULL where an item
  * declares no maximum.
  */
-const outcomeBounds = ["qti-outcome-maximum", "qti-outcome-minimum"] as const;
+const outcomeBounds = [
+  "qti-outcome-maximum",
+  "qti-outcome-minimum",
+] as const satisfies readonly Kind[];
 
 /**
  * The typing of every QTI expression kind, read against the information model's normative class
@@ -1060,7 +1064,7 @@ const outcomeBounds = ["qti-outcome-maximum", "qti-outcome-minimum"] as const;
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#Expr3 | QTI 3.0 information model, §2.11.3 Operators}
  */
 export const expressionTypings: readonly ExpressionTyping[] = [
-  ...["qti-and", "qti-any-n", "qti-not", "qti-or"].map((kind) =>
+  ...(["qti-and", "qti-any-n", "qti-not", "qti-or"] as const).map((kind) =>
     operator(kind, ["boolean"], ["single"], predicate, sharingNothing),
   ),
   {
@@ -1070,7 +1074,7 @@ export const expressionTypings: readonly ExpressionTyping[] = [
   },
   operator("qti-container-size", allBases, containers, fixed("integer", "single"), sharingNothing),
   operator("qti-contains", notDuration, containers, predicate, sharingBoth),
-  ...["qti-correct", "qti-default", "qti-variable"].map((kind): ExpressionTyping => ({
+  ...(["qti-correct", "qti-default", "qti-variable"] as const).map((kind): ExpressionTyping => ({
     ...leaf(kind, "unknown", "unknown", false),
     resultBases: [...allBases, "unknown"],
     resultCardinalities: valueCardinalities,
@@ -1097,14 +1101,14 @@ export const expressionTypings: readonly ExpressionTyping[] = [
     ),
     lead: ["single"],
   },
-  ...["qti-duration-gte", "qti-duration-lt"].map((kind) =>
+  ...(["qti-duration-gte", "qti-duration-lt"] as const).map((kind) =>
     operator(kind, ["duration"], ["single"], predicate, sharingNothing),
   ),
-  ...["qti-equal", "qti-equal-rounded", "qti-gt", "qti-gte", "qti-lt", "qti-lte"].map((kind) =>
-    operator(kind, numerical, ["single"], predicate, sharingNothing),
+  ...(["qti-equal", "qti-equal-rounded", "qti-gt", "qti-gte", "qti-lt", "qti-lte"] as const).map(
+    (kind) => operator(kind, numerical, ["single"], predicate, sharingNothing),
   ),
   operator("qti-field-value", allBases, ["record"], fixed("unknown", "single"), sharingNothing),
-  ...["qti-gcd", "qti-lcm"].map((kind) =>
+  ...(["qti-gcd", "qti-lcm"] as const).map((kind) =>
     operator(kind, ["integer"], notRecord, fixed("integer", "single"), sharingNothing),
   ),
   ...(
@@ -1143,7 +1147,7 @@ export const expressionTypings: readonly ExpressionTyping[] = [
     { resultBases: numerical, resultCardinalities: ["single"], typing: "attribute" },
     sharingNothing,
   ),
-  ...["qti-max", "qti-min", "qti-product", "qti-sum"].map((kind) =>
+  ...(["qti-max", "qti-min", "qti-product", "qti-sum"] as const).map((kind) =>
     operator(
       kind,
       numerical,
@@ -1178,7 +1182,7 @@ export const expressionTypings: readonly ExpressionTyping[] = [
     { resultBases: valueBases, resultCardinalities: ["multiple"], typing: "container" },
     sharingBase,
   ),
-  ...["qti-ordered", "qti-repeat"].map((kind) =>
+  ...(["qti-ordered", "qti-repeat"] as const).map((kind) =>
     operator(
       kind,
       allBases,
@@ -1188,15 +1192,17 @@ export const expressionTypings: readonly ExpressionTyping[] = [
     ),
   ),
   leaf("qti-null", "any", "unknown", false),
-  ...[
-    "qti-number-correct",
-    "qti-number-incorrect",
-    "qti-number-presented",
-    "qti-number-responded",
-    "qti-number-selected",
-  ].map((kind) => leaf(kind, "integer", "single", true)),
+  ...(
+    [
+      "qti-number-correct",
+      "qti-number-incorrect",
+      "qti-number-presented",
+      "qti-number-responded",
+      "qti-number-selected",
+    ] as const
+  ).map((kind) => leaf(kind, "integer", "single", true)),
   ...outcomeBounds.map((kind) => leaf(kind, "float", "multiple", true)),
-  ...["qti-pattern-match", "qti-string-match", "qti-substring"].map((kind) =>
+  ...(["qti-pattern-match", "qti-string-match", "qti-substring"] as const).map((kind) =>
     operator(kind, ["string"], ["single"], predicate, sharingNothing),
   ),
   ...(
@@ -1238,7 +1244,7 @@ const takesOperands = (typing: ExpressionTyping): boolean => typing.lead.length 
  */
 export const operandBaseRows = (
   typings: readonly ExpressionTyping[],
-): readonly { readonly base: ValueBase; readonly kind: string }[] =>
+): readonly { readonly base: ValueBase; readonly kind: Kind }[] =>
   typings.flatMap((typing) =>
     takesOperands(typing)
       ? [...typing.operandBases, "unknown" as const].map((base) => ({ base, kind: typing.kind }))
@@ -1257,7 +1263,7 @@ export const operandBaseRows = (
 export const placeCardinalityRows = (
   typings: readonly ExpressionTyping[],
   place: "lead" | "tail",
-): readonly { readonly cardinality: ValueCardinality; readonly kind: string }[] =>
+): readonly { readonly cardinality: ValueCardinality; readonly kind: Kind }[] =>
   typings.flatMap((typing) =>
     typing[place].map((cardinality) => ({ cardinality, kind: typing.kind })),
   );
@@ -1270,7 +1276,7 @@ export const placeCardinalityRows = (
  */
 export const resultBaseRows = (
   typings: readonly ExpressionTyping[],
-): readonly { readonly base: ValueBase; readonly kind: string }[] =>
+): readonly { readonly base: ValueBase; readonly kind: Kind }[] =>
   typings.flatMap((typing) => typing.resultBases.map((base) => ({ base, kind: typing.kind })));
 
 /**
@@ -1281,7 +1287,7 @@ export const resultBaseRows = (
  */
 export const resultCardinalityRows = (
   typings: readonly ExpressionTyping[],
-): readonly { readonly cardinality: ValueCardinality; readonly kind: string }[] =>
+): readonly { readonly cardinality: ValueCardinality; readonly kind: Kind }[] =>
   typings.flatMap((typing) =>
     typing.resultCardinalities.map((cardinality) => ({ cardinality, kind: typing.kind })),
   );
@@ -1293,10 +1299,7 @@ export const resultCardinalityRows = (
  * @param typing - The typing.
  * @returns Its kinds, in table order.
  */
-export const kindsTyped = (
-  typings: readonly ExpressionTyping[],
-  typing: Typing,
-): readonly string[] =>
+export const kindsTyped = (typings: readonly ExpressionTyping[], typing: Typing): readonly Kind[] =>
   typings
     .values()
     .filter((row) => row.typing === typing)
@@ -1310,7 +1313,7 @@ export const processingRoots = [
   ["qti-response-processing", "response"],
   ["qti-outcome-processing", "outcome"],
   ["qti-template-processing", "template"],
-] as const satisfies readonly (readonly [string, Language])[];
+] as const satisfies readonly (readonly [Kind, Language])[];
 
 /**
  * The rules whose one expression is a condition, boolean and single (information model §2.5.1.2,
@@ -1325,7 +1328,7 @@ export const conditionKinds = [
   "qti-template-constraint",
   "qti-template-else-if",
   "qti-template-if",
-] as const;
+] as const satisfies readonly Kind[];
 
 /**
  * The rules that set the variable their `identifier` names to their one expression's value, which
@@ -1337,13 +1340,13 @@ export const setKinds = [
   "qti-set-default-value",
   "qti-set-outcome-value",
   "qti-set-template-value",
-] as const;
+] as const satisfies readonly Kind[];
 
 /**
  * The rule that looks its one expression's value up in a table of its variable's declaration
  * (information model §2.5.1.4, LookupOutcomeValue): rule `lookup-type`.
  */
-export const lookupKind = "qti-lookup-outcome-value";
+export const lookupKind = "qti-lookup-outcome-value" satisfies Kind;
 
 /**
  * Every rule and processing kind: the three roots, their fragments, the conditions and their
@@ -1366,7 +1369,7 @@ export const ruleKinds = [
   "qti-response-processing-fragment",
   "qti-template-condition",
   "qti-template-else",
-] as const;
+] as const satisfies readonly Kind[];
 
 /**
  * The base type of the literal a variable reference stands in place of.
@@ -1396,8 +1399,8 @@ const literalBaseOf = (kind: string, attribute: string): ValueBase => {
  *   (`processingName` of `#pantry/grammar/references.ts`) aside.
  */
 export const referenceBaseRows = (
-  references: readonly { readonly attribute: string; readonly kind: string }[],
-): readonly { readonly attribute: string; readonly base: ValueBase; readonly kind: string }[] =>
+  references: readonly { readonly attribute: Name; readonly kind: Kind }[],
+): readonly { readonly attribute: Name; readonly base: ValueBase; readonly kind: Kind }[] =>
   references
     .values()
     .filter(({ attribute }) => attribute !== processingName)

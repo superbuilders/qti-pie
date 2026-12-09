@@ -222,6 +222,11 @@ export const Cardinality = g.closed.ordered("Cardinality", [
 ] as const);
 
 /**
+ * A `Cardinality` handle.
+ */
+export type CardinalityHandle = (typeof Cardinality.handles)[number];
+
+/**
  * The `ResourceType` roster: the 21 types a `cp:resource` may name, each spelled as its lexical
  * form (`package.ts`). A lexical form no handle spells is outside the attribute's value domain, so
  * a resource that carries it is refused. No handle stands for no type: a resource whose `type`

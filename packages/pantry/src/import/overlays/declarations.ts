@@ -9,21 +9,12 @@
  */
 import { Array as Arr, Option } from "effect";
 import type { DocumentView } from "#pantry/import/fold.ts";
-import { spelledBaseTypes } from "#pantry/grammar/attributes.ts";
-import type { BaseType } from "#pantry/grammar/install.ts";
+import { baseTypeSpelled } from "#pantry/grammar/attributes.ts";
+import type { BaseTypeHandle } from "#pantry/grammar/attributes.ts";
+import type { CardinalityHandle } from "#pantry/grammar/install.ts";
 import { Cardinality, DeclarationKind } from "#pantry/grammar/install.ts";
 import { namedBy, valueAt } from "#pantry/import/names.ts";
 import type { Place } from "#pantry/qti/schema.ts";
-
-/**
- * A `BaseType` handle.
- */
-type BaseTypeHandle = (typeof BaseType.handles)[number];
-
-/**
- * A `Cardinality` handle.
- */
-type CardinalityHandle = (typeof Cardinality.handles)[number];
 
 /**
  * The declaration kinds, each a `NodeKind` handle that is its own `DeclarationKind` handle.
@@ -39,7 +30,7 @@ const declarationKinds: ReadonlySet<string> = new Set(DeclarationKind.handles);
  *   refuses alone.
  */
 export const spelledBaseTypeOf = (lexical: Option.Option<string>): Option.Option<BaseTypeHandle> =>
-  lexical.pipe(Option.filter((spelled) => spelledBaseTypes.has(spelled)));
+  lexical.pipe(Option.flatMap(baseTypeSpelled));
 
 /**
  * Read the code a `cardinality` spells (C17): its lexical form, where that is one of the

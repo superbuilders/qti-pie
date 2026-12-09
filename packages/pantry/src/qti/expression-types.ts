@@ -55,8 +55,6 @@ import {
   typings,
   valueBaseOf,
   valueCardinalityOf,
-  kindOf,
-  nameOf,
   referenceDeclarations,
 } from "#pantry/vocab/terms/expression-types.ts";
 
@@ -265,7 +263,7 @@ export const OperandBase = g.closed.relation(
   "OperandBase",
   { base: g.closedId(ValueBase), kind: g.closedId(NodeKind) },
   ["kind", "base"],
-  operandBaseRows(typings).map(({ base, kind }) => ({ base, kind: kindOf(kind) })),
+  operandBaseRows(typings),
 );
 
 /**
@@ -276,10 +274,7 @@ export const LeadCardinality = g.closed.relation(
   "LeadCardinality",
   { cardinality: g.closedId(ValueCardinality), kind: g.closedId(NodeKind) },
   ["kind", "cardinality"],
-  placeCardinalityRows(typings, "lead").map(({ cardinality, kind }) => ({
-    cardinality,
-    kind: kindOf(kind),
-  })),
+  placeCardinalityRows(typings, "lead"),
 );
 
 /**
@@ -290,10 +285,7 @@ export const TailCardinality = g.closed.relation(
   "TailCardinality",
   { cardinality: g.closedId(ValueCardinality), kind: g.closedId(NodeKind) },
   ["kind", "cardinality"],
-  placeCardinalityRows(typings, "tail").map(({ cardinality, kind }) => ({
-    cardinality,
-    kind: kindOf(kind),
-  })),
+  placeCardinalityRows(typings, "tail"),
 );
 
 /**
@@ -303,7 +295,7 @@ export const ResultBase = g.closed.relation(
   "ResultBase",
   { base: g.closedId(ValueBase), kind: g.closedId(NodeKind) },
   ["kind", "base"],
-  resultBaseRows(typings).map(({ base, kind }) => ({ base, kind: kindOf(kind) })),
+  resultBaseRows(typings),
 );
 
 /**
@@ -313,10 +305,7 @@ export const ResultCardinality = g.closed.relation(
   "ResultCardinality",
   { cardinality: g.closedId(ValueCardinality), kind: g.closedId(NodeKind) },
   ["kind", "cardinality"],
-  resultCardinalityRows(typings).map(({ cardinality, kind }) => ({
-    cardinality,
-    kind: kindOf(kind),
-  })),
+  resultCardinalityRows(typings),
 );
 
 /**
@@ -333,8 +322,8 @@ export const ReferenceDeclaration = g.closed.relation(
     kind: g.closedId(NodeKind),
   },
   ["kind", "attribute", "declaration"],
-  referenceDeclarations.flatMap(({ declarations, kind }) =>
-    declarations.map((declaration) => ({ attribute: nameOf("identifier"), declaration, kind })),
+  referenceDeclarations.flatMap(({ attribute, declarations, kind }) =>
+    declarations.map((declaration) => ({ attribute, declaration, kind })),
   ),
 );
 
@@ -346,11 +335,7 @@ export const ReferenceBase = g.closed.relation(
   "ReferenceBase",
   { attribute: g.closedId(AttributeName), base: g.closedId(ValueBase), kind: g.closedId(NodeKind) },
   ["kind", "attribute"],
-  referenceBaseRows(processingReferences).map(({ attribute, base, kind }) => ({
-    attribute: nameOf(attribute),
-    base,
-    kind: kindOf(kind),
-  })),
+  referenceBaseRows(processingReferences),
 );
 
 /**
@@ -361,17 +346,17 @@ export const rootKinds: readonly Kind[] = rootLanguages.map(([kind]) => kind);
 /**
  * The rules whose expression is a condition (`condition-type`).
  */
-export const conditionKindHandles: readonly Kind[] = conditionKinds.map(kindOf);
+export const conditionKindHandles: readonly Kind[] = conditionKinds;
 
 /**
  * The rules that set their variable to their expression's value (`set-type`).
  */
-export const setKindHandles: readonly Kind[] = setKinds.map(kindOf);
+export const setKindHandles: readonly Kind[] = setKinds;
 
 /**
  * The lookup rule (`lookup-type`).
  */
-export const lookupKindHandle: Kind = kindOf(lookupKind);
+export const lookupKindHandle: Kind = lookupKind;
 
 /**
  * The rules whose expression's type a law compares with their variable's: the setters and the
@@ -385,8 +370,7 @@ export const heldKinds: readonly Kind[] = [...setKindHandles, lookupKindHandle];
  * @param typing - The typing.
  * @returns Its kinds.
  */
-const typed = (typing: ExpressionTyping["typing"]): readonly Kind[] =>
-  kindsTyped(typings, typing).map(kindOf);
+const typed = (typing: ExpressionTyping["typing"]): readonly Kind[] => kindsTyped(typings, typing);
 
 /**
  * The kinds typed as the variable they name (Variable, Default, Correct).
@@ -418,18 +402,18 @@ export const secondKinds = typed("second");
  */
 export const oneBaseKinds: readonly Kind[] = typings
   .filter(({ oneBase }) => oneBase)
-  .map(({ kind }) => kindOf(kind));
+  .map(({ kind }) => kind);
 
 /**
  * The kinds whose operands share one cardinality, unknowns aside.
  */
 export const oneCardinalityKinds: readonly Kind[] = typings
   .filter(({ oneCardinality }) => oneCardinality)
-  .map(({ kind }) => kindOf(kind));
+  .map(({ kind }) => kind);
 
 /**
  * The kinds only outcome processing admits (`outcome-only`).
  */
 export const outcomeOnlyKinds: readonly Kind[] = typings
   .filter(({ outcomeOnly }) => outcomeOnly)
-  .map(({ kind }) => kindOf(kind));
+  .map(({ kind }) => kind);

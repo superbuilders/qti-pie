@@ -50,6 +50,7 @@ import {
 import type {
   AttributeGrammar,
   AttributeGrammarError,
+  BaseTypeHandle,
   Declared,
   GovernedDeclared,
   Governor,
@@ -629,7 +630,7 @@ export interface Grammar<K extends string, N extends string> {
   /**
    * The `BaseType` roster.
    */
-  readonly baseTypes: NonEmptyRoster<string>;
+  readonly baseTypes: NonEmptyRoster<BaseTypeHandle>;
   readonly barredBy: BarredBy<K, N>;
   readonly bindingFit: BindingFit<K>;
   readonly content: ContentGrammar<K>;
