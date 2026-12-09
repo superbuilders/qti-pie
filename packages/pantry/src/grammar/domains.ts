@@ -41,7 +41,7 @@
  */
 import { regex } from "arkregex";
 import { regexMaxRepeat } from "@bjornpagen/grizzle-text/regex/parse";
-import { nameChar, nameStart, xmlChar } from "@bjornpagen/grizzle-text/regex/xml";
+import { isNcName, nameChar, nameStart, xmlChar } from "@bjornpagen/grizzle-text/regex/xml";
 import { collapsed, replaced } from "@bjornpagen/grizzle-text/text";
 import { Array as Arr, Option, Result, Schema } from "effect";
 import type { Domain, Facet, FacetName, Primitive } from "#pantry/vocab/inventory/types.ts";
@@ -1616,40 +1616,35 @@ export const normalizedIn = (text: string, whiteSpace: WhiteSpaceClass): string 
   normalizers[whiteSpace](text);
 
 /**
- * A QName once its whitespace is collapsed: an optional prefix and a colon, then its local name,
- * each with no colon and no whitespace (Namespaces in XML 1.0, section 4).
- */
-const qName = regex("^(?:[^\\s:]+:)?[^\\s:]+$", "u");
-
-/**
  * The prefix of an unprefixed QName: the empty prefix, which a default namespace declaration binds
  * (Namespaces in XML 1.0, section 3, `xmlns="…"`) and the XDM's namespace bindings spell `""`.
  */
 const unprefixed = "";
 
 /**
- * Read a QName's prefix and local name.
+ * Read a QName's prefix and local name: an NCName, or two NCNames joined by one colon (Namespaces
+ * in XML 1.0, section 4, [7] to [9]), each read by grizzle-text's `isNcName`, the one test of an
+ * NCName.
  *
  * @param text - The QName, its whitespace already collapsed.
  * @returns Its parts, the prefix empty for an unprefixed name; none for text that is no QName.
+ * @see {@link https://www.w3.org/TR/xml-names/#NT-QName | Namespaces in XML 1.0, [7] QName}
  */
 export const qNamePartsOf = (
   text: string,
 ): Option.Option<{ readonly local: string; readonly prefix: string }> => {
-  if (!qName.test(text)) {
-    return Option.none();
-  }
-
   /**
-   * A QName holds at most one colon, which ends its prefix.
+   * An NCName holds no colon, so a QName's one colon, if any, ends its prefix.
    */
   const colon = text.indexOf(":");
-
-  return Option.some(
+  const parts =
     colon === -1
       ? { local: text, prefix: unprefixed }
-      : { local: text.slice(colon + 1), prefix: text.slice(0, colon) },
-  );
+      : { local: text.slice(colon + 1), prefix: text.slice(0, colon) };
+
+  return isNcName(parts.local) && (colon === -1 || isNcName(parts.prefix))
+    ? Option.some(parts)
+    : Option.none();
 };
 
 /**
