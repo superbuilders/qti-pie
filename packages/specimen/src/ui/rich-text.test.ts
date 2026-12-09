@@ -54,7 +54,7 @@ import {
 import type { Line, LineFormat, Run, RunFormat } from "@qti-pie/plate/rich-text";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
-import { ExtendedText, heldOf, RichText } from "@qti-pie/plate/ui/client";
+import { ExtendedText, heldOf, radixOf, RichText } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
 import { boxHolds } from "#specimen/test/box.ts";
 
@@ -470,7 +470,7 @@ const richIsland = createElement(RichText, {
  * A plain essay's island of one box bound to a string.
  */
 const plainIsland = createElement(ExtendedText, {
-  base: 10,
+  base: Option.getOrUndefined(radixOf(10)),
   baseType: "string",
   boxes: { most: 1, shown: 1 },
   format: "plain",

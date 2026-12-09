@@ -76,7 +76,8 @@ const fails = (matcher: Matcher, text: string, reading: TypedReading): boolean =
 /**
  * Give the virtual keyboard a box asks for: digits for an `integer` in a base whose digits are all
  * decimal, a decimal keypad for a `float`, and the text keyboard otherwise. An integer in a base
- * above 10 takes letters as digits, which a numeric keypad cannot type.
+ * above 10 takes letters as digits, which a numeric keypad cannot type, and one with no base takes
+ * no text at all.
  *
  * @param reading How the box's text is read.
  * @returns The `inputMode` to write, or none for the text keyboard.
@@ -87,7 +88,9 @@ export const inputModeOf = (reading: TypedReading): "decimal" | "numeric" | unde
     return "decimal";
   }
 
-  return reading.baseType === "integer" && reading.base <= 10 ? "numeric" : undefined;
+  return reading.baseType === "integer" && Option.exists(reading.base, (base) => base <= 10)
+    ? "numeric"
+    : undefined;
 };
 
 /**
@@ -221,11 +224,12 @@ const layoutOf = (
  * and takes nothing else from outside.
  *
  * A box takes a keystroke only where it leaves a text the box takes (`typedEntry` in
- * `#plate/model/typed-text.ts`): `write` refuses any other, and the box keeps its text. A box's
- * hint waits for the child to finish: it shows once the box loses focus holding text that fails the
- * `pattern-mask`, so a child typing `12` toward `123` sees nothing after the `1`. It goes as soon
- * as the text matches, on the keystroke that makes it match, and comes back only at the next loss
- * of focus with failing text.
+ * `#plate/model/typed-text.ts`): `write` refuses any other, and the box keeps its text. The entry
+ * is built once for each radix, base type and `pattern-mask`, the base kept by the radix it holds,
+ * since an island makes its reading afresh at each render. A box's hint waits for the child to
+ * finish: it shows once the box loses focus holding text that fails the `pattern-mask`, so a child
+ * typing `12` toward `123` sees nothing after the `1`. It goes as soon as the text matches, on the
+ * keystroke that makes it match, and comes back only at the next loss of focus with failing text.
  *
  * @param options.counts How many boxes the interaction shows.
  * @param options.declared The response's declaration.
@@ -257,7 +261,8 @@ export const useBoxes = (options: {
   restored: Boxes,
 ] => {
   const { counts, declared, patternMask, reading, typer, written } = options;
-  const { base, baseType } = reading;
+  const { baseType } = reading;
+  const radix = Option.getOrUndefined(reading.base);
   const [held, set, restoredHeld] = useTypedResponse(declared, typer);
   const [layout, setLayout] = useState<Laid>(() => layoutOf(held, counts, reading, written));
   const [restoredLayout, setRestored] = useState(() => ({
@@ -269,8 +274,8 @@ export const useBoxes = (options: {
     [patternMask],
   );
   const entry = useMemo(
-    () => typedEntry({ base, baseType }, patternMask),
-    [base, baseType, patternMask],
+    () => typedEntry({ base: Option.fromUndefinedOr(radix), baseType }, patternMask),
+    [radix, baseType, patternMask],
   );
   const failing = (text: string) =>
     Option.exists(matcher, (compiled) => fails(compiled, text, reading));

@@ -4,8 +4,9 @@
  * host's own, to hold the options a test's cross-out has eliminated, to hear of
  * a Portable Custom Interaction that fails and to post a sitting's presence beacon, with the
  * provider that hands its `touch` to the islands whose input the page cannot hear,
- * and the interactions' islands with their props and labels types, which the server entry renders.
- * Every module it re-exports is a client module, or holds types and pure data only.
+ * and the interactions' islands with their props and labels types, which the server entry renders,
+ * with `radixOf`, which reads a Text Entry's or an Extended Text's `base` into the `Radix` its
+ * island takes. Every module it re-exports is a client module, or holds types and pure data only.
  *
  * @module
  */
@@ -98,3 +99,7 @@ export { TextEntry } from "#plate/ui/text-entry/text-entry.tsx";
 export type { TextEntryProps } from "#plate/ui/text-entry/text-entry.tsx";
 
 export type { BoxCounts } from "#plate/ui/typed.ts";
+
+export { radixOf } from "#plate/model/typed-text.ts";
+
+export type { Radix } from "#plate/model/typed-text.ts";

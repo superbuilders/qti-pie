@@ -21,6 +21,7 @@
  */
 import { Field, FieldError } from "@ui-sdk/react/field";
 import { Textarea } from "@ui-sdk/react/textarea";
+import { Option } from "effect";
 import type { Authored, Named } from "#plate/ui/attributes.ts";
 import type { extendedTextKeys } from "#plate/ui/extended-text/labels.ts";
 import { WordCount } from "#plate/ui/extended-text/word-count.tsx";
@@ -29,7 +30,7 @@ import { fillLabel } from "#plate/ui/labels.ts";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 import type { Prompt } from "#plate/ui/prompt.tsx";
 import { asTyped } from "#plate/model/typed-text.ts";
-import type { Written } from "#plate/model/typed-text.ts";
+import type { Radix, Written } from "#plate/model/typed-text.ts";
 import { inputModeOf, useBoxes } from "#plate/ui/typed.ts";
 import type { BoxCounts, TypedDeclared } from "#plate/ui/typed.ts";
 import { textOfXhtml, xhtmlOfText } from "#plate/interactions/xhtml-text.ts";
@@ -54,9 +55,9 @@ export interface BoxSize {
 export interface ExtendedTextProps extends Authored<Named> {
   /**
    * `base`, the number base an `integer` answer is typed in: 10 when the author wrote none, the
-   * XSD's default (5.48.1).
+   * XSD's default (5.48.1); undefined for a base outside 2 to 36, in which no text is an integer.
    */
-  readonly base: number;
+  readonly base: Radix | undefined;
   /**
    * The base type of the response the interaction binds. A `record` response is a `string` here:
    * the text written is its `stringValue`, which the server reads its other fields from.
@@ -173,7 +174,11 @@ export const ExtendedText = (props: ExtendedTextProps) => {
     root,
     size,
   } = props;
-  const reading = { base, baseType, blankIsEmpty: format !== "xhtml" };
+  const reading = {
+    base: Option.fromUndefinedOr(base),
+    baseType,
+    blankIsEmpty: format !== "xhtml",
+  };
   const written = format === "xhtml" ? asXhtml : asTyped;
   const [boxes, write, leave] = useBoxes({
     counts: props.boxes,

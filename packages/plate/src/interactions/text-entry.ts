@@ -25,9 +25,8 @@ import type {
   Parsed,
   ReaderKit,
 } from "#plate/interactions/contract.ts";
-import type { TypedDeclared } from "#plate/model/typed-text.ts";
-import { writeValue } from "@qti-pie/processing/lexical.ts";
-import type { Writable } from "@qti-pie/processing/lexical.ts";
+import { radixOf, typedText } from "#plate/model/typed-text.ts";
+import type { Radix, TypedDeclared } from "#plate/model/typed-text.ts";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
 import type { Cardinality } from "#plate/vocabulary.ts";
 
@@ -75,9 +74,11 @@ export const withRecords = (textBinding: {
  */
 export interface TextEntryInteraction extends ModuleInteraction<"text-entry"> {
   /**
-   * The number base of an integer response, `base`, an `xs:int`, 10 when absent.
+   * The number base an integer response is typed in, `base`, an `xs:int`: 10 when absent, none for
+   * a base outside 2 to 36, in which no text is an integer (`radixOf` in
+   * `#plate/model/typed-text.ts`).
    */
-  readonly base: number;
+  readonly base: Option.Option<Radix>;
   /**
    * The bound response's base type; `string` for a record response, which has none of its own.
    */
@@ -135,7 +136,7 @@ export interface TextControlPayload {
    * does.
    */
   readonly ariaLabelledby: Option.Option<string>;
-  readonly base: number;
+  readonly base: Option.Option<Radix>;
   readonly baseType: "float" | "integer" | "string";
   /**
    * The author's `class`, as written, none when absent.
@@ -166,23 +167,6 @@ export interface TextEntryPayload extends TextControlPayload {
    */
   readonly restore: string;
 }
-
-/**
- * Write a value as the text a text control shows, and a review writes as a text control's right
- * answer.
- *
- * An integer is written in the control's `base`, the base its posted text is read in, so a
- * restored value posts back unchanged. A base outside 2 to 36, which no posted text can be read in,
- * writes base 10.
- *
- * @param single The value.
- * @param base The control's number base.
- * @returns The value's text.
- */
-export const writeIn = (single: Writable, base: number): string =>
-  single.base === "integer" && Number.isInteger(base) && base >= 2 && base <= 36
-    ? single.value.toString(base)
-    : writeValue(single);
 
 /**
  * Give the base type and cardinality a Text Entry or an Extended Text is bound to: a record
@@ -222,12 +206,10 @@ export const textFields = (
   path: string,
   baseType: TextEntryInteraction["baseType"],
 ): TextFields => {
-  const base = read.xsInt(source, "base");
-
   return {
     ariaLabel: read.valueOf(source, "aria-label"),
     ariaLabelledby: read.valueOf(source, "aria-labelledby"),
-    base: Option.getOrElse(base, () => 10),
+    base: radixOf(Option.getOrElse(read.xsInt(source, "base"), () => 10)),
     baseType,
     class: read.valueOf(source, "class"),
     expectedLength: read.countAttribute(source, "expected-length"),
@@ -324,7 +306,7 @@ export const textEntryModule: InteractionModule<
     expectedLength: interaction.expectedLength,
     restore: Option.match(Option.fromUndefinedOr(kit.shown(interaction.response)[0]), {
       onNone: () => "",
-      onSome: (single) => writeIn(single, interaction.base),
+      onSome: (single) => typedText(single, interaction.base),
     }),
   }),
   /**

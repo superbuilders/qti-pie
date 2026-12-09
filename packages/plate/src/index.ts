@@ -22,7 +22,8 @@
  * `pattern-mask` against (reading `xhtml-pattern-mask-text`). `typedResponseOf` reads a typed
  * response from its boxes' texts as a Text Entry's and an Extended Text's islands do, by
  * `readTyped` and `readRecord`, one box's reading, so server code reads typed text as a page does,
- * and `typedEntry` and `takesTyped` say which texts a box takes at all, its `pattern-mask` among
+ * a Text Entry's `base` read once by `radixOf` into the `Radix` its integers are typed in, and
+ * `typedEntry` and `takesTyped` say which texts a box takes at all, its `pattern-mask` among
  * what decides it, as a page's boxes refuse the rest. `restore` reads a record's shown values
  * back, and `solution` gives the item's correct responses as its interactions show them.
  * `assetPaths` names the package files an item body's URL attribute names. `<Item>`'s `supports`
@@ -76,6 +77,7 @@ export { blockElements, textOfXhtml } from "#plate/interactions/xhtml-text.ts";
 
 export {
   asTyped,
+  radixOf,
   readRecord,
   readTyped,
   takesTyped,
@@ -84,6 +86,7 @@ export {
 } from "#plate/model/typed-text.ts";
 
 export type {
+  Radix,
   TypedDeclared,
   TypedEntry,
   TypedReading,

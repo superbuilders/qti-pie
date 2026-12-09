@@ -86,11 +86,11 @@ export const faces: Readonly<Record<Key, string>> = {
  * admits no negative number is typed on the keys alone (`typedEntry` in
  * `#plate/model/typed-text.ts`), and one that admits one keeps the device's keyboard for the sign.
  * One in a base above 10 takes letters as digits, which no keypad offers, so it has none, as
- * `inputModeOf` (`#plate/ui/typed.ts`) gives it the text keyboard. A `float` adds the decimal point
- * left of 0. A `string` adds a fourth column of the fraction bar, the minus sign, the plus sign and
- * the times sign, for a fraction, a negative number or an expression. A `float` box and a `string`
- * box take every text, a sign, an exponent and a word among them, which no keypad types, so each
- * keeps the device's keyboard.
+ * `inputModeOf` (`#plate/ui/typed.ts`) gives it the text keyboard, and one with no base takes no
+ * text, so it has none either. A `float` adds the decimal point left of 0. A `string` adds a fourth
+ * column of the fraction bar, the minus sign, the plus sign and the times sign, for a fraction, a
+ * negative number or an expression. A `float` box and a `string` box take every text, a sign, an
+ * exponent and a word among them, which no keypad types, so each keeps the device's keyboard.
  *
  * @param reading How the box's text is read.
  * @param entry The texts the box takes.
@@ -99,16 +99,18 @@ export const faces: Readonly<Record<Key, string>> = {
 const keysOf = (reading: TypedReading, entry: TypedEntry): Option.Option<Keypad> => {
   switch (reading.baseType) {
     case "integer": {
-      return reading.base <= 10
-        ? Option.some({
-            keys: Arr.append(
-              digits.filter((digit) => Number(digit) < reading.base),
-              "backspace",
-            ),
-            layout: "integer",
-            whole: !takesTyped(entry, "-"),
-          })
-        : Option.none();
+      return Option.flatMap(reading.base, (base) =>
+        base <= 10
+          ? Option.some({
+              keys: Arr.append(
+                digits.filter((digit) => Number(digit) < base),
+                "backspace",
+              ),
+              layout: "integer",
+              whole: !takesTyped(entry, "-"),
+            })
+          : Option.none(),
+      );
     }
     case "float": {
       return Option.some({

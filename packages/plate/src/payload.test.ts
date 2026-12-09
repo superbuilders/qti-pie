@@ -22,6 +22,7 @@ import type {
 import type { TextEntryInteraction, TextEntryPayload } from "#plate/interactions/text-entry.ts";
 import { interactionsIn, redactedInteractionsIn } from "#plate/model/interactions.ts";
 import { layoutOf } from "#plate/model/print-format.ts";
+import { radixOf } from "#plate/model/typed-text.ts";
 import type {
   BodyNode,
   Item,
@@ -152,7 +153,7 @@ const idParagraph = (id: string): BodyNode => ({
 const textEntry = (response: string): TextEntryInteraction => ({
   ariaLabel: Option.none(),
   ariaLabelledby: Option.none(),
-  base: 10,
+  base: radixOf(10),
   baseType: "string",
   cardinality: "single",
   catalog: Option.none(),
@@ -2197,7 +2198,10 @@ describe("redactItem on responses only hidden content binds", () => {
     const hiding = holding({ VISIBLE: multipleOf("W") });
     const showing = holding({ VISIBLE: multipleOf("X") });
 
-    assert.deepStrictEqual([...redactStructure(holdingOrder, underRecord(hiding)).hiddenOnly], ["R2"]);
+    assert.deepStrictEqual(
+      [...redactStructure(holdingOrder, underRecord(hiding)).hiddenOnly],
+      ["R2"],
+    );
     assert.deepStrictEqual(
       respondedTo(redactItem(holdingOrder, shownToCandidate, underRecord(hiding))),
       [],
@@ -2682,7 +2686,11 @@ describe("payload", () => {
   });
 
   it("restores an integer value in the interaction's base", () => {
-    const hex: TextEntryInteraction = { ...textEntry("HEX"), base: 16, baseType: "integer" };
+    const hex: TextEntryInteraction = {
+      ...textEntry("HEX"),
+      base: radixOf(16),
+      baseType: "integer",
+    };
     const hexItem: Item = {
       ...item,
       body: [hex],
@@ -3065,13 +3073,17 @@ describe("startingResponses", () => {
     const bound: Item = {
       ...item,
       body: [
-        { ...essay, base: 8 },
+        { ...essay, base: radixOf(8) },
         choice,
-        { ...textEntry("FIRST"), base: 16 },
+        { ...textEntry("FIRST"), base: radixOf(16) },
         {
           attributes: [],
           catalog: Option.none(),
-          children: [{ ...textEntry("FIRST"), base: 2 }, textEntry("SECOND"), textEntry("NAMED")],
+          children: [
+            { ...textEntry("FIRST"), base: radixOf(2) },
+            textEntry("SECOND"),
+            textEntry("NAMED"),
+          ],
           kind: "element",
           path: "qti-assessment-item/qti-item-body/p",
           stimulus: Option.none(),

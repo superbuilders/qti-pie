@@ -19,11 +19,13 @@
  *
  * @module
  */
+import { Option } from "effect";
 import type { MathfieldElement } from "mathlive";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { fieldSettings, keyboardLayout, setUpField } from "#plate/alpha/math-entry/field.ts";
 import type { Authored, Named } from "#plate/ui/attributes.ts";
 import { asTyped } from "#plate/model/typed-text.ts";
+import type { Radix } from "#plate/model/typed-text.ts";
 import { useBoxes } from "#plate/ui/typed.ts";
 import type { BoxCounts, TypedDeclared, TypedReading } from "#plate/ui/typed.ts";
 
@@ -37,9 +39,10 @@ import type { BoxCounts, TypedDeclared, TypedReading } from "#plate/ui/typed.ts"
  */
 export interface MathEntryProps extends Authored<Named> {
   /**
-   * `base`, the number base an `integer` answer is typed in (5.162.2).
+   * `base`, the number base an `integer` answer is typed in (5.162.2); undefined for a base outside
+   * 2 to 36, in which no text is an integer.
    */
-  readonly base: number;
+  readonly base: Radix | undefined;
   /**
    * The base type of the response the interaction binds. A `record` response is a `string` here.
    */
@@ -146,7 +149,11 @@ const makeField = async (
  */
 export const MathEntry = (props: MathEntryProps) => {
   const { base, baseType, naming, response, root } = props;
-  const reading: TypedReading = { base, baseType, blankIsEmpty: true };
+  const reading: TypedReading = {
+    base: Option.fromUndefinedOr(base),
+    baseType,
+    blankIsEmpty: true,
+  };
   const [[box], write, , [restored]] = useBoxes({
     counts: oneBox,
     declared: response,

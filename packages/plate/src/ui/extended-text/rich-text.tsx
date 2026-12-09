@@ -18,6 +18,7 @@
  *
  * @module
  */
+import { Option } from "effect";
 import type Quill from "quill";
 import type { Op } from "quill";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
@@ -268,7 +269,7 @@ export const RichText = (props: RichTextProps) => {
     counts: oneBox,
     declared: response,
     patternMask: undefined,
-    reading: { base: 10, baseType: "string", blankIsEmpty: false },
+    reading: { base: Option.none(), baseType: "string", blankIsEmpty: false },
     typer: undefined,
     written: asTyped,
   });

@@ -18,6 +18,7 @@
  */
 import { regex } from "arkregex";
 import { Array, Option, Result } from "effect";
+import type { Brand } from "effect";
 import {
   empty,
   literal,
@@ -31,30 +32,47 @@ import type { Typed } from "#plate/held.ts";
 import type { Matcher, RegexNode } from "@qti-pie/crust/regex.ts";
 import { compileLanguage, languageOf, prefixesOf } from "#plate/model/regex.ts";
 import { nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
-import { readDouble, writeValue } from "@qti-pie/processing/lexical.ts";
-import type {
-  Null,
-  RecordField,
-  RecordValue,
-  Single,
-  SingleOf,
-  Value,
-} from "@qti-pie/processing/value.ts";
+import { readDouble, readInteger, writeValue } from "@qti-pie/processing/lexical.ts";
+import type { Null, RecordField, RecordValue, SingleOf, Value } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
 import { fromSingles, isXmlText } from "#plate/model/values.ts";
 import { trimmed } from "@qti-pie/crust/text.ts";
 import type { Declared, RecordDeclared } from "#plate/model/values.ts";
 
 /**
+ * A number base an integer is typed and written in: a whole number from 2 to 36, the bases whose
+ * digits are `0` to `9` and then the letters `a` to `z`, so `BigInt` and `toString` take every one.
+ * It comes from {@link radixOf} alone, so no reader checks a radix again.
+ */
+export type Radix = Brand.Branded<number, "Radix">;
+
+/**
+ * Decide whether a number is a {@link Radix}: a whole number from 2 to 36.
+ *
+ * @param base The number.
+ * @returns Whether it is a radix.
+ */
+const isRadix = (base: number): base is Radix => Number.isInteger(base) && base >= 2 && base <= 36;
+
+/**
+ * Read an interaction's `base` as the radix its integers are typed in, none for a base outside 2 to
+ * 36, in which no text is an integer.
+ *
+ * @param base The interaction's `base`, an `xs:int`.
+ * @returns The radix, none outside 2 to 36.
+ */
+export const radixOf = (base: number): Option.Option<Radix> => Option.liftPredicate(base, isRadix);
+
+/**
  * How a box's text is read as an answer.
  */
 export interface TypedReading {
   /**
-   * The number base an `integer` answer is written in, the interaction's `base`: an integer from 2
-   * to 36, 10 when the author wrote none (the XSD's default). In any other base no text is an
-   * integer.
+   * The number base an `integer` answer is written in, the interaction's `base` ({@link radixOf}):
+   * 10 when the author wrote none (the XSD's default), none for a base outside 2 to 36, in which no
+   * text is an integer.
    */
-  readonly base: number;
+  readonly base: Option.Option<Radix>;
   /**
    * The base type of the response the box writes. A record response is typed as a `string`, the
    * text its fields are read from.
@@ -140,10 +158,10 @@ const leafLength = 10;
  * digits.
  *
  * @param digits The value of each digit, most significant first, each below `base`.
- * @param base The number base, from 2 to 36.
+ * @param base The number base.
  * @returns The magnitude the digits name.
  */
-const readByHalves = (digits: readonly number[], base: number): bigint => {
+const readByHalves = (digits: readonly number[], base: Radix): bigint => {
   const radix = BigInt(base);
   const powers = new Map<number, bigint>();
   const power = (exponent: number): bigint => {
@@ -180,15 +198,13 @@ const readByHalves = (digits: readonly number[], base: number): bigint => {
  *
  * @param text The trimmed text.
  * @param base The number base.
- * @returns The integer, or none when the base is not an integer from 2 to 36, there are no digits,
- *   or a digit is outside the base.
+ * @returns The integer, or none when there are no digits or a digit is outside the base.
  */
-const readInteger = (text: string, base: number): Option.Option<bigint> => {
+const readInBase = (text: string, base: Radix): Option.Option<bigint> => {
   const sign = text.startsWith("-") || text.startsWith("+") ? text.slice(0, 1) : "";
   const digits = text.slice(sign.length);
   const values = Array.fromIterable(digits).map((digit) => Number.parseInt(digit, 36));
-  const inBase = values.every((value) => value < base);
-  if (!Number.isInteger(base) || base < 2 || base > 36 || digits === "" || !inBase) {
+  if (digits === "" || !values.every((value) => value < base)) {
     return Option.none();
   }
 
@@ -223,9 +239,10 @@ const floatOf = (lexical: string): Option.Option<SingleOf<"float">> =>
  * reads it: empty text is no answer, a number sheds its outer XML white space first, so blank text
  * is no answer too, and so is a string of XML white space alone under `blankIsEmpty`. A string has
  * CRLF and a lone CR turned into LF, as a textarea's value has, so a value holds LF line breaks
- * only. An integer is read exactly in `base`. A float is the value model's reading of the text
- * ({@link floatOf}), and is unread when it is not finite: `INF`, `-INF`, `NaN`, and a decimal
- * beyond the largest double, which reads as an infinity of its sign (reading `bounded-double`).
+ * only. An integer is read exactly in `base`, and is unread where the box has none. A float is the
+ * value model's reading of the text ({@link floatOf}), and is unread when it is not finite: `INF`,
+ * `-INF`, `NaN`, and a decimal beyond the largest double, which reads as an infinity of its sign
+ * (reading `bounded-double`).
  *
  * @param text The box's text, as typed.
  * @param reading How the box's text is read.
@@ -254,7 +271,10 @@ export const readTyped = (
 
   const number: Option.Option<Writable> =
     baseType === "integer"
-      ? Option.map(readInteger(lexical, reading.base), (value) => single("integer", value))
+      ? Option.map(
+          Option.flatMap(reading.base, (base) => readInBase(lexical, base)),
+          (value) => single("integer", value),
+        )
       : Option.filter(floatOf(lexical), (float) => Number.isFinite(float.value));
 
   return Result.map(Result.fromOption(number, notANumber), Option.some);
@@ -323,7 +343,9 @@ const numberFields = (text: string): readonly RecordField[] => {
   const significant = first === -1 ? Math.max(fraction.length, 1) : digits.length - first;
   const isInteger = Option.isNone(written) && fraction === "" && whole !== "";
   const integer = isInteger
-    ? Option.map(readInteger(sign + whole, 10), (value) => single("integer", value))
+    ? Option.map(Option.fromUndefinedOr(readInteger(sign + whole)), (value) =>
+        single("integer", value),
+      )
     : Option.none();
   const float = floatOf(lexical);
 
@@ -364,7 +386,7 @@ export const readRecord = (
   text: string,
   blankIsEmpty: boolean,
 ): Result.Result<Null | RecordValue, UnreadReason> =>
-  readTyped(text, { base: 10, baseType: "string", blankIsEmpty }).pipe(
+  readTyped(text, { base: Option.none(), baseType: "string", blankIsEmpty }).pipe(
     Result.map((stringValue) =>
       recordOf(
         Option.match(stringValue, {
@@ -376,24 +398,19 @@ export const readRecord = (
   );
 
 /**
- * Write a value back into a box's text: an integer's digits in the interaction's `base`, any other
- * single in its lexical form, which {@link readTyped} reads back to the same value.
+ * Write a value as the text a box shows, and a review writes as a text control's right answer: an
+ * integer's digits in the interaction's `base`, the base its posted text is read in, so a restored
+ * value posts back unchanged ({@link readTyped}); any other single, and an integer where the box
+ * has no base, which no posted text is read in, in its lexical form.
  *
- * @param value The value, a `string`, an `integer` or a `float`.
- * @param base The number base an integer is written in, from 2 to 36; base 10 when it is no whole
- *   number from 2 to 36, a base no typed integer is read in.
+ * @param value The value.
+ * @param base The number base an integer is written in.
  * @returns The text a box shows for it.
  */
-export const typedText = (
-  value: Extract<Single, { readonly base: TypedReading["baseType"] }>,
-  base: number,
-): string => {
-  if (value.base === "integer") {
-    return value.value.toString(Number.isInteger(base) && base >= 2 && base <= 36 ? base : 10);
-  }
-
-  return writeValue(value);
-};
+export const typedText = (value: Writable, base: TypedReading["base"]): string =>
+  value.base === "integer" && Option.isSome(base)
+    ? value.value.toString(base.value)
+    : writeValue(value);
 
 /**
  * The digits of an integer written in a base from 2 to 36, from `least`, as a class body writes
@@ -403,7 +420,7 @@ export const typedText = (
  * @param least The least digit, `0` for every digit or `1` for every digit but 0.
  * @returns The digits' runs.
  */
-const digitRuns = (base: number, least: "0" | "1"): string => {
+const digitRuns = (base: Radix, least: "0" | "1"): string => {
   const letters = base - 10;
 
   return letters > 0
@@ -413,17 +430,18 @@ const digitRuns = (base: number, least: "0" | "1"): string => {
 
 /**
  * Give the texts an integer is written as in a base, the texts {@link typedText} writes, a letter
- * digit in either case: `0`, or an optional minus, a digit other than 0 and any digits after it. In
- * a base outside 2 to 36 no text is an integer ({@link readTyped}), so the language holds none.
+ * digit in either case: `0`, or an optional minus, a digit other than 0 and any digits after it.
+ * Where the box has no base no text is an integer ({@link readTyped}), so the language holds none.
  *
- * @param base The number base.
+ * @param radix The number base, none where no text is an integer.
  * @returns The language, written over the regex IR.
  */
-const writtenIntegers = (base: number): RegexNode => {
-  if (!Number.isInteger(base) || base < 2 || base > 36) {
+const writtenIntegers = (radix: TypedReading["base"]): RegexNode => {
+  if (Option.isNone(radix)) {
     return noText;
   }
 
+  const base = radix.value;
   const builder = new RegexBuilder();
 
   return builder.alt([
@@ -479,10 +497,9 @@ export const typedEntry = (
   }
 
   const integers = compileLanguage(prefixesOf(writtenIntegers(reading.base)));
-  const mask =
-    reading.base === 10
-      ? Option.flatMap(Option.fromUndefinedOr(patternMask), languageOf)
-      : Option.none();
+  const mask = Option.exists(reading.base, (base) => base === 10)
+    ? Option.flatMap(Option.fromUndefinedOr(patternMask), languageOf)
+    : Option.none();
 
   return Option.some(
     Option.match(mask, {

@@ -33,10 +33,10 @@ import {
   textControlPayload,
   textFields,
   withRecords,
-  writeIn,
 } from "#plate/interactions/text-entry.ts";
 import type { TextControlPayload, TextFields } from "#plate/interactions/text-entry.ts";
 import type { Level, ModelLevel, Nodes, RedactedLevel, Unsupported } from "#plate/model/item.ts";
+import { typedText } from "#plate/model/typed-text.ts";
 
 /**
  * Extended Text's identifier in the QTI 3.0 conformance list, Appendix A.
@@ -137,7 +137,7 @@ export interface ExtendedTextPayload extends TextControlPayload {
   readonly prompt: Option.Option<Nodes<RedactedLevel>>;
   /**
    * The text each Control shows, one per Control in order: the view's values, each written as a
-   * Text Entry writes one (`writeIn` in `#plate/interactions/text-entry.ts`); empty for a Control
+   * Text Entry writes one (`typedText` in `#plate/model/typed-text.ts`); empty for a Control
    * with none.
    */
   readonly restores: readonly string[];
@@ -307,7 +307,7 @@ export const extendedTextModule: InteractionModule<
   redact: (interaction, kit) => {
     const entries = kit
       .shown(interaction.response)
-      .map((single) => writeIn(single, interaction.base));
+      .map((single) => typedText(single, interaction.base));
     const { boxes, n, overCap } = controlsOf(interaction, entries.length);
 
     return {

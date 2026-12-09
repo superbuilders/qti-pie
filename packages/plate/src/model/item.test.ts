@@ -17,6 +17,7 @@ import type { InlineChoiceInteraction } from "#plate/interactions/inline-choice.
 import type { TextEntryInteraction } from "#plate/interactions/text-entry.ts";
 import type { IntegerOrRef } from "#plate/model/integer-ref.ts";
 import type { Layout } from "#plate/model/print-format.ts";
+import { radixOf } from "#plate/model/typed-text.ts";
 import {
   containerCardinalities,
   fileDeclarers,
@@ -1178,7 +1179,7 @@ describe("buildItem", () => {
     const expected: TextEntryInteraction = {
       ariaLabel: Option.none(),
       ariaLabelledby: Option.none(),
-      base: 10,
+      base: radixOf(10),
       baseType: "string",
       cardinality: "single",
       catalog: Option.none(),
@@ -1764,7 +1765,7 @@ describe("buildItem", () => {
     const entry: TextEntryInteraction = {
       ariaLabel: Option.none(),
       ariaLabelledby: Option.none(),
-      base: 16,
+      base: radixOf(16),
       baseType: "string",
       cardinality: "record",
       catalog: Option.none(),
@@ -1783,7 +1784,7 @@ describe("buildItem", () => {
     const working: ExtendedTextInteraction = {
       ariaLabel: Option.none(),
       ariaLabelledby: Option.none(),
-      base: 10,
+      base: radixOf(10),
       baseType: "string",
       cardinality: "record",
       catalog: Option.none(),
@@ -2116,11 +2117,11 @@ describe("buildItem", () => {
     assert.deepStrictEqual(built.unsupported, []);
   });
 
-  it('reads base="-2147483648", the least xs:int', () => {
+  it('reads base="-2147483648", the least xs:int, as a base no integer is typed in', () => {
     const built = admittedItem(textEntryItem([attr("base", "-2147483648")]));
     const [entry] = childrenOf(built.body[0]);
 
-    assert.strictEqual(entry?.kind === "text-entry" ? entry.base : undefined, -2_147_483_648);
+    assert.deepStrictEqual(entry?.kind === "text-entry" ? entry.base : undefined, Option.none());
   });
 
   it("holds expected-length and expected-lines exactly, with no bound", () => {

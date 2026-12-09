@@ -17,8 +17,8 @@
  */
 import { Array as Arr, Option } from "effect";
 import type { ReactNode } from "react";
-import { writeIn } from "#plate/interactions/text-entry.ts";
-import { typedEntry } from "#plate/model/typed-text.ts";
+import { typedEntry, typedText } from "#plate/model/typed-text.ts";
+import type { Radix } from "#plate/model/typed-text.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import type { Paired } from "#plate/payload.ts";
 import type { Named } from "#plate/ui/attributes.ts";
@@ -95,7 +95,7 @@ export const box = (
   keypadTyped: boolean,
 ): ReactNode => (
   <TextEntry
-    base={node.base}
+    base={Option.getOrUndefined(node.base)}
     baseType={node.baseType}
     digits={isDrill(context)}
     expectedLength={hintOf(node.expectedLength)}
@@ -158,11 +158,15 @@ export const after = (paired: Paired<"text-entry">, context: IslandContext): Rea
  * @param base The Text Entry's `base`.
  * @returns The mark.
  */
-const markOf = (shown: Value | undefined, marking: Marking, base: number): ControlMark =>
+const markOf = (
+  shown: Value | undefined,
+  marking: Marking,
+  base: Option.Option<Radix>,
+): ControlMark =>
   controlMarkOf(
     marking,
     shown !== undefined && shown.kind !== "record" && shown.kind !== "null",
-    (missed) => Option.map(Arr.head(missed), (single) => writeIn(single, base)),
+    (missed) => Option.map(Arr.head(missed), (single) => typedText(single, base)),
   );
 
 /**

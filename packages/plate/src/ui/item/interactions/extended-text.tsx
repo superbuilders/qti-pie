@@ -18,7 +18,6 @@ import { Array as Arr, Option } from "effect";
 import type { ReactNode } from "react";
 import { controlCap } from "#plate/control-cap.ts";
 import type { ExtendedTextInteraction } from "#plate/interactions/extended-text.ts";
-import { writeIn } from "#plate/interactions/text-entry.ts";
 import { textOfXhtml } from "#plate/interactions/xhtml-text.ts";
 import { message, messageText } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
@@ -26,6 +25,8 @@ import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
 import { singlesIn, writable } from "#plate/model/values.ts";
+import { typedText } from "#plate/model/typed-text.ts";
+import type { Radix } from "#plate/model/typed-text.ts";
 import type { Paired } from "#plate/payload.ts";
 import { ExtendedText } from "#plate/ui/extended-text/extended-text.tsx";
 import { RichAnswer } from "#plate/ui/extended-text/rich-answer.tsx";
@@ -118,7 +119,7 @@ export const island = (
     />
   ) : (
     <ExtendedText
-      base={node.base}
+      base={Option.getOrUndefined(node.base)}
       baseType={node.baseType}
       boxes={node.boxes}
       format={node.format}
@@ -224,9 +225,14 @@ const marksOf = (
  * @param key Its key among its siblings.
  * @returns The `plate-extended-text-answer` part, `data-mark="missed"`.
  */
-const answerPart = (single: Writable, base: number, locale: Locale, key: string): ReactNode => (
+const answerPart = (
+  single: Writable,
+  base: Option.Option<Radix>,
+  locale: Locale,
+  key: string,
+): ReactNode => (
   <p key={key} data-mark="missed" data-slot="plate-extended-text-answer">
-    {message(locale, "markMissedAnswer", { answer: writeIn(single, base) })}
+    {message(locale, "markMissedAnswer", { answer: typedText(single, base) })}
   </p>
 );
 

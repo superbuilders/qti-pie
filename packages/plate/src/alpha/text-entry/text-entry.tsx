@@ -16,6 +16,7 @@
  *
  * @module
  */
+import { Option } from "effect";
 import type { ReactNode } from "react";
 import { mathEntryClass } from "#plate/alpha/math-entry/field.ts";
 import { MathAnswer } from "#plate/alpha/math-entry/math-answer.tsx";
@@ -60,7 +61,7 @@ const mathIsland = (
   context: IslandContext,
 ): ReactNode => (
   <MathEntry
-    base={node.base}
+    base={Option.getOrUndefined(node.base)}
     baseType={node.baseType}
     response={node.declared}
     naming={controlNameOf(undefined, node, ownName(model, context), context)}

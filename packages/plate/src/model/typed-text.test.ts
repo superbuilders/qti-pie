@@ -21,7 +21,7 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { growthFactor, growthLimit, growthRatio } from "@qti-pie/crust/test/growth.ts";
 import { Array as Arr, Duration, Effect, Option, Result } from "effect";
-import { readRecord, readTyped } from "#plate/model/typed-text.ts";
+import { radixOf, readRecord, readTyped } from "#plate/model/typed-text.ts";
 import type { TypedReading, UnreadReason } from "#plate/model/typed-text.ts";
 import { nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
 import type { Null, RecordField, RecordValue, Single, Value } from "@qti-pie/processing/value.ts";
@@ -31,7 +31,7 @@ import { boxHolds } from "#plate/test/box.ts";
  * Construct a box's reading for a test.
  *
  * @param baseType The base type its text is read as.
- * @param base The number base an integer is written in.
+ * @param base The interaction's `base`, read as its radix.
  * @param blankIsEmpty Whether a string of XML white space alone is no answer.
  * @returns The reading.
  */
@@ -39,7 +39,7 @@ const reading = (
   baseType: TypedReading["baseType"],
   base: number,
   blankIsEmpty: boolean,
-): TypedReading => ({ base, baseType, blankIsEmpty });
+): TypedReading => ({ base: radixOf(base), baseType, blankIsEmpty });
 
 /**
  * Read a box's text, failing with why it is unread.

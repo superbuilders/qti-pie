@@ -13,6 +13,7 @@
  */
 import { Field, FieldError } from "@ui-sdk/react/field";
 import { Input, createInputController } from "@ui-sdk/react/input";
+import { Option } from "effect";
 import { useCallback, useRef, useState } from "react";
 import type { Authored, Named } from "#plate/ui/attributes.ts";
 import type { Labels } from "#plate/ui/item/interactions/labels.ts";
@@ -21,6 +22,7 @@ import { pressed } from "#plate/ui/text-entry/keypad.ts";
 import type { Key } from "#plate/ui/text-entry/keypad.ts";
 import type { textEntryKeys } from "#plate/ui/text-entry/labels.ts";
 import { asTyped } from "#plate/model/typed-text.ts";
+import type { Radix } from "#plate/model/typed-text.ts";
 import { inputModeOf, useBoxes } from "#plate/ui/typed.ts";
 import type { BoxCounts, TypedDeclared, TypedReading } from "#plate/ui/typed.ts";
 
@@ -33,9 +35,9 @@ import type { BoxCounts, TypedDeclared, TypedReading } from "#plate/ui/typed.ts"
 export interface TextEntryProps extends Authored<Named> {
   /**
    * `base`, the number base an `integer` answer is typed in: 10 when the author wrote none, the
-   * XSD's default (5.162.2).
+   * XSD's default (5.162.2); undefined for a base outside 2 to 36, in which no text is an integer.
    */
-  readonly base: number;
+  readonly base: Radix | undefined;
   /**
    * Whether the author marked the box a drill's (`plate-digits`, `#plate/ui/text-entry/digits.ts`):
    * it takes digits alone and asks for the device's number keyboard.
@@ -169,7 +171,7 @@ export const TextEntry = (props: TextEntryProps) => {
     response,
     root,
   } = props;
-  const reading = { base, baseType, blankIsEmpty: true };
+  const reading = { base: Option.fromUndefinedOr(base), baseType, blankIsEmpty: true };
   const [controller] = useState(createInputController);
   const input = useRef<HTMLInputElement>(null);
   const press = useCallback(
