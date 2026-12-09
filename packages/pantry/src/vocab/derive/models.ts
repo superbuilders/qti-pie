@@ -67,6 +67,7 @@ import {
   mixedOf,
   occursOf,
   particlesOf,
+  plainDeclaration,
   refuse,
   requireAttribute,
   requireComponent,
@@ -355,7 +356,8 @@ export interface Declaration {
  *
  * @param view - The schema.
  * @param root - The root of one of its documents.
- * @returns The declarations, or an {@link XsdReadingError} for a type the reading does not read.
+ * @returns The declarations, or an {@link XsdReadingError} for a type the reading does not read, or
+ *   a declaration it does not hold ({@link plainDeclaration}).
  */
 export const declarationsIn = (
   view: SchemaView,
@@ -367,6 +369,10 @@ export const declarationsIn = (
     const visit = (node: Element, global: boolean): Result.Result<void, XsdReadingError> =>
       Result.gen(function* visitBody() {
         const name = isXs(node, "element") ? attributeOf(node, "name") : Option.none();
+
+        if (Option.isSome(name)) {
+          yield* plainDeclaration(node);
+        }
 
         if (Option.isSome(name) && !(global && (yield* isAbstract(node)))) {
           const namespace = yield* elementNamespaceOf(schema, node, global);

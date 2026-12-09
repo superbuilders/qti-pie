@@ -10,6 +10,7 @@ import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element, XmlDocument } from "@qti-pie/crust/tree.ts";
 import {
   attributeRowsOf,
+  attributeWildcardOf,
   contentParticles,
   indexSchema,
   mixedOf,
@@ -545,6 +546,141 @@ describe("spell writes xs: for XML Schema's built-ins alone", () => {
         assert.deepStrictEqual(
           Result.flatMap(index, (schema) => spell(schema, "xsd:int")),
           Result.succeed("xs:int"),
+        );
+      }),
+  );
+});
+
+/**
+ * Read one schema document of the ASI namespace and its content models.
+ *
+ * @param body - The schema's components.
+ * @returns The models, or the reading's refusal.
+ */
+const modelsIn = (body: string) =>
+  Effect.map(worldOf([schemaText(body, "")]), (read) =>
+    Result.flatMap(read, ({ documents, world }) => modelsOf(world, documents)),
+  );
+
+describe("the reading refuses what changes validity and no pinned XSD writes (XML Schema 1.0 Part 1)", () => {
+  it.effect("an attribute's fixed value, a value constraint (§3.2.2)", () =>
+    Effect.gen(function* fixedAttribute() {
+      assertRefused(
+        yield* readingOfE(
+          `<xs:complexType name="E"><xs:attribute name="x" type="xs:string" fixed="a"/></xs:complexType>`,
+          attributeRowsOf,
+        ),
+        "fixed",
+      );
+    }),
+  );
+
+  it.effect("an attribute declared qualified, by form (§3.2.2, {target namespace})", () =>
+    Effect.gen(function* qualifiedAttribute() {
+      assertRefused(
+        yield* readingOfE(
+          `<xs:complexType name="E"><xs:attribute name="x" form="qualified"/></xs:complexType>`,
+          attributeRowsOf,
+        ),
+        "form",
+      );
+    }),
+  );
+
+  it.effect(
+    "a schema whose local attributes are qualified, by attributeFormDefault (§3.15.2)",
+    () =>
+      Effect.gen(function* qualifiedDefault() {
+        assertRefused(
+          yield* indexed(schemaText("", ` attributeFormDefault="qualified"`)),
+          "attributeFormDefault",
+        );
+      }),
+  );
+
+  it.effect(
+    "two top-level components of one kind and one name in one document (§3.15.3, sch-props-correct 2)",
+    () =>
+      Effect.gen(function* duplicateComponent() {
+        assertRefused(
+          yield* indexed(schemaText(`<xs:complexType name="A"/><xs:complexType name="A"/>`, "")),
+          "A",
+        );
+      }),
+  );
+
+  it.effect("a complex and a simple type of one name, which share one symbol space (§2.5)", () =>
+    Effect.gen(function* typeNameClash() {
+      assertRefused(
+        yield* indexed(
+          schemaText(
+            `<xs:complexType name="A"/><xs:simpleType name="A"><xs:restriction base="xs:int"/></xs:simpleType>`,
+            "",
+          ),
+        ),
+        "A",
+      );
+    }),
+  );
+
+  it.effect(
+    "a namespace declared below xs:schema, which would bind the QNames under it (§3.15.2)",
+    () =>
+      Effect.gen(function* innerNamespace() {
+        assertRefused(
+          yield* indexed(schemaText(`<xs:complexType name="A" xmlns:q="urn:q"/>`, "")),
+          "xmlns",
+        );
+      }),
+  );
+
+  it.effect("a particle whose minOccurs passes its maxOccurs (§3.9.6, p-props-correct 2.1)", () =>
+    Effect.gen(function* minPastMax() {
+      assertRefused(
+        yield* modelsIn(
+          `<xs:element name="x"><xs:complexType><xs:sequence><xs:element name="y" minOccurs="3" maxOccurs="2"/></xs:sequence></xs:complexType></xs:element>`,
+        ),
+        "minOccurs",
+      );
+    }),
+  );
+
+  it.effect("a nillable element, which xsi:nil may empty (§3.3.2, {nillable})", () =>
+    Effect.gen(function* nillable() {
+      assertRefused(
+        yield* modelsIn(`<xs:element name="x" type="xs:string" nillable="true"/>`),
+        "nillable",
+      );
+    }),
+  );
+
+  it.effect("an element's fixed value, a value constraint (§3.3.2)", () =>
+    Effect.gen(function* fixedElement() {
+      assertRefused(yield* modelsIn(`<xs:element name="x" type="xs:string" fixed="a"/>`), "fixed");
+    }),
+  );
+
+  it.effect('an element\'s default and nillable="false" are read', () =>
+    Effect.gen(function* defaultElement() {
+      assert.isTrue(
+        Result.isSuccess(
+          yield* modelsIn(`<xs:element name="x" type="xs:string" default="a" nillable="false"/>`),
+        ),
+        "a default adds no validity fact the reading needs",
+      );
+    }),
+  );
+
+  it.effect(
+    "an extension's ##other wildcard over a base's ##local, whose union no constraint writes (§3.10.6)",
+    () =>
+      Effect.gen(function* wildcardUnion() {
+        assertRefused(
+          yield* readingOfE(
+            `<xs:complexType name="A"><xs:anyAttribute namespace="##local"/></xs:complexType><xs:complexType name="E"><xs:complexContent><xs:extension base="t:A"><xs:anyAttribute namespace="##other"/></xs:extension></xs:complexContent></xs:complexType>`,
+            attributeWildcardOf,
+          ),
+          "##local",
         );
       }),
   );
