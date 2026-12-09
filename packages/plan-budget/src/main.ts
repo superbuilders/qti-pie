@@ -42,7 +42,8 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import { Config, Effect, Option, Result } from "effect";
 import { Client } from "pg";
 import { loadNow } from "#plan-budget/backend.ts";
-import { calibrationOf } from "#plan-budget/calibrate.ts";
+import { Calibration, calibrationOf } from "#plan-budget/calibrate.ts";
+import type { CalibrationRefused } from "#plan-budget/calibrate.ts";
 import { budgetMs } from "#plan-budget/ceiling.ts";
 import { commandOf } from "#plan-budget/cli.ts";
 import type { Command, Keep } from "#plan-budget/cli.ts";
@@ -61,7 +62,7 @@ import { partNames, RecordLine, verdictOf } from "#plan-budget/run-actions.ts";
 import type { ActionVerdict, ScaleVerdict } from "#plan-budget/run-actions.ts";
 import { loginsIn } from "#plan-budget/served.ts";
 import type { ServedUnreadable } from "#plan-budget/served.ts";
-import { storedLinesIn, writeText } from "#plan-budget/store.ts";
+import { store, storedLinesIn, writeText } from "#plan-budget/store.ts";
 import type { StoreFailed } from "#plan-budget/store.ts";
 import { planTableOf } from "#plan-budget/table.ts";
 
@@ -292,9 +293,11 @@ const calibrate = (command: Extract<Command, { readonly kind: "calibrate" }>) =>
     const records = yield* Effect.forEach(command.records, (file) =>
       storedLinesIn(MemoryRecord, file),
     );
-    const calibration = calibrationOf(records.flat(), budgetMs, command.conditions);
+    const calibration = yield* Effect.fromResult(
+      calibrationOf(records.flat(), budgetMs, command.conditions),
+    );
 
-    yield* writeText(command.out, `${JSON.stringify(calibration, undefined, 2)}\n`);
+    yield* store(Calibration, command.out, calibration);
     yield* Effect.logInfo(
       `ceiling ${String(calibration.ceilingKb)} kB: cold CPU = ${calibration.msAtOneMb.toFixed(2)} ms × MB^${calibration.exponent.toFixed(3)}, r2 ${calibration.r2.toFixed(3)} in log CPU, measured over fitted p05 ${calibration.residualFactor.p05.toFixed(2)} p50 ${calibration.residualFactor.p50.toFixed(2)} p95 ${calibration.residualFactor.p95.toFixed(2)} over ${String(calibration.points.length)} actions; memory unequal between runs: ${String(calibration.unequalMemory.length)}`,
     );
@@ -310,7 +313,12 @@ const run = (
   command: Command,
 ): Effect.Effect<
   void,
-  Config.ConfigError | InstallFailed | MeasureFailed | ServedUnreadable | StoreFailed
+  | CalibrationRefused
+  | Config.ConfigError
+  | InstallFailed
+  | MeasureFailed
+  | ServedUnreadable
+  | StoreFailed
 > => {
   switch (command.kind) {
     case "install": {

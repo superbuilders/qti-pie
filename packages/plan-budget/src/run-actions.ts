@@ -310,7 +310,7 @@ export const verdictOf = (action: Bar, records: readonly ActionRecord[]): Action
   const paged = byScale.flatMap((scale) =>
     scale.kind === "measured" ? [{ pages: scale.pages, size: scale.scale }] : [],
   );
-  const slope = paged.length > 1 ? Option.some(slopeOf(paged)) : Option.none();
+  const slope = slopeOf(paged);
 
   if (!Arr.isReadonlyArrayNonEmpty(byScale)) {
     return {
