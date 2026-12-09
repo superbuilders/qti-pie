@@ -2625,7 +2625,7 @@ const PlacedIncludePath = g.derived(
  * - `fallback`: an include holding an `xi:fallback` whose href names an entry that is no document
  *   ({@link PlacedIncludePath}), which XInclude replaces by the fallback's content;
  * - `root`: an include whose target's root is a kind the composition splits by context, under a
- *   parent that admits only the split kind (`Inclusion.places` false, spec reading
+ *   parent that admits only the split kind (`Inclusion.placement` `unplaced`, spec reading
  *   `fragment-root`);
  * - `context`: a site placing its target under another nearest interaction than the one the target's
  *   rows were judged under, its document's context (spec reading `fragment-placement`): one written
@@ -2656,7 +2656,7 @@ export const UnplacedInclude = g.derived(
       const { package: pkg, path, start } = g.v(Inclusion, "inclusion");
 
       return r
-        .match(Inclusion, { package: pkg, path, places: false, start })
+        .match(Inclusion, { package: pkg, path, placement: "unplaced", start })
         .find({ cause: UnplacedCause.handle("root"), package: pkg, path, start });
     })
     .rule((r) => {

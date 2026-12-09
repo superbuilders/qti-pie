@@ -115,6 +115,18 @@ export const AssembledDocument = g.law(
 );
 
 /**
+ * The `SitePlacement` roster: how a site places the document it names (spec readings
+ * `inclusion-cycles` and `fragment-placement`). `unplaced`: it names it and places nothing, a
+ * section ref whose target's root is no section, or an include that may not stand for its target's
+ * root. `placed`: it places it whole, a section ref its section document, or an include that may
+ * stand for its target's root under no one of {@link splicingParents}. `spliced`: an include that
+ * may stand for its target's root under one of them, which places it and splices it in place, so it
+ * heads no assembly. A site that splices its target places it, so no row says one without the
+ * other.
+ */
+export const SitePlacement = g.closed.ordered("SitePlacement", ["unplaced", "placed", "spliced"]);
+
+/**
  * A site's target, keyed by the site's element: the document its href names, a row only where the
  * href names a document of the package, so a site whose href names none has no row, and "Include
  * target" refuses it (spec readings `include-as-information-model` and `include-target`), unless it
@@ -132,8 +144,8 @@ export const AssembledDocument = g.law(
  *   name a document, spec reading `fragment-placement`): the flags the site stands under, its
  *   node's ancestry within its document with its own document's context, which the query
  *   `ContextNode` unites (`#pantry/qti/overlay-queries/chardata.ts`);
- * - **its include's:** `splices`, whether it splices its target in place, and `places`, whether it
- *   places its target at all, its {@link Inclusion}'s.
+ * - **its placement:** `placement`, how it places its target ({@link SitePlacement}), an include's
+ *   its {@link Inclusion}'s.
  */
 export const SiteTarget = g.law(
   entryOf("Test overlay"),
@@ -147,8 +159,7 @@ export const SiteTarget = g.law(
       package: PackageName,
       parentKind: g.closedId(NodeKind),
       path: EntryPath,
-      places: g.bool,
-      splices: g.bool,
+      placement: g.closedId(SitePlacement),
       start: natural,
       target: EntryPath,
       targetNearest: natural,
@@ -163,13 +174,12 @@ export const SiteTarget = g.law(
 /**
  * An include's site as an include, keyed by its element: its parent's kind, which keys its family's
  * `IncludeSetOf` row, its target's root kind, the kind the include stands for (spec reading
- * `include-as-information-model`), and `splices`, whether it splices that document in place: its
- * parent is one of {@link splicingParents} and it may stand for the root (`IncludeRoot`), as the law
- * oracle's `standsFor` judges. An include that may not stand for its target's root splices nothing,
- * so its target is judged as no fragment of its document's; and `places`, whether it places that
- * document at all: it may stand for the root, whatever its parent. One that may not places nothing:
- * "Include root" refuses it, unless its root is the name of a kind the composition splits by
- * context whose split kind it may stand for (spec reading `fragment-root`), admitted and
+ * `include-as-information-model`), and its {@link SitePlacement} `placement`, as the law oracle's
+ * `standsFor` judges: `spliced` where its parent is one of {@link splicingParents} and it may stand
+ * for the root (`IncludeRoot`); `placed` where it may stand for the root under any other parent;
+ * and `unplaced` where it may not, so its target is judged as no fragment of its document's.
+ * "Include root" refuses an unplaced include, unless its root is the name of a kind the composition
+ * splits by context whose split kind it may stand for (spec reading `fragment-root`), admitted and
  * `UnplacedInclude`'s `root`.
  */
 export const Inclusion = g.law(
@@ -180,9 +190,8 @@ export const Inclusion = g.law(
       package: PackageName,
       parentKind: g.closedId(NodeKind),
       path: EntryPath,
-      places: g.bool,
+      placement: g.closedId(SitePlacement),
       root: g.closedId(NodeKind),
-      splices: g.bool,
       start: natural,
     },
     ["package", "path", "start"],
@@ -337,6 +346,7 @@ export const SubmissionModeLexical = g.closed.relation(
  */
 export const testRelations = [
   UnplacedCause,
+  SitePlacement,
   NavigationMode,
   NavigationModeLexical,
   SubmissionMode,
@@ -360,10 +370,11 @@ const siteFamily = g.counted(
 );
 
 /**
- * The sites that place their target (`SiteTarget.places`): each include that may stand for its
- * target's root (`IncludeRoot`, reading `include-as-information-model`), whatever its parent.
+ * The sites that place their target, every {@link SitePlacement} but `unplaced`: each section ref
+ * whose target's root is a section, and each include that may stand for its target's root
+ * (`IncludeRoot`, reading `include-as-information-model`), whatever its parent.
  */
-const placingSites = g.select(SiteTarget, (s) => s.places);
+const placingSites = g.select(SiteTarget, (s) => s.ne(s.placement, "unplaced"));
 
 /**
  * Each document's sites that place their target, counted into `AssembledDocument.sites`: the
@@ -567,9 +578,10 @@ const itemDocuments = g.select(Document, (d) => d.eq(d.rootKind, itemKind));
  *   none of them is placed in any assembly. Its converse, every `Instance` row's document an
  *   assembled one's, is the foreign key above.
  *
- * The heads are {@link splicingParents}'s, through `Inclusion.splices`: the query `HeadDocument`
- * (`#pantry/qti/queries.ts`), each assembled document no include splices in place, mirrored with
- * the roots both ways by its rules there. Its `E1_derived` pins the root's fields.
+ * The heads are {@link splicingParents}'s, through each `Inclusion` whose `placement` is `spliced`:
+ * the query `HeadDocument` (`#pantry/qti/queries.ts`), each assembled document no include splices
+ * in place, mirrored with the roots both ways by its rules there. Its `E1_derived` pins the root's
+ * fields.
  *
  * The statements of B2's and B3's law, "Item ref target": each item ref that writes an href has one
  * {@link ItemRefHref}, its href's path, and no other element has one; and each
@@ -585,27 +597,21 @@ export const testLawsByName = {
     siteTargetFamily,
     contextFold,
     g.check("E1_derived", Inclusion, (i) =>
-      i.and([
-        i.or([
-          i.and([i.splices, i.in(i.parentKind, splicingParents), standsFor(i)]),
-          i.and([
-            i.not(i.splices),
-            i.or([i.not(i.in(i.parentKind, splicingParents)), i.not(standsFor(i))]),
-          ]),
+      i.or([
+        i.and([i.eq(i.placement, "spliced"), i.in(i.parentKind, splicingParents), standsFor(i)]),
+        i.and([
+          i.eq(i.placement, "placed"),
+          i.not(i.in(i.parentKind, splicingParents)),
+          standsFor(i),
         ]),
-        i.or([i.and([i.places, standsFor(i)]), i.and([i.not(i.places), i.not(standsFor(i))])]),
+        i.and([i.eq(i.placement, "unplaced"), i.not(standsFor(i))]),
       ]),
     ),
     g.check("E1_derived", SiteTarget, (s) =>
       s.or([
         s.ne(s.kind, sectionRefKind),
-        s.and([
-          s.not(s.splices),
-          s.or([
-            s.and([s.places, s.eq(s.targetRoot, sectionKind)]),
-            s.and([s.not(s.places), s.ne(s.targetRoot, sectionKind)]),
-          ]),
-        ]),
+        s.and([s.eq(s.placement, "placed"), s.eq(s.targetRoot, sectionKind)]),
+        s.and([s.eq(s.placement, "unplaced"), s.ne(s.targetRoot, sectionKind)]),
       ]),
     ),
     g.contained(
@@ -715,8 +721,8 @@ export const testLawsByName = {
     siteFamily,
     sitesFold,
     g.contained(
-      g.on(Inclusion, "package", "path", "start", "parentKind", "places", "root", "splices"),
-      g.on(SiteTarget, "package", "path", "start", "parentKind", "places", "targetRoot", "splices"),
+      g.on(Inclusion, "package", "path", "start", "parentKind", "placement", "root"),
+      g.on(SiteTarget, "package", "path", "start", "parentKind", "placement", "targetRoot"),
     ),
     g.contained(
       g.on(includeTargets, "package", "path", "start"),
