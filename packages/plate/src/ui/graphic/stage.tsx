@@ -63,6 +63,7 @@ import { hitOf, paintedOf } from "#plate/graphic/geometry.ts";
 import type { AuthoredSize, ImageSize } from "#plate/interactions/image-size.ts";
 import type { Drawing, GraphicArea, ImagePoint } from "#plate/graphic/geometry.ts";
 import type { GraphicLabels } from "#plate/ui/graphic/labels.ts";
+import { isOnImage, overlayPointAt } from "#plate/ui/graphic/pointing.ts";
 import { noPress, pressStep } from "#plate/ui/graphic/press.ts";
 import type { Press, PressEvent, Spot } from "#plate/ui/graphic/press.ts";
 import { floorWidthOf, smallestTargetOf, stageScaleOf } from "#plate/graphic/scale.ts";
@@ -141,6 +142,14 @@ interface StageOptions {
 }
 
 /**
+ * Whether the stage's region scrolls: `unmeasured` until the client has measured it, when the
+ * server's guess (`StageOptions.reflows`) stands; else `measured`, as the client last measured it.
+ */
+type Scrolling =
+  | { readonly kind: "measured"; readonly scrolls: boolean }
+  | { readonly kind: "unmeasured" };
+
+/**
  * The stage primitive's state: the author's size, the image's natural size once it is read,
  * whether the region scrolls, the hint's id, and what the region is.
  */
@@ -150,11 +159,17 @@ interface StageState {
   readonly natural: ImageSize | undefined;
   readonly reflows: boolean;
   readonly region: StageRole;
-  /**
-   * Whether the region scrolls, as measured; none until it is.
-   */
-  readonly scrolls: boolean | undefined;
+  readonly scrolling: Scrolling;
 }
+
+/**
+ * Tell whether the region scrolls: as measured, else as the server guessed it.
+ *
+ * @param state The stage's state.
+ * @returns Whether it scrolls.
+ */
+const scrollsOf = (state: StageState): boolean =>
+  state.scrolling.kind === "measured" ? state.scrolling.scrolls : state.reflows;
 
 /**
  * What the stage primitive knows of its view: all of it but the floor width, which takes the
@@ -275,18 +290,10 @@ const graphic = definePrimitive({
      *
      * @param clientX The `clientX`.
      * @param clientY The `clientY`.
-     * @returns The point, or none while the overlay is not on the page.
+     * @returns The point, or none while the overlay is not on the page or is drawn at no size.
      */
-    const pointAt = (clientX: number, clientY: number): ImagePoint | undefined => {
-      const matrix = overlay?.getScreenCTM() ?? null;
-      if (matrix === null) {
-        return undefined;
-      }
-
-      const { x, y } = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
-
-      return { x, y };
-    };
+    const pointAt = (clientX: number, clientY: number): ImagePoint | undefined =>
+      overlay === undefined ? undefined : overlayPointAt(overlay, clientX, clientY);
 
     /**
      * Find the hotspot a point falls in ({@link StageView.areaAt}).
@@ -313,14 +320,7 @@ const graphic = definePrimitive({
     const spotOf = (event: PointerEvent): Spot => {
       const size = sizeNow();
       const point = pointAt(event.clientX, event.clientY);
-      if (
-        size === undefined ||
-        point === undefined ||
-        point.x < 0 ||
-        point.y < 0 ||
-        point.x > size.width ||
-        point.y > size.height
-      ) {
+      if (size === undefined || point === undefined || !isOnImage(point, size)) {
         return { kind: "off" };
       }
 
@@ -328,16 +328,13 @@ const graphic = definePrimitive({
     };
 
     /**
-     * Feed one pointer event to the press, holding the pointer to the root while a press it began
-     * is under way, so its release reaches the stage wherever it lands, and report a committed
-     * press to `onPress`: the area it began and ended in, and the point it was released at, the
-     * spot the press commits.
+     * Feed one pointer event to the press, and report a committed press to `onPress`: the area it
+     * began and ended in, and the point it was released at, the spot the press commits.
      *
      * @param kind What the pointer did.
      * @param event The pointer event.
-     * @param root The root part, which holds the pointer.
      */
-    const step = (kind: PressEvent["kind"], event: PointerEvent, root: Element | undefined) => {
+    const step = (kind: PressEvent["kind"], event: PointerEvent) => {
       const { commit: committed, press: next } = pressStep(
         press,
         { kind, pointer: event.pointerId, spot: spotOf(event) },
@@ -345,15 +342,6 @@ const graphic = definePrimitive({
       );
 
       press = next;
-
-      if (
-        kind === "down" &&
-        press.kind === "pressed" &&
-        press.pointer === event.pointerId &&
-        root !== undefined
-      ) {
-        root.setPointerCapture(event.pointerId);
-      }
 
       if (committed !== undefined) {
         context.options().onPress?.({ identifier: committed.area, point: committed.point });
@@ -365,15 +353,18 @@ const graphic = definePrimitive({
 
       /**
        * Read the natural size of the image inside the image part ({@link watchNatural}) into the
-       * stage's state.
+       * stage's state, where the author left a dimension unwritten: where they wrote both, the
+       * size is theirs (`sizeOf`), and the image is never probed.
        *
        * @param el The image part.
-       * @returns The cleanup, none when the part holds no image.
+       * @returns The cleanup, none when the part holds no image or the author wrote both.
        */
       bindImage: (el: HTMLElement): (() => void) | undefined =>
-        watchNatural(el, (natural) => {
-          store.set({ natural });
-        }),
+        store.get().authored.kind === "both"
+          ? undefined
+          : watchNatural(el, (natural) => {
+              store.set({ natural });
+            }),
 
       /**
        * Hold the overlay for the pointer geometry.
@@ -395,7 +386,8 @@ const graphic = definePrimitive({
 
       /**
        * Watch whether the root, the stage's region, scrolls: whether what it holds is wider than
-       * it is, whenever either's size changes.
+       * it is, whenever its size or a child's changes, the children it gains later among them, as
+       * the spacers that stand once the image's size is known.
        *
        * @param el The root part.
        * @returns The cleanup.
@@ -403,8 +395,18 @@ const graphic = definePrimitive({
       bindRoot: (el: HTMLElement): (() => void) => {
         const observer = new ResizeObserver(() => {
           const scrolls = el.scrollWidth > el.clientWidth;
-          if (scrolls !== store.get().scrolls) {
-            store.set({ scrolls });
+          const { scrolling } = store.get();
+          if (scrolling.kind === "unmeasured" || scrolling.scrolls !== scrolls) {
+            store.set({ scrolling: { kind: "measured", scrolls } });
+          }
+        });
+        const children = new MutationObserver((records) => {
+          for (const record of records) {
+            for (const added of record.addedNodes) {
+              if (added instanceof Element) {
+                observer.observe(added);
+              }
+            }
           }
         });
 
@@ -412,8 +414,10 @@ const graphic = definePrimitive({
         for (const child of el.children) {
           observer.observe(child);
         }
+        children.observe(el, { childList: true });
 
         return () => {
+          children.disconnect();
           observer.disconnect();
         };
       },
@@ -425,11 +429,10 @@ const graphic = definePrimitive({
        * its hold on it. A press it began commits nothing.
        *
        * @param event The `pointercancel` or `lostpointercapture`.
-       * @param root The root part.
        */
-      pointerCancel: (event: PointerEvent, root: Element | undefined) => {
+      pointerCancel: (event: PointerEvent) => {
         if (down.delete(event.pointerId)) {
-          step("cancel", event, root);
+          step("cancel", event);
         }
       },
 
@@ -439,16 +442,21 @@ const graphic = definePrimitive({
        * on a stage given no `onPress` every tap is its target's: the stage begins no press, so it
        * never holds the pointer, which would send the tap's `click` to the stage instead.
        *
+       * Every pointer the stage counts down is held to the root until it is up, wherever it went
+       * down, the padding and the image alike, so its release or its cancelling reaches the stage
+       * wherever it lands, and no pointer stays counted down once it is up.
+       *
        * @param event The `pointerdown`.
-       * @param root The root part.
+       * @param root The root part, which holds the pointer.
        */
-      pointerDown: (event: PointerEvent, root: Element | undefined) => {
+      pointerDown: (event: PointerEvent, root: Element) => {
         if (context.options().onPress === undefined || event.button !== 0 || onMarks(event)) {
           return;
         }
 
         down.add(event.pointerId);
-        step("down", event, root);
+        root.setPointerCapture(event.pointerId);
+        step("down", event);
       },
 
       /**
@@ -456,11 +464,10 @@ const graphic = definePrimitive({
        * spoils the press.
        *
        * @param event The `pointermove`.
-       * @param root The root part.
        */
-      pointerMove: (event: PointerEvent, root: Element | undefined) => {
+      pointerMove: (event: PointerEvent) => {
         if (down.has(event.pointerId)) {
-          step("move", event, root);
+          step("move", event);
         }
       },
 
@@ -468,11 +475,10 @@ const graphic = definePrimitive({
        * Take a pointer coming up: a press it began commits if it comes up where it went down.
        *
        * @param event The `pointerup`.
-       * @param root The root part.
        */
-      pointerUp: (event: PointerEvent, root: Element | undefined) => {
+      pointerUp: (event: PointerEvent) => {
         if (down.delete(event.pointerId)) {
-          step("up", event, root);
+          step("up", event);
         }
       },
     };
@@ -498,37 +504,39 @@ const graphic = definePrimitive({
         const application = state.region.kind === "application";
         const ids = [
           ...(application ? [state.region.keys] : []),
-          ...(state.scrolls === true ? [state.hint] : []),
+          ...(state.scrolling.kind === "measured" && state.scrolling.scrolls ? [state.hint] : []),
         ];
 
         return {
           "aria-describedby": ids.length === 0 ? undefined : ids.join(" "),
-          tabindex: application || (state.scrolls ?? state.reflows) ? "0" : undefined,
+          tabindex: application || scrollsOf(state) ? "0" : undefined,
         };
       },
       bind: (el, part) => part.api.bindRoot(el),
       on: {
-        lostpointercapture: (event, { api, el }) => {
-          api.pointerCancel(event, el);
+        lostpointercapture: (event, { api }) => {
+          api.pointerCancel(event);
         },
-        pointercancel: (event, { api, el }) => {
-          api.pointerCancel(event, el);
+        pointercancel: (event, { api }) => {
+          api.pointerCancel(event);
         },
         pointerdown: (event, { api, el }) => {
-          api.pointerDown(event, el);
+          if (el !== undefined) {
+            api.pointerDown(event, el);
+          }
         },
-        pointermove: (event, { api, el }) => {
-          api.pointerMove(event, el);
+        pointermove: (event, { api }) => {
+          api.pointerMove(event);
         },
-        pointerup: (event, { api, el }) => {
-          api.pointerUp(event, el);
+        pointerup: (event, { api }) => {
+          api.pointerUp(event);
         },
       },
       state: (state, { api }) => {
         const size = sizeOf(state.authored, state.natural);
 
         return {
-          scrolls: state.scrolls === true,
+          scrolls: state.scrolling.kind === "measured" && state.scrolling.scrolls,
           view: size === undefined ? undefined : { areaAt: api.areaAt, pointAt: api.pointAt, size },
         };
       },
@@ -540,7 +548,7 @@ const graphic = definePrimitive({
     natural: undefined,
     reflows: options.reflows,
     region: options.region,
-    scrolls: undefined,
+    scrolling: { kind: "unmeasured" },
   }),
   sync: (options) => ({
     authored: options.size,

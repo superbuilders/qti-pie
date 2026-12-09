@@ -37,11 +37,13 @@ export interface PressEvent {
 }
 
 /**
- * The press under way: the pointer that began it and the spot it began on; or none.
+ * The press under way: the pointer that began it and the area of the image it began in, none where
+ * it began in no area (a press begins only on the image); or none; or a spoilt one, which ends once
+ * every pointer is up.
  */
 export type Press =
   | { readonly kind: "none" }
-  | { readonly kind: "pressed"; readonly pointer: number; readonly spot: Spot }
+  | { readonly area: string | undefined; readonly kind: "pressed"; readonly pointer: number }
   | { readonly kind: "spoilt" };
 
 /**
@@ -59,15 +61,15 @@ export interface PressStep {
 }
 
 /**
- * Tell whether two spots are the same: both off the image, or both on it in the same area or in
- * none.
+ * Tell whether a pointer is on the spot a press began on: on the image, in the press's area or,
+ * for a press begun in none, in none.
  *
- * @param left One spot.
- * @param right The other.
- * @returns Whether they are one spot.
+ * @param spot The spot under the pointer.
+ * @param area The area the press began in, none for none.
+ * @returns Whether it is that spot.
  */
-const sameSpot = (left: Spot, right: Spot): boolean =>
-  left.kind === "off" ? right.kind === "off" : right.kind === "image" && left.area === right.area;
+const onPressed = (spot: Spot, area: string | undefined): boolean =>
+  spot.kind === "image" && spot.area === area;
 
 /**
  * Take one pointer event: a primary pointer going down on the image with no press under way begins
@@ -85,7 +87,7 @@ export const pressStep = (press: Press, event: PressEvent, pointersDown: number)
   switch (press.kind) {
     case "none": {
       return event.kind === "down" && event.spot.kind === "image" && pointersDown === 1
-        ? { press: { kind: "pressed", pointer: event.pointer, spot: event.spot } }
+        ? { press: { area: event.spot.area, kind: "pressed", pointer: event.pointer } }
         : { press: pointersDown === 0 ? noPress : { kind: "spoilt" } };
     }
     case "pressed": {
@@ -94,10 +96,10 @@ export const pressStep = (press: Press, event: PressEvent, pointersDown: number)
       }
 
       if (event.kind === "move") {
-        return sameSpot(event.spot, press.spot) ? { press } : { press: { kind: "spoilt" } };
+        return onPressed(event.spot, press.area) ? { press } : { press: { kind: "spoilt" } };
       }
 
-      if (event.kind === "up" && event.spot.kind === "image" && sameSpot(event.spot, press.spot)) {
+      if (event.kind === "up" && event.spot.kind === "image" && onPressed(event.spot, press.area)) {
         return { commit: event.spot, press: pointersDown === 0 ? noPress : { kind: "spoilt" } };
       }
 
