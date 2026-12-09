@@ -260,6 +260,10 @@ export const ledgerLaws = {
   "Nonempty text": {
     source: `${info}#OpIsNull (§2.11, qti-is-null: 'Note that empty containers and empty strings are both treated as NULL'): 'A text of one character or more' (src/keys.ts someText), and a feedback that is no empty string (src/evaluations.ts Feedback)`,
   },
+  "One acceptance a document": {
+    source:
+      "src/speech.ts SaidDocument: 'each spoken document of a published package plate's read-aloud accepted, by its key', @qti-pie/plate's saidSentences of the document's source accepting it (its QC level passed, each said part read to a script), however many sentences it says, one row a document",
+  },
   "One admission a save": {
     source:
       "src/ledger.ts SavedOn, SavedFirst: what a save's admission read, one a save, by the save's key",
@@ -495,9 +499,13 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts TestOutcomeRun: 'one run, by its sitting and its instant', a run of the sitting's test session's outcome processing",
   },
+  "Said document spoken": {
+    source:
+      "src/speech.ts SaidDocument: a document read-aloud accepted is an item, a stimulus or a test of its package (spokenRoots), pantry's Document, the documents plate reads aloud, written by the transaction that founds the package (src/publication.ts)",
+  },
   "Said in its document": {
     source:
-      "src/speech.ts SaidSentence: a said sentence is of a document of its package, pantry's Document, written by the transaction that founds the package (src/publication.ts)",
+      "src/speech.ts SaidSentence: a said sentence is of a document of its package read-aloud accepted, a SaidDocument, written beside it by the transaction that founds the package (src/publication.ts)",
   },
   "Said sentence of a document": {
     source:

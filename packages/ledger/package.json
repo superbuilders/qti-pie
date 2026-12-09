@@ -15,6 +15,7 @@
     "typecheck": "toolchain-typecheck",
     "test": "vitest run",
     "result:generate": "rm -rf work/result-migrations && grizzle generate grizzle.result.config.ts --name init",
+    "qc:generate": "rm -rf work/qc-migrations && grizzle generate grizzle.qc.config.ts --name init",
     "plan-budget": "node --disable-proto=delete --disable-sigusr1 budget/plan-budget.ts"
   },
   "dependencies": {

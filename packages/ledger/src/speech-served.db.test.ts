@@ -320,6 +320,13 @@ describe("Speech served, on the run's result database", () => {
 
             const { suite } = yield* SuiteLogin;
             const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+            assert.sameMembers(
+              Arr.fromIterable(
+                yield* db.workload.saidDocumentsOf.once({ facts: {}, params: { package: name } }),
+              ).map(({ path }) => path),
+              [ITEM, STIMULUS],
+              "the publication wrote each document plate's read-aloud accepts as accepted",
+            );
             const stored = Arr.fromIterable(
               yield* db.workload.saidSentencesOf.once({ facts: {}, params: { package: name } }),
             );
