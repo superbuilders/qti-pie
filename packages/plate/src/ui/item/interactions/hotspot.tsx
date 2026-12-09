@@ -67,10 +67,9 @@ export const island = (
       image={contentOf(node.image, "flow", context)}
       labels={labelsOf(hotspotKeys, context.locale, { limit: model.messages.max })}
       naming={controlNameOf(prompt, node, ownName(model, context), context)}
-      picks={node.picks}
+      picked={node.picked}
       prompt={prompt}
       readOnly={false}
-      response={node.declared}
       root={rootOf(model, context)}
       size={node.size}
       stageNaming={groupNameOf(prompt, node, context)}
@@ -130,7 +129,7 @@ export const review = (
       />
       <div
         {...controlNameOf(prompt, node, ownName(model, context), context)}
-        data-slot={groupSlotOf(node.picks)}
+        data-slot={groupSlotOf(node.picked.picks)}
         role="group"
       >
         {hotspots.map((hotspot) => (

@@ -14,10 +14,9 @@
  *
  * @module
  */
-import type { Declared } from "#plate/model/values.ts";
 import type { AssociateLabels } from "#plate/ui/associate/labels.ts";
 import type { Authored, NameAttributes } from "#plate/ui/attributes.ts";
-import type { Limit } from "#plate/placement/limit.ts";
+import type { Associations } from "#plate/placement/limit.ts";
 import type { AssociableChoice } from "#plate/ui/placement/associable.ts";
 import { PairBoxes, usePairBoxes } from "#plate/ui/placement/boxes.tsx";
 import {
@@ -56,16 +55,13 @@ export interface AssociateProps extends Authored<NameAttributes> {
    */
   readonly labels: AssociateLabels;
   /**
-   * `max-associations` (5.8.2): how many pairs the response may hold. The server writes the XSD's
-   * default of 1 when the author wrote none, and no limit for 0 (see {@link Limit}). A `single`
-   * response has at most 1 here, so it never holds two pairs.
+   * The response, as its declaration types it, a `pair` response of `single` or `multiple`
+   * cardinality, with `max-associations` (5.8.2): how many pairs the response may hold. The server
+   * writes the XSD's default of 1 when the author wrote none, and no limit for 0 (see
+   * `Limit`), and a `single` response holds at most 1, so it never holds two pairs
+   * ({@link Associations}).
    */
-  readonly maxAssociations: Limit;
-  /**
-   * The response, as its declaration types it: a `pair` response of `single` or `multiple`
-   * cardinality.
-   */
-  readonly response: Declared<"pair", "multiple" | "single">;
+  readonly associations: Associations<"pair">;
   /**
    * The `qti-prompt`, server-rendered under its scoped id, which `naming` names the group by where
    * the prompt names anything; undefined when the interaction has none.
@@ -108,8 +104,8 @@ export interface AssociateProps extends Authored<NameAttributes> {
  * @see {@link PlacementRoot}
  */
 export const Associate = (props: AssociateProps) => {
-  const { choices, labels, maxAssociations, naming, prompt, response, root } = props;
-  const pairs = usePairBoxes(response, choices, maxAssociations);
+  const { associations, choices, labels, naming, prompt, root } = props;
+  const pairs = usePairBoxes(associations.response, choices, associations.maxAssociations);
 
   return (
     <div {...naming} {...root} data-slot="plate-associate" role="group">

@@ -29,8 +29,8 @@
  * @module
  */
 import { Option } from "effect";
-import { limitOf } from "#plate/placement/limit.ts";
-import type { Limit } from "#plate/placement/limit.ts";
+import { associationsOf, limitOf } from "#plate/placement/limit.ts";
+import type { Associations, Limit } from "#plate/placement/limit.ts";
 import type { SourceChild, SourceElement } from "#plate/document/source.ts";
 import {
   bindingOf,
@@ -65,7 +65,6 @@ import type {
   ReferencingChoice,
 } from "#plate/model/item.ts";
 import { trimmed } from "@qti-pie/crust/text.ts";
-import type { Declared } from "#plate/model/values.ts";
 import { presentedOrder } from "#plate/shuffle.ts";
 
 /**
@@ -234,19 +233,15 @@ interface GapMatchPayload {
   readonly class: Option.Option<string>;
   readonly content: Nodes<RedactedLevel>;
   /**
-   * The response its island writes, as its declaration types it: a `directedPair` response of the
-   * bound cardinality.
+   * The response its island writes, as its declaration types it, a `directedPair` response of the
+   * bound cardinality, with `max-associations`, written or defaulted, read once: none for its 0,
+   * which QTI reads as no limit, and one for a `single` response ({@link Associations}).
    */
-  readonly declared: Declared<"directedPair", "multiple" | "single">;
+  readonly associations: Associations<"directedPair">;
   /**
    * The gaps the gapped content shows, in document order.
    */
   readonly gaps: readonly GapElement[];
-  /**
-   * `max-associations`, written or defaulted, read once: none for its 0, which QTI reads as no
-   * limit.
-   */
-  readonly maxAssociations: Limit;
   readonly prompt: Option.Option<Nodes<RedactedLevel>>;
   /**
    * The identifier of the response it binds.
@@ -512,6 +507,14 @@ export const gapMatchModule: InteractionModule<"gap-match", GapMatchByLevel, Gap
   redact: (interaction, kit) => ({
     ariaLabel: interaction.ariaLabel,
     ariaLabelledby: interaction.ariaLabelledby,
+    associations: associationsOf(
+      {
+        baseType: "directedPair",
+        cardinality: interaction.cardinality,
+        identifier: interaction.response,
+      },
+      interaction.maxAssociations,
+    ),
     choices: presented(interaction, kit.seed).map((choice) => ({
       catalog: choice.catalog,
       content: choice.content,
@@ -522,13 +525,7 @@ export const gapMatchModule: InteractionModule<"gap-match", GapMatchByLevel, Gap
     })),
     class: interaction.class,
     content: interaction.gapped,
-    declared: {
-      baseType: "directedPair",
-      cardinality: interaction.cardinality,
-      identifier: interaction.response,
-    },
     gaps: shownGaps(interaction),
-    maxAssociations: limitOf(interaction.maxAssociations),
     pairs: pairsOf(kit.shown(interaction.response)),
     prompt: interaction.prompt,
     response: interaction.response,

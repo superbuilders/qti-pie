@@ -55,9 +55,8 @@ import type {
   TemplateVisibility,
 } from "#plate/model/item.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
-import type { Declared } from "#plate/model/values.ts";
-import { picksOf } from "#plate/interactions/picks.ts";
-import type { Picks } from "#plate/interactions/picks.ts";
+import { pickedOf } from "#plate/interactions/picks.ts";
+import type { Picked } from "#plate/interactions/picks.ts";
 
 /**
  * Hotspot's identifier in the QTI 3.0 conformance list, Appendix A.
@@ -160,17 +159,13 @@ interface HotspotPayload {
   readonly ariaLabelledby: Option.Option<string>;
   readonly choices: readonly HotspotChoicePayload[];
   readonly class: Option.Option<string>;
-  /**
-   * The response its island writes, as its declaration types it: an `identifier` response of the
-   * Hotspot's cardinality.
-   */
-  readonly declared: Declared<"identifier", "multiple" | "single">;
   readonly image: Nodes<RedactedLevel>;
   /**
-   * How many choices the child picks, read once from the binding's cardinality and `max-choices`
-   * (`picksOf` in `#plate/interactions/picks.ts`).
+   * The response its island writes, as its declaration types it, an `identifier` response of the
+   * Hotspot's cardinality, with how many choices the child picks, read once from the cardinality
+   * and `max-choices` (`pickedOf` in `#plate/interactions/picks.ts`).
    */
-  readonly picks: Picks;
+  readonly picked: Picked<"identifier">;
   readonly prompt: Option.Option<Nodes<RedactedLevel>>;
   readonly response: string;
   /**
@@ -336,13 +331,15 @@ export const hotspotModule: InteractionModule<"hotspot", HotspotByLevel, Hotspot
     ariaLabelledby: interaction.ariaLabelledby,
     choices: interaction.choices.map(({ templateVisibility: _settled, ...choice }) => choice),
     class: interaction.class,
-    declared: {
-      baseType: "identifier",
-      cardinality: interaction.cardinality,
-      identifier: interaction.response,
-    },
     image: interaction.image,
-    picks: picksOf(interaction),
+    picked: pickedOf(
+      {
+        baseType: "identifier",
+        cardinality: interaction.cardinality,
+        identifier: interaction.response,
+      },
+      interaction.maxChoices,
+    ),
     prompt: interaction.prompt,
     response: interaction.response,
     restore: kit.shown(interaction.response).map(writeValue),

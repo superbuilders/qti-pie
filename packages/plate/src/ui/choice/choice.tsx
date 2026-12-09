@@ -42,12 +42,11 @@
  * @module
  */
 import type { ReactNode } from "react";
-import type { Declared } from "#plate/model/values.ts";
 import type { Authored, Named } from "#plate/ui/attributes.ts";
 import type { Labels } from "#plate/ui/item/interactions/labels.ts";
 import type { picksKeys } from "#plate/ui/picks/labels.ts";
 import { PickOption, PicksGroup } from "#plate/ui/picks/picks-group.tsx";
-import type { Picks } from "#plate/interactions/picks.ts";
+import type { Picked } from "#plate/interactions/picks.ts";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 import type { Prompt } from "#plate/ui/prompt.tsx";
 import type { Spoken } from "#plate/ui/read-aloud/spoken.tsx";
@@ -76,22 +75,19 @@ export interface ChoiceProps extends Authored<Named> {
   })[];
   readonly labels: Labels<typeof picksKeys>;
   /**
-   * The response the island writes, as its declaration types it: an `identifier` response of
-   * `single` or `multiple` cardinality.
-   */
-  readonly response: Declared<"identifier", "multiple" | "single">;
-  /**
    * `orientation`: `vertical` when the author wrote none, the XSD's default (5.30.4). A layout hint
    * the stylesheet reads from the root's `data-orientation`; arrow keys move both ways either way.
    */
   readonly orientation: "horizontal" | "vertical";
   /**
-   * How many choices the child picks (QTI 3.0 information model 5.30.2), as the server reads it
-   * (`picksOf` in `#plate/interactions/picks.ts`): one as a radio group, where a pick replaces the
-   * last, else checkboxes, a pick past `max-choices` refused. The response is a bag: the island
-   * posts each picked identifier once, which a bag does not read in any order.
+   * The response the island writes, as its declaration types it, an `identifier` response of
+   * `single` or `multiple` cardinality, with how many choices the child picks (QTI 3.0
+   * information model 5.30.2), as the server reads it (`pickedOf` in
+   * `#plate/interactions/picks.ts`): one as a radio group, where a pick replaces the last, always
+   * for a `single` response, else checkboxes, a pick past `max-choices` refused. The response is a
+   * bag: the island posts each picked identifier once, which a bag does not read in any order.
    */
-  readonly picks: Picks;
+  readonly picked: Picked<"identifier">;
   /**
    * What the Choice's renderer writes between the prompt and the options, server-rendered: nothing
    * in plate's standard renderer (`#plate/ui/registry/standard.ts`), and whatever an extension's
@@ -131,7 +127,7 @@ export interface ChoiceProps extends Authored<Named> {
  * @returns The Choice, its controls bound to the response.
  */
 export const Choice = (props: ChoiceProps) => {
-  const { choices, labels, lead, naming, orientation, picks, prompt, response, root } = props;
+  const { choices, labels, lead, naming, orientation, picked, prompt, root } = props;
 
   return (
     <PicksGroup
@@ -144,10 +140,9 @@ export const Choice = (props: ChoiceProps) => {
       eliminated={labels.eliminated}
       limit={labels.limit}
       naming={naming}
-      picks={picks}
+      picked={picked}
       pressAgain="keeps"
       readOnly={false}
-      response={response}
       root={{ ...root, "data-orientation": orientation, "data-slot": "plate-choice" }}
     >
       {choices.map(({ content, readAloud, ...option }) => {

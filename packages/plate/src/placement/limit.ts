@@ -15,6 +15,7 @@
  *
  * @module
  */
+import type { Declared, DeliveredBaseType } from "#plate/model/values.ts";
 
 /**
  * A count's limit: none, or at most `n`, a whole number from 1.
@@ -51,3 +52,45 @@ export const isOne = (limit: Limit): boolean => limit.kind === "at-most" && limi
  */
 export const limitOf = (count: bigint): Limit =>
   count === 0n ? { kind: "none" } : { kind: "at-most", n: Number(count) };
+
+/**
+ * A limit of exactly one: the one pair a `single` response holds.
+ */
+export type One = { readonly kind: "at-most"; readonly n: 1 };
+
+/**
+ * A placement interaction's response bound with its `max-associations`, the cardinality deciding
+ * the limit: a `single` response holds one pair (QTI 3.0 information model 2.2: a single
+ * cardinality variable holds one value), so it is at most one whatever the author wrote, and a
+ * `multiple` one holds as many as `max-associations` allows. An island handed one holds no
+ * `single` response beside a limit of more.
+ *
+ * @template B The response's base type.
+ */
+export type Associations<B extends DeliveredBaseType> =
+  | { readonly maxAssociations: One; readonly response: Declared<B, "single"> }
+  | { readonly maxAssociations: Limit; readonly response: Declared<B, "multiple"> };
+
+/**
+ * Bind a placement interaction's response with its `max-associations` ({@link Associations}).
+ *
+ * @param response The response, as its declaration types it.
+ * @param maxAssociations `max-associations`, written or defaulted, held exactly.
+ * @returns The binding.
+ */
+export const associationsOf = <B extends DeliveredBaseType>(
+  response: Declared<B, "multiple" | "single">,
+  maxAssociations: bigint,
+): Associations<B> => {
+  const { baseType, cardinality, identifier } = response;
+
+  return cardinality === "single"
+    ? {
+        maxAssociations: { kind: "at-most", n: 1 },
+        response: { baseType, cardinality, identifier },
+      }
+    : {
+        maxAssociations: limitOf(maxAssociations),
+        response: { baseType, cardinality, identifier },
+      };
+};

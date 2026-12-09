@@ -7,6 +7,7 @@
  *
  * @module
  */
+import type { Declared, DeliveredBaseType } from "#plate/model/values.ts";
 
 /**
  * How many options a child picks: `one`, as a radio group, where a pick replaces the last; `any`
@@ -44,6 +45,39 @@ export const picksOf = (binding: {
   return binding.maxChoices === 0n
     ? { kind: "any" }
     : { kind: "at-most", n: Number(binding.maxChoices) };
+};
+
+/**
+ * A picks group's response bound with how many options the child picks, the cardinality deciding
+ * the picks: a `single` response holds one identifier (QTI 3.0 information model 2.2), so it is
+ * one pick whatever `max-choices` says, and a `multiple` one is picked as {@link picksOf} reads
+ * its `max-choices`. An island handed one holds no `single` response beside several picks.
+ *
+ * @template B The response's base type.
+ */
+export type Picked<B extends DeliveredBaseType> =
+  | { readonly picks: { readonly kind: "one" }; readonly response: Declared<B, "single"> }
+  | { readonly picks: Picks; readonly response: Declared<B, "multiple"> };
+
+/**
+ * Bind a picks group's response with how many options the child picks ({@link Picked}).
+ *
+ * @param response The response, as its declaration types it.
+ * @param maxChoices `max-choices`, its default written, held exactly.
+ * @returns The binding.
+ */
+export const pickedOf = <B extends DeliveredBaseType>(
+  response: Declared<B, "multiple" | "single">,
+  maxChoices: bigint,
+): Picked<B> => {
+  const { baseType, cardinality, identifier } = response;
+
+  return cardinality === "single"
+    ? { picks: { kind: "one" }, response: { baseType, cardinality, identifier } }
+    : {
+        picks: picksOf({ cardinality, maxChoices }),
+        response: { baseType, cardinality, identifier },
+      };
 };
 
 /**

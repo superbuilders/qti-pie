@@ -34,8 +34,8 @@
  * @see https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html
  */
 import { Option } from "effect";
-import { limitOf } from "#plate/placement/limit.ts";
-import type { Limit } from "#plate/placement/limit.ts";
+import { associationsOf, limitOf } from "#plate/placement/limit.ts";
+import type { Associations, Limit } from "#plate/placement/limit.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import { matchMaxOf, matchMinOf } from "#plate/interactions/counts.ts";
 import {
@@ -69,7 +69,6 @@ import type {
   ReferencingChoice,
 } from "#plate/model/item.ts";
 import type { Single } from "@qti-pie/processing/value.ts";
-import type { Declared } from "#plate/model/values.ts";
 
 /**
  * Associate's identifier in the QTI 3.0 conformance list, Appendix A.
@@ -192,15 +191,11 @@ interface AssociatePayload {
    */
   readonly class: Option.Option<string>;
   /**
-   * The response its island writes, as its declaration types it: a `pair` response of the bound
-   * cardinality.
+   * The response its island writes, as its declaration types it, a `pair` response of the bound
+   * cardinality, with `max-associations`, written or defaulted, read once: none for its 0, which
+   * QTI reads as no limit, and one for a `single` response ({@link Associations}).
    */
-  readonly declared: Declared<"pair", "multiple" | "single">;
-  /**
-   * `max-associations`, written or defaulted, read once: none for its 0, which QTI reads as no
-   * limit.
-   */
-  readonly maxAssociations: Limit;
+  readonly associations: Associations<"pair">;
   readonly prompt: Option.Option<Nodes<RedactedLevel>>;
   /**
    * The identifier of the response it binds.
@@ -353,6 +348,10 @@ export const associateModule: InteractionModule<"associate", AssociateByLevel, A
   redact: (interaction, kit) => ({
     ariaLabel: interaction.ariaLabel,
     ariaLabelledby: interaction.ariaLabelledby,
+    associations: associationsOf(
+      { baseType: "pair", cardinality: interaction.cardinality, identifier: interaction.response },
+      interaction.maxAssociations,
+    ),
     choices: presented(interaction, kit.seed).map((choice) => ({
       catalog: choice.catalog,
       content: choice.content,
@@ -361,12 +360,6 @@ export const associateModule: InteractionModule<"associate", AssociateByLevel, A
       matchMax: limitOf(choice.matchMax),
     })),
     class: interaction.class,
-    declared: {
-      baseType: "pair",
-      cardinality: interaction.cardinality,
-      identifier: interaction.response,
-    },
-    maxAssociations: limitOf(interaction.maxAssociations),
     pairs: shownPairs(interaction.choices, kit.shown(interaction.response)),
     prompt: interaction.prompt,
     response: interaction.response,

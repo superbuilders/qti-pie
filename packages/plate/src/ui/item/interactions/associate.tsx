@@ -80,10 +80,9 @@ export const island = (
     <Associate
       choices={choicesOf(node, context)}
       labels={labelsOf(associateKeys, context.locale, {})}
-      maxAssociations={node.maxAssociations}
+      associations={node.associations}
       naming={groupNameOf(prompt, node, context)}
       prompt={prompt}
-      response={node.declared}
       root={rootOf(model, context)}
     />
   );

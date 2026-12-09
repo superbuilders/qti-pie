@@ -2645,12 +2645,10 @@ describe("payload", () => {
       capital.prompt,
       Option.some([{ kind: "text", text: "Which city is the capital of France?" }]),
     );
-    assert.deepStrictEqual(capital.declared, {
-      baseType: "identifier",
-      cardinality: "single",
-      identifier: "CAPITAL",
+    assert.deepStrictEqual(capital.picked, {
+      picks: { kind: "one" },
+      response: { baseType: "identifier", cardinality: "single", identifier: "CAPITAL" },
     });
-    assert.deepStrictEqual(capital.picks, { kind: "one" });
     assert.deepStrictEqual(capital.class, Option.some("stacked"));
     assert.deepStrictEqual(capital.restore, []);
   });
@@ -2778,7 +2776,9 @@ describe("payload", () => {
     const plain = pageFor(redacted, answering);
 
     assert.deepStrictEqual(
-      shippedIn(plain).map((interaction) => interaction.payload.declared),
+      shippedIn(plain).map(({ payload }) =>
+        "picked" in payload ? payload.picked.response : payload.declared,
+      ),
       [
         { baseType: "identifier", cardinality: "single", identifier: "CAPITAL" },
         ...["FIRST", "SECOND", "NAMED", "ESSAY"].map((response): Declared<"string", "single"> => ({

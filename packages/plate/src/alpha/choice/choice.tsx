@@ -47,6 +47,10 @@ const line = (words: string): ReactNode => <p data-slot="alpha-choice-instructio
  */
 export const choice: Renderer<"choice"> = {
   island: (paired, context) =>
-    leadIsland(paired, context, line(lineWords[context.locale][lineOf(paired.payload.picks)])),
+    leadIsland(
+      paired,
+      context,
+      line(lineWords[context.locale][lineOf(paired.payload.picked.picks)]),
+    ),
   review: (paired, context) => leadReview(paired, context, line(lineWords[context.locale].review)),
 };

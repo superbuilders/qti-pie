@@ -26,12 +26,11 @@
  * @module
  */
 import type { ReactNode } from "react";
-import type { Declared } from "#plate/model/values.ts";
 import type { Authored, Named } from "#plate/ui/attributes.ts";
 import type { Labels } from "#plate/ui/item/interactions/labels.ts";
 import type { picksKeys } from "#plate/ui/picks/labels.ts";
 import { PicksGroup } from "#plate/ui/picks/picks-group.tsx";
-import type { Picks } from "#plate/interactions/picks.ts";
+import type { Picked } from "#plate/interactions/picks.ts";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 import type { Prompt } from "#plate/ui/prompt.tsx";
 
@@ -51,17 +50,14 @@ export interface HottextProps extends Authored<Named> {
   readonly children: ReactNode;
   readonly labels: Labels<typeof picksKeys>;
   /**
-   * The response the island writes, as its declaration types it: an `identifier` response of
-   * `single` or `multiple` cardinality.
+   * The response the island writes, as its declaration types it, an `identifier` response of
+   * `single` or `multiple` cardinality, with how many hottexts the child picks (5.66.1), as the
+   * server reads it (`pickedOf` in `#plate/interactions/picks.ts`): one as radios of one group,
+   * where a pick replaces the last, always for a `single` response, else checkboxes, a pick past
+   * `max-choices` refused. The response is a bag: the island writes each picked identifier once,
+   * which a bag does not read in any order.
    */
-  readonly response: Declared<"identifier", "multiple" | "single">;
-  /**
-   * How many hottexts the child picks (5.66.1), as the server reads it (`picksOf` in
-   * `#plate/interactions/picks.ts`): one as radios of one group, where a pick replaces the last,
-   * else checkboxes, a pick past `max-choices` refused. The response is a bag: the island writes
-   * each picked identifier once, which a bag does not read in any order.
-   */
-  readonly picks: Picks;
+  readonly picked: Picked<"identifier">;
   /**
    * The `qti-prompt`, server-rendered, under the id that names the group; undefined where the
    * interaction has none.
@@ -93,7 +89,7 @@ export interface HottextProps extends Authored<Named> {
  * @returns The Hot Text, its hottexts bound to the response.
  */
 export const Hottext = (props: HottextProps) => {
-  const { children, labels, naming, picks, prompt, response, root } = props;
+  const { children, labels, naming, picked, prompt, root } = props;
 
   return (
     <PicksGroup
@@ -101,10 +97,9 @@ export const Hottext = (props: HottextProps) => {
       eliminated={labels.eliminated}
       limit={labels.limit}
       naming={naming}
-      picks={picks}
+      picked={picked}
       pressAgain="takes back"
       readOnly={false}
-      response={response}
       root={{ ...root, "data-slot": "plate-hottext" }}
     >
       {children}

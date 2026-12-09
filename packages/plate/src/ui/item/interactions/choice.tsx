@@ -8,7 +8,7 @@
  * The island takes its choices as presented, shuffled already by the core with the host-named
  * instance, each with read-aloud's control for the catalog it references where the candidate hears
  * it read aloud, named by the choice's place as presented, and how many the child picks, read from
- * its binding and `max-choices` by the one rule every picks group follows (`picksOf` in
+ * its binding and `max-choices` by the one rule every picks group follows (`pickedOf` in
  * `#plate/interactions/picks.ts`). The review shows the options with each picked one
  * `data-selected`, and, by the host's marks, each marked one `data-mark`
  * (`#plate/ui/picks/marks.ts`).
@@ -71,9 +71,8 @@ export const leadIsland = (
       lead={lead}
       naming={controlNameOf(prompt, node, ownName(model, context), context)}
       orientation={node.orientation}
-      picks={node.picks}
+      picked={node.picked}
       prompt={prompt}
-      response={node.declared}
       root={rootOf(model, context)}
     />
   );
@@ -118,7 +117,7 @@ export const leadReview = (
       {lead}
       <div
         {...controlNameOf(prompt, node, ownName(model, context), context)}
-        data-slot={groupSlotOf(node.picks)}
+        data-slot={groupSlotOf(node.picked.picks)}
         role="group"
       >
         {node.choices.map((choice) => (

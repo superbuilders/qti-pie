@@ -29,12 +29,11 @@
  */
 import { createContext, use, useMemo } from "react";
 import type { ReactNode } from "react";
-import type { Declared } from "#plate/model/values.ts";
 import type { Authored, NameAttributes } from "#plate/ui/attributes.ts";
 import { GapOutsideGapMatch } from "#plate/ui/defects.ts";
 import type { GapMatchLabels } from "#plate/ui/gap-match/labels.ts";
 import { fillLabel } from "#plate/ui/labels.ts";
-import type { Limit } from "#plate/placement/limit.ts";
+import type { Associations } from "#plate/placement/limit.ts";
 import { directedPairsOf, placementsOf } from "#plate/ui/placement/associable.ts";
 import { gapBoardOf } from "#plate/placement/gap-board.ts";
 import type { GapRule } from "#plate/placement/gap-board.ts";
@@ -85,19 +84,15 @@ export interface GapMatchProps extends Authored<NameAttributes> {
   readonly gapTexts: readonly AssociableChoice[];
   readonly labels: GapMatchLabels;
   /**
-   * `max-associations` (5.57.3): how many pairs the gaps hold in all. The server writes the XSD's
-   * default of 1 when the author wrote none, and no limit for 0 (see {@link Limit}). A `single`
-   * response needs no prop of its own: QTI binds one only where `max-associations` is 1, so the
-   * island writes at most one pair. `min-associations`, `match-min` and a gap's `required` are not
-   * props: they decide whether a submitted response is valid (5.57.2, 5.58.6, 5.55.5), which the
-   * server judges, and a child is never stopped short of them.
+   * The response, as its declaration types it, a `directedPair` response of `single` or `multiple`
+   * cardinality, each pair a gap text and the gap it fills, with `max-associations` (5.57.3): how
+   * many pairs the gaps hold in all. The server writes the XSD's default of 1 when the author wrote
+   * none, and no limit for 0 (see `Limit`), and a `single` response holds at most 1
+   * ({@link Associations}). `min-associations`, `match-min` and a gap's `required` are not props:
+   * they decide whether a submitted response is valid (5.57.2, 5.58.6, 5.55.5), which the server
+   * judges, and a child is never stopped short of them.
    */
-  readonly maxAssociations: Limit;
-  /**
-   * The response, as its declaration types it: a `directedPair` response of `single` or
-   * `multiple` cardinality, each pair a gap text and the gap it fills.
-   */
-  readonly response: Declared<"directedPair", "multiple" | "single">;
+  readonly associations: Associations<"directedPair">;
   /**
    * The `qti-prompt`, server-rendered under its scoped id, which `naming` names the group by where
    * the prompt names anything; undefined when the interaction has none.
@@ -145,18 +140,8 @@ const GapMatchContext = createContext<GapMatchContextValue | undefined>(undefine
  * @returns The Gap Match, its placements bound to the response.
  */
 export const GapMatch = (props: GapMatchProps) => {
-  const {
-    caption,
-    children,
-    gapTexts,
-    gaps,
-    labels,
-    maxAssociations,
-    naming,
-    prompt,
-    response,
-    root,
-  } = props;
+  const { associations, caption, children, gapTexts, gaps, labels, naming, prompt, root } = props;
+  const { maxAssociations, response } = associations;
   const [pairs, set] = useResponse(response, directedPairSingles);
   const board = useMemo(
     () => gapBoardOf(gapTexts, gaps, maxAssociations),

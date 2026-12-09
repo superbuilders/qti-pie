@@ -155,9 +155,8 @@ export const island = (
     <Hottext
       labels={labelsOf(picksKeys, locale, { limit: model.messages.max })}
       naming={controlNameOf(prompt, node, ownName(model, context), context)}
-      picks={node.picks}
+      picked={node.picked}
       prompt={prompt}
-      response={node.declared}
       root={rootOf(model, context)}
     >
       {passageWith(node, new Map(placed), context)}
@@ -215,7 +214,7 @@ export const review = (
       <PromptPart prompt={prompt} />
       <div
         {...controlNameOf(prompt, node, ownName(model, context), context)}
-        data-slot={groupSlotOf(node.picks)}
+        data-slot={groupSlotOf(node.picked.picks)}
         role="group"
       >
         {passageWith(node, placed, context)}

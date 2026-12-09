@@ -20,12 +20,11 @@ import { createContext, use, useEffect, useState } from "react";
 import type { FocusEventHandler, ReactNode } from "react";
 import { flag } from "#plate/ui/attributes.ts";
 import type { DataRoot, Named } from "#plate/ui/attributes.ts";
-import type { Declared } from "#plate/model/values.ts";
 import { PickOutsidePicksGroup } from "#plate/ui/defects.ts";
 import { fillLabel } from "#plate/ui/labels.ts";
 import { useEliminated } from "#plate/ui/picks/eliminated.tsx";
 import { pressedOf } from "#plate/interactions/picks.ts";
-import type { Picks } from "#plate/interactions/picks.ts";
+import type { Picked, Picks } from "#plate/interactions/picks.ts";
 import { identifierSingles, useResponse } from "#plate/ui/responses.tsx";
 
 /**
@@ -134,11 +133,11 @@ export const usePicks = (): PicksValue => {
  * @param props.limit The text shown and said when a pick past the limit is refused, `{n}` the
  *   limit: plate's catalog's, or the author's `data-max-selections-message`.
  * @param props.naming The attributes that name the group.
- * @param props.picks How many options the child picks.
+ * @param props.picked The response, as its declaration types it, an identifier response, with how
+ *   many options the child picks ({@link Picked}).
  * @param props.pressAgain What a press on an option already picked does ({@link PressAgain}).
  * @param props.readOnly Whether the group only shows the response, as a host's review or a
  *   completed attempt does, and takes no change.
- * @param props.response The response, as its declaration types it: an identifier response.
  * @param props.root The root's attributes ({@link PicksRoot}).
  * @returns The group, bound to the response.
  * @see https://ui-sdk.dev/docs/react/components/radio
@@ -150,10 +149,9 @@ export const PicksGroup = ({
   eliminated,
   limit,
   naming,
-  picks,
+  picked: { picks, response },
   pressAgain,
   readOnly,
-  response,
   root,
 }: Readonly<{
   before: ReactNode;
@@ -161,10 +159,9 @@ export const PicksGroup = ({
   eliminated: string;
   limit: string;
   naming: Named;
-  picks: Picks;
+  picked: Picked<"identifier">;
   pressAgain: PressAgain;
   readOnly: boolean;
-  response: Declared<"identifier">;
   root: PicksRoot;
 }>) => {
   const [texts, set] = useResponse(response, identifierSingles);

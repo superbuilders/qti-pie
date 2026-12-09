@@ -29,7 +29,6 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import type { AuthoredSize } from "#plate/interactions/image-size.ts";
-import type { Declared } from "#plate/model/values.ts";
 import { flag } from "#plate/ui/attributes.ts";
 import type { Authored, NameAttributes, Named } from "#plate/ui/attributes.ts";
 import { DrawnArea, GraphicMark } from "#plate/ui/graphic/drawn.tsx";
@@ -37,7 +36,7 @@ import { GraphicStage } from "#plate/ui/graphic/stage.tsx";
 import type { StageArea } from "#plate/ui/graphic/stage.tsx";
 import type { HotspotLabels } from "#plate/ui/hotspot/labels.ts";
 import { PickOption, PicksGroup, usePicks } from "#plate/ui/picks/picks-group.tsx";
-import type { Picks } from "#plate/interactions/picks.ts";
+import type { Picked } from "#plate/interactions/picks.ts";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 import type { Prompt } from "#plate/ui/prompt.tsx";
 import { spokenBeside } from "#plate/ui/read-aloud/spoken.tsx";
@@ -79,21 +78,18 @@ export interface HotspotProps extends Authored<Named> {
   readonly image: ReactNode;
   readonly labels: HotspotLabels;
   /**
-   * The response the island writes, as its declaration types it: an `identifier` response of
-   * `single` or `multiple` cardinality.
-   */
-  readonly response: Declared<"identifier", "multiple" | "single">;
-  /**
-   * How many hotspots the child picks, which the server reads from the bound response's cardinality
-   * and `max-choices` (5.68.2), as it reads a Choice's (`picksOf` in
-   * `#plate/interactions/picks.ts`): a pick on the image or in the list replaces the last for
-   * `one`, a tap on a picked area takes it back for every kind, and a press on a row's checkbox
-   * takes it back where the child picks several. The response is a bag, which reads no order.
+   * The response the island writes, as its declaration types it, an `identifier` response of
+   * `single` or `multiple` cardinality, with how many hotspots the child picks, which the server
+   * reads from the bound response's cardinality and `max-choices` (5.68.2), as it reads a
+   * Choice's (`pickedOf` in `#plate/interactions/picks.ts`): a pick on the image or in the list
+   * replaces the last for `one`, always for a `single` response, a tap on a picked area takes it
+   * back for every kind, and a press on a row's checkbox takes it back where the child picks
+   * several. The response is a bag, which reads no order.
    *
    * `min-choices` is not a prop: it decides whether a submitted response is valid (5.68.1), which
    * the server judges, and a child is never stopped short of it.
    */
-  readonly picks: Picks;
+  readonly picked: Picked<"identifier">;
   /**
    * The `qti-prompt`, server-rendered; none where the interaction has none.
    */
@@ -209,19 +205,8 @@ const HotspotStage = (props: {
  * @returns The Hotspot, its image and its list bound to the response.
  */
 export const Hotspot = (props: HotspotProps) => {
-  const {
-    hotspots,
-    image,
-    labels,
-    naming,
-    picks,
-    prompt,
-    readOnly,
-    response,
-    root,
-    size,
-    stageNaming,
-  } = props;
+  const { hotspots, image, labels, naming, picked, prompt, readOnly, root, size, stageNaming } =
+    props;
   const [focused, setFocused] = useState<string>();
 
   return (
@@ -243,10 +228,9 @@ export const Hotspot = (props: HotspotProps) => {
       eliminated={labels.eliminated}
       limit={labels.limit}
       naming={naming}
-      picks={picks}
+      picked={picked}
       pressAgain="keeps"
       readOnly={readOnly}
-      response={response}
       root={{ ...root, "data-slot": "plate-hotspot" }}
     >
       {hotspots.map((hotspot) =>

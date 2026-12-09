@@ -41,9 +41,8 @@ import type {
 import { shadeOf } from "#plate/interactions/plot-roles.ts";
 import type { ShadeDirection } from "#plate/interactions/plot-roles.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
-import type { Declared } from "#plate/model/values.ts";
-import { picksOf } from "#plate/interactions/picks.ts";
-import type { Picks } from "#plate/interactions/picks.ts";
+import { pickedOf } from "#plate/interactions/picks.ts";
+import type { Picked } from "#plate/interactions/picks.ts";
 import { presentedOrder } from "#plate/shuffle.ts";
 
 /**
@@ -143,20 +142,16 @@ export interface ChoicePayload {
    */
   readonly class: Option.Option<string>;
   /**
-   * The response its island writes, as its declaration types it: an `identifier` response of the
-   * Choice's cardinality.
-   */
-  readonly declared: Declared<"identifier", "multiple" | "single">;
-  /**
    * `orientation`, a rendering hint, `vertical` when absent, the XSD's default
    * (`ChoiceInteractionDType`).
    */
   readonly orientation: "horizontal" | "vertical";
   /**
-   * How many choices the child picks, read once from the binding's cardinality and `max-choices`
-   * (`picksOf` in `#plate/interactions/picks.ts`).
+   * The response its island writes, as its declaration types it, an `identifier` response of the
+   * Choice's cardinality, with how many choices the child picks, read once from the cardinality
+   * and `max-choices` (`pickedOf` in `#plate/interactions/picks.ts`).
    */
-  readonly picks: Picks;
+  readonly picked: Picked<"identifier">;
   readonly prompt: Option.Option<Nodes<RedactedLevel>>;
   /**
    * The identifier of the response it binds.
@@ -354,13 +349,15 @@ export const choiceModule: InteractionModule<"choice", ChoiceByLevel, ChoicePayl
       identifier: choice.identifier,
     })),
     class: interaction.class,
-    declared: {
-      baseType: "identifier",
-      cardinality: interaction.cardinality,
-      identifier: interaction.response,
-    },
     orientation: interaction.orientation,
-    picks: picksOf(interaction),
+    picked: pickedOf(
+      {
+        baseType: "identifier",
+        cardinality: interaction.cardinality,
+        identifier: interaction.response,
+      },
+      interaction.maxChoices,
+    ),
     prompt: interaction.prompt,
     response: interaction.response,
     restore: kit.shown(interaction.response).map(writeValue),
