@@ -824,10 +824,6 @@ const browserOnlyImports = [
 const frameworkImports = [
   { file: "packages/checks/grizzle.config.ts", specifier: "#checks/installations.ts" },
   {
-    file: "packages/ledger/grizzle.qc.config.ts",
-    specifier: "#ledger/test/qc-installations.ts",
-  },
-  {
     file: "packages/ledger/grizzle.result.config.ts",
     specifier: "#ledger/test/result-installations.ts",
   },

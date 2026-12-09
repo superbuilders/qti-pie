@@ -92,9 +92,9 @@ const formKinds = [
  * student path. That replaces the earlier choice between refusing such an operator at admission and
  * evaluating it as NULL, both of which treated valid QTI as invalid or scored it silently.
  *
- * @param qti - The levels the registry is built over: pantry's, with read-aloud's said sentences
- *   and recordings beside them (`QtiSpeech`, `#ledger/speech.ts`) and the rubric versions above
- *   those (`Rubrics`, `#ledger/rubrics.ts`), as the installation composes them.
+ * @param qti - The levels the registry is built over: pantry's, up to its LOM level (`QtiLom`), and
+ *   the rubric versions above it (`Rubrics`, `#ledger/rubrics.ts`), as the installation composes
+ *   them.
  * @param roster - The deployment's roster: its operators, grader versions and CAT engines. The
  *   rubric versions an application grades against are content, published beside its package (the
  *   ledger's `RubricVersion`), never the roster's.

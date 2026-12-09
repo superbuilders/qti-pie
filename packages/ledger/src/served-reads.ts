@@ -2,14 +2,12 @@
  * The reads an item is opened from, `@qti-pie/ledger/served-reads.ts`: an item document of the
  * database with what opening it reads ({@link itemRowsOf}), a test document with what opening its
  * rubric reads ({@link testRowsOf}), the files a document names that the application serves and
- * withholds, the recording of each of its said sentences ({@link saidOf}), and the stimuli an
- * item's refs name, each with its own. Each is a query over pantry's package-media level
- * (`QtiMedia`) or, where it reads a said sentence, the read-aloud level over it (`QtiSpeech`,
- * `#ledger/speech.ts`), concrete, so every application's own reads attach the same builders,
- * whatever level of its own it reads over, and the rows they deliver are `#ledger/served-item.ts`'s
- * `ItemRows` and `DocumentRead` as they are. Every file a read delivers is a digest: the
- * application turns each into its address in memory, so nothing is looked up when a file is
- * fetched.
+ * withholds, a read-aloud recording among them, and the stimuli an item's refs name, each with its
+ * own. Each is a query over pantry's package-media level (`QtiMedia`), concrete, so every
+ * application's own reads attach the same builders, whatever level of its own it reads over, and
+ * the rows they deliver are `#ledger/served-item.ts`'s `ItemRows` and `DocumentRead` as they are.
+ * Every file a read delivers is a digest: the application turns each into its address in memory, so
+ * nothing is looked up when a file is fetched.
  *
  * @module
  */
@@ -17,7 +15,6 @@ import * as g from "@bjornpagen/grizzle";
 import { documentScanOf } from "@qti-pie/pantry/export/scan.ts";
 import type { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
 import { QtiMedia } from "@qti-pie/pantry/qti/media.ts";
-import { QtiSpeech } from "#ledger/speech.ts";
 import { Rubrics, rubricRowsOf } from "#ledger/rubrics.ts";
 
 const {
@@ -30,8 +27,6 @@ const {
   TestRoot,
   WithheldFile,
 } = QtiMedia.relations;
-
-const { SaidSentence, SpeechRecording } = QtiSpeech.relations;
 
 /**
  * A document's key as parent variables: its package's name and its path.
@@ -78,30 +73,9 @@ export const withheldOf = (document: DocumentInput) =>
   });
 
 /**
- * Read each said sentence of a document that has a recording, by its key, with the SHA-256 of its
- * recording's bytes, which the application's content-addressed store and its address name the
- * file by: `SaidSentence` joined to `SpeechRecording` on the key. A said sentence with no recording
- * delivers no row, so its page draws no control for it.
- *
- * @param document The document's key.
- * @returns The recorded sentences, by key, an `"array"` attachment.
- */
-export const saidOf = (document: DocumentInput) =>
-  g.query(QtiSpeech).rule((r) => {
-    const { key } = g.v(SaidSentence, "said");
-    const { recording } = g.v(SpeechRecording, "recorded");
-
-    return r
-      .match(SaidSentence, { key, package: document.package, path: document.path })
-      .match(SpeechRecording, { key, recording })
-      .find({ key, recording });
-  });
-
-/**
  * Read the stimulus documents an item document's `qti-assessment-stimulus-ref`s name in its
  * package, each once, by its path, with the files it names that the application serves
- * ({@link filesOf}) and withholds ({@link withheldOf}), its recorded sentences ({@link saidOf}),
- * and its rows, pantry's `documentScanOf`,
+ * ({@link filesOf}) and withholds ({@link withheldOf}), and its rows, pantry's `documentScanOf`,
  * which pantry's `documentXml` writes back as its XML. A ref's `href` resolved in the package is
  * its `ReferencePath`, whose target pantry's law "Stimulus ref target" holds to a document whose
  * root is a `qti-assessment-stimulus`, so every row is a stimulus document; a ref whose `href`
@@ -117,7 +91,7 @@ export const saidOf = (document: DocumentInput) =>
  */
 export const stimuliOf = (item: DocumentInput) =>
   g
-    .query(QtiSpeech)
+    .query(QtiMedia)
     .rule((r) => {
       const { package: pkg, target } = g.v(ReferencePath, "stimulus");
 
@@ -134,13 +108,12 @@ export const stimuliOf = (item: DocumentInput) =>
     })
     .attach("files", (stimulus) => filesOf(stimulus), "array")
     .attach("withheld", (stimulus) => withheldOf(stimulus), "array")
-    .attach("said", (stimulus) => saidOf(stimulus), "array")
     .attach("document", (stimulus) => documentScanOf(stimulus), "array");
 
 /**
  * Read an item document as opening it reads it, its `ItemRows`: its package and path, its item's
  * QTI `identifier`, the root element's, the files it names that the application serves and
- * withholds, its recorded sentences, its rows, the rubric versions its package's publication
+ * withholds, its rows, the rubric versions its package's publication
  * carried (`#ledger/rubrics.ts` rubricRowsOf), and the stimuli its refs name, each with its own. An
  * application attaches it under its own read of the item it serves, so the item's content is part
  * of that read's one statement.
@@ -161,7 +134,6 @@ export const itemRowsOf = (item: DocumentInput) =>
     })
     .attach("files", (found) => filesOf(found), "array")
     .attach("withheld", (found) => withheldOf(found), "array")
-    .attach("said", (found) => saidOf(found), "array")
     .attach("document", (found) => documentScanOf(found), "array")
     .attach("rubrics", (found) => rubricRowsOf(found), "array")
     .attach("stimuli", (found) => stimuliOf(found), "array");
@@ -226,7 +198,7 @@ const candidatePartRubrics = g.query(QtiMedia).rule((r) => {
  * Read a test document as opening its rubric reads it, where it shows the candidate any rubric
  * block, else nothing, so a test that shows none reads no row of its document: its package and path
  * (pantry's `TestRoot`, a test's document), the files it names that the application serves and
- * withholds, its recorded sentences ({@link saidOf}), its rows, pantry's `documentScanOf`, which
+ * withholds, its rows, pantry's `documentScanOf`, which
  * pantry's `documentXml` writes back as its XML. It has a row exactly where the test's root ({@link
  * candidateTestRubrics}) or one of its parts ({@link candidatePartRubrics}) shows the candidate a
  * rubric block; which structures those are is plate's accepted test's own walk (`acceptedTest`'s
@@ -240,7 +212,7 @@ const candidatePartRubrics = g.query(QtiMedia).rule((r) => {
  */
 export const testRowsOf = (test: DocumentInput) =>
   g
-    .query(QtiSpeech)
+    .query(QtiMedia)
     .rule((r) => {
       const { package: pkg, path } = g.v(candidateTestRubrics, "rubricTest");
 
@@ -259,5 +231,4 @@ export const testRowsOf = (test: DocumentInput) =>
     })
     .attach("files", (found) => filesOf(found), "array")
     .attach("withheld", (found) => withheldOf(found), "array")
-    .attach("said", (found) => saidOf(found), "array")
     .attach("document", (found) => documentScanOf(found), "array");

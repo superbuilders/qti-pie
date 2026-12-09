@@ -17,7 +17,7 @@ import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { Effect, FileSystem, Option } from "effect";
-import { publishInputOf, saidOfPackage } from "#ledger/publication.ts";
+import { publishInputOf, readAloudRefusedOf } from "#ledger/publication.ts";
 import type { ForeignReads } from "#ledger/publication.ts";
 
 /**
@@ -86,7 +86,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
   "a document the export cannot write",
   (it) => {
     it.effect(
-      "fails the publication's input as DocumentUnwritten naming it, and the said sentences' read too, never a read-aloud refusal",
+      "fails the publication's input as DocumentUnwritten naming it, and read-aloud's read too, never a read-aloud refusal",
       () =>
         Effect.scoped(
           Effect.gen(function* unwritten() {
@@ -96,7 +96,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
               failed._tag === "DocumentUnwritten"
                 ? failed
                 : assert.fail(`publishInputOf fails as DocumentUnwritten, not ${failed._tag}`);
-            const said = yield* Effect.flip(saidOfPackage(PACKAGE, pkg.documents));
+            const said = yield* Effect.flip(readAloudRefusedOf(PACKAGE, pkg.documents));
 
             assert.deepStrictEqual(
               [input.package, input.path],
@@ -106,7 +106,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
             assert.deepStrictEqual(
               [said.package, said.path],
               [PACKAGE, ITEM],
-              `saidOfPackage fails naming the document, no read-aloud refusal: ${said.message}`,
+              `readAloudRefusedOf fails naming the document, no read-aloud refusal: ${said.message}`,
             );
           }),
         ),

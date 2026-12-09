@@ -346,10 +346,6 @@ export const ledgerLaws = {
   "Nothing after a session's end": {
     source: `${catIg} §4.2 ('the sessionIdentifier becomes invalid and no further requests should be made'); ${catIm} §5.3.2: no pool item of an ended session's section is presented after its end (src/cat-session-laws.ts PresentedAfterEnd)`,
   },
-  "One acceptance a document": {
-    source:
-      "src/speech.ts SaidDocument: 'each spoken document of a published package plate's read-aloud accepted, by its key', @qti-pie/plate's saidSentences of the document's source accepting it (its QC level passed, each said part read to a script), however many sentences it says, one row a document",
-  },
   "One admission a save": {
     source:
       "src/ledger.ts SavedOn, SavedFirst: what a save's admission read, one a save, by the save's key",
@@ -454,10 +450,6 @@ export const ledgerLaws = {
   "One read an end": {
     source:
       "src/ledger.ts EndRead: the read a part's end's grade was computed from, one a part's end",
-  },
-  "One recording a sentence": {
-    source:
-      "src/speech.ts SpeechRecording: 'the recording a said sentence's key plays, the SHA-256 of the recording file's bytes', one a key, which a re-voice moves to its new file under the key's own unit (SpeechKey)",
   },
   "One role a criterion": {
     source:
@@ -674,18 +666,6 @@ export const ledgerLaws = {
   "Run of its test session": {
     source:
       "src/ledger.ts TestOutcomeRun: 'one run, by its sitting and its instant', a run of the sitting's test session's outcome processing",
-  },
-  "Said document spoken": {
-    source:
-      "src/speech.ts SaidDocument: a document read-aloud accepted is an item, a stimulus or a test of its package (spokenRoots), pantry's Document, the documents plate reads aloud, written by the transaction that founds the package (src/publication.ts)",
-  },
-  "Said in its document": {
-    source:
-      "src/speech.ts SaidSentence: a said sentence is of a document of its package read-aloud accepted, a SaidDocument, written beside it by the transaction that founds the package (src/publication.ts)",
-  },
-  "Said sentence of a document": {
-    source:
-      "src/speech.ts SaidSentence: 'each said sentence of a published document, by its key', @qti-pie/plate's saidSentences of the document's source, the key the SHA-256 of its script (@qti-pie/plate/speech/key), one row a document and a key however often the document says it",
   },
   "Saved on its session's latest attempt": {
     source:

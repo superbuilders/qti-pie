@@ -9,7 +9,7 @@
  * reference's key ({@link referenceKey}); a part no seat would hold is refused at the QC level. So
  * one plan gives each sentence the reference its host names ({@link planOf}), and the page draws
  * one control for each said part it shows, and none for anything else: a control's recording is the
- * sentence's, keyed by its script (`#plate/speech/key.ts`). The places:
+ * part's recorded `spoken` card (`#plate/speech/spoken.ts`). The places:
  *
  * - **Before** an element or an interaction of the body proper at a flow position, outside every
  *   table cell, and a module's container: the control stands as its previous sibling, at the top of

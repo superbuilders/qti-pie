@@ -38,6 +38,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
+import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
 import { PackageName, QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 import { rubricMisfit, rubricsOf } from "@qti-pie/processing";
 import type {
@@ -50,9 +51,8 @@ import type {
 } from "@qti-pie/processing";
 import { Array as Arr, Effect, Schema } from "effect";
 import { named } from "#ledger/laws.ts";
-import { QtiSpeech } from "#ledger/speech.ts";
 
-const { Package } = QtiSpeech.relations;
+const { Package } = QtiLom.relations;
 
 /**
  * How a version's levels combine, one arm a version (`@qti-pie/processing`'s `Combine`). Appended,
@@ -167,7 +167,7 @@ const versionsOf = (kind: (typeof CombineKind.handles)[number]) =>
  * The rubric versions' level over the QTI levels.
  */
 export const Rubrics = g.schema.extend(
-  [QtiSpeech],
+  [QtiLom],
   "Rubrics",
   [
     CombineKind,

@@ -1,11 +1,8 @@
 /**
  * A package published to a delivery: pantry's rows of it and, beside them, the compile's verdict on
- * each of its items and tests (`CompileVerdict`, `#ledger/ledger.ts`), each of its items, stimuli
- * and tests read-aloud accepted (`SaidDocument`, `#ledger/speech.ts`) and their said sentences
- * (`SaidSentence`), written by the one
- * ChangeSet that founds the package, so each is a fact of the content, sealed with it, which the
- * delivery reads to serve an item for credit (`#ledger/servable.ts`) and to give its read-aloud
- * recordings (`#ledger/served-reads.ts`), and never computes again.
+ * each of its items and tests (`CompileVerdict`, `#ledger/ledger.ts`), written by the one ChangeSet
+ * that founds the package, so each is a fact of the content, sealed with it, which the delivery
+ * reads to serve an item for credit (`#ledger/servable.ts`), and never computes again.
  *
  * The verdict is `@qti-pie/processing`'s, the one compiler every grade runs (`compileItem` and
  * `compileTest`, as `#ledger/grading/programs.ts` compiles a stored document): each document is
@@ -17,47 +14,18 @@
  * identifier, which is the ref's (pantry's "Item ref identifier", information model §4.1.1), so a
  * test whose item did not compile is refused at that ref.
  *
- * The said sentences are plate's (`saidSentences`, `@qti-pie/plate/speech/voiced`), read from each
- * document's bytes as the export writes them, the bytes the delivery opens it from. A document
- * plate's read-aloud accepts is a `SaidDocument`, however many sentences it says, none among them;
- * one it refuses (its QC level, or a said part that reads to no script) is none and has no
- * sentence, so its page draws no read-aloud control, as plate draws none for it, and its refusals
- * are handed to the host beside the publish's input (`readAloudRefused`), which the host reports.
- * The ledger refuses nothing for them: QC is a profile of read-aloud, and content that never reads
- * aloud is valid QTI 3.0.1 all the same.
- *
- * A host whose publish law holds read-aloud's QC level states it once, in a level of its own above
- * the delivery level, as one containment, so a package with a document read-aloud refuses is
- * refused at its publish's commit, `refused` of kind `above` naming the law, and no caller checks
- * `readAloudRefused` to keep it. The level lists `SpokenDocument` (`#ledger/speech.ts`), every
- * item, stimulus and test of every package, which the law reads as a query, and states every one
- * of them a `SaidDocument`:
- *
- * ```ts
- * import { SaidDocument, SpokenDocument } from "@qti-pie/ledger/speech.ts";
- *
- * g.schema.extend(
- *   [delivery],
- *   "Host",
- *   [SpokenDocument],
- *   [
- *     g.contained(
- *       g.on(SpokenDocument, "package", "path"),
- *       g.on(SaidDocument, "package", "path"),
- *     ),
- *   ],
- * );
- * ```
- *
- * `delivery` is the installation's delivery level or any level above it, and the law is named as
- * the host names its laws (`g.law({ name, source }, ...)`). The ledger's test installation holds
- * this level (`#ledger/test/qc-level.ts`) and its suite (`#ledger/read-aloud-host.db.test.ts`):
- * a package whose stimulus says no sentence publishes, one whose stimulus read-aloud refuses is
- * refused under the law.
+ * Read-aloud's verdict is plate's (`saidSentences`, `@qti-pie/plate/speech/voiced`), read from each
+ * document's bytes as the export writes them, the bytes the delivery opens it from: every part it
+ * reads is its author's recording, a file of the package, so the publication writes no fact of
+ * speech. A document plate's read-aloud refuses has its refusals handed to the host beside the
+ * publish's input (`readAloudRefused`), which the host reports, or refuses the package on where its
+ * own publish law holds read-aloud's QC level; plate refuses to render it for a candidate who reads
+ * aloud. The ledger refuses nothing for them: QC is a profile of read-aloud, and content that never
+ * reads aloud is valid QTI 3.0.1 all the same.
  *
  * Wherever the ledger is installed above `Qti`, the one door for publishing a package is the
  * ledger's login, {@link publisherOf}'s `PublisherApp` (`publisher_app`), whose one program,
- * `publish`, writes the package's rows, its verdicts and its said sentences in one transaction: an
+ * `publish`, writes the package's rows and its verdicts in one transaction: an
  * application lists it in its grizzle config's `logins`, and publishes each package with
  * `db.workload.publish.once(input)`, `input` {@link publishInputOf}'s, after putting its media in
  * its store, and reports the read-aloud refusals beside it (`readAloudRefused`). pantry's
@@ -98,20 +66,17 @@ import { compiledOutcomeOf } from "#ledger/ledger.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { publishedRubricRowsOf, rubricWrites } from "#ledger/rubrics.ts";
 import type { PublishedRubric } from "#ledger/rubrics.ts";
-import { saidSentenceRowsOf, spokenRoots } from "#ledger/speech.ts";
+import { readAloudOf } from "#ledger/speech.ts";
 import type { SpeechRefused } from "#ledger/speech.ts";
 
 /**
  * The relations a publication writes beside pantry's, by name and by the mode a role writes each
- * by: the compile's verdicts, the item refs whose item holds an application of a recorded class,
- * the documents read-aloud accepted and their said sentences, closed, so the publisher's insert
- * list names them.
+ * by: the compile's verdicts and the item refs whose item holds an application of a recorded class,
+ * closed, so the publisher's insert list names them.
  */
 const publicationWrites = {
   CompileVerdict: "insert",
   RecordedItemRef: "insert",
-  SaidDocument: "insert",
-  SaidSentence: "insert",
   ...rubricWrites,
 } as const;
 
@@ -131,7 +96,7 @@ interface ItemRefTarget {
 
 /**
  * A document of a package the export cannot write in its export charset (pantry's `treeXml`), so
- * the publication has neither its digest, its compile's verdict nor its said sentences, and
+ * the publication has neither its digest, its compile's verdict nor read-aloud's verdict, and
  * publishes nothing of the package. The import read the document with crust, which chose that
  * charset as one that writes it, so this is a defect of crust's reader or of pantry's writer: the
  * host reports it naming the document, and no read-aloud refusal stands in for it.
@@ -324,24 +289,27 @@ const printedTextOf = Effect.fn("publication.printedText")(function* printedText
 });
 
 /**
- * The documents plate reads aloud, by their root (`spokenRoots`, `#ledger/speech.ts`).
+ * The documents plate reads aloud: an item, the stimuli its passages are, and a test, whose rubric
+ * blocks the candidate reads.
  */
-const spokenKinds: ReadonlySet<string> = new Set(spokenRoots);
+const spokenKinds: ReadonlySet<string> = new Set([
+  "qti-assessment-item",
+  "qti-assessment-stimulus",
+  "qti-assessment-test",
+]);
 
 /**
- * What read-aloud made of every item, stimulus and test of a package, each document read by
- * `saidSentenceRowsOf` (`#ledger/speech.ts`) from its bytes as the export writes them: each
- * document plate's read-aloud accepts, its `SaidDocument` row, a document that says no sentence
- * among them, and its said sentences' rows; and each document it refuses, which has neither. Only
- * a read-aloud refusal is kept beside the rows: a document the export cannot write fails the whole
- * read, as {@link DocumentUnwritten}, never a refusal in the list.
+ * The documents of a package plate's read-aloud refuses, each item, stimulus and test judged by
+ * `readAloudOf` (`#ledger/speech.ts`) from its bytes as the export writes them. Only a read-aloud
+ * refusal is kept: a document the export cannot write fails the whole read, as
+ * {@link DocumentUnwritten}, never a refusal in the list.
  *
  * @param pkg - The package's name, which a refusal names.
  * @param documents - The package's documents, as the import read them.
- * @returns Every accepted document's row, every said sentence's row, and every refused document's
- *   refusals; {@link DocumentUnwritten} for a document the export cannot write.
+ * @returns Every refused document's refusals; {@link DocumentUnwritten} for a document the export
+ *   cannot write.
  */
-export const saidOfPackage = Effect.fn("publication.said")(function* saidOfPackage(
+export const readAloudRefusedOf = Effect.fn("publication.readAloud")(function* readAloudRefusedOf(
   pkg: string,
   documents: readonly ListedDocument[],
 ) {
@@ -354,25 +322,14 @@ export const saidOfPackage = Effect.fn("publication.said")(function* saidOfPacka
           ({ message }) =>
             new DocumentUnwritten({ package: pkg, path: listed.path, reason: message }),
         ),
-        (bytes) =>
-          Effect.result(
-            Effect.map(saidSentenceRowsOf(pkg, listed.path, bytes), (sentences) => ({
-              path: listed.path,
-              sentences,
-            })),
-          ),
+        (bytes) => Effect.result(readAloudOf(pkg, listed.path, bytes)),
       ),
   );
-  const accepted = read.flatMap((each) => (Result.isSuccess(each) ? [each.success] : []));
   const refused: readonly SpeechRefused[] = read.flatMap((each) =>
     Result.isFailure(each) ? [each.failure] : [],
   );
 
-  return {
-    documents: accepted.map(({ path }) => ({ path })),
-    refused,
-    rows: accepted.flatMap(({ sentences }) => sentences),
-  };
+  return refused;
 });
 
 /**
@@ -436,13 +393,12 @@ export const foreignRecordedOf = <
 /**
  * The input of `publish` ({@link publisherOf}) for one package, its media files and its read-aloud
  * refusals: pantry's rows of the package (`importRowsOf`) with the compile's verdict on each of its
- * items and tests ({@link verdictsOf}), and each of its items, stimuli and tests read-aloud accepts
- * with its said sentences ({@link saidOfPackage}), each keyed by the package's name, which the
- * `package` parameter states; and, beside the input, each document plate's read-aloud refuses
- * (`readAloudRefused`), for the host to report; a host that refuses the package on it states its
- * law over `SaidDocument` instead (the module's doc). It judges no law of the database's, and reads
- * the database only through `reads`, the publisher's own reads of the other packages its item refs
- * name ({@link ForeignReads}): their items' traits and their items that hold an application of a
+ * items and tests ({@link verdictsOf}), each keyed by the package's name, which the `package`
+ * parameter states; and, beside the input, each document plate's read-aloud refuses
+ * (`readAloudRefused`, {@link readAloudRefusedOf}), for the host to report or to refuse the package
+ * on. It judges no law of the database's, and reads the database only
+ * through `reads`, the publisher's own reads of the other packages its item refs name
+ * ({@link ForeignReads}): their items' traits and their items that hold an application of a
  * recorded class, which the publish states at its own package (`ItemRefTrait`, `RecordedItemRef`).
  * It refuses a package one of whose compiled items some rendering would print more text than
  * plate's `<Item>` writes, plate's "Printed text bound" (`PrintedTextTooLarge`), or one of whose
@@ -477,7 +433,7 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
     rubricsOf(rubrics),
   );
   yield* printedTextOf(rows.package, pkg.documents, items, tests);
-  const said = yield* saidOfPackage(rows.package, pkg.documents);
+  const readAloudRefused = yield* readAloudRefusedOf(rows.package, pkg.documents);
   const traits = yield* foreignTraitsOf(rows.insert.PackageItemRef, (itemPackage) =>
     reads.itemTraitsOf.once({ facts: {}, params: { package: itemPackage } }),
   );
@@ -496,38 +452,31 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
           ItemRefTrait: traits,
           RecordedItemRef: recorded,
           RubricUse: RubricUse.map(({ digest, family, version }) => ({ digest, family, version })),
-          SaidDocument: said.documents,
-          SaidSentence: said.rows,
         },
       },
       params: { package: rows.package },
     },
     media: rows.media,
-    readAloudRefused: said.refused,
+    readAloudRefused,
   };
 });
 
 /**
  * The publisher over a delivery level: the role `publisher`, which holds `Qti` whole, the compile's
- * verdicts, the item refs whose item holds an application of a recorded class
- * (`RecordedItemRef`), the documents read-aloud accepted and their said sentences, and only
- * inserts, pantry's `uploaderWrites` and those four; and its login, `PublisherApp`
+ * verdicts, the item refs whose item holds an application of a recorded class (`RecordedItemRef`),
+ * and only inserts, pantry's `uploaderWrites` and those two; and its login, `PublisherApp`
  * (`publisher_app`), whose workload is `publish` and the two reads its input needs of the other
  * packages a package's item refs name, pantry's `itemTraitsOf` and `recordedItemsOf`
  * ({@link ForeignReads}). `publish` is pantry's `insertWrite` and, stratum by stratum
- * (`ChangeSet.union`), the insert of the verdicts, the accepted documents and the said sentences
- * in its first, and of the `RecordedItemRef` rows in its second: an own item's by a query over the
- * rows the first wrote, another package's as its caller read them. So a package is founded
- * with its verdicts or not at all ("Compiled at publication"), and its accepted documents and their
- * said sentences are written by the ChangeSet that founds it, each sentence in its accepted
- * document ("Said in its document"); a document plate's read-aloud refuses is no accepted document
- * and has no sentence. Whoever holds the login's password publishes packages and runs no read,
- * update or delete through it: every relation it writes is closed, so its role holds no UPDATE or
- * DELETE and a package's name is one revision forever.
+ * (`ChangeSet.union`), the insert of the verdicts in its first, and of the `RecordedItemRef` rows
+ * in its second: an own item's by a query over the rows the first wrote, another package's as its
+ * caller read them. So a package is founded with its verdicts or not at all ("Compiled at
+ * publication"). Whoever holds the login's password publishes packages and runs no read, update or
+ * delete through it: every relation it writes is closed, so its role holds no UPDATE or DELETE and
+ * a package's name is one revision forever.
  *
- * The insert of the verdicts, the accepted documents and the said sentences is written over the
- * role, which holds `CompileVerdict`, `SaidDocument` and `SaidSentence` and no other relation of
- * the levels above `Qti`, so the role
+ * The insert of the verdicts is written over the role, which holds `CompileVerdict` and
+ * `RecordedItemRef` and no other relation of the levels above `Qti`, so the role
  * needs none of them whole; `insertWrite` is over `Qti`, which it holds whole. The login is over
  * the delivery level, a level of every installation that installs the ledger, so an application
  * lists it in its config's `logins` as it is: grizzle installs a login over any level of a listed
@@ -552,8 +501,6 @@ export const publisherOf = (delivery: DeliveryLevel) => {
       RubricUse: delivery.relations.RubricUse,
       RubricVersion: delivery.relations.RubricVersion,
       RubricWeight: delivery.relations.RubricWeight,
-      SaidDocument: delivery.relations.SaidDocument,
-      SaidSentence: delivery.relations.SaidSentence,
     },
     { contexts: [], scope: {}, writes: { ...uploaderWrites, ...publicationWrites } },
   );
@@ -579,7 +526,7 @@ export const publisherOf = (delivery: DeliveryLevel) => {
     g.ChangeSet.sequence(
       g.ChangeSet.union(
         g.ChangeSet.empty(Publisher).insertAllComputed(
-          { CompileVerdict: [], RubricUse: [], SaidDocument: [], SaidSentence: [] },
+          { CompileVerdict: [], RubricUse: [] },
           { package: written },
         ),
         g.ChangeSet.empty(Publisher).insertAll({

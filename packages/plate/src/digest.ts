@@ -10,15 +10,12 @@
  * replayed from the decision's seed alone, so the same seed and key give the same digest on every
  * host. It is pinned to the bit, and nothing here may change without a new pin.
  *
- * It also gives a said sentence's key its SHA-256 ({@link sha256Hex}, `#plate/speech/key.ts`), so
- * this module stays the one that loads `node:crypto`.
- *
- * The module is synchronous, and its only import is `node:crypto`'s HMAC and hash, which the server
+ * The module is synchronous, and its only import is `node:crypto`'s HMAC, which the server
  * core may load; no `"use client"` module reaches it.
  *
  * @module
  */
-import { createHash, createHmac } from "node:crypto";
+import { createHmac } from "node:crypto";
 
 /**
  * The encoder of a key's and its fields' UTF-8 bytes. A lone surrogate encodes as U+FFFD,
@@ -53,13 +50,3 @@ export const keyedDigest = (key: string, fields: readonly string[]): Buffer =>
   createHmac("sha256", utf8.encode(key))
     .update(utf8.encode(fields.join(fieldSeparator)))
     .digest();
-
-/**
- * The SHA-256 of bytes, as 64 lowercase hexadecimal digits.
- *
- * @param bytes The bytes.
- * @returns Their digest in hex.
- * @see https://www.rfc-editor.org/rfc/rfc6234
- */
-export const sha256Hex = (bytes: Uint8Array): string =>
-  createHash("sha256").update(bytes).digest("hex");

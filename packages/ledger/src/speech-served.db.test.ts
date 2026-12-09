@@ -31,7 +31,7 @@ import type { Text } from "@qti-pie/processing/value.ts";
 import type * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Effect, FileSystem, Option } from "effect";
 import { Digest as DigestService } from "effect/crypto";
-import { saidOfPackage } from "#ledger/publication.ts";
+import { readAloudRefusedOf } from "#ledger/publication.ts";
 import { answeringOf, openServedItem } from "#ledger/served-item.ts";
 import type { ItemRows, SessionItem } from "#ledger/served-item.ts";
 import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
@@ -242,12 +242,12 @@ const packaged = Effect.fn("speech-served.package")(function* packaged(
  * Publish the package through the publisher's login (`publishedOf`), the one door, under the run's
  * name.
  *
- * @returns The read-aloud refusals beside the publish's input, `saidOfPackage`'s, which
+ * @returns The read-aloud refusals beside the publish's input, `readAloudRefusedOf`'s, which
  *   `publishInputOf` hands its host (`#ledger/publication.ts`).
  */
 const published = Effect.fn("speech-served.publish")(function* published() {
   const pkg = yield* packaged(name, false);
-  const { refused: readAloudRefused } = yield* saidOfPackage(pkg.name, pkg.documents);
+  const readAloudRefused = yield* readAloudRefusedOf(pkg.name, pkg.documents);
   const outcome = yield* publishedOf(pkg, []);
   assert.strictEqual(outcome._tag, "accepted", `${name}: published`);
 
@@ -348,11 +348,11 @@ describe("Speech served, on the run's result database", () => {
 
             const uncarded = yield* Effect.scoped(
               Effect.flatMap(packaged(StoredName.make(`${name}-uncarded`), true), (pkg) =>
-                saidOfPackage(pkg.name, pkg.documents),
+                readAloudRefusedOf(pkg.name, pkg.documents),
               ),
             );
             assert.deepStrictEqual(
-              uncarded.refused.map(({ path, refusals }) => [
+              uncarded.map(({ path, refusals }) => [
                 path,
                 refusals.map(({ law, path: at }) => `${law} ${at}`),
               ]),

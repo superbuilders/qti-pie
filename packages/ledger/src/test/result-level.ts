@@ -20,9 +20,7 @@
  * what they answer (`evaluationInputs`, the stored reads a pending grade was computed from, and
  * `evaluationGraded`), each of which `#ledger/test/graded-calls.ts` composes around the pure grade;
  * takes a timed sitting with the applied limits the call gives (`takeTimed`), as an application's
- * level writes them at the take; puts a said sentence's recording as a host's voicing does
- * (`voiceFacts`) and reads a package's documents read-aloud accepted and their said sentences
- * (`saidDocumentsOf`, `saidSentencesOf`); and reads the Delivery
+ * level writes them at the take; and reads the Delivery
  * relations the suite holds to its table, its parts' clocks (`partClockOf`) beside their
  * definition (`OnScreenTime`, `OnScreenRunOut`), one child's at a time. It registers CAT 1.0
  * sections as a host's publish step does (`#ledger/cat/registrations.ts`,
@@ -96,7 +94,6 @@ import { publisherOf } from "#ledger/publication.ts";
 import { attemptRowsOf } from "#ledger/attempt-rows.ts";
 import { partClockOf } from "#ledger/part-clock.ts";
 import { savedRowsOf } from "#ledger/saved-rows.ts";
-import { QtiSpeech, speechWrites } from "#ledger/speech.ts";
 import { Rubrics, rubricRowsOf } from "#ledger/rubrics.ts";
 import { takenHeading } from "#ledger/sitting-queries.ts";
 import { itemRowsOf, testRowsOf } from "#ledger/served-reads.ts";
@@ -177,8 +174,7 @@ const {
  * The suite's role: every relation to read, and each family it writes by the mode the ledger
  * exports it in (the ledger's `*Writes`): an item session's, the evaluations and a person's value,
  * the take's values, grading's, what settling a sitting writes, what the test runtime's programs
- * write of a sitting, its signs of presence among them, and a host's voicing, each key's
- * recording.
+ * write of a sitting, its signs of presence among them.
  */
 const Suite = g.role(ResultLevel, "result_runner", g.wholeEntriesOf(ResultLevel), {
   contexts: [],
@@ -188,15 +184,14 @@ const Suite = g.role(ResultLevel, "result_runner", g.wholeEntriesOf(ResultLevel)
     ...evaluationWrites,
     ...gradeWrites,
     ...sittingWrites,
-    ...speechWrites,
     ...catRegistrationWrites,
     ...catWrites,
   },
 });
 
 /**
- * The composition's publisher, the one door a package, its compile's verdicts and its said
- * sentences are published through, as every installation of the ledger publishes
+ * The composition's publisher, the one door a package and its compile's verdicts are published
+ * through, as every installation of the ledger publishes
  * (`#ledger/publication.ts` publisherOf): its login, `publisher_app`.
  */
 export const ResultPublisher = publisherOf(ResultLevel).PublisherApp;
@@ -944,40 +939,6 @@ const storedDocumentOf = g
   .attach("rubrics", (found) => rubricRowsOf(found), "array");
 
 /**
- * The documents of the call's package read-aloud accepted, by their path (`SaidDocument`,
- * `#ledger/speech.ts`), as its publication wrote them.
- */
-const saidDocumentsOf = g.query(ResultLevel).rule((r) => {
-  const { path } = g.v(QtiSpeech.relations.SaidDocument, "accepted");
-
-  return r
-    .match(QtiSpeech.relations.SaidDocument, { package: r.param("package", PackageName), path })
-    .find({ path });
-});
-
-/**
- * The said sentences of the call's package, each by its document's path and its key
- * (`SaidSentence`, `#ledger/speech.ts`), as its publication wrote them.
- */
-const saidSentencesOf = g.query(ResultLevel).rule((r) => {
-  const { key, path } = g.v(QtiSpeech.relations.SaidSentence, "said");
-
-  return r
-    .match(QtiSpeech.relations.SaidSentence, {
-      key,
-      package: r.param("package", PackageName),
-      path,
-    })
-    .find({ key, path });
-});
-
-/**
- * Each key's recording as a host's voicing puts it (`SpeechRecording`, `#ledger/speech.ts`): a
- * re-voice puts the key's row at its new file.
- */
-const voiceFacts = g.ChangeSet.empty(ResultLevel).put(QtiSpeech.relations.SpeechRecording, []);
-
-/**
  * The tests of the call's package this runtime delivers (`DeliveredTest`), by their path.
  */
 const deliveredTestsOf = g.query(ResultLevel).rule((r) => {
@@ -1213,8 +1174,6 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       resumeTest,
       reviewOf,
       runAfterFinal,
-      saidDocumentsOf,
-      saidSentencesOf,
       saveTestItem,
       savesOf,
       servedItemOf,
@@ -1241,7 +1200,6 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       testOutcomeSinglesOf,
       testPartsOf,
       testRunsOf,
-      voiceFacts,
       windowsOf,
     }),
     presenceWorkload,

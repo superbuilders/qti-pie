@@ -377,17 +377,14 @@ class StimulusNotRenderable extends Schema.TaggedError<StimulusNotRenderable>()(
  * A document as a read carries it, an item's or a stimulus's an item's refs name, the row
  * `@qti-pie/ledger/served-reads.ts` delivers: its package and its path, the files it names that the
  * application serves (pantry's `ServedFile`), each by its path and the SHA-256 of its bytes, the
- * files it names that the install withholds (pantry's `WithheldFile`), each of its said sentences
- * that has a recording, by its key with the SHA-256 of its recording's bytes (`saidOf`), the key
- * as the 32 bytes the database stores, which {@link speechOf} reads back as plate's key, and its
- * rows, pantry's `documentScanOf`.
+ * files it names that the install withholds (pantry's `WithheldFile`), and its rows, pantry's
+ * `documentScanOf`.
  */
 export interface DocumentRead {
   readonly document: DocumentRows;
   readonly files: readonly { readonly digest: g.Sha256; readonly path: string }[];
   readonly package: string;
   readonly path: string;
-  readonly said: readonly { readonly key: g.Sha256; readonly recording: g.Sha256 }[];
   readonly withheld: readonly { readonly path: string }[];
 }
 
