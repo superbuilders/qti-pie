@@ -132,8 +132,8 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
   );
 
   /**
-   * How a registered operator's value arises: inline, by an immutable SQL function, or recorded, a
-   * ledger fact.
+   * How a registered operator's value arises: inline, by a pure function of `@qti-pie/processing`'s
+   * registry, or recorded, a ledger fact.
    */
   const ValueSource = g.closed.ordered("ValueSource", ["inline", "recorded"]);
 
@@ -788,7 +788,7 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
    * application "must be able to ignore or remove the unsupported data"; §4.4, it may "leave the
    * exchangeable materials unaltered, but not implement the unsupported features"). It refuses
    * nothing: pantry admits every valid document, and the grader serves for credit only an item with
-   * no row here (GRADING-SQL's gradable relation, of the delivery level), so an operator outside
+   * no row here (`#ledger/servable.ts` Servable, of the delivery level), so an operator outside
    * the roster, or one whose operands its contract does not admit, never yields a silent score.
    *
    * - `unregisteredOperator`: a `qti-custom-operator` whose `definition` is unwritten or no

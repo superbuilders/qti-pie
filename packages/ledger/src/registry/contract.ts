@@ -119,9 +119,10 @@ export type Result =
 /**
  * A registered custom operator: its class, an NCName of at most 32 characters with no period (ASI
  * §7.16: "Identifiers containing the period character are reserved … Identifiers should have no
- * more than 32 characters"); its definition URI; how its value arises, `inline` (an immutable SQL
- * function the grader evaluates where the operator stands) or `recorded` (a ledger fact the
- * registered evaluator records once per application and attempt); its operands; and its result.
+ * more than 32 characters"); its definition URI; how its value arises, `inline` (a pure function
+ * `@qti-pie/processing`'s registry defines, which the grade evaluates where the operator stands)
+ * or `recorded` (a ledger fact the registered evaluator records once per application and
+ * attempt); its operands; and its result.
  */
 export interface CustomOperator {
   readonly class: string;
