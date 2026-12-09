@@ -71,6 +71,7 @@ import {
 } from "#plate/model/declarations.ts";
 import type { IntegerOrRef } from "#plate/model/integer-ref.ts";
 import type { ModuleModel } from "#plate/model/interactions.ts";
+import type { Layout } from "#plate/model/print-format.ts";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
 import type { AdmittedDocument } from "#plate/validate/verdict.ts";
 import type { AreaGeometry, ExternalScoring, OutcomeView } from "#plate/vocabulary.ts";
@@ -385,9 +386,11 @@ export interface SimpleChoice<L extends Level = ModelLevel> extends ReferencingC
  * how. The database has judged what it names ("Printed variable reference") and its `format`.
  *
  * The model holds it whatever the variable's value, which comes from an attempt's record, so
- * `redactItem` in `#plate/redact/walk.ts` decides what the page sees in its place. Its `format`,
- * `field`, `delimiter` and `mapping-indicator` are `xs:normalizedString`s, held as XSD reads them:
- * each tab and line break a space, nothing trimmed.
+ * `redactItem` in `#plate/redact/walk.ts` decides what the page sees in its place. Its `format` and
+ * `delimiter` are `xs:normalizedString`s, read as XSD reads them, each tab and line break a space,
+ * nothing trimmed, and `format` is read on into its layout. It holds no `field` or
+ * `mapping-indicator`, which print a record's fields: a record outcome or template variable is
+ * held in `Item.unheld`, beside its mark, and no record value is printed.
  */
 export interface PrintedVariable {
   /**
@@ -401,14 +404,11 @@ export interface PrintedVariable {
    */
   readonly delimiter: string;
   /**
-   * `field`, none when absent: the field of a record value to write.
+   * `format`, none when absent: its layout, the text around its first printf conversion and that
+   * conversion, read once from the attribute the database has judged (`layoutOf` in
+   * `#plate/model/print-format.ts`); with none, the value is written in its default form.
    */
-  readonly field: Option.Option<string>;
-  /**
-   * `format`, none when absent: one printf conversion, which the database has judged; with none,
-   * the value is written in its default form.
-   */
-  readonly format: Option.Option<string>;
+  readonly format: Option.Option<Layout>;
   /**
    * `identifier`: the outcome or template variable whose value is written.
    */
@@ -419,10 +419,6 @@ export interface PrintedVariable {
    */
   readonly index: Option.Option<IntegerOrRef>;
   readonly kind: "printed-variable";
-  /**
-   * `mapping-indicator`, `=` when absent: what separates a record field's name from its value.
-   */
-  readonly mappingIndicator: string;
   readonly path: string;
   /**
    * `power-form`, an `xs:boolean`, false when absent: whether a float written with no `format`

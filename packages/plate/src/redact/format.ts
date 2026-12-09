@@ -1,8 +1,9 @@
 /**
  * The printed-value formatter: the text a `qti-printed-variable` writes for a value of the value
- * model ({@link formatPrinted}), through the attribute's `format` when it has one and in a default
- * form when it does not, as reading `format-float-rounding` reads the information model's section
- * 2.3.4 and its `PrintedVariable` (section 7.30).
+ * model ({@link formatPrinted}), through the layout of the attribute's `format` when it has one,
+ * which the model read once (`layoutOf` in `#plate/model/print-format.ts`), and in a default form
+ * when it does not, as reading `format-float-rounding` reads the information model's section 2.3.4
+ * and its `PrintedVariable` (section 7.30).
  *
  * A conversion is C's (ISO 9899), on the double's exact value: a float reaches decimal digits as
  * the exact decimal it is ({@link exactDecimal}), and is rounded to the nearest, a tie to the even
@@ -15,21 +16,24 @@
  * 1, a `base` outside 2 to 36, a negative under `o`, `x` or `X`, an infinity or NaN under an
  * integer conversion, and a float under one.
  *
- * Two size bounds hold: a text that would pass {@link fieldBound} or {@link textBound} is not
- * printed at all, and {@link formatPrinted} says so, so its caller can fail rather than show a
- * blank slot. A caller may hold a text to a smaller bound, as `redactItem` holds each printed text
- * to what remains of its output budget, and the formatter stops building as soon as the text would
- * pass it. A duration prints as a float of its seconds, `format` applying: "Variables of base-type
+ * Two size bounds hold: a value under an `oversized` layout, whose conversion passes `fieldBound`
+ * (`#plate/model/print-format.ts`), or whose text would pass {@link textBound}, is not printed at
+ * all, and {@link formatPrinted} says so, so its caller can fail rather than show a blank slot. A
+ * caller may hold a text to a smaller bound, as `redactItem` holds each printed text to what
+ * remains of its output budget, and the formatter stops building as soon as the text would pass
+ * it. A duration prints as a float of its seconds, `format` applying: "Variables of base-type
  * duration are treated as floats, representing the duration in seconds" (section 7.30).
  *
  * @module
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Derived_PrintedVariable
  */
 import { regex } from "arkregex";
-import { Function, Option, pipe } from "effect";
+import { Function, Option } from "effect";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Single, Value } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
+import { fieldBound } from "#plate/model/print-format.ts";
+import type { Conversion, Layout } from "#plate/model/print-format.ts";
 import { singleAt, writable } from "#plate/model/values.ts";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
 
@@ -37,8 +41,8 @@ import type { DeliveredBaseType } from "#plate/model/values.ts";
  * The attributes of a `qti-printed-variable` that shape its text, each already resolved: a
  * variable named in `base` or `index` is the caller's to read before the call.
  *
- * - `format`: the conversion specifier, with any text around it; none, the value prints in its
- *   default form.
+ * - `format`: the layout of the conversion specifier and the text around it, as the model read it;
+ *   none, the value prints in its default form.
  * - `base`: the radix of the `i` and `d` conversions; a base outside 2 to 36 writes base 10 (reading
  *   `format-float-rounding`).
  * - `index`: the member of an `ordered` value to print, counting from 1 (reading
@@ -56,7 +60,7 @@ import type { DeliveredBaseType } from "#plate/model/values.ts";
 export interface PrintOptions {
   readonly base: bigint;
   readonly delimiter: string;
-  readonly format: Option.Option<string>;
+  readonly format: Option.Option<Layout>;
   readonly index: Option.Option<bigint>;
   readonly powerForm: boolean;
 }
@@ -99,69 +103,6 @@ type Formatted = Extract<Single, { readonly base: "integer" | "float" | "duratio
 const isFormatted = (single: Writable): single is Formatted => formattedBaseTypes.has(single.base);
 
 /**
- * The conversion letters a value is printed under (section 2.3.4). C's `d`, which reading
- * `format-d-conversion` admits, is read as `i` ({@link codeOf}); C's `u` is not admitted.
- */
-const codes = ["E", "e", "f", "G", "g", "r", "R", "i", "o", "X", "x"] as const;
-
-/**
- * A conversion letter `format` admits.
- */
-type Code = (typeof codes)[number];
-
-/**
- * Report whether a letter is a conversion letter `format` admits.
- *
- * @param letter One letter.
- * @returns Whether it is one of {@link codes}.
- */
-const isCode = (letter: string): letter is Code => codes.some((code) => code === letter);
-
-/**
- * Read a specifier's conversion letter as the letter it prints under: `d` as `i`, which C's
- * `printf` treats alike, so `%d` prints as `%i` would, `base` included (reading
- * `format-d-conversion`); each of {@link codes} as itself.
- *
- * @param letter The letter {@link conversionPattern} matched.
- * @returns The letter, or none for one that is no conversion letter.
- */
-const codeOf = (letter: string): Option.Option<Code> => {
-  if (letter === "d") {
-    return Option.some("i");
-  }
-
-  return isCode(letter) ? Option.some(letter) : Option.none();
-};
-
-/**
- * One conversion specifier as written: its flags from `# 0 - space +`, its minimum field width (0
- * when none is written), its precision (none when no `.` is written; `.` alone is 0, as in C) and
- * its conversion letter.
- */
-interface Conversion {
-  readonly flags: string;
-  readonly width: number;
-  readonly precision: Option.Option<number>;
-  readonly code: Code;
-}
-
-/**
- * How a `format` lays out a numeric value: its printed text when it holds no conversion; the text
- * printed before the first conversion, that conversion and the text printed after it; or
- * `oversized` when that conversion's width or precision passes {@link fieldBound}. Printed text
- * writes each `%%` as `%` and each later conversion as written.
- */
-type Layout =
-  | { readonly kind: "literal"; readonly text: string }
-  | {
-      readonly kind: "conversion";
-      readonly before: string;
-      readonly conversion: Conversion;
-      readonly after: string;
-    }
-  | { readonly kind: "oversized" };
-
-/**
  * A converted number before it is fitted to its field width: whether it is negative, the radix
  * prefix `#` adds (`0x`, `0X`), its digits, and whether the `0` flag may pad it. C pads neither an
  * integer conversion with a precision nor an infinity or NaN with zeros.
@@ -193,38 +134,17 @@ interface Decimal {
 }
 
 /**
- * The escape `%%` and the conversion specifiers of a `format`, read left to right as C reads a
- * format string, the escape first, so the `%i` inside `%%i` is no conversion: a specifier as QTI
- * 2.3.4 writes one, `%`, flags, a width, a precision of `.` and zero or more digits, and one
- * conversion letter, or C's `d`. A `%` that starts neither is text.
- */
-const conversionPattern = regex(
-  "%%|%(?<flags>[#0 +-]*)(?<width>[0-9]*)(?:\\.(?<precision>[0-9]*))?(?<code>[EefGgrRidoXx])",
-  "gu",
-);
-
-/**
  * The longest text the formatter writes for one value, 1,000,000 characters (UTF-16 code units, as
  * a string's length counts them), its members' texts and the delimiters between them together. A
  * value whose text would pass it is not printed: {@link formatPrinted} gives none, and `<Item>`
  * refuses the item with `OutputTooLarge` naming this bound and the printed variable rather than
- * show its slot blank. {@link fieldBound} holds each member's conversion, but a container holds up
- * to 1,000,000 members, so 600 members of 999,999 characters, or 1,000,000 members of 600, would
- * join past an engine's longest string, and the engine must not throw. A caller's smaller bound
- * ({@link formatPrinted}'s `bound`) takes its place; a larger one never does.
+ * show its slot blank. `fieldBound` (`#plate/model/print-format.ts`), the same number, holds each
+ * member's conversion, but a container holds up to 1,000,000 members, so 600 members of 999,999
+ * characters, or 1,000,000 members of 600, would join past an engine's longest string, and the
+ * engine must not throw. A caller's smaller bound ({@link formatPrinted}'s `bound`) takes its
+ * place; a larger one never does.
  */
-export const textBound = 1_000_000;
-
-/**
- * The largest field width or precision the formatter writes, {@link textBound} (1,000,000
- * characters), so one number names both bounds. A value under a specifier past it is not printed,
- * the format's literal text included: {@link formatPrinted} gives none, and `<Item>` refuses the
- * item with `OutputTooLarge` naming the bound and the printed variable. `%1000000000i` would ask
- * for a string longer than an engine holds (V8's longest is 2^29 − 24 characters), and the engine
- * must not throw. It bounds one conversion; {@link textBound} bounds the text a container's members
- * make together.
- */
-const fieldBound = BigInt(textBound);
+export const textBound = fieldBound;
 
 /**
  * Zero, as a {@link Decimal}.
@@ -674,59 +594,6 @@ const fitted = (field: Field, conversion: Conversion): string => {
 };
 
 /**
- * Read how a `format` lays out a value, left to right: the value fills its first conversion, the
- * text around that conversion prints as written but for each `%%`, which prints `%`, and so does
- * any later conversion, so `%i of %i` of 3 prints `3 of %i` and `Score: %i%%` prints `Score: 3%`
- * (readings `printed-variable-format` and `format-conversion-count`). A format with no conversion
- * prints its text, so `100%%` prints `100%` and `%%i` prints `%i`.
- *
- * @param format The `format` attribute.
- * @returns The layout.
- */
-const layoutOf = (format: string): Layout => {
-  let text = "";
-  let cursor = 0;
-  let first: { readonly before: string; readonly conversion: Conversion } | undefined;
-  for (const match of format.matchAll(conversionPattern)) {
-    text += format.slice(cursor, match.index);
-    cursor = match.index + match[0].length;
-    const groups = match.groups ?? {};
-    const code = codeOf(groups["code"] ?? "");
-    if (match[0] === "%%") {
-      text += "%";
-    } else if (first !== undefined || Option.isNone(code)) {
-      text += match[0];
-    } else {
-      const width = BigInt(`0${groups["width"] ?? ""}`);
-      const precision = Option.map(Option.fromNullishOr(groups["precision"]), (digits) =>
-        BigInt(`0${digits}`),
-      );
-
-      if (width > fieldBound || Option.exists(precision, (digits) => digits > fieldBound)) {
-        return { kind: "oversized" };
-      }
-
-      first = {
-        before: text,
-        conversion: {
-          code: code.value,
-          flags: groups["flags"] ?? "",
-          precision: pipe(precision, Option.map(Number)),
-          width: Number(width),
-        },
-      };
-      text = "";
-    }
-  }
-
-  text += format.slice(cursor);
-
-  return first === undefined
-    ? { kind: "literal", text }
-    : { after: text, before: first.before, conversion: first.conversion, kind: "conversion" };
-};
-
-/**
  * Write a value in its default form, with no `format` (reading `format-float-rounding`): an integer
  * as its decimal digits; a float, and a duration's seconds, as reading `pattern-mask-numeric`
  * writes a float, its shortest decimal (`1.5`, `1e+21`), with `-0`, `INF`, `-INF` and `NaN` by
@@ -783,8 +650,7 @@ const printerOf = (
 
   return Option.match(options.format, {
     onNone: () => Option.some(plain),
-    onSome: (format) => {
-      const layout = layoutOf(format);
+    onSome: (layout) => {
       switch (layout.kind) {
         case "oversized": {
           return Option.none();
@@ -889,10 +755,11 @@ const joinedWithin = (
  * Write the text a `qti-printed-variable` shows for a value: each member printed, through `format`
  * when the value is an integer, a float or a duration and a format is given, and joined by
  * `delimiter`. NULL prints nothing, whatever the format. It never throws and never builds a text
- * past an engine's longest string: a value under a conversion wider than {@link fieldBound}, or
- * whose whole text would pass {@link textBound}, both 1,000,000 characters, is not printed, and it
- * gives none, so the caller can tell that from NULL's empty text and fail rather than show a blank
- * slot (`<Item>` throws `OutputTooLarge`, naming the bound and the printed variable).
+ * past an engine's longest string: a value under an `oversized` layout, whose conversion is wider
+ * than 1,000,000 characters, or whose whole text would pass {@link textBound}, 1,000,000
+ * characters, is not printed, and it gives none, so the caller can tell that from NULL's empty
+ * text and fail rather than show a blank slot (`<Item>` throws `OutputTooLarge`, naming the bound
+ * and the printed variable).
  *
  * A caller that holds the text to fewer characters passes `bound`: the text is then held to the
  * smaller of `bound` and {@link textBound}, the members are printed one by one only while the text
@@ -902,7 +769,7 @@ const joinedWithin = (
  * {@link textBound}.
  *
  * @example
- *   const scored = { ...plainPrinting, format: Option.some("Score: %.2f") };
+ *   const scored = { ...plainPrinting, format: Option.some(layoutOf("Score: %.2f")) };
  *   formatPrinted(floatValue(2.675), scored, textBound); // Option.some("Score: 2.67")
  *   formatPrinted(orderedIntegers([10n, 20n, 30n]), plainPrinting, 5); // Option.none(): "10;20;30" is 8
  *

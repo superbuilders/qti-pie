@@ -21,6 +21,7 @@ import type {
 } from "#plate/interactions/inline-choice.ts";
 import type { TextEntryInteraction, TextEntryPayload } from "#plate/interactions/text-entry.ts";
 import { interactionsIn, redactedInteractionsIn } from "#plate/model/interactions.ts";
+import { layoutOf } from "#plate/model/print-format.ts";
 import type {
   BodyNode,
   Item,
@@ -907,12 +908,10 @@ const bodyPath = "qti-assessment-item/qti-item-body";
 const printed = (identifier: string, path: string): PrintedVariable => ({
   base: { _tag: "literal", value: 10n },
   delimiter: ";",
-  field: Option.none(),
   format: Option.none(),
   identifier,
   index: Option.none(),
   kind: "printed-variable",
-  mappingIndicator: "=",
   path,
   powerForm: false,
 });
@@ -1203,7 +1202,7 @@ const templated: Item = {
         text("N "),
         printed("N", printedAt(1)),
         text(", score "),
-        { ...printed("SCORE", printedAt(2)), format: Option.some("%.2f") },
+        { ...printed("SCORE", printedAt(2)), format: Option.some(layoutOf("%.2f")) },
         text(", member "),
         {
           ...printed("LIST", printedAt(3)),
@@ -1213,7 +1212,7 @@ const templated: Item = {
         {
           ...printed("N", printedAt(4)),
           base: { _tag: "ref", identifier: "RADIX" },
-          format: Option.some("%i"),
+          format: Option.some(layoutOf("%i")),
         },
         text(", raw "),
         printed("SCORE", printedAt(5)),
@@ -4466,7 +4465,7 @@ describe("redactItem names which limit a text passed", () => {
         {
           attributes: [],
           catalog: Option.none(),
-          children: [{ ...printed("N", slotPath(1)), format: Option.some("%1000001i") }],
+          children: [{ ...printed("N", slotPath(1)), format: Option.some(layoutOf("%1000001i")) }],
           kind: "element",
           path: `${bodyPath}/p`,
           stimulus: Option.none(),

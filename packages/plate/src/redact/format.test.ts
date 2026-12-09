@@ -8,6 +8,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Formatter, Option, Result } from "effect";
 import { formatPrinted, plainPrinting, textBound } from "#plate/redact/format.ts";
 import type { PrintOptions } from "#plate/redact/format.ts";
+import { layoutOf } from "#plate/model/print-format.ts";
 import { isText } from "@qti-pie/processing/value.ts";
 import type { NonEmpty, Text, Value } from "@qti-pie/processing/value.ts";
 import { boxHolds } from "#plate/test/box.ts";
@@ -34,7 +35,7 @@ interface Written {
 const optionsOf = ({ format, index, ...rest }: Written): PrintOptions => ({
   ...plainPrinting,
   ...rest,
-  format: Option.fromUndefinedOr(format),
+  format: Option.map(Option.fromUndefinedOr(format), layoutOf),
   index: Option.fromUndefinedOr(index),
 });
 

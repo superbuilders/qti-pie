@@ -16,6 +16,7 @@ import type { ExtendedTextInteraction } from "#plate/interactions/extended-text.
 import type { InlineChoiceInteraction } from "#plate/interactions/inline-choice.ts";
 import type { TextEntryInteraction } from "#plate/interactions/text-entry.ts";
 import type { IntegerOrRef } from "#plate/model/integer-ref.ts";
+import type { Layout } from "#plate/model/print-format.ts";
 import {
   containerCardinalities,
   fileDeclarers,
@@ -1355,7 +1356,7 @@ describe("buildItem", () => {
       ),
   );
 
-  it("holds a qti-printed-variable as a printed-variable node with every attribute it carries, and lists no unsupported feature for it", () => {
+  it("holds a qti-printed-variable as a printed-variable node with every attribute it prints by, its format read to its layout, and no record's field or mapping indicator, and lists no unsupported feature for it", () => {
     const built = admittedItem(
       item({
         body: [
@@ -1397,12 +1398,15 @@ describe("buildItem", () => {
           {
             base: { _tag: "ref", identifier: "B" },
             delimiter: ", ",
-            field: Option.some("x"),
-            format: Option.some("%.1f"),
+            format: Option.some<Layout>({
+              after: "",
+              before: "",
+              conversion: { code: "f", flags: "", precision: Option.some(1), width: 0 },
+              kind: "conversion",
+            }),
             identifier: "SCORE",
             index: Option.some<IntegerOrRef>({ _tag: "literal", value: 2n }),
             kind: "printed-variable",
-            mappingIndicator: ":",
             path: `${body}/p/qti-printed-variable`,
             powerForm: true,
           },
@@ -1416,7 +1420,7 @@ describe("buildItem", () => {
     assert.deepStrictEqual(built.unsupported, []);
   });
 
-  it("holds a qti-printed-variable that carries only its identifier at the attributes' defaults: base 10, the delimiter ;, the mapping indicator =, no power form, and no format, field or index", () => {
+  it("holds a qti-printed-variable that carries only its identifier at the attributes' defaults: base 10, the delimiter ;, no power form, and no format or index", () => {
     const built = admittedItem(
       item({
         body: [el("p", [], [el("qti-printed-variable", [attr("identifier", "SCORE")], [])])],
@@ -1432,12 +1436,10 @@ describe("buildItem", () => {
           {
             base: { _tag: "literal", value: 10n },
             delimiter: ";",
-            field: Option.none(),
             format: Option.none(),
             identifier: "SCORE",
             index: Option.none(),
             kind: "printed-variable",
-            mappingIndicator: "=",
             path: `${body}/p/qti-printed-variable`,
             powerForm: false,
           },

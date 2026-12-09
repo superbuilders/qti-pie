@@ -11,6 +11,7 @@ import { Array as Arr, Option } from "effect";
 import { formatPrinted, plainPrinting } from "#plate/redact/format.ts";
 import type { PrintOptions } from "#plate/redact/format.ts";
 import type { IntegerOrRef } from "#plate/model/integer-ref.ts";
+import type { Code, Layout } from "#plate/model/print-format.ts";
 import type {
   BodyElement,
   FeedbackVisibility,
@@ -281,6 +282,20 @@ const parameterOf = (
     : Option.none();
 
 /**
+ * The layout of a `format` that is one conversion alone, with no flag, width or precision, as a
+ * parameter's value is converted ({@link parameterText}): `%i` for the code `i`, `%G` for `G`.
+ *
+ * @param code The conversion letter.
+ * @returns The layout.
+ */
+const conversionAlone = (code: Code): Layout => ({
+  after: "",
+  before: "",
+  conversion: { code, flags: "", precision: Option.none(), width: 0 },
+  kind: "conversion",
+});
+
+/**
  * Write a template value as the `value` a parameter passes, converted as the information model's
  * Param `value` says (section 7.29.2): an integer by `%i`, and a float and a duration by `%G`, each
  * through `formatPrinted`; a boolean as `true` or `false`; a point as its two coordinates,
@@ -301,9 +316,11 @@ export const parameterText = (value: Value, bound: number): Option.Option<string
     {
       ...plainPrinting,
       format: Option.some(
-        singlesIn(value).some((single) => single.base === "float" || single.base === "duration")
-          ? "%G"
-          : "%i",
+        conversionAlone(
+          singlesIn(value).some((single) => single.base === "float" || single.base === "duration")
+            ? "G"
+            : "i",
+        ),
       ),
     },
     bound,

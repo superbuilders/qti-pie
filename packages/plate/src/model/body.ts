@@ -55,6 +55,7 @@ import { integerOrRefOf } from "#plate/model/integer-ref.ts";
 import type { IntegerOrRef } from "#plate/model/integer-ref.ts";
 import { containerFor, modules, readerFor } from "#plate/model/interactions.ts";
 import type { ModuleReader } from "#plate/model/interactions.ts";
+import { layoutOf } from "#plate/model/print-format.ts";
 import type {
   BodyAttribute,
   BodyNode,
@@ -207,8 +208,9 @@ const templateVisibilityOf = (
 /**
  * Read a `qti-printed-variable` into its body node, with the marks it carries as a body element.
  * `identifier` is read as an identifier; `base` and `index` are each a literal or a name, split as
- * the database splits them ({@link integerOrRefOf}); `format`, `field`, `delimiter` and
- * `mapping-indicator` are `xs:normalizedString`s; and an absent attribute takes its default.
+ * the database splits them ({@link integerOrRefOf}); `format` and `delimiter` are
+ * `xs:normalizedString`s, `format` read on into its layout ({@link layoutOf}); and an absent
+ * attribute takes its default.
  *
  * @param build The build.
  * @param element The printed variable.
@@ -234,12 +236,10 @@ const printedVariable = (build: Build, element: SourceElement): PrintedVariable 
       onSome: integerOrRefOf,
     }),
     delimiter: Option.getOrElse(normalized("delimiter"), () => ";"),
-    field: normalized("field"),
-    format: normalized("format"),
+    format: Option.map(normalized("format"), layoutOf),
     identifier,
     index: Option.map(valueOf(element, "index"), integerOrRefOf),
     kind: "printed-variable",
-    mappingIndicator: Option.getOrElse(normalized("mapping-indicator"), () => "="),
     path: pathOf(build, element),
     powerForm,
   };
