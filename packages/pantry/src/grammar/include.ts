@@ -41,12 +41,6 @@ export const includeKind = "xi:include";
 export const fallbackKind = "xi:fallback";
 
 /**
- * The resource type of an included fragment (QTI 3.0 Best Practice and Implementation Guide, §6.2:
- * `imsqti_fragment_xmlv3p0`, "QTI 3 inclusion (XInclude)").
- */
-export const fragmentType = "imsqti_fragment_xmlv3p0";
-
-/**
  * One kind an include under a parent may stand for.
  */
 interface IncludeAlternative {

@@ -58,6 +58,7 @@ const xmlSide = [
   "import/rules.ts",
   "import/write.ts",
   "model/*.ts",
+  "package/admission.ts",
   "package/media-laws.ts",
   "package/media.ts",
   "package/read.ts",
