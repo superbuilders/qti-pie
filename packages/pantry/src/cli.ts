@@ -3,6 +3,7 @@ import { CliError, Command } from "effect/cli";
 import { completionsCommand } from "#pantry/cli/completions.ts";
 import type { ProgramName } from "#pantry/cli/completions.ts";
 import { kindExitCode } from "#pantry/cli/errors.ts";
+import type { ExitCode } from "#pantry/cli/errors.ts";
 import { exportDefinition } from "#pantry/cli/export.ts";
 import { importDefinition } from "#pantry/cli/import.ts";
 import { roundtripDefinition } from "#pantry/cli/roundtrip.ts";
@@ -10,17 +11,20 @@ import { asProgram, runMain } from "#pantry/cli/run.ts";
 import { schemaCommand } from "#pantry/cli/schema.ts";
 
 /**
- * What each exit code means, in the order the help prints them. Codes 0 and 130 have no kind.
+ * What each exit code means, keyed by every code a run can end with ({@link ExitCode}), so a code
+ * `kindExitCode` gains fails to compile here until it has a meaning. The help prints them in
+ * ascending order, the order an object holds integer keys in, whatever order they are written in.
+ * Codes 0 and 130 have no kind.
  */
-const exitCodeMeanings: readonly { readonly code: number; readonly meaning: string }[] = [
-  { code: 0, meaning: "success" },
-  { code: 1, meaning: "refused, or the work failed" },
-  { code: 2, meaning: "the command line is wrong" },
-  { code: 70, meaning: "a defect in qti" },
-  { code: 74, meaning: "reading the package or writing the output failed" },
-  { code: 78, meaning: "the local set-up is missing or unreadable" },
-  { code: 130, meaning: "interrupted" },
-];
+const exitCodeMeanings = {
+  0: "success",
+  1: "refused, or the work failed",
+  130: "interrupted",
+  2: "the command line is wrong",
+  70: "a defect in qti",
+  74: "reading the package or writing the output failed",
+  78: "the local set-up is missing or unreadable",
+} as const satisfies Readonly<Record<ExitCode, string>>;
 
 /**
  * The kinds that end with `code`, from {@link kindExitCode}, so the table cannot drift from it.
@@ -43,10 +47,10 @@ const description = [
   "  .zip file; none is read from standard input.",
   "",
   "  Exit codes:",
-  ...exitCodeMeanings.map(({ code, meaning }) => {
-    const kinds = kindsOf(code);
+  ...Object.entries(exitCodeMeanings).map(([code, meaning]) => {
+    const kinds = kindsOf(Number(code));
 
-    return `    ${String(code).padEnd(4)}${meaning}${kinds.length === 0 ? "" : ` (${kinds.join(", ")})`}`;
+    return `    ${code.padEnd(4)}${meaning}${kinds.length === 0 ? "" : ` (${kinds.join(", ")})`}`;
   }),
 ].join("\n");
 
