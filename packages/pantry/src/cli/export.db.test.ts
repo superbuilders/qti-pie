@@ -3,7 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
-import { boolean } from "@bjornpagen/testing/gen";
+import { boolean, element } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { codePointOrder } from "@qti-pie/crust/charset.ts";
@@ -23,6 +23,7 @@ import { TargetNotEmpty } from "#pantry/cli/args.ts";
 import { describeFailure } from "#pantry/cli/errors.ts";
 import { ExportData } from "#pantry/cli/export.ts";
 import { ErrorObject, successEnvelope } from "#pantry/cli/output.ts";
+import { RoundtripData } from "#pantry/cli/roundtrip.ts";
 import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
 import { PackageNotFound } from "#pantry/export/package.ts";
@@ -31,6 +32,7 @@ import { importDir } from "#pantry/test/import-dir.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { exitCodeOf } from "#pantry/cli/run.ts";
 import { qtiExport } from "#pantry/qti-export.ts";
+import { qtiRoundtrip } from "#pantry/qti-roundtrip.ts";
 import { captureCli } from "#pantry/test/cli.ts";
 import { hasLease } from "#pantry/test/settings.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
@@ -66,6 +68,43 @@ const EXPORT_MODES = 2;
  * The envelope of `export`, as a reader decodes it from a line of standard output.
  */
 const exportEnvelope = Schema.fromJsonString(successEnvelope("export", ExportData));
+
+/**
+ * The envelope of `roundtrip`, as a reader decodes it from a line of standard output.
+ */
+const roundtripEnvelope = Schema.fromJsonString(successEnvelope("roundtrip", RoundtripData));
+
+/**
+ * One case of the export-form box: the program that writes the export, whether `--zip` is given,
+ * and whether the path it is named by, `qti-export`'s `<dir>` or `qti-roundtrip`'s
+ * `work/export/<name>`, already ends `.zip`.
+ */
+interface FormCase {
+  readonly program: "export" | "roundtrip";
+  readonly suffixed: boolean;
+  readonly zip: boolean;
+}
+
+/**
+ * Draw a case of the export-form box.
+ */
+const formCase: Gen<FormCase> = (source) => ({
+  program: source.draw(element(["export", "roundtrip"] as const)),
+  suffixed: source.draw(boolean),
+  zip: source.draw(boolean),
+});
+
+/**
+ * How many cases {@link formCase} draws: two programs, with and without `--zip`, each named by a
+ * path with and without `.zip`.
+ */
+const FORM_CASES = 8;
+
+/**
+ * The first bytes of a zip file that opens with an entry, as every export does with its manifest:
+ * a local file header's signature, `PK\x03\x04` (PKWARE's APPNOTE.TXT, section 4.3.7).
+ */
+const zipSignature = [0x50, 0x4b, 0x03, 0x04] as const;
 
 /**
  * Make `work/cli-export-db/<name>` an empty folder and return it.
@@ -245,6 +284,93 @@ describe.skipIf(!hasLease)("cli/export.db.test.ts, on the lease", () => {
         assert.deepStrictEqual(yield* filesUnder(linked), ["kept.txt"]);
         assert.strictEqual(yield* fs.readFileString(path.join(linked, "kept.txt")), "kept");
       }),
+    );
+
+    it.effect(
+      `an export is a zip file under --zip alone, .zip added where its path lacks it: ${String(FORM_CASES)} cases`,
+      (ctx) =>
+        Effect.andThen(
+          boxHolds(formCase, FORM_CASES),
+          searched(
+            ctx,
+            exhaust(
+              {
+                box: "qti-export and qti-roundtrip, with and without --zip, named by a path with and without .zip",
+                caseHang: Duration.minutes(1),
+                coverage: noCoverage,
+                generator: formCase,
+                literal: Formatter.format,
+                oracle: {
+                  kind: "specification",
+                  name: "qti's help: --zip writes the export as a .zip file, adding .zip to the path when it lacks it; without it qti-export writes the directory <dir> and qti-roundtrip the directory work/export/<name>, whatever the path ends with. The written file is a zip by its first bytes, PKWARE's local file header signature",
+                },
+                suite: "pantry/cli/export-form",
+              },
+              ({ program, suffixed, zip }) =>
+                Effect.gen(function* exportForm() {
+                  const fs = yield* FileSystem.FileSystem;
+                  const label = `form-${zip ? "zip" : "folder"}-${suffixed ? "named.zip" : "named"}`;
+                  const folder = yield* fresh(`${program}-${label}`);
+                  const named =
+                    program === "export"
+                      ? path.join(folder, suffixed ? "out.zip" : "out")
+                      : path.join("work", "export", label);
+                  const expected = zip && !suffixed ? `${named}.zip` : named;
+                  const written = [named, `${named}.zip`, `${named}.zip.zip`];
+
+                  yield* Effect.forEach(
+                    written,
+                    (each) => fs.remove(each, { force: true, recursive: true }),
+                    { discard: true },
+                  );
+
+                  const flags = ["--json", ...(zip ? ["--zip"] : [])];
+                  const { exit, stderr, stdout } =
+                    program === "export"
+                      ? yield* captureCli(
+                          qtiExport,
+                          [
+                            ...flags,
+                            named,
+                            (yield* importDir(fixtures.simple, nameOf(fixtures.simple))).package,
+                          ],
+                          Option.none(),
+                        )
+                      : yield* captureCli(
+                          qtiRoundtrip,
+                          [...flags, fixtures.simple, label],
+                          Option.none(),
+                        );
+
+                  assert.isTrue(Exit.isSuccess(exit), stderr);
+                  assert.strictEqual(
+                    program === "export"
+                      ? Schema.decodeUnknownSync(exportEnvelope)(stdout).data.target
+                      : Schema.decodeUnknownSync(roundtripEnvelope)(stdout).data.export_dir,
+                    expected,
+                    "the path the run says it wrote",
+                  );
+                  assert.deepStrictEqual(
+                    yield* Effect.filter(written, (each) => fs.exists(each)),
+                    [expected],
+                    "the run wrote its export at that path and nowhere else",
+                  );
+
+                  if (zip) {
+                    assert.strictEqual((yield* fs.stat(expected)).type, "File");
+                    assert.deepStrictEqual(
+                      [...(yield* fs.readFile(expected)).subarray(0, zipSignature.length)],
+                      [...zipSignature],
+                      "the file is a zip",
+                    );
+                  } else {
+                    assert.strictEqual((yield* fs.stat(expected)).type, "Directory");
+                    assert.include(yield* filesUnder(expected), "imsmanifest.xml");
+                  }
+                }),
+            ),
+          ),
+        ),
     );
 
     it.effect(

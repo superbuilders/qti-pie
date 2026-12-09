@@ -7,11 +7,12 @@ import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Match, Option, Schema } from "effect";
 import type { Effect } from "effect";
 import { CliError } from "effect/cli";
-import { BadName, NotADirectory, TargetNotEmpty, TargetProtected } from "#pantry/cli/args.ts";
+import { BadName, TargetNotEmpty, TargetProtected } from "#pantry/cli/args.ts";
 import { ConflictingOutputModes } from "#pantry/cli/output.ts";
 import { ConflictingVerbosity } from "#pantry/cli/verbosity.ts";
 import type { OverlayConflict } from "#pantry/import/overlays/index.ts";
 import type { importPackage } from "#pantry/import/package.ts";
+import { NoPackageAt } from "#pantry/package/read.ts";
 import { RefusalOrigin } from "#pantry/package/refusal-origin.ts";
 
 /**
@@ -321,35 +322,38 @@ export class RoundtripDiffers extends Schema.TaggedError<RoundtripDiffers>()("Ro
 }
 
 /**
- * Every error this program defines: the command line's (`#pantry/cli/args.ts`), two settings of
- * the run that disagree (`#pantry/cli/output.ts`, `#pantry/cli/verbosity.ts`), and a round trip's
- * that differs.
+ * The program's own errors, each the refusal of what the person gave it or of what it found: a
+ * name or a target the command line refuses (`#pantry/cli/args.ts`), a package path that holds no
+ * package (`NoPackageAt`, raised by `locatePackage` of `#pantry/package/read.ts`, which parses the
+ * path), two settings of the run that disagree (`#pantry/cli/output.ts`,
+ * `#pantry/cli/verbosity.ts`), and a round trip whose export differs.
  */
 const OwnErrors = Schema.Union([
   BadName,
   ConflictingOutputModes,
   ConflictingVerbosity,
-  NotADirectory,
+  NoPackageAt,
   RoundtripDiffers,
   TargetNotEmpty,
   TargetProtected,
 ]);
 
 /**
- * An error this program defines ({@link OwnErrors}).
+ * An error of the program's own, one {@link OwnErrors} names.
  */
 type OwnError = typeof OwnErrors.Type;
 
 /**
- * Test whether a failure is an error this program defines, an instance of one of its classes.
+ * Test whether a failure is an error of the program's own, an instance of one of
+ * {@link OwnErrors}' classes.
  */
 const isOwnError = Schema.is(OwnErrors);
 
 /**
- * The kind of each error this program defines, by its tag: a name the person gave that is no
- * package's (`BadName`) or a target no command replaces (`TargetProtected`) is
- * `cli-bad-argument`; two settings that disagree are `cli-usage`; a path that is neither a
- * directory nor a `.zip` file is `cli-path-missing`; a target with something in it is
+ * The kind of each error of the program's own, by its tag: a name the person gave that is no
+ * package's (`BadName`) or a target no command replaces (`TargetProtected`) is `cli-bad-argument`;
+ * two settings that disagree are `cli-usage`; a package path that is neither a directory nor a
+ * `.zip` file (`NoPackageAt`) is `cli-path-missing`; a target with something in it is
  * `target-not-empty`; and a round trip whose export differs is `roundtrip-differs`. It is held
  * total over {@link OwnError}'s tags, so an error the program gains fails to compile here until it
  * has a kind.
@@ -358,14 +362,14 @@ const ownKinds = {
   BadName: "cli-bad-argument",
   ConflictingOutputModes: "cli-usage",
   ConflictingVerbosity: "cli-usage",
-  NotADirectory: "cli-path-missing",
+  NoPackageAt: "cli-path-missing",
   RoundtripDiffers: "roundtrip-differs",
   TargetNotEmpty: "target-not-empty",
   TargetProtected: "cli-bad-argument",
 } as const satisfies Readonly<Record<OwnError["_tag"], Kind>>;
 
 /**
- * What to do next after an error this program defines, from its tag and its fields: one handler
+ * What to do next after an error of the program's own, from its tag and its fields: one handler
  * per tag of {@link OwnError}, so an error the program gains fails to compile here until it has its
  * next step.
  *
@@ -378,7 +382,7 @@ const ownHelpOf = (error: OwnError): string =>
       "Name the package with at most 255 bytes of letters, digits, '-', '_' and '.', starting with a letter or '_'; to export, use the name it was imported under.",
     ConflictingOutputModes: () => kindHelp["cli-usage"],
     ConflictingVerbosity: () => kindHelp["cli-usage"],
-    NotADirectory: () => "Name the directory of an unzipped QTI package, or its .zip file.",
+    NoPackageAt: () => "Name the directory of an unzipped QTI package, or its .zip file.",
     RoundtripDiffers: ({ exportDir }) =>
       `Run \`diff -r <dir> ${exportDir}\`, with the package you named for <dir>, to see which entries differ.`,
     TargetNotEmpty: () => "Pass --yes to replace it, or name a new or empty directory.",
@@ -421,7 +425,7 @@ const refusalOf = Schema.decodeUnknownOption(ImportRefusedFields);
  * account of it ({@link classifyFailure}). Each arm carries exactly what its kind, its next step
  * and its printed facts are read from:
  *
- * - `Own`: an error this program defines.
+ * - `Own`: an error of the program's own ({@link OwnErrors}).
  * - `Usage`: one of Effect's CLI errors.
  * - `Call`: one of grizzle's call errors, by its kind.
  * - `Uncompiled`: grizzle refusing one of qti's programs before any SQL was sent. The cause is qti's
@@ -539,7 +543,7 @@ const described = (kind: Kind, help: string): FailureDescription => ({
 
 /**
  * The kind of a classified failure, the exit code of that kind, and what to do next, one handler
- * per arm of {@link Classified}: an error this program defines has its tag's kind ({@link ownKinds})
+ * per arm of {@link Classified}: an error of the program's own has its tag's kind ({@link ownKinds})
  * and its next step from its tag and fields ({@link ownHelpOf}); Effect's CLI errors are
  * `cli-usage`; a call error is its kind's ({@link callErrorKinds}, {@link callErrorHelp}); a program
  * grizzle refused to compile and an import defect are `internal`, each with a help of its own; a

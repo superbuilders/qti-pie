@@ -7,7 +7,7 @@
  */
 import { Effect } from "effect";
 import { Command } from "effect/cli";
-import { databaseNotChecked, requirePackage } from "#pantry/cli/args.ts";
+import { databaseNotChecked } from "#pantry/cli/args.ts";
 import { requireName, withUploaderApp } from "#pantry/cli/engine.ts";
 import { ImportData, importDefinition, reportImported } from "#pantry/cli/import.ts";
 import { emitSuccess, OutputModeOfRun } from "#pantry/cli/output.ts";
@@ -16,6 +16,7 @@ import { uploaderDb } from "#pantry/db/layer.ts";
 import { importPackage } from "#pantry/import/package.ts";
 import { previewPackage } from "#pantry/import/preview.ts";
 import { readPackage } from "#pantry/import/read.ts";
+import { locatePackage } from "#pantry/package/read.ts";
 
 /**
  * Import the package in `dir` under `name`, or under `--dry-run` read and check it and print how
@@ -33,7 +34,7 @@ const handleImport = Effect.fn("cli.import")(function* importHandler({
 }) {
   const mode = yield* OutputModeOfRun;
 
-  const location = yield* requirePackage(dir);
+  const location = yield* locatePackage(dir);
   const named = yield* requireName(name);
 
   if (dryRun) {

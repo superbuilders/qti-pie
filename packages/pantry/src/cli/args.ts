@@ -1,43 +1,6 @@
 import { Config, Effect, FileSystem, Option, Path, Schema } from "effect";
-import type { PlatformError } from "effect";
 import { Flag } from "effect/cli";
-import { locatePackage } from "#pantry/package/read.ts";
-import type { PackageLocation } from "#pantry/package/read.ts";
-
-/**
- * The path the person named is not there, or is neither a directory nor a `.zip` file.
- */
-export class NotADirectory extends Schema.TaggedError<NotADirectory>()("NotADirectory", {
-  path: Schema.String,
-}) {
-  /**
-   * The path and what to do about it.
-   */
-  override get message(): string {
-    return `${this.path} is not a directory or a .zip file.`;
-  }
-}
-
-/**
- * Parse the path the person named for a package into its `PackageLocation`, refusing one that is
- * not there, or is neither a directory nor a `.zip` file, before anything opens the database.
- *
- * @param source - The path the person named.
- * @returns Its location; fails with {@link NotADirectory} for a path that is not there or is of
- *   another type, and with the `PlatformError` of any other failure to read it, such as one the
- *   person may not read.
- */
-export const requirePackage = Effect.fn("cli.requirePackage")(function* requirePackage(
-  source: string,
-): Effect.fn.Return<
-  PackageLocation,
-  NotADirectory | PlatformError.PlatformError,
-  FileSystem.FileSystem
-> {
-  return yield* locatePackage(source).pipe(
-    Effect.catchTag("NoPackageAt", ({ path }) => new NotADirectory({ path })),
-  );
-});
+import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * What `--zip`, `--yes` and `--dry-run`, and their variables, are when nothing sets them: off, as
@@ -55,6 +18,21 @@ export const zipFlag = Flag.Boolean("zip").pipe(
     `Write the export as a .zip file, adding .zip to the path when it lacks it [env: QTI_ZIP] [default: ${String(switchDefault)}]`,
   ),
 );
+
+/**
+ * Parse where an export goes, once, from its path and `--zip` ({@link zipFlag}): under `--zip` the
+ * zip file at the path, `.zip` added when the path lacks it; otherwise the directory at the path,
+ * whatever its name ends with. The flag alone decides the form, so a path ending `.zip` without it
+ * is a directory's.
+ *
+ * @param path - The path the export is written to.
+ * @param zip - Whether `--zip` was given.
+ * @returns The location the export writes.
+ */
+export const exportTo = (path: string, zip: boolean): PackageLocation =>
+  zip
+    ? PackageLocation.Zip({ path: path.endsWith(".zip") ? path : `${path}.zip` })
+    : PackageLocation.Directory({ path });
 
 /**
  * The flag that lets a command replace something already on disk.
@@ -236,26 +214,26 @@ export const requireReplaceable = Effect.fn("cli.requireReplaceable")(function* 
  * Write to a private staging folder beside `target`, and only when that succeeds take the place
  * of `target`.
  *
- * The target is resolved to an absolute path first. `write` runs on `<staging>/<name>`, where the
- * staging folder is made fresh beside the target (random name, owner-only), so nothing a
- * process left at a guessable name is ever followed. When `write` succeeds, the old target is
- * removed (a symlink as a link, never what it points to) and the written item is renamed onto its
- * place. The staging folder is removed on every exit, so a failure of `write`, a defect or an
- * interruption before the swap leaves the old target as it was. The swap, the removal and the
- * rename, runs uninterruptibly, so no interruption leaves the old target removed and the new one
- * unplaced.
+ * The target's path is resolved to an absolute path first. `write` is handed a location of the
+ * target's kind at `<staging>/<name>`, where the staging folder is made fresh beside the target
+ * (random name, owner-only), so nothing a process left at a guessable name is ever followed. When
+ * `write` succeeds, the old target is removed (a symlink as a link, never what it points to) and
+ * the written item is renamed onto its place. The staging folder is removed on every exit, so a
+ * failure of `write`, a defect or an interruption before the swap leaves the old target as it was.
+ * The swap, the removal and the rename, runs uninterruptibly, so no interruption leaves the old
+ * target removed and the new one unplaced.
  *
- * @param target - The directory or file being replaced.
- * @param write - Writes the new content at the path it is given.
+ * @param target - The directory or zip file being replaced.
+ * @param write - Writes the new content at the location it is given, of the target's kind.
  * @returns What `write` returns, once its content has taken the target's place.
  */
 export const replaceWith = Effect.fn("cli.replaceWith")(function* replaceWith<A, E, R>(
-  target: string,
-  write: (path: string) => Effect.Effect<A, E, R>,
+  target: PackageLocation,
+  write: (staged: PackageLocation) => Effect.Effect<A, E, R>,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const absolute = path.resolve(target);
+  const absolute = path.resolve(target.path);
   const folder = path.dirname(absolute);
   const name = path.basename(absolute);
 
@@ -266,7 +244,7 @@ export const replaceWith = Effect.fn("cli.replaceWith")(function* replaceWith<A,
     (staging) =>
       Effect.gen(function* swap() {
         const written = path.join(staging, name);
-        const result = yield* write(written);
+        const result = yield* write(PackageLocation[target._tag]({ path: written }));
 
         yield* Effect.uninterruptible(
           Effect.andThen(

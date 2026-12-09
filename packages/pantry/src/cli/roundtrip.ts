@@ -66,8 +66,9 @@ export const RoundtripData = Schema.Union([RoundtripReport, RoundtripPreview]);
 
 /**
  * The definition of `roundtrip`, as the command `commandName`: import the package in `dir` under
- * `name`, export it to `work/export/<name>/` (`<name>.zip` under `--zip`), and print how the export
- * compares with the package the import read.
+ * `name`, export it to the directory `work/export/<name>`, or under `--zip` to a zip file there,
+ * `.zip` added when the name lacks it (`exportTo` of `#pantry/cli/args.ts`), and print how the
+ * export compares with the package the import read.
  *
  * The comparison is the exporter's `compareSource`: every entry's bytes as the import read them
  * against the entries the export of the stored package wrote, path by path, so the stored
@@ -105,7 +106,7 @@ export const roundtripDefinition = <Name extends string>(commandName: Name) =>
     zip: zipFlag,
   }).pipe(
     Command.withDescription(
-      "Import <dir> under the name <name>, export it to work/export/<name> (<name>.zip under --zip), and compare the export with the package the import read (writes the database, the local media store and work/export/<name>; with --dry-run it reads and checks the package, says whether the export would be created or replaced, and writes nothing, and the database's own checks do not run). An export already at work/export/<name> is replaced only with --yes, and the old one goes once the new export is written",
+      "Import <dir> under the name <name>, export it to work/export/<name> (under --zip a zip file there, adding .zip when <name> lacks it), and compare the export with the package the import read (writes the database, the local media store and work/export/<name>; with --dry-run it reads and checks the package, says whether the export would be created or replaced, and writes nothing, and the database's own checks do not run). An export already at work/export/<name> is replaced only with --yes, and the old one goes once the new export is written",
     ),
     Command.withExamples([
       {
