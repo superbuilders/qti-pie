@@ -1315,7 +1315,7 @@ export const processingRoots = [
 /**
  * The rules whose one expression is a condition, boolean and single (information model §2.5.1.2,
  * ResponseIf and ResponseElseIf, and their outcome and template counterparts; §2.8.1.6,
- * TemplateConstraint): rule P21.
+ * TemplateConstraint): rule `condition-type`.
  */
 export const conditionKinds = [
   "qti-outcome-else-if",
@@ -1330,7 +1330,7 @@ export const conditionKinds = [
 /**
  * The rules that set the variable their `identifier` names to their one expression's value, which
  * must fit the variable's type (information model §2.5.1.3, SetOutcomeValue, and §2.8.1: the
- * template, default and correct setters): rule P20.
+ * template, default and correct setters): rule `set-type`.
  */
 export const setKinds = [
   "qti-set-correct-response",
@@ -1341,7 +1341,7 @@ export const setKinds = [
 
 /**
  * The rule that looks its one expression's value up in a table of its variable's declaration
- * (information model §2.5.1.4, LookupOutcomeValue): rule P22.
+ * (information model §2.5.1.4, LookupOutcomeValue): rule `lookup-type`.
  */
 export const lookupKind = "qti-lookup-outcome-value";
 
@@ -1385,9 +1385,9 @@ const literalBaseOf = (kind: string, attribute: string): ValueBase => {
 
 /**
  * `ReferenceBase`: (kind, attribute) → base, the base type a variable named in place of a literal
- * must have, single (rule P24): the literal member of the attribute's union, a string for
- * `qti-pattern-match`'s `pattern`, a float for `qti-random-float`'s bounds, an integer for every
- * other (information model §2.11.3: the `integerOrVariableRef`, `floatOrVariableRef` and
+ * must have, single (rule `reference-type`): the literal member of the attribute's union, a string
+ * for `qti-pattern-match`'s `pattern`, a float for `qti-random-float`'s bounds, an integer for
+ * every other (information model §2.11.3: the `integerOrVariableRef`, `floatOrVariableRef` and
  * `stringOrVariableRef` attributes).
  *
  * @param references - The variable references processing makes: `VariableReference`'s rows over the

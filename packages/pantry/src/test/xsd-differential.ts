@@ -1009,7 +1009,7 @@ export const recorded: readonly Recorded[] = [
       says: "The built-in outcome variable is `completionStatus`, spelled exactly",
       why: "the built-in outcome is completionStatus, compared exactly; adaptive.xml sets completion_status, which nothing declares",
     },
-    rule: "P8",
+    rule: "variable-declared",
   },
   {
     class: "beyond",
@@ -1022,7 +1022,7 @@ export const recorded: readonly Recorded[] = [
         "https://www.imsglobal.org/spec/qti/v3p0/info#AbstractAttribute_ExpressionGroup_qti-map-response (§6.9.47, and https://www.imsglobal.org/spec/qti/v3p0/info#Derived_MapResponse, §7.22, MapResponse, normative: 'This expression looks up the value of a response variable and then transforms it using the associated mapping, which must have been declared')",
       why: "a processing that runs map_response or CC2_map_response applies qti-map-response to RESPONSE, so RESPONSE declares its qti-mapping; the XSD relates no processing's template to any declaration, and slider-1 runs map_response with no qti-mapping",
     },
-    rule: "P8",
+    rule: "template-variables",
   },
   {
     class: "beyond",
@@ -1055,7 +1055,7 @@ export const recorded: readonly Recorded[] = [
         "https://www.imsglobal.org/spec/qti/v3p0/info#Abstract_ExpressionGroup (§6.9, ExpressionGroup, normative: Table 6.9.33, qti-member, 'The first sub-expression must have single cardinality and the second must be a multiple or ordered container'; Table 6.9.21, qti-match, 'which must both have the same base-type and cardinality')",
       why: "each operator takes the operand types §6.9 states; the XSD admits any expression as any operand",
     },
-    rule: "P23",
+    rule: "operand-type",
   },
   {
     class: "beyond",
@@ -1066,7 +1066,7 @@ export const recorded: readonly Recorded[] = [
         "https://www.imsglobal.org/spec/qti/v3p0/info#Data_SetValue (§5.130, SetValue, normative: 'floating point values can not be assigned to integer variables and vice-versa'; §5.130.2: 'The expression which must have an effective base-type and cardinality that matches the base-type and cardinality of the outcome variable being set')",
       why: "a setter's expression has its variable's base type and cardinality; the XSD types no expression",
     },
-    rule: "P20",
+    rule: "set-type",
   },
   {
     class: "beyond",
@@ -1597,7 +1597,7 @@ export const generatedRecorded: readonly Recorded[] = [
     rule: "admission",
   },
   {
-    class: "attribute-value",
+    class: "text-value",
     detail: regex("^MathML cn form at \\S+: (?:a cn of type|part \\d+ of a cn of type) ", "u"),
     direction: "oracle-only",
     reason: {
@@ -1606,7 +1606,7 @@ export const generatedRecorded: readonly Recorded[] = [
       says: "`cn`'s content has the form its `type` implies",
       why: "spec reading R6-hexdouble: a cn's content has the form its type implies, split at m:sep, with digits read in its base (MathML 3, 4.2.1); the XSD types the content as mixed text",
     },
-    rule: "attribute-lexical",
+    rule: "text-copy",
   },
   {
     class: "content",
@@ -1654,7 +1654,7 @@ export const generatedRecorded: readonly Recorded[] = [
       says: 'no element dominates itself: "An element may not dominate itself"',
       why: "no element dominates itself, and a share's same-document src names the element it stands for (MathML 3, 4.2.7: 'An element may not dominate itself'); the XSD types src xs:anyURI and follows no reference",
     },
-    rule: "document-key",
+    rule: "share-cycle",
   },
   {
     class: "identity",
@@ -1836,7 +1836,7 @@ export const generatedRecorded: readonly Recorded[] = [
         "https://www.imsglobal.org/spec/qti/v3p0/info#DataAttribute_ResponseCondition_qti-response-if (§5.114.1, and §5.114.2 and §5.117 of the response branches, §5.99.1, §5.99.2 and §5.101 of the outcome branches, and §5.149.1, §5.149.2 and §5.154 of the template branches: each 'consists of an expression which must have an effective base-type of boolean and single cardinality'), and https://www.imsglobal.org/spec/qti/v3p0/info#Data_TemplateConstraint (§5.150: 'A templateConstraint contains an expression which must have an effective base-type of boolean and single cardinality')",
       why: "a condition's expression is boolean and single; the XSD types no expression, so a dropped or swapped child leaves a condition of another type it accepts",
     },
-    rule: "P21",
+    rule: "condition-type",
   },
   {
     class: "beyond",
@@ -1847,7 +1847,7 @@ export const generatedRecorded: readonly Recorded[] = [
       says: "The eight outcome-only expressions are forbidden outside outcome processing.",
       why: "the test operators stand only in outcome processing; the XSD admits them in any expression, response processing's included",
     },
-    rule: "P25",
+    rule: "outcome-only",
   },
   {
     class: "beyond",
@@ -1924,7 +1924,7 @@ export const generatedRecorded: readonly Recorded[] = [
         "https://www.imsglobal.org/spec/qti/v3p0/info#DataAttribute_LookupOutcomeValue_expressionGroup (§5.87.2: 'An expression which must have single cardinality and an effective base-type of either integer, float or duration. Integer type is required when the associated table is a matchTable')",
       why: "a lookup's expression is a single integer, float or duration, and an integer for a match table; the XSD types no expression",
     },
-    rule: "P22",
+    rule: "lookup-type",
   },
   {
     class: "beyond",
@@ -1935,7 +1935,7 @@ export const generatedRecorded: readonly Recorded[] = [
       says: "Under `tolerance-mode` absolute or relative, a `qti-equal` carries a `tolerance`; every `tolerance` is one or two values, each number among them above 0.",
       why: 'an absolute or relative qti-equal names its tolerance, and every tolerance, in exact mode too, is one or two values, each number among them above 0, so tolerance="" holds none and is refused; the XSD types tolerance as an unbounded list of a union of xs:string and xs:double, which admits any value, and requires none',
     },
-    rule: "P36",
+    rule: "equal-tolerance",
   },
   {
     class: "beyond",
@@ -1946,7 +1946,7 @@ export const generatedRecorded: readonly Recorded[] = [
         "https://www.imsglobal.org/spec/qti/v3p0/info#AbstractAttribute_ExpressionGroup_qti-variable (§6.9.40: 'This expression looks up the value of an itemVariable that has been declared in a corresponding variableDeclaration or is one of the built-in variables'), and #DataCharacteristic_SetValue.Attr_identifier (§5.130.1: 'The identifier of the variable to be set')",
       why: "a variable reference or setter names a declared or built-in variable; the XSD types its identifier and resolves it nowhere",
     },
-    rule: "P8",
+    rule: "variable-declared",
   },
 ];
 

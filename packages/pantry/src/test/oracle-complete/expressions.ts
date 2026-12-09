@@ -48,8 +48,8 @@ const matchCorrect = '<qti-correct identifier="RESPONSE"/>';
  */
 export const expressionMutations = {
   /**
-   * Condition type (P21): a response condition's or the included rule's condition replaced by an
-   * integer, a float or a string.
+   * Condition type (`condition-type`): a response condition's or the included rule's condition
+   * replaced by an integer, a float or a string.
    */
   "Condition type": {
     law: "Condition type",
@@ -99,8 +99,8 @@ export const expressionMutations = {
     over: "package",
   },
   /**
-   * Lookup type (P22): a lookup whose expression is no single integer, float or duration, or a
-   * float into a match table, or a lookup of an outcome with no table.
+   * Lookup type (`lookup-type`): a lookup whose expression is no single integer, float or duration,
+   * or a float into a match table, or a lookup of an outcome with no table.
    */
   "Lookup type": {
     law: "Lookup type",
@@ -128,8 +128,8 @@ export const expressionMutations = {
     over: "package",
   },
   /**
-   * Mapped response (P27): a map response of a response with no mapping, or a map response
-   * point of one with no area mapping.
+   * Mapped response (`mapped-response`): a map response of a response with no mapping, or a map
+   * response point of one with no area mapping.
    */
   "Mapped response": {
     law: "Mapped response",
@@ -155,7 +155,8 @@ export const expressionMutations = {
     over: "package",
   },
   /**
-   * One base (P23): the item's match given operands of two base types or two cardinalities.
+   * One base (`operand-type`): the item's match given operands of two base types or two
+   * cardinalities.
    */
   "One base": {
     law: "One base",
@@ -172,9 +173,9 @@ export const expressionMutations = {
     over: "package",
   },
   /**
-   * Operand fit (P23): an operand of a base type or cardinality its operator does not take: the
-   * item's sum given a string, a boolean or an identifier; its round a boolean or a container;
-   * the included rule's comparison a string.
+   * Operand fit (`operand-type`): an operand of a base type or cardinality its operator does not
+   * take: the item's sum given a string, a boolean or an identifier; its round a boolean or a
+   * container; the included rule's comparison a string.
    */
   "Operand fit": {
     law: "Operand fit",
@@ -205,8 +206,8 @@ export const expressionMutations = {
     over: "package",
   },
   /**
-   * Outcome only (P25): a test operator in the item's response processing or its template
-   * processing, neither of them outcome processing.
+   * Outcome only (`outcome-only`): a test operator in the item's response processing or its
+   * template processing, neither of them outcome processing.
    */
   "Outcome only": {
     law: "Outcome only",
@@ -225,9 +226,9 @@ export const expressionMutations = {
     over: "package",
   },
   /**
-   * Reference type (P24): the template processing's random integer bounded by a variable that is
-   * no single integer template or outcome: a template of another base type, a response, a float
-   * outcome, or a built-in.
+   * Reference type (`reference-type`): the template processing's random integer bounded by a
+   * variable that is no single integer template or outcome: a template of another base type, a
+   * response, a float outcome, or a built-in.
    */
   "Reference type": {
     law: "Reference type",
@@ -245,9 +246,9 @@ export const expressionMutations = {
     over: "package",
   },
   /**
-   * Set type (P20): a setter's expression of another type than its variable's: COUNT, an integer,
-   * set to a string or a container; FEEDBACK, an identifier, to a float; N, an integer template,
-   * to a string.
+   * Set type (`set-type`): a setter's expression of another type than its variable's: COUNT, an
+   * integer, set to a string or a container; FEEDBACK, an identifier, to a float; N, an integer
+   * template, to a string.
    */
   "Set type": {
     law: "Set type",
@@ -274,8 +275,8 @@ export const expressionMutations = {
     over: "package",
   },
   /**
-   * Template reads (P26): the template processing reading an outcome, a response or a built-in
-   * but QTI_CONTEXT, each an integer, as N is.
+   * Template reads (`template-reads`): the template processing reading an outcome, a response or a
+   * built-in but QTI_CONTEXT, each an integer, as N is.
    */
   "Template reads": {
     law: "Template reads",

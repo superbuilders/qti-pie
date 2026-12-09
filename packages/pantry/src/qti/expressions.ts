@@ -52,14 +52,15 @@
  *   `ExpressionAttribute` (`#pantry/qti/queries.ts`), which no row copies.
  *
  * The laws, each named by its oracle law with spaces written as underscores, and the rule each
- * keeps: `Arity` (P2); `Operand_fit` and `One_base` (P23); `Condition_type` (P21); `Set_type`
- * (P20); `Lookup_type` (P22); `Reference_type` (P24); `Outcome_only` (P25); `Template_reads` (P26);
- * `Mapped_response` (P27); `Variable_declared` (P8, over an item's names, a braced `pattern` that
- * names none a string value, reading R15-k); `Literal_lexical` (attribute-lexical); and
- * `E1_derived`, every code the host writes proved from what it is derived from, among them each
- * expression's result type. The old guards P31 (every operand edge has its operand row) and P32 (a
- * copy agrees with its source) hold by construction: the operand rows' existence and every copy are
- * containments.
+ * keeps: `Arity` (`operator-arity`); `Operand_fit` and `One_base` (`operand-type`);
+ * `Condition_type` (`condition-type`); `Set_type` (`set-type`); `Lookup_type` (`lookup-type`);
+ * `Reference_type` (`reference-type`); `Outcome_only` (`outcome-only`); `Template_reads`
+ * (`template-reads`); `Mapped_response` (`mapped-response`); `Variable_declared`
+ * (`variable-declared`, over an item's names, a braced `pattern` that names none a string value,
+ * reading R15-k); `Literal_lexical` (attribute-lexical); and `E1_derived`, every code the host
+ * writes proved from what it is derived from, among them each expression's result type. The old
+ * guards P31 (every operand edge has its operand row) and P32 (a copy agrees with its source) hold
+ * by construction: the operand rows' existence and every copy are containments.
  */
 import * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Option } from "effect";

@@ -367,10 +367,10 @@ const judgeAll = Effect.fn("test.geneticXsd.judgeAll")(function* judgeAll(input:
  * The next three are drawn seeds of rotating streams, each reduced to its one difference. The empty
  * tolerance is TEST_SEED=555's drawn seed #59's, a `qti-equal` with `tolerance=""`: xmllint accepts
  * it, since the XSD's list of a union of xs:string and xs:double admits an empty list, and the law
- * oracle refuses it under `P36`, as reading `tolerance` reads every tolerance as one or two values;
- * the search had no record of the rule. The target-value's line end is TEST_SEED=3003's drawn seed
- * #38's: xmllint refuses a match table entry's `target-value` of `a`, a line end and `b` as no
- * base-type name, which reading `match-table-target-value` sets aside, and reading
+ * oracle refuses it under `equal-tolerance`, as reading `tolerance` reads every tolerance as one or
+ * two values; the search had no record of the rule. The target-value's line end is TEST_SEED=3003's
+ * drawn seed #38's: xmllint refuses a match table entry's `target-value` of `a`, a line end and `b`
+ * as no base-type name, which reading `match-table-target-value` sets aside, and reading
  * `match-table-target-value`'s record read the value with a `.` that stops at a line end. The empty
  * `xs:ENTITIES` element is TEST_SEED=65535's drawn seed #33's: the law oracle refuses it, a list of
  * no item where the type's minLength is 1, and libxml2 accepts it, as it does a blank `xs:NMTOKENS`

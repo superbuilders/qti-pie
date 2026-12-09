@@ -259,7 +259,7 @@ export const BaseTypePattern = g.closed.relation(
 
 /**
  * `OperandBase`: the set of (kind, base) where an operand of an expression of the kind may be of
- * the base type, `unknown` always among them (P23).
+ * the base type, `unknown` always among them (`operand-type`).
  */
 export const OperandBase = g.closed.relation(
   "OperandBase",
@@ -269,7 +269,8 @@ export const OperandBase = g.closed.relation(
 );
 
 /**
- * `LeadCardinality`: the set of (kind, cardinality) an expression's first operand may have (P23).
+ * `LeadCardinality`: the set of (kind, cardinality) an expression's first operand may have
+ * (`operand-type`).
  */
 export const LeadCardinality = g.closed.relation(
   "LeadCardinality",
@@ -282,7 +283,8 @@ export const LeadCardinality = g.closed.relation(
 );
 
 /**
- * `TailCardinality`: the set of (kind, cardinality) an expression's later operands may have (P23).
+ * `TailCardinality`: the set of (kind, cardinality) an expression's later operands may have
+ * (`operand-type`).
  */
 export const TailCardinality = g.closed.relation(
   "TailCardinality",
@@ -320,7 +322,8 @@ export const ResultCardinality = g.closed.relation(
 /**
  * `ReferenceDeclaration`: the set of (kind, attribute, declaration) where an element of the kind
  * may name, by the attribute, a variable of that declaration kind ({@link referenceDeclarations}:
- * each processing element's `identifier`; a literal's stand-in is P24's, `ReferenceBase`'s).
+ * each processing element's `identifier`; a literal's stand-in is `reference-type`'s,
+ * `ReferenceBase`'s).
  */
 export const ReferenceDeclaration = g.closed.relation(
   "ReferenceDeclaration",
@@ -337,7 +340,7 @@ export const ReferenceDeclaration = g.closed.relation(
 
 /**
  * `ReferenceBase`: (kind, attribute) → base, the base type a variable named in place of a literal
- * must have, single (P24).
+ * must have, single (`reference-type`).
  */
 export const ReferenceBase = g.closed.relation(
   "ReferenceBase",
@@ -356,17 +359,17 @@ export const ReferenceBase = g.closed.relation(
 export const rootKinds: readonly Kind[] = rootLanguages.map(([kind]) => kind);
 
 /**
- * The rules whose expression is a condition (P21).
+ * The rules whose expression is a condition (`condition-type`).
  */
 export const conditionKindHandles: readonly Kind[] = conditionKinds.map(kindOf);
 
 /**
- * The rules that set their variable to their expression's value (P20).
+ * The rules that set their variable to their expression's value (`set-type`).
  */
 export const setKindHandles: readonly Kind[] = setKinds.map(kindOf);
 
 /**
- * The lookup rule (P22).
+ * The lookup rule (`lookup-type`).
  */
 export const lookupKindHandle: Kind = kindOf(lookupKind);
 
@@ -425,7 +428,7 @@ export const oneCardinalityKinds: readonly Kind[] = typings
   .map(({ kind }) => kindOf(kind));
 
 /**
- * The kinds only outcome processing admits (P25).
+ * The kinds only outcome processing admits (`outcome-only`).
  */
 export const outcomeOnlyKinds: readonly Kind[] = typings
   .filter(({ outcomeOnly }) => outcomeOnly)

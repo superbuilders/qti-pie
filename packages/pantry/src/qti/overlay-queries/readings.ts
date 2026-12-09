@@ -30,12 +30,12 @@
  * variable is a string value (reading R15-k), and needs no reading.
  *
  * The laws: **"Prefixed reference"** (reading `dotted-reference`), at most one reading of each
- * placed reference; **"Variable declared"** (P8) over a test's assembly, at least one; **"Variable
- * kind"** over an item variable a prefixed reading names (reading `test-prefixed-response-reads`);
- * **"Weighted variable"**, a weight only on a reading through an item ref (§7.47.2: "Weights are
- * defined only in the test context ... and only when the item identifier prefixing technique (see
- * above) is being used to look up the value of an item variable"); and the proofs of every stated
- * numbered and link reading.
+ * placed reference; **"Variable declared"** (`variable-declared`) over a test's assembly, at least
+ * one; **"Variable kind"** over an item variable a prefixed reading names (reading
+ * `test-prefixed-response-reads`); **"Weighted variable"**, a weight only on a reading through an
+ * item ref (§7.47.2: "Weights are defined only in the test context ... and only when the item
+ * identifier prefixing technique (see above) is being used to look up the value of an item
+ * variable"); and the proofs of every stated numbered and link reading.
  *
  * A placed reference's one reading through a scope types it under the test (spec reading
  * `weighted-test-variables`): it is `read` (`PlacedVariableRef` of `#pantry/qti/expressions.ts`),
@@ -1724,8 +1724,8 @@ const PrefixedMapResponsePoint = g.derived(
  *
  * - **"Prefixed reference"** (reading `dotted-reference`): no placed reference has two readings that
  *   resolve;
- * - **"Variable declared"** (P8, over a test's assembly): every placed reference that is no braced
- *   string has one;
+ * - **"Variable declared"** (`variable-declared`, over a test's assembly): every placed reference
+ *   that is no braced string has one;
  * - **"Variable kind"** (reading `test-prefixed-response-reads`): a prefixed reference by
  *   `identifier` names a declaration of a kind its element may name;
  * - **"Mapped response"** (reading `test-prefixed-response-reads`, §7.22: a map response "transforms

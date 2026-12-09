@@ -769,14 +769,14 @@ const patternMasks = attributeValues("pattern-mask", [
 const matchPatterns = attributeValues("pattern", ["qti-pattern-match"]);
 
 /**
- * Every regular expression a document writes, as written, by its element's place: a text entry's
- * or an extended text interaction's `pattern-mask` ("The regular expression language used is
- * defined in Appendix F of [XSCHEMA, 01]", information model §5.162.5 and §5.48.4), and a pattern
- * match's `pattern` where it is a literal ("The syntax for the regular expression language is as
- * defined in Appendix F of [XSCHEMA, 01]", §5.104.1). A `pattern` is a `StringOrVariableRef`: one
- * that names a variable in braces is a `VariableRef` row, judged by the variable it names (rules P8
- * and P24), never as a pattern. Each value is its attribute's as written, an `xs:string`'s
- * whiteSpace keeping it.
+ * Every regular expression a document writes, as written, by its element's place: a text entry's or
+ * an extended text interaction's `pattern-mask` ("The regular expression language used is defined
+ * in Appendix F of [XSCHEMA, 01]", information model §5.162.5 and §5.48.4), and a pattern match's
+ * `pattern` where it is a literal ("The syntax for the regular expression language is as defined in
+ * Appendix F of [XSCHEMA, 01]", §5.104.1). A `pattern` is a `StringOrVariableRef`: one that names a
+ * variable in braces is a `VariableRef` row, judged by the variable it names (rules
+ * `variable-declared` and `reference-type`), never as a pattern. Each value is its attribute's as
+ * written, an `xs:string`'s whiteSpace keeping it.
  */
 const patternTexts = g
   .query(QtiBase)

@@ -90,7 +90,7 @@ already cites. A new reading takes a slug no reading bears and stands at the end
      rule fragment's processing language, read in its own document until each is stated in place, and a fragment a
      located template itself includes, typed in the template's own assembly (reading `fragment-placement`). A rule fragment's types are
      its item's: every expression is typed per placement (reading `fragment-placement`), so a fragment spliced into one item is typed in
-     that item, its composite expressions (P20 to P29) and a condition reference to a record among them, and the type
+     that item, its composite expressions (rules `set-type` to `weighted-base`) and a condition reference to a record among them, and the type
      errors there that the law oracle already refused, typing the fragment in its item, the database now refuses too
      (decisions 465 and 466's limit, lifted 2026-11-20).
    - An `xi:fallback` in wildcard content, until a law holds a fallback to its parent (reading `include-fallback`).
@@ -1296,7 +1296,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
     `max-attempts` description (table 7.19.1) twice writes "completion-status" beside `max-attempts` and
     `show-feedback`: prose converted to kebab case with its neighbours, not a second definition. So a set rule or a
     variable reference that names `completion_status` or `completion-status` names a variable nothing declares, and the
-    document is refused under P8. 1EdTech's `adaptive.xml` in the `maxfiles` and `test_package_minfiles` example
+    document is refused under `variable-declared`. 1EdTech's `adaptive.xml` in the `maxfiles` and `test_package_minfiles` example
     packages is refused this way; the same item in its `items` package writes `completionStatus` and is not. The
     underscore in the value `not_attempted` belongs to a value of the identifier base type, not to a variable's name,
     and does not bear on it. This is not a case of documents in conflict: the XSD types the identifier as an `xs:NCName`
@@ -1721,7 +1721,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
     first instance being 1. No bound is set on the number: how many instances a selection draws is decided at
     delivery, and a number beyond them names an instance that was never drawn, which no static rule refuses. Elsewhere
     the numbered form names nothing, so a reference whose only resolving reading would be numbered names no declared
-    variable and is refused (P8). An unnumbered reference to a repeatable item ref, `Q01.SCORE`, is valid; the same
+    variable and is refused (`variable-declared`). An unnumbered reference to a repeatable item ref, `Q01.SCORE`, is valid; the same
     section says which instance's value it reads. This binds pantry and plate alike. This is not a case of documents
     in conflict. (Bjorn's ruling "the spec wins", 2026-11-05.) In pantry the importer states each numbered reading that
     resolves (`NumberedReading`) and the database proves each: its spelling, its item ref one a replacement can repeat
@@ -1818,7 +1818,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
     resource through its one file and refused one listing several as `record-unnamed`, and the oracle's
     `documentsOf` read every hrefless document-typed resource through its one file. The corpus moves no verdict: one
     package, `qtiv3-examples/packaging/maxfiles/maxfiles.zip`, has hrefless document-typed resources (two
-    `imsqti_rptemplate_xmlv3p0` resources of one file each), and the oracle judges it refused under `P8` with those two
+    `imsqti_rptemplate_xmlv3p0` resources of one file each), and the oracle judges it refused under `variable-declared` with those two
     files read as documents and without them. This binds pantry and plate alike. This is not a case of documents in
     conflict. (Decided 2026-11-06 by W5 Q5.06 under Bjorn's standing ruling of 2026-11-05 that the spec wins.)
 94. [`ncname-characters`] **An `xs:NCName` takes its name characters from XML 1.0 Second Edition, as XML Schema 1.0 reads them, and the
@@ -2592,7 +2592,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
      `VariableStringDType`, an NCName): an integer is read collapsed, as the union's `xs:integer` member collapses
      whitespace, so `" 0 "` is 0, within reading `count-range`'s signed 64-bit range, and `-0` is 0; a name is read at run time
      and is not judged. A mode outside the enumeration is AL1's and binds neither bound. The XSD types `figures` as
-     that union and does not decide this. This follows the information model and sets the XSD aside (readings `normal-maximum-positive` and `rubric-view-list`). Law "Rounding figures" (rule `P10`, main's), a check on `Rounding`, one row per rounding operator that copies
+     that union and does not decide this. This follows the information model and sets the XSD aside (readings `normal-maximum-positive` and `rubric-view-list`). Law "Rounding figures" (rule `rounding-figures`, main's), a check on `Rounding`, one row per rounding operator that copies
      its `figures` and its `rounding-mode` and holds the mode in force (`src/qti/operators.ts`). (Decided 2026-11-06 by
      RV seat O, on the review of PR #46, under Bjorn's standing ruling of 2026-11-05 that the spec wins.)
 120. [`index-n-positive`] **A `qti-index`'s `n` is at least 1 where it is a number.** The information model says of Index "'n' must be a
@@ -2625,7 +2625,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
      is refused. Both modes are `xs:string` enumerations under whiteSpace `preserve`, read as written. The XSD types
      `tolerance` as an unbounded list of a union of `xs:string` and `xs:double`, which admits any value, and does not
      decide this; main bounded neither the count nor the sign. This follows the information model and sets the XSD
-     aside (readings `normal-maximum-positive` and `rubric-view-list`). Law "Equal tolerance" (rule `P36`, main's): the containment of an `absolute` or
+     aside (readings `normal-maximum-positive` and `rubric-view-list`). Law "Equal tolerance" (rule `equal-tolerance`, main's): the containment of an `absolute` or
      `relative` mode's `Attribute` selection in `Tolerance(node)`, a check on `Tolerance` for the count, and a check
      on `ToleranceToken` for each value's sign, the values split as `TextIdref` splits a text
      (`src/qti/operators.ts`). (Decided 2026-11-06 by RV seat O, on the review of PR #46, under Bjorn's standing
@@ -3069,7 +3069,7 @@ but there is no variable with the given name it should be treated simply as stri
 is a string value, not a reference: pantry stores it as written and does not check it as a regular expression (reading
 `pattern-mask-braces`'s brace rule is not applied to a value treated as a string), and what delivery matches against it is plate's. A name
 that matches a declared variable of the wrong kind or base type, one that is no template or outcome variable of base
-type string and single cardinality, is still refused (P24), as a name that resolves more than one way in a test is.
+type string and single cardinality, is still refused (`reference-type`), as a name that resolves more than one way in a test is.
 This binds pantry and plate alike. (Label R15-k; proposed in phase 15, 2026-11-06, for the operator; decision 331.)
 
 **A template element or a choice names a template variable of base type identifier, of single or multiple
@@ -4049,7 +4049,7 @@ C2: the oracle's own reader.)
      kind `BuiltInVariable` gives it under its scope's root (section 2.2.2, section 2.2.2.1; reading `duration-variable-type`), which
      "Variable kind" judges as it judges a declaration's, and which "Reference type" refuses in place of a literal,
      which is "replaced with the value of a template or outcome variable of base-type integer and single cardinality"
-     (line 9889, P24); neither reads a declaration it does not have. A map response, a map response point and a lookup
+     (line 9889, `reference-type`); neither reads a declaration it does not have. A map response, a map response point and a lookup
      read the table their declaration holds of those they read (sections 2.11.3.29, 2.11.3.30, 2.5.1.4), and one whose
      declaration holds none is refused by "Mapped response" or "Lookup type". AGENTS.md's Schema intent settles the
      representation: a value that may be missing is a row of its own relation, never a sentinel. A resolving reading's
@@ -4511,7 +4511,7 @@ C2: the oracle's own reader.)
      `expression-placement` at its `weight-identifier`, as reading `outcome-only-expressions` refuses the eight outcome-only expressions there.
      Plate already refused each, citing reading `outcome-only-expressions`, whose text names only the eight expressions; this reading states the
      refusal, and plate cites it. It moves no verdict in plate. Pantry, which accepted each, refuses each under "Outcome
-     only" (rule P25), its containment of `WeightedVariable` in the outcome-language expressions (`src/qti/queries.ts`).
+     only" (rule `outcome-only`), its containment of `WeightedVariable` in the outcome-language expressions (`src/qti/queries.ts`).
      The corpus's two weighted variables stand in tests' outcome processing (`rtest02.xml`,
      `test_package_minfiles/example/rtest.xml`), so no verdict moves. This binds pantry and plate alike. This is not a
      case of documents in conflict. (Decided 2026-11-15 by lane R0-VALIDATE under Bjorn's standing ruling that the
@@ -5306,7 +5306,7 @@ C2: the oracle's own reader.)
      `qti-map-response` to `RESPONSE`, which "looks up the value of a response variable and then transforms it using
      the associated mapping, which must have been declared" (sections 6.9.47 and 7.22). So such an item declares
      `RESPONSE` as a response variable, `SCORE` and each feedback outcome as outcomes, and `MAXSCORE` as a variable,
-     and, under those two templates, its `RESPONSE` holds a `qti-mapping` ("Template needs", rule P8,
+     and, under those two templates, its `RESPONSE` holds a `qti-mapping` ("Template needs", rule `template-variables`,
      `src/qti/queries.ts`). A processing that holds a rule runs its own rules, and the template's are judged nowhere.
      `qti-map-response-point` "transforms it using the associated areaMapping" (section 6.9.46) and states no such
      requirement, so `map_response_point` needs no area mapping here; `qti-correct` returns "NULL if no correct value

@@ -59,9 +59,9 @@ export type Spelling = (typeof spellings)[number];
 
 /**
  * What a reference may name: any variable, declared or built in, as a processing element's
- * references may (`P8`); or only a declaration of one of the listed declaration kinds, as an item's
- * content references may, where no built-in counts (`feedback-ref`, `template-ref`,
- * `printed-variable-ref`).
+ * references may (`variable-declared`); or only a declaration of one of the listed declaration
+ * kinds, as an item's content references may, where no built-in counts (`feedback-ref`,
+ * `template-ref`, `printed-variable-ref`).
  */
 export type Names =
   | { readonly _tag: "variable" }
