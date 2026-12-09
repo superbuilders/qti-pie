@@ -40,6 +40,14 @@ export class InstallFailed extends Schema.TaggedError<InstallFailed>()("InstallF
 }
 
 /**
+ * An extension the superuser makes before an installation's migration, in its schema.
+ */
+export interface Extension {
+  readonly name: string;
+  readonly schema: string;
+}
+
+/**
  * Where and what to install.
  */
 export interface Installation {
@@ -77,7 +85,7 @@ export interface Installation {
    * cluster's template carries): each made by the superuser in its schema, usable by every role,
    * before the migration. None for most compositions.
    */
-  readonly extensions: readonly { readonly name: string; readonly schema: string }[];
+  readonly extensions: readonly Extension[];
 }
 
 /**
