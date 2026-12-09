@@ -11,7 +11,7 @@ import {
 } from "effect";
 import { CliError, CliOutput } from "effect/cli";
 import type { HelpDoc } from "effect/cli";
-import { classifyFailure, describeClassified, kindExitCode, kindHelp } from "#pantry/cli/errors.ts";
+import { classifyFailure, describeClassified } from "#pantry/cli/errors.ts";
 import type { Classified, DatabaseRefusal, FailureDescription } from "#pantry/cli/errors.ts";
 import { ErrorObject } from "#pantry/cli/output.ts";
 import type { OutputMode } from "#pantry/cli/output.ts";
@@ -138,15 +138,6 @@ export const commandOfArguments = (
   return word !== undefined && names.includes(word) ? word : fallback;
 };
 
-/**
- * What a usage error is, which `Command.run` presents before any failure reaches the printer.
- */
-const usage: FailureDescription = {
-  exitCode: kindExitCode["cli-usage"],
-  help: kindHelp["cli-usage"],
-  kind: "cli-usage",
-};
-
 const encodeErrorObject = Schema.encodeSync(Schema.fromJsonString(ErrorObject));
 
 /**
@@ -226,22 +217,24 @@ const factLines = (facts: Facts): readonly string[] => [
 ];
 
 /**
- * What to print for a failure: the text shape in `text`, one error object in `json` and `jsonl`.
+ * What to print for a failure, its kind, help, exit code and facts all read from the one reading
+ * of what it is: the text shape in `text`, one error object in `json` and `jsonl`.
  *
  * @param shown - The mode and the command's name.
- * @param description - The failure's kind, help and exit code.
+ * @param classified - What the failure is ({@link classifyFailure}).
  * @param message - What failed, in words.
  * @param details - Text mode's lines between the message and the help, before the facts' own.
- * @param facts - What the failure carries besides its message.
  * @returns The line or lines to print, without a final line feed.
  */
 const render = (
   shown: Presentation,
-  description: FailureDescription,
+  classified: Classified,
   message: string,
   details: readonly string[],
-  facts: Facts,
 ): string => {
+  const description = describeClassified(classified);
+  const facts = factsOf(classified);
+
   if (shown.mode === "text") {
     return layOut(description, message, [...details, ...factLines(facts)]);
   }
@@ -263,9 +256,10 @@ const render = (
  * Presents Effect's help, version and usage-error events.
  *
  * Help and version were asked for, so they stay on standard output. A mistyped command is a
- * failure, so it joins the others on standard error: what was wrong, the command's one usage line
- * and the commands that exist, in the shape of {@link printFailures}, or one error object under
- * `json` and `jsonl`.
+ * failure, a usage error, which `Command.run` presents before any failure reaches the printer, so
+ * it joins the others on standard error: what was wrong, the command's one usage line and the
+ * commands that exist, in the shape of {@link printFailures}, or one error object under `json` and
+ * `jsonl`.
  *
  * @param shown - The mode and the command's name.
  * @returns The presenter.
@@ -274,18 +268,12 @@ export const presenterFor = (shown: Presentation): CliOutput.Presenter => ({
   present: (event) =>
     event._tag === "InvalidInvocation"
       ? Console.error(
-          render(
-            shown,
-            usage,
-            event.errors.map(({ message }) => message).join("\n"),
-            [
-              `usage: ${event.helpDoc.usage}`,
-              ...(validCommands(event.helpDoc).length === 0
-                ? []
-                : [`commands: ${validCommands(event.helpDoc).join(", ")}`]),
-            ],
-            {},
-          ),
+          render(shown, { _tag: "Usage" }, event.errors.map(({ message }) => message).join("\n"), [
+            `usage: ${event.helpDoc.usage}`,
+            ...(validCommands(event.helpDoc).length === 0
+              ? []
+              : [`commands: ${validCommands(event.helpDoc).join(", ")}`]),
+          ]),
         )
       : CliOutput.defaultPresenter.present(event),
 });
@@ -294,34 +282,28 @@ export const presenterFor = (shown: Presentation): CliOutput.Presenter => ({
  * What to print for a defect: an `error[internal]:` line, then in `text` the defect's pretty
  * cause, the one case a stack is wanted. A defect that is one of the import's defects, such as two
  * of the importer's builders that disagree on a row, prints its own message and help and its tag;
- * any other prints as an unexpected failure, and under `json` its message alone.
+ * any other prints as an unexpected failure, unnamed whatever it is, and under `json` its message
+ * alone.
  *
  * @param shown - The mode and the command's name.
  * @param defect - What the run died with.
  * @returns The line or lines to print, without a final line feed.
  */
 const renderDefect = (shown: Presentation, defect: unknown): string => {
-  const trace = Cause.pretty(Cause.die(defect));
   const classified = classifyFailure(defect);
+  const rendered =
+    classified._tag === "ImportDefect"
+      ? render(shown, classified, messageOf(defect), [])
+      : render(
+          shown,
+          { _tag: "Unnamed" },
+          shown.mode === "text"
+            ? "an unexpected failure ended the run."
+            : `an unexpected failure ended the run: ${messageOf(defect)}`,
+          [],
+        );
 
-  if (classified._tag === "ImportDefect") {
-    const description = describeClassified(classified);
-    const facts = factsOf(classified);
-
-    return shown.mode === "text"
-      ? [layOut(description, messageOf(defect), factLines(facts)), trace].join("\n")
-      : render(shown, description, messageOf(defect), [], facts);
-  }
-
-  const internal: FailureDescription = {
-    exitCode: kindExitCode.internal,
-    help: kindHelp.internal,
-    kind: "internal",
-  };
-
-  return shown.mode === "text"
-    ? [layOut(internal, "an unexpected failure ended the run.", []), trace].join("\n")
-    : render(shown, internal, `an unexpected failure ended the run: ${messageOf(defect)}`, [], {});
+  return shown.mode === "text" ? [rendered, Cause.pretty(Cause.die(defect))].join("\n") : rendered;
 };
 
 /**
@@ -332,13 +314,8 @@ const renderDefect = (shown: Presentation, defect: unknown): string => {
  * @param failure - What the run failed with.
  * @returns Prints it to standard error.
  */
-const printFailure = (shown: Presentation, failure: unknown) => {
-  const classified = classifyFailure(failure);
-
-  return Console.error(
-    render(shown, describeClassified(classified), messageOf(failure), [], factsOf(classified)),
-  );
-};
+const printFailure = (shown: Presentation, failure: unknown) =>
+  Console.error(render(shown, classifyFailure(failure), messageOf(failure), []));
 
 /**
  * Print how a run failed, and leave the failure as it was.

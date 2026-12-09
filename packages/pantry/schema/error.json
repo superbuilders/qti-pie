@@ -7,7 +7,22 @@
     "exit_code": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
     "failure": { "type": "string" },
     "help": { "type": "string" },
-    "kind": { "type": "string" },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "cli-bad-argument",
+        "cli-path-missing",
+        "cli-usage",
+        "config",
+        "database",
+        "import-refused",
+        "internal",
+        "io",
+        "not-found",
+        "roundtrip-differs",
+        "target-not-empty"
+      ]
+    },
     "laws": {
       "type": "array",
       "items": {
