@@ -90,9 +90,15 @@ type Roster = { readonly [K in KindName]: Kind<K, ValuesOf<K>, SettingsOf<K>> };
 export const roster: Roster = kinds;
 
 /**
+ * An interaction of one of the kinds `K`: one kind's name and that kind's own settings, a union
+ * over `K`, so a name never travels with another kind's settings.
+ */
+type InteractionOf<K extends KindName> = { readonly [P in K]: Arm<P, SettingsOf<P>> }[K];
+
+/**
  * A description's interaction: one kind's name and its own settings.
  */
-export type Interaction = { readonly [K in KindName]: Arm<K, SettingsOf<K>> }[KindName];
+export type Interaction = InteractionOf<KindName>;
 
 /**
  * The kind of interaction, as a dimension: Choice first, the simplest, then the others by name.
@@ -116,7 +122,7 @@ export const kindDimension: Dimension<KindName> = {
  * @returns What the kind writes.
  */
 export const written = <K extends KindName>(
-  interaction: Arm<K, SettingsOf<K>>,
+  interaction: InteractionOf<K>,
   context: Context,
 ): Written => roster[interaction.kind].write(interaction.settings, context);
 
@@ -126,7 +132,7 @@ export const written = <K extends KindName>(
  * @param interaction The interaction.
  * @returns Every response it admits.
  */
-export const answersOf = <K extends KindName>(interaction: Arm<K, SettingsOf<K>>): Answers =>
+export const answersOf = <K extends KindName>(interaction: InteractionOf<K>): Answers =>
   roster[interaction.kind].answers(interaction.settings);
 
 /**
@@ -135,5 +141,5 @@ export const answersOf = <K extends KindName>(interaction: Arm<K, SettingsOf<K>>
  * @param interaction The interaction.
  * @returns Whether its responses are scored.
  */
-export const scoresOf = <K extends KindName>(interaction: Arm<K, SettingsOf<K>>): boolean =>
+export const scoresOf = <K extends KindName>(interaction: InteractionOf<K>): boolean =>
   roster[interaction.kind].scores(interaction.settings);
