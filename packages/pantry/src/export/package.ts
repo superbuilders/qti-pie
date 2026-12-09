@@ -47,10 +47,15 @@ export class PackageNotFound extends Schema.TaggedError<PackageNotFound>()("Pack
 }
 
 /**
- * What can stop an export before it writes: the database, a name no package has, or a media file
- * the store does not hold.
+ * What can stop an export before it writes: the database, a name no package has, a media file the
+ * store does not hold, or one it holds and could not read.
  */
-type EntriesError = gRuntime.OpenError | gRuntime.CallError | PackageNotFound | MediaMissing;
+type EntriesError =
+  | gRuntime.OpenError
+  | gRuntime.CallError
+  | PackageNotFound
+  | MediaMissing
+  | PlatformError.PlatformError;
 
 /**
  * A stored entry's path as the export writes it, a {@link PackagePath}: the database held every
