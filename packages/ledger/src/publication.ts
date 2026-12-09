@@ -75,12 +75,19 @@ import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
 import { PackageName } from "@qti-pie/pantry/qti/limits.ts";
 import { insertWrite, itemTraitsOf, uploaderWrites } from "@qti-pie/pantry/qti/logins.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
-import { acceptedItem, openAdmitted, printedTextRefusal } from "@qti-pie/plate";
+import {
+  acceptedItem,
+  acceptedTest,
+  openAdmitted,
+  printedTextRefusal,
+  rubricPrintedTextRefusal,
+} from "@qti-pie/plate";
 import {
   compileItem,
   compileTest,
-  sizeOfExpression,
-  topOf,
+  joinSizes,
+  templateDefaultSizesOf,
+  testValueSizesOf,
   valueSizesOf,
 } from "@qti-pie/processing";
 import type { CompiledItem, CompiledTest, ValueSize } from "@qti-pie/processing";
@@ -185,7 +192,7 @@ export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf
   }
 
   const refs = [...itemRefs];
-  const tests: CompiledTest[] = [];
+  const tests: { readonly path: string; readonly test: CompiledTest }[] = [];
 
   for (const listed of documents.filter(({ tree }) => tree.root.kind === "qti-assessment-test")) {
     const { digest, root } = yield* writtenInputOf(pkg, listed);
@@ -202,7 +209,7 @@ export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf
     const checked = compileTest(root, digest, members);
 
     if (checked.ok) {
-      tests.push(checked.value);
+      tests.push({ path: listed.path, test: checked.value });
     }
 
     verdicts.push({ path: listed.path, verdict: compiledOutcomeOf(checked) });
@@ -213,32 +220,20 @@ export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf
 
 /**
  * What each template variable of an item may hold as the default a test's ref gives it
- * (`qti-template-default`, §5.152), by item program and identifier, joined over every ref of every
- * test: each expression sized as `@qti-pie/processing`'s `sizeOfExpression` sizes it, every test
- * variable it reads at its type's ceiling.
+ * (`templateDefaultSizesOf`), by item program, joined over every ref of every test.
  *
  * @param tests - The package's compiled tests.
  * @returns Each item program's template defaults' sizes, by template identifier.
  */
-const templateDefaultSizesOf = (
+const templateDefaultsOf = (
   tests: readonly CompiledTest[],
 ): ReadonlyMap<CompiledItem, ReadonlyMap<string, ValueSize>> => {
   const sizes = new Map<CompiledItem, Map<string, ValueSize>>();
   for (const ref of tests.flatMap((test) => test.itemRefs)) {
     const item = sizes.get(ref.item) ?? new Map<string, ValueSize>();
-    for (const { expression, template } of ref.templateDefaults) {
-      const size = sizeOfExpression(expression, (variable) => topOf(variable.type));
+    for (const [template, size] of templateDefaultSizesOf(ref)) {
       const was = item.get(template);
-      item.set(
-        template,
-        was === undefined
-          ? size
-          : {
-              bits: Math.max(was.bits, size.bits),
-              chars: Math.max(was.chars, size.chars),
-              members: Math.max(was.members, size.members),
-            },
-      );
+      item.set(template, was === undefined ? size : joinSizes(was, size));
     }
 
     sizes.set(ref.item, item);
@@ -260,31 +255,36 @@ const declaresFile = (item: CompiledItem): boolean =>
   );
 
 /**
- * Judge every item of a package that compiled, the items a delivery serves, by plate's "Printed
- * text bound" (`printedTextRefusal`): each opened from its bytes as the export writes them, as the
- * delivery opens it, and bounded by what its variables may hold (`valueSizesOf`), its tests'
- * template defaults among them. An item plate leaves unchecked renders nothing and is not judged,
- * nor is an item that declares a variable of base type `file` ({@link declaresFile}): no delivery
- * serves it (`DeliveredTest`, `#ledger/delivery.ts`), and plate, which opens only what a delivery
- * serves, admits no such declaration.
+ * Judge every item and test of a package that compiled, the documents a delivery serves, by
+ * plate's "Printed text bound": each opened from its bytes as the export writes them, as the
+ * delivery opens it; an item by `printedTextRefusal`, bounded by what its variables may hold
+ * (`valueSizesOf`), its tests' template defaults among them; a test's rubrics by
+ * `rubricPrintedTextRefusal`, bounded by what its outcomes may hold (`testValueSizesOf`). A
+ * document plate leaves unchecked renders nothing and is not judged, nor is an item that declares a
+ * variable of base type `file` ({@link declaresFile}): no delivery serves it (`DeliveredTest`,
+ * `#ledger/delivery.ts`), and plate, which opens only what a delivery serves, admits no such
+ * declaration.
  *
  * @param pkg - The package's name, which a document the export cannot write is named by.
  * @param documents - The package's documents, as the import read them.
  * @param items - The compiled items, by path.
- * @param tests - The compiled tests.
- * @returns Nothing, or the first item's refusal; {@link DocumentUnwritten} for a document the
+ * @param tests - The compiled tests, each with its path.
+ * @returns Nothing, or the first document's refusal; {@link DocumentUnwritten} for a document the
  *   export cannot write.
  */
 const printedTextOf = Effect.fn("publication.printedText")(function* printedTextOf(
   pkg: string,
   documents: readonly ListedDocument[],
   items: ReadonlyMap<string, CompiledItem>,
-  tests: readonly CompiledTest[],
+  tests: readonly { readonly path: string; readonly test: CompiledTest }[],
 ) {
-  const defaults = templateDefaultSizesOf(tests);
+  const defaults = templateDefaultsOf(tests.map(({ test }) => test));
+  const compiledTests = new Map(tests.map(({ path, test }) => [path, test]));
   for (const listed of documents) {
-    const item = items.get(listed.path);
-    if (item === undefined || declaresFile(item)) {
+    const compiled = items.get(listed.path);
+    const item = compiled === undefined || declaresFile(compiled) ? undefined : compiled;
+    const test = compiledTests.get(listed.path);
+    if (item === undefined && test === undefined) {
       continue;
     }
 
@@ -296,11 +296,22 @@ const printedTextOf = Effect.fn("publication.printedText")(function* printedText
       ),
       (bytes) => openAdmitted(listed.path, bytes),
     );
-    const refusal = Option.flatMap(acceptedItem(verdict), (accepted) =>
-      printedTextRefusal(accepted, valueSizesOf(item, defaults.get(item) ?? new Map())),
-    );
-    if (Option.isSome(refusal)) {
-      return yield* Effect.fail(refusal.value);
+    if (item !== undefined) {
+      const refusal = Option.flatMap(acceptedItem(verdict), (accepted) =>
+        printedTextRefusal(accepted, valueSizesOf(item, defaults.get(item) ?? new Map())),
+      );
+      if (Option.isSome(refusal)) {
+        return yield* Effect.fail(refusal.value);
+      }
+    }
+
+    if (test !== undefined) {
+      const refusal = Option.flatMap(acceptedTest(verdict), (accepted) =>
+        rubricPrintedTextRefusal(accepted, testValueSizesOf(test)),
+      );
+      if (Option.isSome(refusal)) {
+        return yield* Effect.fail(refusal.value);
+      }
     }
   }
 });
@@ -427,17 +438,18 @@ export const foreignRecordedOf = <
  * name ({@link ForeignReads}): their items' traits and their items that hold an application of a
  * recorded class, which the publish states at its own package (`ItemRefTrait`, `RecordedItemRef`).
  * It refuses a package one of whose compiled items some rendering would print more text than
- * plate's `<Item>` writes, plate's "Printed text bound" (`PrintedTextTooLarge`), since such an item
- * could never be shown: the upload is where that content defect is refused, before any student is
- * served it. The media files, each with its digest, go in the application's store before the call,
- * as pantry's `importPackage` puts them.
+ * plate's `<Item>` writes, plate's "Printed text bound" (`PrintedTextTooLarge`), or one of whose
+ * compiled tests' rubrics would print more than `<Rubric>` writes (`RubricPrintedTextTooLarge`),
+ * since such content could never be shown: the upload is where that content defect is refused,
+ * before any student is served it. The media files, each with its digest, go in the application's
+ * store before the call, as pantry's `importPackage` puts them.
  *
  * @param pkg - The package, as `readPackage` read it under its name.
  * @param reads - The publisher's reads of other packages, `db.workload` of its `PublisherApp`.
  * @returns `input`, what `db.workload.publish.once` takes, the media files to store first, and the
  *   read-aloud refusals, which hold only plate's (`SpeechRefused`); {@link DocumentUnwritten} where
- *   the export cannot write a document, which publishes nothing; or `PrintedTextTooLarge` naming
- *   the first item refused.
+ *   the export cannot write a document, which publishes nothing; or `PrintedTextTooLarge` or
+ *   `RubricPrintedTextTooLarge` naming the first document refused.
  */
 export const publishInputOf = Effect.fn("publication.input")(function* publishInputOf(
   pkg: QtiPackage,

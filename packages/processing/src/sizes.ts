@@ -23,7 +23,16 @@
  * @module
  */
 import type { Expression, LiteralOr, VariableRef } from "#processing/ir.ts";
-import type { CompiledItem, LookupTable, ResponseRule, TemplateRule } from "#processing/program.ts";
+import type {
+  CompiledItem,
+  CompiledItemRef,
+  CompiledTest,
+  Declaration,
+  LookupTable,
+  OutcomeRule,
+  ResponseRule,
+  TemplateRule,
+} from "#processing/program.ts";
 import { containerMemberBound, integerBitBound } from "#processing/run.ts";
 import { singlesOf } from "#processing/value.ts";
 import type { Single, Value, ValueType } from "#processing/value.ts";
@@ -332,6 +341,11 @@ export const sizeOfExpression = (
 };
 
 /**
+ * A rule of template, response or outcome processing.
+ */
+type Rule = OutcomeRule | ResponseRule | TemplateRule;
+
+/**
  * One way a rule sets a variable: the variable it sets and what it is set to.
  */
 interface Setting {
@@ -346,11 +360,10 @@ interface Setting {
  * @param rule - The rule.
  * @returns Its settings.
  */
-const settingsOfRule = (rule: ResponseRule | TemplateRule): readonly Setting[] => {
+const settingsOfRule = (rule: Rule): readonly Setting[] => {
   switch (rule.kind) {
     case "condition": {
-      const branches: readonly { readonly rules: readonly (ResponseRule | TemplateRule)[] }[] =
-        rule.branches;
+      const branches: readonly { readonly rules: readonly Rule[] }[] = rule.branches;
 
       return [
         ...branches.flatMap((branch) => branch.rules.flatMap(settingsOfRule)),
@@ -372,49 +385,57 @@ const settingsOfRule = (rule: ResponseRule | TemplateRule): readonly Setting[] =
     }
     case "constraint":
     case "exit-response":
-    case "exit-template": {
+    case "exit-template":
+    case "exit-test": {
       return [];
     }
   }
 };
 
 /**
- * Give the most each template and outcome variable of an item may hold in any session: its
- * declared default joined with every rule of its template and response processing that sets it
- * and with the template default a test's ref may give it, settled by rounds, each still growing
- * after as many rounds as the item has such variables widened to its type's ceiling. Every other
- * variable an expression reads holds whatever its type admits ({@link topOf}).
+ * Join two sizes, the most of each: the size that holds every value either holds.
  *
- * @param item - The compiled item.
- * @param templateDefaults - What each template variable's default a test's
- *   `qti-template-default` gives may hold, by identifier, joined over every test that refers to
- *   the item; empty where none does.
- * @returns Each declared variable's type and size, by identifier; a response, context or built-in
- *   variable's its type's ceiling.
+ * @param left - One size.
+ * @param right - The other.
+ * @returns Their join.
  */
-export const valueSizesOf = (
-  item: CompiledItem,
-  templateDefaults: ReadonlyMap<string, ValueSize>,
+export const joinSizes = (left: ValueSize, right: ValueSize): ValueSize => join(left, right);
+
+/**
+ * Settle what each template and outcome variable of a program may hold: its declared default,
+ * joined with what `seeds` gives it and with every rule that sets it, settled by rounds, each
+ * still growing after as many rounds as the program declares variables widened to its type's
+ * ceiling. A variable another program owns, or a response, context or built-in one, holds what
+ * `other` says.
+ *
+ * @param declarations - The program's declarations.
+ * @param rules - Its rules.
+ * @param seeds - What each variable may hold beside its default and its rules.
+ * @param other - What a variable the program does not settle may hold.
+ * @returns Each declared variable's type and size, by identifier.
+ */
+const settle = (
+  declarations: ReadonlyMap<string, Declaration>,
+  rules: readonly Rule[],
+  seeds: ReadonlyMap<string, ValueSize>,
+  other: (variable: VariableRef) => ValueSize,
 ): ReadonlyMap<string, VariableSize> => {
   const settled = (role: VariableRef["role"]): boolean => role === "outcome" || role === "template";
   const sizes = new Map<string, ValueSize>();
-  for (const declaration of item.declarations.values()) {
-    sizes.set(
-      declaration.identifier,
-      settled(declaration.role)
-        ? join(
-            sizeOfValue(declaration.default),
-            templateDefaults.get(declaration.identifier) ?? nothing,
-          )
-        : topOf(declaration.type),
-    );
+  for (const declaration of declarations.values()) {
+    if (settled(declaration.role)) {
+      sizes.set(
+        declaration.identifier,
+        join(sizeOfValue(declaration.default), seeds.get(declaration.identifier) ?? nothing),
+      );
+    }
   }
 
   const read = (variable: VariableRef): ValueSize =>
-    variable.scope === "own"
+    variable.scope === "own" && settled(variable.role)
       ? (sizes.get(variable.identifier) ?? topOf(variable.type))
-      : topOf(variable.type);
-  const settings = [...item.templateProcessing, ...item.responseProcessing]
+      : other(variable);
+  const settings = rules
     .flatMap(settingsOfRule)
     .filter(({ target }) => target.scope === "own" && settled(target.role));
   const widenAfter = sizes.size + 1;
@@ -442,7 +463,7 @@ export const valueSizesOf = (
 
     if (round >= widenAfter) {
       for (const identifier of grown) {
-        const declaration = item.declarations.get(identifier);
+        const declaration = declarations.get(identifier);
         sizes.set(identifier, declaration === undefined ? anything : topOf(declaration.type));
         widened.add(identifier);
       }
@@ -450,12 +471,79 @@ export const valueSizesOf = (
   }
 
   return new Map(
-    [...item.declarations.values()].map((declaration) => [
+    [...declarations.values()].map((declaration) => [
       declaration.identifier,
       {
         size: sizes.get(declaration.identifier) ?? topOf(declaration.type),
         type: declaration.type,
       },
     ]),
+  );
+};
+
+/**
+ * Give the most each template and outcome variable of an item may hold in any session: its
+ * declared default joined with every rule of its template and response processing that sets it
+ * and with the template default a test's ref may give it ({@link settle}). Every other variable
+ * an expression reads holds whatever its type admits ({@link topOf}).
+ *
+ * @param item - The compiled item.
+ * @param templateDefaults - What each template variable's default a test's
+ *   `qti-template-default` gives may hold, by identifier, joined over every test that refers to
+ *   the item ({@link templateDefaultSizesOf}); empty where none does.
+ * @returns Each declared variable's type and size, by identifier; a response, context or built-in
+ *   variable's its type's ceiling.
+ */
+export const valueSizesOf = (
+  item: CompiledItem,
+  templateDefaults: ReadonlyMap<string, ValueSize>,
+): ReadonlyMap<string, VariableSize> =>
+  settle(
+    item.declarations,
+    [...item.templateProcessing, ...item.responseProcessing],
+    templateDefaults,
+    (variable) => topOf(variable.type),
+  );
+
+/**
+ * Give what each template default a test's item ref gives its item may hold
+ * (`qti-template-default`, §5.152): each expression sized by {@link sizeOfExpression}, every test
+ * variable it reads at its type's ceiling.
+ *
+ * @param ref - The item ref.
+ * @returns Each template variable's default's size, by identifier.
+ */
+export const templateDefaultSizesOf = (ref: CompiledItemRef): ReadonlyMap<string, ValueSize> => {
+  const sizes = new Map<string, ValueSize>();
+  for (const { expression, template } of ref.templateDefaults) {
+    const size = sizeOfExpression(expression, (variable) => topOf(variable.type));
+    sizes.set(template, join(sizes.get(template) ?? nothing, size));
+  }
+
+  return sizes;
+};
+
+/**
+ * Give the most each outcome variable of a test may hold in any sitting: its declared default
+ * joined with every rule of its outcome processing that sets it ({@link settle}). A member's
+ * variable it reads holds what that member's item may hold ({@link valueSizesOf}, under its ref's
+ * template defaults), and every other variable, a member's weighted read or a `qti-test-variables`
+ * gathering among them, whatever its type admits.
+ *
+ * @param test - The compiled test.
+ * @returns Each declared variable's type and size, by identifier.
+ */
+export const testValueSizesOf = (test: CompiledTest): ReadonlyMap<string, VariableSize> => {
+  const members = new Map(
+    test.itemRefs.map((ref) => [
+      ref.identifier,
+      valueSizesOf(ref.item, templateDefaultSizesOf(ref)),
+    ]),
+  );
+
+  return settle(test.declarations, test.outcomeProcessing, new Map(), (variable) =>
+    variable.scope === "member" && variable.weight === undefined
+      ? (members.get(variable.item)?.get(variable.variable)?.size ?? topOf(variable.type))
+      : topOf(variable.type),
   );
 };

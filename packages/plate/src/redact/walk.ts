@@ -52,6 +52,7 @@ import type {
   RedactedNode,
   StructureRubric,
   TemplateContent,
+  TestRubrics,
   TestStructure,
 } from "#plate/model/item.ts";
 import type { RedactRecord, Showing } from "#plate/model/record.ts";
@@ -1476,4 +1477,41 @@ export const redactTestRubric = (
       ),
     onSome: Result.fail,
   });
+};
+
+/**
+ * Give every place in a structure's rubric where some showing may write a test outcome as text
+ * ({@link PrintedSlot}): the walk {@link redactTestRubric} makes, with no values, so every block,
+ * of every view, and every catalog card is walked, as {@link printedSlotsOf} walks an item. A test
+ * declares no template variable, so only printed variables are found.
+ *
+ * @param test The test's rubrics: its catalogs.
+ * @param rubric The structure's rubric, one of `test.rubrics`.
+ * @returns Its slots.
+ */
+export const rubricSlotsOf = (
+  test: Pick<TestRubrics, "content">,
+  rubric: StructureRubric,
+): readonly PrintedSlot[] => {
+  const slots: PrintedSlot[] = [];
+  printBody(
+    {
+      ...undeclared,
+      body: rubric.blocks,
+      content: {
+        "qti-assessment-stimulus-ref": [],
+        "qti-catalog-info": test.content["qti-catalog-info"],
+        "qti-companion-materials-info": [],
+      },
+      modalFeedback: [],
+    },
+    testPath,
+    Option.none(),
+    Option.none(),
+    { kind: "slots", slots },
+    noSupports,
+    defaultView,
+  );
+
+  return slots;
 };

@@ -25,7 +25,7 @@ import type { Redacted } from "@qti-pie/plate";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
-import { compileItem, takeItem } from "@qti-pie/processing";
+import { compileItem, compileTest, gradeSitting, noFed, takeItem } from "@qti-pie/processing";
 import { numbered } from "@qti-pie/processing/testing.ts";
 import { Effect, FileSystem, Option, Result } from "effect";
 import { digestOf } from "#ledger/grading/programs.ts";
@@ -36,6 +36,17 @@ import type { ForeignReads } from "#ledger/publication.ts";
  * The item's document, at the package's root.
  */
 const ITEM = "printed.xml";
+
+/**
+ * The most characters one printed text holds, which `<Item>` and `<Rubric>` refuse a text past
+ * (`OutputTooLarge`, `RubricOutputTooLarge`; specimen's RR4 shows `<Rubric>` refusing past it).
+ */
+const oneText = 1_000_000;
+
+/**
+ * The test's document, at the package's root.
+ */
+const TEST = "rubric.xml";
 
 /**
  * The string the template variable repeats, 100 characters.
@@ -58,25 +69,30 @@ const itemXmlOf = (members: number, slots: number) =>
  * The manifest of a package of the one item.
  *
  * @param pkg - The package's name, its manifest's identifier too.
+ * @param withTest - Whether the package holds {@link TEST} too.
  * @returns The manifest.
  */
-const manifestXmlOf = (pkg: string) =>
+const manifestXmlOf = (pkg: string, withTest: boolean) =>
   `<?xml version="1.0" encoding="UTF-8"?>
-<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${pkg}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="item" type="imsqti_item_xmlv3p0" href="${ITEM}"><file href="${ITEM}"/></resource></resources></manifest>`;
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${pkg}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="item" type="imsqti_item_xmlv3p0" href="${ITEM}"><file href="${ITEM}"/></resource>${withTest ? `<resource identifier="test" type="imsqti_test_xmlv3p0" href="${TEST}"><file href="${TEST}"/><dependency identifierref="item"/></resource>` : ""}</resources></manifest>`;
 
 /**
  * The package of the one item, read under its name from a folder of the scope's.
  *
  * @param pkg - The package's name.
  * @param xml - The item's document.
+ * @param testXml - The test's document, none for a package of the item alone.
  * @returns The read package.
  */
-const packageOf = (pkg: string, xml: string) =>
+const packageOf = (pkg: string, xml: string, testXml: Option.Option<string>) =>
   Effect.gen(function* readOne() {
     const fs = yield* FileSystem.FileSystem;
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${pkg}-` });
-    yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifestXmlOf(pkg));
+    yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifestXmlOf(pkg, Option.isSome(testXml)));
     yield* fs.writeFileString(`${dir}/${ITEM}`, xml);
+    if (Option.isSome(testXml)) {
+      yield* fs.writeFileString(`${dir}/${TEST}`, testXml.value);
+    }
 
     return yield* readPackage(PackageLocation.Directory({ path: dir }), StoredName.make(pkg));
   });
@@ -156,16 +172,21 @@ const unread: ForeignReads = {
  * worst case, or none where the input is built.
  *
  * @param xml - The item's document.
- * @returns The refusal's facts, none where the package is admitted.
+ * @param testXml - The test's document, none for a package of the item alone.
+ * @returns The refusal's facts, a rubric's limit written `rubric <limit>`, none where the package
+ *   is admitted.
  */
-const gateOf = (xml: string) =>
+const gateOf = (xml: string, testXml: Option.Option<string>) =>
   Effect.scoped(
-    Effect.flatMap(packageOf("printed-text", xml), (pkg) => publishInputOf(pkg, unread)),
+    Effect.flatMap(packageOf("printed-text", xml, testXml), (pkg) => publishInputOf(pkg, unread)),
   ).pipe(
     Effect.map(() => Option.none<{ readonly limit: string; readonly size: number }>()),
-    Effect.catchTag("PrintedTextTooLarge", (refusal) =>
-      Effect.succeed(Option.some({ limit: refusal.limit, size: refusal.size })),
-    ),
+    Effect.catchTags({
+      PrintedTextTooLarge: (refusal) =>
+        Effect.succeed(Option.some({ limit: refusal.limit, size: refusal.size })),
+      RubricPrintedTextTooLarge: (refusal) =>
+        Effect.succeed(Option.some({ limit: `rubric ${refusal.limit}`, size: refusal.size })),
+    }),
     Effect.provide(NodeServices.layer),
   );
 
@@ -178,7 +199,10 @@ describe("the upload's printed text bound", () => {
         const delivered = yield* deliveredOf(xml);
         assert.deepStrictEqual(delivered.limit, Option.some("text"));
 
-        assert.deepStrictEqual(yield* gateOf(xml), Option.some({ limit: "text", size: 1_000_101 }));
+        assert.deepStrictEqual(
+          yield* gateOf(xml, Option.none()),
+          Option.some({ limit: "text", size: 1_000_101 }),
+        );
       }),
   );
 
@@ -190,7 +214,7 @@ describe("the upload's printed text bound", () => {
         const delivered = yield* deliveredOf(xml);
         assert.deepStrictEqual(delivered, { limit: Option.none(), printed: 1_000_000 });
 
-        assert.deepStrictEqual(yield* gateOf(xml), Option.none());
+        assert.deepStrictEqual(yield* gateOf(xml, Option.none()), Option.none());
       }),
   );
 
@@ -199,7 +223,7 @@ describe("the upload's printed text bound", () => {
       const over = itemXmlOf(9901, 17);
       assert.deepStrictEqual((yield* deliveredOf(over)).limit, Option.some("budget"));
       assert.deepStrictEqual(
-        yield* gateOf(over),
+        yield* gateOf(over, Option.none()),
         Option.some({ limit: "budget", size: 17_000_000 }),
       );
 
@@ -208,7 +232,88 @@ describe("the upload's printed text bound", () => {
         limit: Option.none(),
         printed: 16_000_000,
       });
-      assert.deepStrictEqual(yield* gateOf(within), Option.none());
+      assert.deepStrictEqual(yield* gateOf(within, Option.none()), Option.none());
     }),
+  );
+});
+
+/**
+ * A test of the item whose outcome `T` its outcome processing fills with `members` copies of
+ * {@link repeated}, printed by its part's candidate rubric block.
+ *
+ * @param members - The copies `qti-repeat` makes.
+ * @returns The test's document.
+ */
+const testXmlOf = (members: number) =>
+  `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="rubric" title="Rubric"><qti-outcome-declaration identifier="T" cardinality="ordered" base-type="string"/><qti-test-part identifier="part" navigation-mode="nonlinear" submission-mode="simultaneous"><qti-rubric-block view="candidate"><qti-content-body><p>Total:</p></qti-content-body><qti-printed-variable identifier="T"/></qti-rubric-block><qti-assessment-section identifier="Spart" title="Spart" visible="true"><qti-assessment-item-ref identifier="printed" href="${ITEM}"/></qti-assessment-section></qti-test-part><qti-outcome-processing><qti-set-outcome-value identifier="T"><qti-repeat number-repeats="${String(members)}"><qti-base-value base-type="string">${repeated}</qti-base-value></qti-repeat></qti-set-outcome-value></qti-outcome-processing></qti-assessment-test>`;
+
+/**
+ * The text the test's part rubric prints for its outcome `T` at the sitting's end: the item and
+ * the test compiled, the sitting graded by `@qti-pie/processing` (`gradeSitting`), its item
+ * unpresented, and the grade's `T` measured as a printed variable with no attribute but its
+ * identifier writes it (information model §7.30): each string member as it is, joined by the
+ * default delimiter `;`.
+ *
+ * @param testXml - The test's document.
+ * @returns The characters the rubric's printed variable writes.
+ */
+const rubricTextOf = (testXml: string) =>
+  Effect.gen(function* rubricText() {
+    const itemBytes = new TextEncoder().encode(itemXmlOf(1, 0));
+    const itemDocument = yield* readXml(itemBytes);
+    const item = compileItem(numbered(itemDocument.root), digestOf(itemBytes));
+    assert.isTrue(item.ok, "the item compiles");
+
+    const bytes = new TextEncoder().encode(testXml);
+    const document = yield* readXml(bytes);
+    const test = compileTest(
+      numbered(document.root),
+      digestOf(bytes),
+      new Map([["printed", item.value]]),
+    );
+    assert.isTrue(test.ok, "the test compiles");
+
+    const grade = gradeSitting({
+      carried: [],
+      closing: [],
+      context: new Map(),
+      fed: noFed,
+      pending: [],
+      readAt: { microseconds: 1n },
+      startedAt: { microseconds: 0n },
+      test: test.value,
+      testSeed: { key: "00" },
+      unpresented: [{ item: item.value, ref: { identifier: "printed", occurrence: 1n } }],
+    });
+    assert.strictEqual(grade.kind, "done", "the sitting is graded");
+    const value = grade.kind === "done" ? grade.test.get("T") : undefined;
+    assert.isTrue(
+      value?.kind === "ordered" && value.base === "string",
+      "T holds an ordered container of strings",
+    );
+
+    return value?.kind === "ordered" && value.base === "string"
+      ? value.values.reduce((n, member) => n + member.length, value.values.length - 1)
+      : 0;
+  });
+
+describe("the upload's printed text bound on a test's rubrics", () => {
+  it.effect(
+    "refuses a rubric whose outcome's text passes 1,000,000 characters, the most one printed text holds, and admits one at it",
+    () =>
+      Effect.gen(function* rubric() {
+        assert.isAbove(yield* rubricTextOf(testXmlOf(9902)), oneText);
+        assert.deepStrictEqual(
+          yield* gateOf(itemXmlOf(1, 1), Option.some(testXmlOf(9902))),
+          Option.some({ limit: "rubric text", size: 1_000_101 }),
+        );
+
+        assert.strictEqual(yield* rubricTextOf(testXmlOf(9901)), oneText);
+        assert.deepStrictEqual(
+          yield* gateOf(itemXmlOf(1, 1), Option.some(testXmlOf(9901))),
+          Option.none(),
+        );
+      }),
   );
 });

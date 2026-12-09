@@ -164,6 +164,8 @@ export {
   PrintedTextTooLarge,
   printedTextRefusal,
   printedTextRule,
+  RubricPrintedTextTooLarge,
+  rubricPrintedTextRefusal,
 } from "#plate/validate/printed-text.ts";
 
 export type {
