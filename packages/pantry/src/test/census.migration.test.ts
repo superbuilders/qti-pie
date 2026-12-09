@@ -12,12 +12,26 @@
  * migration.
  */
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
+import * as gCompile from "@bjornpagen/grizzle/compile";
 import { regex } from "arkregex";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
 import { Qti } from "#pantry/qti/schema.ts";
 import { censusOf, qtiMigrations } from "#pantry/test/census.ts";
+
+/**
+ * Count the functions of one kind an installation holds, as grizzle's installation map states them.
+ *
+ * @param map - The installation's map, `Qti`'s.
+ * @param kind - The kind: `rosterConstant` for a roster's names constant, `rosterLive` for its
+ *   live codes, `lawFunction` for a rule's function on a table.
+ * @returns How many functions of that kind it holds.
+ */
+const functionsOf = (
+  map: gCompile.InstallationMap,
+  kind: gCompile.MappedFunction["kind"],
+): number => map.functions.filter((held) => held.kind === kind).length;
 
 /**
  * Count the schema's members of one kind.
@@ -32,7 +46,8 @@ describe("the committed migration", () => {
   /**
    * Oracle: the specification as a checker, fin.md §13's zero targets (the ones
    * `census.test.ts` states as predicates), over the committed migration's census; the
-   * schema's own rosters for the names constants (one per roster). The folder holds no data
+   * schema's own rosters for the names and live-codes constants (one each per roster), counted
+   * by grizzle's installation map of the schema, as are its law functions. The folder holds no data
    * step, so the zero target for inserts holds.
    * Bound: the committed migrations.
    */
@@ -42,6 +57,7 @@ describe("the committed migration", () => {
     const served = yield* fs.readDirectory(`${qtiMigrations}/served`);
     const openapi = yield* fs.readDirectory(`${qtiMigrations}/openapi`);
     const held = yield* censusOf(qtiMigrations);
+    const map = gCompile.installationMapOf(Qti);
 
     const folders = entries.slice(0, -4);
     assert.isAbove(folders.length, 0, entries.join(", "));
@@ -78,7 +94,7 @@ describe("the committed migration", () => {
       {
         enums: held.enums,
         inserts: held.seed.inserts,
-        lawFunctions: held.functions.law,
+        lawFunctions: functionsOf(map, "lawFunction"),
         laws: held.laws.total,
         policies: held.policies.total,
         repeatedDomains: held.domains.checked - held.domains.distinct,
@@ -97,9 +113,13 @@ describe("the committed migration", () => {
       },
     );
     assert.strictEqual(held.tables.total, membersOf("relation"), "a table per stored relation");
-    assert.strictEqual(held.functions.names, membersOf("closed"), "a names constant per roster");
     assert.strictEqual(
-      held.functions.live,
+      functionsOf(map, "rosterConstant"),
+      membersOf("closed"),
+      "a names constant per roster",
+    );
+    assert.strictEqual(
+      functionsOf(map, "rosterLive"),
       membersOf("closed"),
       "a live-codes constant per roster",
     );

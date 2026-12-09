@@ -8,15 +8,17 @@ import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Formatter } from "effect";
 import { census } from "#pantry/test/census.ts";
-import type { Census, FunctionKind, LawFamily, MigrationFile } from "#pantry/test/census.ts";
+import type { Census, LawFamily, MigrationFile } from "#pantry/test/census.ts";
 
 /**
  * The census's zero targets (fin.md §13 and its exit, "the census is a test, and it meets §13's
  * targets"; plan-qti-pie Q6.02), each as the predicate over a census that states it: no enum
- * types; no seeded tables, seed rows or `INSERT INTO`; no validate files, law functions or
- * constraint triggers; no policies (G6); and no two domains with one CHECK (G6). A domain over
+ * types; no seeded tables, seed rows or `INSERT INTO`; no validate files or constraint triggers; no
+ * policies (G6); and no two domains with one CHECK (G6). A domain over
  * another domain alone holds no CHECK of its own, as grizzle installs a parameter's pattern domain
- * over a stored field's (d74bbf7b), so two of those over one domain repeat no CHECK.
+ * over a stored field's (d74bbf7b), so two of those over one domain repeat no CHECK. No law
+ * functions, the third target's last part, is read from grizzle's installation map, which states
+ * each function's kind, by `census.migration.test.ts`.
  *
  * The committed migration meets every target but the validate-file and constraint-trigger parts of
  * the third: it holds the one validate file and the deferred constraint triggers that judge the
@@ -31,8 +33,8 @@ const targets = {
   "no seeded tables, seed rows or INSERT INTO": (held: Census) =>
     held.seed.folders === 0 && held.seed.inserts === 0 && Object.keys(held.seed.rows).length === 0,
   "no two domains with one CHECK": (held: Census) => held.domains.distinct === held.domains.checked,
-  "no validate files, law functions or constraint triggers": (held: Census) =>
-    held.laws.validateFiles === 0 && held.functions.law === 0 && held.laws.constraintTriggers === 0,
+  "no validate files or constraint triggers": (held: Census) =>
+    held.laws.validateFiles === 0 && held.laws.constraintTriggers === 0,
 } as const satisfies Readonly<Record<string, (held: Census) => boolean>>;
 
 /**
@@ -70,7 +72,6 @@ type Statement = Readonly<{ sql: string }> &
         name: string;
       }>
     | Readonly<{ columns: readonly string[]; form: "foreignKey"; table: string }>
-    | Readonly<{ form: "function"; kind: FunctionKind; name: string }>
     | Readonly<{ family: LawFamily; form: "law"; trigger: boolean }>
     | Readonly<{ alwaysTrue: boolean; form: "policy"; table: string }>
     | Readonly<{ form: "view"; table: string }>
@@ -87,26 +88,6 @@ const LAW_NAMES: Readonly<Record<LawFamily, string>> = {
   mirror: "__t_mirror_n",
   other: "__t_key_n",
   selectedSource: "__t_kind_in_t",
-};
-
-/**
- * Each function kind's head, as grizzle prints it.
- */
-const FUNCTION_HEADS: Readonly<Record<FunctionKind, (name: string) => string>> = {
-  constant: (name) =>
-    `DO $$\nBEGIN\n  EXECUTE "pg_catalog"."format"('CREATE FUNCTION "qti"."${name}__c"() RETURNS bit varying LANGUAGE sql IMMUTABLE PARALLEL SAFE RETURN %L::bit varying'::"pg_catalog"."text", B'10');\nEND\n$$;`,
-  decode: (name) =>
-    `CREATE FUNCTION "qti"."${name}_name"(code int2) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE\n  RETURN 'x';`,
-  law: (name) =>
-    `CREATE OR REPLACE FUNCTION "qti"."__law_${name}"() RETURNS "pg_catalog"."trigger"\nLANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;`,
-  live: (name) =>
-    `CREATE FUNCTION "qti"."__${name}_live_x"() RETURNS bit varying\n  LANGUAGE sql IMMUTABLE PARALLEL SAFE RETURN B'11'::bit varying;`,
-  names: (name) =>
-    `CREATE FUNCTION "qti"."${name}__names"() RETURNS "pg_catalog"."name"[] LANGUAGE sql IMMUTABLE PARALLEL SAFE RETURN '{a}'::name[];`,
-  other: (name) =>
-    `CREATE OR REPLACE FUNCTION "qti"."${name}_refuse"("state" "pg_catalog"."text") RETURNS boolean\nLANGUAGE plpgsql AS $$ BEGIN RETURN true; END $$;`,
-  payload: (name) =>
-    `CREATE FUNCTION "qti"."${name}__p"() RETURNS "pg_catalog"."text"[] LANGUAGE sql IMMUTABLE PARALLEL SAFE RETURN '{a}'::text[];`,
 };
 
 /**
@@ -187,7 +168,7 @@ const statementOf: Gen<Statement> = (source) => {
    * A stored derived relation, as grizzle prints one: its table created as its definition with
    * no data, filled by an insert of the definition's rows, and its upkeep function, whose body,
    * an escape string constant over several lines, inserts into it too. No INSERT INTO here is a
-   * data step's; the function is an `other` one.
+   * data step's.
    */
   const storedRelation: Gen<Statement> = () => ({
     form: "stored",
@@ -222,13 +203,6 @@ const statementOf: Gen<Statement> = (source) => {
         sql: `ALTER TABLE "qti"."${name}" ADD CONSTRAINT "f_${name}" FOREIGN KEY (${quoted(columns)}) REFERENCES "qti"."other" (${quoted(columns)});`,
         table: name,
       };
-    },
-    (inner) => {
-      const kind = inner.draw(
-        element(["constant", "decode", "law", "live", "names", "other", "payload"] as const),
-      );
-
-      return { form: "function", kind, name, sql: FUNCTION_HEADS[kind](name) };
     },
     lawOf,
     (inner) => {
@@ -305,7 +279,6 @@ const modelOf = (statements: readonly Statement[]): Census => {
   const distinct = [...new Set(checked)];
   const keys = pick("foreignKey").map((key) => key.columns.length);
   const laws = pick("law");
-  const functions = pick("function");
   const rows = new Map<string, number>();
   const byColumns = new Map<number, number>();
   const encoder = new TextEncoder();
@@ -338,15 +311,6 @@ const modelOf = (statements: readonly Statement[]): Census => {
       composite: countOf(keys, (width) => width > 1),
       total: keys.length,
       widest: Arr.reduce(keys, 0, (most, each) => Math.max(most, each)),
-    },
-    functions: {
-      constant: countOf(functions, (f) => f.kind === "constant"),
-      decode: countOf(functions, (f) => f.kind === "decode"),
-      law: countOf(functions, (f) => f.kind === "law"),
-      live: countOf(functions, (f) => f.kind === "live"),
-      names: countOf(functions, (f) => f.kind === "names"),
-      other: countOf(functions, (f) => f.kind === "other") + pick("stored").length,
-      payload: countOf(functions, (f) => f.kind === "payload"),
     },
     laws: {
       byFamily: {
@@ -425,35 +389,13 @@ const targetsOf = (statements: readonly Statement[]): readonly Target[] => {
     /**
      * A law is written into a validate file, so a migration holds one exactly when it holds a law.
      */
-    "no validate files, law functions or constraint triggers": statements.every(
-      (statement) =>
-        statement.form !== "law" && !(statement.form === "function" && statement.kind === "law"),
+    "no validate files or constraint triggers": statements.every(
+      (statement) => statement.form !== "law",
     ),
   };
 
   return targetNames.filter((name) => meets[name]);
 };
-
-/**
- * A migration file creating a roster's names constant.
- */
-const created = (name: string): MigrationFile => ({
-  file: "02-structure.sql",
-  folder: "20260101000000_init",
-  sql: `CREATE FUNCTION "qti"."${name}__names"() RETURNS "pg_catalog"."name"[] LANGUAGE sql IMMUTABLE PARALLEL SAFE RETURN '{a}'::name[];\n`,
-});
-
-/**
- * A later migration's file dropping that constant.
- *
- * @param name - The roster's name.
- * @param folder - The migration's folder.
- */
-const dropped = (name: string, folder: string): MigrationFile => ({
-  file: "06-publish.sql",
-  folder,
-  sql: `DROP FUNCTION "qti"."${name}__names"() RESTRICT;\n`,
-});
 
 describe("census", () => {
   it.effect("reports for every generated migration the counts of the statements it holds", (ctx) =>
@@ -463,18 +405,7 @@ describe("census", () => {
         {
           caseHang: Duration.seconds(10),
           coverage: required<Statement["form"]>(
-            [
-              "enum",
-              "domain",
-              "table",
-              "foreignKey",
-              "function",
-              "law",
-              "policy",
-              "view",
-              "insert",
-              "stored",
-            ],
+            ["enum", "domain", "table", "foreignKey", "law", "policy", "view", "insert", "stored"],
             { cases: 300, sense: notesOnly },
           ),
           draw: drawn(array(statementOf, { max: 12, min: 0 })),
@@ -501,34 +432,5 @@ describe("census", () => {
           }),
       ),
     ),
-  );
-
-  it("counts a function a later migration drops no more", () => {
-    assert.strictEqual(
-      census([created("a"), created("b"), dropped("a", "20260101000001_later")]).functions.names,
-      1,
-    );
-  });
-
-  /**
-   * Oracle: the order grizzle applies migrations in, its folders by name: a function a later
-   * folder creates again after an earlier one dropped it is installed, and one dropped after it
-   * was created is not, whatever order the files are handed in.
-   */
-  const lastOfEach = (): void => {
-    const again = { ...created("a"), folder: "20260101000002_again" };
-    assert.strictEqual(
-      census([again, dropped("a", "20260101000001_later"), created("a")]).functions.names,
-      1,
-    );
-    assert.strictEqual(
-      census([dropped("a", "20260101000003_last"), again, created("a")]).functions.names,
-      0,
-    );
-  };
-
-  it(
-    "counts a function by the last of its creations and drops, in the migrations' order",
-    lastOfEach,
   );
 });
