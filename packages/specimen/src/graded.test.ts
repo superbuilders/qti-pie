@@ -34,6 +34,7 @@ import { readXml } from "@qti-pie/crust/read.ts";
 import {
   compileItem,
   compileTest,
+  declaredAs,
   gradeAnswer,
   processingSeed,
   takeItem,
@@ -181,12 +182,9 @@ const creditedOf = (posted: readonly Single[], correct: Value): number => {
  * @returns The response's name, or none.
  */
 const namedOf = (item: CompiledItem, held: Case): Option.Option<Answer> => {
-  const counts = [...item.declarations.values()]
+  const counts = declaredAs(item.declarations, "response")
     .filter(
-      (declaration) =>
-        declaration.role === "response" &&
-        declaration.correct.kind !== "null" &&
-        declaration.correct.kind !== "record",
+      (declaration) => declaration.correct.kind !== "null" && declaration.correct.kind !== "record",
     )
     .map((declaration) => {
       const given = held.response.posted[declaration.identifier];
