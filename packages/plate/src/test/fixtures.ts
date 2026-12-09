@@ -1,5 +1,5 @@
 /**
- * Fixtures the tests share: single and multiple values built by hand, a hand-built item, and a
+ * Fixtures the tests share: single and multiple values built by hand, and a
  * configuration's `assets` built by hand. It imports no Node module: the determinism fixture loads
  * it as a page would, held to the browser modules' allowlist.
  *
@@ -8,7 +8,6 @@
  * @module
  */
 import { Option, Predicate } from "effect";
-import type { Item } from "#plate/model/item.ts";
 import { isPackagePath } from "#plate/model/url.ts";
 import type { Asset, PackagePath } from "#plate/model/url.ts";
 import { container, isText, single, textValue } from "@qti-pie/processing/value.ts";
@@ -52,25 +51,26 @@ export const packagePathOf = (text: string): PackagePath =>
  *
  * @param entries Each file's path from the package root and its address, `null` for a file the
  *   host withholds.
- * @returns The map from each path to what the host gives it, leaving out an entry whose path is no
- *   `PackagePath`, which `configure` refuses.
+ * @returns The map from each path to what the host gives it.
+ * @throws {Error} Where a path is no `PackagePath`, which `configure` refuses, so a test never
+ *   builds by hand what no configuration holds.
  */
 export const assetsOf = (
   entries: readonly (readonly [string, string | null])[],
 ): ReadonlyMap<PackagePath, Asset> =>
   new Map(
-    entries.flatMap(([file, address]) =>
-      isPackagePath(file)
-        ? [
-            [
-              file,
-              address === null
-                ? ({ kind: "withheld" } as const)
-                : ({ address, kind: "served" } as const),
-            ] as const,
-          ]
-        : [],
-    ),
+    entries.map(([file, address]) => {
+      if (!isPackagePath(file)) {
+        throw new Error(
+          `assetsOf: ${JSON.stringify(file)} is no package path; name a file of the package.`,
+        );
+      }
+
+      return [
+        file,
+        address === null ? ({ kind: "withheld" } as const) : ({ address, kind: "served" } as const),
+      ] as const;
+    }),
   );
 
 /**
@@ -102,117 +102,19 @@ export const identifier = (name: string): Value => textValue("identifier", name)
  *
  * @param members Its members.
  * @returns The value.
+ * @throws {Error} Where a member is empty, which no identifier is.
  */
 export const identifiers = (...members: readonly string[]): Value =>
-  container("multiple", "identifier", members.filter(isText));
+  container(
+    "multiple",
+    "identifier",
+    members.map((member) => {
+      if (!isText(member)) {
+        throw new Error(
+          "identifiers: a member is empty, which no identifier is; name each member.",
+        );
+      }
 
-/**
- * A BG007-shaped item, built by hand: an identifier `RESPONSE`, a float `SCORE` with default 1,
- * outcomes with no default of each kind, and one notice, an Upload's.
- */
-export const bg007Item: Item = {
-  adaptive: false,
-  body: [],
-  content: {
-    "qti-assessment-stimulus-ref": [],
-    "qti-catalog-info": [],
-    "qti-companion-materials-info": [],
-  },
-  contexts: new Map(),
-  document: packagePathOf("items/BG007.xml"),
-  identifier: "beginnersguide007",
-  lang: Option.none(),
-  modalFeedback: [],
-  outcomes: new Map([
-    [
-      "SCORE",
-      {
-        baseType: "float",
-        cardinality: "single",
-        defaultValue: Option.some(float(1)),
-        externalScored: Option.none(),
-        identifier: "SCORE",
-        interpretation: Option.none(),
-        longInterpretation: Option.none(),
-        masteryValue: Option.none(),
-        normalMaximum: Option.none(),
-        normalMinimum: Option.none(),
-        view: Option.none(),
-      },
-    ],
-    [
-      "MAXSCORE",
-      {
-        baseType: "float",
-        cardinality: "single",
-        defaultValue: Option.none(),
-        externalScored: Option.none(),
-        identifier: "MAXSCORE",
-        interpretation: Option.none(),
-        longInterpretation: Option.none(),
-        masteryValue: Option.none(),
-        normalMaximum: Option.none(),
-        normalMinimum: Option.none(),
-        view: Option.none(),
-      },
-    ],
-    [
-      "COUNT",
-      {
-        baseType: "integer",
-        cardinality: "single",
-        defaultValue: Option.none(),
-        externalScored: Option.none(),
-        identifier: "COUNT",
-        interpretation: Option.none(),
-        longInterpretation: Option.none(),
-        masteryValue: Option.none(),
-        normalMaximum: Option.none(),
-        normalMinimum: Option.none(),
-        view: Option.none(),
-      },
-    ],
-    [
-      "FEEDBACK",
-      {
-        baseType: "identifier",
-        cardinality: "multiple",
-        defaultValue: Option.none(),
-        externalScored: Option.none(),
-        identifier: "FEEDBACK",
-        interpretation: Option.none(),
-        longInterpretation: Option.none(),
-        masteryValue: Option.none(),
-        normalMaximum: Option.none(),
-        normalMinimum: Option.none(),
-        view: Option.none(),
-      },
-    ],
-  ]),
-  records: new Map(),
-  responses: new Map([
-    [
-      "RESPONSE",
-      {
-        areaMapping: Option.none(),
-        baseType: "identifier",
-        cardinality: "single",
-        correct: Option.some(identifier("true")),
-        defaultValue: Option.none(),
-        identifier: "RESPONSE",
-        mapping: Option.none(),
-      },
-    ],
-  ]),
-  templated: false,
-  templates: new Map(),
-  title: "BG true false example ",
-  unheld: new Map(),
-  unsupported: [
-    {
-      feature: "qti-upload-interaction",
-      path: "qti-assessment-item/qti-item-body/qti-upload-interaction",
-      shown: "notice",
-    },
-  ],
-};
+      return member;
+    }),
+  );
