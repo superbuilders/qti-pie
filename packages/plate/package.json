@@ -24,6 +24,7 @@
     "./alpha/body-flow": "./src/alpha/body-flow.ts",
     "./alpha/read-aloud-recorded": "./src/alpha/read-aloud-recorded.ts",
     "./alpha/math-entry": "./src/alpha/math-entry/field.ts",
+    "./alpha/math-entry/island": "./src/alpha/math-entry/math-entry.tsx",
     "./alpha/pci-modules": "./src/alpha/pci-modules.ts",
     "./alpha/route": "./src/alpha/route.ts",
     "./alpha/styles/base.css": "./src/alpha/styles/base.css",

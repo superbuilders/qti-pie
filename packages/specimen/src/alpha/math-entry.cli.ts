@@ -13,8 +13,10 @@
  * <character>}` or `{"pressed": <key>}`), and writes one line per sequence, in the same order:
  * `{"keys": [...], "latex": "..."}`. With `--draw <count>` it draws that many sequences over every
  * key a child has on the keyboard (`keySequenceOn`), from the stream `--seed <integer>` fixes (0
- * when absent), and writes the same lines, so a seed reproduces its sequences. It types on one
- * field per core at once.
+ * when absent), and writes the same lines, so a seed reproduces its sequences; `--seed` without
+ * `--draw`, a count that is no whole number from 1, or a seed that is no integer is refused before
+ * Chrome starts, as is any flag it does not know. With no sequence to type it types none, starting
+ * no Chrome. It types on one field per core at once.
  *
  * @module
  */
@@ -23,7 +25,8 @@ import { text } from "node:stream/consumers";
 import { parseArgs } from "node:util";
 import { floorSeed, rotatingSeed } from "@bjornpagen/testing/random";
 import { sample } from "@bjornpagen/testing/source";
-import { Effect, Result, Schema } from "effect";
+import { regex } from "arkregex";
+import { Effect, Result, Schema, SchemaTransformation } from "effect";
 import {
   KeySequenceSchema,
   keyboards,
@@ -39,52 +42,79 @@ import type { MathEntryKey } from "#specimen/alpha/math-entry.ts";
  */
 const decodeLine = Schema.decodeUnknownEffect(Schema.fromJsonString(KeySequenceSchema));
 
-const { values } = parseArgs({
-  options: { draw: { type: "string" }, keyboard: { type: "string" }, seed: { type: "string" } },
-  strict: true,
-});
+/**
+ * An integer as a flag writes it: decimal digits, a `-` before them for a negative one, and
+ * nothing else, so `5.` or `0x5` is no integer.
+ */
+const IntegerFlag = Schema.String.check(Schema.isPattern(regex("^-?[0-9]+$", "u"))).pipe(
+  Schema.decodeTo(Schema.Int, SchemaTransformation.numberFromString),
+);
 
 /**
- * The keyboard the sequences are typed on: plate's unless `--keyboard alphatest` names AlphaTest's.
+ * The keyboard a flag names, plate's where it names none.
  */
-const keyboard = Schema.decodeUnknownSync(Schema.Literals(keyboards))(values.keyboard ?? "plate");
+const KeyboardFlag = Schema.Literals(keyboards).pipe(
+  Schema.withDecodingDefaultKey(Effect.succeed("plate" as const)),
+);
 
 /**
- * The key sequences to type: drawn, or read from standard input.
+ * The command's flags, read once: the sequences from standard input, no seed beside them; or
+ * `--draw`'s count of sequences, a whole number from 1, drawn from `--seed`'s stream, 0 where it is
+ * absent; each typed on `--keyboard`'s keyboard.
  */
-const sequences: Effect.Effect<readonly (readonly MathEntryKey[])[], Schema.SchemaError> =
-  values.draw === undefined
-    ? Effect.flatMap(
-        Effect.promise(() => text(process.stdin)),
-        (input) =>
-          Effect.forEach(
-            input.split("\n").filter((line) => line.trim() !== ""),
-            (line) => decodeLine(line),
-          ),
-      )
-    : Effect.succeed(
-        sample(
-          keySequenceOn(keyboard),
-          rotatingSeed(Number(values.seed ?? "0"), floorSeed("specimen/math-entry")),
-          Number(values.draw),
-        ),
-      );
+const Flags = Schema.Union([
+  Schema.Struct({ keyboard: KeyboardFlag }),
+  Schema.Struct({
+    draw: IntegerFlag.check(Schema.isGreaterThan(0)),
+    keyboard: KeyboardFlag,
+    seed: IntegerFlag.pipe(Schema.withDecodingDefaultKey(Effect.succeed("0"))),
+  }),
+]);
 
 await Effect.runPromise(
   Effect.scoped(
     Effect.gen(function* run() {
-      const keys = yield* sequences;
-      const fields = yield* mathEntryFields(Math.min(availableParallelism(), keys.length));
-      const typed = yield* typedAll(fields, keys, setupOf(keyboard));
+      const { values } = yield* Effect.try(() =>
+        parseArgs({
+          options: {
+            draw: { type: "string" },
+            keyboard: { type: "string" },
+            seed: { type: "string" },
+          },
+          strict: true,
+        }),
+      );
+      const flags = yield* Schema.decodeUnknownEffect(Flags)(
+        Object.fromEntries(Object.entries(values)),
+        { onExcessProperty: "error" },
+      );
+      const keys: readonly (readonly MathEntryKey[])[] =
+        "draw" in flags
+          ? sample(
+              keySequenceOn(flags.keyboard),
+              rotatingSeed(flags.seed, floorSeed("specimen/math-entry")),
+              flags.draw,
+            )
+          : yield* Effect.flatMap(
+              Effect.promise(() => text(process.stdin)),
+              (input) =>
+                Effect.forEach(
+                  input.split("\n").filter((line) => line.trim() !== ""),
+                  (line) => decodeLine(line),
+                ),
+            );
 
-      for (const [sequence, result] of keys.map((each, at) => [each, typed[at]] as const)) {
-        const line =
-          result === undefined
-            ? { error: "not typed", keys: sequence }
-            : Result.match(result, {
-                onFailure: (failure) => ({ error: failure.message, keys: sequence }),
-                onSuccess: (latex) => ({ keys: sequence, latex }),
-              });
+      if (keys.length === 0) {
+        return;
+      }
+
+      const fields = yield* mathEntryFields(Math.min(availableParallelism(), keys.length));
+
+      for (const typed of yield* typedAll(fields, keys, setupOf(flags.keyboard))) {
+        const line = Result.match(typed.latex, {
+          onFailure: (failure) => ({ error: failure.message, keys: typed.keys }),
+          onSuccess: (latex) => ({ keys: typed.keys, latex }),
+        });
 
         process.stdout.write(`${JSON.stringify(line)}\n`);
       }
