@@ -26,14 +26,28 @@
     "laws": {
       "type": "array",
       "items": {
-        "type": "object",
-        "properties": {
-          "name": { "type": "string" },
-          "rule": { "type": "string" },
-          "text": { "type": "string" }
-        },
-        "required": ["text"],
-        "additionalProperties": true
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "_tag": { "type": "string", "enum": ["Named"] },
+              "name": { "type": "string" },
+              "rule": { "type": "string" },
+              "text": { "type": "string" }
+            },
+            "required": ["_tag", "name", "rule", "text"],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "_tag": { "type": "string", "enum": ["Unnamed"] },
+              "text": { "type": "string" }
+            },
+            "required": ["_tag", "text"],
+            "additionalProperties": true
+          }
+        ]
       }
     },
     "message": { "type": "string" },

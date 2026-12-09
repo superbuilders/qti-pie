@@ -30,7 +30,7 @@ import {
   typedPathsOf,
 } from "#pantry/import/overlays/package.ts";
 import { ownViewOf } from "#pantry/import/fold.ts";
-import { ruleOfError } from "#pantry/import/rules.ts";
+import { codecRefusalOf, containerRefusalOf } from "#pantry/import/rules.ts";
 import type { ImportRefused } from "#pantry/import/rules.ts";
 import type { ListedDocument } from "#pantry/import/write.ts";
 import { shredGrammarOf } from "#pantry/model/composed.ts";
@@ -70,13 +70,16 @@ export interface QtiPackage {
 }
 
 /**
- * Read and shred one document of the package.
+ * Read and shred one document of the package, a refusal of either naming the document.
  *
  * @param file - Its entry.
- * @returns Its tree; the reader's or the codec's refusal.
+ * @returns Its tree; the reader's or the codec's refusal, under the document's path
+ *   (`codecRefusalOf`).
  */
 const shredFile = (file: PackageFile) =>
-  Effect.flatMap(readXml(file.bytes), (xml) => shred(xml, shredGrammarOf(grammar)));
+  Effect.flatMap(readXml(file.bytes), (xml) => shred(xml, shredGrammarOf(grammar))).pipe(
+    Effect.mapError((refused) => codecRefusalOf(refused, file.path)),
+  );
 
 /**
  * Choose the type a path's document is read as, of the types its resources name it under (spec
@@ -126,8 +129,7 @@ const listDocuments = Effect.fn("import.listDocuments")(function* listDocuments(
     });
   }
 
-  const manifestXml = yield* readXml(manifestEntry.bytes);
-  const manifestTree = yield* shred(manifestXml, shredGrammarOf(grammar));
+  const manifestTree = yield* shredFile(manifestEntry);
   const byPath = new Map<string, PackageFile>(entries.map((entry) => [entry.path, entry] as const));
   const manifestView = ownViewOf(manifestTree);
   const named = namedDocuments(
@@ -166,16 +168,6 @@ const listDocuments = Effect.fn("import.listDocuments")(function* listDocuments(
 });
 
 /**
- * Whether an error is a refusal of the package, as opposed to the platform's failure to read it.
- *
- * @param error - The error.
- * @returns Whether it is a `ReadRefusal` of `#pantry/import/refusal.ts`.
- */
-const isReadRefusal = <E extends { readonly _tag: string }>(
-  error: E,
-): error is Exclude<E, PlatformError.PlatformError> => error._tag !== "PlatformError";
-
-/**
  * Read the package at `location` under the name its caller gives it, as the import writes it: every
  * entry read once, and the manifest and each document its resources name shredded once
  * ({@link QtiPackage}). `importPackage` (`#pantry/import/package.ts`) writes the
@@ -196,7 +188,11 @@ export const readPackage = Effect.fn("import.readPackage")(function* readPackage
   FileSystem.FileSystem
 > {
   const { documents, entries, manifest } = yield* listDocuments(location, name).pipe(
-    Effect.catchIf(isReadRefusal, (refusal) => Effect.fail(ruleOfError(refusal))),
+    Effect.catchTags({
+      PackageReadError: (refused) => Effect.fail(containerRefusalOf(refused)),
+      PackageTooLarge: (refused) => Effect.fail(containerRefusalOf(refused)),
+      ZipRefusal: (refused) => Effect.fail(containerRefusalOf(refused)),
+    }),
   );
   const files = new Map(entries.map(({ bytes, path }) => [path, bytes] as const));
 

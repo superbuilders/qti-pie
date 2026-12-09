@@ -37,7 +37,7 @@ import { OverlayConflict } from "#pantry/import/overlays/index.ts";
 import { refusalOf } from "#pantry/import/refusal.ts";
 import type { RefusalLaw, RefusalOf } from "#pantry/import/refusal.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
-import { readerOrigin, RefusedKind, WitnessKind } from "#pantry/package/refusal-origin.ts";
+import { readerOriginOf, RefusedKind, WitnessKind } from "#pantry/package/refusal-origin.ts";
 import { lawTable } from "#pantry/vocab/laws.ts";
 import { qti } from "#pantry/cli.ts";
 import { qtiImport } from "#pantry/qti-import.ts";
@@ -460,12 +460,17 @@ const al1Law = {
 /**
  * What a refusal prints of AL1's check: the table's name and rule, and the law's text.
  */
-const lawFact = { name: "AL1 admission", rule: al1.rule, text: Formatter.format(al1Law) } as const;
+const lawFact = {
+  _tag: "Named",
+  name: "AL1 admission",
+  rule: al1.rule,
+  text: Formatter.format(al1Law),
+} as const;
 
 /**
  * What a refusal prints of the check of no law: its text alone.
  */
-const unownedFact = { text: Formatter.format(unownedLaw) } as const;
+const unownedFact = { _tag: "Unnamed", text: Formatter.format(unownedLaw) } as const;
 
 /**
  * AL1's check as a level above, `QtiMedia`, states it, by the name of the law it wraps.
@@ -519,7 +524,7 @@ const refusalsByDecision = {
  */
 const readerRefusal = new ImportRefused({
   detail: "The zip entry a.xml was refused",
-  origin: readerOrigin,
+  origin: readerOriginOf("a.xml"),
   rules: ["zip-format"],
 });
 
