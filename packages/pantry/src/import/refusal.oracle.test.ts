@@ -29,7 +29,7 @@ import { beginsWith, mergedAxes } from "#pantry/test/merged-axes.ts";
 import type { Axis } from "#pantry/test/merged-axes.ts";
 import { UnmodeledVocabulary, unmodeledReasons, XmlVersionRefused } from "#pantry/model/shred.ts";
 import { PackageReadError } from "#pantry/package/read.ts";
-import { ZipRefusal } from "#pantry/package/zip.ts";
+import { PackageTooLarge, ZipRefusal } from "#pantry/package/zip.ts";
 import { ImportRefused, ImportRule, limitRules, ruleOfError } from "#pantry/import/rules.ts";
 import type { ReadRefusal, Rule } from "#pantry/import/rules.ts";
 import { plantedLaw, refusedOf, schemaLawsOf, statedLaws } from "#pantry/test/law-namer.ts";
@@ -1303,6 +1303,7 @@ const readRefusals: Gen<ReadError> = oneOf<ReadError>([
       feature: "f",
       rule: source.draw(element(ZipRefusal.fields.rule.literals)),
     }),
+  constant(new PackageTooLarge({ entry: "e", feature: "f" })),
   (source) =>
     new ReaderRefusal({
       detail: "d",
@@ -1316,9 +1317,9 @@ const readRefusals: Gen<ReadError> = oneOf<ReadError>([
 /**
  * How many errors {@link readRefusals} draws: an UnmodeledVocabulary of each of 2 kinds under each
  * reason, a PackageReadError under each of its 2 rules, a ZipRefusal under each of its 3, a
- * ReaderRefusal under each of crust's rules, and 1 each of the other two.
+ * PackageTooLarge, a ReaderRefusal under each of crust's rules, and 1 each of the other two.
  */
-const READ_REFUSALS = 2 * unmodeledReasons.length + 2 + 3 + readerRules.length + 1 + 1;
+const READ_REFUSALS = 2 * unmodeledReasons.length + 2 + 3 + 1 + readerRules.length + 1 + 1;
 
 /**
  * The rule ruleOfError's reading gives an error the reader, the container or the codec raised:
@@ -1341,6 +1342,9 @@ const ruleStated = (error: ReadError): Rule => {
     }
     case "ZipRefusal": {
       return error.rule;
+    }
+    case "PackageTooLarge": {
+      return "package-budget";
     }
     case "ReaderRefusal": {
       return "reader-refusal";
@@ -1368,6 +1372,7 @@ describe("the refusals made before the database", () => {
               caseHang: Duration.seconds(10),
               coverage: requiredInSpace<ReadRefusalTag>([
                 "PackageReadError",
+                "PackageTooLarge",
                 "ReaderRefusal",
                 "UnmodeledVocabulary",
                 "WellFormednessError",

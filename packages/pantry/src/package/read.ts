@@ -1,8 +1,8 @@
 import { availableParallelism } from "node:os";
 import { Data, Effect, FileSystem, Result, Schema } from "effect";
 import type { PlatformError } from "effect";
-import { packageBudget, readZip } from "#pantry/package/zip.ts";
-import type { ZipRefusal } from "#pantry/package/zip.ts";
+import { checkBudget, checkCount, packageBudget, readZip } from "#pantry/package/zip.ts";
+import type { PackageTooLarge, ZipRefusal } from "#pantry/package/zip.ts";
 import { parsePackagePath } from "#pantry/qti/limits.ts";
 import type { PackagePath } from "#pantry/qti/limits.ts";
 
@@ -143,7 +143,7 @@ const readZipPackage = Effect.fn("package.readZipPackage")(function* readZipPack
   zip: string,
 ): Effect.fn.Return<
   readonly PackageFile[],
-  PackageReadError | ZipRefusal | PlatformError.PlatformError,
+  PackageReadError | PackageTooLarge | ZipRefusal | PlatformError.PlatformError,
   FileSystem.FileSystem
 > {
   const entries = yield* readZip(zip, packageBudget).pipe(
@@ -157,57 +157,84 @@ const readZipPackage = Effect.fn("package.readZipPackage")(function* readZipPack
 });
 
 /**
- * List the regular files under a package directory, sorted by UTF-16 code unit.
+ * One regular file a package directory lists: its path, parsed, and its size as listed.
+ */
+interface ListedFile {
+  readonly path: PackagePath;
+  readonly size: number;
+}
+
+/**
+ * List the regular files under a package directory, sorted by UTF-16 code unit, each inspected
+ * once, and hold the listing to {@link packageBudget} before any file is read: the names it lists,
+ * folders included, to its `entries`, as a zip's records, and the files' sizes to its byte bounds
+ * (`checkBudget` of `#pantry/package/zip.ts`, each file stored as it is held).
  *
  * Node's recursive `readdir` descends through a symbolic link to a directory, so a path listed here
  * can lead outside the package; {@link readDirectoryEntry} refuses such a path when it is read.
- *
  * Each listed path is parsed as an entry path where it is listed (`parsePackagePath` of
  * `#pantry/qti/limits.ts`), the rule a zip's entry names meet too.
  *
  * @param dir - The package directory.
- * @returns The paths relative to `dir`, `/`-separated, or a {@link PackageReadError}: rule
- *   `manifest-root` when `dir` has no `imsmanifest.xml` at its root, `entry-path` for a file whose
- *   path is no entry path.
+ * @returns The files relative to `dir`, `/`-separated, with their sizes; a {@link PackageReadError}:
+ *   rule `manifest-root` when `dir` has no `imsmanifest.xml` at its root, `entry-path` for a file
+ *   whose path is no entry path; or a {@link PackageTooLarge}.
  */
 const listDirectory = Effect.fn("package.listDirectory")(function* listDirectory(
   dir: string,
 ): Effect.fn.Return<
-  readonly PackagePath[],
-  PackageReadError | PlatformError.PlatformError,
+  readonly ListedFile[],
+  PackageReadError | PackageTooLarge | PlatformError.PlatformError,
   FileSystem.FileSystem
 > {
   const fs = yield* FileSystem.FileSystem;
   const names = yield* fs.readDirectory(dir, { recursive: true });
-  const files = yield* Effect.filter(
+
+  yield* checkCount(dir, names.length, packageBudget);
+
+  const inspected = yield* Effect.forEach(
     names,
-    (name) => Effect.map(fs.lstat(`${dir}/${name}`), (info) => info.type === "File"),
+    (name) =>
+      Effect.map(fs.lstat(`${dir}/${name}`), (info) =>
+        info.type === "File" ? [{ name, size: Number(info.size) }] : [],
+      ),
     { concurrency: INSPECT_CONCURRENCY },
   );
+  const files = inspected.flat().toSorted((left, right) => (left.name < right.name ? -1 : 1));
 
-  if (!files.includes(MANIFEST)) {
+  if (!files.some(({ name }) => name === MANIFEST)) {
     return yield* new PackageReadError({ dir, path: MANIFEST, rule: "manifest-root" });
   }
 
-  return yield* Effect.forEach(files.toSorted(), (path) =>
-    Result.match(parsePackagePath(path), {
-      onFailure: () => Effect.fail(new PackageReadError({ dir, path, rule: "entry-path" })),
-      onSuccess: Effect.succeed,
+  const listed = yield* Effect.forEach(files, ({ name, size }) =>
+    Result.match(parsePackagePath(name), {
+      onFailure: () => Effect.fail(new PackageReadError({ dir, path: name, rule: "entry-path" })),
+      onSuccess: (path) => Effect.succeed<ListedFile>({ path, size }),
     }),
   );
+
+  yield* checkBudget(
+    dir,
+    listed.map(({ path, size }) => ({ path, size, storedSize: size })),
+    packageBudget,
+  );
+
+  return listed;
 });
 
 /**
- * Read one file of a package directory, refusing a path that is not an entry of it.
+ * Read one listed file of a package directory, refusing one that leads outside it.
  *
  * @param dir - The package directory.
- * @param path - The file's path relative to `dir`.
- * @returns The file's bytes, or a {@link PackageReadError} with rule `entry-path` when `path` does
- *   not name a regular file, or resolves, links in its directories included, outside `dir`. A
- *   missing file is a `PlatformError`.
+ * @param realDir - The directory's real path, its links resolved, once for the package.
+ * @param path - The file's path relative to `dir`, listed as a regular file.
+ * @returns The file's bytes, or a {@link PackageReadError} with rule `entry-path` when `path`
+ *   resolves, links in its directories included, outside `dir`. A missing file is a
+ *   `PlatformError`.
  */
 const readDirectoryEntry = Effect.fn("package.readDirectoryEntry")(function* readDirectoryEntry(
   dir: string,
+  realDir: string,
   path: PackagePath,
 ): Effect.fn.Return<
   Uint8Array,
@@ -215,43 +242,41 @@ const readDirectoryEntry = Effect.fn("package.readDirectoryEntry")(function* rea
   FileSystem.FileSystem
 > {
   const fs = yield* FileSystem.FileSystem;
-  const refused = new PackageReadError({ dir, path, rule: "entry-path" });
   const target = `${dir}/${path}`;
-  const info = yield* fs.lstat(target);
-
-  if (info.type !== "File") {
-    return yield* refused;
-  }
-
-  const realDir = yield* fs.realPath(dir);
   const realTarget = yield* fs.realPath(target);
 
-  if (!realTarget.startsWith(`${realDir}/`)) {
-    return yield* refused;
+  if (!realTarget.startsWith(realDir === "/" ? "/" : `${realDir}/`)) {
+    return yield* new PackageReadError({ dir, path, rule: "entry-path" });
   }
 
   return yield* fs.readFile(target);
 });
 
 /**
- * Read a package directory whole: every regular file under it with its bytes.
+ * Read a package directory whole: every regular file under it with its bytes, once its listing
+ * meets {@link packageBudget}.
  *
  * @param dir - The package directory.
- * @returns Its files, sorted by path, or a {@link PackageReadError}: `manifest-root` when `dir` has
- *   no `imsmanifest.xml` at its root, `entry-path` when a listed path leads outside it through a
- *   link.
+ * @returns Its files, sorted by path; a {@link PackageReadError}: `manifest-root` when `dir` has no
+ *   `imsmanifest.xml` at its root, `entry-path` when a listed path is no entry path or leads
+ *   outside it through a link; or a {@link PackageTooLarge}.
  */
 const readDirectoryPackage = Effect.fn("package.readDirectoryPackage")(
   function* readDirectoryPackage(
     dir: string,
   ): Effect.fn.Return<
     readonly PackageFile[],
-    PackageReadError | PlatformError.PlatformError,
+    PackageReadError | PackageTooLarge | PlatformError.PlatformError,
     FileSystem.FileSystem
   > {
+    const fs = yield* FileSystem.FileSystem;
+    const listed = yield* listDirectory(dir);
+    const realDir = yield* fs.realPath(dir);
+
     return yield* Effect.forEach(
-      yield* listDirectory(dir),
-      (path) => Effect.map(readDirectoryEntry(dir, path), (bytes) => packageFileOf(path, bytes)),
+      listed,
+      ({ path }) =>
+        Effect.map(readDirectoryEntry(dir, realDir, path), (bytes) => packageFileOf(path, bytes)),
       { concurrency: INSPECT_CONCURRENCY },
     );
   },
@@ -263,20 +288,21 @@ const readDirectoryPackage = Effect.fn("package.readDirectoryPackage")(
  * A directory's entries are its regular files, directories, symbolic links and other special
  * files none, and a zip's are its files, no directory entries; both are sorted by UTF-16 code unit,
  * so they are the same on every host and every run, and a directory and a zip of the same files
- * read the same. A zip is parsed once, with its budgets checked before any entry is inflated.
+ * read the same. Both are held to {@link packageBudget} before any entry is read: a zip by its
+ * central directory, parsed once, and a directory by its listing.
  *
  * @param location - The package's directory or `.zip` file.
  * @returns Its entries as {@link PackageFile} values, `path` relative to the package root and
  *   `/`-separated, sorted by path, or a {@link PackageReadError}: `manifest-root` when the package
  *   has no `imsmanifest.xml` at its root (for a zip, `readZip`'s `manifest-root` refusal),
- *   `entry-path` when a listed path leads outside the package directory through a link. Any other
- *   {@link ZipRefusal} flows out as itself.
+ *   `entry-path` when a listed path is no entry path or leads outside the package directory through
+ *   a link; a `PackageTooLarge` past the budget. Any other {@link ZipRefusal} flows out as itself.
  */
 export const readEntries = Effect.fn("package.readEntries")(function* readEntries(
   location: PackageLocation,
 ): Effect.fn.Return<
   readonly PackageFile[],
-  PackageReadError | ZipRefusal | PlatformError.PlatformError,
+  PackageReadError | PackageTooLarge | ZipRefusal | PlatformError.PlatformError,
   FileSystem.FileSystem
 > {
   switch (location._tag) {

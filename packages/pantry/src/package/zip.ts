@@ -5,8 +5,10 @@
  * The central directory is the truth for names, sizes, CRC-32 values and methods; the local
  * headers are read only to find where each entry's data starts, so an entry that carries a data
  * descriptor needs no special path. The sizes the central directory declares are checked against
- * budgets before any entry is inflated, so an archive that expands past them is refused at the cost
- * of reading its directory.
+ * budgets before any entry is read or inflated, so an archive that expands past them is refused at
+ * the cost of reading its directory. The archive is read by position, never whole: its end
+ * record's window, each central header and name, then each file's local header and stored bytes,
+ * so what the reader holds is bounded by the budgets, not by the file's length.
  */
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
 import { Array as Arr, Effect, FileSystem, Option, Result, Schema } from "effect";
@@ -133,6 +135,34 @@ export class ZipRefusal extends Schema.TaggedError<ZipRefusal>()("ZipRefusal", {
 }
 
 /**
+ * A package passes one of the budgets it is read under ({@link ZipBudget}): too many entries, an
+ * entry too large, or too many bytes in all, as a zip's central directory declares them or a
+ * directory's files measure, before any file is read. `entry` is the file concerned, or the package
+ * for a bound on the whole; `feature` says which bound it passes.
+ */
+export class PackageTooLarge extends Schema.TaggedError<PackageTooLarge>()("PackageTooLarge", {
+  entry: Schema.String,
+  feature: Schema.String,
+}) {
+  /**
+   * What passed which bound, in one sentence.
+   */
+  override get message(): string {
+    return `${this.entry} passes a bound a package is read under: ${this.feature}`;
+  }
+}
+
+/**
+ * One file of a package as a budget reads it: its path, the bytes it holds and the bytes it is
+ * stored in, one count for a directory's file.
+ */
+export interface BudgetedFile {
+  readonly path: string;
+  readonly size: number;
+  readonly storedSize: number;
+}
+
+/**
  * One file of a zip archive: its path, parsed where the reader met its name, and its uncompressed
  * bytes.
  */
@@ -239,7 +269,7 @@ const UNIX_DIRECTORY_TYPE = 4;
  */
 export interface ZipBudget {
   /**
-   * The most bytes one file may declare uncompressed.
+   * The most bytes one file may declare uncompressed, and the most it may store.
    */
   readonly entryBytes: number;
   /**
@@ -247,7 +277,8 @@ export interface ZipBudget {
    */
   readonly entries: number;
   /**
-   * The most bytes the files of one archive may declare uncompressed, summed.
+   * The most bytes the files of one archive may declare uncompressed, summed, and the most they
+   * may store, summed.
    */
   readonly packageBytes: number;
   /**
@@ -406,19 +437,56 @@ const isDirectory = (name: string, versionMadeBy: number, attributes: number): b
 };
 
 /**
- * Find the end record: the last offset, no further from the file's end than the longest comment,
- * where the record's signature starts a record whose comment ends within the file.
- *
- * @param view - The whole file.
- * @returns The end record's offset, or none where the file holds no end record.
+ * An archive read by position: its length and the bytes of any range of it, so the reader holds
+ * no more of the file than the ranges it reads (pantry-edges 4d): the end record's window, each
+ * central header and name, and each file's local header and stored bytes, each read only once the
+ * budgets that bound it hold.
  */
-const endRecordAt = (view: DataView): Option.Option<number> => {
-  const length = view.byteLength;
+interface Source {
+  /**
+   * The bytes from `start`, `length` of them, or a {@link ZipRefusal} where the file ends first.
+   */
+  readonly at: (
+    start: number,
+    length: number,
+  ) => Effect.Effect<Uint8Array, ZipRefusal | PlatformError.PlatformError>;
+  /**
+   * The file's length in bytes.
+   */
+  readonly length: number;
+}
 
-  for (let at = length - END_LENGTH; at >= 0 && at >= length - END_LENGTH - MAX_COMMENT; at -= 1) {
+/**
+ * A little-endian view of bytes read from the archive.
+ *
+ * @param bytes - The bytes.
+ * @returns Their view.
+ */
+const viewOf = (bytes: Uint8Array): DataView =>
+  new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+/**
+ * Find the end record in the archive's last bytes: the last offset, no further from the file's end
+ * than the longest comment, where the record's signature starts a record whose comment ends
+ * exactly at the file's end. APPNOTE places nothing after the end record's comment (section 4.3.6),
+ * so a file with bytes past it is no zip.
+ *
+ * @param tail - The archive's last bytes.
+ * @param start - Where `tail` starts in the archive.
+ * @param length - The archive's length.
+ * @returns The end record's offset in the archive, or none where it holds no end record.
+ */
+const endRecordAt = (tail: Uint8Array, start: number, length: number): Option.Option<number> => {
+  const view = viewOf(tail);
+
+  for (
+    let at = length - END_LENGTH;
+    at >= start && at >= length - END_LENGTH - MAX_COMMENT;
+    at -= 1
+  ) {
     if (
-      view.getUint32(at, true) === END_SIGNATURE &&
-      at + END_LENGTH + view.getUint16(at + 20, true) <= length
+      view.getUint32(at - start, true) === END_SIGNATURE &&
+      at + END_LENGTH + view.getUint16(at - start + 20, true) === length
     ) {
       return Option.some(at);
     }
@@ -436,19 +504,24 @@ const endRecordAt = (view: DataView): Option.Option<number> => {
  * and size (sections 4.4.23 and 4.4.24) name the end record's offset, and an archive with other
  * bytes in that gap is not a zip.
  *
+ * The end record's two entry counts, this disk's and the archive's (sections 4.4.21 and 4.4.22),
+ * are one count in a single-file archive, and an archive whose counts disagree is refused.
+ *
  * @param archive - The zip file's path, naming refusals.
- * @param view - The whole file.
+ * @param source - The archive.
  * @returns Where the central directory is, or a {@link ZipRefusal} for a file that is not a zip, is
- *   split across disks, uses ZIP64, or holds bytes between its central directory and its end
- *   record.
+ *   split across disks, uses ZIP64, gives two entry counts, or holds bytes between its central
+ *   directory and its end record.
  * @see {@link https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT | APPNOTE 6.3.10, sections 4.3.6, 4.4.23 and 4.4.24}
  */
 const locateDirectory = Effect.fn("package.locateDirectory")(function* locateDirectory(
   archive: string,
-  view: DataView,
-): Effect.fn.Return<Directory, ZipRefusal> {
+  source: Source,
+): Effect.fn.Return<Directory, ZipRefusal | PlatformError.PlatformError> {
   const malformed = (feature: string) => refuse("zip-format", archive, feature);
-  const found = endRecordAt(view);
+  const tailStart = Math.max(0, source.length - END_LENGTH - MAX_COMMENT - LOCATOR_LENGTH);
+  const tail = yield* source.at(tailStart, source.length - tailStart);
+  const found = endRecordAt(tail, tailStart, source.length);
 
   if (Option.isNone(found)) {
     return yield* malformed(
@@ -457,13 +530,18 @@ const locateDirectory = Effect.fn("package.locateDirectory")(function* locateDir
   }
 
   const end = found.value;
-  const count = view.getUint16(end + 10, true);
-  const size = view.getUint32(end + 12, true);
-  const offset = view.getUint32(end + 16, true);
+  const view = viewOf(tail);
+  const field16 = (at: number) => view.getUint16(at - tailStart, true);
+  const field32 = (at: number) => view.getUint32(at - tailStart, true);
+  const count = field16(end + 10);
+  const size = field32(end + 12);
+  const offset = field32(end + 16);
+  const recordFollows =
+    offset + size + 4 <= end &&
+    viewOf(yield* source.at(offset + size, 4)).getUint32(0, true) === ZIP64_RECORD_SIGNATURE;
   const zip64 =
-    (end >= LOCATOR_LENGTH &&
-      view.getUint32(end - LOCATOR_LENGTH, true) === ZIP64_LOCATOR_SIGNATURE) ||
-    (offset + size + 4 <= end && view.getUint32(offset + size, true) === ZIP64_RECORD_SIGNATURE) ||
+    (end >= LOCATOR_LENGTH && field32(end - LOCATOR_LENGTH) === ZIP64_LOCATOR_SIGNATURE) ||
+    recordFollows ||
     count === 0xff_ff ||
     size === ZIP64_MARKER ||
     offset === ZIP64_MARKER;
@@ -474,9 +552,15 @@ const locateDirectory = Effect.fn("package.locateDirectory")(function* locateDir
     );
   }
 
-  if (view.getUint16(end + 4, true) !== 0 || view.getUint16(end + 6, true) !== 0) {
+  if (field16(end + 4) !== 0 || field16(end + 6) !== 0) {
     return yield* malformed(
       "the archive is split across disks, and only a single-file archive is read",
+    );
+  }
+
+  if (field16(end + 8) !== count) {
+    return yield* malformed(
+      `the end record counts ${field16(end + 8)} entries on this disk and ${count} in all, and a single-file archive's two counts are one`,
     );
   }
 
@@ -495,8 +579,7 @@ const locateDirectory = Effect.fn("package.locateDirectory")(function* locateDir
  * Read one central directory header and refuse what is not read.
  *
  * @param archive - The zip file's path, naming refusals.
- * @param bytes - The whole file.
- * @param view - The same bytes.
+ * @param source - The archive.
  * @param at - Where the header starts. A file's name is parsed as its path there
  *   (`parsePackagePath` of `#pantry/qti/limits.ts`), and a directory entry's, its one trailing `/`
  *   taken off, as a directory's: a name that is no path is refused under `href-path` whatever the
@@ -507,15 +590,17 @@ const locateDirectory = Effect.fn("package.locateDirectory")(function* locateDir
  */
 const readRecord = Effect.fn("package.readRecord")(function* readRecord(
   archive: string,
-  bytes: Uint8Array,
-  view: DataView,
+  source: Source,
   at: number,
   limit: number,
 ): Effect.fn.Return<
   { readonly next: number; readonly record: Option.Option<CentralRecord> },
-  ZipRefusal
+  ZipRefusal | PlatformError.PlatformError
 > {
-  if (at + CENTRAL_LENGTH > limit || view.getUint32(at, true) !== CENTRAL_SIGNATURE) {
+  const header =
+    at + CENTRAL_LENGTH > limit ? undefined : viewOf(yield* source.at(at, CENTRAL_LENGTH));
+
+  if (header === undefined || header.getUint32(0, true) !== CENTRAL_SIGNATURE) {
     return yield* refuse(
       "zip-format",
       archive,
@@ -523,14 +608,10 @@ const readRecord = Effect.fn("package.readRecord")(function* readRecord(
     );
   }
 
-  const flags = view.getUint16(at + 8, true);
-  const nameLength = view.getUint16(at + 28, true);
+  const flags = header.getUint16(8, true);
+  const nameLength = header.getUint16(28, true);
   const next =
-    at +
-    CENTRAL_LENGTH +
-    nameLength +
-    view.getUint16(at + 30, true) +
-    view.getUint16(at + 32, true);
+    at + CENTRAL_LENGTH + nameLength + header.getUint16(30, true) + header.getUint16(32, true);
 
   if (next > limit) {
     return yield* refuse(
@@ -540,10 +621,7 @@ const readRecord = Effect.fn("package.readRecord")(function* readRecord(
     );
   }
 
-  const decoded = decodeName(
-    bytes.subarray(at + CENTRAL_LENGTH, at + CENTRAL_LENGTH + nameLength),
-    flags,
-  );
+  const decoded = decodeName(yield* source.at(at + CENTRAL_LENGTH, nameLength), flags);
 
   if (Option.isNone(decoded)) {
     return yield* refuse(
@@ -554,10 +632,10 @@ const readRecord = Effect.fn("package.readRecord")(function* readRecord(
   }
 
   const name = decoded.value;
-  const storedSize = view.getUint32(at + 20, true);
-  const size = view.getUint32(at + 24, true);
-  const offset = view.getUint32(at + 42, true);
-  const method = view.getUint16(at + 10, true);
+  const storedSize = header.getUint32(20, true);
+  const size = header.getUint32(24, true);
+  const offset = header.getUint32(42, true);
+  const method = header.getUint16(10, true);
   const compression = compressions.get(method);
 
   if (storedSize === ZIP64_MARKER || size === ZIP64_MARKER || offset === ZIP64_MARKER) {
@@ -584,7 +662,7 @@ const readRecord = Effect.fn("package.readRecord")(function* readRecord(
     );
   }
 
-  const directory = isDirectory(name, view.getUint16(at + 4, true), view.getUint32(at + 38, true));
+  const directory = isDirectory(name, header.getUint16(4, true), header.getUint32(38, true));
   const parsed = parsePackagePath(directory && name.endsWith("/") ? name.slice(0, -1) : name);
 
   if (Result.isFailure(parsed)) {
@@ -597,7 +675,7 @@ const readRecord = Effect.fn("package.readRecord")(function* readRecord(
       ? Option.none()
       : Option.some({
           compression,
-          crc: view.getUint32(at + 16, true),
+          crc: header.getUint32(16, true),
           offset,
           path: parsed.success,
           size,
@@ -654,30 +732,28 @@ const checkListing = Effect.fn("package.checkListing")(function* checkListing(
 /**
  * Where one file's data lies in the archive, from its local header.
  *
- * @param view - The whole file.
+ * @param source - The archive.
  * @param record - The entry's central directory record.
  * @param limit - Where the central directory starts; no entry's data may reach it.
  * @returns The data's `start` and the `end` of the entry's stored bytes, or a {@link ZipRefusal}.
  */
 const dataSpan = Effect.fn("package.dataSpan")(function* dataSpan(
-  view: DataView,
+  source: Source,
   record: CentralRecord,
   limit: number,
-): Effect.fn.Return<Span, ZipRefusal> {
+): Effect.fn.Return<Span, ZipRefusal | PlatformError.PlatformError> {
   const broken = (feature: string) => refuse("zip-format", record.path, feature);
+  const header =
+    record.offset + LOCAL_LENGTH > limit
+      ? undefined
+      : viewOf(yield* source.at(record.offset, LOCAL_LENGTH));
 
-  if (
-    record.offset + LOCAL_LENGTH > limit ||
-    view.getUint32(record.offset, true) !== LOCAL_SIGNATURE
-  ) {
+  if (header === undefined || header.getUint32(0, true) !== LOCAL_SIGNATURE) {
     return yield* broken("its local header does not parse");
   }
 
   const start =
-    record.offset +
-    LOCAL_LENGTH +
-    view.getUint16(record.offset + 26, true) +
-    view.getUint16(record.offset + 28, true);
+    record.offset + LOCAL_LENGTH + header.getUint16(26, true) + header.getUint16(28, true);
 
   if (start + record.storedSize > limit) {
     return yield* broken("its data runs past the central directory");
@@ -687,49 +763,94 @@ const dataSpan = Effect.fn("package.dataSpan")(function* dataSpan(
 });
 
 /**
- * Refuse a listing whose declared sizes pass a budget, before any entry is read.
+ * Refuse a package whose entries pass the budget's count, before any entry is inspected.
  *
- * The first file past the entry budget is refused, then the first past its ratio bound, then a sum
- * past the package budget.
- *
- * @param archive - The zip file's path, which names the refusal about the whole archive.
- * @param files - The non-directory records.
+ * @param location - The package's path, which names the refusal.
+ * @param count - Its entries: a zip's central records, directory entries included, or the names a
+ *   directory lists, its folders included.
  * @param budget - The budgets read under.
- * @returns Nothing, or a {@link ZipRefusal}.
+ * @returns Nothing, or a {@link PackageTooLarge}.
  */
-const checkBudget = Effect.fn("package.checkBudget")(function* checkBudget(
-  archive: string,
-  files: readonly CentralRecord[],
+export const checkCount = (
+  location: string,
+  count: number,
   budget: ZipBudget,
-): Effect.fn.Return<void, ZipRefusal> {
-  const large = files.find((record) => record.size > budget.entryBytes);
+): Effect.Effect<void, PackageTooLarge> =>
+  count > budget.entries
+    ? Effect.fail(
+        new PackageTooLarge({
+          entry: location,
+          feature: `it has ${count} entries, past the limit of ${budget.entries}`,
+        }),
+      )
+    : Effect.void;
+
+/**
+ * Refuse a listing whose sizes pass a budget, before any entry is read: a zip's as its central
+ * directory declares them, a directory's as its files measure, each stored as it is held.
+ *
+ * The first file past the entry budget is refused, then the first past its ratio bound, then the
+ * first that stores more than the entry budget, then stored bytes summed past the package budget,
+ * then a sum past it. The stored bytes are held to the bounds the uncompressed ones are, so the
+ * reader never reads more of a package than its budgets allow, whatever bytes lie between a zip's
+ * entries: a file deflate stored past the entry bound, its few bytes of expansion over an
+ * incompressible file at the bound included, is refused.
+ *
+ * @param location - The package's path, which names the refusal about the whole package.
+ * @param files - Its files.
+ * @param budget - The budgets read under.
+ * @returns Nothing, or a {@link PackageTooLarge}.
+ */
+export const checkBudget = Effect.fn("package.checkBudget")(function* checkBudget(
+  location: string,
+  files: readonly BudgetedFile[],
+  budget: ZipBudget,
+): Effect.fn.Return<void, PackageTooLarge> {
+  const tooLarge = (entry: string, feature: string) =>
+    Effect.fail(new PackageTooLarge({ entry, feature }));
+  const large = files.find((file) => file.size > budget.entryBytes);
 
   if (large !== undefined) {
-    yield* refuse(
-      "zip-format",
+    yield* tooLarge(
       large.path,
       `it declares ${large.size} bytes for one entry, past the limit of ${budget.entryBytes}`,
     );
   }
 
   const ratio = files.find(
-    (record) => record.size > Math.max(budget.ratioAllowance, budget.ratio * record.storedSize),
+    (file) => file.size > Math.max(budget.ratioAllowance, budget.ratio * file.storedSize),
   );
 
   if (ratio !== undefined) {
-    yield* refuse(
-      "zip-format",
+    yield* tooLarge(
       ratio.path,
       `it declares ${ratio.size} bytes from ${ratio.storedSize} stored, more than ${budget.ratio} times its stored size and past ${budget.ratioAllowance} bytes`,
     );
   }
 
-  const total = files.reduce((sum, record) => sum + record.size, 0);
+  const storedLarge = files.find((file) => file.storedSize > budget.entryBytes);
+
+  if (storedLarge !== undefined) {
+    yield* tooLarge(
+      storedLarge.path,
+      `it stores ${storedLarge.storedSize} bytes for one entry, past the limit of ${budget.entryBytes}`,
+    );
+  }
+
+  const storedTotal = files.reduce((sum, file) => sum + file.storedSize, 0);
+
+  if (storedTotal > budget.packageBytes) {
+    yield* tooLarge(
+      location,
+      `the files store ${storedTotal} bytes for one package, past the limit of ${budget.packageBytes}`,
+    );
+  }
+
+  const total = files.reduce((sum, file) => sum + file.size, 0);
 
   if (total > budget.packageBytes) {
-    yield* refuse(
-      "zip-format",
-      archive,
+    yield* tooLarge(
+      location,
       `the files declare ${total} bytes for one package, past the limit of ${budget.packageBytes}`,
     );
   }
@@ -747,20 +868,18 @@ const checkBudget = Effect.fn("package.checkBudget")(function* checkBudget(
  * since ES2019, and `toSorted` sorts as it does), so which record a refusal names is fixed without
  * a tiebreak.
  *
- * @param view - The whole file.
+ * @param source - The archive.
  * @param files - The non-directory records, sorted by name, no two of one name.
  * @param limit - Where the central directory starts.
  * @returns Each file with its span, in the order of `files`, or a {@link ZipRefusal}.
  */
 const checkSpans = Effect.fn("package.checkSpans")(function* checkSpans(
-  view: DataView,
+  source: Source,
   files: readonly CentralRecord[],
   limit: number,
-): Effect.fn.Return<readonly Placed[], ZipRefusal> {
-  const placed = yield* Effect.all(
-    files.map((record) =>
-      Effect.map(dataSpan(view, record, limit), (span): Placed => ({ record, span })),
-    ),
+): Effect.fn.Return<readonly Placed[], ZipRefusal | PlatformError.PlatformError> {
+  const placed = yield* Effect.forEach(files, (record) =>
+    Effect.map(dataSpan(source, record, limit), (span): Placed => ({ record, span })),
   );
   const ordered = placed.toSorted((left, right) => left.record.offset - right.record.offset);
   const overlap = Arr.zip(ordered, ordered.slice(1)).find(
@@ -783,29 +902,28 @@ const checkSpans = Effect.fn("package.checkSpans")(function* checkSpans(
 /**
  * Read one entry's bytes and verify its CRC-32.
  *
- * @param bytes - The whole file.
+ * @param source - The archive.
  * @param record - The entry's central directory record.
  * @param span - Where the entry's stored bytes lie.
  * @param remaining - How many bytes of the package's budget are left; the inflate stops there.
  * @returns The uncompressed bytes, or a {@link ZipRefusal}.
  */
 const readData = Effect.fn("package.readData")(function* readData(
-  bytes: Uint8Array,
+  source: Source,
   record: CentralRecord,
   span: Span,
   remaining: number,
-): Effect.fn.Return<Uint8Array, ZipRefusal> {
+): Effect.fn.Return<Uint8Array, ZipRefusal | PlatformError.PlatformError> {
   const broken = (feature: string) => refuse("zip-format", record.path, feature);
-
-  const stored = bytes.subarray(span.start, span.end);
 
   if (record.compression === "stored" && record.storedSize !== record.size) {
     return yield* broken("its stored size and its size differ");
   }
 
+  const stored = yield* source.at(span.start, span.end - span.start);
   const data =
     record.compression === "stored"
-      ? new Uint8Array(stored)
+      ? stored
       : yield* Effect.try({
           catch: () =>
             new ZipRefusal({
@@ -836,31 +954,31 @@ const readData = Effect.fn("package.readData")(function* readData(
 /**
  * Parse an archive and return every file's bytes.
  *
+ * The central directory's `count` records must fill it exactly: bytes after the last record and
+ * before the end record are no part of a zip (APPNOTE 6.3.10, section 4.3.6).
+ *
  * @param archive - The zip file's path, which names archive-level refusals.
- * @param bytes - The whole file.
+ * @param source - The archive.
+ * @param budget - The budgets read under.
  * @returns The listing sorted by path, or a {@link ZipRefusal}.
  */
 const parseZip = Effect.fn("package.parseZip")(function* parseZip(
   archive: string,
-  bytes: Uint8Array,
+  source: Source,
   budget: ZipBudget,
-): Effect.fn.Return<readonly ZipEntry[], ZipRefusal> {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const { count, end, offset } = yield* locateDirectory(archive, view);
+): Effect.fn.Return<
+  readonly ZipEntry[],
+  PackageTooLarge | ZipRefusal | PlatformError.PlatformError
+> {
+  const { count, end, offset } = yield* locateDirectory(archive, source);
 
-  if (count > budget.entries) {
-    yield* refuse(
-      "zip-format",
-      archive,
-      `the archive has ${count} entries, past the limit of ${budget.entries}`,
-    );
-  }
+  yield* checkCount(archive, count, budget);
 
   const records: CentralRecord[] = [];
   let at = offset;
 
   for (let index = 0; index < count; index += 1) {
-    const read = yield* readRecord(archive, bytes, view, at, end);
+    const read = yield* readRecord(archive, source, at, end);
 
     if (Option.isSome(read.record)) {
       records.push(read.record.value);
@@ -869,18 +987,26 @@ const parseZip = Effect.fn("package.parseZip")(function* parseZip(
     at = read.next;
   }
 
+  if (at !== end) {
+    yield* refuse(
+      "zip-format",
+      archive,
+      `the central directory does not parse: its ${count} records end at ${at}, before the end record at ${end}`,
+    );
+  }
+
   const files = records.toSorted(byName);
 
   yield* checkListing(files);
 
   yield* checkBudget(archive, files, budget);
 
-  const placed = yield* checkSpans(view, files, offset);
+  const placed = yield* checkSpans(source, files, offset);
   const entries: ZipEntry[] = [];
   let remaining = budget.packageBytes;
 
   for (const { record, span } of placed) {
-    const data = yield* readData(bytes, record, span, remaining);
+    const data = yield* readData(source, record, span, remaining);
 
     remaining -= data.length;
     entries.push({ bytes: data, path: record.path });
@@ -898,11 +1024,13 @@ const parseZip = Effect.fn("package.parseZip")(function* parseZip(
  *
  * @param path - The zip file.
  * @param budget - The budgets read under: {@link packageBudget} for a package.
- * @returns The files as {@link ZipEntry} values. A {@link ZipRefusal} names the entry and the
- *   feature: `zip-format` for another method, encryption, ZIP64, an archive that does not parse, a
- *   CRC-32 mismatch, more records than the budget's `entries`, a file declaring more than its
- *   `entryBytes` or more than `ratio` times its stored size past `ratioAllowance`, files declaring
- *   more than `packageBytes` between them, two files whose stored ranges overlap, or a name flagged
+ * @returns The files as {@link ZipEntry} values. A {@link PackageTooLarge} for more records than
+ *   the budget's `entries`, a file declaring or storing more than its `entryBytes` or declaring
+ *   more than `ratio` times its stored size past `ratioAllowance`, or files declaring or storing
+ *   more than `packageBytes` between them ({@link checkBudget}). A {@link ZipRefusal} names the
+ *   entry and the feature: `zip-format` for another method, encryption, ZIP64, an archive that does
+ *   not parse, holds bytes past its end record or between its records and its end record, or gives
+ *   two entry counts, a CRC-32 mismatch, two files whose stored ranges overlap, or a name flagged
  *   UTF-8 whose bytes spell none; `href-path` for a name that is no entry path (`entryPathFault` of
  *   `#pantry/qti/limits.ts`: absolute, with a drive prefix, a backslash, U+0000, or an empty, `.`
  *   or `..` segment); `manifest-root` for no `imsmanifest.xml` at the root or two of them. A
@@ -913,12 +1041,36 @@ export const readZip = Effect.fn("package.readZip")(function* readZip(
   budget: ZipBudget,
 ): Effect.fn.Return<
   readonly ZipEntry[],
-  ZipRefusal | PlatformError.PlatformError,
+  PackageTooLarge | ZipRefusal | PlatformError.PlatformError,
   FileSystem.FileSystem
 > {
   const fs = yield* FileSystem.FileSystem;
 
-  return yield* parseZip(path, yield* fs.readFile(path), budget);
+  return yield* Effect.scoped(
+    Effect.gen(function* readsOpened() {
+      const file = yield* fs.open(path);
+      const length = Number((yield* file.stat).size);
+      const source: Source = {
+        at: (start, count) =>
+          Effect.flatMap(
+            count === 0
+              ? Effect.succeed(Option.some(new Uint8Array()))
+              : file.readAlloc(count, { position: BigInt(start) }),
+            (read) =>
+              Option.isSome(read) && read.value.length === count
+                ? Effect.succeed(read.value)
+                : refuse(
+                    "zip-format",
+                    path,
+                    `the archive ends before the ${count} bytes at ${start} its records place`,
+                  ),
+          ),
+        length,
+      };
+
+      return yield* parseZip(path, source, budget);
+    }),
+  );
 });
 
 /**
@@ -1000,8 +1152,11 @@ const signatureBytes = (signature: number): Uint8Array => {
  * number, internal attributes and external attributes are zero; only its local header's offset is
  * set. The container is not part of what a round trip compares: the entries are.
  *
- * It does not check the archive against the reader's caps or write ZIP64, so more than 65,535
- * entries or 4 GiB are outside it.
+ * It writes no ZIP64, so more than 65,535 entries or 4 GiB are outside it, and it checks no bound
+ * itself: every package it is handed was read under {@link packageBudget}, a zip by {@link readZip}
+ * and a directory by `readEntries` of `#pantry/package/read.ts` alike, and its 10,000 entries of at
+ * most 64 MiB each, 256 MiB in all, at paths of at most 790 bytes (`entryPathBytes` of
+ * `#pantry/qti/limits.ts`), are within both.
  *
  * @param entries - The files, in the order written.
  * @returns The archive.

@@ -5,12 +5,16 @@
  * stored path (APPNOTE 6.3.10, sections 4.4.4 and 4.4.17.1, Appendix D.2; RFC 3986, section
  * 5.2.4): a name with a `.` segment, an empty segment or U+0000 names no file a manifest's href
  * resolves to, and two such spellings of one file would collide when the package is exported to a
- * directory.
+ * directory. And the container's own layout (section 4.3.6): nothing after the end record's
+ * comment, nothing between the central directory's records and the end record, one entry count in
+ * a single-file archive; and a file is read only once the bytes it is stored in are within the
+ * budget the reader is given, as its declared size must be.
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, layer } from "@effect/vitest";
 import { Effect, Exit, FileSystem, Path } from "effect";
 import { packageBudget, readZip, writeZip } from "#pantry/package/zip.ts";
+import type { ZipBudget } from "#pantry/package/zip.ts";
 import { PackagePath } from "#pantry/qti/limits.ts";
 
 /**
@@ -48,9 +52,10 @@ const archiveNaming = (
  * Read an archive's bytes as a zip file from a scratch folder of `work/` the scope removes.
  *
  * @param archive - The archive.
+ * @param budget - The budgets read under.
  * @returns How the read ended: the paths read, or the refusal's rule.
  */
-const readArchive = (archive: Uint8Array) =>
+const readArchive = (archive: Uint8Array, budget: ZipBudget) =>
   Effect.scoped(
     Effect.gen(function* readsArchive() {
       const fs = yield* FileSystem.FileSystem;
@@ -61,24 +66,26 @@ const readArchive = (archive: Uint8Array) =>
       const file = path.join(folder, "package.zip");
       yield* fs.writeFile(file, archive);
 
-      return yield* Effect.exit(readZip(file, packageBudget));
+      return yield* Effect.exit(readZip(file, budget));
     }),
   );
 
 /**
- * The rule an exit refused under, or the paths it read.
+ * The rule an exit refused under, the tag of a refusal with none, or the paths it read.
  *
  * @param exit - How a read ended.
- * @returns The rule, or the paths joined by a space.
+ * @returns The rule or the tag, or the paths joined by a space.
  */
 const outcomeOf = (exit: Exit.Exit<readonly { readonly path: string }[], unknown>): string =>
   Exit.match(exit, {
     onFailure: (cause) => {
       const error = cause.reasons.find((reason) => reason._tag === "Fail")?.error;
 
-      return typeof error === "object" && error !== null && "rule" in error
-        ? String(error.rule)
-        : "other failure";
+      if (typeof error !== "object" || error === null) {
+        return "other failure";
+      }
+
+      return "rule" in error ? String(error.rule) : "_tag" in error ? String(error._tag) : "";
     },
     onSuccess: (entries) => entries.map(({ path }) => path).join(" "),
   });
@@ -88,7 +95,7 @@ describe("package/zip names", () => {
     it.effect("is read as its path where it is an entry path", () =>
       Effect.gen(function* plain() {
         assert.strictEqual(
-          outcomeOf(yield* readArchive(archiveNaming("a/x/b", []))),
+          outcomeOf(yield* readArchive(archiveNaming("a/x/b", []), packageBudget)),
           "a/x/b imsmanifest.xml",
         );
       }),
@@ -102,17 +109,17 @@ describe("package/zip names", () => {
           const slash = "/".charCodeAt(0);
 
           assert.strictEqual(
-            outcomeOf(yield* readArchive(archiveNaming("a/x/b", [[2, dot]]))),
+            outcomeOf(yield* readArchive(archiveNaming("a/x/b", [[2, dot]]), packageBudget)),
             "href-path",
             "a/./b",
           );
           assert.strictEqual(
-            outcomeOf(yield* readArchive(archiveNaming("a/xb", [[2, slash]]))),
+            outcomeOf(yield* readArchive(archiveNaming("a/xb", [[2, slash]]), packageBudget)),
             "href-path",
             "a//b",
           );
           assert.strictEqual(
-            outcomeOf(yield* readArchive(archiveNaming("a/bx", [[3, 0]]))),
+            outcomeOf(yield* readArchive(archiveNaming("a/bx", [[3, 0]]), packageBudget)),
             "href-path",
             "a/b and U+0000",
           );
@@ -122,10 +129,87 @@ describe("package/zip names", () => {
     it.effect("flagged UTF-8 whose bytes spell none refuses the archive under zip-format", () =>
       Effect.gen(function* undecodable() {
         assert.strictEqual(
-          outcomeOf(yield* readArchive(archiveNaming("a/x", [[2, 0xff]]))),
+          outcomeOf(yield* readArchive(archiveNaming("a/x", [[2, 0xff]]), packageBudget)),
           "zip-format",
         );
       }),
+    );
+
+    it.effect(
+      "with a byte after its end record, two entry counts, or records that stop short of the end record, refuses the archive under zip-format",
+      () =>
+        Effect.gen(function* slack() {
+          const plain = archiveNaming("a/x", []);
+          const end = plain.length - 22;
+          const counted = (disk: number, total: number) => {
+            const edited = new Uint8Array(plain);
+            const view = new DataView(edited.buffer);
+
+            view.setUint16(end + 8, disk, true);
+            view.setUint16(end + 10, total, true);
+
+            return edited;
+          };
+
+          assert.strictEqual(
+            outcomeOf(yield* readArchive(new Uint8Array([...plain, 0]), packageBudget)),
+            "zip-format",
+            "a byte past the end record's comment",
+          );
+          assert.strictEqual(
+            outcomeOf(yield* readArchive(counted(1, 2), packageBudget)),
+            "zip-format",
+            "1 entry on this disk, 2 in all",
+          );
+          assert.strictEqual(
+            outcomeOf(yield* readArchive(counted(1, 1), packageBudget)),
+            "zip-format",
+            "1 entry counted, 2 records in the central directory",
+          );
+        }),
+    );
+
+    it.effect(
+      "that stores more bytes than the entry budget is refused before it is read, whatever it declares",
+      () =>
+        Effect.gen(function* storedPastBudget() {
+          let state = 1;
+          const noise = Uint8Array.from({ length: 1000 }, () => {
+            state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+
+            return state >>> 24;
+          });
+          const archive = writeZip([
+            { bytes: noise, path: PackagePath.make("noise.bin") },
+            {
+              bytes: new TextEncoder().encode("<manifest/>"),
+              path: PackagePath.make("imsmanifest.xml"),
+            },
+          ]);
+          const stored = new DataView(
+            archive.buffer,
+            archive.byteOffset,
+            archive.byteLength,
+          ).getUint32(18, true);
+          const budget = { ...packageBudget, entryBytes: noise.length };
+
+          assert.isAbove(
+            stored,
+            noise.length,
+            "deflate stores the noise in more bytes than it has",
+          );
+          assert.strictEqual(outcomeOf(yield* readArchive(archive, budget)), "PackageTooLarge");
+          assert.strictEqual(
+            outcomeOf(
+              yield* readArchive(archive, {
+                ...budget,
+                entryBytes: stored,
+                packageBytes: 2 * stored,
+              }),
+            ),
+            "imsmanifest.xml noise.bin",
+          );
+        }),
     );
   });
 });
