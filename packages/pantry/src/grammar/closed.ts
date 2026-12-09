@@ -98,7 +98,8 @@ export interface ValueField<Name extends string, Value extends Primitive> {
  * A key field over `fin(O, n)` for a closed O (fin.md §17, "The index"): its codes are 0 to n − 1,
  * where n is read per prefix, the values of the key fields before it. Its relation's string is then
  * a dependent sum, Σ o. Fin(n o): a prefix's block sits at the offset of the blocks before it, so
- * no cell is spent on a code a prefix does not have.
+ * no cell is spent on a code a prefix does not have. The sizes are grizzle's to read, from the
+ * `fin` relation the field is declared over (`install.ts`); the field states only its codes.
  */
 export interface DependentField<Name extends string> {
   readonly _tag: "dependent";
@@ -108,13 +109,6 @@ export interface DependentField<Name extends string> {
    * them.
    */
   readonly roster: Roster<string>;
-  /**
-   * How many codes the field has under a prefix.
-   *
-   * @param prefix - The values of the key fields before the first dependent field.
-   * @returns The size of the field's code space there.
-   */
-  readonly sizeOf: (prefix: Readonly<Record<string, string>>) => number;
 }
 
 /**
@@ -250,27 +244,6 @@ export interface SourcedRow<
   readonly row: Row<Key, Payload>;
   readonly source: Source;
 }
-
-/**
- * Read the handle a dependent field's prefix holds in one of the key fields before it.
- *
- * @param prefix - The prefix, each key field before the first dependent one with its handle.
- * @param name - The key field.
- * @returns The field's handle in the prefix.
- * @throws {Error} When no key field before the dependent field has the name, so the field's size
- *   reads a field its relation's key does not hold before it: a defect of the relation's
- *   declaration, met when {@link closed} lays out the key, as the grammar loads.
- */
-export const prefixHandle = (prefix: Readonly<Record<string, string>>, name: string): string => {
-  const handle = prefix[name];
-  if (handle === undefined) {
-    throw new Error(
-      `A dependent field's size reads the key field ${name}, and the key holds ${Object.keys(prefix).join(", ") || "no field"} before it. Move ${name} before the dependent field in the key, or read a field the key holds there.`,
-    );
-  }
-
-  return handle;
-};
 
 /**
  * Read the rows a grouping holds at a key, as `Map.groupBy` groups them: a group is the rows that
@@ -421,14 +394,12 @@ export const valueField = <const Name extends string, Value extends Primitive>(
  *
  * @param name - The field's name.
  * @param over - The codes at the widest prefix.
- * @param sizeOf - The size of its code space under a prefix.
  * @returns The field.
  */
 export const dependentField = <const Name extends string>(
   name: Name,
   over: Roster<string>,
-  sizeOf: (prefix: Readonly<Record<string, string>>) => number,
-): DependentField<Name> => ({ _tag: "dependent", name, roster: over, sizeOf });
+): DependentField<Name> => ({ _tag: "dependent", name, roster: over });
 
 /**
  * A key as a lookup names it: a handle for each key field.

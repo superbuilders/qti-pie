@@ -316,9 +316,7 @@ const built = (drawnCase: Drawn) => {
     );
   const key: AnyKeyField[] = keyFields.map((field, place) =>
     field._tag === "dependent"
-      ? dependentField(`k${place}`, numerals(`K${place}`, dependentWidth), (row) =>
-          Math.min(field.sizes[prefixOf(row)] ?? 0, dependentWidth),
-        )
+      ? dependentField(`k${place}`, numerals(`K${place}`, dependentWidth))
       : idField(`k${place}`, numerals(`K${place}`, field.size)),
   );
   const payload: AnyField[] = payloadFields.map(({ _tag, size }, place) =>
