@@ -646,7 +646,10 @@ const printBody = (
      * Give the kit a content module's `redact` decides by: the text a `math-variable` template
      * variable writes in a MathML token, spent from the budget as a printed variable's is; the walk
      * over the nodes it keeps, as the page sees them; the walk over the nodes it withholds, as
-     * content the page does not see; the record, the supports and the view.
+     * content the page does not see; the supports and the view. It holds no record: a module
+     * reaches an attempt's value only through a mediated reader that spends the budget and holds to
+     * what the page sees, as `mathText` does, so no module can read a value the redaction
+     * withholds.
      *
      * @param seen Whether the page sees the module's node.
      * @param path The module's node's path, which a text past its bound is recorded at.
@@ -660,7 +663,6 @@ const printBody = (
             )
           : Option.none(),
       nodes: (nodes) => walk.nodes(nodes, seen),
-      record: printing,
       supports,
       view,
       withhold: (nodes) => {

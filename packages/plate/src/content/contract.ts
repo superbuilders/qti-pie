@@ -12,14 +12,15 @@
  *
  * A module owns its element from the source to the payload, and the hubs carry its nodes through
  * `#plate/content/modules.ts` without naming its fields. Its `parse` reads the element into its
- * model node; a body-placed one's sits in the body as a {@link ContentNodeOf}, an item-placed
- * one's in the item's `content` by its element. `redact` decides what the redacted item keeps of
- * the node under the supports the host enabled, the view the item is shown to and the attempt's
- * record ({@link ContentRedactKit}); `copy` gives the payload node `P` the server shell renders
- * the kept node by; and `content` gives the body content `P` holds, which the server shell writes
- * as it writes the body. A module's node holds its content at a level, and the module names it by
- * a `ByLevel`, as an interaction module does (`#plate/interactions/contract.ts` explains both):
- * `parse` gives it at the item model's level, and `redact` gives it at the redacted body's.
+ * model node; a body-placed one's sits in the body as a {@link ContentNodeOf}, an item-placed one's
+ * in the item's `content` by its element. `redact` decides what the redacted item keeps of the node
+ * under the supports the host enabled and the view the item is shown to ({@link ContentRedactKit}),
+ * and reaches the attempt's values only as the kit mediates them; `copy` gives the payload node `P`
+ * the server shell renders the kept node by; and `content` gives the body content `P` holds, which
+ * the server shell writes as it writes the body. A module's node holds its content at a level, and
+ * the module names it by a `ByLevel`, as an interaction module does
+ * (`#plate/interactions/contract.ts` explains both): `parse` gives it at the item model's level,
+ * and `redact` gives it at the redacted body's.
  *
  * @module
  */
@@ -27,7 +28,6 @@ import type { Option } from "effect";
 import type { SourceElement } from "#plate/document/source.ts";
 import type { ByLevel, NodeAt, ParseContext, ReaderKit } from "#plate/interactions/contract.ts";
 import type { BodyNode, Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
-import type { RedactRecord } from "#plate/model/record.ts";
 import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
 import type { OutcomeView } from "#plate/vocabulary.ts";
 
@@ -66,9 +66,12 @@ export interface ItemParseContext {
  * What the redaction hands a module's `redact`: the walk over body nodes the redaction makes of
  * every content it keeps, which prints the printed variables, settles the template content and
  * reaches the notices of the nodes it is handed, and the facts of this render the module decides
- * by: the supports the host enabled, the view the item is shown to and the attempt's record. A
- * module keeps, prunes or drops its node by them, so a scorer's rubric or a dormant catalog card
- * never reaches the page.
+ * by: the supports the host enabled and the view the item is shown to. A module keeps, prunes or
+ * drops its node by them, so a scorer's rubric or a dormant catalog card never reaches the page.
+ *
+ * It holds no record of the attempt's values: a module reads one only through a reader like
+ * `mathText`, which spends the redaction's budget and gives nothing for content the page does not
+ * see, so no module can reach a template or outcome value the redaction withholds.
  */
 export interface ContentRedactKit {
   /**
@@ -92,11 +95,6 @@ export interface ContentRedactKit {
    * @returns The nodes the page is given in their place.
    */
   readonly nodes: (nodes: readonly BodyNode[]) => Nodes<RedactedLevel>;
-  /**
-   * The attempt's template values and outcome values, as the redaction prints by them; none when
-   * the item is shown with no record, or its template processing does not run.
-   */
-  readonly record: Option.Option<RedactRecord>;
   /**
    * The supports the host enabled, `noSupports` when it named none.
    */
@@ -170,7 +168,7 @@ interface ContentModuleBase<E extends string, N, R, P, K extends ContentRedactKi
    */
   readonly normalise: (element: SourceElement) => SourceElement;
   /**
-   * Decide what the redacted item keeps of the model node, by the kit's supports, view and record:
+   * Decide what the redacted item keeps of the model node, by the kit's supports and view:
    * the node, pruned of what the page may not see, its content walked through the kit; or none to
    * drop it, the content it held withheld through the kit.
    */
