@@ -1,9 +1,11 @@
-import { Array as Arr, Order, Result } from "effect";
+import { regex } from "arkregex";
+import { Array as Arr, Option, Order, Result } from "effect";
 import { attributeValue, miscMarkup } from "#crust/markup.ts";
-import { tour } from "#crust/tour.ts";
+import { preorder, tour } from "#crust/tour.ts";
 import type { Leaf } from "#crust/tour.ts";
 import { checkedText, codePointOrder } from "#crust/charset.ts";
 import { utf8Of } from "#crust/encode.ts";
+import { RelativeNamespace } from "#crust/errors.ts";
 import type { WriteRefusal } from "#crust/errors.ts";
 import { XML_NAMESPACE, XMLNS_NAMESPACE } from "#crust/tree.ts";
 import type { Attribute, Element, XmlDocument } from "#crust/tree.ts";
@@ -156,6 +158,42 @@ const canonicalText = (doc: XmlDocument): string => {
 };
 
 /**
+ * The start of an `absolute-URI` (RFC 3986 section 4.3): a `scheme` (section 3.1), a letter then
+ * letters, digits, `+`, `-` and `.`, and a colon. Every URI reference that does not begin so is a
+ * `relative-ref` (section 4.2).
+ */
+const scheme = regex("^[A-Za-z][A-Za-z0-9+.-]*:", "u");
+
+/**
+ * Find the first namespace declaration, by the root's {@link preorder} and each element's
+ * attributes in order, whose value is a relative namespace URI: not empty, which is the default's
+ * undeclaration and no URI (Namespaces in XML 1.0 section 6.2), and beginning with no scheme. A
+ * value an unexpanded entity reference opens begins with no scheme either, since what the entity
+ * holds is unknown.
+ *
+ * @param doc - The document.
+ * @returns The refusal for the first such declaration; `None` when every declared URI is absolute.
+ */
+const relativeNamespaceIn = (doc: XmlDocument): Option.Option<RelativeNamespace> =>
+  Arr.findFirst(preorder(doc.root), (node) =>
+    node.kind === "element"
+      ? Arr.findFirst(node.attributes, (attribute) =>
+          attribute.namespace === XMLNS_NAMESPACE &&
+          attribute.value !== "" &&
+          !scheme.test(attribute.value)
+            ? Option.some(
+                new RelativeNamespace({
+                  declaration: attribute.qname,
+                  element: node.qname,
+                  value: attribute.value,
+                }),
+              )
+            : Option.none(),
+        )
+      : Option.none(),
+  );
+
+/**
  * Canonicalize a document as Canonical XML 1.0 with comments, in UTF-8.
  *
  * One extension of the specification: an entity the document never declares stays a reference, so
@@ -163,11 +201,21 @@ const canonicalText = (doc: XmlDocument): string => {
  * `&name;` unescaped at their offsets. The XML declaration and the DOCTYPE are dropped, and every
  * other prolog item is followed, and every epilog item preceded, by a line feed.
  *
- * Its text is written as crust writes every text, once the document breaks no rule of XML no text
- * can write ({@link checkedText}), in crust's one UTF-8 encoder.
+ * A document that declares a relative namespace URI has no canonical form: Canonical XML 1.0
+ * section 2.1 says "implementations of XML canonicalization MUST report an operation failure on
+ * documents containing relative namespace URIs", so it is refused ({@link relativeNamespaceIn}).
+ * Any other is written as crust writes every text, once it breaks no rule of XML no text can write
+ * ({@link checkedText}), in crust's one UTF-8 encoder.
  *
  * @param doc - The document to canonicalize.
- * @returns The canonical form's bytes, or the `WriteRefusal` for the first such rule.
+ * @returns The canonical form's bytes; the `RelativeNamespace` for the first declaration of a
+ *   relative namespace URI, else the `WriteRefusal` for the first such rule.
+ * @see {@link https://www.w3.org/TR/xml-c14n/#DataModel | Canonical XML 1.0, section 2.1}
  */
-export const canonicalize = (doc: XmlDocument): Result.Result<Uint8Array, WriteRefusal> =>
-  Result.map(checkedText(doc, canonicalText), utf8Of);
+export const canonicalize = (
+  doc: XmlDocument,
+): Result.Result<Uint8Array, RelativeNamespace | WriteRefusal> =>
+  Option.match(relativeNamespaceIn(doc), {
+    onNone: () => Result.map(checkedText(doc, canonicalText), utf8Of),
+    onSome: Result.fail,
+  });

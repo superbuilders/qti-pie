@@ -1131,7 +1131,7 @@ const holdsToProductions = (misc: Misc) =>
       assert.deepStrictEqual(refusalOf(writeXmlText(doc)), at, name);
       assert.deepStrictEqual(
         Result.match(canonicalize(doc), {
-          onFailure: (refused) => refused.at,
+          onFailure: (refused) => (refused._tag === "WriteRefusal" ? refused.at : refused._tag),
           onSuccess: () => "written",
         }),
         at,

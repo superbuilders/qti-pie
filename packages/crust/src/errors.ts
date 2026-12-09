@@ -183,3 +183,23 @@ export class EncodeError extends Data.TaggedError("EncodeError")<{
     return `The encoder cannot write the document's ${this.where} in its charset: it holds ${codePointText(this.codePoint)}, and the charset writes code points up to ${codePointText(this.threshold)} there. Write the document in UTF-8, which carries every code point.`;
   }
 }
+
+/**
+ * Canonicalization refused a document that declares a relative namespace URI: the element
+ * `element` declares `declaration` (`xmlns` or `xmlns:prefix`) to `value`, a `relative-ref` of RFC
+ * 3986 section 4.2, which begins with no scheme. Canonical XML 1.0 section 2.1: "implementations
+ * of XML canonicalization MUST report an operation failure on documents containing relative
+ * namespace URIs".
+ */
+export class RelativeNamespace extends Data.TaggedError("RelativeNamespace")<{
+  readonly declaration: string;
+  readonly element: string;
+  readonly value: string;
+}> {
+  /**
+   * The declaration, its value and the repair.
+   */
+  override get message(): string {
+    return `Canonical XML has no form of a document that declares a relative namespace URI (Canonical XML 1.0 section 2.1): the element ${this.element} declares ${this.declaration}="${this.value}", which begins with no scheme. Declare an absolute URI, such as one under urn: or http:.`;
+  }
+}
