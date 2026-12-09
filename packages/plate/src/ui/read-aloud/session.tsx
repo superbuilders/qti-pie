@@ -15,7 +15,7 @@
  */
 import { createContext, use, useState } from "react";
 import type { ReactNode } from "react";
-import { heard, newSession, shownAt } from "#plate/read-aloud/session.ts";
+import { heard, newSession, rejectionRefusal, shownAt } from "#plate/read-aloud/session.ts";
 import type { Refusal, Report, Session, Shown } from "#plate/read-aloud/session.ts";
 import { ReadAloudOutsideItem } from "#plate/ui/defects.ts";
 
@@ -131,7 +131,7 @@ const ReadAloudItemContext = createContext<ReadAloudItemValue | undefined>(undef
 const rejectionAt =
   (control: string, hear: (report: Report<string>) => void) =>
   (cause: unknown): void => {
-    hear({ control, kind: "refused", refusal: { cause, kind: "rejected" } });
+    hear({ control, kind: "refused", refusal: rejectionRefusal(cause) });
   };
 
 /**

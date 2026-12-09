@@ -36,7 +36,14 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Option } from "effect";
-import { heard, newSession, shownAt } from "#plate/read-aloud/session.ts";
+import {
+  heard,
+  mediaErrorRefusal,
+  newSession,
+  noSourceRefusal,
+  rejectionRefusal,
+  shownAt,
+} from "#plate/read-aloud/session.ts";
 import type { Command, Refusal, Report, Session } from "#plate/read-aloud/session.ts";
 
 /**
@@ -81,32 +88,56 @@ const itemsUpTo = (most: number): readonly (readonly Spot[])[] =>
   );
 
 /**
- * The refusals that interrupt a recording, which no child is told of: `play()` rejected with an
- * `AbortError`, and a `MediaError` of `MEDIA_ERR_ABORTED` (code 1).
+ * The refusals that interrupt a recording, which no child is told of, as the page reads them
+ * ({@link browserRefusals}).
  */
-const interruptions: readonly Refusal[] = [
-  {
-    cause: new DOMException("The play() request was interrupted.", "AbortError"),
-    kind: "rejected",
-  },
-  { code: 1, kind: "media-error" },
-];
+const interruptions: readonly Refusal[] = [{ kind: "aborted" }];
 
 /**
- * Refusals that fail a recording: `play()` rejected with any other cause, a `MediaError` of any
- * other code (network, decode, source not supported, and one HTML does not name), and every source
- * failed.
+ * The refusals that fail a recording, as the page reads them ({@link browserRefusals}).
  */
-const failures: readonly Refusal[] = [
-  { cause: new DOMException("Autoplay is not allowed.", "NotAllowedError"), kind: "rejected" },
-  { cause: new DOMException("No supported source.", "NotSupportedError"), kind: "rejected" },
-  { cause: new TypeError("play is not a function"), kind: "rejected" },
-  { cause: undefined, kind: "rejected" },
-  { code: 2, kind: "media-error" },
-  { code: 3, kind: "media-error" },
-  { code: 4, kind: "media-error" },
-  { code: 5, kind: "media-error" },
-  { kind: "no-source" },
+const failures: readonly Refusal[] = [{ kind: "failed" }];
+
+/**
+ * What the browser says when a recording does not play, each with the refusal HTML makes of it,
+ * written by hand: `play()` rejected with an `AbortError`, which it does only when the page paused
+ * or reloaded the recording before it played, and a `MediaError` of `MEDIA_ERR_ABORTED` (code 1),
+ * interrupt it; `play()` rejected with any other cause, a `MediaError` of any other code (network,
+ * decode, source not supported, and one HTML does not name), and every source failed, fail it.
+ *
+ * @see https://html.spec.whatwg.org/multipage/media.html#dom-media-play
+ * @see https://html.spec.whatwg.org/multipage/media.html#dom-mediaerror-media_err_aborted
+ */
+const browserRefusals: readonly (readonly [said: string, read: Refusal, due: Refusal["kind"]])[] = [
+  [
+    "play() rejected with an AbortError",
+    rejectionRefusal(new DOMException("The play() request was interrupted.", "AbortError")),
+    "aborted",
+  ],
+  ["a MediaError of code 1", mediaErrorRefusal(1), "aborted"],
+  [
+    "play() rejected with a NotAllowedError",
+    rejectionRefusal(new DOMException("Autoplay is not allowed.", "NotAllowedError")),
+    "failed",
+  ],
+  [
+    "play() rejected with a NotSupportedError",
+    rejectionRefusal(new DOMException("No supported source.", "NotSupportedError")),
+    "failed",
+  ],
+  [
+    "play() rejected with a TypeError named AbortError",
+    rejectionRefusal(
+      Object.assign(new TypeError("play is not a function"), { name: "AbortError" }),
+    ),
+    "failed",
+  ],
+  ["play() rejected with a string", rejectionRefusal("AbortError"), "failed"],
+  ["a MediaError of code 2", mediaErrorRefusal(2), "failed"],
+  ["a MediaError of code 3", mediaErrorRefusal(3), "failed"],
+  ["a MediaError of code 4", mediaErrorRefusal(4), "failed"],
+  ["a MediaError of code 5", mediaErrorRefusal(5), "failed"],
+  ["every source failed", noSourceRefusal, "failed"],
 ];
 
 /**
@@ -763,7 +794,7 @@ describe("late echoes", () => {
             hear(room, {
               control: room.playing.value,
               kind: "refused",
-              refusal: failures[0] ?? { kind: "no-source" },
+              refusal: { kind: "failed" },
             });
           }
 
@@ -833,6 +864,15 @@ describe("late echoes", () => {
   });
 });
 
+describe("the browser's refusals", () => {
+  it("are read once, where the page hears them, as HTML makes them: an interruption or a failure", () => {
+    assert.deepStrictEqual(
+      browserRefusals.flatMap(([said, read, due]) => (read.kind === due ? [] : [said])),
+      [],
+    );
+  });
+});
+
 describe("a press that cannot play", () => {
   it("is told once, at its control, however often its recording says so, and nothing plays after", () => {
     const wrong = itemsUpTo(3).flatMap((item) =>
@@ -848,7 +888,7 @@ describe("a press that cannot play", () => {
             const before = playedIn(room);
 
             hear(room, { control, kind: "refused", refusal });
-            hear(room, { control, kind: "refused", refusal: { kind: "no-source" } });
+            hear(room, { control, kind: "refused", refusal: noSourceRefusal });
             finish(room);
 
             return toldIn(room) === control.name &&

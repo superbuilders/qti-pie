@@ -99,6 +99,7 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import type { PlayedMedia } from "#plate/ui/item/played.ts";
+import { mediaErrorRefusal, noSourceRefusal } from "#plate/read-aloud/session.ts";
 import type { Shown } from "#plate/read-aloud/session.ts";
 import { useReadAloudItem } from "#plate/ui/read-aloud/session.tsx";
 import type { ReadAloudPort } from "#plate/ui/read-aloud/session.tsx";
@@ -796,9 +797,9 @@ const play = (element: HTMLAudioElement): Promise<void> => {
  */
 const reportError = (event: Event, element: HTMLAudioElement, port: ReadAloudPort): void => {
   if (event.target === element && element.error !== null) {
-    port.refused({ code: element.error.code, kind: "media-error" });
+    port.refused(mediaErrorRefusal(element.error.code));
   } else if (event.target === element.lastElementChild) {
-    port.refused({ kind: "no-source" });
+    port.refused(noSourceRefusal);
   }
 };
 

@@ -21,10 +21,10 @@
  * - **Stopping.** A stop by anything else (another media's play, the page hidden) and an unmount of
  *   the playing control leave the item at rest, as moving to another item does: the provider, keyed
  *   by the item's instance, unmounts every control with it.
- * - **The notice.** A press whose recording cannot play is told so, at its control
- *   ({@link interrupts} says which refusals are no failure), until the next press, as AlphaTest's
- *   player tells it (mastery-track-player at 941a86a, `src/utils/audio-failure.ts`). A refusal of a
- *   control that is not playing belongs to no press and is told nothing.
+ * - **The notice.** A press whose recording cannot play is told so, at its control (a refusal
+ *   `aborted` is no failure: {@link Refusal}), until the next press, as AlphaTest's player tells it
+ *   (mastery-track-player at 941a86a, `src/utils/audio-failure.ts`). A refusal of a control that is
+ *   not playing belongs to no press and is told nothing.
  *
  * @module
  */
@@ -64,14 +64,22 @@ export const shownAt = <Control>(session: Session<Control>, control: Control): S
   session.kind !== "resting" && session.control === control ? session.kind : "resting";
 
 /**
- * Why a recording would not play, as the browser said it: `rejected`, the promise `play()` gave
- * rejected with `cause`; `media-error`, a `MediaError` of `code` reached the `audio`; `no-source`,
- * every one of its `source`s failed, so it holds nothing to play.
+ * Why a recording would not play, as the page reads what the browser said once, where it hears it
+ * ({@link rejectionRefusal}, {@link mediaErrorRefusal}, {@link noSourceRefusal}): `aborted`, the
+ * play was interrupted by a stop the session or the page made, which is no failure; `failed`, the
+ * recording cannot play.
  */
-export type Refusal =
-  | { readonly cause: unknown; readonly kind: "rejected" }
-  | { readonly code: number; readonly kind: "media-error" }
-  | { readonly kind: "no-source" };
+export type Refusal = { readonly kind: "aborted" } | { readonly kind: "failed" };
+
+/**
+ * The refusal of a play a stop interrupted.
+ */
+const aborted: Refusal = { kind: "aborted" };
+
+/**
+ * The refusal of a recording that cannot play.
+ */
+const failed: Refusal = { kind: "failed" };
 
 /**
  * What a control reports to its item's session: `press`, a press of it, which plays it, or stops it
@@ -118,29 +126,34 @@ export interface Turn<Control> {
 const mediaErrAborted = 1;
 
 /**
- * Tell whether a refusal interrupts a recording rather than fails it: `play()` rejected with an
- * `AbortError`, which it does only when the page paused or reloaded the recording before it
- * played, or a `MediaError` of `MEDIA_ERR_ABORTED`. Each follows a stop the session or the page
- * made, so no child is told it failed; every other refusal is a failure.
+ * Read the rejection of the promise `play()` gave: `aborted` for an `AbortError`, which `play()`
+ * rejects with only when the page paused or reloaded the recording before it played, so it follows
+ * a stop the session or the page made; `failed` for any other cause.
  *
- * @param refusal The refusal.
- * @returns Whether it interrupts.
+ * @param cause What the promise rejected with.
+ * @returns The refusal.
  * @see https://html.spec.whatwg.org/multipage/media.html#dom-media-play
  * @see https://github.com/beyondai-projects/mastery-track-player/blob/941a86a/src/utils/audio-failure.ts#L69-L83
  */
-const interrupts = (refusal: Refusal): boolean => {
-  switch (refusal.kind) {
-    case "media-error": {
-      return refusal.code === mediaErrAborted;
-    }
-    case "no-source": {
-      return false;
-    }
-    case "rejected": {
-      return refusal.cause instanceof DOMException && refusal.cause.name === "AbortError";
-    }
-  }
-};
+export const rejectionRefusal = (cause: unknown): Refusal =>
+  cause instanceof DOMException && cause.name === "AbortError" ? aborted : failed;
+
+/**
+ * Read a `MediaError` that reached the recording by its `code`: `aborted` for `MEDIA_ERR_ABORTED`,
+ * a fetch the user agent aborted at the page's request, as when it stopped or reloaded the
+ * recording; `failed` for every other code.
+ *
+ * @param code The error's code.
+ * @returns The refusal.
+ * @see https://html.spec.whatwg.org/multipage/media.html#dom-mediaerror-media_err_aborted
+ */
+export const mediaErrorRefusal = (code: number): Refusal =>
+  code === mediaErrAborted ? aborted : failed;
+
+/**
+ * The refusal of a recording every one of whose `source`s failed, which holds nothing to play.
+ */
+export const noSourceRefusal: Refusal = failed;
 
 /**
  * Tell whether a session plays a control.
@@ -207,7 +220,7 @@ export const heard = <Control>(
       return pressed(session, report.control);
     }
     case "refused": {
-      return interrupts(report.refusal) || !plays(session, report.control)
+      return report.refusal.kind === "aborted" || !plays(session, report.control)
         ? unchanged
         : {
             commands: [command("stop", report.control)],
