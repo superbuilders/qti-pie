@@ -69,6 +69,30 @@ const callsErrorName = (callee: Callee): boolean => {
 };
 
 /**
+ * Decide whether an expression reads its value plainly: an identifier or `this`, or a member of
+ * one read through no call and no optional link.
+ *
+ * @param node - The expression.
+ * @returns Whether it does.
+ */
+const readsPlainly = (node: Callee): boolean =>
+  node.type === "Identifier" ||
+  node.type === "ThisExpression" ||
+  (node.type === "MemberExpression" && !node.optional && readsPlainly(node.object));
+
+/**
+ * Decide whether writing `new` before a call constructs what the call calls: its callee reads
+ * plainly ({@link readsPlainly}) and the call is no optional one. `new` takes the first call it
+ * meets as its own, so before `getFactory().FooError()` it constructs `getFactory`, and no
+ * optional chain may follow it.
+ *
+ * @param node - The call.
+ * @returns Whether `new` before it constructs its callee.
+ */
+const constructsCallee = (node: NodeOf<"CallExpression">): boolean =>
+  !node.optional && readsPlainly(node.callee);
+
+/**
  * Reports an error constructor called without `new`: oxlint's `unicorn/throw-new-error`, read as
  * oxc implements it (`crates/oxc_linter/src/rules/unicorn/throw_new_error.rs`), which exempts only
  * `Data.TaggedError`, with `Schema.TaggedError` exempt beside it. `Schema.TaggedError<Self>()` is a
@@ -76,8 +100,9 @@ const callsErrorName = (callee: Callee): boolean => {
  * exempt it. Its nodes are oxlint's own, typed by the toolchain's rule types, so the plugin is the
  * preset's `Plugin`.
  *
- * A call that is a decorator is no construction and is skipped. A call in an `extends` clause is
- * reported without a fix, and every other is fixed by writing `new` before it.
+ * A call that is a decorator is no construction and is skipped. A call in an `extends` clause, and
+ * one before which `new` would construct another callee ({@link constructsCallee}), is reported
+ * without a fix, and every other is fixed by writing `new` before it.
  */
 const throwNewError = {
   /**
@@ -95,7 +120,11 @@ const throwNewError = {
           return;
         }
 
-        if (node.parent.type === "ClassDeclaration" || node.parent.type === "ClassExpression") {
+        if (
+          node.parent.type === "ClassDeclaration" ||
+          node.parent.type === "ClassExpression" ||
+          !constructsCallee(node)
+        ) {
           context.report({ messageId: "throwNewError", node });
 
           return;
