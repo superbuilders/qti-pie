@@ -60,6 +60,8 @@ import { shownResponses, startingResponses } from "#plate/starting.ts";
 import { redactItem, redactStructure } from "#plate/redact/walk.ts";
 import type { Redacted } from "#plate/redact/walk.ts";
 import { jsonField, packagePathOf } from "#plate/test/fixtures.ts";
+import { limitOf } from "#plate/placement/limit.ts";
+import type { Limit } from "#plate/placement/limit.ts";
 import { refusedCalls } from "#plate/test/refusals.ts";
 import {
   feedbackHidden,
@@ -242,7 +244,7 @@ const essay: ExtendedTextInteraction = {
   expectedLines: Option.some(3n),
   format: "plain",
   kind: "extended-text",
-  maxStrings: Option.none(),
+  maxStrings: { kind: "none" },
   minStrings: 0n,
   path: "qti-assessment-item/qti-item-body/qti-extended-text-interaction",
   prompt: Option.some([text("Why is it the capital?")]),
@@ -771,7 +773,10 @@ const listOf = (maxStrings: Option.Option<bigint>, minStrings: bigint): Redacted
           {
             ...essay,
             cardinality: "ordered",
-            maxStrings,
+            maxStrings: Option.match(maxStrings, {
+              onNone: (): Limit => ({ kind: "none" }),
+              onSome: limitOf,
+            }),
             minStrings,
             path: "qti-assessment-item/qti-item-body/qti-extended-text-interaction[LIST]",
             response: "LIST",
@@ -2504,10 +2509,9 @@ const CONTROLS_CASES = (1 + 11 + 1) * 7 * 11;
 const controlCap = 100;
 
 /**
- * The Controls an ordered Extended Text shows: how many, what each restores, and the notice.
+ * The Controls an ordered Extended Text shows: what each restores, and the notice.
  */
 interface ExpectedControls {
-  readonly n: number;
   readonly notice: Option.Option<string>;
   readonly restores: readonly string[];
 }
@@ -2521,11 +2525,11 @@ interface ExpectedControls {
  * the cap. Each Control restores its member, the rest none.
  *
  * @param controls The case.
- * @returns How many Controls, what each restores, and the notice.
+ * @returns What each Control restores, and the notice.
  */
 const expectedControls = (controls: ControlsCase): ExpectedControls => {
   if (controls.minStrings > BigInt(controlCap)) {
-    return { n: 0, notice: Option.some("min-strings>100"), restores: [] };
+    return { notice: Option.some("min-strings>100"), restores: [] };
   }
 
   const restricting = Option.filter(controls.maxStrings, (maxStrings) => maxStrings > 0n);
@@ -2543,7 +2547,6 @@ const expectedControls = (controls: ControlsCase): ExpectedControls => {
   const n = Math.max(asked, Math.min(heldMembers, controlCap));
 
   return {
-    n,
     notice: heldMembers > controlCap ? Option.some("min-strings>100") : Option.none(),
     restores: Array.from({ length: n }, (_, index) =>
       index < controls.members ? `stage ${String(index + 1)}` : "",
@@ -2900,8 +2903,8 @@ describe("payload", () => {
     const essayPayload = extendedTextFor(built, "ESSAY");
 
     assert.deepStrictEqual(
-      [essayPayload.cardinality, essayPayload.n, essayPayload.restores, essayPayload.notice],
-      ["single", 1, ["Rivers"], Option.none()],
+      [essayPayload.cardinality, essayPayload.restores, essayPayload.notice],
+      ["single", ["Rivers"], Option.none()],
     );
   });
 
@@ -2941,8 +2944,8 @@ describe("payload", () => {
               const expected = expectedControls(controls);
 
               assert.deepStrictEqual(
-                [list.cardinality, list.n, list.restores, list.notice],
-                ["ordered", expected.n, expected.restores, expected.notice],
+                [list.cardinality, list.restores, list.notice],
+                ["ordered", expected.restores, expected.notice],
               );
             }),
         ),
@@ -2960,8 +2963,8 @@ describe("payload", () => {
     );
 
     assert.deepStrictEqual(
-      [list.n, list.restores, list.notice],
-      [100, members.slice(0, 100), Option.some("min-strings>100")],
+      [list.restores, list.notice],
+      [members.slice(0, 100), Option.some("min-strings>100")],
     );
   });
 
@@ -2975,10 +2978,7 @@ describe("payload", () => {
       "LIST",
     );
 
-    assert.deepStrictEqual(
-      [list.n, list.restores, list.notice],
-      [12, members.slice(0, 12), Option.none()],
-    );
+    assert.deepStrictEqual([list.restores, list.notice], [members.slice(0, 12), Option.none()]);
   });
 
   it("fills a container's Controls in order with its values", () => {
@@ -4741,7 +4741,13 @@ describe("a record-bound control", () => {
       ["string", { cardinality: "record", identifier: "NUMBER" }, ""],
     );
     assert.deepStrictEqual(
-      [working.baseType, working.cardinality, working.declared, working.n, working.notice],
+      [
+        working.baseType,
+        working.cardinality,
+        working.declared,
+        working.restores.length,
+        working.notice,
+      ],
       ["string", "record", { cardinality: "record", identifier: "WORKING" }, 1, Option.none()],
     );
     assert.deepStrictEqual(startingResponses(acceptForTest(recordItem), feedbackHidden), {

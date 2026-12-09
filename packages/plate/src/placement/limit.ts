@@ -5,7 +5,8 @@
  * QTI writes these counts as non-negative integers where 0 means no limit: a choice's `match-max`
  * ("If match-max is 0 then there is no restriction", QTI 3.0 information model 5.131.6; a gap
  * text's 5.58.5, a gap image's 5.56.5), an interaction's `max-associations` ("If max-associations
- * is 0 then there is no restriction", 5.89.2; gap match's 5.57.3). Each module's `redact` reads
+ * is 0 then there is no restriction", 5.89.2; gap match's 5.57.3), and an Extended Text's
+ * `max-strings`, whose 0 restricts nothing (plate's reading `max-strings-zero`). Each module reads
  * that once into its payload node ({@link limitOf}), from the attribute or its XSD default, and
  * writes `{ kind: "none" }` for 0 and `{ kind: "at-most", n }` for any other count, so no shell
  * and no island reads a 0. A picks group's `max-choices` is not a `Limit` but part of its `Picks`

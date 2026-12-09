@@ -119,8 +119,8 @@ const richOf = (
  * @param paired.model Its model node: the author's `data-*`, `expected-length`, `pattern-mask` and
  *   `data-patternmask-message`, and the control plate names when nothing else names it.
  * @param paired.payload Its payload: its binding, `base`, its boxes, `expected-lines`, `format`,
- *   placeholder, prompt and names, and no Control (`n` 0) when the cap's notice stands in their
- *   place.
+ *   placeholder, prompt and names, and no Control (`restores` empty) when the cap's notice stands
+ *   in their place.
  * @param context What the page may know of the render.
  * @returns The island, or the notice.
  */
@@ -128,7 +128,7 @@ export const island = (
   { model, payload: node }: Paired<"extended-text">,
   context: IslandContext,
 ): ReactNode => {
-  if (node.n === 0) {
+  if (node.restores.length === 0) {
     return noticeOf(controlCap.feature, context.locale, "flow");
   }
 
@@ -291,7 +291,7 @@ export const review = (
   { model, payload: node }: Paired<"extended-text">,
   context: ReviewContext,
 ): ReactNode => {
-  if (node.n === 0) {
+  if (node.restores.length === 0) {
     return noticeOf(controlCap.feature, context.locale, "flow");
   }
 

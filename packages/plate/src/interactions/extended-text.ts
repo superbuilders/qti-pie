@@ -15,7 +15,7 @@
  * @module
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Root_ExtendedTextInteraction
  */
-import { Option, Order } from "effect";
+import { Option } from "effect";
 import { controlCap, exceedsControlCap } from "#plate/control-cap.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import {
@@ -41,6 +41,8 @@ import {
 } from "#plate/interactions/text-entry.ts";
 import type { TextControlPayload, TextFields } from "#plate/interactions/text-entry.ts";
 import type { Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
+import { limitOf } from "#plate/placement/limit.ts";
+import type { Limit } from "#plate/placement/limit.ts";
 import { typedText } from "#plate/model/typed-text.ts";
 
 /**
@@ -94,10 +96,10 @@ export interface ExtendedTextInteraction<L extends Level = ModelLevel>
   readonly expectedLines: Option.Option<bigint>;
   readonly format: (typeof formats)[number];
   /**
-   * `max-strings`: a count, held exactly, with no upper bound (reading `count-range` does not list
-   * it). `0` restricts nothing, as `max-choices` reads it (reading `max-strings-zero`).
+   * `max-strings`, read once as a {@link Limit}: none when absent or `0`, which restricts nothing as
+   * `max-choices` reads it (reading `max-strings-zero`), else at most the count.
    */
-  readonly maxStrings: Option.Option<bigint>;
+  readonly maxStrings: Limit;
   /**
    * `min-strings`, 0 when absent: a count, held exactly, with no upper bound. One above 100 shows
    * the notice `min-strings>100` in place of the Controls.
@@ -131,23 +133,19 @@ export interface ExtendedTextPayload extends TextControlPayload {
   readonly expectedLines: Option.Option<bigint>;
   readonly format: ExtendedTextInteraction["format"];
   /**
-   * The number of Controls: 1 for a `single` or a `record` binding; for a container, `max-strings`
-   * when it is from 1 to 10, else the greater of 10 and `min-strings`, so `max-strings="0"` and an
-   * absent one give at least 10 (reading `max-strings-zero`). It also covers every member of the
-   * value it restores, up to a nonzero `max-strings`. At most 100, and 0 when `min-strings` exceeds 100.
-   */
-  readonly n: number;
-  /**
    * The cap's notice's feature, `min-strings>100`: in place of the Controls when
-   * `min-strings` exceeds 100, `n` then 0, or beside the first 100 Controls when the value restored
-   * holds more members than they do; none otherwise.
+   * `min-strings` exceeds 100, `restores` then empty, or beside the first 100 Controls when the
+   * value restored holds more members than they do; none otherwise.
    */
   readonly notice: Option.Option<string>;
   readonly prompt: Option.Option<Nodes<RedactedLevel>>;
   /**
-   * The text each Control shows, one per Control in order: the view's values, each written as a
-   * Text Entry writes one (`typedText` in `#plate/model/typed-text.ts`); empty for a Control
-   * with none.
+   * The Controls, one text each in order: the view's values, each written as a Text Entry writes
+   * one (`typedText` in `#plate/model/typed-text.ts`), empty for a Control with none. There are 1
+   * for a `single` or a `record` binding; for a container, `max-strings` when it is from 1 to 10,
+   * else the greater of 10 and `min-strings`, so `max-strings="0"` and an absent one give at least
+   * 10 (reading `max-strings-zero`), and also one for every member of the value it restores, up to
+   * a nonzero `max-strings`. At most 100, and none when `min-strings` exceeds 100.
    */
   readonly restores: readonly string[];
 }
@@ -155,17 +153,12 @@ export interface ExtendedTextPayload extends TextControlPayload {
 /**
  * The number of Controls a container renders when `max-strings` does not fix it.
  */
-const defaultControls = 10n;
+const defaultControls = 10;
 
 /**
- * Give the larger of two counts.
+ * The most Controls an Extended Text renders, {@link controlCap}'s limit.
  */
-const larger = Order.max(Order.BigInt);
-
-/**
- * Give the smaller of two counts.
- */
-const smaller = Order.min(Order.BigInt);
+const cap = Number(controlCap.when.limit);
 
 /**
  * How many Controls an Extended Text renders, the boxes its island shows, and whether the cap's
@@ -208,21 +201,17 @@ const controlsOf = (interaction: ExtendedTextInteraction, members: number): Cont
     return { boxes: { most: 1, shown: 1 }, n: 1, overCap: false };
   }
 
-  const limit = interaction.maxStrings.pipe(Option.filter((maxStrings) => maxStrings > 0n));
-  const asked = Option.getOrElse(
-    limit.pipe(Option.filter((maxStrings) => maxStrings <= defaultControls)),
-    () => larger(defaultControls, interaction.minStrings),
-  );
-  const held = Option.match(limit, {
-    onNone: () => BigInt(members),
-    onSome: (maxStrings) => smaller(BigInt(members), maxStrings),
-  });
-  const cap = controlCap.when.limit;
-  const most = Option.getOrElse(limit, () => cap);
+  const limit = interaction.maxStrings;
+  const asked =
+    limit.kind === "at-most" && limit.n <= defaultControls
+      ? limit.n
+      : Math.max(defaultControls, Number(interaction.minStrings));
+  const held = limit.kind === "at-most" ? Math.min(members, limit.n) : members;
+  const most = limit.kind === "at-most" ? limit.n : cap;
 
   return {
-    boxes: { most: Number(smaller(most, cap)), shown: Number(smaller(asked, cap)) },
-    n: Number(larger(asked, smaller(held, cap))),
+    boxes: { most: Math.min(most, cap), shown: Math.min(asked, cap) },
+    n: Math.max(asked, Math.min(held, cap)),
     overCap: held > cap,
   };
 };
@@ -272,7 +261,10 @@ const parse = (
     expectedLines,
     format,
     kind: "extended-text",
-    maxStrings,
+    maxStrings: Option.match(maxStrings, {
+      onNone: (): Limit => ({ kind: "none" }),
+      onSome: limitOf,
+    }),
     minStrings: Option.getOrElse(minStrings, () => 0n),
     prompt,
   };
@@ -298,7 +290,7 @@ export const extendedTextModule: InteractionModule<
   kind: "extended-text",
   read: boundRead(binding, parse),
   /**
-   * Copy the Extended Text into its payload node: `n` Controls ({@link controlsOf}), each
+   * Copy the Extended Text into its payload node: its Controls ({@link controlsOf}), each
    * restoring the view's value at its place written in the control's `base`, and the cap's notice
    * when the cap holds back what the item or its value asks for.
    */
@@ -314,7 +306,6 @@ export const extendedTextModule: InteractionModule<
       cardinality: interaction.cardinality,
       expectedLines: interaction.expectedLines,
       format: interaction.format,
-      n,
       notice: overCap ? Option.some(controlCap.feature) : Option.none(),
       prompt: interaction.prompt,
       restores: Array.from({ length: n }, (_, index) => entries[index] ?? ""),

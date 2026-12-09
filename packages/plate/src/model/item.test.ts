@@ -1288,7 +1288,7 @@ describe("buildItem", () => {
         Option.some(5n),
         Option.some([{ kind: "text", text: "Write a poem." }]),
         "single",
-        Option.none(),
+        { kind: "none" },
         0n,
       ],
     );
@@ -1336,7 +1336,13 @@ describe("buildItem", () => {
                   node?.kind === "extended-text"
                     ? [node.cardinality, node.maxStrings, node.minStrings]
                     : [],
-                  [cardinality, Option.some(maxStrings), least],
+                  [
+                    cardinality,
+                    maxStrings === 0n
+                      ? { kind: "none" }
+                      : { kind: "at-most", n: Number(maxStrings) },
+                    least,
+                  ],
                   `${cardinality} ${name}`,
                 );
                 assert.deepStrictEqual(
@@ -1796,7 +1802,7 @@ describe("buildItem", () => {
       format: "plain",
       id: Option.none(),
       kind: "extended-text",
-      maxStrings: Option.some(4n),
+      maxStrings: { kind: "at-most", n: 4 },
       minStrings: 1n,
       path: `${body}/qti-extended-text-interaction`,
       patternMask: Option.none(),
