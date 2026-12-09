@@ -6,8 +6,15 @@
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
-import { sameResponse } from "#plate/held.ts";
-import { recordOf, single } from "@qti-pie/processing/value.ts";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { element } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
+import { Duration, Effect, Formatter, Option, Result } from "effect";
+import { answerOf, EndedUnheld, endedOf, heldOf, sameResponse } from "#plate/held.ts";
+import { endedName } from "#plate/instance.ts";
+import { recordOf, single, textValue } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { boxHolds } from "#plate/test/box.ts";
 
@@ -81,4 +88,27 @@ describe("sameResponse", () => {
         ),
       ),
   );
+});
+
+describe("answerOf and endedOf", () => {
+  it("fail with EndedUnheld, never throw, for a press naming a response no End Attempt holds, the form's own input", () => {
+    const held = heldOf({ RESPONSE: textValue("identifier", "A") });
+
+    assert.deepStrictEqual(
+      Result.getFailure(answerOf(held, Option.some("RESPONSE"))),
+      Option.some(new EndedUnheld({ response: "RESPONSE" })),
+      "the press's entry is the form's input, so naming a response that is no single boolean is a failure the host answers, not a defect (error-messages: a defect is a bug in the caller's composition, never in the input)",
+    );
+    assert.deepStrictEqual(
+      Result.getFailure(answerOf(held, Option.some("ABSENT"))),
+      Option.some(new EndedUnheld({ response: "ABSENT" })),
+    );
+  });
+
+  it("reads a file under the End Attempt's name as no press, since plate's button posts text alone", () => {
+    const form = new FormData();
+    form.set(endedName("item-1"), new File(["x"], "x.txt"));
+
+    assert.deepStrictEqual(endedOf(form, "item-1"), Option.none());
+  });
 });
