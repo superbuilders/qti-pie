@@ -20,7 +20,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { Effect, Schema } from "effect";
+import { Effect, Record as Rec, Schema } from "effect";
 import { Client } from "pg";
 import { createDatabaseStatements } from "#plan-budget/database.ts";
 import { rowsOf } from "#plan-budget/rows.ts";
@@ -159,19 +159,68 @@ const runAsSuperuser = (
  * @param install - The installation.
  * @param step - What the query is, for a failure.
  * @param sql - The query, whose rows are each a `name`.
+ * @param values - Its parameters, `$1` onwards.
  * @returns The names, in its order.
  */
 const namesAsSuperuser = (
   install: Installation,
   step: string,
   sql: string,
+  values: readonly string[],
 ): Effect.Effect<readonly string[], InstallFailed> =>
   asSuperuser(install, "postgres", step, (client) =>
     Effect.map(
-      rowsOf(client, sql, [], Names, (detail) => new InstallFailed({ detail, step })),
+      rowsOf(client, sql, values, Names, (detail) => new InstallFailed({ detail, step })),
       (rows) => rows.map(({ name }) => name),
     ),
   );
+
+/**
+ * The roles of an installation of `database` among a cluster's, in the order they are dropped:
+ * every role of its role space, `<database>__` (grizzle's roles and logins, and any the run's
+ * tests made), then its owner, `<database>_owner`, who owns them. No other database's role is one,
+ * though its name starts `<database>_` too: the database `pb_other`'s owner `pb_other_owner` and
+ * its roles `pb_other__…` are its own installation's.
+ *
+ * @param database - The installation's database.
+ * @param roles - Every role of the cluster.
+ * @returns The installation's, in the order they are dropped.
+ */
+export const installationRolesOf = (
+  database: string,
+  roles: readonly string[],
+): readonly string[] => [
+  ...roles.filter((name) => name.startsWith(`${database}__`)).toSorted(),
+  ...roles.filter((name) => name === `${database}_owner`),
+];
+
+/**
+ * The environment `grizzle migrate` runs in: the parent's, but for the password command, which
+ * pantry's migration connection would read before the owner's password and run for a role of the
+ * shared server's, then the composition's settings, then the installation's own.
+ *
+ * @param parent - The parent process's environment.
+ * @param install - The installation.
+ * @param owner - The installation's owner, who migrates.
+ * @param password - The owner's password.
+ * @returns The environment.
+ */
+export const migrationEnvOf = (
+  parent: Readonly<Record<string, string | undefined>>,
+  install: Pick<Installation, "ca" | "database" | "env" | "port" | "secrets">,
+  owner: string,
+  password: string,
+): Readonly<Record<string, string | undefined>> => ({
+  ...Rec.remove(parent, "QTI_PIE_PG_PASSWORD_COMMAND"),
+  ...install.env,
+  QTI_PIE_PG_CA: install.ca,
+  QTI_PIE_PG_DATABASE: install.database,
+  QTI_PIE_PG_HOST: "localhost",
+  QTI_PIE_PG_MIGRATION_PASSWORD: password,
+  QTI_PIE_PG_MIGRATION_ROLE: owner,
+  QTI_PIE_PG_PORT: String(install.port),
+  QTI_PIE_PG_SECRETS: install.secrets,
+});
 
 /**
  * A secret written into the installation's secrets folder, readable by its owner alone.
@@ -204,8 +253,9 @@ const quoted = (name: string): string => `"${name.replaceAll('"', '""')}"`;
 /**
  * The installation, made fresh: its secrets folder is made anew, so nothing a run before kept in it
  * outlives the installation it was of (its passwords, and a composition's population state where
- * the composition keeps it there, as the ledger's `population.json`), and any database and roles of
- * its prefix a run before left are dropped.
+ * the composition keeps it there, as the ledger's `population.json`), and the database and the
+ * installation's roles a run before left ({@link installationRolesOf}) are dropped, no other
+ * database's among them.
  *
  * @param install - The installation.
  * @returns Completes once every login can sign in.
@@ -235,10 +285,9 @@ export const installFresh = (install: Installation) =>
       `DROP DATABASE IF EXISTS ${quoted(install.database)} WITH (FORCE)`,
     );
 
-    const left = yield* namesAsSuperuser(
-      install,
-      "roles left",
-      `SELECT rolname AS name FROM pg_roles WHERE starts_with(rolname, '${install.database}_') ORDER BY rolname = '${owner}', rolname`,
+    const left = installationRolesOf(
+      install.database,
+      yield* namesAsSuperuser(install, "roles left", "SELECT rolname AS name FROM pg_roles", []),
     );
 
     yield* Effect.forEach(
@@ -289,17 +338,7 @@ export const installFresh = (install: Installation) =>
           ],
           {
             cwd: install.packageDir,
-            env: {
-              ...process.env,
-              ...install.env,
-              QTI_PIE_PG_CA: install.ca,
-              QTI_PIE_PG_DATABASE: install.database,
-              QTI_PIE_PG_HOST: "localhost",
-              QTI_PIE_PG_MIGRATION_PASSWORD: password,
-              QTI_PIE_PG_MIGRATION_ROLE: owner,
-              QTI_PIE_PG_PORT: String(install.port),
-              QTI_PIE_PG_SECRETS: install.secrets,
-            },
+            env: migrationEnvOf(process.env, install, owner, password),
             stdio: "inherit",
           },
         ),
@@ -308,7 +347,8 @@ export const installFresh = (install: Installation) =>
     const logins = yield* namesAsSuperuser(
       install,
       "logins",
-      `SELECT rolname AS name FROM pg_roles WHERE rolcanlogin AND starts_with(rolname, '${install.database}__')`,
+      "SELECT rolname AS name FROM pg_roles WHERE rolcanlogin AND starts_with(rolname, $1)",
+      [`${install.database}__`],
     );
 
     yield* Effect.forEach(
