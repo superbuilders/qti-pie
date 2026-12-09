@@ -100,5 +100,5 @@ export const stimulusRefModule: ItemContentModule<
   /**
    * Keep the ref as it is: the stimulus it names is shown to every view and under every support.
    */
-  redact: (node) => Option.some(node),
+  redact: (node) => ({ kept: Option.some(node), withheld: [] }),
 };

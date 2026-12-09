@@ -15,12 +15,12 @@
  * model node; a body-placed one's sits in the body as a {@link ContentNodeOf}, an item-placed one's
  * in the item's `content` by its element. `redact` decides what the redacted item keeps of the node
  * under the supports the host enabled and the view the item is shown to ({@link ContentRedactKit}),
- * and reaches the attempt's values only as the kit mediates them; `copy` gives the payload node `P`
- * the server shell renders the kept node by; and `content` gives the body content `P` holds, which
- * the server shell writes as it writes the body. A module's node holds its content at a level, and
- * the module names it by a `ByLevel`, as an interaction module does
- * (`#plate/interactions/contract.ts` explains both): `parse` gives it at the item model's level,
- * and `redact` gives it at the redacted body's.
+ * reaching the attempt's values only as the kit mediates them, and gives it with the content it
+ * withholds ({@link Redaction}); `copy` gives the payload node `P` the server shell renders the
+ * kept node by; and `content` gives the body content `P` holds, which the server shell writes as it
+ * writes the body. A module's node holds its content at a level, and the module names it by a
+ * `ByLevel`, as an interaction module does (`#plate/interactions/contract.ts` explains both):
+ * `parse` gives it at the item model's level, and `redact` gives it at the redacted body's.
  *
  * @module
  */
@@ -67,7 +67,9 @@ export interface ItemParseContext {
  * every content it keeps, which prints the printed variables, settles the template content and
  * reaches the notices of the nodes it is handed, and the facts of this render the module decides
  * by: the supports the host enabled and the view the item is shown to. A module keeps, prunes or
- * drops its node by them, so a scorer's rubric or a dormant catalog card never reaches the page.
+ * drops its node by them, so a scorer's rubric or a dormant catalog card never reaches the page;
+ * what it withholds it gives back in its {@link Redaction}, which the redaction walks as content
+ * the page does not see.
  *
  * It holds no record of the attempt's values: a module reads one only through a reader like
  * `mathText`, which spends the redaction's budget and gives nothing for content the page does not
@@ -103,14 +105,20 @@ export interface ContentRedactKit {
    * The view the item is shown to, {@link defaultView} when the host named none.
    */
   readonly view: OutcomeView;
-  /**
-   * Walk body nodes the page does not see, so the redaction still reaches their notices and binds
-   * their responses as content the page is not given, and gives nothing. A module that drops or
-   * prunes its node hands the content it withholds here.
-   *
-   * @param nodes The body nodes withheld.
-   */
-  readonly withhold: (nodes: readonly BodyNode[]) => void;
+}
+
+/**
+ * What a module's `redact` decides of its node: the node kept, pruned of what the page may not
+ * see, or none to drop it; and the body content it withholds, the whole node's where it drops it
+ * and what it pruned where it keeps it, which the redaction walks as content the page does not see,
+ * so it still binds the responses that content binds. Withheld content is a value of the decision,
+ * so no module can drop content without handing it on.
+ *
+ * @template R The node the redaction keeps.
+ */
+export interface Redaction<R> {
+  readonly kept: Option.Option<R>;
+  readonly withheld: readonly BodyNode[];
 }
 
 /**
@@ -179,11 +187,11 @@ interface ContentModuleBase<E extends string, N, R, P, K extends ContentRedactKi
   /**
    * Decide what the redacted item keeps of the model node, by the kit's supports and view:
    * the node, pruned of what the page may not see, its content walked through the kit; or none to
-   * drop it, the content it held withheld through the kit. The node it gives names every field it
-   * keeps and never spreads the model node, so a field the model gains reaches the page only when
-   * the module names it.
+   * drop it; with the content it withholds either way ({@link Redaction}). The node it gives names
+   * every field it keeps and never spreads the model node, so a field the model gains reaches the
+   * page only when the module names it.
    */
-  readonly redact: (node: N, kit: K) => Option.Option<R>;
+  readonly redact: (node: N, kit: K) => Redaction<R>;
 }
 
 /**

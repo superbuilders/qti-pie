@@ -41,13 +41,13 @@
  *    every other card in a listing after the body. A body element's, a prompt's and a choice's
  *    references are the body's alike (spec reading `prompt-and-choice-catalogs`).
  * 9. Dormant otherwise: a card of a support the host did not enable, an entry not chosen and a catalog
- *    no reference names are in neither the page nor the redacted copy, withheld through the
- *    redaction kit.
+ *    no reference names are in neither the page nor the redacted copy, their content withheld in
+ *    the module's redaction.
  *
  * @module
  */
 import { Array as Arr, Option, pipe } from "effect";
-import type { ContentRedactKit, ItemContentModule } from "#plate/content/contract.ts";
+import type { ContentRedactKit, ItemContentModule, Redaction } from "#plate/content/contract.ts";
 import { qtiNamespace } from "#plate/document/source.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import type { ReaderKit } from "#plate/interactions/contract.ts";
@@ -461,28 +461,30 @@ const allContentOf = (card: CatalogCardNode): readonly BodyNode[] =>
 type Shown = Pick<DirectCardNode, "content" | "files" | "lang">;
 
 /**
- * Choose what a card of entries shows (steps 5 and 6), withholding each entry not chosen, which
- * stays dormant.
+ * Choose what a card of entries shows (steps 5 and 6), each entry not chosen withheld, which stays
+ * dormant.
  *
  * @param card The card of entries.
- * @param kit The redaction kit.
- * @returns What the chosen entry shows, none when the card chooses no entry.
+ * @param supports The supports the host enabled.
+ * @returns What the chosen entry shows, none when the card chooses no entry, and the content of
+ *   every entry not chosen.
  */
-const chosenShown = (card: EntriesCardNode, kit: ContentRedactKit): Option.Option<Shown> => {
-  const chosen = chosenEntry(card, kit.supports);
-  for (const entry of card.entries) {
-    if (!Option.contains(chosen, entry)) {
-      kit.withhold(entry.content);
-    }
-  }
+const chosenShown = (
+  card: EntriesCardNode,
+  supports: Supports,
+): { readonly shown: Option.Option<Shown>; readonly withheld: readonly BodyNode[] } => {
+  const chosen = chosenEntry(card, supports);
 
-  return chosen.pipe(
-    Option.map((entry) => ({
+  return {
+    shown: Option.map(chosen, (entry) => ({
       content: entry.content,
       files: entry.files,
       lang: Option.orElse(entry.lang, () => card.lang),
     })),
-  );
+    withheld: card.entries.flatMap((entry) =>
+      Option.contains(chosen, entry) ? [] : entry.content,
+    ),
+  };
 };
 
 /**
@@ -498,38 +500,35 @@ const isEmpty = (shown: Shown): boolean => shown.content.length === 0 && shown.f
 /**
  * Resolve one card under the supports (steps 3 to 6): the active card, pruned to what it shows,
  * or none for a card the host did not enable, one that chooses no entry, or one that shows nothing
- * (no content and no file). The content of what is not shown is handed to the kit's `withhold`, and
- * the shown content is walked through its `nodes`.
+ * (no content and no file). The shown content is walked through the kit's `nodes`, and the content
+ * of what is not shown is withheld.
  *
  * @param card The card as read.
  * @param kit The redaction kit.
- * @returns The active card, or none.
+ * @returns The active card, or none, and the content withheld.
  */
-const activeCard = (card: CatalogCardNode, kit: ContentRedactKit): Option.Option<CatalogCard> => {
+const activeCard = (card: CatalogCardNode, kit: ContentRedactKit): Redaction<CatalogCard> => {
   if (!isEnabled(kit.supports, card.support)) {
-    kit.withhold(allContentOf(card));
-
-    return Option.none();
+    return { kept: Option.none(), withheld: allContentOf(card) };
   }
 
-  const shown = card.kind === "direct" ? Option.some(card) : chosenShown(card, kit);
+  const { shown, withheld } =
+    card.kind === "direct"
+      ? { shown: Option.some<Shown>(card), withheld: [] }
+      : chosenShown(card, kit.supports);
 
-  return shown.pipe(
-    Option.flatMap((kept) => {
-      if (isEmpty(kept)) {
-        kit.withhold(kept.content);
-
-        return Option.none();
-      }
-
-      return Option.some({
+  return {
+    kept: shown.pipe(
+      Option.filter((kept) => !isEmpty(kept)),
+      Option.map((kept) => ({
         content: kit.nodes(kept.content),
         files: kept.files,
         lang: kept.lang,
         support: card.support,
-      });
-    }),
-  );
+      })),
+    ),
+    withheld,
+  };
 };
 
 /**
@@ -611,21 +610,28 @@ export const catalogInfoModule: ItemContentModule<
    * withheld; a node that keeps no catalog gives none.
    */
   redact: (node, kit) => {
-    const catalogs = node.catalogs.flatMap((catalog): readonly CatalogPayload[] => {
+    const resolved = node.catalogs.map((catalog): Redaction<CatalogPayload> => {
       const references = referencesTo(kit.catalogReferences, catalog);
       if (references === 0) {
-        for (const card of catalog.cards) {
-          kit.withhold(allContentOf(card));
-        }
-
-        return [];
+        return { kept: Option.none(), withheld: catalog.cards.flatMap(allContentOf) };
       }
 
-      const cards = catalog.cards.flatMap((card) => Option.toArray(activeCard(card, kit)));
+      const cards = catalog.cards.map((card) => activeCard(card, kit));
+      const kept = cards.flatMap((card) => Option.toArray(card.kept));
 
-      return cards.length === 0 ? [] : [{ cards, id: catalog.id, references }];
+      return {
+        kept:
+          kept.length === 0
+            ? Option.none()
+            : Option.some({ cards: kept, id: catalog.id, references }),
+        withheld: cards.flatMap((card) => card.withheld),
+      };
     });
+    const catalogs = resolved.flatMap((catalog) => Option.toArray(catalog.kept));
 
-    return catalogs.length === 0 ? Option.none() : Option.some({ catalogs });
+    return {
+      kept: catalogs.length === 0 ? Option.none() : Option.some({ catalogs }),
+      withheld: resolved.flatMap((catalog) => catalog.withheld),
+    };
   },
 };

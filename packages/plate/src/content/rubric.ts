@@ -226,25 +226,23 @@ export const rubricModule: BodyContentModule<typeof element, RubricByLevel, Rubr
   /**
    * Decide what the redacted item keeps of a block: the block, its content walked through the kit,
    * when the view the item is shown to is among the views the block names; otherwise none, the
-   * content withheld through the kit, so a view the block does not name never receives its content,
+   * content withheld, so a view the block does not name never receives its content,
    * and a printed variable, template content or notice inside it is still reached.
    *
    * @param node The block.
    * @param kit The redaction's walk and the view the item is shown to.
    * @returns The block kept for the view, or none.
    */
-  redact: (node, kit) => {
-    if (node.views.includes(kit.view)) {
-      return Option.some({
-        content: kit.nodes(node.content),
-        lang: node.lang,
-        use: node.use,
-        views: node.views,
-      });
-    }
-
-    kit.withhold(node.content);
-
-    return Option.none();
-  },
+  redact: (node, kit) =>
+    node.views.includes(kit.view)
+      ? {
+          kept: Option.some({
+            content: kit.nodes(node.content),
+            lang: node.lang,
+            use: node.use,
+            views: node.views,
+          }),
+          withheld: [],
+        }
+      : { kept: Option.none(), withheld: node.content },
 };

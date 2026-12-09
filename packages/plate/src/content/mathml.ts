@@ -25,18 +25,24 @@
  *   reading `mathml-hexdouble` in `docs/spec-readings.md`).
  * - It substitutes a `math-variable` template variable into an `mi` or `ci` only, as the information
  *   model's section 2.3.3 asks: each that names one the values hold becomes an `mn` or a `cn`
- *   holding its value (reading `math-variable`, {@link substituted}). Every other element is given
- *   as the tree holds it.
+ *   holding its value (reading `math-variable`, {@link redacted}). Every other element is given as
+ *   the tree holds it.
  *
  * @module
  */
 import { regex } from "arkregex";
 import { Option } from "effect";
-import type { BodyContentModule } from "#plate/content/contract.ts";
+import type { BodyContentModule, ContentRedactKit } from "#plate/content/contract.ts";
 import { mathmlNamespace } from "#plate/document/source.ts";
 import type { SourceAttribute, SourceChild, SourceElement } from "#plate/document/source.ts";
 import type { ByLevel, ParseContext } from "#plate/interactions/contract.ts";
-import type { BodyNode, Level, ModelLevel, RedactedLevel } from "#plate/model/item.ts";
+import type {
+  BodyNode,
+  Level,
+  ModelLevel,
+  RedactedLevel,
+  RedactedNode,
+} from "#plate/model/item.ts";
 import { trimmed } from "@qti-pie/crust/text.ts";
 
 /**
@@ -367,6 +373,34 @@ const readChildren = (
   });
 
 /**
+ * The MathML token elements a `math-variable` template variable replaces, each keyed to the element
+ * that takes its place: "all instances of 'mi' and 'ci' that match the name of the template
+ * variable must be replaced by 'mn' and 'cn' respectively with the template variable's value as
+ * their content" (the information model's section 2.3.3, MathML).
+ */
+const numberTokens: ReadonlyMap<string, string> = new Map([
+  ["ci", "cn"],
+  ["mi", "mn"],
+]);
+
+/**
+ * Give the name a MathML token element holds: its text, when it holds text alone, without the
+ * whitespace at its ends, since "All whitespace at the beginning and end of the content is
+ * removed" (MathML 3, section 2.1.7).
+ *
+ * @template C The content nodes.
+ * @param token The token element.
+ * @returns The name, none when the element holds an element.
+ */
+const tokenName = <C>(token: MathElement<C>): Option.Option<string> => {
+  const texts = token.children.flatMap((child) => (child.kind === "text" ? [child.text] : []));
+
+  return texts.length === token.children.length
+    ? Option.some(trimmed(texts.join("")))
+    : Option.none();
+};
+
+/**
  * Rewrite the content of every `annotation-xml` in one child of a tree, as {@link mapContent}
  * rewrites the tree.
  *
@@ -411,70 +445,64 @@ const mapContent = <A, B>(
 });
 
 /**
- * The MathML token elements a `math-variable` template variable replaces, each keyed to the element
- * that takes its place: "all instances of 'mi' and 'ci' that match the name of the template
- * variable must be replaced by 'mn' and 'cn' respectively with the template variable's value as
- * their content" (the information model's section 2.3.3, MathML).
- */
-const numberTokens: ReadonlyMap<string, string> = new Map([
-  ["ci", "cn"],
-  ["mi", "mn"],
-]);
-
-/**
- * Give the name a MathML token element holds: its text, when it holds text alone, without the
- * whitespace at its ends, since "All whitespace at the beginning and end of the content is
- * removed" (MathML 3, section 2.1.7).
+ * Redact one child of a MathML tree, as {@link redacted} redacts the tree.
  *
- * @template C The content nodes.
- * @param token The token element.
- * @returns The name, none when the element holds an element.
+ * @param child The child.
+ * @param kit The redaction's walk and the text a `math-variable` name writes.
+ * @returns The child as the page is given it.
  */
-const tokenName = <C>(token: MathElement<C>): Option.Option<string> => {
-  const texts = token.children.flatMap((child) => (child.kind === "text" ? [child.text] : []));
-
-  return texts.length === token.children.length
-    ? Option.some(trimmed(texts.join("")))
-    : Option.none();
+const redactedChild = (
+  child: MathChild<BodyNode>,
+  kit: ContentRedactKit,
+): MathChild<RedactedNode> => {
+  switch (child.kind) {
+    case "annotation-xml": {
+      return { ...child, content: kit.nodes(child.content) };
+    }
+    case "element": {
+      return redacted(child, kit);
+    }
+    case "text": {
+      return child;
+    }
+  }
 };
 
 /**
- * Replace each `mi` and `ci` that names a `math-variable` template variable the values hold with
- * the `mn` or `cn` holding the variable's text, its attributes kept, and nothing in it for NULL
- * (reading `math-variable`); every other element is kept, its children walked. An
- * `annotation-xml`'s content is body content, which the walk prints on its own.
+ * Redact a MathML tree in one walk in document order, so every text it writes spends from the
+ * redaction's output budget in the order the page reads it: each `annotation-xml`'s content walked
+ * through the kit as body content, and each `mi` and `ci` that names a `math-variable` template
+ * variable the values hold replaced by the `mn` or `cn` holding the variable's text, its attributes
+ * kept, and nothing in it for NULL (reading `math-variable`); every other element is kept, its
+ * children walked.
  *
- * @template C The content nodes.
  * @param node The element.
- * @param text The text a name writes, none when it names no such variable
+ * @param kit The redaction's walk and the text a name writes, none when it names no such variable
  *   (`ContentRedactKit.mathText` in `#plate/content/contract.ts`).
- * @returns The element with each such token replaced.
+ * @returns The element as the page is given it.
  */
-const substituted = <C>(
-  node: MathElement<C>,
-  text: (name: string) => Option.Option<string>,
-): MathElement<C> => ({
-  ...node,
-  children: node.children.map((child): MathChild<C> => {
-    if (child.kind !== "element") {
-      return child;
-    }
+const redacted = (
+  node: MathElement<BodyNode>,
+  kit: ContentRedactKit,
+): MathElement<RedactedNode> => {
+  const walked = (): MathElement<RedactedNode> => ({
+    ...node,
+    children: node.children.map((child) => redactedChild(child, kit)),
+  });
+  const number = numberTokens.get(node.local);
+  if (number === undefined) {
+    return walked();
+  }
 
-    const number = numberTokens.get(child.local);
-    if (number === undefined) {
-      return substituted(child, text);
-    }
-
-    return Option.match(Option.flatMap(tokenName(child), text), {
-      onNone: () => child,
-      onSome: (value): MathChild<C> => ({
-        ...child,
-        children: value === "" ? [] : [{ kind: "text", text: value }],
-        local: number,
-      }),
-    });
-  }),
-});
+  return Option.match(Option.flatMap(tokenName(node), kit.mathText), {
+    onNone: walked,
+    onSome: (value): MathElement<RedactedNode> => ({
+      ...node,
+      children: value === "" ? [] : [{ kind: "text", text: value }],
+      local: number,
+    }),
+  });
+};
 
 /**
  * The content of every `annotation-xml` in one child of a tree, as {@link contentOf} gives the
@@ -560,9 +588,7 @@ export const mathmlModule: BodyContentModule<
   },
   placement: "body",
   /**
-   * Keep the node, each `annotation-xml`'s content walked through the kit, and each `mi` and `ci`
-   * that names a `math-variable` template variable the values hold replaced by its `mn` or `cn`
-   * ({@link substituted}); nothing is withheld.
+   * Keep the node, redacted in one walk in document order ({@link redacted}); nothing is withheld.
    */
-  redact: (node, kit) => Option.some(substituted(mapContent(node, kit.nodes), kit.mathText)),
+  redact: (node, kit) => ({ kept: Option.some(redacted(node, kit)), withheld: [] }),
 };

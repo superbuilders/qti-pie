@@ -22,7 +22,7 @@ import type {
 import type { TextEntryInteraction, TextEntryPayload } from "#plate/interactions/text-entry.ts";
 import { interactionsIn, redactedInteractionsIn } from "#plate/model/interactions.ts";
 import { layoutOf } from "#plate/model/print-format.ts";
-import { outputBudget } from "#plate/redact/format.ts";
+import { outputBudget, textBound } from "#plate/redact/format.ts";
 import { radixOf } from "#plate/model/typed-text.ts";
 import type {
   BodyNode,
@@ -4620,6 +4620,104 @@ describe("redactItem under plate's output budget, 16,777,216 characters", () => 
         ["set", outputBudget - before],
         ["none", 0],
       ],
+    );
+  });
+});
+
+/**
+ * The path of the formula of {@link inFormula}.
+ */
+const formulaPath = `${bodyPath}/p/m:math`;
+
+/**
+ * The path of the printed variable inside the formula's annotation of {@link inFormula}.
+ */
+const annotatedPath = `${formulaPath}/m:semantics/m:annotation-xml/qti-printed-variable`;
+
+/**
+ * An item whose one paragraph holds a formula: an `mi` naming `X`, a `math-variable` template
+ * variable, then a `semantics` whose `annotation-xml` prints `Y`.
+ */
+const inFormula: Item = {
+  ...templated,
+  body: [
+    {
+      attributes: [],
+      catalog: Option.none(),
+      children: [
+        {
+          element: "math",
+          kind: "content",
+          node: {
+            attributes: [],
+            children: [
+              {
+                attributes: [],
+                children: [{ kind: "text", text: "X" }],
+                kind: "element",
+                local: "mi",
+              },
+              {
+                attributes: [],
+                children: [
+                  {
+                    attributes: [],
+                    children: [{ kind: "text", text: "x" }],
+                    kind: "element",
+                    local: "mi",
+                  },
+                  {
+                    attributes: [],
+                    content: [printed("Y", annotatedPath)],
+                    kind: "annotation-xml",
+                  },
+                ],
+                kind: "element",
+                local: "semantics",
+              },
+            ],
+            kind: "element",
+            local: "math",
+          },
+          path: formulaPath,
+        },
+      ],
+      kind: "element",
+      path: `${bodyPath}/p`,
+      stimulus: Option.none(),
+      tag: "p",
+    },
+  ],
+  templates: new Map([
+    ["X", { ...templateOf("X", textValue("string", "x")), mathVariable: true }],
+    ["Y", templateOf("Y", textValue("string", "y"))],
+  ]),
+};
+
+describe("redactItem spends the budget in a formula in document order", () => {
+  it("formats an mi's math-variable text before the printed variable of an annotation after it: with both past the text bound, X's is the one recorded", () => {
+    /**
+     * The walk "counts, in walk order, the characters each printed variable ... writes, against the
+     * budget", and a `math-variable` token "spends from the budget as a printed variable does"
+     * (`printBody` in `#plate/redact/walk.ts`): the formula's `mi` stands before its annotation, so
+     * of two texts each past the bound one text may print (`textBound`), the first refused is the
+     * `mi`'s `X`, and in the other order it would be the annotation's `Y`.
+     */
+    const past = textBound + 1;
+    const redaction = redactItem(
+      acceptForTest(inFormula),
+      shownToCandidate,
+      underRecord(
+        holding({
+          X: textValue("string", "x".repeat(past)),
+          Y: textValue("string", "y".repeat(past)),
+        }),
+      ),
+    );
+
+    assert.deepStrictEqual(
+      redaction,
+      Result.fail({ bound: textBound, identifier: "X", limit: "text", path: formulaPath }),
     );
   });
 });

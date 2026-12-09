@@ -418,5 +418,8 @@ export const companionMaterialsModule: ItemContentModule<
   /**
    * Keep the node when it lists a material, and none otherwise: the list of nothing is no list.
    */
-  redact: (node) => (node.materials.length === 0 ? Option.none() : Option.some(node)),
+  redact: (node) => ({
+    kept: node.materials.length === 0 ? Option.none() : Option.some(node),
+    withheld: [],
+  }),
 };

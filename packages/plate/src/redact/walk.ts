@@ -652,11 +652,11 @@ const printBody = (
     /**
      * Give the kit a content module's `redact` decides by: the text a `math-variable` template
      * variable writes in a MathML token, spent from the budget as a printed variable's is; the walk
-     * over the nodes it keeps, as the page sees them; the walk over the nodes it withholds, as
-     * content the page does not see; the supports and the view. It holds no record: a module
-     * reaches an attempt's value only through a mediated reader that spends the budget and holds to
-     * what the page sees, as `mathText` does, so no module can read a value the redaction
-     * withholds.
+     * over the nodes it keeps, as the page sees them; the supports and the view. It holds no
+     * record: a module reaches an attempt's value only through a mediated reader that spends the
+     * budget and holds to what the page sees, as `mathText` does, so no module can read a value the
+     * redaction withholds. The content a module withholds comes back in its redaction, and the walk
+     * walks it unseen.
      *
      * @param seen Whether the page sees the module's node.
      * @param path The module's node's path, which a text past its bound is recorded at.
@@ -681,9 +681,6 @@ const printBody = (
       nodes: (nodes) => walk.nodes(nodes, seen),
       supports,
       view,
-      withhold: (nodes) => {
-        walk.nodes(nodes, false);
-      },
     }),
 
     /**
@@ -793,9 +790,10 @@ const printBody = (
           ];
         }
         case "content": {
-          const kept = redactContent(node, walk.contentKit(seen, node.path));
+          const { kept, withheld } = redactContent(node, walk.contentKit(seen, node.path));
+          walk.nodes(withheld, false);
 
-          return Option.isSome(kept) ? [kept.value] : [];
+          return Option.toArray(kept);
         }
         case "printed-variable": {
           if (writing.kind === "slots") {
@@ -893,13 +891,14 @@ const printBody = (
     });
   });
 
-  const content = redactItemContent(item.content, {
+  const { content, withheld } = redactItemContent(item.content, {
     ...walk.contentKit(true, root),
     catalogReferences: [
       ...catalogReferencesIn(body),
       ...modalFeedback.flatMap((feedback) => catalogReferencesIn(feedback.content)),
     ],
   });
+  walk.nodes(withheld, false);
 
   const hiddenOnly = new Set([...unseenBound].filter((response) => !shownBound.has(response)));
 

@@ -28,6 +28,7 @@ import type {
   ItemRedactKit,
   KeptNodeOf,
   NodeOf,
+  Redaction,
 } from "#plate/content/contract.ts";
 import { mathmlModule } from "#plate/content/mathml.ts";
 import { rubricModule } from "#plate/content/rubric.ts";
@@ -35,7 +36,7 @@ import { stimulusRefModule } from "#plate/content/stimulus-ref.ts";
 import { ssmlNamespace } from "#plate/document/source.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import type { ParseContext } from "#plate/interactions/contract.ts";
-import type { Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
+import type { BodyNode, Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
 import type { UncheckedReason } from "#plate/validate/verdict.ts";
 
 /**
@@ -262,23 +263,30 @@ export const parseBodyContent = (
 
 /**
  * Decide what the redacted item keeps of a content node of one element, its module's `redact`: the
- * node with what it kept, at the same element and path, or none to drop it.
+ * node with what it kept, at the same element and path, or none to drop it, with the content the
+ * module withheld.
  *
  * @template E The element.
  * @param node The node.
  * @param kit The redaction's walk and this render's facts.
- * @returns The node kept, or none.
+ * @returns The node kept, or none, and the content withheld.
  */
 const redactWith = <E extends BodyContentElement>(
   node: ContentNodeOf<E, NodeOf<BodyModules[E]>>,
   kit: ContentRedactKit,
-): Option.Option<ContentNodeOf<E, NodeOf<BodyModules[E], RedactedLevel>>> =>
-  Option.map(steppedBody[node.element].redact(node.node, kit), (kept) => ({
-    element: node.element,
-    kind: "content",
-    node: kept,
-    path: node.path,
-  }));
+): Redaction<ContentNodeOf<E, NodeOf<BodyModules[E], RedactedLevel>>> => {
+  const { kept, withheld } = steppedBody[node.element].redact(node.node, kit);
+
+  return {
+    kept: Option.map(kept, (redacted) => ({
+      element: node.element,
+      kind: "content",
+      node: redacted,
+      path: node.path,
+    })),
+    withheld,
+  };
+};
 
 /**
  * Give the payload node of a content node of one element the redaction kept, its module's
@@ -378,12 +386,12 @@ export const mapItemContentNodes = (
  *
  * @param node The content node.
  * @param kit The redaction's walk and this render's facts.
- * @returns The node kept, or none.
+ * @returns The node kept, or none, and the content withheld.
  */
 export const redactContent = (
   node: ContentNode,
   kit: ContentRedactKit,
-): Option.Option<ContentNode<RedactedLevel>> => {
+): Redaction<ContentNode<RedactedLevel>> => {
   switch (node.element) {
     case "math": {
       return redactWith(node, kit);
@@ -433,17 +441,33 @@ export const contentNodes = <E extends BodyContentElement>(
  * @param element The element.
  * @param content The item's content.
  * @param kit The redaction's walk, this render's facts and the redacted body's catalog references.
- * @returns The nodes kept.
+ * @returns The nodes kept, and the content withheld, in document order.
  */
 const keptOf = <E extends ItemContentElement>(
   element: E,
   content: { readonly [X in E]: readonly ItemNodeOf<ItemModules[X]>[] },
   kit: ItemRedactKit,
-): readonly KeptNodeOf<ItemModules[E]>[] => {
+): {
+  readonly kept: readonly KeptNodeOf<ItemModules[E]>[];
+  readonly withheld: readonly BodyNode[];
+} => {
   const itemModule = steppedItem[element];
+  const redactions = content[element].map((node) => itemModule.redact(node, kit));
 
-  return content[element].flatMap((node) => Option.toArray(itemModule.redact(node, kit)));
+  return {
+    kept: redactions.flatMap(({ kept }) => Option.toArray(kept)),
+    withheld: redactions.flatMap(({ withheld }) => withheld),
+  };
 };
+
+/**
+ * The content the redacted item keeps of the item-placed modules' elements, and the body content
+ * their modules withheld, which the redaction walks as content the page does not see.
+ */
+export interface ItemContentRedaction {
+  readonly content: ItemNodesKept;
+  readonly withheld: readonly BodyNode[];
+}
 
 /**
  * Decide what the redacted item keeps of the nodes the item-placed modules read, each node
@@ -451,13 +475,26 @@ const keptOf = <E extends ItemContentElement>(
  *
  * @param content The item's content.
  * @param kit The redaction's walk, this render's facts and the redacted body's catalog references.
- * @returns The content kept, by element, every element's list empty where it kept none.
+ * @returns The content kept, by element, every element's list empty where it kept none, and the
+ *   content the modules withheld.
  */
-export const redactItemContent = (content: ItemNodesHeld, kit: ItemRedactKit): ItemNodesKept => ({
-  "qti-assessment-stimulus-ref": keptOf("qti-assessment-stimulus-ref", content, kit),
-  "qti-catalog-info": keptOf("qti-catalog-info", content, kit),
-  "qti-companion-materials-info": keptOf("qti-companion-materials-info", content, kit),
-});
+export const redactItemContent = (
+  content: ItemNodesHeld,
+  kit: ItemRedactKit,
+): ItemContentRedaction => {
+  const stimuli = keptOf("qti-assessment-stimulus-ref", content, kit);
+  const catalogs = keptOf("qti-catalog-info", content, kit);
+  const materials = keptOf("qti-companion-materials-info", content, kit);
+
+  return {
+    content: {
+      "qti-assessment-stimulus-ref": stimuli.kept,
+      "qti-catalog-info": catalogs.kept,
+      "qti-companion-materials-info": materials.kept,
+    },
+    withheld: [...stimuli.withheld, ...catalogs.withheld, ...materials.withheld],
+  };
+};
 
 /**
  * Copy the nodes an item-placed module read from one element into their payload nodes, through
