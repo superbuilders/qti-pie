@@ -138,7 +138,6 @@ import { Instance, itemInstances } from "#pantry/qti/tests.ts";
 
 import {
   adaptiveName,
-  countDefault,
   ariaNames,
   bindingAttributes,
   choiceKinds,
@@ -149,6 +148,7 @@ import {
   references,
   referringRoots,
 } from "#pantry/vocab/terms/interactions.ts";
+import { xsdDefaultOf } from "#pantry/vocab/terms/declarations.ts";
 import { itemKind } from "#pantry/vocab/terms/tests.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
@@ -580,9 +580,9 @@ const countDigits = regex("^[0-9]+$", "u");
 
 /**
  * `CountDefault`: (kind, name) → form, value: the XSD default of a bounded kind's count attribute,
- * as the inventory leaf declares it (`countDefault`), with its integer, which a count left
- * unwritten reads (`LeastCount` and `MostCount`, `#pantry/qti/overlay-queries/counts.ts`). A
- * count with no default has no row.
+ * as the inventory leaf declares it (`xsdDefaultOf` of `#pantry/vocab/terms/declarations.ts`), with
+ * its integer, which a count left unwritten reads (`LeastCount` and `MostCount`,
+ * `#pantry/qti/overlay-queries/counts.ts`). A count with no default has no row.
  */
 export const CountDefault = g.closed.relation(
   "CountDefault",
@@ -595,7 +595,7 @@ export const CountDefault = g.closed.relation(
   ["kind", "name"],
   ChoiceBound.rows.flatMap(({ kind, max, min }) =>
     [min, max].flatMap((name) =>
-      Option.toArray(countDefault(kind, name))
+      Option.toArray(xsdDefaultOf(kind, name))
         .filter((form) => countDigits.test(form))
         .map((form) => ({ form, kind, name, value: BigInt(form) })),
     ),

@@ -1,14 +1,11 @@
 /**
  * The terms of interactions that the schema (`#pantry/qti/interactions.ts`) and the importer
  * (`#pantry/import/overlays/interactions.ts`) both read: the interaction kinds, the attributes O3
- * reads on each, the content references and the XSD defaults of the counts. Each is a function of
- * the grammar's rows and the attribute inventory alone, so loading this module builds no relation
- * of the schema.
+ * reads on each and the content references. Each is a function of the grammar's rows alone, so
+ * loading this module builds no relation of the schema.
  */
-import { Option } from "effect";
 import type { Kind, Name } from "#pantry/grammar/compose.ts";
 import { ChoiceBound, ContentReference, interactionKinds } from "#pantry/grammar/install.ts";
-import { attributeDeclarations } from "#pantry/vocab/inventory/attributes.ts";
 import { itemKind, testKind } from "#pantry/vocab/terms/tests.ts";
 
 /**
@@ -91,7 +88,7 @@ export const hotspotKinds = [
 /**
  * The slider interaction, whose bounds `Slider_bounds` orders.
  */
-export const sliderKind = "qti-slider-interaction" satisfies Kind;
+const sliderKind = "qti-slider-interaction" satisfies Kind;
 
 /**
  * The extended text interaction, which needs `max-strings` when bound to a container (reading
@@ -226,22 +223,3 @@ export const pciKind = "qti-portable-custom-interaction" satisfies Kind;
  * its module.
  */
 export const modulesKind = "qti-interaction-modules" satisfies Kind;
-
-/**
- * The XSD default of an attribute on a kind, as the inventory leaf declares it.
- */
-const defaults: ReadonlyMap<string, string> = new Map(
-  attributeDeclarations.flatMap(({ default: stated, kind, name }) =>
-    Option.toArray(stated).map((value) => [`${kind} ${name}`, value] as const),
-  ),
-);
-
-/**
- * Read the XSD default of a count attribute.
- *
- * @param kind - The element's kind.
- * @param name - The attribute.
- * @returns Its default's lexical form, or none where the XSD gives none.
- */
-export const countDefault = (kind: Kind, name: Name): Option.Option<string> =>
-  Option.fromNullishOr(defaults.get(`${kind} ${name}`));

@@ -48,11 +48,11 @@ import {
 import { attributeDeclarations } from "#pantry/vocab/inventory/attributes.ts";
 import {
   choiceKinds,
-  countDefault,
   hotspotKinds,
   readAttributes,
   references,
 } from "#pantry/vocab/terms/interactions.ts";
+import { xsdDefaultOf } from "#pantry/vocab/terms/declarations.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { nodePlacesOf, placeKey } from "#pantry/test/places.ts";
 
@@ -142,8 +142,8 @@ describe("qti/interactions.ts, the closed data its laws read", () => {
         `${kind}: one of ChoiceBound's max attributes`,
       );
       assert.isTrue(
-        Option.isSome(countDefault(kind, bound.max)),
-        `${kind}: the inventory leaf's attribute declarations give it an XSD default (countDefault)`,
+        Option.isSome(xsdDefaultOf(kind, bound.max)),
+        `${kind}: the inventory leaf's attribute declarations give it an XSD default (xsdDefaultOf)`,
       );
     }
   });
