@@ -97,6 +97,10 @@
  * pixels on a picture past 1200 px), collected alone, were admitted by one run at qti-pie
  * d41746974138bbbe5904a0e2a48ed9d7b8c5b599's laws: 29 judged, 29 admitted, replacing their earlier
  * digests.
+ * The read-aloud placement suite's item once its Hotspot's picture says what it shows
+ * (`#specimen/ui/read-aloud-placement.dictionary.ts`), collected alone, was admitted by one run at
+ * qti-pie c184c61dac92fd55ca7c500612df9997bd9e7f1e's laws: 1 judged, 1 admitted, replacing its
+ * earlier digest.
  *
  * @module
  */
@@ -2367,37 +2371,6 @@ export const admittedDocuments: ReadonlyMap<
   ],
   ["2dd85952eb657ba84b185a65ed91cdb5eb2bfe0a846b91d750bb5a8e47885142", []],
   ["2de122d4ff791501af2cd2beb274897cd53b79792f93b7cd7f90574b9cc67112", []],
-  [
-    "2e1b3c254a71c8f68587d7125f8589901de4c3d839f3963edcd4d207272a9fec",
-    [
-      [13, "", "data-probe"],
-      [14, "", "data-probe"],
-      [16, "", "data-probe"],
-      [17, "", "data-probe"],
-      [25, "", "data-probe"],
-      [28, "", "data-probe"],
-      [30, "", "data-probe"],
-      [33, "", "data-probe"],
-      [36, "", "data-probe"],
-      [37, "", "data-probe"],
-      [41, "", "data-probe"],
-      [43, "", "data-probe"],
-      [44, "", "data-probe"],
-      [46, "", "data-probe"],
-      [47, "", "data-probe"],
-      [48, "", "data-probe"],
-      [50, "", "data-probe"],
-      [52, "", "data-probe"],
-      [59, "", "data-probe"],
-      [61, "", "data-probe"],
-      [63, "", "data-probe"],
-      [64, "", "data-probe"],
-      [66, "", "data-probe"],
-      [72, "", "data-probe"],
-      [76, "", "data-probe"],
-      [80, "", "data-probe"],
-    ],
-  ],
   [
     "2e21629f5fbf22c7a4f8a0ee6dc9cbad79b79883c162b4a62e2fca5fa6bbd7e2",
     [
@@ -10222,6 +10195,37 @@ export const admittedDocuments: ReadonlyMap<
   ["bb164ad53adf03ae296cd09d672bbf2c22a4cac1dc8ebf159d7d078cb0982e3b", []],
   ["bb165e92ed24819e5d8771aede1f366d4daa6661ae6a5c4740c5fb09b7e16116", []],
   ["bb2823a5e1710f2e47e867e22609ff441bb8efbec7fc8ce5d2f42701b06fac0f", []],
+  [
+    "bb3477774431e2b9f89498ed6ba79fdc6ae0cfbaaba3969331523d6611d85bfc",
+    [
+      [13, "", "data-probe"],
+      [14, "", "data-probe"],
+      [16, "", "data-probe"],
+      [17, "", "data-probe"],
+      [25, "", "data-probe"],
+      [28, "", "data-probe"],
+      [30, "", "data-probe"],
+      [33, "", "data-probe"],
+      [36, "", "data-probe"],
+      [37, "", "data-probe"],
+      [41, "", "data-probe"],
+      [43, "", "data-probe"],
+      [44, "", "data-probe"],
+      [46, "", "data-probe"],
+      [47, "", "data-probe"],
+      [48, "", "data-probe"],
+      [50, "", "data-probe"],
+      [52, "", "data-probe"],
+      [59, "", "data-probe"],
+      [61, "", "data-probe"],
+      [63, "", "data-probe"],
+      [64, "", "data-probe"],
+      [66, "", "data-probe"],
+      [72, "", "data-probe"],
+      [76, "", "data-probe"],
+      [80, "", "data-probe"],
+    ],
+  ],
   ["bb3cf76901b04a02260de1c40d2e27485b92ffc5af2b439f88610dbe16ebbb43", []],
   ["bb517ae3e8f4bca2fcf4cbd1680f528c9062d19aab499309b8e62b1aa6a0395b", []],
   ["bb546b0f6c5ba48b0eb8ca8499dd00c489446e805ca69277c416e829fcec0be0", []],
