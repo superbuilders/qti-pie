@@ -667,6 +667,8 @@ const coherent = (supports: {
  *   on by assigning it without `prohibit-set` naming it;
  * - `answerMasking`: whether a Choice's choices start covered, each uncovered by the candidate;
  * - `breaks`: `environment`'s `breaks`;
+ * - `catalog`: the contract's catalog narrowed to the predefined supports, the active catalog
+ *   features, as a PNP names no `ext:` support;
  * - `display`: every display preference, the contract's three among them;
  * - `longDescriptionVisible`: whether `long-description` is shown rather than hidden visually, the
  *   negation of its `hide-visually`, which defaults to true;
@@ -694,6 +696,7 @@ export const PnpSupportsSchema = Schema.Struct({
   atStart: setOf(pnpFeature),
   breaks: Schema.Boolean,
   captions: Schema.Boolean,
+  catalog: setOf(Schema.Literals(catalogSupports)),
   display: displayPreferences,
   features: setOf(pnpFeature),
   hazards: setOf(extensible(hazards)),
@@ -736,6 +739,7 @@ export const noPnpSupports: PnpSupports = {
   atStart: new Set(),
   breaks: false,
   captions: false,
+  catalog: new Set(),
   display: {
     ...noSupports.display,
     invertedColors: Option.none(),
