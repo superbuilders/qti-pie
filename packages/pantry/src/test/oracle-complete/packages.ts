@@ -88,7 +88,7 @@ export const packageMutations = {
     'aria-valuemin="0" aria-valuemax="-1"',
   ]),
   /**
-   * Arity (P2): the match given one operand.
+   * Arity (`operator-arity`): the match given one operand.
    */
   Arity: passageAt("Arity", item, '\n          <qti-correct identifier="RESPONSE"/>', [""]),
   /**
@@ -749,7 +749,7 @@ export const packageMutations = {
     ],
   ),
   /**
-   * Variable declared (P8): the item's round reading a variable nothing declares.
+   * Variable declared (`variable-declared`): the item's round reading a variable nothing declares.
    */
   "Variable declared": passageAt(
     "Variable declared",

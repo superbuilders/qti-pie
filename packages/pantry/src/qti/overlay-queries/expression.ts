@@ -770,13 +770,13 @@ const firstTolerances = g.select(ToleranceToken, (t) => t.eq(t.at, 0n));
 const leastFigures = { decimalPlaces: 0n, significantFigures: 1n } as const;
 
 /**
- * Reading `rounding-figures` (law "Rounding figures", rule `P10`; info §5.47.2 and §5.119.2): a
- * `figures` that is an integer is at least its mode's {@link leastFigures}. A variable's name is no
- * integer, and a mode outside the enumeration (AL1's) binds no bound; an operator with no `figures`
- * or no mode is AL3's, and has no {@link RoundingModeFigures} row to judge. The cast reads only an
- * integer's form, which the guard proves, so its `otherwise` is the least itself, which the bound
- * admits. QTI bounds no `figures`, and a form past what PostgreSQL's regex engine reads
- * (`matchedTextBytes`) is no form the law can read, and is refused.
+ * Reading `rounding-figures` (law "Rounding figures", rule `rounding-figures`; info §5.47.2 and
+ * §5.119.2): a `figures` that is an integer is at least its mode's {@link leastFigures}. A
+ * variable's name is no integer, and a mode outside the enumeration (AL1's) binds no bound; an
+ * operator with no `figures` or no mode is AL3's, and has no {@link RoundingModeFigures} row to
+ * judge. The cast reads only an integer's form, which the guard proves, so its `otherwise` is the
+ * least itself, which the bound admits. QTI bounds no `figures`, and a form past what PostgreSQL's
+ * regex engine reads (`matchedTextBytes`) is no form the law can read, and is refused.
  */
 const roundingFigures = g.check("Rounding_figures", RoundingModeFigures, (m) =>
   g.Logic.when(
@@ -809,9 +809,10 @@ const roundingFigures = g.check("Rounding_figures", RoundingModeFigures, (m) =>
 );
 
 /**
- * Reading `tolerance`'s count (law "Equal tolerance", rule `P36`; info §5.46.2: "The tolerance
- * consists of two positive numbers, t0 and t1 ... If only one value is given it is used for both"):
- * a `tolerance` holds one value or two, so it has a first value ({@link firstTolerances}).
+ * Reading `tolerance`'s count (law "Equal tolerance", rule `equal-tolerance`; info §5.46.2: "The
+ * tolerance consists of two positive numbers, t0 and t1 ... If only one value is given it is used
+ * for both"): a `tolerance` holds one value or two, so it has a first value ({@link
+ * firstTolerances}).
  */
 const toleranceFirst = g.contained(
   g.on(toleranceAttributes, "package", "path", "start"),
@@ -819,11 +820,11 @@ const toleranceFirst = g.contained(
 );
 
 /**
- * Reading `tolerance`'s count and sign over each value (law "Equal tolerance", rule `P36`; info
- * §5.46.2, "two positive numbers"): no value stands at place 2 or after, and a value in
- * `xs:double`'s lexical space is positive, a string naming a variable read at run time, and a value
- * past what PostgreSQL's regex engine reads (`matchedTextBytes`) is no form the law can read, and
- * is refused. One check states both, since a relation's checks are named apart.
+ * Reading `tolerance`'s count and sign over each value (law "Equal tolerance", rule
+ * `equal-tolerance`; info §5.46.2, "two positive numbers"): no value stands at place 2 or after,
+ * and a value in `xs:double`'s lexical space is positive, a string naming a variable read at run
+ * time, and a value past what PostgreSQL's regex engine reads (`matchedTextBytes`) is no form the
+ * law can read, and is refused. One check states both, since a relation's checks are named apart.
  */
 const toleranceValue = g.check("Equal_tolerance", ToleranceToken, (x) =>
   x.and([
@@ -1403,23 +1404,23 @@ const typedBaseValues = g.select(PlacedExpressionNode, (e) =>
 /**
  * The expression, operator and MathML laws that read an overlay's node's kind, parent or parent's
  * kind (`#pantry/qti/expressions.ts`, `#pantry/qti/operators.ts`, `#pantry/qti/mathml-share.ts`),
- * each named by its oracle law: `Arity` (P2; a math operator's count by its name, spec reading
- * `single-figcaption`, over {@link ExpressionOperand}, {@link MathOperand} and
- * {@link BinaryMathOperator}), `Condition_type` (P21) over {@link PlacedExpressionNode}, `One_base`
- * and `Operand_fit` (P23) over {@link OperandOf}, and `Outcome_only` (P25) over
- * {@link ExpressionNode}; and `E1_derived`, each placement's expressions exactly its documents'
- * ({@link PlacedExpressionSite}), the result type each kind derives under each placement, a base
- * value's its literal's, each expression's language its parent's or a rule's root's, every
- * operand's row, and each operand's operator and rank its node's; "Equal tolerance" and "Rounding
- * figures" (readings `tolerance` and `rounding-figures`) over {@link ToleranceToken} and
- * {@link RoundingModeFigures}; `MathML_share_cycle`, no element that dominates a share its target
- * ({@link ShareDominator} and {@link PlacedShareDominator}); "MathML arity" (MathML 3 §4.3.4.5 and
- * §4.3.4.6, each operator's class from its §4.4 syntax table): a judged application, one whose
- * every qualifier its head owns, holds at least one argument where its class takes one and a pair
- * of them where it takes two, and at most one argument where its class takes one and one pair where
- * it takes two, so no count is stored; and "MathML head qualifier" (spec reading
- * R6-head-qualifiers): each head qualifier beside a head operator is a pair its syntax table
- * lists.
+ * each named by its oracle law: `Arity` (`operator-arity`; a math operator's count by its name,
+ * spec reading `single-figcaption`, over {@link ExpressionOperand}, {@link MathOperand} and
+ * {@link BinaryMathOperator}), `Condition_type` (`condition-type`) over
+ * {@link PlacedExpressionNode}, `One_base` and `Operand_fit` (`operand-type`) over
+ * {@link OperandOf}, and `Outcome_only` (`outcome-only`) over {@link ExpressionNode}; and
+ * `E1_derived`, each placement's expressions exactly its documents' ({@link PlacedExpressionSite}),
+ * the result type each kind derives under each placement, a base value's its literal's, each
+ * expression's language its parent's or a rule's root's, every operand's row, and each operand's
+ * operator and rank its node's; "Equal tolerance" and "Rounding figures" (readings `tolerance` and
+ * `rounding-figures`) over {@link ToleranceToken} and {@link RoundingModeFigures};
+ * `MathML_share_cycle`, no element that dominates a share its target ({@link ShareDominator} and
+ * {@link PlacedShareDominator}); "MathML arity" (MathML 3 §4.3.4.5 and §4.3.4.6, each operator's
+ * class from its §4.4 syntax table): a judged application, one whose every qualifier its head owns,
+ * holds at least one argument where its class takes one and a pair of them where it takes two, and
+ * at most one argument where its class takes one and one pair where it takes two, so no count is
+ * stored; and "MathML head qualifier" (spec reading R6-head-qualifiers): each head qualifier beside
+ * a head operator is a pair its syntax table lists.
  *
  * The statements of the laws that take several, in order:
  *

@@ -7,14 +7,14 @@
  * "transforms it using the associated areaMapping"). So an item's map response of a response that
  * declares no mapping, or of a built-in variable such as `numAttempts`, which no declaration holds,
  * and its map response point of a point response with no area mapping, are refused under "Mapped
- * response" (P27); and its map response of a mapped response, and map response point of an
- * area-mapped one, are accepted. A `qti-correct` needs no correct response: the information model
- * defines its value where none is declared (§7.10, Correct: "looks up the declaration of a response
- * variable and returns the associated correctResponse or NULL if no correct value was declared"),
- * so an item that reads one is valid and accepted. Only its variable's kind binds it, a response's
- * ("Variable kind", §7.10.1), whose refusal of a correct of an outcome the complete oracle draws
- * (`#pantry/test/oracle-complete/expressions.ts`), a query law this file's host judge does not
- * restate.
+ * response" (`mapped-response`); and its map response of a mapped response, and map response point
+ * of an area-mapped one, are accepted. A `qti-correct` needs no correct response: the information
+ * model defines its value where none is declared (§7.10, Correct: "looks up the declaration of a
+ * response variable and returns the associated correctResponse or NULL if no correct value was
+ * declared"), so an item that reads one is valid and accepted. Only its variable's kind binds it, a
+ * response's ("Variable kind", §7.10.1), whose refusal of a correct of an outcome the complete
+ * oracle draws (`#pantry/test/oracle-complete/expressions.ts`), a query law this file's host judge
+ * does not restate.
  *
  * Each case is judged twice: by the law oracle over the package as written, and by the schema's own
  * laws over the import's rows on the host (`#pantry/test/host-judge.ts`), the first broken law's
@@ -111,12 +111,12 @@ const cases: readonly MapResponseCase[] = [
   {
     item: scoredBy(item, '<qti-map-response identifier="RESPONSE"/>'),
     name: "a map response of a response with no mapping",
-    rule: "P27",
+    rule: "mapped-response",
   },
   {
     item: scoredBy(item, '<qti-map-response identifier="numAttempts"/>'),
     name: "a map response of the built-in numAttempts, which has no mapping",
-    rule: "P27",
+    rule: "mapped-response",
   },
   {
     item: scoredBy(areaMapped, '<qti-map-response-point identifier="POINT"/>'),
@@ -126,7 +126,7 @@ const cases: readonly MapResponseCase[] = [
   {
     item: scoredBy(pointed, '<qti-map-response-point identifier="POINT"/>'),
     name: "a map response point of a point response with no area mapping",
-    rule: "P27",
+    rule: "mapped-response",
   },
   {
     item: edit(item, "<qti-correct-response><qti-value>A</qti-value></qti-correct-response>", ""),

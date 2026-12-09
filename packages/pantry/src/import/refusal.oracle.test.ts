@@ -8,34 +8,18 @@ import { word } from "@bjornpagen/testing/dictionary";
 import { array, constant, element, oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import {
-  Array as Arr,
-  Duration,
-  Effect,
-  Formatter,
-  Option,
-  Order,
-  pipe,
-  Schema,
-  Struct,
-} from "effect";
+import { Array as Arr, Duration, Effect, Formatter, Option, Order, pipe, Struct } from "effect";
 import { ReaderRefusal, WellFormednessError } from "@qti-pie/crust/errors.ts";
 import { lawNameOf, refusalOf, ruleOfLaw, rulesOf } from "#pantry/import/refusal.ts";
 import type { LawName } from "#pantry/import/refusal.ts";
 import { Qti } from "#pantry/qti/schema.ts";
-import { entryOf, lawTable, precedence } from "#pantry/vocab/laws.ts";
+import { entryOf, lawTable, precedence, rulesRankedOnce } from "#pantry/vocab/laws.ts";
 import { beginsWith, mergedAxes } from "#pantry/test/merged-axes.ts";
 import type { Axis } from "#pantry/test/merged-axes.ts";
 import { UnmodeledVocabulary, unmodeledReasons } from "#pantry/model/shred.ts";
 import { PackageReadError } from "#pantry/package/read.ts";
 import { PackageTooLarge, ZipRefusal } from "#pantry/package/zip.ts";
-import {
-  codecRefusalOf,
-  containerRefusalOf,
-  ImportRefused,
-  ImportRule,
-  limitRules,
-} from "#pantry/import/rules.ts";
+import { codecRefusalOf, containerRefusalOf, ImportRefused, limitRules } from "#pantry/import/rules.ts";
 import type { ReadRefusal, Rule } from "#pantry/import/rules.ts";
 import { plantedLaw, refusedOf, schemaLawsOf, statedLaws } from "#pantry/test/law-namer.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
@@ -379,18 +363,19 @@ const tiers: readonly (readonly Rule[])[] = [
     "aria-value-range",
     "pattern-language",
     "adaptive-feedback",
-    "P2",
-    "P8",
+    "operator-arity",
+    "variable-declared",
+    "template-variables",
     "variable-kind",
-    "P20",
-    "P21",
-    "P22",
-    "P23",
-    "P24",
-    "P25",
-    "P26",
-    "P27",
-    "P29",
+    "set-type",
+    "condition-type",
+    "lookup-type",
+    "operand-type",
+    "reference-type",
+    "outcome-only",
+    "template-reads",
+    "mapped-response",
+    "weighted-base",
     "mapping-base-type",
     "lookup-cardinality",
     "lom-identifier",
@@ -413,6 +398,7 @@ const tiers: readonly (readonly Rule[])[] = [
     "section-ref-target",
     "stimulus-ref-target",
     "include-parse",
+    "include-href",
     "include-target",
     "include-root",
     "inclusion-cycle",
@@ -423,7 +409,7 @@ const tiers: readonly (readonly Rule[])[] = [
     "href-listed",
     "self-dependency",
   ],
-  ["math-arity", "ssml-fragment", "include-href"],
+  ["math-arity", "share-cycle", "ssml-fragment"],
   [
     "xsi-type",
     "required-attribute",
@@ -610,19 +596,19 @@ const plannedAxes = nonEmpty("the planned axes", [
   ),
   plannedAxis(
     "Attribute owner",
-    "attribute-admission",
+    "reachability",
     statedNamed("AL2 count", familyOver("Node", "attributes")),
     statedNamed("AL1 owner", containedFrom("Attribute", "package", "path", "start", "kind")),
   ),
   plannedAxis(
     "Attribute predecessor and last",
-    "attribute-admission",
+    "reachability",
     statedNamed("AL2 count", familyOver("Node", "attributes")),
     statedNamed("AL2 fold", everyLaw),
   ),
   plannedAxis(
     "OpenAttribute owner",
-    "attribute-admission",
+    "reachability",
     statedNamed("AL2 count", familyOver("Node", "openAttributes")),
     statedNamed("AL1 owner", containedFrom("OpenAttribute", "package", "path", "start", "kind")),
   ),
@@ -659,23 +645,15 @@ const crossTier = nonEmpty("the cross-tier laws", [
 ]);
 
 describe("the law table", () => {
-  it("ranks every rule a law keeps, each once, and no rule no law keeps", () => {
+  it("ranks every rule a law keeps once, and a limit's rule among them", () => {
     /**
-     * Oracle: the law table itself, each law's rule. Bound: every law of the table and every rule
-     * the precedence lists, exhausted.
+     * Oracle: the law table itself, each law's rule, held by the types: `rulesRankedOnce` of
+     * `#pantry/vocab/laws.ts` typechecks only where the precedence names no rule twice and none no
+     * law keeps, and `LawEntry.rule` only where every law's rule is ranked. Bound: every rule.
      */
-    const owned: ReadonlySet<Rule> = new Set(Object.values(lawTable).map(({ rule }) => rule));
+    const ranked: true = rulesRankedOnce;
 
-    assert.strictEqual(new Set(precedence).size, precedence.length, "a rule ranks twice");
-    assertThat<Iterable<string>>(
-      [...owned],
-      multisetOf<string>([...precedence]),
-      "the precedence is exactly the rules the laws keep",
-    );
-    for (const rule of precedence) {
-      assert.isTrue(Schema.is(ImportRule)(rule), rule);
-    }
-
+    assert.isTrue(ranked);
     for (const rule of limitRules) {
       assert.include(precedence, rule, "a limit's rule ranks among the laws'");
     }
@@ -945,34 +923,47 @@ const precedencePairs: readonly (readonly [Rule, Rule, string])[] = [
   ],
   ["source-src", "track-srclang", "reading `source-attributes`, then 125"],
   ["track-srclang", "q-punctuation", "reading `track-srclang`, then 127"],
-  ["q-punctuation", "P2", "the tiers: the HTML content before O4 (plan §1.7)"],
-  ["P2", "P8", "O4: an operator's arity (P2, §2.11.3) before the variables it reads (P8)"],
+  ["q-punctuation", "operator-arity", "the tiers: the HTML content before O4 (plan §1.7)"],
   [
-    "P8",
-    "P10",
-    "O4: a variable's declaration before a rounding operator's figures (reading `rounding-figures`)",
+    "operator-arity",
+    "variable-declared",
+    "O4: an operator's arity (§2.11.3) before the variables it reads",
   ],
-  ["P10", "P36", "reading `rounding-figures`, then 121: the rounding figures before the tolerance"],
   [
-    "P36",
+    "variable-declared",
+    "template-variables",
+    "O4: a variable a processing reads before the variables a response processing template needs declared (reading `template-declares-variables`)",
+  ],
+  [
+    "template-variables",
+    "rounding-figures",
+    "O4: the variables a processing reads before a rounding operator's figures (reading `rounding-figures`)",
+  ],
+  [
+    "rounding-figures",
+    "equal-tolerance",
+    "reading `rounding-figures`, then 121: the rounding figures before the tolerance",
+  ],
+  [
+    "equal-tolerance",
     "variable-kind",
     "O4: an operator's own attributes before what kind of variable a reference names",
   ],
-  ["variable-kind", "P20", "O4: a reference's kind before the old checker's rules (Q5.10)"],
-  ["P20", "P21", "the old processing checker's numbering (Q5.10)"],
-  ["P21", "P22", "the old processing checker's numbering (Q5.10)"],
-  ["P22", "P23", "the old processing checker's numbering (Q5.10)"],
-  ["P23", "P24", "the old processing checker's numbering (Q5.10)"],
-  ["P24", "P25", "the old processing checker's numbering (Q5.10)"],
-  ["P25", "P26", "the old processing checker's numbering (Q5.10)"],
-  ["P26", "P27", "the old processing checker's numbering (Q5.10)"],
+  ["variable-kind", "set-type", "O4: a reference's kind before the old checker's rules (Q5.10)"],
+  ["set-type", "condition-type", "the old processing checker's numbering (Q5.10)"],
+  ["condition-type", "lookup-type", "the old processing checker's numbering (Q5.10)"],
+  ["lookup-type", "operand-type", "the old processing checker's numbering (Q5.10)"],
+  ["operand-type", "reference-type", "the old processing checker's numbering (Q5.10)"],
+  ["reference-type", "outcome-only", "the old processing checker's numbering (Q5.10)"],
+  ["outcome-only", "template-reads", "the old processing checker's numbering (Q5.10)"],
+  ["template-reads", "mapped-response", "the old processing checker's numbering (Q5.10)"],
   [
-    "P27",
-    "P29",
-    "O4's rules in the old checker's order: P27, then P29 (reading `weighted-test-variables`'s weighted base)",
+    "mapped-response",
+    "weighted-base",
+    "O4's rules in the old checker's order: `mapped-response`, then `weighted-base` (reading `weighted-test-variables`'s weighted base)",
   ],
   [
-    "P29",
+    "weighted-base",
     "mapping-base-type",
     "O4 before O5 (plan §1.7): an expression's typing before a mapping's",
   ],
@@ -1068,8 +1059,13 @@ const precedencePairs: readonly (readonly [Rule, Rule, string])[] = [
   ["stimulus-ref-target", "include-parse", "O7: refs before includes (reading `include-target`)"],
   [
     "include-parse",
+    "include-href",
+    "reading `inclusion-cycles`: whether an include is read as XML (XInclude 1.0 §3.1) before its href's form (XInclude 1.1 §3.1, no fragment identifier)",
+  ],
+  [
+    "include-href",
     "include-target",
-    "reading `inclusion-cycles`: whether an include is read as XML (XInclude 1.0 §3.1) before what it names (reading `include-target`)",
+    "reading `include-target`: an include's href, then what it names",
   ],
   [
     "include-target",
@@ -1098,15 +1094,15 @@ const precedencePairs: readonly (readonly [Rule, Rule, string])[] = [
   ["self-dependency", "math-arity", "the tiers: packaging before the embedded languages"],
   [
     "math-arity",
+    "share-cycle",
+    "reading `mathml-validity`: an operator's arity (MathML 3 §4.3.4) before a share's acyclicity (§4.2.7)",
+  ],
+  [
+    "share-cycle",
     "ssml-fragment",
     "the embedded languages: reading `mathml-validity` (MathML), then reading `ssml-document-is-fragment` (SSML)",
   ],
-  [
-    "ssml-fragment",
-    "include-href",
-    "the embedded languages: SSML, then XInclude's href (reading `inclusion-cycles`)",
-  ],
-  ["include-href", "xsi-type", "the tiers: the embedded languages before XML Schema's assessment"],
+  ["ssml-fragment", "xsi-type", "the tiers: the embedded languages before XML Schema's assessment"],
   [
     "xsi-type",
     "required-attribute",

@@ -278,7 +278,7 @@ const readingEntries = {
       "admission: `qti-companion-materials-info`'s every child optional, so the empty element is admitted and stored as written (reading `tests-stored-as-defined`); plate lists no material for it (`#plate/content/companion-materials.ts`); the one-spelling rule is an author's audit, never pantry's",
     status: "G",
   },
-  "completion-status-name": { owner: "Variable declared (P8)", status: "G" },
+  "completion-status-name": { owner: "Variable declared (`variable-declared`)", status: "G" },
   "completion-status-values": {
     owner:
       "pantry's laws refuse a set of `completionStatus` to a literal outside its four values, and the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine, held equal to it on the golden recording) refuses a run that sets it to one; pantry runs no processing",
@@ -1230,7 +1230,7 @@ const readingEntries = {
   "template-constraint-placement": { owner: "N5 (admission omits it)", status: "G" },
   "template-declares-variables": {
     owner:
-      "\"Template needs\" (P8): per need, `select(TemplateProcessing, value)`, its `template` URI one of the template's four, contained in `select(NamedDeclaration, identifier, declarationKind)`, and under the mapping templates in `MappedResponseDeclaration` (`src/qti/queries.ts`); the oracle's producer in `src/test/oracle-laws/documents.ts`",
+      "\"Template needs\" (`template-variables`): per need, `select(TemplateProcessing, value)`, its `template` URI one of the template's four, contained in `select(NamedDeclaration, identifier, declarationKind)`, and under the mapping templates in `MappedResponseDeclaration` (`src/qti/queries.ts`); the oracle's producer in `src/test/oracle-laws/documents.ts`",
     status: "G",
   },
   "template-default": {
@@ -1393,7 +1393,7 @@ const readingEntries = {
   },
   "weight-identifier-placement": {
     owner:
-      "plate's validator refuses a weighted `qti-variable` outside a test's outcome processing as `expression-placement` at its `weight-identifier` (`#plate/validate/rules.ts`); pantry refuses the same under \"Outcome only\" (rule P25), its containment of `WeightedVariable` into the outcome-language expressions (`src/qti/queries.ts`)",
+      "plate's validator refuses a weighted `qti-variable` outside a test's outcome processing as `expression-placement` at its `weight-identifier` (`#plate/validate/rules.ts`); pantry refuses the same under \"Outcome only\" (rule `outcome-only`), its containment of `WeightedVariable` into the outcome-language expressions (`src/qti/queries.ts`)",
     status: "G",
   },
   "weight-identifier-unique": {

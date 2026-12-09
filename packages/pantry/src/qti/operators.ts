@@ -5,18 +5,18 @@
  * as an unbounded list of `xs:string` or `xs:double`. Where the two differ, the stricter source is
  * the rule (readings `normal-maximum-positive` and `rubric-view-list`).
  *
- * - **Reading `rounding-figures`** (rule `P10`): a `qti-equal-rounded`'s or a `qti-round-to`'s
- *   `figures` that is an integer is at least 1 under `significantFigures` and at least 0 under
- *   `decimalPlaces` ("If roundingMode= 'significantFigures', the value of figures must be a
- *   non-zero positive integer. If roundingMode='decimalPlaces', the value of figures must be an
- *   integer greater than or equal to zero", info §5.47.2 and §5.119.2). `rounding-mode` defaults to
- *   `significantFigures` on `qti-equal-rounded` (§5.47.1) and is required on `qti-round-to`
- *   (§5.119.1, AL3's). A `figures` that names a variable is read at run time, so it is not judged.
- *   The view `RoundingModeFigures` (`#pantry/qti/overlay-queries/expression.ts`) holds each
- *   operator's `figures` beside its mode in force, the written `rounding-mode` or
+ * - **Reading `rounding-figures`** (rule `rounding-figures`): a `qti-equal-rounded`'s or a
+ *   `qti-round-to`'s `figures` that is an integer is at least 1 under `significantFigures` and at
+ *   least 0 under `decimalPlaces` ("If roundingMode= 'significantFigures', the value of figures
+ *   must be a non-zero positive integer. If roundingMode='decimalPlaces', the value of figures must
+ *   be an integer greater than or equal to zero", info §5.47.2 and §5.119.2). `rounding-mode`
+ *   defaults to `significantFigures` on `qti-equal-rounded` (§5.47.1) and is required on
+ *   `qti-round-to` (§5.119.1, AL3's). A `figures` that names a variable is read at run time, so it
+ *   is not judged. The view `RoundingModeFigures` (`#pantry/qti/overlay-queries/expression.ts`)
+ *   holds each operator's `figures` beside its mode in force, the written `rounding-mode` or
  *   `qti-equal-rounded`'s default, which no row copies (C18).
- * - **Reading `tolerance`** (rule `P36`): under `tolerance-mode` `absolute` or `relative` a
- *   `qti-equal` carries a `tolerance` ("If the tolerance mode is absolute or relative then the
+ * - **Reading `tolerance`** (rule `equal-tolerance`): under `tolerance-mode` `absolute` or `relative`
+ *   a `qti-equal` carries a `tolerance` ("If the tolerance mode is absolute or relative then the
  *   tolerance must be specified", info §5.46.2), and every `tolerance` is one or two values ("The
  *   tolerance consists of two positive numbers, t0 and t1 ... If only one value is given it is used
  *   for both"), each that is a number above 0. A value is a number where it is written in
@@ -96,8 +96,8 @@ const rangeModeAttributes = g.select(Attribute, (a) =>
 );
 
 /**
- * Reading `tolerance`'s presence (law "Equal tolerance", rule `P36`; info §5.46.2: "If the
- * tolerance mode is absolute or relative then the tolerance must be specified"): a `qti-equal`
+ * Reading `tolerance`'s presence (law "Equal tolerance", rule `equal-tolerance`; info §5.46.2: "If
+ * the tolerance mode is absolute or relative then the tolerance must be specified"): a `qti-equal`
  * whose `tolerance-mode` is `absolute` or `relative` writes `tolerance`.
  */
 export const toleranceRequired = g.contained(

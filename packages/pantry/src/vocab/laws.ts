@@ -65,20 +65,21 @@ const htmlContentRules = ["source-srcset", "source-src", "track-srclang", "q-pun
  * The information model's rules of overlay O4, expressions.
  */
 const expressionRules = [
-  "P2",
-  "P8",
-  "P10",
-  "P36",
+  "operator-arity",
+  "variable-declared",
+  "template-variables",
+  "rounding-figures",
+  "equal-tolerance",
   "variable-kind",
-  "P20",
-  "P21",
-  "P22",
-  "P23",
-  "P24",
-  "P25",
-  "P26",
-  "P27",
-  "P29",
+  "set-type",
+  "condition-type",
+  "lookup-type",
+  "operand-type",
+  "reference-type",
+  "outcome-only",
+  "template-reads",
+  "mapped-response",
+  "weighted-base",
 ] as const;
 
 /**
@@ -108,6 +109,7 @@ const mappingMetadataTestRules = [
   "section-ref-target",
   "stimulus-ref-target",
   "include-parse",
+  "include-href",
   "include-target",
   "include-root",
   "inclusion-cycle",
@@ -126,9 +128,10 @@ const packagingRules = [
 ] as const;
 
 /**
- * The embedded languages' rules (MathML, SSML).
+ * The embedded languages' rules (MathML, SSML): an operator's arity, a share's acyclicity, then an
+ * SSML fragment's references.
  */
-const embeddedLanguageRules = ["math-arity", "ssml-fragment", "include-href"] as const;
+const embeddedLanguageRules = ["math-arity", "share-cycle", "ssml-fragment"] as const;
 
 /**
  * The rules of XML Schema's assessment of an element's governing type, its attributes and its text.
@@ -157,7 +160,9 @@ const contentModelRules = [
 
 /**
  * The rules of LOM's own value spaces, which QTI 3.0 Metadata §2.7 adopts: each term of LOM's
- * vocabulary and each vCard a package's records write.
+ * vocabulary and each vCard a package's records write. They rank after the content model, in the
+ * tier of their own {@link precedence} lists, since they judge a record's leaf values, which the
+ * content model has placed.
  */
 const lomValueSpaceRules = ["lom-vocabulary", "lom-vcard"] as const;
 
@@ -188,7 +193,10 @@ const documentLayerRules = [
  * 3. XML Schema's assessment of an element's governing type, its attributes and its text;
  * 4. The content model: the ancestry bans, the nearest interaction, then the automaton's order, the
  *    counts it relaxes, the family's end and admission;
- * 5. The document layer: the stated bound on a key's text, foreign names, derived fields and the tree.
+ * 5. LOM's own value spaces: a record's vocabulary terms and vCards, which the LOM level judges;
+ * 6. The document layer: the stated bound on a key's text, foreign names, derived fields and the tree,
+ *    every row's restatement of the tree (an XDM arm, an attribute family's owner, count and fold,
+ *    an entity reference's owner) among them.
  *
  * A specific law says what in the content to change, and a general one only that the representation
  * broke, so a QTI rule is listed before a tree law and a content-order law before a family law.
@@ -235,11 +243,11 @@ export const lawTable = {
       "the XSDs' attribute declarations and wildcards as AttributeAdmission (fin.md D2); reading `data-attribute-name` for data-*, reading `xsi-attributes` for xsi:; and the declarations readings refuse (attributes.ts readingRefusals): 9 (role on source, the Schematron's RULE ARIA ROLE 1a); and on qti-custom-interaction, which the Schematron's extension rules cover (reading `extension-attribute-lists`), every attribute in a namespace other than QTI's too, its class's extension characteristic, https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_CustomInteraction.Attr_extension (§5.36.1: NamespaceLax, [0..unbounded], 'an extension point to enable any set of characteristics to be entered to support the definition of the custom interaction(s)'), bound by the XSD's extensionNamespaceLax.Attr (##other, lax) (compose.ts namespaceLaxKinds)",
   },
   "AL1 owner": {
-    rule: "attribute-admission",
+    rule: "reachability",
     source: "fin.md §16, the attribute family's owner copy (kind, version, document)",
   },
   "AL2 count": {
-    rule: "attribute-admission",
+    rule: "reachability",
     source: "fin.md §16, the attribute family's count",
   },
   "AL2 distinct": {
@@ -248,7 +256,7 @@ export const lawTable = {
       "XML 1.0 §3.1, WFC Unique Att Spec, and Namespaces in XML 1.0 §6.3: a closed attribute is its element's at its name, Attribute's key (package, path, start, name), an open class's attribute an OpenAttribute (fin.md §16, D2)",
   },
   "AL2 fold": {
-    rule: "attribute-admission",
+    rule: "reachability",
     source:
       "fin.md §16, attrs = the union of its closed attributes' slots, the end value of their counted family (qti/attributes.ts, AL2)",
   },
@@ -298,7 +306,7 @@ export const lawTable = {
       "https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_ARIABase.Attr_aria-valuemax (§5.2.31, and §7.1.31 of ARIABaseEmpty: 'Authors MUST ensure the value of 'aria-valuemax' is greater than or equal to the value of 'aria-valuemin''), both read as xs:decimal, as the XSD types them, each collapsed value in xs:decimal's lexical space read as the decimal XML Schema 1.1's decimalLexicalMap maps it to (Part 2 §3.3.3.1; grizzle's Text.parseNumeric), exactly and of any digits, a pair with a value outside it not judged, since its value domain alone refuses it (interactions.ts AriaRange); reading `no-advisory-reading` makes the MUST a law",
   },
   Arity: {
-    rule: "P2",
+    rule: "operator-arity",
     source:
       "https://www.imsglobal.org/spec/qti/v3p0/info#Abstract_ExpressionGroup (§6.9, ExpressionGroup: each operator's attribute is of a container class whose logic attribute's multiplicity is its sub-expression count, §5.83.1 Logic0toMany '[0.. unbounded]', §5.84.1 Logic1toMany and §5.94.1 NumericLogic1toMany '[1.. unbounded]', §5.85.1 LogicPair '[2]' and §5.86.1 LogicSingle '[1]', or of its own class, whose logic attribute states its count, as §5.113.2 Repeat's '[1.. unbounded]' with §5.113's 'The repeat operator takes one or more sub-expressions', over §6.9.49's '0 or more'; a leaf class's children row reads 'There are no children.'; as §6.9.21, https://www.imsglobal.org/spec/qti/v3p0/info#AbstractAttribute_ExpressionGroup_qti-match, 'The match operator takes two sub-expressions') (expression.ts OperatorArity); reading `repeat-operands`; and reading `math-operator-arity`, https://www.imsglobal.org/spec/qti/v3p0/info#Data_MathOperator (§5.91, MathOperator: 'The trigonometric functions, sin, cos and tan, take one argument in radians ... Other functions take one numerical argument. Further functions might take more than one numerical argument, e.g. atan2 (two argument arc tan)'; §8.25, MathOperatorNameEnum: 'atan2 - the 2-argument inverse trigonometric tangent obtained from the two arguments', every other token a function of 'the argument'): a math operator named atan2 holds exactly two sub-expressions and one of any other name exactly one (overlay-queries/expression.ts MathOperand, BinaryMathOperator)",
   },
@@ -308,7 +316,7 @@ export const lawTable = {
       "reading `xsi-attributes` (an xsi: attribute is exported byte for byte, C54), with https://www.w3.org/TR/xml-names/#ns-decl (Namespaces in XML 1.0 §3: 'The prefix xml is by definition bound to the namespace name http://www.w3.org/XML/1998/namespace … Other prefixes MUST NOT be bound to this namespace name'; 'The prefix xmlns is used only to declare namespace bindings') and https://www.w3.org/TR/xml-names/#defaulting (§6.2: 'The namespace name for an unprefixed attribute name always has no value'): every attribute keeps the prefix its name is written with, empty for a name in no namespace, xml for the XML namespace's, and neither empty, xml nor xmlns for an xsi:, xlink: or namespaced open name (attributes.ts Attribute_prefix)",
   },
   "AttributeEntity owner": {
-    rule: "attribute-lexical",
+    rule: "reachability",
     source: "XML 1.0 §4.1 (entity references in attribute values), kept unexpanded (plan §1.4)",
   },
   "Binding cardinality": {
@@ -372,9 +380,9 @@ export const lawTable = {
       "reading `choice-identifier-scope`: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_SimpleChoice.Attr_identifier (§5.132.1 and the other choice classes' identifier: 'This identifier must not be used by any other choice or item variable'), https://www.imsglobal.org/spec/qti/v3p0/info#Derived_Variable (§7.47: a variable is one 'declared in a corresponding variable declaration or is one of the built-in variables'), https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_ResponseDeclaration.Attr_identifier (§5.115.1, and §4.5.1 and §5.151.1: 'The identifiers of the built-in session variables are reserved. They are completionStatus, numAttempts and duration') and https://www.imsglobal.org/spec/qti/v3p0/info#Data_ContextDeclaration (§5.34: 'There is one built-in context variable named \"QTI_CONTEXT\" with record cardinality'): no choice or hottext bears the identifier of a declaration of its document, nor in an item that of a built-in variable, compared collapsed (queries.ts ChoiceOrHottext and PlacedChoiceOrHottext in UnclaimedName)",
   },
   "Condition type": {
-    rule: "P21",
+    rule: "condition-type",
     source:
-      "https://www.imsglobal.org/spec/qti/v3p0/info#DataAttribute_ResponseCondition_qti-response-if (§5.114.1, and §5.114.2 and §5.117 of the response branches, §5.99.1, §5.99.2 and §5.101 of the outcome branches, and §5.149.1, §5.149.2 and §5.154 of the template branches: each 'consists of an expression which must have an effective base-type of boolean and single cardinality'), and https://www.imsglobal.org/spec/qti/v3p0/info#Data_TemplateConstraint (§5.150: 'A templateConstraint contains an expression which must have an effective base-type of boolean and single cardinality') (expressions.ts Condition_type; the old checker's P21); a located response processing template's rules run as its item's own (https://www.imsglobal.org/spec/qti/v3p0/info#Root_ResponseProcessing, §4.6.1 template: 'The rules obtained from the external template may be used instead of the rules defined within the item itself, though if both are given the internal rules are still preferred'; §4.6.2 template-location: 'an alternative URI, typically a relative URI to be resolved relative to the location of the qti-assessment-item itself, that can be used to obtain a copy of the response processing template'), so its references are judged among the item's declarations and its expressions typed in the item, as reading `fragment-placement` judges an included fragment's (names.ts LocatedTemplate; overlay-queries/expression.ts placedDocuments, PlacedExpressionNode)",
+      "https://www.imsglobal.org/spec/qti/v3p0/info#DataAttribute_ResponseCondition_qti-response-if (§5.114.1, and §5.114.2 and §5.117 of the response branches, §5.99.1, §5.99.2 and §5.101 of the outcome branches, and §5.149.1, §5.149.2 and §5.154 of the template branches: each 'consists of an expression which must have an effective base-type of boolean and single cardinality'), and https://www.imsglobal.org/spec/qti/v3p0/info#Data_TemplateConstraint (§5.150: 'A templateConstraint contains an expression which must have an effective base-type of boolean and single cardinality') (expressions.ts Condition_type); a located response processing template's rules run as its item's own (https://www.imsglobal.org/spec/qti/v3p0/info#Root_ResponseProcessing, §4.6.1 template: 'The rules obtained from the external template may be used instead of the rules defined within the item itself, though if both are given the internal rules are still preferred'; §4.6.2 template-location: 'an alternative URI, typically a relative URI to be resolved relative to the location of the qti-assessment-item itself, that can be used to obtain a copy of the response processing template'), so its references are judged among the item's declarations and its expressions typed in the item, as reading `fragment-placement` judges an included fragment's (names.ts LocatedTemplate; overlay-queries/expression.ts placedDocuments, PlacedExpressionNode)",
   },
   "Context variable reference": {
     rule: "context-variable-ref",
@@ -447,7 +455,7 @@ export const lawTable = {
       "IMS Content Packaging 1.2 (imscp_infov1p2pd2.txt:409, InterchangePackage (b)): every file of a package is an entry, and each is exactly one of a document, held as its tree alone, and a media file, held as the SHA-256 of its bytes, which a content-addressed store holds under it; the database holds no file's bytes (package.ts Entry, EntryKind, Media: each arm's rows, Document's and Media's, mirror the entries of its kind, one mirror an arm, so the arms are disjoint by Entry's single kind)",
   },
   "Equal tolerance": {
-    rule: "P36",
+    rule: "equal-tolerance",
     source:
       "reading `tolerance`: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_Equal.Attr_tolerance (§5.46.2: 'If the tolerance mode is absolute or relative then the tolerance must be specified. The tolerance consists of two positive numbers, t0 and t1, that define the lower and upper bounds. If only one value is given it is used for both') and #DataModel_ToleranceList (§9.1.5: 'a space separated list of either strings (must not contain a space) or numbers'): a qti-equal whose tolerance-mode is absolute or relative writes tolerance, every tolerance holds one or two values, and each value in xs:double's lexical space is above 0, a string naming a variable read at run time (operators.ts toleranceRequired; overlay-queries/expression.ts ToleranceToken, Equal_tolerance)",
   },
@@ -567,7 +575,7 @@ export const lawTable = {
       "https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_BaseSequence.Attr_label (§5.16.5, and §5.15.5, §5.17.5 to §5.21.5 and §5.79.4: 'If an item uses labels then values for the associated toolName and toolVersion characteristics must also be provided'), of the label of each kind whose type takes it from one of those classes (labels.ts toolLabelKinds), and not of ItemFileInfo's ('A human readable label/short description for the file', §5.80.2) or PrintedVariable's ('such as would be appropriate for a tooltip', §7.30.4), which state none; reading `label-tool`: https://www.imsglobal.org/sites/default/files/spec/qti/v3/info/imsqti_asi_v3p0p1_infomodel_v1p0.html (QTI 3.0.1 §4.1.3, the item's label: 'If an item uses labels then values for the associated toolName and toolVersion attributes must also be provided'; ~/.cache/qti-pie/qti301/info301.txt:6420) of an item root's own label, AssessmentItemDType's (labels.ts toolLabelTypes); the sentence binds an item, not a stimulus or a test",
   },
   "Literal lexical": {
-    rule: "attribute-lexical",
+    rule: "text-copy",
     source:
       "https://www.imsglobal.org/spec/qti/v3p0/info#Enumerated_BaseTypeEnum (§8.14, BaseTypeEnum, each base type's value set): a qti-base-value's text is a lexical form of its base-type, the same language as Typed value's (expression-types.ts BaseTypePattern; readings `typed-value-whitespace`, `boolean-lexical`, `integer-unbounded` and `anyuri-lexical`)",
   },
@@ -587,9 +595,9 @@ export const lawTable = {
       "https://www.imsglobal.org/spec/qti/v3p0/info#RootAttribute_OutcomeDeclaration_lookupTable (§4.5.13: a lookup table maps 'a numeric source value to a single outcome value in the declared value set'): a qti-match-table's or qti-interpolation-table's outcome declaration is of single cardinality (mapping.ts Lookup_table_cardinality)",
   },
   "Lookup type": {
-    rule: "P22",
+    rule: "lookup-type",
     source:
-      "https://www.imsglobal.org/spec/qti/v3p0/info#DataAttribute_LookupOutcomeValue_expressionGroup (§5.87.2: 'An expression which must have single cardinality and an effective base-type of either integer, float or duration. Integer type is required when the associated table is a matchTable'), looked up in the outcome's table (§5.87: 'in the lookupTable associated with the outcome's declaration') (expressions.ts Lookup_type; the old checker's P22); a located response processing template's rules run as its item's own (https://www.imsglobal.org/spec/qti/v3p0/info#Root_ResponseProcessing, §4.6.1 template: 'The rules obtained from the external template may be used instead of the rules defined within the item itself, though if both are given the internal rules are still preferred'; §4.6.2 template-location: 'an alternative URI, typically a relative URI to be resolved relative to the location of the qti-assessment-item itself, that can be used to obtain a copy of the response processing template'), so its references are judged among the item's declarations, as reading `fragment-placement` judges an included fragment's (names.ts LocatedTemplate; overlay-queries/expression.ts placedDocuments; queries.ts HeldType, InterpolatedLookup)",
+      "https://www.imsglobal.org/spec/qti/v3p0/info#DataAttribute_LookupOutcomeValue_expressionGroup (§5.87.2: 'An expression which must have single cardinality and an effective base-type of either integer, float or duration. Integer type is required when the associated table is a matchTable'), looked up in the outcome's table (§5.87: 'in the lookupTable associated with the outcome's declaration') (expressions.ts Lookup_type); a located response processing template's rules run as its item's own (https://www.imsglobal.org/spec/qti/v3p0/info#Root_ResponseProcessing, §4.6.1 template: 'The rules obtained from the external template may be used instead of the rules defined within the item itself, though if both are given the internal rules are still preferred'; §4.6.2 template-location: 'an alternative URI, typically a relative URI to be resolved relative to the location of the qti-assessment-item itself, that can be used to obtain a copy of the response processing template'), so its references are judged among the item's declarations, as reading `fragment-placement` judges an included fragment's (names.ts LocatedTemplate; overlay-queries/expression.ts placedDocuments; queries.ts HeldType, InterpolatedLookup)",
   },
   "Manifest overlay": {
     rule: "reachability",
@@ -602,9 +610,9 @@ export const lawTable = {
       "reading `mapping-base-type`: https://www.imsglobal.org/spec/qti/v3p0/info#Data_Mapping (§5.88, the Mapping class: \"A special class used to create a mapping from a source set of any base-type (except file and duration) to a single 'float'\"), and its map response 'cannot be applied to variables of record cardinality' (§2.11.1.5): a mapping is of no record, judged by its cardinality alone, and of a base type MappableBaseType holds where its declaration has one (expression.ts MappableBaseType)",
   },
   "Mapped response": {
-    rule: "P27",
+    rule: "mapped-response",
     source:
-      "https://www.imsglobal.org/spec/qti/v3p0/info#Derived_MapResponse (§7.22, MapResponse: it 'transforms it using the associated mapping, which must have been declared'; §6.9.46, MapResponsePoint: it takes 'a response variable that must be of base-type point, and transforms it using the associated areaMapping', which §5.115.7 says 'may only be present in declarations of variables with base-type point') (expressions.ts Mapped_response; the old checker's P27); a located response processing template's rules run as its item's own (https://www.imsglobal.org/spec/qti/v3p0/info#Root_ResponseProcessing, §4.6.1 template: 'The rules obtained from the external template may be used instead of the rules defined within the item itself, though if both are given the internal rules are still preferred'; §4.6.2 template-location: 'an alternative URI, typically a relative URI to be resolved relative to the location of the qti-assessment-item itself, that can be used to obtain a copy of the response processing template'), so its references are judged among the item's declarations, as reading `fragment-placement` judges an included fragment's (names.ts LocatedTemplate; overlay-queries/expression.ts placedDocuments; overlay-queries/reference.ts PlacedVariableRefDeclaration, placedTableReaders); and a test's prefixed map response or map response point, read through an item's ref, claims that item variable's mapping or area mapping, an item built-in none (reading `test-prefixed-response-reads`; overlay-queries/readings.ts PrefixedMapResponse, PrefixedMapResponsePoint, ItemRefTable)",
+      "https://www.imsglobal.org/spec/qti/v3p0/info#Derived_MapResponse (§7.22, MapResponse: it 'transforms it using the associated mapping, which must have been declared'; §6.9.46, MapResponsePoint: it takes 'a response variable that must be of base-type point, and transforms it using the associated areaMapping', which §5.115.7 says 'may only be present in declarations of variables with base-type point') (expressions.ts Mapped_response); a located response processing template's rules run as its item's own (https://www.imsglobal.org/spec/qti/v3p0/info#Root_ResponseProcessing, §4.6.1 template: 'The rules obtained from the external template may be used instead of the rules defined within the item itself, though if both are given the internal rules are still preferred'; §4.6.2 template-location: 'an alternative URI, typically a relative URI to be resolved relative to the location of the qti-assessment-item itself, that can be used to obtain a copy of the response processing template'), so its references are judged among the item's declarations, as reading `fragment-placement` judges an included fragment's (names.ts LocatedTemplate; overlay-queries/expression.ts placedDocuments; overlay-queries/reference.ts PlacedVariableRefDeclaration, placedTableReaders); and a test's prefixed map response or map response point, read through an item's ref, claims that item variable's mapping or area mapping, an item built-in none (reading `test-prefixed-response-reads`; overlay-queries/readings.ts PrefixedMapResponse, PrefixedMapResponsePoint, ItemRefTable)",
   },
   "Mastery range": {
     rule: "mastery-range",
@@ -627,7 +635,7 @@ export const lawTable = {
       "reading `mathml-validity` (expression.ts mathArities): https://www.w3.org/TR/MathML3/chapter4.html#contm.unary (MathML 3 §4.3.4.6: 'Unary operators take a single argument') and #contm.binary (§4.3.4.5: 'Binary operators take two arguments'), each operator's class from its syntax table in §4.4 (§4.1.5: the Class row 'indicate[s] how many arguments the operator represented by this element takes'); an apply with a qualifier or an interval beside its operator is not judged, and moment is left out, since §4.4.8.6's own example applies it to five arguments",
   },
   "MathML cn form": {
-    rule: "attribute-lexical",
+    rule: "text-copy",
     source:
       "spec reading `mathml-validity` and R6-hexdouble: https://www.w3.org/TR/MathML3/chapter4.html#contm.cn (MathML 3 §4.2.1: the content of a cn has the form its type implies, integer, real, double, hexdouble, e-notation, rational, complex-cartesian and complex-polar, split at m:sep; every other type is text), digits read in its base from 2 to 36; a part holding an element or an entity reference has its digits unjudged, and counts among the parts, and a base beyond the alphabet leaves the digits application specific (expression.ts cnForms and cnPatternOf)",
   },
@@ -647,7 +655,7 @@ export const lawTable = {
       "reading `mathml-validity`: https://www.w3.org/TR/MathML3/chapter3.html#presm.maction (MathML 3 §3.7.1.1: 'If the value specified is out of range, it is an error' and 'If no selected sub-expression exists, it is a MathML error'): an maction has at least one element child and its selection, 1 when absent, is at most their number",
   },
   "MathML share cycle": {
-    rule: "document-key",
+    rule: "share-cycle",
     source:
       "reading `mathml-validity`: https://www.w3.org/TR/MathML3/chapter4.html#contm.share (MathML 3 §4.2.7, c4#contm.acyclicity: 'An element may not dominate itself'): an element dominates its children and, where it is an m:share whose src is a same-document fragment, the element that fragment names in its assembly (reading `fragment-placement`), per placement, so an m:share on a cycle of those edges is refused",
   },
@@ -752,9 +760,9 @@ export const lawTable = {
     source: "trees.md §1, the tree relation's key, id",
   },
   "One base": {
-    rule: "P23",
+    rule: "operand-type",
     source:
-      "https://www.imsglobal.org/spec/qti/v3p0/info#AbstractAttribute_ExpressionGroup_qti-multiple (§6.9.13, and §6.9.14 Ordered: 'Although the sub-expressions may be of any base-type they must all be of the same base-type'; §5.113, Repeat: 'all of which must have either single or ordered cardinality and the same base-type'; §6.9.21, Match: 'which must both have the same base-type and cardinality'; §6.9.33, Member, and §6.9.20, Delete: 'which must both have the same base-type'; §6.9.25, Contains: 'which must both have the same base-type and cardinality - either multiple or ordered'), a type no declaration says aside (reading `prefixed-variable-references`) (expressions.ts One_base; the old checker's P23)",
+      "https://www.imsglobal.org/spec/qti/v3p0/info#AbstractAttribute_ExpressionGroup_qti-multiple (§6.9.13, and §6.9.14 Ordered: 'Although the sub-expressions may be of any base-type they must all be of the same base-type'; §5.113, Repeat: 'all of which must have either single or ordered cardinality and the same base-type'; §6.9.21, Match: 'which must both have the same base-type and cardinality'; §6.9.33, Member, and §6.9.20, Delete: 'which must both have the same base-type'; §6.9.25, Contains: 'which must both have the same base-type and cardinality - either multiple or ordered'), a type no declaration says aside (reading `prefixed-variable-references`) (expressions.ts One_base)",
   },
   OpenElementName: {
     rule: "unmodeled-vocabulary",
@@ -767,14 +775,14 @@ export const lawTable = {
       "https://www.w3.org/TR/xmlschema-1/#cvc-assess-elt (XML Schema 1.0 Part 1 §3.3.4, Schema-Validity Assessment (Element), clauses 1.1.1.2 and 1.1.1.3.2: an element is assessed against the declaration its context determines or its name resolves to, a particle's own or a top-level one a lax or strict wildcard finds, §3.10.4 clause 2), so an element whose expanded name its parent admits there is that declaration's kind and never a foreign element (shred.ts childReadingOf; install.ts KindByNameUnder, the names each parent admits, C8)",
   },
   "Operand fit": {
-    rule: "P23",
+    rule: "operand-type",
     source:
-      "https://www.imsglobal.org/spec/qti/v3p0/info#AbstractAttribute_ExpressionGroup_qti-member (§6.9, ExpressionGroup, normative: each operator's sub-expression base types and cardinalities, as §6.9.33 qti-member and §6.9.20 qti-delete say: 'The first sub-expression must have single cardinality and the second must be a multiple or ordered container'), a type no declaration says aside (reading `prefixed-variable-references`) (expression.ts expressionTypings, OperandBase, LeadCardinality and TailCardinality; the old checker's P23)",
+      "https://www.imsglobal.org/spec/qti/v3p0/info#AbstractAttribute_ExpressionGroup_qti-member (§6.9, ExpressionGroup, normative: each operator's sub-expression base types and cardinalities, as §6.9.33 qti-member and §6.9.20 qti-delete say: 'The first sub-expression must have single cardinality and the second must be a multiple or ordered container'), a type no declaration says aside (reading `prefixed-variable-references`) (expression.ts expressionTypings, OperandBase, LeadCardinality and TailCardinality)",
   },
   "Outcome only": {
-    rule: "P25",
+    rule: "outcome-only",
     source:
-      "https://www.imsglobal.org/spec/qti/v3p0/info#AbstractAttribute_ExpressionGroup_qti-number-correct (§6.9.58 to §6.9.64 and §6.9.41, normative: qti-number-correct, qti-number-incorrect, qti-number-presented, qti-number-responded, qti-number-selected, qti-outcome-minimum, qti-outcome-maximum and qti-test-variables, each 'which can only be used in outcomes processing'); and a qti-variable that writes weight-identifier, https://www.imsglobal.org/spec/qti/v3p0/info#DerivedCharacteristic_Variable.Attr_weight-identifier (§7.47.2: 'Weights are defined only in the test context (and hence only in outcomes processing)'; spec reading `weight-identifier-placement`) (expressions.ts Outcome_only, its language Processing's; queries.ts Outcome only over WeightedVariable; the old checker's P25)",
+      "https://www.imsglobal.org/spec/qti/v3p0/info#AbstractAttribute_ExpressionGroup_qti-number-correct (§6.9.58 to §6.9.64 and §6.9.41, normative: qti-number-correct, qti-number-incorrect, qti-number-presented, qti-number-responded, qti-number-selected, qti-outcome-minimum, qti-outcome-maximum and qti-test-variables, each 'which can only be used in outcomes processing'); and a qti-variable that writes weight-identifier, https://www.imsglobal.org/spec/qti/v3p0/info#DerivedCharacteristic_Variable.Attr_weight-identifier (§7.47.2: 'Weights are defined only in the test context (and hence only in outcomes processing)'; spec reading `weight-identifier-placement`) (expressions.ts Outcome_only, its language Processing's; queries.ts Outcome only over WeightedVariable)",
   },
   "PCI module source": {
     rule: "pci-module-source",
@@ -837,9 +845,9 @@ export const lawTable = {
       "IMS Content Packaging 1.2 (b) and (d), and readings `href-resolution` and `file-references`: each document's references (Reference) are an attribute's copy keyed by its node and name, and each the importer resolves in the package has its ReferencePath, in its document's package",
   },
   "Reference type": {
-    rule: "P24",
+    rule: "reference-type",
     source:
-      "https://www.imsglobal.org/spec/qti/v3p0/info#Union_IntegerOrVariableRef (§9.3.3, §9.3.1 and §9.3.4: an integerOrVariableRef, floatOrVariableRef or stringOrVariableRef names a template or outcome variable of that base type, single); https://www.imsglobal.org/spec/qti/v3p0/info#Union_IntOrIdentifier (§9.3.2: 'An intOrIdentifier value is the union of the primitiveType 'Int' and the primitiveType of 'NCName'', which names no kind): qti-index's n (§5.72: 'If 'n' is an identifier, it is the value of 'n' at runtime that is used'; ''n' must be a positive integer') and qti-repeat's number-repeats (§5.113: 'If number-repeats refers to a variable whose value is less than 1, the value of the whole expression is NULL') name any item variable, declared or built-in, a single integer (expression.ts ReferenceBase; expressions.ts anyKindStandIns; the old checker's P24)",
+      "https://www.imsglobal.org/spec/qti/v3p0/info#Union_IntegerOrVariableRef (§9.3.3, §9.3.1 and §9.3.4: an integerOrVariableRef, floatOrVariableRef or stringOrVariableRef names a template or outcome variable of that base type, single); https://www.imsglobal.org/spec/qti/v3p0/info#Union_IntOrIdentifier (§9.3.2: 'An intOrIdentifier value is the union of the primitiveType 'Int' and the primitiveType of 'NCName'', which names no kind): qti-index's n (§5.72: 'If 'n' is an identifier, it is the value of 'n' at runtime that is used'; ''n' must be a positive integer') and qti-repeat's number-repeats (§5.113: 'If number-repeats refers to a variable whose value is less than 1, the value of the whole expression is NULL') name any item variable, declared or built-in, a single integer (expression.ts ReferenceBase; expressions.ts anyKindStandIns)",
   },
   "Reserved type": {
     rule: "reserved-type",
@@ -851,7 +859,7 @@ export const lawTable = {
     source: "QTI 3 packaging: the document root of each resource type (package.ts)",
   },
   "Rounding figures": {
-    rule: "P10",
+    rule: "rounding-figures",
     source:
       "reading `rounding-figures`: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_EqualRounded.Attr_figures (§5.47.2: 'If roundingMode= 'significantFigures', the value of figures must be a non-zero positive integer. If roundingMode='decimalPlaces', the value of figures must be an integer greater than or equal to zero') and #DataCharacteristic_RoundTo.Attr_figures (§5.119.2, the same of rounding-mode), under the EqualRounded default significantFigures (§5.47.1): a figures whose collapsed form is an integer is at least 1 under significantFigures and at least 0 under decimalPlaces, a variable's name read at run time (overlay-queries/expression.ts RoundingModeFigures, Rounding_figures)",
   },
@@ -891,9 +899,9 @@ export const lawTable = {
       "imscp_infov1p2pd2.txt:1105 (IMS Content Packaging 1.2, §6.11.5, the IdentifierRef class, rule B ii: an IdentifierRef child of a Dependency object 'Shall not reference the Dependency's parent Resource'): a cp:dependency's identifierref is not its own resource's identifier, compared as collapsed values (xs:IDREF and xs:ID are whiteSpace collapse types; decision 457 (3)) (package.ts Self_dependency)",
   },
   "Set type": {
-    rule: "P20",
+    rule: "set-type",
     source:
-      "https://www.imsglobal.org/spec/qti/v3p0/info#Data_SetValue (§5.130, SetValue, normative, the class of every setter, outcome, response and template rules alike: 'floating point values can not be assigned to integer variables and vice-versa. The truncate, round or integerToFloat operators must be used to achieve numeric type conversion'; §5.130.2, its expression: 'The expression which must have an effective base-type and cardinality that matches the base-type and cardinality of the outcome variable being set') (expressions.ts Set_type; the old checker's P20)",
+      "https://www.imsglobal.org/spec/qti/v3p0/info#Data_SetValue (§5.130, SetValue, normative, the class of every setter, outcome, response and template rules alike: 'floating point values can not be assigned to integer variables and vice-versa. The truncate, round or integerToFloat operators must be used to achieve numeric type conversion'; §5.130.2, its expression: 'The expression which must have an effective base-type and cardinality that matches the base-type and cardinality of the outcome variable being set') (expressions.ts Set_type)",
   },
   "Slider bounds": {
     rule: "slider-bounds",
@@ -955,14 +963,14 @@ export const lawTable = {
       "the UP audit's A37 and reading `template-default`: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_TemplateDefault.Attr_template-identifier (§5.152.1: 'The identifier of the template variable affected'; §5.152: 'The default value of a template variable in an item can be overridden based on the test context'): a template default's item ref names an item, and the default names a template declaration of that item, compared collapsed (overlay-queries/tests.ts TemplateDefault, ItemTemplateDefault); an item ref that names an LTI link names no item, so a template default under it is refused (reading `mapping-and-default-names`); one whose href lies outside the package names an item the package does not hold, and its template default is stored unchecked (SV-LAW-02)",
   },
   "Template needs": {
-    rule: "P8",
+    rule: "template-variables",
     source:
       "reading `template-declares-variables`: https://www.imsglobal.org/spec/qti/v3p0/info#RootCharacteristic_ResponseProcessing.Attr_template (§4.6.1, ResponseProcessing's template, normative: 'If a template identifier is given it may be used to locate an externally defined responseProcessing template. The rules obtained from the external template may be used instead of the rules defined within the item itself, though if both are given the internal rules are still preferred'), so an item's qti-response-processing that names a published template (reading `built-in-templates`) and holds no rule of its own runs that template's published rules, which read RESPONSE as a response variable (§6.9.40, qti-variable: 'an itemVariable that has been declared in a corresponding variableDeclaration or is one of the built-in variables'; §6.9.27, qti-correct: 'looks up the declaration of a response variable'; §6.9.47, qti-map-response, and §6.9.46, qti-map-response-point: 'the value of a response variable'), set SCORE and the CC2 templates' FEEDBACK and FEEDBACKBASIC as outcomes (§6.39.4, qti-set-outcome-value: 'sets the value of an outcome variable') and read the CC2 templates' MAXSCORE as a declared variable (§6.9.40), and whose qti-map-response under map_response and CC2_map_response uses RESPONSE's mapping (https://www.imsglobal.org/spec/qti/v3p0/info#AbstractAttribute_ExpressionGroup_qti-map-response, §6.9.47, and §7.22, MapResponse, normative: 'transforms it using the associated mapping, which must have been declared'); reading `template-rules` holds each CC2 template to its own published rules: select(TemplateProcessing, value)(package, path), its template URI one of the template's four (either published prefix, with or without .xml), contained in select(NamedDeclaration, identifier, declarationKind)(package, path) per need, and in MappedResponseDeclaration(package, path) under the mapping templates (queries.ts Template needs)",
   },
   "Template reads": {
-    rule: "P26",
+    rule: "template-reads",
     source:
-      "https://www.imsglobal.org/spec/qti/v3p0/info#Abstract_TemplateRuleGroup (§6.50: 'An expression used in a qti-template-rule must not refer to the value of a response variable or outcome variable. It may only refer to the values of the template variables'), with https://www.imsglobal.org/spec/qti/v3p0/info#Data_ContextDeclaration (§5.34: 'Context variables may be referenced in template processing, in response processing, and in outcome processing'): template processing reads template and context variables, QTI_CONTEXT among them, and no response, outcome or built-in session variable (expressions.ts Template_reads; the old checker's P26)",
+      "https://www.imsglobal.org/spec/qti/v3p0/info#Abstract_TemplateRuleGroup (§6.50: 'An expression used in a qti-template-rule must not refer to the value of a response variable or outcome variable. It may only refer to the values of the template variables'), with https://www.imsglobal.org/spec/qti/v3p0/info#Data_ContextDeclaration (§5.34: 'Context variables may be referenced in template processing, in response processing, and in outcome processing'): template processing reads template and context variables, QTI_CONTEXT among them, and no response, outcome or built-in session variable (expressions.ts Template_reads)",
   },
   "Template reference": {
     rule: "template-ref",
@@ -1015,7 +1023,7 @@ export const lawTable = {
       "https://www.imsglobal.org/spec/qti/v3p0/info#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: single 'a single value'; record 'a set of independent values each identified by its own identifier and having its own base-type') and https://www.imsglobal.org/spec/qti/v3p0/info#Derived_Value (§7.46.1, §7.46.2: field-identifier and base-type are 'only used for' a value that forms part of a record): a single variable's default or correct value holds one qti-value, and every value of a record's default or correct value is a field, with its field-identifier and base-type both (§8.16, record: 'a set of independent values each identified by its own identifier and having its own base-type'); a value of any other variable may write either attribute, which names and types nothing there (§7.46: 'The base-type is defined by the 'base-type' attribute of the declaration except in the case of variables with record cardinality'), so none is refused for it (overlay-queries/declaration.ts RecordSetValue)",
   },
   "Variable declared": {
-    rule: "P8",
+    rule: "variable-declared",
     source:
       "https://www.imsglobal.org/spec/qti/v3p0/info#AbstractAttribute_ExpressionGroup_qti-variable (§6.9.40, qti-variable, normative: 'This expression looks up the value of an itemVariable that has been declared in a corresponding variableDeclaration or is one of the built-in variables'), https://www.imsglobal.org/spec/qti/v3p0/info#DerivedCharacteristic_Variable.Attr_identifier (§7.47.1, Variable's identifier: 'The identifier of the item variable that has been declared in a corresponding variable declaration or of the built-in variables') and https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_SetValue.Attr_identifier (§5.130.1, a setter's: 'The identifier of the variable to be set') (references.ts); readings `prefixed-variable-references` and `duration-variable-type`; and reading R15-k, https://www.imsglobal.org/spec/qti/v3p0/info#Union_StringOrVariableRef (§9.3.4, StringOrVariableRef: 'if a string appears to be a reference to a template or outcome variable but there is no variable with the given name it should be treated simply as string value'): a braced qti-pattern-match pattern that names no variable is a string value, not an undeclared reference; a located response processing template's rules run as its item's own (https://www.imsglobal.org/spec/qti/v3p0/info#Root_ResponseProcessing, §4.6.1 template: 'The rules obtained from the external template may be used instead of the rules defined within the item itself, though if both are given the internal rules are still preferred'; §4.6.2 template-location: 'an alternative URI, typically a relative URI to be resolved relative to the location of the qti-assessment-item itself, that can be used to obtain a copy of the response processing template'), so its references are judged among the item's declarations, as reading `fragment-placement` judges an included fragment's (names.ts LocatedTemplate; overlay-queries/expression.ts placedDocuments; expressions.ts PlacedVariableRef)",
   },
@@ -1040,9 +1048,9 @@ export const lawTable = {
       "https://www.imsglobal.org/spec/qti/v3p0/info#DerivedCharacteristic_Weight.Attr_identifier (§7.50.1: 'An item can have any number of weights, each one is given an identifier that is used to refer to the weight in outcomes processing') and §7.47.2 ('The weight identifier refers to a weight definition in the corresponding qti-assessment-item-ref'), with reading `identifier-names-one-variable`'s reasoning: one identifier written twice under one item ref would name two weights, and a weight-identifier that names it could not tell which, so no two weights of one item ref share an identifier, compared collapsed (overlay-queries/tests.ts, a key over the weights' identifier attributes by their item ref, Attribute.parent)",
   },
   "Weighted base": {
-    rule: "P29",
+    rule: "weighted-base",
     source:
-      "https://www.imsglobal.org/spec/qti/v3p0/info#DerivedCharacteristic_TestVariables.Attr_weight-identifier (§7.39.5, TestVariables: 'The behaviour of this characterisic is only defined if the base-type attribute is float or omitted . When a weighting is specified the result of the expression always has base-type float. Note that this option is incomptable with base-type integer'), reading `weighted-test-variables`: a test variables that writes a weight-identifier and a base-type writes float, since with integer the section calls the option incompatible and with any other base it leaves the behaviour undefined (overlay-queries/tests.ts WeightedBaseType; the old checker's P29)",
+      "https://www.imsglobal.org/spec/qti/v3p0/info#DerivedCharacteristic_TestVariables.Attr_weight-identifier (§7.39.5, TestVariables: 'The behaviour of this characterisic is only defined if the base-type attribute is float or omitted . When a weighting is specified the result of the expression always has base-type float. Note that this option is incomptable with base-type integer'), reading `weighted-test-variables`: a test variables that writes a weight-identifier and a base-type writes float, since with integer the section calls the option incompatible and with any other base it leaves the behaviour undefined (overlay-queries/tests.ts WeightedBaseType)",
   },
   "Weighted variable": {
     rule: "prefixed-ref",
@@ -1065,7 +1073,7 @@ export const lawTable = {
       "reading `xsi-attributes`: https://www.w3.org/TR/xmlschema-1/#cvc-elt (XML Schema 1.0 Part 1 §3.3.4, Element Locally Valid (Element), clause 4.3: the local type definition 'must be validly derived from the {type definition}', §3.4.6 and §3.14.6), over the named type that governs each element of a vocabulary kind (its ElementType row: its xsi:type's, else its declared type; xsi.ts XsiType), which every element of a kind whose declared type is named has, and an element of an anonymous declared type has not (AnonymousType). Clauses 4.1 and 4.2, a value that is no QName in scope or names no type, are the codec's (shred: type-unresolved, type-unknown)",
   },
   "comment arm": {
-    rule: "text-copy",
+    rule: "reachability",
     source: "the XDM comment nodes as rows (plan §1.4)",
   },
   "default hotspot last slot": {
@@ -1074,19 +1082,19 @@ export const lawTable = {
       "reading `default-hotspot`: https://www.imsglobal.org/spec/qti/v3p0/info#DataAttribute_HotspotInteraction_qti-hotspot-choice (§5.68.6, and the HotspotChoice class description, §5.67: 'The default hotspot, if defined, must appear last'), of qti-hotspot-choice only, since the AssociableHotspot class (§5.7) and the graphic associate interaction's hotspots (§5.59.4) state no such rule; last among its parent's element children, so whitespace, comments and instructions after it do not count (children.ts LastWhere, ruling D3)",
   },
   "doctype arm": {
-    rule: "text-copy",
+    rule: "reachability",
     source: "the XDM doctype as a row (plan §1.4)",
   },
   "entityRef arm": {
-    rule: "text-copy",
+    rule: "reachability",
     source: "the XDM entity references as rows (plan §1.4)",
   },
   "pi arm": {
-    rule: "text-copy",
+    rule: "reachability",
     source: "the XDM processing instructions as rows (plan §1.4)",
   },
   "text arm": {
-    rule: "text-copy",
+    rule: "reachability",
     source: "the XDM text nodes as rows (plan §1.4)",
   },
   "value domain": {
@@ -1095,10 +1103,35 @@ export const lawTable = {
       "XML Schema Part 2, each attribute's simple type compiled with its whiteSpace into its lexical space, a double's lower bound left to its typed value (domains.ts, Double bound); readings `typed-value-whitespace`, `integer-unbounded`, `count-range`, `double-overflow` and `anyuri-lexical`; and the readings that hold a type to its stricter source (attributes.ts specReadings): `mathml-validity` (MathML's number without a plus, and cn's base a positive integer), `schematron-intent` (h1's role heading, tab or presentation, the Schematron's RULE ARIA ROLE 1b), `index-n-positive` (qti-index's n at least 1), `bdo-dir` (bdo's dir without auto), `source-attributes` and `track-srclang` (a media URL non-empty), `language-tags` (xml:lang, lang and srclang BCP 47 language tags), `printed-variable-format` and `format-conversion-count` (a printed variable's format a printf format string over the listed conversion codes, of any number of conversions) and `mime-type` (a MIME type RFC 2045's two tokens and a slash); and a usage statistic's lastUpdated, the usage data's DateDType (usagedata/imsqti_usagedatav3p0_v1p0.xsd:127-131, xs:date restricted by the pattern [0-9]{4}-[0-9]{2}-[0-9]{2}), the month lengths and the leap rule included (XML Schema 1.1 Part 2 §3.3.9, Day-of-month Representations)",
   },
   "ws arm": {
-    rule: "text-copy",
+    rule: "reachability",
     source: "the XDM whitespace nodes as rows (plan §1.4)",
   },
 } as const satisfies Readonly<Record<string, LawEntry>>;
+
+/**
+ * Whether a list holds no member twice: `true`, or `false` at the first member a later one repeats.
+ */
+type Distinct<T extends readonly unknown[]> = T extends readonly [infer Head, ...infer Rest]
+  ? Head extends Rest[number]
+    ? false
+    : Distinct<Rest>
+  : true;
+
+/**
+ * Every rule a law of {@link lawTable} keeps.
+ */
+type KeptRule = (typeof lawTable)[keyof typeof lawTable]["rule"];
+
+/**
+ * The bijection between {@link precedence} and the rules the laws keep, held by the types: every
+ * law's rule is ranked (`LawEntry.rule`), each rule is ranked once ({@link Distinct}), and every
+ * ranked rule is some law's ({@link KeptRule}), so a rule no law keeps fails to typecheck here.
+ */
+export const rulesRankedOnce: Distinct<typeof precedence> extends true
+  ? [Exclude<(typeof precedence)[number], KeptRule>] extends [never]
+    ? true
+    : never
+  : never = true;
 
 /**
  * A law's catalog entry, as grizzle's `law` declares it where the law comes from: the law table's

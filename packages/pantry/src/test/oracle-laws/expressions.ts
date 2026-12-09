@@ -638,11 +638,11 @@ export const typedOf = (rows: View, grammar: ComposedGrammar, scope: PlacementSc
 };
 
 /**
- * Judge each expression of a typed document by the operand laws (P23, P21, P25): its operands' base
- * types and cardinalities, first and later, are among those its kind takes; a kind that takes one
- * base type or one cardinality gets one; a condition is boolean and single; a test-only operator,
- * and a `qti-variable` that writes a `weight-identifier` (spec reading
- * `weight-identifier-placement`), stands in outcome processing.
+ * Judge each expression of a typed document by the operand laws (`operand-type`, `condition-type`,
+ * `outcome-only`): its operands' base types and cardinalities, first and later, are among those its
+ * kind takes; a kind that takes one base type or one cardinality gets one; a condition is boolean
+ * and single; a test-only operator, and a `qti-variable` that writes a `weight-identifier` (spec
+ * reading `weight-identifier-placement`), stands in outcome processing.
  *
  * @param typed - The document.
  * @returns The breaches.
@@ -741,8 +741,9 @@ const anyKindSites: readonly (readonly [kind: string, attribute: string])[] = [
 ];
 
 /**
- * The base type a variable named in place of a literal must have (`ReferenceBase`, rule P24): a
- * string for a pattern, a float for a random float's bounds, an integer for every other.
+ * The base type a variable named in place of a literal must have (`ReferenceBase`, rule
+ * `reference-type`): a string for a pattern, a float for a random float's bounds, an integer for
+ * every other.
  *
  * @param grammar - The composed grammar.
  * @returns Each (kind, attribute)'s base, by `kind attribute`.
@@ -894,8 +895,8 @@ const referenceLaws: readonly (readonly [ExpressionLaw, (read: Read) => boolean]
 ];
 
 /**
- * Judge each reference of a typed document by the reference laws (P20, P22, P24, P26, P27)
- * and `Variable kind`.
+ * Judge each reference of a typed document by the reference laws (`set-type`, `lookup-type`,
+ * `reference-type`, `template-reads`, `mapped-response`) and `Variable kind`.
  *
  * @param typed - The document.
  * @param grammar - The composed grammar.

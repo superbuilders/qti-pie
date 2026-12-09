@@ -123,7 +123,9 @@ const frozen: readonly Frozen[] = readFileSync(nodePath.join(fixtures, "verdicts
   });
 
 /**
- * The rule each law keeps, as `#pantry/test/oracle.ts` maps it.
+ * The rule the old processing checker gave each law's breach, as `verdicts.tsv` freezes it: its
+ * own codes (`P2` the arity, `P8` an undeclared variable, `P20` to `P27` its type rules), which
+ * the law table's rules have since replaced by name (`#pantry/vocab/laws.ts`).
  */
 const ruleOf = {
   Arity: "P2",

@@ -970,7 +970,7 @@ const metadataQueryLawsByName = {
  * with each placed expression whose node's parent it is, in its own document under the same
  * placement (`heldBase` and `heldCardinality`, that expression's type there). Its content model
  * allows one expression, and a second breaks N5's `Follow`, so a lawful setter or lookup has one
- * row per placement. `Set_type` (P20) and `Lookup_type` (P22) read it.
+ * row per placement. `Set_type` (`set-type`) and `Lookup_type` (`lookup-type`) read it.
  *
  * A setter whose `identifier` names no variable, unwritten or no NCName (spec reading
  * `ncname-names`), has no reference, and one that holds no expression holds no type, so neither has
@@ -1383,11 +1383,11 @@ const templateNeeds: readonly {
  *   attribute-typed expression is of the base type its typing attribute gives it in every
  *   placement; a test variables that writes no `base-type` is `unknown`, or float where it is
  *   weighted ({@link UntypedUnweighted}, {@link UntypedWeighted}).
- * - **`Lookup_type` (P22) and `Set_type` (P20):** over {@link HeldType}. A match table maps an
- *   integer: a declared lookup of a value of another base, one a match table does not map, reads an
- *   interpolation table of its declaration, its one lookup table ({@link InterpolatedLookup};
- *   §2.5.1.4).
- * - **`Outcome_only` (P25):** over {@link WeightedVariable}.
+ * - **`Lookup_type` (`lookup-type`) and `Set_type` (`set-type`):** over {@link HeldType}. A match
+ *   table maps an integer: a declared lookup of a value of another base, one a match table does not
+ *   map, reads an interpolation table of its declaration, its one lookup table
+ *   ({@link InterpolatedLookup}; §2.5.1.4).
+ * - **`Outcome_only` (`outcome-only`):** over {@link WeightedVariable}.
  */
 const expressionQueryLawsByName = {
   "E1 derived": declared("E1 derived", [
