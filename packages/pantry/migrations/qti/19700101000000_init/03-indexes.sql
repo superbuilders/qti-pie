@@ -130,7 +130,7 @@ CREATE INDEX "__canonical_59493_f_1416758_ef_6_ix_package_path_4hmexxxr7s" ON "q
 
 CREATE INDEX "__canonical_6_eeca_28_ee_8_eb_9709_ix_package_path_nrbufagmj2" ON "qti"."__stored_jdcf75bbvh" USING btree ("package", "path", "start");
 
-CREATE INDEX "__canonical_87_f_408_bdfe_42_d_9_c_6_ix_package_dptml4e4v3" ON "qti"."__stored_2ri3uajlyu" USING btree ("package", "path", "name");
+CREATE INDEX "__canonical_87_f_408_bdfe_42_d_9_c_6_ix_package_xggvdinltf" ON "qti"."__stored_2ri3uajlyu" USING btree ("package", "path", "name", ("pg_catalog"."octet_length"("value")));
 
 CREATE INDEX "__canonical_87_f_408_bdfe_42_d_9_c_6_ix_package_mvxmtfii3j" ON "qti"."__stored_2ri3uajlyu" USING btree ("package", "path", "start", ("pg_catalog"."octet_length"("value")));
 
@@ -436,7 +436,7 @@ COMMENT ON INDEX "qti"."__canonical_7129043_d_57781_d_9_a_ix_package_path_qmpsad
 
 COMMENT ON INDEX "qti"."__canonical_85_d_3058_b_833_c_5_f_9_d_ix_package_tf63l3aiuq" IS 'btree index __canonical_85d3058b833c5f9d(package, assembly, identifier)';
 
-COMMENT ON INDEX "qti"."__canonical_87_f_408_bdfe_42_d_9_c_6_ix_package_dptml4e4v3" IS 'btree index __canonical_87f408bdfe42d9c6(package, path, name)';
+COMMENT ON INDEX "qti"."__canonical_87_f_408_bdfe_42_d_9_c_6_ix_package_xggvdinltf" IS 'btree index __canonical_87f408bdfe42d9c6(package, path, name, ("pg_catalog"."octet_length"("value")))';
 
 COMMENT ON INDEX "qti"."__canonical_87_f_408_bdfe_42_d_9_c_6_ix_package_mvxmtfii3j" IS 'btree index __canonical_87f408bdfe42d9c6(package, path, start, ("pg_catalog"."octet_length"("value")))';
 

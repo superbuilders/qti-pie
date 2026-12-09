@@ -4118,3 +4118,27 @@ not the child. The file is `~/.cache/qti-pie/REPIN-logs/fx-ledger-arms/probe.ts`
 and the attempt that named the two relations is `~/.cache/qti-pie/REPIN-logs/fx-ledger-arms/attempted-a.patch`.
 Asked of grizzle: carry a parent's head origins from a query or a union to the child's union evidence, as the
 engine proves the separation at those parents.
+
+## A stored query over a union is kept up only where every arm's holder was written (grizzle defect; at the pin `64da76fa`, lane TRAIN2, 2026-12-09)
+
+Over the repin, pantry's `MapKeyType` and `LookupValueType` (`packages/pantry/src/qti/overlay-queries/declaration.ts`),
+as FX-PANTRY-SCHEMA wrote them, read `TableKeyText` (`src/qti/mapping.ts`), a derived query of two rules, one over the
+map keys and one over the lookup values. A package with a map key and no lookup value then founded no `MapKeyType`
+row, so "Typed attribute value" judged nothing and an integer mapping keyed `abc` was accepted
+(`import/program.oracle.db.test.ts`, Q5.11's two "Typed attribute value" cases). The drafted call shows it: the upkeep
+of `MapKeyType` runs under `cardinality(<map keys' delta>) > 0 AND cardinality(<lookup values' delta>) > 0 AND …`
+(`04-validate.sql`), every arm of the union required.
+
+Cause: `foundingNeeds` (`vendor/grizzle/packages/engine/src/analysis/theory/unit.ts:3716`) collects, for each rule of
+the stored query's top, every positive required region its walk found, and a match of a query of several rules
+contributes each rule's holder as a required region of the one top rule, so `callRuns`
+(`packages/engine/src/physical/ddl/rules.ts:941`) tests them with `allHold`. A union's arms are alternatives: a row
+of the top needs a row of one of them, not of each.
+
+Reproduction, needing nothing of this repository: relations `A(k)` and `B(k)` keyed by `k` and founded in one unit, a
+query `U` of two rules, `match(A, { k }).find({ k })` and `match(B, { k }).find({ k })`, and a stored derived `D` of
+one rule `match(U, { k }).find({ k })`; a founding write that inserts rows of `A` alone leaves `D` empty.
+
+Here: `MapKeyType` reads `mapKeys` and `LookupValueType` `lookupValues`, each one rule, which `TableKeyText` unites
+for "Key text bound" alone; the views' rows and laws are unchanged. Asked of grizzle: read a required match of a
+query of several rules as one need met by any of its rules' holders.
