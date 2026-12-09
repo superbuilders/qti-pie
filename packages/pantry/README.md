@@ -68,7 +68,7 @@ is refused on the keys the two share. A refusal is grizzle's `refused` call erro
 its QTI rules.
 
 Or it imports one with its media put in its `MediaStore` (`package/media.ts`) and its refusal named, through its
-uploader `Db`'s workload, over `UploaderApp` or `MediaUploaderApp` (`qti/media.ts`) alike. Its outcome is `accepted` or
+uploader `Db`'s workload, `UploaderApp`'s or an application's own login that serves `insertWrite`. Its outcome is `accepted` or
 `unchanged`; a commit with no answer fails it with grizzle's `commitUnknown`, and importing the package again answers
 `unchanged` where it committed:
 

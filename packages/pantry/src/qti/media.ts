@@ -60,7 +60,6 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Record as Rec } from "effect";
-import { authorReads, insertWrite, uploaderWrites } from "#pantry/qti/logins.ts";
 import { mediaPolicy } from "#pantry/qti/media-policy.ts";
 import { CandidatePath, Media, ReferencePath, TextReferencePath } from "#pantry/qti/package.ts";
 import { Qti } from "#pantry/qti/schema.ts";
@@ -257,66 +256,3 @@ export const QtiMedia = g.schema.extend(
   [ServedFile, WithheldFile],
   [],
 );
-
-/**
- * The uploader role over {@link QtiMedia}, for an application whose uploader login is over the media
- * level: it holds every stored relation and roster of the installation whole, the policy's and the
- * level's derived relations among them (grizzle's `wholeEntriesOf`), as grizzle requires of a role
- * that runs a program over `Qti`, and writes `Qti`'s stored relations by their modes
- * (`uploaderWrites` of `#pantry/qti/logins.ts`), as `Uploader` of `#pantry/qti/roles.ts` does; the
- * policy, {@link MediaType}, is a closed relation no role writes. Every relation of `Qti` is closed,
- * so each is under `insert`, which grants SELECT and INSERT and no UPDATE or DELETE: a package is
- * published whole (`insertWrite`) and never changed or removed.
- */
-export const MediaUploader = g.role(
-  QtiMedia,
-  "uploader",
-  g.wholeEntriesOf(QtiMedia),
-  uploaderWrites,
-);
-
-/**
- * The uploader application's login over {@link QtiMedia}, over {@link MediaUploader}, with the one
- * workload `UploaderApp` of `#pantry/qti/logins.ts` holds, the import's write, `insertWrite`, a
- * program over `Qti`, so its served file holds the same member. It bears `UploaderApp`'s name, so
- * grizzle writes it as `migrations/<root>/served/uploader_app.json`. An application's grizzle
- * config lists this or `UploaderApp`, never both, since their names convert alike. An application
- * that writes rows of its own beside a package's in one transaction declares its own role over its
- * own level instead, inserting `uploaderWrites` beside its relations, and composes `insertWrite`
- * with its own writes (`ChangeSet.union`, `ChangeSet.sequence`) into its one ChangeSet.
- */
-export const MediaUploaderApp = g.login(QtiMedia, "uploader_app", [MediaUploader], {
-  workload: [g.workload(MediaUploader, { insertWrite })],
-});
-
-/**
- * The uploader application's login over the media level, the type of {@link MediaUploaderApp}: the
- * type an application serves its committed workload as, read by `import type` alone.
- */
-export type MediaUploaderAppLogin = typeof MediaUploaderApp;
-
-/**
- * The author role over {@link QtiMedia}, a read role, for an application whose author login is over
- * the media level: it holds every stored relation and roster of the installation whole, the
- * policy's and the level's derived relations among them (grizzle's `wholeEntriesOf`), and writes
- * nothing, as `Author` of `#pantry/qti/roles.ts`; packages are published through
- * {@link MediaUploaderApp}.
- */
-export const MediaAuthor = g.role(QtiMedia, "author", g.wholeEntriesOf(QtiMedia));
-
-/**
- * The author application's login over {@link QtiMedia}, over {@link MediaAuthor}, with the reads
- * `AuthorApp` of `#pantry/qti/logins.ts` holds, `authorReads`, programs over `Qti`, so its served
- * file holds the same members. It bears `AuthorApp`'s name, so grizzle writes it as
- * `migrations/<root>/served/author_app.json`. An application's grizzle config lists this or
- * `AuthorApp`, never both, since their names convert alike.
- */
-export const MediaAuthorApp = g.login(QtiMedia, "author_app", [MediaAuthor], {
-  workload: [g.workload(MediaAuthor, authorReads)],
-});
-
-/**
- * The author application's login over the media level, the type of {@link MediaAuthorApp}: the type
- * an application serves its committed workload as, read by `import type` alone.
- */
-export type MediaAuthorAppLogin = typeof MediaAuthorApp;
