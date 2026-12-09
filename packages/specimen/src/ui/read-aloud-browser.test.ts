@@ -1081,7 +1081,7 @@ const hostStreams = (page: Driven, count: number) =>
   Effect.gen(function* filled() {
     yield* Effect.forEach(
       Array.from({ length: count }),
-      () => page.foreign(page.recordings.endless(recording.host), true, ""),
+      () => page.foreign(page.recordings.endless(recording.host), true, { kind: "page" }),
       { discard: true },
     );
     yield* page.inPage(
@@ -2188,7 +2188,7 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
               yield* soundsNow(page, "the Media pressed again", recording.media),
               yield* showsNow(page, recording.a, `pressed false notice ""`),
             );
-            yield* page.foreign(page.recordings.endless(recording.host), false, "");
+            yield* page.foreign(page.recordings.endless(recording.host), false, { kind: "page" });
             faults.push(yield* soundsNow(page, "the host's media", recording.host));
             yield* page.press("m", named.text1);
             yield* page.heard;
@@ -2330,9 +2330,7 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
                     );
                     yield* page.heard;
 
-                    const placed = yield* page.textOf(
-                      'section[data-show="gm"] [data-slot=plate-gap]',
-                    );
+                    const placed = yield* page.textOf("gm", "[data-slot=plate-gap]");
                     const account = yield* page.account;
 
                     return [
@@ -2519,7 +2517,7 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
 
             const pressed = yield* soundsNow(page, "a pressed", recording.a);
 
-            yield* page.foreign(page.recordings.endless(recording.host), false, "");
+            yield* page.foreign(page.recordings.endless(recording.host), false, { kind: "page" });
 
             return [...pressed, ...(yield* soundsNow(page, "the host's media", recording.host))];
           }),
@@ -2537,8 +2535,8 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
         }),
         (page) =>
           Effect.gen(function* alreadyPlaying() {
-            yield* page.foreign(page.recordings.endless(recording.host), false, "");
-            yield* page.foreign(page.recordings.endless(recording.deco), true, "");
+            yield* page.foreign(page.recordings.endless(recording.host), false, { kind: "page" });
+            yield* page.foreign(page.recordings.endless(recording.deco), true, { kind: "page" });
 
             const before = yield* soundsNow(page, "before any player", recording.host);
 
@@ -2634,7 +2632,7 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
             yield* page.press("i1", named.choice1);
             yield* page.heard;
             faults.push(yield* soundsNow(page, "a pressed", recording.a));
-            yield* page.foreign(page.recordings.endless(recording.deco), true, "");
+            yield* page.foreign(page.recordings.endless(recording.deco), true, { kind: "page" });
             yield* change("deco.volume = 0;");
             yield* change("deco.muted = false;");
             faults.push(yield* holdsPaused("unmuted at volume 0", "a", false));
@@ -2751,7 +2749,10 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
               recording.b,
             );
 
-            yield* page.foreign(page.recordings.endless(recording.host), false, "i2");
+            yield* page.foreign(page.recordings.endless(recording.host), false, {
+              kind: "frame",
+              show: "i2",
+            });
 
             return [
               ...inPage,
@@ -2788,9 +2789,7 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
             yield* page.painted;
 
             const control = yield* page.mediaControlText("m", 0);
-            const told = yield* page.textOf(
-              'section[data-show="m"] [data-slot=plate-media-failed]',
-            );
+            const told = yield* page.textOf("m", "[data-slot=plate-media-failed]");
 
             return [
               ...(control.startsWith("Play")

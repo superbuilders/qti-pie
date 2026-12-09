@@ -82,9 +82,10 @@ interface PageAccount {
    *
    * @param src Its file.
    * @param muted Whether it is muted.
-   * @param frame The key of the item whose frame it plays in, empty for the page.
+   * @param target The page, or the frame of an item it plays in; it throws where that frame holds
+   *   no document.
    */
-  readonly foreign: (src: string, muted: boolean, frame: string) => void;
+  readonly foreign: (src: string, muted: boolean, target: ForeignTarget) => void;
   /**
    * Wait until every play the page has asked for has settled.
    *
@@ -111,6 +112,14 @@ interface PageAccount {
    */
   readonly seenNext: () => Promise<void>;
 }
+
+/**
+ * Where a media element of the host's own plays: in the page, or in the frame of an item, by its
+ * key.
+ */
+export type ForeignTarget =
+  | { readonly kind: "frame"; readonly show: string }
+  | { readonly kind: "page" };
 
 declare global {
   interface Window {
@@ -170,19 +179,19 @@ const silencing: ReadonlySet<string> = new Set(["abort", "emptied", "ended", "er
 
 /**
  * Name a recording by its file, the last segment of its address without `.wav`: its own `src`, or
- * its first `source`'s.
+ * its first `source`'s; none for an element bound to no address yet.
  *
  * @param element The recording.
- * @returns Its name.
+ * @returns Its name, or `undefined` for none yet.
  */
-const fileOf = (element: HTMLMediaElement): string => {
+const fileOf = (element: HTMLMediaElement): string | undefined => {
   const file =
     (element.getAttribute("src") ?? element.querySelector("source")?.getAttribute("src") ?? "")
       .split("/")
       .at(-1) ?? "";
   const named = file.endsWith(".wav") ? file.slice(0, -".wav".length) : file;
 
-  return named === "" ? "unnamed" : named;
+  return named === "" ? undefined : named;
 };
 
 /**
@@ -971,6 +980,11 @@ const wrapFrames = (
 export const installAccount = (): void => {
   const labels = new Map<HTMLMediaElement, string>();
   /**
+   * Every recording the account has named, in the order it first named each, an element met before
+   * its source among them.
+   */
+  const namedRecordings = new Set<HTMLMediaElement>();
+  /**
    * The loads a script ended on each recording, by a call that runs the media element load
    * algorithm on an element that is not `NETWORK_EMPTY`, each read before the call: its address and
    * its number. Each waits for the `emptied` that run fires: a run cancels the events the element
@@ -1019,13 +1033,21 @@ export const installAccount = (): void => {
   let watching: (() => void)[] = [];
 
   /**
-   * Name a recording, as it is named when it first meets the account, kept once it leaves.
+   * Name a recording by the file it is first seen bound to, kept once it leaves or moves on: an
+   * element met before its source is bound is `unnamed` until a source binds it, which names it
+   * then, so the event it fires once bound carries its file.
    *
    * @param element The recording.
    * @returns Its name.
    */
   const labelOf = (element: HTMLMediaElement): string => {
     const known = labels.get(element) ?? fileOf(element);
+
+    namedRecordings.add(element);
+
+    if (known === undefined) {
+      return "unnamed";
+    }
 
     labels.set(element, known);
 
@@ -1230,7 +1252,9 @@ export const installAccount = (): void => {
   /**
    * Tell the harness that Chrome deferred a recording's load, where it is deferred now and the page
    * has not told so since it began or was resumed: a `preload="none"` load idle with nothing read
-   * and no play asked for since, which asks for nothing until a call resumes it.
+   * and no play asked for since, which asks for nothing until a call resumes it. A load deferred
+   * again after a call resumed it is no longer one that call resumed ({@link resumedOn}): the call
+   * that ends it tells it as any deferred load's.
    *
    * @param element The recording.
    */
@@ -1247,6 +1271,7 @@ export const installAccount = (): void => {
     }
 
     undeferred.delete(element);
+    resumedOn.delete(element);
     void Promise.allSettled([
       window.recordingLoad?.(element.currentSrc, load, "deferred", accountRealm),
     ]);
@@ -1524,12 +1549,19 @@ export const installAccount = (): void => {
 
       watch(frame);
     },
-    foreign: (src, muted, frame) => {
+    foreign: (src, muted, target) => {
       const page =
-        frame === ""
+        target.kind === "page"
           ? document
-          : (document.querySelector<HTMLIFrameElement>(`iframe[data-frame="${frame}"]`)
-              ?.contentDocument ?? document);
+          : document.querySelector<HTMLIFrameElement>(`iframe[data-frame="${target.show}"]`)
+              ?.contentDocument;
+
+      if (page === undefined || page === null) {
+        throw new Error(
+          `The page holds no frame of the item ${target.kind === "frame" ? target.show : ""} with a document to play in.`,
+        );
+      }
+
       const element = page.createElement("audio");
 
       element.loop = muted;
@@ -1551,7 +1583,7 @@ export const installAccount = (): void => {
     overlaps: () => [...overlaps],
     realm: accountRealm,
     recordings: () =>
-      [...labels.keys()].map((element) => {
+      [...namedRecordings].map((element) => {
         const part = element.closest("[data-slot=plate-read-aloud]");
 
         return {
