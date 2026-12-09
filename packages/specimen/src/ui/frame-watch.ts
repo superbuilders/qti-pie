@@ -53,7 +53,7 @@
  */
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { Data, Effect, Schema } from "effect";
+import { Data, Effect, Result, Schema } from "effect";
 import type { BrowserContext, Page } from "playwright-core";
 import { lackedCssIn } from "@qti-pie/plate/test/browser-floor";
 import { coveredLength, mergedCoverage, unrunBlocks } from "@qti-pie/plate/test/coverage";
@@ -343,12 +343,6 @@ export const frameWatch = (): FrameWatch => {
   const taken = new Map<string, ScriptCoverage>();
 
   /**
-   * The source of each script a page loaded, by its URL, from the first response of it whose body
-   * the watch could read.
-   */
-  const digests = new Map<string, Promise<Source>>();
-
-  /**
    * Each loss so far: a frame that left before its coverage was taken, or a take that failed.
    */
   const losses: string[] = [];
@@ -393,19 +387,28 @@ export const frameWatch = (): FrameWatch => {
 
   /**
    * Merge one take's coverage into {@link taken}, each script's by the digest of the source its URL
-   * served; a script no response of a watched page served, an inline one, is none of a module's.
+   * served the page it ran in. A script no script response of the page served is none of a
+   * module's: an inline one, which carries its document's URL, or one a page evaluates.
    *
    * @param result The take's coverage of each script.
+   * @param digests The source of each script the page loaded, by its URL.
    */
-  const kept = async (result: readonly ScriptCoverage[]): Promise<void> => {
+  const kept = async (
+    result: readonly ScriptCoverage[],
+    digests: ReadonlyMap<string, Promise<Source>>,
+  ): Promise<void> => {
     const sources = await Promise.all(
       result.map(async (script) => ({ script, source: await digests.get(script.url) })),
     );
 
     for (const { script, source } of sources) {
-      if (source !== undefined && "unread" in source) {
+      if (source === undefined) {
+        continue;
+      }
+
+      if ("unread" in source) {
         losses.push(`the source of ${script.url} could not be read: ${source.unread}`);
-      } else if (source !== undefined) {
+      } else {
         const before = taken.get(source.digest);
 
         taken.set(
@@ -429,6 +432,12 @@ export const frameWatch = (): FrameWatch => {
    */
   const watchFrames = async (page: Page): Promise<void> => {
     const session = await page.context().newCDPSession(page);
+    /**
+     * The source of each script this page loaded, by its URL, from the first response of it whose
+     * body the watch could read: the page's own, so another page's response at the same URL, of
+     * other bytes, never stands for it.
+     */
+    const digests = new Map<string, Promise<Source>>();
     const frames = new Map<string, FrameDocument>();
     const replies = new Map<
       number,
@@ -471,7 +480,7 @@ export const frameWatch = (): FrameWatch => {
         Applied,
       );
 
-      await kept(result);
+      await kept(result, digests);
       for (const css of applied.result.value) {
         judge(css);
       }
@@ -486,7 +495,7 @@ export const frameWatch = (): FrameWatch => {
         await session.send("Runtime.evaluate", { expression: appliedCss, returnByValue: true }),
       );
 
-      await kept(result);
+      await kept(result, digests);
       for (const css of applied.result.value) {
         judge(css);
       }
@@ -607,14 +616,29 @@ export const frameWatch = (): FrameWatch => {
     };
 
     session.on("Target.receivedMessageFromTarget", ({ message, sessionId }) => {
-      const { error, id, method, params, result } = Schema.decodeUnknownSync(FrameMessage)(message);
-      const waiting = replies.get(id ?? 0);
+      const decoded = Schema.decodeUnknownResult(FrameMessage)(message);
+
+      if (Result.isFailure(decoded)) {
+        losses.push(
+          `a frame of ${page.url()} sent a message the watch cannot read: ${decoded.failure.message}`,
+        );
+
+        return;
+      }
+
+      const { error, id, method, params, result } = decoded.success;
 
       if (method === "Page.frameNavigated" && params?.frame !== undefined) {
         navigated(sessionId, params.frame);
       }
 
-      if (id !== undefined && waiting !== undefined) {
+      if (id === undefined) {
+        return;
+      }
+
+      const waiting = replies.get(id);
+
+      if (waiting !== undefined) {
         replies.delete(id);
 
         if (error === undefined) {
