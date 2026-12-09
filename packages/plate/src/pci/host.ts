@@ -13,7 +13,6 @@
  */
 import type { Option } from "effect";
 import type { ModuleFallback } from "#plate/pci/resolve.ts";
-import type { SpeechKey } from "#plate/speech/key.ts";
 import type { FrameDigest } from "#plate/ui/portable-custom/protocol.ts";
 
 /**
@@ -53,16 +52,9 @@ export interface PciHostFacts {
  * without a member here has no host facts, and a module reads only its own member, never
  * another's. The record is a render input, never item data: it never reaches the redacted item or
  * its JSON, and the `Payload` holds none of it. `pci` is the frame host's
- * ({@link PciHostFacts}, issue pci-04); `speech` is read-aloud's, which the server shell reads
- * (`#plate/ui/item/item.tsx`): the address of each recorded voiced sentence's recording, by the
- * sentence's key (`#plate/speech/key.ts`), the recording's own file at the address of its bytes'
- * digest, which the host's read of the page's documents gave it, so a control plays it there
- * (`#plate/ui/read-aloud/speech.ts`): for `<Item>`, the recordings of the item and of each of its
- * passages; for `<Rubric>`, those of the test's rubric blocks. A voiced sentence whose key the map
- * does not hold has no recording, and draws no control, as none does on a page whose host gives no
- * `speech`; a part its author recorded plays its catalog card's files, which `assets` addresses.
+ * ({@link PciHostFacts}, issue pci-04). Read-aloud has no host fact: a part's recording is its
+ * catalog card's file, which the configuration's `assets` addresses (`#plate/speech/spoken.ts`).
  */
 export interface HostFacts {
   readonly pci?: PciHostFacts;
-  readonly speech?: ReadonlyMap<SpeechKey, string>;
 }

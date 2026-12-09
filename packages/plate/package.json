@@ -37,7 +37,6 @@
     "./alpha/test-part-modes": "./src/alpha/test-part-modes.ts",
     "./codec": "./src/codec/values.ts",
     "./rich-text": "./src/rich-text/xhtml.ts",
-    "./speech/facts": "./src/speech/facts.ts",
     "./speech/key": "./src/speech/key.ts",
     "./speech/pictures": "./src/speech/pictures.ts",
     "./speech/qc": "./src/speech/qc.ts",

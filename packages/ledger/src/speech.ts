@@ -188,20 +188,12 @@ export const keyDigestOf = (key: SpeechKey): Effect.Effect<g.Sha256> => {
 };
 
 /**
- * The {@link SaidSentence} rows of one document of a package, each without the package's name, which
- * the publishing ChangeSet's `package` parameter states (`#ledger/publication.ts`): each key of its
- * voiced sentences once, in the order the document first says it, read from the document's bytes as
- * the export writes them, the bytes the delivery opens it from. A document this returns rows for,
- * none among them, is one read-aloud accepts, a {@link SaidDocument} (`#ledger/publication.ts`
- * saidOfPackage). A document plate's read-aloud refuses has no rows, and fails as
- * {@link SpeechRefused}, which the publication hands the host beside the publish's input
- * (`readAloudRefused`, `#ledger/publication.ts` publishInputOf) and does not refuse the package on.
- * The reader's failure dies: the bytes are pantry's export of a tree crust read, which crust reads
- * back as it wrote them (pantry's round trips hold it), and the path is a pantry entry path, every
- * one of which is a plate `PackagePath` (no empty, `.` or `..` segment), so neither a
- * `ReaderRefusal`, a `WellFormednessError` nor a `LocationNotInPackage` is a refusal of a document
- * pantry admitted: each is a defect of crust, pantry's writer or plate's reader, and refusing the
- * package for it would hide that.
+ * The {@link SaidSentence} rows of one document of a package: none, since every said sentence a
+ * document read-aloud accepts is its author's recording (plate's Carded law), which no host
+ * records by key. A document plate's read-aloud refuses fails as {@link SpeechRefused}, which the
+ * publication hands the host beside the publish's input (`readAloudRefused`,
+ * `#ledger/publication.ts` publishInputOf) and does not refuse the package on. Bytes the reader
+ * cannot read are no document pantry admitted, a defect.
  *
  * @param pkg The package's name, which a refusal names.
  * @param path The document's path in it.
@@ -223,12 +215,7 @@ export const saidSentenceRowsOf = Effect.fn("speech.saidSentenceRows")(function*
     });
   }
 
-  return yield* Effect.forEach(
-    [
-      ...new Set(
-        said.sentences.flatMap((sentence) => (sentence.reading === "voiced" ? [sentence.key] : [])),
-      ),
-    ],
-    (key) => Effect.map(keyDigestOf(key), (digest) => ({ key: digest, path })),
-  );
+  const rows: readonly { readonly key: g.Sha256; readonly path: string }[] = [];
+
+  return rows;
 });

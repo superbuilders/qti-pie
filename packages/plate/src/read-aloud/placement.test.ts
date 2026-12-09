@@ -36,7 +36,7 @@ import { walk } from "#plate/document/source.ts";
 import { describedKey, planOf } from "#plate/read-aloud/placement.ts";
 import { referencesIn } from "#plate/read-aloud/references.ts";
 import { redact } from "#plate/redact.ts";
-import type { SaidSentence } from "#plate/speech/voiced.ts";
+import type { RecordedPart } from "#plate/speech/said.ts";
 import { admitted, isAdmitted } from "#plate/test/admitted.ts";
 import { feedbackHidden, shownToCandidate } from "#plate/test/page.ts";
 import {
@@ -101,7 +101,7 @@ describe("planOf over referencesIn", () => {
           const source = yield* Effect.orDie(readSource(file, bytes));
           const sentences = sentencesOf(source);
           const feedbackPaths = feedbackIn(source).map((feedback) => feedback.path);
-          const isFeedback = (sentence: SaidSentence): boolean =>
+          const isFeedback = (sentence: RecordedPart): boolean =>
             feedbackPaths.some((element) => within(sentence.path, element));
 
           for (const page of pagesOf(source, accepted.value, sentences)) {

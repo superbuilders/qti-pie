@@ -4,7 +4,7 @@
   <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1" normal-minimum="0"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration>
   <qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>1</qti-value></qti-default-value></qti-outcome-declaration>
   <qti-item-body>
-    <p>Which symbol goes in the box? Move it there.</p>
+    <p data-catalog-idref="audio-stem">Which symbol goes in the box? Move it there.</p>
     <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="false" max-associations="1" class="qti-choices-bottom alpha-symbol-compare">
       <qti-gap-text identifier="gt" match-max="1" data-qti-suppress-tts="computer-read-aloud">&gt;</qti-gap-text>
       <qti-gap-text identifier="eq" match-max="1" data-qti-suppress-tts="computer-read-aloud">=</qti-gap-text>
@@ -12,5 +12,6 @@
       <p data-qti-suppress-tts="computer-read-aloud">47 <qti-gap identifier="relation"/> 74</p>
     </qti-gap-match-interaction>
   </qti-item-body>
+  <qti-catalog-info><qti-catalog id="audio-stem"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">media/audio-stem.webm</qti-file-href></qti-card-entry></qti-card></qti-catalog></qti-catalog-info>
   <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>

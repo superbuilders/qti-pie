@@ -43,7 +43,6 @@ import {
 import { choiceKey, elementKey, planOf, promptKey } from "#plate/read-aloud/placement.ts";
 import type { Reference } from "#plate/read-aloud/placement.ts";
 import { modalReferences, referencesIn } from "#plate/read-aloud/references.ts";
-import type { SpeechKey } from "#plate/speech/key.ts";
 import type { Sentences } from "#plate/speech/voiced.ts";
 import type { Holding, InteractionAt, VerdictAt, Walk } from "#plate/ui/item/content.tsx";
 import { glossaryOf, listing, missingInCatalog } from "#plate/ui/item/contents/catalog.tsx";
@@ -73,7 +72,7 @@ import type { Renderers } from "#plate/ui/registry/contract.ts";
 import type { ItemProps } from "#plate/ui/props.ts";
 import { ReadAloudItem } from "#plate/ui/read-aloud/session.tsx";
 import { contentRootOf } from "#plate/ui/attributes.ts";
-import { missingRecording, recordedOf, speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
+import { missingRecording, playedOf, speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
 import { carriedClass } from "#plate/vocabulary.ts";
 
 /**
@@ -195,9 +194,8 @@ const classOf = (paired: PairedInteraction): Option.Option<string> => paired.pay
  * - `plate-glossary`, the disclosure of a catalog's `glossary-on-screen` card after the block of each
  *   term of the body that references the catalog, `plate-read-aloud`, in `answering` where the
  *   candidate's supports read aloud by computer, read-aloud's control on each said part the page
- *   shows of the item, its modal feedback and its passages that has a recording, a voiced part's at
- *   the address the host gives its key in `HostFacts.speech`, a recorded part's its catalog card's
- *   files (`#plate/read-aloud/placement.ts` says where each stands), every one of the item's in one
+ *   shows of the item, its modal feedback and its passages, playing its catalog card's files
+ *   (`#plate/read-aloud/placement.ts` says where each stands), every one of the item's in one
  *   read-aloud session keyed by the instance, in which each plays its own part alone at its own
  *   press (`#plate/ui/read-aloud/session.tsx`), and `plate-catalog`, after the body, the listing of
  *   every other card the supports the host enabled keep but a spoken card, which is never drawn on
@@ -303,24 +301,19 @@ export const Item = (
   /**
    * Read-aloud plays its recordings while the candidate answers alone, a review's and a solution's
    * page shipping no island but a Media's replay, where the candidate's supports read aloud by
-   * computer (`Supports.readAloud`, the Access for All PNP's `spoken` reading type): a voiced
-   * sentence's at the address the host gives its key (`HostFacts.speech`, none where it gives
-   * none), a recorded sentence's from its catalog card's files; else the page presents none.
+   * computer (`Supports.readAloud`, the Access for All PNP's `spoken` reading type): each said
+   * part's catalog card's files; else the page presents none.
    */
-  const speech =
+  const reads =
     mode === "answering" &&
-    Option.exists(supports.readAloud, (reading) => reading === "computer-read-aloud")
-      ? Option.some(props.host?.speech ?? new Map<SpeechKey, string>())
-      : Option.none();
+    Option.exists(supports.readAloud, (reading) => reading === "computer-read-aloud");
   /**
    * The read-aloud controls of one document of the page, the item's or a passage's: a control for
    * each of its said sentences, computed from its source when it was accepted (`said` of
-   * `Accepted`), that the page can play (`recordedOf`: a voiced one the host gives a recording of,
-   * a recorded one whose card's files the host serves), at the part of its body or its modal
-   * feedback that shows it (`planOf` in `#plate/read-aloud/placement.ts`); none for a voiced
-   * sentence with no recording, and none for a document whose sentences read-aloud refused (its QC
-   * level, or a said part that reads to no script), which plate's publish law never publishes and
-   * a host may publish unsaid, as ledger's publication does. The walk of each makes a control as it
+   * `Accepted`), whose card's files the host serves (`playedOf`), at the part of its body or its
+   * modal feedback that shows it (`planOf` in `#plate/read-aloud/placement.ts`); none for a
+   * document whose sentences read-aloud refused (its QC level, or a said part no recording reads),
+   * which a host never publishes. The walk of each makes a control as it
    * writes the part it stands at, so the page's namer names them in the order the page shows them.
    *
    * @param references The parts of the document's body and modal feedback, as the page shows
@@ -338,23 +331,23 @@ export const Item = (
     inPlace: ReadonlySet<string>,
     said: Sentences,
     document: PackagePath,
-  ): Holding =>
-    Option.match(speech, {
-      onNone: () => noSpoken,
-      onSome: (addresses) => {
-        const located = { assets: configuration.assets, document };
-        const sentences = said.ok ? said.sentences : [];
-        const missing = missingRecording(sentences, located);
-        if (missing !== undefined) {
-          throw new AssetMissing({ document, item: redacted.identifier, path: missing });
-        }
+  ): Holding => {
+    if (!reads) {
+      return noSpoken;
+    }
 
-        return {
-          plan: planOf(references, recordedOf(sentences, addresses, located), inPlace),
-          readAloud: speechReadAloud(addresses, located, namer, configuration.locale),
-        };
-      },
-    });
+    const located = { assets: configuration.assets, document };
+    const sentences = said.ok ? said.sentences : [];
+    const missing = missingRecording(sentences, located);
+    if (missing !== undefined) {
+      throw new AssetMissing({ document, item: redacted.identifier, path: missing });
+    }
+
+    return {
+      plan: planOf(references, playedOf(sentences, located), inPlace),
+      readAloud: speechReadAloud(located, namer, configuration.locale),
+    };
+  };
   const spoken = holdingOf(
     [...referencesIn(redacted.body), ...redacted.modalFeedback.flatMap(modalReferences)],
     redacted.shownInPlace,

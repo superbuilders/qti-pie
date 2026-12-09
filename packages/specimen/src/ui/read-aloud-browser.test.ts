@@ -516,7 +516,7 @@ const showOf = (
   document,
   instance,
   recordings: Object.fromEntries(
-    Object.keys({ ...document.said, ...document.media }).map((part) => [
+    Object.keys({ ...document.cards, ...document.media }).map((part) => [
       part,
       given[part] ?? recordings.endless(endlessName(`${instance}-${part}`)),
     ]),

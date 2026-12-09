@@ -60,7 +60,7 @@ import type {
   ReferencingChoice,
 } from "#plate/model/item.ts";
 import { feedbackBlockTag } from "#plate/redact/walk.ts";
-import type { SaidSentence } from "#plate/speech/voiced.ts";
+import type { RecordedPart } from "#plate/speech/said.ts";
 import { barsControls, fixedInParent, holdsPhrasing, htmlSubset } from "#plate/ui/item/html.ts";
 
 /**
@@ -135,7 +135,7 @@ export type Place = "after" | "before" | "beside" | "next";
  */
 export interface Spoken {
   readonly place: Place;
-  readonly sentences: readonly [SaidSentence, ...SaidSentence[]];
+  readonly sentences: readonly [RecordedPart, ...RecordedPart[]];
 }
 
 /**
@@ -605,16 +605,16 @@ const hiddenIn = (references: readonly Reference[]): readonly Hidden[] => {
  */
 export const planOf = (
   references: readonly Reference[],
-  sentences: readonly SaidSentence[],
+  sentences: readonly RecordedPart[],
   inPlace: ReadonlySet<string>,
 ): Plan => {
-  const byHost = new Map<string, SaidSentence[]>();
+  const byHost = new Map<string, RecordedPart[]>();
 
   for (const sentence of sentences) {
     byHost.set(sentence.host, [...(byHost.get(sentence.host) ?? []), sentence]);
   }
 
-  const given = new Set<SaidSentence>();
+  const given = new Set<RecordedPart>();
   const plan = new Map<string, Spoken>();
   const hidden = hiddenIn(references);
   const blocks = new Set(

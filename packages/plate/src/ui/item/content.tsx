@@ -42,7 +42,7 @@ import {
   noPlan,
 } from "#plate/read-aloud/placement.ts";
 import type { Place, Plan } from "#plate/read-aloud/placement.ts";
-import type { SaidSentence } from "#plate/speech/voiced.ts";
+import type { RecordedPart } from "#plate/speech/said.ts";
 import { feedbackBlockTag } from "#plate/redact/walk.ts";
 import type { Glossary, Glossed } from "#plate/ui/item/contents/catalog.tsx";
 import {
@@ -266,7 +266,7 @@ const plannedAt = (
   key: string,
   place: Place,
   walk: Pick<Walk, "spoken">,
-): readonly SaidSentence[] => {
+): readonly RecordedPart[] => {
   const spoken = walk.spoken.plan.get(key);
 
   return spoken?.place === place ? spoken.sentences : [];

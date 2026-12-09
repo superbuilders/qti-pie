@@ -31,9 +31,7 @@ import { regex } from "arkregex";
 import { Effect, Option, Result } from "effect";
 import { readSource } from "#plate/document/read.ts";
 import type { SourceDocument } from "#plate/document/source.ts";
-import { speechFactsOf } from "#plate/speech/facts.ts";
 import { speechKey, speechKeyOfDigest } from "#plate/speech/key.ts";
-import type { SpeechKey } from "#plate/speech/key.ts";
 import vectors from "#plate/speech/key.vectors.json" with { type: "json" };
 import { manifestRefusals, qcOf } from "#plate/speech/qc.ts";
 import type { Refusal } from "#plate/speech/qc.ts";
@@ -42,7 +40,7 @@ import { isPlaceholder, saidOf as saidOfAny, verseJoined, voicedOf } from "#plat
 import { poem as poemOf } from "#plate/test/counted.ts";
 import { blockGrowth, blockGrowthLimit } from "#plate/test/growth.ts";
 import { fixturesDirectory } from "#plate/test/scratch.ts";
-import { saidSentences, speechRefusals, voiced, voicedSentencesOf } from "#plate/speech/voiced.ts";
+import { saidSentences } from "#plate/speech/voiced.ts";
 
 /**
  * The root's `xml:lang` of an item in American English.
@@ -1191,29 +1189,36 @@ describe("a recorded spoken card", () => {
             },
           ],
         });
-        assert.isTrue(voiced(source, () => false).ok, "no host recording is asked for");
+        const verdict = saidSentences(source);
         assert.deepStrictEqual(
-          speechRefusals(source, () => false),
-          [],
+          verdict.ok ? verdict.sentences.map((sentence) => sentence.path) : [],
+          [stem.path],
         );
       }),
   );
 
-  it.effect("judges the same words without the card by the computer's laws", () =>
-    Effect.gen(function* uncarded() {
-      const source = yield* sourceOf(elaraUncarded);
-      assert.deepStrictEqual(qcOf(source), []);
-      assert.deepStrictEqual(
-        saidOf(source).parts.map((part) => part.reading),
-        ["voiced"],
-      );
-      const verdict = voiced(source, () => false);
-      assert.isTrue(!verdict.ok && verdict.missing.length === 1, "its script needs the host's");
+  it.effect(
+    "refuses the same words without the card by the Carded law, and judges them by the computer's laws",
+    () =>
+      Effect.gen(function* uncarded() {
+        const source = yield* sourceOf(elaraUncarded);
+        assert.deepStrictEqual(qcOf(source), []);
+        assert.deepStrictEqual(
+          saidOf(source).parts.map((part) => part.reading),
+          ["voiced"],
+        );
+        const verdict = saidSentences(source);
+        assert.deepStrictEqual(verdict.ok ? [] : verdict.refusals.map((refusal) => refusal.law), [
+          "carded",
+        ]);
 
-      const german = (xml: string) => xml.replace('xml:lang="en-US"', 'xml:lang="de"');
-      assertThat(lawsOf(qcOf(yield* sourceOf(german(elaraUncarded)))), setOf<string>(["english"]));
-      assert.deepStrictEqual(qcOf(yield* sourceOf(german(elaraXml))), []);
-    }),
+        const german = (xml: string) => xml.replace('xml:lang="en-US"', 'xml:lang="de"');
+        assertThat(
+          lawsOf(qcOf(yield* sourceOf(german(elaraUncarded)))),
+          setOf<string>(["english"]),
+        );
+        assert.deepStrictEqual(qcOf(yield* sourceOf(german(elaraXml))), []);
+      }),
   );
 
   it.effect(
@@ -3054,113 +3059,6 @@ describe("speechKey", () => {
     assert.isTrue(speechKeyOfDigest(new Uint8Array(31)).pipe(Option.isNone), "31 bytes");
     assert.isTrue(speechKeyOfDigest(new Uint8Array(33)).pipe(Option.isNone), "33 bytes");
   });
-});
-
-describe("voiced", () => {
-  it.effect(
-    "refuses while any said sentence is unrecorded, naming it once, and passes once all are",
-    () =>
-      Effect.gen(function* law() {
-        const source = yield* sourceOf(
-          itemOf(
-            "<p>Read the question.</p><p>Read the question.</p><p>Choose one.</p>",
-            english,
-            "",
-          ),
-        );
-        const said = saidSentences(source);
-        assert.isTrue(said.ok);
-
-        const keys = voicedSentencesOf(said.sentences).map((sentence) => sentence.key);
-        for (const sentence of voicedSentencesOf(said.sentences)) {
-          const reading = read(sentence.spoken, sentence.document);
-          assert.isTrue(reading.ok && speechKey(reading.script) === sentence.key);
-        }
-        const [first, , last] = keys;
-        assert.isDefined(first);
-        assert.isDefined(last);
-
-        const none = voiced(source, () => false);
-        assert.deepStrictEqual(none.ok ? [] : none.missing, [first, last]);
-
-        const held = new Set<SpeechKey>([first]);
-        const partly = voiced(source, (key) => held.has(key));
-        assert.deepStrictEqual(partly.ok ? [] : partly.missing, [last]);
-        assert.deepStrictEqual(
-          speechRefusals(source, (key) => held.has(key)).map((refusal) => [
-            refusal.law,
-            refusal.path,
-          ]),
-          [["speech", "qti-assessment-item/qti-item-body/p[3]"]],
-        );
-
-        const all = new Set(keys);
-        const whole = voiced(source, (key) => all.has(key));
-        assert.isTrue(whole.ok);
-        assert.deepStrictEqual(whole.voiced.location, "item.xml");
-        assert.strictEqual(whole.voiced.sentences.length, 3);
-      }),
-  );
-
-  it.effect("refuses an item the QC level refuses, whatever is recorded", () =>
-    Effect.gen(function* refused() {
-      const source = yield* sourceOf(itemOf('<p data-tts-text-hash="00">Read.</p>', english, ""));
-      const verdict = voiced(source, () => true);
-
-      assertThat(verdict.ok ? [] : lawsOf(verdict.refusals), setOf<string>(["dialect"]));
-    }),
-  );
-});
-
-describe("speechFactsOf", () => {
-  it.effect(
-    "asks each key the accepted documents say once, in the order first said, and gives each an entry at the address it is given, none where it is given none, and none for a refused document",
-    () =>
-      Effect.gen(function* once() {
-        const item = saidSentences(
-          yield* sourceOf(
-            itemOf(
-              "<p>Read the question.</p><p>Read the question.</p><p>Choose one.</p>",
-              english,
-              "",
-            ),
-          ),
-        );
-        const passage = saidSentences(
-          yield* sourceOf(itemOf("<p>Look again.</p><p>Read the question.</p>", english, "")),
-        );
-        const refused = saidSentences(
-          yield* sourceOf(itemOf('<p data-tts-text-hash="00">Read.</p>', english, "")),
-        );
-        assert.isTrue(item.ok);
-        assert.isTrue(passage.ok);
-        assert.isFalse(refused.ok);
-
-        const [question, again, choose] = voicedSentencesOf(item.sentences).map(({ key }) => key);
-        const [look, repeated] = voicedSentencesOf(passage.sentences).map(({ key }) => key);
-        assert.isDefined(question);
-        assert.isDefined(choose);
-        assert.isDefined(look);
-        assert.strictEqual(again, question, "said twice in the item");
-        assert.strictEqual(repeated, question, "said again in the passage");
-
-        const asked: SpeechKey[] = [];
-        const facts = speechFactsOf([refused, item, passage], (key) => {
-          asked.push(key);
-
-          return key === choose ? Option.none() : Option.some(`media/${key}`);
-        });
-
-        assert.deepStrictEqual(asked, [question, choose, look]);
-        assert.deepStrictEqual(
-          [...facts],
-          [
-            [question, `media/${question}`],
-            [look, `media/${look}`],
-          ],
-        );
-      }),
-  );
 });
 
 /**

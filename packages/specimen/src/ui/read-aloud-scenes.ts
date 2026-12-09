@@ -14,7 +14,6 @@
  *
  * @module
  */
-import { createHash } from "node:crypto";
 import { Data, Effect, Option, Schema } from "effect";
 import { singlesIn } from "@qti-pie/plate";
 import { PostedResponses } from "@qti-pie/plate/codec";
@@ -23,7 +22,6 @@ import type { Scope } from "effect";
 import type { Locator, Page } from "playwright-core";
 import { acceptedItem, acceptedStimulus, configure, startingResponses } from "@qti-pie/plate";
 import type { Accepted } from "@qti-pie/plate";
-import { speechFactsOf } from "@qti-pie/plate/speech/facts";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
@@ -137,7 +135,9 @@ const spoken: NonNullable<ItemProps["supports"]> = {
 };
 
 /**
- * Give each Media recording of a document its address, by its package path.
+ * Give each recording of a document its address, by its package path: each Media's and each said
+ * part's card's file at the address the rule gives it, and each card's file the rule gives none
+ * withheld, as a host withholds a file it does not serve, so its part draws no control.
  *
  * @param document The document.
  * @param recordings Each recording's address, by its name.
@@ -146,38 +146,16 @@ const spoken: NonNullable<ItemProps["supports"]> = {
 const assetsOf = (
   document: Synthetic,
   recordings: Readonly<Record<string, string>>,
-): readonly (readonly [string, string])[] =>
-  Object.entries(recordings).flatMap(([name, address]) => {
+): readonly (readonly [string, string | null])[] => [
+  ...Object.entries(recordings).flatMap(([name, address]) => {
     const path = document.media[name];
 
     return path === undefined ? [] : [[path, address] as const];
-  });
-
-/**
- * Give a said sentence's key as the host's store names it: the lowercase hex SHA-256 of its
- * script's UTF-8 bytes (RFC 6234).
- *
- * @param script The script.
- * @returns Its key.
- */
-const keyOf = (script: string): string => createHash("sha256").update(script, "utf8").digest("hex");
-
-/**
- * Give each said part of a document its recording's address, by its sentence's key.
- *
- * @param document The document.
- * @param recordings Each recording's address, by its part.
- * @returns The addresses, by key.
- */
-const speechOf = (
-  document: Synthetic,
-  recordings: Readonly<Record<string, string>>,
-): readonly (readonly [string, string])[] =>
-  Object.entries(recordings).flatMap(([part, address]) => {
-    const script = document.said[part];
-
-    return script === undefined ? [] : [[keyOf(script), address] as const];
-  });
+  }),
+  ...Object.entries(document.cards).map(
+    ([name, path]) => [path, recordings[name] ?? null] as const,
+  ),
+];
 
 /**
  * Hold a document's recordings to the parts and Media it names: a recording under a name the
@@ -193,7 +171,7 @@ const recordingsNamed = (
   recordings: Readonly<Record<string, string>>,
 ): Effect.Effect<void, DrivingFailure> => {
   const unknown = Object.keys(recordings).filter(
-    (name) => !Object.hasOwn(document.said, name) && !Object.hasOwn(document.media, name),
+    (name) => !Object.hasOwn(document.cards, name) && !Object.hasOwn(document.media, name),
   );
 
   return unknown.length === 0
@@ -215,24 +193,25 @@ const opened = (document: Synthetic) =>
   admitted(document.location, new TextEncoder().encode(document.xml));
 
 /**
- * Hold a document's said sentences to the parts it names: the QC level passed it, and its
- * sentences' scripts are exactly the scripts it names, so every control of the page plays a
+ * Hold a document's said sentences to the parts it names: read-aloud's verdict passed it, and its
+ * sentences' cards' files are exactly the files it names, so every control of the page plays a
  * recording the rule gave, and a rule's part is one the page says.
  *
  * @param document The document.
- * @param said The sentences plate found in it, or its QC refusals.
+ * @param said The sentences plate found in it, or its refusals.
  * @returns Nothing; fails where they differ.
  */
 const saidAsNamed = (
   document: Synthetic,
   said: Accepted["said"],
 ): Effect.Effect<void, DrivingFailure> => {
+  const folder = document.location.slice(0, document.location.lastIndexOf("/") + 1);
   const found = said.ok
     ? said.sentences
-        .flatMap((sentence) => (sentence.reading === "voiced" ? [String(sentence.script)] : []))
+        .flatMap((sentence) => sentence.recording.files.map((file) => `${folder}${file.href}`))
         .toSorted()
     : [];
-  const named = Object.values(document.said).toSorted();
+  const named = Object.values(document.cards).toSorted();
 
   return said.ok && found.join("\n") === named.join("\n")
     ? Effect.void
@@ -244,39 +223,10 @@ const saidAsNamed = (
 };
 
 /**
- * Hold the host's recordings to the sentences a show says: every said sentence of the item and its
- * passages has its part's recording, so no control plays an address the host does not serve.
- *
- * @param addresses Each recording's address, by its sentence's key.
- * @param said The sentences of the item and of each passage, as plate found them.
- * @param location The item, for the failure.
- * @returns Nothing; fails naming each script given no recording.
- */
-const unsaid = (
-  addresses: ReadonlyMap<string, string>,
-  said: readonly Accepted["said"][],
-  location: string,
-): Effect.Effect<void, DrivingFailure> => {
-  const missing = said
-    .flatMap((each) => (each.ok ? each.sentences : []))
-    .map((sentence) => String(sentence.script))
-    .filter((script) => !addresses.has(keyOf(script)));
-
-  return missing.length === 0
-    ? Effect.void
-    : Effect.fail(
-        new DrivingFailure({
-          step: `${location} says ${JSON.stringify(missing)}, which the show gives no recording`,
-        }),
-      );
-};
-
-/**
- * Build an item as a host shows it in answering: accepted, its Media recordings' addresses in
- * `assets`, the child hearing content read aloud, and the host serving each said part's recording
- * of the item and its passages at the address the rule gives it, by its sentence's key, and none
- * of a sentence the scene gives no recording, as a host holds none, so no control plays an address
- * no recording is at.
+ * Build an item as a host shows it in answering: accepted, the child hearing content read aloud,
+ * and its recordings' addresses in `assets`, its Media's and each said part's card's file of the
+ * item and its passages at the address the rule gives it, and each card's file the scene gives no
+ * recording withheld, as a host serves none, so no control plays an address no recording is at.
  *
  * @param show The item.
  * @returns It, in answering.
@@ -311,23 +261,8 @@ const answeringOf = (show: ShowSpec): Effect.Effect<Answering, DrivingFailure> =
       ],
       seed: previewSeed("read-aloud-browser"),
     });
-    const addresses = new Map([
-      ...speechOf(show.document, show.recordings),
-      ...(show.stimuli ?? []).flatMap((each) => speechOf(each.document, each.recordings)),
-    ]);
-    yield* unsaid(
-      addresses,
-      [item.said, ...stimuli.map((each) => each.said)],
-      show.document.location,
-    );
-
     const props: ItemProps = {
       configuration,
-      host: {
-        speech: speechFactsOf([item.said, ...stimuli.map((stimulus) => stimulus.said)], (key) =>
-          Option.fromUndefinedOr(addresses.get(key)),
-        ),
-      },
       instance: show.instance,
       item,
       mode: "answering",

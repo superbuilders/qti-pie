@@ -2251,8 +2251,9 @@ const figureSpoken = (marked: string): string =>
  * by the place of its first child, and each block child's parts. Where no seat at or above the
  * element holds a control ({@link seatAbove}), a body's or a content body's own children, each
  * formula is a block, its own part before which its control stands. A child that references a
- * catalog holding a recording ({@link recordingOf}) ends a run as a block does: it is a part of its
- * own, its words its recording's (`RecordedPart`), never a piece of a sentence the computer says.
+ * catalog holding a recording (`recordingOf`) ends a run as a block does: it is a part of its own,
+ * its words its recording's (`RecordedPart`), never a piece of a sentence the computer says; but
+ * a Hottext, whose words its sentence says too ({@link saidInRun}), stays in its run.
  *
  * @param element The element.
  * @param path Its path.
@@ -2306,7 +2307,11 @@ const gatherWithin = (
     if (
       inRun(child) &&
       !(rooted && isFormula(child)) &&
-      !(child.kind === "element" && recordingOf(child, gathered) !== undefined) &&
+      !(
+        child.kind === "element" &&
+        !saidInRun.has(qtiName(child) ?? "") &&
+        recordingOf(child, gathered) !== undefined
+      ) &&
       !(
         child.kind === "element" &&
         !inlineConditionals.has(qtiName(child) ?? "") &&

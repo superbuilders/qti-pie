@@ -2,27 +2,66 @@
  * The synthetic items and passage plate's read-aloud is driven through in headless Chrome
  * (`#specimen/ui/read-aloud-browser.test.ts`), each opened as content the database admitted and
  * hydrated as a host hydrates an item (`#specimen/ui/hydrated.ts`). Each is English throughout and
- * passes the read-aloud QC level, so every part the child is shown is said, by a control that
- * plays the recording the host serves at its sentence's key (`HostFacts.speech`); each document
- * names every said part and the script its recording says, the part's words as shown, read as
- * English words (digits said, each sentence starting with a capital and ending with a mark of a
- * sentence's end), so a rule gives each part's recording its address on the harness's server, a
- * tone of the length the rule asks, held back until the rule releases it, or refused, and one
- * document serves every rule. Nothing in them is anyone's item: the words are the suite's own.
+ * passes read-aloud's verdict, so every part the child is shown is said, by a control that plays
+ * the part's catalog's recorded `spoken` card's file (implementation guide 5.2.8.3); each document
+ * names every said part and its card's file, so a rule gives each part's recording its address on
+ * the harness's server, a tone of the length the rule asks, held back until the rule releases it,
+ * or refused, and one document serves every rule. Nothing in them is anyone's item: the words are
+ * the suite's own.
  *
  * @module
  */
 
 /**
- * A synthetic document: its location in its package, its XML, the script of each part it says, by
- * a name of the suite's own, and the package path of each Media's recording, by its name.
+ * A synthetic document: its location in its package, its XML, the package path of each said
+ * part's card's file, by a name of the suite's own, and the package path of each Media's
+ * recording, by its name.
  */
 export interface Synthetic {
+  readonly cards: Readonly<Record<string, string>>;
   readonly location: string;
   readonly media: Readonly<Record<string, string>>;
-  readonly said: Readonly<Record<string, string>>;
   readonly xml: string;
 }
+
+/**
+ * Give a document's cards: each said part's card's file, `media/<name>.webm` from the document's
+ * folder, by its name, as the package path the card resolves to.
+ *
+ * @param location The document's location.
+ * @param names The said parts' names, each its catalog's id.
+ * @returns The files, by name.
+ */
+const cardsAt = (location: string, names: readonly string[]): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    names.map((name) => [
+      name,
+      `${location.slice(0, location.lastIndexOf("/") + 1)}media/${name}.webm`,
+    ]),
+  );
+
+/**
+ * Write a document's `qti-catalog-info`: for each said part, a catalog of its name holding one
+ * recorded `spoken` card, its `computer-read-aloud` entry naming `media/<name>.webm`.
+ *
+ * @param names The said parts' names.
+ * @returns The catalog info.
+ */
+const catalogsOf = (names: readonly string[]): string =>
+  `<qti-catalog-info>${names
+    .map(
+      (name) =>
+        `<qti-catalog id="${name}"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">media/${name}.webm</qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
+    )
+    .join("")}</qti-catalog-info>`;
+
+/**
+ * A reference to a said part's catalog, by its name.
+ *
+ * @param name The part's name.
+ * @returns The attribute.
+ */
+const ref = (name: string): string => ` data-catalog-idref="${name}"`;
 
 /**
  * The opening of an item, every declaration its interactions need given.
@@ -40,7 +79,8 @@ const itemHead = (identifier: string, title: string, declarations: string): stri
 /**
  * The close of a scored item: its response processing.
  */
-const itemTail = `
+const itemTail = (names: readonly string[]): string => `
+  ${catalogsOf(names)}
   <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/>
 </qti-assessment-item>
 `;
@@ -51,27 +91,22 @@ const itemTail = `
  * 1" and "2").
  */
 export const said: Synthetic = {
+  cards: cardsAt("items/said.xml", ["apple", "pear", "prompt", "stem"]),
   location: "items/said.xml",
   media: {},
-  said: {
-    apple: "An apple.",
-    pear: "A pear.",
-    prompt: "Which fruit did Kim pick?",
-    stem: "Kim picked a red fruit from the tree.",
-  },
   xml: `${itemHead(
     "said",
     "Red fruit",
     `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration>`,
   )}
   <qti-item-body>
-    <div><p>Kim picked a red fruit from the tree.</p></div>
+    <div><p${ref("stem")}>Kim picked a red fruit from the tree.</p></div>
     <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
-      <qti-prompt><p>Which fruit did Kim pick?</p></qti-prompt>
-      <qti-simple-choice identifier="A"><p>an apple</p></qti-simple-choice>
-      <qti-simple-choice identifier="B"><p>a pear</p></qti-simple-choice>
+      <qti-prompt${ref("prompt")}><p>Which fruit did Kim pick?</p></qti-prompt>
+      <qti-simple-choice identifier="A"${ref("apple")}><p>an apple</p></qti-simple-choice>
+      <qti-simple-choice identifier="B"${ref("pear")}><p>a pear</p></qti-simple-choice>
     </qti-choice-interaction>
-  </qti-item-body>${itemTail}`,
+  </qti-item-body>${itemTail(["apple", "pear", "prompt", "stem"])}`,
 };
 
 /**
@@ -80,27 +115,22 @@ export const said: Synthetic = {
  * gap between them, which holds its control after its words ("Listen to label 1").
  */
 export const line: Synthetic = {
+  cards: cardsAt("items/line.xml", ["n3", "n7", "sentence", "stem"]),
   location: "items/line.xml",
   media: {},
-  said: {
-    n3: "Three.",
-    n7: "Seven.",
-    sentence: "Least blank greatest.",
-    stem: "Put the number between the two ends of the line.",
-  },
   xml: `${itemHead(
     "line",
     "Numbers on a line",
     `<qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair"><qti-correct-response><qti-value>n3 middle</qti-value></qti-correct-response></qti-response-declaration>`,
   )}
   <qti-item-body>
-    <p>Put the number between the two ends of the line.</p>
+    <p${ref("stem")}>Put the number between the two ends of the line.</p>
     <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="false" max-associations="1">
-      <qti-gap-text identifier="n3" match-max="1">3</qti-gap-text>
-      <qti-gap-text identifier="n7" match-max="1">7</qti-gap-text>
-      <p>least <qti-gap identifier="middle"/> greatest</p>
+      <qti-gap-text identifier="n3" match-max="1"${ref("n3")}>3</qti-gap-text>
+      <qti-gap-text identifier="n7" match-max="1"${ref("n7")}>7</qti-gap-text>
+      <p${ref("sentence")}>least <qti-gap identifier="middle"/> greatest</p>
     </qti-gap-match-interaction>
-  </qti-item-body>${itemTail}`,
+  </qti-item-body>${itemTail(["n3", "n7", "sentence", "stem"])}`,
 };
 
 /**
@@ -126,13 +156,13 @@ const mediaOf = (
  * (`audio/m1.wav` to `audio/m3.wav`).
  */
 export const media: Synthetic = {
+  cards: cardsAt("items/media.xml", ["stem"]),
   location: "items/media.xml",
   media: {
     m1: "items/audio/m1.wav",
     m2: "items/audio/m2.wav",
     m3: "items/audio/m3.wav",
   },
-  said: { stem: "Listen to each recording." },
   xml: `${itemHead(
     "media",
     "Three recordings",
@@ -144,11 +174,12 @@ export const media: Synthetic = {
       .join(""),
   )}
   <qti-item-body>
-    <p>Listen to each recording.</p>
+    <p${ref("stem")}>Listen to each recording.</p>
     ${mediaOf("M1", "audio/m1.wav", { loop: false, maxPlays: 1 })}
     ${mediaOf("M2", "audio/m2.wav", { loop: true, maxPlays: undefined })}
     ${mediaOf("M3", "audio/m3.wav", { loop: false, maxPlays: 1 })}
   </qti-item-body>
+  ${catalogsOf(["stem"])}
 </qti-assessment-item>
 `,
 };
@@ -158,40 +189,41 @@ export const media: Synthetic = {
  * count each hold their control after their words, in their cells ("Listen to label 1" and "2").
  */
 export const passage: Synthetic = {
+  cards: cardsAt("stimuli/basket.xml", ["four", "passage", "plums"]),
   location: "stimuli/basket.xml",
   media: {},
-  said: {
-    four: "Four.",
-    passage: "Kim counted the fruit in her basket.",
-    plums: "Plums.",
-  },
   xml: `<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="basket" title="The fruit basket" xml:lang="en">
   <qti-stimulus-body>
-    <p>Kim counted the fruit in her basket.</p>
+    <p${ref("passage")}>Kim counted the fruit in her basket.</p>
     <table>
       <tbody>
-        <tr><th>plums</th></tr>
-        <tr><td>4</td></tr>
+        <tr><th${ref("plums")}>plums</th></tr>
+        <tr><td${ref("four")}>4</td></tr>
       </tbody>
     </table>
   </qti-stimulus-body>
+  ${catalogsOf(["four", "passage", "plums"])}
 </qti-assessment-stimulus>
 `,
 };
 
 /**
- * Write a Choice interaction whose prompt and two choices are said.
+ * Write a Choice interaction whose prompt and two choices are said, each by its card, named
+ * `<response>-question`, `-a` and `-b`, the response in lower case.
  *
  * @param response Its response's identifier.
  * @param words Its prompt's words, then its choices'.
  * @returns Its XML.
  */
-const choiceOf = (response: string, words: readonly [string, string, string]) =>
-  `<qti-choice-interaction response-identifier="${response}" max-choices="1">
-      <qti-prompt><p>${words[0]}</p></qti-prompt>
-      <qti-simple-choice identifier="${response}A"><p>${words[1]}</p></qti-simple-choice>
-      <qti-simple-choice identifier="${response}B"><p>${words[2]}</p></qti-simple-choice>
+const choiceOf = (response: string, words: readonly [string, string, string]) => {
+  const named = response.toLowerCase();
+
+  return `<qti-choice-interaction response-identifier="${response}" max-choices="1">
+      <qti-prompt${ref(`${named}-question`)}><p>${words[0]}</p></qti-prompt>
+      <qti-simple-choice identifier="${response}A"${ref(`${named}-a`)}><p>${words[1]}</p></qti-simple-choice>
+      <qti-simple-choice identifier="${response}B"${ref(`${named}-b`)}><p>${words[2]}</p></qti-simple-choice>
     </qti-choice-interaction>`;
+};
 
 /**
  * A picture graph's item with its passage, each part said, named in the order the page shows them:
@@ -204,26 +236,31 @@ const choiceOf = (response: string, words: readonly [string, string, string]) =>
  * it shows them, each once, a passage's label after the item's. It is never scored, so it names no
  * response processing, whose published templates read a `RESPONSE`.
  */
+const graphParts: readonly string[] = [
+  "apples",
+  "first-a",
+  "first-b",
+  "first-question",
+  "pears",
+  "second-a",
+  "second-b",
+  "second-question",
+  "stem",
+  "third-a",
+  "third-b",
+  "third-question",
+  "three",
+  "title",
+  "two",
+];
+
+/**
+ * The picture graph's item ({@link graphParts} its said parts).
+ */
 export const graph: Synthetic = {
+  cards: cardsAt("items/graph.xml", graphParts),
   location: "items/graph.xml",
   media: {},
-  said: {
-    apples: "Apples.",
-    "first-a": "The pears.",
-    "first-b": "The apples.",
-    "first-question": "Which fruit does Kim have more of?",
-    pears: "Pears.",
-    "second-a": "Two apples.",
-    "second-b": "Three apples.",
-    "second-question": "How many apples does Kim have?",
-    stem: "Kim has two apples and three pears.",
-    "third-a": "Neither.",
-    "third-b": "Both.",
-    "third-question": "Which fruit grows on vines?",
-    three: "Three.",
-    title: "Fruit in Kim's basket.",
-    two: "Two.",
-  },
   xml: `${itemHead(
     "graph",
     "Fruit in a graph",
@@ -236,12 +273,12 @@ export const graph: Synthetic = {
   )}
   <qti-assessment-stimulus-ref identifier="basket" href="../stimuli/basket.xml"/>
   <qti-item-body>
-    <p>Kim has 2 apples and 3 pears.</p>
-    <p>Fruit in Kim's basket</p>
+    <p${ref("stem")}>Kim has 2 apples and 3 pears.</p>
+    <p${ref("title")}>Fruit in Kim's basket</p>
     <table>
       <tbody>
-        <tr><th>apples</th><th>pears</th></tr>
-        <tr><td>2</td><td>3</td></tr>
+        <tr><th${ref("apples")}>apples</th><th${ref("pears")}>pears</th></tr>
+        <tr><td${ref("two")}>2</td><td${ref("three")}>3</td></tr>
       </tbody>
     </table>
     ${choiceOf("FIRST", ["Which fruit does Kim have more of?", "the pears", "the apples"])}
@@ -249,6 +286,7 @@ export const graph: Synthetic = {
     ${choiceOf("THIRD", ["Which fruit grows on vines?", "neither", "both"])}
     <div data-stimulus-idref="basket"></div>
   </qti-item-body>
+  ${catalogsOf(graphParts)}
 </qti-assessment-item>
 `,
 };
@@ -324,14 +362,18 @@ const formulaOf = (form: number, a: number, b: number): string => {
 };
 
 /**
- * Give the script of a sentence of words: its first letter a capital, and a full stop after it
- * where it ends with no mark of a sentence's end.
- *
- * @param words The sentence's words.
- * @returns Its script.
+ * The said parts of a formula item, each its card's name.
  */
-const sentenceOf = (words: string): string =>
-  `${words.charAt(0).toUpperCase()}${words.slice(1)}${[".", "?", "!"].some((mark) => words.endsWith(mark)) ? "" : "."}`;
+const formulaParts: readonly string[] = [
+  "cell",
+  "first",
+  "gap",
+  "prompt",
+  "put",
+  "row",
+  "second",
+  "stem",
+];
 
 /**
  * The formula items, one per form, each holding a formula in its said stem ("Listen to text 1"),
@@ -341,39 +383,30 @@ const sentenceOf = (words: string): string =>
  */
 export const formulas: readonly Synthetic[] = formulaForms.map((_, k) => {
   const at = (place: number): string => formulaOf(place + k, k + 2, place + 3);
-  const words = (place: number): string => formOf(place + k, k + 2, place + 3)[1];
 
   return {
+    cards: cardsAt(`items/formula-${String(k)}.xml`, formulaParts),
     location: `items/formula-${String(k)}.xml`,
     media: {},
-    said: {
-      cell: sentenceOf(words(1)),
-      first: sentenceOf(words(3)),
-      gap: sentenceOf(words(5)),
-      prompt: sentenceOf(`which is ${words(2)}?`),
-      put: "Put it here: blank.",
-      row: "Row.",
-      second: sentenceOf(words(4)),
-      stem: sentenceOf(`look at ${words(0)} first`),
-    },
     xml: `${itemHead(
       `formula-${String(k)}`,
       "Formulas",
       `<qti-response-declaration identifier="PICK" cardinality="single" base-type="identifier"/><qti-response-declaration identifier="FILL" cardinality="multiple" base-type="directedPair"/>`,
     )}
   <qti-item-body>
-    <div><p>Look at ${at(0)} first.</p></div>
-    <table><tbody><tr><th>Row</th><td>${at(1)}</td></tr></tbody></table>
+    <div><p${ref("stem")}>Look at ${at(0)} first.</p></div>
+    <table><tbody><tr><th${ref("row")}>Row</th><td${ref("cell")}>${at(1)}</td></tr></tbody></table>
     <qti-choice-interaction response-identifier="PICK" max-choices="1">
-      <qti-prompt><p>Which is ${at(2)}?</p></qti-prompt>
-      <qti-simple-choice identifier="A">${at(3)}</qti-simple-choice>
-      <qti-simple-choice identifier="B">${at(4)}</qti-simple-choice>
+      <qti-prompt${ref("prompt")}><p>Which is ${at(2)}?</p></qti-prompt>
+      <qti-simple-choice identifier="A"${ref("first")}>${at(3)}</qti-simple-choice>
+      <qti-simple-choice identifier="B"${ref("second")}>${at(4)}</qti-simple-choice>
     </qti-choice-interaction>
     <qti-gap-match-interaction response-identifier="FILL" max-associations="1">
-      <qti-gap-text identifier="T" match-max="1">${at(5)}</qti-gap-text>
-      <p>Put it here: <qti-gap identifier="G"/></p>
+      <qti-gap-text identifier="T" match-max="1"${ref("gap")}>${at(5)}</qti-gap-text>
+      <p${ref("put")}>Put it here: <qti-gap identifier="G"/></p>
     </qti-gap-match-interaction>
   </qti-item-body>
+  ${catalogsOf(formulaParts)}
 </qti-assessment-item>
 `,
   };

@@ -2,8 +2,8 @@
  * Plate's UI suite over where read-aloud's controls stand: one synthetic item whose body holds
  * every kind of part a body says aloud (`#specimen/ui/read-aloud-placement.dictionary.ts`), English
  * throughout and passing the read-aloud QC level, rendered while the candidate answers with the
- * reading type `computer-read-aloud` and a host that serves each said sentence's recording
- * (`HostFacts.speech`). Each part states its own oracle, read from HTML's content models, the QTI
+ * reading type `computer-read-aloud`, each part playing its catalog's recorded `spoken` card's
+ * file. Each part states its own oracle, read from HTML's content models, the QTI
  * information model and its implementation guide, never from plate's code: whether a control can
  * stand for it, and where.
  *
@@ -54,12 +54,13 @@ import { answeringServed } from "#specimen/ui/answering.tsx";
 import { boxHolds } from "#specimen/test/box.ts";
 import {
   body,
+  cards,
   declarations,
   parts,
   picture,
+  recordings,
 } from "#specimen/ui/read-aloud-placement.dictionary.ts";
 import type { Part } from "#specimen/ui/read-aloud-placement.dictionary.ts";
-import { speechFacts } from "#specimen/ui/speech-facts.ts";
 import { previewSeed } from "@qti-pie/plate";
 
 /**
@@ -68,6 +69,7 @@ import { previewSeed } from "@qti-pie/plate";
 const itemXml = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="placed" title="Placed" adaptive="false" time-dependent="false" xml:lang="en">
   ${declarations}
   <qti-item-body>${body}</qti-item-body>
+  ${cards}
 </qti-assessment-item>`;
 
 /**
@@ -89,14 +91,14 @@ const page = Effect.gen(function* rendered() {
   const verdict = yield* admitted("placed.xml", new TextEncoder().encode(itemXml));
   const accepted = yield* Effect.fromOption(acceptedItem(verdict));
   const configuration = yield* configure({
-    assets: [[picture, "https://example.com/map.png"]],
+    assets: [
+      [picture, "https://example.com/map.png"],
+      ...recordings.map((path) => [path, `https://example.com/${path}`] as const),
+    ],
     seed: previewSeed("placed"),
   });
   const props: ItemProps = {
     configuration,
-    host: {
-      speech: speechFacts([accepted.said], (key) => `https://speech.example.com/${key}.webm`),
-    },
     instance: "suite",
     item: accepted,
     mode: "answering",

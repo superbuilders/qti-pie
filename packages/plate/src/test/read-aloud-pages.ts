@@ -30,10 +30,8 @@ import { singlesIn } from "#plate/model/values.ts";
 import { planOf } from "#plate/read-aloud/placement.ts";
 import { modalReferences, referencesIn } from "#plate/read-aloud/references.ts";
 import { redact } from "#plate/redact.ts";
-import { speechKey } from "#plate/speech/key.ts";
-import { read } from "#plate/speech/read.ts";
 import { saidOf } from "#plate/speech/said.ts";
-import type { SaidSentence } from "#plate/speech/voiced.ts";
+import type { RecordedPart } from "#plate/speech/said.ts";
 import { identifier } from "#plate/test/fixtures.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { feedbackHidden, shownToCandidate } from "#plate/test/page.ts";
@@ -193,27 +191,42 @@ export const within = (at: string, element: string): boolean =>
  * @param sentence The part.
  * @returns Its path and its run.
  */
-export const locator = (sentence: Pick<SaidSentence, "path" | "run">): string =>
+export const locator = (sentence: Pick<RecordedPart, "path" | "run">): string =>
   `${sentence.path} ${String(sentence.run)}`;
 
 /**
- * The said parts of a source as sentences: each recorded part as it is, and each voiced part `read`
- * makes a script of, with that script and its key; a voiced part it refuses has no script, and no
- * control.
+ * A recording the oracle gives every said part, so the plan places each part the page shows,
+ * whatever its reading: where a control stands is the part's place alone, never its audio.
+ */
+const placed: RecordedPart["recording"] = {
+  catalog: "placed",
+  files: [{ href: "media/placed.webm", mimeType: "audio/webm" }],
+};
+
+/**
+ * The said parts of a source as sentences: each part with its own recording where it is recorded,
+ * else with the oracle's ({@link placed}), so the oracle holds the plan's places over every part a
+ * page shows.
  *
  * @param source The document.
  * @returns The sentences, in document order.
  */
-export const sentencesOf = (source: SourceDocument): readonly SaidSentence[] =>
-  saidOf(source).parts.flatMap((part): readonly SaidSentence[] => {
-    if (part.reading === "recorded") {
-      return [part];
-    }
-
-    const said = read(part.spoken, part.document);
-
-    return said.ok ? [{ ...part, key: speechKey(said.script), script: said.script }] : [];
-  });
+export const sentencesOf = (source: SourceDocument): readonly RecordedPart[] =>
+  saidOf(source).parts.map((part): RecordedPart =>
+    part.reading === "recorded"
+      ? part
+      : {
+          end: part.end,
+          host: part.host,
+          identifier: part.identifier,
+          lang: part.lang,
+          path: part.path,
+          reading: "recorded",
+          recording: placed,
+          run: part.run,
+          text: part.text,
+        },
+  );
 
 /**
  * One page of an item as the oracle reads it: its name, the locator of each control its plan
@@ -237,7 +250,7 @@ export interface Page {
 export const pagesOf = (
   source: SourceDocument,
   accepted: Accepted,
-  sentences: readonly SaidSentence[],
+  sentences: readonly RecordedPart[],
 ): readonly Page[] => {
   const outcomes = feedbackOutcomes(source);
 

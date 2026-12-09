@@ -72,7 +72,6 @@ import {
   numberLineGaps,
 } from "#specimen/ui/alpha-gap-match-layout.dictionary.ts";
 import type { ItemWidth } from "#specimen/ui/alpha-gap-match-layout.dictionary.ts";
-import { speechFacts } from "#specimen/ui/speech-facts.ts";
 import { previewSeed } from "@qti-pie/plate";
 
 /**
@@ -82,7 +81,7 @@ type Supports = NonNullable<ItemProps["supports"]>;
 
 /**
  * The supports of a child who hears content read aloud: content read aloud by computer, every
- * other support off. The page's host serves each said sentence's recording (`speech`), so while the
+ * other support off. Each said part plays its catalog's recorded `spoken` card's file, so while the
  * child answers each said part holds its control.
  */
 const spoken: Supports = {
@@ -221,7 +220,12 @@ const pageOf = (laid: Laid) =>
     const accepted = yield* Effect.orDie(
       Effect.fromOption(acceptedItem(yield* admitted(location, bytes))),
     );
-    const configuration = yield* configure({ assets: [], seed: previewSeed("alpha-layout") });
+    const configuration = yield* configure({
+      assets: ["audio-stem", "audio-line"].map(
+        (id) => [`gap-match/media/${id}.webm`, `https://media.example/${id}.webm`] as const,
+      ),
+      seed: previewSeed("alpha-layout"),
+    });
     const values = {
       RESPONSE: directedPairValue(
         laid.fixture === "comparison" ? "single" : "multiple",
@@ -230,9 +234,6 @@ const pageOf = (laid: Laid) =>
     };
     const shown: ItemProps = {
       configuration,
-      host: {
-        speech: speechFacts([accepted.said], (key) => `https://speech.example/${key}.webm`),
-      },
       instance: "layout",
       item: accepted,
       mode: laid.mode,

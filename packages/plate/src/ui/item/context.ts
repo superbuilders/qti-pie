@@ -19,17 +19,17 @@ import type { Locale } from "#plate/messages.ts";
 import type { BodyElement, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import type { PartMark } from "#plate/ui/item/interactions/marks.ts";
-import type { SaidSentence } from "#plate/speech/voiced.ts";
+import type { RecordedPart } from "#plate/speech/said.ts";
 import type { Writing } from "#plate/ui/item/html.ts";
 
 /**
  * What read-aloud gives one page: for a said sentence of a document the page shows
- * (`SaidSentence` in `#plate/speech/voiced.ts`), read-aloud's control playing its recording, at
+ * (`RecordedPart` in `#plate/speech/voiced.ts`), read-aloud's control playing its recording, at
  * the address the host gives its key, named by the part it reads and its place among the page's
  * controls of that part, which the page's one namer gives (`#plate/read-aloud/naming.ts`), and
  * keyed among its siblings. A page that presents no read-aloud plans no control, so asks for none.
  */
-export type ReadsAloud = (sentence: SaidSentence, part: SpokenPart, key: Key) => ReactNode;
+export type ReadsAloud = (sentence: RecordedPart, part: SpokenPart, key: Key) => ReactNode;
 
 /**
  * Where a run of content stands, which decides a notice's element: `phrasing`, a `span`, where

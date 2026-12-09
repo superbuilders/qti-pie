@@ -14,15 +14,15 @@
  *   naming the test block's glossary card among them: "catalog ids within assessment content files
  *   (items, sections, stimulus, parts/tests) MUST be unique" (implementation guide §3.7.10.2), and
  *   a card is "dormant content that can be made active ... based on the candidate's PNP
- *   information" (information model §5.28). A spoken card plays nothing (read-aloud plays the
- *   host's recording of each said sentence, never a catalog's), but one whose file the
- *   configuration gives no address is refused (`RubricAssetMissing`) once the card is active.
+ *   information" (information model §5.28). A spoken card is never listed (read-aloud plays it at
+ *   its part's control), but one whose file the configuration gives no address is refused
+ *   (`RubricAssetMissing`) once the card is active.
  * - RR3, one page of names: a page that shows a test's rubric, a part's and an item, handed one
- *   namer, the candidate reading aloud by computer and the host giving speech, draws one control
- *   per said sentence, playing the host's address of its key, and names no two alike (WCAG 2.4.6;
- *   reading `read-aloud-controls`). Its rubrics are the catalog test's, whose blocks the QC level
- *   refuses (no `xml:lang`, speech cards), so they draw none: a test whose blocks say English
- *   sentences waits on the admission run (a database run).
+ *   namer, the candidate reading aloud by computer, draws one control per said sentence, playing
+ *   its card's file, and names no two alike (WCAG 2.4.6; reading `read-aloud-controls`). Its
+ *   rubrics are the catalog test's, whose blocks read-aloud's verdict refuses (their words stand
+ *   where no seat holds a control), so they draw none: a test whose blocks say their words where a
+ *   control stands waits on the admission run (a database run).
  * - RR5, the block's own files: a package URL in a block's content, a picture's, whose file the
  *   configuration gives no address is refused (`RubricAssetMissing`), and one it gives is written
  *   as that address.
@@ -59,7 +59,7 @@ import {
 import type { ItemProps, Namer } from "@qti-pie/plate/ui";
 import { single } from "@qti-pie/processing/value.ts";
 import { factsOf } from "#specimen/ui/rendered.ts";
-import { speechFacts } from "#specimen/ui/speech-facts.ts";
+import { catalogXml, recordings as cardedRecordings } from "#specimen/ui/read-aloud-carded.ts";
 import { boxHolds } from "#specimen/test/box.ts";
 import { previewSeed } from "@qti-pie/plate";
 
@@ -258,11 +258,6 @@ const recordings = {
 const addressOf = (path: string): string => `https://media.example/${path}`;
 
 /**
- * The host's address of a said sentence's recording, by its key.
- */
-const speechAddress = (key: string): string => `https://speech.example/${key}.webm`;
-
-/**
  * The catalog test of RR2 and RR3: the test's block holds the glossary card `gloss` and the spoken
  * card `tts-test`, and its words reference both; P1's block holds the spoken card `tts-part`, and
  * its words reference it and the test block's `gloss`.
@@ -275,28 +270,12 @@ const catalogTestXml = testXml({
 });
 
 /**
- * The item of RR3: the read-aloud suite's English item (`read-aloud.test.ts`), byte for byte, so
- * the admission run that admitted it admitted this one, its said sentences each a control. The
- * catalog test's blocks (catalogTestXml) write no `xml:lang` and name speech cards, which the QC
- * level refuses, so its rubrics draw no control: an English rubric test waits on the admission
- * run.
+ * The item of RR3: the read-aloud suite's carded item (`read-aloud-carded.ts`), byte for byte, so
+ * the admission run that admitted it admitted this one, each of its said parts a control playing
+ * its card's file. The catalog test's blocks (catalogTestXml) say their words where no seat holds
+ * a control, which read-aloud's verdict refuses, so its rubrics draw no control.
  */
-const saidItemXml = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="read_aloud" title="Read aloud" adaptive="false" time-dependent="false" xml:lang="en-US">
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
-    <qti-correct-response><qti-value>B</qti-value></qti-correct-response>
-  </qti-response-declaration>
-  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
-  <qti-item-body>
-    <p>Canada and the United States share four of the five Great Lakes.</p>
-    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
-      <qti-prompt><p>Which lake is entirely within the United States?</p></qti-prompt>
-      <qti-simple-choice identifier="A"><p>Erie</p></qti-simple-choice>
-      <qti-simple-choice identifier="B"><p>Michigan</p></qti-simple-choice>
-    </qti-choice-interaction>
-  </qti-item-body>
-  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/>
-</qti-assessment-item>
-`;
+const itemRecordings = Object.values(cardedRecordings).map((path) => `items/${path}`);
 
 /**
  * The structures whose rubric names a card: the test and P1.
@@ -571,14 +550,14 @@ describe("<Rubric>", () => {
         const item = yield* Effect.orDie(
           Effect.fromOption(
             acceptedItem(
-              yield* admitted("items/rubric-beside.xml", new TextEncoder().encode(saidItemXml)),
+              yield* admitted("items/rubric-beside.xml", new TextEncoder().encode(catalogXml)),
             ),
           ),
         );
         const configuration = yield* configure({
           assets: [
             ...Object.values(recordings).map((path) => `tests/${path}`),
-            "items/media/77ab.mp3",
+            ...itemRecordings,
           ].map((path) => [path, addressOf(path)] as const),
           seed: previewSeed(""),
         });
@@ -588,7 +567,6 @@ describe("<Rubric>", () => {
           renderToStaticMarkup(
             createElement(Item, {
               configuration,
-              host: { speech: speechFacts([item.said], speechAddress) },
               instance: "item",
               item,
               mode: "answering",
@@ -631,7 +609,6 @@ describe("<Rubric>", () => {
                   part === "item"
                     ? createElement(Item, {
                         configuration,
-                        host: { speech: speechFacts([item.said], speechAddress) },
                         instance: "item",
                         item,
                         key: part,
@@ -644,7 +621,6 @@ describe("<Rubric>", () => {
                       })
                     : createElement(Rubric, {
                         configuration,
-                        host: { speech: speechFacts([test.said], speechAddress) },
                         instance: part,
                         key: part,
                         namer,
@@ -671,7 +647,7 @@ describe("<Rubric>", () => {
                 assert.strictEqual(names.length, itemControls, names.join(", "));
                 assert.isTrue(
                   sources.length === itemControls &&
-                    sources.every((src) => src.startsWith("https://speech.example/")),
+                    sources.every((src) => src.startsWith("https://media.example/")),
                   sources.join(", "),
                 );
                 assert.strictEqual(new Set(names).size, names.length, names.join(", "));

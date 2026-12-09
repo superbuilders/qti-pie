@@ -42,6 +42,11 @@
  *   `data-ssml`, the Sub class), and its alias is already the words said: a voice says it as
  *   written: `read` gives it back unchanged but for its case and its sentence's end (a digit or a
  *   sign `read` turns into words, or a character it refuses, makes no alias).
+ * - **Carded** (`carded`, {@link cardedRefusals}): every said part the page shows is a recorded part.
+ *   Every sound a candidate hears is a recording baked into the content (Bjorn's ruling of
+ *   2026-12-09: "No just-in-time or real-time voiceover anywhere"), so a said part no recorded
+ *   `spoken` card reads, and that `data-qti-suppress-tts` does not silence, is refused: a part the
+ *   computer would voice has no recording to play.
  * - **Recorded** (`recorded`): an element that references a catalog holding a recording, a `spoken`
  *   card whose one `qti-card-entry` is for the `computer-read-aloud` reading type and holds the
  *   package's audio files (implementation guide 5.2.8.3; `spokenCardsOf` in
@@ -69,14 +74,22 @@ import { ssmlNamespace, walk } from "#plate/document/source.ts";
 import { read } from "#plate/speech/read.ts";
 import { aliasOf, isWords, saidOf, voicedOf } from "#plate/speech/said.ts";
 import { spokenCardsOf } from "#plate/speech/spoken.ts";
-import type { VoicedPart } from "#plate/speech/said.ts";
+import type { Said, VoicedPart } from "#plate/speech/said.ts";
 
 /**
  * A law of the QC level a document breaks, where, and why, in words a reviewer reads: the element
  * path (`walk`'s, `#plate/document/source.ts`), the law, and the fact.
  */
 export interface Refusal {
-  readonly law: "dialect" | "english" | "recorded" | "sayable" | "silence" | "speech" | "stated";
+  readonly law:
+    | "carded"
+    | "dialect"
+    | "english"
+    | "recorded"
+    | "sayable"
+    | "silence"
+    | "speech"
+    | "stated";
   readonly path: string;
   readonly why: string;
 }
@@ -495,6 +508,23 @@ export const qcOf = (document: SourceDocument): readonly Refusal[] => {
 
   return refusals;
 };
+
+/**
+ * The refusals of the Carded law on a document: one at each said part no recorded `spoken` card
+ * reads (a voiced part, `VoicedPart` in `#plate/speech/said.ts`), which `data-qti-suppress-tts`
+ * does not silence, since a silenced part is no said part. Held apart from {@link qcOf} while the
+ * computer's laws over a voiced part's words stand beside it; the read-aloud verdict
+ * (`saidSentences` in `#plate/speech/voiced.ts`) holds both.
+ *
+ * @param said What the document says.
+ * @returns Its refusals.
+ */
+export const cardedRefusals = (said: Said): readonly Refusal[] =>
+  voicedOf(said).map((part): Refusal => ({
+    law: "carded",
+    path: part.path,
+    why: "a said part no recorded spoken card reads: give its element a catalog whose spoken card holds its recording, or silence it with data-qti-suppress-tts",
+  }));
 
 /**
  * The refusals of the dialect law on a package's manifest: a resource of type `pls` (a
