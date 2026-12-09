@@ -27,8 +27,9 @@
  *    `xml:lang` against `keywordTranslationLanguage`; `sign-language`, its `xml:lang` against
  *    `signLanguage`; `spoken`, its `data-reading-type` against `readAloud`; `braille`, its
  *    `data-braille-type` against `braille`'s `brailleType`. A match is equality of the collapsed
- *    values, and a field that is none matches no entry. Every other support carries no parameter,
- *    so no entry matches and step 6 decides.
+ *    values, a language tag's ASCII letters folded to small (RFC 5646, section 2.1.1), and a field
+ *    that is none matches no entry. Every other support carries no parameter, so no entry matches
+ *    and step 6 decides.
  * 6. Default: with no matching entry, the entry marked `default="true"`. With no default either, the
  *    sources stop, and plate's default is that the card gives nothing.
  * 7. File choice: among several `qti-file-href`, each is kept with its `mime-type`; none is picked,
@@ -46,6 +47,7 @@
  *
  * @module
  */
+import { regex } from "arkregex";
 import { Array as Arr, Option, pipe } from "effect";
 import type { ContentRedactKit, ItemContentModule, Redaction } from "#plate/content/contract.ts";
 import { qtiNamespace } from "#plate/document/source.ts";
@@ -359,6 +361,14 @@ interface Parameter {
    */
   readonly candidate: (supports: Supports) => Option.Option<string>;
   /**
+   * Give the key a value of the parameter is compared by, the candidate's and an entry's alike, so
+   * two values match exactly when their keys are equal.
+   *
+   * @param value The value as written.
+   * @returns The key.
+   */
+  readonly key: (value: string) => string;
+  /**
    * Read the value an entry writes for the parameter, none when the entry writes none.
    *
    * @param entry The entry.
@@ -366,6 +376,19 @@ interface Parameter {
    */
   readonly written: (entry: CatalogEntryNode) => Option.Option<string>;
 }
+
+/**
+ * Give the key a language tag is compared by: its form collapsed, as `xs:language` collapses it,
+ * and its ASCII letters folded to small, since "language tags and their subtags ... are to be
+ * treated as case insensitive" (RFC 5646, section 2.1.1; reading `languages-by-records`), so an
+ * entry's `es-mx` matches a candidate's `es-MX`.
+ *
+ * @param value The tag as written.
+ * @returns The key.
+ * @see https://www.rfc-editor.org/rfc/rfc5646#section-2.1.1
+ */
+const languageKey = (value: string): string =>
+  collapsed(value).replaceAll(regex("[A-Z]", "gu"), (letter) => letter.toLowerCase());
 
 /**
  * Read an entry's `xml:lang`, the parameter of the two language supports.
@@ -385,25 +408,35 @@ const parameters: ReadonlyMap<string, Parameter> = new Map<string, Parameter>([
     {
       candidate: (supports) =>
         supports.braille.pipe(Option.flatMap((braille) => braille.brailleType)),
+      key: collapsed,
       written: (entry) => parameterOf(entry, "data-braille-type"),
     },
   ],
   [
     "keyword-translation",
-    { candidate: (supports) => supports.keywordTranslationLanguage, written: writtenLang },
+    {
+      candidate: (supports) => supports.keywordTranslationLanguage,
+      key: languageKey,
+      written: writtenLang,
+    },
   ],
-  ["sign-language", { candidate: (supports) => supports.signLanguage, written: writtenLang }],
+  [
+    "sign-language",
+    { candidate: (supports) => supports.signLanguage, key: languageKey, written: writtenLang },
+  ],
   [
     "spoken",
     {
       candidate: (supports) => supports.readAloud,
+      key: collapsed,
       written: (entry) => parameterOf(entry, "data-reading-type"),
     },
   ],
 ]);
 
 /**
- * Find the entry whose parameter equals the candidate's (step 5), the collapsed values compared.
+ * Find the entry whose parameter equals the candidate's (step 5), the two compared by the
+ * parameter's key.
  *
  * @param card The card of entries.
  * @param supports The supports the host enabled.
@@ -417,13 +450,13 @@ const matchingEntry = (
   Option.fromUndefinedOr(parameters.get(collapsed(card.support))).pipe(
     Option.flatMap((parameter) =>
       parameter.candidate(supports).pipe(
-        Option.map(collapsed),
+        Option.map(parameter.key),
         Option.flatMap((value) =>
           Option.fromUndefinedOr(
             card.entries.find((entry) =>
               parameter
                 .written(entry)
-                .pipe(Option.exists((written) => collapsed(written) === value)),
+                .pipe(Option.exists((written) => parameter.key(written) === value)),
             ),
           ),
         ),

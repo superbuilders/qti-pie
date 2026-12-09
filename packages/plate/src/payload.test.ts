@@ -7,6 +7,8 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { growthFactor, growthLimit, growthRatio } from "@qti-pie/crust/test/growth.ts";
 import { Duration, Effect, Formatter, Option, Result } from "effect";
+import { Language } from "@qti-pie/afa-pnp/model.ts";
+import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 import { configure } from "#plate/configuration.ts";
 import type { SourceAttribute, SourceDocument, SourceElement } from "#plate/document/source.ts";
 import { choiceOrder } from "#plate/interactions/choice.ts";
@@ -4511,6 +4513,76 @@ const slots = (count: number): BodyNode => ({
  * @returns The item.
  */
 const slotted = (count: number): Item => ({ ...templated, body: [slots(count)] });
+
+/**
+ * Construct an item whose one paragraph references the catalog `c1`, which holds the cards given.
+ *
+ * @param cards The catalog's cards, as the model holds them.
+ * @returns The item.
+ */
+const cataloged = (
+  cards: Item["content"]["qti-catalog-info"][number]["catalogs"][number]["cards"],
+): Item => ({
+  ...item,
+  body: [
+    {
+      attributes: [],
+      catalog: Option.some("c1"),
+      children: [text("prism")],
+      kind: "element",
+      path: `${bodyPath}/p`,
+      stimulus: Option.none(),
+      tag: "p",
+    },
+  ],
+  content: { ...item.content, "qti-catalog-info": [{ catalogs: [{ cards, id: "c1" }] }] },
+});
+
+describe("redactItem resolves a catalog's cards under the supports", () => {
+  it("chooses a keyword-translation entry whose xml:lang differs from the candidate's language only in case", () => {
+    /**
+     * RFC 5646, section 2.1.1: "language tags and their subtags ... are to be treated as case
+     * insensitive" (reading `languages-by-records`), so the entry written `es-mx` is the one for a
+     * candidate whose translation language is `es-MX`, and the default entry is not chosen.
+     */
+    const entry = (lang: string, words: string, isDefault: boolean) => ({
+      attributes: [],
+      content: [text(words)],
+      default: isDefault,
+      files: [],
+      lang: Option.some(lang),
+    });
+    const redaction = Result.getOrThrow(
+      redactItem(
+        acceptForTest(
+          cataloged([
+            {
+              entries: [entry("en", "prism", true), entry("es-mx", "prisma", false)],
+              kind: "entries",
+              lang: Option.none(),
+              support: "keyword-translation",
+            },
+          ]),
+        ),
+        {
+          ...shownToCandidate,
+          supports: {
+            ...noSupports,
+            catalog: new Set(["keyword-translation"] as const),
+            keywordTranslationLanguage: Option.some(Language.make("es-MX")),
+          },
+        },
+        underRecord(recordOf({})),
+      ),
+    );
+    const [info] = redaction.content["qti-catalog-info"];
+
+    assert.deepStrictEqual(
+      info?.catalogs.flatMap((catalog) => catalog.cards.map((card) => card.content)),
+      [[{ kind: "text", text: "prisma" }]],
+    );
+  });
+});
 
 describe("redactItem under plate's output budget, 16,777,216 characters", () => {
   it("stops formatting once the printed text passes the budget: 40 slots of 524,288 characters format at most 33 and fail with S at the 33rd and the bound 16,777,216", () => {
