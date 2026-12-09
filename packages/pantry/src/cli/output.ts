@@ -2,8 +2,8 @@
  * What a command prints when it succeeds: the output mode the person chose, the envelope that
  * carries a command's data in `json` and `jsonl`, and the one emitter every command calls.
  */
-import { Array as Arr, Config, Console, Effect, Option, Schema } from "effect";
-import { CliError, Flag, GlobalFlag } from "effect/cli";
+import { Array as Arr, Config, Console, Context, Effect, Option, Ref, Schema } from "effect";
+import { Flag, GlobalFlag } from "effect/cli";
 import { RefusedKind, RefusedLaw, WitnessKind } from "#pantry/package/refusal-origin.ts";
 
 /**
@@ -31,7 +31,7 @@ const shorthandDefault = false;
 
 /**
  * The `--output` setting. It is absent unless the line or `QTI_OUTPUT` gives it, so
- * {@link outputMode} can tell a mode that was asked for from the default.
+ * {@link resolveOutputMode} can tell a mode that was asked for from the default.
  */
 export const outputSetting = GlobalFlag.Setting("output")({
   flag: Flag.Literals("output", outputModes).pipe(
@@ -75,33 +75,66 @@ export const jsonlSetting = GlobalFlag.Setting("jsonl")({
 export const outputGlobalFlags = [outputSetting, jsonSetting, jsonlSetting] as const;
 
 /**
- * The output mode this run resolved from `--output`, `--json`, `--jsonl` and their `QTI_*`
- * variables, `text` when none is given.
- *
- * Two flags that name different modes fail with a usage error, so a handler that reads the mode
- * first fails before it does any work.
+ * The output mode the run resolved from `--output`, `--json`, `--jsonl` and their `QTI_*`
+ * variables, as Effect parsed them, `text` when none is given: what a handler prints in. Every
+ * program provides it ({@link resolveOutputMode}, through `asProgram` of `#pantry/cli/run.ts`),
+ * resolved once, before its handler runs.
  */
-export const outputMode = Effect.gen(function* resolveOutputMode() {
+export class OutputModeOfRun extends Context.Service<OutputModeOfRun, OutputMode>()(
+  "pantry/cli/OutputModeOfRun",
+) {}
+
+/**
+ * The mode a failure of the run prints in. The runner makes it with the mode the raw arguments
+ * name ({@link modeOfArguments}), the only mode there is before Effect has parsed the line, and
+ * {@link resolveOutputMode} sets it to the mode Effect resolved, so every failure after the
+ * resolution prints in the mode the run's output is in, however the flags were spelled.
+ */
+export class FailureMode extends Context.Service<FailureMode, Ref.Ref<OutputMode>>()(
+  "pantry/cli/FailureMode",
+) {}
+
+/**
+ * `--output`, `--json` and `--jsonl`, or their `QTI_*` variables, that name different modes.
+ */
+export class ConflictingOutputModes extends Schema.TaggedError<ConflictingOutputModes>()(
+  "ConflictingOutputModes",
+  {
+    modes: Schema.Array(Schema.Literals(outputModes)),
+  },
+) {
+  /**
+   * The modes they name, each once, and what to do about it.
+   */
+  override get message(): string {
+    return `--output, --json and --jsonl name different modes (${[...new Set(this.modes)].join(", ")}). Give one of them.`;
+  }
+}
+
+/**
+ * Resolve the output mode from `--output`, `--json`, `--jsonl` and their `QTI_*` variables, as
+ * Effect parsed them, `text` when none is given, and make it the mode the run's failures print in
+ * ({@link FailureMode}).
+ *
+ * Two flags that name different modes fail with {@link ConflictingOutputModes}, so a handler fails
+ * before it does any work, and the failure prints in the mode the raw arguments name.
+ */
+export const resolveOutputMode = Effect.gen(function* resolveOutputMode() {
   const named: readonly OutputMode[] = [
     ...Option.toArray(yield* outputSetting),
     ...((yield* jsonSetting) ? (["json"] as const) : []),
     ...((yield* jsonlSetting) ? (["jsonl"] as const) : []),
   ];
-  const [first, ...rest] = named;
-
-  if (first === undefined) {
-    return defaultOutputMode;
-  }
+  const [first = defaultOutputMode, ...rest] = named;
 
   if (rest.some((mode) => mode !== first)) {
-    return yield* new CliError.UserError({
-      cause: "conflicting output modes",
-      userMessage: `--output, --json and --jsonl name different modes (${[...new Set(named)].join(", ")}). Give one of them.`,
-    });
+    return yield* new ConflictingOutputModes({ modes: named });
   }
 
+  yield* Ref.set(yield* FailureMode, first);
+
   return first;
-}).pipe(Effect.withSpan("cli.outputMode"));
+}).pipe(Effect.withSpan("cli.resolveOutputMode"));
 
 /**
  * The mode of several that were named: the first that is not `text`, else `text`, else none.
@@ -128,6 +161,10 @@ const outputValue = (arg: string, next: Option.Option<string>): Option.Option<st
  * anything parses them: `--output <mode>`, `--output=<mode>`, `--json` and `--jsonl`. When they
  * name more than one mode, the first machine-readable one wins, so a program that asked for JSON
  * still gets JSON for the error that says its flags disagree.
+ *
+ * It is the mode of the failures Effect raises before it has parsed the line, a usage error among
+ * them, and of nothing else: once Effect has, {@link resolveOutputMode} sets the mode of the
+ * run's failures to the one it resolved.
  *
  * @param args - The command line after the program name.
  * @returns The mode, or none when the arguments name none.

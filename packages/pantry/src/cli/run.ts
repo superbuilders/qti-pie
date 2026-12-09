@@ -1,19 +1,21 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Cause, Effect, Exit, Logger, Option, Stdio } from "effect";
+import { Cause, Effect, Exit, Logger, Option, Ref, Stdio } from "effect";
 import { CliConfig, CliError, CliOutput, Command } from "effect/cli";
 import { builtIns } from "#pantry/cli/config.ts";
 import { describeFailure, kindExitCode } from "#pantry/cli/errors.ts";
 import {
   defaultOutputMode,
+  FailureMode,
   modeOfArguments,
   modeOfEnvironment,
   outputGlobalFlags,
+  OutputModeOfRun,
+  resolveOutputMode,
 } from "#pantry/cli/output.ts";
 import {
   commandOfArguments,
   followsValuedFlag,
-  formatterFor,
   presenterFor,
   printFailures,
 } from "#pantry/cli/present.ts";
@@ -54,7 +56,9 @@ export interface Program<C> {
  * Make `command` a program shown as `shownAs`, with the global flags every program of the command
  * line takes:
  *
- * - `--output`, `--json` and `--jsonl` reach every command; a handler reads the mode it prints in.
+ * - `--output`, `--json` and `--jsonl` reach every command. The mode they name is resolved once,
+ *   first, before the chosen handler runs, and provided to it as `OutputModeOfRun`; every failure
+ *   of the run prints in it from then on (`resolveOutputMode`), the verbosity's included.
  * - `--quiet` and `--verbose` choose the minimum log level the chosen handler runs at.
  * - Log lines are diagnostics: they go to standard error, so standard output carries only the data
  *   asked for. A command's handler runs its chosen subcommand's, so the program's `LogToStderr`
@@ -69,8 +73,9 @@ export const asProgram = <Name extends string, Input, ContextInput, E, R>(
   shownAs: string,
 ) => ({
   command: command.pipe(
-    Command.withGlobalFlags(outputGlobalFlags),
     withVerbosity,
+    Command.provideEffect(OutputModeOfRun, resolveOutputMode),
+    Command.withGlobalFlags(outputGlobalFlags),
     Command.withGlobalFlags(verbosityGlobalFlags),
     Command.provideSync(Logger.LogToStderr, true),
   ),
@@ -92,20 +97,20 @@ export const runCli = <Name extends string, Input, ContextInput, E, R>(
 ) =>
   Effect.gen(function* runWithMode() {
     const { command } = program;
-    /**
-     * The mode is read from the raw arguments before `Command.run` parses them, so a parse error
-     * under `--json` is JSON too.
-     */
     const stdio = yield* Stdio.Stdio;
     const args = rewriteVerbose(yield* stdio.args);
     /**
-     * The line's mode, else the environment's, which is read only when the line names none.
+     * The mode the raw arguments name, else the environment's, which is read only when the line
+     * names none: the mode of a failure before `Command.run` has parsed the line, so a parse error
+     * under `--json` is JSON too. The run's failures print in the mode Effect resolves once it has
+     * (`FailureMode`).
      */
     const named = modeOfArguments(args);
     const mode = Option.getOrElse(
       Option.isSome(named) ? named : yield* modeOfEnvironment,
       () => defaultOutputMode,
     );
+    const failureMode = yield* Ref.make(mode);
     const shown = {
       command: commandOfArguments(
         args,
@@ -117,9 +122,9 @@ export const runCli = <Name extends string, Input, ContextInput, E, R>(
 
     return yield* Command.run(command, config).pipe(
       Effect.provideService(Stdio.Stdio, { ...stdio, args: Effect.succeed(args) }),
-      printFailures(shown),
+      Effect.provideService(FailureMode, failureMode),
+      printFailures(shown.command, failureMode),
       Effect.provide(CliOutput.layerPresenter(presenterFor(shown))),
-      Effect.provide(CliOutput.layer(formatterFor(shown))),
       Effect.provide(CliConfig.layer({ builtIns })),
     );
   });
@@ -175,7 +180,9 @@ const endOnStdoutError = (error: NodeJS.ErrnoException): never => {
  * @param program - The program to run.
  */
 export const runMain = <Name extends string, Input, ContextInput, E>(
-  program: Program<Command.Command<Name, Input, ContextInput, E, NodeServices.NodeServices>>,
+  program: Program<
+    Command.Command<Name, Input, ContextInput, E, NodeServices.NodeServices | FailureMode>
+  >,
 ): void => {
   process.stdout.on("error", endOnStdoutError);
   NodeRuntime.runMain(

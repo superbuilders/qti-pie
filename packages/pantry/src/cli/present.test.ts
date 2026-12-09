@@ -15,6 +15,7 @@ import {
   Exit,
   FileSystem,
   Formatter,
+  Match,
   Option,
   Schema,
 } from "effect";
@@ -25,12 +26,13 @@ import { RoundtripDiffers } from "#pantry/cli/errors.ts";
 import {
   ErrorObject,
   emitSuccess,
-  outputGlobalFlags,
-  outputMode,
+  OutputModeOfRun,
+  outputModes,
   successEnvelope,
 } from "#pantry/cli/output.ts";
+import type { OutputMode } from "#pantry/cli/output.ts";
 import { RoundtripData } from "#pantry/cli/roundtrip.ts";
-import { exitCodeOf } from "#pantry/cli/run.ts";
+import { asProgram, exitCodeOf } from "#pantry/cli/run.ts";
 import { OverlayConflict } from "#pantry/import/overlays/index.ts";
 import { refusalOf } from "#pantry/import/refusal.ts";
 import type { RefusalLaw, RefusalOf } from "#pantry/import/refusal.ts";
@@ -57,29 +59,39 @@ const scratch = fileScratchDirectory("cli-present-");
 const errorLine = Schema.decodeUnknownSync(Schema.fromJsonString(ErrorObject));
 
 /**
+ * One line of standard output, decoded as the envelope a round trip prints.
+ */
+const roundtripLine = Schema.decodeUnknownSync(
+  Schema.fromJsonString(successEnvelope("roundtrip", RoundtripData)),
+);
+
+/**
  * A command named `roundtrip` that reports one differing entry, as the real one does: its envelope
  * on standard output with `ok` false, then the failure.
  */
-const differing = Command.make(
-  "roundtrip",
-  {},
-  Effect.fn("test.present.differing")(function* differingHandler() {
-    const mode = yield* outputMode;
+const differing = asProgram(
+  Command.make(
+    "roundtrip",
+    {},
+    Effect.fn("test.present.differing")(function* differingHandler() {
+      const mode = yield* OutputModeOfRun;
 
-    yield* emitSuccess(mode, {
-      command: "roundtrip",
-      data: {
-        differing: 1,
-        entries: [{ outcome: { at: "item.xml", kind: "differs" }, path: "item.xml" }],
-        export_dir: "work/export/x",
-        package: "p",
-      },
-      dataSchema: RoundtripData,
-      ok: false,
-    });
-    yield* new RoundtripDiffers({ differing: 1, exportDir: "work/export/x" });
-  }),
-).pipe(Command.withGlobalFlags(outputGlobalFlags));
+      yield* emitSuccess(mode, {
+        command: "roundtrip",
+        data: {
+          differing: 1,
+          entries: [{ outcome: { at: "item.xml", kind: "differs" }, path: "item.xml" }],
+          export_dir: "work/export/x",
+          package: "p",
+        },
+        dataSchema: RoundtripData,
+        ok: false,
+      });
+      yield* new RoundtripDiffers({ differing: 1, exportDir: "work/export/x" });
+    }),
+  ),
+  "roundtrip",
+);
 
 layer(NodeServices.layer, { excludeTestServices: true })("the text error shape", (it) => {
   it.effect("an unknown command prints its usage and the valid commands, not the whole help", () =>
@@ -193,14 +205,8 @@ layer(NodeServices.layer, { excludeTestServices: true })("the JSON error shape",
 
   it.effect("a differing roundtrip prints its envelope on stdout and the error on stderr", () =>
     Effect.gen(function* differsJson() {
-      const { exit, stderr, stdout } = yield* captureCli(
-        { command: differing, shownAs: differing.name },
-        ["--json"],
-        Option.none(),
-      );
-      const envelope = Schema.decodeUnknownSync(
-        Schema.fromJsonString(successEnvelope("roundtrip", RoundtripData)),
-      )(stdout);
+      const { exit, stderr, stdout } = yield* captureCli(differing, ["--json"], Option.none());
+      const envelope = roundtripLine(stdout);
 
       assert.strictEqual(stdout.split("\n").length, 1);
       assert.isFalse(envelope.ok);
@@ -215,6 +221,151 @@ layer(NodeServices.layer, { excludeTestServices: true })("the JSON error shape",
       assert.strictEqual(exit._tag, "Failure", "a roundtrip whose export differs fails");
       assert.strictEqual(exitCodeOf(exit), 1);
     }),
+  );
+});
+
+/**
+ * The words Effect reads a boolean flag's value from, as true and as false, as its
+ * `Primitive.Boolean` documents them.
+ */
+const trueWords = ["true", "1", "y", "yes", "on"] as const;
+const falseWords = ["false", "0", "n", "no", "off"] as const;
+
+/**
+ * The shorthands of `--output`.
+ */
+const shorthands = ["json", "jsonl"] as const;
+
+/**
+ * A way to name the output mode on the line, in the grammar Effect parses a flag in: a shorthand
+ * alone (`--json`), negated (`--no-json`), or with a boolean word inline (`--json=yes`) or as the
+ * next word (`--json yes`); or `--output` with its mode inline or as the next word.
+ */
+type Spelling =
+  | { readonly _tag: "Bare"; readonly flag: (typeof shorthands)[number] }
+  | { readonly _tag: "Negated"; readonly flag: (typeof shorthands)[number] }
+  | { readonly _tag: "Output"; readonly inline: boolean; readonly mode: OutputMode }
+  | {
+      readonly _tag: "Valued";
+      readonly flag: (typeof shorthands)[number];
+      readonly inline: boolean;
+      readonly word: (typeof trueWords)[number] | (typeof falseWords)[number];
+    };
+
+/**
+ * Draw a spelling of the output mode: every form Effect's grammar gives `--output` and each of its
+ * shorthands, each shorthand with every boolean word Effect reads.
+ */
+const spellingCase: Gen<Spelling> = (source) => {
+  const form = source.draw(element(["Bare", "Negated", "Output", "Valued"] as const));
+
+  if (form === "Output") {
+    return { _tag: form, inline: source.draw(boolean), mode: source.draw(element(outputModes)) };
+  }
+
+  const flag = source.draw(element(shorthands));
+
+  return form === "Valued"
+    ? {
+        _tag: form,
+        flag,
+        inline: source.draw(boolean),
+        word: source.draw(element([...trueWords, ...falseWords])),
+      }
+    : { _tag: form, flag };
+};
+
+/**
+ * How many spellings {@link spellingCase} draws: `--output` with each mode in two forms, each
+ * shorthand alone and negated, and each shorthand with each boolean word in two forms.
+ */
+const SPELLING_CASES =
+  2 * outputModes.length +
+  2 * shorthands.length +
+  2 * shorthands.length * (trueWords.length + falseWords.length);
+
+/**
+ * The words a spelling puts on the line.
+ */
+const wordsOf = (spelling: Spelling): readonly string[] =>
+  Match.valueTags(spelling, {
+    Bare: ({ flag }) => [`--${flag}`],
+    Negated: ({ flag }) => [`--no-${flag}`],
+    Output: ({ inline, mode }) => (inline ? [`--output=${mode}`] : ["--output", mode]),
+    Valued: ({ flag, inline, word }) => (inline ? [`--${flag}=${word}`] : [`--${flag}`, word]),
+  });
+
+/**
+ * The mode a spelling names, by Effect's grammar: a shorthand alone names its mode and negated
+ * names none, `text`; a shorthand with a boolean word names its mode when the word is true and
+ * none when it is false; `--output` names its mode.
+ */
+const modeNamed = (spelling: Spelling): OutputMode =>
+  Match.valueTags(spelling, {
+    Bare: ({ flag }): OutputMode => flag,
+    Negated: (): OutputMode => "text",
+    Output: ({ mode }) => mode,
+    Valued: ({ flag, word }): OutputMode =>
+      trueWords.some((truth) => truth === word) ? flag : "text",
+  });
+
+layer(NodeServices.layer, { excludeTestServices: true })("the mode a failure prints in", (it) => {
+  it.effect(
+    `is the mode Effect read from the line, however the line spells it: ${String(SPELLING_CASES)} spellings`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(spellingCase, SPELLING_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "--output with each mode, and --json and --jsonl alone, negated, and with each boolean word Effect reads, inline and as the next word",
+              caseHang: Duration.seconds(30),
+              coverage: noCoverage,
+              generator: spellingCase,
+              literal: Formatter.format,
+              oracle: {
+                kind: "specification",
+                name: "Effect's flag grammar as its Param and Primitive.Boolean document it: a boolean flag alone is true and its --no- form false, a boolean word inline or as the next word is that word's value, and --output names its mode; a run that prints its success in a mode prints its failure in the same mode, and so does a run whose --quiet and --verbose disagree",
+              },
+              suite: "pantry/cli/present-failure-mode",
+            },
+            (spelling) =>
+              Effect.gen(function* failureMode() {
+                const words = wordsOf(spelling);
+                const label = words.join(" ");
+                const differs = yield* captureCli(differing, words, Option.none());
+                const verbosity = yield* captureCli(
+                  differing,
+                  [...words, "--quiet", "--verbose"],
+                  Option.none(),
+                );
+
+                assert.strictEqual(exitCodeOf(differs.exit), 1, label);
+                assert.strictEqual(exitCodeOf(verbosity.exit), 2, label);
+                assert.strictEqual(verbosity.stdout, "", label);
+
+                if (modeNamed(spelling) === "text") {
+                  assert.strictEqual(differs.stdout, "", label);
+                  assert.isTrue(
+                    differs.stderr.startsWith("error[roundtrip-differs]:"),
+                    `${label}: ${differs.stderr}`,
+                  );
+                  assert.isTrue(
+                    verbosity.stderr.startsWith("error[cli-usage]:"),
+                    `${label}: ${verbosity.stderr}`,
+                  );
+
+                  return;
+                }
+
+                assert.isFalse(roundtripLine(differs.stdout).ok, label);
+                assert.strictEqual(errorLine(differs.stderr).kind, "roundtrip-differs", label);
+                assert.strictEqual(errorLine(verbosity.stderr).kind, "cli-usage", label);
+              }),
+          ),
+        ),
+      ),
   );
 });
 
@@ -248,17 +399,18 @@ const refusedLawOf = (law: g.Law): RefusalLaw => ({ id: "", law });
  * `dies`, under the output flags.
  */
 const ending = <F>(name: string, failure: () => F, dies: boolean) =>
-  Command.make(
+  asProgram(
+    Command.make(
+      name,
+      {},
+      Effect.fn("test.present.ending")(function* endingHandler() {
+        const value = yield* Effect.sync(failure);
+
+        return yield* dies ? Effect.die(value) : Effect.fail(value);
+      }),
+    ),
     name,
-    {},
-    Effect.fn("test.present.ending")(function* endingHandler() {
-      yield* outputMode;
-
-      const value = yield* Effect.sync(failure);
-
-      return yield* dies ? Effect.die(value) : Effect.fail(value);
-    }),
-  ).pipe(Command.withGlobalFlags(outputGlobalFlags));
+  );
 
 /**
  * A witness of each kind a database refusal names its row by: grizzle's key witness, none, and
@@ -471,16 +623,8 @@ layer(NodeServices.layer, { excludeTestServices: true })("every origin of a refu
                     ? `${refusal.origin.kind} ${refusal.origin.witness}`
                     : "Reader";
                 const command = ending("import", () => refusal, false);
-                const json = yield* captureCli(
-                  { command, shownAs: command.name },
-                  ["--json"],
-                  Option.none(),
-                );
-                const text = yield* captureCli(
-                  { command, shownAs: command.name },
-                  [],
-                  Option.none(),
-                );
+                const json = yield* captureCli(command, ["--json"], Option.none());
+                const text = yield* captureCli(command, [], Option.none());
                 const error = errorLine(json.stderr);
                 const { laws, refused_kind: refusedKind, sources, witness } = error;
 
@@ -528,12 +672,8 @@ layer(NodeServices.layer, { excludeTestServices: true })("a failure qti names", 
         () => new OverlayConflict({ first: "a", key: "k", relation: "Choice", second: "b" }),
         true,
       );
-      const text = yield* captureCli({ command: dying, shownAs: dying.name }, [], Option.none());
-      const json = yield* captureCli(
-        { command: dying, shownAs: dying.name },
-        ["--json"],
-        Option.none(),
-      );
+      const text = yield* captureCli(dying, [], Option.none());
+      const json = yield* captureCli(dying, ["--json"], Option.none());
       const error = errorLine(json.stderr.split("\n")[0] ?? "");
 
       assert.strictEqual(exitCodeOf(text.exit), 70);
