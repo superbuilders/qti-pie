@@ -194,9 +194,9 @@ export type TypesAvailable = Closed<
  * type of XML Schema's own namespace, which every schema set holds.
  *
  * An element of a namespace no vocabulary has stands in documents of every set, so it may name a
- * type of every vocabulary: a law reads that half through the {@link textsPattern} of every
- * vocabulary's namespace (`vocabularyNamespacePattern` of `#pantry/grammar/install.ts`), which no
- * such namespace matches.
+ * type of every vocabulary: a law reads that half as the parent's namespace's absence from every
+ * vocabulary's namespace, `¬(parentNamespace ∈ vocabularyNamespaceNames)`
+ * (`vocabularyNamespaceNames` of `#pantry/grammar/install.ts`), a set membership, never a pattern.
  *
  * @param input - The types and the rule they are available by.
  * @param input.available - Whether an element of the first namespace may name a type of the

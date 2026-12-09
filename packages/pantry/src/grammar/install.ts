@@ -1368,7 +1368,7 @@ export const HeldRootsUnder = g.closed.relation(
  * C15, C36). An element whose parent's namespace is no vocabulary's stands in documents of every
  * schema set, so it may name any type: the law over a foreign element's `OpenElementType` is
  * `Text.matches(parentNamespace, TypeAvailable.at("namespaces", type)) ∨
- * ¬Text.matches(parentNamespace, vocabularyNamespacePattern)`.
+ * ¬(parentNamespace ∈ vocabularyNamespaceNames)` ({@link vocabularyNamespaceNames}).
  */
 export const TypeAvailable = g.closed.relation(
   "TypeAvailable",

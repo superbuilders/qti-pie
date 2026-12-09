@@ -60,9 +60,11 @@ export type Spelling = (typeof spellings)[number];
 
 /**
  * What a reference may name: any variable, declared or built in, as a processing element's
- * references may (`variable-declared`); or only a declaration of one of the listed declaration
- * kinds, as an item's content references may, where no built-in counts (`feedback-ref`,
- * `template-ref`, `printed-variable-ref`).
+ * references may (`variable-declared`); or a declaration of one of the listed declaration kinds,
+ * or a built-in of its root that stands as one of those kinds, as an item's content references may
+ * (`feedback-ref`, `template-ref`, `printed-variable-ref`; `namesAllowedBuiltIn` of
+ * `#pantry/qti/interactions.ts`: `qti-context-variable` names `QTI_CONTEXT`, a context
+ * declaration's built-in).
  */
 export type Names =
   | { readonly _tag: "variable" }
