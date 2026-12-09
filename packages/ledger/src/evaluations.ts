@@ -31,7 +31,7 @@ const replyScoreKey = Symbol("ReplyScore");
 
 export const ReplyScore = named(
   "Reply score",
-  g.domain<typeof replyScoreKey>()("ReplyScore", g.float8, (score) =>
+  g.domain(replyScoreKey, "ReplyScore", g.float8, (score) =>
     g.Logic.and([g.Logic.ge(score, 0), g.Logic.lt(score, Number.POSITIVE_INFINITY)]),
   ),
 );

@@ -47,7 +47,7 @@ import {
   NormalMinimum,
   QtiViews,
 } from "#pantry/qti/names.ts";
-import { identifierBytes, literalTextBytes } from "#pantry/qti/limits.ts";
+import { identifierBytes, keyedIdentifier, literalTextBytes } from "#pantry/qti/limits.ts";
 import { Node } from "#pantry/qti/node.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 
@@ -160,7 +160,8 @@ const FieldValueText = g.derived(
  * {@link DeclarationCardinality} is `record`. "Record field key" holds a set's names distinct. A
  * `field-identifier` on a value of any other set names no field (information model §7.46.1: "only
  * used for specifying the field identifier for a value that forms part of a record"), so no law
- * reads it.
+ * reads it. The name is keyed by {@link keyedIdentifier}: a key is a text of bounded bytes, which a
+ * B-tree holds whole.
  */
 const SetFieldName = g.derived(
   "SetFieldName",
@@ -175,7 +176,7 @@ const SetFieldName = g.derived(
       .match(Node, { kind, package: pkg, parent: declaration, path, start: set })
       .match(DeclarationCardinality, { code: "record", package: pkg, path, start: declaration })
       .where(r.in(kind, valueSetKinds))
-      .find({ identifier, package: pkg, path, set, start });
+      .find({ identifier: keyedIdentifier(identifier), package: pkg, path, set, start });
   }),
 );
 

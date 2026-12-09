@@ -364,8 +364,7 @@ const whitespaceRun = regex("^[ \t\r\n]+$", "u");
  * Whether a declaration's version is a `VersionNum`.
  *
  * @param value - The version as written.
- * @returns Whether it matches {@link xmlVersionNum}, which every `1.${number}` spelling of digits
- *   does.
+ * @returns Whether it matches {@link xmlVersionNum}, `1.` and its digits.
  */
 const isXmlVersion = (value: string): value is XmlVersion => xmlVersionNum.test(value);
 

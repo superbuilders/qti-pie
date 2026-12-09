@@ -19,15 +19,14 @@ minimumReleaseAgeExclude:
   - "@effect/*"
 overrides:
   "@types/node": "catalog:"
-  typescript: "catalog:"
 # Every version a manifest of this workspace names by `catalog:` (qti-pie's packages, grizzle's and the toolchain's): the
 # same strings as its consumers' catalogs, which the toolchain's catalog-agreement holds equal (README.md, "Installing
 # qti-pie by itself"). tsrs is exact: @effect/tsgo ships patched tsrs builds only for the beta.tsrs releases.
 catalog:
   "@effect/language-service": ">=0.87.5"
-  "@effect/platform-node": 4.1.4
+  "@effect/platform-node": 4.1.7
   "@effect/tsgo": ">=0.76.0"
-  "@effect/vitest": 4.1.4
+  "@effect/vitest": 4.1.7
   "@mdn/browser-compat-data": ">=8.1.12"
   "@types/node": ">=26.6.11"
   "@types/pg": ">=8.23.1"
@@ -35,9 +34,10 @@ catalog:
   "@types/react-dom": ">=19.3.0"
   "@ui-sdk/core": ">=0.1.0-beta.24"
   "@ui-sdk/react": ">=0.1.0-beta.24"
-  arkregex: 0.0.15
-  effect: 4.1.4
+  arkregex: ">=0.0.21"
+  effect: 4.1.7
   eslint-plugin-better-tailwindcss: ">=4.11.0"
+  jsonc-parser: ">=3.3.1"
   linkedom: ">=0.18.15"
   mathjax-full: ">=3.2.2"
   mathlive: ">=0.111.4"
@@ -54,3 +54,15 @@ catalog:
   tsrs: 7.1.0-beta.tsrs9
   typescript: ">=7.1.1-rc"
   vitest: ">=5.1.2"
+# arkregex patched in place, as the toolchain patches it: a regex whose pattern widened to string tests as a boolean
+# (vendor/toolchain/docs/migrations.md); every workspace of the tree that states arkregex states the same patch.
+patchedDependencies:
+  arkregex: vendor/toolchain/patches/arkregex.patch
+# No package's agent skills are installed: qti-pie links its own by hand (.agents/skills), as the toolchain does.
+permissions:
+  "@bjornpagen/devtools":
+    skills: false
+  "@bjornpagen/grizzle":
+    skills: false
+  "@ui-sdk/core":
+    skills: false

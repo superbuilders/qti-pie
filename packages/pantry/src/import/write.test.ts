@@ -24,7 +24,7 @@ import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter, Option, Predicate, Result } from "effect";
-import { agree, exact, set, structuralHash } from "@bjornpagen/testing/oracle";
+import { agree, exact, set } from "@bjornpagen/testing/oracle";
 import { inject } from "vitest";
 import { openClasses } from "#pantry/grammar/kinds.ts";
 import { grammar } from "#pantry/grammar/install.ts";
@@ -876,7 +876,7 @@ describe("unionOf", () => {
                       ],
                       ["the first set's", [...first]],
                     ],
-                    set(structuralHash, exact),
+                    set(exact),
                   ),
                 );
               },

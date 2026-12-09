@@ -4642,8 +4642,8 @@ describe("a date's marks", () => {
                 );
                 assert.isTrue(
                   drawn.form.startsWith("day")
-                    ? regex(`[a-z] ${name}[ ,]`, "u").test(script)
-                    : regex(`${name} [a-z-]+(?:st|nd|rd|th)[ ,]`, "u").test(script),
+                    ? regex.as(`[a-z] ${name}[ ,]`, "u").test(script)
+                    : regex.as(`${name} [a-z-]+(?:st|nd|rd|th)[ ,]`, "u").test(script),
                   `“${script}” says ${name} and, after it, its day's ordinal`,
                 );
               }),

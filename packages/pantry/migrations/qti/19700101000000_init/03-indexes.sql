@@ -1,5 +1,7 @@
 CREATE INDEX "__attribute_ix_package_name_kind_u2xozvw2wa" ON "qti"."attribute" USING btree ("package", "name", "kind");
 
+CREATE INDEX "__attribute_ix_package_path_pg_catalog_width_bucket_pd6oyjex2r" ON "qti"."attribute" USING btree ("package", "path", ("pg_catalog"."width_bucket"((NULLIF(("qti"."__constant_pt2nlf5tfe"())["pg_catalog"."width_bucket"(NULLIF(("qti"."__constant_bqoq27hf4b"())["pg_catalog"."width_bucket"("governor", "qti"."__constant_rxqruxgxt6"())], (-1)::bigint)::smallint * 413::bigint + "name", "qti"."__constant_jcrhrb7n2a"())], (-1)::bigint) / 220::bigint)::smallint, "qti"."__constant_clkl2ozih5"()) % 2), (NULLIF(("qti"."__constant_knqq7teaua"())["pg_catalog"."width_bucket"((NULLIF(("qti"."__constant_pt2nlf5tfe"())["pg_catalog"."width_bucket"(NULLIF(("qti"."__constant_bqoq27hf4b"())["pg_catalog"."width_bucket"("governor", "qti"."__constant_rxqruxgxt6"())], (-1)::bigint)::smallint * 413::bigint + "name", "qti"."__constant_jcrhrb7n2a"())], (-1)::bigint) / 220::bigint)::smallint, "qti"."__constant_clkl2ozih5"())], (-1)::bigint)::smallint), "start");
+
 CREATE INDEX "__attribute_ix_package_path_name_kind_value_digest_nuvl7i75vd" ON "qti"."attribute" USING btree ("package", "path", "name", "kind", "value_digest");
 
 CREATE INDEX "__candidate_path_ix_package_target_6vqzdz37df" ON "qti"."candidate_path" USING btree ("package", "target");
@@ -98,175 +100,183 @@ CREATE INDEX "__text_reference_path_ix_package_target_zlcnodi5ns" ON "qti"."text
 
 CREATE INDEX "__variable_ref_ix_package_path_root_kind_merm4oeh73" ON "qti"."variable_ref" USING btree ("package", "path", "root_kind");
 
-CREATE INDEX "__canonical_05812198_cd_7_ea_287_ix_package_path_yh2hiooryk" ON "qti"."__stored_vuglizuhym" USING btree ("package", "path", "start");
+CREATE INDEX "__canonical_0284_c_4_cd_887_e_7_ef_0_ix_package_qwlrz6j372" ON "qti"."__stored_7h3qh32tma" USING btree ("package", "path", "start", ("pg_catalog"."octet_length"("value")));
 
-CREATE INDEX "__canonical_05_bb_9_c_348421_bd_71_ix_package_value_p2w7uvsy23" ON "qti"."__stored_fskd24iyco" USING btree ("package", "value_digest");
+CREATE INDEX "__canonical_0_bb_1_a_9_c_45_daec_6_e_2_ix_package_uunsb32eu5" ON "qti"."__stored_ktszo2ex5g" USING btree ("package", "path", "value_digest");
 
-CREATE INDEX "__canonical_090_e_17_ed_86_f_3_e_2_c_3_ix_package_jpc2b4iylv" ON "qti"."__stored_27xtpbknu4" USING btree ("package", "path", "identifier", "declaration_kind");
+CREATE INDEX "__canonical_0_e_97333_acee_9_ffa_7_ix_package_owner_beo3ncynti" ON "qti"."__stored_ubamlaztig" USING btree ("package", "owner", "path", "end");
 
-CREATE INDEX "__canonical_0_dbf_3_d_2_b_18421_ccf_ix_package_path_5yvekfoer3" ON "qti"."__stored_htxdlg7hta" USING btree ("package", "path", "seps", "start");
+CREATE INDEX "__canonical_38_c_17_c_66_d_4254_b_2_d_ix_package_5xykxa6tn2" ON "qti"."__stored_2n4xihnmoi" USING btree ("package", "kind", "assembly", ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"('.duration'::"pg_catalog"."text")::bigint));
 
-CREATE INDEX "__canonical_0_dbf_3_d_2_b_18421_ccf_ix_package_path_aw4sura3nk" ON "qti"."__stored_htxdlg7hta" USING btree ("package", "path", "seps", "start") WHERE "seps" > 0::bigint;
+CREATE INDEX "__canonical_3947_bd_6_f_61032047_ix_package_target_ashu2moxit" ON "qti"."__stored_xe2yohhxtj" USING btree ("package", "target_path", "named");
 
-CREATE INDEX "__canonical_264_ae_6127_ebcfd_56_ix_package_v5hdus3lyw" ON "qti"."__stored_7nx7r3pjdj" USING btree ("package", "attribute", "kind");
+CREATE INDEX "__canonical_5_b_5330046_d_221_e_76_ix_assembly_go4jw74dda" ON "qti"."__stored_2lr4y4i5os" USING btree ("assembly", "package", "instance", "start", "part");
 
-CREATE INDEX "__canonical_264_ae_6127_ebcfd_56_ix_package_e3iopesv3n" ON "qti"."__stored_7nx7r3pjdj" USING btree ("package", "identifier");
+CREATE INDEX "__canonical_5_d_9_a_6_cda_855485_a_8_ix_package_eha232tt3h" ON "qti"."__stored_mrnejdsecq" USING btree ("package", "path", "section");
 
-CREATE INDEX "__canonical_26_ea_0_bbab_54_cd_4_c_0_ix_package_5cbwflesz2" ON "qti"."__stored_g5ss6xrh7c" USING btree ("package", "assembly", "end");
+CREATE INDEX "__canonical_611705_f_112639_ce_7_ix_package_path_h2vqvou3n7" ON "qti"."__stored_yhk63pvndl" USING btree ("package", "path", "start");
 
-CREATE INDEX "__canonical_26_ea_0_bbab_54_cd_4_c_0_ix_package_ac26ncz5s7" ON "qti"."__stored_g5ss6xrh7c" USING btree ("package", "assembly", "parent", "instance");
+CREATE INDEX "__canonical_6_c_2025_bcf_1_f_7_bfa_6_ix_assembly_3eo6wdz4xt" ON "qti"."__stored_slvwgzojlu" USING btree ("assembly", "package", "named_kind", "source_kind");
 
-CREATE INDEX "__canonical_26_ea_0_bbab_54_cd_4_c_0_ix_package_edlw5hba45" ON "qti"."__stored_g5ss6xrh7c" USING btree ("package", "path");
+CREATE INDEX "__canonical_6_e_84_a_342_dab_0_b_44_c_ix_package_qoo25cpqa7" ON "qti"."__stored_jao5c5qzpu" USING btree ("package", "assembly", "end");
 
-CREATE INDEX "__canonical_26_ea_0_bbab_54_cd_4_c_0_ix_package_adyyy3tblj" ON "qti"."__stored_g5ss6xrh7c" USING btree ("package", "site", "site_document");
+CREATE INDEX "__canonical_6_e_84_a_342_dab_0_b_44_c_ix_package_4lbp5abrbe" ON "qti"."__stored_jao5c5qzpu" USING btree ("package", "assembly", "parent", "instance");
 
-CREATE INDEX "__canonical_364364_ce_92_d_15_e_88_ix_package_path_54yvnpigq6" ON "qti"."__stored_qok2wwhnaz" USING btree ("package", "path", "state");
+CREATE INDEX "__canonical_6_e_84_a_342_dab_0_b_44_c_ix_package_rtmly2dgxd" ON "qti"."__stored_jao5c5qzpu" USING btree ("package", "path");
 
-CREATE INDEX "__canonical_55254_afab_40353_fd_ix_package_path_eeqrgl42dc" ON "qti"."__stored_4gtimlyp7y" USING btree ("package", "path", "start");
+CREATE INDEX "__canonical_6_e_84_a_342_dab_0_b_44_c_ix_package_opbaul47g5" ON "qti"."__stored_jao5c5qzpu" USING btree ("package", "site", "site_document");
 
-CREATE INDEX "__canonical_72_f_918_ceb_99_e_7_d_88_ix_package_mrzo6gyuwd" ON "qti"."__stored_4stawraqks" USING btree ("package", "path", "section");
+CREATE INDEX "__canonical_79_b_44_ad_9_ac_1859_f_7_ix_package_x6ounawtaf" ON "qti"."__stored_umveagz4hd" USING btree ("package", "path", "identifier", "declaration_kind");
 
-CREATE INDEX "__canonical_77_e_9_ddad_19449_a_98_ix_package_ipd7pxixfa" ON "qti"."__stored_slykvqfnik" USING btree ("package", "assembly", "path", "start");
+CREATE INDEX "__canonical_808354_f_84_e_9_c_4_f_48_ix_package_icq3gboemb" ON "qti"."__stored_bu4ak4xppc" USING btree ("package", "attribute", "kind");
 
-CREATE INDEX "__canonical_7_e_73829_c_2_b_79_ed_3_d_ix_package_vumza6yvz6" ON "qti"."__stored_b6sgjjwf4w" USING btree ("package", "kind", "assembly", ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"('.duration'::"pg_catalog"."text")::bigint));
+CREATE INDEX "__canonical_808354_f_84_e_9_c_4_f_48_ix_package_bfz2ssb7ez" ON "qti"."__stored_bu4ak4xppc" USING btree ("package", "identifier");
 
-CREATE INDEX "__canonical_8_f_7_f_3_f_6962314_c_65_ix_package_kzlol665oy" ON "qti"."__stored_xd4cylwzgz" USING btree ("package", "target_path", "named");
+CREATE INDEX "__canonical_860_bac_384_ba_5_afb_2_ix_package_path_f7xkn76uux" ON "qti"."__stored_aqqfnughtr" USING btree ("package", "path", "start");
 
-CREATE INDEX "__canonical_91_c_5_f_1_ae_5_bf_55395_ix_assembly_gh4ia6ttpf" ON "qti"."__stored_klxhutroia" USING btree ("assembly", "package", "instance", "start", "part");
+CREATE INDEX "__canonical_980879_dfd_809_e_300_ix_package_value_iaaw25b2ez" ON "qti"."__stored_ylo7g4fqkt" USING btree ("package", "value_digest");
 
-CREATE INDEX "__canonical_978_e_505_ab_5_d_2340_d_ix_assembly_t4ywt7fwnd" ON "qti"."__stored_byhoduhz6x" USING btree ("assembly", "package", "named_kind", "source_kind");
+CREATE INDEX "__canonical_a_46_e_6_ba_9438_a_430_e_ix_package_sycfkmziwd" ON "qti"."__stored_veaw74z6wq" USING btree ("package", "path", "section");
 
-CREATE INDEX "__canonical_9_c_918_b_819_c_772_b_0_f_ix_assembly_s7m5t3it27" ON "qti"."__stored_rolsj5szt4" USING btree ("assembly", "package", "instance", "section");
+CREATE INDEX "__canonical_ada_5_b_89_b_7_ab_36_b_48_ix_package_d6knqzngpr" ON "qti"."__stored_qgwmp3pc2x" USING btree ("package", "path", "state");
 
-CREATE INDEX "__canonical_b_1856_f_5_e_6_aef_112_f_ix_package_son3pp2fgi" ON "qti"."__stored_gcs2deg42c" USING btree ("package", "assembly", "path", "start");
+CREATE INDEX "__canonical_b_0_c_7_fb_16_bd_93_a_6_c_4_ix_package_4zdes6x6j4" ON "qti"."__stored_nn6ob5iprc" USING btree ("package", "assembly", "path", "start");
 
-CREATE INDEX "__canonical_b_69_ea_82_e_274_d_199_f_ix_package_gdprd7l6v5" ON "qti"."__stored_m3mi6nowiq" USING btree ("package", "path", "cn");
+CREATE INDEX "__canonical_bc_01_a_759_a_6937620_ix_package_yfei6w3vnq" ON "qti"."__stored_lyj64prqck" USING btree ("package", "assembly", ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"('.QTI_CONTEXT'::"pg_catalog"."text")::bigint));
 
-CREATE INDEX "__canonical_b_740_b_85473_d_70_c_43_ix_package_zmslxa5b3y" ON "qti"."__stored_arnnz75abg" USING btree ("package", "owner", "path", "end");
+CREATE INDEX "__canonical_bc_01_a_759_a_6937620_ix_package_xbmvyro33t" ON "qti"."__stored_lyj64prqck" USING btree ("package", "assembly", ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"('.completionStatus'::"pg_catalog"."text")::bigint));
 
-CREATE INDEX "__canonical_bbc_2080771_fc_4642_ix_package_path_esrm6rvqcz" ON "qti"."__stored_redcze5l25" USING btree ("package", "path", "value_digest");
+CREATE INDEX "__canonical_bc_01_a_759_a_6937620_ix_package_yxef66ev5d" ON "qti"."__stored_lyj64prqck" USING btree ("package", "assembly", ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"('.duration'::"pg_catalog"."text")::bigint));
 
-CREATE INDEX "__canonical_c_1_cf_0128_c_5_c_2_f_175_ix_package_wkp5ilwiht" ON "qti"."__stored_c3w7chbloz" USING btree ("package", "path", "start");
+CREATE INDEX "__canonical_bc_01_a_759_a_6937620_ix_package_tm7hf4et2g" ON "qti"."__stored_lyj64prqck" USING btree ("package", "assembly", ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"('.numAttempts'::"pg_catalog"."text")::bigint));
 
-CREATE INDEX "__canonical_ddaa_84_ed_01713_b_5_f_ix_package_path_h765yfajft" ON "qti"."__stored_ars77izc2z" USING btree ("package", "path", "start", ("pg_catalog"."octet_length"("value")));
+CREATE INDEX "__canonical_bc_01_a_759_a_6937620_ix_package_pdho3sxn6b" ON "qti"."__stored_lyj64prqck" USING btree ("package", "assembly", "path", "start");
 
-CREATE INDEX "__canonical_e_2050_a_17_e_1761829_ix_package_path_co5a2ajcbf" ON "qti"."__stored_7r5oylclat" USING btree ("package", "path", "section");
+CREATE INDEX "__canonical_c_18_faba_3440646_b_7_ix_assembly_xomo7eofw7" ON "qti"."__stored_3z5snm4qdu" USING btree ("assembly", "package", "instance", "section");
 
-CREATE INDEX "__align_scope_ix_package_path_element_children_xg4yqn5fw3" ON "qti_queries"."__stored_v2oadyqjzq" USING btree ("package", "path", "element_children");
+CREATE INDEX "__canonical_cc_39_fde_2_cd_00_f_1_c_8_ix_package_6ykfg7zcfe" ON "qti"."__stored_goipg23yfn" USING btree ("package", "path", "cn");
 
-CREATE INDEX "__apply_argument_ix_package_path_apply_hcj67o6qdi" ON "qti_queries"."__stored_2forappzwm" USING btree ("package", "path", "apply");
+CREATE INDEX "__canonical_d_7_e_64_f_3_cdd_540140_ix_package_path_6qwoec4b52" ON "qti"."__stored_yca6rwm45j" USING btree ("package", "path", "start");
 
-CREATE INDEX "__apply_argument_pair_ix_package_path_apply_4rxx5lh4fp" ON "qti_queries"."__stored_sxl6h3zx47" USING btree ("package", "path", "apply");
+CREATE INDEX "__canonical_fe_82_b_7_a_1_c_2758_ef_9_ix_package_ghcjxh3cbq" ON "qti"."__stored_2itemaqkw6" USING btree ("package", "path", "seps", "start");
 
-CREATE INDEX "__assembled_id_ix_assembly_package_id_digest_g7itlruxrs" ON "qti_queries"."__stored_y4auhoujmp" USING btree ("assembly", "package", "id_digest");
+CREATE INDEX "__canonical_fe_82_b_7_a_1_c_2758_ef_9_ix_package_47zyt7bodh" ON "qti"."__stored_2itemaqkw6" USING btree ("package", "path", "seps", "start") WHERE "seps" > 0::bigint;
 
-CREATE INDEX "__binding_cardinality_node_ix_package_path_jlmwzsxj7f" ON "qti_queries"."__stored_5jlsn6ath4" USING btree ("package", "path", "attribute", "cardinality", "kind");
+CREATE INDEX "__align_scope_ix_package_path_element_children_xg4yqn5fw3" ON "qti_queries"."__stored_7yijbt3wp5" USING btree ("package", "path", "element_children");
 
-CREATE INDEX "__bound_variable_ix_package_path_adaptive_attribute_ndxlrtscbx" ON "qti_queries"."__stored_gskku3wq62" USING btree ("package", "path", "adaptive", "attribute");
+CREATE INDEX "__apply_argument_ix_package_path_apply_hcj67o6qdi" ON "qti_queries"."__stored_hfir65reze" USING btree ("package", "path", "apply");
 
-CREATE INDEX "__branch_resolution_ix_package_assembly_instance_lu6qdzh2z2" ON "qti_queries"."__stored_t3xlmgkile" USING btree ("package", "assembly", "instance", "path");
+CREATE INDEX "__apply_argument_pair_ix_package_path_apply_4rxx5lh4fp" ON "qti_queries"."__stored_4tz2fdcpox" USING btree ("package", "path", "apply");
 
-CREATE INDEX "__branch_resolution_ix_package_assembly_target_uhmlax6am2" ON "qti_queries"."__stored_t3xlmgkile" USING btree ("package", "assembly", "target", "instance");
+CREATE INDEX "__assembled_id_ix_assembly_package_id_digest_g7itlruxrs" ON "qti_queries"."__stored_kcukatmjgp" USING btree ("assembly", "package", "id_digest");
 
-CREATE INDEX "__choice_interaction_ix_package_path_start_6s6lbj54x4" ON "qti_queries"."__stored_zkcde2uftu" USING btree ("package", "path", "start");
+CREATE INDEX "__binding_cardinality_node_ix_package_path_jlmwzsxj7f" ON "qti_queries"."__stored_xvqbjiwluk" USING btree ("package", "path", "attribute", "cardinality", "kind");
 
-CREATE INDEX "__expression_operand_ix_package_path_operator_rank_5dcd54jhzg" ON "qti_queries"."__stored_aotet57jin" USING btree ("package", "path", "operator", "rank");
+CREATE INDEX "__bound_variable_ix_package_path_adaptive_attribute_ndxlrtscbx" ON "qti_queries"."__stored_rzfjejowx5" USING btree ("package", "path", "adaptive", "attribute");
 
-CREATE INDEX "__expression_operand_ix_package_path_operator_kind_q4fpxbjhkb" ON "qti_queries"."__stored_aotet57jin" USING btree ("package", "path", "operator_kind");
+CREATE INDEX "__branch_resolution_ix_package_assembly_instance_lu6qdzh2z2" ON "qti_queries"."__stored_6evl4vbzwe" USING btree ("package", "assembly", "instance", "path");
 
-CREATE INDEX "__held_type_ix_assembly_package_kind_resolution_ilswljhk53" ON "qti_queries"."__stored_u5g6vskb3f" USING btree ("assembly", "package", "kind", "resolution");
+CREATE INDEX "__branch_resolution_ix_package_assembly_target_uhmlax6am2" ON "qti_queries"."__stored_6evl4vbzwe" USING btree ("package", "assembly", "target", "instance");
 
-CREATE INDEX "__hottext_node_ix_package_nearest_kind_bwxriu7qcl" ON "qti_queries"."__stored_gsozyadyhx" USING btree ("package", "nearest_kind");
+CREATE INDEX "__choice_interaction_ix_package_path_start_6s6lbj54x4" ON "qti_queries"."__stored_yahpdln2v3" USING btree ("package", "path", "start");
 
-CREATE INDEX "__item_ref_target_ix_package_path_start_type_mpppkahcyf" ON "qti_queries"."__stored_xn25c6ds5x" USING btree ("package", "path", "start", "type");
+CREATE INDEX "__expression_operand_ix_package_path_operator_rank_5dcd54jhzg" ON "qti_queries"."__stored_svss7uvpuz" USING btree ("package", "path", "operator", "rank");
 
-CREATE INDEX "__label_use_ix_package_path_root_kind_gkglyfua6p" ON "qti_queries"."__stored_mhy4y5d2ay" USING btree ("package", "path", "root_kind");
+CREATE INDEX "__expression_operand_ix_package_path_operator_kind_q4fpxbjhkb" ON "qti_queries"."__stored_svss7uvpuz" USING btree ("package", "path", "operator_kind");
 
-CREATE INDEX "__object_identifier_ix_package_path_value_digest_wxzptkliri" ON "qti_queries"."__stored_3dnlql76y7" USING btree ("package", "path", "value_digest");
+CREATE INDEX "__held_type_ix_assembly_package_kind_resolution_ilswljhk53" ON "qti_queries"."__stored_zq5u76hf4r" USING btree ("assembly", "package", "kind", "resolution");
 
-CREATE INDEX "__operand_of_ix_assembly_instance_package_path_base_bqj2di3a63" ON "qti_queries"."__stored_iverfgebbg" USING btree ("assembly", "instance", "package", "path", "base_type", "operator");
+CREATE INDEX "__hottext_node_ix_package_nearest_kind_bwxriu7qcl" ON "qti_queries"."__stored_mntfjmpzkr" USING btree ("package", "nearest_kind");
 
-CREATE INDEX "__operand_of_ix_assembly_instance_package_path_base_hxbxbbyvsr" ON "qti_queries"."__stored_iverfgebbg" USING btree ("assembly", "instance", "package", "path", "base_type", "operator_kind", "rank");
+CREATE INDEX "__item_ref_target_ix_package_path_start_type_mpppkahcyf" ON "qti_queries"."__stored_rmniqgsjkf" USING btree ("package", "path", "start", "type");
 
-CREATE INDEX "__operand_of_ix_assembly_instance_package_path_45rrdjiks3" ON "qti_queries"."__stored_iverfgebbg" USING btree ("assembly", "instance", "package", "path", "operator", "rank");
+CREATE INDEX "__label_use_ix_package_path_root_kind_gkglyfua6p" ON "qti_queries"."__stored_wysni2kgnr" USING btree ("package", "path", "root_kind");
 
-CREATE INDEX "__operand_of_ix_assembly_instance_package_path_h57gtddez2" ON "qti_queries"."__stored_iverfgebbg" USING btree ("assembly", "instance", "package", "path", "operator_kind", "rank");
+CREATE INDEX "__object_identifier_ix_package_path_value_digest_wxzptkliri" ON "qti_queries"."__stored_3txlbtwpt2" USING btree ("package", "path", "value_digest");
 
-CREATE INDEX "__placed_binding_cardinality_node_ix_package_uwlju5y4lb" ON "qti_queries"."__stored_miysoacpr5" USING btree ("package", "attribute", "cardinality", "kind");
+CREATE INDEX "__operand_of_ix_assembly_instance_package_path_base_bqj2di3a63" ON "qti_queries"."__stored_cc4zrts7mz" USING btree ("assembly", "instance", "package", "path", "base_type", "operator");
 
-CREATE INDEX "__placed_expression_node_ix_assembly_instance_hanqjmdr45" ON "qti_queries"."__stored_stq72i3i3z" USING btree ("assembly", "instance", "package", "path", "kind", "base_type");
+CREATE INDEX "__operand_of_ix_assembly_instance_package_path_base_hxbxbbyvsr" ON "qti_queries"."__stored_cc4zrts7mz" USING btree ("assembly", "instance", "package", "path", "base_type", "operator_kind", "rank");
 
-CREATE INDEX "__placed_expression_node_ix_package_kind_riczd2z5ah" ON "qti_queries"."__stored_stq72i3i3z" USING btree ("package", "kind");
+CREATE INDEX "__operand_of_ix_assembly_instance_package_path_45rrdjiks3" ON "qti_queries"."__stored_cc4zrts7mz" USING btree ("assembly", "instance", "package", "path", "operator", "rank");
 
-CREATE INDEX "__placed_variable_ref_declaration_ix_assembly_pjytxhyagh" ON "qti_queries"."__stored_hdbmmg6art" USING btree ("assembly", "package", "attribute", "kind");
+CREATE INDEX "__operand_of_ix_assembly_instance_package_path_h57gtddez2" ON "qti_queries"."__stored_cc4zrts7mz" USING btree ("assembly", "instance", "package", "path", "operator_kind", "rank");
 
-CREATE INDEX "__section_selection_ix_package_path_select_nc7a35wnfu" ON "qti_queries"."__stored_d7phm3essy" USING btree ("package", "path", "select");
+CREATE INDEX "__placed_binding_cardinality_node_ix_package_uwlju5y4lb" ON "qti_queries"."__stored_ozrxhljzaw" USING btree ("package", "attribute", "cardinality", "kind");
 
-CREATE INDEX "__site_ix_package_external_kind_cwpxvq4c67" ON "qti_queries"."__stored_ep7niuuesr" USING btree ("package", "external", "kind");
+CREATE INDEX "__placed_expression_node_ix_assembly_instance_hanqjmdr45" ON "qti_queries"."__stored_j47smqw4z6" USING btree ("assembly", "instance", "package", "path", "kind", "base_type");
 
-CREATE INDEX "__site_ix_package_path_start_kind_nearest_nearest_jurlnskviu" ON "qti_queries"."__stored_ep7niuuesr" USING btree ("package", "path", "start", "kind", "nearest", "nearest_kind", "parent_kind");
+CREATE INDEX "__placed_expression_node_ix_package_kind_riczd2z5ah" ON "qti_queries"."__stored_j47smqw4z6" USING btree ("package", "kind");
 
-CREATE INDEX "__site_path_ix_package_path_start_kind_jvzi5gy2sk" ON "qti_queries"."__stored_hn3vlanhjh" USING btree ("package", "path", "start", "kind");
+CREATE INDEX "__placed_variable_ref_declaration_ix_assembly_pjytxhyagh" ON "qti_queries"."__stored_tjcb7avawh" USING btree ("assembly", "package", "attribute", "kind");
 
-CREATE INDEX "__site_path_ix_package_path_start_target_7dzkwxd2iu" ON "qti_queries"."__stored_hn3vlanhjh" USING btree ("package", "path", "start", "target");
+CREATE INDEX "__section_selection_ix_package_path_select_nc7a35wnfu" ON "qti_queries"."__stored_b4c4mfpn2c" USING btree ("package", "path", "select");
 
-CREATE INDEX "__structure_node_ix_package_identifier_path_kind_nttjut4uhn" ON "qti_queries"."__stored_mwehp4wvfe" USING btree ("package", "identifier", "path", "kind");
+CREATE INDEX "__site_ix_package_external_kind_cwpxvq4c67" ON "qti_queries"."__stored_7li3oz7u7u" USING btree ("package", "external", "kind");
 
-CREATE INDEX "__structure_node_ix_package_kind_c5yztrnnjj" ON "qti_queries"."__stored_mwehp4wvfe" USING btree ("package", "kind");
+CREATE INDEX "__site_path_ix_package_path_start_kind_jvzi5gy2sk" ON "qti_queries"."__stored_lyigyygnnk" USING btree ("package", "path", "start", "kind");
 
-CREATE INDEX "__structure_node_ix_package_path_kind_ziqkxxypcj" ON "qti_queries"."__stored_mwehp4wvfe" USING btree ("package", "path", "kind");
+CREATE INDEX "__site_path_ix_package_path_start_target_7dzkwxd2iu" ON "qti_queries"."__stored_lyigyygnnk" USING btree ("package", "path", "start", "target");
 
-CREATE INDEX "__test_member_ix_package_path_start_gxugs5qpxx" ON "qti_queries"."__stored_jqa2n2vjmw" USING btree ("package", "path", "start");
+CREATE INDEX "__structure_node_ix_package_identifier_path_kind_nttjut4uhn" ON "qti_queries"."__stored_hxxicx7fss" USING btree ("package", "identifier", "path", "kind");
 
-CREATE INDEX "__unread_type_href_ix_package_target_poe3n47uay" ON "qti_queries"."__stored_2o4ekmq4bu" USING btree ("package", "target");
+CREATE INDEX "__structure_node_ix_package_kind_c5yztrnnjj" ON "qti_queries"."__stored_hxxicx7fss" USING btree ("package", "kind");
 
-CREATE INDEX "__declaration_cardinality_ix_package_path_code_gmpk2hrot4" ON "qti_views"."__stored_7wrqwvvuzt" USING btree ("package", "path", "code");
+CREATE INDEX "__structure_node_ix_package_path_kind_ziqkxxypcj" ON "qti_queries"."__stored_hxxicx7fss" USING btree ("package", "path", "kind");
 
-CREATE INDEX "__declaration_name_ix_package_path_declaration_kind_parn5c3dhr" ON "qti_views"."__stored_h3cb7ru3r4" USING btree ("package", "path", "declaration_kind");
+CREATE INDEX "__test_member_ix_package_path_start_gxugs5qpxx" ON "qti_queries"."__stored_qhe7dnr5a4" USING btree ("package", "path", "start");
 
-CREATE INDEX "__declaration_name_ix_package_path_identifier_6lsz72gsqs" ON "qti_views"."__stored_h3cb7ru3r4" USING btree ("package", "path", "identifier", "cardinality", "declaration_kind");
+CREATE INDEX "__unread_type_href_ix_package_target_poe3n47uay" ON "qti_queries"."__stored_hzqv74s3bz" USING btree ("package", "target");
 
-CREATE INDEX "__id_value_ix_package_id_digest_owner_path_start_t4p5ii5cos" ON "qti_views"."__stored_whjrcklehw" USING btree ("package", "id_digest", "owner", "path", "start");
+CREATE INDEX "__declaration_cardinality_ix_package_path_code_gmpk2hrot4" ON "qti_views"."__stored_w5xb5xqdxe" USING btree ("package", "path", "code");
 
-CREATE INDEX "__id_value_ix_package_path_admitted_ppel3smtby" ON "qti_views"."__stored_whjrcklehw" USING btree ("package", "path", "admitted");
+CREATE INDEX "__declaration_name_ix_package_path_declaration_kind_parn5c3dhr" ON "qti_views"."__stored_krq47rvu3x" USING btree ("package", "path", "declaration_kind");
 
-CREATE INDEX "__lang_value_ix_package_scope_path_vqr2n255nc" ON "qti_views"."__stored_55falcrl6i" USING btree ("package", "scope", "path");
+CREATE INDEX "__declaration_name_ix_package_path_identifier_6lsz72gsqs" ON "qti_views"."__stored_krq47rvu3x" USING btree ("package", "path", "identifier", "cardinality", "declaration_kind");
 
-CREATE INDEX "__placed_variable_ref_node_ix_assembly_package_3y4tavocel" ON "qti_views"."__stored_w2tnokxpui" USING btree ("assembly", "package", "resolution");
+CREATE INDEX "__id_value_ix_package_id_digest_owner_path_start_t4p5ii5cos" ON "qti_views"."__stored_qv3k7iolte" USING btree ("package", "id_digest", "owner", "path", "start");
 
-CREATE INDEX "__placed_variable_ref_node_ix_package_attribute_haysnk5iiz" ON "qti_views"."__stored_w2tnokxpui" USING btree ("package", "attribute", "kind");
+CREATE INDEX "__id_value_ix_package_path_admitted_ppel3smtby" ON "qti_views"."__stored_qv3k7iolte" USING btree ("package", "path", "admitted");
 
-CREATE INDEX "__record_node_ix_package_kind_parent_kind_rteol2fygo" ON "qti_views"."__stored_izdejg5oqr" USING btree ("package", "kind", "parent_kind");
+CREATE INDEX "__lang_value_ix_package_scope_path_vqr2n255nc" ON "qti_views"."__stored_6hn3gjpdye" USING btree ("package", "scope", "path");
 
-CREATE INDEX "__record_node_ix_package_path_kind_parent_kind_xa6y7mea4g" ON "qti_views"."__stored_izdejg5oqr" USING btree ("package", "path", "kind", "parent_kind");
+CREATE INDEX "__placed_variable_ref_node_ix_assembly_package_3y4tavocel" ON "qti_views"."__stored_bxkjuilzct" USING btree ("assembly", "package", "resolution");
 
-CREATE INDEX "__ssml_value_ix_package_path_kind_fragment_value_ud2yipei5r" ON "qti_views"."__stored_jya4qydq7j" USING btree ("package", "path", "kind", "fragment", "value_digest");
+CREATE INDEX "__placed_variable_ref_node_ix_package_attribute_haysnk5iiz" ON "qti_views"."__stored_bxkjuilzct" USING btree ("package", "attribute", "kind");
 
-CREATE INDEX "__ssml_value_ix_package_path_start_kind_dihqwydb3d" ON "qti_views"."__stored_jya4qydq7j" USING btree ("package", "path", "start", "kind");
+CREATE INDEX "__record_node_ix_package_kind_parent_kind_rteol2fygo" ON "qti_views"."__stored_rukow3vyy5" USING btree ("package", "kind", "parent_kind");
 
-CREATE INDEX "__typed_declaration_name_ix_package_path_identifier_kvwjcn37f3" ON "qti_views"."__stored_rtq4cdj62p" USING btree ("package", "path", "identifier");
+CREATE INDEX "__record_node_ix_package_path_kind_parent_kind_op5j4vrc63" ON "qti_views"."__stored_rukow3vyy5" USING btree ("package", "path", "kind", "parent_kind");
 
-CREATE INDEX "__variable_ref_node_ix_package_path_start_kind_65nvh4eg5c" ON "qti_views"."__stored_b3fkg5chva" USING btree ("package", "path", "start", "kind");
+CREATE INDEX "__ssml_value_ix_package_path_kind_fragment_value_ud2yipei5r" ON "qti_views"."__stored_6escrm7uf2" USING btree ("package", "path", "kind", "fragment", "value_digest");
 
-CREATE INDEX "__canonical_0_ce_61_ec_245_f_0_b_33_f_ix_package_ocb4d6m5pe" ON "qti_views"."__stored_a5mkots33g" USING btree ("package", "assembly", "attribute", "path", "start");
+CREATE INDEX "__ssml_value_ix_package_path_start_kind_dihqwydb3d" ON "qti_views"."__stored_6escrm7uf2" USING btree ("package", "path", "start", "kind");
 
-CREATE INDEX "__canonical_0_ce_61_ec_245_f_0_b_33_f_ix_package_f7opekcrwv" ON "qti_views"."__stored_a5mkots33g" USING btree ("package", "attribute");
+CREATE INDEX "__typed_declaration_name_ix_package_path_identifier_kvwjcn37f3" ON "qti_views"."__stored_2ts4vbtad2" USING btree ("package", "path", "identifier");
 
-CREATE INDEX "__canonical_2_bdfbb_785_d_9675_b_8_ix_package_mzd27x5dfr" ON "qti_views"."__stored_xzhl66dzdb" USING btree ("package", "assembly", ("pg_catalog"."octet_length"("scope_name")::bigint + "pg_catalog"."octet_length"('.'::"pg_catalog"."text")::bigint + "pg_catalog"."octet_length"("variable")::bigint));
+CREATE INDEX "__variable_ref_node_ix_package_path_start_kind_65nvh4eg5c" ON "qti_views"."__stored_6kjf7ssgms" USING btree ("package", "path", "start", "kind");
 
-CREATE INDEX "__canonical_728_b_8_ade_1004_b_5_fa_ix_package_dnas7z34se" ON "qti_views"."__stored_q4brltvtpy" USING btree ("package", "variable");
+CREATE INDEX "__canonical_4949_fe_27_b_79_f_6_ad_5_ix_package_2hrqi5vxvz" ON "qti_views"."__stored_ots34y5zix" USING btree ("package", "assembly", ("pg_catalog"."octet_length"("scope_name")::bigint + "pg_catalog"."octet_length"('.'::"pg_catalog"."text")::bigint + "pg_catalog"."octet_length"("variable")::bigint));
 
-CREATE INDEX "__canonical_7_dc_935386_f_2_a_261_b_ix_assembly_a2qajst7qa" ON "qti_views"."__stored_nxatspyaef" USING btree ("assembly", "package", "path");
+CREATE INDEX "__canonical_54761_fcc_755_b_60_df_ix_package_ajvzcg2zr6" ON "qti_views"."__stored_z2zw6klb52" USING btree ("package", "document", "root");
 
-CREATE INDEX "__canonical_8990_ae_496448_fcc_2_ix_package_fb6nsptlse" ON "qti_views"."__stored_all3mhyzgb" USING btree ("package", "document", "root");
+CREATE INDEX "__canonical_54761_fcc_755_b_60_df_ix_package_path_7ayflmpmef" ON "qti_views"."__stored_z2zw6klb52" USING btree ("package", "path", "string");
 
-CREATE INDEX "__canonical_8990_ae_496448_fcc_2_ix_package_path_smzvogqccj" ON "qti_views"."__stored_all3mhyzgb" USING btree ("package", "path", "string");
+CREATE INDEX "__canonical_771_bbe_2759_a_56119_ix_package_ibsttk2rgv" ON "qti_views"."__stored_7zmwdwnltd" USING btree ("package", "document");
 
-CREATE INDEX "__canonical_d_94_af_452_a_7_e_86584_ix_package_xacxgom3nw" ON "qti_views"."__stored_sczdjw37dz" USING btree ("package", "document");
+CREATE INDEX "__canonical_86044_fa_84_a_26_ed_1_c_ix_assembly_d5fdelv5jy" ON "qti_views"."__stored_l52r5ift7r" USING btree ("assembly", "package", "path");
+
+CREATE INDEX "__canonical_bc_9_c_201_e_0_daf_57_db_ix_package_vhhiaykgrz" ON "qti_views"."__stored_g5bkwbrvtv" USING btree ("package", "variable");
+
+CREATE INDEX "__canonical_f_76591_a_4821_b_06_b_0_ix_package_64eu5fsk3h" ON "qti_views"."__stored_7jqznw3xga" USING btree ("package", "assembly", "attribute", "path", "start");
+
+CREATE INDEX "__canonical_f_76591_a_4821_b_06_b_0_ix_package_7c7rhzwhmr" ON "qti_views"."__stored_7jqznw3xga" USING btree ("package", "attribute");
 
 COMMENT ON INDEX "qti"."__attribute_ix_name_path_start_package_a_4_p_2_u_7_hk4lma32u7" IS 'btree index Attribute(name, path, start, __package_a4p2u7pv6l)';
 
 COMMENT ON INDEX "qti"."__attribute_ix_package_name_kind_u2xozvw2wa" IS 'btree index Attribute(package, name, kind)';
+
+COMMENT ON INDEX "qti"."__attribute_ix_package_path_pg_catalog_width_bucket_pd6oyjex2r" IS 'btree index Attribute(package, path, ("pg_catalog"."width_bucket"((NULLIF((""."__constant_pt2nlf5tfe"())["pg_catalog"."width_bucket"(NULLIF((""."__constant_bqoq27hf4b"())["pg_catalog"."width_bucket"("governor", ""."__constant_rxqruxgxt6"())], (-1)::bigint)::smallint * 413::bigint + "name", ""."__constant_jcrhrb7n2a"())], (-1)::bigint) / 220::bigint)::smallint, ""."__constant_clkl2ozih5"()) % 2), (NULLIF((""."__constant_knqq7teaua"())["pg_catalog"."width_bucket"((NULLIF((""."__constant_pt2nlf5tfe"())["pg_catalog"."width_bucket"(NULLIF((""."__constant_bqoq27hf4b"())["pg_catalog"."width_bucket"("governor", ""."__constant_rxqruxgxt6"())], (-1)::bigint)::smallint * 413::bigint + "name", ""."__constant_jcrhrb7n2a"())], (-1)::bigint) / 220::bigint)::smallint, ""."__constant_clkl2ozih5"())], (-1)::bigint)::smallint), start)';
 
 COMMENT ON INDEX "qti"."__attribute_ix_package_path_name_kind_value_digest_nuvl7i75vd" IS 'btree index Attribute(package, path, name, kind, valueDigest), value filtered beside it, not indexed: no byte bound fits the entry';
 
@@ -384,77 +394,77 @@ COMMENT ON INDEX "qti"."__text_reference_path_ix_package_target_zlcnodi5ns" IS '
 
 COMMENT ON INDEX "qti"."__variable_ref_ix_package_path_root_kind_merm4oeh73" IS 'btree index VariableRef(package, path, rootKind)';
 
-COMMENT ON INDEX "qti"."__canonical_02_f_0_e_4_f_99446486_b_ix_package_path_as7u755jzh" IS 'btree index __canonical_02f0e4f99446486b(package, path, valueDigest)';
+COMMENT ON INDEX "qti"."__canonical_0284_c_4_cd_887_e_7_ef_0_ix_package_qwlrz6j372" IS 'btree index __canonical_0284c4cd887e7ef0(package, path, start, ("pg_catalog"."octet_length"("value")))';
 
-COMMENT ON INDEX "qti"."__canonical_05812198_cd_7_ea_287_ix_package_path_yh2hiooryk" IS 'btree index __canonical_05812198cd7ea287(package, path, start)';
+COMMENT ON INDEX "qti"."__canonical_0_bb_1_a_9_c_45_daec_6_e_2_ix_package_uunsb32eu5" IS 'btree index __canonical_0bb1a9c45daec6e2(package, path, valueDigest)';
 
-COMMENT ON INDEX "qti"."__canonical_05_bb_9_c_348421_bd_71_ix_package_value_p2w7uvsy23" IS 'btree index __canonical_05bb9c348421bd71(package, valueDigest)';
+COMMENT ON INDEX "qti"."__canonical_0_e_97333_acee_9_ffa_7_ix_package_owner_beo3ncynti" IS 'btree index __canonical_0e97333acee9ffa7(package, owner, path, end)';
 
-COMMENT ON INDEX "qti"."__canonical_090_e_17_ed_86_f_3_e_2_c_3_ix_package_jpc2b4iylv" IS 'btree index __canonical_090e17ed86f3e2c3(package, path, identifier, declarationKind)';
+COMMENT ON INDEX "qti"."__canonical_38_c_17_c_66_d_4254_b_2_d_ix_package_5xykxa6tn2" IS 'btree index __canonical_38c17c66d4254b2d(package, kind, assembly, ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.duration''::"pg_catalog"."text")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.duration''::"pg_catalog"."text")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "identifier" || ''.duration''::"pg_catalog"."text" END) filtered beside it, not indexed: no byte bound fits the entry';
 
-COMMENT ON INDEX "qti"."__canonical_0_dbf_3_d_2_b_18421_ccf_ix_package_path_5yvekfoer3" IS 'btree index __canonical_0dbf3d2b18421ccf(package, path, seps, start)';
+COMMENT ON INDEX "qti"."__canonical_3947_bd_6_f_61032047_ix_package_target_ashu2moxit" IS 'btree index __canonical_3947bd6f61032047(package, targetPath, named)';
 
-COMMENT ON INDEX "qti"."__canonical_0_dbf_3_d_2_b_18421_ccf_ix_package_path_aw4sura3nk" IS 'btree index __canonical_0dbf3d2b18421ccf(package, path, seps, start) where "seps" > 0::bigint';
+COMMENT ON INDEX "qti"."__canonical_58_cab_8_dd_697_e_556_c_ix_package_ejlk7lqbja" IS 'btree index __canonical_58cab8dd697e556c(package, assembly, identifier)';
 
-COMMENT ON INDEX "qti"."__canonical_1_c_658_fcfd_909_d_5_b_3_ix_package_tppava3gh5" IS 'btree index __canonical_1c658fcfd909d5b3(package, path, identifier)';
+COMMENT ON INDEX "qti"."__canonical_5_b_5330046_d_221_e_76_ix_assembly_go4jw74dda" IS 'btree index __canonical_5b5330046d221e76(assembly, package, instance, start, part)';
 
-COMMENT ON INDEX "qti"."__canonical_264_ae_6127_ebcfd_56_ix_package_v5hdus3lyw" IS 'btree index __canonical_264ae6127ebcfd56(package, attribute, kind)';
+COMMENT ON INDEX "qti"."__canonical_5_d_9_a_6_cda_855485_a_8_ix_package_eha232tt3h" IS 'btree index __canonical_5d9a6cda855485a8(package, path, section)';
 
-COMMENT ON INDEX "qti"."__canonical_264_ae_6127_ebcfd_56_ix_package_e3iopesv3n" IS 'btree index __canonical_264ae6127ebcfd56(package, identifier)';
+COMMENT ON INDEX "qti"."__canonical_611705_f_112639_ce_7_ix_package_path_h2vqvou3n7" IS 'btree index __canonical_611705f112639ce7(package, path, start)';
 
-COMMENT ON INDEX "qti"."__canonical_26_ea_0_bbab_54_cd_4_c_0_ix_package_5cbwflesz2" IS 'btree index __canonical_26ea0bbab54cd4c0(package, assembly, end)';
+COMMENT ON INDEX "qti"."__canonical_6_c_2025_bcf_1_f_7_bfa_6_ix_assembly_3eo6wdz4xt" IS 'btree index __canonical_6c2025bcf1f7bfa6(assembly, package, namedKind, sourceKind)';
 
-COMMENT ON INDEX "qti"."__canonical_26_ea_0_bbab_54_cd_4_c_0_ix_package_ac26ncz5s7" IS 'btree index __canonical_26ea0bbab54cd4c0(package, assembly, parent, instance)';
+COMMENT ON INDEX "qti"."__canonical_6_e_84_a_342_dab_0_b_44_c_ix_package_qoo25cpqa7" IS 'btree index __canonical_6e84a342dab0b44c(package, assembly, end)';
 
-COMMENT ON INDEX "qti"."__canonical_26_ea_0_bbab_54_cd_4_c_0_ix_package_edlw5hba45" IS 'btree index __canonical_26ea0bbab54cd4c0(package, path)';
+COMMENT ON INDEX "qti"."__canonical_6_e_84_a_342_dab_0_b_44_c_ix_package_4lbp5abrbe" IS 'btree index __canonical_6e84a342dab0b44c(package, assembly, parent, instance)';
 
-COMMENT ON INDEX "qti"."__canonical_26_ea_0_bbab_54_cd_4_c_0_ix_package_adyyy3tblj" IS 'btree index __canonical_26ea0bbab54cd4c0(package, site, siteDocument)';
+COMMENT ON INDEX "qti"."__canonical_6_e_84_a_342_dab_0_b_44_c_ix_package_rtmly2dgxd" IS 'btree index __canonical_6e84a342dab0b44c(package, path)';
 
-COMMENT ON INDEX "qti"."__canonical_364364_ce_92_d_15_e_88_ix_package_path_54yvnpigq6" IS 'btree index __canonical_364364ce92d15e88(package, path, state)';
+COMMENT ON INDEX "qti"."__canonical_6_e_84_a_342_dab_0_b_44_c_ix_package_opbaul47g5" IS 'btree index __canonical_6e84a342dab0b44c(package, site, siteDocument)';
 
-COMMENT ON INDEX "qti"."__canonical_55254_afab_40353_fd_ix_package_path_eeqrgl42dc" IS 'btree index __canonical_55254afab40353fd(package, path, start)';
+COMMENT ON INDEX "qti"."__canonical_79_b_44_ad_9_ac_1859_f_7_ix_package_x6ounawtaf" IS 'btree index __canonical_79b44ad9ac1859f7(package, path, identifier, declarationKind)';
 
-COMMENT ON INDEX "qti"."__canonical_72_f_918_ceb_99_e_7_d_88_ix_package_mrzo6gyuwd" IS 'btree index __canonical_72f918ceb99e7d88(package, path, section)';
+COMMENT ON INDEX "qti"."__canonical_808354_f_84_e_9_c_4_f_48_ix_package_icq3gboemb" IS 'btree index __canonical_808354f84e9c4f48(package, attribute, kind)';
 
-COMMENT ON INDEX "qti"."__canonical_77_e_9_ddad_19449_a_98_ix_package_isik4ug5mu" IS 'btree index __canonical_77e9ddad19449a98(package, assembly, ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.QTI_CONTEXT''::"pg_catalog"."text")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.QTI_CONTEXT''::"pg_catalog"."text")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "identifier" || ''.QTI_CONTEXT''::"pg_catalog"."text" END) filtered beside it, not indexed: no byte bound fits the entry';
+COMMENT ON INDEX "qti"."__canonical_808354_f_84_e_9_c_4_f_48_ix_package_bfz2ssb7ez" IS 'btree index __canonical_808354f84e9c4f48(package, identifier)';
 
-COMMENT ON INDEX "qti"."__canonical_77_e_9_ddad_19449_a_98_ix_package_ypea73ejhe" IS 'btree index __canonical_77e9ddad19449a98(package, assembly, ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.completionStatus''::"pg_catalog"."text")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.completionStatus''::"pg_catalog"."text")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "identifier" || ''.completionStatus''::"pg_catalog"."text" END) filtered beside it, not indexed: no byte bound fits the entry';
+COMMENT ON INDEX "qti"."__canonical_860_bac_384_ba_5_afb_2_ix_package_path_f7xkn76uux" IS 'btree index __canonical_860bac384ba5afb2(package, path, start)';
 
-COMMENT ON INDEX "qti"."__canonical_77_e_9_ddad_19449_a_98_ix_package_7h2hyyk5on" IS 'btree index __canonical_77e9ddad19449a98(package, assembly, ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.duration''::"pg_catalog"."text")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.duration''::"pg_catalog"."text")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "identifier" || ''.duration''::"pg_catalog"."text" END) filtered beside it, not indexed: no byte bound fits the entry';
+COMMENT ON INDEX "qti"."__canonical_980879_dfd_809_e_300_ix_package_value_iaaw25b2ez" IS 'btree index __canonical_980879dfd809e300(package, valueDigest)';
 
-COMMENT ON INDEX "qti"."__canonical_77_e_9_ddad_19449_a_98_ix_package_ljmb34idrz" IS 'btree index __canonical_77e9ddad19449a98(package, assembly, ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.numAttempts''::"pg_catalog"."text")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.numAttempts''::"pg_catalog"."text")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "identifier" || ''.numAttempts''::"pg_catalog"."text" END) filtered beside it, not indexed: no byte bound fits the entry';
+COMMENT ON INDEX "qti"."__canonical_9_d_1_e_0_f_880_cf_06_a_5_b_ix_package_2vvfokviax" IS 'btree index __canonical_9d1e0f880cf06a5b(package, path, valueDigest)';
 
-COMMENT ON INDEX "qti"."__canonical_77_e_9_ddad_19449_a_98_ix_package_ipd7pxixfa" IS 'btree index __canonical_77e9ddad19449a98(package, assembly, path, start)';
+COMMENT ON INDEX "qti"."__canonical_a_46_e_6_ba_9438_a_430_e_ix_package_sycfkmziwd" IS 'btree index __canonical_a46e6ba9438a430e(package, path, section)';
 
-COMMENT ON INDEX "qti"."__canonical_7_e_73829_c_2_b_79_ed_3_d_ix_package_vumza6yvz6" IS 'btree index __canonical_7e73829c2b79ed3d(package, kind, assembly, ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.duration''::"pg_catalog"."text")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.duration''::"pg_catalog"."text")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "identifier" || ''.duration''::"pg_catalog"."text" END) filtered beside it, not indexed: no byte bound fits the entry';
+COMMENT ON INDEX "qti"."__canonical_ada_5_b_89_b_7_ab_36_b_48_ix_package_d6knqzngpr" IS 'btree index __canonical_ada5b89b7ab36b48(package, path, state)';
 
-COMMENT ON INDEX "qti"."__canonical_8_f_7_f_3_f_6962314_c_65_ix_package_kzlol665oy" IS 'btree index __canonical_8f7f3f6962314c65(package, targetPath, named)';
+COMMENT ON INDEX "qti"."__canonical_b_0_c_7_fb_16_bd_93_a_6_c_4_ix_package_4zdes6x6j4" IS 'btree index __canonical_b0c7fb16bd93a6c4(package, assembly, path, start)';
 
-COMMENT ON INDEX "qti"."__canonical_91_c_5_f_1_ae_5_bf_55395_ix_assembly_gh4ia6ttpf" IS 'btree index __canonical_91c5f1ae5bf55395(assembly, package, instance, start, part)';
+COMMENT ON INDEX "qti"."__canonical_b_5_b_03_fd_70_a_8063_c_7_ix_package_5fikkbfc2t" IS 'btree index __canonical_b5b03fd70a8063c7(package, path, identifier)';
 
-COMMENT ON INDEX "qti"."__canonical_978_e_505_ab_5_d_2340_d_ix_assembly_t4ywt7fwnd" IS 'btree index __canonical_978e505ab5d2340d(assembly, package, namedKind, sourceKind)';
+COMMENT ON INDEX "qti"."__canonical_bc_01_a_759_a_6937620_ix_package_yfei6w3vnq" IS 'btree index __canonical_bc01a759a6937620(package, assembly, ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.QTI_CONTEXT''::"pg_catalog"."text")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.QTI_CONTEXT''::"pg_catalog"."text")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "identifier" || ''.QTI_CONTEXT''::"pg_catalog"."text" END) filtered beside it, not indexed: no byte bound fits the entry';
 
-COMMENT ON INDEX "qti"."__canonical_9_c_918_b_819_c_772_b_0_f_ix_assembly_s7m5t3it27" IS 'btree index __canonical_9c918b819c772b0f(assembly, package, instance, section)';
+COMMENT ON INDEX "qti"."__canonical_bc_01_a_759_a_6937620_ix_package_xbmvyro33t" IS 'btree index __canonical_bc01a759a6937620(package, assembly, ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.completionStatus''::"pg_catalog"."text")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.completionStatus''::"pg_catalog"."text")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "identifier" || ''.completionStatus''::"pg_catalog"."text" END) filtered beside it, not indexed: no byte bound fits the entry';
 
-COMMENT ON INDEX "qti"."__canonical_a_10_e_52_a_53629_c_6_d_7_ix_package_byqbut4s5q" IS 'btree index __canonical_a10e52a53629c6d7(package, assembly, identifier)';
+COMMENT ON INDEX "qti"."__canonical_bc_01_a_759_a_6937620_ix_package_yxef66ev5d" IS 'btree index __canonical_bc01a759a6937620(package, assembly, ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.duration''::"pg_catalog"."text")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.duration''::"pg_catalog"."text")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "identifier" || ''.duration''::"pg_catalog"."text" END) filtered beside it, not indexed: no byte bound fits the entry';
 
-COMMENT ON INDEX "qti"."__canonical_b_1856_f_5_e_6_aef_112_f_ix_package_son3pp2fgi" IS 'btree index __canonical_b1856f5e6aef112f(package, assembly, path, start)';
+COMMENT ON INDEX "qti"."__canonical_bc_01_a_759_a_6937620_ix_package_tm7hf4et2g" IS 'btree index __canonical_bc01a759a6937620(package, assembly, ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.numAttempts''::"pg_catalog"."text")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.numAttempts''::"pg_catalog"."text")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "identifier" || ''.numAttempts''::"pg_catalog"."text" END) filtered beside it, not indexed: no byte bound fits the entry';
 
-COMMENT ON INDEX "qti"."__canonical_b_69_ea_82_e_274_d_199_f_ix_package_gdprd7l6v5" IS 'btree index __canonical_b69ea82e274d199f(package, path, cn)';
+COMMENT ON INDEX "qti"."__canonical_bc_01_a_759_a_6937620_ix_package_pdho3sxn6b" IS 'btree index __canonical_bc01a759a6937620(package, assembly, path, start)';
 
-COMMENT ON INDEX "qti"."__canonical_b_740_b_85473_d_70_c_43_ix_package_zmslxa5b3y" IS 'btree index __canonical_b740b85473d70c43(package, owner, path, end)';
+COMMENT ON INDEX "qti"."__canonical_c_18_faba_3440646_b_7_ix_assembly_xomo7eofw7" IS 'btree index __canonical_c18faba3440646b7(assembly, package, instance, section)';
 
-COMMENT ON INDEX "qti"."__canonical_bbc_2080771_fc_4642_ix_package_path_esrm6rvqcz" IS 'btree index __canonical_bbc2080771fc4642(package, path, valueDigest)';
+COMMENT ON INDEX "qti"."__canonical_cc_39_fde_2_cd_00_f_1_c_8_ix_package_6ykfg7zcfe" IS 'btree index __canonical_cc39fde2cd00f1c8(package, path, cn)';
 
-COMMENT ON INDEX "qti"."__canonical_c_1_cf_0128_c_5_c_2_f_175_ix_package_wkp5ilwiht" IS 'btree index __canonical_c1cf0128c5c2f175(package, path, start)';
+COMMENT ON INDEX "qti"."__canonical_d_0_b_282_a_6_d_3_f_763_e_9_ix_assembly_v4cf646wf7" IS 'btree index __canonical_d0b282a6d3f763e9(assembly, package, instance, start)';
 
-COMMENT ON INDEX "qti"."__canonical_d_56958_ceb_823_ea_0_e_ix_package_path_xhmkvu6leo" IS 'btree index __canonical_d56958ceb823ea0e(package, path, section)';
+COMMENT ON INDEX "qti"."__canonical_d_5_aaa_7_ea_04_ac_296_c_ix_package_mlwwic6vxk" IS 'btree index __canonical_d5aaa7ea04ac296c(package, path, section)';
 
-COMMENT ON INDEX "qti"."__canonical_ddaa_84_ed_01713_b_5_f_ix_package_path_h765yfajft" IS 'btree index __canonical_ddaa84ed01713b5f(package, path, start, ("pg_catalog"."octet_length"("value")))';
+COMMENT ON INDEX "qti"."__canonical_d_7_e_64_f_3_cdd_540140_ix_package_path_6qwoec4b52" IS 'btree index __canonical_d7e64f3cdd540140(package, path, start)';
 
-COMMENT ON INDEX "qti"."__canonical_e_2050_a_17_e_1761829_ix_package_path_co5a2ajcbf" IS 'btree index __canonical_e2050a17e1761829(package, path, section)';
+COMMENT ON INDEX "qti"."__canonical_fe_82_b_7_a_1_c_2758_ef_9_ix_package_ghcjxh3cbq" IS 'btree index __canonical_fe82b7a1c2758ef9(package, path, seps, start)';
 
-COMMENT ON INDEX "qti"."__canonical_f_0680567058_e_842_f_ix_assembly_teysj7uc2l" IS 'btree index __canonical_f0680567058e842f(assembly, package, instance, start)';
+COMMENT ON INDEX "qti"."__canonical_fe_82_b_7_a_1_c_2758_ef_9_ix_package_47zyt7bodh" IS 'btree index __canonical_fe82b7a1c2758ef9(package, path, seps, start) where "seps" > 0::bigint';
 
 COMMENT ON INDEX "qti_queries"."__align_scope_ix_package_path_element_children_xg4yqn5fw3" IS 'btree index AlignScope(package, path, elementChildren)';
 
@@ -512,8 +522,6 @@ COMMENT ON INDEX "qti_queries"."__section_selection_ix_package_path_select_nc7a3
 
 COMMENT ON INDEX "qti_queries"."__site_ix_package_external_kind_cwpxvq4c67" IS 'btree index Site(package, external, kind)';
 
-COMMENT ON INDEX "qti_queries"."__site_ix_package_path_start_kind_nearest_nearest_jurlnskviu" IS 'btree index Site(package, path, start, kind, nearest, nearestKind, parentKind)';
-
 COMMENT ON INDEX "qti_queries"."__site_path_ix_package_path_start_kind_jvzi5gy2sk" IS 'btree index SitePath(package, path, start, kind)';
 
 COMMENT ON INDEX "qti_queries"."__site_path_ix_package_path_start_target_7dzkwxd2iu" IS 'btree index SitePath(package, path, start, target)';
@@ -552,7 +560,7 @@ COMMENT ON INDEX "qti_views"."__placed_variable_ref_node_ix_package_attribute_ha
 
 COMMENT ON INDEX "qti_views"."__record_node_ix_package_kind_parent_kind_rteol2fygo" IS 'btree index RecordNode(package, kind, parentKind)';
 
-COMMENT ON INDEX "qti_views"."__record_node_ix_package_path_kind_parent_kind_xa6y7mea4g" IS 'btree index RecordNode(package, path, kind, parentKind)';
+COMMENT ON INDEX "qti_views"."__record_node_ix_package_path_kind_parent_kind_op5j4vrc63" IS E'btree index RecordNode(package, path, kind, parentKind), ("pg_catalog"."btrim"("pg_catalog"."replace"("pg_catalog"."replace"("pg_catalog"."replace"("pg_catalog"."replace"("pg_catalog"."replace"("pg_catalog"."replace"("string_value", ''\t''::"pg_catalog"."text", '' ''::"pg_catalog"."text"), ''\n''::"pg_catalog"."text", '' ''::"pg_catalog"."text"), ''\r''::"pg_catalog"."text", '' ''::"pg_catalog"."text"), ''  ''::"pg_catalog"."text", '' \t''::"pg_catalog"."text"), ''\t ''::"pg_catalog"."text", ''\t\t''::"pg_catalog"."text"), ''\t''::"pg_catalog"."text", ''''::"pg_catalog"."text"))) filtered beside it, not indexed: no byte bound fits the entry';
 
 COMMENT ON INDEX "qti_views"."__ssml_value_ix_package_path_kind_fragment_value_ud2yipei5r" IS 'btree index SsmlValue(package, path, kind, fragment, valueDigest)';
 
@@ -562,18 +570,18 @@ COMMENT ON INDEX "qti_views"."__typed_declaration_name_ix_package_path_identifie
 
 COMMENT ON INDEX "qti_views"."__variable_ref_node_ix_package_path_start_kind_65nvh4eg5c" IS 'btree index VariableRefNode(package, path, start, kind)';
 
-COMMENT ON INDEX "qti_views"."__canonical_0_ce_61_ec_245_f_0_b_33_f_ix_package_ocb4d6m5pe" IS 'btree index __canonical_0ce61ec245f0b33f(package, assembly, attribute, path, start)';
+COMMENT ON INDEX "qti_views"."__canonical_4949_fe_27_b_79_f_6_ad_5_ix_package_2hrqi5vxvz" IS 'btree index __canonical_4949fe27b79f6ad5(package, assembly, ("pg_catalog"."octet_length"("scope_name")::bigint + "pg_catalog"."octet_length"(''.''::"pg_catalog"."text")::bigint + "pg_catalog"."octet_length"("variable")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("scope_name")::bigint + "pg_catalog"."octet_length"(''.''::"pg_catalog"."text")::bigint + "pg_catalog"."octet_length"("variable")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "scope_name" || ''.''::"pg_catalog"."text" || "variable" END) filtered beside it, not indexed: no byte bound fits the entry';
 
-COMMENT ON INDEX "qti_views"."__canonical_0_ce_61_ec_245_f_0_b_33_f_ix_package_f7opekcrwv" IS 'btree index __canonical_0ce61ec245f0b33f(package, attribute)';
+COMMENT ON INDEX "qti_views"."__canonical_54761_fcc_755_b_60_df_ix_package_ajvzcg2zr6" IS 'btree index __canonical_54761fcc755b60df(package, document, root)';
 
-COMMENT ON INDEX "qti_views"."__canonical_2_bdfbb_785_d_9675_b_8_ix_package_mzd27x5dfr" IS 'btree index __canonical_2bdfbb785d9675b8(package, assembly, ("pg_catalog"."octet_length"("scope_name")::bigint + "pg_catalog"."octet_length"(''.''::"pg_catalog"."text")::bigint + "pg_catalog"."octet_length"("variable")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("scope_name")::bigint + "pg_catalog"."octet_length"(''.''::"pg_catalog"."text")::bigint + "pg_catalog"."octet_length"("variable")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "scope_name" || ''.''::"pg_catalog"."text" || "variable" END) filtered beside it, not indexed: no byte bound fits the entry';
+COMMENT ON INDEX "qti_views"."__canonical_54761_fcc_755_b_60_df_ix_package_path_7ayflmpmef" IS 'btree index __canonical_54761fcc755b60df(package, path, string)';
 
-COMMENT ON INDEX "qti_views"."__canonical_728_b_8_ade_1004_b_5_fa_ix_package_dnas7z34se" IS 'btree index __canonical_728b8ade1004b5fa(package, variable)';
+COMMENT ON INDEX "qti_views"."__canonical_771_bbe_2759_a_56119_ix_package_ibsttk2rgv" IS 'btree index __canonical_771bbe2759a56119(package, document)';
 
-COMMENT ON INDEX "qti_views"."__canonical_7_dc_935386_f_2_a_261_b_ix_assembly_a2qajst7qa" IS 'btree index __canonical_7dc935386f2a261b(assembly, package, path)';
+COMMENT ON INDEX "qti_views"."__canonical_86044_fa_84_a_26_ed_1_c_ix_assembly_d5fdelv5jy" IS 'btree index __canonical_86044fa84a26ed1c(assembly, package, path)';
 
-COMMENT ON INDEX "qti_views"."__canonical_8990_ae_496448_fcc_2_ix_package_fb6nsptlse" IS 'btree index __canonical_8990ae496448fcc2(package, document, root)';
+COMMENT ON INDEX "qti_views"."__canonical_bc_9_c_201_e_0_daf_57_db_ix_package_vhhiaykgrz" IS 'btree index __canonical_bc9c201e0daf57db(package, variable)';
 
-COMMENT ON INDEX "qti_views"."__canonical_8990_ae_496448_fcc_2_ix_package_path_smzvogqccj" IS 'btree index __canonical_8990ae496448fcc2(package, path, string)';
+COMMENT ON INDEX "qti_views"."__canonical_f_76591_a_4821_b_06_b_0_ix_package_64eu5fsk3h" IS 'btree index __canonical_f76591a4821b06b0(package, assembly, attribute, path, start)';
 
-COMMENT ON INDEX "qti_views"."__canonical_d_94_af_452_a_7_e_86584_ix_package_xacxgom3nw" IS 'btree index __canonical_d94af452a7e86584(package, document)';
+COMMENT ON INDEX "qti_views"."__canonical_f_76591_a_4821_b_06_b_0_ix_package_7c7rhzwhmr" IS 'btree index __canonical_f76591a4821b06b0(package, attribute)';

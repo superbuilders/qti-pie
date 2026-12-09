@@ -185,12 +185,12 @@ export const separatorOf = (pattern: string): Separator | undefined => {
   }
 
   const source = sourceOf(charsOf(pattern));
-  const anchored = regex(`^(?:${source ?? ""})$`, "u");
+  const anchored = regex.as(`^(?:${source ?? ""})$`, "u");
   if (source === undefined || anchored.test("")) {
     return undefined;
   }
 
-  return { expression: regex(`(?:${source})`, "gu"), [separatorBrand]: true };
+  return { expression: regex.as(`(?:${source})`, "gu"), [separatorBrand]: true };
 };
 
 /**

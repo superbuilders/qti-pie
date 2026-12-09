@@ -100,18 +100,28 @@ CREATE DOMAIN "checks"."__ledger_file_name" AS "pg_catalog"."text" COLLATE "pg_c
 
 CREATE TABLE "checks"."__ledger" (
   "folder" "checks"."__ledger_file_name" NOT NULL,
-  "ordinal" integer NOT NULL,
-  "file" "checks"."__ledger_file_name" NOT NULL,
   "source" "checks"."__sha256" NOT NULL,
   "target" "checks"."__sha256" NOT NULL,
   "files" integer NOT NULL,
-  "digest" "checks"."__sha256" NOT NULL,
-  CONSTRAINT "__ledger_pk" PRIMARY KEY ("folder", "ordinal"),
-  CONSTRAINT "__ledger_ordinal_check" CHECK (("ordinal" >= 0) IS TRUE),
+  "meta" "checks"."__sha256" NOT NULL,
+  CONSTRAINT "__ledger_pk" PRIMARY KEY ("folder"),
   CONSTRAINT "__ledger_files_check" CHECK (("files" >= 0) IS TRUE)
 );
 
 REVOKE ALL ON TABLE "checks"."__ledger" FROM PUBLIC;
+
+CREATE TABLE "checks"."__ledger_files" (
+  "folder" "checks"."__ledger_file_name" NOT NULL,
+  "ordinal" integer NOT NULL,
+  "file" "checks"."__ledger_file_name" NOT NULL,
+  "digest" "checks"."__sha256" NOT NULL,
+  CONSTRAINT "__ledger_files_pk" PRIMARY KEY ("folder", "ordinal"),
+  CONSTRAINT "__ledger_files_ordinal_check" CHECK (("ordinal" >= 1) IS TRUE)
+);
+
+ALTER TABLE "checks"."__ledger_files" ADD CONSTRAINT "__ledger_files_folder_fk" FOREIGN KEY ("folder") REFERENCES "checks"."__ledger" ("folder") MATCH SIMPLE;
+
+REVOKE ALL ON TABLE "checks"."__ledger_files" FROM PUBLIC;
 
 CREATE TABLE "checks"."__ledger_head" (
   "head" boolean NOT NULL,
@@ -121,6 +131,8 @@ CREATE TABLE "checks"."__ledger_head" (
   CONSTRAINT "__ledger_head_pk" PRIMARY KEY ("head"),
   CONSTRAINT "__ledger_head_row_check" CHECK (("head") IS TRUE)
 );
+
+ALTER TABLE "checks"."__ledger_head" ADD CONSTRAINT "__ledger_head_folder_fk" FOREIGN KEY ("folder") REFERENCES "checks"."__ledger" ("folder") MATCH SIMPLE;
 
 REVOKE ALL ON TABLE "checks"."__ledger_head" FROM PUBLIC;
 
@@ -173,37 +185,37 @@ CREATE DOMAIN "checks"."__text_sg6rzm6gb5" AS "pg_catalog"."text" COLLATE "pg_ca
 
 CREATE DOMAIN "checks"."__text_ptbuuwsap2" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NULL OR ("pg_catalog"."octet_length"(VALUE) <= 256 AND VALUE ~ '\A[\--9A-\[\]a-z]*\Z'::"pg_catalog"."text") IS TRUE);
 
-CREATE TYPE "checks"."__delta_news_pull_cm3zdeusge" AS ("kind" smallint, "registry" "pg_catalog"."bytea", "source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
+CREATE TYPE "checks"."__delta_news_canonical_0631_b_953083033_b_5_jb4nkobylw" AS ("source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
-REVOKE ALL ON TYPE "checks"."__delta_news_pull_cm3zdeusge" FROM PUBLIC;
+REVOKE ALL ON TYPE "checks"."__delta_news_canonical_0631_b_953083033_b_5_jb4nkobylw" FROM PUBLIC;
 
-CREATE TYPE "checks"."__delta_news_pull_done_xmz5haq4bg" AS ("refused" bigint, "source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "tests" bigint, "__count" smallint);
+CREATE TYPE "checks"."__delta_olds_canonical_0631_b_953083033_b_5_c4pa3fb3iv" AS ("source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8");
 
-REVOKE ALL ON TYPE "checks"."__delta_news_pull_done_xmz5haq4bg" FROM PUBLIC;
+REVOKE ALL ON TYPE "checks"."__delta_olds_canonical_0631_b_953083033_b_5_c4pa3fb3iv" FROM PUBLIC;
 
-CREATE TYPE "checks"."__delta_news_pull_test_tiglot3yc4" AS ("digest" "pg_catalog"."bytea", "registry" "pg_catalog"."bytea", "source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "test" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
+CREATE TYPE "checks"."__delta_news_pull_aeqlclm2d7" AS ("kind" smallint, "registry" "pg_catalog"."bytea", "source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
-REVOKE ALL ON TYPE "checks"."__delta_news_pull_test_tiglot3yc4" FROM PUBLIC;
+REVOKE ALL ON TYPE "checks"."__delta_news_pull_aeqlclm2d7" FROM PUBLIC;
 
-CREATE TYPE "checks"."__delta_olds_refusal_tally_75ef4vvuv5" AS ("source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "n" bigint);
+CREATE TYPE "checks"."__delta_news_pull_done_tak4ahdomq" AS ("refused" bigint, "source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "tests" bigint, "__count" smallint);
 
-REVOKE ALL ON TYPE "checks"."__delta_olds_refusal_tally_75ef4vvuv5" FROM PUBLIC;
+REVOKE ALL ON TYPE "checks"."__delta_news_pull_done_tak4ahdomq" FROM PUBLIC;
 
-CREATE TYPE "checks"."__delta_news_refused_record_npdgxuztij" AS ("digest" "pg_catalog"."bytea", "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "line" bigint, "reason" smallint, "source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
+CREATE TYPE "checks"."__delta_news_pull_test_cdatvpe2i2" AS ("digest" "pg_catalog"."bytea", "registry" "pg_catalog"."bytea", "source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "test" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
-REVOKE ALL ON TYPE "checks"."__delta_news_refused_record_npdgxuztij" FROM PUBLIC;
+REVOKE ALL ON TYPE "checks"."__delta_news_pull_test_cdatvpe2i2" FROM PUBLIC;
 
-CREATE TYPE "checks"."__delta_olds_test_tally_dua4bttqym" AS ("source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "n" bigint);
+CREATE TYPE "checks"."__delta_olds_refusal_tally_osfdmtyw7x" AS ("n" bigint, "source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8");
 
-REVOKE ALL ON TYPE "checks"."__delta_olds_test_tally_dua4bttqym" FROM PUBLIC;
+REVOKE ALL ON TYPE "checks"."__delta_olds_refusal_tally_osfdmtyw7x" FROM PUBLIC;
 
-CREATE TYPE "checks"."__delta_news_canonical_f_8_dcf_64_f_560_c_90_ea_dez3juoi6v" AS ("source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
+CREATE TYPE "checks"."__delta_news_refused_record_6xtg3j6ysk" AS ("digest" "pg_catalog"."bytea", "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "line" bigint, "reason" smallint, "source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
-REVOKE ALL ON TYPE "checks"."__delta_news_canonical_f_8_dcf_64_f_560_c_90_ea_dez3juoi6v" FROM PUBLIC;
+REVOKE ALL ON TYPE "checks"."__delta_news_refused_record_6xtg3j6ysk" FROM PUBLIC;
 
-CREATE TYPE "checks"."__delta_olds_canonical_f_8_dcf_64_f_560_c_90_ea_266t56drmi" AS ("source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8");
+CREATE TYPE "checks"."__delta_olds_test_tally_mr2mxmpfxm" AS ("n" bigint, "source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8");
 
-REVOKE ALL ON TYPE "checks"."__delta_olds_canonical_f_8_dcf_64_f_560_c_90_ea_266t56drmi" FROM PUBLIC;
+REVOKE ALL ON TYPE "checks"."__delta_olds_test_tally_mr2mxmpfxm" FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "checks"."__refuse"("state" "pg_catalog"."text", "constraint_name" "pg_catalog"."text", "detail" "pg_catalog"."text") RETURNS boolean
 LANGUAGE plpgsql VOLATILE PARALLEL SAFE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
@@ -221,7 +233,7 @@ AS $$
 DECLARE
   "at" integer;
 BEGIN
-  FOR "at" IN SELECT DISTINCT "r1"."c1" FROM "pg_catalog"."generate_subscripts"("ids", 1) AS "r1"("c1") ORDER BY "r1"."c1" LOOP IF ("exclusive")["at"] THEN PERFORM "pg_catalog"."pg_advisory_xact_lock"(("ids")["at"]); ELSE PERFORM "pg_catalog"."pg_advisory_xact_lock_shared"(("ids")["at"]); END IF; END LOOP;
+  FOR "at" IN SELECT DISTINCT "r1"."c1" FROM "pg_catalog"."generate_subscripts"("ids", 1) AS "r1"("c1") ORDER BY "r1"."c1" LOOP PERFORM CASE WHEN ("exclusive")["at"] THEN "pg_catalog"."pg_advisory_xact_lock"(("ids")["at"]) ELSE "pg_catalog"."pg_advisory_xact_lock_shared"(("ids")["at"]) END; END LOOP;
 END
 $$;
 
@@ -240,6 +252,43 @@ END
 $$;
 
 REVOKE EXECUTE ON FUNCTION "checks"."__snapshot_guard"("pg_catalog"."text") FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION "checks"."__claims"() RETURNS "pg_catalog"."text"
+LANGUAGE plpgsql VOLATILE PARALLEL RESTRICTED SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'INDEX_SCAN(r2@r1 checks.__sessions_pk) NO_GATHER(r2@r1)'
+AS $$
+BEGIN
+  RETURN (SELECT "r1"."c1" FROM (SELECT CASE WHEN "pg_catalog"."left"(COALESCE("pg_catalog"."current_setting"('grizzle.claims'::"pg_catalog"."text", true), ''::"pg_catalog"."text"), 64) = "pg_catalog"."encode"("pg_catalog"."sha256"("pg_catalog"."uuid_send"("r2"."__secret") || "pg_catalog"."sha256"("pg_catalog"."convert_to"((("pg_catalog"."extract"('epoch'::"pg_catalog"."text", "pg_catalog"."transaction_timestamp"()) * 1000000::numeric)::bigint)::"pg_catalog"."text" || ':'::"pg_catalog"."text" || "pg_catalog"."substring"(COALESCE("pg_catalog"."current_setting"('grizzle.claims'::"pg_catalog"."text", true), ''::"pg_catalog"."text"), 65), 'UTF8'::"pg_catalog"."text"))), 'hex'::"pg_catalog"."text") THEN "pg_catalog"."substring"(COALESCE("pg_catalog"."current_setting"('grizzle.claims'::"pg_catalog"."text", true), ''::"pg_catalog"."text"), 65) ELSE ''::"pg_catalog"."text" END FROM "checks"."__sessions" AS "r2" WHERE "r2"."__pid" = "pg_catalog"."pg_backend_pid"() OFFSET 0::bigint) AS "r1"("c1"));
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION "checks"."__claims"() FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION "checks"."__enter_claims"("key" "pg_catalog"."uuid", "document" "pg_catalog"."text") RETURNS "pg_catalog"."void"
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'INDEX_SCAN(r2@r1 checks.__sessions_pk) NO_GATHER(r2@r1)'
+AS $$
+BEGIN
+  IF NOT COALESCE((SELECT "r1"."c1" FROM (SELECT "r2"."__secret" = "key" FROM "checks"."__sessions" AS "r2" WHERE "r2"."__pid" = "pg_catalog"."pg_backend_pid"() OFFSET 0::bigint) AS "r1"("c1")), false) THEN RAISE EXCEPTION 'these claims are refused: the key is not this session''s secret, or no seal sealed it' USING ERRCODE = '28Z01'::"pg_catalog"."text"; END IF;
+  PERFORM "pg_catalog"."set_config"('grizzle.claims'::"pg_catalog"."text", "pg_catalog"."encode"("pg_catalog"."sha256"("pg_catalog"."uuid_send"("key") || "pg_catalog"."sha256"("pg_catalog"."convert_to"((("pg_catalog"."extract"('epoch'::"pg_catalog"."text", "pg_catalog"."transaction_timestamp"()) * 1000000::numeric)::bigint)::"pg_catalog"."text" || ':'::"pg_catalog"."text" || "document", 'UTF8'::"pg_catalog"."text"))), 'hex'::"pg_catalog"."text") || "document", true);
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION "checks"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text") FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION "checks"."__seal_session"() RETURNS "pg_catalog"."uuid"
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
+AS $$
+DECLARE
+  "begun" bigint;
+  "sealed" "pg_catalog"."uuid";
+BEGIN
+  "begun" := (SELECT ("pg_catalog"."extract"('epoch'::"pg_catalog"."text", "r1"."c11") * 1000000::numeric)::bigint FROM "pg_catalog"."pg_stat_get_activity"("pg_catalog"."pg_backend_pid"()) AS "r1"("c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11"));
+  INSERT INTO "checks"."__sessions" AS "r2" ("__pid", "__started", "__secret") VALUES ("pg_catalog"."pg_backend_pid"(), "begun", "pg_catalog"."gen_random_uuid"()) ON CONFLICT ("__pid") DO UPDATE SET "__started" = EXCLUDED."__started", "__secret" = EXCLUDED."__secret" WHERE "r2"."__started" <> EXCLUDED."__started" RETURNING "r2"."__secret" INTO "sealed";
+  IF "pg_catalog"."num_nulls"("sealed") = 1 THEN RAISE EXCEPTION 'a session is sealed once: this one is sealed already' USING ERRCODE = '55Z05'::"pg_catalog"."text"; END IF;
+  RETURN "sealed";
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION "checks"."__seal_session"() FROM PUBLIC;
 
 COMMENT ON FUNCTION "checks"."__constant_lsatdepoob"() IS 'closed constant 1b49e215eac1a3be69cd919f8b4f54556dfeb1e93655dfe12a1c9bd903aa7ef0';
 
@@ -285,18 +334,18 @@ COMMENT ON DOMAIN "checks"."__text_sg6rzm6gb5" IS 'text domain of definition 879
 
 COMMENT ON DOMAIN "checks"."__text_ptbuuwsap2" IS 'text domain of definition ece49a89bc409a189bda33a6cb35eada597be269b9a42e9f3fc53b9120704c59';
 
-COMMENT ON TYPE "checks"."__delta_news_pull_cm3zdeusge" IS 'delta of news of Pull';
+COMMENT ON TYPE "checks"."__delta_news_canonical_0631_b_953083033_b_5_jb4nkobylw" IS 'delta of news of __canonical_0631b953083033b5';
 
-COMMENT ON TYPE "checks"."__delta_news_pull_done_xmz5haq4bg" IS 'delta of news of PullDone';
+COMMENT ON TYPE "checks"."__delta_olds_canonical_0631_b_953083033_b_5_c4pa3fb3iv" IS 'delta of olds of __canonical_0631b953083033b5';
 
-COMMENT ON TYPE "checks"."__delta_news_pull_test_tiglot3yc4" IS 'delta of news of PullTest';
+COMMENT ON TYPE "checks"."__delta_news_pull_aeqlclm2d7" IS 'delta of news of Pull';
 
-COMMENT ON TYPE "checks"."__delta_olds_refusal_tally_75ef4vvuv5" IS 'delta of olds of RefusalTally';
+COMMENT ON TYPE "checks"."__delta_news_pull_done_tak4ahdomq" IS 'delta of news of PullDone';
 
-COMMENT ON TYPE "checks"."__delta_news_refused_record_npdgxuztij" IS 'delta of news of RefusedRecord';
+COMMENT ON TYPE "checks"."__delta_news_pull_test_cdatvpe2i2" IS 'delta of news of PullTest';
 
-COMMENT ON TYPE "checks"."__delta_olds_test_tally_dua4bttqym" IS 'delta of olds of TestTally';
+COMMENT ON TYPE "checks"."__delta_olds_refusal_tally_osfdmtyw7x" IS 'delta of olds of RefusalTally';
 
-COMMENT ON TYPE "checks"."__delta_news_canonical_f_8_dcf_64_f_560_c_90_ea_dez3juoi6v" IS 'delta of news of __canonical_f8dcf64f560c90ea';
+COMMENT ON TYPE "checks"."__delta_news_refused_record_6xtg3j6ysk" IS 'delta of news of RefusedRecord';
 
-COMMENT ON TYPE "checks"."__delta_olds_canonical_f_8_dcf_64_f_560_c_90_ea_266t56drmi" IS 'delta of olds of __canonical_f8dcf64f560c90ea';
+COMMENT ON TYPE "checks"."__delta_olds_test_tally_mr2mxmpfxm" IS 'delta of olds of TestTally';

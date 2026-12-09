@@ -1,19 +1,4 @@
-import { regex } from "arkregex";
-import { globSync, readFileSync } from "node:fs";
 import { defineConfig } from "vitest/config";
-
-/**
- * Test files that open the leased database: named `*.db.test.ts` or `*.packaging.test.ts`, or gated
- * on `hasLease` from `#pantry/test/settings.ts`. Read from the tree, so a new file joins by its
- * name or its gate and no list needs keeping.
- */
-const databaseFiles = globSync("src/**/*.test.ts", { cwd: import.meta.dirname })
-  .filter(
-    (file) =>
-      regex("\\.(?:db|packaging)\\.test\\.ts$", "u").test(file) ||
-      readFileSync(`${import.meta.dirname}/${file}`, "utf-8").includes("hasLease"),
-  )
-  .toSorted();
 
 export default defineConfig({
   test: {
@@ -22,37 +7,20 @@ export default defineConfig({
      * given one.
      */
     globalSetup: ["@bjornpagen/testing/vitest/global-setup", "./src/test/global-setup.ts"],
+    /**
+     * No test or hook is bounded by the wall clock: testTimeout and hookTimeout are 0, Vitest's
+     * none, so a verdict never rests on how long the machine took to let the work run. A search's
+     * case is held by its `caseHang`, the testing library's work guard; a test that runs no search
+     * is the gate's to see hung, by its unit's lack of progress.
+     */
     hookTimeout: 0,
     /**
-     * The free suites and the database suites. No test or hook of either is bounded by the wall
-     * clock: each project's testTimeout and hookTimeout are 0, Vitest's none, so a verdict never
-     * rests on how long the machine took to let the work run. A search's case is held by its
-     * `caseHang`, the testing library's work guard; a test that runs no search is the gate's to see
-     * hung, by its unit's lack of progress.
+     * Every test module, the free and the database ones alike, stated as a literal glob so the
+     * toolchain's workspace gate reads which modules the run reaches. A database file
+     * (`*.db.test.ts`, `*.packaging.test.ts`, or one gated on `hasLease` from
+     * `#pantry/test/settings.ts`) skips where no lease is named.
      */
-    projects: [
-      {
-        extends: true,
-        test: {
-          exclude: ["**/node_modules/**", ...databaseFiles],
-          hookTimeout: 0,
-          include: ["src/**/*.test.ts"],
-          name: "free",
-          sequence: { groupOrder: 1 },
-          testTimeout: 0,
-        },
-      },
-      {
-        extends: true,
-        test: {
-          hookTimeout: 0,
-          include: databaseFiles,
-          name: "database",
-          sequence: { groupOrder: 2 },
-          testTimeout: 0,
-        },
-      },
-    ],
+    include: ["src/**/*.test.ts"],
     reporters: [
       "default",
       ["@bjornpagen/testing/vitest/reporter", { examples: { kind: "allowed" } }],

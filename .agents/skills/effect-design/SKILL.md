@@ -5,7 +5,7 @@ description: qti-pie's own rules for Effect code - the check for an existing Eff
 
 # Effect in qti-pie
 
-Effect is 4.1.4, one copy in the workspace. Its guide is `node_modules/effect/AGENTS.md` in the package you change,
+Effect is 4.1.7, one copy in the workspace. Its guide is `node_modules/effect/AGENTS.md` in the package you change,
 with the `ai-docs` examples it links (follow a `fixtures` directory there for directory roles and code shape). For an
 API the guide doesn't cover, read `node_modules/effect/src` at that version. Where this file and the guide disagree on
 Effect style, the guide wins.

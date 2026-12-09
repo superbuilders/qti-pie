@@ -36,7 +36,7 @@ import { completeShrink } from "@bjornpagen/testing/shrink";
 import { swarm, swarmChoice } from "@bjornpagen/testing/swarm";
 import type { Swarm } from "@bjornpagen/testing/swarm";
 import { searched } from "@bjornpagen/testing/vitest";
-import { agree, exact, set as setOf, structuralHash } from "@bjornpagen/testing/oracle";
+import { agree, exact, set as setOf } from "@bjornpagen/testing/oracle";
 import { Array as Arr, Duration, Effect, FileSystem, Formatter, Option, Result } from "effect";
 import { codePointOrder } from "@qti-pie/crust/charset.ts";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
@@ -2599,7 +2599,7 @@ describe("The Schematron's ARIA role rules", () => {
         ["RULE ARIA ROLE 1a's and 1b's elements", ["source", "h1"]],
         ["the rules read", [...rules.keys()]],
       ],
-      setOf(structuralHash, exact),
+      setOf(exact),
     );
     assert.strictEqual(rules.get("source"), "count(@role)=0");
     assert.match(

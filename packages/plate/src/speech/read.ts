@@ -664,7 +664,7 @@ const LOWER_RUN = regex("^[a-z]{2,3}$", "u");
  * shows nothing and is dropped; the zero-width space and the zero-width no-break space aside, which
  * part the words they stand between as a pause and as white space do.
  */
-const FORMAT = regex("(?![\u200b\uFEFF])\\p{Cf}", "gu");
+const FORMAT = regex("(?![\\u200b\\uFEFF])\\p{Cf}", "gu");
 
 /**
  * A text of format characters alone (Unicode's category Cf, {@link FORMAT}'s, the zero-width space

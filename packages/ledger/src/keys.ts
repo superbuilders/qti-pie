@@ -44,9 +44,7 @@ export const sittingKeyKey = Symbol("SittingKey");
 
 export const SittingKey = named(
   "Sitting key",
-  g.domain<typeof sittingKeyKey>()("SittingKey", g.int8, (k) =>
-    g.Num.within(k, 0n, 2n ** 63n - 1n),
-  ),
+  g.domain(sittingKeyKey, "SittingKey", g.int8, (k) => g.Num.within(k, 0n, 2n ** 63n - 1n)),
 );
 
 /**
@@ -68,7 +66,7 @@ export const decisionSeedKey = Symbol("DecisionSeed");
 
 export const DecisionSeed = named(
   "Decision seed",
-  g.domain<typeof decisionSeedKey>()("DecisionSeed", g.uuid),
+  g.domain(decisionSeedKey, "DecisionSeed", g.uuid),
 );
 
 /**

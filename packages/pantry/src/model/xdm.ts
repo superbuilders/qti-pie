@@ -137,11 +137,12 @@ export const handlePrefixOf = (handle: string): string =>
   handlePrefixes.find(({ prefix }) => handle.startsWith(`${prefix}:`))?.prefix ?? "";
 
 /**
- * A `VersionNum` of an XML declaration, as written.
+ * A `VersionNum` of an XML declaration, as written: `1.` and its digits, the type the `XmlDecl`
+ * relation's `version` column reads as (`#pantry/qti/chardata.ts` XmlVersion, `^1\.[0-9]+$`).
  *
  * @see {@link https://www.w3.org/TR/xml/#NT-VersionNum | XML 1.0, VersionNum}
  */
-export type XmlVersion = `1.${number}`;
+export type XmlVersion = `1.${string}`;
 
 /**
  * The value an XML declaration's `standalone` pseudo-attribute is written with.

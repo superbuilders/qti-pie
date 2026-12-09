@@ -4,7 +4,7 @@ import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Option, Schema } from "effect";
-import { agree, exact, set, structuralHash } from "@bjornpagen/testing/oracle";
+import { agree, exact, set } from "@bjornpagen/testing/oracle";
 import { qti } from "#pantry/cli.ts";
 import { captureCli } from "#pantry/test/cli.ts";
 import { fileScratchDirectory, scratchEnv } from "#pantry/test/scratch.ts";
@@ -71,7 +71,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("qti schema, database-f
           ["the schema command's objects", Object.keys(parseObject(result.stdout))],
           ["the listed names", yield* listedNames],
         ],
-        set(structuralHash, exact),
+        set(exact),
       );
     }),
   );

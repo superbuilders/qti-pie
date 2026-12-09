@@ -65,23 +65,23 @@ const blockEnd = String.raw`</(?:${blockElements.join("|")})(?:${space}[^>]*)?>`
 /**
  * A run of block tags, white space between an end tag and the next block tag included.
  */
-const blockRun = regex(
+const blockRun = regex.as(
   `(?:${blockStart}|${blockEnd}(?:${space}+(?=${blockStart}|${blockEnd}))?)+`,
   "giu",
 );
 
-const openingParagraph = regex(`^<p(?:${space}[^>]*)?>`, "iu");
+const openingParagraph = regex.as(`^<p(?:${space}[^>]*)?>`, "iu");
 
-const closingParagraph = regex(`</p${space}*>$`, "iu");
+const closingParagraph = regex.as(`</p${space}*>$`, "iu");
 
-const paragraphBoundaries = regex(
+const paragraphBoundaries = regex.as(
   `^(?:${space}*</p${space}*>${space}*<p(?:${space}[^>]*)?>)+${space}*$`,
   "iu",
 );
 
 const paragraphEnds = regex("</p", "giu");
 
-const lineBreak = regex(`<br${space}*/?>`, "giu");
+const lineBreak = regex.as(`<br${space}*/?>`, "giu");
 
 const tag = regex("<[^>]*>", "gu");
 

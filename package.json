@@ -36,5 +36,6 @@
     "tsrs": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
-  }
+  },
+  "packageManager": "pnpm@12.28.0"
 }

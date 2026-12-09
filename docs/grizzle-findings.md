@@ -4036,3 +4036,28 @@ as `runner`, through the served module `grizzle generate` wrote and a `DbLayer` 
 
 Asked of grizzle: run a guarded flight's borrow statement before planning its guard, or set each of `recordedSettings`
 to `{}` in the explain's transaction, as the plan bounds do.
+
+## str.regex refuses an escaped closing brace (grizzle defect, type layer; at grizzle `69e4d879`, lane REPIN, 2026-12-09; fixed in grizzle `c8c04752` and `991d2130`, vendored at `64da76fa`)
+
+At `69e4d879`, `g.str.regex("^\\}$")` fails to typecheck: `RegexValidate<"^\\}$", "u">` brands it `Refused<"Lone
+quantifier bracket: escape '}' with '\\}' to match literally with the 'u' or 'v' flag">`, though the source escapes
+it. ArkRegex 0.0.21 alone admits the same source (`regex("^\\}$", "u")` typechecks), so the refusal is grizzle's
+rewrite of the source before ArkRegex reads it.
+
+Cause: `packages/engine/src/types/fields/source.ts:772` rewrites the escape `\}` to a bare `}` (`E extends "}" ?
+Scan<R2, `${Out}}`, …>`), and `SyntaxChar` (`source.ts:30`) leaves `}` out, as its comment at `source.ts:26-28`
+says ArkRegex "calls their escapes unnecessary, and reads either alone as the literal". ArkRegex 0.0.21 (the
+toolchain's catalog at `10c1f6c8`) refuses a lone `}` under the u flag, as ECMAScript does, so the rewritten source
+is refused.
+
+Reproduction, in any package that depends on grizzle at `69e4d879` with arkregex 0.0.21 (it typechecks at `64da76fa`):
+
+```ts
+import * as g from "@bjornpagen/grizzle";
+export const brace = g.str.regex("^\\}$"); // TS2345 at 69e4d879
+```
+
+Fixed in grizzle `c8c04752` ("read an escaped `}` as the engine does") and `991d2130` (`}` joins `SyntaxChar`),
+vendored at `64da76fa`. qti-pie met it at `69e4d879`, the pin's first target, and wrote pantry's `Affix`
+(`src/qti/expressions.ts`) with the braces as the class `[{}]` until the pin moved to `64da76fa`; `Affix` writes
+`\{|\}` again, and no workaround is left.

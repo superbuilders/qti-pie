@@ -19,12 +19,12 @@ CREATE SCHEMA "__check_pulls";
 CREATE SCHEMA "__checks";
 
 CREATE VIEW "__check_pulls"."refusal_tally" ("source", "store", "n") AS
-SELECT "__STORED_GUCP5TO4ME"."source", "__STORED_GUCP5TO4ME"."store", "__STORED_GUCP5TO4ME"."n"
-FROM "check_pulls"."__stored_gucp5to4me" AS "__STORED_GUCP5TO4ME";
+SELECT "__STORED_WOA4TWHHCV"."source", "__STORED_WOA4TWHHCV"."store", "__STORED_WOA4TWHHCV"."n"
+FROM "check_pulls"."__stored_woa4twhhcv" AS "__STORED_WOA4TWHHCV";
 
 CREATE VIEW "__check_pulls"."test_tally" ("source", "store", "n") AS
-SELECT "__STORED_VOZNU3DYJC"."source", "__STORED_VOZNU3DYJC"."store", "__STORED_VOZNU3DYJC"."n"
-FROM "check_pulls"."__stored_voznu3dyjc" AS "__STORED_VOZNU3DYJC";
+SELECT "__STORED_44ZAAFI6LC"."source", "__STORED_44ZAAFI6LC"."store", "__STORED_44ZAAFI6LC"."n"
+FROM "check_pulls"."__stored_44zaafi6lc" AS "__STORED_44ZAAFI6LC";
 
 CREATE VIEW "__checks"."pull" ("kind", "kind_name", "registry", "source", "store") AS
 SELECT "PULL"."kind", ("checks"."__pull_kind_names_flgw5ugn3g"())["PULL"."kind" + 1]::"pg_catalog"."text", "PULL"."registry", "PULL"."source", "PULL"."store"
@@ -58,13 +58,13 @@ CREATE VIEW "__checks"."subject_gate" ("digest", "grade", "grade_name") AS
 SELECT "SUBJECT_GATE"."digest", "SUBJECT_GATE"."grade", ("checks"."__gate_grade_names_aptvx24adr"())["SUBJECT_GATE"."grade" + 1]::"pg_catalog"."text"
 FROM "checks"."subject_gate" AS "SUBJECT_GATE";
 
-CREATE VIEW "__checks"."__stored_xekqu67fnp" ("source", "store") AS
-SELECT "__STORED_DFIJUAKT53"."source", "__STORED_DFIJUAKT53"."store"
-FROM "checks"."__stored_dfijuakt53" AS "__STORED_DFIJUAKT53";
+CREATE VIEW "__checks"."__stored_5olwggxupi" ("source", "store") AS
+SELECT "__STORED_RHLVZXU36G"."source", "__STORED_RHLVZXU36G"."store"
+FROM "checks"."__stored_rhlvzxu36g" AS "__STORED_RHLVZXU36G";
 
-CREATE VIEW "__checks"."__stored_qbnampyzg4" ("source", "store") AS
-SELECT "__STORED_TTZA7SHOBL"."source", "__STORED_TTZA7SHOBL"."store"
-FROM "checks"."__stored_ttza7shobl" AS "__STORED_TTZA7SHOBL";
+CREATE VIEW "__checks"."__stored_vcq3najoe5" ("source", "store") AS
+SELECT "__STORED_X62IF4URH7"."source", "__STORED_X62IF4URH7"."store"
+FROM "checks"."__stored_x62if4urh7" AS "__STORED_X62IF4URH7";
 
 GRANT :"check_pulls__loader" TO :"check_pulls__check_loader" WITH INHERIT FALSE, SET TRUE;
 
@@ -73,17 +73,17 @@ GRANT :"check_pulls__reader" TO :"check_pulls__check_reader" WITH INHERIT FALSE,
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 GRANT USAGE ON SCHEMA "checks" TO :"check_pulls__check_loader";
 
-GRANT EXECUTE ON FUNCTION "checks"."__snapshot_guard"("pg_catalog"."text") TO :"check_pulls__check_loader";
+GRANT EXECUTE ON FUNCTION "checks"."__snapshot_guard"("pg_catalog"."text"), "checks"."__seal_session"(), "checks"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text"), "checks"."__claims"() TO :"check_pulls__check_loader";
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 GRANT USAGE ON SCHEMA "checks" TO :"check_pulls__check_reader";
 
-GRANT EXECUTE ON FUNCTION "checks"."__snapshot_guard"("pg_catalog"."text") TO :"check_pulls__check_reader";
+GRANT EXECUTE ON FUNCTION "checks"."__snapshot_guard"("pg_catalog"."text"), "checks"."__seal_session"(), "checks"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text"), "checks"."__claims"() TO :"check_pulls__check_reader";
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 GRANT USAGE ON SCHEMA "checks", "check_pulls", "__checks", "__check_pulls" TO :"check_pulls__loader";
 
-GRANT SELECT ON TABLE "__checks"."pull", "__checks"."pull_done", "__checks"."pull_test", "__checks"."ran", "__checks"."refusal", "__check_pulls"."refusal_tally", "__checks"."refused_record", "__checks"."subject", "__checks"."subject_gate", "__check_pulls"."test_tally", "__checks"."__stored_qbnampyzg4", "__checks"."__stored_xekqu67fnp" TO :"check_pulls__loader";
+GRANT SELECT ON TABLE "__checks"."pull", "__checks"."pull_done", "__checks"."pull_test", "__checks"."ran", "__checks"."refusal", "__check_pulls"."refusal_tally", "__checks"."refused_record", "__checks"."subject", "__checks"."subject_gate", "__check_pulls"."test_tally", "__checks"."__stored_5olwggxupi", "__checks"."__stored_vcq3najoe5" TO :"check_pulls__loader";
 
 GRANT SELECT, INSERT ON TABLE "checks"."pull" TO :"check_pulls__loader";
 
@@ -105,16 +105,20 @@ GRANT EXECUTE ON FUNCTION "checks"."__refuse"("pg_catalog"."text", "pg_catalog".
 
 GRANT EXECUTE ON FUNCTION "checks"."__borrow"(bigint[], boolean[]) TO :"check_pulls__loader";
 
+GRANT EXECUTE ON FUNCTION "checks"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text"), "checks"."__claims"() TO :"check_pulls__loader";
+
 GRANT EXECUTE ON FUNCTION "checks"."__constant_lsatdepoob"(), "checks"."__constant_pead3fiji3"(), "checks"."__constant_6nmxnxxdrw"(), "checks"."__text_digest_2x5x4iwe4m"("pg_catalog"."text"), "checks"."__check_names_ketpnmcchy"(), "checks"."__code_names_xq3p5dlm2j"(), "checks"."__gate_grade_names_aptvx24adr"(), "checks"."__pull_kind_names_flgw5ugn3g"(), "checks"."__record_refusal_names_ktliqvm2le"(), "checks"."__check_live_5s3pjckw3u"(), "checks"."__code_live_hixyerazhk"(), "checks"."__gate_grade_live_ecget4gpxy"(), "checks"."__pull_kind_live_7ukl653eoy"(), "checks"."__record_refusal_live_anmys5y4zp"(), "checks"."__row_2qrg5vvd6w"("pg_catalog"."text"), "checks"."__row_krajr6bahw"("checks"."check", "checks"."code"), "checks"."__row_4kaaiqgyvv"("pg_catalog"."text") TO :"check_pulls__loader";
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 GRANT USAGE ON SCHEMA "checks", "check_pulls", "__checks", "__check_pulls" TO :"check_pulls__reader";
 
-GRANT SELECT ON TABLE "__checks"."pull", "__checks"."pull_done", "__checks"."pull_test", "__checks"."ran", "__checks"."refusal", "__check_pulls"."refusal_tally", "__checks"."refused_record", "__checks"."subject", "__checks"."subject_gate", "__check_pulls"."test_tally", "__checks"."__stored_qbnampyzg4", "__checks"."__stored_xekqu67fnp" TO :"check_pulls__reader";
+GRANT SELECT ON TABLE "__checks"."pull", "__checks"."pull_done", "__checks"."pull_test", "__checks"."ran", "__checks"."refusal", "__check_pulls"."refusal_tally", "__checks"."refused_record", "__checks"."subject", "__checks"."subject_gate", "__check_pulls"."test_tally", "__checks"."__stored_5olwggxupi", "__checks"."__stored_vcq3najoe5" TO :"check_pulls__reader";
 
 GRANT EXECUTE ON FUNCTION "checks"."__refuse"("pg_catalog"."text", "pg_catalog"."text", "pg_catalog"."text") TO :"check_pulls__reader";
 
 GRANT EXECUTE ON FUNCTION "checks"."__borrow"(bigint[], boolean[]) TO :"check_pulls__reader";
+
+GRANT EXECUTE ON FUNCTION "checks"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text"), "checks"."__claims"() TO :"check_pulls__reader";
 
 GRANT EXECUTE ON FUNCTION "checks"."__constant_lsatdepoob"(), "checks"."__constant_pead3fiji3"(), "checks"."__constant_6nmxnxxdrw"(), "checks"."__text_digest_2x5x4iwe4m"("pg_catalog"."text"), "checks"."__check_names_ketpnmcchy"(), "checks"."__code_names_xq3p5dlm2j"(), "checks"."__gate_grade_names_aptvx24adr"(), "checks"."__pull_kind_names_flgw5ugn3g"(), "checks"."__record_refusal_names_ktliqvm2le"(), "checks"."__check_live_5s3pjckw3u"(), "checks"."__code_live_hixyerazhk"(), "checks"."__gate_grade_live_ecget4gpxy"(), "checks"."__pull_kind_live_7ukl653eoy"(), "checks"."__record_refusal_live_anmys5y4zp"() TO :"check_pulls__reader";
 
@@ -155,9 +159,9 @@ ALTER ROLE :"check_pulls__check_reader" SET plan_cache_mode = 'force_generic_pla
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 REVOKE ALL ON SCHEMA "checks", "check_pulls", "__checks", "__check_pulls" FROM PUBLIC;
 
-REVOKE ALL ON TABLE "checks"."pull", "checks"."pull_done", "checks"."pull_test", "checks"."ran", "checks"."refusal", "checks"."refused_record", "checks"."subject", "checks"."subject_gate", "__checks"."pull", "__checks"."pull_done", "__checks"."pull_test", "__checks"."ran", "__checks"."refusal", "__check_pulls"."refusal_tally", "__checks"."refused_record", "__checks"."subject", "__checks"."subject_gate", "__check_pulls"."test_tally", "__checks"."__stored_xekqu67fnp", "__checks"."__stored_qbnampyzg4" FROM PUBLIC;
+REVOKE ALL ON TABLE "checks"."pull", "checks"."pull_done", "checks"."pull_test", "checks"."ran", "checks"."refusal", "checks"."refused_record", "checks"."subject", "checks"."subject_gate", "__checks"."pull", "__checks"."pull_done", "__checks"."pull_test", "__checks"."ran", "__checks"."refusal", "__check_pulls"."refusal_tally", "__checks"."refused_record", "__checks"."subject", "__checks"."subject_gate", "__check_pulls"."test_tally", "__checks"."__stored_5olwggxupi", "__checks"."__stored_vcq3najoe5" FROM PUBLIC;
 
-REVOKE ALL ON DOMAIN "checks"."__sha256", "checks"."check", "checks"."code", "checks"."gate_grade", "checks"."pull_kind", "checks"."record_refusal", "checks"."__text_sg6rzm6gb5", "checks"."__text_dnkyev2flm", "checks"."__text_ptbuuwsap2", "checks"."__text_4f7z5e2bd6", "checks"."__domain_azhscbpabj" FROM PUBLIC;
+REVOKE ALL ON DOMAIN "checks"."__domain_azhscbpabj", "checks"."__sha256", "checks"."__text_4f7z5e2bd6", "checks"."__text_dnkyev2flm", "checks"."__text_ptbuuwsap2", "checks"."__text_sg6rzm6gb5", "checks"."check", "checks"."code", "checks"."gate_grade", "checks"."pull_kind", "checks"."record_refusal" FROM PUBLIC;
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 ALTER DEFAULT PRIVILEGES IN SCHEMA "checks" REVOKE ALL ON TABLES FROM PUBLIC;
@@ -179,6 +183,6 @@ ALTER DEFAULT PRIVILEGES REVOKE ALL ON TYPES FROM PUBLIC;
 
 REVOKE ALL ON DOMAIN "checks"."__ledger_file_name" FROM PUBLIC;
 
-COMMENT ON VIEW "__checks"."__stored_xekqu67fnp" IS 'whole view of stored canonical relation 3667286e2b687ce50457a08fdfb62978f4bca35ca46e902fa49dcc806a5725d7';
+COMMENT ON VIEW "__checks"."__stored_5olwggxupi" IS 'whole view of stored canonical relation 0631b953083033b54b4f90b079f1acdaa1bf82d843b8730faf13ee346d210b92';
 
-COMMENT ON VIEW "__checks"."__stored_qbnampyzg4" IS 'whole view of stored canonical relation f8dcf64f560c90eaf62b478d74ef682d93fb616f632b6c3a3c919ea31591c556';
+COMMENT ON VIEW "__checks"."__stored_vcq3najoe5" IS 'whole view of stored canonical relation 13dbdca2da8f176d93925126dc1b17e91a02047cb18f718b09a4723f2383f780';
