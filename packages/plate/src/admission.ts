@@ -203,6 +203,7 @@ const wordings = {
     ),
   atMostStrings: (said: Said) =>
     counted(said.locale, said.count("n"), { many: "atMostStrings", one: "atMostOneString" }),
+  endAttemptMany: (said: Said) => message(said.locale, "endAttemptMany"),
   gapMatchChoiceAtLeast: (said: Said) =>
     counted(
       said.locale,

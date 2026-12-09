@@ -4674,7 +4674,11 @@ C2: the oracle's own reader.)
      `#plate/model/interactions.ts`, `#plate/engine/attempt.ts`). It moves no verdict and no score: plate already reads
      so. This binds plate alone: pantry stores `count-attempt` as written and runs no attempt. This is not a case of
      documents in conflict. (Decided 2026-11-15 by lane R2-MODEL; neither the information model nor the XSD gives a
-     default, so an absent attribute takes the general rule of 2.2.2.2.)
+     default, so an absent attribute takes the general rule of 2.2.2.2.) Amended 2026-12-08 by lane FX-LEDGER (Neon
+     round 3, ledger-core a5a): since one press sets every other End Attempt's response false, no submission holds two
+     of them true, and one that did would be counted or not by which button was read; so `@qti-pie/processing`'s
+     admission refuses an answer holding more than one shown End Attempt response true, a tier (a) refusal
+     (`endAttemptMany`, `packages/processing/src/admission.ts`) whatever `validate-responses` says, at each one true.
 
 205. [`numeric-outcome-default`] **A numeric outcome with no default starts at 0 only when its cardinality is single; a numeric container starts
      NULL.** The information model says: "If no default value is given in the declaration then the outcome variable is
