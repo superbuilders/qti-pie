@@ -2686,7 +2686,7 @@ describe("The spec readings' tables", () => {
         const declarations = reached(reading.name, reading.kinds);
         const alters = declarations.some(
           ({ domain }) =>
-            reading.whiteSpace !== "xsd" || Option.isSome(exact(reading.read(domain), domain)),
+            reading.whiteSpace !== "xsd" || Option.isSome(exact.diff(reading.read(domain), domain)),
         );
 
         return alters ? [] : [`${reading.reading}: ${reading.name}`];

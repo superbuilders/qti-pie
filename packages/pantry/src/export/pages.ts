@@ -73,7 +73,7 @@ interface ScannedOpenAttribute extends Omit<OpenAttributeRow, "class" | "start">
 /**
  * A document's `XmlDecl` row as the scan delivers it under the `Document` row: its fields as
  * `assemble` reads them, its version the `VersionNum` grizzle types `XmlDecl.version` as (the text
- * type `XmlVersion` of `#pantry/qti/chardata.ts`, whose host type is `1.${number}`), with its
+ * type `XmlVersion` of `#pantry/qti/chardata.ts`, whose host type is `1.${string}`), with its
  * `EncodingDecl` and `SdDecl` rows attached, each at most once, keyed by the document.
  */
 interface ScannedDeclaration extends XmlDeclRow {
