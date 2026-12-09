@@ -86,7 +86,12 @@
  * their earlier digests. The specimen floor's three Graphic Orders of every area with a default
  * area (`#specimen/floor.ts`), their correct order ending in the default area, collected alone,
  * were admitted by one run at qti-pie 3e60f8cd01433bbcdec885e6ed1743fa65ed1b01's laws: 3 judged, 3
- * admitted, replacing their earlier digests.
+ * admitted, replacing their earlier digests. Plate's catalog item (`#plate/test/catalog-shown.ts`),
+ * its modal feedback naming a catalog of its own, and the rubric block and catalog card item of
+ * plate's admission suite (`#plate/validate/admitted.test.ts`, `items/placed.xml`), collected alone,
+ * were admitted by one run at qti-pie cd97a34561d2cc5b336bf86e6bd285a7d06e581e's laws (lane
+ * FX-PLATE-CORE): 3 judged, 2 admitted, the catalog item replacing its earlier digest; the third,
+ * an `audio` inside a `video`, refused as unmodeled vocabulary, its case deleted.
  *
  * @module
  */
@@ -5255,20 +5260,6 @@ export const admittedDocuments: ReadonlyMap<
   ["625c24b44d95983746f47868060713c5cb0978c8b922ff474bac24ff78fb8dee", []],
   ["626eacbcaa10eed275a274d3e0c972575855167c5b9a62bfe12e535f40e579fb", []],
   ["627926880719b7e677b8def7b521220838dc375d2cad65eb809bd0564a5f211c", []],
-  [
-    "627a9b88f84a7d3c5a7e6ae8747bca20a8dd72b183ab2ec7c9efb7a97de20ce9",
-    [
-      [42, "", "data-reading-type"],
-      [57, "", "data-reading-type"],
-      [72, "", "data-reading-type"],
-      [87, "", "data-reading-type"],
-      [102, "", "data-reading-type"],
-      [117, "", "data-reading-type"],
-      [132, "", "data-reading-type"],
-      [147, "", "data-reading-type"],
-      [162, "", "data-reading-type"],
-    ],
-  ],
   ["628ab8672b56c8256436f30202378170d5393befc2357beaea471ac4f163079f", []],
   ["629aaf5a54c87be0ebfb8fc8f781c33fa18602fe2093dc6aadd08f911a8429ed", []],
   ["62b92bdfe343ba3e3d21592e25eb9a0179df837daab2733702f409a18395c68d", []],
@@ -6034,6 +6025,21 @@ export const admittedDocuments: ReadonlyMap<
   ["714e07c62cdda4992cff6a0d5b05899ec94e8bff8f8852369cf2d2145907f317", []],
   ["71b217bbf3711277e8e158b0b84975563f8832db7b87dd5816861d168bf3ecd1", []],
   ["71c89af69f081c26dcc803012f1afebcff36f08dfa81919204f4d2160987d748", []],
+  [
+    "71d08cb2fc276f8822b64edb6e5886c2c08e8b53a66a437c6c6dd5468929374e",
+    [
+      [42, "", "data-reading-type"],
+      [57, "", "data-reading-type"],
+      [72, "", "data-reading-type"],
+      [87, "", "data-reading-type"],
+      [102, "", "data-reading-type"],
+      [117, "", "data-reading-type"],
+      [132, "", "data-reading-type"],
+      [147, "", "data-reading-type"],
+      [162, "", "data-reading-type"],
+      [177, "", "data-reading-type"],
+    ],
+  ],
   ["72028c2c25411cd1f945cc64253f1135bba47c90e832a902e739dde30b2f3c88", []],
   ["7217238317f294f21c6d242a04a55cd3b4ab72a76091cb40bbf7a3b47e915224", []],
   ["722603cfb4ace095b6ecd4f1d7b20e4639419787a960455c4fc986dd32245159", []],
@@ -13934,6 +13940,7 @@ export const admittedDocuments: ReadonlyMap<
   ["fb03eed88bf9aab86b4149a3401d1ffafdd8c259abcf06765a83703ccec8243c", []],
   ["fb0523478cf9cff66250d123267a46a38db9c3cf17e3cfeceb5c0921d38ae662", []],
   ["fb081c738540805c954a1883c896855390a9cbe68ef12274756bcc06942e9c4f", []],
+  ["fb147f1b59452aed84980a57c8cf969fbf4fbf59414a4d3227db9a674fa50ea6", []],
   ["fb16de48ba14c5f3602013af6f22377ec524bd77c5da055cc9f9b2ebd10705c3", []],
   ["fb1769fc9279a487f26607c16787dbf5ac2115caf99752d49f4b79a503810ac3", []],
   ["fb2b90c9566c11516b037451df98ff90828c1fe33948fc1b457b42c0f0d3eec1", []],

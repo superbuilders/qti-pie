@@ -120,12 +120,14 @@ export interface ContentRedactKit {
  */
 export interface ItemRedactKit extends ContentRedactKit {
   /**
-   * The `data-catalog-idref` of every part of the redacted body that carries one, as written: an
-   * element's, an interaction's root's and its prompt's, and each choice's (plate's reading
-   * `prompt-and-choice-catalogs`). It is read from the body the redaction gives the page, once it
-   * is redacted, so content the page does not see, a feedback or template block or inline the
-   * values hide, a choice they hide or a rubric block of another view, names no catalog, and
-   * neither does a card's own content, which is no part of the body.
+   * The `data-catalog-idref` of every part of the redacted body and of the modal feedback the page
+   * shows that carries one, as written: an element's, an interaction's root's and its prompt's, and
+   * each choice's (plate's reading `prompt-and-choice-catalogs`). A shown modal feedback's content
+   * is drawn by the same content walk as the body, so the catalogs it names are given as the body's
+   * are. It is read from what the redaction gives the page, once it is redacted, so content the
+   * page does not see, a feedback or template block or inline the values hide, a modal feedback
+   * they hide, a choice they hide or a rubric block of another view, names no catalog, and neither
+   * does a card's own content, which is no part of the body.
    */
   readonly catalogReferences: readonly string[];
 }
