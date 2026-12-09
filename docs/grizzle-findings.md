@@ -4345,3 +4345,48 @@ derived relation as reach, so the ledger's `EngineScoredSession` reads `ItemSess
 its engine" holds every session of an engine-scored item from its item session, not from the row that serves it
 (`packages/ledger/src/servable.ts`). `MemberPlace (package, path) ⊆ Document` ("Placed item of its package") stays, a
 model fact of its own.
+
+## An explain reaches neither a write's COMMIT nor an index's condition (grizzle limit; at the pin `64da76fa`, its first half lifted on trunk by `214cc5be`, lane LEDGER-BUDGET, 2026-12-09)
+
+The part clock's budget (`packages/ledger/src/results.db.test.ts` holdClockBudget) held each sign of presence to the
+tuples PostgreSQL's cumulative statistics counted for its whole transaction, at a history of five windows and at
+longer ones. At `64da76fa` it red on one tuple (the presentation's 271 against 270), and on Dec 8 on the windows' key
+(43 against 39). Those counts move by one to three with the page layout, in both directions, at one history:
+`idx_tup_read` counts dead entries, `idx_scan` counts each primitive scan of an array or skip scan, and
+`idx_tup_fetch` follows the visibility map (lane REPIN's diagnosis, 2026-12-09, of one lone run at `64da76fa`).
+So no comparison of them across histories holds, and no number fixes it. The budget is now structural: it explains
+every member call of every sign before the call runs, and holds every statement to reading every relation through
+its indexes or at the rows its plan names, never whole. It also holds that each sign sends the same statements by
+the same plans at every history. What that check can see is bounded by what grizzle's explain gives:
+
+- **A write's COMMIT is out of reach.** A change's explain plans its flight's statements and read-backs and runs only
+  its carriers' fills, in a transaction it rolls back (`packages/grizzle/src/adapter/served/explain.ts:81`
+  changeFrame, `:197-250` explainChange). No trigger fires and COMMIT never runs, so the rule judge's blocks
+  ("Windows in turn"'s probe of a moved window among them), the captures, the clock guards' probes of their heads and
+  the stored relations' upkeep are never planned. The public view of those queries is a count:
+  `plannedQueriesOf` (`packages/grizzle/src/adapter/public/compile.ts:201`) answers `PlannedEntries`
+  (`packages/engine/src/program/planned.ts:64-67`), the number of pg_stat_statements entries by user and level, and no
+  query's text or plan. The one way to them today is to lex the installed bodies (`pg_proc.prosrc`), as
+  `@qti-pie/plan-budget/served.ts` judgeBlocksOf does, and the budget does not.
+- **A plan drops each index scan's condition.** A `Plan` keeps a node's type, its target, the planner's estimates and
+  its children (`packages/grizzle/src/adapter/types/db.ts:296-310`), and the decoder reads nothing else of
+  PostgreSQL's node (`packages/grizzle/src/adapter/explain/plan.ts:30-40` PrintedNode). "Index Cond" is gone, so a
+  full scan of an index reads the same as a probe at a key the call binds, and the check can only refuse whole reads
+  of a table. An `ExecutedPlan` likewise drops "Rows Removed by Filter" and "Rows Removed by Index Recheck"
+  (`db.ts:317-326`), which is why `scanned-rows.ts` runs its own EXPLAIN ANALYZE of a read's served text.
+- **The plan is the call's custom plan.** It is not the generic plan the session serves (`db.ts:327-337`
+  StatementPlan). Under the member's plan advice the two take the same paths, so the shapes compare.
+
+Trunk `214cc5be` lifts the first half: `measure(input)` on every handle, a moved Db's among them, runs the call's
+statements as served, fires every trigger it deferred (`SET CONSTRAINTS ALL IMMEDIATE`) and answers each touched
+table's sequential scans and each index's searches, entries and fetches (`CallMeasure`,
+`packages/grizzle/src/adapter/types/db.ts` on trunk). At that pin the budget can hold every table's `scans` to 0 for a
+sign's whole transaction, COMMIT included. That is a structural fact, unlike the entry counts, and it should be
+added on the repin. The index condition is still dropped on trunk (`adapter/explain/plan.ts` is unchanged since
+`64da76fa`), so the ask left for grizzle is an explain of the served generic plan that keeps each scan's index
+condition and the rows it removed, for the statements COMMIT runs as well as the flight's.
+
+Reproduction, needing nothing of this repository: in any grizzle installation, take a ChangeSet over a relation with a
+`.read` read-back that reads it whole, and a law over it judged at COMMIT. Its `explain(input)` shows a `Seq Scan` of
+the read-back. It shows nothing of the law's probe however that probe is planned, and an index's full scan and its
+keyed probe print as the same node.

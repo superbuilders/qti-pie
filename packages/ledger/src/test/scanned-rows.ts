@@ -320,7 +320,7 @@ export const clockGuardsOf = (file: string) =>
  *   an update lands in place follows the room its page holds, which each comparison, `rest`'s too,
  *   rests on alike at either history: the same at every run of a fixed history, and moved by a
  *   change of `Presence`'s row width or of its indexes, which measures the budgets' counts again
- *   (`src/results.db.test.ts` holdClockBudget, holdWindowsTurn).
+ *   (`src/results.db.test.ts` holdMinimumBudget, holdWindowsTurn).
  * - `log`, the rule judge's log: its probes (`idx_scan`, one at each descent of its B-tree,
  *   `_bt_first`'s `pgstat_count_index_scan`, PostgreSQL 19 `src/backend/access/nbtree/nbtsearch.c`)
  *   and the versions the call wrote of it (`versions`, each insert and each update, in place or
