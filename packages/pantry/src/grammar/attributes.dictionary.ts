@@ -15,7 +15,10 @@ import type { SourcePath } from "#pantry/vocab/derive/sources.ts";
  * and the usage-data mapping's `defaultValue`, `lowerBound` and `upperBound` and its `ud:mapEntry`
  * entries' `mappedValue`, each by its kind and name.
  */
-export const readingSevenDoubles = dictionary<{ readonly kind: string; readonly name: string }>([
+export const typedValueWhitespaceDoubles = dictionary<{
+  readonly kind: string;
+  readonly name: string;
+}>([
   { kind: "qti-map-entry", name: "mapped-value" },
   { kind: "qti-area-map-entry", name: "mapped-value" },
   { kind: "qti-mapping", name: "lower-bound" },
@@ -35,7 +38,7 @@ export const readingSevenDoubles = dictionary<{ readonly kind: string; readonly 
  * A text-entry interaction's two references reading `text-entry-idrefs` types `xs:IDREF`, as the
  * XSD does.
  */
-export const readingFourteenReferences = dictionary(["response-identifier", "string-identifier"]);
+export const textEntryIdrefsReferences = dictionary(["response-identifier", "string-identifier"]);
 
 /**
  * An `mglyph`'s three attributes reading `mathml-validity`'s decision 327 makes optional and
@@ -46,7 +49,7 @@ export const mglyphOptional = dictionary(["alt", "src", "index"]);
 /**
  * The count attributes reading `count-range` holds to the signed 64-bit range, as it lists them.
  */
-export const readingFortySixCounts = dictionary([
+export const countRangeCounts = dictionary([
   "max-choices",
   "min-choices",
   "max-associations",
@@ -72,7 +75,7 @@ export const minChoicesFloored = dictionary([
  * The kinds whose `figures` reading `count-range` holds to the signed 64-bit range: `qti-round-to`
  * and `qti-equal-rounded`.
  */
-export const readingFortySixFigures = dictionary(["qti-round-to", "qti-equal-rounded"]);
+export const countRangeFigures = dictionary(["qti-round-to", "qti-equal-rounded"]);
 
 /**
  * The media URLs readings `source-attributes` and `track-srclang` hold to a character other than a
