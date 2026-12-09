@@ -99,7 +99,10 @@ export const kill = (planted: Kill): Kill => {
  *
  * @param planted The bug.
  * @param script The program, at the copy's root, importing the copy's modules by `#plate/*`.
- * @returns What the program did.
+ * @returns What the program did. Its `replacement` is planted as written, with no `$` pattern of
+ *   `String.prototype.replace` read in it. The program has no time bound, as no test of plate's
+ *   has (`vite.config.ts`): a hung mutant is the gate's to see.
+ * @throws {Error} Where the program could not be run at all, so no status stands for its run.
  */
 export const runKilled = (planted: Kill, script: string): Ran => {
   const source = plantedSource(planted);
@@ -113,11 +116,18 @@ export const runKilled = (planted: Kill, script: string): Ran => {
     );
     writeFileSync(
       path.join(copy, path.relative(packageRoot, path.join(checkoutRoot, planted.file))),
-      source.replace(planted.original, planted.replacement),
+      source.replace(planted.original, () => planted.replacement),
     );
     writeFileSync(path.join(copy, "run.ts"), script);
 
     const run = spawnSync(process.execPath, [path.join(copy, "run.ts")], { encoding: "utf-8" });
+
+    if (run.error !== undefined) {
+      throw new Error(
+        `kill "${planted.why}": the mutant's program could not be run: ${run.error.message}`,
+        { cause: run.error },
+      );
+    }
 
     return { status: run.status, stderr: run.stderr, stdout: run.stdout };
   } finally {
