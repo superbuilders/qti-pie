@@ -748,6 +748,21 @@ describe("classifyUrl", () => {
   );
 });
 
+describe("a srcset's density descriptors", () => {
+  it("skips a candidate whose density rounds to infinity, and keeps the one beside it", () => {
+    assert.deepStrictEqual(
+      classifyUrl("srcset", "a.png 1e999x, b.png 2x"),
+      { candidates: [{ descriptors: ["2x"], url: inPackage("b.png") }], kind: "srcset" },
+      "HTML's rules for parsing floating-point numbers return an error for a value that rounds to 2^1024 or beyond, and the srcset parser skips a candidate whose density is an error, so a browser reads b.png alone",
+    );
+    assert.deepStrictEqual(
+      classifyUrl("srcset", "a.png 1e999x"),
+      dropped("url-invalid"),
+      "a browser reads no candidate from it, so it is the empty srcset every context drops",
+    );
+  });
+});
+
 describe("isPackagePath", () => {
   it.effect(
     `holds exactly for a path from the package root to a file, a space, a % or an empty interior segment in it included, over every path of up to four segments: ${String(PACKAGE_PATHS)} paths`,
