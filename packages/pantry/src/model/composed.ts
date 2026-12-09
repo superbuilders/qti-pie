@@ -16,10 +16,9 @@ import { patternFlags } from "#pantry/grammar/domains.ts";
 import type { Qualified } from "#pantry/grammar/domains.ts";
 import { expandedText } from "#pantry/grammar/names.ts";
 import { typeHandle } from "#pantry/grammar/xsi.ts";
-import { isForeignKind, openClasses } from "#pantry/grammar/kinds.ts";
+import { isForeignKind, isNonElementKind, openClasses } from "#pantry/grammar/kinds.ts";
 import type { FoldGrammar } from "#pantry/model/folds.ts";
 import type { ShredGrammar } from "#pantry/model/shred.ts";
-import { isFixedKind } from "#pantry/model/xdm.ts";
 import type { ClosedName, ElementKind, XdmVocabulary } from "#pantry/model/xdm.ts";
 
 /**
@@ -34,10 +33,10 @@ export interface Composed extends XdmVocabulary {
  * Keep a `NodeKind` handle when it is an element kind of a vocabulary.
  *
  * @param kind - A handle of the composed roster.
- * @returns The handle, or none for a kind the XDM fixes or a foreign kind.
+ * @returns The handle, or none for a kind that names no element or a foreign kind.
  */
 const elementKindOf = (kind: Kind): Option.Option<ElementKind<Composed>> =>
-  isFixedKind(kind) || isForeignKind(kind) ? Option.none() : Option.some(kind);
+  isNonElementKind(kind) || isForeignKind(kind) ? Option.none() : Option.some(kind);
 
 /**
  * The open classes, the `AttributeName` handles that name no one attribute.

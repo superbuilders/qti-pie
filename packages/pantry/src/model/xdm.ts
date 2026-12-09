@@ -33,7 +33,7 @@
 import { Option } from "effect";
 import type { Types } from "effect";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
-import type { ForeignKind, openClasses } from "#pantry/grammar/kinds.ts";
+import type { ForeignKind, NonElementKind, openClasses } from "#pantry/grammar/kinds.ts";
 import type { OpenName } from "#pantry/vocab/open.ts";
 import { xlinkNamespace, xsiNamespace } from "#pantry/vocab/namespaces.ts";
 
@@ -41,7 +41,7 @@ import { xlinkNamespace, xsiNamespace } from "#pantry/vocab/namespaces.ts";
  * The closed handle types a tree is written in: for each roster the grammar composes, the union of
  * its handles.
  *
- * `kind` is the whole `NodeKind` roster, the kinds {@link FixedKind} and `ForeignKind` name
+ * `kind` is the whole `NodeKind` roster, the kinds `NonElementKind` and `ForeignKind` name
  * included, and `name` is the whole `AttributeName` roster, the {@link OpenClass} handles included;
  * the tree's types take the element kinds and the closed names out of them. Instantiate it with
  * the composed rosters' handle types for production trees, and with a few literals for generated
@@ -53,48 +53,17 @@ export interface XdmVocabulary {
 }
 
 /**
- * The node kinds the XDM fixes whatever the vocabulary: the document node, the doctype and the five
- * kinds of character data. Each is its own `NodeKind` handle, and the `_tag` of a character-data
- * node, so a vocabulary's `NodeKind` roster holds these seven handles as written.
- */
-export const xdmFixedKinds = [
-  "document",
-  "text",
-  "ws",
-  "comment",
-  "pi",
-  "entityRef",
-  "doctype",
-] as const;
-
-/**
- * One of {@link xdmFixedKinds}.
- */
-export type FixedKind = (typeof xdmFixedKinds)[number];
-
-/**
- * {@link xdmFixedKinds}, for membership.
- */
-const fixedKindSet: ReadonlySet<string> = new Set(xdmFixedKinds);
-
-/**
- * Whether a `NodeKind` handle is one the XDM fixes.
- *
- * @param kind - The handle.
- * @returns Whether it is one of {@link xdmFixedKinds}.
- */
-export const isFixedKind = (kind: string): kind is FixedKind => fixedKindSet.has(kind);
-
-/**
  * The `NodeKind` handles a vocabulary names its elements by: every handle of its roster but the
- * fixed kinds and the three foreign kinds (`foreignKinds` of `#pantry/grammar/kinds.ts`).
+ * kinds that name no element and the three foreign kinds (`nonElementKinds` and `foreignKinds` of
+ * `#pantry/grammar/kinds.ts`).
  */
-export type ElementKind<V extends XdmVocabulary> = Exclude<V["kind"], FixedKind | ForeignKind>;
+export type ElementKind<V extends XdmVocabulary> = Exclude<V["kind"], NonElementKind | ForeignKind>;
 
 /**
- * The `NodeKind` handle a node row carries: an element kind, or one of the kinds the XDM fixes.
+ * The `NodeKind` handle a node row carries: an element kind, a foreign kind, or one of
+ * the kinds that name no element.
  */
-export type XdmKind<V extends XdmVocabulary> = ElementKind<V> | ForeignKind | FixedKind;
+export type XdmKind<V extends XdmVocabulary> = ElementKind<V> | ForeignKind | NonElementKind;
 
 /**
  * The `AttributeName` handles that stand for a class of open names rather than one name (fin.md,

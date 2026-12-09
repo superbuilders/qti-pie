@@ -77,7 +77,7 @@ import type {
 } from "#pantry/grammar/expression.ts";
 import * as facets from "#pantry/grammar/facets.ts";
 import type { Facets } from "#pantry/grammar/facets.ts";
-import { foreignKinds, isForeignKind } from "#pantry/grammar/kinds.ts";
+import { characterKinds, foreignKinds, isForeignKind } from "#pantry/grammar/kinds.ts";
 import { generate as generateKinds, resolution } from "#pantry/grammar/rosters.ts";
 import type {
   KindOf,
@@ -85,7 +85,7 @@ import type {
   NameOf,
   Vocabulary as KindsVocabulary,
 } from "#pantry/grammar/rosters.ts";
-import { characterKinds, contentOf } from "#pantry/grammar/content.ts";
+import { contentOf } from "#pantry/grammar/content.ts";
 import type { ContentError, ContentGrammar } from "#pantry/grammar/content.ts";
 import { includeAlternativesOf, includeGrammar } from "#pantry/grammar/include.ts";
 import type { IncludeGrammar } from "#pantry/grammar/include.ts";

@@ -17,6 +17,7 @@ import {
   mathHeadQualifiers,
   mathQualifiers,
 } from "#pantry/grammar/expression.ts";
+import { nonElementKinds } from "#pantry/grammar/kinds.ts";
 import {
   HeadQualifier,
   MathArity,
@@ -24,7 +25,6 @@ import {
   MathMax,
   natural,
   NodeKind,
-  nonElementKinds,
   OperatorArity,
   OperatorMax,
 } from "#pantry/grammar/install.ts";

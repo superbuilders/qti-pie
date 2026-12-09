@@ -18,6 +18,7 @@
     "./export/scan.ts": "./src/export/scan.ts",
     "./grammar/domains.ts": "./src/grammar/domains.ts",
     "./grammar/install.ts": "./src/grammar/install.ts",
+    "./grammar/kinds.ts": "./src/grammar/kinds.ts",
     "./import/package.ts": "./src/import/package.ts",
     "./import/program.ts": "./src/import/program.ts",
     "./import/read.ts": "./src/import/read.ts",

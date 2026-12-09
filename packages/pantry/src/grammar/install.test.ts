@@ -15,7 +15,7 @@ import {
 } from "#pantry/grammar/expression.ts";
 import { includeAlternativesOf } from "#pantry/grammar/include.ts";
 import * as install from "#pantry/grammar/install.ts";
-import { foreignKinds } from "#pantry/grammar/kinds.ts";
+import { foreignKinds, nonElementKinds } from "#pantry/grammar/kinds.ts";
 import { valueDomainRoster } from "#pantry/grammar/value-domain-roster.ts";
 import { admittedOf, includeRowsOf, symbolRowsOf } from "#pantry/test/indexes.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
@@ -759,7 +759,7 @@ describe("the installed relations", () => {
      * shared families alone. Oracle: the admission maps spelled out, where an element kind at
      * position 0 is one several positions name.
      */
-    const nonElements: ReadonlySet<string> = new Set(install.nonElementKinds);
+    const nonElements: ReadonlySet<string> = new Set(nonElementKinds);
     const sharedFamilies = new Set(
       admittedOf(grammar.content.contentModelOf, grammar.content.admissionIn)
         .filter(({ child, position }) => position === "0" && !nonElements.has(child))
@@ -924,7 +924,7 @@ describe("the rosters", () => {
     const isElement = new Set(grammar.kinds.isElement.rows.map(({ kind }) => kind));
 
     assert.deepStrictEqual(
-      new Set(install.nonElementKinds),
+      new Set(nonElementKinds),
       new Set(grammar.kinds.nodeKind.handles.filter((kind) => !isElement.has(kind))),
     );
     assert.deepStrictEqual(

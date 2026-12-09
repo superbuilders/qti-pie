@@ -36,7 +36,8 @@
  * @see {@link https://www.w3.org/TR/MathML3/chapter3.html#presm.malign.group | MathML 3 §3.5.5.2, maligngroup}
  */
 import * as g from "@bjornpagen/grizzle";
-import { natural, nonElementKinds } from "#pantry/grammar/install.ts";
+import { nonElementKinds } from "#pantry/grammar/kinds.ts";
+import { natural } from "#pantry/grammar/install.ts";
 import { Attribute } from "#pantry/qti/attributes.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
