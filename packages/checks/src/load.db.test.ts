@@ -4,9 +4,10 @@
  * reader in the database's order: an empty whole pull, a bad then a fixed reading, an older pull
  * loaded later, a one-test subset reading, an older subset, a plan, a pull never closed, a record
  * kept apart, a test repeated across pages refused with its law named, and a page of 5,000 records
- * with a refusal each loaded as one ChangeSet; and a close held to its pages: an empty pull closes
- * with 0, a miscounted close is refused, and a page after the close is refused, each by the law it
- * breaks.
+ * with a refusal each loaded as one ChangeSet; a close held to its pages: an empty pull closes with
+ * 0, a miscounted close is refused, and a page after the close is refused, each by the law it
+ * breaks; and a subject sealed: a run, a refusal or a gate written after it, and a subject that ran
+ * no check, each refused by the law it breaks, its verdict unchanged.
  *
  * @module
  */
@@ -24,9 +25,17 @@ import {
   readerDb,
   ReaderLayer,
 } from "#checks/load.ts";
-import { utf8 } from "#checks/check.ts";
-import type { PageRecord, PullName, PullStatement } from "#checks/pull.ts";
-import { closeOf, countedWith, loadOf, noCounts, pullNameOf, pullOf } from "#checks/pull.ts";
+import { identifierOf, utf8 } from "#checks/check.ts";
+import type { PageFacts, PageRecord, PullName, PullStatement } from "#checks/pull.ts";
+import {
+  closeOf,
+  countedWith,
+  loadOf,
+  noCounts,
+  pullNameOf,
+  pullOf,
+  registryVersion,
+} from "#checks/pull.ts";
 import { checksSettingsOf } from "#checks/test/install.ts";
 
 /**
@@ -150,6 +159,29 @@ const RefusedLaws = Schema.fromJsonString(
  */
 const lawNamesOf = (laws: string): ReadonlySet<string> =>
   new Set(Schema.decodeUnknownSync(RefusedLaws)(laws).laws.map(({ law }) => law.entry.name));
+
+/**
+ * A page's facts holding none.
+ */
+const noFacts: PageFacts = {
+  PullTest: [],
+  Ran: [],
+  Refusal: [],
+  RefusedRecord: [],
+  Subject: [],
+  SubjectGate: [],
+};
+
+/**
+ * The names of the laws a page's write is refused by, none where it is accepted.
+ */
+const refusedBy = (facts: PageFacts) =>
+  Effect.flip(loadPullPage(facts)).pipe(
+    Effect.map((refused) =>
+      refused instanceof LoadRefused ? lawNamesOf(refused.laws) : new Set([refused._tag]),
+    ),
+    Effect.catch(() => Effect.succeed(new Set<string>())),
+  );
 
 /**
  * A whole-store reading of store `s` at a source.
@@ -327,6 +359,69 @@ describe("the Checks level, pull after pull", () => {
             ["x".repeat(257), "identifier-too-long"],
           ],
         );
+      }).pipe(Effect.provide(layer)),
+  );
+
+  it.live(
+    "seals a subject: a run, a refusal or a gate written after it, and a subject that ran no check, are refused by the count it states, and its verdict stands",
+    () =>
+      Effect.gen(function* sealed() {
+        const statement: PullStatement = { kind: "whole-reading", name: nameOf("sealed", 1n) };
+
+        yield* pulled(statement, [[at(0n, "s1", free)]], "close");
+
+        const before = yield* currentOf("sealed");
+        const page = yield* loadOf({
+          gates: [],
+          pull: statement.name,
+          records: [at(0n, "s1", free)],
+        });
+        const digests =
+          page.kind === "admitted" ? page.facts.Subject.map(({ digest }) => digest) : [];
+        const written = yield* Effect.forEach(digests, (digest) =>
+          Effect.all({
+            gate: refusedBy({ ...noFacts, SubjectGate: [{ digest, grade: "K" }] }),
+            ran: refusedBy({ ...noFacts, Ran: [{ check: "gate-part-modes", digest }] }),
+            refusal: refusedBy({
+              ...noFacts,
+              Refusal: [
+                {
+                  check: "test-part-modes",
+                  code: "modes-outside-subset",
+                  digest,
+                  path: "qti-test-part[0]",
+                  why: "a refusal written after its subject",
+                },
+              ],
+            }),
+          }),
+        );
+        const unrun = yield* refusedBy({
+          ...noFacts,
+          Subject: [
+            {
+              digest: g.Sha256.ofBytes(utf8("a subject that ran no check")),
+              gated: 0n,
+              ran: 0n,
+              refusals: 0n,
+              registry: registryVersion,
+              test: Option.getOrThrow(identifierOf("s2")),
+            },
+          ],
+        });
+
+        assert.deepStrictEqual(written, [
+          {
+            gate: new Set(["Subject(digest, gated) in SubjectGateTally(digest, n)"]),
+            ran: new Set(["Subject(digest, ran) in SubjectRanTally(digest, n)"]),
+            refusal: new Set(["Subject(digest, refusals) in SubjectRefusalTally(digest, n)"]),
+          },
+        ]);
+        assert.deepStrictEqual(
+          unrun,
+          new Set(["Subject(digest, ran) in SubjectRanTally(digest, n)"]),
+        );
+        assert.deepStrictEqual(yield* currentOf("sealed"), before);
       }).pipe(Effect.provide(layer)),
   );
 
