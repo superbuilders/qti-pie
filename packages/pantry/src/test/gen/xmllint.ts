@@ -229,7 +229,7 @@ const validityErrorOf = (message: XsdMessage): Option.Option<ValidityError> => {
   if (message.source === "schema") {
     return Option.some({
       attribute: message.attribute,
-      element: Option.getOrElse(message.element, () => ""),
+      element: message.element,
       message: message.text,
     });
   }

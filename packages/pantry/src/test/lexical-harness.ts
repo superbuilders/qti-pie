@@ -1195,7 +1195,8 @@ export const outcomeOf = (probe: Probe, messages: readonly XsdMessage[]): Outcom
       : Option.none<string>();
   const own = messages.filter(
     (message) =>
-      Option.contains(message.element, element) &&
+      message.source === "schema" &&
+      message.element === element &&
       (Option.isNone(attribute)
         ? Option.isNone(message.attribute) &&
           arkregex("is not a valid value|^\\[facet '", "u").test(message.text)
@@ -1206,7 +1207,8 @@ export const outcomeOf = (probe: Probe, messages: readonly XsdMessage[]): Outcom
   if (
     messages.some(
       (message) =>
-        Option.contains(message.element, element) &&
+        message.source === "schema" &&
+        message.element === element &&
         message.text.startsWith("This element is not expected."),
     )
   ) {

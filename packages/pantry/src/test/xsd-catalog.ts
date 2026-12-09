@@ -459,11 +459,11 @@ const structuralClasses: readonly (readonly [RegExp, boolean | undefined, Refusa
  * @returns Its class, or none for a warning, which judges nothing.
  */
 export const classOfMessage = (message: XsdMessage): Option.Option<RefusalClass> => {
-  const { attribute, source, text } = message;
-
-  if (source === "parser") {
-    return parserClassOf(text);
+  if (message.source === "parser") {
+    return parserClassOf(message.text);
   }
+
+  const { attribute, text } = message;
 
   const structural = Arr.findFirst(
     structuralClasses,
@@ -643,8 +643,8 @@ export const compareJudgments = (xsd: XsdVerdict, law: LawJudgment): Comparison 
     messages
       .filter((message) => Option.contains(classOfMessage(message), cls))
       .map(
-        ({ element, line, text }) =>
-          `line ${String(line)}${Option.match(element, { onNone: () => "", onSome: (name) => ` ${name}` })}: ${text}`,
+        (message) =>
+          `line ${String(message.line)}${message.source === "schema" ? ` ${message.element}` : ""}: ${message.text}`,
       )
       .join(" | ");
   /**

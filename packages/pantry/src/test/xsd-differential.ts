@@ -2531,7 +2531,9 @@ export const elementGrainDifferences = (
 
     const messages = xsd.messages.flatMap((message) => {
       const groups = Option.contains(classOfMessage(message), cls)
-        ? Option.match(message.element, { onNone: () => [], onSome: groupsOfMessage })
+        ? message.source === "schema"
+          ? groupsOfMessage(message.element)
+          : []
         : [];
       const [name] = groups;
 
@@ -2562,7 +2564,7 @@ export const elementGrainDifferences = (
         detail: held
           .map(
             ({ message, name }) =>
-              `line ${String(message.line)} ${Option.getOrElse(message.element, () => name)}: ${message.text}`,
+              `line ${String(message.line)} ${message.source === "schema" ? message.element : name}: ${message.text}`,
           )
           .join(" | "),
         direction: "xsd-only",
