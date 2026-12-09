@@ -38,6 +38,7 @@ import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { Effect, FileSystem, Option, Order, Result } from "effect";
 import { canonicalize } from "@qti-pie/crust/canonical.ts";
+import { UTF_8, writableCharset } from "@qti-pie/crust/charset.ts";
 import { encode } from "@qti-pie/crust/encode.ts";
 import type { ReaderRefusal, WellFormednessError } from "@qti-pie/crust/errors.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
@@ -1065,11 +1066,22 @@ const wellFormedness = Effect.fnUntraced(function* wellFormedness(
 const crustCycle = Effect.fnUntraced(function* crustCycle(tree: XmlDocument) {
   const prefix = "O2";
   /**
-   * A tree crust read holds only characters XML allows, so the writer's WriteRefusal would be a
-   * defect.
+   * The tree written in its own label, or what the label cannot write: the label itself, which
+   * crust only decodes, or the first construct holding a code point it cannot carry. A tree crust
+   * read holds only characters XML allows, so the writer's WriteRefusal would be a defect.
    */
-  const written = yield* Effect.result(
-    encode(tree, tree.charset).pipe(Effect.catchTag("WriteRefusal", Effect.die)),
+  const written: Result.Result<Uint8Array, string> = yield* Option.match(
+    writableCharset(tree.charset),
+    {
+      onNone: () => Effect.succeed(Result.fail("label")),
+      onSome: (charset) =>
+        Effect.result(
+          encode(tree, charset).pipe(
+            Effect.catchTag("WriteRefusal", Effect.die),
+            Effect.mapError(({ where }) => where),
+          ),
+        ),
+    },
   );
   const relabelled: XmlDocument = Result.isSuccess(written)
     ? tree
@@ -1081,10 +1093,8 @@ const crustCycle = Effect.fnUntraced(function* crustCycle(tree: XmlDocument) {
       };
   const out = Result.isSuccess(written)
     ? written.success
-    : yield* Effect.orDie(encode(tree, "UTF-8"));
-  const features = [
-    Result.isSuccess(written) ? "o2 written" : `o2 relabelled ${written.failure.where}`,
-  ];
+    : yield* Effect.orDie(encode(tree, UTF_8));
+  const features = [Result.isSuccess(written) ? "o2 written" : `o2 relabelled ${written.failure}`];
   const decoded: Found = Result.isSuccess(written)
     ? decodedDisagreements(tree, out)
     : { disagreements: [], features: ["o2 decoded unjudged"] };

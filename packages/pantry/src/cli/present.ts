@@ -43,46 +43,15 @@ const validCommands = (helpDoc: HelpDoc.HelpDoc): readonly string[] =>
   (helpDoc.subcommands ?? []).flatMap(({ commands }) => commands.map(({ name }) => name));
 
 /**
- * The fields of crust's `EncodeError`, which carries no message of its own: the construct that
- * cannot carry a code point in the document's charset, the code point, and the highest one the
- * charset's encoder writes.
+ * The message of a failure: its `message` when it has a non-empty string one, else the failure as
+ * text.
  */
-const EncodeFields = Schema.Struct({
-  _tag: Schema.Literal("EncodeError"),
-  codePoint: Schema.Number,
-  threshold: Schema.Number,
-  where: Schema.String,
-});
-
-const encodeFieldsOf = Schema.decodeUnknownOption(EncodeFields);
-
-/**
- * Spell a code point as `U+` and at least four hexadecimal digits.
- */
-const codePointText = (codePoint: number): string =>
-  `U+${codePoint.toString(16).toUpperCase().padStart(4, "0")}`;
-
-/**
- * The message of a failure: its `message` when it has a non-empty string one, a sentence built
- * from its fields for crust's `EncodeError`, which has none, else the failure as text.
- */
-const messageOf = (failure: unknown): string => {
-  if (
-    Predicate.hasProperty(failure, "message") &&
-    Predicate.isString(failure.message) &&
-    failure.message !== ""
-  ) {
-    return failure.message;
-  }
-
-  return Option.match(encodeFieldsOf(failure), {
-    onNone: () => String(failure),
-    onSome: ({ codePoint, threshold, where }) =>
-      where === "label"
-        ? "The export has no encoder for a document's charset label, so it cannot write the document."
-        : `The export cannot write a document's ${where}: it holds ${codePointText(codePoint)}, and the document's charset writes code points up to ${codePointText(threshold)} there.`,
-  });
-};
+const messageOf = (failure: unknown): string =>
+  Predicate.hasProperty(failure, "message") &&
+  Predicate.isString(failure.message) &&
+  failure.message !== ""
+    ? failure.message
+    : String(failure);
 
 /**
  * How this run prints a failure: in which mode, and the name of the command the person ran.

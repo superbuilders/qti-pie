@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option, Result } from "effect";
 import { canonicalize } from "#crust/canonical.ts";
+import { UTF_8, writableCharset } from "#crust/charset.ts";
 import { encode } from "#crust/encode.ts";
 import { readXml } from "#crust/read.ts";
 import { bare } from "#crust/test/trees.ts";
@@ -85,7 +86,7 @@ describe(`every walk is iterative: depth ${DEPTH} and width ${WIDTH}`, () => {
       Effect.gen(function* deepChain() {
         const doc = bare(chain(DEPTH, []));
         const written = `${"<a>".repeat(DEPTH - 1)}<a/>${"</a>".repeat(DEPTH - 1)}`;
-        const bytes = yield* encode(doc, "UTF-8");
+        const bytes = yield* encode(doc, UTF_8);
 
         assert.strictEqual(firstDifference(text(bytes), written), -1);
         assert.strictEqual(firstDifference(yield* writeXml(doc, Option.some(0x7f)), written), -1);
@@ -110,7 +111,7 @@ describe(`every walk is iterative: depth ${DEPTH} and width ${WIDTH}`, () => {
           ),
         );
         const written = `<r>${"<a/>".repeat(WIDTH)}</r>`;
-        const bytes = yield* encode(doc, "UTF-8");
+        const bytes = yield* encode(doc, UTF_8);
 
         assert.strictEqual(firstDifference(text(bytes), written), -1);
         assert.strictEqual(firstDifference(yield* writeXml(doc, Option.some(0x7f)), written), -1);
@@ -125,7 +126,7 @@ describe(`every walk is iterative: depth ${DEPTH} and width ${WIDTH}`, () => {
         const read = yield* readXml(bytes);
 
         assert.strictEqual(read.root.children.length, WIDTH);
-        assert.strictEqual(firstDifference(text(yield* encode(read, "UTF-8")), written), -1);
+        assert.strictEqual(firstDifference(text(yield* encode(read, UTF_8)), written), -1);
       }),
   );
 
@@ -135,12 +136,13 @@ describe(`every walk is iterative: depth ${DEPTH} and width ${WIDTH}`, () => {
       Effect.gen(function* deepFailure() {
         const unwritable: Child = { kind: "comment", text: "é" };
         const failure = { codePoint: 0xe9, threshold: 0x7f, where: "comment" };
+        const usAscii = Option.getOrThrow(writableCharset("US-ASCII"));
         /**
          * Every character of these trees is one XML allows, so the writer's WriteRefusal would be
          * a defect.
          */
         const deep = yield* Effect.flip(
-          encode(bare(chain(DEPTH, [unwritable])), "US-ASCII").pipe(
+          encode(bare(chain(DEPTH, [unwritable])), usAscii).pipe(
             Effect.catchTag("WriteRefusal", Effect.die),
           ),
         );
@@ -149,7 +151,7 @@ describe(`every walk is iterative: depth ${DEPTH} and width ${WIDTH}`, () => {
             bare(
               element("r", [...Array.from({ length: WIDTH }, () => element("a", [])), unwritable]),
             ),
-            "US-ASCII",
+            usAscii,
           ).pipe(Effect.catchTag("WriteRefusal", Effect.die)),
         );
 

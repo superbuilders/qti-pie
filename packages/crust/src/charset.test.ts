@@ -8,7 +8,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Effect, Option, Result } from "effect";
 import { registeredCharsets } from "#crust/charset.dictionary.ts";
 import type { RegisteredCharset } from "#crust/charset.dictionary.ts";
-import { classify, exportCharset } from "#crust/charset.ts";
+import { classify, exportCharset, writableCharset } from "#crust/charset.ts";
 import { encode } from "#crust/encode.ts";
 import { boxHolds } from "#crust/test/box.ts";
 import { caseHang } from "#crust/test/trees.ts";
@@ -346,14 +346,20 @@ describe("classify", () => {
             ({ charset, spelling }, c) =>
               Effect.sync(() => {
                 const classified = classify(spelling);
+                const writable = Option.map(writableCharset(spelling), ({ encoder, label }) => [
+                  encoder,
+                  label,
+                ]);
 
                 if (classified === charset.class) {
                   c.note("registered");
+                  assert.deepStrictEqual(writable, Option.some([charset.class, spelling]));
 
                   return;
                 }
 
                 assert.strictEqual(classified, "decode-only", spelling);
+                assert.isTrue(Option.isNone(writable), spelling);
                 assert.isFalse(knownToTextDecoder(spelling), `${spelling} is decoded as another`);
                 c.note("unknown");
               }),
@@ -377,7 +383,7 @@ describe("exportCharset", () => {
     Effect.sync(() => {
       const doc = document("latin1", element("item", [], []), {});
 
-      assert.strictEqual(exportCharset("latin1", doc), "latin1");
+      assert.strictEqual(exportCharset(doc).label, "latin1");
     }),
   );
 
@@ -385,8 +391,8 @@ describe("exportCharset", () => {
     Effect.sync(() => {
       const doc = document("UTF-8", element("item", [], []), { prolog: [comment(euro)] });
 
-      assert.strictEqual(exportCharset("UTF-8", doc), "UTF-8");
-      assert.strictEqual(exportCharset("UTF-16", doc), "UTF-16");
+      assert.strictEqual(exportCharset(doc).label, "UTF-8");
+      assert.strictEqual(exportCharset({ ...doc, charset: "UTF-16" }).label, "UTF-16");
     }),
   );
 
@@ -394,7 +400,7 @@ describe("exportCharset", () => {
     Effect.sync(() => {
       const doc = document("windows-1252", element("item", [], []), {});
 
-      assert.strictEqual(exportCharset("windows-1252", doc), "UTF-8");
+      assert.strictEqual(exportCharset(doc).label, "UTF-8");
     }),
   );
 
@@ -404,7 +410,7 @@ describe("exportCharset", () => {
         prolog: [comment(` ${euro} `)],
       });
 
-      assert.strictEqual(exportCharset("ISO-8859-1", doc), "UTF-8");
+      assert.strictEqual(exportCharset(doc).label, "UTF-8");
     }),
   );
 
@@ -444,9 +450,11 @@ describe("exportCharset", () => {
 
                 if (above && !reachable) {
                   c.note("unwritable");
-                  assert.strictEqual(exportCharset(charset.label, doc), "UTF-8", name);
+                  assert.strictEqual(exportCharset(doc).label, "UTF-8", name);
 
-                  const refused = yield* Effect.flip(encode(doc, charset.label));
+                  const refused = yield* Effect.flip(
+                    encode(doc, Option.getOrThrow(writableCharset(charset.label))),
+                  );
 
                   assert.deepStrictEqual(
                     refused._tag === "EncodeError"
@@ -460,8 +468,8 @@ describe("exportCharset", () => {
                 }
 
                 c.note(above ? "written as a reference" : "kept");
-                assert.strictEqual(exportCharset(charset.label, doc), charset.label, name);
-                yield* encode(doc, charset.label);
+                assert.strictEqual(exportCharset(doc).label, charset.label, name);
+                yield* encode(doc, exportCharset(doc));
               }),
           ),
         ),
@@ -483,7 +491,7 @@ describe("exportCharset", () => {
         {},
       );
 
-      assert.strictEqual(exportCharset("ISO-8859-1", doc), "ISO-8859-1");
+      assert.strictEqual(exportCharset(doc).label, "ISO-8859-1");
     }),
   );
 
@@ -494,9 +502,9 @@ describe("exportCharset", () => {
         prolog: [comment("\u{1F600}")],
       });
 
-      assert.strictEqual(exportCharset("US-ASCII", accented), "UTF-8");
-      assert.strictEqual(exportCharset("ISO-8859-1", accented), "ISO-8859-1");
-      assert.strictEqual(exportCharset("ISO-8859-1", astral), "UTF-8");
+      assert.strictEqual(exportCharset(accented).label, "UTF-8");
+      assert.strictEqual(exportCharset({ ...accented, charset: "ISO-8859-1" }).label, "ISO-8859-1");
+      assert.strictEqual(exportCharset(astral).label, "UTF-8");
 
       const reference = document(
         "US-ASCII",
@@ -504,8 +512,11 @@ describe("exportCharset", () => {
         {},
       );
 
-      assert.strictEqual(exportCharset("US-ASCII", reference), "UTF-8");
-      assert.strictEqual(exportCharset("ISO-8859-1", reference), "ISO-8859-1");
+      assert.strictEqual(exportCharset(reference).label, "UTF-8");
+      assert.strictEqual(
+        exportCharset({ ...reference, charset: "ISO-8859-1" }).label,
+        "ISO-8859-1",
+      );
     }),
   );
 });

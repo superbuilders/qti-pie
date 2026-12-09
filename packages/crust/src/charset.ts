@@ -7,8 +7,7 @@ import { isReservedTarget, nameViolation } from "#crust/names.ts";
 import type { Child, Element, Misc, PrologNode, XmlDocument } from "#crust/tree.ts";
 
 /**
- * How a label's characters become bytes: `decode-only` marks a label the reader can decode but the
- * writer cannot encode.
+ * How the writer turns a label's characters into bytes: one class for each encoder crust has.
  *
  * Each of UTF-16's three Unicode encoding schemes is its own class, because each begins its bytes
  * differently (Unicode 16.0 section 3.10, D96 to D98): `utf16` is the UTF-16 scheme, which an XML
@@ -16,14 +15,13 @@ import type { Child, Element, Misc, PrologNode, XmlDocument } from "#crust/tree.
  * UTF-16BE and UTF-16LE, which never begin with one, an initial `FE FF` or `FF FE` being the
  * character U+FEFF (RFC 2781 sections 3.3, 4.1 and 4.2).
  */
-export type EncoderClass =
-  | "utf8"
-  | "utf16"
-  | "utf16be"
-  | "utf16le"
-  | "latin1"
-  | "ascii"
-  | "decode-only";
+export type EncoderClass = "utf8" | "utf16" | "utf16be" | "utf16le" | "latin1" | "ascii";
+
+/**
+ * What a label is to crust: the class of its encoder, or `decode-only` for a label the reader
+ * decodes (when a `TextDecoder` knows it) and the writer has no encoder for.
+ */
+export type LabelClass = EncoderClass | "decode-only";
 
 /**
  * The labels XML 1.0 section 4.3.3 lets a document declare that this package can both decode and
@@ -92,7 +90,7 @@ const table: ReadonlyMap<string, EncoderClass> = new Map(
  * @returns The label's encoder class; `decode-only` for a label outside the table, which
  *   `decode.ts` admits only when a `TextDecoder` knows it under that exact name.
  */
-export const classify = (label: string): EncoderClass =>
+export const classify = (label: string): LabelClass =>
   table.get(label.toLowerCase()) ?? "decode-only";
 
 /**
@@ -101,7 +99,6 @@ export const classify = (label: string): EncoderClass =>
  */
 const thresholds: Readonly<Record<EncoderClass, Option.Option<number>>> = {
   ascii: Option.some(0x7f),
-  "decode-only": Option.none(),
   latin1: Option.some(0xff),
   utf16: Option.none(),
   utf16be: Option.none(),
@@ -116,6 +113,47 @@ const thresholds: Readonly<Record<EncoderClass, Option.Option<number>>> = {
  * @returns U+00FF for `latin1` and U+007F for `ascii`; `None` for a class with no such limit.
  */
 export const threshold = (cls: EncoderClass): Option.Option<number> => thresholds[cls];
+
+/**
+ * The key of a {@link WritableCharset}: a symbol this module holds and never exports, so no code
+ * outside it can make one, not by a literal (the key cannot be named) and not by a cast (casts are
+ * banned). A charset is made only from a label {@link classify} gives an encoder class, which
+ * `encoder` is.
+ */
+const writable: unique symbol = Symbol("WritableCharset");
+
+/**
+ * A label the writer has an encoder for, and that encoder's class: what {@link exportCharset}
+ * decides a document is written in and `encode` takes, so the encoder never meets a label it cannot
+ * write. `label` is spelled as it was read, since the encoder keeps a declaration that names it so.
+ */
+export interface WritableCharset {
+  readonly [writable]: true;
+  readonly encoder: EncoderClass;
+  readonly label: string;
+}
+
+/**
+ * Parse a label as a charset the writer can encode in, where a label enters as text: one a database
+ * row stored, say.
+ *
+ * @param label - The label, in any letter case.
+ * @returns The charset, keeping the label's spelling; `None` for a label {@link classify} leaves
+ *   `decode-only`.
+ */
+export const writableCharset = (label: string): Option.Option<WritableCharset> => {
+  const labelClass = classify(label);
+
+  return labelClass === "decode-only"
+    ? Option.none()
+    : Option.some({ encoder: labelClass, label, [writable]: true });
+};
+
+/**
+ * UTF-8, the charset every document can be written in: XML 1.0 section 4.3.3 makes it the encoding
+ * of a document that declares none, and its encoder carries every code point.
+ */
+export const UTF_8: WritableCharset = { encoder: "utf8", label: "UTF-8", [writable]: true };
 
 /**
  * Read the code point of one character of a string's iteration, a lone surrogate counting as one.
@@ -391,29 +429,26 @@ export const checkedText = (
   });
 
 /**
- * Decide the label an exported document is encoded in, from the label it was read under.
+ * Decide the charset a document is exported in, from the label it was read under, its `charset`.
  *
  * The decision is made once, at import, so the encoder never falls back silently: the label is kept
  * only when its encoder writes the whole document, which {@link unwritableIn} decides for a
- * single-byte label, so `encode` under the label this returns never fails.
+ * single-byte label, so `encode` in the charset this returns never fails on a code point.
  *
- * @param label - The label the document was read under, as read.
  * @param doc - The document.
- * @returns `label` when its class is `utf8` or one of UTF-16's, or is `latin1` or `ascii` and
- *   {@link unwritableIn} finds nothing; `"UTF-8"` for a `decode-only` label and for a `latin1` or
- *   `ascii` document it finds a construct in.
+ * @returns The document's own label when its class is `utf8` or one of UTF-16's, or is `latin1` or
+ *   `ascii` and {@link unwritableIn} finds nothing; {@link UTF_8} for a `decode-only` label and for
+ *   a `latin1` or `ascii` document it finds a construct in.
  */
-export const exportCharset = (label: string, doc: XmlDocument): string => {
-  const encoderClass = classify(label);
-  if (encoderClass === "decode-only") {
-    return "UTF-8";
-  }
-
-  return Option.match(threshold(encoderClass), {
-    onNone: () => label,
-    onSome: (limit) => (Option.isSome(unwritableIn(doc, limit)) ? "UTF-8" : label),
+export const exportCharset = (doc: XmlDocument): WritableCharset =>
+  Option.match(writableCharset(doc.charset), {
+    onNone: () => UTF_8,
+    onSome: (charset) =>
+      Option.match(threshold(charset.encoder), {
+        onNone: () => charset,
+        onSome: (limit) => (Option.isSome(unwritableIn(doc, limit)) ? UTF_8 : charset),
+      }),
   });
-};
 
 /**
  * Strings in code point order, which is the byte order of their UTF-8 form: Canonical XML 1.0's

@@ -1,7 +1,7 @@
 import { regex } from "arkregex";
 import { Effect, Option } from "effect";
 import { classify } from "#crust/charset.ts";
-import type { EncoderClass } from "#crust/charset.ts";
+import type { LabelClass } from "#crust/charset.ts";
 import { ReaderRefusal } from "#crust/errors.ts";
 import { positionOf } from "#crust/position.ts";
 
@@ -53,14 +53,14 @@ interface Units {
  * `signature` is the row's opening bytes, of which the first `mark` are a byte order mark, an
  * encoding signature that is no part of the document's text (XML 1.0 section 4.3.3). `units` reads
  * the body in the code units the row writes ASCII characters in, for its XML declaration.
- * `decoders` holds a decoder for each encoder class whose labels name an encoding of the row, and
+ * `decoders` holds a decoder for each label class whose labels name an encoding of the row, and
  * for no other. `undeclared` is the encoding of a document of the row that declares none: the
  * mark's encoding, or UTF-8 where there is no mark (section 4.3.3). `opening` and `named` word the
  * row in a refusal.
  */
 interface Decodable {
   readonly _tag: "Decodable";
-  readonly decoders: Partial<Readonly<Record<EncoderClass, BodyDecoder>>>;
+  readonly decoders: Partial<Readonly<Record<LabelClass, BodyDecoder>>>;
   readonly mark: number;
   readonly named: string;
   readonly opening: string;
@@ -234,7 +234,7 @@ const decodeStrictly = (
   });
 
 /**
- * The decoder of each encoder class whose encodings write each ASCII character as the one byte of
+ * The decoder of each label class whose encodings write each ASCII character as the one byte of
  * its value.
  *
  * `latin1` reads each byte as the code point of the same value through `String.fromCodePoint`,

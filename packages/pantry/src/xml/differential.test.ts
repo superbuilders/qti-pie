@@ -17,9 +17,8 @@ import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, FileSystem, Formatter, Layer, Option, Result } from "effect";
 import { canonicalize } from "@qti-pie/crust/canonical.ts";
-import { exportCharset } from "@qti-pie/crust/charset.ts";
+import { exportCharset, writableCharset } from "@qti-pie/crust/charset.ts";
 import { encode } from "@qti-pie/crust/encode.ts";
-import { EncodeError } from "@qti-pie/crust/errors.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { OracleLayer, xmllintC14n } from "#pantry/xml/oracle.ts";
 
@@ -484,20 +483,17 @@ describe("crust's reader as pantry uses it", () => {
                  * in (the document's own, or UTF-8 for a label crust only decodes), its
                  * declaration naming that charset as encode writes it, reads back as the
                  * same tree. By crust's contract a label it only decodes (windows-1252 here) is
-                 * refused for writing with an EncodeError naming no code point, and the importer
-                 * exports such a document as UTF-8 instead; a label it writes is its own export
-                 * charset.
+                 * no charset it writes, and the importer exports such a document as UTF-8
+                 * instead; a label it writes is its own export charset.
                  */
-                const label = exportCharset(document.charset, document);
+                const charset = exportCharset(document);
+                const { label } = charset;
 
                 if (label === document.charset) {
                   c.note("written-as-read");
                 } else {
                   c.note("decode-only");
-
-                  const refusal = yield* Effect.flip(encode(document, document.charset));
-
-                  assert.instanceOf(refusal, EncodeError);
+                  assert.deepStrictEqual(writableCharset(document.charset), Option.none());
                 }
 
                 const exported = {
@@ -510,7 +506,7 @@ describe("crust's reader as pantry uses it", () => {
                     })),
                   ),
                 };
-                const again = yield* readXml(yield* encode(document, label));
+                const again = yield* readXml(yield* encode(document, charset));
 
                 assert.strictEqual(
                   again.charset.toLowerCase(),
