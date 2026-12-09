@@ -10,7 +10,7 @@ import { nameChar, nameStart } from "@bjornpagen/grizzle-text/regex/xml";
 import { assert, describe, it } from "@effect/vitest";
 import { regex } from "arkregex";
 import { Effect, Option, Result, Schema } from "effect";
-import { LocalName, emptyProfile, pnpNamespace } from "#afa-pnp/model.ts";
+import { LocalName, pnpNamespace } from "#afa-pnp/model.ts";
 import type { TestingTimeAllowance } from "#afa-pnp/model.ts";
 import { readPnpDocument } from "#afa-pnp/read.ts";
 import type { InvalidPnp } from "#afa-pnp/read.ts";
@@ -781,21 +781,6 @@ describe("LocalName is xs:NCName over XML 1.0 Second Edition's tables (readings 
 });
 
 describe("pnpSupportsOf reads the moved laws", () => {
-  it("leaves a prohibited feature out of atStart, optional and features, even of a profile built by hand", () => {
-    const prohibitSet = Option.some({ extensions: [], features: ["spoken" as const] });
-    const supports = pnpSupportsOf({
-      ...emptyProfile,
-      activateAsOptionSet: prohibitSet,
-      activateAtInitializationSet: prohibitSet,
-      prohibitSet,
-    });
-
-    assert.deepStrictEqual(supports.atStart, new Set());
-    assert.deepStrictEqual(supports.optional, new Set());
-    assert.deepStrictEqual(supports.features, new Set());
-    assert.deepStrictEqual(supports.prohibited, new Set(["spoken"]));
-  });
-
   it("shows the long description exactly where hide-visually is false", () => {
     assert.isTrue(supportsOf('<long-description hide-visually="false"/>').longDescriptionVisible);
     assert.isFalse(supportsOf('<long-description hide-visually="true"/>').longDescriptionVisible);

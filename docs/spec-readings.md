@@ -6489,7 +6489,9 @@ C2: the oracle's own reader.)
      Schema, XML Schema decides, and the tests judge the document as XML Schema reads it: libxml2 counts a CDATA
      section, even an empty one, as character content, where XML Schema reads only the characters (the XML Information
      Set has no CDATA boundary), and it does not collapse the whitespace around `NaN` and `INF` in an `xs:float`, which
-     the type's `collapse` facet removes (`asLibxml2Reads`, `read.xsd.test.ts`). The writer writes only a value the
+     the type's `collapse` facet removes (`asLibxml2Reads`, `read.xsd.test.ts`). A set states the features it names
+     (IM §5.9, §4.1.49 to §4.1.51), so one that names none and holds no extension states nothing: the reader reads it
+     as no set, and the writer writes a set only where it names a feature or holds an extension. The writer writes only a value the
      model's Schema decodes (`writePnpDocument`), so no value it writes breaks a law the reader holds. This follows the profile XSD over the guide's examples. This binds `@qti-pie/afa-pnp` and
      every reader of a PNP over it (its `pnpSupportsOf`). (Stated 2026-12-01.)
 

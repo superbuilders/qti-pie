@@ -1,14 +1,19 @@
 /**
  * The laws of a profile's sets and its XSD defaults, over the whole finite space of features:
  * IG §5.3.3 ("The only listing of the support MUST be in the prohibit-set") for every feature a
- * set can name, each with the least element that assigns it, and each XSD element default
- * (`SpokenDType`, `BrailleDType`, `TextAppearanceDType`) for an element written empty.
+ * set can name, each with the least element that assigns it; a set that names nothing states
+ * nothing; and each XSD element default (`SpokenDType`, `BrailleDType`, `TextAppearanceDType`) for
+ * an element written empty.
  *
  * @module
  */
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { boolean, element, finite } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Option, Result } from "effect";
-import { features } from "#afa-pnp/model.ts";
+import { Duration, Effect, Option, Result } from "effect";
+import { assignedOf, features } from "#afa-pnp/model.ts";
 import type { AccessForAllPnp, Feature } from "#afa-pnp/model.ts";
 import { readPnpDocument } from "#afa-pnp/read.ts";
 import { profile } from "#afa-pnp/test/fixtures.ts";
@@ -90,6 +95,60 @@ describe("a profile's sets", () => {
   });
 });
 
+/**
+ * A set written empty: which set, and whether the profile assigns a feature beside it.
+ */
+interface EmptySet {
+  readonly beside: boolean;
+  readonly set: "activate-as-option-set" | "activate-at-initialization-set" | "prohibit-set";
+}
+
+/**
+ * Every set written empty, alone and beside an assignment.
+ */
+const emptySets = finite((source): EmptySet => ({
+  beside: boolean(source),
+  set: element<EmptySet["set"]>([
+    "activate-at-initialization-set",
+    "activate-as-option-set",
+    "prohibit-set",
+  ])(source),
+}));
+
+describe("a set that names nothing", () => {
+  it.effect(
+    "reads as no set, since a set states only the features it names (IM §5.9, §4.1.49 to §4.1.51)",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "each of the three sets written empty, alone and beside an assigned keyword-emphasis",
+            caseHang: Duration.seconds(30),
+            coverage: requiredInSpace<"alone" | "beside an assignment">([
+              "alone",
+              "beside an assignment",
+            ]),
+            generator: emptySets,
+            literal: ({ beside, set }) => `{ beside: ${String(beside)}, set: "${set}" }`,
+            oracle: {
+              kind: "specification",
+              name: "AfA PNP 3.0 IM §5.9 and §4.1.49 to §4.1.51: a set states the features it names, so one that names none states nothing",
+            },
+            suite: "afa-pnp/empty-set",
+          },
+          ({ beside, set }, c) =>
+            Effect.sync(() => {
+              const assignment = beside ? "<keyword-emphasis/>" : "";
+
+              c.note(beside ? "beside an assignment" : "alone");
+              assert.deepStrictEqual(read(`${assignment}<${set}/>`), read(assignment), set);
+            }),
+        ),
+      ),
+  );
+});
+
 describe("an empty element with an XSD default", () => {
   it("reads as the default, and an absent one as none", () => {
     const spoken = read(
@@ -103,13 +162,13 @@ describe("an empty element with an XSD default", () => {
     }
 
     const held = spoken.success;
-    const voice = Option.getOrThrow(held.spoken);
-    const braille = Option.getOrThrow(held.braille);
+    const voice = Option.getOrThrow(assignedOf(held.features.spoken));
+    const braille = Option.getOrThrow(assignedOf(held.features.braille));
     const plain = read(
       "<spoken><reading-type>screen-reader</reading-type><link-indication>none</link-indication><typing-echo>none</typing-echo></spoken>",
     );
     const bare = Result.isSuccess(plain)
-      ? Option.getOrThrow(plain.success.spoken)
+      ? Option.getOrThrow(assignedOf(plain.success.features.spoken))
       : assert.fail("no spoken");
 
     assert.strictEqual(voice.readingType, "screen-reader");
@@ -120,7 +179,7 @@ describe("an empty element with an XSD default", () => {
     assert.deepStrictEqual(braille.deliveryMode, Option.some("refreshable"));
     assert.deepStrictEqual(braille.grade, Option.some(2));
     assert.deepStrictEqual(
-      Option.flatMap(held.textAppearance, (value) => value.fontSize),
+      Option.flatMap(assignedOf(held.features["text-appearance"]), (value) => value.fontSize),
       Option.some(12),
     );
     assert.deepStrictEqual(bare.speechRate, Option.none());

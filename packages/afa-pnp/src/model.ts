@@ -218,20 +218,11 @@ export const AccessMode = Schema.Literals(accessModes);
 export type AccessMode = typeof AccessMode.Type;
 
 /**
- * The access modes of a ReplacesAccessMode, each once, in {@link accessModes}' order: "The
- * presence of a child attribute means that the parent preference is to be applied to that
- * attribute" (IM §5.16), and each child is [0..1].
+ * The access modes a ReplacesAccessMode names, a set: "The presence of a child attribute means
+ * that the parent preference is to be applied to that attribute" (IM §5.16), and each child is
+ * [0..1], so a mode is named or not. The writer writes them in {@link accessModes}' order.
  */
-export const ReplacesAccessModes = Schema.Array(AccessMode).check(
-  Schema.makeFilter((modes: readonly AccessMode[]) =>
-    modes.every(
-      (mode, at) =>
-        at === 0 || accessModes.indexOf(modes[at - 1] ?? mode) < accessModes.indexOf(mode),
-    )
-      ? undefined
-      : "list each access mode once, in the information model's order",
-  ),
-);
+export const ReplacesAccessModes = Schema.ReadonlySet(AccessMode);
 
 /**
  * The fields every class derived from ReplacesAccessMode holds (IM §5.16; XSD
@@ -390,26 +381,15 @@ export type ZoomAmount = typeof ZoomAmount.Type;
 
 /**
  * The magnification a Magnification selects (IM §5.15, a Selection; XSD `MagnificationDType`'s
- * choice): `all-content` (IM §5.15.1), or the SelectMagnification of `text` and `non-text`, in
- * that order, at least one of them (IM §5.15.2, §6.1). A `magnification` that selects neither is
- * `Option.none()` in {@link Magnification.zoom}.
+ * choice): `all-content` (IM §5.15.1), or the SelectMagnification of `text`, `non-text` or both, in
+ * that order (IM §5.15.2, §6.1), each arm holding exactly the zoom amounts it selects. A
+ * `magnification` that selects nothing is `Option.none()` in {@link Magnification.zoom}.
  */
 export const MagnificationZoom = Schema.Union([
   Schema.TaggedStruct("all-content", { allContent: ZoomAmount }),
-  Schema.TaggedStruct("select-magnification", {
-    nonText: Schema.Option(ZoomAmount),
-    text: Schema.Option(ZoomAmount),
-  }).check(
-    Schema.makeFilter(
-      (select: {
-        readonly nonText: Option.Option<ZoomAmount>;
-        readonly text: Option.Option<ZoomAmount>;
-      }) =>
-        Option.isSome(select.text) || Option.isSome(select.nonText)
-          ? undefined
-          : "a select magnification names text, non-text or both; with neither, the magnification selects nothing",
-    ),
-  ),
+  Schema.TaggedStruct("text", { text: ZoomAmount }),
+  Schema.TaggedStruct("non-text", { nonText: ZoomAmount }),
+  Schema.TaggedStruct("text-and-non-text", { nonText: ZoomAmount, text: ZoomAmount }),
 ]);
 
 /**
@@ -699,66 +679,169 @@ export const Feature = Schema.Literals(features);
 export type Feature = typeof Feature.Type;
 
 /**
- * The on-screen tools whose element is Empty (IM §4.1.40 to §4.1.48), in the IM's order.
+ * Empty (IM Appendix A1.3; XSD `EmptyPrimitiveTypeDType`): an element that holds nothing, so its
+ * presence is all it states. The type of the nine on-screen tools of IM §4.1.40 to §4.1.48.
  */
-export const emptyTools = [
-  "dictionary-on-screen",
-  "glossary-on-screen",
-  "thesaurus-on-screen",
-  "homophone-checker-on-screen",
-  "note-taking-on-screen",
-  "visual-organizer-on-screen",
-  "outliner-on-screen",
-  "peer-interaction-on-screen",
-  "spell-checker-on-screen",
-] as const;
+export const Empty = Schema.TaggedStruct("empty", {});
 
 /**
- * An on-screen tool whose element is Empty (IM §4.1.40 to §4.1.48).
+ * An element that holds nothing (IM Appendix A1.3).
  */
-export type EmptyTool = (typeof emptyTools)[number];
+export type Empty = typeof Empty.Type;
 
 /**
- * The ReplacesAccessMode supports of an AccessForAllPNP, in the IM's order (IM §4.1.12 to
- * §4.1.37).
+ * How a profile lists one feature (IM §4.1.12 to §4.1.51):
+ *
+ * - `prohibited`: `prohibit-set` names it, which is its only listing (IG §5.3.3: "the support SHOULD
+ *   NOT be included in the PNP as assigned to the candidate. The only listing of the support MUST
+ *   be in the prohibit-set"), so it holds nothing else;
+ * - `permitted`: `assigned`, the feature's element if the profile holds one (IG §5.3.3's "assigned to
+ *   the candidate"), and whether `activate-at-initialization-set` names it ("MUST be activated
+ *   during initalization", IM §4.1.49) and whether `activate-as-option-set` does ("MAY be activated
+ *   during the learning activity by the user", IM §4.1.50). One with no element that no set names
+ *   is a feature the profile does not list.
  */
-export const replacingSupports = [
-  "linguistic-guidance",
-  "keyword-emphasis",
-  "simplified-language-portions",
-  "simplified-graphics",
-  "encouragement",
-  "tactile",
-  "answer-masking",
-  "keyboard-directions",
-  "additional-directions",
-  "captions",
-  "transcript",
-  "alternative-text",
-  "audio-description",
-  "high-contrast",
-  "layout-single-column",
-] as const;
+export type Listing<Held> =
+  | { readonly _tag: "prohibited" }
+  | {
+      readonly _tag: "permitted";
+      readonly asOption: boolean;
+      readonly assigned: Option.Option<Held>;
+      readonly atInitialization: boolean;
+    };
 
 /**
- * A ReplacesAccessMode support of an AccessForAllPNP (IM §4.1.12 to §4.1.37).
+ * The Schema of a {@link Listing} of a feature whose element is of a class.
+ *
+ * @param element The class's Schema.
+ * @returns The listing's Schema.
  */
-export type ReplacingSupport = (typeof replacingSupports)[number];
+const listing = <S extends Schema.Top>(element: S) =>
+  Schema.Union([
+    Schema.TaggedStruct("prohibited", {}),
+    Schema.TaggedStruct("permitted", {
+      asOption: Schema.Boolean,
+      assigned: Schema.Option(element),
+      atInitialization: Schema.Boolean,
+    }),
+  ]);
 
 /**
- * The LanguageMode supports of an AccessForAllPNP that are [0..1], in the IM's order (IM §4.1.14,
- * §4.1.17, §4.1.18); `language-of-interface` is [0..unbounded] (IM §4.1.8).
+ * The element a listing assigns, none for a prohibited feature or one the profile holds no element
+ * of.
+ *
+ * @param held The listing.
+ * @returns The element.
  */
-export const languageSupports = [
-  "keyword-translation",
-  "item-translation",
-  "sign-language",
-] as const;
+export const assignedOf = <Held>(held: Listing<Held>): Option.Option<Held> =>
+  held._tag === "permitted" ? held.assigned : Option.none();
 
 /**
- * A [0..1] LanguageMode support (IM §4.1.14, §4.1.17, §4.1.18).
+ * How a profile lists each feature, by its name, each feature's element of its class (IM §4.1.8,
+ * §4.1.12 to §4.1.48): the fifteen ReplacesAccessMode supports, the LanguageMode supports
+ * (`language-of-interface` one or more, as it is [0..unbounded], IM §4.1.8), `input-requirements`'s
+ * ControlFlexibilityValue (IM §4.1.6), the supports of a class of their own and the nine Empty
+ * tools.
  */
-export type LanguageSupport = (typeof languageSupports)[number];
+export const Features = Schema.Struct({
+  "additional-directions": listing(ReplacesAccessMode),
+  "additional-testing-time": listing(AdditionalTestingTime),
+  "alternative-text": listing(ReplacesAccessMode),
+  "answer-masking": listing(ReplacesAccessMode),
+  "audio-description": listing(ReplacesAccessMode),
+  braille: listing(Braille),
+  "calculator-on-screen": listing(Calculator),
+  captions: listing(ReplacesAccessMode),
+  "dictionary-on-screen": listing(Empty),
+  encouragement: listing(ReplacesAccessMode),
+  "glossary-on-screen": listing(Empty),
+  "high-contrast": listing(ReplacesAccessMode),
+  "homophone-checker-on-screen": listing(Empty),
+  "input-requirements": listing(ControlFlexibilityValue),
+  "invert-display-polarity": listing(InvertDisplayPolarity),
+  "item-translation": listing(LanguageMode),
+  "keyboard-directions": listing(ReplacesAccessMode),
+  "keyword-emphasis": listing(ReplacesAccessMode),
+  "keyword-translation": listing(LanguageMode),
+  "language-of-interface": listing(Schema.NonEmptyArray(LanguageMode)),
+  "layout-single-column": listing(ReplacesAccessMode),
+  "line-reader": listing(LineReader),
+  "linguistic-guidance": listing(ReplacesAccessMode),
+  "long-description": listing(LongDescription),
+  magnification: listing(Magnification),
+  "note-taking-on-screen": listing(Empty),
+  "outliner-on-screen": listing(Empty),
+  "peer-interaction-on-screen": listing(Empty),
+  "sign-language": listing(LanguageMode),
+  "simplified-graphics": listing(ReplacesAccessMode),
+  "simplified-language-portions": listing(ReplacesAccessMode),
+  "spell-checker-on-screen": listing(Empty),
+  spoken: listing(Spoken),
+  tactile: listing(ReplacesAccessMode),
+  "text-appearance": listing(TextAppearance),
+  "thesaurus-on-screen": listing(Empty),
+  transcript: listing(ReplacesAccessMode),
+  "visual-organizer-on-screen": listing(Empty),
+} satisfies { readonly [F in Feature]: Schema.Top });
+
+/**
+ * How a profile lists each feature (IM §4.1.12 to §4.1.51).
+ */
+export type Features = typeof Features.Type;
+
+/**
+ * The element of a feature: the value of its class a profile assigns.
+ */
+export type ElementOf<F extends Feature> = Features[F] extends Listing<infer Held> ? Held : never;
+
+/**
+ * Build how a profile lists every feature, one feature at a time.
+ *
+ * @param listingOf How the profile lists a feature.
+ * @returns Every feature's listing.
+ */
+export const featuresFrom = (
+  listingOf: <F extends Feature>(feature: F) => Listing<ElementOf<F>>,
+): Features => ({
+  "additional-directions": listingOf("additional-directions"),
+  "additional-testing-time": listingOf("additional-testing-time"),
+  "alternative-text": listingOf("alternative-text"),
+  "answer-masking": listingOf("answer-masking"),
+  "audio-description": listingOf("audio-description"),
+  braille: listingOf("braille"),
+  "calculator-on-screen": listingOf("calculator-on-screen"),
+  captions: listingOf("captions"),
+  "dictionary-on-screen": listingOf("dictionary-on-screen"),
+  encouragement: listingOf("encouragement"),
+  "glossary-on-screen": listingOf("glossary-on-screen"),
+  "high-contrast": listingOf("high-contrast"),
+  "homophone-checker-on-screen": listingOf("homophone-checker-on-screen"),
+  "input-requirements": listingOf("input-requirements"),
+  "invert-display-polarity": listingOf("invert-display-polarity"),
+  "item-translation": listingOf("item-translation"),
+  "keyboard-directions": listingOf("keyboard-directions"),
+  "keyword-emphasis": listingOf("keyword-emphasis"),
+  "keyword-translation": listingOf("keyword-translation"),
+  "language-of-interface": listingOf("language-of-interface"),
+  "layout-single-column": listingOf("layout-single-column"),
+  "line-reader": listingOf("line-reader"),
+  "linguistic-guidance": listingOf("linguistic-guidance"),
+  "long-description": listingOf("long-description"),
+  magnification: listingOf("magnification"),
+  "note-taking-on-screen": listingOf("note-taking-on-screen"),
+  "outliner-on-screen": listingOf("outliner-on-screen"),
+  "peer-interaction-on-screen": listingOf("peer-interaction-on-screen"),
+  "sign-language": listingOf("sign-language"),
+  "simplified-graphics": listingOf("simplified-graphics"),
+  "simplified-language-portions": listingOf("simplified-language-portions"),
+  "spell-checker-on-screen": listingOf("spell-checker-on-screen"),
+  spoken: listingOf("spoken"),
+  tactile: listingOf("tactile"),
+  "text-appearance": listingOf("text-appearance"),
+  "thesaurus-on-screen": listingOf("thesaurus-on-screen"),
+  transcript: listingOf("transcript"),
+  "visual-organizer-on-screen": listingOf("visual-organizer-on-screen"),
+});
 
 /**
  * An attribute of an element of another namespace, as written: its namespace (empty for none),
@@ -849,244 +932,44 @@ export const Extension = ForeignElement.check(
 );
 
 /**
- * FeatureSet (IM §5.9; XSD `FeatureSetDType`): the features it names, each once ([0..1] each,
- * IM §5.9.1 to §5.9.38), in {@link features}' order, and its extensions (IM §5.9.39).
+ * The extensions each of a profile's sets holds (IM §5.9.39, `extensions`, in document order):
+ * `activate-at-initialization-set`'s, `activate-as-option-set`'s and `prohibit-set`'s. The features
+ * a set names are in {@link Features}.
  */
-export const FeatureSet = Schema.Struct({
-  extensions: Schema.Array(Extension),
-  features: Schema.Array(Feature).check(
-    Schema.makeFilter((named: readonly Feature[]) =>
-      named.every(
-        (feature, at) =>
-          at === 0 || features.indexOf(named[at - 1] ?? feature) < features.indexOf(feature),
-      )
-        ? undefined
-        : "name each feature once, in the information model's order",
-    ),
-  ),
+export const SetExtensions = Schema.Struct({
+  activateAsOption: Schema.Array(Extension),
+  activateAtInitialization: Schema.Array(Extension),
+  prohibit: Schema.Array(Extension),
 });
 
 /**
- * A set of features (IM §5.9).
+ * The extensions of a profile's sets (IM §5.9.39).
  */
-export type FeatureSet = typeof FeatureSet.Type;
-
-/**
- * The fields of an {@link AccessForAllPnp}, before its sets' law is checked.
- */
-const accessForAllPnpFields = {
-  activateAsOptionSet: Schema.Option(FeatureSet),
-  activateAtInitializationSet: Schema.Option(FeatureSet),
-  additionalTestingTime: Schema.Option(AdditionalTestingTime),
-  braille: Schema.Option(Braille),
-  calculatorOnScreen: Schema.Option(Calculator),
-  environment: Schema.Option(Environment),
-  extensions: Schema.Array(Extension),
-  hazardAvoidance: Schema.Array(HazardValue),
-  inputRequirements: Schema.Option(ControlFlexibilityValue),
-  invertDisplayPolarity: Schema.Option(InvertDisplayPolarity),
-  languageOfInterface: Schema.Array(LanguageMode),
-  languages: Schema.Struct({
-    "item-translation": Schema.Option(LanguageMode),
-    "keyword-translation": Schema.Option(LanguageMode),
-    "sign-language": Schema.Option(LanguageMode),
-  }),
-  lineReader: Schema.Option(LineReader),
-  longDescription: Schema.Option(LongDescription),
-  magnification: Schema.Option(Magnification),
-  prohibitSet: Schema.Option(FeatureSet),
-  replacing: Schema.Struct({
-    "additional-directions": Schema.Option(ReplacesAccessMode),
-    "alternative-text": Schema.Option(ReplacesAccessMode),
-    "answer-masking": Schema.Option(ReplacesAccessMode),
-    "audio-description": Schema.Option(ReplacesAccessMode),
-    captions: Schema.Option(ReplacesAccessMode),
-    encouragement: Schema.Option(ReplacesAccessMode),
-    "high-contrast": Schema.Option(ReplacesAccessMode),
-    "keyboard-directions": Schema.Option(ReplacesAccessMode),
-    "keyword-emphasis": Schema.Option(ReplacesAccessMode),
-    "layout-single-column": Schema.Option(ReplacesAccessMode),
-    "linguistic-guidance": Schema.Option(ReplacesAccessMode),
-    "simplified-graphics": Schema.Option(ReplacesAccessMode),
-    "simplified-language-portions": Schema.Option(ReplacesAccessMode),
-    tactile: Schema.Option(ReplacesAccessMode),
-    transcript: Schema.Option(ReplacesAccessMode),
-  }),
-  spoken: Schema.Option(Spoken),
-  textAppearance: Schema.Option(TextAppearance),
-  tools: Schema.Struct({
-    "dictionary-on-screen": Schema.Boolean,
-    "glossary-on-screen": Schema.Boolean,
-    "homophone-checker-on-screen": Schema.Boolean,
-    "note-taking-on-screen": Schema.Boolean,
-    "outliner-on-screen": Schema.Boolean,
-    "peer-interaction-on-screen": Schema.Boolean,
-    "spell-checker-on-screen": Schema.Boolean,
-    "thesaurus-on-screen": Schema.Boolean,
-    "visual-organizer-on-screen": Schema.Boolean,
-  }),
-} as const;
-
-/**
- * The profile's value before its sets' law is checked.
- */
-type AccessForAllPnpShape = Schema.Struct<typeof accessForAllPnpFields>["Type"];
-
-/**
- * Decide whether a profile assigns a feature: whether it holds the feature's element
- * (IG §5.3.3's "included in the PNP as assigned to the candidate").
- *
- * @param pnp The profile.
- * @param feature The feature.
- * @returns Whether it holds the feature's element.
- */
-export const assigns = (pnp: AccessForAllPnpShape, feature: Feature): boolean => {
-  switch (feature) {
-    case "additional-testing-time": {
-      return Option.isSome(pnp.additionalTestingTime);
-    }
-    case "braille": {
-      return Option.isSome(pnp.braille);
-    }
-    case "calculator-on-screen": {
-      return Option.isSome(pnp.calculatorOnScreen);
-    }
-    case "input-requirements": {
-      return Option.isSome(pnp.inputRequirements);
-    }
-    case "invert-display-polarity": {
-      return Option.isSome(pnp.invertDisplayPolarity);
-    }
-    case "language-of-interface": {
-      return pnp.languageOfInterface.length > 0;
-    }
-    case "line-reader": {
-      return Option.isSome(pnp.lineReader);
-    }
-    case "long-description": {
-      return Option.isSome(pnp.longDescription);
-    }
-    case "magnification": {
-      return Option.isSome(pnp.magnification);
-    }
-    case "spoken": {
-      return Option.isSome(pnp.spoken);
-    }
-    case "text-appearance": {
-      return Option.isSome(pnp.textAppearance);
-    }
-    case "item-translation":
-    case "keyword-translation":
-    case "sign-language": {
-      return Option.isSome(pnp.languages[feature]);
-    }
-    case "dictionary-on-screen":
-    case "glossary-on-screen":
-    case "homophone-checker-on-screen":
-    case "note-taking-on-screen":
-    case "outliner-on-screen":
-    case "peer-interaction-on-screen":
-    case "spell-checker-on-screen":
-    case "thesaurus-on-screen":
-    case "visual-organizer-on-screen": {
-      return pnp.tools[feature];
-    }
-    case "additional-directions":
-    case "alternative-text":
-    case "answer-masking":
-    case "audio-description":
-    case "captions":
-    case "encouragement":
-    case "high-contrast":
-    case "keyboard-directions":
-    case "keyword-emphasis":
-    case "layout-single-column":
-    case "linguistic-guidance":
-    case "simplified-graphics":
-    case "simplified-language-portions":
-    case "tactile":
-    case "transcript": {
-      return Option.isSome(pnp.replacing[feature]);
-    }
-  }
-};
-
-/**
- * The features a set names, none for an absent set.
- *
- * @param set The set.
- * @returns Its features.
- */
-const namedBy = (set: AccessForAllPnpShape["prohibitSet"]): readonly Feature[] =>
-  Option.match(set, { onNone: () => [], onSome: (held) => held.features });
-
-/**
- * Find the first prohibited feature a profile also assigns or names in another set: IG §5.3.3,
- * "For the prohibit-set, the support SHOULD NOT be included in the PNP as assigned to the
- * candidate. The only listing of the support MUST be in the prohibit-set."
- *
- * @param pnp The profile.
- * @returns The feature and where else it is listed, none when every prohibited feature is listed
- *   only in `prohibit-set`.
- */
-export const prohibitedElsewhere = (
-  pnp: AccessForAllPnpShape,
-):
-  | {
-      readonly feature: Feature;
-      readonly where: "assigned" | "activate-as-option-set" | "activate-at-initialization-set";
-    }
-  | undefined => {
-  for (const feature of namedBy(pnp.prohibitSet)) {
-    if (assigns(pnp, feature)) {
-      return { feature, where: "assigned" };
-    }
-
-    if (namedBy(pnp.activateAtInitializationSet).includes(feature)) {
-      return { feature, where: "activate-at-initialization-set" };
-    }
-
-    if (namedBy(pnp.activateAsOptionSet).includes(feature)) {
-      return { feature, where: "activate-as-option-set" };
-    }
-  }
-
-  return undefined;
-};
+export type SetExtensions = typeof SetExtensions.Type;
 
 /**
  * AccessForAllPNP (IM §4.1; XSD `AccessForAllPNPDType`), the profile: "A collection of
  * information that states how a user prefers digital learning resources to be supplied". Its
  * fields, each an attribute of IM §4.1 the profile declares:
  *
- * - `hazardAvoidance` (IM §4.1.5, [0..unbounded], in document order) and `inputRequirements` (IM
- *   §4.1.6, [0..1]);
- * - `languageOfInterface` (IM §4.1.8, [0..unbounded]) and `languages`, the [0..1] LanguageMode
- *   supports by name (IM §4.1.14, §4.1.17, §4.1.18);
- * - `replacing`, the [0..1] ReplacesAccessMode supports by name (IM §4.1.12 to §4.1.37);
- * - `additionalTestingTime` (§4.1.20), `lineReader` (§4.1.21), `invertDisplayPolarity` (§4.1.22),
- *   `magnification` (§4.1.23), `spoken` (§4.1.24), `braille` (§4.1.26), `longDescription`
- *   (§4.1.30), `environment` (§4.1.32), `textAppearance` (§4.1.38) and `calculatorOnScreen`
- *   (§4.1.39), each [0..1];
- * - `tools`, whether each Empty on-screen tool is present (IM §4.1.40 to §4.1.48);
- * - The three sets, each [0..1]: `activateAtInitializationSet`, the features that "MUST be activated
- *   during initalization" (IM §4.1.49), `activateAsOptionSet`, those that "MAY be activated during
- *   the learning activity by the user" (IM §4.1.50), and `prohibitSet`, those that "MUST be
- *   prohibited" (IM §4.1.51);
+ * - `hazardAvoidance` (IM §4.1.5, [0..unbounded], in document order);
+ * - `environment` (IM §4.1.32, [0..1]);
+ * - `features`, how the profile lists each feature a set can name (IM §4.1.6, §4.1.8, §4.1.12 to
+ *   §4.1.48): its element, assigned or not, and the sets that name it (IM §4.1.49 to §4.1.51), a
+ *   prohibited feature listed in `prohibit-set` alone (IG §5.3.3);
+ * - `setExtensions`, the extensions of the three sets (IM §5.9.39);
  * - `extensions` (IM §4.1.52), in document order.
  *
- * Its law: a feature `prohibit-set` names is assigned nowhere and named in no other set
- * (IG §5.3.3; {@link prohibitedElsewhere}).
+ * A set is written where it names a feature or holds an extension: a set that names nothing states
+ * nothing, so a profile holding an empty one is the profile without it.
  */
-export const AccessForAllPnp = Schema.Struct(accessForAllPnpFields).check(
-  Schema.makeFilter((pnp: AccessForAllPnpShape) => {
-    const found = prohibitedElsewhere(pnp);
-
-    return found === undefined
-      ? undefined
-      : `${found.feature} is in prohibit-set and ${found.where === "assigned" ? "assigned" : `named in ${found.where}`}; a prohibited support is listed only in prohibit-set (IG §5.3.3)`;
-  }),
-);
+export const AccessForAllPnp = Schema.Struct({
+  environment: Schema.Option(Environment),
+  extensions: Schema.Array(Extension),
+  features: Features,
+  hazardAvoidance: Schema.Array(HazardValue),
+  setExtensions: SetExtensions,
+});
 
 /**
  * A candidate's profile of needs and preferences (IM §4.1).
@@ -1202,60 +1085,3 @@ export const PnpDocument = Schema.Union([
  * A PNP document (IM §3).
  */
 export type PnpDocument = typeof PnpDocument.Type;
-
-/**
- * The profile that asks for nothing: no support, no set, no extension (IM §4.1, every attribute
- * [0..1] or [0..unbounded] and absent).
- */
-export const emptyProfile: AccessForAllPnp = {
-  activateAsOptionSet: Option.none(),
-  activateAtInitializationSet: Option.none(),
-  additionalTestingTime: Option.none(),
-  braille: Option.none(),
-  calculatorOnScreen: Option.none(),
-  environment: Option.none(),
-  extensions: [],
-  hazardAvoidance: [],
-  inputRequirements: Option.none(),
-  invertDisplayPolarity: Option.none(),
-  languageOfInterface: [],
-  languages: {
-    "item-translation": Option.none(),
-    "keyword-translation": Option.none(),
-    "sign-language": Option.none(),
-  },
-  lineReader: Option.none(),
-  longDescription: Option.none(),
-  magnification: Option.none(),
-  prohibitSet: Option.none(),
-  replacing: {
-    "additional-directions": Option.none(),
-    "alternative-text": Option.none(),
-    "answer-masking": Option.none(),
-    "audio-description": Option.none(),
-    captions: Option.none(),
-    encouragement: Option.none(),
-    "high-contrast": Option.none(),
-    "keyboard-directions": Option.none(),
-    "keyword-emphasis": Option.none(),
-    "layout-single-column": Option.none(),
-    "linguistic-guidance": Option.none(),
-    "simplified-graphics": Option.none(),
-    "simplified-language-portions": Option.none(),
-    tactile: Option.none(),
-    transcript: Option.none(),
-  },
-  spoken: Option.none(),
-  textAppearance: Option.none(),
-  tools: {
-    "dictionary-on-screen": false,
-    "glossary-on-screen": false,
-    "homophone-checker-on-screen": false,
-    "note-taking-on-screen": false,
-    "outliner-on-screen": false,
-    "peer-interaction-on-screen": false,
-    "spell-checker-on-screen": false,
-    "thesaurus-on-screen": false,
-    "visual-organizer-on-screen": false,
-  },
-};

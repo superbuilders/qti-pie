@@ -8,8 +8,14 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option, Result, Schema } from "effect";
-import { PnpDocument } from "#afa-pnp/model.ts";
-import type { AccessForAllPnp, AccessForAllPnpRecords, ForeignElement } from "#afa-pnp/model.ts";
+import { PnpDocument, assignedOf } from "#afa-pnp/model.ts";
+import type {
+  AccessForAllPnp,
+  AccessForAllPnpRecords,
+  Features,
+  ForeignElement,
+  Listing,
+} from "#afa-pnp/model.ts";
 import { readPnpDocument } from "#afa-pnp/read.ts";
 import { everyClass, everyRecord } from "#afa-pnp/test/fixtures.ts";
 import { extensionNamespace } from "#afa-pnp/test/xsd.ts";
@@ -45,11 +51,24 @@ const baseRecords = (): AccessForAllPnpRecords => {
 };
 
 /**
+ * A listing that assigns an element and names the feature in no set.
+ *
+ * @param held The element.
+ * @returns The listing.
+ */
+const assignedTo = <Held>(held: Held): Listing<Held> => ({
+  _tag: "permitted",
+  asOption: false,
+  assigned: Option.some(held),
+  atInitialization: false,
+});
+
+/**
  * The profile with one law broken, by the law's name: a value of every kind the Schema checks.
  */
 const brokenProfiles = (pnp: AccessForAllPnp): Readonly<Record<string, AccessForAllPnp>> => {
-  const spoken = Option.getOrThrow(pnp.spoken);
-  const text = Option.getOrThrow(pnp.textAppearance);
+  const spoken = Option.getOrThrow(assignedOf(pnp.features.spoken));
+  const text = Option.getOrThrow(assignedOf(pnp.features["text-appearance"]));
   const extension = (fields: {
     readonly attributes?: ForeignElement["attributes"];
     readonly children?: ForeignElement["children"];
@@ -61,64 +80,42 @@ const brokenProfiles = (pnp: AccessForAllPnp): Readonly<Record<string, AccessFor
     local: fields.local ?? "any-content",
     namespace: fields.namespace ?? extensionNamespace,
   });
+  const withFeatures = (features: Partial<Features>): AccessForAllPnp => ({
+    ...pnp,
+    features: { ...pnp.features, ...features },
+  });
 
   return {
-    "a NUL in a font name": {
-      ...pnp,
-      textAppearance: Option.some({
+    "a NUL in a font name": withFeatures({
+      "text-appearance": assignedTo({
         ...text,
         fontFace: Option.some({ fontNames: ["a\u0000"], genericFontFace: "serif" }),
       }),
-    },
-    "a U+FFFE in a font name": {
-      ...pnp,
-      textAppearance: Option.some({
+    }),
+    "a U+FFFE in a font name": withFeatures({
+      "text-appearance": assignedTo({
         ...text,
         fontFace: Option.some({ fontNames: ["a\uFFFE"], genericFontFace: "serif" }),
       }),
-    },
-    "a feature listed twice in a set": {
-      ...pnp,
-      prohibitSet: Option.some({ extensions: [], features: ["tactile", "tactile"] }),
-    },
-    "a feature named twice in a set no other law reads": {
-      ...pnp,
-      activateAsOptionSet: Option.some({ extensions: [], features: ["captions", "captions"] }),
-    },
-    "a hex colour that is no hex": {
-      ...pnp,
-      lineReader: Option.some({ highlightColor: Option.some("red"), replacesAccessModes: [] }),
-    },
-    "a language that is empty": {
-      ...pnp,
-      languageOfInterface: [{ language: "", replacesAccessModes: [] }],
-    },
-    "a magnification that selects nothing": {
-      ...pnp,
-      magnification: Option.some({
-        replacesAccessModes: [],
-        zoom: Option.some({
-          _tag: "select-magnification",
-          nonText: Option.none(),
-          text: Option.none(),
-        }),
+    }),
+    "a hex colour that is no hex": withFeatures({
+      "line-reader": assignedTo({
+        highlightColor: Option.some("red"),
+        replacesAccessModes: new Set(),
       }),
-    },
-    "a multiplier under 1": {
-      ...pnp,
-      additionalTestingTime: Option.some({
+    }),
+    "a language that is empty": withFeatures({
+      "language-of-interface": assignedTo([{ language: "", replacesAccessModes: new Set() }]),
+    }),
+    "a multiplier under 1": withFeatures({
+      "additional-testing-time": assignedTo({
         allowance: { _tag: "time-multiplier", multiplier: 0.5 },
-        replacesAccessModes: [],
+        replacesAccessModes: new Set(),
       }),
-    },
-    "a pitch that is no binary32": {
-      ...pnp,
-      spoken: Option.some({ ...spoken, pitch: Option.some(0.1) }),
-    },
-    "a prohibited support also assigned": {
-      ...pnp,
-      prohibitSet: Option.some({ extensions: [], features: ["spoken"] }),
-    },
+    }),
+    "a pitch that is no binary32": withFeatures({
+      spoken: assignedTo({ ...spoken, pitch: Option.some(0.1) }),
+    }),
     "a tab in a normalized string": {
       ...pnp,
       environment: Option.map(pnp.environment, (held) => ({
@@ -126,14 +123,9 @@ const brokenProfiles = (pnp: AccessForAllPnp): Readonly<Record<string, AccessFor
         description: Option.some("a\tb"),
       })),
     },
-    "a volume above 1": { ...pnp, spoken: Option.some({ ...spoken, volume: Option.some(2) }) },
-    "access modes out of order": {
-      ...pnp,
-      replacing: {
-        ...pnp.replacing,
-        tactile: Option.some({ replacesAccessModes: ["visual", "auditory"] }),
-      },
-    },
+    "a volume above 1": withFeatures({
+      spoken: assignedTo({ ...spoken, volume: Option.some(2) }),
+    }),
     "an extension in no namespace": { ...pnp, extensions: [extension({ namespace: "" })] },
     "an extension in the PNP namespace": {
       ...pnp,
@@ -176,35 +168,24 @@ const brokenProfiles = (pnp: AccessForAllPnp): Readonly<Record<string, AccessFor
         }),
       ],
     },
-    "an infinite multiplier": {
-      ...pnp,
-      additionalTestingTime: Option.some({
+    "an infinite multiplier": withFeatures({
+      "additional-testing-time": assignedTo({
         allowance: { _tag: "time-multiplier", multiplier: Number.POSITIVE_INFINITY },
-        replacesAccessModes: [],
+        replacesAccessModes: new Set(),
       }),
-    },
-    "features out of order in a set": {
-      ...pnp,
-      prohibitSet: Option.some({ extensions: [], features: ["tactile", "spoken"] }),
-    },
-    "features out of order in a set no other law reads": {
-      ...pnp,
-      activateAsOptionSet: Option.some({ extensions: [], features: ["transcript", "captions"] }),
-    },
-    "fractional minutes": {
-      ...pnp,
-      additionalTestingTime: Option.some({
+    }),
+    "fractional minutes": withFeatures({
+      "additional-testing-time": assignedTo({
         allowance: { _tag: "fixed-minutes", minutes: 1.5 },
-        replacesAccessModes: [],
+        replacesAccessModes: new Set(),
       }),
-    },
-    "negative minutes": {
-      ...pnp,
-      additionalTestingTime: Option.some({
+    }),
+    "negative minutes": withFeatures({
+      "additional-testing-time": assignedTo({
         allowance: { _tag: "fixed-minutes", minutes: -5 },
-        replacesAccessModes: [],
+        replacesAccessModes: new Set(),
       }),
-    },
+    }),
   };
 };
 
@@ -223,7 +204,7 @@ describe("writePnpDocument", () => {
   it("refuses a value that breaks each law of the model, as the Schema does", () => {
     const broken = brokenProfiles(base());
 
-    assert.isAbove(Object.keys(broken).length, 20);
+    assert.isAbove(Object.keys(broken).length, 15);
 
     for (const [law, pnp] of Object.entries(broken)) {
       const document: PnpDocument = { _tag: "access-for-all-pnp", profile: pnp };

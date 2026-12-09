@@ -27,25 +27,21 @@ import {
   calculatorTypes,
   controlFlexibilities,
   deliveryModes,
-  emptyProfile,
-  emptyTools,
   extensionPattern,
   features,
+  featuresFrom,
   genericFontFaces,
   grades,
   hazards,
   hexPattern,
   languagePattern,
-  languageSupports,
   linkIndications,
   mathTypes,
   pnpNamespace,
   profileDroppedAttributes,
   profileProhibitedHazards,
-  prohibitedElsewhere,
   readingTypes,
   repeatedContext,
-  replacingSupports,
   restrictionTypes,
   typingEchoes,
 } from "#afa-pnp/model.ts";
@@ -55,15 +51,19 @@ import type {
   AdditionalTestingTime,
   Braille,
   Calculator,
+  ControlFlexibilityValue,
+  ElementOf,
+  Empty,
   Environment,
   Feature,
-  FeatureSet,
   FontFace,
   ForeignChild,
   ForeignElement,
+  HazardValue,
   InvertDisplayPolarity,
   LanguageMode,
   LineReader,
+  Listing,
   LongDescription,
   Magnification,
   PnpDocument,
@@ -662,7 +662,7 @@ const accessModeOf = (element: Element): AccessMode | undefined =>
  * first).
  */
 interface Replacing {
-  readonly modes: readonly AccessMode[];
+  readonly modes: ReadonlySet<AccessMode>;
   readonly rest: readonly Element[];
 }
 
@@ -673,7 +673,7 @@ interface Replacing {
  * @param elements The element's children.
  * @param path The element's path.
  * @param type The element's XSD type, for refusals.
- * @returns The access modes it names, in {@link accessModes}' order, and the children after them.
+ * @returns The access modes it names, and the children after them.
  */
 const replacingOf = (elements: readonly Element[], path: string, type: string): Read<Replacing> =>
   Result.gen(function* readReplacing() {
@@ -710,7 +710,7 @@ const replacingOf = (elements: readonly Element[], path: string, type: string): 
       );
     }
 
-    return { modes: accessModes.filter((mode) => named.has(mode)), rest };
+    return { modes: named, rest };
   });
 
 /**
@@ -752,7 +752,7 @@ const onlyReplacingOf = (
   element: Element,
   path: string,
   type: string,
-): Read<readonly AccessMode[]> =>
+): Read<ReadonlySet<AccessMode>> =>
   Result.gen(function* readOnlyReplacing() {
     const elements = yield* elementsOf(element, path);
     const { modes, rest } = yield* replacingOf(elements, path, type);
@@ -1032,19 +1032,26 @@ const magnificationOf = (element: Element, path: string): Read<Magnification> =>
       );
     }
 
+    const amountOf = (held: Element) => zoomAmountOf(held, childPath(path, held));
+
+    if (text === undefined) {
+      return {
+        replacesAccessModes: modes,
+        zoom: Option.some({ _tag: "non-text", nonText: yield* amountOf(first) } as const),
+      };
+    }
+
     return {
       replacesAccessModes: modes,
-      zoom: Option.some({
-        _tag: "select-magnification",
-        nonText:
-          nonText === undefined
-            ? Option.none()
-            : Option.some(yield* zoomAmountOf(nonText, childPath(path, nonText))),
-        text:
-          text === undefined
-            ? Option.none()
-            : Option.some(yield* zoomAmountOf(text, childPath(path, text))),
-      } as const),
+      zoom: Option.some(
+        nonText === undefined
+          ? ({ _tag: "text", text: yield* amountOf(text) } as const)
+          : ({
+              _tag: "text-and-non-text",
+              nonText: yield* amountOf(nonText),
+              text: yield* amountOf(text),
+            } as const),
+      ),
     };
   });
 
@@ -1572,6 +1579,28 @@ const isExtension = (element: Element): boolean =>
   element.namespace !== pnpNamespace && element.namespace !== "";
 
 /**
+ * The sets of a profile, by their element names (IM §4.1.49 to §4.1.51).
+ */
+const setNames = [
+  "activate-at-initialization-set",
+  "activate-as-option-set",
+  "prohibit-set",
+] as const;
+
+/**
+ * A set of a profile, by its element name.
+ */
+type SetName = (typeof setNames)[number];
+
+/**
+ * A FeatureSet as read: the features it names and its extensions, in document order.
+ */
+interface NamedSet {
+  readonly extensions: readonly ForeignElement[];
+  readonly features: ReadonlySet<Feature>;
+}
+
+/**
  * Read a FeatureSet (IM §5.9): each feature it names once, as an empty element, and its
  * extensions.
  *
@@ -1579,7 +1608,7 @@ const isExtension = (element: Element): boolean =>
  * @param path Its path.
  * @returns Its value.
  */
-const featureSetOf = (element: Element, path: string): Read<FeatureSet> =>
+const featureSetOf = (element: Element, path: string): Read<NamedSet> =>
   Result.gen(function* readFeatureSet() {
     yield* attributesOf(element, path, [], false);
 
@@ -1616,7 +1645,7 @@ const featureSetOf = (element: Element, path: string): Read<FeatureSet> =>
       named.add(feature);
     }
 
-    return { extensions, features: features.filter((feature) => named.has(feature)) };
+    return { extensions, features: named };
   });
 
 /**
@@ -1641,35 +1670,151 @@ const modelChecked = <A>(schema: Schema.Codec<A>, value: unknown, path: string):
   );
 
 /**
- * A mutable copy of the profile under construction.
+ * Read a `hazard-avoidance` (IM §4.1.5): a HazardValue term or an extension, the two terms the
+ * profile prohibits refused.
+ *
+ * @param element The element.
+ * @param path Its path.
+ * @returns The hazard.
  */
-type Building = { -readonly [Key in keyof AccessForAllPnp]: AccessForAllPnp[Key] };
+const hazardOf = (element: Element, path: string): Read<HazardValue> =>
+  Result.gen(function* readHazard() {
+    const text = yield* plainTextOf(element, path);
+
+    if (profileProhibitedHazards.some((term) => term === text)) {
+      return yield* refuse(
+        "profile-prohibited",
+        path,
+        `the QTI 3.0 profile prohibits the hazard ${text}; write flashing, motion-simulation or an extension`,
+        `${xsd}, its header: the "${text}" attribute of HazardValue "has been prohibited"; IG Appendix A`,
+      );
+    }
+
+    return yield* extensibleOf(hazards, text, path, "IM §4.1.5, HazardValue §8.9");
+  });
+
+/**
+ * Read an `input-requirements` (IM §4.1.6): a ControlFlexibility term or an extension.
+ *
+ * @param element The element.
+ * @param path Its path.
+ * @returns The input system.
+ */
+const inputRequirementsOf = (element: Element, path: string): Read<ControlFlexibilityValue> =>
+  Result.flatMap(plainTextOf(element, path), (text) =>
+    extensibleOf(controlFlexibilities, text, path, "IM §4.1.6, ControlFlexibilityValue §8.7"),
+  );
+
+/**
+ * Read an on-screen tool, an element of empty content (IM §4.1.40 to §4.1.48, Empty).
+ *
+ * @param element The element.
+ * @param path Its path.
+ * @returns Its value.
+ */
+const emptyElementOf = (element: Element, path: string): Read<Empty> =>
+  Result.map(emptyOf(element, path, []), () => ({ _tag: "empty" }) as const);
+
+/**
+ * The features a profile assigns at most once: each but `language-of-interface`, which is
+ * [0..unbounded] (IM §4.1.8).
+ */
+type SingleFeature = Exclude<Feature, "language-of-interface">;
+
+/**
+ * The reader of each [0..1] feature's element, by the feature.
+ */
+const elementReaders: {
+  readonly [F in SingleFeature]: (element: Element, path: string) => Read<ElementOf<F>>;
+} = {
+  "additional-directions": replacesAccessModeOf,
+  "additional-testing-time": additionalTestingTimeOf,
+  "alternative-text": replacesAccessModeOf,
+  "answer-masking": replacesAccessModeOf,
+  "audio-description": replacesAccessModeOf,
+  braille: brailleOf,
+  "calculator-on-screen": calculatorOf,
+  captions: replacesAccessModeOf,
+  "dictionary-on-screen": emptyElementOf,
+  encouragement: replacesAccessModeOf,
+  "glossary-on-screen": emptyElementOf,
+  "high-contrast": replacesAccessModeOf,
+  "homophone-checker-on-screen": emptyElementOf,
+  "input-requirements": inputRequirementsOf,
+  "invert-display-polarity": invertDisplayPolarityOf,
+  "item-translation": languageModeOf,
+  "keyboard-directions": replacesAccessModeOf,
+  "keyword-emphasis": replacesAccessModeOf,
+  "keyword-translation": languageModeOf,
+  "layout-single-column": replacesAccessModeOf,
+  "line-reader": lineReaderOf,
+  "linguistic-guidance": replacesAccessModeOf,
+  "long-description": longDescriptionOf,
+  magnification: magnificationOf,
+  "note-taking-on-screen": emptyElementOf,
+  "outliner-on-screen": emptyElementOf,
+  "peer-interaction-on-screen": emptyElementOf,
+  "sign-language": languageModeOf,
+  "simplified-graphics": replacesAccessModeOf,
+  "simplified-language-portions": replacesAccessModeOf,
+  "spell-checker-on-screen": emptyElementOf,
+  spoken: spokenOf,
+  tactile: replacesAccessModeOf,
+  "text-appearance": textAppearanceOf,
+  "thesaurus-on-screen": emptyElementOf,
+  transcript: replacesAccessModeOf,
+  "visual-organizer-on-screen": emptyElementOf,
+};
+
+/**
+ * The elements a profile assigns, by feature, as the reader collects them.
+ */
+type Assigned<Of extends Feature> = { [F in Of]?: ElementOf<F> };
+
+/**
+ * Read the element of a [0..1] feature into the elements a profile assigns.
+ *
+ * @param assigned The elements read so far.
+ * @param feature The feature.
+ * @param element Its element.
+ * @param path The element's path.
+ * @returns Nothing, once it is read.
+ */
+const assign = <F extends SingleFeature>(
+  assigned: Assigned<F>,
+  feature: F,
+  element: Element,
+  path: string,
+): Read<void> =>
+  Result.map(elementReaders[feature](element, path), (held) => {
+    assigned[feature] = held;
+  });
 
 /**
  * Read an AccessForAllPNP (IM §4.1): each child by its name, in any order, each [0..1] but
- * `hazard-avoidance` and `language-of-interface`.
+ * `hazard-avoidance` and `language-of-interface`; then each feature's listing, a prohibited
+ * feature listed in `prohibit-set` alone (IG §5.3.3).
  *
  * @param element The `access-for-all-pnp` element.
  * @param path Its path.
- * @returns The profile, its sets' law checked.
+ * @returns The profile.
  */
 const profileOf = (element: Element, path: string): Read<AccessForAllPnp> =>
   Result.gen(function* readProfile() {
     yield* attributesOf(element, path, [], false);
 
-    const profile: Building = {
-      ...emptyProfile,
-      extensions: [],
-      hazardAvoidance: [],
-      languageOfInterface: [],
-      languages: { ...emptyProfile.languages },
-      replacing: { ...emptyProfile.replacing },
-      tools: { ...emptyProfile.tools },
+    const noSet: NamedSet = { extensions: [], features: new Set() };
+    const sets: Record<SetName, NamedSet> = {
+      "activate-as-option-set": noSet,
+      "activate-at-initialization-set": noSet,
+      "prohibit-set": noSet,
     };
+    const assigned: Assigned<Feature> = {};
     const extensions: ForeignElement[] = [];
-    const hazardAvoidance: (typeof profile.hazardAvoidance)[number][] = [];
+    const hazardAvoidance: HazardValue[] = [];
     const languageOfInterface: LanguageMode[] = [];
     const seen = new Set<string>();
+    let environment = Option.none<Environment>();
 
     for (const child of yield* elementsOf(element, path)) {
       const here = childPath(path, child);
@@ -1696,142 +1841,82 @@ const profileOf = (element: Element, path: string): Read<AccessForAllPnp> =>
         seen.add(name);
       }
 
-      const replacingName = replacingSupports.find((support) => support === name);
-      const languageName = languageSupports.find((support) => support === name);
-      const tool = emptyTools.find((support) => support === name);
+      const feature = features.find((held) => held === name);
+      const set = setNames.find((held) => held === name);
 
-      if (replacingName !== undefined) {
-        profile.replacing = {
-          ...profile.replacing,
-          [replacingName]: Option.some(yield* replacesAccessModeOf(child, here)),
-        };
-      } else if (languageName !== undefined) {
-        profile.languages = {
-          ...profile.languages,
-          [languageName]: Option.some(yield* languageModeOf(child, here)),
-        };
-      } else if (tool !== undefined) {
-        yield* emptyOf(child, here, []);
-        profile.tools = { ...profile.tools, [tool]: true };
+      if (name === "hazard-avoidance") {
+        hazardAvoidance.push(yield* hazardOf(child, here));
+      } else if (name === "environment") {
+        environment = Option.some(yield* environmentOf(child, here));
+      } else if (set !== undefined) {
+        sets[set] = yield* featureSetOf(child, here);
+      } else if (feature === "language-of-interface") {
+        languageOfInterface.push(yield* languageModeOf(child, here));
+      } else if (feature === undefined) {
+        return yield* unexpected(
+          here,
+          profileDroppedAttributes.some((dropped) => dropped === name)
+            ? `${name} is an attribute of the AfA PNP 3.0 information model that its QTI 3.0 profile does not carry; remove it`
+            : `${name} is no support of the profile${name === "activate-at-initiation-set" ? " (the guide's activate-at-initiation-set is activate-at-initialization-set)" : ""}${name === "spell-checker" || name === "homophone-checker" ? ` (the guide's ${name} is ${name}-on-screen)` : ""}; remove it, or write it in a namespace of its own as an extension`,
+          `IM §4.1 and §10.2; ${xsd}, AccessForAllPNPDType`,
+        );
       } else {
-        switch (name) {
-          case "hazard-avoidance": {
-            const hazardText = yield* plainTextOf(child, here);
-
-            if (profileProhibitedHazards.some((term) => term === hazardText)) {
-              return yield* refuse(
-                "profile-prohibited",
-                here,
-                `the QTI 3.0 profile prohibits the hazard ${hazardText}; write flashing, motion-simulation or an extension`,
-                `${xsd}, its header: the "${hazardText}" attribute of HazardValue "has been prohibited"; IG Appendix A`,
-              );
-            }
-
-            hazardAvoidance.push(
-              yield* extensibleOf(hazards, hazardText, here, "IM §4.1.5, HazardValue §8.9"),
-            );
-            break;
-          }
-          case "input-requirements": {
-            profile.inputRequirements = Option.some(
-              yield* extensibleOf(
-                controlFlexibilities,
-                yield* plainTextOf(child, here),
-                here,
-                "IM §4.1.6, ControlFlexibilityValue §8.7",
-              ),
-            );
-            break;
-          }
-          case "language-of-interface": {
-            languageOfInterface.push(yield* languageModeOf(child, here));
-            break;
-          }
-          case "additional-testing-time": {
-            profile.additionalTestingTime = Option.some(
-              yield* additionalTestingTimeOf(child, here),
-            );
-            break;
-          }
-          case "line-reader": {
-            profile.lineReader = Option.some(yield* lineReaderOf(child, here));
-            break;
-          }
-          case "invert-display-polarity": {
-            profile.invertDisplayPolarity = Option.some(
-              yield* invertDisplayPolarityOf(child, here),
-            );
-            break;
-          }
-          case "magnification": {
-            profile.magnification = Option.some(yield* magnificationOf(child, here));
-            break;
-          }
-          case "spoken": {
-            profile.spoken = Option.some(yield* spokenOf(child, here));
-            break;
-          }
-          case "braille": {
-            profile.braille = Option.some(yield* brailleOf(child, here));
-            break;
-          }
-          case "long-description": {
-            profile.longDescription = Option.some(yield* longDescriptionOf(child, here));
-            break;
-          }
-          case "environment": {
-            profile.environment = Option.some(yield* environmentOf(child, here));
-            break;
-          }
-          case "text-appearance": {
-            profile.textAppearance = Option.some(yield* textAppearanceOf(child, here));
-            break;
-          }
-          case "calculator-on-screen": {
-            profile.calculatorOnScreen = Option.some(yield* calculatorOf(child, here));
-            break;
-          }
-          case "activate-at-initialization-set": {
-            profile.activateAtInitializationSet = Option.some(yield* featureSetOf(child, here));
-            break;
-          }
-          case "activate-as-option-set": {
-            profile.activateAsOptionSet = Option.some(yield* featureSetOf(child, here));
-            break;
-          }
-          case "prohibit-set": {
-            profile.prohibitSet = Option.some(yield* featureSetOf(child, here));
-            break;
-          }
-          default: {
-            return yield* unexpected(
-              here,
-              profileDroppedAttributes.some((dropped) => dropped === name)
-                ? `${name} is an attribute of the AfA PNP 3.0 information model that its QTI 3.0 profile does not carry; remove it`
-                : `${name} is no support of the profile${name === "activate-at-initiation-set" ? " (the guide's activate-at-initiation-set is activate-at-initialization-set)" : ""}${name === "spell-checker" || name === "homophone-checker" ? ` (the guide's ${name} is ${name}-on-screen)` : ""}; remove it, or write it in a namespace of its own as an extension`,
-              `IM §4.1 and §10.2; ${xsd}, AccessForAllPNPDType`,
-            );
-          }
-        }
+        yield* assign(assigned, feature, child, here);
       }
     }
 
-    profile.extensions = extensions;
-    profile.hazardAvoidance = hazardAvoidance;
-    profile.languageOfInterface = languageOfInterface;
+    const [language, ...languages] = languageOfInterface;
 
-    const found = prohibitedElsewhere(profile);
-
-    if (found !== undefined) {
-      return yield* refuse(
-        "prohibited-elsewhere",
-        `${path}/prohibit-set/${found.feature}`,
-        `${found.feature} is prohibited and ${found.where === "assigned" ? "also assigned to the candidate" : `also named in ${found.where}`}; a prohibited support is listed only in prohibit-set, so remove the other listing or the prohibition`,
-        `IG §5.3.3, "The only listing of the support MUST be in the prohibit-set"`,
-      );
+    if (language !== undefined) {
+      assigned["language-of-interface"] = [language, ...languages];
     }
 
-    return yield* modelChecked(AccessForAllPnp, profile, path);
+    for (const feature of features) {
+      const elsewhere = !sets["prohibit-set"].features.has(feature)
+        ? undefined
+        : assigned[feature] !== undefined
+          ? "also assigned to the candidate"
+          : sets["activate-at-initialization-set"].features.has(feature)
+            ? "also named in activate-at-initialization-set"
+            : sets["activate-as-option-set"].features.has(feature)
+              ? "also named in activate-as-option-set"
+              : undefined;
+
+      if (elsewhere !== undefined) {
+        return yield* refuse(
+          "prohibited-elsewhere",
+          `${path}/prohibit-set/${feature}`,
+          `${feature} is prohibited and ${elsewhere}; a prohibited support is listed only in prohibit-set, so remove the other listing or the prohibition`,
+          `IG §5.3.3, "The only listing of the support MUST be in the prohibit-set"`,
+        );
+      }
+    }
+
+    const listingOf = <F extends Feature>(feature: F): Listing<ElementOf<F>> =>
+      sets["prohibit-set"].features.has(feature)
+        ? { _tag: "prohibited" }
+        : {
+            _tag: "permitted",
+            asOption: sets["activate-as-option-set"].features.has(feature),
+            assigned: Option.fromNullishOr(assigned[feature]),
+            atInitialization: sets["activate-at-initialization-set"].features.has(feature),
+          };
+
+    return yield* modelChecked(
+      AccessForAllPnp,
+      {
+        environment,
+        extensions,
+        features: featuresFrom(listingOf),
+        hazardAvoidance,
+        setExtensions: {
+          activateAsOption: sets["activate-as-option-set"].extensions,
+          activateAtInitialization: sets["activate-at-initialization-set"].extensions,
+          prohibit: sets["prohibit-set"].extensions,
+        },
+      },
+      path,
+    );
   });
 
 /**

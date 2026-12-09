@@ -8,6 +8,7 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
+import { assignedOf } from "#afa-pnp/model.ts";
 import type { AccessForAllPnp, AccessForAllPnpRecords } from "#afa-pnp/model.ts";
 import { profileFor } from "#afa-pnp/profile.ts";
 import { readPnpDocument } from "#afa-pnp/read.ts";
@@ -36,13 +37,16 @@ const file = (): AccessForAllPnpRecords => {
 const assigned = (profile: Option.Option<AccessForAllPnp>): readonly string[] =>
   Option.match(profile, {
     onNone: () => ["no profile"],
-    onSome: (held) => [
-      ...(Option.isSome(held.languages["keyword-translation"]) ? ["keyword-translation"] : []),
-      ...(Option.isSome(held.lineReader) ? ["line-reader"] : []),
-      ...(Option.isSome(held.additionalTestingTime) ? ["additional-testing-time"] : []),
-      ...(Option.isSome(held.spoken) ? ["spoken"] : []),
-      ...(Option.isSome(held.replacing["answer-masking"]) ? ["answer-masking"] : []),
-    ],
+    onSome: (held) =>
+      (
+        [
+          "keyword-translation",
+          "line-reader",
+          "additional-testing-time",
+          "spoken",
+          "answer-masking",
+        ] as const
+      ).filter((feature) => Option.isSome(assignedOf(held.features[feature]))),
   });
 
 describe("profileFor", () => {

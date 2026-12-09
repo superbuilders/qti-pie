@@ -31,7 +31,16 @@
  */
 import { regex } from "arkregex";
 import { Option, Result, Schema, SchemaTransformation } from "effect";
-import type { AccessForAllPnp, Braille, Spoken, TextAppearance } from "#afa-pnp/model.ts";
+import type {
+  AccessForAllPnp,
+  Braille,
+  Listing,
+  Magnification,
+  MagnificationZoom,
+  Spoken,
+  TextAppearance,
+  ZoomAmount,
+} from "#afa-pnp/model.ts";
 import {
   ExtensionString,
   Hex,
@@ -42,11 +51,12 @@ import {
   TestingTimeAllowance,
   Volume,
   XsdFloat,
-  assigns,
+  assignedOf,
   brailleTypes,
   calculatorTypes,
   controlFlexibilities,
   deliveryModes,
+  features as profileFeatures,
   genericFontFaces,
   grades,
   hazards,
@@ -829,40 +839,34 @@ export const noPnpSupports: PnpSupports = {
 };
 
 /**
- * The features a profile assigns: each whose element it holds (`assigns`, IG §5.3.3's "assigned to
- * the candidate"), `hazard-avoidance` and `environment`, which no set names, among them.
+ * The features whose listing a predicate holds of, such as those a set names.
+ *
+ * @param profile The profile.
+ * @param holds The predicate.
+ * @returns The features, as PNP features.
+ */
+const listed = (
+  profile: AccessForAllPnp,
+  holds: (listing: Listing<unknown>) => boolean,
+): ReadonlySet<PnpFeature> =>
+  new Set(profileFeatures.filter((feature) => holds(profile.features[feature])));
+
+/**
+ * The features a profile assigns: each whose element it holds (IG §5.3.3's "assigned to the
+ * candidate"), `hazard-avoidance` and `environment`, which no set names, among them.
  *
  * @param profile The profile.
  * @returns The features.
  */
-const assignedOf = (profile: AccessForAllPnp): ReadonlySet<PnpFeature> =>
-  new Set(
-    pnpFeatures.filter((feature) => {
-      if (feature === "hazard-avoidance") {
-        return profile.hazardAvoidance.length > 0;
-      }
-
-      if (feature === "environment") {
-        return Option.isSome(profile.environment);
-      }
-
-      return assigns(profile, feature);
-    }),
-  );
-
-/**
- * The features a set names, none for an absent set.
- *
- * @param set The set.
- * @returns Its features, as PNP features.
- */
-const namedBy = (set: AccessForAllPnp["prohibitSet"]): ReadonlySet<PnpFeature> =>
-  new Set(
-    Option.match(set, {
-      onNone: () => [],
-      onSome: (held) => held.features,
-    }),
-  );
+const assignedFeatures = (profile: AccessForAllPnp): ReadonlySet<PnpFeature> =>
+  new Set<PnpFeature>([
+    ...(profile.hazardAvoidance.length > 0 ? (["hazard-avoidance"] as const) : []),
+    ...(Option.isSome(profile.environment) ? (["environment"] as const) : []),
+    ...listed(
+      profile,
+      (listing) => listing._tag === "permitted" && Option.isSome(listing.assigned),
+    ),
+  ]);
 
 /**
  * The members of one set that another does not hold, without `Set.prototype.difference`, which
@@ -960,25 +964,42 @@ const textPreferencesOf = (text: Option.Option<TextAppearance>): TextPreferences
 };
 
 /**
+ * The zoom amounts a magnification selects, `text`'s before `non-text`'s.
+ *
+ * @param zoom The selection.
+ * @returns Its zoom amounts.
+ */
+const zoomAmountsOf = (zoom: MagnificationZoom): readonly ZoomAmount[] => {
+  switch (zoom._tag) {
+    case "all-content": {
+      return [zoom.allContent];
+    }
+    case "text": {
+      return [zoom.text];
+    }
+    case "non-text": {
+      return [zoom.nonText];
+    }
+    case "text-and-non-text": {
+      return [zoom.text, zoom.nonText];
+    }
+  }
+};
+
+/**
  * The magnification factor a profile's magnification gives: `all-content`'s zoom amount, else
  * `text`'s, else `non-text`'s, the first that is a finite number above 0.
  *
  * @param magnification The profile's magnification.
  * @returns The factor.
  */
-const magnificationOf = (magnification: AccessForAllPnp["magnification"]): Option.Option<number> =>
+const magnificationOf = (magnification: Option.Option<Magnification>): Option.Option<number> =>
   Option.flatMap(
     Option.flatMap(magnification, (held) => held.zoom),
     (zoom) =>
       Option.firstSomeOf(
-        (zoom._tag === "all-content"
-          ? [Option.some(zoom.allContent)]
-          : [zoom.text, zoom.nonText]
-        ).map((amount) =>
-          Option.filter(
-            Option.flatMap(amount, (held) => held.zoomAmount),
-            (value) => Number.isFinite(value) && value > 0,
-          ),
+        zoomAmountsOf(zoom).map((amount) =>
+          Option.filter(amount.zoomAmount, (value) => Number.isFinite(value) && value > 0),
         ),
       ),
   );
@@ -999,21 +1020,25 @@ const magnificationOf = (magnification: AccessForAllPnp["magnification"]): Optio
  * @returns The supports.
  */
 export const pnpSupportsOf = (profile: AccessForAllPnp): PnpSupports => {
-  const prohibited = namedBy(profile.prohibitSet);
-  const atStart = without(namedBy(profile.activateAtInitializationSet), prohibited);
-  const optional = without(namedBy(profile.activateAsOptionSet), prohibited);
+  const prohibited = listed(profile, (listing) => listing._tag === "prohibited");
+  const atStart = listed(
+    profile,
+    (listing) => listing._tag === "permitted" && listing.atInitialization,
+  );
+  const optional = listed(profile, (listing) => listing._tag === "permitted" && listing.asOption);
   const features: ReadonlySet<PnpFeature> = new Set([
     ...atStart,
-    ...without(without(assignedOf(profile), optional), prohibited),
+    ...without(assignedFeatures(profile), optional),
   ]);
+  const listings = profile.features;
   const active = <A>(feature: PnpFeature, value: Option.Option<A>): Option.Option<A> =>
     features.has(feature) ? value : Option.none();
   const on = <A>(feature: PnpFeature, value: Option.Option<A>): Option.Option<Option.Option<A>> =>
     features.has(feature) ? Option.some(value) : Option.none();
-  const appearance = on("text-appearance", profile.textAppearance);
-  const polarity = on("invert-display-polarity", profile.invertDisplayPolarity);
+  const appearance = on("text-appearance", assignedOf(listings["text-appearance"]));
+  const polarity = on("invert-display-polarity", assignedOf(listings["invert-display-polarity"]));
   const lang = (feature: "item-translation" | "keyword-translation" | "sign-language") =>
-    Option.map(active(feature, profile.languages[feature]), (mode) => mode.language);
+    Option.map(active(feature, assignedOf(listings[feature])), (mode) => mode.language);
   const display: DisplayPreferences = {
     invertDisplayPolarity: features.has("invert-display-polarity"),
     invertedColors: Option.map(polarity, (held) => ({
@@ -1021,11 +1046,12 @@ export const pnpSupportsOf = (profile: AccessForAllPnp): PnpSupports => {
       foreground: Option.flatMap(held, (colors) => colors.foreground),
     })),
     keywordEmphasis: features.has("keyword-emphasis"),
-    languageOfInterface: features.has("language-of-interface")
-      ? Option.map(Option.fromNullishOr(profile.languageOfInterface[0]), (mode) => mode.language)
-      : Option.none(),
+    languageOfInterface: Option.map(
+      active("language-of-interface", assignedOf(listings["language-of-interface"])),
+      (modes) => modes[0].language,
+    ),
     layoutSingleColumn: features.has("layout-single-column"),
-    magnification: magnificationOf(active("magnification", profile.magnification)),
+    magnification: magnificationOf(active("magnification", assignedOf(listings.magnification))),
     text: Option.map(appearance, textPreferencesOf),
     textAppearance: Option.flatMap(appearance, (held) => {
       const backgroundColor = Option.flatMap(held, (text) => text.backgroundColor);
@@ -1036,18 +1062,18 @@ export const pnpSupportsOf = (profile: AccessForAllPnp): PnpSupports => {
         : Option.none();
     }),
   };
-  const spoken = Option.map(on("spoken", profile.spoken), spokenOf);
+  const spoken = Option.map(on("spoken", assignedOf(listings.spoken)), spokenOf);
   const itemTranslation = lang("item-translation");
 
   return {
     additionalTestingTime: Option.map(
-      active("additional-testing-time", profile.additionalTestingTime),
+      active("additional-testing-time", assignedOf(listings["additional-testing-time"])),
       (held) => held.allowance,
     ),
     alternativeText: features.has("alternative-text"),
     answerMasking: features.has("answer-masking"),
     atStart,
-    braille: Option.map(on("braille", profile.braille), brailleOf),
+    braille: Option.map(on("braille", assignedOf(listings.braille)), brailleOf),
     breaks: Option.getOrElse(
       Option.flatMap(
         active("environment", profile.environment),
@@ -1064,7 +1090,7 @@ export const pnpSupportsOf = (profile: AccessForAllPnp): PnpSupports => {
     hazards: new Set(features.has("hazard-avoidance") ? profile.hazardAvoidance : []),
     ignored: profile.extensions.map((extension) => `{${extension.namespace}}${extension.local}`),
     inputRequirements: new Set(
-      Option.toArray(active("input-requirements", profile.inputRequirements)),
+      Option.toArray(active("input-requirements", assignedOf(listings["input-requirements"]))),
     ),
     keywordTranslationLanguage: lang("keyword-translation"),
     languages: new Map(
@@ -1074,7 +1100,7 @@ export const pnpSupportsOf = (profile: AccessForAllPnp): PnpSupports => {
       }),
     ),
     longDescriptionVisible: Option.exists(
-      active("long-description", profile.longDescription),
+      active("long-description", assignedOf(listings["long-description"])),
       (held) => !held.hideVisually,
     ),
     optional,
@@ -1085,11 +1111,11 @@ export const pnpSupportsOf = (profile: AccessForAllPnp): PnpSupports => {
     suppressTts: false,
     toolSettings: {
       calculatorType: Option.flatMap(
-        active("calculator-on-screen", profile.calculatorOnScreen),
+        active("calculator-on-screen", assignedOf(listings["calculator-on-screen"])),
         (held) => held.calculatorType,
       ),
       highlightColor: Option.flatMap(
-        active("line-reader", profile.lineReader),
+        active("line-reader", assignedOf(listings["line-reader"])),
         (held) => held.highlightColor,
       ),
     },

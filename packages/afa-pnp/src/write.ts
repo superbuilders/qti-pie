@@ -21,19 +21,24 @@ import { writeXmlText } from "@qti-pie/crust/write.ts";
 import { floatText } from "#afa-pnp/float.ts";
 import {
   PnpDocument as PnpDocumentSchema,
-  emptyTools,
-  languageSupports,
+  accessModes,
+  assignedOf,
+  features,
   pnpNamespace,
-  replacingSupports,
 } from "#afa-pnp/model.ts";
 import type {
   AccessForAllPnp,
   AccessForAllPnpRecords,
   AccessMode,
-  FeatureSet,
+  ElementOf,
+  Feature,
   ForeignElement,
   LanguageMode,
+  Listing,
+  MagnificationZoom,
   PnpDocument,
+  ReplacesAccessMode,
+  TestingTimeAllowance,
   ZoomAmount,
 } from "#afa-pnp/model.ts";
 
@@ -118,13 +123,15 @@ const optional = <A>(value: Option.Option<A>, write: (held: A) => Element): read
   Option.match(value, { onNone: () => [], onSome: (held) => [write(held)] });
 
 /**
- * The `replace-access-mode-*` children of a support.
+ * The `replace-access-mode-*` children of a support, in the IM's order (IM §5.16.1 to §5.16.10).
  *
  * @param modes The access modes it replaces.
  * @returns Its children.
  */
-const replacing = (modes: readonly AccessMode[]): readonly Element[] =>
-  modes.map((mode) => element(`replace-access-mode-${mode}`, [], []));
+const replacing = (modes: ReadonlySet<AccessMode>): readonly Element[] =>
+  accessModes
+    .filter((mode) => modes.has(mode))
+    .map((mode) => element(`replace-access-mode-${mode}`, [], []));
 
 /**
  * An attribute of an optional value, none for none.
@@ -155,6 +162,50 @@ const languageMode = (local: string, mode: LanguageMode): Element =>
  */
 const zoomAmount = (local: string, zoom: ZoomAmount): Element =>
   element(local, optionalAttribute("zoom-amount", Option.map(zoom.zoomAmount, floatText)), []);
+
+/**
+ * The children a magnification's selection writes: `all-content`, or `text` then `non-text`
+ * (IM §5.15, §6.1).
+ *
+ * @param zoom The selection.
+ * @returns Its elements.
+ */
+const zoomElements = (zoom: MagnificationZoom): readonly Element[] => {
+  switch (zoom._tag) {
+    case "all-content": {
+      return [zoomAmount("all-content", zoom.allContent)];
+    }
+    case "text": {
+      return [zoomAmount("text", zoom.text)];
+    }
+    case "non-text": {
+      return [zoomAmount("non-text", zoom.nonText)];
+    }
+    case "text-and-non-text": {
+      return [zoomAmount("text", zoom.text), zoomAmount("non-text", zoom.nonText)];
+    }
+  }
+};
+
+/**
+ * The element of an additional testing time's one option (IM §5.6.1 to §5.6.3).
+ *
+ * @param allowance The option.
+ * @returns Its element.
+ */
+const allowanceElement = (allowance: TestingTimeAllowance): Element => {
+  switch (allowance._tag) {
+    case "time-multiplier": {
+      return valued("time-multiplier", floatText(allowance.multiplier));
+    }
+    case "fixed-minutes": {
+      return valued("fixed-minutes", String(allowance.minutes));
+    }
+    case "unlimited": {
+      return element("unlimited", [], []);
+    }
+  }
+};
 
 /**
  * An element of another namespace, which declares its own namespace with a prefix of its own and
@@ -260,18 +311,54 @@ const foreign = (extension: ForeignElement): Element => {
 };
 
 /**
- * A FeatureSet element.
+ * The features whose element holds only the access modes it replaces (IM §4.1.12 to §4.1.37, the
+ * fifteen of class ReplacesAccessMode).
+ */
+type ReplacingFeature = {
+  readonly [F in Feature]: ReplacesAccessMode extends ElementOf<F> ? F : never;
+}[Feature];
+
+/**
+ * The features whose element is a LanguageMode and that a profile holds at most once (IM §4.1.14,
+ * §4.1.17, §4.1.18).
+ */
+type LanguageFeature = "item-translation" | "keyword-translation" | "sign-language";
+
+/**
+ * The on-screen tools whose element is Empty (IM §4.1.40 to §4.1.48).
+ */
+type EmptyFeature = {
+  readonly [F in Feature]: ElementOf<F> extends { readonly _tag: "empty" } ? F : never;
+}[Feature];
+
+/**
+ * A set of a profile, its element when it names a feature or holds an extension: the features it
+ * names, in the IM's order (IM §5.9.1 to §5.9.38), then its extensions (IM §5.9.39).
  *
  * @param local The set's name.
- * @param set Its value.
- * @returns The element.
+ * @param names Whether a feature's listing puts it in the set.
+ * @param pnp The profile.
+ * @param extensions The set's extensions.
+ * @returns The set's element, or none.
  */
-const featureSet = (local: string, set: FeatureSet): Element =>
-  element(
-    local,
-    [],
-    [...set.features.map((feature) => element(feature, [], [])), ...set.extensions.map(foreign)],
-  );
+const featureSet = (
+  local: string,
+  names: (listing: Listing<unknown>) => boolean,
+  pnp: AccessForAllPnp,
+  extensions: readonly ForeignElement[],
+): readonly Element[] => {
+  const named = features.filter((feature) => names(pnp.features[feature]));
+
+  return named.length === 0 && extensions.length === 0
+    ? []
+    : [
+        element(
+          local,
+          [],
+          [...named.map((feature) => element(feature, [], [])), ...extensions.map(foreign)],
+        ),
+      ];
+};
 
 /**
  * The children of a profile, in the information model's order (IM §4.1), extensions last.
@@ -280,17 +367,25 @@ const featureSet = (local: string, set: FeatureSet): Element =>
  * @returns Its children.
  */
 const profileChildren = (pnp: AccessForAllPnp): readonly Element[] => {
-  const support = (name: (typeof replacingSupports)[number]): readonly Element[] =>
-    optional(pnp.replacing[name], (held) => element(name, [], replacing(held.replacesAccessModes)));
-  const language = (name: (typeof languageSupports)[number]): readonly Element[] =>
-    optional(pnp.languages[name], (held) => languageMode(name, held));
-  const tool = (name: (typeof emptyTools)[number]): readonly Element[] =>
-    pnp.tools[name] ? [element(name, [], [])] : [];
+  const held = pnp.features;
+  const support = (name: ReplacingFeature): readonly Element[] =>
+    optional(assignedOf(held[name]), (value) =>
+      element(name, [], replacing(value.replacesAccessModes)),
+    );
+  const language = (name: LanguageFeature): readonly Element[] =>
+    optional(assignedOf(held[name]), (value) => languageMode(name, value));
+  const tool = (name: EmptyFeature): readonly Element[] =>
+    optional(assignedOf(held[name]), () => element(name, [], []));
 
   return [
     ...pnp.hazardAvoidance.map((hazard) => valued("hazard-avoidance", hazard)),
-    ...optional(pnp.inputRequirements, (held) => valued("input-requirements", held)),
-    ...pnp.languageOfInterface.map((held) => languageMode("language-of-interface", held)),
+    ...optional(assignedOf(held["input-requirements"]), (value) =>
+      valued("input-requirements", value),
+    ),
+    ...Option.match(assignedOf(held["language-of-interface"]), {
+      onNone: () => [],
+      onSome: (modes) => modes.map((mode) => languageMode("language-of-interface", mode)),
+    }),
     ...support("linguistic-guidance"),
     ...support("keyword-emphasis"),
     ...language("keyword-translation"),
@@ -299,108 +394,92 @@ const profileChildren = (pnp: AccessForAllPnp): readonly Element[] => {
     ...language("item-translation"),
     ...language("sign-language"),
     ...support("encouragement"),
-    ...optional(pnp.additionalTestingTime, (held) =>
+    ...optional(assignedOf(held["additional-testing-time"]), (value) =>
       element(
         "additional-testing-time",
         [],
-        [
-          ...replacing(held.replacesAccessModes),
-          held.allowance._tag === "time-multiplier"
-            ? valued("time-multiplier", floatText(held.allowance.multiplier))
-            : held.allowance._tag === "fixed-minutes"
-              ? valued("fixed-minutes", String(held.allowance.minutes))
-              : element("unlimited", [], []),
-        ],
+        [...replacing(value.replacesAccessModes), allowanceElement(value.allowance)],
       ),
     ),
-    ...optional(pnp.lineReader, (held) =>
+    ...optional(assignedOf(held["line-reader"]), (value) =>
       element(
         "line-reader",
-        optionalAttribute("highlight-color", held.highlightColor),
-        replacing(held.replacesAccessModes),
+        optionalAttribute("highlight-color", value.highlightColor),
+        replacing(value.replacesAccessModes),
       ),
     ),
-    ...optional(pnp.invertDisplayPolarity, (held) =>
+    ...optional(assignedOf(held["invert-display-polarity"]), (value) =>
       element(
         "invert-display-polarity",
         [
-          ...optionalAttribute("foreground", held.foreground),
-          ...optionalAttribute("background", held.background),
+          ...optionalAttribute("foreground", value.foreground),
+          ...optionalAttribute("background", value.background),
         ],
-        replacing(held.replacesAccessModes),
+        replacing(value.replacesAccessModes),
       ),
     ),
-    ...optional(pnp.magnification, (held) =>
+    ...optional(assignedOf(held.magnification), (value) =>
       element(
         "magnification",
         [],
         [
-          ...replacing(held.replacesAccessModes),
-          ...Option.match(held.zoom, {
-            onNone: () => [],
-            onSome: (zoom) =>
-              zoom._tag === "all-content"
-                ? [zoomAmount("all-content", zoom.allContent)]
-                : [
-                    ...optional(zoom.text, (amount) => zoomAmount("text", amount)),
-                    ...optional(zoom.nonText, (amount) => zoomAmount("non-text", amount)),
-                  ],
-          }),
+          ...replacing(value.replacesAccessModes),
+          ...Option.match(value.zoom, { onNone: () => [], onSome: zoomElements }),
         ],
       ),
     ),
-    ...optional(pnp.spoken, (held) =>
+    ...optional(assignedOf(held.spoken), (value) =>
       element(
         "spoken",
         [],
         [
-          ...replacing(held.replacesAccessModes),
-          valued("reading-type", held.readingType),
-          ...held.restrictionTypes.map((restriction) => valued("restriction-type", restriction)),
-          ...optional(held.speechRate, (rate) => valued("speech-rate", String(rate))),
-          ...optional(held.pitch, (pitch) => valued("pitch", floatText(pitch))),
-          ...optional(held.volume, (volume) => valued("volume", floatText(volume))),
-          valued("link-indication", held.linkIndication),
-          valued("typing-echo", held.typingEcho),
+          ...replacing(value.replacesAccessModes),
+          valued("reading-type", value.readingType),
+          ...value.restrictionTypes.map((restriction) => valued("restriction-type", restriction)),
+          ...optional(value.speechRate, (rate) => valued("speech-rate", String(rate))),
+          ...optional(value.pitch, (pitch) => valued("pitch", floatText(pitch))),
+          ...optional(value.volume, (volume) => valued("volume", floatText(volume))),
+          valued("link-indication", value.linkIndication),
+          valued("typing-echo", value.typingEcho),
         ],
       ),
     ),
     ...support("tactile"),
-    ...optional(pnp.braille, (held) =>
+    ...optional(assignedOf(held.braille), (value) =>
       element(
         "braille",
-        Option.match(held.language, { onNone: () => [], onSome: (tag) => [lang(tag)] }),
+        Option.match(value.language, { onNone: () => [], onSome: (tag) => [lang(tag)] }),
         [
-          ...replacing(held.replacesAccessModes),
-          ...optional(held.deliveryMode, (mode) => valued("delivery-mode", mode)),
-          ...optional(held.grade, (grade) => valued("grade", String(grade))),
-          ...optional(held.brailleType, (type) => valued("braille-type", type)),
-          ...optional(held.mathType, (type) => valued("math-type", type)),
+          ...replacing(value.replacesAccessModes),
+          ...optional(value.deliveryMode, (mode) => valued("delivery-mode", mode)),
+          ...optional(value.grade, (grade) => valued("grade", String(grade))),
+          ...optional(value.brailleType, (type) => valued("braille-type", type)),
+          ...optional(value.mathType, (type) => valued("math-type", type)),
         ],
       ),
     ),
     ...support("answer-masking"),
     ...support("keyboard-directions"),
     ...support("additional-directions"),
-    ...optional(pnp.longDescription, (held) =>
+    ...optional(assignedOf(held["long-description"]), (value) =>
       element(
         "long-description",
-        held.hideVisually ? [] : [attribute("hide-visually", "false")],
-        replacing(held.replacesAccessModes),
+        value.hideVisually ? [] : [attribute("hide-visually", "false")],
+        replacing(value.replacesAccessModes),
       ),
     ),
     ...support("captions"),
-    ...optional(pnp.environment, (held) =>
+    ...optional(pnp.environment, (value) =>
       element(
         "environment",
         [],
         [
-          ...replacing(held.replacesAccessModes),
-          ...optional(held.description, (value) => valued("description", value)),
-          ...optional(held.medical, (value) => valued("medical", value)),
-          ...optional(held.software, (value) => valued("software", value)),
-          ...optional(held.hardware, (value) => valued("hardware", value)),
-          ...optional(held.breaks, (value) => valued("breaks", String(value))),
+          ...replacing(value.replacesAccessModes),
+          ...optional(value.description, (written) => valued("description", written)),
+          ...optional(value.medical, (written) => valued("medical", written)),
+          ...optional(value.software, (written) => valued("software", written)),
+          ...optional(value.hardware, (written) => valued("hardware", written)),
+          ...optional(value.breaks, (breaks) => valued("breaks", String(breaks))),
         ],
       ),
     ),
@@ -409,16 +488,16 @@ const profileChildren = (pnp: AccessForAllPnp): readonly Element[] => {
     ...support("audio-description"),
     ...support("high-contrast"),
     ...support("layout-single-column"),
-    ...optional(pnp.textAppearance, (held) =>
+    ...optional(assignedOf(held["text-appearance"]), (value) =>
       element(
         "text-appearance",
         [],
         [
-          ...replacing(held.replacesAccessModes),
-          ...optional(held.backgroundColor, (value) => valued("background-color", value)),
-          ...optional(held.fontColor, (value) => valued("font-color", value)),
-          ...optional(held.fontSize, (value) => valued("font-size", floatText(value))),
-          ...optional(held.fontFace, (face) =>
+          ...replacing(value.replacesAccessModes),
+          ...optional(value.backgroundColor, (color) => valued("background-color", color)),
+          ...optional(value.fontColor, (color) => valued("font-color", color)),
+          ...optional(value.fontSize, (size) => valued("font-size", floatText(size))),
+          ...optional(value.fontFace, (face) =>
             element(
               "font-face",
               [],
@@ -428,28 +507,49 @@ const profileChildren = (pnp: AccessForAllPnp): readonly Element[] => {
               ],
             ),
           ),
-          ...optional(held.lineSpacing, (value) => valued("line-spacing", floatText(value))),
-          ...optional(held.lineHeight, (value) => valued("line-height", floatText(value))),
-          ...optional(held.letterSpacing, (value) => valued("letter-spacing", floatText(value))),
-          ...(held.uniformFontSizing ? [element("uniform-font-sizing", [], [])] : []),
-          ...optional(held.wordSpacing, (value) => valued("word-spacing", floatText(value))),
-          ...(held.wordWrapping ? [element("word-wrapping", [], [])] : []),
+          ...optional(value.lineSpacing, (size) => valued("line-spacing", floatText(size))),
+          ...optional(value.lineHeight, (size) => valued("line-height", floatText(size))),
+          ...optional(value.letterSpacing, (size) => valued("letter-spacing", floatText(size))),
+          ...(value.uniformFontSizing ? [element("uniform-font-sizing", [], [])] : []),
+          ...optional(value.wordSpacing, (size) => valued("word-spacing", floatText(size))),
+          ...(value.wordWrapping ? [element("word-wrapping", [], [])] : []),
         ],
       ),
     ),
-    ...optional(pnp.calculatorOnScreen, (held) =>
+    ...optional(assignedOf(held["calculator-on-screen"]), (value) =>
       element(
         "calculator-on-screen",
-        optionalAttribute("calculator-type", held.calculatorType),
+        optionalAttribute("calculator-type", value.calculatorType),
         [],
       ),
     ),
-    ...emptyTools.flatMap(tool),
-    ...optional(pnp.activateAtInitializationSet, (held) =>
-      featureSet("activate-at-initialization-set", held),
+    ...tool("dictionary-on-screen"),
+    ...tool("glossary-on-screen"),
+    ...tool("thesaurus-on-screen"),
+    ...tool("homophone-checker-on-screen"),
+    ...tool("note-taking-on-screen"),
+    ...tool("visual-organizer-on-screen"),
+    ...tool("outliner-on-screen"),
+    ...tool("peer-interaction-on-screen"),
+    ...tool("spell-checker-on-screen"),
+    ...featureSet(
+      "activate-at-initialization-set",
+      (listing) => listing._tag === "permitted" && listing.atInitialization,
+      pnp,
+      pnp.setExtensions.activateAtInitialization,
     ),
-    ...optional(pnp.activateAsOptionSet, (held) => featureSet("activate-as-option-set", held)),
-    ...optional(pnp.prohibitSet, (held) => featureSet("prohibit-set", held)),
+    ...featureSet(
+      "activate-as-option-set",
+      (listing) => listing._tag === "permitted" && listing.asOption,
+      pnp,
+      pnp.setExtensions.activateAsOption,
+    ),
+    ...featureSet(
+      "prohibit-set",
+      (listing) => listing._tag === "prohibited",
+      pnp,
+      pnp.setExtensions.prohibit,
+    ),
     ...pnp.extensions.map(foreign),
   ];
 };
