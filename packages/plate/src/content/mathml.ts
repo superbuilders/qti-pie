@@ -203,7 +203,8 @@ const row = (
  * an `mrow` holding an `mo` with the `open` value (`(` by default), the arguments, and an `mo`
  * with the `close` value (`)` by default). Two or more arguments are grouped in an inner `mrow`,
  * each but the last followed by an `mo` taken in turn from the characters of `separators` (`,`
- * by default), white space in it ignored, the last one repeated for further arguments, and none
+ * by default), white space in it ignored (XML's, MathML 3 section 2.1.7: a no-break space is a
+ * separator), the last one repeated for further arguments, and none
  * when it is empty; one argument stands alone between the fences, and none leaves the two fences.
  *
  * The arguments are the element's element children, each rewritten in turn; the character data
@@ -214,7 +215,8 @@ const row = (
  * @see https://www.w3.org/TR/MathML3/chapter3.html#presm.mfenced
  */
 const expandFenced = (source: SourceElement): SourceElement => {
-  const separators = attributeOr(source, "separators", ",").match(regex("\\S", "gu")) ?? [];
+  const separators =
+    attributeOr(source, "separators", ",").match(regex("[^\\t\\n\\r ]", "gu")) ?? [];
   const kept = source.attributes.filter(
     (attribute) => !(attribute.namespace === "" && fencedAttributes.has(attribute.local)),
   );

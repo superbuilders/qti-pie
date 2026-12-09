@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { readFileSync } from "node:fs";
 import { Effect, Option, Result } from "effect";
+import { mathmlModule } from "#plate/content/mathml.ts";
 import type { MathChild, MathNode } from "#plate/content/mathml.ts";
 import { mathmlNamespace } from "#plate/document/source.ts";
 import type { SourceChild, SourceElement } from "#plate/document/source.ts";
@@ -192,4 +193,31 @@ describe("MathML's maction", () => {
       });
     }),
   );
+});
+
+describe("MathML's mfenced", () => {
+  it("takes a no-break space in separators as a separator, ignoring only XML's white space", () => {
+    /**
+     * MathML 3, section 3.3.8.1: in `separators`, "white space is ignored", and section 2.1.7 names
+     * MathML's white space: space, tab, newline and carriage return. U+00A0 is no such character,
+     * so it separates the two arguments.
+     */
+    const expanded = mathmlModule.normalise(
+      math("math", [
+        elIn(
+          mathmlNamespace,
+          "mfenced",
+          [attr("separators", " \u00A0 ")],
+          [math("mi", [text("a")]), math("mi", [text("b")])],
+        ),
+      ]),
+    );
+    const [fenced] = expanded.children;
+    const [, inner] = fenced?.kind === "element" ? fenced.children : [];
+    const [, separator] = inner?.kind === "element" ? inner.children : [];
+
+    assert.deepStrictEqual(separator?.kind === "element" ? separator.children : [], [
+      { kind: "text", text: "\u00A0" },
+    ]);
+  });
 });

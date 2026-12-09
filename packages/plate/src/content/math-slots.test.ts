@@ -13,7 +13,10 @@
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
-import { slotsDrawnIn } from "#plate/content/math-slots.ts";
+import { Option } from "effect";
+import { boxTarget, inlineChoiceSlot, slotsDrawnIn } from "#plate/content/math-slots.ts";
+import type { InlineChoiceInteraction } from "#plate/interactions/inline-choice.ts";
+import type { RedactedLevel, RedactedNode } from "#plate/model/item.ts";
 import type { SlotStep, SlotTree } from "#plate/content/math-slots.ts";
 
 /**
@@ -171,5 +174,60 @@ describe("the slot rule over conditional content", () => {
 
     assert.strictEqual(places.length * slotPlacements.length, 340);
     assert.deepStrictEqual(wrong, []);
+  });
+});
+
+/**
+ * An Inline Choice with an `id`, as the redacted body holds it, one choice for each content.
+ *
+ * @param contents Each choice's content.
+ * @returns The interaction.
+ */
+const inlineChoiceOf = (
+  contents: readonly (readonly RedactedNode[])[],
+): InlineChoiceInteraction<RedactedLevel> => ({
+  ariaLabel: Option.none(),
+  ariaLabelledby: Option.none(),
+  catalog: Option.none(),
+  choices: contents.map((content, index) => ({
+    catalog: Option.none(),
+    content,
+    fixed: false,
+    identifier: `C${String(index)}`,
+    templateVisibility: Option.none(),
+  })),
+  class: Option.none(),
+  data: [],
+  id: Option.some("e1"),
+  kind: "inline-choice",
+  label: Option.none(),
+  messages: { min: Option.none() },
+  minChoices: 0n,
+  path: "qti-assessment-item/qti-item-body/p/qti-inline-choice-interaction",
+  placeholder: Option.none(),
+  promptCatalog: Option.none(),
+  required: false,
+  response: "RESPONSE",
+  shuffle: false,
+});
+
+/**
+ * Give the width an Inline Choice's slot takes.
+ *
+ * @param contents Each choice's content.
+ * @returns The slot's width, in MathJax's em.
+ */
+const slotWidthOf = (contents: readonly (readonly RedactedNode[])[]): number | undefined =>
+  boxTarget(inlineChoiceOf(contents))?.[1].size.width;
+
+describe("an Inline Choice's slot in a formula", () => {
+  it("counts a no-break space at a choice's ends, which XML white space does not hold and the page draws", () => {
+    /**
+     * XML's white space is space, tab, carriage return and line feed (XML 1.0, production 3), the
+     * white space MathML trims (MathML 3, section 2.1.7); U+00A0 is none of them and takes room.
+     */
+    const width = slotWidthOf([[{ kind: "text", text: "\u00A0\u00A0Seine" }]]);
+
+    assert.strictEqual(width, inlineChoiceSlot(7).width);
   });
 });

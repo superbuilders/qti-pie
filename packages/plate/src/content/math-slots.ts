@@ -42,6 +42,7 @@
  */
 import { Array as Arr, Option } from "effect";
 import type { BodyElement, Interaction, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 
 /**
  * A slot's size in MathJax's em: its width, and how far it reaches above and below the baseline.
@@ -131,7 +132,8 @@ export type SlotTarget =
 export type SlotScope = "body" | "owned";
 
 /**
- * Count the characters of body nodes' text, at any depth below elements, its ends trimmed.
+ * Count the characters of body nodes' text, at any depth below elements, each text's XML white
+ * space trimmed at its ends, so a no-break space, which takes room, is counted.
  *
  * @param nodes The nodes.
  * @returns How many characters their text holds.
@@ -141,7 +143,7 @@ const textLengthOf = (nodes: readonly RedactedNode[]): number => {
 
   for (const node of nodes) {
     if (node.kind === "text") {
-      length += node.text.trim().length;
+      length += trimmed(node.text).length;
     } else if (node.kind === "element") {
       length += textLengthOf(node.children);
     }
