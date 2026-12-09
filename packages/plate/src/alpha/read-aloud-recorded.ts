@@ -68,30 +68,30 @@
  *   outside its place in a table; an element it stands in is neither such an element nor a table,
  *   row group, row, list, prompt or interaction; it or an element it stands in carries `inert`,
  *   `contenteditable`, `style`, `hidden`, `popover`, a body flow's slot, a `class` token outside
- *   QTI's shared vocabulary for alignment, borders, underline, italics, a well and the layout
- *   grid's rows, columns and offsets (any other may name a rule of the player's stylesheets that
- *   clips the control while the words show), an attribute outside QTI 3.0.1's XHTML attributes of
- *   text, lists, tables and media (any other `data-` one, `data-slot` above all, `aria-` and `role`
- *   among them; a QTI element's own attributes but its `data-` ones stand), or a
- *   `data-qti-suppress-tts` mark of any tokens; it stands after a `plaintext` element; the
- *   fragments {@link saidPartsIn} reads hold a `style` or `link` element or an attribute whose name
- *   starts with `on` (in an item or a passage these refuse the document whole, as they may hide the
- *   stem's and the cards' controls too); or, a gap label, it or an element it stands in carries a
- *   gap placeholder's class or a gap wrapper's id, or the gap match's content holds a math gap slot
- *   (a `data-latex` holding `gapslot`), a `div` with a `data-gap-id` (an image board), an
- *   empty-element tag of an element HTML holds not void (a `qti-gap` and a math input's `span`
- *   aside), a reference the deployed serve decodes into markup, or a comment, CDATA section or
- *   instruction holding a `<`. A body flow's `inline` (body-flow's {@link flowInline}: from the
- *   first child of the body holding a text entry to the last, every child and all markup between
- *   them), which the player's NumericEntry.tsx draws as raw HTML, is held entire to the same raw
- *   HTML rules for its labels (no non-void empty-element tag but a text entry's, no reference
- *   decoded into markup, no comment read as markup), and a label that is a paragraph in it is
- *   unplayable, as NumericEntry.tsx may redraw a paragraph beside a box as a span without the
- *   catalog it names. These are the facts of AlphaTest's player this check holds, its one home:
- *   route.ts imports this leaf and never the other way. One classifier, {@link saidPartsIn}, says
- *   by the same rules, on the same walk, what each element naming a catalog in the fragments the
- *   deployed serve delivers of one item is said as, given every fragment of the item at once
- *   ({@link saidPartsWork} counts its work).
+ *   QTI's shared vocabulary for alignment, borders, underline, italics, a well, the layout grid's
+ *   rows, columns and offsets and an interaction's choices position, and Alpha's open number line
+ *   (any other may name a rule of the player's stylesheets that clips the control while the words
+ *   show), an attribute outside QTI 3.0.1's XHTML attributes of text, lists, tables and media (any
+ *   other `data-` one, `data-slot` above all, `aria-` and `role` among them; a QTI element's own
+ *   attributes but its `data-` ones stand), or a `data-qti-suppress-tts` mark of any tokens; it
+ *   stands after a `plaintext` element; the fragments {@link saidPartsIn} reads hold a `style` or
+ *   `link` element or an attribute whose name starts with `on` (in an item or a passage these
+ *   refuse the document whole, as they may hide the stem's and the cards' controls too); or, a gap
+ *   label, it or an element it stands in carries a gap placeholder's class or a gap wrapper's id,
+ *   or the gap match's content holds a math gap slot (a `data-latex` holding `gapslot`), a `div`
+ *   with a `data-gap-id` (an image board), an empty-element tag of an element HTML holds not void
+ *   (a `qti-gap` and a math input's `span` aside), a reference the deployed serve decodes into
+ *   markup, or a comment, CDATA section or instruction holding a `<`. A body flow's `inline`
+ *   (body-flow's {@link flowInline}: from the first child of the body holding a text entry to the
+ *   last, every child and all markup between them), which the player's NumericEntry.tsx draws as
+ *   raw HTML, is held entire to the same raw HTML rules for its labels (no non-void empty-element
+ *   tag but a text entry's, no reference decoded into markup, no comment read as markup), and a
+ *   label that is a paragraph in it is unplayable, as NumericEntry.tsx may redraw a paragraph
+ *   beside a box as a span without the catalog it names. These are the facts of AlphaTest's player
+ *   this check holds, its one home: route.ts imports this leaf and never the other way. One
+ *   classifier, {@link saidPartsIn}, says by the same rules, on the same walk, what each element
+ *   naming a catalog in the fragments the deployed serve delivers of one item is said as, given
+ *   every fragment of the item at once ({@link saidPartsWork} counts its work).
  * - **Label attributes** (`part-unplayable`). A `hotspot-label` of a `qti-hotspot-choice` or
  *   `qti-associable-hotspot`, and a `title` of a `qti-end-attempt-interaction`, holding more than
  *   white space and not silenced: the player shows them and plays no recording for them (as the
@@ -1716,10 +1716,19 @@ const hidingAttributes: ReadonlySet<string> = new Set([
  * wrap and gap on a row, a column's flex basis, width or `max-inline-size`, and an offset's
  * `margin-left` or `margin-inline-start`: none sets an `overflow`, a height, a `clip`, a position
  * or a `display` that hides, so a column's content, its last child the play control, wraps inside
- * it and moves only with the words. Any other token may name a rule of the
- * player's own stylesheets (its utility classes, `truncate`, `overflow-hidden`, `h-6` among them)
- * that clips the play control the player appends as the label's last child while the words still
- * show, so it refuses the label; QTI's `qti-visually-hidden` is left out.
+ * it and moves only with the words. An interaction's choices position (`qti-choices-top`,
+ * `qti-choices-bottom`, `qti-choices-left`, `qti-choices-right`) only orders the cards' container
+ * before, after or beside the content: the player's one use of it is an Order's flex direction
+ * (OrderSlots.tsx, its choices positions), plate's a Gap Match's column order and its bank's dock
+ * (base.css, theme.css), neither an `overflow`, a height or a `clip` on the content. Alpha's open
+ * number line (`alpha-open-number-line`, Alpha's vocabulary, `#plate/alpha/vocabulary.ts`)
+ * is drawn by the player only on a Gap Match of the number line form, its paragraph's first and
+ * last elements the labels of the line's ends, each laid out with its play control after its words
+ * in the room the line keeps under it (gap-match-layouts.css, the end labels), and names no rule
+ * anywhere else. Any other token may name a rule of the player's own stylesheets (its utility
+ * classes, `truncate`, `overflow-hidden`, `h-6` among them) that clips the play control the player
+ * appends as the label's last child while the words still show, so it refuses the label; QTI's
+ * `qti-visually-hidden` is left out.
  *
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl#h.shared-vocabulary
  */
@@ -1739,6 +1748,11 @@ const drawnClasses: ReadonlySet<string> = new Set([
   "qti-layout-row",
   ...Array.from({ length: 12 }, (_, n) => `qti-layout-col${String(n + 1)}`),
   ...Array.from({ length: 12 }, (_, n) => `qti-layout-offset${String(n + 1)}`),
+  "qti-choices-top",
+  "qti-choices-bottom",
+  "qti-choices-left",
+  "qti-choices-right",
+  "alpha-open-number-line",
 ]);
 
 /**
