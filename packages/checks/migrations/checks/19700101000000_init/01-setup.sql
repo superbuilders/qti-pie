@@ -104,8 +104,10 @@ CREATE TABLE "checks"."__ledger" (
   "target" "checks"."__sha256" NOT NULL,
   "files" integer NOT NULL,
   "meta" "checks"."__sha256" NOT NULL,
+  "started" integer NOT NULL,
   CONSTRAINT "__ledger_pk" PRIMARY KEY ("folder"),
-  CONSTRAINT "__ledger_files_check" CHECK (("files" >= 0) IS TRUE)
+  CONSTRAINT "__ledger_files_check" CHECK (("files" >= 0) IS TRUE),
+  CONSTRAINT "__ledger_started_check" CHECK (("started" >= 0) IS TRUE)
 );
 
 REVOKE ALL ON TABLE "checks"."__ledger" FROM PUBLIC;
@@ -245,6 +247,50 @@ CREATE TYPE "checks"."__delta_olds_test_tally_mr2mxmpfxm" AS ("n" bigint, "sourc
 
 REVOKE ALL ON TYPE "checks"."__delta_olds_test_tally_mr2mxmpfxm" FROM PUBLIC;
 
+CREATE TYPE "checks"."__judge_netted_canonical_0631_b_953083033_b_5_p5mkljujej" AS ("__delta_news_canonical_0631_b_953083033_b_5_jb4nkobylw" "checks"."__delta_news_canonical_0631_b_953083033_b_5_jb4nkobylw"[], "__delta_olds_canonical_0631_b_953083033_b_5_c4pa3fb3iv" "checks"."__delta_olds_canonical_0631_b_953083033_b_5_c4pa3fb3iv"[]);
+
+REVOKE ALL ON TYPE "checks"."__judge_netted_canonical_0631_b_953083033_b_5_p5mkljujej" FROM PUBLIC;
+
+CREATE TYPE "checks"."__judge_netted_pull_test_ahyrwozhqr" AS ("__delta_news_pull_test_cdatvpe2i2" "checks"."__delta_news_pull_test_cdatvpe2i2"[]);
+
+REVOKE ALL ON TYPE "checks"."__judge_netted_pull_test_ahyrwozhqr" FROM PUBLIC;
+
+CREATE TYPE "checks"."__judge_netted_ran_7ev6um4rby" AS ("__delta_news_ran_ikgk7i2d2d" "checks"."__delta_news_ran_ikgk7i2d2d"[]);
+
+REVOKE ALL ON TYPE "checks"."__judge_netted_ran_7ev6um4rby" FROM PUBLIC;
+
+CREATE TYPE "checks"."__judge_netted_refusal_b5nl7woemz" AS ("__delta_news_refusal_zxawwqnl7j" "checks"."__delta_news_refusal_zxawwqnl7j"[]);
+
+REVOKE ALL ON TYPE "checks"."__judge_netted_refusal_b5nl7woemz" FROM PUBLIC;
+
+CREATE TYPE "checks"."__judge_netted_refusal_tally_paki6n25gr" AS ("__delta_olds_refusal_tally_osfdmtyw7x" "checks"."__delta_olds_refusal_tally_osfdmtyw7x"[]);
+
+REVOKE ALL ON TYPE "checks"."__judge_netted_refusal_tally_paki6n25gr" FROM PUBLIC;
+
+CREATE TYPE "checks"."__judge_netted_refused_record_efibwxv6bz" AS ("__delta_news_refused_record_6xtg3j6ysk" "checks"."__delta_news_refused_record_6xtg3j6ysk"[]);
+
+REVOKE ALL ON TYPE "checks"."__judge_netted_refused_record_efibwxv6bz" FROM PUBLIC;
+
+CREATE TYPE "checks"."__judge_netted_subject_gate_3sqjy2gpp7" AS ("__delta_news_subject_gate_qb7bhcmvcs" "checks"."__delta_news_subject_gate_qb7bhcmvcs"[]);
+
+REVOKE ALL ON TYPE "checks"."__judge_netted_subject_gate_3sqjy2gpp7" FROM PUBLIC;
+
+CREATE TYPE "checks"."__judge_netted_subject_gate_tally_kco6ack5lk" AS ("__delta_olds_subject_gate_tally_6mepjvfwn7" "checks"."__delta_olds_subject_gate_tally_6mepjvfwn7"[]);
+
+REVOKE ALL ON TYPE "checks"."__judge_netted_subject_gate_tally_kco6ack5lk" FROM PUBLIC;
+
+CREATE TYPE "checks"."__judge_netted_subject_ran_tally_lrupnjkrw2" AS ("__delta_olds_subject_ran_tally_7blw3kge63" "checks"."__delta_olds_subject_ran_tally_7blw3kge63"[]);
+
+REVOKE ALL ON TYPE "checks"."__judge_netted_subject_ran_tally_lrupnjkrw2" FROM PUBLIC;
+
+CREATE TYPE "checks"."__judge_netted_subject_refusal_tally_7k5qtlbzlc" AS ("__delta_olds_subject_refusal_tally_4zsqjserkp" "checks"."__delta_olds_subject_refusal_tally_4zsqjserkp"[]);
+
+REVOKE ALL ON TYPE "checks"."__judge_netted_subject_refusal_tally_7k5qtlbzlc" FROM PUBLIC;
+
+CREATE TYPE "checks"."__judge_netted_test_tally_6s6e3domqc" AS ("__delta_olds_test_tally_mr2mxmpfxm" "checks"."__delta_olds_test_tally_mr2mxmpfxm"[]);
+
+REVOKE ALL ON TYPE "checks"."__judge_netted_test_tally_6s6e3domqc" FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION "checks"."__refuse"("state" "pg_catalog"."text", "constraint_name" "pg_catalog"."text", "detail" "pg_catalog"."text") RETURNS boolean
 LANGUAGE plpgsql VOLATILE PARALLEL SAFE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
 AS $$
@@ -256,7 +302,7 @@ $$;
 REVOKE EXECUTE ON FUNCTION "checks"."__refuse"("pg_catalog"."text", "pg_catalog"."text", "pg_catalog"."text") FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "checks"."__borrow"("ids" bigint[], "exclusive" boolean[]) RETURNS "pg_catalog"."void"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'NO_GATHER(r1)'
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
 AS $$
 DECLARE
   "at" integer;
@@ -391,3 +437,25 @@ COMMENT ON TYPE "checks"."__delta_olds_subject_ran_tally_7blw3kge63" IS 'delta o
 COMMENT ON TYPE "checks"."__delta_olds_subject_refusal_tally_4zsqjserkp" IS 'delta of olds of SubjectRefusalTally';
 
 COMMENT ON TYPE "checks"."__delta_olds_test_tally_mr2mxmpfxm" IS 'delta of olds of TestTally';
+
+COMMENT ON TYPE "checks"."__judge_netted_canonical_0631_b_953083033_b_5_p5mkljujej" IS 'the netted deltas of __canonical_0631b953083033b5 its netting returns to the one rule judge part that reads them';
+
+COMMENT ON TYPE "checks"."__judge_netted_pull_test_ahyrwozhqr" IS 'the netted deltas of PullTest its netting returns to the one rule judge part that reads them';
+
+COMMENT ON TYPE "checks"."__judge_netted_ran_7ev6um4rby" IS 'the netted deltas of Ran its netting returns to the one rule judge part that reads them';
+
+COMMENT ON TYPE "checks"."__judge_netted_refusal_b5nl7woemz" IS 'the netted deltas of Refusal its netting returns to the one rule judge part that reads them';
+
+COMMENT ON TYPE "checks"."__judge_netted_refusal_tally_paki6n25gr" IS 'the netted deltas of RefusalTally its netting returns to the one rule judge part that reads them';
+
+COMMENT ON TYPE "checks"."__judge_netted_refused_record_efibwxv6bz" IS 'the netted deltas of RefusedRecord its netting returns to the one rule judge part that reads them';
+
+COMMENT ON TYPE "checks"."__judge_netted_subject_gate_3sqjy2gpp7" IS 'the netted deltas of SubjectGate its netting returns to the one rule judge part that reads them';
+
+COMMENT ON TYPE "checks"."__judge_netted_subject_gate_tally_kco6ack5lk" IS 'the netted deltas of SubjectGateTally its netting returns to the one rule judge part that reads them';
+
+COMMENT ON TYPE "checks"."__judge_netted_subject_ran_tally_lrupnjkrw2" IS 'the netted deltas of SubjectRanTally its netting returns to the one rule judge part that reads them';
+
+COMMENT ON TYPE "checks"."__judge_netted_subject_refusal_tally_7k5qtlbzlc" IS 'the netted deltas of SubjectRefusalTally its netting returns to the one rule judge part that reads them';
+
+COMMENT ON TYPE "checks"."__judge_netted_test_tally_6s6e3domqc" IS 'the netted deltas of TestTally its netting returns to the one rule judge part that reads them';

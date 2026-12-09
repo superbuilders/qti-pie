@@ -3,7 +3,7 @@
 # which this script never starts or makes: a lane takes a database and an owner role of its own there, never a server.
 #
 #   scripts/db.sh create    create the database from QTI_PIE_PG_TEMPLATE, owned by the migration identity
-#   scripts/db.sh migrate   grizzle migrate, then give each of this package's logins its local password
+#   scripts/db.sh migrate   grizzle migrate, which signs each of this package's logins in by its password
 #   scripts/db.sh reset     grizzle uninstall where the database exists, drop it, then create and migrate
 #   scripts/db.sh drop      grizzle uninstall where the database exists, then drop it and the password directory
 #   scripts/db.sh check-clear  list the installation's roles and the database left on the server, read from the
@@ -141,9 +141,9 @@ create() {
 }
 
 # grizzle reads no environment variable for where to connect: the config's connection (src/db/connection.ts) reads
-# the settings exported above, the CA among them. A password command gives every login its password, so no login gets
-# a local one. The logins are the catalog's, in the installation's role space <database>__ as check_clear reads it
-# (below): `grizzle roles` would load the config, and with it the whole composition, again for the same list.
+# the settings exported above, the CA among them. grizzle migrate signs every login in by its password (the config's
+# signIn): the password command's for the login where one is set, else the login's file in QTI_PIE_PG_SECRETS, written
+# there first where it is absent.
 #
 # Before any role is made, the owner's sessions are set to grant each role they create to the owner WITH INHERIT
 # (`createrole_self_grant = 'inherit'`, a default of the owner's own, ALTER ROLE ... SET), so the owner holds the
@@ -163,17 +163,6 @@ self_granting() {
 migrate() {
 	self_granting
 	as_migration migrate
-	local logins login file
-	logins="$(as_owner postgres -c "SELECT rolname FROM pg_roles WHERE rolcanlogin AND starts_with(rolname, '${QTI_PIE_PG_DATABASE}__') ORDER BY 1")"
-	[[ -z "${QTI_PIE_PG_PASSWORD_COMMAND:-}" ]] || return 0
-	mkdir -p "$QTI_PIE_PG_SECRETS"
-	chmod 700 "$QTI_PIE_PG_SECRETS"
-	for login in $logins; do
-		file="$QTI_PIE_PG_SECRETS/$login.password"
-		[[ -f "$file" ]] || (umask 077 && openssl rand -hex 24 > "$file")
-		as_owner postgres -c "ALTER ROLE $login PASSWORD '$(cat "$file")'"
-		echo "$login: password in $file"
-	done
 }
 
 # The installation uninstalled where the database stands, then the database dropped, its sessions ended, as pantry's

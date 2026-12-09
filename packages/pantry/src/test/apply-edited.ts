@@ -10,6 +10,7 @@ import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import type * as g from "@bjornpagen/grizzle";
 import { Duration, Effect } from "effect";
 import { AuthorLogin, UploaderLogin } from "#pantry/db/served.ts";
+import type { Qti } from "#pantry/qti/schema.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { lawsOfRefusal } from "#pantry/import/refusal.ts";
 import { writtenFactsOf } from "#pantry/import/write.ts";
@@ -24,7 +25,7 @@ import { PackageLocation } from "#pantry/package/read.ts";
  */
 export type Applied =
   | gRuntime.WriteOutcome<unknown>
-  | Extract<gRuntime.CallError, { readonly _tag: "refused" }>;
+  | Extract<gRuntime.CallError<g.LawNameOf<typeof Qti>>, { readonly _tag: "refused" }>;
 
 /**
  * Build a package's ChangeSet with one edit of its inputs and apply it, logging the apply's time.
@@ -47,7 +48,7 @@ export const applyEdited = (dir: string, edit: (inputs: PackageInputs) => Packag
         })
         .pipe(
           Effect.catchIf(
-            (error): error is Extract<gRuntime.CallError, { readonly _tag: "refused" }> =>
+            (error): error is Extract<typeof error, { readonly _tag: "refused" }> =>
               error._tag === "refused",
             (refusal): Effect.Effect<Applied> => Effect.succeed(refusal),
           ),

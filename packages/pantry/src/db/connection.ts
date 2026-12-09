@@ -180,7 +180,7 @@ export class PasswordFileEmpty extends Schema.TaggedError<PasswordFileEmpty>()(
    * The file, and how to give it its password again.
    */
   override get message(): string {
-    return `The password file ${this.path} holds no password. Run scripts/db.sh migrate to write each login's password file again, or set QTI_PIE_PG_SECRETS to the folder that holds them.`;
+    return `The password file ${this.path} holds no password. Delete it and run scripts/db.sh migrate, which writes the login a new one and signs it in by it, or set QTI_PIE_PG_SECRETS to the folder that holds them.`;
   }
 }
 
@@ -602,6 +602,39 @@ const filePassword = (
   }).pipe(Effect.mapError((cause) => new gRuntime.CredentialError({ cause })));
 
 /**
+ * The password `grizzle migrate` signs a login in by where no password command is set: the one in
+ * `<QTI_PIE_PG_SECRETS>/<role>.password` ({@link filePassword}), first written there where the file
+ * is absent, 24 random bytes in hex (printable ASCII, the alphabet grizzle's SCRAM verifier takes),
+ * in a folder and a file only the owner reads (modes 700 and 600). So the file a login's connection
+ * reads ({@link installationConnection}) holds the password migrate set, and a reset keeps it.
+ *
+ * @param fs - The file system the secrets folder is on.
+ * @param secrets - The folder of the logins' password files.
+ * @param role - The login's PostgreSQL role, which names the file.
+ * @returns The login's password; fails with grizzle's `CredentialError`, as {@link filePassword}.
+ */
+const keptPassword = (
+  fs: FileSystem.FileSystem,
+  secrets: string,
+  role: string,
+): Effect.Effect<Redacted.Redacted, gRuntime.CredentialError> =>
+  Effect.gen(function* passwordKept() {
+    const path = `${secrets}/${role}.password`;
+
+    if (yield* fs.exists(path)) {
+      return;
+    }
+    yield* fs.makeDirectory(secrets, { mode: 0o700, recursive: true });
+    yield* fs.chmod(secrets, 0o700);
+    const random = crypto.getRandomValues(new Uint8Array(24));
+    const hex = Array.from(random, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    yield* fs.writeFileString(path, `${hex}\n`, { flag: "wx", mode: 0o600 });
+  }).pipe(
+    Effect.mapError((cause) => new gRuntime.CredentialError({ cause })),
+    Effect.andThen(filePassword(fs, secrets, role)),
+  );
+
+/**
  * The installation's connection ({@link installationConnection}) from settings already read, so a
  * caller that reads the password source itself reads each setting once. The server's settings are
  * read before the password source, so a malformed server setting is the one a failure names.
@@ -660,10 +693,10 @@ export const installationConnection = Effect.gen(function* installationConnectio
  * command line prints.
  *
  * The login's role is the one grizzle installs for it in this connection's installation,
- * `roleNameOf(login, connection)`, the one `scripts/db.sh migrate` sets the password on: grizzle
- * throws its `CompileError` for a role prefix it refuses and for a role the prefix takes past
- * PostgreSQL's 63 bytes, which fails the build as a `CredentialError`, with grizzle's error as its
- * cause.
+ * `roleNameOf(login, roleSpace(connection.rolePrefix))`, the one `grizzle migrate` signs in by:
+ * grizzle throws its `CompileError` for a role prefix it refuses and for a role the prefix takes
+ * past PostgreSQL's 63 bytes, which fails the build as a `CredentialError`, with grizzle's error as
+ * its cause.
  *
  * @param login - The login, an authoring one or a served one.
  * @returns The connection; fails as {@link installationConnection} does, and as the password
@@ -681,7 +714,7 @@ export const primedConnection = <L>(login: g.AnyLogin | gRuntime.ServedLogin<L>)
 
     const role = yield* Effect.try({
       catch: (cause) => new gRuntime.CredentialError({ cause }),
-      try: () => gRuntime.roleNameOf(login, connection),
+      try: () => gRuntime.roleNameOf(login, gRuntime.roleSpace(connection.rolePrefix)),
     });
     const first = yield* runPasswordCommand(passwords.command, role);
     const password = yield* primedPassword(passwords.command, { password: first, role });
@@ -694,7 +727,10 @@ export const primedConnection = <L>(login: g.AnyLogin | gRuntime.ServedLogin<L>)
  * The migration identity's connection: grizzle's migration connection over verify-full TLS, the
  * one transport pantry connects by ({@link connectionAt}), with the migration role.
  */
-export type MigrationConnection = gRuntime.PasswordConnection & { readonly role: string };
+export type MigrationConnection = gRuntime.PasswordConnection & {
+  readonly role: string;
+  readonly signIn: g.LoginSignIn;
+};
 
 /**
  * The migration identity's connection to the cluster, which every grizzle config over the QTI
@@ -705,6 +741,12 @@ export type MigrationConnection = gRuntime.PasswordConnection & { readonly role:
  * `QTI_PIE_PG_PASSWORD_COMMAND` names a command, a run of it for the role grizzle signs in as, the
  * migration role, at each connection attempt, whose failure fails the attempt with grizzle's
  * `CredentialError` ({@link PasswordCommandError} its cause).
+ *
+ * Its `signIn`, the sign-in `grizzle migrate` sets on each login's role after every apply, is a
+ * password: the password command's for the login where one is set, else the login's password file
+ * ({@link keptPassword}), written first where it is absent. It reads those settings only when
+ * migrate calls it, never when the connection is built, so a missing one fails that sign-in with
+ * grizzle's `CredentialError`. migrate sends only its SCRAM verifier.
  *
  * Building it fails with Effect's `ConfigError` for a missing or malformed setting, the migration
  * password among them where no command is set, and with a {@link ClusterConfigError} when the CA is
@@ -719,7 +761,18 @@ export const migrationConnection = Effect.gen(function* migrationConnection() {
     passwords._tag === "variable"
       ? Effect.succeed(passwords.password)
       : attemptPassword(passwords.command, signedInAs);
-  const result: MigrationConnection = { ...connection, password, role };
+  const fs = yield* FileSystem.FileSystem;
+  const signIn: g.LoginSignIn = (login) =>
+    loginPasswordsSetting.pipe(
+      Effect.mapError((cause) => new gRuntime.CredentialError({ cause })),
+      Effect.flatMap((logins) =>
+        logins._tag === "files"
+          ? keptPassword(fs, logins.secrets, login)
+          : attemptPassword(logins.command, login),
+      ),
+      Effect.map((secret): g.SignIn => ({ kind: "password", password: secret })),
+    );
+  const result: MigrationConnection = { ...connection, password, role, signIn };
 
   return result;
 }).pipe(Effect.withSpan("db.migrationConnection"));
