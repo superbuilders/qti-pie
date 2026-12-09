@@ -2,11 +2,15 @@
  * The terms of operators the schema's views read (`#pantry/qti/overlay-queries/expression.ts`).
  * Loading this module builds no relation of the schema.
  */
+import type { Kind } from "#pantry/grammar/compose.ts";
 
 /**
  * The kinds of the rounding operators, whose `figures` reading `rounding-figures` reads.
  */
-export const roundingKinds = ["qti-equal-rounded", "qti-round-to"] as const;
+export const roundingKinds = [
+  "qti-equal-rounded",
+  "qti-round-to",
+] as const satisfies readonly Kind[];
 
 /**
  * The rounding modes, the values of `RoundingModeEnum` (info §8.26).

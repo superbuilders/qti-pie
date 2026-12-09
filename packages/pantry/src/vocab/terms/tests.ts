@@ -6,10 +6,10 @@
  * function of the grammar's rosters alone, so loading this module builds no relation of the
  * schema.
  */
-import { regex } from "arkregex";
 import type { Kind } from "#pantry/grammar/compose.ts";
 import { includeKind as include } from "#pantry/grammar/include.ts";
-import { grammar, includeParentKinds, NodeKind, ResourceType } from "#pantry/grammar/install.ts";
+import { grammar, includeParentKinds, NodeKind } from "#pantry/grammar/install.ts";
+import type { ResourceType } from "#pantry/grammar/install.ts";
 
 /**
  * The test's root kind: a test document's root, the head of its own assembly (information model
@@ -175,5 +175,7 @@ export const itemResourceType =
  * R36; the implementation guide's §6.2.9, informative): the LTI types of the `ResourceType`
  * roster.
  */
-export const linkResourceTypes: readonly (typeof ResourceType.handles)[number][] =
-  ResourceType.handles.filter((type) => regex("^ims(?:basic)?ltia?_xmlv", "u").test(type));
+export const linkResourceTypes = [
+  "imslti_xmlv1p1",
+  "imsltia_xmlv1p0",
+] as const satisfies readonly (typeof ResourceType.handles)[number][];
