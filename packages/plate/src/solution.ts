@@ -72,8 +72,9 @@ export const shownThrough = (item: Item, values: Responses): Responses => ({
  *
  * Each response's correct response is the one the record holds, which the QTI database's template
  * processing set at the take and its read returned, else the declaration's
- * `qti-correct-response`, else NULL of the declared base type and cardinality. Each record response
- * gives its declaration's `qti-correct-response`, else the NULL record (a record of no field). A
+ * `qti-correct-response`, else NULL of the declared base type and cardinality. A record response's
+ * is read the same way, since `qti-set-correct-response` sets any response's, a record's among
+ * them, its NULL the NULL record (a record of no field). A
  * response an interaction module binds then passes the module's `solution` ({@link shownThrough}).
  *
  * It takes `checkAdmitted`'s {@link Accepted}, never `redact`'s output, which holds no correct
@@ -99,7 +100,9 @@ export const solution = (document: Accepted, record: SolutionRecord): Responses 
     ...Object.fromEntries(
       Array.from(item.records.values(), (declaration) => [
         declaration.identifier,
-        recordCorrectOf(declaration),
+        Option.getOrElse(Rec.get(record.correct, declaration.identifier), () =>
+          recordCorrectOf(declaration),
+        ),
       ]),
     ),
   });
