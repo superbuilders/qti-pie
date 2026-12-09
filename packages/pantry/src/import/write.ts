@@ -32,12 +32,8 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { Option, Struct } from "effect";
-import {
-  attributeRows,
-  AttributeSlot,
-  KindNamespace,
-  openElementClasses,
-} from "#pantry/grammar/install.ts";
+import { openElementClasses } from "#pantry/grammar/kinds.ts";
+import { attributeRows, AttributeSlot, KindNamespace } from "#pantry/grammar/install.ts";
 import { contextsOf, isAssembled } from "#pantry/import/context.ts";
 import { contextNearestOf, governorOf, viewOf } from "#pantry/import/fold.ts";
 import type { DocumentView, FlatDocument } from "#pantry/import/fold.ts";

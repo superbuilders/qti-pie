@@ -58,12 +58,10 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Option, pipe } from "effect";
-import type { AttributeCount } from "#pantry/grammar/attributes.ts";
-import { indexed, rowsAt, tupleKey } from "#pantry/grammar/closed.ts";
 import { recordCardinality } from "#pantry/grammar/cardinalities.ts";
 import type { ComposedGrammar, Kind } from "#pantry/grammar/compose.ts";
 import { cnForms, cnPartForms, cnPatternOf, cnTypes } from "#pantry/grammar/expression.ts";
-import { foreignKinds } from "#pantry/grammar/kinds.ts";
+import { attributeRowsOf } from "#pantry/grammar/install-rows.ts";
 import { patternLiteral } from "#pantry/grammar/names.ts";
 import { grammar } from "#pantry/grammar/production.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
@@ -139,16 +137,6 @@ export const Chars = g.law(entryOf("XML production"), g.str.regex(charsPattern))
 export const interactionKinds: readonly Kind[] = grammar.kinds.interaction.rows.map(
   ({ kind }) => kind,
 );
-
-/**
- * The element classes, the `NodeKind` handles of a foreign element by its namespace's class:
- * `foreign-element`, `no-namespace-element` and `own-namespace-element`.
- */
-export const openElementClasses = [
-  foreignKinds.other,
-  foreignKinds.absent,
-  foreignKinds.own,
-] as const satisfies readonly Kind[];
 
 /**
  * The `DocumentType` handle of the package's manifest, the IMS Content Packaging manifest document,
@@ -461,14 +449,6 @@ export const AdmissionIn = g.closed.relation(
 );
 
 /**
- * The states at which a family of a content model may end, by (model, state): the content
- * grammar's `Last`, 0 where a family may be empty, indexed. Each is a state of its model, so
- * `FollowSetOf`, keyed by every state, states it as its `ends` payload, and no relation of its own
- * repeats the keys.
- */
-const endingStates = indexed(grammar.content.last);
-
-/**
  * The `FollowSet` roster: every distinct follow set of a content model's state, numbered from 0
  * (`content.ts`): `FollowSetOf` names one per state, and `FollowMember` holds each set's positions
  * once, however many states of however many models share it.
@@ -495,12 +475,7 @@ export const FollowSetOf = g.closed.relation(
     set: g.closedId(FollowSet),
   },
   ["model", "from"],
-  grammar.content.followSetOf.rows.map(({ from, model, set }) => ({
-    ends: Option.isSome(endingStates.lookup({ model, position: from })),
-    from,
-    model,
-    set,
-  })),
+  grammar.installRows.followSetOf,
 );
 
 /**
@@ -564,62 +539,10 @@ export const SymbolMember = g.closed.relation(
 );
 
 /**
- * Each set's members, by set: a follow set's positions (`FollowMember`), a symbol set's
- * (`SymbolMember`).
- *
- * @param rows - The membership rows.
- * @returns The members by set.
- */
-const membersBySet = <R extends { readonly set: string }>(
-  rows: readonly R[],
-  member: (row: R) => string,
-): ReadonlyMap<string, ReadonlySet<string>> =>
-  new Map(
-    [...Map.groupBy(rows, ({ set }) => set)].map(
-      ([set, held]) => [set, new Set(held.map(member))] as const,
-    ),
-  );
-
-/**
- * The shared step's rows: for each follow set a state of a shared family's model reaches and each
- * symbol set its shared model names a kind at, the one position the two share, where they share
- * exactly one (`placedStep`'s `shared` arm, `#pantry/grammar/content.ts`: "a `shared` one to the
- * one of its positions the set holds"). A pair that shares none or several has no row: the member
- * claims a state instead ({@link SymbolFirst}), which N5 refuses.
- */
-const sharedStepRows = (() => {
-  const follows = membersBySet(grammar.content.followMember.rows, ({ to }) => to);
-  const symbols = membersBySet(grammar.content.symbolMember.rows, ({ position }) => position);
-  const modelOf = new Map(
-    grammar.content.contentModelOf.rows.map(({ model, parent }) => [parent, model] as const),
-  );
-  const setsOf = Map.groupBy(grammar.content.followSetOf.rows, ({ model }) => model);
-  const symbolSetsOf = Map.groupBy(grammar.content.symbolSetOf.rows, ({ model }) => model);
-  const rows = new Map<
-    string,
-    { readonly follow: string; readonly symbols: string; readonly to: string }
-  >();
-  for (const { model: shared, parent } of grammar.content.sharedModelOf.rows) {
-    const model = modelOf.get(parent);
-    for (const { set: follow } of model === undefined ? [] : (setsOf.get(model) ?? [])) {
-      for (const { set: symbolSet } of symbolSetsOf.get(shared) ?? []) {
-        const held = follows.get(follow) ?? new Set<string>();
-        const both = [...(symbols.get(symbolSet) ?? [])].filter((position) => held.has(position));
-        const [to] = both;
-        if (both.length === 1 && to !== undefined) {
-          rows.set(tupleKey([follow, symbolSet]), { follow, symbols: symbolSet, to });
-        }
-      }
-    }
-  }
-
-  return [...rows.values()];
-})();
-
-/**
  * `SharedStep`: (follow set, symbol set) → position, the state a member of a shared kind steps to
  * from a state whose follow set holds exactly one of the positions its kind is named at
- * ({@link sharedStepRows}). `Node.state` reads it (`#pantry/qti/node.ts`).
+ * (`installRows.sharedStep`, `#pantry/grammar/install-rows.ts`). `Node.state` reads it
+ * (`#pantry/qti/node.ts`).
  */
 export const SharedStep = g.closed.relation(
   "SharedStep",
@@ -629,7 +552,7 @@ export const SharedStep = g.closed.relation(
     to: g.closedId(Position),
   },
   ["follow", "symbols"],
-  sharedStepRows,
+  grammar.installRows.sharedStep,
 );
 
 /**
@@ -642,51 +565,8 @@ export const SymbolFirst = g.closed.relation(
   "SymbolFirst",
   { position: g.closedId(Position), set: g.closedId(SymbolSet) },
   ["set"],
-  (() => {
-    const sharedOf = new Map(
-      grammar.content.sharedModelOf.rows.map(({ model, parent }) => [model, parent] as const),
-    );
-    const firsts = new Map<string, string>();
-    for (const { kind, model, set } of grammar.content.symbolSetOf.rows) {
-      const parent = sharedOf.get(model);
-      const [first] = parent === undefined ? [] : grammar.content.sharedPositions({ kind, parent });
-      const position = first === undefined ? undefined : String(first);
-      const held = firsts.get(set);
-      if (position !== undefined && held !== undefined && held !== position) {
-        throw new Error(
-          `The symbol set ${set} lists ${held} first under one shared model and ${position} under another, but a symbol set is one list of positions. Number the content grammar's symbol sets by their positions in order.`,
-        );
-      }
-      if (position !== undefined) {
-        firsts.set(set, position);
-      }
-    }
-
-    return [...firsts].map(([set, position]) => ({ position, set }));
-  })(),
+  grammar.installRows.symbolFirst,
 );
-
-/**
- * Read the attribute slot a barring's attribute takes under its parent's own governor.
- *
- * @param barring - The barring's family and attribute.
- * @param barring.name - The attribute whose presence bars.
- * @param barring.parent - The parent kind.
- * @returns The attribute's slot in the parent's `AttributeGrammar`.
- * @throws {Error} When the parent admits no such attribute, so the barring names a slot it has
- *   not; `ChildBarredBy` is stated only for attributes its parents declare.
- */
-const barringSlot = (barring: { readonly name: string; readonly parent: string }): string =>
-  Option.getOrThrowWith(
-    Option.map(
-      grammar.attributes.admission.lookup({ kind: barring.parent, name: barring.name }),
-      ({ position }) => position,
-    ),
-    () =>
-      new Error(
-        `BarredOf bars ${barring.parent}'s children by its attribute ${barring.name}, which ${barring.parent}'s attribute grammar does not admit, so the barring has no slot. Bar by an attribute ${barring.parent} declares.`,
-      ),
-  );
 
 /**
  * `CountedOf`: parent → (position, min), the one position of a family whose count is a
@@ -761,11 +641,7 @@ export const BarredOf = g.closed.relation(
     slot: g.closedId(AttributeSlot),
   },
   ["parent"],
-  grammar.barredBy.rows.map(({ name, parent, position }) => ({
-    parent,
-    position,
-    slot: barringSlot({ name, parent }),
-  })),
+  grammar.installRows.barredOf,
 );
 
 /**
@@ -844,35 +720,11 @@ export const AnonymousType = g.closed.relation(
 );
 
 /**
- * A `GoverningOf` row: the pair's governor in the attribute grammar, else the kind itself, which
- * governs a pair the grammar gives no governor.
- *
- * @param kind - The element's kind.
- * @param governs - The named type that governs it.
- * @returns The row.
+ * `GoverningOf`'s rows (`governingRowsOf` of `#pantry/grammar/install-rows.ts`): each `XsiType`
+ * row, and each foreign kind under every type. A node no named type governs reads no row: its
+ * governor is its kind's own ({@link KindGovernor}).
  */
-const governing = (kind: Kind, governs: string) => ({
-  governor: Option.match(grammar.attributes.governor.lookup({ governs, kind }), {
-    onNone: () => kind,
-    onSome: ({ governor }) => governor,
-  }),
-  governs,
-  kind,
-});
-
-/**
- * `GoverningOf`'s rows, on every (kind, governs) a law admits an element's named governing type at:
- * each `XsiType` row, and each foreign kind under every type. The two are disjoint, since a foreign
- * kind has no content model and so no `XsiType` row, and each is a set by its key, so every pair
- * has one row. A node no named type governs reads no row: its governor is its kind's
- * own ({@link KindGovernor}).
- */
-const governingRows = [
-  ...grammar.xsi.xsiType.rows.map(({ kind, type }) => governing(kind, type)),
-  ...openElementClasses.flatMap((kind) =>
-    grammar.xsi.typeName.handles.map((type) => governing(kind, type)),
-  ),
-] as const;
+const governingRows = grammar.installRows.governingOf;
 
 /**
  * `GoverningOf`: (kind, governs) → governor, what an element of the kind under the named type
@@ -911,60 +763,7 @@ export const KindGovernor = g.closed.relation(
  * are the grammar's `AttributeGrammar`, a governing type's its `GovernedAttribute`. The installed
  * relations restate it by attribute model ({@link AttributeGrammar}); the host reads these rows.
  */
-export const attributeRows = [
-  ...grammar.attributes.admission.rows.map(({ domain, kind, name, position, use }) => ({
-    domain,
-    governor: kind,
-    name,
-    position,
-    use,
-  })),
-  ...grammar.attributes.governed.rows.map(({ domain, governor, name, position, use }) => ({
-    domain,
-    governor,
-    name,
-    position,
-    use,
-  })),
-] as const;
-
-/**
- * One attribute row of {@link attributeRows}.
- */
-type AttributeRow = (typeof attributeRows)[number];
-
-/**
- * The attribute models the grammar is keyed by: two governors whose rows are equal, name, domain,
- * use and slot alike, are one model (rule 0), so a few hundred models stand for every governor the
- * `Governor` roster holds, read in code order, the empty set among them. A model is named by its
- * first governor, which no earlier model took, since each governor is read once, so every handle
- * is a governor's, within a PostgreSQL name.
- */
-const attributeModels = (() => {
-  const byGovernor = Map.groupBy(attributeRows, ({ governor }) => governor);
-  const models: { readonly handle: string; readonly rows: readonly AttributeRow[] }[] = [];
-  const bySignature = new Map<string, string>();
-  const families = Governor.handles.map((governor) => {
-    /**
-     * A governor no attribute row names admits the empty set.
-     */
-    const rows = rowsAt(byGovernor, governor).toSorted(
-      (left, right) => Number(left.position) - Number(right.position),
-    );
-    const signature = tupleKey(
-      rows.flatMap(({ domain, name, position, use }) => [position, name, domain, use]),
-    );
-    const model = bySignature.getOrInsertComputed(signature, () => {
-      models.push({ handle: governor, rows });
-
-      return governor;
-    });
-
-    return { governor, model };
-  });
-
-  return { families, models };
-})();
+export const attributeRows = attributeRowsOf(grammar.attributes);
 
 /**
  * The `AttributeModel` roster: every distinct attribute grammar of a governor, named by
@@ -977,7 +776,7 @@ export const AttributeModel = g.closed.unordered(
   nonEmpty(
     "AttributeModel",
     pipe(
-      attributeModels.families,
+      grammar.installRows.attributeModelOf,
       Arr.map(({ model }) => model),
       Arr.dedupe,
     ),
@@ -992,7 +791,7 @@ export const AttributeModelOf = g.closed.relation(
   "AttributeModelOf",
   { governor: g.closedId(Governor), model: g.closedId(AttributeModel) },
   ["governor"],
-  attributeModels.families.map(({ governor, model }) => ({ governor, model })),
+  grammar.installRows.attributeModelOf,
 );
 
 /**
@@ -1003,7 +802,7 @@ export const AttributeSlots = g.closed.relation(
   "AttributeSlots",
   { model: g.closedId(AttributeModel), slots: natural },
   ["model"],
-  attributeModels.models.map(({ handle, rows }) => ({
+  grammar.installRows.attributeModels.map(({ handle, rows }) => ({
     model: handle,
     slots: BigInt(rows.length),
   })),
@@ -1031,7 +830,7 @@ export const AttributeGrammar = g.closed.relation(
     use: g.closedId(Use),
   },
   ["model", "name"],
-  attributeModels.models.flatMap(({ handle, rows }) =>
+  grammar.installRows.attributeModels.flatMap(({ handle, rows }) =>
     rows.map(({ domain, name, position, use }) => ({
       domain,
       model: handle,
@@ -1057,66 +856,6 @@ export const Required = g.closed.relation(
 );
 
 /**
- * The attribute models a count of `attributeCounts` judges (spec readings `ssml-meta-name` and
- * `ssml-voice-prosody-attributes`), each with its count: the model each element of a counted kind
- * reads under its governor, its counted slots the slots of the count's names the model admits, and
- * its bounds, an unbounded `max` written as the number of those slots, which no count exceeds. A
- * name a model does not admit has no slot, so it counts nothing, as the oracle reads it.
- *
- * A model is shared by every governor of one attribute grammar, so a counted model
- * another kind reads, or two counts read, would judge that kind by a count that is not its own:
- * the grammar has neither, and a change that makes one throws here rather than install it.
- */
-const countedModels = (() => {
-  const modelAt = new Map(AttributeModelOf.rows.map(({ governor, model }) => [governor, model]));
-  const modelOfRow = ({ governor }: (typeof GoverningOf.rows)[number]) => {
-    const model = modelAt.get(governor);
-    if (model === undefined) {
-      throw new Error(
-        `The governor ${governor} has no attribute model, though AttributeModelOf is total; correct its rows.`,
-      );
-    }
-
-    return model;
-  };
-  const counts = new Map<string, AttributeCount>();
-  for (const row of GoverningOf.rows) {
-    const count = grammar.attributeCounts.find(({ kind }) => kind === row.kind);
-    if (count === undefined) {
-      continue;
-    }
-
-    const model = modelOfRow(row);
-    const earlier = counts.get(model);
-    if (earlier !== undefined && earlier !== count) {
-      throw new Error(
-        `The attribute model ${model} is read by the counted kinds ${earlier.kind} and ${count.kind}, whose counts differ; give each its own model.`,
-      );
-    }
-
-    counts.set(model, count);
-  }
-
-  for (const row of GoverningOf.rows) {
-    const model = modelOfRow(row);
-    const counted = counts.get(model);
-    if (counted !== undefined && !grammar.attributeCounts.some(({ kind }) => kind === row.kind)) {
-      throw new Error(
-        `The attribute model ${model} is read by ${row.kind}, which no attribute count names, and by ${counted.kind}, which one does; give the counted kind its own model.`,
-      );
-    }
-  }
-
-  return [...counts].map(([model, { max, min, names }]) => {
-    const slots = AttributeGrammar.rows
-      .filter((row) => row.model === model && names.includes(row.name))
-      .map(({ slot: at }) => at);
-
-    return { max: BigInt(Math.min(max, slots.length)), min: BigInt(min), model, slots };
-  });
-})();
-
-/**
  * `CountedSlot`: the set of (model, slot) where the attribute at the slot counts toward its model's
  * `AttributeCountOf`, read as `CountedSlot.row(model)` by AL5.
  */
@@ -1124,7 +863,9 @@ export const CountedSlot = g.closed.relation(
   "CountedSlot",
   { model: g.closedId(AttributeModel), slot: modelSlot },
   ["model", "slot"],
-  countedModels.flatMap(({ model, slots }) => slots.map((at) => ({ model, slot: at }))),
+  grammar.installRows.countedModels.flatMap(({ model, slots }) =>
+    slots.map((at) => ({ model, slot: at })),
+  ),
 );
 
 /**
@@ -1137,7 +878,7 @@ export const AttributeCountOf = g.closed.relation(
   "AttributeCountOf",
   { max: g.int8, min: g.int8, model: g.closedId(AttributeModel) },
   ["model"],
-  countedModels.map(({ max, min, model }) => ({ max, min, model })),
+  grammar.installRows.countedModels.map(({ max, min, model }) => ({ max, min, model })),
 );
 
 /**
@@ -1285,11 +1026,7 @@ export const CheckedText = g.closed.relation(
  * type's available namespaces (`XsiType available`), since grizzle matches a pattern in a query
  * only over a text a pattern bounds.
  */
-const kindNamespaceBytes = Arr.reduce(
-  grammar.kinds.elementName.rows.map(({ namespace }) => new TextEncoder().encode(namespace).length),
-  Number.NEGATIVE_INFINITY,
-  (most, each) => Math.max(most, each),
-);
+const kindNamespaceBytes = grammar.installRows.kindNamespaceBytes;
 
 /**
  * `KindNamespace`: kind → namespace, the namespace name an element of the kind is written in, for

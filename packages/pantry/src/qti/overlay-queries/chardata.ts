@@ -14,6 +14,7 @@
  * is held too.
  */
 import * as g from "@bjornpagen/grizzle";
+import { openElementClasses } from "#pantry/grammar/kinds.ts";
 import {
   Banned,
   HeldRootsUnder,
@@ -21,7 +22,6 @@ import {
   KindNamespace,
   Needs,
   NodeKind,
-  openElementClasses,
   StrictlyHeld,
   TypeAvailable,
   vocabularyNamespaceNames,

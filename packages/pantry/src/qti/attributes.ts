@@ -111,11 +111,10 @@ import {
   ValueDomainOf,
   ValueIdentity,
   natural,
-  openElementClasses,
   universalDomains,
 } from "#pantry/grammar/install.ts";
 import { namingText } from "#pantry/grammar/domains.ts";
-import { openClasses } from "#pantry/grammar/kinds.ts";
+import { openClasses, openElementClasses } from "#pantry/grammar/kinds.ts";
 import { handlePrefixes } from "#pantry/model/xdm.ts";
 import { NamespacePrefix, OpenElementName } from "#pantry/qti/chardata.ts";
 import { ElementNamespace, EntryPath, PackageName } from "#pantry/qti/limits.ts";
