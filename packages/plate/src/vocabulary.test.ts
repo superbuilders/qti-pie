@@ -8,8 +8,7 @@ import { array, boolean, constant, element, int, map, oneOf } from "@bjornpagen/
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Formatter, Option, Schema } from "effect";
-import { XsdFloat } from "@qti-pie/afa-pnp/model.ts";
-import { catalogSupports } from "@qti-pie/afa-pnp/supports.ts";
+import { ZoomFactor, catalogSupports } from "@qti-pie/afa-pnp/supports.ts";
 import type { CatalogSupport, Supports } from "@qti-pie/afa-pnp/supports.ts";
 import { boxHolds } from "#plate/test/box.ts";
 import { tables } from "#plate/validate/tables.ts";
@@ -128,7 +127,7 @@ const carriedCase: Gen<CarriedCase> = (source) => ({
       magnification: source.draw(
         oneOf([
           constant(Option.none()),
-          map(int(1, 3), (factor) => Option.some(Schema.decodeSync(XsdFloat)(factor))),
+          map(int(1, 3), (factor) => Option.some(Schema.decodeSync(ZoomFactor)(factor))),
         ]),
       ),
     },

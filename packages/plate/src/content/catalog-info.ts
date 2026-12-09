@@ -53,8 +53,7 @@ import type { ReaderKit } from "#plate/interactions/contract.ts";
 import { bodyAttributeOf } from "#plate/model/attributes.ts";
 import { collapsed } from "@qti-pie/crust/text.ts";
 import type { BodyAttribute, BodyNode, Nodes, RedactedLevel } from "#plate/model/item.ts";
-import { catalogSupports } from "@qti-pie/afa-pnp/supports.ts";
-import type { CatalogSupport, ExtensionSupport, Supports } from "@qti-pie/afa-pnp/supports.ts";
+import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
 
 /**
  * The QTI element Catalog Resources is read from.
@@ -320,35 +319,18 @@ const catalogOf = (read: ReaderKit, catalog: SourceElement): CatalogNode => {
 };
 
 /**
- * Tell whether a support name is one of the predefined vocabulary; an `ext:` support is none.
- *
- * @param support The collapsed support name.
- * @returns Whether the vocabulary holds it.
- */
-const isPredefined = (support: string): support is CatalogSupport =>
-  catalogSupports.some((name) => name === support);
-
-/**
- * Tell whether a support name is one a host can enable: predefined, or an `ext:` extension. A
- * card whose `support` is neither (which the XSD refuses first) is enabled by no host.
- *
- * @param support The collapsed support name.
- * @returns Whether `Supports.catalog` can hold it.
- */
-const isSupportName = (support: string): support is CatalogSupport | ExtensionSupport =>
-  isPredefined(support) || support.startsWith("ext:");
-
-/**
- * Tell whether the host enabled a card's support (step 1).
+ * Tell whether the host enabled a card's support (step 1). `Supports.catalog` holds only names a
+ * host can enable, predefined or an `ext:` extension, so a card whose `support` is neither (which
+ * the XSD refuses first) is enabled by no host.
  *
  * @param supports The supports the host enabled.
  * @param support The card's `support` as written.
  * @returns Whether the card's collapsed support is among the enabled.
  */
 const isEnabled = (supports: Supports, support: string): boolean => {
-  const name = collapsed(support);
+  const enabled: ReadonlySet<string> = supports.catalog;
 
-  return isSupportName(name) && supports.catalog.has(name);
+  return enabled.has(collapsed(support));
 };
 
 /**

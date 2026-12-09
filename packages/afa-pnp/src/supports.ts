@@ -9,23 +9,25 @@
  * Personal Needs and Preferences document, a separate AfA PNP 3.0 document QTI never references:
  * the read-aloud, braille, sign language and keyword translation preferences the catalog cards are
  * chosen by, keyword emphasis, and the low-vision indications (magnification, inverted display
- * polarity). A host fills it from a PNP ({@link pnpSupportsOf}, over the profile `read.ts` reads),
+ * polarity). A host fills it from a PNP ({@link supportsOf} of what {@link pnpSupportsOf} reads),
  * from a testing program's choice for every candidate, or by hand.
  *
- * {@link PnpSupports} widens it with the preferences a PNP gives that no renderer reads yet, as
- * {@link pnpSupportsOf} reads them (reading `pnp-sets`): the additional testing time, answer
- * masking, alternative text, captions, breaks, the long description's visibility, text-to-speech
- * suppression, the tools, and the display preferences beyond the three the contract keeps.
- * {@link noPnpSupports} sets none of them.
+ * {@link PnpSupports} is everything a PNP asks for, as {@link pnpSupportsOf} reads it from the
+ * profile `read.ts` reads (reading `pnp-sets`): each of the 38 features in one state, absent,
+ * available to the candidate, prohibited, or active with the settings its class gives
+ * ({@link FeatureState}, {@link ToggleState}); whether breaks are allowed; the hazards to avoid;
+ * and the extension elements no field reads. A state holds exactly its own fields, so a prohibited
+ * feature has no settings and an active one has all of its own, and every value of the type is one
+ * a profile reads into.
  *
- * Each type is its Schema's: {@link SupportsSchema} checks a value a host built, such as one cast
- * from untyped code, before it reaches a page, and {@link PnpSupportsSchema} checks the wider value
- * {@link pnpSupportsOf} reads. A value either decodes is the value it was given.
- * {@link PnpSupportsJson} is the one JSON form of a {@link PnpSupports}, which a server sends and a
- * player decodes: every set a sorted array of its members, each once; every option its value or
- * `null`; every map an object; the field names the Schema's own. Its decode reads only the form its
- * encode writes: a property it does not name, an unsorted or repeated set member, or a value the
- * Schema refuses is refused.
+ * Each type is its Schema's, and a value either Schema decodes is the value it was given:
+ * {@link SupportsSchema} checks a value a host built, such as one cast from untyped code, before it
+ * reaches a page, and {@link PnpSupportsSchema} checks a {@link PnpSupports}. A {@link PnpSupports}
+ * has one JSON form, which a server writes with {@link pnpSupportsJson} and a player reads with
+ * {@link pnpSupportsFromJson}: every set a sorted array of its members, each once; every option its
+ * value or `null`; every state an object tagged by its `_tag`; the field names the Schema's own.
+ * Its decode reads only the form its encode writes: a property it does not name, an unsorted or
+ * repeated set member, or a value the Schema refuses is refused.
  *
  * @module
  */
@@ -34,19 +36,23 @@ import { Option, Result, Schema, SchemaTransformation } from "effect";
 import type {
   AccessForAllPnp,
   Braille,
+  Feature,
+  LanguageMode,
   Listing,
-  Magnification,
   MagnificationZoom,
   Spoken,
   TextAppearance,
   ZoomAmount,
 } from "#afa-pnp/model.ts";
 import {
+  ControlFlexibilityValue,
   ExtensionString,
+  FontFace,
+  HazardValue,
   Hex,
   Language,
   LocalName,
-  NormalizedString,
+  RestrictionType,
   SafeInteger,
   TestingTimeAllowance,
   Volume,
@@ -54,16 +60,11 @@ import {
   assignedOf,
   brailleTypes,
   calculatorTypes,
-  controlFlexibilities,
   deliveryModes,
-  features as profileFeatures,
-  genericFontFaces,
   grades,
-  hazards,
   linkIndications,
   mathTypes,
   readingTypes,
-  restrictionTypes,
   typingEchoes,
 } from "#afa-pnp/model.ts";
 
@@ -84,14 +85,14 @@ const option = <S extends Schema.Top>(value: S) =>
   });
 
 /**
- * Whether each member of an array comes after the one before it, in the order of their UTF-16
+ * Whether each member of an array comes before the one after it, in the order of their UTF-16
  * code units, the order `Array.prototype.sort` gives strings: the members sorted, each once.
  *
  * @param members The members.
  * @returns Whether they are sorted, each once.
  */
 const sortedOnce = (members: readonly string[]): boolean =>
-  members.every((member, at) => at === 0 || (members[at - 1] ?? member) < member);
+  members.every((member, at) => members.slice(at + 1, at + 2).every((next) => member < next));
 
 /**
  * A set of strings: `Schema.ReadonlySet`, whose JSON form is its members as an array, sorted, each
@@ -117,40 +118,13 @@ const setOf = <S extends Schema.Top & { readonly Encoded: string }>(member: S) =
   });
 
 /**
- * A map from strings: `Schema.ReadonlyMap`, whose JSON form is an object of its entries.
+ * A value of a PNP vocabulary, or an `ext:` extension of it.
  *
- * @param key The key's Schema.
- * @param value The value's Schema.
- * @returns The Schema of the map.
+ * @param values The vocabulary's values.
+ * @returns The Schema of a value or an extension.
  */
-const map = <K extends Schema.Top & { readonly Encoded: string }, V extends Schema.Top>(
-  key: K,
-  value: V,
-) =>
-  Schema.ReadonlyMap(key, value).annotate({
-    toCodecJson: ([, held]: readonly [Schema.Codec<K["Encoded"]>, Schema.Codec<V["Encoded"]>]) => {
-      const isKey = Schema.is(key);
-      const keyed = (
-        entry: readonly [string, V["Encoded"]],
-      ): entry is readonly [K["Encoded"], V["Encoded"]] => isKey(entry[0]);
-
-      return Schema.link<ReadonlyMap<K["Encoded"], V["Encoded"]>>()(
-        Schema.Record(
-          Schema.String.check(
-            Schema.makeFilter((name: string) => (isKey(name) ? undefined : "a key of the map")),
-          ),
-          held,
-        ),
-        SchemaTransformation.transform<
-          ReadonlyMap<K["Encoded"], V["Encoded"]>,
-          { readonly [name: string]: V["Encoded"] }
-        >({
-          decode: (entries) => new Map(Object.entries(entries).filter(keyed)),
-          encode: (kept) => Object.fromEntries(kept),
-        }),
-      );
-    },
-  });
+const extensible = <const Values extends readonly string[]>(values: Values) =>
+  Schema.Union([Schema.Literals(values), ExtensionString]);
 
 /**
  * The predefined catalog supports, the card `support` vocabulary of QTI's information model in its
@@ -184,271 +158,64 @@ export const catalogSupports = [
 export type CatalogSupport = (typeof catalogSupports)[number];
 
 /**
- * A catalog support outside the predefined vocabulary, named by the `ext:` convention.
- */
-export type ExtensionSupport = `ext:${string}`;
-
-/**
- * The on-screen tools a PNP can ask for, by their AfA PNP 3.0 feature names.
- */
-export const toolPreferences = [
-  "calculator-on-screen",
-  "dictionary-on-screen",
-  "homophone-checker-on-screen",
-  "line-reader",
-  "note-taking-on-screen",
-  "outliner-on-screen",
-  "peer-interaction-on-screen",
-  "spell-checker-on-screen",
-  "thesaurus-on-screen",
-  "visual-organizer-on-screen",
-] as const;
-
-/**
- * An on-screen tool a PNP can ask for.
- */
-export type ToolPreference = (typeof toolPreferences)[number];
-
-/**
- * The feature elements an AfA PNP 3.0 profile may hold, by the schema's local names, the three
- * sets excluded: the names a profile assigns and a set names.
- */
-export const pnpFeatures = [
-  "additional-directions",
-  "additional-testing-time",
-  "alternative-text",
-  "answer-masking",
-  "audio-description",
-  "braille",
-  "calculator-on-screen",
-  "captions",
-  "dictionary-on-screen",
-  "encouragement",
-  "environment",
-  "glossary-on-screen",
-  "hazard-avoidance",
-  "high-contrast",
-  "homophone-checker-on-screen",
-  "input-requirements",
-  "invert-display-polarity",
-  "item-translation",
-  "keyboard-directions",
-  "keyword-emphasis",
-  "keyword-translation",
-  "language-of-interface",
-  "layout-single-column",
-  "line-reader",
-  "linguistic-guidance",
-  "long-description",
-  "magnification",
-  "note-taking-on-screen",
-  "outliner-on-screen",
-  "peer-interaction-on-screen",
-  "sign-language",
-  "simplified-graphics",
-  "simplified-language-portions",
-  "spell-checker-on-screen",
-  "spoken",
-  "tactile",
-  "text-appearance",
-  "thesaurus-on-screen",
-  "transcript",
-  "visual-organizer-on-screen",
-] as const;
-
-/**
- * A PNP feature, by the schema's local name (`spell-checker-on-screen`, never the guide's
- * `spell-checker`).
- */
-export type PnpFeature = (typeof pnpFeatures)[number];
-
-/**
- * The features whose `xml:lang` {@link PnpSupports.languages} keeps: `language-of-interface`'s
- * goes to {@link DisplayPreferences.languageOfInterface}, `keyword-translation`'s to
- * {@link Supports.keywordTranslationLanguage} and `sign-language`'s to
- * {@link Supports.signLanguage}.
- */
-export const languageFeatures = ["item-translation"] as const;
-
-/**
- * A feature that names a language.
- */
-export type LanguageFeature = (typeof languageFeatures)[number];
-
-/**
- * A magnification: an `xs:float` zoom amount that is a finite number above 0, the amounts
- * {@link pnpSupportsOf} reads.
- */
-const positive = XsdFloat.check(
-  Schema.makeFilter((value: number) =>
-    Number.isFinite(value) && value > 0 ? undefined : "a magnification is a finite number above 0",
-  ),
-);
-
-/**
  * The pattern of `SupportExtStringDType`, `(ext:)[a-zA-Z0-9_\.\-]+` (the ASI XSD), anchored.
  */
 const supportExtensionPattern = regex("^ext:[a-zA-Z0-9_.-]+$", "u");
 
 /**
- * A catalog support: a predefined name, or an `ext:` extension in the form a card's `support`
- * takes, `SupportExtStringDType`'s pattern `(ext:)[a-zA-Z0-9_\.\-]+` (the ASI XSD), so a host
- * enables no support no card can name.
+ * A catalog support outside the predefined vocabulary, named by the `ext:` convention in the form a
+ * card's `support` takes, `SupportExtStringDType`'s pattern `(ext:)[a-zA-Z0-9_\.\-]+` (the ASI
+ * XSD), so a host enables no support no card can name.
  */
-const catalogSupport = Schema.Union([
-  Schema.Literals(catalogSupports),
-  Schema.TemplateLiteral(["ext:", Schema.String]).check(Schema.isPattern(supportExtensionPattern)),
-]);
+export const ExtensionSupport = Schema.TemplateLiteral(["ext:", Schema.String])
+  .check(Schema.isPattern(supportExtensionPattern))
+  .pipe(Schema.brand("ExtensionSupport"));
 
 /**
- * An optional language, a language tag as the model holds one (`Language`, IM §5.12.1).
+ * A catalog support named by the `ext:` convention.
  */
-const language = option(Language);
+export type ExtensionSupport = typeof ExtensionSupport.Type;
 
 /**
- * An optional colour, a hex colour as the model holds one (`Hex`, IM §7.3).
+ * A magnification factor: a zoom amount (IM §7.6.1, an `xs:float`) that is a finite number above 0,
+ * the amounts a magnification is read as.
  */
-const colour = option(Hex);
+export const ZoomFactor = XsdFloat.check(Schema.isFinite(), Schema.isGreaterThan(0)).pipe(
+  Schema.brand("ZoomFactor"),
+);
 
 /**
- * The text and background colours a candidate chose, each a hex colour, none for the default.
+ * A magnification factor, finite and above 0.
  */
-const textAppearance = Schema.Struct({ backgroundColor: colour, fontColor: colour });
+export type ZoomFactor = typeof ZoomFactor.Type;
 
 /**
- * A value of a PNP vocabulary, or an `ext:` extension of it.
- *
- * @param values The vocabulary's values.
- * @returns The Schema of a value or an extension.
- */
-const extensible = <const Values extends readonly string[]>(values: Values) =>
-  Schema.Union([Schema.Literals(values), ExtensionString]);
-
-/**
- * A `font-size` under this value is a factor; any other is points.
- */
-const fontSizeFactorLimit = 4;
-
-/**
- * The colours of `invert-display-polarity`, each a hex colour.
- */
-const polarityColors = Schema.Struct({ background: colour, foreground: colour });
-
-/**
- * A `font-size` as the document gives it: the information model's points (IM §5.18.3) or the
- * guide's factor "relative to the base font size" (IG §5.2.9.7.4). A value under 4 is a factor, any
- * other is points, since no readable text is 3 points tall and no candidate asks for text 4 times
- * the base.
- */
-const fontSize = Schema.Union([
-  Schema.Struct({
-    kind: Schema.Literal("factor"),
-    value: XsdFloat.check(
-      Schema.makeFilter((value: number) =>
-        value < fontSizeFactorLimit ? undefined : "a factor is under 4; 4 and above is points",
-      ),
-    ),
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("points"),
-    value: XsdFloat.check(
-      Schema.makeFilter((value: number) =>
-        value < fontSizeFactorLimit ? "a size under 4 is a factor, not points" : undefined,
-      ),
-    ),
-  }),
-]);
-
-/**
- * The Schema of {@link TextPreferences}.
- *
- * `fontNames` are the `font-name` values of `font-face`, in order. `letterSpacing`, `lineSpacing`,
- * `lineHeight` and `wordSpacing` are the `xs:float` values as written.
- */
-const textPreferences = Schema.Struct({
-  fontNames: Schema.Array(NormalizedString),
-  fontSize: option(fontSize),
-  genericFontFace: option(Schema.Literals(genericFontFaces)),
-  letterSpacing: option(XsdFloat),
-  lineHeight: option(XsdFloat),
-  lineSpacing: option(XsdFloat),
-  uniformFontSizing: Schema.Boolean,
-  wordSpacing: option(XsdFloat),
-  wordWrapping: Schema.Boolean,
-});
-
-/**
- * The `text-appearance` feature's preferences beyond the colours {@link textAppearance} carries.
- */
-export type TextPreferences = typeof textPreferences.Type;
-
-/**
- * The Schema of {@link DisplayPreferences}, field by field:
- *
- * - `invertDisplayPolarity`: whether the presentation colours are inverted;
- * - `invertedColors`: the colours `invert-display-polarity` names, each as written, none when the
- *   feature is off;
- * - `keywordEmphasis`: whether text of the class `qti-keyword-emphasis` is given more emphasis ;
- * - `languageOfInterface`: the language of the interface's own text, as a BCP 47 tag, none for the
- *   configuration's locale;
- * - `layoutSingleColumn`: whether content is laid out in a single column where it can be;
- * - `magnification`: the magnification factor, none for no magnification;
- * - `text`: the `text-appearance` preferences beyond the two colours, none when the feature is off;
- * - `textAppearance`: the text and background colours, none for the defaults.
- */
-const displayPreferences = Schema.Struct({
-  invertDisplayPolarity: Schema.Boolean,
-  invertedColors: option(polarityColors),
-  keywordEmphasis: Schema.Boolean,
-  languageOfInterface: language,
-  layoutSingleColumn: Schema.Boolean,
-  magnification: option(positive),
-  text: option(textPreferences),
-  textAppearance: option(textAppearance),
-});
-
-/**
- * The display preferences of the A family a PNP gives.
- */
-export type DisplayPreferences = typeof displayPreferences.Type;
-
-/**
- * The {@link DisplayPreferences} a reader reads, the display preferences the contract carries:
- * keyword emphasis, which `<Item>` writes on the item's root, and magnification and inverted
- * display polarity, which show low-vision indications (reading `pnp-low-vision`, `carriedClass` in
- * `#plate/vocabulary.ts`).
- */
-const displaySupports = displayPreferences.mapFields((fields) => ({
-  invertDisplayPolarity: fields.invertDisplayPolarity,
-  keywordEmphasis: fields.keywordEmphasis,
-  magnification: fields.magnification,
-}));
-
-/**
- * The Schema of {@link BraillePreferences}; `language` is the braille's `xml:lang` as written.
+ * The `braille` feature's settings (IM §5.7): its braille type, delivery mode, grade, language and
+ * math type, the delivery mode and grade the guide's defaults where the profile gives none.
  */
 const braillePreferences = Schema.Struct({
   brailleType: option(extensible(brailleTypes)),
   deliveryMode: Schema.Literals(deliveryModes),
   grade: Schema.Literals(grades),
-  language,
+  language: option(Language),
   mathType: option(extensible(mathTypes)),
 });
 
 /**
- * The `braille` feature's preferences, with the schema's defaults where the document says nothing.
- */
-export type BraillePreferences = typeof braillePreferences.Type;
-
-/**
- * The fields of a {@link Supports}, which {@link SupportsSchema} checks and
- * {@link PnpSupportsSchema} widens. The catalog cards (`#plate/content/catalog-info.ts`) read each
- * but the display, which `<Item>` and the low-vision rule read.
+ * The checks of a {@link Supports}: every field present, each catalog support predefined or an
+ * {@link ExtensionSupport}, each braille value the schema's spelling or an `ext:` value where the
+ * vocabulary takes one, each magnification a {@link ZoomFactor}. A value it decodes is the value
+ * it was given. Its fields, which the catalog cards (`#plate/content/catalog-info.ts`) read each
+ * but the display, which `<Item>` and the low-vision rule read:
  *
  * - `braille`: the braille support's preferences, none when it is off; a card entry's
  *   `data-braille-type` is matched against its braille type;
  * - `catalog`: the catalog supports enabled, predefined or `ext:`; a card naming one shows its
  *   content;
+ * - `display`: the display preferences the contract carries: keyword emphasis, which `<Item>` writes
+ *   on the item's root, and the magnification factor (none for no magnification) and inverted
+ *   display polarity, which show low-vision indications (reading `pnp-low-vision`, `carriedClass`
+ *   in `#plate/vocabulary.ts`);
  * - `keywordTranslationLanguage`: the language of `keyword-translation`, its `xml:lang` as written,
  *   none when the feature is off or names none; a keyword-translation card entry's `xml:lang` is
  *   matched against it;
@@ -457,22 +224,18 @@ export type BraillePreferences = typeof braillePreferences.Type;
  *   such as `ase`), none when the feature is off or names none; a sign-language card entry's
  *   `xml:lang` is matched against it.
  */
-const supportsFields = {
+export const SupportsSchema = Schema.Struct({
   braille: option(braillePreferences),
-  catalog: setOf(catalogSupport),
-  display: displaySupports,
-  keywordTranslationLanguage: language,
+  catalog: setOf(Schema.Union([Schema.Literals(catalogSupports), ExtensionSupport])),
+  display: Schema.Struct({
+    invertDisplayPolarity: Schema.Boolean,
+    keywordEmphasis: Schema.Boolean,
+    magnification: option(ZoomFactor),
+  }),
+  keywordTranslationLanguage: option(Language),
   readAloud: option(Schema.Literals(readingTypes)),
-  signLanguage: language,
-} as const;
-
-/**
- * The checks of a {@link Supports}: every field present, each catalog support predefined or
- * `ext:`, each braille value the schema's spelling or an `ext:` value where the vocabulary takes
- * one, each factor, number of minutes and magnification a finite number above 0. A value it
- * decodes is the value it was given.
- */
-export const SupportsSchema = Schema.Struct(supportsFields);
+  signLanguage: option(Language),
+});
 
 /**
  * The supports a host enables for one candidate: the catalog supports whose dormant content
@@ -494,391 +257,276 @@ export const noSupports: Supports = {
 };
 
 /**
- * The Schema of {@link SpokenPreferences}: the pitch is 0.5 by default, the speech rate 180 and
- * the volume 0.5.
+ * A `font-size` under this value is a factor; any other is points.
+ */
+const fontSizeFactorLimit = 4;
+
+/**
+ * A `font-size` as the document gives it: the information model's points (IM §5.18.3) or the
+ * guide's factor "relative to the base font size" (IG §5.2.9.7.4). A value under 4 is a factor, any
+ * other is points, NaN among them, since no readable text is 3 points tall and no candidate asks
+ * for text 4 times the base.
+ */
+const FontSize = Schema.Union([
+  Schema.TaggedStruct("factor", {
+    value: XsdFloat.check(
+      Schema.makeFilter((value: number) =>
+        value < fontSizeFactorLimit ? undefined : "a factor is under 4; 4 and above is points",
+      ),
+    ).pipe(Schema.brand("FontSizeFactor")),
+  }),
+  Schema.TaggedStruct("points", {
+    value: XsdFloat.check(
+      Schema.makeFilter((value: number) =>
+        value < fontSizeFactorLimit ? "a size under 4 is a factor, not points" : undefined,
+      ),
+    ).pipe(Schema.brand("FontSizePoints")),
+  }),
+]);
+
+/**
+ * The `text-appearance` feature's settings: each child of TextAppearance as the profile gives it
+ * (IM §5.18.1 to §5.18.10), the font size read as a factor or points.
+ */
+const textPreferences = Schema.Struct({
+  backgroundColor: option(Hex),
+  fontColor: option(Hex),
+  fontFace: option(FontFace),
+  fontSize: option(FontSize),
+  letterSpacing: option(XsdFloat),
+  lineHeight: option(XsdFloat),
+  lineSpacing: option(XsdFloat),
+  uniformFontSizing: Schema.Boolean,
+  wordSpacing: option(XsdFloat),
+  wordWrapping: Schema.Boolean,
+});
+
+/**
+ * The settings of a `spoken` element (IM §5.17): its reading type, link indication and typing
+ * echo, each [1], its restrictions, and its pitch, speech rate and volume, the guide's defaults
+ * where the profile gives none (IG §5.2.1.4 to §5.2.1.6).
  */
 const spokenPreferences = Schema.Struct({
-  linkIndication: option(Schema.Literals(linkIndications)),
+  linkIndication: Schema.Literals(linkIndications),
   pitch: XsdFloat,
   readingType: Schema.Literals(readingTypes),
-  restrictions: setOf(extensible(restrictionTypes)),
+  restrictions: setOf(RestrictionType),
   speechRate: SafeInteger,
-  typingEcho: option(Schema.Literals(typingEchoes)),
+  typingEcho: Schema.Literals(typingEchoes),
   volume: Volume,
 });
 
 /**
- * The `spoken` feature's preferences, with the schema's defaults where the document says nothing.
+ * The states of a feature the profile does not turn on (reading `pnp-sets`): `absent`, which the
+ * profile neither assigns nor names in a set; `available`, which `activate-as-option-set` names and
+ * `activate-at-initialization-set` does not, so the candidate may turn it on and it is off at
+ * start; and `prohibited`, which `prohibit-set` names (IG §5.3.3).
  */
-export type SpokenPreferences = typeof spokenPreferences.Type;
+const off = [
+  Schema.TaggedStruct("absent", {}),
+  Schema.TaggedStruct("available", {}),
+  Schema.TaggedStruct("prohibited", {}),
+] as const;
 
 /**
- * The settings of the on-screen tools that take one: `calculator-on-screen`'s `calculator-type`,
- * and `line-reader`'s `highlight-color` as written.
+ * The Schema of a {@link ToggleState}.
  */
-const toolSettings = Schema.Struct({
-  calculatorType: option(extensible(calculatorTypes)),
-  highlightColor: colour,
-});
+const toggle = Schema.Union([...off, Schema.TaggedStruct("active", { asOption: Schema.Boolean })]);
 
 /**
- * A PNP feature, by the schema's local name.
+ * The state of a feature whose element holds nothing a reader of supports reads, one of the
+ * fifteen ReplacesAccessMode supports (their `replace-access-mode-*` children unread) or the nine
+ * Empty tools: absent, available, prohibited, or `active`, which the profile turns on, and
+ * `asOption` whether `activate-as-option-set` names it too.
  */
-const pnpFeature = Schema.Literals(pnpFeatures);
+export type ToggleState = typeof toggle.Type;
 
 /**
- * An extension element's name as `ignored` writes it, `{namespace}local`: its namespace, any
- * text, and its local name, an NCName, after the last brace.
- */
-const ignoredPattern = regex("^\\{.*\\}(?<local>[^{}]+)$", "u");
-
-/**
- * An extension element's name, `{namespace}local`, the form {@link pnpSupportsOf} writes.
- */
-const ignoredName = Schema.String.check(
-  Schema.makeFilter((name: string) =>
-    Schema.is(LocalName)(ignoredPattern.exec(name)?.groups.local ?? "")
-      ? undefined
-      : "an extension's name is {namespace}local, its local name an NCName",
-  ),
-);
-
-/**
- * Facts a {@link PnpSupports}'s fields state of each other, as {@link pnpSupportsOf} derives
- * them, so a value that breaks one is refused: a prohibited feature is in no other set
- * (IG §5.3.3); a feature active at start is active; the catalog supports and the tools are the
- * active features of their vocabularies, so a PNP's catalog holds no `ext:` support, which a host's
- * {@link Supports} may; the spoken support, braille, the text preferences and the inverted colours
- * are given exactly while their feature is active, and every other field a feature gates (the
- * additional testing time, the hazards, the languages, the interface language, the magnification,
- * the text colours, the input requirement, the tools' settings, breaks and a visible long
- * description) only while it is; `readAloud` is the spoken support's reading type; given text
- * colours name at least one colour, and the input requirements hold at most one (IM §4.1.6,
- * [0..1]); each on-or-off preference is on exactly while its feature is active.
+ * The Schema of a {@link FeatureState} of the given settings.
  *
- * @param supports The supports, each field already checked.
- * @returns Undefined when they agree, else what disagrees.
+ * @param settings The settings' Schema.
+ * @returns The state's Schema.
  */
-const coherent = (supports: {
-  readonly additionalTestingTime: Option.Option<unknown>;
-  readonly alternativeText: boolean;
-  readonly answerMasking: boolean;
-  readonly atStart: ReadonlySet<PnpFeature>;
-  readonly braille: Option.Option<unknown>;
-  readonly breaks: boolean;
-  readonly captions: boolean;
-  readonly catalog: ReadonlySet<string>;
-  readonly display: {
-    readonly invertDisplayPolarity: boolean;
-    readonly invertedColors: Option.Option<unknown>;
-    readonly keywordEmphasis: boolean;
-    readonly languageOfInterface: Option.Option<unknown>;
-    readonly layoutSingleColumn: boolean;
-    readonly magnification: Option.Option<unknown>;
-    readonly text: Option.Option<unknown>;
-    readonly textAppearance: Option.Option<{
-      readonly backgroundColor: Option.Option<unknown>;
-      readonly fontColor: Option.Option<unknown>;
-    }>;
-  };
-  readonly features: ReadonlySet<PnpFeature>;
-  readonly hazards: ReadonlySet<string>;
-  readonly inputRequirements: ReadonlySet<string>;
-  readonly keywordTranslationLanguage: Option.Option<unknown>;
-  readonly languages: ReadonlyMap<PnpFeature, unknown>;
-  readonly longDescriptionVisible: boolean;
-  readonly optional: ReadonlySet<PnpFeature>;
-  readonly prohibited: ReadonlySet<PnpFeature>;
-  readonly readAloud: Option.Option<string>;
-  readonly signLanguage: Option.Option<unknown>;
-  readonly spoken: Option.Option<{ readonly readingType: string }>;
-  readonly toolSettings: {
-    readonly calculatorType: Option.Option<unknown>;
-    readonly highlightColor: Option.Option<unknown>;
-  };
-  readonly tools: ReadonlySet<string>;
-}): string | undefined => {
-  const { display, features } = supports;
-  const active: ReadonlySet<string> = features;
-  const sameAs = (held: ReadonlySet<string>, vocabulary: readonly string[]) =>
-    held.size === vocabulary.filter((name) => active.has(name)).length &&
-    [...held].every((name) => vocabulary.includes(name) && active.has(name));
-  const facts: readonly (readonly [boolean, string])[] = [
-    [
-      [...supports.prohibited].every(
-        (feature) =>
-          !features.has(feature) &&
-          !supports.atStart.has(feature) &&
-          !supports.optional.has(feature),
-      ),
-      "a prohibited feature is in no other set",
-    ],
-    [
-      [...supports.atStart].every((feature) => features.has(feature)),
-      "a feature active at start is active",
-    ],
-    [
-      sameAs(supports.catalog, catalogSupports),
-      "the catalog supports are the active catalog features",
-    ],
-    [sameAs(supports.tools, toolPreferences), "the tools are the active tool features"],
-    [
-      Option.isSome(supports.spoken) === features.has("spoken"),
-      "spoken is given exactly while it is active",
-    ],
-    [
-      Option.isSome(supports.braille) === features.has("braille"),
-      "braille is given exactly while it is active",
-    ],
-    [
-      Option.isSome(display.text) === features.has("text-appearance"),
-      "the text preferences are given exactly while text appearance is active",
-    ],
-    [
-      Option.isSome(display.invertedColors) === display.invertDisplayPolarity,
-      "the inverted colours are given exactly while inverted display polarity is on",
-    ],
-    [
-      Option.isNone(supports.additionalTestingTime) || features.has("additional-testing-time"),
-      "additional testing time is given only while it is active",
-    ],
-    [
-      supports.hazards.size === 0 || features.has("hazard-avoidance"),
-      "hazards are given only while hazard avoidance is active",
-    ],
-    [
-      [...supports.languages.keys()].every((feature) => features.has(feature)),
-      "a language is given only while its feature is active",
-    ],
-    [
-      Option.isNone(supports.keywordTranslationLanguage) || features.has("keyword-translation"),
-      "the keyword translation language is given only while keyword translation is active",
-    ],
-    [
-      Option.isNone(supports.signLanguage) || features.has("sign-language"),
-      "the sign language is given only while sign language is active",
-    ],
-    [
-      Option.isNone(display.languageOfInterface) || features.has("language-of-interface"),
-      "the interface language is given only while language of interface is active",
-    ],
-    [
-      Option.isNone(display.magnification) || features.has("magnification"),
-      "the magnification is given only while magnification is active",
-    ],
-    [
-      Option.isNone(display.textAppearance) || features.has("text-appearance"),
-      "the text colours are given only while text appearance is active",
-    ],
-    [
-      !Option.exists(
-        display.textAppearance,
-        (held) => Option.isNone(held.backgroundColor) && Option.isNone(held.fontColor),
-      ),
-      "given text colours name at least one colour",
-    ],
-    [
-      supports.inputRequirements.size === 0 || features.has("input-requirements"),
-      "the input requirement is given only while input requirements is active",
-    ],
-    [supports.inputRequirements.size <= 1, "the input requirements hold at most one"],
-    [
-      Option.isNone(supports.toolSettings.calculatorType) || features.has("calculator-on-screen"),
-      "the calculator type is given only while the on-screen calculator is active",
-    ],
-    [
-      Option.isNone(supports.toolSettings.highlightColor) || features.has("line-reader"),
-      "the highlight colour is given only while the line reader is active",
-    ],
-    [
-      !supports.breaks || features.has("environment"),
-      "breaks are on only while environment is active",
-    ],
-    [
-      !supports.longDescriptionVisible || features.has("long-description"),
-      "the long description is visible only while long description is active",
-    ],
-    [
-      Option.getOrUndefined(supports.readAloud) ===
-        Option.getOrUndefined(Option.map(supports.spoken, (held) => held.readingType)),
-      "readAloud is the spoken support's reading type",
-    ],
-    [
-      supports.alternativeText === features.has("alternative-text"),
-      "alternativeText is its feature's",
-    ],
-    [supports.answerMasking === features.has("answer-masking"), "answerMasking is its feature's"],
-    [supports.captions === features.has("captions"), "captions is its feature's"],
-    [
-      supports.display.invertDisplayPolarity === features.has("invert-display-polarity"),
-      "invertDisplayPolarity is its feature's",
-    ],
-    [
-      supports.display.keywordEmphasis === features.has("keyword-emphasis"),
-      "keywordEmphasis is its feature's",
-    ],
-    [
-      supports.display.layoutSingleColumn === features.has("layout-single-column"),
-      "layoutSingleColumn is its feature's",
-    ],
-  ];
+const configured = <S extends Schema.Top>(settings: S) =>
+  Schema.Union([...off, Schema.TaggedStruct("active", { asOption: Schema.Boolean, settings })]);
 
-  return facts.find(([holds]) => !holds)?.[1];
+/**
+ * The state of a feature whose element holds settings: absent, available, prohibited, or `active`,
+ * which the profile turns on, `asOption` whether `activate-as-option-set` names it too, and
+ * `settings` the settings its element gives, read with the guide's defaults where the profile
+ * gives no element of its own.
+ */
+export type FeatureState<Settings> =
+  | { readonly _tag: "absent" }
+  | { readonly _tag: "available" }
+  | { readonly _tag: "prohibited" }
+  | { readonly _tag: "active"; readonly asOption: boolean; readonly settings: Settings };
+
+/**
+ * The settings of an active feature, none while it is off.
+ *
+ * @param state The feature's state.
+ * @returns Its settings.
+ */
+export const activeSettings = <Settings>(
+  state: FeatureState<Settings>,
+): Option.Option<Settings> => {
+  switch (state._tag) {
+    case "absent":
+    case "available":
+    case "prohibited": {
+      return Option.none();
+    }
+    case "active": {
+      return Option.some(state.settings);
+    }
+  }
 };
 
 /**
- * The checks of a {@link PnpSupports}: the checks of {@link SupportsSchema}, and every PNP-only
- * field present, each feature one of the PNP's, each vocabulary value the schema's spelling or an
- * `ext:` value where the vocabulary takes one. A value it decodes is the value it was given, the
- * contract's fields and the PNP's alike.
+ * The state of each feature, by its name. A feature whose element holds settings has them in its
+ * active state, each as exact as its class:
  *
- * Its PNP-only fields, beside the contract's:
- *
- * - `additionalTestingTime`: `additional-testing-time`'s one option (AfA PNP 3.0 IM §5.6, "Only one
- *   of the available options can be selected"): a multiplier of the set time, a number of minutes,
- *   or unlimited time; none when the feature is not active, or a set activates it and the profile
- *   writes no element of it. Its `replace-access-mode-*` children are not read, as no field reads a
- *   feature's;
- * - `alternativeText` and `captions`: whether the PNP feature of that name is on, which a PNP turns
- *   on by assigning it without `prohibit-set` naming it;
- * - `answerMasking`: whether a Choice's choices start covered, each uncovered by the candidate;
- * - `breaks`: `environment`'s `breaks`;
- * - `catalog`: the contract's catalog narrowed to the predefined supports, the active catalog
- *   features, as a PNP names no `ext:` support;
- * - `display`: every display preference, the contract's three among them;
- * - `longDescriptionVisible`: whether `long-description` is shown rather than hidden visually, the
- *   negation of its `hide-visually`, which defaults to true;
- * - `suppressTts`: whether text-to-speech is suppressed for the whole item, as
- *   `data-qti-suppress-tts` suppresses it for the content it marks;
- * - `tools`: the on-screen tools the PNP asks for;
- * - `atStart`: the features `activate-at-initialization-set` names, which `prohibit-set` never names
- *   (IG §5.3.3): those the profile turns on when the test begins. Each is in `features`, whether or
- *   not the profile assigns it.
- * - `features`: the active features, every feature in `atStart`, and every feature the profile
- *   assigns that neither `activate-as-option-set` nor `prohibit-set` names, the features the
- *   contract has no field for (`item-translation`, `encouragement`) included.
- * - `ignored`: the profile's extension elements, which no field reads, each as `{namespace}local`.
- * - `languages`: the `xml:lang` of each language feature, as written.
- * - `optional`: the features `activate-as-option-set` names that `prohibit-set` does not: those the
- *   test taker may turn on. One that `atStart` also holds is active; any other is off at start and
- *   not in `features`, and its settings are not read, even where the profile assigns it.
- * - `prohibited`: the features of `prohibit-set`.
+ * - `additional-testing-time`: its one option (IM §5.6, "Only one of the available options can be
+ *   selected"), none where a set activates it and the profile writes no element of it;
+ * - `braille`: its preferences, refreshable and grade 2 where the profile gives none (IG §5.2.2);
+ * - `calculator-on-screen`: its calculator type, none where it names none;
+ * - `input-requirements`: its one input system (IM §4.1.6), none where it has no element;
+ * - `invert-display-polarity`: its background and foreground colours, each none where not given;
+ * - `item-translation`, `keyword-translation` and `sign-language`: the language its `xml:lang` names,
+ *   and `language-of-interface` the first one's, none where it has no element;
+ * - `line-reader`: its highlight colour, none where not given;
+ * - `long-description`: whether it is `visible`, the negation of its `hide-visually`, which defaults
+ *   to true;
+ * - `magnification`: the first of its zoom amounts, `all-content`'s, then `text`'s, then
+ *   `non-text`'s, that is a {@link ZoomFactor}, none where none is;
+ * - `spoken`: its preferences, none where it has no element, which reads as the screen reader;
+ * - `text-appearance`: its settings, none or false each where not given.
  */
-export const PnpSupportsSchema = Schema.Struct({
-  ...supportsFields,
-  additionalTestingTime: option(TestingTimeAllowance),
-  alternativeText: Schema.Boolean,
-  answerMasking: Schema.Boolean,
-  atStart: setOf(pnpFeature),
-  breaks: Schema.Boolean,
-  captions: Schema.Boolean,
-  catalog: setOf(Schema.Literals(catalogSupports)),
-  display: displayPreferences,
-  features: setOf(pnpFeature),
-  hazards: setOf(extensible(hazards)),
-  ignored: Schema.Array(ignoredName),
-  inputRequirements: setOf(extensible(controlFlexibilities)),
-  languages: map(Schema.Literals(languageFeatures), Language),
-  longDescriptionVisible: Schema.Boolean,
-  optional: setOf(pnpFeature),
-  prohibited: setOf(pnpFeature),
-  spoken: option(spokenPreferences),
-  suppressTts: Schema.Boolean,
-  toolSettings,
-  tools: setOf(Schema.Literals(toolPreferences)),
-}).check(Schema.makeFilter(coherent));
+const features = Schema.Struct({
+  "additional-directions": toggle,
+  "additional-testing-time": configured(option(TestingTimeAllowance)),
+  "alternative-text": toggle,
+  "answer-masking": toggle,
+  "audio-description": toggle,
+  braille: configured(braillePreferences),
+  "calculator-on-screen": configured(option(extensible(calculatorTypes))),
+  captions: toggle,
+  "dictionary-on-screen": toggle,
+  encouragement: toggle,
+  "glossary-on-screen": toggle,
+  "high-contrast": toggle,
+  "homophone-checker-on-screen": toggle,
+  "input-requirements": configured(option(ControlFlexibilityValue)),
+  "invert-display-polarity": configured(
+    Schema.Struct({ background: option(Hex), foreground: option(Hex) }),
+  ),
+  "item-translation": configured(option(Language)),
+  "keyboard-directions": toggle,
+  "keyword-emphasis": toggle,
+  "keyword-translation": configured(option(Language)),
+  "language-of-interface": configured(option(Language)),
+  "layout-single-column": toggle,
+  "line-reader": configured(option(Hex)),
+  "linguistic-guidance": toggle,
+  "long-description": configured(Schema.Struct({ visible: Schema.Boolean })),
+  magnification: configured(option(ZoomFactor)),
+  "note-taking-on-screen": toggle,
+  "outliner-on-screen": toggle,
+  "peer-interaction-on-screen": toggle,
+  "sign-language": configured(option(Language)),
+  "simplified-graphics": toggle,
+  "simplified-language-portions": toggle,
+  "spell-checker-on-screen": toggle,
+  spoken: configured(option(spokenPreferences)),
+  tactile: toggle,
+  "text-appearance": configured(textPreferences),
+  "thesaurus-on-screen": toggle,
+  transcript: toggle,
+  "visual-organizer-on-screen": toggle,
+} satisfies { readonly [F in Feature]: Schema.Top });
 
 /**
- * The supports a PNP asks for: the contract's {@link Supports}, every field of it as the PNP sets
- * it, and the preferences a PNP gives that no renderer reads yet. A `PnpSupports` is a `Supports`,
- * so a host passes it to `<Item>` and `redact` as it is, and they read only the contract's fields.
+ * The checks of a {@link PnpSupports}: every field present, each state one of its feature's, each
+ * vocabulary value the schema's spelling or an `ext:` value where the vocabulary takes one, each
+ * leaf of its model type. A value it decodes is the value it was given. Its fields:
  *
- * The profile's sets decide which features are active (spec-readings reading `pnp-sets`). A feature
- * `activate-at-initialization-set` names is active whether or not the profile assigns it; a
- * feature the profile assigns is active unless `activate-as-option-set` names it and the
- * at-initialization set does not, which leaves it off at start; and `prohibit-set` wins over both
- * sets and over an assignment: a prohibited feature is in `prohibited` and in no other field, and
- * sets nothing. Only an active feature's settings are read, one the profile gives no element of
- * its own reading with the guide's defaults. Every vocabulary value is in the schema's spelling.
+ * - `breaks`: whether the candidate may take breaks, `environment`'s `breaks` (IM §5.8.5), none where
+ *   the profile holds no environment or its environment does not say;
+ * - `features`: each feature's state (reading `pnp-sets`);
+ * - `hazards`: the hazards to avoid (IM §4.1.5);
+ * - `ignored`: the profile's extension elements (IM §4.1.52), which no field reads, each by its local
+ *   name and namespace, in document order.
+ */
+export const PnpSupportsSchema = Schema.Struct({
+  breaks: option(Schema.Boolean),
+  features,
+  hazards: setOf(HazardValue),
+  ignored: Schema.Array(Schema.Struct({ local: LocalName, namespace: Schema.String })),
+});
+
+/**
+ * The supports a PNP asks for, every feature in the state the profile's sets and elements give it.
+ * {@link supportsOf} gives the {@link Supports} a host passes to `<Item>` and `redact`.
  */
 export type PnpSupports = typeof PnpSupportsSchema.Type;
 
 /**
- * Every support off and no PNP preference given: {@link noSupports} with every PNP-only field
- * empty, the value `pnpSupportsOf` reads from an empty profile.
+ * The state a profile's listing of a feature gives it (reading `pnp-sets`): a feature
+ * `activate-at-initialization-set` names is active, with or without an element of its own; one
+ * `activate-as-option-set` names and the at-initialization set does not is available, its
+ * element's settings unread; one the profile assigns and no set names is active; and one
+ * `prohibit-set` names is prohibited, which the reader holds is its only listing (IG §5.3.3).
+ *
+ * @param listing The listing.
+ * @returns The state.
  */
-export const noPnpSupports: PnpSupports = {
-  ...noSupports,
-  additionalTestingTime: Option.none(),
-  alternativeText: false,
-  answerMasking: false,
-  atStart: new Set(),
-  breaks: false,
-  captions: false,
-  catalog: new Set(),
-  display: {
-    ...noSupports.display,
-    invertedColors: Option.none(),
-    languageOfInterface: Option.none(),
-    layoutSingleColumn: false,
-    text: Option.none(),
-    textAppearance: Option.none(),
-  },
-  features: new Set(),
-  hazards: new Set(),
-  ignored: [],
-  inputRequirements: new Set(),
-  languages: new Map(),
-  longDescriptionVisible: false,
-  optional: new Set(),
-  prohibited: new Set(),
-  spoken: Option.none(),
-  suppressTts: false,
-  toolSettings: { calculatorType: Option.none(), highlightColor: Option.none() },
-  tools: new Set(),
+const toggleOf = <Held>(listing: Listing<Held>): ToggleState => {
+  switch (listing._tag) {
+    case "prohibited": {
+      return { _tag: "prohibited" };
+    }
+    case "permitted": {
+      if (listing.atInitialization) {
+        return { _tag: "active", asOption: listing.asOption };
+      }
+
+      if (listing.asOption) {
+        return { _tag: "available" };
+      }
+
+      return Option.isSome(listing.assigned)
+        ? { _tag: "active", asOption: false }
+        : { _tag: "absent" };
+    }
+  }
 };
 
 /**
- * The features whose listing a predicate holds of, such as those a set names.
+ * The state a profile's listing of a feature gives it ({@link toggleOf}), the settings of an
+ * active one read from its element.
  *
- * @param profile The profile.
- * @param holds The predicate.
- * @returns The features, as PNP features.
+ * @param listing The listing.
+ * @param settingsOf The settings of the element, none where the profile gives none.
+ * @returns The state.
  */
-const listed = (
-  profile: AccessForAllPnp,
-  holds: (listing: Listing<unknown>) => boolean,
-): ReadonlySet<PnpFeature> =>
-  new Set(profileFeatures.filter((feature) => holds(profile.features[feature])));
+const configuredOf = <Held, Settings>(
+  listing: Listing<Held>,
+  settingsOf: (assigned: Option.Option<Held>) => Settings,
+): FeatureState<Settings> => {
+  const state = toggleOf(listing);
 
-/**
- * The features a profile assigns: each whose element it holds (IG §5.3.3's "assigned to the
- * candidate"), `hazard-avoidance` and `environment`, which no set names, among them.
- *
- * @param profile The profile.
- * @returns The features.
- */
-const assignedFeatures = (profile: AccessForAllPnp): ReadonlySet<PnpFeature> =>
-  new Set<PnpFeature>([
-    ...(profile.hazardAvoidance.length > 0 ? (["hazard-avoidance"] as const) : []),
-    ...(Option.isSome(profile.environment) ? (["environment"] as const) : []),
-    ...listed(
-      profile,
-      (listing) => listing._tag === "permitted" && Option.isSome(listing.assigned),
-    ),
-  ]);
-
-/**
- * The members of one set that another does not hold, without `Set.prototype.difference`, which
- * Firefox ships from 127 and the hosts' browser floor (`@qti-pie/plate/browser-floor`) admits
- * Firefox 126.
- *
- * @param from The set.
- * @param left What to leave out.
- * @returns The members of `from` not in `without`.
- */
-const without = <A>(from: ReadonlySet<A>, left: ReadonlySet<A>): ReadonlySet<A> =>
-  new Set([...from].filter((member) => !left.has(member)));
+  switch (state._tag) {
+    case "absent":
+    case "available":
+    case "prohibited": {
+      return state;
+    }
+    case "active": {
+      return { ...state, settings: settingsOf(assignedOf(listing)) };
+    }
+  }
+};
 
 /**
  * The braille preferences, with the guide's defaults: refreshable (IG §5.2.2, "The default
@@ -888,7 +536,7 @@ const without = <A>(from: ReadonlySet<A>, left: ReadonlySet<A>): ReadonlySet<A> 
  * @param braille The profile's braille, none when a set alone activates it.
  * @returns The preferences.
  */
-const brailleOf = (braille: Option.Option<Braille>): BraillePreferences => ({
+const brailleOf = (braille: Option.Option<Braille>): typeof braillePreferences.Type => ({
   brailleType: Option.flatMap(braille, (held) => held.brailleType),
   deliveryMode: Option.getOrElse(
     Option.flatMap(braille, (held) => held.deliveryMode),
@@ -913,57 +561,48 @@ const spokenDefaults = {
 } as const;
 
 /**
- * The spoken preferences, with the guide's defaults ({@link spokenDefaults}), the screen reader
- * where a set alone activates the support.
+ * The spoken preferences of a `spoken` element, with the guide's defaults
+ * ({@link spokenDefaults}).
  *
- * @param spoken The profile's spoken support, none when a set alone activates it.
+ * @param spoken The element.
  * @returns The preferences.
  */
-const spokenOf = (spoken: Option.Option<Spoken>): SpokenPreferences => ({
-  linkIndication: Option.map(spoken, (held) => held.linkIndication),
-  pitch: Option.getOrElse(
-    Option.flatMap(spoken, (held) => held.pitch),
-    () => spokenDefaults.pitch,
-  ),
-  readingType: Option.match(spoken, {
-    onNone: () => "screen-reader" as const,
-    onSome: (held) => held.readingType,
-  }),
-  restrictions: new Set(
-    Option.match(spoken, { onNone: () => [], onSome: (held) => held.restrictionTypes }),
-  ),
-  speechRate: Option.getOrElse(
-    Option.flatMap(spoken, (held) => held.speechRate),
-    () => spokenDefaults.speechRate,
-  ),
-  typingEcho: Option.map(spoken, (held) => held.typingEcho),
-  volume: Option.getOrElse(
-    Option.flatMap(spoken, (held) => held.volume),
-    () => spokenDefaults.volume,
-  ),
+const spokenOf = (spoken: Spoken): typeof spokenPreferences.Type => ({
+  linkIndication: spoken.linkIndication,
+  pitch: Option.getOrElse(spoken.pitch, () => spokenDefaults.pitch),
+  readingType: spoken.readingType,
+  restrictions: new Set(spoken.restrictionTypes),
+  speechRate: Option.getOrElse(spoken.speechRate, () => spokenDefaults.speechRate),
+  typingEcho: spoken.typingEcho,
+  volume: Option.getOrElse(spoken.volume, () => spokenDefaults.volume),
 });
 
 /**
- * The text appearance preferences beyond the colours.
+ * A `font-size` read as a factor or points, the one place a {@link FontSize} is made.
+ *
+ * @param value The size as written.
+ * @returns The size.
+ */
+const fontSizeOf = (value: XsdFloat): typeof FontSize.Type =>
+  Schema.decodeSync(FontSize)({ _tag: value < fontSizeFactorLimit ? "factor" : "points", value });
+
+/**
+ * The text appearance settings.
  *
  * @param text The profile's text appearance, none when a set alone activates it.
- * @returns The preferences.
+ * @returns The settings.
  */
-const textPreferencesOf = (text: Option.Option<TextAppearance>): TextPreferences => {
-  const face = Option.flatMap(text, (held) => held.fontFace);
-  const field = (pick: (held: TextAppearance) => Option.Option<XsdFloat>) =>
-    Option.flatMap(text, pick);
+const textPreferencesOf = (text: Option.Option<TextAppearance>): typeof textPreferences.Type => {
+  const field = <A>(pick: (held: TextAppearance) => Option.Option<A>) => Option.flatMap(text, pick);
 
   return {
-    fontNames: Option.match(face, { onNone: () => [], onSome: (held) => held.fontNames }),
+    backgroundColor: field((held) => held.backgroundColor),
+    fontColor: field((held) => held.fontColor),
+    fontFace: field((held) => held.fontFace),
     fontSize: Option.map(
       field((held) => held.fontSize),
-      (value) =>
-        value < fontSizeFactorLimit
-          ? ({ kind: "factor", value } as const)
-          : ({ kind: "points", value } as const),
+      fontSizeOf,
     ),
-    genericFontFace: Option.map(face, (held) => held.genericFontFace),
     letterSpacing: field((held) => held.letterSpacing),
     lineHeight: field((held) => held.lineHeight),
     lineSpacing: field((held) => held.lineSpacing),
@@ -997,153 +636,150 @@ const zoomAmountsOf = (zoom: MagnificationZoom): readonly ZoomAmount[] => {
 };
 
 /**
- * The magnification factor a profile's magnification gives: `all-content`'s zoom amount, else
- * `text`'s, else `non-text`'s, the first that is a finite number above 0.
+ * The magnification factor a selection gives: the first of its zoom amounts that is a
+ * {@link ZoomFactor}.
  *
- * @param magnification The profile's magnification.
- * @returns The factor.
+ * @param zoom The selection.
+ * @returns The factor, none where no zoom amount is one.
  */
-const magnificationOf = (magnification: Option.Option<Magnification>): Option.Option<XsdFloat> =>
-  Option.flatMap(
-    Option.flatMap(magnification, (held) => held.zoom),
-    (zoom) =>
-      Option.firstSomeOf(
-        zoomAmountsOf(zoom).map((amount) =>
-          Option.filter(amount.zoomAmount, (value) => Number.isFinite(value) && value > 0),
-        ),
-      ),
+const zoomFactorOf = (zoom: MagnificationZoom): Option.Option<ZoomFactor> =>
+  Option.firstSomeOf(
+    zoomAmountsOf(zoom).map((amount) =>
+      Option.flatMap(amount.zoomAmount, (value) => Schema.decodeOption(ZoomFactor)(value)),
+    ),
   );
 
 /**
- * Read a profile into the supports it asks for.
+ * The language a LanguageMode element names.
  *
- * The three sets decide which features are active (AfA PNP 3.0 IM §4.1.49 to §4.1.51; spec reading
- * `pnp-sets`): a feature `activate-at-initialization-set` names is active at start, with or
- * without an element of its own, one without reading with the guide's defaults; a feature
- * `activate-as-option-set` names and the at-initialization set does not is available to the
- * candidate and off at start, in `optional` alone, its element's settings unread; a feature the
- * profile assigns and no set names is active. A prohibited feature is listed in `prohibit-set`
- * alone (IG §5.3.3, which the reader holds), so it is in `prohibited` and in no other field.
- * `ignored` names each extension element of the profile, as `{namespace}local`.
+ * @param mode The element, none where the profile gives none.
+ * @returns Its language.
+ */
+const languageOf = (mode: Option.Option<LanguageMode>): Option.Option<Language> =>
+  Option.map(mode, (held) => held.language);
+
+/**
+ * Read a profile into the supports it asks for: each feature's state from its listing (reading
+ * `pnp-sets`), an active feature's settings from its element, with the guide's defaults where it
+ * has none; `breaks` from the environment; the hazards to avoid; and each extension element's
+ * name.
  *
  * @param profile The profile.
  * @returns The supports.
  */
 export const pnpSupportsOf = (profile: AccessForAllPnp): PnpSupports => {
-  const prohibited = listed(profile, (listing) => listing._tag === "prohibited");
-  const atStart = listed(
-    profile,
-    (listing) => listing._tag === "permitted" && listing.atInitialization,
-  );
-  const optional = listed(profile, (listing) => listing._tag === "permitted" && listing.asOption);
-  const features: ReadonlySet<PnpFeature> = new Set([
-    ...atStart,
-    ...without(assignedFeatures(profile), optional),
-  ]);
   const listings = profile.features;
-  const active = <A>(feature: PnpFeature, value: Option.Option<A>): Option.Option<A> =>
-    features.has(feature) ? value : Option.none();
-  const on = <A>(feature: PnpFeature, value: Option.Option<A>): Option.Option<Option.Option<A>> =>
-    features.has(feature) ? Option.some(value) : Option.none();
-  const appearance = on("text-appearance", assignedOf(listings["text-appearance"]));
-  const polarity = on("invert-display-polarity", assignedOf(listings["invert-display-polarity"]));
-  const lang = (feature: "item-translation" | "keyword-translation" | "sign-language") =>
-    Option.map(active(feature, assignedOf(listings[feature])), (mode) => mode.language);
-  const display: DisplayPreferences = {
-    invertDisplayPolarity: features.has("invert-display-polarity"),
-    invertedColors: Option.map(polarity, (held) => ({
-      background: Option.flatMap(held, (colors) => colors.background),
-      foreground: Option.flatMap(held, (colors) => colors.foreground),
-    })),
-    keywordEmphasis: features.has("keyword-emphasis"),
-    languageOfInterface: Option.map(
-      active("language-of-interface", assignedOf(listings["language-of-interface"])),
-      (modes) => modes[0].language,
-    ),
-    layoutSingleColumn: features.has("layout-single-column"),
-    magnification: magnificationOf(active("magnification", assignedOf(listings.magnification))),
-    text: Option.map(appearance, textPreferencesOf),
-    textAppearance: Option.flatMap(appearance, (held) => {
-      const backgroundColor = Option.flatMap(held, (text) => text.backgroundColor);
-      const fontColor = Option.flatMap(held, (text) => text.fontColor);
-
-      return Option.isSome(backgroundColor) || Option.isSome(fontColor)
-        ? Option.some({ backgroundColor, fontColor })
-        : Option.none();
-    }),
-  };
-  const spoken = Option.map(on("spoken", assignedOf(listings.spoken)), spokenOf);
-  const itemTranslation = lang("item-translation");
 
   return {
-    additionalTestingTime: Option.map(
-      active("additional-testing-time", assignedOf(listings["additional-testing-time"])),
-      (held) => held.allowance,
-    ),
-    alternativeText: features.has("alternative-text"),
-    answerMasking: features.has("answer-masking"),
-    atStart,
-    braille: Option.map(on("braille", assignedOf(listings.braille)), brailleOf),
-    breaks: Option.getOrElse(
-      Option.flatMap(
-        active("environment", profile.environment),
-        (environment) => environment.breaks,
+    breaks: Option.flatMap(profile.environment, (environment) => environment.breaks),
+    features: {
+      "additional-directions": toggleOf(listings["additional-directions"]),
+      "additional-testing-time": configuredOf(listings["additional-testing-time"], (held) =>
+        Option.map(held, (time) => time.allowance),
       ),
-      () => false,
-    ),
-    captions: features.has("captions"),
-    catalog: new Set(
-      catalogSupports.filter((support): support is CatalogSupport => features.has(support)),
-    ),
-    display,
-    features,
-    hazards: new Set(features.has("hazard-avoidance") ? profile.hazardAvoidance : []),
-    ignored: profile.extensions.map((extension) => `{${extension.namespace}}${extension.local}`),
-    inputRequirements: new Set(
-      Option.toArray(active("input-requirements", assignedOf(listings["input-requirements"]))),
-    ),
-    keywordTranslationLanguage: lang("keyword-translation"),
-    languages: new Map(
-      Option.match(itemTranslation, {
-        onNone: () => [],
-        onSome: (tag) => [["item-translation", tag] as const],
+      "alternative-text": toggleOf(listings["alternative-text"]),
+      "answer-masking": toggleOf(listings["answer-masking"]),
+      "audio-description": toggleOf(listings["audio-description"]),
+      braille: configuredOf(listings.braille, brailleOf),
+      "calculator-on-screen": configuredOf(listings["calculator-on-screen"], (held) =>
+        Option.flatMap(held, (calculator) => calculator.calculatorType),
+      ),
+      captions: toggleOf(listings.captions),
+      "dictionary-on-screen": toggleOf(listings["dictionary-on-screen"]),
+      encouragement: toggleOf(listings.encouragement),
+      "glossary-on-screen": toggleOf(listings["glossary-on-screen"]),
+      "high-contrast": toggleOf(listings["high-contrast"]),
+      "homophone-checker-on-screen": toggleOf(listings["homophone-checker-on-screen"]),
+      "input-requirements": configuredOf(listings["input-requirements"], (held) => held),
+      "invert-display-polarity": configuredOf(listings["invert-display-polarity"], (held) => ({
+        background: Option.flatMap(held, (colors) => colors.background),
+        foreground: Option.flatMap(held, (colors) => colors.foreground),
+      })),
+      "item-translation": configuredOf(listings["item-translation"], languageOf),
+      "keyboard-directions": toggleOf(listings["keyboard-directions"]),
+      "keyword-emphasis": toggleOf(listings["keyword-emphasis"]),
+      "keyword-translation": configuredOf(listings["keyword-translation"], languageOf),
+      "language-of-interface": configuredOf(listings["language-of-interface"], (held) =>
+        Option.map(held, (modes) => modes[0].language),
+      ),
+      "layout-single-column": toggleOf(listings["layout-single-column"]),
+      "line-reader": configuredOf(listings["line-reader"], (held) =>
+        Option.flatMap(held, (reader) => reader.highlightColor),
+      ),
+      "linguistic-guidance": toggleOf(listings["linguistic-guidance"]),
+      "long-description": configuredOf(listings["long-description"], (held) => ({
+        visible: Option.exists(held, (description) => !description.hideVisually),
+      })),
+      magnification: configuredOf(listings.magnification, (held) =>
+        Option.flatMap(
+          Option.flatMap(held, (magnification) => magnification.zoom),
+          zoomFactorOf,
+        ),
+      ),
+      "note-taking-on-screen": toggleOf(listings["note-taking-on-screen"]),
+      "outliner-on-screen": toggleOf(listings["outliner-on-screen"]),
+      "peer-interaction-on-screen": toggleOf(listings["peer-interaction-on-screen"]),
+      "sign-language": configuredOf(listings["sign-language"], languageOf),
+      "simplified-graphics": toggleOf(listings["simplified-graphics"]),
+      "simplified-language-portions": toggleOf(listings["simplified-language-portions"]),
+      "spell-checker-on-screen": toggleOf(listings["spell-checker-on-screen"]),
+      spoken: configuredOf(listings.spoken, (held) => Option.map(held, spokenOf)),
+      tactile: toggleOf(listings.tactile),
+      "text-appearance": configuredOf(listings["text-appearance"], textPreferencesOf),
+      "thesaurus-on-screen": toggleOf(listings["thesaurus-on-screen"]),
+      transcript: toggleOf(listings.transcript),
+      "visual-organizer-on-screen": toggleOf(listings["visual-organizer-on-screen"]),
+    },
+    hazards: new Set(profile.hazardAvoidance),
+    ignored: profile.extensions.map((extension) => ({
+      local: extension.local,
+      namespace: extension.namespace,
+    })),
+  };
+};
+
+/**
+ * The supports a host enables for what a PNP asks for: the catalog supports whose feature is
+ * active; braille's preferences, the keyword translation and sign languages and the magnification
+ * factor of their active features; the reading type of the active spoken support, the screen
+ * reader where it has no element of its own (`reading-type`'s default, XSD `SpokenDType`); and
+ * keyword emphasis and inverted display polarity on while their features are active.
+ *
+ * @param supports What the PNP asks for.
+ * @returns The supports.
+ */
+export const supportsOf = (supports: PnpSupports): Supports => {
+  const held = supports.features;
+
+  return {
+    braille: activeSettings(held.braille),
+    catalog: new Set(catalogSupports.filter((support) => held[support]._tag === "active")),
+    display: {
+      invertDisplayPolarity: held["invert-display-polarity"]._tag === "active",
+      keywordEmphasis: held["keyword-emphasis"]._tag === "active",
+      magnification: Option.flatten(activeSettings(held.magnification)),
+    },
+    keywordTranslationLanguage: Option.flatten(activeSettings(held["keyword-translation"])),
+    readAloud: Option.map(activeSettings(held.spoken), (spoken) =>
+      Option.match(spoken, {
+        onNone: () => "screen-reader" as const,
+        onSome: (preferences) => preferences.readingType,
       }),
     ),
-    longDescriptionVisible: Option.exists(
-      active("long-description", assignedOf(listings["long-description"])),
-      (held) => !held.hideVisually,
-    ),
-    optional,
-    prohibited,
-    readAloud: Option.map(spoken, (held) => held.readingType),
-    signLanguage: lang("sign-language"),
-    spoken,
-    suppressTts: false,
-    toolSettings: {
-      calculatorType: Option.flatMap(
-        active("calculator-on-screen", assignedOf(listings["calculator-on-screen"])),
-        (held) => held.calculatorType,
-      ),
-      highlightColor: Option.flatMap(
-        active("line-reader", assignedOf(listings["line-reader"])),
-        (held) => held.highlightColor,
-      ),
-    },
-    tools: new Set(toolPreferences.filter((tool): tool is ToolPreference => features.has(tool))),
+    signLanguage: Option.flatten(activeSettings(held["sign-language"])),
   };
 };
 
 /**
  * The one JSON form of a {@link PnpSupports}, as a codec: its encoded side is the JSON a server
- * sends, every set a sorted array of its members, each once, every option its value or `null`,
- * every map an object, the field names the Schema's own; its decoded side is the value.
+ * sends, its decoded side the value.
  */
-export const PnpSupportsJson = Schema.toCodecJson(PnpSupportsSchema);
+const PnpSupportsJson = Schema.toCodecJson(PnpSupportsSchema);
 
 /**
  * Encode supports into their one JSON form.
  *
- * @param supports The supports, as {@link pnpSupportsOf} reads them or a host builds them.
+ * @param supports The supports, as {@link pnpSupportsOf} reads them or a Schema decodes them.
  * @returns Their JSON form, for `JSON.stringify`.
  */
 export const pnpSupportsJson = (supports: PnpSupports): Schema.Json =>

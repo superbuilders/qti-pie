@@ -21,8 +21,8 @@ import type { TestingTimeAllowance } from "#afa-pnp/model.ts";
  *
  * @param maxTime The max-time, in seconds.
  * @param additional The candidate's additional testing time, none when the profile gives none:
- *   `PnpSupports.additionalTestingTime` (`supports.ts`), which holds it only while the feature is
- *   active.
+ *   the settings of an active `additional-testing-time` (`supports.ts`, `activeSettings` of
+ *   `PnpSupports.features["additional-testing-time"]`, flattened).
  * @returns The max-time the candidate is allowed, in seconds: `maxTime × multiplier`,
  *   `maxTime + 60 × minutes`, `maxTime` without additional time, or none for unlimited.
  */
