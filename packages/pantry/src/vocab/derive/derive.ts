@@ -36,8 +36,9 @@
  *   ({@link InlineType}): a restriction's base and facets in document order, a list's item type, a
  *   union's members, its `memberTypes` first. Its designator is `list`, `union`, or its
  *   restriction's base, read through nested anonymous restrictions.
- * - A type is mixed when it, or its `complexContent`, says so, or else when its base type is
- *   ({@link mixedOf}). A type with simple content holds text of the base its `simpleContent`
+ * - A type is mixed as XML Schema 1.0 Part 1, §3.4.2, builds its `{content type}`: its
+ *   `complexContent`'s `mixed`, else its own, an extension of no content of its own taking its
+ *   base's ({@link mixedOf}). A type with simple content holds text of the base its `simpleContent`
  *   extends, through the simple content of a complex base ({@link textTypeOf}).
  */
 import { regex } from "arkregex";
@@ -1708,22 +1709,47 @@ const booleanAttributeOf = (
   });
 
 /**
- * `mixed`'s XSD default, read for a type that states it neither on itself nor on its
- * `complexContent`, and has no base type of the schema to take it from (XML Schema 1.0 Part 1,
- * §3.4.2, `mixed = boolean : false`).
+ * `mixed`'s XSD default, the effective mixed of a type that states it neither on its
+ * `complexContent` nor on itself (XML Schema 1.0 Part 1, §3.4.2, `mixed = boolean : false`).
  */
 const mixedDefault = false;
 
 /**
- * Whether a complex type admits character data between its children.
+ * Whether a derivation step's own content is empty, every model group it writes empty content
+ * ({@link isEmptyContent}), or none written (XML Schema 1.0 Part 1, §3.4.2, clause 2.1).
+ *
+ * @param step - The `xs:extension` or `xs:restriction`, or a complex type with no step.
+ * @returns Whether it states no particle.
+ */
+const explicitlyEmpty = (step: Element): Result.Result<boolean, XsdReadingError> =>
+  Result.map(
+    Result.all(
+      elementsOf(step)
+        .filter((node) => isCompositor(node) || isXs(node, "group"))
+        .map(isEmptyContent),
+    ),
+    (empties) => empties.every((empty) => empty),
+  );
+
+/**
+ * Whether a complex type admits character data between its children: its `{content type}`'s
+ * variety is mixed, as XML Schema 1.0 Part 1, §3.4.2, builds it.
+ *
+ * The type's effective mixed is its `complexContent`'s `mixed`, else its own, else
+ * {@link mixedDefault} (clause 1). A type with no `complexContent`, and a restriction, are mixed
+ * exactly when the effective mixed is true (clause 3.1.2; a restriction inherits nothing). An
+ * extension whose effective content is empty, no particle of its own and not mixed, takes its
+ * base's content type (clause 3.2.1); any other is mixed when its effective mixed is, and when its
+ * base's content type is not empty the two must agree (§3.4.6, Derivation Valid (Extension),
+ * clause 1.4.3.2.2.1).
  *
  * Public, and stable while the vocabularies are derived: the content-model IR reads a type's
  * `{content type}` with it.
  *
  * @param schema - The schema the type is in.
  * @param complexType - The `xs:complexType` element.
- * @returns Its own or its `complexContent`'s `mixed`, else its base type's, else
- *   {@link mixedDefault}.
+ * @returns Whether it is mixed, or an {@link XsdReadingError} for an extension whose mixedness
+ *   breaks its base's, or a base the reading does not read ({@link derivedOf}).
  */
 export const mixedOf = (
   schema: XsdSchema,
@@ -1731,24 +1757,73 @@ export const mixedOf = (
 ): Result.Result<boolean, XsdReadingError> =>
   Result.gen(function* mixedOfBody() {
     const content = firstXs(complexType, "complexContent");
-
-    for (const holder of [complexType, ...Option.toArray(content)]) {
-      const mixed = yield* booleanAttributeOf(holder, "mixed");
-
-      if (Option.isSome(mixed)) {
-        return mixed.value;
-      }
-    }
+    const stated = Option.isSome(content)
+      ? yield* booleanAttributeOf(content.value, "mixed")
+      : Option.none();
+    const effective = Option.isSome(stated)
+      ? stated.value
+      : Option.getOrElse(yield* booleanAttributeOf(complexType, "mixed"), () => mixedDefault);
 
     if (Option.isNone(content)) {
-      return mixedDefault;
+      return effective;
     }
 
-    const base = Option.map(yield* derivedOf(schema, complexType), (derived) => derived.base);
+    const derived = yield* derivedOf(schema, complexType);
 
-    return Option.isSome(base) && base.value._tag === "complex"
-      ? yield* mixedOf(schema, base.value.definition)
-      : mixedDefault;
+    if (Option.isNone(derived)) {
+      return yield* refuse(`an ${complexType.qname}'s complexContent holds no derivation step`);
+    }
+
+    const { base, step } = derived.value;
+
+    if (isXs(step, "restriction") || base._tag !== "complex") {
+      return effective;
+    }
+
+    const baseMixed = yield* mixedOf(schema, base.definition);
+
+    if (!effective && (yield* explicitlyEmpty(step))) {
+      return baseMixed;
+    }
+
+    const baseEmpty =
+      !baseMixed &&
+      (yield* Result.all(
+        (yield* contentParticles(schema, base.definition)).map(isEmptyContent),
+      )).every((empty) => empty);
+
+    if (!baseEmpty && baseMixed !== effective) {
+      return yield* refuse(
+        `an ${complexType.qname} extends a ${baseMixed ? "mixed" : "element-only"} base as ${effective ? "mixed" : "element-only"} content, which XML Schema forbids (Part 1, §3.4.6, Derivation Valid (Extension), clause 1.4.3.2.2.1)`,
+      );
+    }
+
+    return effective;
+  });
+
+/**
+ * Whether one model group a type's content writes is empty content, as XML Schema 1.0 Part 1,
+ * §3.4.2, clause 2.1, reads it: an `xs:all` or `xs:sequence` with no particle (2.1.2), an
+ * `xs:choice` with no particle and `minOccurs` 0 (2.1.3), or any of the four, a group reference
+ * included, with `maxOccurs` 0 (2.1.4). A group reference whose group's compositor is empty is not:
+ * it is a particle, so the content is element-only, and admits whitespace.
+ *
+ * Public, and stable while the vocabularies are derived: the content-model IR (`models.ts`) drops
+ * empty content from a type's particles with it.
+ *
+ * @param node - An `xs:all`, `xs:choice`, `xs:sequence` or `xs:group` reference among a type's or a
+ *   derivation step's children.
+ * @returns Whether it is empty content, or an {@link XsdReadingError} for an unread bound.
+ */
+export const isEmptyContent = (node: Element): Result.Result<boolean, XsdReadingError> =>
+  Result.map(occursOf(node), (occurs) => {
+    const held = particlesOf(node).length > 0;
+
+    return (
+      Option.contains(occurs.max, 0) ||
+      ((isXs(node, "all") || isXs(node, "sequence")) && !held) ||
+      (isXs(node, "choice") && !held && occurs.min === 0)
+    );
   });
 
 /**

@@ -8,7 +8,12 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect, Result } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element, XmlDocument } from "@qti-pie/crust/tree.ts";
-import { attributeRowsOf, contentParticles, indexSchema } from "#pantry/vocab/derive/derive.ts";
+import {
+  attributeRowsOf,
+  contentParticles,
+  indexSchema,
+  mixedOf,
+} from "#pantry/vocab/derive/derive.ts";
 import type { XsdReadingError, XsdSchema } from "#pantry/vocab/derive/derive.ts";
 import { derivationsOf, modelsOf } from "#pantry/vocab/derive/models.ts";
 import type { SchemaView } from "#pantry/vocab/derive/models.ts";
@@ -434,5 +439,91 @@ describe("a derivation step's base is read only where its content and attributes
           Result.succeed(["x", "y"]),
         );
       }),
+  );
+});
+
+/**
+ * A complex type `A` of element content, one element `a`, and one `M` of mixed content of one
+ * element `m`: the bases of the mixed cases.
+ */
+const mixedBases = `<xs:complexType name="A"><xs:sequence><xs:element name="a"/></xs:sequence></xs:complexType><xs:complexType name="M" mixed="true"><xs:sequence><xs:element name="m"/></xs:sequence></xs:complexType>`;
+
+describe("mixedOf reads a complex type's {content type} variety as XML Schema 1.0 Part 1, §3.4.2, builds it", () => {
+  it.effect("complexContent's mixed before complexType's (clause 1, effective mixed)", () =>
+    Effect.gen(function* contentFirst() {
+      assert.deepStrictEqual(
+        yield* readingOfE(
+          `<xs:complexType name="E" mixed="true"><xs:complexContent mixed="false"><xs:restriction base="xs:anyType"><xs:sequence><xs:element name="a"/></xs:sequence></xs:restriction></xs:complexContent></xs:complexType>`,
+          mixedOf,
+        ),
+        Result.succeed(false),
+      );
+    }),
+  );
+
+  it.effect("a restriction of a mixed base that says no mixed is element-only (clause 3.1.2)", () =>
+    Effect.gen(function* restrictionNarrows() {
+      assert.deepStrictEqual(
+        yield* readingOfE(
+          `${mixedBases}<xs:complexType name="E"><xs:complexContent><xs:restriction base="t:M"><xs:sequence><xs:element name="m"/></xs:sequence></xs:restriction></xs:complexContent></xs:complexType>`,
+          mixedOf,
+        ),
+        Result.succeed(false),
+      );
+    }),
+  );
+
+  it.effect(
+    "an extension of no content of its own takes its base's content type (clause 3.2.1)",
+    () =>
+      Effect.gen(function* extensionInherits() {
+        assert.deepStrictEqual(
+          yield* readingOfE(
+            `${mixedBases}<xs:complexType name="E"><xs:complexContent><xs:extension base="t:M"><xs:attribute name="x"/></xs:extension></xs:complexContent></xs:complexType>`,
+            mixedOf,
+          ),
+          Result.succeed(true),
+        );
+      }),
+  );
+
+  it.effect(
+    "a mixed extension of an element-only base, both with particles, is refused (§3.4.6, Derivation Valid (Extension) 1.4.3.2.2.1)",
+    () =>
+      Effect.gen(function* mixedOverElementOnly() {
+        assertRefused(
+          yield* readingOfE(
+            `${mixedBases}<xs:complexType name="E" mixed="true"><xs:complexContent><xs:extension base="t:A"><xs:sequence><xs:element name="b"/></xs:sequence></xs:extension></xs:complexContent></xs:complexType>`,
+            mixedOf,
+          ),
+          "mixed",
+        );
+      }),
+  );
+
+  it.effect(
+    "an element-only extension of a mixed base, both with particles, is refused (§3.4.6, Derivation Valid (Extension) 1.4.3.2.2.1)",
+    () =>
+      Effect.gen(function* elementOnlyOverMixed() {
+        assertRefused(
+          yield* readingOfE(
+            `${mixedBases}<xs:complexType name="E"><xs:complexContent><xs:extension base="t:M"><xs:sequence><xs:element name="b"/></xs:sequence></xs:extension></xs:complexContent></xs:complexType>`,
+            mixedOf,
+          ),
+          "mixed",
+        );
+      }),
+  );
+
+  it.effect("a mixed extension of a mixed base is mixed", () =>
+    Effect.gen(function* mixedOverMixed() {
+      assert.deepStrictEqual(
+        yield* readingOfE(
+          `${mixedBases}<xs:complexType name="E" mixed="true"><xs:complexContent><xs:extension base="t:M"><xs:sequence><xs:element name="b"/></xs:sequence></xs:extension></xs:complexContent></xs:complexType>`,
+          mixedOf,
+        ),
+        Result.succeed(true),
+      );
+    }),
   );
 });
