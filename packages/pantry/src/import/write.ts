@@ -51,6 +51,7 @@ import type { Document } from "#pantry/qti/chardata.ts";
 import type { PackagePath, StoredName } from "#pantry/qti/limits.ts";
 import type { Node } from "#pantry/qti/node.ts";
 import type { Place, Qti } from "#pantry/qti/schema.ts";
+import { noNamespace } from "#pantry/vocab/namespaces.ts";
 
 /**
  * Where one document stands in its package, beside its view: every overlay builder's `ids` argument
@@ -270,14 +271,6 @@ const attributeGrammarAt: ReadonlyMap<string, AdmittedAttribute> = new Map(
     ({ governor, name, position }) => [keyOf(governor, name), { position }] as const,
   ),
 );
-
-/**
- * The namespace name of the one node in no namespace that is a parent, the document node, as
- * `ForeignNamespace` writes none (`#pantry/qti/chardata.ts`): the empty text, which is no namespace
- * name (Namespaces in XML 1.0, §2.2: "The empty string, though it is a legal URI reference, cannot
- * be used as a namespace name").
- */
-const noNamespace = "";
 
 /**
  * Read the record a row of `flatten`'s names as its owner, by its owner's position.
