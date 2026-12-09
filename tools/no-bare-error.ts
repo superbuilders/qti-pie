@@ -27,15 +27,6 @@ const bareErrors: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Give the built-in error a node names by its global name, if it names one.
- *
- * @param node - The constructed or extended expression, none where a class extends nothing.
- * @returns The name, or undefined for anything but an identifier naming a built-in error.
- */
-const bareErrorOf = (node: Expression | null): string | undefined =>
-  node?.type === "Identifier" && bareErrors.has(node.name) ? node.name : undefined;
-
-/**
  * Reports `new Error(…)`, or `new` of any other built-in error constructor, and a class that
  * extends one. A failure a caller can tell apart is a tagged error: its `_tag` is what
  * `Effect.catchTag` and a `Match` read, and a bare error carries none. Its nodes are oxlint's own,
@@ -48,30 +39,25 @@ const noBareError = {
    */
   create(context: Context): Visitor {
     /**
-     * @param superClass What a class, declared or written as an expression, extends, none where it
-     *   extends nothing.
+     * @param node What a `new` constructs, or what a class, declared or written as an expression,
+     *   extends, none where it extends nothing: reported where it is an identifier naming a
+     *   built-in error.
      */
-    const checkExtended = (superClass: Expression | null): void => {
-      const name = bareErrorOf(superClass);
-
-      if (name !== undefined && superClass !== null) {
-        context.report({ data: { name }, messageId: "noBareError", node: superClass });
+    const reportBare = (node: Expression | null): void => {
+      if (node?.type === "Identifier" && bareErrors.has(node.name)) {
+        context.report({ data: { name: node.name }, messageId: "noBareError", node });
       }
     };
 
     return {
       ClassDeclaration: (node) => {
-        checkExtended(node.superClass);
+        reportBare(node.superClass);
       },
       ClassExpression: (node) => {
-        checkExtended(node.superClass);
+        reportBare(node.superClass);
       },
       NewExpression: (node) => {
-        const name = bareErrorOf(node.callee);
-
-        if (name !== undefined) {
-          context.report({ data: { name }, messageId: "noBareError", node: node.callee });
-        }
+        reportBare(node.callee);
       },
     };
   },

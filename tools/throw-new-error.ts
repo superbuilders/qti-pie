@@ -19,14 +19,11 @@ const message =
   "Require `new` when throwing an error. Using `new` ensures the error is correctly initialized.";
 
 /**
- * The class factories whose call names an error but builds a class, each an object and its member:
- * `Data.TaggedError(tag)`, which oxc's rule exempts itself, and `Schema.TaggedError<Self>()`, which
- * it does not.
+ * The class factories whose call names an error but builds a class, each its object and member as
+ * written: `Data.TaggedError(tag)`, which oxc's rule exempts itself, and
+ * `Schema.TaggedError<Self>()`, which it does not.
  */
-const factories: readonly (readonly [string, string])[] = [
-  ["Data", "TaggedError"],
-  ["Schema", "TaggedError"],
-];
+const factories: ReadonlySet<string> = new Set(["Data.TaggedError", "Schema.TaggedError"]);
 
 /**
  * Decide whether a callee is one of Effect's tagged error class factories.
@@ -39,13 +36,7 @@ const isFactory = (callee: Callee): boolean =>
   !callee.computed &&
   callee.object.type === "Identifier" &&
   callee.property.type === "Identifier" &&
-  factories.some(
-    ([object, member]) =>
-      callee.object.type === "Identifier" &&
-      callee.property.type === "Identifier" &&
-      callee.object.name === object &&
-      callee.property.name === member,
-  );
+  factories.has(`${callee.object.name}.${callee.property.name}`);
 
 /**
  * Decide whether a name is an error's: at least five characters, an ASCII capital first, and

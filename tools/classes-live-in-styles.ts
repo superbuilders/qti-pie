@@ -1,39 +1,13 @@
 import { regex } from "arkregex";
 import { Option, Predicate, Schema } from "effect";
-import type { RuleTester } from "oxlint/plugins-dev";
-
-/**
- * A rule as Oxlint's plugin API types it.
- */
-type Rule = Parameters<RuleTester["run"]>[1];
-
-/**
- * A rule written as a `create` function over its context.
- */
-type CreateRule = Extract<Rule, { create: unknown }>;
-
-/**
- * The context Oxlint hands a rule's `create`: the linted file, its options and its reports.
- */
-type Context = Parameters<CreateRule["create"]>[0];
-
-/**
- * The visitor a rule's `create` returns.
- */
-type Visitor = ReturnType<CreateRule["create"]>;
-
-/**
- * Any node of a parsed file.
- */
-type AnyNode = Extract<
-  Context["sourceCode"]["ast"]["body"][number],
-  { type: "ExpressionStatement" }
->["parent"];
-
-/**
- * The node of one type.
- */
-type NodeOf<T extends AnyNode["type"]> = Extract<AnyNode, { type: T }>;
+import { isFileAt } from "@bjornpagen/devtools/oxlint/rule";
+import type {
+  AnyNode,
+  Context,
+  CreateRule,
+  NodeOf,
+  Visitor,
+} from "@bjornpagen/devtools/oxlint/rule";
 
 /**
  * The rule's options, decoded once where the rule is created, each file by its path relative to
@@ -90,23 +64,34 @@ interface MarkupStyles {
 }
 
 /**
- * Count the styles of markup written as a string, the markup a string literal's value, or a
- * template's text with each substitution a space.
+ * Give the text a string literal or a template writes: a string literal's value, none for a
+ * literal of another kind (a number, a regular expression); a template's text with each
+ * substitution a space, each part as it is cooked, or as written where it holds an escape that
+ * cooks to nothing.
  *
- * @param node A string literal or a template.
- * @returns How many of each, none for anything else.
+ * @param node A literal or a template.
+ * @returns Its text.
  */
-const markupStylesOf = (node: AnyNode): MarkupStyles => {
-  const textOf = (): string => {
-    if (node.type === "Literal") {
+const textOf = (node: NodeOf<"Literal"> | NodeOf<"TemplateLiteral">): string => {
+  switch (node.type) {
+    case "Literal": {
       return Predicate.isString(node.value) ? node.value : "";
     }
+    case "TemplateLiteral": {
+      return node.quasis.map((quasi) => quasi.value.cooked ?? quasi.value.raw).join(" ");
+    }
+  }
+};
 
-    return node.type === "TemplateLiteral"
-      ? node.quasis.map((quasi) => quasi.value.cooked ?? quasi.value.raw).join(" ")
-      : "";
-  };
-  const text = textOf();
+/**
+ * Count the styles of markup written as a string, the markup a string literal's value, or a
+ * template's text with each substitution a space ({@link textOf}).
+ *
+ * @param node A literal or a template.
+ * @returns How many of each.
+ */
+const markupStylesOf = (node: NodeOf<"Literal"> | NodeOf<"TemplateLiteral">): MarkupStyles => {
+  const text = textOf(node);
 
   return {
     attributes: [...text.matchAll(styleAttribute)].length,
@@ -133,30 +118,32 @@ const isClassName = (name: string): boolean =>
  * Read an object property's key as written, by an identifier or a string literal.
  *
  * @param property A property of an object literal.
- * @returns Its key's text, or `undefined` for a computed key.
+ * @returns Its key's text, or none for a computed key or one of another literal.
  */
-const keyOf = (property: NodeOf<"Property">): string | undefined => {
+const keyOf = (property: NodeOf<"Property">): Option.Option<string> => {
   if (property.computed) {
-    return undefined;
+    return Option.none();
   }
 
   if (property.key.type === "Identifier") {
-    return property.key.name;
+    return Option.some(property.key.name);
   }
 
   return property.key.type === "Literal" && Predicate.isString(property.key.value)
-    ? property.key.value
-    : undefined;
+    ? Option.some(property.key.value)
+    : Option.none();
 };
 
 /**
  * Read the name a member expression reads, where it is written as a name.
  *
  * @param member A member expression.
- * @returns The property's name, or `undefined` for a computed one.
+ * @returns The property's name, or none for a computed one.
  */
-const memberNameOf = (member: NodeOf<"MemberExpression">): string | undefined =>
-  !member.computed && member.property.type === "Identifier" ? member.property.name : undefined;
+const memberNameOf = (member: NodeOf<"MemberExpression">): Option.Option<string> =>
+  !member.computed && member.property.type === "Identifier"
+    ? Option.some(member.property.name)
+    : Option.none();
 
 /**
  * Tell whether a module specifier names a stylesheet.
@@ -206,7 +193,7 @@ const classesLiveInStyles = {
     }
 
     const listed = (paths: readonly string[]): boolean =>
-      paths.some((path) => context.filename === path || context.filename.endsWith(`/${path}`));
+      paths.some((path) => isFileAt(context.filename, path));
     const passes = listed(options.value.passthrough);
     const allowed = listed(options.value.markupPins) ? 1 : 0;
     /**
@@ -219,7 +206,7 @@ const classesLiveInStyles = {
      * @param node A string or a template, whose markup may carry a style: refused but for one
      *   `style` element in the whole of a `markupPins` site's file.
      */
-    const reportMarkup = (node: AnyNode): void => {
+    const reportMarkup = (node: NodeOf<"Literal"> | NodeOf<"TemplateLiteral">): void => {
       const styles = markupStylesOf(node);
 
       written.elements += styles.elements;
@@ -257,7 +244,10 @@ const classesLiveInStyles = {
        * @param node An assignment, a `.className` one among them.
        */
       AssignmentExpression(node) {
-        if (node.left.type === "MemberExpression" && memberNameOf(node.left) === "className") {
+        if (
+          node.left.type === "MemberExpression" &&
+          Option.contains(memberNameOf(node.left), "className")
+        ) {
           reportClass(node);
         }
       },
@@ -319,9 +309,9 @@ const classesLiveInStyles = {
       MemberExpression(node) {
         const name = memberNameOf(node);
 
-        if (name === "style") {
+        if (Option.contains(name, "style")) {
           reportStyle(node);
-        } else if (name === "classList") {
+        } else if (Option.contains(name, "classList")) {
           reportClass(node);
         }
       },
@@ -336,9 +326,9 @@ const classesLiveInStyles = {
 
         const key = keyOf(node);
 
-        if (key === "style") {
+        if (Option.contains(key, "style")) {
           reportStyle(node);
-        } else if (key !== undefined && isClassName(key)) {
+        } else if (Option.exists(key, isClassName)) {
           reportClass(node);
         }
       },
