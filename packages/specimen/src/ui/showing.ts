@@ -12,6 +12,7 @@ import { Array as Arr, Option } from "effect";
 import { fromSingles, singlesIn } from "@qti-pie/plate";
 import { isText, nullOf, sameSingle, single, valueTypeOf } from "@qti-pie/processing/value.ts";
 import type { Single, Value } from "@qti-pie/processing/value.ts";
+import type { Writable } from "@qti-pie/processing/lexical.ts";
 import type { PartMark } from "@qti-pie/plate/ui";
 
 /**
@@ -284,7 +285,7 @@ const nullLike = (correct: Value): Value => nullOf(valueTypeOf(correct));
  * @param offered The identifiers the interaction offers, in document order.
  * @returns Another single, or none.
  */
-const otherSingle = (member: Single, offered: readonly string[]): Option.Option<Single> => {
+const otherSingle = (member: Single, offered: readonly string[]): Option.Option<Writable> => {
   const otherThan = (...taken: readonly string[]) =>
     Arr.findFirst(offered.filter(isText), (identifier) => !taken.includes(identifier));
 
@@ -373,7 +374,7 @@ const awayFrom = (correct: Value, offered: readonly string[]): Option.Option<Val
       fromSingles(
         head.base,
         correct.kind,
-        Arr.zipWith(pairs, turned, (pair, second): Single =>
+        Arr.zipWith(pairs, turned, (pair, second): Writable =>
           pair.base === "pair"
             ? single("pair", { first: pair.value.first, second })
             : single("directedPair", { source: pair.value.source, target: second }),

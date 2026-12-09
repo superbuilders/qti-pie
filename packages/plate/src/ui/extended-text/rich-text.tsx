@@ -266,10 +266,10 @@ const makeEditor = async (
 export const RichText = (props: RichTextProps) => {
   const { naming, placeholder, prompt, response, root, wordCount } = props;
   const [[box], write] = useBoxes({
+    box: { base: Option.none(), blankIsEmpty: false },
     counts: oneBox,
     declared: response,
     patternMask: undefined,
-    reading: { base: Option.none(), baseType: "string", blankIsEmpty: false },
     typer: undefined,
     written: asTyped,
   });

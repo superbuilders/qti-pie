@@ -15,6 +15,7 @@ import { createContext, use, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { isText, sameValueType, single, valueTypeOf } from "@qti-pie/processing/value.ts";
 import type { Single, Value } from "@qti-pie/processing/value.ts";
+import type { Writable } from "@qti-pie/processing/lexical.ts";
 import { fromSingles, singlesIn } from "#plate/model/values.ts";
 import type { Declared, RecordDeclared, Responses as ResponsesOf } from "#plate/model/values.ts";
 import { ResponseMistyped, ResponsesMissing, ResponseUnheld } from "#plate/ui/defects.ts";
@@ -155,7 +156,7 @@ const heldValue = (held: Held, identifier: string): Value => {
  */
 export interface SingleCodec<V> {
   readonly read: (single: Single) => Option.Option<V>;
-  readonly write: (value: V) => readonly Single[];
+  readonly write: (value: V) => readonly Writable[];
 }
 
 /**

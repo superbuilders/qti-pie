@@ -27,7 +27,7 @@ import type { Authored, Named } from "#plate/ui/attributes.ts";
 import { asTyped } from "#plate/model/typed-text.ts";
 import type { Radix } from "#plate/model/typed-text.ts";
 import { useBoxes } from "#plate/ui/typed.ts";
-import type { BoxCounts, TypedDeclared, TypedReading } from "#plate/ui/typed.ts";
+import type { BoxCounts, TypedDeclared } from "#plate/ui/typed.ts";
 
 /**
  * What the server gives a math entry's island: the Text Entry's binding and names. It takes no
@@ -43,10 +43,6 @@ export interface MathEntryProps extends Authored<Named> {
    * 2 to 36, in which no text is an integer.
    */
   readonly base: Radix | undefined;
-  /**
-   * The base type of the response the interaction binds. A `record` response is a `string` here.
-   */
-  readonly baseType: "float" | "integer" | "string";
   /**
    * The response the field writes, as its declaration types it.
    */
@@ -148,17 +144,12 @@ const makeField = async (
  * @returns The math entry, its field bound to the response.
  */
 export const MathEntry = (props: MathEntryProps) => {
-  const { base, baseType, naming, response, root } = props;
-  const reading: TypedReading = {
-    base: Option.fromUndefinedOr(base),
-    baseType,
-    blankIsEmpty: true,
-  };
+  const { base, naming, response, root } = props;
   const [[box], write, , [restored]] = useBoxes({
+    box: { base: Option.fromUndefinedOr(base), blankIsEmpty: true },
     counts: oneBox,
     declared: response,
     patternMask: undefined,
-    reading,
     typer: undefined,
     written: asTyped,
   });

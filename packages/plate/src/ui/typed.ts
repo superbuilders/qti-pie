@@ -21,6 +21,7 @@ import { useMemo, useState } from "react";
 import { compile } from "#plate/model/regex.ts";
 import type { Matcher } from "@qti-pie/crust/regex.ts";
 import {
+  readingOf,
   readTyped,
   takesTyped,
   typedEntry,
@@ -28,7 +29,7 @@ import {
   typedResponseOf,
   typedText,
 } from "#plate/model/typed-text.ts";
-import type { TypedDeclared, TypedReading, Written } from "#plate/model/typed-text.ts";
+import type { BoxReading, TypedDeclared, TypedReading, Written } from "#plate/model/typed-text.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { singlesIn, writable } from "#plate/model/values.ts";
@@ -37,7 +38,7 @@ import { useTypedResponse } from "#plate/ui/responses.tsx";
 import type { TypedResponse } from "#plate/ui/responses.tsx";
 import type { Key } from "#plate/ui/text-entry/keypad.ts";
 
-export type { TypedDeclared, TypedReading } from "#plate/model/typed-text.ts";
+export type { BoxReading, TypedDeclared, TypedReading } from "#plate/model/typed-text.ts";
 
 /**
  * Decide whether a box's text is an answer: whether plate's reading of typed text reads a value
@@ -236,7 +237,8 @@ const layoutOf = (
  * @param options.patternMask The interaction's `pattern-mask`, none when the author wrote none. A
  *   pattern plate's reader refuses checks nothing; the server shows its notice in place of the
  *   interaction, so no island receives one.
- * @param options.reading How each box's text is read.
+ * @param options.box How each box's text is read whatever the base type, which the declaration gives
+ *   (`readingOf` in `#plate/model/typed-text.ts`).
  * @param options.typer How a host keypad's key types into the box, a Text Entry's; none for an
  *   Extended Text.
  * @param options.written How a box's text is written into the response and read back from it: the
@@ -248,10 +250,10 @@ const layoutOf = (
  * @see https://react.dev/reference/react/useState#storing-information-from-previous-renders
  */
 export const useBoxes = (options: {
+  readonly box: BoxReading;
   readonly counts: BoxCounts;
   readonly declared: TypedDeclared;
   readonly patternMask: string | undefined;
-  readonly reading: TypedReading;
   readonly typer: ((key: Key) => void) | undefined;
   readonly written: Written;
 }): readonly [
@@ -260,7 +262,8 @@ export const useBoxes = (options: {
   leave: (index: number) => void,
   restored: Boxes,
 ] => {
-  const { counts, declared, patternMask, reading, typer, written } = options;
+  const { box: boxReading, counts, declared, patternMask, typer, written } = options;
+  const reading = readingOf(declared, boxReading);
   const { baseType } = reading;
   const radix = Option.getOrUndefined(reading.base);
   const [held, set, restoredHeld] = useTypedResponse(declared, typer);
@@ -306,7 +309,7 @@ export const useBoxes = (options: {
     const [typed, value] = typedResponseOf(
       boxes.map((box) => box.text),
       declared,
-      reading,
+      boxReading,
       written,
     );
 

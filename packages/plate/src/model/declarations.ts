@@ -53,7 +53,7 @@ import type {
   TemplateDeclaration,
   UnheldDeclaration,
 } from "#plate/model/item.ts";
-import { deliveredBaseTypes, fromSingles } from "#plate/model/values.ts";
+import { deliveredBaseTypes, fromSingles, writable } from "#plate/model/values.ts";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
 import {
   areaGeometries,
@@ -86,7 +86,7 @@ const valueIn = (
   return fromSingles(
     baseType,
     cardinality,
-    parsed.flatMap((read) => (read.kind === "single" ? [read] : [])),
+    parsed.flatMap((read) => (read.kind === "single" ? writable(read) : [])),
   );
 };
 

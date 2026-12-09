@@ -471,7 +471,6 @@ const richIsland = createElement(RichText, {
  */
 const plainIsland = createElement(ExtendedText, {
   base: Option.getOrUndefined(radixOf(10)),
-  baseType: "string",
   boxes: { most: 1, shown: 1 },
   format: "plain",
   labels: {
