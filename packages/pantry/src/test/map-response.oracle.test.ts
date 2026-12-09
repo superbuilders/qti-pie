@@ -29,7 +29,7 @@ import { readProgram } from "#pantry/import/program.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
-import { previewRowsOf, judge, judgedLaws } from "#pantry/test/host-judge.ts";
+import { brokenOver, judgedLaws, previewRowsOf } from "#pantry/test/host-judge.ts";
 import { oracleVerdict } from "#pantry/test/oracle-verdict.ts";
 import { edit, item, itemResource, manifestOf } from "#pantry/test/probe.ts";
 import { declarationQueryLawsOf } from "#pantry/test/declaration-queries.ts";
@@ -166,7 +166,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("an item's map response
                   nameOf(dir),
                 );
                 const rows = previewRowsOf(program.inputs);
-                const { broken } = judge(rows, laws);
+                const broken = brokenOver(rows, laws);
                 const [first, ...rest] = broken.map(({ law }) => law);
                 const queried = Option.map(
                   Arr.head(declarationQueryLawsOf(rows)),
