@@ -108,7 +108,7 @@ const normalForm = <const C extends string>(operatorClass: C) =>
 
 /**
  * The general-purpose operators, in roster order (a later class appends, since codes are history):
- * the design's P1 to P11, then P12 and P13 (plan/composable-operators.md §2):
+ * the design's P1 to P11, then P12 and P13 (plan/composable-operators.md §2), then `equivalent`:
  *
  * - `normalize-space` (text) → string: XPath `fn:normalize-space` over Unicode White_Space;
  * - `tex-normal` (text) → string: the presentation normal form of typed math and TeX (rules T-1 to
@@ -140,7 +140,10 @@ const normalForm = <const C extends string>(operatorClass: C) =>
  * - `markup-text` (text) → string: a typed rich-text response's text, its tags deleted and five
  *   references decoded;
  * - `when-present` (probe: any, value: any) → value's type: `value` where `probe` is not NULL, else
- *   NULL.
+ *   NULL;
+ * - `equivalent` (response, key, domain: string literal) → boolean: whether a keyed text entry's
+ *   response is its key's equivalent in the response domain the literal spells, the one equivalence
+ *   new content uses (spec reading `response-domain`).
  */
 export const customOperators = [
   normalForm("normalize-space"),
@@ -233,6 +236,17 @@ export const customOperators = [
     definition: definitionOf("when-present"),
     operands: [anyValue("probe"), anyValue("value")],
     result: { cardinality: "operand", operand: "value" },
+    source: "inline",
+  },
+  {
+    class: "equivalent",
+    definition: definitionOf("equivalent"),
+    operands: [
+      { baseType: "string", cardinality: "single", form: "any", name: "response" },
+      { baseType: "string", cardinality: "single", form: "any", name: "key" },
+      stringLiteral("domain"),
+    ],
+    result: { baseType: "boolean", cardinality: "single" },
     source: "inline",
   },
 ] as const satisfies readonly [CustomOperator, ...CustomOperator[]];

@@ -26,6 +26,7 @@
  * @module
  */
 import { algebraicEquivalenceOperator } from "#processing/alpha/operators/algebraic-equivalence.ts";
+import { equivalentOperator } from "#processing/alpha/operators/equivalent.ts";
 import { markupTextOperator } from "#processing/alpha/operators/markup-text.ts";
 import { mathCanonicalOperator } from "#processing/alpha/operators/math-canonical.ts";
 import {
@@ -74,6 +75,7 @@ export const customOperators = [
   rubricScoreOperator,
   markupTextOperator,
   whenPresentOperator,
+  equivalentOperator,
   algebraicEquivalenceOperator,
   frqGraderScoreOperator,
   asyncScoreOperator,
