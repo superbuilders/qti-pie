@@ -6,6 +6,7 @@ import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Effect, Formatter, Option, Result } from "effect";
+import { UTF_8 } from "@qti-pie/crust/charset.ts";
 import { composed } from "#pantry/grammar/compose.ts";
 import { foldGrammarOf } from "#pantry/model/composed.ts";
 import type { Composed } from "#pantry/model/composed.ts";
@@ -293,7 +294,7 @@ const handBuilt = (top: Built): GeneratedXdm => {
       charset: builtCharset,
       declaration: Option.none(),
       epilog: [],
-      exportCharset: builtCharset,
+      exportCharset: UTF_8,
       prolog: [],
       root,
     },

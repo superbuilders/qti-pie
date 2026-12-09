@@ -20,6 +20,7 @@ import { array, constant, element, oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Formatter, Option } from "effect";
+import { UTF_8 } from "@qti-pie/crust/charset.ts";
 import { contextsOf } from "#pantry/import/context.ts";
 import { ownContext, ownViewOf } from "#pantry/import/fold.ts";
 import type { DocumentView } from "#pantry/import/fold.ts";
@@ -91,7 +92,7 @@ const documentOf = (root: XdmClosedElement<Composed>): XdmDocument<Composed> => 
   charset: "utf-8",
   declaration: Option.none(),
   epilog: [],
-  exportCharset: "utf-8",
+  exportCharset: UTF_8,
   prolog: [],
   root,
 });

@@ -24,8 +24,8 @@
  * @see {@link https://www.w3.org/TR/xml-c14n/ | Canonical XML 1.0}
  * @see {@link https://www.w3.org/TR/xml-infoset/#infoitem.element | XML Information Set, element}
  */
-import { Effect, Option, Order } from "effect";
-import { codePointOrder, writableCharset } from "@qti-pie/crust/charset.ts";
+import { Effect, Order } from "effect";
+import { codePointOrder } from "@qti-pie/crust/charset.ts";
 import { encode } from "@qti-pie/crust/encode.ts";
 import type { EncodeError } from "@qti-pie/crust/errors.ts";
 import type {
@@ -389,12 +389,11 @@ export const toXmlDocument = <V extends XdmVocabulary>(
  * Write a tree back to the bytes of its document, in the label it is exported in.
  *
  * The tree is converted by {@link toXmlDocument} and encoded by crust in its `exportCharset`, the
- * label crust's `exportCharset` decided at import, read back as the writable charset it names;
- * crust's encoder makes the XML declaration name that label wherever XML requires it, so the bytes
- * decode as they are written. Nothing falls back to another label: a stored label crust has no
- * encoder for, which shred never stores, is a defect of the rows. Every character of the tree is
- * one crust's reader admitted at import, so the writer's refusal of a character XML allows nowhere
- * would be a defect of the rows, never a refusal of the package.
+ * charset crust's `exportCharset` decided at import; crust's encoder makes the XML declaration name
+ * that label wherever XML requires it, so the bytes decode as they are written. Nothing falls back
+ * to another label. Every character of the tree is one crust's reader admitted at import, so the
+ * writer's refusal of a character XML allows nowhere would be a defect of the rows, never a
+ * refusal of the package.
  *
  * @param document - The tree to write.
  * @param names - The vocabulary's names, for every kind and closed attribute name the tree holds.
@@ -407,18 +406,9 @@ export const unshred = Effect.fn("model.unshred")(function* unshred<V extends Xd
   names: XdmNames<V>,
 ): Effect.fn.Return<Uint8Array, EncodeError> {
   const { charset, exportCharset } = document;
-  yield* Effect.annotateCurrentSpan({ charset, exportCharset });
-  const writable = yield* Option.match(writableCharset(exportCharset), {
-    onNone: () =>
-      Effect.die(
-        new Error(
-          `The document's export charset is ${JSON.stringify(exportCharset)}, a label crust's writer has no encoder for, though shred stores only a charset crust's exportCharset decided. Write a tree shred built, or rows a lawful import stored.`,
-        ),
-      ),
-    onSome: Effect.succeed,
-  });
+  yield* Effect.annotateCurrentSpan({ charset, exportCharset: exportCharset.label });
 
-  return yield* encode(toXmlDocument(document, names), writable).pipe(
+  return yield* encode(toXmlDocument(document, names), exportCharset).pipe(
     Effect.catchTag("WriteRefusal", Effect.die),
   );
 });

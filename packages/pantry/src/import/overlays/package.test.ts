@@ -20,6 +20,7 @@ import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Formatter, Layer, Option } from "effect";
+import { UTF_8 } from "@qti-pie/crust/charset.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 import {
   documentTypes,
@@ -664,7 +665,7 @@ const treeOf = (input: ManifestCase): XdmDocument<Composed> => {
     charset: "UTF-8",
     declaration: Option.none(),
     epilog: [],
-    exportCharset: "UTF-8",
+    exportCharset: UTF_8,
     prolog: [{ _tag: "comment", value: " manifest " }],
     root: elementOf(
       "cp:manifest",
@@ -1040,7 +1041,7 @@ const referenceTreeOf = (input: ReferenceCase): XdmDocument<Composed> => ({
   charset: "UTF-8",
   declaration: Option.none(),
   epilog: [],
-  exportCharset: "UTF-8",
+  exportCharset: UTF_8,
   prolog: [],
   root: elementOf(
     "qti-assessment-item",
