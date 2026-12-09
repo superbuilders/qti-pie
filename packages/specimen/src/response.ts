@@ -4,6 +4,7 @@
  *
  * @module
  */
+import type { BaseType } from "@qti-pie/processing/value.ts";
 import { element } from "#specimen/xml.ts";
 
 /**
@@ -11,7 +12,7 @@ import { element } from "#specimen/xml.ts";
  *
  * @param identifier The response's identifier.
  * @param cardinality Its cardinality.
- * @param baseType Its base type, none for a record.
+ * @param baseType Its base type.
  * @param parts Its children, in the XSD's order, as one list: a default value, a correct response,
  *   a mapping or an area mapping.
  * @returns The `qti-response-declaration`.
@@ -19,7 +20,7 @@ import { element } from "#specimen/xml.ts";
 export const declaration = (
   identifier: string,
   cardinality: "multiple" | "ordered" | "single",
-  baseType: string,
+  baseType: BaseType,
   parts: readonly string[],
 ): string =>
   element("qti-response-declaration", { "base-type": baseType, cardinality, identifier }, parts);
