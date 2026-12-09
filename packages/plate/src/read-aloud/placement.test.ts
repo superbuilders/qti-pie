@@ -185,4 +185,49 @@ describe("planOf over referencesIn", () => {
         );
       }),
   );
+  it.effect(
+    "holds both descriptions one element names beside it, in document order, neither lost: the image names the unnamed note too, by an aria-describedby beside its aria-details, as WAI-ARIA admits",
+    () =>
+      Effect.gen(function* holdsBothDescriptions() {
+        const bytes = readFileSync(path.join(fixturesDirectory, describedFixture));
+        const accepted = acceptedItem(yield* admitted(describedFixture, bytes));
+
+        assert.isTrue(Option.isSome(accepted), "the synthetic item is accepted");
+
+        if (Option.isNone(accepted)) {
+          return;
+        }
+
+        const source = yield* Effect.orDie(readSource(describedFixture, bytes));
+        const sentences = sentencesOf(source);
+        const redacted = Result.getOrThrow(
+          redact(accepted.value, shownToCandidate, feedbackHidden),
+        );
+        const visit = (id: string): string =>
+          [...walk(source)].find(({ element }) => attributeOf(element, "id") === id)?.path ?? "";
+        const image = [...walk(source)].find(({ element }) => element.local === "img")?.path ?? "";
+        const references = referencesIn(redacted.body).map((reference) =>
+          reference.kind === "element" && reference.element.path === image
+            ? {
+                ...reference,
+                element: {
+                  ...reference.element,
+                  attributes: [
+                    ...reference.element.attributes,
+                    { name: "aria-describedby", value: "unnamed-note" },
+                  ],
+                },
+              }
+            : reference,
+        );
+        const plan = planOf(references, sentences, redacted.shownInPlace);
+        const sentencesWithin = (element: string): readonly string[] =>
+          sentences.filter((sentence) => within(sentence.path, element)).map(locator);
+
+        assert.deepStrictEqual((plan.get(describedKey(image))?.sentences ?? []).map(locator), [
+          ...sentencesWithin(visit("chart-description")),
+          ...sentencesWithin(visit("unnamed-note")),
+        ]);
+      }),
+  );
 });

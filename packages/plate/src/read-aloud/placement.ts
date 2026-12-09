@@ -592,7 +592,8 @@ const hiddenIn = (references: readonly Reference[]): readonly Hidden[] => {
  *
  * No control stands inside a visually hidden element, an image's long description
  * ({@link visuallyHidden}): every sentence it holds is held `next` to the element that names it
- * as its description ({@link describedKey}), beside the image it describes, or, where none names
+ * as its description ({@link describedKey}), beside the image it describes, after those of any
+ * description before it in the body's order that the same element names, or, where none names
  * it or none that names it may hold a control, by the hidden element itself, where its own place
  * puts them, before it at a flow position.
  *
@@ -661,7 +662,12 @@ export const planOf = (
       given.add(sentence);
     }
 
-    plan.set(at.value.key, { place: at.value.place, sentences: held });
+    const prior = plan.get(at.value.key);
+
+    plan.set(at.value.key, {
+      place: at.value.place,
+      sentences: prior === undefined ? held : [...prior.sentences, ...held],
+    });
   }
 
   for (const reference of references) {
