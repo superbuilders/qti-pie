@@ -137,7 +137,7 @@ import {
 } from "#ledger/served-item.ts";
 import type { ReviewShows, ServedRubric, SessionControl } from "#ledger/served-item.ts";
 import { saveSitting } from "#ledger/grading/save.ts";
-import { gradedCallsOf, programsOfPackage, saveAnchorOf } from "#ledger/test/graded-calls.ts";
+import { gradedCalls, saveAnchorOf, storedProgramsOf } from "#ledger/test/graded-calls.ts";
 import { endPartGraded } from "#ledger/grading/end.ts";
 import { rowsOf as cellRowsOf, valuesOf } from "#ledger/value-cells.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
@@ -1204,8 +1204,7 @@ const documents: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * The one package's {@link documents} as the import reads them, the tree its publish stores and its
- * programs compile from, each element at the `start` it is stored at.
+ * The one package's {@link documents} as the import reads them, the tree its publish stores.
  */
 const suiteRead = Effect.scoped(
   Effect.gen(function* read() {
@@ -1580,7 +1579,7 @@ const holdEssay = (c: EssayCase, child: string, note: (situation: EssaySituation
     const expected = essayExpectedOf(c);
     const { suite } = yield* SuiteLogin;
     const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const calls = yield* gradedCallsOf(yield* suiteRead);
+    const calls = yield* gradedCalls;
     const sitting = { child, stage: toSittingKey(1n) };
     const test = c.mode === "answer" ? ESSAY_ANSWERED_TEST : ESSAY_ENDED_TEST;
     const taken = yield* db.workload.takeSitting.once({
@@ -1776,7 +1775,7 @@ const clockedDb = Effect.gen(function* openClocked() {
  */
 const movedEndPart = (
   db: ClockedDb["db"],
-  programs: ReturnType<typeof programsOfPackage>,
+  programs: ReturnType<typeof storedProgramsOf>,
   sitting: Readonly<{
     by: "candidate" | "event";
     child: string;
@@ -1814,7 +1813,7 @@ const movedEndPart = (
  */
 const movedPresent = (
   db: ClockedDb["db"],
-  programs: ReturnType<typeof programsOfPackage>,
+  programs: ReturnType<typeof storedProgramsOf>,
   sitting: Readonly<{ child: string; item: string; stage: SittingKeyValue }>,
 ) =>
   endPartGraded(
@@ -2281,7 +2280,7 @@ const holdResponse = (
 ) =>
   Effect.gen(function* hold() {
     const { at, db } = yield* clockedDb;
-    const programs = programsOfPackage(yield* suiteRead);
+    const programs = storedProgramsOf(db);
     const sitting = { child, stage: toSittingKey(1n) };
     const taken =
       c.limits.kind === "timed"
@@ -2936,7 +2935,7 @@ const holdControls = (
 
     const { suite } = yield* SuiteLogin;
     const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const calls = yield* gradedCallsOf(yield* suiteRead);
+    const calls = yield* gradedCalls;
     const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
@@ -3226,7 +3225,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
 
     const { suite } = yield* SuiteLogin;
     const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const calls = yield* gradedCallsOf(yield* suiteRead);
+    const calls = yield* gradedCalls;
     const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
@@ -3955,7 +3954,7 @@ const holdSupersede = (
     }
 
     const { at, db } = yield* clockedDb;
-    const programs = programsOfPackage(yield* suiteRead);
+    const programs = storedProgramsOf(db);
     const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* takeTimedOf(TIMED_TEST, sitting, {
       part: allowanceAt(maxTimeSeconds, Option.none()),
@@ -4503,7 +4502,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
 
     const { suite } = yield* SuiteLogin;
     const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const calls = yield* gradedCallsOf(yield* suiteRead);
+    const calls = yield* gradedCalls;
     const sitting = { child, stage: toSittingKey(1n) };
     const checkpoint = (k: number) =>
       Effect.gen(function* read() {
@@ -5102,7 +5101,7 @@ const holdClock = (c: ClockCase, child: string, note: (situation: ClockSituation
   Effect.gen(function* hold() {
     const clocked = yield* clockedDb;
     const { at, db, presence } = clocked;
-    const programs = programsOfPackage(yield* suiteRead);
+    const programs = storedProgramsOf(db);
     const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* takeTimedOf(
       c.late ? PARTS_THREE_LATE_TEST : PARTS_THREE_TIMED_TEST,
@@ -5425,7 +5424,7 @@ const holdTimeLimit = (offset: bigint, child: string) =>
   Effect.gen(function* hold() {
     const name = `a save ${String(offset)} µs past the first part's run-out`;
     const { at, db, presence } = yield* clockedDb;
-    const programs = programsOfPackage(yield* suiteRead);
+    const programs = storedProgramsOf(db);
     const began = clockStart + oneSecond;
     const ranOut = began + limitBudgetMicros;
     const arrives = ranOut + offset;
@@ -5616,7 +5615,7 @@ const enteredTimed = (
     );
     assert.strictEqual(entered._tag, "accepted", `${child}: the entry`);
 
-    return { ...clocked, began, programs: programsOfPackage(yield* suiteRead), sitting } as const;
+    return { ...clocked, began, programs: storedProgramsOf(clocked.db), sitting } as const;
   });
 
 /**
@@ -7045,7 +7044,7 @@ const clockHistoryOf = (child: string, place: HistoryPlace) =>
   onOwnSession(
     Effect.gen(function* history() {
       const { at, db, presence } = yield* clockedDb;
-      const programs = programsOfPackage(yield* suiteRead);
+      const programs = storedProgramsOf(db);
       const sitting = { child, stage: toSittingKey(place.stage) };
       const taken = yield* takeTimedOf(place.test.path, sitting, place.test.allowances);
       assert.strictEqual(taken._tag, "accepted", `${child}: the sitting`);
@@ -7107,7 +7106,7 @@ const endedSittingOf = (child: string, stage: bigint, entry: bigint, test: Histo
   onOwnSession(
     Effect.gen(function* ended() {
       const { at, db, presence } = yield* clockedDb;
-      const programs = programsOfPackage(yield* suiteRead);
+      const programs = storedProgramsOf(db);
       const sitting = { child, stage: toSittingKey(stage) };
       const taken = yield* takeTimedOf(test.path, sitting, test.allowances);
       assert.strictEqual(taken._tag, "accepted", `${child} ${String(stage)}: the sitting`);
@@ -8101,7 +8100,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
   Effect.gen(function* hold() {
     const { suite } = yield* SuiteLogin;
     const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const calls = yield* gradedCallsOf(yield* suiteRead);
+    const calls = yield* gradedCalls;
     const walked = (
       seed: `${string}-${string}-${string}-${string}-${string}`,
       learner: string,
@@ -9504,7 +9503,7 @@ const holdParts = (run: PartsRun, child: string, note: (situation: PartsSituatio
 
     const { suite } = yield* SuiteLogin;
     const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const calls = yield* gradedCallsOf(yield* suiteRead);
+    const calls = yield* gradedCalls;
     const sitting = { child, stage: toSittingKey(1n) };
     const given = toBrowserReading(1n);
     const test = run.free ? PARTS_FREE_TEST : PARTS_TEST;
@@ -10153,7 +10152,7 @@ describe.skipIf(Option.isNone(lease))(
 
               const { suite } = yield* SuiteLogin;
               const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-              const calls = yield* gradedCallsOf(yield* suiteRead);
+              const calls = yield* gradedCalls;
               const child = "user_ledgerwithheld";
               const sitting = { child, stage: toSittingKey(1n) };
               const accepted = (outcome: { readonly _tag: string }, what: string) => {
@@ -10378,7 +10377,7 @@ describe.skipIf(Option.isNone(lease))(
 
               const { suite } = yield* SuiteLogin;
               const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-              const programs = programsOfPackage(yield* suiteRead);
+              const programs = storedProgramsOf(db);
               const sitting = { child: "user_ledgerunfinal", stage: toSittingKey(1n) };
               const taken = yield* db.workload.takeSitting.once({
                 facts: {},
@@ -10772,9 +10771,8 @@ describe.skipIf(Option.isNone(lease))(
 
               const { suite } = yield* SuiteLogin;
               const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-              const read = yield* suiteRead;
-              const calls = yield* gradedCallsOf(read);
-              const programs = programsOfPackage(read);
+              const calls = yield* gradedCalls;
+              const programs = storedProgramsOf(db);
               const given = toBrowserReading(1n);
 
               /**
@@ -10913,7 +10911,7 @@ describe.skipIf(Option.isNone(lease))(
 
               const { suite } = yield* SuiteLogin;
               const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-              const calls = yield* gradedCallsOf(yield* suiteRead);
+              const calls = yield* gradedCalls;
               const child = "user_ledgerendunanswered";
               const sitting = { child, stage: toSittingKey(1n) };
               const taken = yield* db.workload.takeSitting.once({

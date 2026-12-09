@@ -35,6 +35,7 @@
     "./qti/templates.ts": "./src/qti/templates.ts",
     "./test/admission.ts": "./src/test/admission.ts",
     "./test/file-database.ts": "./src/test/file-database.ts",
+    "./test/fixtures.ts": "./src/test/fixtures.ts",
     "./vocab/laws.ts": "./src/vocab/laws.ts"
   },
   "scripts": {

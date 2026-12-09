@@ -47,7 +47,7 @@ import {
 } from "@qti-pie/plan-budget/content.ts";
 import { Effect, FileSystem, Option } from "effect";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
-import { gradedCallsOf } from "#ledger/test/graded-calls.ts";
+import { gradedCalls } from "#ledger/test/graded-calls.ts";
 import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 import { scannedRowsOf as rowsScannedOf } from "#ledger/test/scanned-rows.ts";
 
@@ -135,19 +135,6 @@ const measuredSitting = (test: string) =>
   });
 
 /**
- * The package as the import reads it, the tree its publish stores and its programs compile from.
- */
-const packageRead = Effect.scoped(
-  Effect.gen(function* read() {
-    const fs = yield* FileSystem.FileSystem;
-    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${choicePackage}-` });
-    writeChoicePackage(dir);
-
-    return yield* readPackage(dir, choicePackage);
-  }),
-);
-
-/**
  * A fresh child's sitting of the simultaneous test, taken, entered at its first member and ended
  * with its graded submit, as the test runtime does: every member submitted and graded in
  * TypeScript, so it is final.
@@ -171,7 +158,7 @@ const endedSitting = (child: string) =>
     });
     assert.strictEqual(entered._tag, "accepted", `${child}: entered`);
 
-    const calls = yield* gradedCallsOf(yield* packageRead);
+    const calls = yield* gradedCalls;
     const ended = yield* calls.endPart({ ...sitting, by: "candidate", part: "P" });
     assert.strictEqual(ended._tag, "accepted", `${child}: ended, graded and final`);
   });

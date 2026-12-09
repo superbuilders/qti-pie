@@ -7,25 +7,27 @@
  * `grizzle.result.config.ts` installs it in a run's own database on the shared test cluster, and
  * nothing else does.
  *
- * The login publishes a package with its compile's verdicts (`#ledger/publication.ts`); takes a
- * test's sitting through the test runtime's own take (`takeSitting`, and `takeGuarded` under the
- * guard an application states in its `taken`); enters, presents in, saves in and suspends it
- * through the test runtime's own programs (`sittingProgramsOf`); answers it, presents across its
- * parts and ends its parts graded in TypeScript, each a clocked read (`answerInputs` with
- * `moveInputs`, `moveInputs`, `endInputs`) and one graded write (`answerGraded`, `presentGraded`,
- * `endPartGraded`); records an evaluator's replies, feedbacks and declines with the completion of
- * what they answer (`evaluationInputs`, the stored reads a pending grade was computed from, and
- * `evaluationGraded`), each of which `#ledger/test/graded-calls.ts` composes around the pure grade;
- * takes a timed sitting with the applied limits the call gives (`takeTimed`), as an application's
- * level writes them at the take; and reads the Delivery relations the suite holds to its table, its
- * parts' clocks (`partClockOf`) beside their definition (`OnScreenTime`, `OnScreenRunOut`), one
- * child's at a time. Its presence role beacons and pauses on the database's clock, writes a
- * presence window and a part clock as host rows and deletes a sitting's latest window
- * ({@link presenceWorkload}).
+ * The login publishes a package with its compile's verdicts (`#ledger/publication.ts`), and reads
+ * each document as it is stored (`storedDocumentOf`), every program a graded call runs compiled
+ * from it as an application's grade compiles it; takes a test's sitting through the test runtime's
+ * own take (`takeSitting`, and `takeGuarded` under the guard an application states in its `taken`);
+ * enters, presents in, saves in and suspends it through the test runtime's own programs
+ * (`sittingProgramsOf`); answers it, presents across its parts and ends its parts graded in
+ * TypeScript, each a clocked read (`answerInputs` with `moveInputs`, `moveInputs`, `endInputs`) and
+ * one graded write (`answerGraded`, `presentGraded`, `endPartGraded`); records an evaluator's
+ * replies, feedbacks and declines with the completion of what they answer (`evaluationInputs`, the
+ * stored reads a pending grade was computed from, and `evaluationGraded`), each of which
+ * `#ledger/test/graded-calls.ts` composes around the pure grade; takes a timed sitting with the
+ * applied limits the call gives (`takeTimed`), as an application's level writes them at the take;
+ * and reads the Delivery relations the suite holds to its table, its parts' clocks (`partClockOf`)
+ * beside their definition (`OnScreenTime`, `OnScreenRunOut`), one child's at a time. Its presence
+ * role beacons and pauses on the database's clock, writes a presence window and a part clock as
+ * host rows and deletes a sitting's latest window ({@link presenceWorkload}).
  *
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
+import { documentScanOf } from "@qti-pie/pantry/export/scan.ts";
 import { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
 import { uploaderWrites } from "@qti-pie/pantry/qti/logins.ts";
 import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
@@ -882,6 +884,20 @@ const servedTestOf = g
   .attach("test", (found) => testRowsOf(found), "array");
 
 /**
+ * The document the call names as it is stored: every row of its scan (pantry's `documentScanOf`,
+ * the rows every application's read of a published document attaches), none for a document the
+ * package does not hold. What a grade compiles the document's program from
+ * (`#ledger/grading/programs.ts` scannedInputOf), as the graded calls compile it
+ * (`#ledger/test/graded-calls.ts` storedProgramsOf).
+ */
+const storedDocumentOf = g
+  .query(ResultLevel)
+  .rule((r) =>
+    r.find({ package: r.param("package", PackageName), path: r.param("path", EntryPath) }),
+  )
+  .attach("document", (found) => documentScanOf(found), "array");
+
+/**
  * The tests of the call's package this runtime delivers (`DeliveredTest`), by their path.
  */
 const deliveredTestsOf = g.query(ResultLevel).rule((r) => {
@@ -1091,6 +1107,7 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       ),
       startTest,
       statusesOf,
+      storedDocumentOf,
       submittedSavesOf,
       suspendTest,
       takeGuarded: sittingPrograms.take.bind({ taken: guardedTaken }),

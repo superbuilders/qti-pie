@@ -38,7 +38,7 @@ import type { Posted } from "#ledger/grading/answer.ts";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import type { LedgerLawName } from "#ledger/laws.ts";
 import { publicationRowsOf } from "#ledger/publication.ts";
-import { gradedCallsOf, programsOfPackage } from "#ledger/test/graded-calls.ts";
+import { gradedCalls, storedProgramsOf } from "#ledger/test/graded-calls.ts";
 import { ResultLevel } from "#ledger/test/result-level.ts";
 import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
@@ -149,7 +149,7 @@ const refusedBy = (refused: g.BrokenLaws, names: readonly LedgerLawName[]) =>
   refused.laws.some(({ law }) => names.some((each) => law.entry.name === each));
 
 /**
- * The package, published through the suite's own `publish`, and its read, which the graded calls
+ * The package, published through the suite's own `publish`, whose stored rows the graded calls
  * compile their programs from.
  */
 const published = Effect.scoped(
@@ -159,16 +159,13 @@ const published = Effect.scoped(
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${name}-` });
     yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifestXml);
     yield* fs.writeFileString(`${dir}/${ITEM}`, itemXml);
-    const read = yield* readPackage(dir, name);
-    const rows = yield* publicationRowsOf(read);
+    const rows = yield* publicationRowsOf(yield* readPackage(dir, name));
     const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const outcome = yield* db.workload.publish.once({
       facts: { insert: rows.insert },
       params: { package: rows.package },
     });
     assert.include(["accepted", "unchanged"], outcome._tag, `${name}: published`);
-
-    return read;
   }),
 );
 
@@ -221,10 +218,10 @@ describe.skipIf(Option.isNone(lease))("an item stage's answer, graded", () => {
         "scores a choice by match_correct, answers an answer graded on a moved predecessor as stale, never grading it again, and refuses an attempt stored with no grade",
         (ctx) =>
           Effect.gen(function* holdStage() {
-            const read = yield* published;
+            yield* published;
             const { suite } = yield* SuiteLogin;
             const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-            const calls = yield* gradedCallsOf(read);
+            const calls = yield* gradedCalls;
             const runs = yield* Ref.make(0);
 
             yield* searched(
@@ -281,7 +278,7 @@ describe.skipIf(Option.isNone(lease))("an item stage's answer, graded", () => {
               ),
             );
 
-            const programs = programsOfPackage(read);
+            const programs = storedProgramsOf(db);
             /**
              * An answer of `A` to a stage of two attempts whose first read is followed by a
              * concurrent answer of `B`, as another call commits it, through `drive`, and how many

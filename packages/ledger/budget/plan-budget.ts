@@ -92,8 +92,8 @@ import { Array as Arr, Config, Effect, Layer, Option, Schema } from "effect";
 import { Client } from "pg";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { answerItem } from "#ledger/grading/answer.ts";
-import { programCache } from "#ledger/grading/programs.ts";
-import { packageInputOf, saveAnchorOf } from "#ledger/test/graded-calls.ts";
+import { programCache, treeInputOf } from "#ledger/grading/programs.ts";
+import { saveAnchorOf } from "#ledger/test/graded-calls.ts";
 import { endPartGraded } from "#ledger/grading/end.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
@@ -212,12 +212,27 @@ const packageDir = mkdtempSync(path.join(os.tmpdir(), `${choicePackage}-`));
 writeChoicePackage(packageDir);
 
 /**
+ * A document the graded calls compile that the package does not hold: the run's defect.
+ */
+class UnlistedDocument extends Schema.TaggedError<UnlistedDocument>()("UnlistedDocument", {
+  path: Schema.String,
+}) {}
+
+/**
  * The programs the graded calls run, compiled once a document from its tree as the import reads it,
- * the tree the publish stores.
+ * the tree the publish stores, outside the database, so no measured action's database time holds a
+ * read of a document's rows, which a grade's process reads once a document. That the two compile
+ * one program is `#ledger/programs.db.test.ts`'s to hold.
  */
 const programs = programCache().over(({ path: document }) =>
   Effect.flatMap(Effect.orDie(readPackage(packageDir, choicePackage)), (listed) =>
-    packageInputOf(listed, document),
+    Option.match(
+      Arr.findFirst(listed.documents, (each) => each.path === document),
+      {
+        onNone: () => Effect.die(new UnlistedDocument({ path: document })),
+        onSome: (each) => treeInputOf(each.tree),
+      },
+    ),
   ).pipe(Effect.provide(NodeServices.layer)),
 );
 

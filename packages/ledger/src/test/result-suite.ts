@@ -46,7 +46,8 @@ export type ResultFile =
   | "media_served"
   | "item_stage"
   | "clock_budget"
-  | "windows_turn";
+  | "windows_turn"
+  | "programs";
 
 /**
  * The suite's login, compiled from the run's snapshot, and the file's connection, which every role
