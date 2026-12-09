@@ -29,7 +29,12 @@ import { comparePackage } from "#pantry/export/compare.ts";
 import { exportEntries, writePackage } from "#pantry/export/package.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
-import { entryPathBytes, namespaceNameBytes, utf8Length } from "#pantry/qti/limits.ts";
+import {
+  entryPathBytes,
+  literalTextBytes,
+  namespaceNameBytes,
+  utf8Length,
+} from "#pantry/qti/limits.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
@@ -216,6 +221,39 @@ const patternPackageOf = (pattern: string): ReadonlyMap<string, Uint8Array> =>
     ],
   ]);
 
+/**
+ * A package of one item whose identifier-typed declarations hold `key` where a table keys it: a
+ * response declaration's mapping as a map entry's `map-key`, or an outcome declaration's match
+ * table as an entry's `target-value`, each a value of the identifier base type.
+ *
+ * @param site - Where the item holds the key.
+ * @param key - The key.
+ * @returns Its entries.
+ */
+const keyedPackageOf = (
+  site: "map-key" | "target-value",
+  key: string,
+): ReadonlyMap<string, Uint8Array> => {
+  const declaration =
+    site === "map-key"
+      ? `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-mapping default-value="0"><qti-map-entry map-key="${key}" mapped-value="1"/></qti-mapping></qti-response-declaration>`
+      : `<qti-outcome-declaration identifier="OUTCOME" cardinality="single" base-type="identifier"><qti-match-table><qti-match-table-entry source-value="1" target-value="${key}"/></qti-match-table></qti-outcome-declaration>`;
+
+  return new Map([
+    [
+      "imsmanifest.xml",
+      new TextEncoder().encode(
+        `<?xml version="1.0" encoding="UTF-8"?>\n<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="M"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="R" type="imsqti_item_xmlv3p0" href="item.xml"><file href="item.xml"/></resource></resources></manifest>\n`,
+      ),
+    ],
+    [
+      "item.xml",
+      new TextEncoder().encode(
+        `<?xml version="1.0" encoding="UTF-8"?>\n<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="keyed" title="Keyed" time-dependent="false">${declaration}<qti-item-body><p>Keyed.</p></qti-item-body></qti-assessment-item>\n`,
+      ),
+    ],
+  ]);
+};
 describe.skipIf(!hasLease)("qti/long-values.db.test.ts, on the lease", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
@@ -371,5 +409,26 @@ describe.skipIf(!hasLease)("qti/long-values.db.test.ts, on the lease", () => {
           );
         }).pipe(Effect.scoped),
     );
+
+    for (const site of ["map-key", "target-value"] as const) {
+      it.effect(
+        `refuses an identifier ${site} a byte past literalTextBytes under key-text-bound alone`,
+        () =>
+          Effect.gen(function* longKey() {
+            const key = `k${"a".repeat(literalTextBytes)}`;
+            const dir = yield* scopedPackage(keyedPackageOf(site, key));
+            const refused = yield* Effect.flip(importDir(dir, nameOf(dir)));
+            const rules: readonly string[] =
+              refused instanceof ImportRefused ? refused.rules : [refused._tag];
+
+            assert.strictEqual(utf8Length(key), literalTextBytes + 1);
+            assert.deepStrictEqual(
+              rules,
+              ["key-text-bound"],
+              `an NCName of ${String(literalTextBytes + 1)} bytes is a lexical form of the identifier base type (QTI 3.0.1 information model, identifier; XML Schema 1.0 Part 2, NCName), so it breaks only the stated bound a table's key text is held to (literalTextBytes, #pantry/qti/limits.ts)`,
+            );
+          }).pipe(Effect.scoped),
+      );
+    }
   });
 });
