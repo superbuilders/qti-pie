@@ -56,7 +56,7 @@ import type { XmlElement } from "#processing/xml.ts";
  * the bound and the run has failed (reading `engine-size-limit`). The evaluator's `boundedInteger`
  * at the operator's place.
  */
-export type Bounded = (integer: bigint) => bigint | undefined;
+type Bounded = (integer: bigint) => bigint | undefined;
 
 /**
  * The numbers an arithmetic operator's operands hold, each member of a container in its place:
@@ -274,7 +274,7 @@ export const productOf = (values: readonly Value[], bounded: Bounded, none: Null
  * @param none - The NULL of the operator's static type.
  * @returns The difference; NULL where either is NULL or no single number.
  */
-export const subtractOf = (left: Value, right: Value, bounded: Bounded, none: Null): Value => {
+const subtractOf = (left: Value, right: Value, bounded: Bounded, none: Null): Value => {
   const x = numberOf(left);
   const y = numberOf(right);
   if (x === undefined || y === undefined) {
@@ -309,7 +309,7 @@ const finiteOrNull = (float: number): Value =>
  * @param right - The divisor's value.
  * @returns The quotient.
  */
-export const divideOf = (left: Value, right: Value): Value => {
+const divideOf = (left: Value, right: Value): Value => {
   const x = numberOf(left);
   const y = numberOf(right);
   if (x === undefined || y === undefined) {
@@ -387,11 +387,7 @@ export const extremeOf = (which: "max" | "min", values: readonly Value[], none: 
  * @param right - The divisor's value.
  * @returns The quotient or the remainder.
  */
-export const integerDivisionOf = (
-  which: "divide" | "modulus",
-  left: Value,
-  right: Value,
-): Value => {
+const integerDivisionOf = (which: "divide" | "modulus", left: Value, right: Value): Value => {
   const x = integerOf(left);
   const y = integerOf(right);
   if (x === undefined || y === undefined || y === 0n) {
@@ -462,7 +458,7 @@ export const gcdOf = (values: readonly Value[]): Value => {
  * @param bounded - The computation bound.
  * @returns The multiple; NULL when any operand is NULL or no integer.
  */
-export const lcmOf = (values: readonly Value[], bounded: Bounded): Value => {
+const lcmOf = (values: readonly Value[], bounded: Bounded): Value => {
   const integers = integersOf(values);
   if (integers === undefined) {
     return integerNull;
@@ -493,7 +489,7 @@ export const lcmOf = (values: readonly Value[], bounded: Bounded): Value => {
  * @param value - The operand's value.
  * @returns The float; NULL where the operand is NULL or no single integer.
  */
-export const integerToFloatOf = (value: Value): Value => {
+const integerToFloatOf = (value: Value): Value => {
   const integer = integerOf(value);
 
   return integer === undefined ? floatNull : floatValue(toFloat(integer));
@@ -510,7 +506,7 @@ export const integerToFloatOf = (value: Value): Value => {
  * @param value - The operand's value.
  * @returns The integer.
  */
-export const roundOf = (value: Value): Value => {
+const roundOf = (value: Value): Value => {
   const number = numberOf(value);
   if (number === undefined) {
     return integerNull;
@@ -541,7 +537,7 @@ export const roundOf = (value: Value): Value => {
  * @param value - The operand's value.
  * @returns The integer.
  */
-export const truncateOf = (value: Value): Value => {
+const truncateOf = (value: Value): Value => {
   const number = numberOf(value);
   if (number === undefined) {
     return integerNull;
@@ -616,7 +612,7 @@ export const roundedOf = (
  * @returns The float; NULL where the operand is NULL, no number or NaN, or the figures are none or
  *   below the least.
  */
-export const roundToOf = (value: Value, mode: RoundingMode, figures: bigint | undefined): Value => {
+const roundToOf = (value: Value, mode: RoundingMode, figures: bigint | undefined): Value => {
   const number = numberOf(value);
   const rounded =
     number === undefined || figures === undefined ? undefined : roundedOf(number, mode, figures);

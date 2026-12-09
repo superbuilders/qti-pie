@@ -108,7 +108,7 @@ export const definitionDigest = (definition: string): string =>
  * @param table - The operators.
  * @returns The class-keyed entries by class.
  */
-export const classKeyed = (table: readonly CustomOperator[]): ReadonlyMap<string, CustomOperator> =>
+const classKeyed = (table: readonly CustomOperator[]): ReadonlyMap<string, CustomOperator> =>
   new Map(
     table.flatMap((operator): (readonly [string, CustomOperator])[] =>
       operator.key.kind === "class" ? [[operator.key.class, operator]] : [],

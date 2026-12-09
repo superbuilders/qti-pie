@@ -43,7 +43,7 @@ import type {
  * is not (reading `engine-size-limit`). The evaluator's `withinContainerBound` at the operator's
  * place.
  */
-export type WithinBound = (size: number) => boolean;
+type WithinBound = (size: number) => boolean;
 
 /**
  * What a family reads and builds of one base type: the members a value holds of it, and a single or
@@ -332,7 +332,7 @@ export const containerOf = (
  * @returns The single integer; NULL for a single or a record, which no static type admits and
  *   only a dynamic operand gives.
  */
-export const containerSizeOf = (value: Value): Value => {
+const containerSizeOf = (value: Value): Value => {
   switch (value.kind) {
     case "null": {
       return single("integer", 0n);
@@ -414,7 +414,7 @@ const holdsRun = <B extends BaseType>(
  * @returns The truth; NULL where either is NULL, or where the two are not containers of one
  *   cardinality and base type.
  */
-export const containsOf = (left: Value, right: Value): Value => {
+const containsOf = (left: Value, right: Value): Value => {
   if (
     (left.kind !== "multiple" && left.kind !== "ordered") ||
     left.kind !== right.kind ||
@@ -471,7 +471,7 @@ export const memberOf = (left: Value, right: Value): Value => {
  * @returns The container; NULL where either is NULL, or where the first is no single or the second
  *   no container of its base type.
  */
-export const deleteOf = (left: Value, right: Value, none: Null): Value => {
+const deleteOf = (left: Value, right: Value, none: Null): Value => {
   if (left.kind !== "single" || (right.kind !== "multiple" && right.kind !== "ordered")) {
     return none;
   }
@@ -536,7 +536,7 @@ export const indexOf = (value: Value, n: bigint | undefined, none: Null): Value 
  * @param value - The operand's value.
  * @returns The single boolean.
  */
-export const isNullOf = (value: Value): Value => single("boolean", value.kind === "null");
+const isNullOf = (value: Value): Value => single("boolean", value.kind === "null");
 
 /**
  * The value of `qti-field-value`: the record's field of that name (section 2.11.3.5).

@@ -83,7 +83,7 @@ const compared = (caseSensitive: boolean, text: string): string =>
  * @param right - The second operand's value.
  * @returns The truth; NULL where either is NULL or no single string.
  */
-export const stringMatchOf = (
+const stringMatchOf = (
   caseSensitive: boolean,
   substring: boolean,
   left: Value,
@@ -111,7 +111,7 @@ export const stringMatchOf = (
  * @param right - The second operand's value.
  * @returns The truth; NULL where either is NULL or no single string.
  */
-export const substringOf = (caseSensitive: boolean, left: Value, right: Value): Value => {
+const substringOf = (caseSensitive: boolean, left: Value, right: Value): Value => {
   const part = textOf(left);
   const whole = textOf(right);
 
@@ -163,7 +163,7 @@ export const documentMatchers = (): ((pattern: string) => Matcher | undefined) =
  * @returns The truth; NULL where the operand is NULL or no single string, or the pattern is none or
  *   no XML Schema regular expression.
  */
-export const patternMatchOf = (matcher: Matcher | undefined, value: Value): Value => {
+const patternMatchOf = (matcher: Matcher | undefined, value: Value): Value => {
   const text = textOf(value);
 
   return text === undefined || matcher === undefined

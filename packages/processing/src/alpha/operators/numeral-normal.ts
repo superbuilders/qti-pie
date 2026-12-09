@@ -152,7 +152,7 @@ const unwrapRound = (text: string): string => {
  * @param text - The text.
  * @returns It with every unbound lone fraction unwrapped.
  */
-export const loneFractionsUnwrapped = (text: string): string => {
+const loneFractionsUnwrapped = (text: string): string => {
   if (!(text.includes("/") && text.includes("("))) {
     return text;
   }

@@ -71,7 +71,7 @@ export const truth = (holds: boolean): Value => single("boolean", holds);
 /**
  * Which order a comparison holds for.
  */
-export type Inequality = "gt" | "gte" | "lt" | "lte";
+type Inequality = "gt" | "gte" | "lt" | "lte";
 
 /**
  * Whether an order is one an inequality holds for.
@@ -106,7 +106,7 @@ const holdsFor = (inequality: Inequality, order: Order): boolean => {
  * @param right - The second operand's value.
  * @returns The truth; NULL where either is NULL or no single number; false where either is NaN.
  */
-export const inequalityOf = (inequality: Inequality, left: Value, right: Value): Value => {
+const inequalityOf = (inequality: Inequality, left: Value, right: Value): Value => {
   const x = numberOf(left);
   const y = numberOf(right);
   if (x === undefined || y === undefined) {
@@ -128,7 +128,7 @@ export const inequalityOf = (inequality: Inequality, left: Value, right: Value):
  * @param right - The second operand's value.
  * @returns The truth; NULL where either is NULL or no single duration.
  */
-export const durationOrderOf = (which: "gte" | "lt", left: Value, right: Value): Value => {
+const durationOrderOf = (which: "gte" | "lt", left: Value, right: Value): Value => {
   if (
     left.kind !== "single" ||
     left.base !== "duration" ||
@@ -142,14 +142,9 @@ export const durationOrderOf = (which: "gte" | "lt", left: Value, right: Value):
 };
 
 /**
- * `qti-equal`'s tolerance mode.
- */
-export type ToleranceMode = "absolute" | "exact" | "relative";
-
-/**
  * A `qti-equal`'s comparison, its tolerance resolved: `t0` and `t1`, the same where one is written.
  */
-export interface Tolerance {
+interface Tolerance {
   readonly includeLower: boolean;
   readonly includeUpper: boolean;
   readonly lower: NumberScalar;
@@ -189,11 +184,7 @@ const belowUpper = (order: Order | undefined, include: boolean): boolean =>
  * @param y - The second operand's number.
  * @returns Whether it is in the range.
  */
-export const withinTolerance = (
-  tolerance: Tolerance,
-  x: NumberScalar,
-  y: NumberScalar,
-): boolean => {
+const withinTolerance = (tolerance: Tolerance, x: NumberScalar, y: NumberScalar): boolean => {
   const exactX = exactOfNumber(x);
   const exactY = exactOfNumber(y);
   const exactLower = exactOfNumber(tolerance.lower);
@@ -250,11 +241,7 @@ export const withinTolerance = (
  * @returns The truth; NULL where either is NULL or no single number, or where a tolerance names a
  *   variable that holds no number.
  */
-export const equalOf = (
-  tolerance: Tolerance | "exact" | undefined,
-  left: Value,
-  right: Value,
-): Value => {
+const equalOf = (tolerance: Tolerance | "exact" | undefined, left: Value, right: Value): Value => {
   const x = numberOf(left);
   const y = numberOf(right);
   if (x === undefined || y === undefined || tolerance === undefined) {
@@ -292,7 +279,7 @@ const sameRounded = (left: Rounded, right: Rounded): boolean => {
  * @returns The truth; NULL where either is NULL, no number or NaN, or the figures are none or below
  *   the least.
  */
-export const equalRoundedOf = (
+const equalRoundedOf = (
   mode: RoundingMode,
   figures: bigint | undefined,
   left: Value,

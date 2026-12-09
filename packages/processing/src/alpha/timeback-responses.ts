@@ -52,7 +52,7 @@ export interface RefusedResponse {
 
 /**
  * An answer's responses, or its refusal. A refused answer earns no credit and is never graded (the
- * reply: score 0, incorrect, full marks `fullMarksOf(item)`), so it carries no values to grade.
+ * reply: score 0, incorrect, full marks the item's `maximum`), so it carries no values to grade.
  */
 export type TimeBackResponses =
   | {

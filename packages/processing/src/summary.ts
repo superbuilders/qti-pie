@@ -134,17 +134,6 @@ const feedbackOf = (
 };
 
 /**
- * An item's full marks: the maximum the scoring law fixed (`CompiledItem.maximum`): an
- * all-or-nothing item's one positive SCORE constant read from the document, which a declared
- * `normal-maximum` equals and a MAXSCORE does not move; else its declared maximum, SCORE's
- * `normal-maximum`, else the constant MAXSCORE states (reading `declared-maximum`).
- *
- * @param item - The item.
- * @returns Its full marks, or `undefined` where it gives none.
- */
-export const fullMarksOf = (item: CompiledItem): number | undefined => item.maximum;
-
-/**
  * Summarise an answer's grade.
  *
  * @param item - The item it answers.
@@ -189,7 +178,7 @@ export const summaryOf = (
     }
     case "done": {
       const score = numberOf(result.outcomes.get("SCORE")) ?? 0;
-      const fullMarks = fullMarksOf(item);
+      const fullMarks = item.maximum;
       const mastery = declarationOf(item.declarations, "SCORE", "outcome")?.masteryValue;
       const correct =
         mastery === undefined ? fullMarks !== undefined && score >= fullMarks : score >= mastery;
@@ -238,7 +227,7 @@ export const candidateOutcomes = (
       return declaration?.role === "outcome" && declaration.views.includes("candidate");
     }),
   );
-  const fullMarks = fullMarksOf(item);
+  const fullMarks = item.maximum;
   if (fullMarks !== undefined) {
     shown.set("MAXSCORE", single("float", fullMarks));
   }

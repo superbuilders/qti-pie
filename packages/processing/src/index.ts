@@ -29,7 +29,6 @@ export type {
   OperandSpec,
   OperatorNames,
   DeclineReason,
-  PresentOf,
   RecordedAnswer,
   RecordedOperator,
   RecordedReply,
@@ -95,7 +94,7 @@ export type { Demand, Evaluation, OperatorSite, ProcessingFailure } from "#proce
 
 export type { Feedback, Summary } from "#processing/summary.ts";
 
-export { candidateOutcomes, fullMarksOf, summaryOf } from "#processing/summary.ts";
+export { candidateOutcomes, summaryOf } from "#processing/summary.ts";
 
 export type { Failed, ItemResult, Prior, Take } from "#processing/session.ts";
 

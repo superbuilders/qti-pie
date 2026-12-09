@@ -62,7 +62,7 @@ export interface ExpressionOperand<T extends TypeSpec = TypeSpec> {
 /**
  * An operand the document writes as a literal, parsed when the document is compiled.
  */
-export interface LiteralOperand<P = unknown> {
+interface LiteralOperand<P = unknown> {
   readonly form: "literal";
   readonly name: string;
   /**
@@ -98,7 +98,7 @@ type ContainerFor<B, C> = B extends BaseType
 /**
  * The present value of a declared type.
  */
-export type PresentOf<S extends TypeSpec> = S extends {
+type PresentOf<S extends TypeSpec> = S extends {
   readonly base: infer B;
   readonly cardinality: "single";
 }
@@ -113,7 +113,7 @@ export type PresentOf<S extends TypeSpec> = S extends {
  * What the function is handed for an operand: a literal's parsed value, or an expression operand's
  * present value.
  */
-export type ArgumentOf<O extends OperandSpec> =
+type ArgumentOf<O extends OperandSpec> =
   O extends LiteralOperand<infer P>
     ? P
     : O extends ExpressionOperand<infer T>

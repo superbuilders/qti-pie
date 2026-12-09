@@ -146,7 +146,7 @@ const weightOf = (member: MemberState, weight: string | undefined): number | und
  * @param members - The kept item sessions.
  * @returns The multiple float, or NULL.
  */
-export const outcomeBoundsOf = (
+const outcomeBoundsOf = (
   which: "maximum" | "minimum",
   outcome: string,
   weight: string | undefined,
@@ -203,7 +203,7 @@ const numberValue = (value: Single): number => {
  * @param none - The NULL of the operator's static type, where no item gives a value.
  * @returns The multiple.
  */
-export const testVariablesOf = (
+const testVariablesOf = (
   base: BaseType | undefined,
   variable: string,
   weight: string | undefined,

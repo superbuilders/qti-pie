@@ -105,7 +105,7 @@ export type ExpressionKind = (typeof expressionKinds)[number];
  *   selects, of whatever base type each declares (§5.152).
  * - `operand`: an operator whose result type follows an operand's, where that operand's is dynamic.
  */
-export const dynamicCauses = ["field", "null", "operand", "test-variables"] as const;
+const dynamicCauses = ["field", "null", "operand", "test-variables"] as const;
 
 /**
  * Why only the run knows an expression's type: one of {@link dynamicCauses}.

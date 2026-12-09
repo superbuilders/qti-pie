@@ -41,7 +41,7 @@ import type { XmlElement } from "#processing/xml.ts";
  * @returns The chosen member as a single; NULL, drawing nothing, where the container is NULL or no
  *   container.
  */
-export const randomOf = (value: Value, draw: () => number, none: Null): Value => {
+const randomOf = (value: Value, draw: () => number, none: Null): Value => {
   if (value.kind !== "multiple" && value.kind !== "ordered") {
     return none;
   }
@@ -63,7 +63,7 @@ export const randomOf = (value: Value, draw: () => number, none: Null): Value =>
  * @returns The single integer; NULL, drawing nothing, where an attribute is none, `max` is below
  *   `min`, or `step` is 0 or below (reading `null-results`, item 8).
  */
-export const randomIntegerOf = (
+const randomIntegerOf = (
   range: {
     readonly max: bigint | undefined;
     readonly min: bigint | undefined;
@@ -93,7 +93,7 @@ export const randomIntegerOf = (
  * @returns The single float; NULL, drawing nothing, where a bound is none, NaN or infinite, or `max`
  *   is below `min` (reading `null-results`, item 8).
  */
-export const randomFloatOf = (
+const randomFloatOf = (
   range: { readonly max: number | undefined; readonly min: number | undefined },
   draw: () => number,
 ): Value => {

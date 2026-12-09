@@ -238,12 +238,12 @@ export interface Run {
 /**
  * The most bits an integer a run computes may take (reading `engine-size-limit`).
  */
-export const integerBitBound = 1_000_000;
+const integerBitBound = 1_000_000;
 
 /**
  * The most members a container a run computes may hold (reading `engine-size-limit`).
  */
-export const containerMemberBound = 1_000_000;
+const containerMemberBound = 1_000_000;
 
 /**
  * Hold a computed integer to {@link integerBitBound}: past it the run fails, `computation-bound`.

@@ -73,7 +73,7 @@ const oneNumeral = regex("^-?[0-9]+(?:[.][0-9]+)?$", "u");
  * @param text - The text.
  * @returns Whether it is one.
  */
-export const isOneToken = (text: string): boolean =>
+const isOneToken = (text: string): boolean =>
   (text.startsWith("\\") && isGreekCommand(text.slice(1))) ||
   oneDigit.test(text) ||
   oneAsciiLetter.test(text) ||

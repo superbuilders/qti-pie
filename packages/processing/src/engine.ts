@@ -65,7 +65,7 @@ export interface RunInput {
  * A run's result: the variables it ended with, the demands it made and the recorded places it read,
  * answered and declined, or the failure that ended it.
  */
-export type RunResult =
+type RunResult =
   | {
       readonly answered: readonly number[];
       readonly declined: readonly number[];
@@ -672,7 +672,7 @@ export const evaluateExpression = <K extends ExpressionKind>(
  * Response processing taken a step at a time over one state: each expression evaluated and each
  * set run where the steps before it left the variables, as a run that met them in that order would.
  */
-export interface Stepping {
+interface Stepping {
   /**
    * An expression's value over the variables as they stand, or `undefined` where it, or a step
    * before it, failed or demanded an input.
