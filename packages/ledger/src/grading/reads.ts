@@ -165,7 +165,7 @@ const submissionOf = (delivery: DeliveryLevel) => {
             path: submitted.path,
             stage: submitted.stage,
           })
-          .find({ defaulted: g.Type.literal(g.bool, true) }),
+          .find({}),
       ),
     save: (submitted: AttemptTerms) =>
       g
@@ -383,7 +383,7 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
         "option",
       )
       .attach("save", submission.save, "option")
-      .attach("defaulted", submission.defaulted, "array")
+      .attach("defaulted", submission.defaulted, "option")
       .attach("single", attempt.single, "array")
       .attach("multiple", attempt.multiple, "array")
       .attach("ordered", attempt.ordered, "array")
@@ -518,7 +518,7 @@ const endReadsOf = (delivery: DeliveryLevel) => {
       attempts
         .sitting(sitting)
         .attach("save", submission.save, "option")
-        .attach("defaulted", submission.defaulted, "array"),
+        .attach("defaulted", submission.defaulted, "option"),
     closing,
     contextsOf,
     countsOf,
@@ -1051,7 +1051,7 @@ export const evaluationInputsOf = (delivery: DeliveryLevel) => {
           })
           .attach("processed", attempt.processed, "option")
           .attach("save", submission.save, "option")
-          .attach("defaulted", submission.defaulted, "array")
+          .attach("defaulted", submission.defaulted, "option")
           .attach("single", attempt.single, "array")
           .attach("multiple", attempt.multiple, "array")
           .attach("ordered", attempt.ordered, "array")

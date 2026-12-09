@@ -46,7 +46,7 @@ import type { ValueRows } from "#ledger/value-cells.ts";
  * submission (`#ledger/grading/reads.ts` submissionOf).
  */
 export interface SubmissionRows {
-  readonly defaulted: readonly { readonly defaulted: boolean }[];
+  readonly defaulted: Option.Option<unknown>;
   readonly save: Option.Option<ValueRows & { readonly at: bigint }>;
 }
 
@@ -461,7 +461,7 @@ export const carriedResponsesOf = (
   Option.match(attempt.save, {
     onNone: () =>
       Effect.succeed(
-        attempt.defaulted.length > 0
+        Option.isSome(attempt.defaulted)
           ? everyResponse(item, new Map(), Option.none(), take)
           : new Map(
               [...values].filter(
@@ -520,7 +520,7 @@ export const pendingMemberOf = Effect.fnUntraced(function* pendingMemberOf(
   const responsesDeclared = declaredOf(item, ["response"]);
   const responses: Submitted = yield* Option.match(pending.save, {
     onNone: () =>
-      pending.defaulted.length > 0
+      Option.isSome(pending.defaulted)
         ? Effect.succeed<Submitted>({ kind: "default" })
         : Effect.map(valuesOf(responsesDeclared, pending), (values): Submitted => ({
             kind: "posted",

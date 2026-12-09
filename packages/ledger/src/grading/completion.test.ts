@@ -29,7 +29,7 @@ const attemptOf = (recorded: readonly Reply[]): PendingRows => ({
   at: 10n,
   count: [],
   declines: [],
-  defaulted: [],
+  defaulted: Option.none(),
   demands: [],
   ends: [],
   evaluations: recorded.map(({ operator, score }, place) => ({

@@ -89,7 +89,7 @@ const attemptRows = Effect.map(
     at: 10n,
     count: [],
     declines: [],
-    defaulted: [],
+    defaulted: Option.none(),
     demands: [],
     ends: [],
     evaluations: [],
