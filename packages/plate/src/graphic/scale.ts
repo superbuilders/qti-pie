@@ -64,18 +64,13 @@ export const stageScaleOf = (smallestTarget: number | undefined, floor: TargetFl
     : { factor: targetSizes[floor] / smallestTarget, kind: "floored" };
 
 /**
- * The smallest target of each set of areas measured, by the image size it was measured at: the
- * measure searches every overlapping area's region, so a stage that renders again with the same
- * areas reads it here. Keyed by the areas' array, which an island holds for its life.
- */
-const measured = new WeakMap<readonly GraphicArea[], Map<string, number | undefined>>();
-
-/**
  * Find the smallest target among a stage's areas: the least diameter of an area's tap region, the
  * points a tap gives it once the areas listed before it have taken theirs (`tapDiameterOf`), so an
  * area another overlaps counts at the size a child can actually hit. An area whose region holds no
  * point, one that holds none itself or one wholly hidden by earlier ones, is no target; its
- * hotspot is reached through the interaction's list alone.
+ * hotspot is reached through the interaction's list alone. The measure searches every overlapping
+ * area's region, so its caller measures once for each set of areas and size it draws, the stage's
+ * own (`useFloorWidth` in `#plate/ui/graphic/stage.tsx`); nothing here holds a measure.
  *
  * @param areas The stage's areas, in document order.
  * @param size The image's authored size, which percentages are of.
@@ -84,24 +79,12 @@ const measured = new WeakMap<readonly GraphicArea[], Map<string, number | undefi
 export const smallestTargetOf = (
   areas: readonly GraphicArea[],
   size: ImageSize,
-): number | undefined => {
-  const key = `${String(size.width)}x${String(size.height)}`;
-  const sizes = measured.get(areas) ?? new Map<string, number | undefined>();
-  if (sizes.has(key)) {
-    return sizes.get(key);
-  }
-
-  const smallest = Arr.reduce(areas, undefined, (least: number | undefined, _, index) => {
+): number | undefined =>
+  Arr.reduce(areas, undefined, (least: number | undefined, _, index) => {
     const diameter = tapDiameterOf(areas, index, size);
 
     return diameter === undefined || (least !== undefined && least <= diameter) ? least : diameter;
   });
-
-  sizes.set(key, smallest);
-  measured.set(areas, sizes);
-
-  return smallest;
-};
 
 /**
  * Give the width a stage never goes below, in whole CSS px: its authored width times its scale's

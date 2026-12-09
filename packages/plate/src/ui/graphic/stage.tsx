@@ -47,7 +47,7 @@
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Derived_Coords
  */
 import { createParts } from "@ui-sdk/react/primitive";
-import { Fragment, createContext, use, useId } from "react";
+import { Fragment, createContext, use, useId, useMemo } from "react";
 import type { ReactNode } from "react";
 import { definePrimitive } from "#plate/ui/define-primitive.ts";
 import { StagePartOutside } from "#plate/ui/defects.ts";
@@ -187,7 +187,7 @@ const scrollsOf = (state: StageState): boolean =>
 
 /**
  * What the stage primitive knows of its view: all of it but the floor width, which takes the
- * stage's scale ({@link viewOf}).
+ * stage's scale ({@link useFloorWidth}).
  */
 type StagePointing = Omit<StageView, "floor">;
 
@@ -671,53 +671,113 @@ export type StageTargets<A extends StageArea> =
 const noAreas: readonly StageArea[] = [];
 
 /**
- * Give a stage's scale at a size: its own, or its areas', from the smallest of their tap regions.
+ * Give a stage's floor width at a size, in CSS px (`floorWidthOf`), once for each size and set of
+ * targets the stage is drawn with: its own scale's, or its areas', from the smallest of their tap
+ * regions, whose search is what a render that changes neither must not run again. The measure is
+ * the stage's own, held with it for as long as it shows these targets at this size: an island
+ * keeps one array of areas for its life, and its own scale is a constant or a memo. The measure
+ * reads `targets` through its scale, where it has its own, else through its areas and their target
+ * size alone, so a render that builds a new `targets` from the same parts measures nothing again.
  *
  * @template A The areas.
  * @param targets What the stage's taps land on.
- * @param size The image's size.
- * @returns The scale.
+ * @param size The image's size, none until it is known.
+ * @returns The floor width, none until the size is known.
  */
-const scaleOf = <A extends StageArea>(targets: StageTargets<A>, size: ImageSize): StageScale =>
-  targets.kind === "scaled"
-    ? targets.scale
-    : stageScaleOf(smallestTargetOf(targets.areas, size), targets.floor);
+const useFloorWidth = <A extends StageArea>(
+  targets: StageTargets<A>,
+  size: ImageSize | undefined,
+): number | undefined => {
+  const scaled = targets.kind === "scaled" ? targets.scale : undefined;
+  const areas = targets.kind === "areas" ? targets.areas : noAreas;
+  const floor = targets.kind === "areas" ? targets.floor : "enhanced";
+  const width = size?.width;
+  const height = size?.height;
 
-/**
- * Tell whether a stage's region scrolls at the narrowest reflow viewport, as the server can tell
- * it: from the author's size where it is written in full, and the stage's scale. Where the size
- * waits on the image, the region is measured on the client alone.
- *
- * @template A The areas.
- * @param targets What the stage's taps land on.
- * @param size The author's size.
- * @returns Whether the region scrolls at 320 CSS px (`scrollsAtReflow`).
- */
-const reflowsOf = <A extends StageArea>(targets: StageTargets<A>, size: AuthoredSize): boolean => {
-  const known = authoredSizeOf(size);
-  if (known === undefined) {
-    return false;
-  }
-
-  return scrollsAtReflow(floorWidthOf(known, scaleOf(targets, known)));
+  return useMemo(
+    () =>
+      width === undefined || height === undefined
+        ? undefined
+        : floorWidthOf(
+            { height, width },
+            scaled ?? stageScaleOf(smallestTargetOf(areas, { height, width }), floor),
+          ),
+    [scaled, areas, floor, width, height],
+  );
 };
 
 /**
- * Give the view a stage's parts read: the primitive's, once the image's size is known, with the
- * stage's floor width at its scale.
+ * Render what a stage's region holds once the primitive has measured it: the image, and once the
+ * image's size is known the overlay, the pins and the spacers, at the stage's floor width
+ * ({@link useFloorWidth}), and the scroll hint while the region scrolls.
  *
  * @template A The areas.
- * @param pointing The primitive's part of the view, none until the size is known.
- * @param targets What the stage's taps land on.
- * @returns The view, none until the size is known.
+ * @param props.children The image, as the server rendered it.
+ * @param props.hint The scroll hint's id.
+ * @param props.labels The stage's words.
+ * @param props.marks What the island draws above the areas.
+ * @param props.pins What the island pins over the image.
+ * @param props.pointing The primitive's part of the view, none until the size is known.
+ * @param props.scrolls Whether the region scrolls.
+ * @param props.targets What the stage's taps land on.
+ * @returns The region's content.
  */
-const viewOf = <A extends StageArea>(
-  pointing: StagePointing | undefined,
-  targets: StageTargets<A>,
-): StageView | undefined =>
-  pointing === undefined
-    ? undefined
-    : { ...pointing, floor: floorWidthOf(pointing.size, scaleOf(targets, pointing.size)) };
+const StageContent = <A extends StageArea>(props: {
+  readonly children: ReactNode;
+  readonly hint: string;
+  readonly labels: GraphicLabels;
+  readonly marks: ReactNode;
+  readonly pins: ReactNode;
+  readonly pointing: StagePointing | undefined;
+  readonly scrolls: boolean;
+  readonly targets: StageTargets<A>;
+}) => {
+  const { children, hint, labels, marks, pins, pointing, scrolls, targets } = props;
+  const floor = useFloorWidth(targets, pointing?.size);
+  const view: StageView | undefined =
+    pointing === undefined || floor === undefined ? undefined : { ...pointing, floor };
+  const painted =
+    view === undefined || targets.kind === "scaled" ? [] : paintedOf(targets.areas, view.size);
+  const selected = new Set(targets.kind === "areas" ? targets.selected : []);
+
+  return (
+    <>
+      <parts.Image>
+        {children}
+        {view === undefined ? null : (
+          <StageContext value={view}>
+            <parts.Overlay {...overlayAttributes(view.size)} aria-hidden="true">
+              {painted.map(({ area, drawing }) => (
+                <Fragment key={area.identifier}>
+                  {targets.kind === "areas" ? targets.renderArea(area, drawing) : null}
+                </Fragment>
+              ))}
+              <g data-slot={marksSlot} pointerEvents="none">
+                {marks}
+              </g>
+            </parts.Overlay>
+            <svg {...pinsAttributes} aria-hidden="true" data-slot={pinsSlot}>
+              {painted.map(({ area, drawing }) =>
+                selected.has(area.identifier) ? (
+                  <CornerPin key={area.identifier} drawing={drawing} size={view.size}>
+                    <CheckBadge />
+                  </CornerPin>
+                ) : null,
+              )}
+              {pins}
+            </svg>
+          </StageContext>
+        )}
+      </parts.Image>
+      {view === undefined ? null : <StageSpacers floor={view.floor} size={view.size} />}
+      {scrolls ? (
+        <span data-slot="plate-graphic-hint" hidden id={hint}>
+          {labels.scroll}
+        </span>
+      ) : null}
+    </>
+  );
+};
 
 /**
  * The role a stage's region takes where its interaction gives none.
@@ -777,11 +837,12 @@ export const GraphicStage = <A extends StageArea>(props: {
 }) => {
   const { children, labels, marks, naming, onPress, pins, role = groupRole, size, targets } = props;
   const hint = useId();
+  const authoredFloor = useFloorWidth(targets, authoredSizeOf(size));
 
   return (
     <parts.Root
       {...naming}
-      reflows={reflowsOf(targets, size)}
+      reflows={authoredFloor !== undefined && scrollsAtReflow(authoredFloor)}
       areas={targets.kind === "areas" ? targets.areas : noAreas}
       aria-roledescription={role.kind === "application" ? role.description : undefined}
       hint={hint}
@@ -790,52 +851,19 @@ export const GraphicStage = <A extends StageArea>(props: {
       size={size}
       {...(onPress === undefined ? {} : { onPress })}
     >
-      {({ scrolls, view: pointing }) => {
-        const view = viewOf(pointing, targets);
-        const painted =
-          view === undefined || targets.kind === "scaled"
-            ? []
-            : paintedOf(targets.areas, view.size);
-        const selected = new Set(targets.kind === "areas" ? targets.selected : []);
-
-        return (
-          <>
-            <parts.Image>
-              {children}
-              {view === undefined ? null : (
-                <StageContext value={view}>
-                  <parts.Overlay {...overlayAttributes(view.size)} aria-hidden="true">
-                    {painted.map(({ area, drawing }) => (
-                      <Fragment key={area.identifier}>
-                        {targets.kind === "areas" ? targets.renderArea(area, drawing) : null}
-                      </Fragment>
-                    ))}
-                    <g data-slot={marksSlot} pointerEvents="none">
-                      {marks}
-                    </g>
-                  </parts.Overlay>
-                  <svg {...pinsAttributes} aria-hidden="true" data-slot={pinsSlot}>
-                    {painted.map(({ area, drawing }) =>
-                      selected.has(area.identifier) ? (
-                        <CornerPin key={area.identifier} drawing={drawing} size={view.size}>
-                          <CheckBadge />
-                        </CornerPin>
-                      ) : null,
-                    )}
-                    {pins}
-                  </svg>
-                </StageContext>
-              )}
-            </parts.Image>
-            {view === undefined ? null : <StageSpacers floor={view.floor} size={view.size} />}
-            {scrolls ? (
-              <span data-slot="plate-graphic-hint" hidden id={hint}>
-                {labels.scroll}
-              </span>
-            ) : null}
-          </>
-        );
-      }}
+      {({ scrolls, view: pointing }) => (
+        <StageContent
+          hint={hint}
+          labels={labels}
+          marks={marks}
+          pins={pins}
+          pointing={pointing}
+          scrolls={scrolls}
+          targets={targets}
+        >
+          {children}
+        </StageContent>
+      )}
     </parts.Root>
   );
 };
