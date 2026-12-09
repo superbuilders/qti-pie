@@ -262,7 +262,7 @@ export const Item = (
   }
 
   const redacted = Result.getOrElse(
-    redact(item, { configuration, supports, view: props.view ?? defaultView }, props),
+    redact(item, { supports, view: props.view ?? defaultView }, props),
     ({ bound, identifier, limit }) => {
       throw new OutputTooLarge({ bound, identifier, item: item.item.identifier, limit });
     },
@@ -272,7 +272,7 @@ export const Item = (
   const stimuli = shownStimuli(
     itemContent["qti-assessment-stimulus-ref"],
     props.stimuli ?? [],
-    { configuration, supports, view: props.view ?? defaultView },
+    { supports, view: props.view ?? defaultView },
     props.showFeedback,
     redacted,
     instance,

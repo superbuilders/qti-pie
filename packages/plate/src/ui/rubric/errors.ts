@@ -78,7 +78,8 @@ export class RubricAssetMissing extends Data.TaggedError("RubricAssetMissing")<{
  * of the rubric.
  *
  * `limit` `"text"` is the most one text may hold, 1,000,000 characters; `"budget"` is the
- * configuration's `outputBudget`, which the redaction held the rubric's printed text to.
+ * plate's one output budget, 16,777,216 characters (`outputBudget` in `#plate/redact/format.ts`),
+ * which the redaction held the rubric's printed text to.
  */
 export class RubricOutputTooLarge extends Data.TaggedError("RubricOutputTooLarge")<{
   readonly bound: number;
@@ -98,6 +99,6 @@ export class RubricOutputTooLarge extends Data.TaggedError("RubricOutputTooLarge
   override get message(): string {
     return this.limit === "text"
       ? `Test ${JSON.stringify(this.test)} would print more than ${String(this.bound)} characters for the variable ${JSON.stringify(this.identifier)} in a rubric block, so <Rubric> rendered none of it. Shorten that variable's value, or the width or precision in its printed variable's format, so its text fits.`
-      : `Test ${JSON.stringify(this.test)} prints more than ${String(this.bound)} characters of variables in a rubric, the configuration's outputBudget, by the variable ${JSON.stringify(this.identifier)}, so <Rubric> rendered none of it. Raise outputBudget, up to 536,870,888, if the host can hold that much text.`;
+      : `Test ${JSON.stringify(this.test)} prints more than ${String(this.bound)} characters of variables in a rubric, plate's output budget, by the variable ${JSON.stringify(this.identifier)}, so <Rubric> rendered none of it. The upload's "Printed text bound" refuses such a test, so it was published before that gate: republish its package, and shorten what its outcomes may hold until the upload admits it.`;
   }
 }

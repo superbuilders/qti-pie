@@ -50,8 +50,7 @@ interface ItemFields {
   /**
    * The configuration `configure` gives: the address of each file in `assets`, the `locale` of
    * plate's own text, the `seed` a shuffle is keyed by with the response, the
-   * `headingLevel` the item's shallowest heading lands at, and the `outputBudget` its printed
-   * text is held to.
+   * and the `headingLevel` the item's shallowest heading lands at.
    */
   readonly configuration: Configuration;
   /**
@@ -133,9 +132,9 @@ export type ItemProps = ItemFields & Showing;
 export interface RubricProps {
   /**
    * The configuration `configure` gives: the address of each file the test's rubric blocks name,
-   * resolved against the test's location, in `assets`, the `locale` of plate's own text, the
-   * `headingLevel` the rubric's shallowest heading lands at, and the `outputBudget` its printed
-   * text is held to. `seed` shuffles nothing here: a rubric holds no interaction.
+   * resolved against the test's location, in `assets`, the `locale` of plate's own text, the and
+   * the `headingLevel` the rubric's shallowest heading lands at. `seed` shuffles nothing here: a
+   * rubric holds no interaction.
    */
   readonly configuration: Configuration;
   /**

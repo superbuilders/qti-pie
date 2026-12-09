@@ -102,7 +102,7 @@ export interface ShownStimulus {
  *
  * @param refs The item's stimulus refs, as its payload holds them.
  * @param stimuli The accepted stimuli the host handed `<Item>`.
- * @param options The output budget, the supports and the view the item is redacted under.
+ * @param options The supports and the view the item is redacted under.
  * @param showFeedback Whether the item's page shows feedback (`<Item>`'s `showFeedback`).
  * @param item The item's location and identifier, which a refusal names.
  * @param instance The item's instance, which each stimulus's scope of ids extends.

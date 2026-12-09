@@ -148,6 +148,18 @@ interface Decimal {
 export const textBound = fieldBound;
 
 /**
+ * The most characters an item's printed variables, `param-variable` parameters and `math-variable`
+ * tokens print in all, and a test rubric's printed variables, 16,777,216 (16 MiB of ASCII),
+ * counted as a string's `length` counts them (UTF-16 code units): `redactItem` stops printing once
+ * their text would pass it, and `<Item>` then refuses the item with `OutputTooLarge`. It is plate's
+ * one budget, which no host sets: the upload holds every item and test to it ("Printed text
+ * bound", `printedTextRefusal`), so no item the upload admitted is refused by it. It is far below
+ * 536,870,888, V8's longest string, the smallest of the engines' limits, so no engine is asked for
+ * a string it cannot build.
+ */
+export const outputBudget = 16_777_216;
+
+/**
  * Zero, as a {@link Decimal}.
  */
 const zero: Decimal = { digits: "0", point: 1 };

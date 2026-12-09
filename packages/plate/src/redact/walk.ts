@@ -21,7 +21,6 @@
  * @module
  */
 import { Brand, Option, Result } from "effect";
-import type { Configuration } from "#plate/configuration.ts";
 import { defaultView } from "#plate/content/contract.ts";
 import type { ContentRedactKit } from "#plate/content/contract.ts";
 import {
@@ -31,7 +30,7 @@ import {
   redactItemContent,
 } from "#plate/content/modules.ts";
 import type { ItemNodesKept } from "#plate/content/modules.ts";
-import { textBound } from "#plate/redact/format.ts";
+import { outputBudget, textBound } from "#plate/redact/format.ts";
 import {
   decideRegions,
   isInteraction,
@@ -326,16 +325,9 @@ export type PrintedSlot =
 const structureOnly: Writing = { kind: "structure" };
 
 /**
- * The walk that writes each printed text within the output budget a caller holds it to.
- *
- * @param limits The output budget, such as the configuration `configure` gave, which holds it to
- *   1 to 536,870,888.
- * @returns The walk.
+ * The walk that writes each printed text within plate's one output budget ({@link outputBudget}).
  */
-const textWithin = (limits: Pick<Configuration, "outputBudget">): Writing => ({
-  budget: limits.outputBudget,
-  kind: "text",
-});
+const textWithin: Writing = { budget: outputBudget, kind: "text" };
 
 /**
  * Give the `data-catalog-idref` of one node of a redacted body and of the parts within it, as
@@ -1049,16 +1041,11 @@ const bindingsShown = (
 };
 
 /**
- * The author's inputs to one redaction beside the item and its record: the output budget, the
- * supports the host enabled for the candidate and the view the item is shown to. Each content
- * module's `redact` decides by the last two, so content a view or a support does not show never
- * reaches the page.
+ * The host's inputs to one redaction beside the item and its record: the supports the host enabled
+ * for the candidate and the view the item is shown to. Each content module's `redact` decides by
+ * them, so content a view or a support does not show never reaches the page.
  */
 export interface RedactOptions {
-  /**
-   * The configuration `configure` gave, whose `outputBudget` the printed text is held to.
-   */
-  readonly configuration: Pick<Configuration, "outputBudget">;
   /**
    * The accessibility supports the host enabled for the candidate, `noSupports` for none, which
    * decide what catalog content the redacted item holds.
@@ -1116,13 +1103,12 @@ export interface RedactOptions {
  * throws `OutputTooLarge` for it). The walk formats nothing after it. Content the page does not see
  * formats nothing and never fails it.
  *
- * The printed text is held to an output budget: the configuration's `outputBudget`, which
- * `configure` holds to 1 to 536,870,888, else its default, 16,777,216 characters, counted as a
- * string's `length` counts them. It counts the text each printed variable and `param-variable`
- * parameter on content the page sees writes, in document order, and stops printing at the first
- * whose text would pass what remains, and the redaction fails with it, the budget as its bound and
- * the limit `"budget"`. So a redaction never builds more printed text than the budget, and one
- * member more, however much the item would print.
+ * The printed text is held to plate's one output budget, {@link outputBudget}, 16,777,216
+ * characters, counted as a string's `length` counts them. It counts the text each printed variable
+ * and `param-variable` parameter on content the page sees writes, in document order, and stops
+ * printing at the first whose text would pass what remains, and the redaction fails with it, the
+ * budget as its bound and the limit `"budget"`. So a redaction never builds more printed text than
+ * the budget, and one member more, however much the item would print.
  *
  * With no record, an item has no values: the QTI database gives every value a page shows, so each
  * of its printed variables, template blocks, template inlines and `param-variable` parameters stays
@@ -1157,7 +1143,7 @@ export const redactItem = (
     itemPath,
     printing,
     feedbackValuesOf(showing),
-    textWithin(options.configuration),
+    textWithin,
     options.supports,
     options.view,
   );
@@ -1371,7 +1357,7 @@ export const redactStimulus = (
     stimulusPath,
     Option.none(),
     showFeedback ? Option.some({}) : Option.none(),
-    textWithin(options.configuration),
+    textWithin,
     options.supports,
     options.view,
   );
@@ -1433,7 +1419,7 @@ const brandTestRubric = Brand.nominal<RedactedTestRubric>();
  * Rubric Block module's nodes: each kept for the view the page is shown to where its `view` names
  * it, its content withheld otherwise. A printed variable prints the test's outcome value it names,
  * which the host hands as the test session holds it when the page is shown, through `formatPrinted`
- * within the configuration's output budget as an item's do; one whose value the host does not hand
+ * within plate's output budget as an item's do; one whose value the host does not hand
  * stays its notice, `qti-printed-variable`. A test rubric holds no template content (reading
  * `test-rubric-feedback-content`), and the test declares no template variable, so none is printed
  * from one. Feedback has no place in it: none shows. Its catalogs are resolved under the supports
@@ -1472,7 +1458,7 @@ export const redactTestRubric = (
     testPath,
     Option.some<RedactRecord>({ attempt: "none", defaults: {}, outcomes, templates: {} }),
     Option.none(),
-    textWithin(options.configuration),
+    textWithin,
     options.supports,
     options.view,
   );

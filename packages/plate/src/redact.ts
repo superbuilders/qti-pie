@@ -48,12 +48,12 @@ import type { Accepted } from "#plate/validate/verdict.ts";
  * show its slot blank (`<Item>` throws `OutputTooLarge` for it). Content the page does not see is
  * never printed, so it never fails a page.
  *
- * The printed text is held to the configuration's `outputBudget`, which `configure` holds to 1 to
- * 536,870,888: `redact` counts the characters each printed variable and parameter on content the
- * page sees prints, in document order, and fails at the first whose text would pass what remains,
- * with the budget as its bound and the limit `"budget"`. It prints nothing after the first text
- * that fails, so it never builds more printed text than the budget, however much the item would
- * print.
+ * The printed text is held to plate's one output budget, 16,777,216 characters (`outputBudget` in
+ * `#plate/redact/format.ts`), which no host sets: `redact` counts the characters each printed
+ * variable and parameter on content the page sees prints, in document order, and fails at the first
+ * whose text would pass what remains, with the budget as its bound and the limit `"budget"`. It
+ * prints nothing after the first text that fails, so it never builds more printed text than the
+ * budget, however much the item would print.
  *
  * With no record, which only a page that shows no feedback may have, an item withholds every
  * printed variable, template block, template inline, `param-variable` parameter and choice with a
@@ -69,18 +69,13 @@ import type { Accepted } from "#plate/validate/verdict.ts";
  *
  * @example
  *   const { record } = restore(accepted, recordTheDatabaseReturned);
- *   const shown = redact(
- *     accepted,
- *     { configuration, supports, view },
- *     { record, showFeedback: true },
- *   );
+ *   const shown = redact(accepted, { supports, view }, { record, showFeedback: true });
  *   // Result.succeed of the redacted item, its feedback by record.outcomes
  *
  * @param document The document `checkAdmitted` accepted.
- * @param options The configuration, whose `outputBudget` the printed text is held to, the supports
- *   the host enabled for the candidate, which decide what catalog content the redacted item holds,
- *   and the view the item is shown to, which decides which rubric blocks it holds
- *   ({@link RedactOptions}).
+ * @param options The supports the host enabled for the candidate, which decide what catalog content
+ *   the redacted item holds, and the view the item is shown to, which decides which rubric blocks
+ *   it holds ({@link RedactOptions}).
  * @param showing Whether the page shows the item's feedback, the test's `show-feedback` for it, and
  *   the record of the attempt the page shows, such as `Restored["record"]` or a test item view's
  *   `page`: its template values, its outcome values, the defaults its template processing set, and

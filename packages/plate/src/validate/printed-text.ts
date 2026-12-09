@@ -5,7 +5,7 @@
  * bound (`OutputTooLarge`, from the redacted item's `unprinted`): one printed variable's,
  * `param-variable` parameter's or `math-variable` token's text past {@link textBound}, 1,000,000
  * characters, or the item's printed text in all past its output budget, plate's
- * {@link defaultOutputBudget}. Such an item is a content defect, so the upload refuses it before
+ * {@link outputBudget}. Such an item is a content defect, so the upload refuses it before
  * any student is served it: {@link printedTextRefusal} bounds every slot of every rendering, with
  * every value its template processing may draw, every outcome its response processing may set,
  * every feedback, template content, catalog card and rubric block shown at once, in any order
@@ -19,8 +19,7 @@
  */
 import { Option, Schema } from "effect";
 import type { VariableSize } from "@qti-pie/processing";
-import { defaultOutputBudget } from "#plate/configuration.ts";
-import { plainPrinting, printedTextBound, textBound } from "#plate/redact/format.ts";
+import { outputBudget, plainPrinting, printedTextBound, textBound } from "#plate/redact/format.ts";
 import type { BoundOptions } from "#plate/redact/format.ts";
 import { parameterLayout } from "#plate/redact/print.ts";
 import { printedSlotsOf } from "#plate/redact/walk.ts";
@@ -110,7 +109,7 @@ const boundOptionsOf = (slot: PrintedSlot, variable: VariableSize): BoundOptions
  * Judge an item by {@link printedTextRule}: bound each slot of every rendering
  * (`printedSlotsOf`) by what its variable may hold, and refuse the item at the first slot whose
  * bound passes {@link textBound}, else where the slots' bounds in all pass
- * {@link defaultOutputBudget}. An item at either limit, and no more, is admitted: `<Item>` refuses
+ * {@link outputBudget}. An item at either limit, and no more, is admitted: `<Item>` refuses
  * a text only past it.
  *
  * @param accepted The item, as `checkAdmitted` accepted it.
@@ -164,8 +163,8 @@ export const printedTextRefusal = (
   let spent = 0;
   for (const slot of bounded) {
     spent += slot.bound;
-    if (spent > defaultOutputBudget) {
-      return refusal("budget", defaultOutputBudget, total, slot);
+    if (spent > outputBudget) {
+      return refusal("budget", outputBudget, total, slot);
     }
   }
 

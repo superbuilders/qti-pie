@@ -140,12 +140,7 @@ export const Rubric = (props: RubricProps & { readonly namer: Namer }): ReactNod
 
   const supports = props.supports ?? noSupports;
   const redacted = Result.getOrElse(
-    redactTestRubric(
-      props.test,
-      rubric,
-      { configuration, supports, view: defaultView },
-      props.outcomes,
-    ),
+    redactTestRubric(props.test, rubric, { supports, view: defaultView }, props.outcomes),
     ({ bound, identifier, limit }) => {
       throw new RubricOutputTooLarge({ bound, identifier, limit, test: test.identifier });
     },

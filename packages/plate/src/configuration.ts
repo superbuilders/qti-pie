@@ -13,18 +13,6 @@ import type { Asset } from "#plate/model/url.ts";
 import type { ShuffleSeed } from "#plate/seed.ts";
 
 /**
- * The output budget a configuration holds when the host sets none: 16,777,216 characters (16 MiB of
- * ASCII), counted as a string's `length` counts them (UTF-16 code units).
- */
-export const defaultOutputBudget = 16_777_216;
-
-/**
- * The largest output budget a configuration admits: 536,870,888 characters, V8's longest string,
- * the smallest of the engines' limits, so no budget asks an engine for a string it cannot build.
- */
-const maximumOutputBudget = 536_870_888;
-
-/**
  * A key of the configuration's `assets` as a Schema: a file's path from the package root, a
  * `PackagePath` (`#plate/model/url.ts`), branded through {@link isPackagePath}.
  */
@@ -167,15 +155,13 @@ const ShuffleSeedSchema = Schema.declare((value: unknown): value is ShuffleSeed 
  * opened it by, so `media/a.png` in `items/q1.xml` names `items/media/a.png`, and it throws
  * `AssetMissing` for a file `assets` holds no entry for, never writing a path relative to the page.
  * It is empty by default, and `configure` reads it as an array of `[path, address]` entries, each
- * path once. `outputBudget` bounds the characters an item's printed variables print, counted as a
- * string's `length` counts them (UTF-16 code units), and is 16,777,216 (16 MiB of ASCII) by
- * default: `redact` stops printing once their text passes it, and `<Item>` then refuses the item
- * with `OutputTooLarge`. Its maximum, 536,870,888, is V8's longest string, the smallest of the
- * engines' limits, so no budget asks an engine for a string it cannot build. `seed` is a
- * {@link ShuffleSeed}, used as given and required, since every order a page shows is keyed by it:
- * the served item's shuffle seed (`shuffleSeed`), or the key a host's preview states for itself,
- * which keys a shuffled interaction's order with the response, and nothing else. Processing never
- * reads it: the QTI database runs processing under a seed of its own.
+ * path once. No host sets how much text an item's printed variables may print: that is plate's
+ * one `outputBudget` (`#plate/redact/format.ts`), which the upload's "Printed text bound" holds
+ * every published item to, so nothing a host configures can refuse an item the upload admitted.
+ * `seed` is a {@link ShuffleSeed}, used as given and required, since every order a page shows is
+ * keyed by it: the served item's shuffle seed (`shuffleSeed`), or the key a host's preview states
+ * for itself, which keys a shuffled interaction's order with the response, and nothing else.
+ * Processing never reads it: the QTI database runs processing under a seed of its own.
  */
 export const ConfigurationSchema = Schema.Struct({
   assets: Assets.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
@@ -190,9 +176,6 @@ export const ConfigurationSchema = Schema.Struct({
     Schema.withDecodingDefaultKey(Effect.succeed("ring")),
   ),
   locale: Schema.Literals(locales).pipe(Schema.withDecodingDefaultKey(Effect.succeed("en"))),
-  outputBudget: Schema.Int.check(
-    Schema.isBetween({ maximum: maximumOutputBudget, minimum: 1 }),
-  ).pipe(Schema.withDecodingDefaultKey(Effect.succeed(defaultOutputBudget))),
   seed: ShuffleSeedSchema,
   textEntryKeypad: Schema.Literals(textEntryKeypads).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed("none")),
@@ -230,8 +213,6 @@ const allowedValues: Readonly<Record<Field, string>> = {
   hotspotList: `how a Hotspot shows its list of areas: ${hotspotLists.map((value) => `"${value}"`).join(" or ")}`,
   hotspotPicks: `how a Hotspot shows a picked area: ${hotspotPicks.map((value) => `"${value}"`).join(" or ")}`,
   locale: `a supported locale: ${locales.map((locale) => `"${locale}"`).join(", ")}`,
-  outputBudget:
-    "an integer from 1 to 536,870,888, the most characters an item's printed variables may print",
   seed: 'a string, the served item\'s shuffle seed, such as "7"',
   textEntryKeypad: `how a child types into a Text Entry: ${textEntryKeypads.map((value) => `"${value}"`).join(" or ")}`,
 };

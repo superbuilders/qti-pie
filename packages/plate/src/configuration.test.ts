@@ -16,17 +16,10 @@ import { previewSeed } from "#plate/seed.ts";
  */
 type FieldCase =
   | { readonly field: "headingLevel"; readonly value: number }
-  | { readonly field: "outputBudget"; readonly value: number }
   | {
       readonly entries: readonly (readonly [path: string, address: string | null])[];
       readonly field: "assets";
     };
-
-/**
- * V8's longest string, `String::kMaxLength` on a 64-bit build, `(1 << 29) - 24` characters: the
- * largest output budget a page can spend, since no engine builds a longer string.
- */
-const longestString = 2 ** 29 - 24;
 
 /**
  * The segments a path of the path box is written with: a name, and the three segments RFC 3986's
@@ -55,14 +48,6 @@ const headingCase: Gen<FieldCase> = map(int(-1, 8), (value): FieldCase => ({
   field: "headingLevel",
   value,
 }));
-
-/**
- * Draw an output budget at each end of 1 to {@link longestString}: two either side of each.
- */
-const budgetCase: Gen<FieldCase> = map(
-  oneOf([int(-1, 2), int(longestString - 1, longestString + 2)]),
-  (value): FieldCase => ({ field: "outputBudget", value }),
-);
 
 /**
  * Draw one asset entry whose path is 1 to 3 of {@link PATH_SEGMENTS}, its address served.
@@ -97,16 +82,16 @@ const pairCase: Gen<FieldCase> = (source) => {
 };
 
 /**
- * Draw a case of the field box: {@link headingCase}, {@link budgetCase}, {@link pathCase},
- * {@link addressCase} or {@link pairCase}.
+ * Draw a case of the field box: {@link headingCase}, {@link pathCase}, {@link addressCase} or
+ * {@link pairCase}.
  */
-const fieldBox: Gen<FieldCase> = oneOf([headingCase, budgetCase, pathCase, addressCase, pairCase]);
+const fieldBox: Gen<FieldCase> = oneOf([headingCase, pathCase, addressCase, pairCase]);
 
 /**
- * How many cases {@link fieldBox} draws: 10 heading levels, 8 budgets, 4 + 16 + 64 paths, the
- * withheld address and 1 + 7 + 49 + 343 written ones, and 16 pairs.
+ * How many cases {@link fieldBox} draws: 10 heading levels, 4 + 16 + 64 paths, the withheld
+ * address and 1 + 7 + 49 + 343 written ones, and 16 pairs.
  */
-const FIELD_CASES = 10 + 8 + (4 + 16 + 64) + (1 + 1 + 7 + 49 + 343) + 16;
+const FIELD_CASES = 10 + (4 + 16 + 64) + (1 + 1 + 7 + 49 + 343) + 16;
 
 /**
  * Whether a path names a file from the package root, as RFC 3986 reads a path's segments: some
@@ -138,9 +123,8 @@ const isOneUrl = (address: string): boolean =>
 
 /**
  * The field the oracle expects `configure` to refuse a case for: a heading level outside 2 to 6
- * (the host's own heading is `h1`, and HTML's last is `h6`), a budget outside 1 to
- * {@link longestString}, or assets holding a path that names no file, an address that is no one URL,
- * or one path in two entries.
+ * (the host's own heading is `h1`, and HTML's last is `h6`), or assets holding a path that names no
+ * file, an address that is no one URL, or one path in two entries.
  *
  * @param fieldCase The case.
  * @returns The field it is refused for; `None` when every value is in its field's domain.
@@ -151,11 +135,6 @@ const refusedFieldOf = (fieldCase: FieldCase): Option.Option<string> => {
       return fieldCase.value >= 2 && fieldCase.value <= 6
         ? Option.none()
         : Option.some("headingLevel");
-    }
-    case "outputBudget": {
-      return fieldCase.value >= 1 && fieldCase.value <= longestString
-        ? Option.none()
-        : Option.some("outputBudget");
     }
     case "assets": {
       const paths = fieldCase.entries.map(([path]) => path);
@@ -180,9 +159,6 @@ const inputOf = (fieldCase: FieldCase): ConfigurationInput => {
     case "headingLevel": {
       return { headingLevel: fieldCase.value, seed: previewSeed("") };
     }
-    case "outputBudget": {
-      return { outputBudget: fieldCase.value, seed: previewSeed("") };
-    }
     case "assets": {
       return { assets: fieldCase.entries, seed: previewSeed("") };
     }
@@ -205,9 +181,6 @@ const decodedAndExpected = (
     case "headingLevel": {
       return [configuration.headingLevel, fieldCase.value];
     }
-    case "outputBudget": {
-      return [configuration.outputBudget, fieldCase.value];
-    }
     case "assets": {
       return [
         [...configuration.assets],
@@ -226,8 +199,6 @@ const decodedAndExpected = (
 const fieldSituations = [
   "headingLevel decoded",
   "headingLevel refused",
-  "outputBudget decoded",
-  "outputBudget refused",
   "assets decoded",
   "assets refused",
 ] as const;
@@ -252,7 +223,7 @@ describe("configure", () => {
           ctx,
           exhaust(
             {
-              box: "one field beside the seed: a heading level of -1 to 8; an output budget two either side of 1 and of V8's longest string; one asset entry whose path is 1 to 3 of a name, ., .. and the empty segment, or whose address is null or 0 to 3 of a letter, the comma and the five ASCII whitespace characters; or two entries over two paths and two addresses",
+              box: "one field beside the seed: a heading level of -1 to 8; one asset entry whose path is 1 to 3 of a name, ., .. and the empty segment, or whose address is null or 0 to 3 of a letter, the comma and the five ASCII whitespace characters; or two entries over two paths and two addresses",
               caseHang,
               coverage: requiredInSpace<FieldSituation>(fieldSituations),
               generator: fieldBox,
@@ -300,7 +271,7 @@ describe("configure", () => {
         const error = yield* Effect.flip(configure(settings));
 
         assert.include(error.message, "has no field showSolutions");
-        assert.include(error.message, "outputBudget, seed, textEntryKeypad");
+        assert.include(error.message, "locale, seed, textEntryKeypad");
       }),
   );
 });

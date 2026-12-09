@@ -20,7 +20,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
-import { acceptedItem, configure, openAdmitted, redact } from "@qti-pie/plate";
+import { acceptedItem, openAdmitted, redact } from "@qti-pie/plate";
 import type { Redacted } from "@qti-pie/plate";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
@@ -99,7 +99,7 @@ const textIn = (nodes: Redacted["body"]): number =>
 
 /**
  * The delivery's own rendering of an item: compiled, taken under a seed, and redacted from the
- * take's template values under plate's default configuration.
+ * take's template values.
  *
  * @param xml - The item's document.
  * @returns The printed text the page holds, none where `<Item>` refuses it, and the limit it
@@ -118,10 +118,9 @@ const deliveredOf = (xml: string) =>
     }
 
     const accepted = Option.getOrThrow(acceptedItem(yield* openAdmitted(ITEM, bytes)));
-    const configuration = yield* configure({ seed: "1" });
     const redacted = redact(
       accepted,
-      { configuration, supports: noSupports, view: "candidate" },
+      { supports: noSupports, view: "candidate" },
       {
         record: Option.some({
           attempt: "none",

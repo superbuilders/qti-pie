@@ -26,8 +26,8 @@
  * - RR5, the block's own files: a package URL in a block's content, a picture's, whose file the
  *   configuration gives no address is refused (`RubricAssetMissing`), and one it gives is written
  *   as that address.
- * - RR4, the output budget: a printed variable whose text passes what the configuration lets the
- *   rubric print is refused (`RubricOutputTooLarge`), never written blank (reading
+ * - RR4, the text bound: a printed variable whose text passes the 1,000,000 characters one printed
+ *   text holds is refused (`RubricOutputTooLarge`), never written blank (reading
  *   `format-float-rounding`'s bounds).
  *
  * @module
@@ -682,7 +682,7 @@ describe("<Rubric>", () => {
   );
 
   it.effect(
-    "RR4: refuses a printed variable whose text passes the output budget, and prints it within: 3 budgets",
+    "RR4: refuses a printed variable whose text passes 1,000,000 characters, and prints it within: 4 scores",
     (ctx) =>
       Effect.gen(function* budget() {
         const test = yield* openTest(
@@ -700,32 +700,33 @@ describe("<Rubric>", () => {
           ctx,
           exhaust(
             {
-              box: "an output budget of one to three characters, for the value 42, two characters",
+              box: "a score of 999,999 to 1,000,002 digits, two either side of the 1,000,000 characters one printed text holds",
               caseHang,
               coverage: requiredInSpace<"printed" | "refused">(["printed", "refused"]),
-              generator: int(1, 3),
+              generator: int(999_999, 1_000_002),
               literal: String,
               oracle: {
                 kind: "specification",
-                name: "the configuration's outputBudget, the most characters printed variables may print: a text past it is refused, never blanked",
+                name: "plate's textBound, the most characters one printed text holds: a text past it is refused, never blanked",
               },
               suite: "plate-ui/rubric/budget",
             },
-            (outputBudget, c) =>
+            (digits, c) =>
               Effect.gen(function* printed() {
-                const configuration = yield* configure({ outputBudget, seed: previewSeed("") });
+                const configuration = yield* configure({ seed: previewSeed("") });
+                const score = 10n ** BigInt(digits - 1);
                 const result = yield* Effect.result(
                   rendered({
                     configuration,
                     namer: pageNamer(),
-                    outcomes: { SCORE: single("integer", 42n) },
+                    outcomes: { SCORE: single("integer", score) },
                     structure: { kind: "test" },
                     supports: supportsOf([], false),
                     test,
                   }),
                 );
 
-                if (outputBudget < "42".length) {
+                if (digits > 1_000_000) {
                   c.note("refused");
                   assert.isTrue(
                     Result.isFailure(result) && result.failure instanceof RubricOutputTooLarge,
@@ -744,7 +745,7 @@ describe("<Rubric>", () => {
                 );
                 assert.strictEqual(
                   root === null ? "" : textOf(root).replaceAll(" ", ""),
-                  "Yourscore:42",
+                  `Yourscore:${score.toString()}`,
                 );
               }),
           ),

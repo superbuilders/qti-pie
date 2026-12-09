@@ -22,6 +22,7 @@ import type {
 import type { TextEntryInteraction, TextEntryPayload } from "#plate/interactions/text-entry.ts";
 import { interactionsIn, redactedInteractionsIn } from "#plate/model/interactions.ts";
 import { layoutOf } from "#plate/model/print-format.ts";
+import { outputBudget } from "#plate/redact/format.ts";
 import { radixOf } from "#plate/model/typed-text.ts";
 import type {
   BodyNode,
@@ -4468,46 +4469,41 @@ const slots = (count: number): BodyNode => ({
  */
 const slotted = (count: number): Item => ({ ...templated, body: [slots(count)] });
 
-describe("redactItem under an output budget", () => {
-  it("stops formatting once the printed text passes the budget: 4,500 slots of 100 characters under { outputBudget: 10_000 } format at most 101 and fail with S at slot 101 and the bound 10,000", () => {
-    const value = counted(textValue("string", slotText));
+describe("redactItem under plate's output budget, 16,777,216 characters", () => {
+  it("stops formatting once the printed text passes the budget: 40 slots of 524,288 characters format at most 33 and fail with S at the 33rd and the bound 16,777,216", () => {
+    const value = counted(textValue("string", "y".repeat(524_288)));
     const redaction = redactItem(
-      acceptForTest(slotted(4500)),
-      { ...shownToCandidate, configuration: { outputBudget: 10_000 } },
+      acceptForTest(slotted(40)),
+      shownToCandidate,
       underRecord(holding({ S: value.value })),
     );
 
-    assert.isAtMost(value.reads(), 101);
+    assert.isAtMost(value.reads(), 33);
     assert.deepStrictEqual(
       redaction,
-      Result.fail({ bound: 10_000, identifier: "S", limit: "budget", path: slotPath(101) }),
+      Result.fail({ bound: outputBudget, identifier: "S", limit: "budget", path: slotPath(33) }),
     );
   });
 
-  it("prints every slot under a budget of exactly the item's whole printed text, and fails with the last slot one character under it", () => {
-    const whole = 4500 * slotText.length;
-    const value = textValue("string", slotText);
+  it("prints every slot when the item's whole printed text is exactly the budget, and fails with the next slot when it is one character more", () => {
     const exact = Result.getOrThrow(
       redactItem(
-        acceptForTest(slotted(4500)),
-        { ...shownToCandidate, configuration: { outputBudget: whole } },
-        underRecord(holding({ S: value })),
+        acceptForTest(slotted(32)),
+        shownToCandidate,
+        underRecord(holding({ S: textValue("string", "y".repeat(outputBudget / 32)) })),
       ),
     );
-    const under = redactItem(
-      acceptForTest(slotted(4500)),
-      { ...shownToCandidate, configuration: { outputBudget: whole - 1 } },
-      underRecord(holding({ S: value })),
+    const over = redactItem(
+      acceptForTest({ ...templated, body: [slots(32), slots(1)] }),
+      shownToCandidate,
+      underRecord(holding({ S: textValue("string", "y".repeat(outputBudget / 32)) })),
     );
 
-    assert.strictEqual(paragraphOf(exact).length, 4500);
-    assert.deepStrictEqual(
-      under,
-      Result.fail({ bound: whole - 1, identifier: "S", limit: "budget", path: slotPath(4500) }),
-    );
+    assert.strictEqual(paragraphOf(exact).length, 32);
+    assert.isTrue(Result.isFailure(over) && over.failure.limit === "budget");
   });
 
-  it("formats nothing, spends nothing and fails nothing in a template block the record hides: its 4,500 slots are never read, and the 50 slots after it all print under { outputBudget: 10_000 }", () => {
+  it("formats nothing, spends nothing and fails nothing in a template block the record hides: its 4,500 slots are never read, and the 50 slots after it all print", () => {
     const value = counted(textValue("string", slotText));
     const hidden: Item = {
       ...visibility,
@@ -4516,7 +4512,7 @@ describe("redactItem under an output budget", () => {
     const redaction = Result.getOrThrow(
       redactItem(
         acceptForTest(hidden),
-        { ...shownToCandidate, configuration: { outputBudget: 10_000 } },
+        shownToCandidate,
         underRecord(holding({ S: value.value, VISIBLE: identifierValue("OTHER") })),
       ),
     );
@@ -4528,7 +4524,7 @@ describe("redactItem under an output budget", () => {
     );
   });
 
-  it("runs under the default budget, 16,777,216, when given none: 17 slots of 1,000,000 characters read 17 and fail with the 17th and that bound", () => {
+  it("17 slots of 1,000,000 characters read 17 and fail with the 17th and the bound 16,777,216", () => {
     const value = counted(textValue("string", "y".repeat(1_000_000)));
     const redaction = redactItem(
       acceptForTest(slotted(17)),
@@ -4546,23 +4542,26 @@ describe("redactItem under an output budget", () => {
   it("spends the budget on a param-variable parameter's value too, failing with the first to pass it by its template variable", () => {
     const containers = acceptedFrom(containerParameterDocument);
     const [, setParameter] = objectChildren(containers.body);
-    const spent = redactItem(
-      acceptForTest(containers),
-      { ...shownToCandidate, configuration: { outputBudget: 7 } },
-      underRecord(containerParameterValues),
-    );
-    const fits = Result.getOrThrow(
+    const before = 16 * 1_000_000 + "1;2;3".length;
+    const after = (set: number) =>
       redactItem(
-        acceptForTest(containers),
-        { ...shownToCandidate, configuration: { outputBudget: 8 } },
-        underRecord(containerParameterValues),
-      ),
-    );
+        acceptForTest({ ...containers, body: [slots(16), ...containers.body] }),
+        shownToCandidate,
+        underRecord(
+          holding({
+            ...containerParameterValues.templates,
+            S: textValue("string", "y".repeat(1_000_000)),
+            SET: multipleOf("A".repeat(set)),
+          }),
+        ),
+      );
+    const spent = after(outputBudget - before + 1);
+    const fits = Result.getOrThrow(after(outputBudget - before));
 
     assert.deepStrictEqual(
       spent,
       Result.fail({
-        bound: 7,
+        bound: outputBudget,
         identifier: "SET",
         limit: "budget",
         path:
@@ -4571,93 +4570,56 @@ describe("redactItem under an output budget", () => {
             : assert.fail("The object holds no second parameter."),
       }),
     );
-    assert.deepStrictEqual(parametersOf(objectChildren(fits.body)), [
-      ["list", "1;2;3"],
-      ["set", "A;B"],
-      ["none", ""],
-    ]);
+    assert.deepStrictEqual(
+      parametersOf(objectChildren(fits.body.slice(1))).map(([name, value]) => [name, value.length]),
+      [
+        ["list", 5],
+        ["set", outputBudget - before],
+        ["none", 0],
+      ],
+    );
   });
 });
 
 describe("redactItem names which limit a text passed", () => {
-  it("names the budget when a budget of exactly 1,000,000 runs out across several variables: three slots of 300,000 characters fit and the fourth fails with the bound 1,000,000 and the limit budget", () => {
+  it("names the budget when the budget runs out across several variables each under 1,000,000: 55 slots of 300,000 characters fit and the 56th fails with the bound 16,777,216 and the limit budget", () => {
     const redaction = redactItem(
-      acceptForTest(slotted(4)),
-      { ...shownToCandidate, configuration: { outputBudget: 1_000_000 } },
+      acceptForTest(slotted(56)),
+      shownToCandidate,
       underRecord(holding({ S: textValue("string", "y".repeat(300_000)) })),
     );
 
     assert.deepStrictEqual(
       redaction,
-      Result.fail({ bound: 1_000_000, identifier: "S", limit: "budget", path: slotPath(4) }),
+      Result.fail({ bound: outputBudget, identifier: "S", limit: "budget", path: slotPath(56) }),
     );
   });
 
-  it.effect(
-    "names the text, never the budget, for a conversion wider than 1,000,000 characters, under every budget around that bound",
-    (ctx) => {
-      const budgets = [1, 1000, 999_999, 1_000_000, 1_000_001, 16_777_216] as const;
-      const budget: Gen<number> = (source) => source.draw(element(budgets));
-      const widened: Item = {
-        ...templated,
-        body: [
-          {
-            attributes: [],
-            catalog: Option.none(),
-            children: [
-              { ...printed("N", slotPath(1)), format: Option.some(layoutOf("%1000001i")) },
-            ],
-            kind: "element",
-            path: `${bodyPath}/p`,
-            stimulus: Option.none(),
-            tag: "p",
-          },
-        ],
-      };
+  it("names the text, never the budget, for a conversion wider than 1,000,000 characters", () => {
+    const widened: Item = {
+      ...templated,
+      body: [
+        {
+          attributes: [],
+          catalog: Option.none(),
+          children: [{ ...printed("N", slotPath(1)), format: Option.some(layoutOf("%1000001i")) }],
+          kind: "element",
+          path: `${bodyPath}/p`,
+          stimulus: Option.none(),
+          tag: "p",
+        },
+      ],
+    };
 
-      return Effect.andThen(
-        boxHolds(budget, budgets.length),
-        searched(
-          ctx,
-          exhaust(
-            {
-              box: "the output budgets 1, 1000, 999,999, 1,000,000, 1,000,001 and the default 16,777,216",
-              caseHang,
-              coverage: requiredInSpace<"below the text's bound" | "at or above it">([
-                "below the text's bound",
-                "at or above it",
-              ]),
-              generator: budget,
-              literal: Formatter.format,
-              oracle: {
-                kind: "specification",
-                name: "the redaction's doc: a conversion wider than 1,000,000 characters prints nothing and is named with that bound and the limit text, which no budget could print, whatever the budget",
-              },
-              suite: "plate/payload/oversized-conversion",
-            },
-            (outputBudget, c) =>
-              Effect.sync(() => {
-                c.note(outputBudget < 1_000_000 ? "below the text's bound" : "at or above it");
-
-                assert.deepStrictEqual(
-                  redactItem(
-                    acceptForTest(widened),
-                    { ...shownToCandidate, configuration: { outputBudget } },
-                    underRecord(holding({ N: integerValue(5n) })),
-                  ),
-                  Result.fail({
-                    bound: 1_000_000,
-                    identifier: "N",
-                    limit: "text",
-                    path: slotPath(1),
-                  }),
-                );
-              }),
-          ),
-        ),
-      );
-    },
-  );
+    assert.deepStrictEqual(
+      redactItem(
+        acceptForTest(widened),
+        shownToCandidate,
+        underRecord(holding({ N: integerValue(5n) })),
+      ),
+      Result.fail({ bound: 1_000_000, identifier: "N", limit: "text", path: slotPath(1) }),
+    );
+  });
 
   it("names the text under the default budget for a whole text longer than 1,000,000 characters", () => {
     const redaction = redactItem(

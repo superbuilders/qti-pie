@@ -116,7 +116,8 @@ export class StimulusMissing extends Data.TaggedError("StimulusMissing")<{
  * with. The page would show the slot blank, so it shows none of the item.
  *
  * `limit` `"text"` is the most one text may hold, 1,000,000 characters; `"budget"` is the
- * configuration's `outputBudget`, which the redaction held the item's printed text to.
+ * plate's one output budget, 16,777,216 characters (`outputBudget` in `#plate/redact/format.ts`),
+ * which the redaction held the item's printed text to.
  */
 export class OutputTooLarge extends Data.TaggedError("OutputTooLarge")<{
   readonly bound: number;
@@ -136,7 +137,7 @@ export class OutputTooLarge extends Data.TaggedError("OutputTooLarge")<{
   override get message(): string {
     return this.limit === "text"
       ? `Item ${JSON.stringify(this.item)} would print more than ${String(this.bound)} characters for the variable ${JSON.stringify(this.identifier)}, so <Item> rendered none of it. Shorten that variable's value, or the width or precision in its printed variable's format, so its text fits.`
-      : `Item ${JSON.stringify(this.item)} prints more than ${String(this.bound)} characters of variables, the configuration's outputBudget, by the variable ${JSON.stringify(this.identifier)}, so <Item> rendered none of it. Raise outputBudget, up to 536,870,888, if the host can hold that much text.`;
+      : `Item ${JSON.stringify(this.item)} prints more than ${String(this.bound)} characters of variables, plate's output budget, by the variable ${JSON.stringify(this.identifier)}, so <Item> rendered none of it. The upload's "Printed text bound" refuses such an item, so it was published before that gate: republish its package, and shorten what its variables may hold until the upload admits it.`;
   }
 }
 

@@ -9,8 +9,7 @@
  * @module
  */
 import { regex } from "arkregex";
-import { Effect, Option } from "effect";
-import { configure } from "#plate/configuration.ts";
+import { Option } from "effect";
 import type { Configuration } from "#plate/configuration.ts";
 import { defaultView } from "#plate/content/contract.ts";
 import { isInteraction, redactedInteractionsIn } from "#plate/model/interactions.ts";
@@ -21,15 +20,12 @@ import { interactionPayload } from "#plate/payload.ts";
 import type { View } from "#plate/payload.ts";
 import type { Redacted, RedactOptions } from "#plate/redact/walk.ts";
 import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
-import { previewSeed } from "#plate/seed.ts";
 
 /**
- * The options `<Item>` redacts with for a host that sets no `supports` and no `view`: the
- * configuration `configure` gives for a seed alone, with its output budget, no support enabled,
- * and the candidate's view.
+ * The options `<Item>` redacts with for a host that sets no `supports` and no `view`: no support
+ * enabled, and the candidate's view.
  */
 export const shownToCandidate: RedactOptions = {
-  configuration: Effect.runSync(configure({ seed: previewSeed("") })),
   supports: noSupports,
   view: defaultView,
 };

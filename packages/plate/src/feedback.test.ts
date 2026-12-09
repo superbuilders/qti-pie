@@ -30,8 +30,6 @@ import { array, constant, element, map, oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter, Option, Result } from "effect";
-import { configure } from "#plate/configuration.ts";
-import type { Configuration } from "#plate/configuration.ts";
 import { qtiNamespace } from "#plate/document/source.ts";
 import type { BodyNode, FeedbackContent } from "#plate/model/item.ts";
 import type { ItemRecord, Showing } from "#plate/model/record.ts";
@@ -51,7 +49,6 @@ import { admitted } from "#plate/test/admitted.ts";
 import { boxHolds } from "#plate/test/box.ts";
 import { acceptedItem } from "#plate/validate/verdict.ts";
 import type { Accepted } from "#plate/validate/verdict.ts";
-import { previewSeed } from "#plate/seed.ts";
 
 /**
  * The three feedback elements, as an item's verdict names a feature.
@@ -221,14 +218,11 @@ const isInlineChoiceIn = (node: BodyNode): boolean =>
  * the server shell renders node for node.
  *
  * @param accepted The accepted item.
- * @param configuration The configuration.
  * @param showing What the page is shown by.
  * @returns What the page shows.
  */
-const pageShown = (accepted: Accepted, configuration: Configuration, showing: Showing): Shown => {
-  const redacted = Result.getOrThrow(
-    redact(accepted, { ...shownToCandidate, configuration }, showing),
-  );
+const pageShown = (accepted: Accepted, showing: Showing): Shown => {
+  const redacted = Result.getOrThrow(redact(accepted, shownToCandidate, showing));
   const modal = redacted.modalFeedback.map((feedback) => feedback.content);
 
   return {
@@ -246,16 +240,12 @@ const pageShown = (accepted: Accepted, configuration: Configuration, showing: Sh
  * that shows no feedback and has no record ({@link showingOf}).
  *
  * @param accepted The accepted item.
- * @param configuration The configuration.
  * @param record The record the page shows feedback by; none for a page that shows no feedback and
  *   has no record.
  * @returns What the page shows.
  */
-const shownBy = (
-  accepted: Accepted,
-  configuration: Configuration,
-  record: Option.Option<ItemRecord>,
-): Shown => pageShown(accepted, configuration, showingOf(record));
+const shownBy = (accepted: Accepted, record: Option.Option<ItemRecord>): Shown =>
+  pageShown(accepted, showingOf(record));
 
 /**
  * The record each corpus item the database refuses to take begins with, by corpus path, stated from
@@ -376,7 +366,6 @@ describe("the BPIG feedback examples", () => {
     "Example01-modalFeedback shows only correct after the right answer, only incorrect after a wrong one, and neither before scoring",
     () =>
       Effect.gen(function* modalExample() {
-        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openCorpusItem(bpig.modal);
         const right = yield* answered(
           accepted,
@@ -390,17 +379,10 @@ describe("the BPIG feedback examples", () => {
         );
 
         assert.deepStrictEqual(accepted.item.unsupported, []);
-        assert.deepStrictEqual(shownBy(accepted, configuration, Option.some(right.record)).modal, [
-          "correct",
-        ]);
-        assert.deepStrictEqual(shownBy(accepted, configuration, Option.some(wrong.record)).modal, [
-          "incorrect",
-        ]);
-        assert.deepStrictEqual(
-          shownBy(accepted, configuration, Option.some(yield* begun(accepted))).modal,
-          [],
-        );
-        assert.deepStrictEqual(shownBy(accepted, configuration, Option.none()).modal, []);
+        assert.deepStrictEqual(shownBy(accepted, Option.some(right.record)).modal, ["correct"]);
+        assert.deepStrictEqual(shownBy(accepted, Option.some(wrong.record)).modal, ["incorrect"]);
+        assert.deepStrictEqual(shownBy(accepted, Option.some(yield* begun(accepted))).modal, []);
+        assert.deepStrictEqual(shownBy(accepted, Option.none()).modal, []);
       }),
   );
 
@@ -408,7 +390,6 @@ describe("the BPIG feedback examples", () => {
     "Example01-modalFeedback shows the same modal feedback in answering as in review, with no title when it has none",
     () =>
       Effect.gen(function* modalModes() {
-        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openCorpusItem(bpig.modal);
         const right = yield* answered(
           accepted,
@@ -416,14 +397,10 @@ describe("the BPIG feedback examples", () => {
           { FEEDBACK: identifier("correct") },
         );
         const redacted = Result.getOrThrow(
-          redact(
-            accepted,
-            { ...shownToCandidate, configuration },
-            { record: right.record, showFeedback: true },
-          ),
+          redact(accepted, shownToCandidate, { record: right.record, showFeedback: true }),
         );
         const answering = redacted;
-        const reviewed = shownBy(accepted, configuration, Option.some(right.record));
+        const reviewed = shownBy(accepted, Option.some(right.record));
 
         assert.deepStrictEqual(
           answering.modalFeedback.map((feedback) => textOf(feedback.content)),
@@ -441,7 +418,6 @@ describe("the BPIG feedback examples", () => {
     "Example02-feedbackInline shows neither choice's inline feedback before scoring, only That's correct after true, and only That's not correct after false",
     () =>
       Effect.gen(function* inlineExample() {
-        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openCorpusItem(bpig.inline);
         const right = yield* answered(
           accepted,
@@ -453,13 +429,13 @@ describe("the BPIG feedback examples", () => {
           { RESPONSE: identifier("false") },
           { FEEDBACK: identifier("false") },
         );
-        const shownRight = shownBy(accepted, configuration, Option.some(right.record)).text;
-        const shownWrong = shownBy(accepted, configuration, Option.some(wrong.record)).text;
+        const shownRight = shownBy(accepted, Option.some(right.record)).text;
+        const shownWrong = shownBy(accepted, Option.some(wrong.record)).text;
 
         assert.deepStrictEqual(accepted.item.unsupported, []);
 
-        const unscored = shownBy(accepted, configuration, Option.none()).text;
-        const started = shownBy(accepted, configuration, Option.some(yield* begun(accepted))).text;
+        const unscored = shownBy(accepted, Option.none()).text;
+        const started = shownBy(accepted, Option.some(yield* begun(accepted))).text;
 
         assert.notInclude(unscored, "That's", "no record: no inline feedback");
         assert.include(unscored, "True", "no record: the choices");
@@ -477,9 +453,8 @@ describe("the BPIG feedback examples", () => {
     "Example03-feedbackBlock-solution shows a block or inline when the multiple FEEDBACK contains its identifier, and its solution button's block until processing clears ASKSOLUTION",
     () =>
       Effect.gen(function* solutionExample() {
-        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openCorpusItem(bpig.solution);
-        const start = shownBy(accepted, configuration, Option.some(yield* begun(accepted)));
+        const start = shownBy(accepted, Option.some(yield* begun(accepted)));
         const ended = {
           ASKSOLUTION: identifier("null"),
           completionStatus: identifier("completed"),
@@ -494,11 +469,10 @@ describe("the BPIG feedback examples", () => {
           { RESPONSE: float(1) },
           { ...ended, FEEDBACK: identifiers("INCORRECT"), SCORE: float(0) },
         );
-        const shownRight = shownBy(accepted, configuration, Option.some(right.record));
-        const shownWrong = shownBy(accepted, configuration, Option.some(wrong.record));
+        const shownRight = shownBy(accepted, Option.some(right.record));
+        const shownWrong = shownBy(accepted, Option.some(wrong.record));
         const solution = shownBy(
           accepted,
-          configuration,
           Option.some(
             submittedWith(
               right.record,
@@ -541,10 +515,9 @@ describe("the BPIG feedback examples", () => {
     "Example04-feedbackBlock-templateBlock shows no feedback block or inline on a page that shows no feedback, naming none of the template parts inside them, and under its first record shows only the blocks its outcome defaults show",
     () =>
       Effect.gen(function* templateBlockExample() {
-        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openCorpusItem(bpig.templateBlock);
-        const unshown = shownBy(accepted, configuration, Option.none());
-        const start = shownBy(accepted, configuration, Option.some(yield* begun(accepted)));
+        const unshown = shownBy(accepted, Option.none());
+        const start = shownBy(accepted, Option.some(yield* begun(accepted)));
 
         assert.notInclude(unshown.text, "Incorrect");
         assert.deepStrictEqual(
@@ -586,7 +559,6 @@ describe("the BPIG feedback examples", () => {
     "Example05-feedbackBlock-adaptive posts only the interaction of the part its BODY shows: RESPONSE1 at the start, the drop-downs of option2 after choosing them",
     () =>
       Effect.gen(function* adaptiveExample() {
-        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openCorpusItem(bpig.adaptive);
         const start = yield* begun(accepted);
         const chosen = yield* answered(
@@ -596,7 +568,7 @@ describe("the BPIG feedback examples", () => {
         );
         const posted = (record: ItemRecord): readonly string[] =>
           shownResponses(accepted, { record, showFeedback: true });
-        const second = shownBy(accepted, configuration, Option.some(chosen.record)).text;
+        const second = shownBy(accepted, Option.some(chosen.record)).text;
 
         assert.deepStrictEqual(posted(start), ["RESPONSE1"]);
         assert.deepStrictEqual(posted(chosen.record), ["RESPONSE22", "RESPONSE23", "RESPONSE24"]);
@@ -840,8 +812,6 @@ describe("feedback visibility over a grid of values", () => {
             (drawn, c) =>
               Effect.gen(function* gridShows() {
                 c.note(drawn.page.kind);
-
-                const configuration = yield* configure({ seed: previewSeed("") });
                 const accepted = yield* openXml(
                   "items/grid.xml",
                   gridXml(drawn.cardinality, Option.none()),
@@ -849,9 +819,7 @@ describe("feedback visibility over a grid of values", () => {
 
                 assert.deepStrictEqual(accepted.item.unsupported, []);
                 assert.deepStrictEqual(
-                  gridShown(
-                    shownBy(accepted, configuration, yield* gridRecord(accepted, drawn.page)),
-                  ),
+                  gridShown(shownBy(accepted, yield* gridRecord(accepted, drawn.page))),
                   gridPageExpected(drawn.page),
                   Formatter.format(drawn),
                 );
@@ -865,11 +833,9 @@ describe("feedback visibility over a grid of values", () => {
     "withholds a block and an inline whose outcome a submitted record holds no value of as their notices, and a modal feedback as a section holding only its notice",
     () =>
       Effect.gen(function* withheldGrid() {
-        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openXml("items/grid.xml", gridXml("single", Option.none()));
         const shown = shownBy(
           accepted,
-          configuration,
           Option.some(submittedWith(yield* begun(accepted), "FB", Option.none())),
         );
         assert.deepStrictEqual(gridShown(shown), []);
@@ -928,14 +894,12 @@ describe("a page whose test shows no feedback", () => {
             (drawn, c) =>
               Effect.gen(function* gridHidden() {
                 c.note(drawn.page.kind);
-
-                const configuration = yield* configure({ seed: previewSeed("") });
                 const accepted = yield* openXml(
                   "items/grid.xml",
                   gridXml(drawn.cardinality, Option.none()),
                 );
                 const record = yield* gridRecord(accepted, drawn.page);
-                const shown = pageShown(accepted, configuration, { record, showFeedback: false });
+                const shown = pageShown(accepted, { record, showFeedback: false });
 
                 assert.deepStrictEqual(gridShown(shown), [], Formatter.format(drawn));
                 assert.deepStrictEqual(shown.notices, []);
@@ -1026,14 +990,13 @@ describe("feedback in its place", () => {
     "before an attempt, feedback reads the outcome the take's record holds, the default template processing set, and a page that shows no feedback shows no block",
     () =>
       Effect.gen(function* templatedDefault() {
-        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openXml("items/templated.xml", templatedXml());
         const { record } = restore(
           accepted,
           recordOf({ defaults: { FB: identifier("B") }, outcomes: { FB: identifier("B") } }),
         );
-        const started = shownBy(accepted, configuration, Option.some(record));
-        const unrecorded = shownBy(accepted, configuration, Option.none());
+        const started = shownBy(accepted, Option.some(record));
+        const unrecorded = shownBy(accepted, Option.none());
 
         assert.include(started.text, "SHOWS-B");
         assert.notInclude(started.text, "SHOWS-A");
@@ -1046,7 +1009,6 @@ describe("feedback in its place", () => {
     "shows a feedback inline inside a feedback block only where both show, and a feedback block inside a template block only where the template block shows",
     () =>
       Effect.gen(function* nested() {
-        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openXml("items/nested.xml", nestedXml());
         const { record } = restore(accepted, nestedStart);
         const both = submittedWith(
@@ -1057,19 +1019,18 @@ describe("feedback in its place", () => {
         const innerOnly = submittedWith(both, "OUTER", Option.some(identifier("X")));
         const templateOff: ItemRecord = { ...both, templates: { T: identifier("off") } };
 
-        assert.deepStrictEqual(nestedShown(shownBy(accepted, configuration, Option.some(both))), [
+        assert.deepStrictEqual(nestedShown(shownBy(accepted, Option.some(both))), [
           "OUTER-TEXT",
           "INNER-TEXT",
           "TEMPLATED-TEXT",
         ]);
-        assert.deepStrictEqual(
-          nestedShown(shownBy(accepted, configuration, Option.some(innerOnly))),
-          ["TEMPLATED-TEXT"],
-        );
-        assert.deepStrictEqual(
-          nestedShown(shownBy(accepted, configuration, Option.some(templateOff))),
-          ["OUTER-TEXT", "INNER-TEXT"],
-        );
+        assert.deepStrictEqual(nestedShown(shownBy(accepted, Option.some(innerOnly))), [
+          "TEMPLATED-TEXT",
+        ]);
+        assert.deepStrictEqual(nestedShown(shownBy(accepted, Option.some(templateOff))), [
+          "OUTER-TEXT",
+          "INNER-TEXT",
+        ]);
       }),
   );
 
@@ -1077,17 +1038,14 @@ describe("feedback in its place", () => {
     "lists the response of a notice inside a shown feedback block, and not one inside a hidden block, whose response is then hidden-only",
     () =>
       Effect.gen(function* noticeInFeedback() {
-        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openXml("items/nested.xml", nestedXml());
         const { record } = restore(accepted, nestedStart);
         const shown = shownBy(
           accepted,
-          configuration,
           Option.some(submittedWith(record, "OUTER", Option.some(identifier("O")))),
         );
         const hidden = shownBy(
           accepted,
-          configuration,
           Option.some(submittedWith(record, "OUTER", Option.some(identifier("X")))),
         );
 
@@ -1100,17 +1058,14 @@ describe("feedback in its place", () => {
     "gives a shown block's content in its place inside its own element, which carries its identifier alone, so the page gets none of its id, class or lang, and the redacted JSON no hidden content",
     () =>
       Effect.gen(function* contentInPlace() {
-        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openXml("items/nested.xml", nestedXml());
         const { record } = restore(accepted, nestedStart);
         const shown = shownBy(
           accepted,
-          configuration,
           Option.some(submittedWith(record, "OUTER", Option.some(identifier("O")))),
         );
         const hidden = shownBy(
           accepted,
-          configuration,
           Option.some(submittedWith(record, "OUTER", Option.some(identifier("X")))),
         );
         const json = JSON.stringify(hidden.redacted, jsonField);
@@ -1148,7 +1103,6 @@ describe("feedback in its place", () => {
     "gives a titled modal feedback its title, and shows a hide modal feedback once processing has run and not before",
     () =>
       Effect.gen(function* titledModal() {
-        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openXml(
           "items/titled.xml",
           [
@@ -1162,12 +1116,11 @@ describe("feedback in its place", () => {
         const record = yield* begun(accepted);
         const after = shownBy(
           accepted,
-          configuration,
           Option.some(submittedWith(record, "FB", Option.some(identifier("other")))),
         );
 
-        assert.deepStrictEqual(shownBy(accepted, configuration, Option.none()).modal, []);
-        assert.deepStrictEqual(shownBy(accepted, configuration, Option.some(record)).modal, []);
+        assert.deepStrictEqual(shownBy(accepted, Option.none()).modal, []);
+        assert.deepStrictEqual(shownBy(accepted, Option.some(record)).modal, []);
         assert.deepStrictEqual(after.modal, ["KEEP GOING"]);
         assert.deepStrictEqual(
           after.redacted.modalFeedback.map((feedback) => feedback.title),
@@ -1180,7 +1133,6 @@ describe("feedback in its place", () => {
     "shows a feedback inline inside an Inline Choice's choice by its outcome, the interaction built",
     () =>
       Effect.gen(function* inlineChoiceFeedback() {
-        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openXml(
           "items/picker.xml",
           [
@@ -1196,10 +1148,9 @@ describe("feedback in its place", () => {
           ].join(""),
         );
         const record = yield* begun(accepted);
-        const before = shownBy(accepted, configuration, Option.some(record));
+        const before = shownBy(accepted, Option.some(record));
         const after = shownBy(
           accepted,
-          configuration,
           Option.some(submittedWith(record, "FB", Option.some(identifier("a")))),
         );
 

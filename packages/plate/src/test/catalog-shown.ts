@@ -12,8 +12,7 @@
  * @module
  */
 import { isDeepStrictEqual } from "node:util";
-import { Effect, Option, Result } from "effect";
-import { configure } from "#plate/configuration.ts";
+import { Option, Result } from "effect";
 import { defaultView } from "#plate/content/contract.ts";
 import type { copyItemContent } from "#plate/content/modules.ts";
 import type { Showing } from "#plate/model/record.ts";
@@ -23,7 +22,6 @@ import type { redact } from "#plate/redact.ts";
 import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 import type { CatalogSupport, Supports } from "@qti-pie/afa-pnp/supports.ts";
 import type { Accepted } from "#plate/validate/verdict.ts";
-import { previewSeed } from "#plate/seed.ts";
 
 /**
  * The item's location in its package.
@@ -199,12 +197,11 @@ export const keptByRule = (showing: "hidden" | "shown"): readonly string[] =>
  *   throughout.
  */
 export const walkShownCatalogs = (subject: Subject): Option.Option<string> => {
-  const configuration = Effect.runSync(configure({ seed: previewSeed("") }));
   for (const names of supportSets) {
     const supports: Supports = { ...noSupports, catalog: new Set(names) };
     for (const [name, showing] of showings) {
       const redacted = Result.getOrThrow(
-        subject.redact(subject.accepted, { configuration, supports, view: defaultView }, showing),
+        subject.redact(subject.accepted, { supports, view: defaultView }, showing),
       );
       const infos = subject.copyItemContent(redacted.content)["qti-catalog-info"];
       const kept = infos.flatMap((info) => info.catalogs.map((catalog) => catalog.id)).toSorted();
