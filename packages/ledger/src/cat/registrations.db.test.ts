@@ -22,9 +22,10 @@
 import { createHash } from "node:crypto";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as g from "@bjornpagen/grizzle";
+import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { element } from "@bjornpagen/testing/gen";
+import { finite } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
@@ -32,7 +33,7 @@ import { assert, describe, layer } from "@effect/vitest";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
-import { Array as Arr, Duration, Effect, FileSystem, Formatter, Result } from "effect";
+import { Duration, Effect, FileSystem, Formatter, Result } from "effect";
 import {
   catSectionOf,
   registerSection,
@@ -414,15 +415,6 @@ const assertRefusedBy = (outcome: Recorded, law: LedgerLawName, what: string) =>
 };
 
 /**
- * A non-empty list of cases, for `element`.
- *
- * @param cases - The cases.
- * @returns The same cases.
- */
-const nonEmpty = <A>(cases: ReadonlyArray<A>): Arr.NonEmptyReadonlyArray<A> =>
-  Arr.isReadonlyArrayNonEmpty(cases) ? cases : assert.fail("a space of no case");
-
-/**
  * A `Section` made again for a call on a live registration: its settings, its usage data and its
  * metadata, each the one sent, another or none, and the call.
  */
@@ -433,22 +425,37 @@ interface ResentCase {
   readonly call: "retireSection" | "verifySection";
 }
 
-const resentCases: Gen<ResentCase> = element(
-  nonEmpty(
-    (["sent", "other"] as const).flatMap((settingsMade) =>
-      (["sent", "none", "other"] as const).flatMap((usagedata) =>
-        (["none", "some"] as const).flatMap((metadata) =>
-          (["verifySection", "retireSection"] as const).map((call): ResentCase => ({
-            call,
-            metadata,
-            settings: settingsMade,
-            usagedata,
-          })),
-        ),
-      ),
-    ),
-  ),
-);
+/**
+ * A resent `Section`'s settings: the ones sent, or another's.
+ */
+const resentSettings = dictionary(["sent", "other"] as const);
+
+/**
+ * A resent `Section`'s usage data: the ones sent, none, or another's.
+ */
+const resentUsagedata = dictionary(["sent", "none", "other"] as const);
+
+/**
+ * A resent `Section`'s metadata: none, or some.
+ */
+const resentMetadata = dictionary(["none", "some"] as const);
+
+/**
+ * The calls on a live registration that send its `Section` again.
+ */
+const resentCalls = dictionary(["verifySection", "retireSection"] as const);
+
+/**
+ * Every resent case: each settings, usage data, metadata and call.
+ */
+const resentCases: Gen<ResentCase> = finite((source): ResentCase => {
+  const settingsMade = source.draw(word(resentSettings));
+  const usagedata = source.draw(word(resentUsagedata));
+  const metadata = source.draw(word(resentMetadata));
+  const call = source.draw(word(resentCalls));
+
+  return { call, metadata, settings: settingsMade, usagedata };
+});
 
 /**
  * A case's `Section`: the settings and usage data sent, or each the other's content, and metadata

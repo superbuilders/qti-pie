@@ -17,6 +17,7 @@
  *
  * @module
  */
+import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { drawn, exhaust, explore } from "@bjornpagen/testing/explore";
 import { required, requiredInSpace } from "@bjornpagen/testing/features";
 import {
@@ -25,6 +26,7 @@ import {
   characterOf,
   constant,
   element,
+  finite,
   int,
   map,
   oneOf,
@@ -72,15 +74,6 @@ const caseHang = Duration.seconds(30);
 const FLOOR = 100;
 
 /**
- * A space's cases, none of them a defect of this file.
- *
- * @param cases - The cases.
- * @returns Them, as a space of at least one.
- */
-const nonEmpty = <A>(cases: ReadonlyArray<A>): Arr.NonEmptyReadonlyArray<A> =>
-  Arr.isReadonlyArrayNonEmpty(cases) ? cases : assert.fail("a space of no case");
-
-/**
  * The microseconds of a second.
  */
 const perSecond = 1_000_000n;
@@ -90,7 +83,7 @@ const perSecond = 1_000_000n;
  * the epoch, either side of the first day's end, the leap days of 2000 and 2024, and the last
  * second of year 9999.
  */
-const seconds = [
+const seconds = dictionary([
   -62_135_596_800n,
   -1n,
   0n,
@@ -100,24 +93,32 @@ const seconds = [
   951_782_400n,
   1_709_164_800n,
   253_402_300_799n,
-] as const;
+] as const);
 
 /**
  * The grid's fractions of a second, in microseconds.
  */
-const fractions = [0n, 1n, 10n, 500_000n, 999_999n] as const;
+const fractions = dictionary([0n, 1n, 10n, 500_000n, 999_999n] as const);
 
 /**
- * The grid's instants, in microseconds since the epoch.
+ * The grid's instants, in microseconds since the epoch: each whole second with each fraction.
  */
-const instants = seconds.flatMap((whole) => fractions.map((part) => whole * perSecond + part));
+const instants: Gen<bigint> = (source): bigint => {
+  const whole = source.draw(word(seconds));
+  const part = source.draw(word(fractions));
+
+  return whole * perSecond + part;
+};
 
 /**
  * The grid's cases, each instant against each.
  */
-const instantPairs = element(
-  nonEmpty(instants.flatMap((a) => instants.map((b) => ({ a, b }) as const))),
-);
+const instantPairs = finite((source): { readonly a: bigint; readonly b: bigint } => {
+  const a = source.draw(instants);
+  const b = source.draw(instants);
+
+  return { a, b };
+});
 
 /**
  * Digits less their trailing zeros.

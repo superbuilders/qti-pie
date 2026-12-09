@@ -27,9 +27,22 @@
  *
  * @module
  */
+import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { element } from "@bjornpagen/testing/gen";
+import {
+  array,
+  boolean,
+  constant,
+  element,
+  finite,
+  int,
+  map,
+  oneOf,
+  shuffled,
+  subarray,
+  subset,
+} from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
@@ -37,8 +50,8 @@ import { Array as Arr, Duration, Effect, Formatter } from "effect";
 
 import { readValue } from "@qti-pie/processing/lexical.ts";
 
-import { baseTypeTerms } from "#ledger/cat/seam.ts";
-import type { BaseTypeTerm } from "#ledger/cat/seam.ts";
+import { baseTypeTerms, catOperationTerms } from "#ledger/cat/seam.ts";
+import type { BaseTypeTerm, CatOperationTerm } from "#ledger/cat/seam.ts";
 import { effectiveStage, stageCount } from "#ledger/cat/stage.ts";
 import {
   checkCreateSection,
@@ -89,20 +102,6 @@ const ruleOrder = [
 type Rule = (typeof ruleOrder)[number];
 
 /**
- * The six operations.
- */
-const operations = [
-  "createSection",
-  "getSection",
-  "endSection",
-  "createSession",
-  "submitResults",
-  "endSession",
-] as const;
-
-type Operation = (typeof operations)[number];
-
-/**
  * A raw answer's object, as a script writes it.
  */
 type Raw = Readonly<Record<string, unknown>>;
@@ -130,7 +129,7 @@ const luidTaken = (luid: string): boolean => luid === taken;
 /**
  * Each operation's check, over this file's pool, presentations and stages.
  */
-const checks: { readonly [O in Operation]: (raw: unknown) => Checked<unknown> } = {
+const checks: { readonly [O in CatOperationTerm]: (raw: unknown) => Checked<unknown> } = {
   createSection: (raw) => checkCreateSection(raw, { luidTaken }),
   createSession: (raw) => checkCreateSession(raw, { luidTaken, pool }),
   endSection: checkEndSection,
@@ -765,7 +764,7 @@ const submitResultsScript: Script = {
   ],
 };
 
-const scripts: { readonly [O in Operation]: Script } = {
+const scripts: { readonly [O in CatOperationTerm]: Script } = {
   createSection: createSectionScript,
   createSession: createSessionScript,
   endSection: endScript,
@@ -779,19 +778,21 @@ const scripts: { readonly [O in Operation]: Script } = {
  * slots.
  */
 interface SchemaCase {
-  readonly operation: Operation;
+  readonly operation: CatOperationTerm;
   readonly plants: ReadonlyArray<Plant>;
 }
 
 /**
- * Whether two plants write distinct slots.
+ * An operation's plants by the slot each writes: every plant of this file writes one slot, so
+ * plants of distinct groups write distinct slots and compose.
  *
- * @param a - One plant.
- * @param b - The other.
- * @returns Whether they compose.
+ * @param plants - The operation's plants.
+ * @returns Them, grouped by the slots they write.
  */
-const disjoint = (a: Plant, b: Plant): boolean =>
-  Object.keys(a.slots).every((slot) => !Object.hasOwn(b.slots, slot));
+const plantsBySlot = (
+  plants: ReadonlyArray<Plant>,
+): ReadonlyArray<Arr.NonEmptyReadonlyArray<Plant>> =>
+  Object.values(Arr.groupBy(plants, (one) => Object.keys(one.slots).join(" ")));
 
 /**
  * A non-empty list of cases, for `element`.
@@ -802,24 +803,18 @@ const disjoint = (a: Plant, b: Plant): boolean =>
 const nonEmpty = <A>(cases: ReadonlyArray<A>): Arr.NonEmptyReadonlyArray<A> =>
   Arr.isReadonlyArrayNonEmpty(cases) ? cases : assert.fail("a space of no case");
 
-const schemaCases: Gen<SchemaCase> = element(
-  nonEmpty(
-    operations.flatMap((operation): ReadonlyArray<SchemaCase> => {
-      const { plants } = scripts[operation];
+/**
+ * Every schema case: an operation of the roster, then none, one or two of the slots its plants
+ * write (an ending operation's plants write its status alone), and one plant of each slot chosen,
+ * so every plant alone and every two of distinct slots.
+ */
+const schemaCases: Gen<SchemaCase> = finite((source): SchemaCase => {
+  const operation = source.draw(element(catOperationTerms));
+  const groups = plantsBySlot(scripts[operation].plants);
+  const slots = source.draw(subset(groups, { max: Math.min(2, groups.length), min: 0 }));
 
-      return [
-        { operation, plants: [] },
-        ...plants.map((one) => ({ operation, plants: [one] })),
-        ...plants.flatMap((one, k) =>
-          plants
-            .slice(k + 1)
-            .filter((other) => disjoint(one, other))
-            .map((other) => ({ operation, plants: [one, other] })),
-        ),
-      ];
-    }),
-  ),
-);
+  return { operation, plants: slots.map((written) => source.draw(element(written))) };
+});
 
 /**
  * What the oracle derives of a case: invalid under a rule, a failure, or a success (with a
@@ -939,17 +934,23 @@ describe("an engine's answer, checked whole", () => {
 /**
  * The code majors a status may hold: the IM's four and one outside the vocabulary.
  */
-const codeMajors = ["success", "processing", "failure", "unsupported", "pending"] as const;
+const codeMajors = dictionary([
+  "success",
+  "processing",
+  "failure",
+  "unsupported",
+  "pending",
+] as const);
 
 /**
  * The severities: the IM's three and one outside the vocabulary.
  */
-const severities = ["status", "warning", "error", "fatal"] as const;
+const severities = dictionary(["status", "warning", "error", "fatal"] as const);
 
 /**
  * The seven `CodeMinor` terms (IM §7.3.9).
  */
-const minorTerms = [
+const minorTerms = dictionary([
   "fullsuccess",
   "forbidden",
   "internal_server_error",
@@ -957,7 +958,7 @@ const minorTerms = [
   "server_busy",
   "unauthorisedrequest",
   "unknownobject",
-] as const;
+] as const);
 
 /**
  * A status's code minor: none, its fields' values, or one with no field.
@@ -967,23 +968,22 @@ type Minors =
   | { readonly kind: "empty" }
   | { readonly kind: "fields"; readonly values: ReadonlyArray<string> };
 
-const minors: ReadonlyArray<Minors> = [
-  { kind: "none" },
-  ...minorTerms.map((term): Minors => ({ kind: "fields", values: [term] })),
-  ...minorTerms.flatMap((one) =>
-    minorTerms
-      .filter((other) => other !== one)
-      .map((other): Minors => ({ kind: "fields", values: [one, other] })),
-  ),
-  { kind: "fields", values: ["retry_later"] },
-  { kind: "empty" },
-];
+/**
+ * Every code minor of the box: none, each term alone, two distinct terms in either order, one
+ * outside the vocabulary, one of no field.
+ */
+const minors: Gen<Minors> = oneOf<Minors>([
+  constant({ kind: "none" }),
+  map(shuffled(minorTerms, { max: 2, min: 1 }), (values): Minors => ({ kind: "fields", values })),
+  constant({ kind: "fields", values: ["retry_later"] }),
+  constant({ kind: "empty" }),
+]);
 
 /**
  * A case of the status oracle.
  */
 interface StatusCase {
-  readonly operation: Operation;
+  readonly operation: CatOperationTerm;
   readonly codeMajor: string;
   readonly severity: string;
   readonly minors: Minors;
@@ -991,34 +991,28 @@ interface StatusCase {
   readonly brokenOut: boolean;
 }
 
-const statusCases: Gen<StatusCase> = element(
-  nonEmpty(
-    operations.flatMap((operation) =>
-      codeMajors.flatMap((codeMajor) =>
-        severities.flatMap((severity) =>
-          minors.flatMap((minor) =>
-            [false, true].flatMap((description) =>
-              [false, true].map((brokenOut): StatusCase => ({
-                brokenOut,
-                codeMajor,
-                description,
-                minors: minor,
-                operation,
-                severity,
-              })),
-            ),
-          ),
-        ),
-      ),
-    ),
-  ),
-);
+/**
+ * Every status case: each operation of the roster, code major, severity and code minor of the
+ * box, with a description or none and out parameters valid or breaking a rule.
+ */
+const statusCases: Gen<StatusCase> = finite((source): StatusCase => {
+  const operation = source.draw(element(catOperationTerms));
+  const codeMajor = source.draw(word(codeMajors));
+  const severity = source.draw(word(severities));
+  const minor = source.draw(minors);
+  const description = source.draw(boolean);
+  const brokenOut = source.draw(boolean);
+
+  return { brokenOut, codeMajor, description, minors: minor, operation, severity };
+});
 
 /**
  * Each operation's out parameters breaking one rule, and the rule: an ending operation's are
  * ignored whatever they hold.
  */
-const brokenOuts: { readonly [O in Operation]: { readonly out: Raw; readonly rule?: Rule } } = {
+const brokenOuts: {
+  readonly [O in CatOperationTerm]: { readonly out: Raw; readonly rule?: Rule };
+} = {
   createSection: { out: { sectionIdentifier: "" }, rule: "luidForm" },
   createSession: {
     out: { nextItems: { itemIdentifiers: ["a"] }, sessionIdentifier: taken },
@@ -1269,7 +1263,7 @@ const resultAnswer = (variable: Raw, sessionIdentifier: string): Raw => ({
  * Where a LUID is returned: `createSection`'s `sectionIdentifier`, `createSession`'s
  * `sessionIdentifier`, a result context's session identifier.
  */
-const luidPlaces = ["sectionIdentifier", "sessionIdentifier", "context"] as const;
+const luidPlaces = dictionary(["sectionIdentifier", "sessionIdentifier", "context"] as const);
 
 type LuidPlace = (typeof luidPlaces)[number];
 
@@ -1296,25 +1290,30 @@ interface LuidCase {
 /**
  * A character of each UTF-8 width.
  */
-const widths = ["a", "é", "€", "😀"] as const;
+const widths = dictionary(["a", "é", "€", "😀"] as const);
 
 /**
  * What a LUID's last character may be: none, U+0000 and a lone surrogate (no XML `Char`), a line
  * feed and a space (XML `Char`s a LUID, a `String`, holds).
  */
-const lastCharacters = ["", "\u0000", "\uD800", "\n", " "] as const;
+const lastCharacters = dictionary(["", "\u0000", "\uD800", "\n", " "] as const);
 
-const luidCases: Gen<LuidCase> = element(
-  nonEmpty(
-    widths.flatMap((character) =>
-      [0, 1, 503, 504].flatMap((bytes) =>
-        lastCharacters.flatMap((after) =>
-          luidPlaces.map((place): LuidCase => ({ after, bytes, character, place })),
-        ),
-      ),
-    ),
-  ),
-);
+/**
+ * The byte counts a LUID's length branches on: either side of its bounds, 1 and 503.
+ */
+const luidBytes = dictionary([0, 1, 503, 504] as const);
+
+/**
+ * Every LUID case: each width, byte count, last character and place.
+ */
+const luidCases: Gen<LuidCase> = finite((source): LuidCase => {
+  const character = source.draw(word(widths));
+  const bytes = source.draw(word(luidBytes));
+  const after = source.draw(word(lastCharacters));
+  const place = source.draw(word(luidPlaces));
+
+  return { after, bytes, character, place };
+});
 
 /**
  * Whether a text is a run of XML `Char`s (XML 1.0 §2.2): the oracle's own statement, by UTF-16
@@ -1357,7 +1356,7 @@ const allXmlChars = (text: string): boolean =>
 const luidAnswerOf = (
   place: LuidPlace,
   luid: string,
-): { readonly operation: Operation; readonly answer: Raw } => {
+): { readonly operation: CatOperationTerm; readonly answer: Raw } => {
   switch (place) {
     case "sectionIdentifier": {
       return { answer: sectionAnswer(luid), operation: "createSection" };
@@ -1398,7 +1397,7 @@ interface IdentifierCase {
  * none, though XML 1.0 Fifth Edition's `NameStartChar` admits it; a digit, `-` and `.` are name
  * characters that start none; `:` is no NCName's.
  */
-const firstCharacters = ["a", "é", "_", "😀", "1", "-", ".", ":"] as const;
+const firstCharacters = dictionary(["a", "é", "_", "😀", "1", "-", ".", ":"] as const);
 
 /**
  * The first characters that start an NCName: the oracle's own reading of Appendix B's `Letter` and
@@ -1409,24 +1408,29 @@ const startCharacters: ReadonlySet<string> = new Set(["a", "é", "_"]);
 /**
  * What follows an identifier's first character: nothing, name characters, a colon, a space.
  */
-const restOfIdentifier = ["", "-1.y", ":z", " z"] as const;
+const restOfIdentifier = dictionary(["", "-1.y", ":z", " z"] as const);
 
-const identifierCases: Gen<IdentifierCase> = element(
-  nonEmpty(
-    firstCharacters.flatMap((first) =>
-      restOfIdentifier.flatMap((rest) =>
-        [undefined, 503, 504].flatMap((bytes) =>
-          (["item", "variable"] as const).map((place): IdentifierCase => ({
-            bytes,
-            first,
-            place,
-            rest,
-          })),
-        ),
-      ),
-    ),
-  ),
-);
+/**
+ * The lengths an identifier's 503-byte bound branches on: as written, at it and past it.
+ */
+const identifierBytes = dictionary([undefined, 503, 504] as const);
+
+/**
+ * Where an identifier is checked: an item of a section's set, an outcome variable's name.
+ */
+const identifierPlaces = dictionary(["item", "variable"] as const);
+
+/**
+ * Every identifier case: each first character, rest, length and place.
+ */
+const identifierCases: Gen<IdentifierCase> = finite((source): IdentifierCase => {
+  const first = source.draw(word(firstCharacters));
+  const rest = source.draw(word(restOfIdentifier));
+  const bytes = source.draw(word(identifierBytes));
+  const place = source.draw(word(identifierPlaces));
+
+  return { bytes, first, place, rest };
+});
 
 /**
  * An identifier case's text.
@@ -1451,13 +1455,20 @@ interface ToolNameCase {
   readonly points: number;
 }
 
-const toolNameCases: Gen<ToolNameCase> = element(
-  nonEmpty(
-    widths.flatMap((character) =>
-      [0, 1, 256, 257].map((points): ToolNameCase => ({ character, points })),
-    ),
-  ),
-);
+/**
+ * The code point counts a `String256` branches on: either side of 0 and of 256.
+ */
+const toolNamePoints = dictionary([0, 1, 256, 257] as const);
+
+/**
+ * Every `String256` case: each width and count.
+ */
+const toolNameCases: Gen<ToolNameCase> = finite((source): ToolNameCase => {
+  const character = source.draw(word(widths));
+  const points = source.draw(word(toolNamePoints));
+
+  return { character, points };
+});
 
 /**
  * The texts a value's lexical reading branches on: signs, leading zeros, fractions, exponents, the
@@ -1521,13 +1532,29 @@ const inForm = (value: ValueCase): boolean =>
  * The characters a `NormalizedString` branches on: none, a letter, a space, a tab, a line feed, a
  * carriage return, U+0000, U+FFFE, a character past the Basic Multilingual Plane.
  */
-const stateCharacters = ["", "a", " ", "\t", "\n", "\r", "\u0000", "￾", "😀"] as const;
+const stateCharacters = dictionary(["", "a", " ", "\t", "\n", "\r", "\u0000", "￾", "😀"] as const);
+
+/**
+ * Every state of the box: each character a `NormalizedString` branches on, alone or between two
+ * letters.
+ */
+const stateCases: Gen<string> = finite((source): string => {
+  const character = source.draw(word(stateCharacters));
+
+  return source.draw(boolean) ? `x${character}y` : character;
+});
 
 /**
  * The statuses of a draft's case: a success, a warning, a failure, a forbidden pair, a code major
  * outside its vocabulary.
  */
-const draftStatusTerms = ["success", "warning", "failure", "statusPair", "statusTerm"] as const;
+const draftStatusTerms = dictionary([
+  "success",
+  "warning",
+  "failure",
+  "statusPair",
+  "statusTerm",
+] as const);
 
 /**
  * A draft's case: an operation that returns a LUID the engine mints, its status, whether its out
@@ -1554,21 +1581,29 @@ const draftStatuses: { readonly [S in DraftCase["status"]]: Raw } = {
   warning: { codeMajor: "success", severity: "warning" },
 };
 
-const draftCases: Gen<DraftCase> = element(
-  nonEmpty(
-    (["createSection", "createSession"] as const).flatMap((operation) =>
-      draftStatusTerms.flatMap((status) =>
-        [true, false].flatMap((object) =>
-          [0, 1, 504].flatMap((bytes) =>
-            (operation === "createSession" ? [false, true] : [false]).map(
-              (outsidePool): DraftCase => ({ bytes, object, operation, outsidePool, status }),
-            ),
-          ),
-        ),
-      ),
-    ),
-  ),
-);
+/**
+ * The operations that return a LUID the engine mints.
+ */
+const draftOperations = dictionary(["createSection", "createSession"] as const);
+
+/**
+ * The byte counts a draft's identifier branches on: none (no LUID), a LUID, and one past 503.
+ */
+const draftBytes = dictionary([0, 1, 504] as const);
+
+/**
+ * Every draft case: each operation, status, out parameters an object or not and identifier
+ * length, and a session's first stage in or outside the pool.
+ */
+const draftCases: Gen<DraftCase> = finite((source): DraftCase => {
+  const operation = source.draw(word(draftOperations));
+  const status = source.draw(word(draftStatusTerms));
+  const object = source.draw(boolean);
+  const bytes = source.draw(word(draftBytes));
+  const outsidePool = operation === "createSession" && source.draw(boolean);
+
+  return { bytes, object, operation, outsidePool, status };
+});
 
 /**
  * A draft case's answer.
@@ -1771,9 +1806,7 @@ describe("a value at the edge of its type", () => {
           box: "a state of each character a NormalizedString branches on, alone and between two letters",
           caseHang,
           coverage: requiredInSpace<"valid" | "stateForm">(["valid", "stateForm"]),
-          generator: element(
-            nonEmpty(stateCharacters.flatMap((character) => [character, `x${character}y`])),
-          ),
+          generator: stateCases,
           literal: (value) => JSON.stringify(value),
           oracle: {
             kind: "specification",
@@ -1903,24 +1936,50 @@ interface DateCase {
   readonly zone: string;
 }
 
-const zones = ["", "Z", "+14:00", "-14:00", "+05:30", "-00:00"] as const;
+/**
+ * The years the calendar and the year's digits branch on: year 0 and either side of it, two and
+ * three digits, the Gregorian reform's year, centuries leap and not, either side of the epoch, a
+ * leap year, the last year of four digits and one of five.
+ */
+const years = dictionary([
+  -1, 0, 1, 99, 100, 1582, 1600, 1900, 1969, 1970, 2000, 2024, 2100, 9999, 12_026,
+] as const);
 
-const dateCases: Gen<DateCase> = element(
-  nonEmpty(
-    [-1, 0, 1, 99, 100, 1582, 1600, 1900, 1969, 1970, 2000, 2024, 2100, 9999, 12_026].flatMap(
-      (year) =>
-        Arr.range(1, 12).flatMap((month) =>
-          [1, 28, 29, 30, 31].flatMap((day) =>
-            [0, 23, 24].flatMap((hour) =>
-              [0, 59].flatMap((minuteSecond) =>
-                zones.map((zone): DateCase => ({ day, hour, minuteSecond, month, year, zone })),
-              ),
-            ),
-          ),
-        ),
-    ),
-  ),
-);
+/**
+ * The days a month's length branches on: its first, and the last days of the months' four lengths.
+ */
+const days = dictionary([1, 28, 29, 30, 31] as const);
+
+/**
+ * The hours a day branches on: its first, its last, and 24, the next day's start.
+ */
+const hours = dictionary([0, 23, 24] as const);
+
+/**
+ * The minutes and seconds a time branches on: either end of their range.
+ */
+const minuteSeconds = dictionary([0, 59] as const);
+
+/**
+ * The timezones a `DateTime` branches on: none, `Z`, either bound, an offset of half an hour and
+ * `-00:00`.
+ */
+const zones = dictionary(["", "Z", "+14:00", "-14:00", "+05:30", "-00:00"] as const);
+
+/**
+ * Every date of the grid: each year, every month, and each day, hour, minute and second and
+ * timezone.
+ */
+const dateCases: Gen<DateCase> = finite((source): DateCase => {
+  const year = source.draw(word(years));
+  const month = source.draw(int(1, 12));
+  const day = source.draw(word(days));
+  const hour = source.draw(word(hours));
+  const minuteSecond = source.draw(word(minuteSeconds));
+  const zone = source.draw(word(zones));
+
+  return { day, hour, minuteSecond, month, year, zone };
+});
 
 /**
  * The offset of a timezone of the grid, in minutes east of UTC.
@@ -2076,11 +2135,31 @@ interface Stamp {
   readonly east: boolean;
 }
 
-const stamps: ReadonlyArray<Stamp> = [0, 1].flatMap((second) =>
-  Object.keys(fractionHundredths).flatMap((fraction) =>
-    [false, true].map((east): Stamp => ({ east, fraction, second })),
-  ),
-);
+/**
+ * The fractions of the grid, the digits `fractionHundredths` reads.
+ */
+const fractions = dictionary(nonEmpty(Object.keys(fractionHundredths)));
+
+/**
+ * Every datestamp of the grid: either second, each fraction, in UTC or an hour east.
+ */
+const stamps: Gen<Stamp> = (source): Stamp => {
+  const second = source.draw(int(0, 1));
+  const fraction = source.draw(word(fractions));
+  const east = source.draw(boolean);
+
+  return { east, fraction, second };
+};
+
+/**
+ * Every pair of the grid's datestamps.
+ */
+const stampPairs: Gen<{ readonly a: Stamp; readonly b: Stamp }> = finite((source) => {
+  const a = source.draw(stamps);
+  const b = source.draw(stamps);
+
+  return { a, b };
+});
 
 /**
  * A stamp's text.
@@ -2191,7 +2270,7 @@ describe("a DateTime", () => {
           box: "every pair of datestamps of two seconds, six fractions (trailing zeros among them) and two timezones",
           caseHang,
           coverage: requiredInSpace<"earlier" | "same" | "later">(["earlier", "same", "later"]),
-          generator: element(nonEmpty(stamps.flatMap((a) => stamps.map((b) => ({ a, b }))))),
+          generator: stampPairs,
           literal: (value) => Formatter.format(value),
           oracle: {
             kind: "specification",
@@ -2226,7 +2305,10 @@ interface StageCase {
   readonly stageLength: number | undefined;
 }
 
-const stageItems = ["a", "b", "c"] as const;
+/**
+ * The pool of three a stage case's items are drawn from.
+ */
+const stageItems = dictionary(["a", "b", "c"] as const);
 
 /**
  * What a stage case reaches.
@@ -2240,33 +2322,16 @@ type StageSituation =
   | "whole stage";
 
 /**
- * Every sequence of a length over the pool.
- *
- * @param length - The length.
- * @returns The sequences.
+ * Every stage case: a listing of one to three of the pool's items, repeats allowed, every set of
+ * the pool presented, and a `stageLength` absent or from 0 to the listing's length plus one.
  */
-const sequencesOf = (length: number): ReadonlyArray<ReadonlyArray<string>> =>
-  length === 0
-    ? [[]]
-    : sequencesOf(length - 1).flatMap((rest) => stageItems.map((item) => [item, ...rest]));
+const stageCases: Gen<StageCase> = finite((source): StageCase => {
+  const listed = source.draw(array(word(stageItems), { max: 3, min: 1 }));
+  const shown = source.draw(subarray(stageItems));
+  const stageLength = source.draw(boolean) ? source.draw(int(0, listed.length + 1)) : undefined;
 
-const stageCases: Gen<StageCase> = element(
-  nonEmpty(
-    [1, 2, 3].flatMap((length) =>
-      sequencesOf(length).flatMap((listed) =>
-        Arr.range(0, 7).flatMap((mask) =>
-          [undefined, ...Array.from({ length: length + 2 }, (_, k) => k)].map(
-            (stageLength): StageCase => ({
-              listed,
-              presented: stageItems.filter((_, k) => Math.floor(mask / 2 ** k) % 2 === 1),
-              stageLength,
-            }),
-          ),
-        ),
-      ),
-    ),
-  ),
-);
+  return { listed, presented: shown, stageLength };
+});
 
 /**
  * A `submitResults` answer that ends its session: its out parameters, whether its stage has a
@@ -2279,39 +2344,51 @@ interface EndCase {
 }
 
 /**
- * The values an optional attribute branches on: absent, null, and others.
+ * The values an optional attribute branches on: absent, null, and the others.
  *
  * @param others - The values beside absent and null.
- * @returns Them, absent and null first.
+ * @returns Absent, null, or one of the others.
  */
-const optional = (others: ReadonlyArray<unknown>): ReadonlyArray<unknown> => [
-  absent,
-  null,
-  ...others,
-];
+const optional = <A>(others: Gen<A>): Gen<A | typeof absent | null> =>
+  oneOf<A | typeof absent | null>([constant(absent), constant(null), others]);
 
-const endCases: Gen<EndCase> = element(
-  nonEmpty([
-    ...optional([]).map((out): EndCase => ({ out, positiveLength: false, state: absent })),
-    ...optional([{}]).flatMap((nextItems) =>
-      optional(["", "x"]).map((state): EndCase => ({
-        out: present({ nextItems, sessionState: state }),
-        positiveLength: false,
+/**
+ * The session states an end branches on beside absent and null: an empty one and one not.
+ */
+const endStates = optional(word(dictionary(["", "x"] as const)));
+
+/**
+ * Every end case: out parameters absent or null; else a `nextItems` absent, null or empty beside a
+ * state; else one whose item identifiers are absent, null or empty and whose `stageLength` is
+ * absent, null, 0 or 1, beside a state.
+ */
+const endCases: Gen<EndCase> = finite(
+  oneOf<EndCase>([
+    map(boolean, (isNull): EndCase => ({
+      out: isNull ? null : absent,
+      positiveLength: false,
+      state: absent,
+    })),
+    (source): EndCase => {
+      const nextItems = source.draw(optional(constant({})));
+      const state = source.draw(endStates);
+
+      return { out: present({ nextItems, sessionState: state }), positiveLength: false, state };
+    },
+    (source): EndCase => {
+      const itemIdentifiers = source.draw(optional(constant([])));
+      const stageLength = source.draw(optional(word(dictionary([0, 1] as const))));
+      const state = source.draw(endStates);
+
+      return {
+        out: present({
+          nextItems: present({ itemIdentifiers, stageLength }),
+          sessionState: state,
+        }),
+        positiveLength: stageLength === 1,
         state,
-      })),
-    ),
-    ...optional([[]]).flatMap((itemIdentifiers) =>
-      optional([0, 1]).flatMap((stageLength) =>
-        optional(["", "x"]).map((state): EndCase => ({
-          out: present({
-            nextItems: present({ itemIdentifiers, stageLength }),
-            sessionState: state,
-          }),
-          positiveLength: stageLength === 1,
-          state,
-        })),
-      ),
-    ),
+      };
+    },
   ]),
 );
 
