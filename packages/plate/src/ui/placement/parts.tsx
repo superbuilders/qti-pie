@@ -94,7 +94,7 @@ const parts = createParts(placement, {
  * @returns The standing.
  * @throws {PlacementPartOutside} When the part is rendered outside both a bank and a target.
  */
-const useStanding = (part: string): Standing => {
+const useStanding = (part: PlacementPartOutside["part"]): Standing => {
   const standing = use(StandingContext);
 
   if (standing === undefined) {

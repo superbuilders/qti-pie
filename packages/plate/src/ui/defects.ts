@@ -121,9 +121,9 @@ export class PickOutsidePicksGroup extends Data.TaggedError("PickOutsidePicksGro
  */
 export class PlacementPartOutside extends Data.TaggedError("PlacementPartOutside")<{
   /**
-   * The part's component name, such as `PlacementChip`.
+   * The part's component name.
    */
-  readonly part: string;
+  readonly part: "PlacementChip" | "PlacementSlot" | "PlacementTargetLabel";
 }> {
   /**
    * Which part was misplaced, and the two parts it may stand in.
