@@ -11198,7 +11198,73 @@ describe("the frame's boot, run", () => {
         stopped: await failedWhere((probed) => Math.min(probed, 60), ""),
       },
       { partway: true, serialized: false, snapped: false, stopped: true },
-      "the boot moves the body's height 100 px and reads it back: read 30 px moved, held there by what outranks the pin, it fails by name; read 1/128 px short, as a layout's grid takes it, the pin holds. A verdict of any move held the first, and one of the whole move failed the second. A height of 411.078125 px reads `411.078px`, as Chrome serializes a computed length to three decimals: moved to that reading plus 100, it lays out at 511.0625 and reads `511.062px`, 0.016 px off, past a layout unit, and the pin read as outranked (TR1 in Chrome 158); moved to a whole number of pixels, 511, it reads exactly that. Stopped 40 px short of the move, as a maximum that outranks the pin stops it, it fails by name: a tolerance of a few dozen pixels held it, and so did a move of a pixel, which such a maximum lets through (RED i10r4's Z1 and Z5)",
+      "the boot moves the body's height 100 px and reads it back: read 30 px moved, held there by what outranks the pin, it fails by name; read 1/128 px short, as a layout's grid takes it, the pin holds. A verdict of any move held the first, and one of the whole move failed the second. A height of 411.078125 px reads `411.078px`, as Chrome serializes a computed length to six significant digits: moved to that reading plus 100, it lays out at 511.0625 and reads `511.062px`, 0.016 px off, past a layout unit, and the pin read as outranked (TR1 in Chrome 158); moved to a whole number of pixels, 511, it reads exactly that. Stopped 40 px short of the move, as a maximum that outranks the pin stops it, it fails by name: a tolerance of a few dozen pixels held it, and so did a move of a pixel, which such a maximum lets through (RED i10r4's Z1 and Z5)",
+    );
+  });
+
+  it("takes its height pin to hold at every height of a frame drawn below a resolution of 1, as Chrome lays out and serializes it there, and to fail where a declaration stops it short by a device pixel: mastery-track-player #15", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const script = scriptOf(page.html);
+    /**
+     * A length as Chrome reads it back at a resolution: laid out to a layout unit of a device
+     * pixel, cut down, and serialized to six significant digits.
+     */
+    const asChrome =
+      (resolution: number, short: number) =>
+      (probed: number): number =>
+        Number((Math.floor((probed - short) * resolution * 64) / 64 / resolution).toPrecision(6));
+    const failedAt = async (
+      resolution: number,
+      height: number,
+      short: number,
+    ): Promise<boolean> => {
+      const run = ran(script, `#${nonce}`, true, "");
+
+      run.viewport.resolution = resolution;
+      run.computed.set("body:height", `${String(height)}px`);
+      dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+      run.overflows.add("body");
+      run.reads.set("body:height", asChrome(resolution, short));
+
+      for (const observer of run.observers) {
+        observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
+      }
+
+      await setImmediate();
+
+      return run.posted.some(({ kind }) => kind === "failed");
+    };
+    const resolutions = [1, 0.95, 0.8, 2 / 3, 0.55, 0.5, 0.3, 0.2, 0.125];
+    const heights = [
+      ...Array.from({ length: 20 }, (_, step) => 160 + step),
+      911,
+      1169,
+      9901,
+      9911,
+      10169,
+      99911,
+    ];
+    const refused = async (short: (resolution: number) => number) => {
+      const found: string[] = [];
+
+      for (const resolution of resolutions) {
+        for (const height of heights) {
+          if (await failedAt(resolution, height, short(resolution))) {
+            found.push(`${String(resolution)}: ${String(height)}`);
+          }
+        }
+      }
+
+      return found;
+    };
+
+    assert.deepStrictEqual(
+      {
+        held: await refused(() => 0),
+        stoppedByADevicePixel: (await refused((resolution) => Math.max(1, 1 / resolution))).length,
+      },
+      { held: [], stoppedByADevicePixel: resolutions.length * heights.length },
+      "the boot moves the body's height to a whole number of pixels and reads it back as Chrome does in a frame at each resolution, the player's zoom times the device's pixel ratio: laid out to a layout unit of a device pixel, cut down, and serialized to six significant digits, so at 0.2, Chrome's least zoom of 25% under the player's 80%, 10001 px reads `10000.9px`. At 0.8 a height of 269 reads `268.984px`, 0.016 px off, and the pin, taken to hold only within 1/64 px, was read as outranked at one height in five, so number entry and shade parts showed only that the question can't be shown (mastery-track-player #15). Every height holds at every resolution; held short of the move by a device pixel, or by a pixel where that is less, it fails by name at each",
     );
   });
 

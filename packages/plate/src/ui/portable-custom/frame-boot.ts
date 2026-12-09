@@ -945,11 +945,11 @@ export const bootFrame = (own: string): void => {
    *   or a CSS escape of the keyword (`height:200px !important/**\/`, `!\\69mportant`), and a shadow
    *   root's `:host` rule or a replaced body has no attribute of the pins' element at all; read so,
    *   each held 1216 px of content at 216 with no failure (RED i10's K4, K7, K3 and Q11).
-   * @constraint Chrome serializes a computed length to three decimals, so a height of 411.078125
-   *   reads `411.078px`: moved to that reading plus 100, the element read 511.0625 and was judged
-   *   outranked, 0.016 px off, past a layout unit, and every PCI whose content grows by a fraction
-   *   of a pixel failed by name (TR1, TA2, TC1 and TS1 in Chrome 158). A whole number of pixels is
-   *   a length every engine lays out and serializes exactly.
+   * @constraint Chrome serializes a computed length to six significant digits, so a height of
+   *   411.078125 reads `411.078px`: moved to that reading plus 100, the element read 511.0625 and
+   *   was judged outranked, 0.016 px off, past a layout unit, and every PCI whose content grows by a
+   *   fraction of a pixel failed by name (TR1, TA2, TC1 and TS1 in Chrome 158). It is moved to a
+   *   whole number of pixels, and read back as `readsAs` tells a length apart.
    * @see https://drafts.csswg.org/cssom/#resolved-values
    * @see https://drafts.csswg.org/css-cascade-5/#cascade-sort
    */
@@ -967,10 +967,31 @@ export const bootFrame = (own: string): void => {
       element,
       selector,
       [{ property: "height", value: `${String(target)}px` }],
-      () => Math.abs(heightOf() - target) <= layoutUnit,
+      () => readsAs(heightOf(), target),
       true,
     );
   };
+
+  /**
+   * Tell whether a length read back from an element's computed style is the length set on it, to
+   * what the reading can tell apart: the layout unit of a device pixel, in CSS pixels
+   * (`resolved()`), where layout puts the length, and half the last of the six significant digits
+   * Chrome serializes it to.
+   *
+   * @param read The length read, in CSS pixels.
+   * @param length The length set, a whole number of CSS pixels, at least 1.
+   * @returns Whether the reading is the length.
+   * @constraint Below a resolution of 1 a whole number of pixels is no whole number of layout
+   *   units: in a frame at 0.8, the player's zoom of 80% on a screen of one device pixel per CSS
+   *   pixel, 269 px lays out at 215.1875 device pixels and reads `268.984px`, 0.016 px off. Taken to
+   *   a bare layout unit, 1/64 px, that reading named the pin outranked, and one height in five of
+   *   the frame's content showed its question as one that can't be shown (mastery-track-player
+   *   #15: number entry and shade parts in Chrome 152 and 158 on Chromebooks).
+   * @see https://drafts.csswg.org/cssom/#serialize-a-css-component-value
+   */
+  const readsAs = (read: number, length: number): boolean =>
+    Math.abs(read - length) <=
+    layoutUnit * resolved() + 10 ** (Math.floor(Math.log10(length)) - 5) / 2;
 
   /**
    * Find, among pins whose computed value reads otherwise than the pin's text, those that do not
