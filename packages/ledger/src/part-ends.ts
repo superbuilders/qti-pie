@@ -161,20 +161,20 @@ export const partEndsOf = (ledger: LedgerLevel) => {
   });
 
   /**
-   * Each sitting's end: the end of its test's last part ({@link finalParts}), at its instant and in
-   * its candidate session `k`. Derived, never stored: a test of one part has one `PartEnd`, its
-   * sitting's end. The query every relation of the level reads; {@link SittingEnd} is its relation,
-   * which the programs and readers above the level read.
+   * Each sitting's end: the end of its test's last part ({@link finalParts}), at its instant, in
+   * its candidate session `k` and by whom (`by`). Derived, never stored: a test of one part has one
+   * `PartEnd`, its sitting's end. The query every relation of the level reads; {@link SittingEnd}
+   * is its relation, which the programs and readers above the level read.
    */
   const sittingEnds = g.query(ledger).rule((r) => {
-    const { child, stage, part, at, k } = g.v(PartEnd, "lastEnd");
+    const { child, stage, part, at, by, k } = g.v(PartEnd, "lastEnd");
     const { package: pkg, path } = g.v(TestSession, "endedSitting");
 
     return r
-      .match(PartEnd, { at, child, k, part, stage })
+      .match(PartEnd, { at, by, child, k, part, stage })
       .match(TestSession, { child, package: pkg, path, stage })
       .match(finalParts, { package: pkg, part, path })
-      .find({ at, child, k, stage });
+      .find({ at, by, child, k, stage });
   });
 
   /**

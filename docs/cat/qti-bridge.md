@@ -21,10 +21,15 @@ delivery as the ledger does it now; every change to an existing rule is marked *
   - the clause "of a section of item refs none of which is fixed" does not reach a pool item ref (reading
     `cat-required-fixed`);
   - every pool item meets every clause the delivery level holds an item to (no adaptive item, no template processing,
-    no file), as a member does ("Pool item a member").
+    no file), as a member does ("Pool item a member");
+  - no pool item's response processing can await an evaluation (an application of a recorded class): a submission
+    reports an item only once its attempt is processed, and no write would claim the submission when the evaluation
+    arrives ("Delivered shape"; reading `cat-processed-before-submit`; [open-questions.md](open-questions.md), "Pool
+    items whose processing may await an evaluation"). A static member's evaluation is no bar.
 - **`Servable`** **amends** `ExternallyScored`: an `external-scored="externalMachine"` declaration in a pool item of an
-  adaptive section, or in a test holding one, is scored by the section's engine and is no bar to service; one
-  `external-scored="human"` still is (reading `cat-engine-value-in-force`).
+  adaptive section is scored by the section's engine and is no bar to service, and such an item is served in its pool
+  alone ("Scored by its engine"); one `external-scored="human"` still is a bar (reading `cat-engine-value-in-force`). A
+  test's own declarations bar nothing at delivery, so a test's engine-fed outcomes need no amendment.
 
 ## Registration
 
@@ -43,9 +48,10 @@ A registration serves every sitting of its test while it is usable. A new regist
 end of the one before it ("Registrations in turn"); the sessions of an ended registration end with it only where it
 ended `retired` or `unknown`.
 
-**The take** **amends** with one precondition, "Adaptive sections registered": a take of a test holding an adaptive
-section is refused unless every adaptive section of the test has a `CatSectionUsable` registration. The take itself
-calls no engine.
+**The take** is unchanged: it reads no registration and calls no engine. A session's registration is the one usable
+when the candidate enters the section (below); none usable then ends the session `unavailable`. (A precondition at the
+take, that every adaptive section have a `CatSectionUsable` registration, was dropped: the take's read of it binds no
+key of a unit, which grizzle refuses.)
 
 ## Entering the section
 
@@ -53,16 +59,20 @@ A candidate session opens when the candidate reaches the section (reading `cat-f
 present the section's first member (a move on from the member before it, the start of its part, or the start of the
 test) instead does this:
 
-1. If the section has no usable registration now (it ended since the take), it writes `CatSessionEnd` `unavailable`,
-   and the candidate moves on past the section in the same write.
-2. Otherwise it claims `CatSessionRequest` on the usable registration, with the candidate data the application's
-   provider gives for the sitting (PNP, demographics, prior data; reading `cat-pnp-demographics-prior`), and
-   commits.
-3. `createSession` is called. Its answer write records `CatSession` and stage 0 and presents the stage's first
-   effective item; or, on failure, ends the session and moves the candidate on past the section
-   ([engine-seam.md](engine-seam.md), "Outcomes").
+1. If the section has no usable registration now, it writes `CatSessionEnd` `unavailable`, and the candidate moves on
+   past the section in the same write.
+2. Otherwise `createSession` is called in process, between the step's read and its write, on the usable registration,
+   with the candidate data the application's provider gives for the sitting (prior data; PNP and demographics where
+   it gives them: reading `cat-pnp-demographics-prior`).
+3. The write records the request (`CatSessionRequest`) with its answer ([engine-seam.md](engine-seam.md), "The writes
+   of a call"): `CatSession` and stage 0, presenting the stage's first effective item; or, on failure, the session's
+   end, the candidate moving on past the section ([engine-seam.md](engine-seam.md), "Outcomes"). An `unknownobject`
+   ends the session `section`; the registration the engine holds no more is the application's to retire after the
+   write, which ends it `unknown` (ruling B8).
 
-The candidate waits for the answer as for any page; the part's clock runs (reading `cat-engine-time`).
+A sitting opened in one write (metis's open: its pin, the take and the start) is entered in that write, from the read
+before the take, under the seed its caller gives both. The candidate waits for the answer as for any page; the part's
+clock runs (reading `cat-engine-time`).
 
 ## Within the section
 
@@ -73,17 +83,17 @@ the first, in order (reading `cat-stage-order`, reading `cat-stage-length` and r
   `linear-individual-move-on-closes`), its response processing and the test's outcome processing run as for any
   member (reading `test-delivery`), and the `k` + 1-th effective item is presented in the same write. No engine is
   called.
-- **The move on from the last item of the count**: the item closes and is processed in the same way. Where every
-  item of the section closed since the last submission has its closing attempt processed, the same write claims
-  submission `s` (`CatSubmission`), with a `CatSubmissionAttempt` for each of those items, and commits; where one
-  still awaits an evaluation, the claim is made by the write that processes the last of them, and the candidate waits
-  at the section until then (reading `cat-processed-before-submit`). `submitResults` is called with the maximal
-  report as of the claim (reading `cat-maximal-report`) and stage `s` − 1's state. The answer write records the
-  answer, its outcomes and its context, runs the test's outcome processing over the merged values (reading
-  `cat-processing-order`), and then:
+- **The move on from the last item of the count**: the item closes and is processed in the same way, and every item
+  of the section closed since the last submission has its closing attempt processed, no pool item's processing
+  awaiting an evaluation (What is delivered; reading `cat-processed-before-submit`). `submitResults` is called in
+  process with the maximal report as of the step's read (reading `cat-maximal-report`) and stage `s` − 1's state, and
+  the same write claims submission `s` (`CatSubmission`), with a `CatSubmissionAttempt` for each of those items, and
+  records the answer, its outcomes and its context, runs the test's outcome processing over the merged values
+  (reading `cat-processing-order`), and then:
   - with a stage: records `CatStage` `s` and presents its first effective item;
   - with the session's end: records `CatSessionEnd` `engine`, and the candidate moves on past the section, to the next
-    member of the part or, where the section is its part's last, as a move on from the part's last member goes.
+    member of the part or, where the section is its part's last, as a move on from the part's last member goes; where
+    nothing follows the section, no member and no part, the write ends the test (below).
 - **A skip** is a move on with a default submission (reading `linear-individual-move-on-closes`), reported as
   reading `cat-skipped-item` says.
 - **No item is presented twice**, and no item of the section is presented after its session's end ("No instancing",
@@ -91,7 +101,16 @@ the first, in order (reading `cat-stage-order`, reading `cat-stage-length` and r
 
 A sitting's next step at any point in the section first checks its registration: where it has ended `retired` or
 `unknown`, the step writes `CatSessionEnd` `section` and moves the candidate on past the section with what was
-presented; nothing more is sent for the session (IM §5.2.3).
+presented; nothing more is sent for the session (IM §5.2.3). A registration that ends between the step's read and its
+write refuses the write, which reads the end again under the end row's lock (`CatSessionCall`, "Nothing after a
+registration's end"), as stale, and the retry reads it ended.
+
+**Nothing left to present.** Where the session of the test's last adaptive section ends, no member outside it and no
+part following it, on its own (`engine`, `lost`, `abandoned`, `section`, `unavailable`), at an answer, a start or an
+open, the write that ends it ends the test too: every part not ended, by the delivery's expected event (`PartEnd.by`
+`event`, QTI 3.0.1 §2.5), at the step's instant, graded as any end of the test's last part, so the sitting is final in
+that write where nothing else holds it ("Test ends with its last section", the coordinator's ruling C1). No session
+lives at it, so it withdraws none. A `candidate` end would claim a submission the candidate never made.
 
 ## Membership, item sessions and places
 
@@ -104,8 +123,8 @@ An adaptive section's selected items are the items it presents (reading `cat-sel
   by rank in a shuffling section). The default, until the operator decides the encoding
   ([open-questions.md](open-questions.md)): a sitting's members are placed in the order the sitting delivers them, as
   each becomes known. The take places every member before the test's first adaptive section; the write that presents
-  a pool item places it next; the write that ends an adaptive section's session places every member after it up to
-  the next adaptive section, in the test's order and ranks. "Placed from the first" and "One member a place" hold over
+  a pool item places it next; the write that ends an adaptive section's session, or its part, places every member
+  after it up to the next adaptive section, in the test's order and ranks, a part's end presenting none of them. "Placed from the first" and "One member a place" hold over
   the placed members, so the order is total and gapless over what is placed, a member's neighbour is one key probe,
   and every member before a placed one is placed. "Placed in order" holds within each run of static members, and an
   adaptive section's members are in presentation order.
@@ -135,14 +154,17 @@ An adaptive section's selected items are the items it presents (reading `cat-sel
 ## Part ends
 
 A part's end (by the candidate, by time, by administration) is written as now, and closes every presented item
-(reading `part-end-closes`). For each candidate session open in the part at an end by the candidate or by time
-(`PartEndedBy` `candidate` or `time`; reading `cat-part-end`):
+(reading `part-end-closes`); its write places every static member it leaves after no open adaptive section, presenting
+none ("Members placed"). A session whose registration the end's read finds ended ends `section`, with no call. With
+the engine in process no request is ever outstanding, so the closing submission and its answer are the end's own
+write; the cases below with a request outstanding are a remote seam's. For each candidate session open in the part at
+an end by the candidate or by time (`PartEndedBy` `candidate` or `time`; reading `cat-part-end`):
 
 - **No request outstanding, some closed item unreported**: the end's write claims a closing submission
-  (`CatSubmission` with `CatSubmissionClosing`), or, where a closed item's processing still awaits an evaluation, the
-  write that processes the last such item does (reading `cat-processed-before-submit`); its answer write records
+  (`CatSubmission` with `CatSubmissionClosing`) of every item the session presented and had not reported, the items
+  the end closes as the end's grade left them, each processed (no pool item awaits an evaluation); its answer records
   the outcomes and context, runs the test's outcome processing, records no stage, and ends the session `engine` where
-  the answer was the end and `platform` otherwise, owing an `endSession`.
+  the answer was the end and `platform` otherwise, its `endSession` sent in the same write.
 - **No request outstanding, nothing unreported**: the end's write records `CatSessionEnd` `platform`, owing an
   `endSession`.
 - **A request outstanding**: the end's write records nothing of the session; the answer write, finding the part
@@ -159,7 +181,9 @@ the end). The item on screen is still closed and scored, as every item the end c
 and every earlier closed item the session had not reported keep their sessions and results, and the engine never sees
 them. The abort brings no outcome, and the engine's values already reported stay in force (reading
 `cat-engine-value-in-force`), so a withdrawn session leaves no engine verdict only where the engine reports its verdict
-at a session's end alone.
+at a session's end alone. A session not live at the end (ended by its engine, `lost`, `abandoned` or `unavailable`)
+is not touched, and nothing is sent. Where a static member's evaluation is pending at the end, the sitting turns final
+with the evaluation's write, which calls no engine.
 
 A failure of any of these calls ends the session `abandoned` ([engine-seam.md](engine-seam.md)).
 
@@ -167,12 +191,10 @@ A failure of any of these calls ends the session `abandoned` ([engine-seam.md](e
 
 A resumption calls no engine: the ledger holds the current stage, what of it was presented, and the state to send next
 (reading `cat-flow`). A sitting does not suspend with a request outstanding: its suspension is written after the
-answer write. A sitting may suspend while a submission waits for an item's processing (reading
-`cat-processed-before-submit`): the write that processes the item claims the submission as it would otherwise, the
-answer write records the stage, and the stage's first effective item is presented by the resumption. A claim found
-unanswered past the seam's deadline (a crashed process) is read as `unknown` by the sitting's next program
-([engine-seam.md](engine-seam.md), "Crashes"), which ends the session `abandoned` and moves the candidate on past the
-section.
+answer write. No submission waits for an item's processing, since no delivered pool item's can await an evaluation
+(What is delivered). With the engine in process no claim is ever found unanswered; a remote seam's claim unanswered
+past its deadline (a crashed process) would be read as `unknown` by the sitting's next program, ending the session
+`abandoned` and moving the candidate on past the section.
 
 ## Failure
 

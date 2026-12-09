@@ -24,6 +24,10 @@
  * - `counts`: each item session's attempts `numAttempts` counts;
  * - `durations`: each item session's presented time;
  * - `contexts`: the sitting's context values;
+ * - `fedTest` and `fedItems`: each variable a CAT 1.0 engine fed, the test's by its identifier and an
+ *   item's by its document and identifier, at its latest feed's values (`CatTestOutcomeLatest`,
+ *   `CatItemOutcomeLatest`), the value each processing run starts it at (reading
+ *   `cat-engine-value-in-force`);
  * - `pending`: each attempt of it a rebuild of a pending grade reads, with what its grade read
  *   (`pendingRowsOf`).
  *
@@ -50,11 +54,16 @@ import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
  *
  * @param delivery - The Delivery level.
  * @returns Each attached read: the test's members and parts, every item session's attempt count
- *   and presented time, and the context values.
+ *   and presented time, the context values, and the variables CAT 1.0 engines fed, the test's and
+ *   its items', each at its latest feed's values.
  */
 export const sittingReadsOf = (delivery: DeliveryLevel) => {
   const {
     AdaptivePoolItem,
+    CatItemOutcomeLatest,
+    CatOutcomeValue,
+    CatOutcomeValueField,
+    CatTestOutcomeLatest,
     CountedAttempt,
     ItemDuration,
     MemberPlace,
@@ -171,10 +180,127 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
         .find({ identifier, value });
     });
 
+  /**
+   * Each test variable a CAT 1.0 engine fed the sitting (`CatTestOutcomeLatest`), by its
+   * identifier (`target`), with its latest feed's values, each by its place `v` from 0
+   * (`CatOutcomeValue`), and their record fields (`CatOutcomeValueField`): its value in force
+   * (reading `cat-engine-value-in-force`).
+   */
+  const fedTestOf = (sitting: SittingTerms) =>
+    g
+      .query(delivery)
+      .rule((r) => {
+        const { child, o, s, section, stage, target } = g.v(CatTestOutcomeLatest, "fedTest");
+
+        return r
+          .match(CatTestOutcomeLatest, { child, o, s, section, stage, target })
+          .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
+          .find({ child, o, s, section, stage, target });
+      })
+      .attach(
+        "values",
+        (fed) =>
+          g.query(delivery).rule((r) => {
+            const { v, value } = g.v(CatOutcomeValue, "fedTestValue");
+
+            return r
+              .match(CatOutcomeValue, {
+                child: fed.child,
+                o: fed.o,
+                s: fed.s,
+                section: fed.section,
+                stage: fed.stage,
+                v,
+                value,
+              })
+              .find({ v, value });
+          }),
+        "array",
+      )
+      .attach(
+        "fields",
+        (fed) =>
+          g.query(delivery).rule((r) => {
+            const { field, v } = g.v(CatOutcomeValueField, "fedTestField");
+
+            return r
+              .match(CatOutcomeValueField, {
+                child: fed.child,
+                field,
+                o: fed.o,
+                s: fed.s,
+                section: fed.section,
+                stage: fed.stage,
+                v,
+              })
+              .find({ field, v });
+          }),
+        "array",
+      );
+
+  /**
+   * Each item variable a CAT 1.0 engine fed the sitting (`CatItemOutcomeLatest`), by its item's
+   * document (`path`) and its identifier (`target`), with its latest feed's values and their record
+   * fields, as {@link fedTestOf} reads a test variable's.
+   */
+  const fedItemsOf = (sitting: SittingTerms) =>
+    g
+      .query(delivery)
+      .rule((r) => {
+        const { child, o, path, s, section, stage, target } = g.v(CatItemOutcomeLatest, "fedItem");
+
+        return r
+          .match(CatItemOutcomeLatest, { child, o, path, s, section, stage, target })
+          .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
+          .find({ child, o, path, s, section, stage, target });
+      })
+      .attach(
+        "values",
+        (fed) =>
+          g.query(delivery).rule((r) => {
+            const { v, value } = g.v(CatOutcomeValue, "fedItemValue");
+
+            return r
+              .match(CatOutcomeValue, {
+                child: fed.child,
+                o: fed.o,
+                s: fed.s,
+                section: fed.section,
+                stage: fed.stage,
+                v,
+                value,
+              })
+              .find({ v, value });
+          }),
+        "array",
+      )
+      .attach(
+        "fields",
+        (fed) =>
+          g.query(delivery).rule((r) => {
+            const { field, v } = g.v(CatOutcomeValueField, "fedItemField");
+
+            return r
+              .match(CatOutcomeValueField, {
+                child: fed.child,
+                field,
+                o: fed.o,
+                s: fed.s,
+                section: fed.section,
+                stage: fed.stage,
+                v,
+              })
+              .find({ field, v });
+          }),
+        "array",
+      );
+
   return {
     contextsOf,
     countsOf,
     durationsOf,
+    fedItemsOf,
+    fedTestOf,
     membersOf,
     partsOf,
     sittingAt,
@@ -542,17 +668,28 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
 
 /**
  * The reads an end's read attaches beside its parts: the members, the save, attempt, count,
- * duration, context and pending rows of the sitting its row carries.
+ * duration, context and pending rows of the sitting its row carries, which the CAT read attaches
+ * too, for the run of the test's outcome processing a submission's report carries
+ * (`#ledger/cat-reads.ts`).
  *
  * @param delivery - The Delivery level.
  * @returns Each attachment's read, by its name.
  */
-const endReadsOf = (delivery: DeliveryLevel) => {
+export const endReadsOf = (delivery: DeliveryLevel) => {
   const { closing } = closeReadsOf(delivery);
   const attempts = attemptRowsOf(delivery);
   const submission = submissionOf(delivery);
-  const { contextsOf, countsOf, durationsOf, membersOf, partsOf, sittingAt, unselectedOf } =
-    sittingReadsOf(delivery);
+  const {
+    contextsOf,
+    countsOf,
+    durationsOf,
+    fedItemsOf,
+    fedTestOf,
+    membersOf,
+    partsOf,
+    sittingAt,
+    unselectedOf,
+  } = sittingReadsOf(delivery);
 
   return {
     attempts: (sitting: SittingTerms) =>
@@ -564,6 +701,8 @@ const endReadsOf = (delivery: DeliveryLevel) => {
     contextsOf,
     countsOf,
     durationsOf,
+    fedItemsOf,
+    fedTestOf,
     membersOf,
     partsOf,
     pending: pendingRowsOf(delivery),
@@ -782,6 +921,8 @@ export const endInputsOf = (delivery: DeliveryLevel) => {
     .attach("counts", reads.countsOf, "array")
     .attach("durations", reads.durationsOf, "array")
     .attach("contexts", reads.contextsOf, "array")
+    .attach("fedTest", reads.fedTestOf, "array")
+    .attach("fedItems", reads.fedItemsOf, "array")
     .attach("pending", reads.pending, "array");
 };
 
@@ -860,6 +1001,8 @@ export const moveInputsOf = (delivery: DeliveryLevel) => {
     .attach("counts", reads.countsOf, "array")
     .attach("durations", reads.durationsOf, "array")
     .attach("contexts", reads.contextsOf, "array")
+    .attach("fedTest", reads.fedTestOf, "array")
+    .attach("fedItems", reads.fedItemsOf, "array")
     .attach("pending", reads.pending, "array");
 };
 
@@ -1008,12 +1151,12 @@ export const itemAnswerInputsOf = (delivery: DeliveryLevel) => {
  * pending grade, as its grades read it (`#ledger/grading/completion.ts`). Its row: the sitting's
  * key, its test and decision seed and the instant its first candidate session began. Attached: the
  * test's members and the pool items the sitting never placed (`unselected`), its parts, the context
- * values, the attempts a rebuild regrades (`pending`, with
- * what each's grade read), each part's end's read (`ends`: `EndRead`, with the end's instant), and,
- * where the sitting has ended, each item session's presented time its end's grade read
- * (`endDurations`) and each item session's latest processed attempt, at or before the sitting's
- * end since no attempt follows it ("Ended part never saved"), with its values, its submission and
- * the attempts counted up to it (`carried`).
+ * values, the variables CAT 1.0 engines fed (`fedTest`, `fedItems`), the attempts a rebuild
+ * regrades (`pending`, with what each's grade read), each part's end's read (`ends`: `EndRead`,
+ * with the end's instant), and, where the sitting has ended, each item session's presented time its
+ * end's grade read (`endDurations`) and each item session's latest processed attempt, at or before
+ * the sitting's end since no attempt follows it ("Ended part never saved"), with its values, its
+ * submission and the attempts counted up to it (`carried`).
  *
  * @param delivery - The Delivery level.
  * @returns The read, over the call's sitting, `child` and `stage`.
@@ -1030,7 +1173,8 @@ export const evaluationInputsOf = (delivery: DeliveryLevel) => {
   } = delivery.relations;
   const { attempt } = attemptRowsOf(delivery);
   const submission = submissionOf(delivery);
-  const { contextsOf, membersOf, partsOf, unselectedOf } = sittingReadsOf(delivery);
+  const { contextsOf, fedItemsOf, fedTestOf, membersOf, partsOf, unselectedOf } =
+    sittingReadsOf(delivery);
 
   return g
     .query(delivery)
@@ -1049,6 +1193,8 @@ export const evaluationInputsOf = (delivery: DeliveryLevel) => {
     .attach("unselected", unselectedOf, "array")
     .attach("parts", partsOf, "array")
     .attach("contexts", contextsOf, "array")
+    .attach("fedTest", fedTestOf, "array")
+    .attach("fedItems", fedItemsOf, "array")
     .attach("pending", pendingRowsOf(delivery), "array")
     .attach(
       "ends",

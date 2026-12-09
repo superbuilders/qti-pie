@@ -175,8 +175,10 @@ export type BrowserReadingValue = g.Marked<bigint, typeof browserReadingKey>;
 /**
  * Who ended a part ({@link sittingTablesOf} PartEnd): `candidate`, the candidate's own end, their
  * submission of the part or their move on out of it; `event`, the delivery's "expected event"
- * (§2.5), an administration's end of a sitting nobody finished. An end by time is no writer's: it
- * is derived, an end at or after the part's time ran out (`#ledger/part-clock.ts` partClockOf).
+ * (§2.5), an administration's end of a sitting nobody finished, or the test's end a CAT 1.0 step
+ * makes where the session of the test's last adaptive section ended and nothing is left to present
+ * (`#ledger/grading/writes.ts` finishEndOf). An end by time is no writer's: it is derived, an end
+ * at or after the part's time ran out (`#ledger/part-clock.ts` partClockOf).
  */
 export const PartEndBy = g.closed.ordered("PartEndBy", ["candidate", "event"]);
 
@@ -242,8 +244,9 @@ export const SittingStanding = g.closed.ordered("SittingStanding", [
  *   its grade whoever ends it (QTI 3.0.1 §2.2.4: the end submits every item unvalidated), by whom
  *   ({@link PartEndBy}): the candidate's own, or the delivery's "expected event" (§2.5: "The end of
  *   an attempt ... must only take place in direct response to a user action or in response to some
- *   expected event, such as the end of a test"), an administration's end of the sitting. An end
- *   after the part's time ran out is the end by time whoever wrote it, derived, never stored
+ *   expected event, such as the end of a test"), an administration's end of the sitting, or the end
+ *   of a test whose last adaptive section's session ended, nothing left to present. An end after
+ *   the part's time ran out is the end by time whoever wrote it, derived, never stored
  *   (`#ledger/delivery.ts` PartRunOut). A forced end writes every part it ends at its one instant.
  *   `reach` is where the sitting's presence stood when the end was written: the end of its latest
  *   window, `window` ({@link Moment}, one past its last sign), which "End at a window" holds past

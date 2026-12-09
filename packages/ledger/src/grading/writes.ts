@@ -5,7 +5,9 @@
  * the attempts an earlier stratum of the same write inserted, by their item session.
  *
  * - {@link endPartGradedOf}: an end through a part the call names (`#ledger/sitting-programs.ts`
- *   endPart, every unended part through it, at one instant), then {@link closeOf}.
+ *   endPart, every unended part through it, at one instant), then {@link closeOf};
+ *   {@link catEndPartGradedOf}, the same with a CAT 1.0 step's facts beside its end and its reports
+ *   after its grades, where the end meets candidate sessions.
  * - {@link presentGradedOf}: a presentation (`presentItem`), which ends every part it leaves, then
  *   {@link closeOf}.
  * - {@link answerGradedOf}: an answer or a skip in an individual part: its attempt, values and move,
@@ -13,6 +15,12 @@
  *   answer's attempt with every attempt the ends write; {@link catAnswerGradedOf}, the same with a
  *   CAT 1.0 step's facts beside its answer and its reports after its grades, where an engine
  *   decides the move.
+ * - {@link catStartGradedOf}: a start whose first member a CAT 1.0 step decides, its facts beside the
+ *   start.
+ * - {@link finishEndOf}: in a CAT 1.0 step's answer or start, the test's end where the step finished
+ *   it, nothing following the section whose session the write ended: the end of its last part by
+ *   `event`, beside the end's read, its pending members and their presented times, so the sitting
+ *   settles and turns final in the same write.
  * - {@link closeOf}: what each part's end the write stored submits: an attempt for each member its
  *   end submits (the close rule, `#ledger/sitting-queries.ts` closeReadsOf), naming the save it
  *   submitted (`SubmittedSave`, X9) or submitting its defaults (`DefaultSubmission`), its values
@@ -578,6 +586,36 @@ const settledOf = (delivery: DeliveryLevel) => {
 };
 
 /**
+ * The headings of an end grade's relation parameters, one each across a write, whichever stratum
+ * reads it: each part's end's read (`endReads`, by the part's place), each attempt the grade read
+ * as pending (`endPending`, its instant in microseconds) and, at the sitting's end, each member's
+ * presented time (`endDurations`).
+ *
+ * @param delivery - The Delivery level.
+ * @returns The headings.
+ */
+const endHeadingsOf = (delivery: DeliveryLevel) => {
+  const f = delivery.relations;
+
+  return {
+    endDurationHeading: {
+      micros: f.EndDuration.fields.micros,
+      path: f.EndDuration.fields.path,
+    },
+    endPendingHeading: {
+      at: g.int8,
+      part: f.EndPending.fields.part,
+      path: f.EndPending.fields.path,
+    },
+    endReadHeading: {
+      inputDigest: f.EndRead.fields.inputDigest,
+      part: f.EndRead.fields.part,
+      readAt: f.EndRead.fields.readAt,
+    },
+  } as const;
+};
+
+/**
  * What each part's end a write makes submits, over a Delivery level: the close stratum of a graded
  * write that may end parts. The ends it closes are the write's own: the parts of the call's
  * sittings ended with no read yet (`EndRead`), every one of them this write's, since every part's
@@ -717,20 +755,7 @@ const closeOf = (delivery: DeliveryLevel) => {
       });
     });
 
-  const endDurationHeading = {
-    micros: f.EndDuration.fields.micros,
-    path: f.EndDuration.fields.path,
-  } as const;
-  const endPendingHeading = {
-    at: g.int8,
-    part: f.EndPending.fields.part,
-    path: f.EndPending.fields.path,
-  } as const;
-  const endReadHeading = {
-    inputDigest: f.EndRead.fields.inputDigest,
-    part: f.EndRead.fields.part,
-    readAt: f.EndRead.fields.readAt,
-  } as const;
+  const { endDurationHeading, endPendingHeading, endReadHeading } = endHeadingsOf(delivery);
   const unreadIn = (r: g.Rule<DeliveryLevel>) =>
     unreadEnds.bind({
       next: r.relation("next", nextHeading),
@@ -830,6 +855,182 @@ const closeOf = (delivery: DeliveryLevel) => {
 };
 
 /**
+ * The heading of a finish's section (`#ledger/cat-step.ts` FinishParams `finish`): the place of
+ * the section past which nothing follows, one row where the step finished the test.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The heading.
+ */
+const finishHeadingOf = (delivery: DeliveryLevel) =>
+  ({ section: delivery.relations.CatSessionEnd.fields.section }) as const;
+
+/**
+ * The test's end a CAT 1.0 step's finish makes (`#ledger/cat-step.ts` CatFinish), over a Delivery
+ * level, one stratum after the presence its write signs: where the call's `finish` names a section
+ * whose session the write ended (its `CatSessionEnd`, the write's CAT facts'), the end of every
+ * part of the test not ended, the section's, the test's last, since nothing follows the section,
+ * in the open candidate session and at the sitting's presence (`#ledger/sitting-programs.ts`
+ * endReaches), by the delivery's expected event (`event`; QTI 3.0.1 §2.5: "some expected event,
+ * such as the end of a test"), at the instant of the session's end, the write's; beside each end's
+ * read (`endReads`), its pending attempts, each stored one its grade read as pending
+ * (`endPending`) and the write's own (`finishPending`, at the write's instant), and each member's
+ * presented time (`endDurations`), the sitting's end's. No member and no session is left to
+ * present, so nobody is left to submit the part, and its end is no candidate's; no live session
+ * is withdrawn at it, since the section's ended first, in the same write ("Test ends with its last
+ * section").
+ *
+ * @param delivery - The Delivery level.
+ * @returns The stratum, over the call's `sittings`, `finish`, `finishPending` and the end grade's
+ *   `endReads`, `endPending` and `endDurations`.
+ */
+const finishEndOf = (delivery: DeliveryLevel) => {
+  const f = delivery.relations;
+  const { endReaches, openVisit } = sittingProgramsOf(delivery);
+  const { endDurationHeading, endPendingHeading, endReadHeading } = endHeadingsOf(delivery);
+  const finishHeading = finishHeadingOf(delivery);
+  const finishPendingHeading = {
+    part: f.EndPending.fields.part,
+    path: f.EndPending.fields.path,
+  } as const;
+
+  /**
+   * Each part of the call's sittings a finish ends: of the test of a sitting whose open candidate
+   * session the session of its `finish` section ended in, not ended, with that end's instant.
+   */
+  const finishing = g.query(delivery).rule((r) => {
+    const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
+    const finish = r.relation("finish", finishHeading);
+    const { child, k, stage } = g.v(open, "finishingVisit");
+    const { section } = g.v(finish, "finishedSection");
+    const { at } = g.v(f.CatSessionEnd, "finishedSession");
+    const { package: pkg, path: test } = g.v(f.TestSession, "finishedTest");
+    const { start: part } = g.v(f.TestPart, "finishedPart");
+
+    return r
+      .match(open, { child, k, stage })
+      .match(finish, { section })
+      .match(f.CatSessionEnd, { at, child, section, stage })
+      .match(f.TestSession, { child, package: pkg, path: test, stage })
+      .match(f.TestPart, { package: pkg, path: test, start: part })
+      .where(r.not(f.PartEnd, { child, part, stage }))
+      .find({ at, child, k, package: pkg, part, stage });
+  });
+  const finishingIn = (r: g.Rule<DeliveryLevel>) =>
+    finishing.bind({
+      finish: r.relation("finish", finishHeading),
+      sittings: r.relation("sittings", sittingHeading),
+    });
+
+  return g.ChangeSet.empty(delivery)
+    .insert(
+      f.PartEnd,
+      g.query(delivery).rule((r) => {
+        const ending = finishingIn(r);
+        const reaches = endReaches.bind({ sittings: r.relation("sittings", sittingHeading) });
+        const { at, child, k, part, stage } = g.v(ending, "finished");
+        const { reach, window } = g.v(reaches, "finishedReach");
+
+        return r
+          .match(ending, { at, child, k, part, stage })
+          .match(reaches, { child, reach, stage, window })
+          .find({ at, by: f.PartEndBy.handle("event"), child, k, part, reach, stage, window });
+      }),
+    )
+    .insert(
+      f.EndRead,
+      g.query(delivery).rule((r) => {
+        const ending = finishingIn(r);
+        const read = r.relation("endReads", endReadHeading);
+        const { child, part, stage } = g.v(ending, "finishedRead");
+        const { inputDigest, readAt } = g.v(read, "finishRead");
+
+        return r
+          .match(ending, { child, part, stage })
+          .match(read, { inputDigest, part, readAt })
+          .find({ child, inputDigest, part, readAt, stage });
+      }),
+    )
+    .insert(
+      f.EndPending,
+      g
+        .query(delivery)
+        .rule((r) => {
+          const ending = finishingIn(r);
+          const pending = r.relation("endPending", endPendingHeading);
+          const { child, package: pkg, part, stage } = g.v(ending, "finishedPending");
+          const { at: read, path: item } = g.v(pending, "finishPending");
+          const { at } = g.v(f.ApplicationDemand, "finishPendingDemand");
+
+          return r
+            .match(ending, { child, package: pkg, part, stage })
+            .match(pending, { at: read, part, path: item })
+            .match(f.ApplicationDemand, { at, child, package: pkg, path: item, stage })
+            .where(r.eq(g.Type.base(at), read))
+            .find({ at, child, package: pkg, part, path: item, stage });
+        })
+        .rule((r) => {
+          const ending = finishingIn(r);
+          const pending = r.relation("finishPending", finishPendingHeading);
+          const { at, child, package: pkg, part, stage } = g.v(ending, "finishedOwn");
+          const { path: item } = g.v(pending, "finishOwnPending");
+
+          return r
+            .match(ending, { at, child, package: pkg, part, stage })
+            .match(pending, { part, path: item })
+            .match(f.ApplicationDemand, { at, child, package: pkg, path: item, stage })
+            .find({ at, child, package: pkg, part, path: item, stage });
+        }),
+    )
+    .insert(
+      f.EndDuration,
+      g.query(delivery).rule((r) => {
+        const ending = finishingIn(r);
+        const durations = r.relation("endDurations", endDurationHeading);
+        const { child, package: pkg, stage } = g.v(ending, "finishedDuration");
+        const { micros, path: item } = g.v(durations, "finishDuration");
+
+        return r
+          .match(ending, { child, package: pkg, stage })
+          .match(durations, { micros, path: item })
+          .find({ child, micros, package: pkg, path: item, stage });
+      }),
+    );
+};
+
+/**
+ * A finish's candidate session at a start (`#ledger/cat-step.ts` CatFinish): where the call's
+ * `finish` names a section, the sitting never entered and not ended has its first candidate session
+ * (`k` 0), which presents nothing, so the finish's end ({@link finishEndOf}) is written in a
+ * session, at the sitting's one presence its start signs. A start that presents a member opens its
+ * session itself (`#ledger/sitting-programs.ts` startTest), and a start that finishes presents
+ * none.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The stratum, over the call's `sittings` and `finish`.
+ */
+const finishStartOf = (delivery: DeliveryLevel) => {
+  const f = delivery.relations;
+  const finishHeading = finishHeadingOf(delivery);
+
+  return g.ChangeSet.empty(delivery).insert(
+    f.TestVisit,
+    g.query(delivery).rule((r) => {
+      const sittings = r.relation("sittings", sittingHeading);
+      const finish = r.relation("finish", finishHeading);
+      const { child, stage } = g.v(sittings, "finishedStart");
+      const { section } = g.v(finish, "finishedStartSection");
+
+      return r
+        .match(sittings, { child, stage })
+        .match(finish, { section })
+        .match(f.TestSession, { child, stage })
+        .where(r.not(f.TestVisit, { child, stage }), r.not(f.SittingEnd, { child, stage }))
+        .find({ child, k: 0n, stage });
+    }),
+  );
+};
+
+/**
  * An end through the part the call's `part` names (`#ledger/sitting-programs.ts` endPart: every
  * unended part through it, at one instant), graded ({@link closeOf}), over a Delivery level:
  * the candidate's submission of a part, or a forced end through the test's last part. An end is no
@@ -860,6 +1061,38 @@ export const endPartStrataOf = (delivery: DeliveryLevel) =>
     ),
     settledOf(delivery),
   );
+
+/**
+ * A part's end whose sessions a CAT 1.0 step meets (`#ledger/cat-step.ts` catEndPart), graded,
+ * over a Delivery level: {@link endPartGradedOf}'s write with the step's CAT strata
+ * (`#ledger/cat-writes.ts` catStrataOf), its facts in the end's stratum, whose moment stamps their
+ * claims, and its reports one stratum after the grades, so a closing submission reports the
+ * attempts the end stored and their processing, each before what settles, so a session's end is
+ * in by then.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The write, over {@link endPartGradedOf}'s parameters and the strata's (`CatParams`).
+ */
+export const catEndPartGradedOf = (delivery: DeliveryLevel) => {
+  const { facts, reports } = catStrataOf(delivery);
+
+  return g.ChangeSet.sequence(
+    g.ChangeSet.sequence(
+      g.ChangeSet.sequence(
+        g.ChangeSet.sequence(
+          g.ChangeSet.sequence(
+            g.ChangeSet.union(sittingProgramsOf(delivery).endPart, facts),
+            closeOf(delivery),
+          ),
+          gradesOf(delivery).grades,
+        ),
+        reports,
+      ),
+      settledOf(delivery),
+    ),
+    finalOf(delivery),
+  );
+};
 
 /**
  * A presentation of the member the call's `item` names (`#ledger/sitting-programs.ts`
@@ -953,7 +1186,81 @@ export const catAnswerGradedOf = (delivery: DeliveryLevel) => {
 
   return g.ChangeSet.sequence(
     g.ChangeSet.sequence(
-      g.ChangeSet.sequence(g.ChangeSet.union(answerStrataOf(delivery), facts), reports),
+      g.ChangeSet.sequence(
+        g.ChangeSet.union(answerStrataOf(delivery), facts),
+        g.ChangeSet.union(reports, finishEndOf(delivery)),
+      ),
+      settledOf(delivery),
+    ),
+    finalOf(delivery),
+  );
+};
+
+/**
+ * A start whose first member a CAT 1.0 step decides (`#ledger/cat-step.ts` catStartStep), graded,
+ * over a Delivery level: the sitting's start (`#ledger/sitting-programs.ts` startTest) at the
+ * member the call's `next` names, by its item ref's identifier, the member the engine's first
+ * stage presents (or, where the section's entry failed, the first static member after it), with
+ * the step's CAT facts in its stratum (`#ledger/cat-writes.ts` catStrataOf), which place that
+ * member, then the strata's reports, none at a start. The member its take placed first
+ * (`firstEntries`) starts it too, where the take placed one: then no step decides the start, since
+ * a member stands before the test's first adaptive section or the test has none, and `next` has no
+ * row; where a step decides it the take placed none. Where the section's entry failed and nothing
+ * follows it, the step finished the test (`finish`): the start opens its candidate session
+ * ({@link finishStartOf}), presenting nothing, and ends the test in it ({@link finishEndOf}), then
+ * what settles and the sitting turning final, so a sitting left nothing to present is never left
+ * live ("Test ends with its last section").
+ *
+ * It reads the take's rows, never its read's, so it sequences after the take in one write
+ * (`ChangeSet.sequence(take, catStartGradedOf(delivery))`, the start's `sittings` bound to the
+ * sitting taken, in the stratum after the take): metis's open (SERVE D46), its parameters built
+ * before the write from the sitting's CAT read there, under the seed the caller draws and gives the
+ * take (`#ledger/cat-step.ts` catOpenParamsOf, `#ledger/cat-reads.ts` catOpenInputsOf).
+ *
+ * @param delivery - The Delivery level.
+ * @returns The write, over the call's `sittings`, `next`, `now`, the strata's parameters and the
+ *   finish's (`#ledger/cat-step.ts` CatStartParams).
+ */
+export const catStartGradedOf = (delivery: DeliveryLevel) => {
+  const f = delivery.relations;
+  const programs = sittingProgramsOf(delivery);
+  const entries = g
+    .query(delivery)
+    .rule((r) => {
+      const sittings = r.relation("sittings", sittingHeading);
+      const next = r.relation("next", { item: QtiIdentifier });
+      const { child, stage } = g.v(sittings, "catEntered");
+      const { item } = g.v(next, "catEntry");
+      const { package: pkg, path: test } = g.v(f.TestSession, "catEntryTest");
+      const { document } = g.v(f.TestMember, "catEntryMember");
+
+      return r
+        .match(sittings, { child, stage })
+        .match(next, { item })
+        .match(f.TestSession, { child, package: pkg, path: test, stage })
+        .match(f.TestMember, { document, item, package: pkg, path: test })
+        .find({ child, path: document, stage });
+    })
+    .rule((r) => {
+      const firsts = programs.firstEntries.bind({
+        sittings: r.relation("sittings", sittingHeading),
+      });
+      const { child, path, stage } = g.v(firsts, "catFirstEntry");
+
+      return r.match(firsts, { child, path, stage }).find({ child, path, stage });
+    });
+
+  const { facts, reports } = catStrataOf(delivery);
+
+  return g.ChangeSet.sequence(
+    g.ChangeSet.sequence(
+      g.ChangeSet.sequence(
+        g.ChangeSet.union(
+          g.ChangeSet.union(programs.startTest.bind({ entries }), facts),
+          finishStartOf(delivery),
+        ),
+        g.ChangeSet.union(reports, finishEndOf(delivery)),
+      ),
       settledOf(delivery),
     ),
     finalOf(delivery),

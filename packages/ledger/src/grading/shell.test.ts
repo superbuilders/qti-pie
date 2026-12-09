@@ -64,7 +64,7 @@ describe("a graded write's stale arm", () => {
     Effect.gen(function* stale() {
       const { result, writes } = yield* runOnce(Effect.succeed(1), Effect.fail(transient));
 
-      assert.deepStrictEqual(result, Result.succeed({ _tag: "stale", laws: [] }));
+      assert.deepStrictEqual(result, Result.succeed({ _tag: "stale", keys: [], laws: [] }));
       assert.strictEqual(writes, 1);
     }),
   );

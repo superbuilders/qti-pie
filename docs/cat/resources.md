@@ -105,13 +105,16 @@ engine's name, and is no relation.
   once its terms are these (a term outside them is `invalid`, its text not kept).
 - **CatInvalidRule**: the names of the validation rules of [engine-seam.md](engine-seam.md), one term per rule.
 - **CatSectionEndBy**: `retired` (the application's `endSection` succeeded), `unknown` (the engine answered
-  `unknownobject`: it holds no such section), `failed` (`createSection` left no section: a failure, `unknownobject`
-  among them, or an invalid answer).
+  `unknownobject`: it holds no such section; where a session's `createSession` met the answer, the session's write
+  ends the session alone and the application's retire after it ends the registration, the sections it reads from
+  `catUnknownSections`: ruling B8), `failed` (`createSection` left no section: a failure, `unknownobject` among them,
+  or an invalid answer).
 - **CatSessionEndBy**: `engine` (a `submitResults` answer staged nothing, reading `cat-session-end`), `platform`
   (qti-pie ended it at its part's end by the candidate or by time, reading `cat-part-end`), `abandoned` (the failure
   policy ended it, reading `cat-engine-failure`), `lost` (the engine answered `unknownobject` to its `submitResults`,
   reading `cat-unknownobject`), `section` (its registration ended `retired` or `unknown` while it lived: "This request
-  ends all candidate sessions for the section", IM §5.2.3), `unavailable` (no usable registration when the candidate
+  ends all candidate sessions for the section", IM §5.2.3; or its `createSession` was answered `unknownobject`, reading
+  `cat-unknownobject`), `unavailable` (no usable registration when the candidate
   reached the section: no session was requested), `withdrawn` (an administration ended its part, `PartEndedBy`
   `event`, and qti-pie reported nothing more: reading `cat-part-end`, as amended by the lead's ruling of 2026-12-09).
 - **CatOutcomeIgnoreCause**: `notMember`, `collision`, `typeMismatch`, `otherEngine` (reading
@@ -225,9 +228,16 @@ A candidate session is one sitting's passage through one adaptive section of its
   `Context`, `j` from 1 (reading `cat-engine-outcomes`), which the sitting's results carry (reading
   `cat-results-reporting`).
 - **CatSessionEnd** `(child, stage, section) → at, by, s`: the session is over for the sitting, by `CatSessionEndBy`,
-  after `s` submissions.
+  after `s` submissions. Where its section is its test's last, no member outside it and no part following it, the
+  write that ends it ends its part too, the test's last, by `event` at its instant, unless the part has ended ("Test
+  ends with its last section", ruling C1).
 - **CatSessionAbort** `(child, stage, section) → at`: `endSession` succeeded, or answered `unknownobject` to a repeat
   (reading `cat-not-idempotent`).
+- **CatSessionCall** `(child, stage, section, at) → n`: the write at `at` called the session's engine, on its
+  request's registration `n`, which had not ended: the write reads the registration's `CatSectionEnd` absent under the
+  end row's own lock, shared, and holds the row only where it found none. Every claim of a call is at one: a request,
+  a submission, and an end qti-pie wrote at a call (`abandoned`, `platform`, `withdrawn`) ("Nothing after a
+  registration's end", [open-questions.md](open-questions.md), "The end read absent").
 - **CatSessionIncident** `(child, stage, section, i) → at, operation, kind`, with **CatSessionIncidentStatus**,
   **CatSessionIncidentMinor**, **CatSessionIncidentDescription**, **CatSessionIncidentTransport** and
   **CatSessionIncidentInvalid**, as a registration's.

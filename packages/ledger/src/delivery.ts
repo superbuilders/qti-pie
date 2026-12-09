@@ -32,12 +32,14 @@
  *   values to the template variables"), and no item that holds a `qti-upload-interaction` or
  *   declares a variable of base-type `file`: this runtime's page posts no file and AlphaTest's
  *   served tests hold none, so no file value reaches a delivered session (authoring still admits
- *   them). Every other valid test is content pantry admits and this runtime does not open:
- *   "Delivered shape" holds every sitting's test to a key of DeliveredTest, which the sealed
- *   Package stores at publication, so no test is ever delivered half to its rules and no write of a
- *   sitting re-derives its test's clauses. Each construct it leaves out has no form in AlphaTest's
- *   2,825 served tests (`qti-port/registry/tests.md`, T-ABSENT and T-FORM-01; 0 of 2,825 refused,
- *   QP-CONVERTER's count), and each is lifted by the runtime that delivers it.
+ *   them), and no pool item of an adaptive section whose response processing can await an
+ *   evaluation (reading `cat-processed-before-submit`). Every other valid test is content pantry
+ *   admits and this runtime does not open: "Delivered shape" holds every sitting's test to a key of
+ *   DeliveredTest, which the sealed Package stores at publication, so no test is ever delivered
+ *   half to its rules and no write of a sitting re-derives its test's clauses. Each construct it
+ *   leaves out has no form in AlphaTest's 2,825 served tests (`qti-port/registry/tests.md`,
+ *   T-ABSENT and T-FORM-01; 0 of 2,825 refused, QP-CONVERTER's count), and each is lifted by the
+ *   runtime that delivers it.
  * - The laws of a sitting's candidate sessions and parts: nothing of the sitting follows its end (its
  *   last part's, `SittingEnd`), its end falls in an open candidate session, every presentation
  *   falls in its candidate session, and a linear part's presentations never go back (Table
@@ -227,6 +229,7 @@ const PieceEnd = named(
 export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   const ledger = itemSessionsOf(stored);
   const {
+    AdaptivePoolItem,
     AdaptiveSection,
     Attribute,
     DeclarationBaseType,
@@ -253,6 +256,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     Presence,
     PresenceLatest,
     PresenceSessionLast,
+    RecordedApplication,
     TestMember,
     TestMoment,
     TestPart,
@@ -281,10 +285,18 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * `outcome-once-at-sitting-end`), an ordering extended by an element of any namespace or none
    * (§5.98.3: its character data, comments and instructions extend nothing), a shuffling section
    * that holds a section or a fixed item ref (§5.98.1, §5.6.3: a fixed one's place, a section's
-   * visibility and keep-together, which the sitting's ranks do not keep), or an adaptive section
+   * visibility and keep-together, which the sitting's ranks do not keep), an adaptive section
    * (`AdaptiveSection`) in a part whose navigation mode is not `linear` or whose submission mode is
    * not `individual` (reading `cat-linear-individual`, "Adaptive only where delivered": the IG
-   * allows both, CAT 1.0 IG §2.3, §2.4, and qti-pie delivers the recommended form alone).
+   * allows both, CAT 1.0 IG §2.3, §2.4, and qti-pie delivers the recommended form alone), or a pool
+   * item of an adaptive section (`AdaptivePoolItem`) whose response processing can await an
+   * evaluation: one holding an application of a recorded class (`RecordedApplication`, every
+   * `ApplicationDemand`'s, a handoff's among them). A submission reports an item only once its
+   * attempt is processed, and no write yet claims the submission when the evaluation arrives, so
+   * the candidate would wait at the section for good (reading `cat-processed-before-submit`; the
+   * lift, the evaluation's write taking the engine's step, is docs/cat/open-questions.md's). The
+   * refusal keys on what the processing can await, never on an interaction's kind: a pool item
+   * that is machine-scored by its own processing is delivered whatever it holds.
    */
   /**
    * The elements a delivered test's time limits may stand on, and the timed parts that allow late
@@ -616,6 +628,16 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
           start: part,
           submission: SubmissionMode.handle("simultaneous"),
         })
+        .find({ package: pkg, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { document: itemPath } = g.v(AdaptivePoolItem, "awaitingPoolItem");
+
+      return r
+        .match(TestRoot, { package: pkg, path })
+        .match(AdaptivePoolItem, { document: itemPath, package: pkg, path })
+        .match(RecordedApplication, { package: pkg, path: itemPath })
         .find({ package: pkg, path });
     });
 
@@ -2126,7 +2148,11 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   /**
    * Two instants of a sitting, by what they are: `earlier` must come before `later`, or be the same
    * instant where `strict` is false. Every pair is of the sitting's one clock, so its order is the
-   * order the calls were committed.
+   * order the calls were committed. A sitting's end by the delivery's event (`event`) may be at a
+   * candidate session's own start: a CAT 1.0 start that leaves nothing to present opens the
+   * sitting's session and ends the test in one write (`#ledger/grading/writes.ts`
+   * catStartGradedOf; the coordinator's ruling C1); an end by the candidate is a call after its
+   * session's start.
    */
   const SittingOrder = g.derived(
     "SittingOrder",
@@ -2181,7 +2207,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
 
         return r
           .match(TestVisit, { at: earlier, child, k, stage })
-          .match(sittingEnds, { at: later, child, k, stage })
+          .match(sittingEnds, { at: later, by: PartEndBy.handle("candidate"), child, k, stage })
           .find({ child, earlier, later, stage, strict: g.Type.literal(g.bool, true) });
       })
       .rule((r) => {
@@ -2199,8 +2225,17 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
 
         return r
           .match(TestVisit, { at: earlier, child, stage })
-          .match(sittingEnds, { at: later, child, stage })
+          .match(sittingEnds, { at: later, by: PartEndBy.handle("candidate"), child, stage })
           .find({ child, earlier, later, stage, strict: g.Type.literal(g.bool, true) });
+      })
+      .rule((r) => {
+        const { child, stage, at: earlier } = g.v(TestVisit, "visit");
+        const { at: later } = g.v(sittingEnds, "eventEnd");
+
+        return r
+          .match(TestVisit, { at: earlier, child, stage })
+          .match(sittingEnds, { at: later, by: PartEndBy.handle("event"), child, stage })
+          .find({ child, earlier, later, stage, strict: g.Type.literal(g.bool, false) });
       })
       .rule((r) => {
         const { child, stage, at: earlier } = g.v(TestSuspension, "suspension");
@@ -2295,9 +2330,10 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   const operands = applicationOperandRelationsOf(ledger);
 
   /**
-   * The items served for credit: those no reason leaves unservable (IMPL-GRADABLE).
+   * The items served for credit: those no reason leaves unservable (IMPL-GRADABLE), each
+   * engine-scored one in its pool alone.
    */
-  const servable = servableOf(ledger);
+  const servable = servableOf(ledger, testLaws.PoolPlace);
 
   /**
    * The modules a package holds for its portable custom interactions: every one a PCI names is a

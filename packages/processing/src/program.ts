@@ -91,6 +91,13 @@ export interface OutcomeDeclaration extends Declared<"outcome"> {
    */
   readonly default: Value;
   /**
+   * Its `external-scored`, who scores it outside processing: `human` or `externalMachine` (QTI
+   * 3.0.1 Table 4.5.10, "This identifies whether the value of the outcome variable is produced by
+   * human or by machine scoring"), a CAT 1.0 engine among the machines (reading
+   * `cat-outcome-merge`); none where it writes none.
+   */
+  readonly externalScored: "externalMachine" | "human" | undefined;
+  /**
    * Its `interpretation`, "a human interpretation of the variable's value" (QTI 3.0.1 §4.5.5), as
    * written; none where it writes none.
    */
@@ -112,6 +119,13 @@ export interface OutcomeDeclaration extends Declared<"outcome"> {
    * Its `normal-minimum`.
    */
   readonly normalMinimum: number | undefined;
+  /**
+   * Its `variable-identifier-ref`, "the identifier for an external variable that will be used to
+   * provide the external scoring value" (QTI 3.0.1 Table 4.5.11), its text collapsed: the name a
+   * CAT 1.0 engine reports the outcome by (reading `cat-variable-identifier-ref`); none where it
+   * writes none.
+   */
+  readonly variableIdentifierRef: string | undefined;
   /**
    * Who it is intended for: its `view`, in QTI 3.0.1's order of its View vocabulary; every view
    * where it writes none, since "If no view is specified the outcome is treated as relevant to all

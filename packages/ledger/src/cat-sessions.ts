@@ -41,8 +41,25 @@
  *   them (reading `cat-engine-outcomes`), each detail a row of its own where the engine gave it (IM
  *   §7.1.9); **CatEngineContext** `(…, s, j) → sourceId, identifier` the answer's `Context` session
  *   identifiers.
+ * - **CatOutcomeFeeds** `(child, stage, section, s, o, target)`: the variable of the outcome's scope,
+ *   its item or the test, it feeds, by identifier, and **CatOutcomeIgnored** `(…, o) → cause` why
+ *   it feeds none: the merge's answer for it (`#ledger/cat-merge.ts` mergedOf; reading
+ *   `cat-outcome-merge`), which the answer's write stores beside the outcome ("Feeds its scope").
+ * - **CatTestOutcomeLatest** `(child, stage, target) → section, s, o` and **CatItemOutcomeLatest**
+ *   `(child, stage, path, target) → section, s, o`: the report that last fed a variable of the
+ *   test, or of the item whose document is `path`, which every processing run starts it at (reading
+ *   `cat-engine-value-in-force`). Open (`mutable`): each answer's write puts the last of its feeds
+ *   of each variable it feeds, since no earlier answer's is later ("One latest engine value").
  * - **CatSessionEnd** `(child, stage, section) → at, by, s`: the session is over for the sitting, by
  *   `CatSessionEndBy`, after `s` submissions; **CatSessionAbort** `(…)`: `endSession` succeeded.
+ * - **CatSessionCall** `(child, stage, section, at) → n`: the write at `at` called the session's
+ *   engine, on its request's registration `n`, which had not ended. The write reads that
+ *   registration's end absent under the end row's own lock, shared (`#ledger/cat/registrations.ts`
+ *   CatSectionEnd), and holds this row only where it found none, and every claim of a call is at
+ *   one ("Nothing after a registration's end"): a request, a submission, and an end qti-pie wrote
+ *   at a call (`abandoned`, `platform`, `withdrawn`). So a call whose registration ended after its
+ *   step's read is refused by that law, which the graded write answers as stale
+ *   (`#ledger/grading/shell.ts`).
  * - **CatSessionIncident** `(child, stage, section, i) → at, operation, kind` and its details: the
  *   session's `i`-th incident, of a session's operation (reading `cat-status`), its status of its
  *   kind as a registration's incident's is.
@@ -60,6 +77,7 @@ import {
   CatIncidentKind,
   CatInvalidRule,
   CatOperation,
+  CatOutcomeIgnoreCause,
   CatSessionEndBy,
   CodeMajor,
   CodeMinor,
@@ -263,6 +281,52 @@ export const catSessionsOf = (
       [...stagedKey, "j"],
     ),
   );
+  const CatOutcomeFeeds = named(
+    "Feeds its scope",
+    g.relation("CatOutcomeFeeds", { ...reported, target: QtiIdentifier }, [
+      ...reportedKey,
+      "target",
+    ]),
+  );
+  const CatOutcomeIgnored = named(
+    "Feeds its scope",
+    g.relation(
+      "CatOutcomeIgnored",
+      { ...reported, cause: g.closedId(CatOutcomeIgnoreCause) },
+      reportedKey,
+    ),
+  );
+  const CatTestOutcomeLatest = named(
+    "One latest engine value",
+    g.relation(
+      "CatTestOutcomeLatest",
+      {
+        child: LearnerId,
+        o: g.natural,
+        s: g.natural,
+        section: g.natural,
+        stage: SittingKey,
+        target: QtiIdentifier,
+      },
+      ["child", "stage", "target"],
+    ),
+  );
+  const CatItemOutcomeLatest = named(
+    "One latest engine value",
+    g.relation(
+      "CatItemOutcomeLatest",
+      {
+        child: LearnerId,
+        o: g.natural,
+        path: Document.fields.path,
+        s: g.natural,
+        section: g.natural,
+        stage: SittingKey,
+        target: QtiIdentifier,
+      },
+      ["child", "stage", "path", "target"],
+    ),
+  );
   const CatSessionEnd = named(
     "Session ended once",
     g.relation(
@@ -274,6 +338,13 @@ export const catSessionsOf = (
   const CatSessionAbort = named(
     "Abort only what qti-pie ended",
     g.relation("CatSessionAbort", session, sessionKey),
+  );
+  const CatSessionCall = named(
+    "Nothing after a registration's end",
+    g.relation("CatSessionCall", { ...session, at: g.instant, n: CatSectionRequest.fields.n }, [
+      ...sessionKey,
+      "at",
+    ]),
   );
   const CatSessionIncident = named(
     "Incident of a session",
@@ -319,8 +390,11 @@ export const catSessionsOf = (
 
   const tables = {
     CatEngineContext,
+    CatItemOutcomeLatest,
     CatOutcome,
     CatOutcomeBaseType,
+    CatOutcomeFeeds,
+    CatOutcomeIgnored,
     CatOutcomeInterpretation,
     CatOutcomeItem,
     CatOutcomeLongInterpretation,
@@ -334,6 +408,7 @@ export const catSessionsOf = (
     CatPriorDataGlossary,
     CatSession,
     CatSessionAbort,
+    CatSessionCall,
     CatSessionDemographics,
     CatSessionEnd,
     CatSessionIncident,
@@ -351,6 +426,7 @@ export const catSessionsOf = (
     CatSubmissionAnswer,
     CatSubmissionAttempt,
     CatSubmissionClosing,
+    CatTestOutcomeLatest,
   } as const;
 
   /**
@@ -774,6 +850,22 @@ export const catSessionsOf = (
       ),
     ),
     named(
+      "Feeds its scope",
+      g.contained(
+        g.on(CatOutcomeFeeds, "child", "stage", "section", "s", "o"),
+        g.on(CatOutcome, "child", "stage", "section", "s", "o"),
+      ),
+    ),
+    named(
+      "Feeds its scope",
+      g.contained(
+        g.on(CatOutcomeIgnored, "child", "stage", "section", "s", "o"),
+        g.on(CatOutcome, "child", "stage", "section", "s", "o"),
+      ),
+    ),
+    g.mutable(CatTestOutcomeLatest),
+    g.mutable(CatItemOutcomeLatest),
+    named(
       "Session ended once",
       g.contained(
         g.on(
@@ -823,11 +915,45 @@ export const catSessionsOf = (
       g.contained(
         g.on(CatSessionAbort, "child", "stage", "section"),
         g.on(
-          g.select(CatSessionEnd, (p) => p.in(p.by, ["platform", "abandoned"])),
+          g.select(CatSessionEnd, (p) => p.in(p.by, ["platform", "abandoned", "withdrawn"])),
           "child",
           "stage",
           "section",
         ),
+      ),
+    ),
+    named(
+      "Nothing after a registration's end",
+      g.contained(
+        g.on(CatSessionRequest, "child", "stage", "section", "at"),
+        g.on(CatSessionCall, "child", "stage", "section", "at"),
+      ),
+    ),
+    named(
+      "Nothing after a registration's end",
+      g.contained(
+        g.on(CatSubmission, "child", "stage", "section", "at"),
+        g.on(CatSessionCall, "child", "stage", "section", "at"),
+      ),
+    ),
+    named(
+      "Nothing after a registration's end",
+      g.contained(
+        g.on(
+          g.select(CatSessionEnd, (p) => p.in(p.by, ["platform", "abandoned", "withdrawn"])),
+          "child",
+          "stage",
+          "section",
+          "at",
+        ),
+        g.on(CatSessionCall, "child", "stage", "section", "at"),
+      ),
+    ),
+    named(
+      "Session on a usable registration",
+      g.contained(
+        g.on(CatSessionCall, "child", "stage", "section", "n"),
+        g.on(CatSessionRequest, "child", "stage", "section", "n"),
       ),
     ),
     named(
@@ -1005,6 +1131,13 @@ export const catSessionsOf = (
       "Every moment the sitting's",
       g.contained(
         g.on(CatSessionIncident, "child", "stage", "at"),
+        g.on(TestMoment, "child", "stage", "at"),
+      ),
+    ),
+    named(
+      "Every moment the sitting's",
+      g.contained(
+        g.on(CatSessionCall, "child", "stage", "at"),
         g.on(TestMoment, "child", "stage", "at"),
       ),
     ),

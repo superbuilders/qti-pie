@@ -863,5 +863,5 @@ export const testLawsOf = (ledger: LedgerLevel) => {
     closedNeverRewritten,
   ] as const;
 
-  return { laws, relations } as const;
+  return { PoolPlace, laws, relations } as const;
 };

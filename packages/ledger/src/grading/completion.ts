@@ -8,7 +8,9 @@
  * - **An ended sitting** (its last part's end, `SittingEnd`): its end's grade rebuilt whole, as of
  *   that end's `EndRead` (the members its end closed, those it read as pending, those an earlier
  *   part's end at its instant closed pending, those carried and those never presented, each session
- *   as of that read), and graded again (`gradeSitting`), every recorded reply in.
+ *   as of that read, and what its CAT 1.0 engines fed, as the end's write left it, since every
+ *   candidate session ends with its part), and graded again (`gradeSitting`), every recorded reply
+ *   in.
  * - **A sitting not ended**: each ended part's grade still waiting on a demand rebuilt as of its
  *   end's `EndRead` (the members its end closed and those it read as pending) and graded again
  *   (`gradePart`); and each answer waiting on a demand no part's grade holds rebuilt as its grade
@@ -40,6 +42,7 @@ import {
   carriedResponsesOf,
   contextOf,
   declaredOf,
+  fedOf,
   outcomesOf,
   pendingMemberOf,
   sittingProgramsFor,
@@ -61,6 +64,8 @@ export interface CompletionRows extends Pick<
   SubmitRows,
   | "child"
   | "contexts"
+  | "fedItems"
+  | "fedTest"
   | "members"
   | "package"
   | "parts"
@@ -520,6 +525,7 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
           carried,
           closing,
           context,
+          fed: yield* fedOf(rows, items, test),
           pending: pendingMembers,
           readAt: { microseconds: end.readAt },
           startedAt: { microseconds: rows.started },

@@ -268,8 +268,9 @@ const readingEntries = {
     status: "P",
   },
   "cat-builtins": {
-    owner: "lane ADAPTIVE: the session's submissions",
-    status: "P",
+    owner:
+      "the ledger's `itemResultOf` (`src/cat-report.ts`): `duration`, in seconds, and `numAttempts` as response variables, `completionStatus` as an outcome variable, each of its QTI type",
+    status: "G",
   },
   "cat-clerical": {
     owner:
@@ -282,11 +283,13 @@ const readingEntries = {
     status: "G",
   },
   "cat-context-variables": {
-    owner: "lane ADAPTIVE: the session's submissions and its answers' checks",
-    status: "P",
+    owner:
+      "the ledger's seam (`ItemResult`, `TestResult`, `src/cat/seam.ts`), the IM's classes, holds no context variable, so a report sends none (`itemResultOf`, `testResultOf`, `src/cat-report.ts`) and an answer brings none",
+    status: "G",
   },
   "cat-datestamps": {
-    owner: "lane ADAPTIVE: the session's submissions",
+    owner:
+      "lane ADAPTIVE: a stored item's datestamp is its closing attempt's instant (`itemResultOf`, `src/cat-report.ts`), but the item a claim's own write closes, and the `TestResult`, carry the instant of the step's read (`src/cat-step.ts`), before the write stamps that attempt and the submission, its clock unknown before the engine is called",
     status: "P",
   },
   "cat-documents": {
@@ -296,17 +299,17 @@ const readingEntries = {
   },
   "cat-end-operations": {
     owner:
-      "the ledger's `retireSection` (`src/cat/registrations.ts`), the only caller of `endSection`; `endSession` is sent for a session qti-pie ends, by lane ADAPTIVE's sessions",
+      'the ledger\'s `retireSection` (`src/cat/registrations.ts`), the only caller of `endSection`; `endSession` is sent once for a session qti-pie ends (`abandoned` after a submission, `platform`, `withdrawn`), in the step that ends it (`src/cat-step.ts`; "Abort only what qti-pie ended", `src/cat-sessions.ts`)',
     status: "G",
   },
   "cat-engine-failure": {
     owner:
-      "the ledger's outcomes (`outcomeOf`, `src/cat/validate.ts`; `registerSection`, `verifySection`, `retireSection`, `src/cat/registrations.ts`): nothing is repeated, a failed or invalid `createSection` ends its registration `failed`, a failed `getSection` or `endSection` leaves it as it was; the session's abandonment is lane ADAPTIVE's; held by `src/cat/registrations.db.test.ts`",
+      "the ledger's outcomes (`outcomeOf`, `src/cat/validate.ts`; `registerSection`, `verifySection`, `retireSection`, `src/cat/registrations.ts`): nothing is repeated, a failed or invalid `createSection` ends its registration `failed`, a failed `getSection` or `endSection` leaves it as it was; a session's failed or invalid answer ends it and the candidate moves past its section (`src/cat-step.ts`); held by `src/cat/registrations.db.test.ts` and `src/cat-sessions.db.test.ts`",
     status: "G",
   },
   "cat-engine-outcomes": {
     owner:
-      "the ledger's `checkSubmitResults` (`src/cat/validate.ts`, rules `resultForm`, `resultItemOutsidePool`, `resultItemNotStaged`, `resultDatestampTie`, `resultNameTwice`): what is kept and what is checked and dropped; the merge of what is kept is lane ADAPTIVE's",
+      "the ledger's `checkSubmitResults` (`src/cat/validate.ts`, rules `resultForm`, `resultItemOutsidePool`, `resultItemNotStaged`, `resultDatestampTie`, `resultNameTwice`): what is kept and what is checked and dropped; the merge of what is kept is `mergedOf`'s (`src/cat-merge.ts`)",
     status: "G",
   },
   "cat-engine-ref": {
@@ -315,12 +318,14 @@ const readingEntries = {
     status: "G",
   },
   "cat-engine-time": {
-    owner: "lane ADAPTIVE: the session's writes and the part clock",
-    status: "P",
+    owner:
+      "the ledger's part clock (`PartClock`, `src/part-clock.ts`, reading `part-time-on-screen`) runs while an engine answers: a step calls it in process, inside the write that records its answer (`src/cat-step.ts`), and no fact of a session stops or credits the clock",
+    status: "G",
   },
   "cat-engine-value-in-force": {
-    owner: "lane ADAPTIVE: the outcome merge and the test's outcome processing",
-    status: "P",
+    owner:
+      "the ledger's `CatTestOutcomeLatest` and `CatItemOutcomeLatest` (`src/cat-sessions.ts`, \"One latest engine value\"), at which every run starts a fed outcome (`withFed`, `src/cat-step.ts`; `fedTestOf` and `fedItemsOf`, `src/grading/reads.ts`), and Servable's \"Scored by its engine\" (`src/servable.ts`); held by `src/cat-sessions.db.test.ts` (an engine's GATE fed, reported in force and read by the test's outcome processing)",
+    status: "G",
   },
   "cat-extensions": {
     owner:
@@ -328,8 +333,9 @@ const readingEntries = {
     status: "G",
   },
   "cat-flow": {
-    owner: "lane ADAPTIVE: the session's opening and submissions",
-    status: "P",
+    owner:
+      "the ledger's step (`catStartStep`, `catAnswerStep`, `src/cat-step.ts`): a session's request when the candidate reaches the section, a submission when the candidate moves on from its stage's Nth presented item, every item it reports processed; a resume calls no engine; held by `src/cat-sessions.db.test.ts`",
+    status: "G",
   },
   "cat-get-section-section": {
     owner:
@@ -343,8 +349,8 @@ const readingEntries = {
   },
   "cat-linear-individual": {
     owner:
-      "lane ADAPTIVE: the delivery level's `DeliveredTest` clause for an adaptive section's part",
-    status: "P",
+      'the delivery level\'s `DeliveredTest` (`src/delivery.ts`, "Delivered shape"): an adaptive section in a part that is not linear, or not of individual submission, is valid content not delivered',
+    status: "G",
   },
   "cat-link-data": {
     owner: "IM §8 defines nothing; nothing lands",
@@ -356,7 +362,8 @@ const readingEntries = {
     status: "G",
   },
   "cat-maximal-report": {
-    owner: "lane ADAPTIVE: the session's submissions",
+    owner:
+      "lane ADAPTIVE: `itemResultOf` and `testResultOf` (`src/cat-report.ts`) over the step's read (`src/cat-step.ts`) report every presented pool item with its declared and built-in responses and outcomes and its engine's, and the test's outcomes no other engine owns with its engine's; no response carries its `choiceSequence`, the render's shuffle being the plate's",
     status: "P",
   },
   "cat-metadata-file": {
@@ -366,25 +373,27 @@ const readingEntries = {
   },
   "cat-not-idempotent": {
     owner:
-      "the ledger's one write per call (`registerSection`, `verifySection`, `retireSection`, `src/cat/registrations.ts`): the request and its answer recorded together (\"Section answers its request\"), nothing sent twice; held by `src/cat/registrations.db.test.ts`; the session's calls are lane ADAPTIVE's",
+      "the ledger's one write per call (`registerSection`, `verifySection`, `retireSection`, `src/cat/registrations.ts`): the request and its answer recorded together (\"Section answers its request\"), nothing sent twice; a session's likewise, each engine call in the write that records its claim and its answer (`CatSessionCall`, `src/cat-sessions.ts`; `src/cat-step.ts`); held by `src/cat/registrations.db.test.ts` and `src/cat-sessions.db.test.ts`",
     status: "G",
   },
   "cat-one-outstanding": {
     owner:
-      "the ledger's `CatSectionMoment` (`src/cat/registrations.ts`): a section's registrations, in no unit, write in turn at its clock's head, each call one write, each write numbered within its registration and following one that did not end it, a new registration's request following the last one's end (\"Registrations in turn\", \"Nothing after a registration's end\"); a session's requests are lane ADAPTIVE's, under the learner's unit",
+      "the ledger's `CatSectionMoment` (`src/cat/registrations.ts`): a section's registrations, in no unit, write in turn at its clock's head, each call one write, each write numbered within its registration and following one that did not end it, a new registration's request following the last one's end (\"Registrations in turn\", \"Nothing after a registration's end\"); a session's requests write in turn under the learner's unit, each call one write (\"Submissions in turn\", `src/cat-sessions.ts`)",
     status: "G",
   },
   "cat-outcome-merge": {
-    owner: "lane ADAPTIVE: the outcome merge",
-    status: "P",
+    owner:
+      "the ledger's `mergedOf` (`src/cat-merge.ts`), its feeds and ignore causes the answer's facts (`CatOutcomeFeeds`, `src/cat-sessions.ts`), a test variable's owner the engine of its earliest feed (`CatTestOutcomeOwner`, \"One owner a test outcome\", `src/cat-session-laws.ts`); held by `src/cat-merge.test.ts` and `src/cat-sessions.db.test.ts`",
+    status: "G",
   },
   "cat-part-end": {
-    owner: "lane ADAPTIVE: the session's closing submission",
-    status: "P",
+    owner:
+      'the ledger\'s `catEndStep` (`src/cat-step.ts`): an end by the candidate or by time claims the closing submission (`CatSubmissionClosing`, `src/cat-sessions.ts`) and ends the session `platform` after its answer, its abort sent; an administration\'s end ends it `withdrawn` ("Withdrawn at an administration\'s end", `src/cat-session-laws.ts`); no stage after the end ("No stage after part end", "Stage of an answer"); held by `src/cat-sessions.db.test.ts`',
+    status: "G",
   },
   "cat-pnp-demographics-prior": {
     owner:
-      "lane ADAPTIVE: the session's candidate data; the seam's `Session` and `KeyValuePair` (`src/cat/seam.ts`)",
+      "lane ADAPTIVE: the step sends the prior data the application gives a section's request (`catPriorDataOf`, `src/cat-reads.ts`) and records it (`CatPriorData`, `src/cat-sessions.ts`); `CatSessionPnp` and `CatSessionDemographics` stand, and nothing yet gives the step a candidate's PNP or demographics",
     status: "P",
   },
   "cat-pool-agreement": {
@@ -398,12 +407,14 @@ const readingEntries = {
     status: "G",
   },
   "cat-processed-before-submit": {
-    owner: "lane ADAPTIVE: the session's submissions",
-    status: "P",
+    owner:
+      'the delivery level\'s "Delivered shape" (`src/delivery.ts`): no pool item holding a `RecordedApplication` is delivered, so every closing attempt a submission reports is processed in the write that closes it ("Reported attempt processed", `src/cat-sessions.ts`); held by `src/cat-sessions.db.test.ts` (such a test\'s take refused)',
+    status: "G",
   },
   "cat-processing-order": {
-    owner: "lane ADAPTIVE: the session's submissions and the test's outcome processing",
-    status: "P",
+    owner:
+      "the ledger's step (`withFed`, `src/cat-step.ts`): the test's outcome processing runs at each claim over the item sessions and the engine's latest values, as the sitting's stored run does (\"Final after the engines\", `src/cat-session-laws.ts`); held by `src/cat-sessions.db.test.ts` (an engine's GATE read by the test's outcome processing)",
+    status: "G",
   },
   "cat-registration": {
     owner:
@@ -412,13 +423,13 @@ const readingEntries = {
   },
   "cat-repeats": {
     owner:
-      "the ledger's `effectiveStage` (`src/cat/stage.ts`) and rule `stageNothingNew` (`src/cat/validate.ts`); held by `src/cat/validate.test.ts`; presenting is lane ADAPTIVE's",
+      "the ledger's `effectiveStage` (`src/cat/stage.ts`) and rule `stageNothingNew` (`src/cat/validate.ts`); held by `src/cat/validate.test.ts`; presenting a stage's effective items is the step's (`src/cat-step.ts`)",
     status: "G",
   },
   "cat-required-fixed": {
     owner:
-      "lane ADAPTIVE: the session's presentation; the delivery level refuses neither, its fixed-ref clause reading only a shuffling section (`src/delivery.ts`)",
-    status: "P",
+      "the delivery level's fixed-ref clause reads only a shuffling section (`src/delivery.ts`), and a pool item is no static member (`OwedMember`, `src/test-laws.ts`): `required` and `fixed` on a pool item ref constrain nothing and are not refused",
+    status: "G",
   },
   "cat-results-reference": {
     owner:
@@ -426,8 +437,9 @@ const readingEntries = {
     status: "G",
   },
   "cat-results-reporting": {
-    owner: "lane ADAPTIVE: the sitting's results",
-    status: "P",
+    owner:
+      "the ledger's facts capture the engine's outcomes (`CatOutcome`, at their values in force by `CatTestOutcomeLatest` and `CatItemOutcomeLatest`) and its session identifiers (`CatEngineContext`, `src/cat-sessions.ts`), which the sitting's stored outcome run reads (`fedTestOf`, `src/grading/reads.ts`); no results report is written, and an attempt's status stays `AttemptStatus` (`src/results.ts`)",
+    status: "G",
   },
   "cat-roles": {
     owner:
@@ -440,39 +452,44 @@ const readingEntries = {
     status: "G",
   },
   "cat-selected-presented": {
-    owner: "lane ADAPTIVE: the sitting's members and places",
-    status: "P",
+    owner:
+      'the ledger\'s `PoolPlace` and `OwedMember` (`src/test-laws.ts`, "Adaptive members are presented"): a pool item is a member, with an item session and a place, from its first presentation, and one never presented is in no grade (`unselected`, `src/grading/reads.ts`) and no report (`src/cat-step.ts`)',
+    status: "G",
   },
   "cat-sequence-index": {
-    owner: "lane ADAPTIVE: the session's submissions",
-    status: "P",
+    owner:
+      "the ledger's `itemResultOf` (`src/cat-report.ts`): `sequenceIndex` the item's `MemberPlace`, from 1 in the sitting's order (\"Placed from the first\", \"Placed in order\"), a pool item's taken at its presentation; held by `src/cat-sessions.db.test.ts`",
+    status: "G",
   },
   "cat-session-end": {
     owner:
-      "the ledger's `checkSubmitResults`, whose valid answer is a next stage or the session's end (`ValidSubmitResultsOut`), and rules `stageMissing`, `stageLength` and `stateAtEnd` (`src/cat/validate.ts`); held by `src/cat/validate.test.ts`; ending the session is lane ADAPTIVE's",
+      "the ledger's `checkSubmitResults`, whose valid answer is a next stage or the session's end (`ValidSubmitResultsOut`), and rules `stageMissing`, `stageLength` and `stateAtEnd` (`src/cat/validate.ts`); held by `src/cat/validate.test.ts`; the step ends the session `engine` at that answer (`src/cat-step.ts`, \"End by engine at an answer\")",
     status: "G",
   },
   "cat-session-scope": {
-    owner: "lane ADAPTIVE: the session's key, by sitting and section",
-    status: "P",
+    owner:
+      'the ledger\'s `CatSessionRequest` and every session relation, keyed by the sitting and the section\'s place (`src/cat-sessions.ts`; "One candidate session a section", "Session in an adaptive section of its test")',
+    status: "G",
   },
   "cat-session-state": {
     owner:
-      "the ledger's rule `stateForm` (`src/cat/validate.ts`), the state kept verbatim; returning it is lane ADAPTIVE's",
+      "the ledger's rule `stateForm` (`src/cat/validate.ts`), the state kept verbatim (`CatSessionState`, `src/cat-sessions.ts`) and returned in the next `submitResults` (`src/cat-step.ts`)",
     status: "G",
   },
   "cat-skipped-item": {
-    owner: "lane ADAPTIVE: the session's submissions",
+    owner:
+      "lane ADAPTIVE: a skip is reported as any closed item (`itemResultOf`, `src/cat-report.ts`), its declared responses and `SCORE` with it; leaving them out of a `DefaultSubmission`'s report is to come",
     status: "P",
   },
   "cat-stage-length": {
     owner:
-      "the ledger's `stageCount` (`src/cat/stage.ts`) and rule `stageLength` (`src/cat/validate.ts`); held by `src/cat/validate.test.ts`; presenting is lane ADAPTIVE's",
+      "the ledger's `stageCount` (`src/cat/stage.ts`) and rule `stageLength` (`src/cat/validate.ts`); held by `src/cat/validate.test.ts`; presenting is the step's (`src/cat-step.ts`)",
     status: "G",
   },
   "cat-stage-order": {
-    owner: "lane ADAPTIVE: the session's presentation",
-    status: "P",
+    owner:
+      "the ledger's step (`src/cat-step.ts`): it presents a stage's effective items in order from its first (`effectiveStage`, `src/cat/stage.ts`), and reads a session's presentations back against that order, a defect otherwise; held by `src/cat-sessions.db.test.ts`",
+    status: "G",
   },
   "cat-status": {
     owner:
@@ -481,7 +498,7 @@ const readingEntries = {
   },
   "cat-unknownobject": {
     owner:
-      "the ledger's `outcomeOf` (`src/cat/validate.ts`) and `CatSectionEnd` `unknown` (`verifySection`, `retireSection`, `src/cat/registrations.ts`); a session's `lost` and `section` ends are lane ADAPTIVE's",
+      "the ledger's `outcomeOf` (`src/cat/validate.ts`) and `CatSectionEnd` `unknown` (`verifySection`, `retireSection`, `src/cat/registrations.ts`); a session's `lost` and `section` ends are the step's (`src/cat-step.ts`), and a registration a `createSession` finds unknown is the application's to retire (`catUnknownSectionsOf`, `src/cat-reads.ts`)",
     status: "G",
   },
   "cat-usagedata": {
@@ -491,12 +508,13 @@ const readingEntries = {
   },
   "cat-value-forms": {
     owner:
-      "the ledger's rule `valueForm` (`src/cat/validate.ts`), each value's text its lexical form in its base type; held by `src/cat/validate.test.ts`; the values sent are lane ADAPTIVE's",
+      "the ledger's rule `valueForm` (`src/cat/validate.ts`), each value's text its lexical form in its base type; held by `src/cat/validate.test.ts`; the values sent are `catValuesOf`'s (`src/cat-report.ts`), held by `src/cat-report.test.ts`",
     status: "G",
   },
   "cat-variable-identifier-ref": {
-    owner: "lane ADAPTIVE: the outcome merge",
-    status: "P",
+    owner:
+      "the ledger's `mergedOf` (`src/cat-merge.ts`), which maps a reported name by a `variable-identifier-ref`'s text alone; held by `src/cat-merge.test.ts`",
+    status: "G",
   },
   "catalog-lang-uncounted": {
     owner: "R26's catalog scope (`src/qti/identity.ts`, `src/qti/names.ts`)",

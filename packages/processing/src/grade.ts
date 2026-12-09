@@ -227,6 +227,23 @@ export interface UnpresentedMember {
 }
 
 /**
+ * The values a CAT 1.0 engine fed a sitting's outcomes, each the engine's latest (reading
+ * `cat-engine-value-in-force`): `items`, an adaptive section's item's, by its item ref's
+ * identifier and the fed outcome's, and `test`, the test's, by the fed outcome's. Only a declared
+ * outcome takes one; any other identifier is an outcome the engine reported undeclared, which
+ * reports carry and processing never reads.
+ */
+export interface Fed {
+  readonly items: ReadonlyMap<string, ReadonlyMap<string, Value>>;
+  readonly test: ReadonlyMap<string, Value>;
+}
+
+/**
+ * Nothing fed: a sitting whose test holds no adaptive section, or whose engines have fed nothing.
+ */
+export const noFed: Fed = { items: new Map(), test: new Map() };
+
+/**
  * A sitting to grade. Its members are every member selected for it, each once: the closing, the
  * pending, the carried and the unpresented.
  */
@@ -234,6 +251,13 @@ export interface SittingInput {
   readonly carried: readonly CarriedMember[];
   readonly closing: readonly ClosingMember[];
   readonly context: ReadonlyMap<string, Value>;
+  /**
+   * What the sitting's engines fed (reading `cat-engine-value-in-force`): the test's outcome
+   * processing starts each fed test outcome at its fed value instead of its default, and reads
+   * each fed item outcome at its fed value, whatever the item's own processing left it at, since
+   * an engine reports an item only once the item has closed. No item's own processing reads one.
+   */
+  readonly fed: Fed;
   /**
    * The members whose answer is still Pending when the sitting ends (an essay in an individual part
    * awaiting its evaluation), each its attempt as its answer graded it: the same item, responses
@@ -514,6 +538,22 @@ const attemptText = (member: ClosingMember): string =>
   } satisfies Fields<ClosingMember>);
 
 /**
+ * What the engines fed, encoded: each item's values by its item ref's identifier, in code-unit
+ * order, and the test's.
+ *
+ * @param fed - What was fed.
+ * @returns Its encoding.
+ */
+const fedText = (fed: Fed): string =>
+  fieldsText({
+    items: [...fed.items]
+      .toSorted(([left], [right]) => (left < right ? -1 : 1))
+      .map(([identifier, values]) => framed(identifier) + framed(valuesText(values)))
+      .join(""),
+    test: valuesText(fed.test),
+  } satisfies Fields<Fed>);
+
+/**
  * The digest of a sitting's input but its recorded answers: every field of the sitting and of its
  * members, the closing members' `evaluations` alone left out, which a completion brings in.
  *
@@ -536,6 +576,7 @@ const sittingDigest = (input: SittingInput): Digest =>
       ),
       closing: membersText(input.closing, attemptText),
       context: valuesText(input.context),
+      fed: fedText(input.fed),
       pending: membersText(input.pending, attemptText),
       readAt: instantText(input.readAt),
       startedAt: instantText(input.startedAt),
@@ -813,15 +854,22 @@ const heldResponse = (responses: ReadonlyMap<string, Value>, identifier: string)
 };
 
 /**
- * A member's state as outcome processing reads it.
+ * A member's state as outcome processing reads it: each outcome an engine fed at its fed value,
+ * every other at the value its source holds.
  *
  * @param source - The member.
  * @param test - The test.
+ * @param fed - What the sitting's engines fed its item's outcomes, by item ref.
  * @returns The state.
  */
-const memberStateOf = (source: MemberSource, test: CompiledTest): MemberState => {
+const memberStateOf = (
+  source: MemberSource,
+  test: CompiledTest,
+  fed: Fed["items"],
+): MemberState => {
   const { item, numAttempts, outcomes, ref, responses, take } = source;
   const itemRef = test.itemRefs.find((each) => each.identifier === ref.identifier);
+  const fedHere = fed.get(ref.identifier);
   const memberResponses: MemberResponse[] = declaredAs(item.declarations, "response").map(
     (declaration) => ({
       correct: correctOrDeclared(take.correct, declaration),
@@ -835,7 +883,10 @@ const memberStateOf = (source: MemberSource, test: CompiledTest): MemberState =>
       identifier: declaration.identifier,
       normalMaximum: declaration.normalMaximum,
       normalMinimum: declaration.normalMinimum,
-      value: outcomes.get(declaration.identifier) ?? nullOf(declaration.type),
+      value:
+        fedHere?.get(declaration.identifier) ??
+        outcomes.get(declaration.identifier) ??
+        nullOf(declaration.type),
     }),
   );
 
@@ -912,17 +963,27 @@ const inTestOrder = (states: readonly MemberState[], test: CompiledTest): Member
 
 /**
  * The values a test's own variables start from, before its outcome processing or a template
- * default's expression reads them: each outcome at its start (§5.102), each context variable at
- * its bound value, else its default.
+ * default's expression reads them: each outcome at the value an engine fed it where one did
+ * (reading `cat-engine-value-in-force`), else at its start (§5.102), each context variable at its
+ * bound value, else its default.
  *
  * @param test - The test.
  * @param context - The context values bound, by identifier.
+ * @param fed - What the sitting's engines fed the test's outcomes, by identifier.
  * @returns The values, by identifier, which a run's sets change.
  */
-const testStartOf = (test: CompiledTest, context: ReadonlyMap<string, Value>): Map<string, Value> =>
+const testStartOf = (
+  test: CompiledTest,
+  context: ReadonlyMap<string, Value>,
+  fed: Fed["test"],
+): Map<string, Value> =>
   new Map([
     ...declaredAs(test.declarations, "outcome").map(
-      (declaration) => [declaration.identifier, startOf(declaration, noDefaults)] as const,
+      (declaration) =>
+        [
+          declaration.identifier,
+          fed.get(declaration.identifier) ?? startOf(declaration, noDefaults),
+        ] as const,
     ),
     ...declaredAs(test.declarations, "context").map(
       (declaration) => [declaration.identifier, orDeclared(context, declaration)] as const,
@@ -930,7 +991,8 @@ const testStartOf = (test: CompiledTest, context: ReadonlyMap<string, Value>): M
   ]);
 
 /**
- * The test's outcomes from its defaults, by outcome processing over its members (§5.102).
+ * The test's outcomes from its defaults, each an engine fed from its fed value instead (reading
+ * `cat-engine-value-in-force`), by outcome processing over its members (§5.102).
  *
  * @param table - The standard operators.
  * @param input - The sitting.
@@ -942,7 +1004,7 @@ const testOutcomes = <K extends ExpressionKind>(
   input: SittingInput,
   members: readonly MemberState[],
 ): Failed | { readonly kind: "outcomes"; readonly values: ReadonlyMap<string, Value> } => {
-  const values = testStartOf(input.test, input.context);
+  const values = testStartOf(input.test, input.context, input.fed.test);
   values.set(
     "duration",
     single(
@@ -1052,6 +1114,7 @@ interface GradedMembers {
  * @param attempts - The attempts, with their responses as graded.
  * @param context - The context values.
  * @param test - The test.
+ * @param fed - What the sitting's engines fed its items' outcomes, by item ref.
  * @returns The members graded, or the first failure.
  */
 const gradedMembers = <K extends ExpressionKind>(
@@ -1059,6 +1122,7 @@ const gradedMembers = <K extends ExpressionKind>(
   attempts: readonly EndedAttempt[],
   context: ReadonlyMap<string, Value>,
   test: CompiledTest,
+  fed: Fed["items"],
 ): Failed | GradedMembers => {
   const members: MemberGrade[] = [];
   const states: MemberState[] = [];
@@ -1099,6 +1163,7 @@ const gradedMembers = <K extends ExpressionKind>(
             take: member.session.take,
           },
           test,
+          fed,
         ),
       );
     }
@@ -1127,7 +1192,7 @@ const sittingWith = <K extends ExpressionKind>(
     responses: attempts.map(({ shown }) => readOf(shown.graded)),
   };
 
-  const closed = gradedMembers(table, attempts, input.context, input.test);
+  const closed = gradedMembers(table, attempts, input.context, input.test, input.fed.items);
   if (closed.kind === "failed") {
     return closed;
   }
@@ -1142,12 +1207,13 @@ const sittingWith = <K extends ExpressionKind>(
           completionStatus: member.outcomes.get("completionStatus") ?? notAttempted,
         },
         input.test,
+        input.fed.items,
       ),
     );
   }
 
   for (const member of input.unpresented) {
-    states.push(memberStateOf(unpresentedSource(member), input.test));
+    states.push(memberStateOf(unpresentedSource(member), input.test, input.fed.items));
   }
 
   if (demands.length > 0) {
@@ -1242,7 +1308,7 @@ const partWith = <K extends ExpressionKind>(
     readAt: input.readAt,
     responses: attempts.map(({ shown }) => readOf(shown.graded)),
   };
-  const closed = gradedMembers(table, attempts, input.context, input.test);
+  const closed = gradedMembers(table, attempts, input.context, input.test, noFed.items);
   if (closed.kind === "failed") {
     return closed;
   }
@@ -1321,7 +1387,7 @@ export const templateDefaultsWith = <K extends ExpressionKind>(
   context: ReadonlyMap<string, Value>,
   seed: Seed,
 ): Failed | ReadonlyMap<string, Value> => {
-  const values = testStartOf(test, context);
+  const values = testStartOf(test, context, noFed.test);
 
   const defaults = new Map<string, Value>();
   const ref = test.itemRefs.find((each) => each.identifier === identifier);

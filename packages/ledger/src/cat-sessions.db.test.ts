@@ -8,15 +8,45 @@
  * and presents the next stage's first item, or, where the engine stages nothing, ends the session
  * `engine` (reading `cat-session-end`) and presents the static member after the section. A section
  * with no usable registration ends its session `unavailable` and calls no engine; a failed
- * `createSession` ends it `abandoned` with its incident; either way the candidate moves past the
- * section (reading `cat-engine-failure`). A sitting taken and started in one write, as metis's open
+ * `createSession` ends it `abandoned` with its incident, and one answered `unknownobject` ends it
+ * `section`, after which the application retires the registration the engine holds no more, which
+ * ends `unknown` (ruling B8); either way the candidate moves past the section (reading
+ * `cat-engine-failure`). A sitting taken and started in one write, as metis's open
  * (`#ledger/cat-step.ts` catOpen), enters its section from the read before the take, under the seed
- * its caller gives both.
+ * its caller gives both. A registration retired between a submission's step's read and its write
+ * refuses the write as stale, since the write reads the end again under the end row's own lock, and
+ * the retry, reading it ended, ends the session `section` with no call (docs/cat/open-questions.md,
+ * "The end read absent"). The served file states that lock: the writes that borrow it are exactly
+ * the four that call an engine for a session and the registration's write, which writes the end
+ * (`@qti-pie/plan-budget/served.ts` borrowedLocksOf).
+ *
+ * Where nothing follows the adaptive section, the write that leaves nothing to present ends the
+ * test, its part by `event`, the sitting final in it (ruling C1): an answer whose submission the
+ * engine ends the session at, a start whose `createSession` fails, an open that finds the section
+ * unusable. A write that would leave the session live past the test's last section with nothing
+ * presented is refused ("Test ends with its last section"), nothing of it standing. The
+ * candidate's end of the part submits, closing, every item presented and not reported, then ends
+ * the session `platform`, its `endSession` sent. An administration's end of a sitting whose session
+ * lives withdraws it, its `endSession` sent and its abort recorded, and submits nothing (ruling
+ * C2); of one whose session is not live, ended by its engine, lost, abandoned or unavailable, it
+ * withdraws nothing and calls nothing, and where the session's registration was retired while it
+ * lived the end ends the session `section`, with no call; either way the static member after the
+ * section is placed, by the session's end or by the part's. An administration's end while a static
+ * member's evaluation is pending leaves the sitting not final until the evaluation completes. A
+ * test outcome an engine sets (`external-scored`) is fed from the submission that reports it, and
+ * the next submission's report carries it in force with what the test's outcome processing set
+ * from it. Two answers of one item graded on one read: the later write is refused as stale at the
+ * first's claim, and its retry finds the item's session closed.
  *
  * One package is published: four choice items, each correct at `A` and scored by `match_correct`,
- * a settings file, a usage data document, and four tests of one linear, individual part `P`: an
- * adaptive section `S` of `a`, `b` and `c`, naming the scripted engine, then a static section `T`
- * of `s`.
+ * an essay `e` whose `SCORE` is a `rubric-score` draw's, a settings file, a usage data document,
+ * and eighteen tests ({@link tests}) of one linear, individual part `P` around an adaptive section
+ * `S`, naming the scripted engine, each of a shape ({@link Shape}): ten `followed`, a static
+ * section `T` of `s` after `S`; six `last`, `S` the test's last section; `merged.xml` `gated`, its
+ * test outcome `GATE` its engine's; `pending.xml` `essayFirst`, `e` before `S`. Every test's `S`
+ * pools `a`, `b` and `c` but `evaluated.xml`'s, which pools `a` and `e`, so its delivery is
+ * refused: an item whose processing can await an evaluation is no CAT pool item yet (reading
+ * `cat-processed-before-submit`).
  *
  * Each call's rows are held to an oracle of its own, apart from the step: the script's answers and
  * the order of the calls state every stage, submission, report and place, written out by hand, and
@@ -26,21 +56,55 @@
  * @module
  */
 import { randomBytes } from "node:crypto";
+import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { element, finite } from "@bjornpagen/testing/gen";
+import { assertThat, setOf } from "@bjornpagen/testing/matcher";
+import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
+import { borrowedLocksOf } from "@qti-pie/plan-budget/served.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
-import { Array as Arr, Effect, FileSystem, Formatter, Option, Result, Schema } from "effect";
-import { catSectionOf, registerSection } from "#ledger/cat/registrations.ts";
+import {
+  Array as Arr,
+  Duration,
+  Effect,
+  FileSystem,
+  Formatter,
+  Option,
+  Ref,
+  Result,
+  Schema,
+} from "effect";
+import { catSectionOf, registerSection, retireSection } from "#ledger/cat/registrations.ts";
 import type { CatSectionKey } from "#ledger/cat/registrations.ts";
-import type { CatEngine, GetSectionOut, RawAnswer, Section } from "#ledger/cat/seam.ts";
+import type {
+  CatEngine,
+  CreateSessionOut,
+  GetSectionOut,
+  RawAnswer,
+  Section,
+} from "#ledger/cat/seam.ts";
+import { noFinish } from "#ledger/cat-step.ts";
+import { toReplyScore } from "#ledger/evaluations.ts";
 import type { Posted } from "#ledger/grading/answer.ts";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { publicationRowsOf } from "#ledger/publication.ts";
+import { operatorTagPrefix } from "#ledger/registry/operators.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
-import { luidTakenOf, registrationCall, scriptedEngine } from "#ledger/test/cat-registrations.ts";
+import {
+  catStateOf,
+  luidTakenOf,
+  registrationCall,
+  scriptedEngine,
+} from "#ledger/test/cat-registrations.ts";
+import type { Script } from "#ledger/test/cat-registrations.ts";
 import { gradedCallsWith } from "#ledger/test/graded-calls.ts";
 import type { SittingCall } from "#ledger/test/graded-calls.ts";
+import { resultMigrations } from "#ledger/test/result-database.ts";
+import { grader, rubricUse } from "#ledger/test/result-level.ts";
 import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
@@ -87,39 +151,126 @@ const itemOf = (identifier: string): string =>
   ].join("");
 
 /**
- * The tests, by path: each one linear, individual part of the adaptive section `S`, naming the
- * scripted engine, then the static section `T`.
+ * An item whose response processing awaits an evaluation: an extended-text response whose `SCORE`
+ * is one `rubric-score` draw's, an application of a recorded class (`RecordedApplication`).
+ *
+ * @param identifier - The item's identifier.
+ * @returns Its text.
  */
-const tests = ["failed.xml", "flow.xml", "open.xml", "unavailable.xml"] as const;
+const essayOf = (identifier: string): string =>
+  [
+    `<qti-assessment-item xmlns="${asi}" identifier="${identifier}" title="${identifier}" adaptive="false" time-dependent="false">`,
+    '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>',
+    '<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>',
+    '<qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>1</qti-value></qti-default-value></qti-outcome-declaration>',
+    '<qti-outcome-declaration identifier="DRAW" cardinality="record" view="author"/>',
+    "<qti-item-body>",
+    `<qti-rubric-block use="${rubricUse}" view="scorer" id="RUBRIC"><qti-content-body><p>Award 1 for a force named.</p></qti-content-body></qti-rubric-block>`,
+    '<qti-extended-text-interaction response-identifier="RESPONSE"/>',
+    "</qti-item-body>",
+    "<qti-response-processing>",
+    `<qti-set-outcome-value identifier="DRAW"><qti-custom-operator class="rubric-score" definition="${operatorTagPrefix}rubric-score"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="identifier">RUBRIC</qti-base-value><qti-default identifier="MAXSCORE"/><qti-base-value base-type="integer">1</qti-base-value></qti-custom-operator></qti-set-outcome-value>`,
+    '<qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="score"><qti-variable identifier="DRAW"/></qti-field-value></qti-set-outcome-value>',
+    "</qti-response-processing>",
+    "</qti-assessment-item>",
+  ].join("");
+
+/**
+ * How a test is made around its adaptive section `S`: `followed`, the static section `T` after it;
+ * `last`, nothing after it, `S` the test's last section; `gated`, `S` alone too, the test declaring
+ * `GATE`, which an engine sets (`external-scored="externalMachine"`), and `VERDICT`, its outcome
+ * processing setting `VERDICT` to `GATE`; `essayFirst`, the static section `R` of the essay `e`
+ * before it, `S` the test's last section.
+ */
+type Shape = "essayFirst" | "followed" | "gated" | "last";
+
+/**
+ * The tests, by path, each with its adaptive section's pool and its shape ({@link Shape}): one
+ * linear, individual part `P` around the adaptive section `S`, naming the scripted engine. Only
+ * `evaluated.xml`'s pool holds the essay `e`.
+ */
+const tests = [
+  ["failed.xml", ["a", "b", "c"], "followed"],
+  ["flow.xml", ["a", "b", "c"], "followed"],
+  ["open.xml", ["a", "b", "c"], "followed"],
+  ["race.xml", ["a", "b", "c"], "followed"],
+  ["unavailable.xml", ["a", "b", "c"], "followed"],
+  ["unknown.xml", ["a", "b", "c"], "followed"],
+  ["doubled.xml", ["a", "b", "c"], "followed"],
+  ["event.xml", ["a", "b", "c"], "followed"],
+  ["retired.xml", ["a", "b", "c"], "followed"],
+  ["evaluated.xml", ["a", "e"], "followed"],
+  ["last.xml", ["a", "b", "c"], "last"],
+  ["lastFailed.xml", ["a", "b", "c"], "last"],
+  ["nothing.xml", ["a", "b", "c"], "last"],
+  ["withdrawn.xml", ["a", "b", "c"], "last"],
+  ["closing.xml", ["a", "b", "c"], "last"],
+  ["broken.xml", ["a", "b", "c"], "last"],
+  ["merged.xml", ["a", "b", "c"], "gated"],
+  ["pending.xml", ["a", "b", "c"], "essayFirst"],
+] as const satisfies readonly (readonly [string, readonly string[], Shape])[];
 
 /**
  * A test's path.
  */
-type TestPath = (typeof tests)[number];
+type TestPath = (typeof tests)[number][0];
+
+/**
+ * A test's identifier: `test` and its index among {@link tests}.
+ *
+ * @param path - The test's path.
+ * @returns Its identifier.
+ */
+const testIdentifierOf = (path: TestPath): string =>
+  `test${String(tests.findIndex(([each]) => each === path))}`;
 
 /**
  * A test's text.
  *
  * @param identifier - The test's identifier.
+ * @param pool - Its adaptive section's item refs, each its item's identifier.
+ * @param shape - How the test is made around its adaptive section.
  * @returns Its text.
  */
-const testOf = (identifier: string): string =>
+const testOf = (identifier: string, pool: readonly string[], shape: Shape): string =>
   [
     `<qti-assessment-test xmlns="${asi}" identifier="${identifier}" title="${identifier}">`,
+    ...(shape === "gated"
+      ? [
+          '<qti-outcome-declaration identifier="GATE" cardinality="single" base-type="identifier" external-scored="externalMachine"/>',
+          '<qti-outcome-declaration identifier="VERDICT" cardinality="single" base-type="identifier"/>',
+        ]
+      : []),
     '<qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">',
+    ...(shape === "essayFirst"
+      ? [
+          '<qti-assessment-section identifier="R" title="R" visible="true">',
+          '<qti-assessment-item-ref identifier="e" href="e.xml"/>',
+          "</qti-assessment-section>",
+        ]
+      : []),
     '<qti-assessment-section identifier="S" title="S" visible="true">',
     '<qti-adaptive-selection><qti-adaptive-engine-ref identifier="E" href="https://engine.invalid/cat/v1"/>',
     '<qti-adaptive-settings-ref identifier="CFG" href="settings.json"/>',
     '<qti-usagedata-ref identifier="UD" href="usage.xml"/>',
     "</qti-adaptive-selection>",
-    '<qti-assessment-item-ref identifier="a" href="a.xml"/>',
-    '<qti-assessment-item-ref identifier="b" href="b.xml"/>',
-    '<qti-assessment-item-ref identifier="c" href="c.xml"/>',
+    ...pool.map((item) => `<qti-assessment-item-ref identifier="${item}" href="${item}.xml"/>`),
     "</qti-assessment-section>",
-    '<qti-assessment-section identifier="T" title="T" visible="true">',
-    '<qti-assessment-item-ref identifier="s" href="s.xml"/>',
-    "</qti-assessment-section>",
+    ...(shape === "followed"
+      ? [
+          '<qti-assessment-section identifier="T" title="T" visible="true">',
+          '<qti-assessment-item-ref identifier="s" href="s.xml"/>',
+          "</qti-assessment-section>",
+        ]
+      : []),
     "</qti-test-part>",
+    ...(shape === "gated"
+      ? [
+          "<qti-outcome-processing>",
+          '<qti-set-outcome-value identifier="VERDICT"><qti-variable identifier="GATE"/></qti-set-outcome-value>',
+          "</qti-outcome-processing>",
+        ]
+      : []),
     "</qti-assessment-test>",
   ].join("");
 
@@ -142,9 +293,14 @@ const usage = new TextEncoder().encode(
 );
 
 /**
- * The items' identifiers.
+ * The choice items' identifiers.
  */
-const items = ["a", "b", "c", "s"] as const;
+const choices = ["a", "b", "c", "s"] as const;
+
+/**
+ * Every item's identifier: the choice items' and the essay's, `e`.
+ */
+const items = [...choices, "e"] as const;
 
 /**
  * The package's entries: the manifest, the items, the tests, the settings file and the usage data.
@@ -153,7 +309,7 @@ const entries: ReadonlyMap<string, Uint8Array> = new Map([
   ...Object.entries({
     "imsmanifest.xml": `<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="M"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources>${[
       ...tests.map(
-        (path, at) =>
+        ([path], at) =>
           `<resource identifier="T${String(at)}" type="imsqti_test_xmlv3p0" href="${path}"><file href="${path}"/>${items.map((item) => `<dependency identifierref="I${item}"/>`).join("")}<dependency identifierref="C"/><dependency identifierref="U"/></resource>`,
       ),
       ...items.map(
@@ -163,8 +319,11 @@ const entries: ReadonlyMap<string, Uint8Array> = new Map([
       '<resource identifier="C" type="webcontent" href="settings.json"><file href="settings.json"/></resource>',
       '<resource identifier="U" type="qtiusagedata/xml" href="usage.xml"><file href="usage.xml"/></resource>',
     ].join("")}</resources></manifest>`,
-    ...Object.fromEntries(items.map((item) => [`${item}.xml`, itemOf(item)])),
-    ...Object.fromEntries(tests.map((path, at) => [path, testOf(`test${String(at)}`)])),
+    ...Object.fromEntries(choices.map((item) => [`${item}.xml`, itemOf(item)])),
+    "e.xml": essayOf("e"),
+    ...Object.fromEntries(
+      tests.map(([path, pool, shape]) => [path, testOf(testIdentifierOf(path), pool, shape)]),
+    ),
   }).map(([path, text]) => [path, new TextEncoder().encode(text)] as const),
   ["settings.json", settings],
   ["usage.xml", usage],
@@ -222,6 +381,18 @@ const section: Section = catSectionOf({ settings, usagedata: usage });
  * A success's status.
  */
 const success = { codeMajor: "success", severity: "status" } as const;
+
+/**
+ * An answer that the engine holds no such object (IM §7.3.9 `unknownobject`): a failure whose code
+ * minor fields name it.
+ */
+const unknownObject = {
+  status: {
+    codeMajor: "failure",
+    codeMinor: { fields: [{ name: "engine", value: "unknownobject" }] },
+    severity: "error",
+  },
+} as const satisfies RawAnswer<never>;
 
 /**
  * A test's adaptive section's key, by its place pantry's `AdaptiveRefTarget` reads.
@@ -282,17 +453,19 @@ const correct: Posted = {
 };
 
 /**
- * A fresh child's sitting of `path`, taken, and the suite's graded calls over `engine`.
+ * A fresh child's sitting of `path`, taken, the child named by `name`, and the suite's graded
+ * calls over `engine`.
  *
+ * @param name - What names the child in this run.
  * @param path - The test's path.
  * @param engine - The engine the sitting's CAT steps call.
  * @returns The sitting and the calls.
  */
-const sittingOf = (path: TestPath, engine: CatEngine) =>
+const sittingAs = (name: string, path: TestPath, engine: CatEngine) =>
   Effect.gen(function* sitting() {
     const { suite } = yield* SuiteLogin;
     const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const taken = { child: `cat-sessions-${run}-${path}`, stage: toSittingKey(1n) };
+    const taken = { child: `cat-sessions-${run}-${name}`, stage: toSittingKey(1n) };
     const take = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...taken, package: testPackage, path, seed: DECISION },
@@ -303,6 +476,16 @@ const sittingOf = (path: TestPath, engine: CatEngine) =>
 
     return { calls, sitting: taken } as const;
   });
+
+/**
+ * A fresh child's sitting of `path`, taken, the child named by the path, and the suite's graded
+ * calls over `engine` ({@link sittingAs}).
+ *
+ * @param path - The test's path.
+ * @param engine - The engine the sitting's CAT steps call.
+ * @returns The sitting and the calls.
+ */
+const sittingOf = (path: TestPath, engine: CatEngine) => sittingAs(path, path, engine);
 
 /**
  * A sitting's CAT rows as the CAT read returns them (`catInputs`), each relation's rows in a
@@ -344,6 +527,39 @@ const catRowsOf = (sitting: SittingCall) =>
       states: row.states
         .map(({ s, state }) => ({ s, state }))
         .toSorted((a, b) => Number(a.s - b.s)),
+    } as const;
+  });
+
+/**
+ * A sitting's end as the oracle states it: who ended each of its parts (`PartEndedBy`), the
+ * sections whose session's abort is recorded (`CatSessionAbort`), by their places, and whether its
+ * test's outcome processing ran (`TestOutcomeRun`) and it is final (`SittingFinal`).
+ *
+ * @param sitting - The sitting.
+ * @returns Its end.
+ */
+const sittingEndOf = (sitting: SittingCall) =>
+  Effect.gen(function* sittingEnd() {
+    const { suite } = yield* SuiteLogin;
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+    const clocks = yield* db.workload.partClocksOf.once({ facts: {}, params: sitting });
+    const aborts = yield* db.workload.catAbortsOf.once({ facts: {}, params: sitting });
+    const runs = yield* db.workload.testRunsOf.once({
+      facts: {},
+      params: { child: sitting.child },
+    });
+    const finals = yield* db.workload.finalsOf.once({
+      facts: {},
+      params: { child: sitting.child },
+    });
+
+    return {
+      aborts: Arr.fromIterable(aborts).map((each) => each.section),
+      endedBy: Arr.fromIterable(clocks)
+        .flatMap((row) => Arr.fromIterable(row.parts))
+        .flatMap((part) => Arr.fromIterable(part.endedBy).map((each) => each.by)),
+      final: Arr.fromIterable(finals).some((each) => each.stage === sitting.stage),
+      run: Arr.fromIterable(runs).some((each) => each.stage === sitting.stage),
     } as const;
   });
 
@@ -420,6 +636,191 @@ const reportedItem = (identifier: string, place: number) => ({
   sequenceIndex: place,
   sessionStatus: "final",
 });
+
+/**
+ * What a `submitResults` call reports of the test, as the oracle states it: each test outcome's
+ * identifier and values.
+ */
+const SubmittedTest = Schema.Struct({
+  resultSet: Schema.Struct({
+    assessmentResult: Schema.Struct({
+      testResult: Schema.Struct({
+        outcomeVariables: Schema.Array(
+          Schema.Struct({
+            identifier: Schema.String,
+            value: Schema.optional(Schema.Array(Schema.Struct({ value: Schema.String }))),
+          }),
+        ),
+      }),
+    }),
+  }),
+});
+
+/**
+ * The test outcomes named `names` a `submitResults` call reports, each with its values, in
+ * code-unit order of their names.
+ *
+ * @param input - The call's in parameters.
+ * @param names - The outcomes' identifiers.
+ * @returns The outcomes.
+ */
+const testReportOf = (input: unknown, names: readonly string[]) =>
+  Effect.map(Schema.decodeUnknownEffect(SubmittedTest)(input), ({ resultSet }) =>
+    resultSet.assessmentResult.testResult.outcomeVariables
+      .filter(({ identifier }) => names.includes(identifier))
+      .map(({ identifier, value }) => ({
+        identifier,
+        value: (value ?? []).map((each) => each.value),
+      }))
+      .toSorted((a, b) => (a.identifier < b.identifier ? -1 : a.identifier > b.identifier ? 1 : 0)),
+  );
+
+/**
+ * A `createSession` answer of the session `identifier`: its first stage `a` alone, at the state
+ * `st-0`.
+ *
+ * @param identifier - The session's identifier.
+ * @returns The answer.
+ */
+const openedAs = (identifier: string) =>
+  ({
+    out: {
+      nextItems: { itemIdentifiers: ["a"] },
+      sessionIdentifier: identifier,
+      sessionState: "st-0",
+    },
+    status: success,
+  }) satisfies RawAnswer<CreateSessionOut>;
+
+/**
+ * A `createSession` answer that fails.
+ */
+const nothingToDraw = {
+  status: { codeMajor: "failure", description: "nothing to draw", severity: "error" },
+} as const satisfies RawAnswer<never>;
+
+/**
+ * A section's registration retired, as an application retires it: `endSection` answered with
+ * success, so the registration ends `retired`.
+ *
+ * @param key - The section's key.
+ * @returns Nothing; a retirement not accepted fails the test.
+ */
+const retire = (key: CatSectionKey) =>
+  Effect.gen(function* retiring() {
+    const retirer = scriptedEngine({ endSection: [{ out: {}, status: success }] });
+    const retired = yield* registrationCall(
+      new Map([["scripted", retirer.engine]]),
+      (state) => retireSection({ key, section, state }),
+      key,
+    );
+    assert.strictEqual(retired.written._tag, "accepted", `${key.path}: the registration retired`);
+  });
+
+/**
+ * A way a session is not live at an administration's end of its part: ended by its engine at a
+ * submission, `lost` at one its engine answered `unknownobject`, `abandoned` at a failed
+ * `createSession`, `unavailable` with no usable registration, or `section`, its registration
+ * retired while it lived, by which the end itself ends it.
+ */
+type NotLive = "abandoned" | "engine" | "lost" | "section" | "unavailable";
+
+/**
+ * Every way a session is not live at an administration's end.
+ */
+const notLive = finite((source) =>
+  source.draw(element<NotLive>(["abandoned", "engine", "lost", "section", "unavailable"])),
+);
+
+/**
+ * A way's sitting, as the oracle states it: the test it sits, its engine's answers, what it does
+ * before the end beside its start (answers `a`, has its registration retired, or nothing), the
+ * calls its engine is handed, none at the end, the stage after which its session ends, and its
+ * places: `s` after the section, placed by the session's end, or, where the end ends it, by the
+ * end.
+ *
+ * @param way - The way.
+ * @param session - The identifier its engine gives the session it opens.
+ * @returns The sitting.
+ */
+const notLiveOf = (way: NotLive, session: string) => {
+  switch (way) {
+    case "abandoned": {
+      return {
+        calls: ["createSession"],
+        path: "event.xml",
+        places: [{ path: "s.xml", place: 1n }],
+        reach: "start",
+        s: 0n,
+        script: { createSession: [nothingToDraw] },
+      } as const satisfies NotLiveSitting;
+    }
+    case "engine": {
+      return {
+        calls: ["createSession", "submitResults"],
+        path: "event.xml",
+        places: [
+          { path: "a.xml", place: 1n },
+          { path: "s.xml", place: 2n },
+        ],
+        reach: "answer",
+        s: 1n,
+        script: {
+          createSession: [openedAs(session)],
+          submitResults: [{ out: {}, status: success }],
+        },
+      } as const satisfies NotLiveSitting;
+    }
+    case "lost": {
+      return {
+        calls: ["createSession", "submitResults"],
+        path: "event.xml",
+        places: [
+          { path: "a.xml", place: 1n },
+          { path: "s.xml", place: 2n },
+        ],
+        reach: "answer",
+        s: 1n,
+        script: { createSession: [openedAs(session)], submitResults: [unknownObject] },
+      } as const satisfies NotLiveSitting;
+    }
+    case "section": {
+      return {
+        calls: ["createSession"],
+        path: "retired.xml",
+        places: [
+          { path: "a.xml", place: 1n },
+          { path: "s.xml", place: 2n },
+        ],
+        reach: "retire",
+        s: 0n,
+        script: { createSession: [openedAs(session)] },
+      } as const satisfies NotLiveSitting;
+    }
+    case "unavailable": {
+      return {
+        calls: [],
+        path: "unavailable.xml",
+        places: [{ path: "s.xml", place: 1n }],
+        reach: "start",
+        s: 0n,
+        script: {},
+      } as const satisfies NotLiveSitting;
+    }
+  }
+};
+
+/**
+ * A way's sitting ({@link notLiveOf}).
+ */
+interface NotLiveSitting {
+  readonly calls: readonly string[];
+  readonly path: TestPath;
+  readonly places: readonly { readonly path: string; readonly place: bigint }[];
+  readonly reach: "answer" | "retire" | "start";
+  readonly s: bigint;
+  readonly script: Script;
+}
 
 describe.skipIf(Option.isNone(lease))("CAT 1.0's candidate sessions", () => {
   layer(suiteLayerOf("cat_sessions"), { excludeTestServices: true })(
@@ -710,6 +1111,837 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's candidate sessions", () => {
               ).map(({ seed }) => seed),
               [DECISION],
               "the sitting taken under the seed its read was",
+            );
+          }),
+      );
+      it.effect(
+        "refuses as stale a submission whose registration is retired after its step's read, and its retry ends the session section, calling nothing",
+        () =>
+          Effect.gen(function* raced() {
+            yield* publish;
+            const key = yield* registered("race.xml", "sec-4");
+            const scripted = scriptedEngine({
+              createSession: [
+                {
+                  out: {
+                    nextItems: { itemIdentifiers: ["a"] },
+                    sessionIdentifier: "ses-4",
+                    sessionState: "st-0",
+                  },
+                  status: success,
+                },
+              ],
+              submitResults: [
+                {
+                  out: { nextItems: { itemIdentifiers: ["b"] }, sessionState: "st-1" },
+                  status: success,
+                },
+              ],
+            });
+            const { calls, sitting } = yield* sittingOf("race.xml", scripted.engine);
+            const started = yield* calls.startCat(sitting);
+            assert.strictEqual(started._tag, "accepted", "the start enters the section");
+
+            const answered = { ...sitting, given: toBrowserReading(0n), item: "a", next: [] };
+            assert.deepStrictEqual(
+              yield* calls.answerAfter(answered, correct, retire(key)),
+              { _tag: "stale", keys: [], laws: ["Nothing after a registration's end"] },
+              "a's answer, its submission's step having read the registration usable, is refused at its write, which reads the registration's end",
+            );
+            assert.deepStrictEqual(
+              scripted.calls.map(({ operation }) => operation),
+              ["createSession", "submitResults"],
+              "the refused write's submitResults, made in process before its write",
+            );
+
+            const retried = yield* calls.answer(answered, correct);
+            assert.strictEqual(retried._tag, "accepted", "the retry reads the registration ended");
+            assert.strictEqual(scripted.calls.length, 2, "the retry calls nothing");
+            assert.deepStrictEqual(
+              yield* catRowsOf(sitting),
+              {
+                ends: [{ by: "section", s: 0n }],
+                incidents: [],
+                places: [
+                  { path: "a.xml", place: 1n },
+                  { path: "s.xml", place: 2n },
+                ],
+                registrations: [{ engine: "scripted", identifier: "sec-4", n: 1n }],
+                reported: [],
+                requests: 1,
+                sessions: [{ engine: "scripted", identifier: "ses-4" }],
+                stageItems: [{ i: 1n, item: "a", s: 0n }],
+                stages: [0n],
+                states: [{ s: 0n, state: "st-0" }],
+              },
+              "no submission, the session ended section after stage 0, and s placed after the section",
+            );
+          }),
+      );
+      it.effect(
+        "ends the test in the write whose engine ends the session of the section nothing follows, by event, the engine's end standing and nothing withdrawn or aborted",
+        () =>
+          Effect.gen(function* finished() {
+            yield* publish;
+            yield* registered("last.xml", "sec-5");
+            const scripted = scriptedEngine({
+              createSession: [
+                {
+                  out: {
+                    nextItems: { itemIdentifiers: ["a"] },
+                    sessionIdentifier: "ses-5",
+                    sessionState: "st-0",
+                  },
+                  status: success,
+                },
+              ],
+              submitResults: [{ out: {}, status: success }],
+            });
+            const { calls, sitting } = yield* sittingOf("last.xml", scripted.engine);
+            const started = yield* calls.startCat(sitting);
+            assert.strictEqual(started._tag, "accepted", "the start enters the section");
+
+            const answered = yield* calls.answer(
+              { ...sitting, given: toBrowserReading(0n), item: "a", next: [] },
+              correct,
+            );
+            assert.strictEqual(
+              answered._tag,
+              "accepted",
+              "a's answer submits stage 0, and the engine ends the session",
+            );
+            assert.deepStrictEqual(
+              scripted.calls.map(({ operation }) => operation),
+              ["createSession", "submitResults"],
+              "no endSession: the engine ended its session itself",
+            );
+            assert.deepStrictEqual(
+              yield* catRowsOf(sitting),
+              {
+                ends: [{ by: "engine", s: 1n }],
+                incidents: [],
+                places: [{ path: "a.xml", place: 1n }],
+                registrations: [{ engine: "scripted", identifier: "sec-5", n: 1n }],
+                reported: ["a.xml"],
+                requests: 1,
+                sessions: [{ engine: "scripted", identifier: "ses-5" }],
+                stageItems: [{ i: 1n, item: "a", s: 0n }],
+                stages: [0n],
+                states: [{ s: 0n, state: "st-0" }],
+              },
+              "the session ended by the engine at submission 1, its end standing, nothing placed after the section",
+            );
+            assert.deepStrictEqual(
+              yield* sittingEndOf(sitting),
+              { aborts: [], endedBy: ["event"], final: true, run: true },
+              "the part, the test's last, ended by event in a's write, nothing aborted, the test's outcome processing run and the sitting final",
+            );
+          }),
+      );
+      it.effect(
+        "takes, starts and ends a sitting in one write where its only section has no usable registration, so nothing is left to present, as metis's open",
+        () =>
+          Effect.gen(function* nothing() {
+            yield* publish;
+            const scripted = scriptedEngine({});
+            const calls = yield* gradedCallsWith(
+              yield* packageRead,
+              new Map([["scripted", scripted.engine]]),
+            );
+            const sitting = { child: `cat-sessions-${run}-nothing.xml`, stage: toSittingKey(1n) };
+
+            const open = yield* calls.openCat({
+              ...sitting,
+              package: testPackage,
+              path: "nothing.xml",
+              seed: DECISION,
+            });
+            assert.strictEqual(
+              open._tag,
+              "accepted",
+              "the take, the start and the end are one write",
+            );
+            assert.deepStrictEqual(scripted.calls, [], "no engine is called");
+            assert.deepStrictEqual(
+              yield* catRowsOf(sitting),
+              {
+                ends: [{ by: "unavailable", s: 0n }],
+                incidents: [],
+                places: [],
+                registrations: [],
+                reported: [],
+                requests: 0,
+                sessions: [],
+                stageItems: [],
+                stages: [],
+                states: [],
+              },
+              "the session's end, unrequested, and nothing placed",
+            );
+            assert.deepStrictEqual(
+              yield* sittingEndOf(sitting),
+              { aborts: [], endedBy: ["event"], final: true, run: true },
+              "the part ended by event in the open's write, the sitting final",
+            );
+          }),
+      );
+      it.effect(
+        "ends the test in the start's write where the createSession of the section nothing follows fails, the session abandoned",
+        () =>
+          Effect.gen(function* lastFailed() {
+            yield* publish;
+            yield* registered("lastFailed.xml", "sec-6");
+            const scripted = scriptedEngine({
+              createSession: [
+                {
+                  status: {
+                    codeMajor: "failure",
+                    description: "nothing to draw",
+                    severity: "error",
+                  },
+                },
+              ],
+            });
+            const { calls, sitting } = yield* sittingOf("lastFailed.xml", scripted.engine);
+
+            const started = yield* calls.startCat(sitting);
+            assert.strictEqual(started._tag, "accepted", "the start and the end are one write");
+            assert.deepStrictEqual(
+              scripted.calls.map(({ operation }) => operation),
+              ["createSession"],
+              "the one call, never repeated",
+            );
+            assert.deepStrictEqual(
+              yield* catRowsOf(sitting),
+              {
+                ends: [{ by: "abandoned", s: 0n }],
+                incidents: [1n],
+                places: [],
+                registrations: [{ engine: "scripted", identifier: "sec-6", n: 1n }],
+                reported: [],
+                requests: 1,
+                sessions: [],
+                stageItems: [],
+                stages: [],
+                states: [],
+              },
+              "the request, its incident and the session's end, and nothing placed",
+            );
+            assert.deepStrictEqual(
+              yield* sittingEndOf(sitting),
+              { aborts: [], endedBy: ["event"], final: true, run: true },
+              "the part ended by event in the start's write, the sitting final",
+            );
+          }),
+      );
+      it.effect(
+        "withdraws at an administration's end the live session of the section nothing follows, its abort sent, apart from the end a finished section's write makes",
+        () =>
+          Effect.gen(function* withdrawn() {
+            yield* publish;
+            const key = yield* registered("withdrawn.xml", "sec-7");
+            const scripted = scriptedEngine({
+              createSession: [
+                {
+                  out: {
+                    nextItems: { itemIdentifiers: ["a"] },
+                    sessionIdentifier: "ses-7",
+                    sessionState: "st-0",
+                  },
+                  status: success,
+                },
+              ],
+              endSession: [{ out: {}, status: success }],
+            });
+            const { calls, sitting } = yield* sittingOf("withdrawn.xml", scripted.engine);
+            const started = yield* calls.startCat(sitting);
+            assert.strictEqual(started._tag, "accepted", "the start enters the section");
+
+            const ended = yield* calls.endPart({ ...sitting, by: "event", part: "P" });
+            assert.strictEqual(ended._tag, "accepted", "the administration ends the sitting");
+            assert.deepStrictEqual(
+              scripted.calls.map(({ operation }) => operation),
+              ["createSession", "endSession"],
+              "no submission at the administration's end: the session's endSession alone",
+            );
+            assert.deepStrictEqual(
+              (yield* catRowsOf(sitting)).ends,
+              [{ by: "withdrawn", s: 0n }],
+              "the live session withdrawn after its submissions, none",
+            );
+            assert.deepStrictEqual(
+              yield* sittingEndOf(sitting),
+              { aborts: [key.section], endedBy: ["event"], final: true, run: true },
+              "the part ended by event, the withdrawn session's abort recorded, the sitting final",
+            );
+          }),
+      );
+      it.effect(
+        "ends a section whose createSession answers unknownobject section, with its incident, and presents the member after it, and the application's retirement ends its registration unknown",
+        () =>
+          Effect.gen(function* unknown() {
+            yield* publish;
+            const key = yield* registered("unknown.xml", "sec-8");
+            const scripted = scriptedEngine({
+              createSession: [unknownObject],
+              endSection: [unknownObject],
+            });
+            const { calls, sitting } = yield* sittingOf("unknown.xml", scripted.engine);
+
+            const started = yield* calls.startCat(sitting);
+            assert.strictEqual(started._tag, "accepted", "the start moves past the section");
+            assert.deepStrictEqual(
+              scripted.calls.map(({ operation }) => operation),
+              ["createSession", "endSection"],
+              "the session's one call, and after the start's write the application's retirement of the registration it found unknown",
+            );
+            assert.deepStrictEqual(
+              yield* catRowsOf(sitting),
+              {
+                ends: [{ by: "section", s: 0n }],
+                incidents: [1n],
+                places: [{ path: "s.xml", place: 1n }],
+                registrations: [{ engine: "scripted", identifier: "sec-8", n: 1n }],
+                reported: [],
+                requests: 1,
+                sessions: [],
+                stageItems: [],
+                stages: [],
+                states: [],
+              },
+              "the request, its incident and the session's end section, no session, and s placed at 1",
+            );
+            assert.deepStrictEqual(
+              (yield* catStateOf(key)).ends,
+              [{ by: "unknown", n: 1n }],
+              "the registration ended unknown, its endSection answered unknownobject",
+            );
+            const { suite } = yield* SuiteLogin;
+            const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+            assert.deepStrictEqual(
+              Arr.fromIterable(
+                yield* db.workload.catUnknownSections.once({ facts: {}, params: sitting }),
+              ),
+              [],
+              "no registration left to retire once it ended",
+            );
+          }),
+      );
+      it.effect(
+        "submits at the candidate's end of its part every item a live session presented, the item the end closes as the end left it, and ends the session platform after the engine's answer, its abort sent",
+        () =>
+          Effect.gen(function* closing() {
+            yield* publish;
+            const key = yield* registered("closing.xml", "sec-9");
+            const scripted = scriptedEngine({
+              createSession: [
+                {
+                  out: {
+                    nextItems: { itemIdentifiers: ["a", "b"] },
+                    sessionIdentifier: "ses-9",
+                    sessionState: "st-0",
+                  },
+                  status: success,
+                },
+              ],
+              endSession: [{ out: {}, status: success }],
+              submitResults: [
+                {
+                  out: { nextItems: { itemIdentifiers: ["c"] }, sessionState: "st-1" },
+                  status: success,
+                },
+              ],
+            });
+            const { calls, sitting } = yield* sittingOf("closing.xml", scripted.engine);
+            const started = yield* calls.startCat(sitting);
+            assert.strictEqual(started._tag, "accepted", "the start enters the section");
+
+            const answered = yield* calls.answer(
+              { ...sitting, given: toBrowserReading(0n), item: "a", next: [] },
+              correct,
+            );
+            assert.strictEqual(
+              answered._tag,
+              "accepted",
+              "a's answer presents b, the stage's second",
+            );
+            assert.deepStrictEqual(
+              scripted.calls.map(({ operation }) => operation),
+              ["createSession"],
+              "no call before the stage's last item is answered",
+            );
+
+            const ended = yield* calls.endPart({ ...sitting, by: "candidate", part: "P" });
+            assert.strictEqual(ended._tag, "accepted", "the candidate ends the part");
+            assert.deepStrictEqual(
+              scripted.calls.map(({ operation }) => operation),
+              ["createSession", "submitResults", "endSession"],
+              "the closing submission, then the endSession of the session its engine did not end",
+            );
+            assert.deepStrictEqual(
+              yield* reportOf(scripted.calls[1]?.input),
+              {
+                items: [
+                  reportedItem("a", 1),
+                  {
+                    identifier: "b",
+                    response: [],
+                    score: ["0"],
+                    sequenceIndex: 2,
+                    sessionStatus: "final",
+                  },
+                ],
+                sectionIdentifier: "sec-9",
+                sessionIdentifier: "ses-9",
+                sessionState: "st-0",
+              },
+              "the closing submission reports a as its answer left it, and b as the end closed it, unanswered, its SCORE 0 by match_correct",
+            );
+            assert.deepStrictEqual(
+              yield* catRowsOf(sitting),
+              {
+                ends: [{ by: "platform", s: 1n }],
+                incidents: [],
+                places: [
+                  { path: "a.xml", place: 1n },
+                  { path: "b.xml", place: 2n },
+                ],
+                registrations: [{ engine: "scripted", identifier: "sec-9", n: 1n }],
+                reported: ["a.xml", "b.xml"],
+                requests: 1,
+                sessions: [{ engine: "scripted", identifier: "ses-9" }],
+                stageItems: [
+                  { i: 1n, item: "a", s: 0n },
+                  { i: 2n, item: "b", s: 0n },
+                ],
+                stages: [0n],
+                states: [{ s: 0n, state: "st-0" }],
+              },
+              "the closing submission stages nothing, the next stage its answer names dropped, and the session ends platform after it",
+            );
+            assert.deepStrictEqual(
+              yield* sittingEndOf(sitting),
+              { aborts: [key.section], endedBy: ["candidate"], final: true, run: true },
+              "the part ended by the candidate, the platform end's abort recorded, the sitting final",
+            );
+          }),
+      );
+      it.effect(
+        "feeds the test's GATE from the test outcome an engine reports, reports it in force at the next submission, and the test's outcome processing reads it",
+        () =>
+          Effect.gen(function* merged() {
+            yield* publish;
+            yield* registered("merged.xml", "sec-10");
+            const scripted = scriptedEngine({
+              createSession: [openedAs("ses-10")],
+              submitResults: [
+                {
+                  out: {
+                    assessmentResult: {
+                      testResult: {
+                        datestamp: "2026-01-01T00:00:00Z",
+                        identifier: testIdentifierOf("merged.xml"),
+                        outcomeVariables: [
+                          {
+                            baseType: "identifier",
+                            cardinality: "single",
+                            identifier: "GATE",
+                            value: [{ value: "pass" }],
+                          },
+                        ],
+                      },
+                    },
+                    nextItems: { itemIdentifiers: ["b"] },
+                    sessionState: "st-1",
+                  },
+                  status: success,
+                },
+                { out: {}, status: success },
+              ],
+            });
+            const { calls, sitting } = yield* sittingOf("merged.xml", scripted.engine);
+            const started = yield* calls.startCat(sitting);
+            assert.strictEqual(started._tag, "accepted", "the start enters the section");
+
+            const given = toBrowserReading(0n);
+            const first = yield* calls.answer({ ...sitting, given, item: "a", next: [] }, correct);
+            assert.strictEqual(first._tag, "accepted", "a's answer submits stage 0");
+            const second = yield* calls.answer({ ...sitting, given, item: "b", next: [] }, correct);
+            assert.strictEqual(second._tag, "accepted", "b's answer submits stage 1");
+            assert.deepStrictEqual(
+              scripted.calls.map(({ operation }) => operation),
+              ["createSession", "submitResults", "submitResults"],
+              "each stage's one submission",
+            );
+            assert.deepStrictEqual(
+              yield* testReportOf(scripted.calls[2]?.input, ["GATE", "VERDICT"]),
+              [
+                { identifier: "GATE", value: ["pass"] },
+                { identifier: "VERDICT", value: ["pass"] },
+              ],
+              "submission 2 reports GATE at the engine's value in force, and VERDICT as the test's outcome processing sets it at the claim",
+            );
+
+            const { suite } = yield* SuiteLogin;
+            const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+            const singles = Arr.fromIterable(
+              yield* db.workload.testOutcomeSinglesOf.once({
+                facts: {},
+                params: { child: sitting.child },
+              }),
+            )
+              .filter(({ variable }) => variable === "GATE" || variable === "VERDICT")
+              .map(({ value, variable }) => ({ value, variable }));
+            assertThat(
+              singles,
+              setOf<(typeof singles)[number]>([
+                { value: { tag: "identifier", value: "pass" }, variable: "GATE" },
+                { value: { tag: "identifier", value: "pass" }, variable: "VERDICT" },
+              ]),
+              "the run at the test's end, at the engine's end of its last section's session, starts GATE at the engine's value and sets VERDICT from it",
+            );
+            assert.deepStrictEqual(
+              yield* sittingEndOf(sitting),
+              { aborts: [], endedBy: ["event"], final: true, run: true },
+              "the part ended by event in b's write, the sitting final",
+            );
+          }),
+      );
+      it.effect(
+        "refuses as stale an answer whose submission another answer of the same item made first, and its retry finds the item's session closed, calling nothing",
+        () =>
+          Effect.gen(function* doubled() {
+            yield* publish;
+            yield* registered("doubled.xml", "sec-11");
+            const scripted = scriptedEngine({
+              createSession: [openedAs("ses-11")],
+              submitResults: [
+                {
+                  out: { nextItems: { itemIdentifiers: ["b"] }, sessionState: "st-1" },
+                  status: success,
+                },
+                {
+                  out: { nextItems: { itemIdentifiers: ["c"] }, sessionState: "st-2" },
+                  status: success,
+                },
+              ],
+            });
+            const { calls, sitting } = yield* sittingOf("doubled.xml", scripted.engine);
+            const started = yield* calls.startCat(sitting);
+            assert.strictEqual(started._tag, "accepted", "the start enters the section");
+
+            const answered = { ...sitting, given: toBrowserReading(0n), item: "a", next: [] };
+            const first = Effect.map(calls.answer(answered, correct), (inner) => {
+              assert.strictEqual(inner._tag, "accepted", "the first answer to a submits stage 0");
+            });
+            assert.deepStrictEqual(
+              yield* calls.answerAfter(answered, correct, first),
+              { _tag: "stale", keys: ["CatSessionState"], laws: [] },
+              "the second answer to a, graded and submitted on the read before the first's write, is refused at its write, the state its engine gave stage 1 claimed by the first's",
+            );
+            assert.deepStrictEqual(
+              scripted.calls.map(({ operation }) => operation),
+              ["createSession", "submitResults", "submitResults"],
+              "each answer's submitResults, the refused write's made in process before its write",
+            );
+
+            const retried = yield* calls.answer(answered, correct);
+            assert.strictEqual(retried._tag, "closed", "the retry finds a's session closed");
+            assert.strictEqual(scripted.calls.length, 3, "the retry calls nothing");
+            assert.deepStrictEqual(
+              yield* catRowsOf(sitting),
+              {
+                ends: [],
+                incidents: [],
+                places: [
+                  { path: "a.xml", place: 1n },
+                  { path: "b.xml", place: 2n },
+                ],
+                registrations: [{ engine: "scripted", identifier: "sec-11", n: 1n }],
+                reported: ["a.xml"],
+                requests: 1,
+                sessions: [{ engine: "scripted", identifier: "ses-11" }],
+                stageItems: [
+                  { i: 1n, item: "a", s: 0n },
+                  { i: 1n, item: "b", s: 1n },
+                ],
+                stages: [0n, 1n],
+                states: [
+                  { s: 0n, state: "st-0" },
+                  { s: 1n, state: "st-1" },
+                ],
+              },
+              "the first answer's submission alone, its stage 1 and b placed after a",
+            );
+          }),
+      );
+      it.effect(
+        "refuses by Test ends with its last section a write that ends the session of the section nothing follows and leaves its part unended",
+        () =>
+          Effect.gen(function* unfinished() {
+            yield* publish;
+            yield* registered("broken.xml", "sec-12");
+            const scripted = scriptedEngine({
+              createSession: [openedAs("ses-12")],
+              submitResults: [{ out: {}, status: success }],
+            });
+            const { calls, sitting } = yield* sittingOf("broken.xml", scripted.engine);
+            const started = yield* calls.startCat(sitting);
+            assert.strictEqual(started._tag, "accepted", "the start enters the section");
+
+            const refused = yield* Effect.result(
+              calls.answerEdited(
+                { ...sitting, given: toBrowserReading(0n), item: "a", next: [] },
+                correct,
+                (params) => ({ ...params, ...noFinish }),
+              ),
+            );
+            assert.deepStrictEqual(
+              Result.isFailure(refused) &&
+                refused.failure._tag === "refused" &&
+                refused.failure.refused.kind !== "above"
+                ? Arr.dedupe(refused.failure.refused.laws.map(({ law }) => law.entry.name))
+                : refused,
+              ["Test ends with its last section"],
+              "a's answer, its engine's end of the session kept and the test's end dropped, refused: the sitting would be live with nothing to present",
+            );
+            assert.deepStrictEqual(
+              yield* sittingEndOf(sitting),
+              { aborts: [], endedBy: [], final: false, run: false },
+              "nothing of the refused write stands",
+            );
+          }),
+      );
+      it.effect(
+        "withdraws nothing at an administration's end of a sitting whose session is not live, ended by its engine, lost, abandoned or unavailable before it, or its registration retired, which the end ends section, and calls nothing",
+        (ctx) =>
+          Effect.gen(function* endedBefore() {
+            yield* publish;
+            yield* registered("event.xml", "sec-13");
+            const runs = yield* Ref.make(0);
+            yield* searched(
+              ctx,
+              exhaust(
+                {
+                  box: "every way a session ends on its own or its registration is retired, each before an administration's end of its part",
+                  caseHang: Duration.minutes(2),
+                  coverage: requiredInSpace<NotLive>([
+                    "abandoned",
+                    "engine",
+                    "lost",
+                    "section",
+                    "unavailable",
+                  ]),
+                  generator: notLive,
+                  literal: (way) => way,
+                  oracle: {
+                    kind: "specification",
+                    name: "reading cat-part-end under ruling C2: an administration's end withdraws only a live session, by hand",
+                  },
+                  suite: "ledger/cat-sessions/event-end",
+                },
+                (way, c) =>
+                  Effect.gen(function* notLiveCase() {
+                    c.note(way);
+                    const k = yield* Ref.getAndUpdate(runs, (n) => n + 1);
+                    const expected = notLiveOf(way, `ses-${way}-${String(k)}`);
+                    const scripted = scriptedEngine(expected.script);
+                    const key =
+                      expected.reach === "retire"
+                        ? Option.some(yield* registered("retired.xml", `sec-14-${String(k)}`))
+                        : Option.none<CatSectionKey>();
+                    const { calls, sitting } = yield* sittingAs(
+                      `event-${way}-${String(k)}`,
+                      expected.path,
+                      scripted.engine,
+                    );
+                    const started = yield* calls.startCat(sitting);
+                    assert.strictEqual(started._tag, "accepted", `${way}: the start`);
+                    if (expected.reach === "answer") {
+                      const answered = yield* calls.answer(
+                        { ...sitting, given: toBrowserReading(0n), item: "a", next: [] },
+                        correct,
+                      );
+                      assert.strictEqual(answered._tag, "accepted", `${way}: a's answer submits`);
+                    }
+
+                    if (Option.isSome(key)) {
+                      yield* retire(key.value);
+                    }
+
+                    const ended = yield* calls.endPart({ ...sitting, by: "event", part: "P" });
+                    assert.strictEqual(ended._tag, "accepted", `${way}: the administration's end`);
+                    assert.deepStrictEqual<readonly string[]>(
+                      scripted.calls.map(({ operation }) => operation),
+                      expected.calls,
+                      `${way}: neither a submission nor an endSession at the administration's end`,
+                    );
+                    const { ends, places } = yield* catRowsOf(sitting);
+                    assert.deepStrictEqual(
+                      ends,
+                      [{ by: way, s: expected.s }],
+                      `${way}: the session's one end, none withdrawn`,
+                    );
+                    assert.deepStrictEqual<NotLiveSitting["places"]>(
+                      places,
+                      expected.places,
+                      `${way}: s placed after the section, by the session's end or the part's`,
+                    );
+                    assert.deepStrictEqual(
+                      yield* sittingEndOf(sitting),
+                      { aborts: [], endedBy: ["event"], final: true, run: true },
+                      `${way}: the part ended by event, nothing aborted, the sitting final`,
+                    );
+                  }).pipe(Effect.orDie),
+              ),
+            );
+          }),
+      );
+      it.effect(
+        "withdraws at an administration's end a live session while a static member's evaluation is pending, and the evaluation's completion makes the sitting final, with no submission",
+        () =>
+          Effect.gen(function* pendingEnd() {
+            yield* publish;
+            const key = yield* registered("pending.xml", "sec-15");
+            const scripted = scriptedEngine({
+              createSession: [openedAs("ses-16")],
+              endSession: [{ out: {}, status: success }],
+            });
+            const { calls, sitting } = yield* sittingOf("pending.xml", scripted.engine);
+            const { suite } = yield* SuiteLogin;
+            const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+            const decided = yield* calls.startCat(sitting);
+            assert.strictEqual(decided._tag, "static", "the take placed e first: no step starts");
+            const entered = yield* db.workload.startFirstTest.once({ facts: {}, params: sitting });
+            assert.strictEqual(entered._tag, "accepted", "the start at e");
+
+            const answered = yield* calls.answer(
+              { ...sitting, given: toBrowserReading(0n), item: "e", next: [] },
+              { kind: "posted", values: new Map([["RESPONSE", textValue("string", "gravity")]]) },
+            );
+            assert.strictEqual(
+              answered._tag,
+              "accepted",
+              "e's answer, its SCORE awaiting its draw, enters the section",
+            );
+            assert.deepStrictEqual(
+              scripted.calls.map(({ operation }) => operation),
+              ["createSession"],
+              "the entry's one call",
+            );
+
+            const ended = yield* calls.endPart({ ...sitting, by: "event", part: "P" });
+            assert.strictEqual(ended._tag, "accepted", "the administration ends the sitting");
+            assert.deepStrictEqual(
+              scripted.calls.map(({ operation }) => operation),
+              ["createSession", "endSession"],
+              "the live session's endSession, and no submission, e's evaluation pending",
+            );
+            assert.deepStrictEqual(
+              (yield* catRowsOf(sitting)).ends,
+              [{ by: "withdrawn", s: 0n }],
+              "the live session withdrawn at the end, after its submissions, none",
+            );
+            assert.deepStrictEqual(
+              yield* sittingEndOf(sitting),
+              { aborts: [key.section], endedBy: ["event"], final: false, run: false },
+              "the part ended by event, the abort recorded, the test's outcome processing waiting on e's draw",
+            );
+
+            const [application] = Arr.fromIterable(
+              yield* db.workload.applicationsOf.once({
+                facts: {},
+                params: { child: sitting.child },
+              }),
+            );
+            assert.isDefined(application, "e's draw pending");
+            const evaluated = yield* calls.evaluate(sitting, {
+              declines: [],
+              feedbacks: [],
+              replies: [
+                {
+                  at: application.at,
+                  child: sitting.child,
+                  grader: grader.version,
+                  operator: application.operator,
+                  package: testPackage,
+                  path: "e.xml",
+                  request: g.Sha256.ofBytes(new TextEncoder().encode(sitting.child)),
+                  score: toReplyScore(1),
+                  stage: sitting.stage,
+                },
+              ],
+            });
+            assert.strictEqual(
+              evaluated._tag,
+              "accepted",
+              "the evaluator's reply completes e's grade",
+            );
+            assert.strictEqual(scripted.calls.length, 2, "the completion calls nothing");
+            assert.deepStrictEqual(
+              yield* sittingEndOf(sitting),
+              { aborts: [key.section], endedBy: ["event"], final: true, run: true },
+              "the test's outcome processing run at the completion, the sitting final",
+            );
+          }),
+      );
+      it.effect(
+        "delivers no test whose pool holds an item whose processing can await an evaluation, and refuses its take by Delivered shape",
+        () =>
+          Effect.gen(function* awaiting() {
+            yield* publish;
+            const { suite } = yield* SuiteLogin;
+            const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+            const delivered = new Set(
+              Arr.fromIterable(
+                yield* db.workload.deliveredTestsOf.once({
+                  facts: {},
+                  params: { package: testPackage },
+                }),
+              ).map(({ path }) => path),
+            );
+            assert.deepStrictEqual(
+              tests.map(([path]) => [path, delivered.has(path)]),
+              tests.map(([path, pool]) => [path, !new Set<string>(pool).has("e")]),
+              "every test delivered but evaluated.xml, whose pool holds e, its SCORE a rubric-score draw's",
+            );
+
+            const take = yield* Effect.result(
+              db.workload.takeSitting.once({
+                facts: {},
+                params: {
+                  child: `cat-sessions-${run}-evaluated.xml`,
+                  package: testPackage,
+                  path: "evaluated.xml",
+                  seed: DECISION,
+                  stage: toSittingKey(1n),
+                },
+              }),
+            );
+            assert.deepStrictEqual(
+              Result.isFailure(take) &&
+                take.failure._tag === "refused" &&
+                take.failure.refused.kind !== "above"
+                ? Arr.dedupe(take.failure.refused.laws.map(({ law }) => law.entry.name))
+                : take,
+              ["Delivered shape"],
+              "the take of evaluated.xml refused: its sitting's test is no delivered test",
+            );
+          }),
+      );
+      it.effect(
+        "holds each engine call's read of its registration's end under the end row's own lock, which the registration's write borrows too, and no unit's",
+        () =>
+          Effect.map(borrowedLocksOf(`${resultMigrations}/qti`, "result_suite"), (borrowed) => {
+            const borrowers = [...borrowed]
+              .filter(([, locks]) =>
+                locks.some((lock) => lock.kind === "rows" && lock.relation === "CatSectionEnd"),
+              )
+              .map(([action]) => action.slice(action.lastIndexOf(".") + 1));
+            assertThat(
+              borrowers,
+              setOf(["catAnswerGraded", "catEndPartGraded", "catOpen", "catRecord", "catStart"]),
+              "the served writes that borrow CatSectionEnd's derived unit at its primary key: the four that call an engine for a session, each reading its registration's end absent, and the registration's write, which writes the end",
             );
           }),
       );

@@ -15,6 +15,7 @@ import {
   completePendingWith,
   gradeAnswerWith,
   gradeSittingWith,
+  noFed,
   proofOf,
   templateDefaultsWith,
 } from "#processing/grade.ts";
@@ -453,6 +454,7 @@ describe("a sitting", () => {
         },
       ],
       context: new Map(),
+      fed: noFed,
       pending: [],
       readAt: { microseconds: 3_000_000n },
       startedAt: { microseconds: 1_000_000n },
@@ -466,6 +468,71 @@ describe("a sitting", () => {
 
     assert.deepStrictEqual(graded.test.get("TOTAL"), single("float", 1.5));
     assert.deepStrictEqual(graded.members[0]?.read.saved, { kind: "default" });
+  });
+
+  it("starts a fed test outcome at the engine's value and reads a fed item outcome at the engine's value, the item's own result its own processing's (reading `cat-engine-value-in-force`)", () => {
+    const item = itemOf(false, [scoring]);
+    const compiled = compileTestWith(
+      element("qti-assessment-test", { identifier: "t" }, [
+        outcome("THETA", "float", "single"),
+        outcome("SEEN", "float", "single"),
+        element("qti-test-part", { identifier: "p" }, [
+          element("qti-assessment-item-ref", { href: "q1.xml", identifier: "q1" }, []),
+        ]),
+        element("qti-outcome-processing", {}, [
+          setOutcome("THETA", element("qti-sum", {}, [variable("THETA"), literal("float", "1")])),
+          setOutcome("SEEN", variable("q1.SCORE")),
+        ]),
+      ]),
+      digest,
+      new Map([["q1", item]]),
+      table,
+    );
+    const test = compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
+
+    const graded = gradeSittingWith(table, {
+      carried: [],
+      closing: [
+        {
+          evaluations: new Map(),
+          item,
+          ref: { identifier: "q1", occurrence: 1n },
+          responses: { kind: "default" },
+          session: fresh(noTake),
+        },
+      ],
+      context: new Map(),
+      fed: {
+        items: new Map([["q1", new Map([["SCORE", single("float", 0.75)]])]]),
+        test: new Map([["THETA", single("float", 2.5)]]),
+      },
+      pending: [],
+      readAt: { microseconds: 3_000_000n },
+      startedAt: { microseconds: 1_000_000n },
+      test,
+      testSeed: seed,
+      unpresented: [],
+    });
+    if (!("kind" in graded) || graded.kind !== "done") {
+      return assert.fail("graded");
+    }
+
+    assert.deepStrictEqual(
+      graded.test.get("THETA"),
+      single("float", 3.5),
+      "the run adds 1 to the engine's value, not to THETA's default",
+    );
+    assert.deepStrictEqual(
+      graded.test.get("SEEN"),
+      single("float", 0.75),
+      "the test reads q1's SCORE at the engine's value",
+    );
+    const result = graded.members[0]?.result;
+    assert.deepStrictEqual(
+      result !== undefined && "outcomes" in result ? result.outcomes.get("SCORE") : undefined,
+      single("float", 0.5),
+      "q1's own response processing never reads the engine's value",
+    );
   });
 });
 
@@ -526,6 +593,7 @@ const twoMemberSitting = (): SittingInput => {
     carried: [],
     closing: [closingOf("q1", fresh(noTake), new Map()), closingOf("q2", fresh(noTake), new Map())],
     context: new Map(),
+    fed: noFed,
     pending: [],
     readAt: { microseconds: 3_000_000n },
     startedAt: { microseconds: 1_000_000n },
@@ -555,6 +623,8 @@ interface Departure {
   readonly context: boolean;
   readonly duration: boolean;
   readonly evaluations: boolean;
+  readonly fedItems: boolean;
+  readonly fedTest: boolean;
   readonly numAttempts: boolean;
   readonly pending: boolean;
   readonly readAt: boolean;
@@ -565,7 +635,7 @@ interface Departure {
 }
 
 /**
- * Every departure: each of its ten fields either way.
+ * Every departure: each of its twelve fields either way.
  */
 const departures: Gen<Departure> = (source) => {
   const bit = (): boolean => int(0, 1)(source) === 1;
@@ -574,6 +644,8 @@ const departures: Gen<Departure> = (source) => {
     context: bit(),
     duration: bit(),
     evaluations: bit(),
+    fedItems: bit(),
+    fedTest: bit(),
     numAttempts: bit(),
     pending: bit(),
     readAt: bit(),
@@ -611,6 +683,12 @@ const departed = (base: SittingInput, departure: Departure): SittingInput => {
     ...base,
     closing: departure.reordered ? members.toReversed() : members,
     context: departure.context ? new Map([["C", single("integer", 1n)]]) : base.context,
+    fed: {
+      items: departure.fedItems
+        ? new Map([["q1", new Map([["SCORE", single("float", 1)]])]])
+        : base.fed.items,
+      test: departure.fedTest ? new Map([["T", single("float", 1)]]) : base.fed.test,
+    },
     pending: pendingQ2 ? [q2] : [],
     readAt: departure.readAt ? { microseconds: 3_000_001n } : base.readAt,
     startedAt: departure.startedAt ? { microseconds: 0n } : base.startedAt,
@@ -632,7 +710,7 @@ describe("a sitting's input digest (completePending's check)", () => {
         ctx,
         exhaust(
           {
-            box: "each of ten fields of a two-member sitting either way",
+            box: "each of twelve fields of a two-member sitting either way",
             caseHang: Duration.seconds(30),
             coverage: noCoverage,
             generator: departures,
@@ -645,6 +723,8 @@ describe("a sitting's input digest (completePending's check)", () => {
               const drifted =
                 departure.context ||
                 departure.duration ||
+                departure.fedItems ||
+                departure.fedTest ||
                 departure.numAttempts ||
                 (departure.pending && !departure.unpresented) ||
                 departure.readAt ||
@@ -774,6 +854,7 @@ describe("a sitting with a pending member", () => {
       carried: [],
       closing: [],
       context: new Map(),
+      fed: noFed,
       pending: [member(new Map())],
       readAt: { microseconds: 3_000_000n },
       startedAt: { microseconds: 1_000_000n },
@@ -1052,6 +1133,7 @@ describe("an attempt whose draws decline", () => {
       carried: [],
       closing: [],
       context: new Map(),
+      fed: noFed,
       pending: [member(new Map())],
       readAt: { microseconds: 3_000_000n },
       startedAt: { microseconds: 1_000_000n },
@@ -1276,6 +1358,7 @@ const requiredSitting = (): SittingInput => {
       ),
     ],
     context: new Map(),
+    fed: noFed,
     pending: [],
     readAt: { microseconds: 3_000_000n },
     startedAt: { microseconds: 1_000_000n },
@@ -1420,6 +1503,7 @@ describe("a sitting's admission", () => {
       carried: [],
       closing: [member(new Map())],
       context: new Map(),
+      fed: noFed,
       pending: [],
       readAt: { microseconds: 3_000_000n },
       startedAt: { microseconds: 1_000_000n },
@@ -1653,6 +1737,7 @@ describe("a sitting's members", () => {
         },
       ],
       context: new Map(),
+      fed: noFed,
       pending: [],
       readAt: { microseconds: 3_000_000n },
       startedAt: { microseconds: 1_000_000n },

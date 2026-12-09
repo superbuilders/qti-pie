@@ -11,19 +11,48 @@
  *   item presented and placed. With no usable registration the session ends `unavailable` and no
  *   engine is called; a failure or an invalid answer ends it `abandoned`, an `unknownobject`
  *   `section` (reading `cat-unknownobject`), each with its incident, and the candidate moves past
- *   the section (reading `cat-engine-failure`).
+ *   the section (reading `cat-engine-failure`). The step writes no registration's row: the
+ *   registration an `unknownobject` finds the engine holds no more is the application's to retire
+ *   after the write (`#ledger/cat-reads.ts` catUnknownSectionsOf; ruling B8).
  * - **An answer in a section** ({@link catAnswerStep}): the stage's next effective item while the
  *   stage has presented fewer than its count (readings `cat-repeats`, `cat-stage-length`); after
- *   its last, the submission (reading `cat-flow`), once every item it reports is processed (reading
- *   `cat-processed-before-submit`; until then the candidate waits): its report
- *   (`#ledger/cat-report.ts`), `submitResults`, and on a success its outcomes and context in the
- *   engine's datestamp order (reading `cat-engine-outcomes`) and the next stage, or the session's
- *   end `engine` where it stages nothing (reading `cat-session-end`); an `unknownobject` ends it
- *   `lost`, a failure or an invalid answer `abandoned`.
+ *   its last, the submission (reading `cat-flow`), every item it reports processed (a delivered
+ *   pool item's processing awaits no evaluation, "Delivered shape", reading
+ *   `cat-processed-before-submit`): its report (`#ledger/cat-report.ts`), `submitResults`, and on a
+ *   success its outcomes and context in the engine's datestamp order (reading
+ *   `cat-engine-outcomes`) and the next stage, or the session's end `engine` where it stages
+ *   nothing (reading `cat-session-end`); an `unknownobject` ends it `lost`, a failure or an invalid
+ *   answer `abandoned`.
+ * - **Aborting a session** qti-pie ends (`abandoned` after a submission, `platform`, `withdrawn`):
+ *   the `endSession` it owes, sent in the step that ends it (reading `cat-end-operations`), its
+ *   `CatSessionAbort`, or its incident where it failed, never sent again.
+ * - **Ending a part** ({@link catEndStep}, reading `cat-part-end`): each live session of a section of
+ *   a part the end ends. An administration's end (`PartEnd.by` `event`) ends it `withdrawn`, its
+ *   `endSession` sent, nothing more reported; the candidate's (or a time run out) claims the
+ *   closing submission (`CatSubmissionClosing`) of every item it presented, the end's closed items
+ *   as the end's grade left them, and ends it `platform` after its answer unless the engine ended
+ *   it, or ends it `platform` at once where every item it presented was reported. The end places
+ *   every static member it leaves after no open adaptive section, presenting none: the part is
+ *   over, so its sections hold the sequence no more, live or not ("Members placed").
+ * - **A registration ended mid-section**: a session whose registration the step's read finds ended
+ *   calls nothing more and ends `section` where it would have called. One that ends after the read
+ *   refuses the call's write, which reads the end again under the end row's lock (`CatSessionCall`,
+ *   `#ledger/cat-writes.ts`), as stale, and the write's retry reads it ended.
  * - **Moving past a section**: the write that ends a session places the static members after it, up
  *   to the next adaptive section, in the test's order (a shuffling section's by rank, as the take
  *   ranks them), and presents the first of them, or enters the next section where none stands
  *   between.
+ * - **Finishing the test** ({@link CatFinish}): where nothing follows the section, no member and no
+ *   part, the write that ends its session ends the sitting too, every part of its test not ended,
+ *   at the session's end's instant, by the delivery's expected event (`PartEnd.by` `event`, QTI
+ *   3.0.1 §2.5: "in response to some expected event, such as the end of a test"), graded as any end
+ *   of the test's last part, the sitting's, with the step's answer as the write grades it
+ *   (`#ledger/grading/end.ts` endGradesWith), so the sitting settles and turns final in that write
+ *   (`#ledger/grading/writes.ts` finishEndOf). Nobody is left to submit it: a `candidate` end would
+ *   claim a submission the candidate never made and hold the end to the part's minimum time
+ *   (`#ledger/delivery.ts` "Ended past its minimum"), which binds the candidate alone. No session
+ *   lives at it, so it withdraws none, unlike an administration's end of a sitting nobody finished
+ *   (`#ledger/cat-session-laws.ts`).
  *
  * Nothing is sent twice (reading `cat-not-idempotent`): a call's write commits its claim with its
  * answer, or neither. A read the step finds inconsistent with the sitting's laws is a defect
@@ -36,34 +65,56 @@
  *
  * @module
  */
-import type { AnswerGrade } from "@qti-pie/processing";
+import { gradeSitting, processingSeed, startOf } from "@qti-pie/processing";
+import type { AnswerGrade, CompiledTest, MemberRef } from "@qti-pie/processing";
 import { readValue } from "@qti-pie/processing/lexical.ts";
-import type { Value } from "@qti-pie/processing/value.ts";
+import type { Value, ValueType } from "@qti-pie/processing/value.ts";
 import type * as g from "@bjornpagen/grizzle";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect, Option, Schema } from "effect";
 import { CatEngineUnbound } from "#ledger/cat/registrations.ts";
 import type { CatIncidentKindTerm, CatSessionEndBy } from "#ledger/cat/rosters.ts";
-import { CatEngines } from "#ledger/cat/seam.ts";
-import type { CatSessionOperationTerm, OutcomeVariable, Section } from "#ledger/cat/seam.ts";
+import { baseTypeTerms, CatEngines } from "#ledger/cat/seam.ts";
+import type {
+  CardinalityTerm,
+  CatSessionOperationTerm,
+  OutcomeVariable,
+  Section,
+  ViewTerm,
+} from "#ledger/cat/seam.ts";
 import { effectiveStage, stageCount } from "#ledger/cat/stage.ts";
-import { checkSubmitResults, compareInstants, draftCreateSession } from "#ledger/cat/validate.ts";
+import {
+  checkEndSession,
+  checkSubmitResults,
+  compareInstants,
+  draftCreateSession,
+} from "#ledger/cat/validate.ts";
 import type {
   CheckedIncident,
   Datestamp,
   ValidAssessmentResult,
   ValidStage,
 } from "#ledger/cat/validate.ts";
-import { catValuesOf, itemResultOf } from "#ledger/cat-report.ts";
+import { mergedOf, mergedRowsOf } from "#ledger/cat-merge.ts";
+import type { MergedOutcome, MergeScope } from "#ledger/cat-merge.ts";
+import { catValuesOf, itemResultOf, testResultOf } from "#ledger/cat-report.ts";
 import type { ReportedItem } from "#ledger/cat-report.ts";
 import { noCat } from "#ledger/cat-writes.ts";
 import type { CatParams } from "#ledger/cat-writes.ts";
+import { endGradesOf, endGradesWith, noEnd } from "#ledger/grading/end.ts";
+import type { EndClosed, EndParams, OwnMember } from "#ledger/grading/end.ts";
 import { gradedWrite } from "#ledger/grading/shell.ts";
-import { declaredOf } from "#ledger/grading/sitting-input.ts";
-import type { Programs } from "#ledger/grading/sitting-input.ts";
+import {
+  builtInStatus,
+  declaredOf,
+  fedValueOf,
+  sittingInputOf,
+  sittingProgramsFor,
+  takeOf,
+} from "#ledger/grading/sitting-input.ts";
+import type { FedRows, Programs, SubmitRows } from "#ledger/grading/sitting-input.ts";
 import type { SittingKeyValue } from "#ledger/keys.ts";
 import { cellOf, valuesOf } from "#ledger/value-cells.ts";
-import type { ValueRows } from "#ledger/value-cells.ts";
 
 /**
  * How a candidate session ended (`CatSessionEndBy`).
@@ -71,23 +122,45 @@ import type { ValueRows } from "#ledger/value-cells.ts";
 type EndBy = (typeof CatSessionEndBy.handles)[number];
 
 /**
+ * A variable an engine fed, at its latest feed, as the CAT read gives it (`#ledger/cat-reads.ts`
+ * keptTest, keptItems): its identifier (`target`) and its feed's values, and the outcome that fed
+ * it, by its section, submission and number, with its name (`identifier`, the target's or the name
+ * a `variable-identifier-ref` maps), its cardinality and what else the engine gave it.
+ */
+export interface KeptRows extends FedRows {
+  readonly baseType: Option.Option<{ readonly baseType: string }>;
+  readonly cardinality: CardinalityTerm;
+  readonly identifier: string;
+  readonly interpretation: Option.Option<{ readonly text: string }>;
+  readonly longInterpretation: Option.Option<{ readonly uri: string }>;
+  readonly masteryValue: Option.Option<{ readonly value: number }>;
+  readonly normalMaximum: Option.Option<{ readonly value: number }>;
+  readonly normalMinimum: Option.Option<{ readonly value: number }>;
+  readonly o: bigint;
+  readonly s: bigint;
+  readonly section: bigint;
+  readonly views: readonly { readonly view: ViewTerm }[];
+}
+
+/**
  * The CAT read's row (`#ledger/cat-reads.ts` catInputsOf), as a step reads it: the sitting, its
- * test's members and shape, its places and ranks, its sections' registrations, its candidate
- * sessions' rows, each by its section's place, its item sessions' latest attempts, and the prior
- * data the application gives each section.
+ * seed, its test's members, parts and shape, its parts ended, its places and ranks, its sections'
+ * registrations, its candidate sessions' rows, each by its section's place, its item sessions'
+ * latest attempts, its context values, its pending attempts and its start, the variables its
+ * engines fed at their latest feeds, the prior data the application gives each section, and the
+ * read's instant.
  */
 export interface CatRows {
   readonly adaptive: readonly { readonly section: bigint }[];
-  readonly attempts: readonly (ValueRows & {
-    readonly at: bigint;
-    readonly path: string;
-    readonly processed: Option.Option<{ readonly completionStatus: string }>;
-  })[];
+  readonly attempts: SubmitRows["attempts"];
   readonly child: string;
+  readonly contexts: SubmitRows["contexts"];
   readonly counts: readonly { readonly count: bigint; readonly path: string }[];
   readonly durations: readonly { readonly micros: bigint; readonly path: string }[];
   readonly ends: readonly { readonly by: EndBy; readonly s: bigint; readonly section: bigint }[];
   readonly incidents: readonly { readonly i: bigint; readonly section: bigint }[];
+  readonly keptItems: readonly (KeptRows & { readonly path: string })[];
+  readonly keptTest: readonly (KeptRows & { readonly engine: string })[];
   readonly linear: readonly { readonly start: bigint }[];
   readonly members: readonly {
     readonly item: string;
@@ -97,6 +170,9 @@ export interface CatRows {
     readonly start: bigint;
   }[];
   readonly package: string;
+  readonly partEnds: readonly { readonly part: bigint }[];
+  readonly parts: SubmitRows["parts"];
+  readonly pending: SubmitRows["pending"];
   readonly places: readonly { readonly path: string; readonly place: bigint }[];
   readonly priorData: readonly {
     readonly k: bigint;
@@ -105,6 +181,7 @@ export interface CatRows {
     readonly value: string;
   }[];
   readonly ranks: readonly { readonly path: string; readonly rank: g.Sha256 }[];
+  readonly readAt: bigint;
   readonly registrations: readonly {
     readonly engine: string;
     readonly identifier: string;
@@ -113,6 +190,7 @@ export interface CatRows {
   }[];
   readonly reported: readonly { readonly path: string; readonly section: bigint }[];
   readonly requests: readonly { readonly section: bigint }[];
+  readonly seed: string;
   readonly sessions: readonly {
     readonly engine: string;
     readonly identifier: string;
@@ -132,6 +210,7 @@ export interface CatRows {
     readonly section: bigint;
   }[];
   readonly stages: readonly { readonly s: bigint; readonly section: bigint }[];
+  readonly started: readonly { readonly at: bigint }[];
   readonly states: readonly {
     readonly s: bigint;
     readonly section: bigint;
@@ -186,10 +265,23 @@ export interface CatAnswered {
 }
 
 /**
- * A step's move: the member its write presents next, by its item ref (none where the candidate
- * waits or nothing follows), and the rows of the write's CAT strata.
+ * The test's end a step makes where nothing follows the session of its last adaptive section (the
+ * module's "Finishing the test"): the end read its write grades (`#ledger/grading/end.ts`
+ * endGradesWith), every part of the sitting's test not ended yet, as the write leaves the sitting
+ * (its members placed, the variables its engines fed in force), at the instant its step read; and
+ * the section's place.
+ */
+export interface CatFinish {
+  readonly rows: SubmitRows;
+  readonly section: bigint;
+}
+
+/**
+ * A step's move: the member its write presents next, by its item ref, none where nothing follows,
+ * the rows of the write's CAT strata, and the test's end, where the step finished it.
  */
 export interface CatMove {
+  readonly finish: Option.Option<CatFinish>;
   readonly next: readonly { readonly item: string }[];
   readonly params: CatParams;
 }
@@ -199,6 +291,15 @@ export interface CatMove {
  * item missing, a presented item with no attempt): the ledger's defect, never the candidate's.
  */
 export class CatStepBroken extends Schema.TaggedError<CatStepBroken>()("CatStepBroken", {
+  reason: Schema.String,
+}) {}
+
+/**
+ * A run of the test's outcome processing at a submission's claim the pure grader could not make:
+ * a stated limit reached or a value no variable may hold, never the candidate's, so the step dies
+ * on it, as an end's grade does (`#ledger/grading/end.ts`).
+ */
+export class ClaimRunFailed extends Schema.TaggedError<ClaimRunFailed>()("ClaimRunFailed", {
   reason: Schema.String,
 }) {}
 
@@ -213,11 +314,51 @@ type StepParams = { -readonly [K in keyof CatParams]: CatParams[K][number][] };
 type Next = readonly { readonly item: string }[];
 
 /**
- * A start's parameters (`#ledger/cat-writes.ts` catStartOf): the rows of its CAT strata and the
- * member it presents, by its item ref, none where it presents the member the take places first,
- * which no step decides, or where nothing follows the section it failed to enter.
+ * A finish's parameters (`#ledger/grading/writes.ts` finishEndOf): the end strata's rows of the
+ * parts it ends, as its grade builds them (`#ledger/grading/end.ts` EndParams), each part's end's
+ * read, each stored attempt that grade read as pending, each member's presented time and the
+ * test's outcome run; `finish`, the section past which nothing follows, one row where the step
+ * finished the test, none else; and `finishPending`, the write's own attempt, where that grade read
+ * it as pending, by the part's place, its instant the write's.
  */
-export type CatStartParams = CatParams & { readonly next: Next };
+export type FinishParams = Pick<
+  EndParams,
+  | "endDurations"
+  | "endPending"
+  | "endReads"
+  | "run"
+  | "runFields"
+  | "runMultiples"
+  | "runOrdereds"
+  | "runSingles"
+> & {
+  readonly finish: readonly { readonly section: bigint }[];
+  readonly finishPending: readonly { readonly part: bigint; readonly path: string }[];
+};
+
+/**
+ * The parameters of a write that finishes no test.
+ */
+export const noFinish: FinishParams = {
+  endDurations: [],
+  endPending: [],
+  endReads: [],
+  finish: [],
+  finishPending: [],
+  run: [],
+  runFields: [],
+  runMultiples: [],
+  runOrdereds: [],
+  runSingles: [],
+};
+
+/**
+ * A start's parameters (`#ledger/grading/writes.ts` catStartGradedOf): the rows of its CAT strata,
+ * its finish's ({@link FinishParams}), and the member it presents, by its item ref, none where it
+ * presents the member the take places first, which no step decides, or where nothing follows the
+ * section it failed to enter.
+ */
+export type CatStartParams = CatParams & FinishParams & { readonly next: Next };
 
 /**
  * A step's rows before any call.
@@ -225,7 +366,10 @@ export type CatStartParams = CatParams & { readonly next: Next };
  * @returns Every relation empty.
  */
 const freshParams = (): StepParams => ({
+  catAborts: [],
   catAnswers: [],
+  catCalls: [],
+  catClosings: [],
   catContexts: [],
   catDemographics: [],
   catEnds: [],
@@ -234,7 +378,10 @@ const freshParams = (): StepParams => ({
   catIncidentMinors: [],
   catIncidentStatuses: [],
   catIncidents: [],
+  catItemOutcomeLatest: [],
   catOutcomeBaseTypes: [],
+  catOutcomeFeeds: [],
+  catOutcomeIgnored: [],
   catOutcomeInterpretations: [],
   catOutcomeItems: [],
   catOutcomeLongInterpretations: [],
@@ -258,6 +405,7 @@ const freshParams = (): StepParams => ({
   catStages: [],
   catStates: [],
   catSubmissions: [],
+  catTestOutcomeLatest: [],
 });
 
 /**
@@ -304,6 +452,88 @@ const engineOf = (engine: string) =>
   });
 
 /**
+ * An outcome's key in a sitting's step: its section's place, its submission and its number.
+ */
+interface OutcomeAt {
+  readonly o: bigint;
+  readonly s: bigint;
+  readonly section: bigint;
+}
+
+/**
+ * Whether two rows are of one outcome.
+ *
+ * @param at - The one's key.
+ * @returns Whether the other's is the same.
+ */
+const sameOutcome =
+  (at: OutcomeAt) =>
+  (each: OutcomeAt): boolean =>
+    each.section === at.section && each.s === at.s && each.o === at.o;
+
+/**
+ * A sitting's end or move read with the variables a CAT step fed in force: each variable whose
+ * latest feed the step put (`CatTestOutcomeLatest`, `CatItemOutcomeLatest`) at that feed's values,
+ * as the write leaves them, so an end the write also grades reads the engines' latest values
+ * (reading `cat-processing-order`), every other at the read's.
+ *
+ * @param rows - The read's row.
+ * @param params - The step's rows.
+ * @returns The row, its fed variables the write's.
+ */
+export const withFed = (rows: SubmitRows, params: CatParams): SubmitRows => {
+  const fedRowsOf = (at: OutcomeAt, target: string): FedRows => {
+    const here = sameOutcome(at);
+
+    return {
+      fields: params.catOutcomeValueFields.filter(here).map(({ field, v }) => ({ field, v })),
+      target,
+      values: params.catOutcomeValues.filter(here).map(({ v, value }) => ({ v, value })),
+    };
+  };
+
+  return {
+    ...rows,
+    fedItems: [
+      ...rows.fedItems.filter(
+        (each) =>
+          !params.catItemOutcomeLatest.some(
+            (put) => put.path === each.path && put.target === each.target,
+          ),
+      ),
+      ...params.catItemOutcomeLatest.map((put) => ({
+        ...fedRowsOf(put, put.target),
+        path: put.path,
+      })),
+    ],
+    fedTest: [
+      ...rows.fedTest.filter(
+        (each) => !params.catTestOutcomeLatest.some((put) => put.target === each.target),
+      ),
+      ...params.catTestOutcomeLatest.map((put) => fedRowsOf(put, put.target)),
+    ],
+  };
+};
+
+/**
+ * A reported outcome variable's type, as its merge reads it (IM §7.1.9): its cardinality, and its
+ * base type where it is no record; none where a non-record variable has no base type, which no
+ * valid answer gives (rule `valueForm`).
+ *
+ * @param variable - The outcome variable.
+ * @returns Its type.
+ */
+const reportedTypeOf = (variable: OutcomeVariable): ValueType | undefined => {
+  if (variable.cardinality === "record") {
+    return { cardinality: "record" };
+  }
+
+  return variable.baseType === undefined
+    ? undefined
+    : { base: variable.baseType, cardinality: variable.cardinality };
+};
+
+/**
  * A step over a sitting's CAT row: its state as the write's earlier calls leave it, and the calls
  * that move it, each adding its rows.
  *
@@ -321,6 +551,16 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
   const placed = new Map(rows.places.map(({ path, place }) => [path, place]));
   const entered = new Set([...rows.requests, ...rows.ends].map(({ section }) => section));
   const ended = new Set(rows.ends.map(({ section }) => section));
+  const called = new Set<bigint>();
+  const owners = new Map(rows.keptTest.map(({ engine, target }) => [target, engine]));
+  /**
+   * The members the write grades before a claim: an answer's, and those a part's end closes.
+   */
+  const own: EndClosed[] = [];
+  /**
+   * The section past which the step finished the test ({@link movePast}), where it did.
+   */
+  let finished: bigint | undefined;
   const lastIncident = new Map<bigint, bigint>();
   for (const { i, section } of rows.incidents) {
     if (i > (lastIncident.get(section) ?? 0n)) {
@@ -478,24 +718,85 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
   };
 
   /**
-   * The registration a section's session calls on: its request's, or, unrequested, the one
-   * usable now.
+   * The registration a section's session calls on, its request's, or, unrequested, the one usable
+   * now, with the call recorded, once in a step however many calls it makes of the session
+   * (`CatSessionCall`): the write reads that registration's end under the end row's lock and
+   * refuses the call where it ended (`#ledger/cat-writes.ts`, "Nothing after a registration's
+   * end").
    *
    * @param section - The section's place.
    * @returns The registration.
    */
-  const registrationOf = (section: bigint) => {
+  const callOn = (section: bigint) => {
     const registration = rows.registrations.find((each) => each.section === section);
+    if (registration === undefined) {
+      return broken(`section ${section} has no registration to call on`);
+    }
 
-    return registration === undefined
-      ? broken(`section ${section} has no registration to call on`)
-      : Effect.succeed({ ...registration, path: rows.test, testPackage: rows.package });
+    const ref = { ...registration, path: rows.test, testPackage: rows.package };
+    if (!called.has(section)) {
+      called.add(section);
+      params.catCalls.push({ n: ref.n, path: ref.path, section, testPackage: ref.testPackage });
+    }
+
+    return Effect.succeed(ref);
   };
+
+  /**
+   * End a section's session qti-pie ends (`abandoned`, `platform` or `withdrawn`) after `s`
+   * submissions, and send the `endSession` it owes in the same step, in process (reading
+   * `cat-end-operations`): a success or `unknownobject`, the session already over at the engine,
+   * records its `CatSessionAbort`, a warning its incident too; a failure or an invalid answer
+   * settles it with its incident, never sent again.
+   *
+   * @param section - The section's place.
+   * @param session - Its session.
+   * @param session.engine - The session's engine.
+   * @param session.identifier - The session's identifier.
+   * @param by - How it ended.
+   * @param s - Its submissions.
+   * @returns Nothing; the end, its abort or its incident are the step's rows.
+   */
+  const abort = (
+    section: bigint,
+    session: { readonly engine: string; readonly identifier: string },
+    by: Extract<EndBy, "abandoned" | "platform" | "withdrawn">,
+    s: bigint,
+  ) =>
+    Effect.gen(function* aborting() {
+      end(section, by, s);
+      const registration = yield* callOn(section);
+      const engine = yield* engineOf(session.engine);
+      const checked = checkEndSession(
+        engine.endSession({
+          section: yield* env.sectionOf(registration),
+          sectionIdentifier: registration.identifier,
+          sessionIdentifier: session.identifier,
+        }),
+      );
+      switch (checked.outcome) {
+        case "success":
+        case "unknownobject": {
+          params.catAborts.push({ section });
+          return;
+        }
+        case "warning": {
+          incident(section, "endSession", checked);
+          params.catAborts.push({ section });
+          return;
+        }
+        case "failure":
+        case "invalid": {
+          incident(section, "endSession", checked);
+        }
+      }
+    });
 
   /**
    * Move past a section whose session has ended: place the static members after it, up to the
    * next adaptive section, in the test's order, and present the first; where none stands between,
-   * enter the next section, unless it was entered before; else present nothing.
+   * enter the next section, unless it was entered before; where nothing follows, no member and no
+   * part, finish the test ({@link finishOf}), presenting nothing.
    *
    * @param section - The section's place.
    * @returns The next member.
@@ -521,6 +822,11 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         return Effect.succeed([{ item: first.item }]);
       }
 
+      if (following === undefined && !rows.parts.some(({ start }) => start > section)) {
+        finished = section;
+        return Effect.succeed([]);
+      }
+
       return following === undefined || entered.has(following)
         ? Effect.succeed([])
         : enter(following);
@@ -544,7 +850,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         return yield* movePast(section);
       }
 
-      const registration = yield* registrationOf(section);
+      const registration = yield* callOn(section);
       params.catRequests.push({
         n: registration.n,
         path: registration.path,
@@ -680,11 +986,13 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
 
   /**
    * The item a submission reports of a presented pool item other than the one answered: its
-   * stored closing attempt, processed, with its values, attempts and presented time.
+   * stored closing attempt, processed, with its values, attempts and presented time. Every one is
+   * processed: a delivered pool item's processing awaits no evaluation ("Delivered shape", reading
+   * `cat-processed-before-submit`).
    *
    * @param member - The pool item.
    * @param at - Its place.
-   * @returns The item, or none where its attempt is not processed yet.
+   * @returns The item.
    */
   const storedOf = (member: Member, at: bigint) =>
     Effect.gen(function* stored() {
@@ -694,14 +1002,14 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       }
 
       if (Option.isNone(attempt.processed)) {
-        return Option.none<ReportedItem>();
+        return yield* broken(`${member.path}'s closing attempt awaits its processing`);
       }
 
       const item = yield* env.programs.item({ package: rows.package, path: member.path });
       const values = yield* valuesOf(declaredOf(item, ["response", "outcome"]), attempt);
       const micros = rows.durations.find((each) => each.path === member.path)?.micros ?? 0n;
 
-      return Option.some<ReportedItem>({
+      return {
         closedAt: attempt.at,
         completionStatus: attempt.processed.value.completionStatus,
         duration: Number(micros) / 1_000_000,
@@ -709,8 +1017,9 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         item,
         numAttempts: rows.counts.find((each) => each.path === member.path)?.count ?? 0n,
         place: at,
+        undeclared: [],
         values,
-      });
+      } satisfies ReportedItem;
     });
 
   /**
@@ -785,20 +1094,130 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
     }
   };
 
+  let compiledTest: CompiledTest | undefined;
+
+  /**
+   * The test's program, compiled once in a step with its members' programs
+   * (`#ledger/grading/sitting-input.ts` sittingProgramsFor).
+   *
+   * @returns The program.
+   */
+  const testOf = () =>
+    Effect.gen(function* compiled() {
+      if (compiledTest === undefined) {
+        const { test } = yield* sittingProgramsFor(
+          { members: rows.members, package: rows.package, test: rows.test },
+          env.programs,
+        );
+        compiledTest = test;
+      }
+
+      return compiledTest;
+    });
+
+  /**
+   * The scope an answer's result reports in, merged there (`#ledger/cat-merge.ts`): an item
+   * result's item, with whether the session presented it before the submission's claim, or the
+   * test, with the answering session's engine and every test-level variable's owner so far.
+   *
+   * @param path - The item's document, none for the test's result.
+   * @param identifier - The item result's identifier.
+   * @param engine - The answering session's engine.
+   * @param presented - The pool items the session presented, by identifier.
+   * @returns The scope.
+   */
+  const scopeOf = (
+    path: string | undefined,
+    identifier: string,
+    engine: string,
+    presented: ReadonlySet<string>,
+  ) =>
+    Effect.gen(function* scope() {
+      if (path === undefined) {
+        return {
+          declarations: (yield* testOf()).declarations,
+          engine,
+          level: "test",
+          owners,
+        } satisfies MergeScope;
+      }
+
+      const item = yield* env.programs.item({ package: rows.package, path });
+
+      return {
+        declarations: item.declarations,
+        level: "item",
+        presented: presented.has(identifier),
+      } satisfies MergeScope;
+    });
+
+  /**
+   * Put an answer's merges: each outcome's feeds and causes, and each variable's latest feed,
+   * replacing the one an earlier answer of the step put (sessions run in their sections' order,
+   * so a later answer's outcome is the later); a test-level variable first fed is the engine's.
+   *
+   * @param section - The section's place.
+   * @param s - The submission.
+   * @param engine - The answering session's engine.
+   * @param merges - The answer's outcomes, merged.
+   */
+  const putMerged = (
+    section: bigint,
+    s: bigint,
+    engine: string,
+    merges: readonly MergedOutcome[],
+  ): void => {
+    const merged = mergedRowsOf(merges);
+    for (const { o, target } of merged.feeds) {
+      params.catOutcomeFeeds.push({ o, s, section, target });
+    }
+
+    for (const { cause, o } of merged.ignored) {
+      params.catOutcomeIgnored.push({ cause, o, s, section });
+    }
+
+    for (const { o, path, target } of merged.latest) {
+      if (path === undefined) {
+        params.catTestOutcomeLatest = [
+          ...params.catTestOutcomeLatest.filter((each) => each.target !== target),
+          { o, s, section, target },
+        ];
+        if (!owners.has(target)) {
+          owners.set(target, engine);
+        }
+
+        continue;
+      }
+
+      params.catItemOutcomeLatest = [
+        ...params.catItemOutcomeLatest.filter(
+          (each) => each.path !== path || each.target !== target,
+        ),
+        { o, path, s, section, target },
+      ];
+    }
+  };
+
   /**
    * Record what a valid answer to submission `s` reported: its outcome variables, the test's and
    * each item result's, in the engine's datestamp order, `o` from 1 (reading
-   * `cat-engine-outcomes`), and its context's session identifiers, `j` from 1.
+   * `cat-engine-outcomes`), each merged into its scope ({@link putMerged}), and its context's
+   * session identifiers, `j` from 1.
    *
    * @param section - The section's place.
    * @param s - The submission.
    * @param result - The answer's `AssessmentResult`, where it carried one.
+   * @param engine - The answering session's engine.
+   * @param presented - The pool items the session presented at the submission's claim, by
+   *   identifier.
    * @returns Nothing, or the defect of an item result outside the pool.
    */
   const reportedOutcomes = (
     section: bigint,
     s: bigint,
     result: ValidAssessmentResult | undefined,
+    engine: string,
+    presented: ReadonlySet<string>,
   ) =>
     Effect.gen(function* outcomes() {
       if (result === undefined) {
@@ -808,12 +1227,14 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       const pool = poolOf(section);
       const scoped: {
         readonly datestamp: Datestamp;
+        readonly identifier: string;
         readonly path: string | undefined;
         readonly variables: readonly OutcomeVariable[];
       }[] = [];
       if (result.testResult !== undefined) {
         scoped.push({
           datestamp: result.testResult.datestamp,
+          identifier: result.testResult.identifier,
           path: undefined,
           variables: result.testResult.outcomeVariables ?? [],
         });
@@ -827,21 +1248,36 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
 
         scoped.push({
           datestamp: item.datestamp,
+          identifier: item.identifier,
           path: member.path,
           variables: item.outcomeVariables ?? [],
         });
       }
 
       let o = 0n;
+      const merges: MergedOutcome[] = [];
       const inOrder = scoped.toSorted((a, b) =>
         compareInstants(a.datestamp.instant, b.datestamp.instant),
       );
       for (const each of inOrder) {
+        const scope = yield* scopeOf(each.path, each.identifier, engine, presented);
         for (const variable of each.variables) {
           o += 1n;
           outcome({ o, s, section }, variable, each.path);
+          const type = reportedTypeOf(variable);
+          if (type === undefined) {
+            return yield* broken(`${variable.identifier} was reported with no base type`);
+          }
+
+          merges.push({
+            merged: mergedOf(scope, { identifier: variable.identifier, type }),
+            o,
+            path: each.path,
+          });
         }
       }
+
+      putMerged(section, s, engine, merges);
 
       for (const [index, held] of (result.context?.sessionIdentifiers ?? []).entries()) {
         params.catContexts.push({
@@ -855,85 +1291,392 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
     });
 
   /**
-   * An answer to a pool item of a section whose session lives: the stage's next effective item
-   * while it has presented fewer than its count; else the submission, held while an item it would
-   * report awaits its processing, and the move its answer makes.
+   * The variable an outcome the step recorded feeds, at that feed ({@link KeptRows}, as the CAT
+   * read gives an earlier write's): the outcome's name, cardinality and what else the engine gave
+   * it, and its values, from the step's rows.
+   *
+   * @param at - The outcome's section, submission and number.
+   * @param at.o - Its number.
+   * @param at.s - Its submission.
+   * @param at.section - Its section's place.
+   * @param target - The variable it feeds.
+   * @returns The variable, or the defect of an outcome the step never recorded.
+   */
+  const keptAt = (at: OutcomeAt, target: string) => {
+    const here = sameOutcome(at);
+    const found = params.catOutcomes.find(here);
+    if (found === undefined) {
+      return broken(`section ${at.section}'s outcome ${at.o} of ${at.s} feeds and was never kept`);
+    }
+
+    const scalar = <T extends OutcomeAt>(kept: readonly T[]) =>
+      Option.fromNullishOr(kept.find(here));
+
+    return Effect.succeed<KeptRows>({
+      baseType: Option.map(scalar(params.catOutcomeBaseTypes), ({ baseType }) => ({ baseType })),
+      cardinality: found.cardinality,
+      fields: params.catOutcomeValueFields.filter(here).map(({ field, v }) => ({ field, v })),
+      identifier: found.identifier,
+      interpretation: Option.map(scalar(params.catOutcomeInterpretations), ({ text }) => ({
+        text,
+      })),
+      longInterpretation: Option.map(scalar(params.catOutcomeLongInterpretations), ({ uri }) => ({
+        uri,
+      })),
+      masteryValue: Option.map(scalar(params.catOutcomeMasteryValues), ({ value }) => ({ value })),
+      normalMaximum: Option.map(scalar(params.catOutcomeNormalMaximums), ({ value }) => ({
+        value,
+      })),
+      normalMinimum: Option.map(scalar(params.catOutcomeNormalMinimums), ({ value }) => ({
+        value,
+      })),
+      o: at.o,
+      s: at.s,
+      section: at.section,
+      target,
+      values: params.catOutcomeValues.filter(here).map(({ v, value }) => ({ v, value })),
+      views: params.catOutcomeViews.filter(here).map(({ view }) => ({ view })),
+    });
+  };
+
+  /**
+   * Each test-level variable an engine fed, at its latest feed as the write stands: the read's,
+   * but where the step put a later one, the step's, with its owner.
+   *
+   * @returns The variables.
+   */
+  const keptTestNow = () =>
+    Effect.gen(function* keptTest() {
+      const kept: (KeptRows & { readonly engine: string })[] = rows.keptTest.filter(
+        (each) => !params.catTestOutcomeLatest.some((put) => put.target === each.target),
+      );
+      for (const put of params.catTestOutcomeLatest) {
+        const engine = owners.get(put.target);
+        if (engine === undefined) {
+          return yield* broken(`the step fed ${put.target} and gave it no owner`);
+        }
+
+        kept.push({ ...(yield* keptAt(put, put.target)), engine });
+      }
+
+      return kept;
+    });
+
+  /**
+   * Each variable of an item an engine fed, at its latest feed as the write stands: the read's,
+   * but where the step put a later one, the step's.
+   *
+   * @param path - The item's document.
+   * @returns The variables.
+   */
+  const keptItemNow = (path: string) =>
+    Effect.gen(function* keptItem() {
+      const kept: KeptRows[] = rows.keptItems.filter(
+        (each) =>
+          each.path === path &&
+          !params.catItemOutcomeLatest.some(
+            (put) => put.path === path && put.target === each.target,
+          ),
+      );
+      for (const put of params.catItemOutcomeLatest) {
+        if (put.path === path) {
+          kept.push(yield* keptAt(put, put.target));
+        }
+      }
+
+      return kept;
+    });
+
+  /**
+   * An undeclared variable an engine set, as a report carries it (reading `cat-maximal-report`):
+   * its name, and the type, views, interpretation and bounds the engine gave it, at its value in
+   * force, its latest feed's.
+   *
+   * @param kept - The variable at its latest feed.
+   * @returns The variable.
+   */
+  const undeclaredOf = (kept: KeptRows) =>
+    Effect.gen(function* undeclared() {
+      const baseType = Option.flatMap(kept.baseType, (each) =>
+        Option.fromNullishOr(baseTypeTerms.find((term) => term === each.baseType)),
+      );
+      const type: ValueType | undefined =
+        kept.cardinality === "record"
+          ? { cardinality: "record" }
+          : Option.isSome(baseType)
+            ? { base: baseType.value, cardinality: kept.cardinality }
+            : undefined;
+      if (type === undefined) {
+        return yield* broken(`${kept.target} was kept with no base type`);
+      }
+
+      const value = catValuesOf(yield* fedValueOf(type, kept));
+
+      return {
+        cardinality: kept.cardinality,
+        identifier: kept.target,
+        ...Option.match(baseType, { onNone: () => ({}), onSome: (each) => ({ baseType: each }) }),
+        ...Option.match(kept.interpretation, {
+          onNone: () => ({}),
+          onSome: ({ text }) => ({ interpretation: text }),
+        }),
+        ...Option.match(kept.longInterpretation, {
+          onNone: () => ({}),
+          onSome: ({ uri }) => ({ longInterpretation: uri }),
+        }),
+        ...Option.match(kept.masteryValue, {
+          onNone: () => ({}),
+          onSome: (each) => ({ masteryValue: each.value }),
+        }),
+        ...Option.match(kept.normalMaximum, {
+          onNone: () => ({}),
+          onSome: (each) => ({ normalMaximum: each.value }),
+        }),
+        ...Option.match(kept.normalMinimum, {
+          onNone: () => ({}),
+          onSome: (each) => ({ normalMinimum: each.value }),
+        }),
+        ...(value.length === 0 ? {} : { value }),
+        ...(kept.views.length === 0 ? {} : { view: kept.views.map(({ view }) => view) }),
+      } satisfies OutcomeVariable;
+    });
+
+  /**
+   * An item a submission reports with what its engine fed it (reading `cat-maximal-report`): each
+   * outcome it declares that its engine fed at the engine's latest value, and each it declares none
+   * of, as the engine gave it.
+   *
+   * @param reported - The item, as its closing attempt holds it.
+   * @param path - Its document.
+   * @returns The item.
+   */
+  const withKept = (reported: ReportedItem, path: string) =>
+    Effect.gen(function* kept() {
+      const values = new Map(reported.values);
+      const undeclared: OutcomeVariable[] = [];
+      for (const each of (yield* keptItemNow(path)).toSorted((a, b) =>
+        byText(a.target, b.target),
+      )) {
+        const declaration = reported.item.declarations.get(each.target);
+        if (declaration === undefined) {
+          undeclared.push(yield* undeclaredOf(each));
+        } else if (declaration.role === "outcome") {
+          values.set(each.target, yield* fedValueOf(declaration.type, each));
+        }
+      }
+
+      return { ...reported, undeclared, values } satisfies ReportedItem;
+    });
+
+  /**
+   * The sitting as a grade over it reads it, with the step's places: its item sessions as the read
+   * found them, its pool items unplaced its unselected, ending nothing and closing nothing.
+   *
+   * @param now - The grade's instant.
+   * @param started - The instant of the sitting's start.
+   * @returns The rows.
+   */
+  const sittingRowsOf = (now: bigint, started: bigint): SubmitRows => ({
+    attempts: rows.attempts,
+    child: rows.child,
+    closing: [],
+    contexts: rows.contexts,
+    counts: rows.counts,
+    durations: rows.durations,
+    ending: [],
+    fedItems: rows.keptItems,
+    fedTest: rows.keptTest,
+    members: rows.members,
+    package: rows.package,
+    parts: [],
+    pending: rows.pending,
+    readAt: now,
+    saves: [],
+    seed: rows.seed,
+    stage: rows.stage,
+    started,
+    test: rows.test,
+    unselected: rows.members
+      .filter((member) => adaptiveSet.has(member.section) && !placed.has(member.path))
+      .map(({ path }) => ({ path })),
+  });
+
+  /**
+   * The test's outcomes at one run of its outcome processing at a submission's claim (reading
+   * `cat-processing-order`): over its members' sessions as the write stands, those it grades
+   * itself (`own`) at their grades, and the variables its engines fed at their latest feeds
+   * as the write stands ({@link withFed}), with the claim's instant; none where a member's
+   * processing waits, so the run cannot complete, beside what the engines fed the test.
+   *
+   * @param now - The claim's instant.
+   * @returns The run's test outcomes, where it completed, and the test's fed values.
+   */
+  const claimRunOf = (now: bigint) =>
+    Effect.gen(function* claimRun() {
+      const [visit] = rows.started;
+      if (visit === undefined) {
+        return yield* broken("a submission was claimed in a sitting never started");
+      }
+
+      const input = yield* sittingInputOf(
+        withFed(sittingRowsOf(now, visit.at), params),
+        env.programs,
+      );
+      const gradedHere = new Set(own.map(({ identifier }) => identifier));
+      const elsewhere = (member: { readonly ref: MemberRef }) =>
+        !gradedHere.has(member.ref.identifier);
+      const carried = input.carried.filter(elsewhere);
+      for (const each of own) {
+        const { result } = each;
+        if (result.kind === "pending") {
+          return { fed: input.fed.test, run: Option.none<ReadonlyMap<string, Value>>() };
+        }
+
+        const seed = processingSeed(rows.seed, rows.package, each.identifier);
+        carried.push({
+          duration: Number(each.duration) / 1_000_000,
+          item: each.item,
+          numAttempts: result.numAttempts,
+          outcomes: new Map([...result.outcomes, [builtInStatus, result.completionStatus]]),
+          ref: { identifier: each.identifier, occurrence: 1n },
+          responses: each.responses,
+          take: yield* takeOf(input.test, each.item, each.identifier, input.context, seed),
+        });
+      }
+
+      const grade = gradeSitting({
+        ...input,
+        carried,
+        pending: input.pending.filter(elsewhere),
+        unpresented: input.unpresented.filter(elsewhere),
+      });
+      if (grade.kind === "failed") {
+        return yield* Effect.die(new ClaimRunFailed({ reason: grade.failure.kind }));
+      }
+
+      return {
+        fed: input.fed.test,
+        run:
+          grade.kind === "done"
+            ? Option.some<ReadonlyMap<string, Value>>(grade.test)
+            : Option.none<ReadonlyMap<string, Value>>(),
+      };
+    });
+
+  /**
+   * The test a submission reports (reading `cat-maximal-report`): the outcomes it declares that no
+   * other engine owns, at one run of its outcome processing at the claim ({@link claimRunOf}), or,
+   * where that run cannot complete, at the values a run starts them at (an engine's latest, else
+   * the default); then each outcome the session's engine set that it declares none of, as the
+   * engine gave it, in code-unit order of their names.
+   *
+   * @param engine - The session's engine.
+   * @param now - The claim's instant.
+   * @returns The test's result.
+   */
+  const testReportOf = (engine: string, now: bigint) =>
+    Effect.gen(function* testReport() {
+      const test = yield* testOf();
+      const declarations = [...test.declarations.values()].filter(
+        (declaration) =>
+          declaration.role === "outcome" &&
+          (owners.get(declaration.identifier) ?? engine) === engine,
+      );
+      const { fed, run } = yield* claimRunOf(now);
+      const values = Option.getOrElse(
+        run,
+        (): ReadonlyMap<string, Value> =>
+          new Map(
+            declarations.map((declaration) => [
+              declaration.identifier,
+              fed.get(declaration.identifier) ?? startOf(declaration, new Map()),
+            ]),
+          ),
+      );
+      const undeclared: OutcomeVariable[] = [];
+      for (const each of (yield* keptTestNow()).toSorted((a, b) => byText(a.target, b.target))) {
+        if (each.engine === engine && !test.declarations.has(each.target)) {
+          undeclared.push(yield* undeclaredOf(each));
+        }
+      }
+
+      return testResultOf({
+        at: now,
+        declarations,
+        identifier: test.identifier,
+        undeclared,
+        values,
+      });
+    });
+
+  /**
+   * Claim submission `s` + 1 of a section's session, after its stage `s`, with the report of every
+   * pool item it presented (`items`, in their places), and call `submitResults`: a success records
+   * its outcomes and context, then the next stage, or the session's end `engine` where it stages
+   * nothing; an `unknownobject` ends the session `lost`; a failure or an invalid answer ends it
+   * `abandoned`, its `endSession` sent ({@link abort}). A closing submission, at its part's end
+   * (`CatSubmissionClosing`; reading `cat-part-end`), records no stage: a session its engine did
+   * not end ends `platform`, its `endSession` sent. A session whose registration the step's read
+   * finds ended claims nothing and ends `section`: its engine holds the section no more.
    *
    * @param section - The section's place.
    * @param session - Its session.
    * @param session.engine - The session's engine.
    * @param session.identifier - The session's identifier.
-   * @param member - The answered pool item.
-   * @param answered - The answer.
-   * @returns The next member, none where the candidate waits.
+   * @param at - Where it stands: its last stage and the pool items it presented.
+   * @param at.s - Its last stage.
+   * @param at.shown - Its pool items presented, by identifier.
+   * @param items - The report's items, as their closing attempts hold them.
+   * @param claim - The claim: whether the submission is its part's end's, and its instant.
+   * @param claim.closing - Whether it is its part's end's.
+   * @param claim.now - Its instant, the write's read's.
+   * @returns The next stage, none where the session ended.
    */
-  const within = (
+  const submit = (
     section: bigint,
     session: { readonly engine: string; readonly identifier: string },
-    member: Member,
-    answered: CatAnswered,
+    at: { readonly s: bigint; readonly shown: ReadonlySet<string> },
+    items: readonly ReportedItem[],
+    claim: { readonly closing: boolean; readonly now: bigint },
   ) =>
-    Effect.gen(function* inSection() {
-      const at = yield* positionOf(section);
-      if (at.here < at.count) {
-        return yield* present(section, at.effective[at.here]);
+    Effect.gen(function* submitting() {
+      if (!usable.has(section)) {
+        end(section, "section", at.s);
+        return Option.none<ValidStage>();
       }
 
-      const { result } = answered;
-      if (result.kind === "pending") {
-        return [];
-      }
-
-      const presentedPool = poolOf(section)
-        .flatMap((each) => {
-          const memberPlace = placed.get(each.path);
-
-          return memberPlace === undefined ? [] : [{ member: each, place: memberPlace }];
-        })
-        .toSorted((a, b) => byBig(a.place, b.place));
-      const items: ReportedItem[] = [];
-      for (const each of presentedPool) {
-        if (each.member.path === member.path) {
-          const [completion] = catValuesOf(result.completionStatus);
-          if (completion === undefined) {
-            return yield* broken(`${member.path}'s grade holds no completion status`);
-          }
-
-          items.push({
-            closedAt: answered.readAt,
-            completionStatus: completion.value,
-            duration: Number(answered.duration) / 1_000_000,
-            identifier: member.item,
-            item: yield* env.programs.item({ package: rows.package, path: member.path }),
-            numAttempts: result.numAttempts,
-            place: each.place,
-            values: new Map([...answered.responses, ...result.outcomes]),
-          });
-        } else {
-          const stored = yield* storedOf(each.member, each.place);
-          if (Option.isNone(stored)) {
-            return [];
-          }
-
-          items.push(stored.value);
-        }
-      }
-
+      const { closing } = claim;
       const s = at.s + 1n;
       params.catSubmissions.push({ s, section });
+      if (closing) {
+        params.catClosings.push({ s, section });
+      }
+
       const reported = new Set(rows.reported.map(({ path }) => path));
-      for (const { member: each } of presentedPool) {
-        if (!reported.has(each.path)) {
+      for (const each of poolOf(section)) {
+        if (placed.has(each.path) && !reported.has(each.path)) {
           params.catReported.push({ path: each.path, s, section });
         }
       }
 
       const state = rows.states.find((each) => each.section === section && each.s === at.s);
-      const registration = yield* registrationOf(section);
+      const registration = yield* callOn(section);
       const engine = yield* engineOf(session.engine);
+      const pool = poolOf(section);
+      const reportedItems: ReportedItem[] = [];
+      for (const each of items) {
+        const member = pool.find((one) => one.item === each.identifier);
+        if (member === undefined) {
+          return yield* broken(`a report holds ${each.identifier}, none of section ${section}`);
+        }
+
+        reportedItems.push(yield* withKept(each, member.path));
+      }
+
+      const testResult = yield* testReportOf(session.engine, claim.now);
       const raw = engine.submitResults({
         resultSet: {
-          assessmentResult: { itemResult: items.map(itemResultOf) },
+          assessmentResult: { itemResult: reportedItems.map(itemResultOf), testResult },
           ...(state === undefined ? {} : { sessionState: state.state }),
         },
         section: yield* env.sectionOf(registration),
@@ -956,28 +1699,227 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
 
           params.catAnswers.push({ s, section });
           const { out } = checked;
-          yield* reportedOutcomes(section, s, out.assessmentResult);
+          yield* reportedOutcomes(section, s, out.assessmentResult, session.engine, at.shown);
           if (out._tag === "end") {
             end(section, "engine", s);
-            return yield* movePast(section);
+            return Option.none<ValidStage>();
+          }
+
+          if (closing) {
+            yield* abort(section, session, "platform", s);
+            return Option.none<ValidStage>();
           }
 
           staged(section, s, out.nextItems, out.sessionState);
-          const [first] = effectiveStage(out.nextItems.itemIdentifiers, at.shown);
 
-          return yield* present(section, first);
+          return Option.some(out.nextItems);
         }
         case "unknownobject": {
           incident(section, "submitResults", checked);
           end(section, "lost", s);
-          return yield* movePast(section);
+          return Option.none<ValidStage>();
         }
         case "failure":
         case "invalid": {
           incident(section, "submitResults", checked);
-          end(section, "abandoned", s);
-          return yield* movePast(section);
+          yield* abort(section, session, "abandoned", s);
+          return Option.none<ValidStage>();
         }
+      }
+    });
+
+  /**
+   * The pool items a section's session presented, each with its place, in their places.
+   *
+   * @param section - The section's place.
+   * @returns The items.
+   */
+  const presentedOf = (section: bigint) =>
+    poolOf(section)
+      .flatMap((each) => {
+        const memberPlace = placed.get(each.path);
+
+        return memberPlace === undefined ? [] : [{ member: each, place: memberPlace }];
+      })
+      .toSorted((a, b) => byBig(a.place, b.place));
+
+  /**
+   * An answer to a pool item of a section whose session lives: the stage's next effective item
+   * while it has presented fewer than its count; else the submission ({@link submit}), every item
+   * it reports processed ({@link storedOf}), and the move its answer makes: the next stage's first
+   * effective item, or past the section where the session ended.
+   *
+   * @param section - The section's place.
+   * @param session - Its session.
+   * @param session.engine - The session's engine.
+   * @param session.identifier - The session's identifier.
+   * @param member - The answered pool item.
+   * @param answered - The answer.
+   * @returns The next member, none where nothing follows.
+   */
+  const within = (
+    section: bigint,
+    session: { readonly engine: string; readonly identifier: string },
+    member: Member,
+    answered: CatAnswered,
+  ) =>
+    Effect.gen(function* inSection() {
+      const at = yield* positionOf(section);
+      if (at.here < at.count) {
+        return yield* present(section, at.effective[at.here]);
+      }
+
+      const { result } = answered;
+      if (result.kind === "pending") {
+        return yield* broken(`${member.path}'s answer awaits its processing`);
+      }
+
+      const item = yield* env.programs.item({ package: rows.package, path: member.path });
+      own.push({
+        duration: answered.duration,
+        identifier: member.item,
+        item,
+        path: member.path,
+        readAt: answered.readAt,
+        responses: answered.responses,
+        result,
+      });
+      const items: ReportedItem[] = [];
+      for (const each of presentedOf(section)) {
+        if (each.member.path === member.path) {
+          const [completion] = catValuesOf(result.completionStatus);
+          if (completion === undefined) {
+            return yield* broken(`${member.path}'s grade holds no completion status`);
+          }
+
+          items.push({
+            closedAt: answered.readAt,
+            completionStatus: completion.value,
+            duration: Number(answered.duration) / 1_000_000,
+            identifier: member.item,
+            item,
+            numAttempts: result.numAttempts,
+            place: each.place,
+            undeclared: [],
+            values: new Map([...answered.responses, ...result.outcomes]),
+          });
+        } else {
+          items.push(yield* storedOf(each.member, each.place));
+        }
+      }
+
+      const next = yield* submit(section, session, at, items, {
+        closing: false,
+        now: answered.readAt,
+      });
+      if (Option.isNone(next)) {
+        return yield* movePast(section);
+      }
+
+      const [first] = effectiveStage(next.value.itemIdentifiers, at.shown);
+
+      return yield* present(section, first);
+    });
+
+  /**
+   * A part's end as it meets each session of a section of a part it ends that still lives
+   * (reading `cat-part-end`): at an administration's end (`event`) the session ends `withdrawn`
+   * after the submissions it made, its `endSession` sent, and nothing more is reported; at an end
+   * by the candidate or by time, the closing submission of every pool item it presented
+   * ({@link submit}), the end's closed items as the end's grade left them, each processed (reading
+   * `cat-processed-before-submit`); where every item it presented was reported, the session ends
+   * `platform`, its `endSession` sent. A session whose registration the step's read finds ended
+   * ends `section`, with no call: its engine holds the section no more. Nothing is presented: the
+   * part is over. Every static member unplaced with no open adaptive section before it, neither its
+   * session nor its part ended, is placed in the test's order, as {@link movePast} places them: a
+   * part's end leaves each of its sections open no more (`#ledger/test-laws.ts` OwedMember).
+   *
+   * @param partEnd - The end.
+   * @returns Nothing; the step's rows.
+   */
+  const endParts = (partEnd: CatEnded) =>
+    Effect.gen(function* ending() {
+      const parts = new Set(partEnd.parts);
+      for (const closed of partEnd.closed) {
+        own.push(closed);
+      }
+
+      const closedBy = new Map(partEnd.closed.map((each) => [each.path, each]));
+      const reported = new Set(rows.reported.map(({ path }) => path));
+      for (const session of rows.sessions.toSorted((a, b) => byBig(a.section, b.section))) {
+        const { section } = session;
+        const part = poolOf(section)[0]?.part;
+        if (ended.has(section) || part === undefined || !parts.has(part)) {
+          continue;
+        }
+
+        const at = yield* positionOf(section);
+        if (!usable.has(section)) {
+          end(section, "section", at.s);
+          continue;
+        }
+
+        if (partEnd.by === "event") {
+          yield* abort(section, session, "withdrawn", at.s);
+          continue;
+        }
+
+        const presented = presentedOf(section);
+        if (presented.every(({ member }) => reported.has(member.path))) {
+          yield* abort(section, session, "platform", at.s);
+          continue;
+        }
+
+        const items: ReportedItem[] = [];
+        for (const each of presented) {
+          const closed = closedBy.get(each.member.path);
+          if (closed === undefined) {
+            items.push(yield* storedOf(each.member, each.place));
+            continue;
+          }
+
+          const { result } = closed;
+          if (result.kind === "pending") {
+            return yield* broken(`${closed.path}'s closing attempt awaits its processing`);
+          }
+
+          const [completion] = catValuesOf(result.completionStatus);
+          if (completion === undefined) {
+            return yield* broken(`${closed.path}'s grade holds no completion status`);
+          }
+
+          items.push({
+            closedAt: closed.readAt,
+            completionStatus: completion.value,
+            duration: Number(closed.duration) / 1_000_000,
+            identifier: closed.identifier,
+            item: closed.item,
+            numAttempts: result.numAttempts,
+            place: each.place,
+            undeclared: [],
+            values: new Map([...closed.responses, ...result.outcomes]),
+          });
+        }
+
+        yield* submit(section, session, at, items, { closing: true, now: partEnd.readAt });
+      }
+
+      const over = new Set([...parts, ...rows.partEnds.map(({ part }) => part)]);
+      const [open] = adaptive.filter((section) => {
+        const part = poolOf(section)[0]?.part;
+
+        return !ended.has(section) && (part === undefined || !over.has(part));
+      });
+      const owed = rows.members
+        .filter(
+          (member) =>
+            !adaptiveSet.has(member.section) &&
+            !placed.has(member.path) &&
+            (open === undefined || member.start < open),
+        )
+        .toSorted(inTestOrder);
+      for (const member of owed) {
+        place(member);
       }
     });
 
@@ -1046,7 +1988,41 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         : Option.some(yield* enter(first));
     });
 
-  return { answer, params, start };
+  /**
+   * The test's end, where the step finished it ({@link movePast}; the module's "Finishing the
+   * test"): the end read of every part of the test not ended, as the write leaves the sitting
+   * ({@link sittingRowsOf}, with the variables the step fed in force, {@link withFed}), at the
+   * step's instant and with each member's presented time as the write grades it. Called once the
+   * step has made its calls.
+   *
+   * @param now - The step's instant: its answer's read's, or its start's.
+   * @param durations - Each item session's presented time.
+   * @returns The finish, none where the step finished nothing.
+   */
+  const finishOf = (now: bigint, durations: SubmitRows["durations"]): Option.Option<CatFinish> => {
+    if (finished === undefined) {
+      return Option.none();
+    }
+
+    const partsEnded = new Set(rows.partEnds.map(({ part }) => part));
+
+    return Option.some({
+      rows: withFed(
+        {
+          ...sittingRowsOf(now, rows.started[0]?.at ?? now),
+          durations,
+          ending: rows.parts
+            .filter((each) => !partsEnded.has(each.start))
+            .map((each) => ({ part: each.start })),
+          parts: rows.parts,
+        },
+        params,
+      ),
+      section: finished,
+    });
+  };
+
+  return { answer, endParts, finishOf, params, start };
 };
 
 /**
@@ -1064,7 +2040,14 @@ export const catAnswerStep = <E, R>(env: CatEnv<E, R>, rows: CatRows, answered: 
     const step = stepOf(env, rows);
     const next = yield* step.answer(answered);
 
-    return Option.map(next, (each): CatMove => ({ next: each, params: step.params }));
+    return Option.map(next, (each): CatMove => ({
+      finish: step.finishOf(answered.readAt, [
+        ...rows.durations.filter(({ path }) => path !== answered.path),
+        { micros: answered.duration, path: answered.path },
+      ]),
+      next: each,
+      params: step.params,
+    }));
   });
 
 /**
@@ -1081,8 +2064,171 @@ export const catStartStep = <E, R>(env: CatEnv<E, R>, rows: CatRows) =>
     const step = stepOf(env, rows);
     const next = yield* step.start();
 
-    return Option.map(next, (each): CatMove => ({ next: each, params: step.params }));
+    return Option.map(next, (each): CatMove => ({
+      finish: step.finishOf(rows.readAt, rows.durations),
+      next: each,
+      params: step.params,
+    }));
   });
+
+/**
+ * A part's end as a CAT 1.0 step meets it (the module's "Ending a part"): who wrote it
+ * (`PartEnd.by`: `candidate`, the candidate's submission or a time run out, or `event`, an
+ * administration's), the places of the parts it ends, each member it closes as its grade left
+ * it (`#ledger/grading/end.ts` endGradesOf), and its read's instant, a closing submission's.
+ */
+export interface CatEnded {
+  readonly by: "candidate" | "event";
+  readonly closed: readonly EndClosed[];
+  readonly parts: readonly bigint[];
+  readonly readAt: bigint;
+}
+
+/**
+ * The CAT step a part's end makes (the module's "Ending a part"): the rows of its write's CAT
+ * strata, each session of a section of a part it ends closed, held or aborted.
+ *
+ * @param env - What the step reads beside its row.
+ * @param rows - The CAT read's row, at the end's read.
+ * @param partEnd - The end.
+ * @returns The rows.
+ */
+export const catEndStep = <E, R>(env: CatEnv<E, R>, rows: CatRows, partEnd: CatEnded) =>
+  Effect.gen(function* catEnd() {
+    const step = stepOf(env, rows);
+    yield* step.endParts(partEnd);
+
+    return step.params satisfies CatParams;
+  });
+
+/**
+ * What a part's end builds: the end's parameters alone, where its sitting's test has no adaptive
+ * section, or with its CAT step's.
+ */
+type EndBuilt =
+  | { readonly _tag: "end"; readonly params: EndParams }
+  | { readonly _tag: "cat"; readonly params: EndParams & CatParams };
+
+/**
+ * A part's end, graded in TypeScript and written in one statement: its end read and its CAT read,
+ * the grades of the parts it ends (`#ledger/grading/end.ts` endGradesOf), then, where its test has
+ * an adaptive section, the CAT step of the end ({@link catEndStep}) over the members it closes, its
+ * engines called in process, the grades again where the step fed a variable, at the values the
+ * write leaves fed ({@link withFed}; the members' grades are the same, since what an engine feeds
+ * reaches the test's outcome processing, never an item's own; reading `cat-processing-order`),
+ * and the write, the end's alone or with the step's strata
+ * (`#ledger/grading/writes.ts` catEndPartGradedOf), once, a stale read answered as its own arm
+ * (`#ledger/grading/shell.ts` gradedWrite).
+ *
+ * @param call - The application's reads and writes: who ends the part (`PartEnd.by`), its CAT read
+ *   of the sitting, its one row or none where its test has no adaptive section, its end read
+ *   (`#ledger/grading/reads.ts` endInputsOf), and its writes, the end's and the end's with a CAT
+ *   step's, over the parameters.
+ * @param env - What the step reads beside its row.
+ * @returns The write's outcome.
+ */
+export const catEndPart = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
+  call: {
+    readonly by: CatEnded["by"];
+    readonly cat: Effect.Effect<Option.Option<CatRows>, E, RR>;
+    readonly catWrite: (params: EndParams & CatParams) => Effect.Effect<Outcome, W, WR>;
+    readonly read: Effect.Effect<Option.Option<SubmitRows>, E, RR>;
+    readonly write: (params: EndParams) => Effect.Effect<Outcome, W, WR>;
+  },
+  env: CatEnv<E, PR>,
+) =>
+  gradedWrite<
+    { readonly cat: Option.Option<CatRows>; readonly end: Option.Option<SubmitRows> },
+    EndBuilt,
+    Outcome,
+    E | CatEngineUnbound,
+    W,
+    RR,
+    WR,
+    PR | CatEngines
+  >(
+    {
+      read: Effect.all({ cat: call.cat, end: call.read }),
+      write: (built) =>
+        built._tag === "cat" ? call.catWrite(built.params) : call.write(built.params),
+    },
+    ({ cat, end }) =>
+      Effect.gen(function* catEnding() {
+        if (Option.isNone(end)) {
+          return { _tag: "end", params: noEnd } as const;
+        }
+
+        const graded = yield* endGradesOf(end.value, env.programs);
+        if (Option.isNone(cat)) {
+          return { _tag: "end", params: graded.params } as const;
+        }
+
+        const params = yield* catEndStep(env, cat.value, {
+          by: call.by,
+          closed: graded.closed,
+          parts: end.value.ending.map(({ part }) => part),
+          readAt: end.value.readAt,
+        });
+        const fed = params.catTestOutcomeLatest.length + params.catItemOutcomeLatest.length > 0;
+        const ended = fed ? yield* endGradesOf(withFed(end.value, params), env.programs) : graded;
+
+        return { _tag: "cat", params: { ...ended.params, ...params } } as const;
+      }),
+  );
+
+/**
+ * A finish's parameters from the grade of the parts it ends (`#ledger/grading/end.ts`
+ * endGradesWith, over its end read, {@link CatFinish}, and the members its write grades itself):
+ * the end strata's rows its finish writes ({@link FinishParams}), beside the whole grade's, which
+ * an answer's write takes as its ends' (`#ledger/grading/answer.ts` answerItem).
+ *
+ * @param programs - The compiled programs.
+ * @param finish - The finish.
+ * @param own - The members its write grades itself: an answer's, none of a start's.
+ * @returns The finish's parameters and the grade's end strata parameters.
+ */
+export const finishParamsOf = Effect.fnUntraced(function* finishParamsOf<E, R>(
+  programs: Programs<E, R>,
+  finish: CatFinish,
+  own: readonly OwnMember[],
+) {
+  const { ownPending, params: ends } = yield* endGradesWith(finish.rows, programs, own);
+
+  return {
+    ends,
+    finish: {
+      endDurations: ends.endDurations,
+      endPending: ends.endPending,
+      endReads: ends.endReads,
+      finish: [{ section: finish.section }],
+      finishPending: ownPending,
+      run: ends.run,
+      runFields: ends.runFields,
+      runMultiples: ends.runMultiples,
+      runOrdereds: ends.runOrdereds,
+      runSingles: ends.runSingles,
+    } satisfies FinishParams,
+  } as const;
+});
+
+/**
+ * A start's parameters from its step's move: the rows of its CAT strata, the member it presents,
+ * and, where the step finished the test, the finish's ({@link finishParamsOf}), the start
+ * answering nothing.
+ *
+ * @param env - What the step read beside its row.
+ * @param move - The move.
+ * @returns The start's parameters.
+ */
+const startParamsOf = <E, R>(env: CatEnv<E, R>, move: CatMove) =>
+  Effect.map(
+    Option.match(move.finish, {
+      onNone: () => Effect.succeed(noFinish),
+      onSome: (finish) =>
+        Effect.map(finishParamsOf(env.programs, finish, []), (built) => built.finish),
+    }),
+    (finish): CatStartParams => ({ ...move.params, ...finish, next: move.next }),
+  );
 
 /**
  * A start no CAT 1.0 step decides: the take placed the sitting's first member, or its test has no
@@ -1100,10 +2246,10 @@ const staticStart: StaticStart = { _tag: "static" };
 /**
  * A start of a sitting, written in one statement: its CAT read, the step's entry of the test's
  * first adaptive section where the take placed nothing before it ({@link catStartStep}), and the
- * start's write at the member the step presents, with the step's rows (`#ledger/cat-writes.ts`
- * catStartOf), once, a stale read answered as its own arm (`#ledger/grading/shell.ts`
- * gradedWrite). Where no step decides the start it writes nothing and answers
- * {@link StaticStart}.
+ * start's write at the member the step presents, with the step's rows and, where it finished the
+ * test, its finish's ({@link startParamsOf}; `#ledger/grading/writes.ts` catStartGradedOf), once,
+ * a stale read answered as its own arm (`#ledger/grading/shell.ts` gradedWrite). Where no step
+ * decides the start it writes nothing and answers {@link StaticStart}.
  *
  * @param call - The application's CAT read of the sitting, its one row or none where its test has
  *   no adaptive section, and its write of the start, over the step's parameters.
@@ -1119,7 +2265,7 @@ export const catStart = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
 ) =>
   gradedWrite<
     Option.Option<CatRows>,
-    CatMove | StaticStart,
+    CatStartParams | StaticStart,
     Outcome | StaticStart,
     E | CatEngineUnbound,
     W,
@@ -1129,16 +2275,19 @@ export const catStart = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
   >(
     {
       read: call.read,
-      write: (built) =>
-        "_tag" in built ? Effect.succeed(built) : call.write({ ...built.params, next: built.next }),
+      write: (built) => ("_tag" in built ? Effect.succeed(built) : call.write(built)),
     },
     (rows) =>
       Option.match(rows, {
-        onNone: () => Effect.succeed(staticStart),
+        onNone: (): Effect.Effect<CatStartParams | StaticStart> => Effect.succeed(staticStart),
         onSome: (found) =>
-          Effect.map(
+          Effect.flatMap(
             catStartStep(env, found),
-            Option.getOrElse((): CatMove | StaticStart => staticStart),
+            Option.match({
+              onNone: (): Effect.Effect<CatStartParams | StaticStart> =>
+                Effect.succeed(staticStart),
+              onSome: (move) => startParamsOf(env, move),
+            }),
           ),
       }),
   );
@@ -1148,8 +2297,9 @@ export const catStart = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
  * the take and the start), built before that write from the sitting's CAT read there
  * (`#ledger/cat-reads.ts` catOpenInputsOf, under the seed the take is given): where the test begins
  * with an adaptive section, the step's entry of it, its engine called in process
- * ({@link catStartStep}); else no CAT row and no `next`, so the start presents the member the take
- * places first (`#ledger/cat-writes.ts` catStartOf).
+ * ({@link catStartStep}), with its finish's where nothing follows a section it failed to enter
+ * ({@link startParamsOf}); else no CAT row and no `next`, so the start presents the member the
+ * take places first (`#ledger/grading/writes.ts` catStartGradedOf).
  *
  * @param env - What the step reads beside its row.
  * @param rows - The CAT read's row before the take, none where the test has no adaptive section or
@@ -1162,9 +2312,9 @@ export const catOpenParamsOf = <E, R>(env: CatEnv<E, R>, rows: Option.Option<Cat
       ? Option.none<CatMove>()
       : yield* catStartStep(env, rows.value);
 
-    return Option.match(move, {
-      onNone: (): CatStartParams => ({ ...noCat, next: [] }),
-      onSome: (each): CatStartParams => ({ ...each.params, next: each.next }),
+    return yield* Option.match(move, {
+      onNone: () => Effect.succeed<CatStartParams>({ ...noCat, ...noFinish, next: [] }),
+      onSome: (each) => startParamsOf(env, each),
     });
   });
 
@@ -1172,7 +2322,7 @@ export const catOpenParamsOf = <E, R>(env: CatEnv<E, R>, rows: Option.Option<Cat
  * A sitting taken and started in one write (SERVE D46): its CAT read before the write
  * (`#ledger/cat-reads.ts` catOpenInputsOf), the start's parameters ({@link catOpenParamsOf}), and
  * the application's write of its take with the start sequenced after it
- * (`#ledger/cat-writes.ts` catStartOf), once, a stale write answered as its own arm
+ * (`#ledger/grading/writes.ts` catStartGradedOf), once, a stale write answered as its own arm
  * (`#ledger/grading/shell.ts` gradedWrite).
  *
  * @param call - The application's CAT read of the sitting before its take, its one row or none,

@@ -6,7 +6,9 @@
  * assembles it (`assembled`); and the installed judge functions' bodies (`pg_proc.prosrc`), lexed
  * by the engine's lexer (`internal/plan/migration.ts` lex), give each commit-time judge block,
  * armed for a program when a table its statements write is a table whose delta the block reads.
- * grizzle's PLANBUDGET lane wrote this reading as its standalone tool (`plan-budget.mjs`).
+ * grizzle's PLANBUDGET lane wrote this reading as its standalone tool (`plan-budget.mjs`). Beside
+ * it, the same decoded file gives each write program's borrowed locks ({@link borrowedLocksOf}),
+ * which a test holds a write's isolation to.
  *
  * The statements are found by a walk of the decoded program's values, not by its types: a served
  * program holds its statements at every depth of its read's, page's and write's forms, and the
@@ -33,6 +35,15 @@ import type {
 import { Effect, Option, Result, Schema } from "effect";
 import { namesIn, textIn } from "#plan-budget/store.ts";
 import type { StoreFailed } from "#plan-budget/store.ts";
+
+/**
+ * A lock a served write borrows (grizzle's core/certificate.ts BorrowLock): a declared unit's at
+ * its key (`unit`), a series' (`series`), or a relation's derived unit's at its primary key
+ * (`rows`), which a read that binds that key whole is held under and every served write of the
+ * relation's rows borrows exclusively at the written row (grizzle's
+ * analysis/isolation/borrows.ts groupOf, groupPlaces).
+ */
+export type BorrowedLock = ServedChange["program"]["ranks"][number]["lock"];
 
 /**
  * A served file this grizzle cannot read: its text is not JSON (`json`), or it is JSON this
@@ -579,4 +590,51 @@ export const actionsOf = (
       ),
       ({ action, member }) => actionOf(action, member, judges, deltaTables),
     ),
+  );
+
+/**
+ * Every lock a write program's variants borrow, each once, by rank (grizzle's
+ * write/program/served.ts ServableWrite `ranks`), over every change its variants compile
+ * ({@link changesOf}).
+ *
+ * @param variants - The program's variants.
+ * @returns Its locks, in rank order.
+ */
+const locksIn = (variants: ServedVariants): readonly BorrowedLock[] =>
+  [
+    ...new Map(
+      changesOf(variants).flatMap(({ program }) =>
+        program.ranks.map((ranked) => [JSON.stringify(ranked.lock), ranked] as const),
+      ),
+    ).values(),
+  ]
+    .toSorted((a, b) => a.rank - b.rank)
+    .map(({ lock }) => lock);
+
+/**
+ * The locks each write program of a login borrows, by action (ServedAction `action`), over every
+ * variant its fill contexts compile, as generate ranked them: what a test holds a write's isolation
+ * to, as the served file states it.
+ *
+ * @param migrations - The schema's migrations directory.
+ * @param login - The login, by its served file's name.
+ * @returns Each write program's locks, each once, in rank order; refused where the file cannot be
+ *   read or this grizzle cannot decode it.
+ */
+export const borrowedLocksOf = (
+  migrations: string,
+  login: string,
+): Effect.Effect<ReadonlyMap<string, readonly BorrowedLock[]>, ServedUnreadable | StoreFailed> =>
+  Effect.map(
+    servedIn(path.join(migrations, "served", `${login}.json`)),
+    (served) =>
+      new Map(
+        served.roles.flatMap((role) =>
+          role.members.flatMap((member): readonly (readonly [string, readonly BorrowedLock[]])[] =>
+            member.kind === "change"
+              ? [[`${login}.${role.name}.${member.name}`, locksIn(member.variants)]]
+              : [],
+          ),
+        ),
+      ),
   );

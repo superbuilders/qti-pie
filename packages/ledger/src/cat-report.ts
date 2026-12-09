@@ -1,9 +1,9 @@
 /**
- * What a CAT 1.0 submission reports of its section's items (docs/cat/resources.md,
- * `CatSubmissionAttempt`; reading `cat-maximal-report`): every pool item of the section the
- * sitting presented and closed, each an `ItemResult` (IM §7.1.15) of what its item session holds
- * at the claim, so the report of submission `s` is a function of the ledger's facts and is never
- * stored.
+ * What a CAT 1.0 submission reports (docs/cat/resources.md, `CatSubmissionAttempt`; reading
+ * `cat-maximal-report`): every pool item of the section the sitting presented and closed, each an
+ * `ItemResult` (IM §7.1.15) of what its item session holds at the claim, and the test, a
+ * `TestResult` (IM §7.1.18), so the report of submission `s` is a function of the ledger's facts
+ * and is never stored.
  *
  * - `identifier` its item ref's identifier, the name its engine staged it by (reading
  *   `cat-item-identifiers`); `sequenceIndex` its place in the sitting (`MemberPlace`, reading
@@ -13,13 +13,24 @@
  * - `responseVariables`: each response its item declares, with the built-in `duration` and
  *   `numAttempts` (QTI 3.0.1 §2.2.2), its candidate response the value its closing attempt holds.
  * - `outcomeVariables`: each outcome its item declares, with the built-in `completionStatus`, its
- *   value the one its closing attempt's processing left, with the views, interpretation, normal
- *   range and mastery value it declares.
+ *   value the one its closing attempt's processing left, or its engine's latest where its engine
+ *   fed it, with the views, interpretation, normal range and mastery value it declares; then each
+ *   outcome its engine set that the item declares none of, as the engine gave it.
+ * - The `TestResult`: the test's identifier, the submission's datestamp (below), and the outcomes it
+ *   declares that no other engine owns, at the values one run of its outcome processing at the
+ *   claim gives (reading `cat-processing-order`), then each outcome the session's engine set that
+ *   the test declares none of, as the engine gave it.
  *
  * A delivered test holds no templated item (`#ledger/delivery.ts` "Delivered shape"), so no item
  * reports a template variable; the render's shuffle is the plate's, so no response reports a
  * `choiceSequence`; and a value of base type `file` has no lexical form here, so a file variable
  * reports its declaration and no value.
+ *
+ * Two datestamps are the instant the step read the sitting: the item the claim's own write closes,
+ * and the test's, since that write stamps the attempt and the claim only after the engine has
+ * answered. Reading `cat-datestamps` dates them at the attempt and at the claim, a gap the census
+ * records; so is a skip (a `DefaultSubmission`), reported as any closed item, its declared
+ * responses and `SCORE` with it, which reading `cat-skipped-item` leaves out.
  *
  * @module
  */
@@ -33,13 +44,17 @@ import type {
   ItemResult,
   OutcomeVariable,
   ResponseVariable,
+  TestResult,
   Value as CatValue,
 } from "#ledger/cat/seam.ts";
 
 /**
  * An item a submission reports: its item ref's identifier, its place in the sitting, the instant
  * of the attempt that closed it, its item's program, and what its closing attempt holds: its
- * responses and outcomes, its completion status, its presented time in seconds and its attempts.
+ * responses and outcomes (an outcome its engine fed at the engine's latest value, the value in
+ * force, since no processing of the item runs after its close), its completion status, its
+ * presented time in seconds and its attempts; and the outcomes its engine set on it that it
+ * declares none of, as the engine gave them, at their values in force.
  */
 export interface ReportedItem {
   readonly closedAt: bigint;
@@ -49,6 +64,21 @@ export interface ReportedItem {
   readonly item: CompiledItem;
   readonly numAttempts: bigint;
   readonly place: bigint;
+  readonly undeclared: readonly OutcomeVariable[];
+  readonly values: ReadonlyMap<string, Value>;
+}
+
+/**
+ * The test a submission reports (reading `cat-maximal-report`): its identifier, the submission's
+ * instant, the outcomes it declares that no other engine owns (reading `cat-outcome-merge`), at
+ * the values one run of its outcome processing at the claim gives, and the outcomes the session's
+ * engine set that it declares none of, as the engine gave them, at their values in force.
+ */
+export interface ReportedTest {
+  readonly at: bigint;
+  readonly declarations: readonly Declaration[];
+  readonly identifier: string;
+  readonly undeclared: readonly OutcomeVariable[];
   readonly values: ReadonlyMap<string, Value>;
 }
 
@@ -171,8 +201,41 @@ const responsesOf = (reported: ReportedItem): readonly ResponseVariable[] => [
 ];
 
 /**
+ * A declared outcome as a report carries it: its declaration's type, with what it declares of its
+ * audience and scale, at the value given, NULL where none is.
+ *
+ * @param declaration - The outcome's declaration.
+ * @param values - The values, by identifier.
+ * @returns The variable.
+ */
+const declaredOutcomeOf = (
+  declaration: Declaration,
+  values: ReadonlyMap<string, Value>,
+): OutcomeVariable => {
+  const held = heldOf(declaration, values);
+
+  return {
+    ...typeOf(declaration.type),
+    identifier: declaration.identifier,
+    ...(declaration.interpretation === undefined
+      ? {}
+      : { interpretation: declaration.interpretation }),
+    ...(declaration.masteryValue === undefined ? {} : { masteryValue: declaration.masteryValue }),
+    ...(declaration.normalMaximum === undefined
+      ? {}
+      : { normalMaximum: declaration.normalMaximum }),
+    ...(declaration.normalMinimum === undefined
+      ? {}
+      : { normalMinimum: declaration.normalMinimum }),
+    ...(held.length === 0 ? {} : { value: held }),
+    view: declaration.views,
+  };
+};
+
+/**
  * Each outcome variable an item reports: its declared outcomes, in declaration order, each with
- * what it declares of its audience and scale, then the built-in `completionStatus`.
+ * what it declares of its audience and scale, then the built-in `completionStatus`, then the
+ * outcomes its engine set that it declares none of.
  *
  * @param reported - The item.
  * @returns The variables.
@@ -180,34 +243,14 @@ const responsesOf = (reported: ReportedItem): readonly ResponseVariable[] => [
 const outcomesOf = (reported: ReportedItem): readonly OutcomeVariable[] => [
   ...[...reported.item.declarations.values()]
     .filter((declaration) => declaration.role === "outcome")
-    .map((declaration) => {
-      const values = heldOf(declaration, reported.values);
-
-      return {
-        ...typeOf(declaration.type),
-        identifier: declaration.identifier,
-        ...(declaration.interpretation === undefined
-          ? {}
-          : { interpretation: declaration.interpretation }),
-        ...(declaration.masteryValue === undefined
-          ? {}
-          : { masteryValue: declaration.masteryValue }),
-        ...(declaration.normalMaximum === undefined
-          ? {}
-          : { normalMaximum: declaration.normalMaximum }),
-        ...(declaration.normalMinimum === undefined
-          ? {}
-          : { normalMinimum: declaration.normalMinimum }),
-        ...(values.length === 0 ? {} : { value: values }),
-        view: declaration.views,
-      };
-    }),
+    .map((declaration) => declaredOutcomeOf(declaration, reported.values)),
   {
     baseType: "identifier",
     cardinality: "single",
     identifier: "completionStatus",
     value: [{ value: reported.completionStatus }],
   },
+  ...reported.undeclared,
 ];
 
 /**
@@ -223,4 +266,20 @@ export const itemResultOf = (reported: ReportedItem): ItemResult => ({
   responseVariables: responsesOf(reported),
   sequenceIndex: Number(reported.place),
   sessionStatus: "final",
+});
+
+/**
+ * The `TestResult` a submission reports (IM §7.1.18; reading `cat-maximal-report`): no response or
+ * template variable, since a test declares neither.
+ *
+ * @param reported - The test.
+ * @returns Its result.
+ */
+export const testResultOf = (reported: ReportedTest): TestResult => ({
+  datestamp: datestampOf(reported.at),
+  identifier: reported.identifier,
+  outcomeVariables: [
+    ...reported.declarations.map((declaration) => declaredOutcomeOf(declaration, reported.values)),
+    ...reported.undeclared,
+  ],
 });

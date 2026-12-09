@@ -1969,6 +1969,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     beaconTest,
     crossedParts,
     endPart,
+    endReaches,
     firstEntries,
     lastEntries,
     memberTarget,

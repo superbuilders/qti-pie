@@ -176,6 +176,8 @@ const rowsOfCase = (each: Case) =>
       counts: [],
       durations: [],
       ending: each.forced ? [{ part: 1n }, { part: 2n }] : [{ part: 1n }],
+      fedItems: [],
+      fedTest: [],
       members: [
         { item: "q1", path: "q1.xml", start: 10n },
         { item: "q2", path: "q2.xml", start: 20n },

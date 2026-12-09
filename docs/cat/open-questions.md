@@ -163,6 +163,14 @@ An item whose response processing asks an operator delays the submission that re
   a pool item, a new `AdaptiveRefusalCause`. (c) The item is reported `pendingResponseProcessing` and the engine stages
   without its score.
 - **Default.** (a), reading `cat-processed-before-submit`.
+- **Decided.** (b), the coordinator's ruling (2026-12-09), after lane ADAPTIVE's commit 3 had taken it, with metis's
+  confirmation that no metis CAT pool can hold such an item; at delivery rather than as an `AdaptiveRefusalCause`: a
+  test with a pool item holding an application of a recorded class (`RecordedApplication`, every `ApplicationDemand`'s,
+  a handoff's among them) is not delivered ("Delivered shape", [laws.md](laws.md)). (a) needs the evaluation's write to
+  take the engine's step, claiming the submission the item held back, and that write calls no engine today, so under (a)
+  the candidate would wait at the section for good. The lift is (a) with that step: the refusal's rule goes, and the
+  stage oracle's pending cases return. A static member's evaluation is no bar: it holds no submission, and an
+  administration's end while it is pending leaves the sitting final once the evaluation is written.
 
 ## Adaptive sections behind section refs
 

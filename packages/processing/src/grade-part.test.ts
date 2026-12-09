@@ -1,7 +1,7 @@
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { compileItemWith, compileTestWith } from "#processing/compile/document.ts";
-import { gradePartWith, gradeSittingWith } from "#processing/grade.ts";
+import { gradePartWith, gradeSittingWith, noFed } from "#processing/grade.ts";
 import type { ClosingMember, ItemSession, SittingInput } from "#processing/grade.ts";
 import { BrokenContractError } from "#processing/invariant.ts";
 import { operatorTable } from "#processing/operators/table.ts";
@@ -145,6 +145,7 @@ const sittingOf = (
   carried,
   closing,
   context: new Map(),
+  fed: noFed,
   pending: [],
   readAt: { microseconds: 3_000_000n },
   startedAt: { microseconds: 1_000_000n },

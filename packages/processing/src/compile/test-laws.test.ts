@@ -6,7 +6,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect } from "effect";
 import { compileTestWith } from "#processing/compile/document.ts";
 import { declaredOutcomes } from "#processing/declared-outcomes.ts";
-import { gradeSittingWith } from "#processing/grade.ts";
+import { gradeSittingWith, noFed } from "#processing/grade.ts";
 import type { ClosingMember } from "#processing/grade.ts";
 import type { Checked } from "#processing/operators/operator.ts";
 import { operatorTable } from "#processing/operators/table.ts";
@@ -327,6 +327,7 @@ const gradedOf = (
     carried: [],
     closing,
     context: new Map(),
+    fed: noFed,
     pending: [],
     readAt: { microseconds: 2_000_000n },
     startedAt: { microseconds: 1_000_000n },

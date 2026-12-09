@@ -29,6 +29,7 @@ import type {
   Declaration,
   Demand,
   Evaluation,
+  Fed,
   ItemSession,
   Prior,
   SittingInput,
@@ -36,10 +37,11 @@ import type {
   Take,
 } from "@qti-pie/processing";
 import { textValue } from "@qti-pie/processing/value.ts";
-import type { Value } from "@qti-pie/processing/value.ts";
+import type { Value, ValueType } from "@qti-pie/processing/value.ts";
 import { Effect, Option, Schema } from "effect";
 import type { DocumentKey } from "#ledger/grading/programs.ts";
-import { valuesOf } from "#ledger/value-cells.ts";
+import type { QtiSingle } from "#ledger/scalars.ts";
+import { valueOf, valuesOf } from "#ledger/value-cells.ts";
 import type { ValueRows } from "#ledger/value-cells.ts";
 
 /**
@@ -49,6 +51,17 @@ import type { ValueRows } from "#ledger/value-cells.ts";
 export interface SubmissionRows {
   readonly defaulted: Option.Option<unknown>;
   readonly save: Option.Option<ValueRows & { readonly at: bigint }>;
+}
+
+/**
+ * A variable a CAT 1.0 engine fed, as a sitting's read attaches it (`#ledger/grading/reads.ts`
+ * fedTestOf, fedItemsOf): its identifier (`target`) and its latest feed's values, each by its place
+ * `v` from 0, with the field of each a record holds.
+ */
+export interface FedRows {
+  readonly fields: readonly { readonly field: string; readonly v: bigint }[];
+  readonly target: string;
+  readonly values: readonly { readonly v: bigint; readonly value: QtiSingle }[];
 }
 
 /**
@@ -71,6 +84,14 @@ export interface SubmitRows {
   readonly counts: readonly { readonly count: bigint; readonly path: string }[];
   readonly durations: readonly { readonly micros: bigint; readonly path: string }[];
   readonly ending: readonly { readonly part: bigint }[];
+  /**
+   * Each item variable a CAT 1.0 engine fed, by its item's document, at its latest feed.
+   */
+  readonly fedItems: readonly (FedRows & { readonly path: string })[];
+  /**
+   * Each test variable a CAT 1.0 engine fed, at its latest feed.
+   */
+  readonly fedTest: readonly FedRows[];
   readonly members: readonly {
     readonly item: string;
     readonly path: string;
@@ -141,6 +162,14 @@ export interface PendingRows extends ValueRows, SubmissionRows {
  */
 class UnreadAttempt extends Schema.TaggedError<UnreadAttempt>()("UnreadAttempt", {
   path: Schema.String,
+}) {}
+
+/**
+ * A fed record value with no field: a broken contract ("Feeds its scope", the merge feeding a
+ * record only from a report whose values each carry their field).
+ */
+class FieldlessFeed extends Schema.TaggedError<FieldlessFeed>()("FieldlessFeed", {
+  target: Schema.String,
 }) {}
 
 /**
@@ -579,6 +608,107 @@ export const pendingMemberOf = Effect.fnUntraced(function* pendingMemberOf(
 });
 
 /**
+ * A fed variable's value, of its declaration's type: its latest feed's values as its rows hold
+ * them, a record's each its field's (`#ledger/value-cells.ts` valueOf), NULL of that type where the
+ * feed gave none.
+ *
+ * @param type - The fed declaration's type, the feed's own (`#ledger/cat-merge.ts` mergedOf).
+ * @param fed - The feed's rows.
+ * @returns The value; a record value with no field dies ({@link FieldlessFeed}).
+ */
+export const fedValueOf = (type: ValueType, fed: FedRows): Effect.Effect<Value> =>
+  Effect.gen(function* fedValue() {
+    const variable = fed.target;
+    const fieldOf = (v: bigint) =>
+      Option.match(Option.fromNullishOr(fed.fields.find((each) => each.v === v)), {
+        onNone: () => Effect.die(new FieldlessFeed({ target: variable })),
+        onSome: ({ field }) => Effect.succeed(field),
+      });
+    const rows: ValueRows = {
+      multiple:
+        type.cardinality === "multiple"
+          ? fed.values.map(({ value }) => ({ count: 1n, value, variable }))
+          : [],
+      ordered:
+        type.cardinality === "ordered"
+          ? fed.values.map(({ v, value }) => ({ place: v, value, variable }))
+          : [],
+      record:
+        type.cardinality === "record"
+          ? yield* Effect.all(
+              fed.values.map(({ v, value }) =>
+                Effect.map(fieldOf(v), (field) => ({ field, value, variable })),
+              ),
+            )
+          : [],
+      single:
+        type.cardinality === "single" ? fed.values.map(({ value }) => ({ value, variable })) : [],
+    };
+
+    return yield* valueOf(type, rows);
+  });
+
+/**
+ * The outcome declaration of a scope a fed variable's identifier names, none where the engine fed
+ * an outcome the scope does not declare, which reports carry and processing never reads.
+ *
+ * @param declarations - The scope's declarations.
+ * @param target - The fed variable's identifier.
+ * @returns Its declaration.
+ */
+const fedDeclarationOf = (
+  declarations: ReadonlyMap<string, Declaration>,
+  target: string,
+): Option.Option<Declaration> =>
+  Option.filter(
+    Option.fromNullishOr(declarations.get(target)),
+    (declaration) => declaration.role === "outcome",
+  );
+
+/**
+ * What a sitting's engines fed, as the grader reads it (`@qti-pie/processing` Fed): each declared
+ * outcome fed, of the test by its identifier and of a member's item by its item ref's identifier
+ * and its own, at its latest feed's value ({@link fedValueOf}). A fed item of no member, or a
+ * variable no declaration holds, is none of the grader's.
+ *
+ * @param rows - The read's fed variables and the test's members.
+ * @param items - Each member's compiled item, by its item ref's identifier.
+ * @param test - The compiled test.
+ * @returns What was fed.
+ */
+export const fedOf = Effect.fnUntraced(function* fedOf(
+  rows: Pick<SubmitRows, "fedItems" | "fedTest" | "members">,
+  items: ReadonlyMap<string, CompiledItem>,
+  test: CompiledTest,
+) {
+  const testFed = new Map<string, Value>();
+  for (const each of rows.fedTest) {
+    const declaration = fedDeclarationOf(test.declarations, each.target);
+    if (Option.isSome(declaration)) {
+      testFed.set(each.target, yield* fedValueOf(declaration.value.type, each));
+    }
+  }
+
+  const itemsFed = new Map<string, Map<string, Value>>();
+  for (const each of rows.fedItems) {
+    const member = rows.members.find(({ path }) => path === each.path);
+    const item = member === undefined ? undefined : items.get(member.item);
+    if (member === undefined || item === undefined) {
+      continue;
+    }
+
+    const declaration = fedDeclarationOf(item.declarations, each.target);
+    if (Option.isSome(declaration)) {
+      const values = itemsFed.get(member.item) ?? new Map<string, Value>();
+      itemsFed.set(member.item, values);
+      values.set(each.target, yield* fedValueOf(declaration.value.type, each));
+    }
+  }
+
+  return { items: itemsFed, test: testFed } satisfies Fed;
+});
+
+/**
  * The sitting's submit, as the pure grader's input.
  *
  * @param rows - The submit read's row.
@@ -683,6 +813,7 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
     carried,
     closing: closingMembers,
     context,
+    fed: yield* fedOf(rows, items, test),
     pending: pendingMembers,
     readAt: { microseconds: rows.readAt },
     startedAt: { microseconds: rows.started },

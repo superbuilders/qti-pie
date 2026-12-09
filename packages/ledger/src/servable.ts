@@ -4,8 +4,8 @@
  * stored (grizzle stores it, since its definition reads the item's own package's rows and closed
  * facts alone, unit-local in the sealed Package unit, and writes its rows at the COMMIT of the
  * write that founds the package), and pantry admits every valid item: an item outside the verdict
- * is stored as written and never served, which the one law here holds ("Served for credit": every
- * item session is of a servable item).
+ * is stored as written and never served, which the law "Served for credit" holds (every item
+ * session is of a servable item).
  *
  * QTI 3.0 Conformance and Certification §3: "All QTI 3.0 certified applications must be able to
  * operate without failure when features beyond the minimum required features are included in the
@@ -24,8 +24,10 @@
  * document of its assembly holds a row of:
  *
  * - `UnpackagedStimulus`: a stimulus ref whose href names no stimulus of the item's package;
- * - `ExternallyScored`: an outcome declared `external-scored`, whose score no outside scorer records
- *   here (D9);
+ * - `ExternallyScored`: an outcome declared `external-scored` whose score no scorer records here:
+ *   every `human` one (D9), and every `externalMachine` one but a pool item's, whose adaptive
+ *   section's engine scores it (CAT 1.0 IG §4.3.2; reading `cat-engine-value-in-force`), and which
+ *   "Scored by its engine" serves in its pool alone (`EngineScoredSession`);
  * - The registry's `OutsideProfile`: an element outside this deployment's profile, among them every
  *   custom operator no registered class defines. A portable custom interaction is none: its package
  *   holds its module, or it is refused at its publish ("Module held").
@@ -33,10 +35,20 @@
  * One verdict decides what runs: the compile's, never a second statement of it here. An item with
  * no verdict (a package published without its verdicts, which "Compiled at publication" refuses) is
  * none of `Servable`'s.
+ *
+ * A test's own `external-scored` declarations bar nothing here: no clause of the delivery level
+ * reads them, so a test holding an adaptive section, whose engine scores the test outcomes it
+ * feeds, needs no amendment.
  */
 import * as g from "@bjornpagen/grizzle";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { named } from "#ledger/laws.ts";
+import type { testLawsOf } from "#ledger/test-laws.ts";
+
+/**
+ * The sitting laws' relations and laws (`#ledger/test-laws.ts`).
+ */
+type TestLaws = ReturnType<typeof testLawsOf>;
 
 /**
  * An item's document's root: `qti-assessment-item` (information model §4.1, AssessmentItem).
@@ -49,11 +61,14 @@ const itemRoot = "qti-assessment-item";
  * reads only the levels below its own).
  *
  * @param ledger - The ledger level the delivery level extends.
+ * @param poolPlace - Each sitting's place of a pool item of its test, by its item session
+ *   (`#ledger/test-laws.ts` PoolPlace): the sessions an adaptive section's engine scores.
  * @returns The relations and laws the delivery level spreads, and the queries `servableItems` and
  *   `unservableItems`.
  */
-export const servableOf = (ledger: LedgerLevel) => {
+export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]) => {
   const {
+    AdaptivePoolItem,
     Attribute,
     CompileVerdict,
     DeclarationName,
@@ -65,7 +80,9 @@ export const servableOf = (ledger: LedgerLevel) => {
   } = ledger.relations;
 
   /**
-   * Each outcome a document declares `external-scored`, by either token, with its identifier.
+   * Each outcome a document declares `external-scored`, with its identifier and `scoredBy`, its
+   * token as written: `human` or `externalMachine` (`ExternalScoredEnum`, an `xs:string`
+   * enumeration, `whiteSpace` preserve, so a valid value is one of them exactly).
    */
   const externallyScored = g.query(ledger).rule((r) => {
     const { package: pkg, path, start, identifier } = g.v(DeclarationName, "declaration");
@@ -87,7 +104,7 @@ export const servableOf = (ledger: LedgerLevel) => {
         start,
         value,
       })
-      .find({ identifier, package: pkg, path });
+      .find({ identifier, package: pkg, path, scoredBy: value });
   });
 
   /**
@@ -150,22 +167,57 @@ export const servableOf = (ledger: LedgerLevel) => {
   });
 
   /**
-   * Each outcome of an item declared `external-scored`, by the item, its document and the
-   * outcome's identifier. Information model Table 4.5.10 (`external-scored`): "This identifies
-   * whether or not the value for this outcome is produced by human or by machine scoring". No score
-   * an outside scorer gives has a record here (D9: no person scores; a machine's evaluation is a
-   * custom operator's, `OperatorEvaluation`), so such an item is not served for credit: neither
-   * refused nor left waiting for a score nobody can record.
+   * Each outcome of an item declared `external-scored`, by the item, its document, the outcome's
+   * identifier and its token (`scoredBy`). Information model Table 4.5.10 (`external-scored`):
+   * "This identifies whether or not the value for this outcome is produced by human or by machine
+   * scoring".
    */
-  const externallyScoredOutcomes = g.query(ledger).rule((r) => {
+  const itemExternallyScored = g.query(ledger).rule((r) => {
     const { item, package: pkg, path } = g.v(itemDocuments, "document");
-    const { identifier } = g.v(externallyScored, "outcome");
+    const { identifier, scoredBy } = g.v(externallyScored, "outcome");
 
     return r
       .match(itemDocuments, { item, package: pkg, path })
-      .match(externallyScored, { identifier, package: pkg, path })
-      .find({ identifier, item, package: pkg, path });
+      .match(externallyScored, { identifier, package: pkg, path, scoredBy })
+      .find({ identifier, item, package: pkg, path, scoredBy });
   });
+
+  /**
+   * Each external-scored outcome of an item whose score no scorer records here, by the item, its
+   * document and the outcome's identifier, so the item is not served for credit: neither refused
+   * nor left waiting for a score nobody can record. That is every `human` one (D9: no person
+   * scores) and every `externalMachine` one of an item that is no pool item of an adaptive section
+   * (`AdaptivePoolItem`; a machine's evaluation is otherwise a custom operator's,
+   * `OperatorEvaluation`). A pool item's `externalMachine` outcome is its section's engine's to
+   * score: "If an outcome variable is to be provided by the CAT engine then the outcome variable
+   * should be declared as external-scored ... with a value of externalMachine" (CAT 1.0 IG §4.3.2),
+   * and the engine's report feeds it (reading `cat-engine-value-in-force`). Only a sitting of its
+   * test places a pool item in its pool, so "Scored by its engine" holds every session of such an
+   * item to its pool, and no take of it alone, or as another section's member, is served.
+   */
+  const externallyScoredOutcomes = g
+    .query(ledger)
+    .rule((r) => {
+      const { identifier, item, package: pkg, path } = g.v(itemExternallyScored, "human");
+
+      return r
+        .match(itemExternallyScored, { identifier, item, package: pkg, path, scoredBy: "human" })
+        .find({ identifier, item, package: pkg, path });
+    })
+    .rule((r) => {
+      const { identifier, item, package: pkg, path } = g.v(itemExternallyScored, "machine");
+
+      return r
+        .match(itemExternallyScored, {
+          identifier,
+          item,
+          package: pkg,
+          path,
+          scoredBy: "externalMachine",
+        })
+        .where(r.not(AdaptivePoolItem, { document: item, package: pkg }))
+        .find({ identifier, item, package: pkg, path });
+    });
 
   /**
    * Each item that holds a reason it is not served for credit, by its document: an element of its
@@ -225,7 +277,7 @@ export const servableOf = (ledger: LedgerLevel) => {
   );
 
   /**
-   * Each external-scored outcome ({@link externallyScoredOutcomes}), by its
+   * Each external-scored outcome that bars its item ({@link externallyScoredOutcomes}), by its
    * declaration's name.
    */
   const ExternallyScored = g.derived(
@@ -247,19 +299,51 @@ export const servableOf = (ledger: LedgerLevel) => {
 
   /**
    * Served for credit: every item session is of an item served for credit, so an item outside the
-   * verdict (one the compiler refused, an unpackaged stimulus, an external-scored outcome or an
-   * element outside the profile) is stored as written and never served (Conformance §3, this
-   * module's header), and a session start on it, of any program, a take or a test member's take
-   * alike, is refused naming this law.
+   * verdict (one the compiler refused, an unpackaged stimulus, an external-scored outcome no
+   * scorer records or an element outside the profile) is stored as written and never served
+   * (Conformance §3, this module's header), and a session start on it, of any program, a take or a
+   * test member's take alike, is refused naming this law.
    */
   const servedForCredit = named(
     "Served for credit",
     g.contained(g.on(ItemSession, "package", "path"), g.on(Servable, "package", "path")),
   );
 
+  /**
+   * Each item session of an item that declares an `externalMachine` outcome
+   * ({@link itemExternallyScored}), by the session: what only its pool's engine scores.
+   */
+  const EngineScoredSession = g.derived(
+    "EngineScoredSession",
+    g.query(ledger).rule((r) => {
+      const { child, stage, package: pkg, path } = g.v(ItemSession, "engineScored");
+
+      return r
+        .match(ItemSession, { child, package: pkg, path, stage })
+        .match(itemExternallyScored, { item: path, package: pkg, scoredBy: "externalMachine" })
+        .find({ child, package: pkg, path, stage });
+    }),
+  );
+
+  /**
+   * Scored by its engine: every session of an item that declares an `externalMachine` outcome is
+   * its sitting's place of a pool item of its test (`PoolPlace`, `#ledger/test-laws.ts`), the one
+   * session the pool's engine scores, so the item {@link externallyScoredOutcomes} lets serve for
+   * that score is served nowhere else: a take of it alone, or a sitting whose test holds it outside
+   * an adaptive section's pool, is refused naming this law (CAT 1.0 IG §4.3.2; reading
+   * `cat-engine-value-in-force`).
+   */
+  const scoredByItsEngine = named(
+    "Scored by its engine",
+    g.contained(
+      g.on(EngineScoredSession, "child", "stage", "package", "path"),
+      g.on(poolPlace, "child", "stage", "package", "path"),
+    ),
+  );
+
   return {
-    laws: [servedForCredit],
-    relations: [UnpackagedStimulus, ExternallyScored, Servable],
+    laws: [servedForCredit, scoredByItsEngine],
+    relations: [UnpackagedStimulus, ExternallyScored, Servable, EngineScoredSession],
     servableItems,
     unservableItems,
   } as const;

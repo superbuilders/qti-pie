@@ -686,9 +686,31 @@ const responseDeclarationOf = (
 };
 
 /**
+ * An outcome declaration's `external-scored`, its text collapsed: one of its two tokens, or none
+ * where it writes none.
+ *
+ * @param element - The declaration.
+ * @param place - Its place.
+ * @returns The token, or the refusal of any other text.
+ */
+const externalScoredOf = (
+  element: XmlElement,
+  place: number,
+): Checked<OutcomeDeclaration["externalScored"]> => {
+  const written = attributeOf(element, "external-scored");
+  const token = written === undefined ? undefined : collapsed(written);
+  if (token === undefined || token === "externalMachine" || token === "human") {
+    return checked(token);
+  }
+
+  return refused("attribute", place, "write external-scored as human or externalMachine");
+};
+
+/**
  * An outcome declaration: its lookup table where it declares one, its `normal-maximum`,
- * `normal-minimum` and `mastery-value`, each an `xs:double` where written, its views and its
- * `interpretation` (an `xs:string`, kept as written).
+ * `normal-minimum` and `mastery-value`, each an `xs:double` where written, its views, its
+ * `interpretation` (an `xs:string`, kept as written), its `external-scored` and its
+ * `variable-identifier-ref` (an `xs:IDREF`, collapsed).
  *
  * @param element - The declaration.
  * @param common - Its identifier, type and default.
@@ -722,17 +744,25 @@ const outcomeDeclarationOf = (
     return masteryValue;
   }
 
+  const externalScored = externalScoredOf(element, place);
+  if (!externalScored.ok) {
+    return externalScored;
+  }
+
+  const reference = attributeOf(element, "variable-identifier-ref");
   const viewed = viewsOf(element, place);
 
   return viewed.ok
     ? checked({
         ...common,
+        externalScored: externalScored.value,
         interpretation: attributeOf(element, "interpretation"),
         lookup: lookup.value,
         masteryValue: masteryValue.value,
         normalMaximum: normalMaximum.value,
         normalMinimum: normalMinimum.value,
         role: "outcome",
+        variableIdentifierRef: reference === undefined ? undefined : collapsed(reference),
         views: viewed.value,
       })
     : viewed;

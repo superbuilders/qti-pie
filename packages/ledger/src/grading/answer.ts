@@ -11,7 +11,8 @@
  * answered member left out of them, since its answer is its attempt. In a test with an adaptive
  * section a CAT 1.0 step may decide the move instead of the candidate (`#ledger/cat-step.ts`
  * catAnswerStep), between the grade and the move's read, so the move read is of the member the
- * step presents.
+ * step presents, and the ends the move makes grade the variables the step's engines fed at the
+ * values the write leaves them (`#ledger/cat-step.ts` withFed; reading `cat-processing-order`).
  *
  * @module
  */
@@ -28,8 +29,8 @@ import type {
 } from "@qti-pie/processing";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { Array as Arr, Effect, Option, Schema } from "effect";
-import { catAnswerStep } from "#ledger/cat-step.ts";
-import type { CatEnv, CatMove, CatRows } from "#ledger/cat-step.ts";
+import { catAnswerStep, finishParamsOf, noFinish, withFed } from "#ledger/cat-step.ts";
+import type { CatEnv, CatMove, CatRows, FinishParams } from "#ledger/cat-step.ts";
 import type { CatParams } from "#ledger/cat-writes.ts";
 import type { CatEngineUnbound } from "#ledger/cat/registrations.ts";
 import type { CatEngines } from "#ledger/cat/seam.ts";
@@ -106,10 +107,15 @@ export interface AnswerParams extends EndParams, CellRows {
 
 /**
  * The write's parameters of an answer whose move a CAT 1.0 step decided
- * (`#ledger/grading/writes.ts` catAnswerGradedOf): the answer's, the step's CAT strata's, and the
- * member it presents next (`next`), the engine's choice, which stands for the candidate's.
+ * (`#ledger/grading/writes.ts` catAnswerGradedOf): the answer's, the step's CAT strata's, the
+ * member it presents next (`next`), the engine's choice, which stands for the candidate's, and,
+ * where the step finished the test, the section past which nothing follows (`finish`) and the
+ * answer's own attempt where the finish's grade read it as pending (`finishPending`), the finish's
+ * grade the answer's ends' (`#ledger/cat-step.ts` FinishParams).
  */
 export interface CatAnswerParams extends AnswerParams, CatParams {
+  readonly finish: FinishParams["finish"];
+  readonly finishPending: FinishParams["finishPending"];
   readonly next: readonly { readonly item: string }[];
 }
 
@@ -415,7 +421,9 @@ type AnswerBuilt =
  * (`#ledger/cat-step.ts` catAnswerStep): the member the write presents then is the step's, and
  * the write the answer's with the step's strata (`#ledger/grading/writes.ts` catAnswerGradedOf).
  * The move's read, of the parts it ends, is made at the member the move presents, the step's or
- * the candidate's, once that is decided.
+ * the candidate's, once that is decided. Where the step finished the test (`#ledger/cat-step.ts`
+ * CatFinish) nothing is presented and no move is read: the write's ends are the finish's, graded
+ * over the step's read with the answered member as the answer graded it (`finishParamsOf`).
  *
  * @param call - The application's reads and writes, each a call of its own served members: its
  *   read of the answer (served clocked, its `readAt` the database's), its one row or none; its CAT
@@ -471,7 +479,8 @@ export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>
         onNone: (): Effect.Effect<Closed> => Effect.succeed({ _tag: "closed" }),
         onSome: (rows) =>
           Effect.gen(function* answerGrade() {
-            const grade = gradeAnswer(yield* answerInputOf(rows, posted, env.programs));
+            const input = yield* answerInputOf(rows, posted, env.programs);
+            const grade = gradeAnswer(input);
             if ("failure" in grade) {
               return yield* Effect.die(new AnswerFailed({ reason: grade.failure.kind }));
             }
@@ -491,6 +500,35 @@ export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>
                   result,
                 })
               : Option.none();
+            if (Option.isSome(step) && Option.isSome(step.value.finish)) {
+              const item = yield* env.programs.item({ package: rows.package, path: rows.path });
+              const finished = yield* finishParamsOf(env.programs, step.value.finish.value, [
+                {
+                  member: {
+                    evaluations: new Map(),
+                    item,
+                    ref: { identifier: rows.item, occurrence: 1n },
+                    responses: input.responses,
+                    session: input.session,
+                  },
+                  path: rows.path,
+                  result,
+                },
+              ]);
+              const params = yield* answerParamsOf(grade, result, rows, finished.ends);
+
+              return {
+                _tag: "cat",
+                params: {
+                  ...params,
+                  ...step.value.params,
+                  finish: finished.finish.finish,
+                  finishPending: finished.finish.finishPending,
+                  next: step.value.next,
+                },
+              } as const;
+            }
+
             const next = Option.isSome(step) ? step.value.next : call.next;
             const moved = yield* Option.match(Arr.head(next), {
               onNone: () => Effect.succeed(Option.none<SubmitRows>()),
@@ -498,12 +536,29 @@ export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>
             });
             const ends = yield* Option.match(moved, {
               onNone: () => Effect.succeed(noEnd),
-              onSome: (rowsMoved) => endParamsOf(withoutMember(rowsMoved, rows.path), env.programs),
+              onSome: (rowsMoved) =>
+                endParamsOf(
+                  Option.match(step, {
+                    onNone: () => withoutMember(rowsMoved, rows.path),
+                    onSome: ({ params: stepParams }) =>
+                      withFed(withoutMember(rowsMoved, rows.path), stepParams),
+                  }),
+                  env.programs,
+                ),
             });
             const params = yield* answerParamsOf(grade, result, rows, ends);
 
             return Option.isSome(step)
-              ? ({ _tag: "cat", params: { ...params, ...step.value.params, next } } as const)
+              ? ({
+                  _tag: "cat",
+                  params: {
+                    ...params,
+                    ...step.value.params,
+                    finish: noFinish.finish,
+                    finishPending: noFinish.finishPending,
+                    next,
+                  },
+                } as const)
               : ({ _tag: "answer", params } as const);
           }),
       }),

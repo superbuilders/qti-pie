@@ -18,10 +18,25 @@
  *   session's end.
  * - **Nothing after a session's end** and **No stage after part end**: no pool item of an ended
  *   session's section is presented after its end, and no answer at or after its part's end stages.
+ * - **Withdrawn at an administration's end**: a session ends `withdrawn` only where an administration
+ *   ended its part (`PartEnd.by` `event`), at or after that end, and such a part's sessions have no
+ *   closing submission (reading `cat-part-end`).
+ * - **Test ends with its last section**: the session of a test's last adaptive section, one no member
+ *   and no part follows, ends only with its part, the test's last: where it ends on its own
+ *   (`engine`, `unavailable`, `section`, `lost`, `abandoned`) nothing is left to present, and its
+ *   write ends the part by `event` (`#ledger/grading/writes.ts` finishEndOf), so no sitting is left
+ *   live with nothing servable.
  * - **Reported attempt processed**: a reported attempt closed at or before its submission's claim, of
  *   a pool item of the session's section (its being a `ProcessedAttempt` is the ledger's).
  * - **Outcome of a pool item** and **Values of an outcome**: an outcome of an item is of a pool item
  *   of the section, and a non-record outcome's every value has its base type.
+ * - **Feeds its scope**: the merge (`#ledger/cat-merge.ts`) fed or ignored every outcome, never both;
+ *   what it fed is its own, which the merge oracle tests (`#ledger/cat-merge.test.ts`).
+ * - **One owner a test outcome**: one engine feeds a variable of the test, the engine of the sessions
+ *   whose answers fed it (reading `cat-outcome-merge`).
+ * - **One latest engine value**: each variable fed, of the test or of an item, has its latest feed,
+ *   itself a feed of it, and no feed of it came after that one (reading
+ *   `cat-engine-value-in-force`).
  * - **Final after the engines**: a sitting is final only once every session it requested ended
  *   (reading `cat-processing-order`).
  * - **Status of its kind**: an incident of an answer whose status is outside the IM's vocabularies
@@ -33,7 +48,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
-import { CatInvalidRule } from "#ledger/cat/rosters.ts";
+import { CatInvalidRule, CatSessionEndBy } from "#ledger/cat/rosters.ts";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { named } from "#ledger/laws.ts";
 
@@ -47,8 +62,11 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
   const {
     AdaptivePoolItem,
     AdaptiveSection,
+    CatItemOutcomeLatest,
     CatOutcome,
     CatOutcomeBaseType,
+    CatOutcomeFeeds,
+    CatOutcomeIgnored,
     CatOutcomeItem,
     CatOutcomeValue,
     CatSection,
@@ -62,8 +80,12 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     CatSubmission,
     CatSubmissionAttempt,
     CatSubmissionClosing,
+    CatTestOutcomeLatest,
     PartEnd,
+    PartEndBy,
     SittingFinal,
+    TestMember,
+    TestPart,
     TestPresented,
     TestSession,
   } = ledger.relations;
@@ -230,6 +252,124 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
   );
 
   /**
+   * Each session an administration's end withdrew, with its section's part: `at` its end's
+   * instant.
+   */
+  const WithdrawnPart = g.derived(
+    "WithdrawnPart",
+    g.query(ledger).rule((r) => {
+      const { at, child, section, stage } = g.v(CatSessionEnd, "withdrawnEnd");
+      const { package: pkg, path } = g.v(TestSession, "withdrawnSitting");
+      const { part } = g.v(AdaptiveSection, "withdrawnSection");
+
+      return r
+        .match(CatSessionEnd, {
+          at,
+          by: CatSessionEndBy.handle("withdrawn"),
+          child,
+          section,
+          stage,
+        })
+        .match(TestSession, { child, package: pkg, path, stage })
+        .match(AdaptiveSection, { package: pkg, part, path, section })
+        .find({ at, child, part, section, stage });
+    }),
+  );
+
+  /**
+   * Each adaptive section of a test something follows: a member after it outside it, a static
+   * member or another section's pool item, or a part after it.
+   */
+  const followedSections = g
+    .query(ledger)
+    .rule((r) => {
+      const { package: pkg, path, section } = g.v(AdaptiveSection, "memberFollowed");
+      const { section: holder, start } = g.v(TestMember, "followingMember");
+
+      return r
+        .match(AdaptiveSection, { package: pkg, path, section })
+        .match(TestMember, { package: pkg, path, section: holder, start })
+        .where(r.lt(section, start), r.ne(holder, section))
+        .find({ package: pkg, path, section });
+    })
+    .rule((r) => {
+      const { package: pkg, path, section } = g.v(AdaptiveSection, "partFollowed");
+      const { start } = g.v(TestPart, "followingPart");
+
+      return r
+        .match(AdaptiveSection, { package: pkg, path, section })
+        .match(TestPart, { package: pkg, path, start })
+        .where(r.lt(section, start))
+        .find({ package: pkg, path, section });
+    });
+
+  /**
+   * Each end of the session of its test's last adaptive section, one nothing follows, with the
+   * section's part, the test's last: once that session ends nothing is left to present.
+   */
+  const LastSectionEnd = g.derived(
+    "LastSectionEnd",
+    g.query(ledger).rule((r) => {
+      const { child, section, stage } = g.v(CatSessionEnd, "lastSectionEnd");
+      const { package: pkg, path } = g.v(TestSession, "lastSectionSitting");
+      const { part } = g.v(AdaptiveSection, "lastSection");
+
+      return r
+        .match(CatSessionEnd, { child, section, stage })
+        .match(TestSession, { child, package: pkg, path, stage })
+        .match(AdaptiveSection, { package: pkg, part, path, section })
+        .where(r.not(followedSections, { package: pkg, path, section }))
+        .find({ child, part, stage });
+    }),
+  );
+
+  /**
+   * Each withdrawn session beside its part's end: `at` the session's end's instant, `ended` the
+   * part's.
+   */
+  const WithdrawnAtPartEnd = g.derived(
+    "WithdrawnAtPartEnd",
+    g.query(ledger).rule((r) => {
+      const { at, child, section, stage } = g.v(CatSessionEnd, "withdrawnAt");
+      const { package: pkg, path } = g.v(TestSession, "withdrawnAtSitting");
+      const { part } = g.v(AdaptiveSection, "withdrawnAtSection");
+      const { at: ended } = g.v(PartEnd, "withdrawingEnd");
+
+      return r
+        .match(CatSessionEnd, {
+          at,
+          by: CatSessionEndBy.handle("withdrawn"),
+          child,
+          section,
+          stage,
+        })
+        .match(TestSession, { child, package: pkg, path, stage })
+        .match(AdaptiveSection, { package: pkg, part, path, section })
+        .match(PartEnd, { at: ended, child, part, stage })
+        .find({ at, child, ended, section, stage });
+    }),
+  );
+
+  /**
+   * Each closing submission of a session whose part an administration's end ended.
+   */
+  const ClosingAtEventEnd = g.derived(
+    "ClosingAtEventEnd",
+    g.query(ledger).rule((r) => {
+      const { child, s, section, stage } = g.v(CatSubmissionClosing, "eventClosing");
+      const { package: pkg, path } = g.v(TestSession, "eventClosingSitting");
+      const { part } = g.v(AdaptiveSection, "eventClosingSection");
+
+      return r
+        .match(CatSubmissionClosing, { child, s, section, stage })
+        .match(TestSession, { child, package: pkg, path, stage })
+        .match(AdaptiveSection, { package: pkg, part, path, section })
+        .match(PartEnd, { by: PartEndBy.handle("event"), child, part, stage })
+        .find({ child, s, section, stage });
+    }),
+  );
+
+  /**
    * Each stage after the first whose part has ended: `at` its submission's claim, the instant of
    * its answer, and `ended` its part's end's.
    */
@@ -370,6 +510,142 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     }),
   );
 
+  /**
+   * Each outcome the merge both fed and ignored: none may be.
+   */
+  const FedAndIgnored = g.derived(
+    "FedAndIgnored",
+    g.query(ledger).rule((r) => {
+      const { child, o, s, section, stage } = g.v(CatOutcomeFeeds, "ignoredFeed");
+
+      return r
+        .match(CatOutcomeFeeds, { child, o, s, section, stage })
+        .match(CatOutcomeIgnored, { child, o, s, section, stage })
+        .find({ child, o, s, section, stage });
+    }),
+  );
+
+  /**
+   * Each outcome the merge neither fed nor ignored: none may be.
+   */
+  const UnmergedOutcome = g.derived(
+    "UnmergedOutcome",
+    g.query(ledger).rule((r) => {
+      const { child, o, s, section, stage } = g.v(CatOutcome, "unmerged");
+
+      return r
+        .match(CatOutcome, { child, o, s, section, stage })
+        .where(
+          r.not(CatOutcomeFeeds, { child, o, s, section, stage }),
+          r.not(CatOutcomeIgnored, { child, o, s, section, stage }),
+        )
+        .find({ child, o, s, section, stage });
+    }),
+  );
+
+  /**
+   * Each feed of an outcome of the test, one of no item (`CatOutcomeItem`).
+   */
+  const CatTestFeed = g.derived(
+    "CatTestFeed",
+    g.query(ledger).rule((r) => {
+      const { child, o, s, section, stage, target } = g.v(CatOutcomeFeeds, "testFeed");
+
+      return r
+        .match(CatOutcomeFeeds, { child, o, s, section, stage, target })
+        .where(r.not(CatOutcomeItem, { child, o, s, section, stage }))
+        .find({ child, o, s, section, stage, target });
+    }),
+  );
+
+  /**
+   * Each feed of an outcome of an item, by the item's document.
+   */
+  const CatItemFeed = g.derived(
+    "CatItemFeed",
+    g.query(ledger).rule((r) => {
+      const { child, o, s, section, stage, target } = g.v(CatOutcomeFeeds, "itemFeed");
+      const { path } = g.v(CatOutcomeItem, "fedItem");
+
+      return r
+        .match(CatOutcomeFeeds, { child, o, s, section, stage, target })
+        .match(CatOutcomeItem, { child, o, path, s, section, stage })
+        .find({ child, o, path, s, section, stage, target });
+    }),
+  );
+
+  /**
+   * Each variable of the test an engine's report fed, with the engine of the session whose answer
+   * reported it: one engine a variable, its owner (reading `cat-outcome-merge`).
+   */
+  const CatTestOutcomeOwner = g.derived(
+    "CatTestOutcomeOwner",
+    g.query(ledger).rule((r) => {
+      const { child, o, s, section, stage, target } = g.v(CatOutcomeFeeds, "ownedFeed");
+      const { engine } = g.v(CatSession, "owningSession");
+
+      return r
+        .match(CatOutcomeFeeds, { child, o, s, section, stage, target })
+        .match(CatSession, { child, engine, section, stage })
+        .where(r.not(CatOutcomeItem, { child, o, s, section, stage }))
+        .find({ child, engine, stage, target });
+    }),
+  );
+
+  /**
+   * Each feed of a variable beside the variable's latest feed, of the test or of the feed's item:
+   * `section`, `s` and `o` the feed's, `latestSection`, `latestS` and `latestO` the latest's.
+   */
+  const FeedBesideLatest = g.derived(
+    "FeedBesideLatest",
+    g
+      .query(ledger)
+      .rule((r) => {
+        const { child, o, s, section, stage, target } = g.v(CatOutcomeFeeds, "testFed");
+        const {
+          o: latestO,
+          s: latestS,
+          section: latestSection,
+        } = g.v(CatTestOutcomeLatest, "testLatest");
+
+        return r
+          .match(CatOutcomeFeeds, { child, o, s, section, stage, target })
+          .match(CatTestOutcomeLatest, {
+            child,
+            o: latestO,
+            s: latestS,
+            section: latestSection,
+            stage,
+            target,
+          })
+          .where(r.not(CatOutcomeItem, { child, o, s, section, stage }))
+          .find({ child, latestO, latestS, latestSection, o, s, section, stage, target });
+      })
+      .rule((r) => {
+        const { child, o, s, section, stage, target } = g.v(CatOutcomeFeeds, "itemFed");
+        const { path } = g.v(CatOutcomeItem, "itemFedItem");
+        const {
+          o: latestO,
+          s: latestS,
+          section: latestSection,
+        } = g.v(CatItemOutcomeLatest, "itemLatest");
+
+        return r
+          .match(CatOutcomeFeeds, { child, o, s, section, stage, target })
+          .match(CatOutcomeItem, { child, o, path, s, section, stage })
+          .match(CatItemOutcomeLatest, {
+            child,
+            o: latestO,
+            path,
+            s: latestS,
+            section: latestSection,
+            stage,
+            target,
+          })
+          .find({ child, latestO, latestS, latestSection, o, s, section, stage, target });
+      }),
+  );
+
   const relations = [
     CatSessionSection,
     CatSessionRegistration,
@@ -380,6 +656,10 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     UnavailableRequest,
     SubmissionPastEnd,
     PresentedAfterEnd,
+    WithdrawnPart,
+    LastSectionEnd,
+    WithdrawnAtPartEnd,
+    ClosingAtEventEnd,
     StageAtPartEnd,
     ReportedClaim,
     ReportedPoolItem,
@@ -387,6 +667,12 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     CatValueTag,
     UnendedFinal,
     SessionStatusTermWithStatus,
+    FedAndIgnored,
+    UnmergedOutcome,
+    CatTestFeed,
+    CatItemFeed,
+    CatTestOutcomeOwner,
+    FeedBesideLatest,
   ] as const;
 
   const laws = [
@@ -443,6 +729,33 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
       g.check("No_stage_after_part_end", StageAtPartEnd, (c) => c.lt(c.at, c.ended)),
     ),
     named(
+      "Withdrawn at an administration's end",
+      g.contained(
+        g.on(WithdrawnPart, "child", "stage", "part"),
+        g.on(
+          g.select(PartEnd, (p) => p.eq(p.by, "event")),
+          "child",
+          "stage",
+          "part",
+        ),
+      ),
+    ),
+    named(
+      "Withdrawn at an administration's end",
+      g.check("Withdrawn_at_or_after_its_part_end", WithdrawnAtPartEnd, (c) => c.le(c.ended, c.at)),
+    ),
+    named(
+      "Withdrawn at an administration's end",
+      g.check("No_closing_at_an_administration_end", ClosingAtEventEnd, (c) => c.lt(c.s, c.s)),
+    ),
+    named(
+      "Test ends with its last section",
+      g.contained(
+        g.on(LastSectionEnd, "child", "stage", "part"),
+        g.on(PartEnd, "child", "stage", "part"),
+      ),
+    ),
+    named(
       "Reported attempt processed",
       g.check("Reported_before_its_claim", ReportedClaim, (c) => c.le(c.at, c.claimed)),
     ),
@@ -475,6 +788,53 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
       "Status of its kind",
       g.check("Session_status_term_without_status", SessionStatusTermWithStatus, (c) =>
         c.lt(c.i, c.i),
+      ),
+    ),
+    named(
+      "Feeds its scope",
+      g.check("Fed_or_ignored_not_both", FedAndIgnored, (c) => c.lt(c.o, c.o)),
+    ),
+    named(
+      "Feeds its scope",
+      g.check("Every_outcome_merged", UnmergedOutcome, (c) => c.lt(c.o, c.o)),
+    ),
+    named("One owner a test outcome", g.key(g.on(CatTestOutcomeOwner, "child", "stage", "target"))),
+    named(
+      "One latest engine value",
+      g.contained(
+        g.on(CatTestFeed, "child", "stage", "target"),
+        g.on(CatTestOutcomeLatest, "child", "stage", "target"),
+      ),
+    ),
+    named(
+      "One latest engine value",
+      g.contained(
+        g.on(CatItemFeed, "child", "stage", "path", "target"),
+        g.on(CatItemOutcomeLatest, "child", "stage", "path", "target"),
+      ),
+    ),
+    named(
+      "One latest engine value",
+      g.contained(
+        g.on(CatTestOutcomeLatest, "child", "stage", "section", "s", "o", "target"),
+        g.on(CatTestFeed, "child", "stage", "section", "s", "o", "target"),
+      ),
+    ),
+    named(
+      "One latest engine value",
+      g.contained(
+        g.on(CatItemOutcomeLatest, "child", "stage", "section", "s", "o", "path", "target"),
+        g.on(CatItemFeed, "child", "stage", "section", "s", "o", "path", "target"),
+      ),
+    ),
+    named(
+      "One latest engine value",
+      g.check("No_feed_past_its_latest", FeedBesideLatest, (c) =>
+        c.or([
+          c.lt(c.section, c.latestSection),
+          c.and([c.eq(c.section, c.latestSection), c.lt(c.s, c.latestS)]),
+          c.and([c.eq(c.section, c.latestSection), c.eq(c.s, c.latestS), c.le(c.o, c.latestO)]),
+        ]),
       ),
     ),
   ] as const;

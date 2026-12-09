@@ -38,7 +38,7 @@ interface LedgerLaw {
  */
 export const ledgerLaws = {
   "Abort only what qti-pie ended": {
-    source: `${catIg} §3.5, §4.2 (endSession aborts a session the engine has not ended): an abort is of a session qti-pie ended, by platform or abandoned, one a session (spec reading cat-end-operations; src/cat-sessions.ts CatSessionAbort)`,
+    source: `${catIg} §3.5, §4.2 (endSession aborts a session the engine has not ended): an abort is of a session qti-pie ended, by platform, abandoned or withdrawn, one a session (spec reading cat-end-operations; src/cat-sessions.ts CatSessionAbort)`,
   },
   "Adaptive members are presented": {
     source: `${catIm} §7.1.1.3; ${catIg} §4.3.1: an adaptive section's selected items are the items it presents, so a pool item's MemberPlace is of a presented member, written by the write that first presents it, and a pool item never presented has no place, no item session, no snapshot and no attempt (spec reading cat-selected-presented; src/test-laws.ts PoolPlace; src/item-sessions.ts ItemSession)`,
@@ -174,7 +174,10 @@ export const ledgerLaws = {
   },
   "Every moment the sitting's": {
     source:
-      "src/sittings.ts TestMoment: every instant a candidate session's request, submission, end or incident carries is a moment of its sitting's clock, so a session's facts are ordered as they were committed beside the sitting's own (src/cat-sessions.ts)",
+      "src/sittings.ts TestMoment: every instant a candidate session's request, submission, call, end or incident carries is a moment of its sitting's clock, so a session's facts are ordered as they were committed beside the sitting's own (src/cat-sessions.ts)",
+  },
+  "Feeds its scope": {
+    source: `${catIg} §4.3.2 (the platform 'must process the result reported by the CAT engine by merging' it with the declared and built-in variables and other engines'): each kept outcome feeds the variables of its scope the merge gives it, each once, or is ignored for one cause, never both, its answer's write storing the merge's answer beside it (spec reading cat-outcome-merge; src/cat-merge.ts mergedOf; src/cat-sessions.ts CatOutcomeFeeds, CatOutcomeIgnored; src/cat-session-laws.ts FedAndIgnored, UnmergedOutcome)`,
   },
   "File value bound": {
     source:
@@ -312,7 +315,7 @@ export const ledgerLaws = {
     source: `${info}#OpIsNull (§2.11, qti-is-null: 'Note that empty containers and empty strings are both treated as NULL'): 'A text of one character or more' (src/keys.ts someText), and a feedback that is no empty string (src/evaluations.ts Feedback)`,
   },
   "Nothing after a registration's end": {
-    source: `${catIm} §5.2.3 (endSection: 'The delivery engine should not make any further requests related to the section or any session for the section'): no read of a registration is at or after its end and no incident after it: each of its writes after its first follows one that did not end it, its reads at writes that did not end it, its end at the write that did (src/cat/registrations.ts CatSectionMoment, CatSectionEnd)`,
+    source: `${catIm} §5.2.3 (endSection: 'The delivery engine should not make any further requests related to the section or any session for the section'): no read of a registration is at or after its end and no incident after it: each of its writes after its first follows one that did not end it, its reads at writes that did not end it, its end at the write that did (src/cat/registrations.ts CatSectionMoment, CatSectionEnd); nor is a session's engine call: a request, a submission, and an end qti-pie wrote at a call are each at a call its write found its registration not ended, reading the end absent under the end row's own lock, shared, which every write of an end borrows exclusive (src/cat-sessions.ts CatSessionCall; src/cat/registrations.ts CatSectionEnd)`,
   },
   "Nothing after a session's end": {
     source: `${catIg} §4.2 ('the sessionIdentifier becomes invalid and no further requests should be made'); ${catIm} §5.3.2: no pool item of an ended session's section is presented after its end (src/cat-session-laws.ts PresentedAfterEnd)`,
@@ -364,6 +367,9 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts EndDuration: each item session's presented time an ended sitting's grade read, one a session",
   },
+  "One latest engine value": {
+    source: `${catIg} §4.3.2 (test outcome processing 'may refer to the outcome variables reported by the CAT engine'): each variable an engine's report fed, of the test or of an item, has one latest feed, which every processing run starts it at, itself a feed of it, and no feed of it came after that one, by section, submission and the outcome's place in its answer (spec reading cat-engine-value-in-force; src/cat-sessions.ts CatTestOutcomeLatest, CatItemOutcomeLatest; src/cat-session-laws.ts CatTestFeed, CatItemFeed, FeedBesideLatest)`,
+  },
   "One mark a value": {
     source:
       "src/ledger.ts AttemptMark: each value of a response at its place, one mark by the value's identity (D5)",
@@ -379,6 +385,9 @@ export const ledgerLaws = {
   "One member a rank": {
     source:
       "src/sittings.ts ShuffleRank: 'No two members of a sitting share a rank, so the order is total'",
+  },
+  "One owner a test outcome": {
+    source: `${catIg} §4.3.2 ('outcome variables which have already been set by one CAT engine may not be overwritten by a different CAT engine for a later adaptive section'): one engine, as the roster names engines, feeds each variable of a sitting's test, the engine of the sessions whose answers fed it (spec reading cat-outcome-merge; src/cat-session-laws.ts CatTestOutcomeOwner)`,
   },
   "One pending attempt a session": {
     source:
@@ -613,6 +622,9 @@ export const ledgerLaws = {
     source:
       "src/graded-laws.ts UnadmittedSave: every save names its admission (SavedOn or SavedFirst), so none is stored that saveSitting did not admit",
   },
+  "Scored by its engine": {
+    source: `${catIg} §4.3.2 ('If an outcome variable is to be provided by the CAT engine then the outcome variable should be declared as external-scored ... with a value of externalMachine'): an item whose externalMachine outcome is no bar to service, a pool item's, is served only where its section's engine scores it, so every item session of an item declaring one is its sitting's place of a pool item of its test (spec reading cat-engine-value-in-force; src/servable.ts EngineScoredSession; src/test-laws.ts PoolPlace)`,
+  },
   "Section LUID unique": {
     source: `${catIm} §7.2.2 (an LUID 'must be unique for the set of Section and Session interactions between the consumer and the CAT Engine'): an engine never hands out one section identifier twice, CatSection (engine, identifier) a key (spec reading cat-luid)`,
   },
@@ -639,7 +651,7 @@ export const ledgerLaws = {
     source: `${catIg} §3.3 ('when each candidate enters the adaptive section'): every candidate session, requested or unavailable, is of an AdaptiveSection of its sitting's test (spec reading cat-session-scope; src/cat-session-laws.ts CatSessionSection)`,
   },
   "Session on a usable registration": {
-    source: `${catIg} §2.2 ('must be in agreement'); ${catIm} §5.2.2: a session request names a registration of its section that answered with a CatSection; that it was usable at its step's read is its program's, the registration's end able to commit between the read and the write (spec reading cat-pool-agreement; src/cat-session-laws.ts CatSessionRegistration)`,
+    source: `${catIg} §2.2 ('must be in agreement'); ${catIm} §5.2.2: a session request names a registration of its section that answered with a CatSection, and a session's every call is on its request's; that it was usable at its step's read is its program's, and that it had not ended by the call's write is held by the call's read of its end (spec reading cat-pool-agreement; src/cat-session-laws.ts CatSessionRegistration; src/cat-sessions.ts CatSessionCall)`,
   },
   "Shown before saved": {
     source: `${info}#Main2p2 (§2.2.1: 'The initial state of an item session represents the state after it has been determined that the item will be delivered to the candidate but before the delivery has taken place'; §2.3: 'The body must be presented to the candidate when the associated item session is in the interacting state. In this state, the candidate must be able to interact with each of the visible interactions and therefore set or update the values of the associated response variables'): a save is of a member the candidate was shown, in any part (src/test-laws.ts)`,
@@ -715,6 +727,9 @@ export const ledgerLaws = {
     source:
       "src/sittings.ts TestSuspension: 'a TestSuspension ends one' candidate session, a visit of the sitting",
   },
+  "Test ends with its last section": {
+    source: `${catIg} §4.2 ('the sessionIdentifier becomes invalid and no further requests should be made'): the session of a test's last adaptive section, one no member and no part follows, ends only with its part, the test's last, so a sitting left nothing to present is never left live; where the session ends on its own the write ends the part by event (spec reading cat-session-end; the coordinator's ruling C1, 9 Dec; src/cat-session-laws.ts LastSectionEnd)`,
+  },
   "Test snapshot of its session": {
     source:
       "src/delivery.ts TestSnapshot: a test member's response snapshot is one taken inside a candidate session of its sitting (SessionSnapshot)",
@@ -756,7 +771,10 @@ export const ledgerLaws = {
   },
   "Windows in turn": {
     source:
-      "src/sittings.ts Presence: a sitting's presence windows run gapless from ordinal 0, each starting at or after the end of the one before it and in its candidate session or a later one, so no two overlap and their ordinals are their order: each window records the end and session of the one before it, a containment of those fields into that window's and row checks of its own",
+      "src/sittings.ts Presence: a sitting's presence windows run gapless from ordinal 0, each starting at or after the end of the one before it and in its candidate session or a later one, so no twooverlap and their ordinals are their order: each window records the end and session of the one before it, a containment of those fields into that window's and row checks of its own",
+  },
+  "Withdrawn at an administration's end": {
+    source: `${catIg} §3.5 ('a candidate session should be aborted, exceptionally'); ${catIm} §5.3.2, §2.4: a session ends withdrawn only where an administration ended its part (PartEnd by event), at or after that end, and no session of a part ended so has a closing submission (spec reading cat-part-end; src/cat-session-laws.ts WithdrawnPart, WithdrawnAtPartEnd, ClosingAtEventEnd)`,
   },
 } as const satisfies Readonly<Record<string, LedgerLaw>>;
 

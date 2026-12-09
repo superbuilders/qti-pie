@@ -3,8 +3,8 @@
  * "ledger: candidate sessions"), two strata of the graded write that made the calls
  * ({@link catStrataOf}): an answer's (`#ledger/grading/writes.ts` catAnswerGradedOf), its facts in
  * the answer's first stratum and its reports after its grades, so they read the attempts and
- * processing the write's earlier strata stored, or a start's ({@link catStartOf}), its facts in
- * the start's stratum. The engine answers in process, a pure
+ * processing the write's earlier strata stored, or a start's (`#ledger/grading/writes.ts`
+ * catStartGradedOf), its facts in the start's stratum. The engine answers in process, a pure
  * synchronous function (`#ledger/cat/seam.ts`), so the shell around the grade calls it between the
  * write's read and the write itself (`#ledger/cat-step.ts`), and every claim, its call and its
  * answer are these strata's rows, carried as relation parameters only the ledger's step builds
@@ -14,14 +14,19 @@
  * - A claim's instant is the write's (every clock of a call shares its instant), stamped beside the
  *   sitting's moment at it (`TestMoment`, "Every moment the sitting's"): a request
  *   (`CatSessionRequest`, of the registration its step's read found usable, `CatSectionUsable`), a
- *   submission (`CatSubmission`), an end (`CatSessionEnd`) and an incident (`CatSessionIncident`).
- * - A request's registration is not read again here: the registration relations sit in no unit
- *   (docs/cat/open-questions.md, "Where the CAT relations live in the ledger"), so a write's read
- *   of their state could miss a concurrent end. The write holds only that the registration answered
- *   ("Session on a usable registration", a containment of `CatSection`); one that ended after the
- *   step's read serves the session as a retired one does, which ends `section` at its next step.
+ *   submission (`CatSubmission`), an end (`CatSessionEnd`) and an incident (`CatSessionIncident`),
+ *   and the call each session's claims are at (`CatSessionCall`).
+ * - A call reads its registration's end again here, absent at the end row's whole key, under that
+ *   row's own lock, borrowed shared, which every write of an end borrows exclusive
+ *   (docs/cat/open-questions.md, "The end read absent"): the write holds its `CatSessionCall` only
+ *   where the registration has not ended, and a claim of a call at none is refused ("Nothing after
+ *   a registration's end"), so a call whose registration ended after its step's read is refused as
+ *   stale, and its retry ends `section` (`#ledger/cat-step.ts`).
  * - A reported item's instant is its closing attempt's, stated from the stored attempt the submission
  *   reports (`LatestAttempt`, `ProcessedAttempt`), so a report names the attempt it read.
+ * - An answer's outcomes carry the merge's answer for each (`#ledger/cat-merge.ts`): the variables it
+ *   feeds (`CatOutcomeFeeds`) or why it feeds none (`CatOutcomeIgnored`), and the last of them to
+ *   feed each variable, put as its latest feed (`CatTestOutcomeLatest`, `CatItemOutcomeLatest`).
  * - A pool item presented, and the static members past a session's end, take their places
  *   (`MemberPlace`, each with the place before it), and a shuffling section's members among them
  *   their ranks (`ShuffleRank`, drawn as the take draws them: `#ledger/ordering.ts` orderingRank of
@@ -30,7 +35,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
-import type { CatSessionEndBy } from "#ledger/cat/rosters.ts";
+import type { CatOutcomeIgnoreCauseTerm, CatSessionEndBy } from "#ledger/cat/rosters.ts";
 import type {
   BaseTypeTerm,
   CardinalityTerm,
@@ -43,10 +48,8 @@ import type {
 } from "#ledger/cat/seam.ts";
 import { orderingRank } from "#ledger/ordering.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
-import { sittingProgramsOf } from "#ledger/sitting-programs.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { sittingHeading } from "#ledger/sitting-queries.ts";
-import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 
 /**
  * A row of a session the call's sitting holds, by its section's place.
@@ -83,9 +86,29 @@ interface OfIncident extends OfSection {
  */
 export interface CatParams {
   /**
+   * A session qti-pie ended whose `endSession` answered a success, a warning or `unknownobject`
+   * (`CatSessionAbort`).
+   */
+  readonly catAborts: readonly OfSection[];
+  /**
    * A submission whose answer was a success and valid (`CatSubmissionAnswer`).
    */
   readonly catAnswers: readonly OfStage[];
+  /**
+   * A submission claimed at its part's end, its closing one (`CatSubmissionClosing`; reading
+   * `cat-part-end`).
+   */
+  readonly catClosings: readonly OfStage[];
+  /**
+   * A session whose engine the write calls, once however many calls it makes of it
+   * (`CatSessionCall`, its instant the call's), on its request's registration `n` of its section,
+   * of the sitting's test (`testPackage`, `path`): its insert reads that registration's end.
+   */
+  readonly catCalls: readonly (OfSection & {
+    readonly n: bigint;
+    readonly path: string;
+    readonly testPackage: string;
+  })[];
   /**
    * An answer's `Context` session identifiers, `j` from 1 (`CatEngineContext`).
    */
@@ -136,9 +159,28 @@ export interface CatParams {
     readonly operation: CatOperationTerm;
   })[];
   /**
+   * The last outcome of an answer to feed a variable of an item, by the item's document, the
+   * variable's latest feed (`CatItemOutcomeLatest`, put).
+   */
+  readonly catItemOutcomeLatest: readonly (OfOutcome & {
+    readonly path: string;
+    readonly target: string;
+  })[];
+  /**
    * An outcome's base type (`CatOutcomeBaseType`).
    */
   readonly catOutcomeBaseTypes: readonly (OfOutcome & { readonly baseType: BaseTypeTerm })[];
+  /**
+   * A variable of its scope an outcome feeds, by identifier (`CatOutcomeFeeds`; the merge's,
+   * `#ledger/cat-merge.ts`).
+   */
+  readonly catOutcomeFeeds: readonly (OfOutcome & { readonly target: string })[];
+  /**
+   * Why an outcome feeds nothing (`CatOutcomeIgnored`; the merge's).
+   */
+  readonly catOutcomeIgnored: readonly (OfOutcome & {
+    readonly cause: CatOutcomeIgnoreCauseTerm;
+  })[];
   /**
    * An outcome's interpretation (`CatOutcomeInterpretation`).
    */
@@ -265,6 +307,11 @@ export interface CatParams {
    * A submission (`CatSubmission`, its instant the call's).
    */
   readonly catSubmissions: readonly OfStage[];
+  /**
+   * The last outcome of an answer to feed a variable of the test, the variable's latest feed
+   * (`CatTestOutcomeLatest`, put).
+   */
+  readonly catTestOutcomeLatest: readonly (OfOutcome & { readonly target: string })[];
 }
 
 /**
@@ -272,7 +319,10 @@ export interface CatParams {
  * holds the strata and calls no engine writes nothing of them.
  */
 export const noCat: CatParams = {
+  catAborts: [],
   catAnswers: [],
+  catCalls: [],
+  catClosings: [],
   catContexts: [],
   catDemographics: [],
   catEnds: [],
@@ -281,7 +331,10 @@ export const noCat: CatParams = {
   catIncidentMinors: [],
   catIncidentStatuses: [],
   catIncidents: [],
+  catItemOutcomeLatest: [],
   catOutcomeBaseTypes: [],
+  catOutcomeFeeds: [],
+  catOutcomeIgnored: [],
   catOutcomeInterpretations: [],
   catOutcomeItems: [],
   catOutcomeLongInterpretations: [],
@@ -305,49 +358,103 @@ export const noCat: CatParams = {
   catStages: [],
   catStates: [],
   catSubmissions: [],
+  catTestOutcomeLatest: [],
 };
 
 /**
- * The relations the CAT strata insert beside the sitting programs' (`MemberPlace`,
- * `ShuffleRank`, `TestMoment`: `#ledger/sitting-programs.ts` sittingWrites), by name, each closed,
- * so a role's insert list names it.
+ * The CAT relations whose rows a CAT 1.0 step claims at keys its read found free: a section's
+ * session and its request's data, the session's next stage, submission, incident and end, the abort
+ * it owes, every row of an answer's outcomes and their merges, and of a report. Two writes graded
+ * on one read claim the same keys, so the database refuses the later one's rows there, and that
+ * refusal says its read is stale (`#ledger/grading/shell.ts`). With the sitting's relations the
+ * strata claim ({@link sittingClaims}), those they put ({@link catPuts}) and those they write at no
+ * key another write can claim ({@link catUnclaimed}) they are every relation the strata write,
+ * which `cat-writes.test.ts` holds them to, from the strata's own type, so a relation the strata
+ * come to write is named in one of the four or the typecheck fails.
  */
-export const catWrites = {
-  insert: [
-    "CatEngineContext",
-    "CatOutcome",
-    "CatOutcomeBaseType",
-    "CatOutcomeInterpretation",
-    "CatOutcomeItem",
-    "CatOutcomeLongInterpretation",
-    "CatOutcomeMasteryValue",
-    "CatOutcomeNormalMaximum",
-    "CatOutcomeNormalMinimum",
-    "CatOutcomeValue",
-    "CatOutcomeValueField",
-    "CatOutcomeView",
-    "CatPriorData",
-    "CatPriorDataGlossary",
-    "CatSession",
-    "CatSessionDemographics",
-    "CatSessionEnd",
-    "CatSessionIncident",
-    "CatSessionIncidentDescription",
-    "CatSessionIncidentInvalid",
-    "CatSessionIncidentMinor",
-    "CatSessionIncidentStatus",
-    "CatSessionPnp",
-    "CatSessionRequest",
-    "CatSessionState",
-    "CatStage",
-    "CatStageItem",
-    "CatStageLength",
-    "CatSubmission",
-    "CatSubmissionAnswer",
-    "CatSubmissionAttempt",
-  ],
-  write: [],
-} as const;
+export const catClaims = [
+  "CatEngineContext",
+  "CatOutcome",
+  "CatOutcomeBaseType",
+  "CatOutcomeFeeds",
+  "CatOutcomeIgnored",
+  "CatOutcomeInterpretation",
+  "CatOutcomeItem",
+  "CatOutcomeLongInterpretation",
+  "CatOutcomeMasteryValue",
+  "CatOutcomeNormalMaximum",
+  "CatOutcomeNormalMinimum",
+  "CatOutcomeValue",
+  "CatOutcomeValueField",
+  "CatOutcomeView",
+  "CatPriorData",
+  "CatPriorDataGlossary",
+  "CatSession",
+  "CatSessionAbort",
+  "CatSessionDemographics",
+  "CatSessionEnd",
+  "CatSessionIncident",
+  "CatSessionIncidentDescription",
+  "CatSessionIncidentInvalid",
+  "CatSessionIncidentMinor",
+  "CatSessionIncidentStatus",
+  "CatSessionPnp",
+  "CatSessionRequest",
+  "CatSessionState",
+  "CatStage",
+  "CatStageItem",
+  "CatStageLength",
+  "CatSubmission",
+  "CatSubmissionAnswer",
+  "CatSubmissionAttempt",
+  "CatSubmissionClosing",
+] as const;
+
+/**
+ * The sitting's relations the CAT strata claim as a sitting program does
+ * (`#ledger/sitting-programs.ts` sittingWrites names them): a member the step presents takes its
+ * place, the one after the place before it, and a shuffling section's member its rank, each at a
+ * key two writes graded on one read both find free.
+ */
+export const sittingClaims = ["MemberPlace", "ShuffleRank"] as const;
+
+/**
+ * The relations the CAT strata write that two writes graded on one read never both hold a row of at
+ * one key, so neither claims anything there: each is keyed by the write's own instant, which its
+ * clock reads at the write and no other write shares (every clock of a call shares its instant).
+ * `CatSessionCall`, the call each session's claims are at, and `TestMoment`, the sitting's moment
+ * at it (`#ledger/sitting-programs.ts` sittingWrites names it).
+ */
+export const catUnclaimed = ["CatSessionCall", "TestMoment"] as const;
+
+/**
+ * The relations the CAT strata put: each variable's latest engine feed, of the test or of an item,
+ * which every answer that feeds it moves (`CatTestOutcomeLatest`, `CatItemOutcomeLatest`). A put is
+ * refused at no key, so neither claims anything: an answer's write puts them beside its claims of
+ * the answer, which two writes graded on one read both make, and "One latest engine value" holds
+ * each to the feeds the write stored.
+ */
+export const catPuts = ["CatItemOutcomeLatest", "CatTestOutcomeLatest"] as const;
+
+/**
+ * Every relation the CAT strata write, the claims of a session's ({@link catClaims}), of a
+ * sitting's ({@link sittingClaims}), the puts ({@link catPuts}) and the unclaimed
+ * ({@link catUnclaimed}): what `cat-writes.test.ts` holds the strata's own writes equal to.
+ */
+export const catStrataWrites = [
+  ...catClaims,
+  ...sittingClaims,
+  ...catPuts,
+  ...catUnclaimed,
+] as const;
+
+/**
+ * The relations the CAT strata write beside the sitting programs' (`MemberPlace`, `ShuffleRank`,
+ * `TestMoment`: `#ledger/sitting-programs.ts` sittingWrites), by name and by the mode a role writes
+ * each by, each closed, so a role's lists name them: the claims ({@link catClaims}) and each call's
+ * own row it inserts, the latest feeds it puts ({@link catPuts}).
+ */
+export const catWrites = { insert: [...catClaims, "CatSessionCall"], write: catPuts } as const;
 
 /**
  * The CAT strata: every row {@link CatParams} carries, of the call's sitting, in two. `facts`, every
@@ -355,7 +462,9 @@ export const catWrites = {
  * write's instant, which stamps every claim's: a write unions it into the stratum that stamps its
  * other moment, if any, since a call stamps a clock in one stratum, and it reads nothing a graded
  * write stores. `reports`, each reported item's attempt (`CatSubmissionAttempt`), stated from the
- * attempt the write stored, so a write sequences it after the strata that store its attempts.
+ * attempt the write stored, so a write sequences it after the strata that store its attempts, and
+ * the latest feeds it puts ({@link catPuts}), which stamp nothing: a put beside the facts' inserts
+ * would make their stratum several statements, which stamps no clock.
  *
  * @param delivery - The Delivery level.
  * @returns The two, each over the call's `sittings` and its `cat…` relation parameters.
@@ -367,7 +476,15 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
   const o = f.CatOutcome.fields.o;
   const i = f.CatSessionIncident.fields.i;
   const headings = {
+    aborts: { section },
     answers: { s, section },
+    calls: {
+      n: f.CatSection.fields.n,
+      path: f.CatSection.fields.path,
+      section,
+      testPackage: f.CatSection.fields.testPackage,
+    },
+    closings: { s, section },
     contexts: {
       identifier: f.CatEngineContext.fields.identifier,
       j: f.CatEngineContext.fields.j,
@@ -398,7 +515,16 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
       operation: f.CatSessionIncident.fields.operation,
       section,
     },
+    itemOutcomeLatest: {
+      o,
+      path: f.CatItemOutcomeLatest.fields.path,
+      s,
+      section,
+      target: f.CatItemOutcomeLatest.fields.target,
+    },
     outcomeBaseTypes: { baseType: f.CatOutcomeBaseType.fields.baseType, o, s, section },
+    outcomeFeeds: { o, s, section, target: f.CatOutcomeFeeds.fields.target },
+    outcomeIgnored: { cause: f.CatOutcomeIgnored.fields.cause, o, s, section },
     outcomeInterpretations: { o, s, section, text: f.CatOutcomeInterpretation.fields.text },
     outcomeItems: { o, path: f.CatOutcomeItem.fields.path, s, section },
     outcomeLongInterpretations: { o, s, section, uri: f.CatOutcomeLongInterpretation.fields.uri },
@@ -468,6 +594,7 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
     stages: { s, section },
     states: { s, section, state: f.CatSessionState.fields.state },
     submissions: { s, section },
+    testOutcomeLatest: { o, s, section, target: f.CatTestOutcomeLatest.fields.target },
   } as const;
 
   const facts = g.ChangeSet.empty(delivery)
@@ -477,29 +604,18 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
         .query(delivery)
         .rule((r) => {
           const sittings = r.relation("sittings", sittingHeading);
-          const requests = r.relation("catRequests", headings.requests);
-          const { child, stage } = g.v(sittings, "requestMoment");
-          const requested = g.v(requests, "requestAt");
+          const calls = r.relation("catCalls", headings.calls);
+          const { child, stage } = g.v(sittings, "callMoment");
+          const called = g.v(calls, "callAt");
 
           return r
             .match(sittings, { child, stage })
-            .match(requests, {
-              n: requested.n,
-              path: requested.path,
-              section: requested.section,
-              testPackage: requested.testPackage,
+            .match(calls, {
+              n: called.n,
+              path: called.path,
+              section: called.section,
+              testPackage: called.testPackage,
             })
-            .find({ child, stage });
-        })
-        .rule((r) => {
-          const sittings = r.relation("sittings", sittingHeading);
-          const submissions = r.relation("catSubmissions", headings.submissions);
-          const { child, stage } = g.v(sittings, "submissionMoment");
-          const submitted = g.v(submissions, "submissionAt");
-
-          return r
-            .match(sittings, { child, stage })
-            .match(submissions, { s: submitted.s, section: submitted.section })
             .find({ child, stage });
         })
         .rule((r) => {
@@ -512,23 +628,23 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
             .match(sittings, { child, stage })
             .match(ends, { by: ended.by, s: ended.s, section: ended.section })
             .find({ child, stage });
-        })
-        .rule((r) => {
-          const sittings = r.relation("sittings", sittingHeading);
-          const incidents = r.relation("catIncidents", headings.incidents);
-          const { child, stage } = g.v(sittings, "incidentMoment");
-          const met = g.v(incidents, "incidentAt");
-
-          return r
-            .match(sittings, { child, stage })
-            .match(incidents, {
-              i: met.i,
-              kind: met.kind,
-              operation: met.operation,
-              section: met.section,
-            })
-            .find({ child, stage });
         }),
+    )
+    .insert(
+      f.CatSessionCall,
+      g.query(delivery).rule((r) => {
+        const sittings = r.relation("sittings", sittingHeading);
+        const calls = r.relation("catCalls", headings.calls);
+        const { child, stage } = g.v(sittings, "callingSitting");
+        const { n, path, section: place, testPackage } = g.v(calls, "catCall");
+
+        return r
+          .match(sittings, { child, stage })
+          .match(calls, { n, path, section: place, testPackage })
+          .match(f.TestSession, { child, package: testPackage, path, stage })
+          .where(r.not(f.CatSectionEnd, { n, path, section: place, testPackage }))
+          .find({ child, n, section: place, stage });
+      }),
     )
     .insert(
       f.CatSessionRequest,
@@ -690,6 +806,20 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
           .match(sittings, { child, stage })
           .match(submissions, { s: submitted.s, section: submitted.section })
           .find({ child, s: submitted.s, section: submitted.section, stage });
+      }),
+    )
+    .insert(
+      f.CatSubmissionClosing,
+      g.query(delivery).rule((r) => {
+        const sittings = r.relation("sittings", sittingHeading);
+        const closings = r.relation("catClosings", headings.closings);
+        const { child, stage } = g.v(sittings, "closingSitting");
+        const closed = g.v(closings, "catClosing");
+
+        return r
+          .match(sittings, { child, stage })
+          .match(closings, { s: closed.s, section: closed.section })
+          .find({ child, s: closed.s, section: closed.section, stage });
       }),
     )
     .insert(
@@ -967,6 +1097,46 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
       }),
     )
     .insert(
+      f.CatOutcomeFeeds,
+      g.query(delivery).rule((r) => {
+        const sittings = r.relation("sittings", sittingHeading);
+        const feeds = r.relation("catOutcomeFeeds", headings.outcomeFeeds);
+        const { child, stage } = g.v(sittings, "feedSitting");
+        const fed = g.v(feeds, "catOutcomeFeed");
+
+        return r
+          .match(sittings, { child, stage })
+          .match(feeds, { o: fed.o, s: fed.s, section: fed.section, target: fed.target })
+          .find({ child, o: fed.o, s: fed.s, section: fed.section, stage, target: fed.target });
+      }),
+    )
+    .insert(
+      f.CatOutcomeIgnored,
+      g.query(delivery).rule((r) => {
+        const sittings = r.relation("sittings", sittingHeading);
+        const causes = r.relation("catOutcomeIgnored", headings.outcomeIgnored);
+        const { child, stage } = g.v(sittings, "ignoredSitting");
+        const ignored = g.v(causes, "catOutcomeIgnored");
+
+        return r
+          .match(sittings, { child, stage })
+          .match(causes, {
+            cause: ignored.cause,
+            o: ignored.o,
+            s: ignored.s,
+            section: ignored.section,
+          })
+          .find({
+            cause: ignored.cause,
+            child,
+            o: ignored.o,
+            s: ignored.s,
+            section: ignored.section,
+            stage,
+          });
+      }),
+    )
+    .insert(
       f.CatSessionEnd,
       g.query(delivery).rule((r) => {
         const sittings = r.relation("sittings", sittingHeading);
@@ -978,6 +1148,20 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
           .match(sittings, { child, stage })
           .match(ends, { by: ended.by, s: ended.s, section: ended.section })
           .find({ by: ended.by, child, s: ended.s, section: ended.section, stage });
+      }),
+    )
+    .insert(
+      f.CatSessionAbort,
+      g.query(delivery).rule((r) => {
+        const sittings = r.relation("sittings", sittingHeading);
+        const aborts = r.relation("catAborts", headings.aborts);
+        const { child, stage } = g.v(sittings, "abortedSitting");
+        const aborted = g.v(aborts, "catAbort");
+
+        return r
+          .match(sittings, { child, stage })
+          .match(aborts, { section: aborted.section })
+          .find({ child, section: aborted.section, stage });
       }),
     )
     .insert(
@@ -1162,90 +1346,83 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
           });
       }),
     );
-  const reports = g.ChangeSet.empty(delivery).insert(
-    f.CatSubmissionAttempt,
-    g.query(delivery).rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const reported = r.relation("catReported", headings.reported);
-      const { child, stage } = g.v(sittings, "reportingSitting");
-      const item = g.v(reported, "catReportedItem");
-      const { package: pkg } = g.v(f.TestSession, "reportingTest");
-      const { at } = g.v(f.LatestAttempt, "reportedAttempt");
+  const reports = g.ChangeSet.empty(delivery)
+    .insert(
+      f.CatSubmissionAttempt,
+      g.query(delivery).rule((r) => {
+        const sittings = r.relation("sittings", sittingHeading);
+        const reported = r.relation("catReported", headings.reported);
+        const { child, stage } = g.v(sittings, "reportingSitting");
+        const item = g.v(reported, "catReportedItem");
+        const { package: pkg } = g.v(f.TestSession, "reportingTest");
+        const { at } = g.v(f.LatestAttempt, "reportedAttempt");
 
-      return r
-        .match(sittings, { child, stage })
-        .match(reported, { path: item.path, s: item.s, section: item.section })
-        .match(f.TestSession, { child, package: pkg, stage })
-        .match(f.LatestAttempt, { at, child, package: pkg, path: item.path, stage })
-        .match(f.ProcessedAttempt, { at, child, package: pkg, path: item.path, stage })
-        .find({
-          at,
-          child,
-          package: pkg,
-          path: item.path,
-          s: item.s,
-          section: item.section,
-          stage,
-        });
-    }),
-  );
+        return r
+          .match(sittings, { child, stage })
+          .match(reported, { path: item.path, s: item.s, section: item.section })
+          .match(f.TestSession, { child, package: pkg, stage })
+          .match(f.LatestAttempt, { at, child, package: pkg, path: item.path, stage })
+          .match(f.ProcessedAttempt, { at, child, package: pkg, path: item.path, stage })
+          .find({
+            at,
+            child,
+            package: pkg,
+            path: item.path,
+            s: item.s,
+            section: item.section,
+            stage,
+          });
+      }),
+    )
+    .put(
+      f.CatTestOutcomeLatest,
+      g.query(delivery).rule((r) => {
+        const sittings = r.relation("sittings", sittingHeading);
+        const latest = r.relation("catTestOutcomeLatest", headings.testOutcomeLatest);
+        const { child, stage } = g.v(sittings, "testLatestSitting");
+        const last = g.v(latest, "catTestLatest");
+
+        return r
+          .match(sittings, { child, stage })
+          .match(latest, { o: last.o, s: last.s, section: last.section, target: last.target })
+          .find({
+            child,
+            o: last.o,
+            s: last.s,
+            section: last.section,
+            stage,
+            target: last.target,
+          });
+      }),
+    )
+    .put(
+      f.CatItemOutcomeLatest,
+      g.query(delivery).rule((r) => {
+        const sittings = r.relation("sittings", sittingHeading);
+        const latest = r.relation("catItemOutcomeLatest", headings.itemOutcomeLatest);
+        const { child, stage } = g.v(sittings, "itemLatestSitting");
+        const last = g.v(latest, "catItemLatest");
+
+        return r
+          .match(sittings, { child, stage })
+          .match(latest, {
+            o: last.o,
+            path: last.path,
+            s: last.s,
+            section: last.section,
+            target: last.target,
+          })
+          .find({
+            child,
+            o: last.o,
+            path: last.path,
+            s: last.s,
+            section: last.section,
+            stage,
+            target: last.target,
+          });
+      }),
+    );
 
   return { facts, reports } as const;
-};
-
-/**
- * A start whose first member a CAT 1.0 step decides (`#ledger/cat-step.ts` catStartStep): the
- * sitting's start (`#ledger/sitting-programs.ts` startTest) at the member the call's `next` names,
- * by its item ref's identifier, the member the engine's first stage presents (or, where the
- * section's entry failed, the first static member after it), with the step's CAT facts in its
- * stratum ({@link catStrataOf}), which place that member, then the strata's reports, none at a
- * start. The member its take placed first (`firstEntries`) starts it too, where the take placed
- * one: then no step decides the start, since a member stands before the test's first adaptive
- * section or the test has none, and `next` has no row; where a step decides it the take placed
- * none. A start that entered its section and has nothing after it presents nothing.
- *
- * It reads the take's rows, never its read's, so it sequences after the take in one write
- * (`ChangeSet.sequence(take, catStartOf(delivery))`, the start's `sittings` bound to the sitting
- * taken, in the stratum after the take): metis's open (SERVE D46), its parameters built before the
- * write from the sitting's CAT read there, under the seed the caller draws and gives the take
- * (`#ledger/cat-step.ts` catOpenParamsOf, `#ledger/cat-reads.ts` catOpenInputsOf).
- *
- * @param delivery - The Delivery level.
- * @returns The write, over the call's `sittings`, `next`, `now` and the strata's parameters.
- */
-export const catStartOf = (delivery: DeliveryLevel) => {
-  const f = delivery.relations;
-  const programs = sittingProgramsOf(delivery);
-  const entries = g
-    .query(delivery)
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const next = r.relation("next", { item: QtiIdentifier });
-      const { child, stage } = g.v(sittings, "catEntered");
-      const { item } = g.v(next, "catEntry");
-      const { package: pkg, path: test } = g.v(f.TestSession, "catEntryTest");
-      const { document } = g.v(f.TestMember, "catEntryMember");
-
-      return r
-        .match(sittings, { child, stage })
-        .match(next, { item })
-        .match(f.TestSession, { child, package: pkg, path: test, stage })
-        .match(f.TestMember, { document, item, package: pkg, path: test })
-        .find({ child, path: document, stage });
-    })
-    .rule((r) => {
-      const firsts = programs.firstEntries.bind({
-        sittings: r.relation("sittings", sittingHeading),
-      });
-      const { child, path, stage } = g.v(firsts, "catFirstEntry");
-
-      return r.match(firsts, { child, path, stage }).find({ child, path, stage });
-    });
-
-  const { facts, reports } = catStrataOf(delivery);
-
-  return g.ChangeSet.sequence(
-    g.ChangeSet.union(programs.startTest.bind({ entries }), facts),
-    reports,
-  );
 };

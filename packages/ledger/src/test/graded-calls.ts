@@ -1,16 +1,21 @@
 /**
  * The suite's graded calls, as an application makes them: an item stage's answer or skip
  * (`answerStage`); an answer or a skip (`answerItem`), with the ends its move into a later part
- * makes, and in a test with an adaptive section the CAT 1.0 step that may decide its move; a start
- * a CAT step decides (`startCat`, `#ledger/cat-step.ts` catStart), and a take with its start in one
- * write, as metis's open (`openCat`, catOpen); an end through a part (`endPart`) and a presentation
- * (`present`), which ends every part it leaves, each a graded end (`endPartGraded`); and an
- * evaluator's call with the completion it makes (`completeSitting`), each the served read clocked
- * on the database's instant, the pure grade and the one graded write, over the suite's login, the
- * programs compiled from the documents the suite published as they are stored
- * (`storedProgramsOf`), the rows every application's grade compiles from. A CAT step sends each
- * section the `Section` its package's files make (`#ledger/cat/registrations.ts` catSectionOf) and
- * calls the engines the caller gives (`CatEngines`, `gradedCallsWith`), or none (`gradedCalls`).
+ * makes, and in a test with an adaptive section the CAT 1.0 step that may decide its move, also
+ * with another call's write between its CAT read and its step (`answerAfter`, a race's harness) or
+ * with the parameters of the write its step decided edited (`answerEdited`, a breaking write's,
+ * the laws' oracle); a start a CAT step decides (`startCat`, `#ledger/cat-step.ts` catStart), and a
+ * take with its start in one write, as metis's open (`openCat`, catOpen), each of the three
+ * followed, as an application follows them, by the retirement of every registration the sitting's
+ * sessions found their engine holds no more (`catUnknownSections`, ruling B8); an end through a
+ * part (`endPart`) and a presentation (`present`), which ends every part it leaves, each a graded
+ * end (`endPartGraded`); and an evaluator's call with the completion it makes (`completeSitting`),
+ * each the served read clocked on the database's instant, the pure grade and the one graded write,
+ * over the suite's login, the programs compiled from the documents the suite published as they are
+ * stored (`storedProgramsOf`), the rows every application's grade compiles from. A CAT step sends
+ * each section the `Section` its package's files make (`#ledger/cat/registrations.ts`
+ * catSectionOf) and calls the engines the caller gives (`CatEngines`, `gradedCallsWith`), or none
+ * (`gradedCalls`).
  *
  * @module
  */
@@ -18,20 +23,21 @@ import type { decisionSeedKey, SittingKeyValue } from "#ledger/keys.ts";
 import type * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Array as Arr, Effect, Option, Schema } from "effect";
-import { catSectionOf } from "#ledger/cat/registrations.ts";
+import { catSectionOf, retireSection } from "#ledger/cat/registrations.ts";
 import { CatEngines } from "#ledger/cat/seam.ts";
 import type { CatEngine } from "#ledger/cat/seam.ts";
-import { catOpen, catStart } from "#ledger/cat-step.ts";
+import { catEndPart, catOpen, catStart } from "#ledger/cat-step.ts";
 import type { CatEnv, SectionRef } from "#ledger/cat-step.ts";
 import { answerItem, answerStageItem } from "#ledger/grading/answer.ts";
 import type { DeclineReason, ReplyScoreValue } from "#ledger/evaluations.ts";
 import { completeSitting } from "#ledger/grading/completion.ts";
-import type { Posted } from "#ledger/grading/answer.ts";
+import type { CatAnswerParams, Posted } from "#ledger/grading/answer.ts";
 import { programCache, scannedInputOf } from "#ledger/grading/programs.ts";
 import type { DocumentKey } from "#ledger/grading/programs.ts";
 import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
 import { endPartGraded } from "#ledger/grading/end.ts";
 import type { BrowserReadingValue } from "#ledger/sittings.ts";
+import { registrationCall } from "#ledger/test/cat-registrations.ts";
 import { SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
@@ -94,6 +100,16 @@ export interface EvaluationRows {
 export interface SittingCall {
   readonly child: string;
   readonly stage: SittingKeyValue;
+}
+
+/**
+ * An answer's call: the sitting, the answered member's item ref, the browser's reading and the
+ * member the candidate names next.
+ */
+interface AnswerCall extends SittingCall {
+  readonly given: BrowserReadingValue;
+  readonly item: string;
+  readonly next: readonly { readonly item: string }[];
 }
 
 /**
@@ -183,13 +199,15 @@ export const saveAnchorOf = <E, R>(
  *
  * @param fileOf - A file of the suite's package by its path, its bytes, or none.
  * @param engines - The engines a CAT step calls, by roster name.
- * @returns `answer`, `answerStage`, `endPart`, `evaluate`, `openCat`, `present` and `startCat`.
+ * @returns `answer`, `answerAfter`, `answerEdited`, `answerStage`, `endPart`, `evaluate`,
+ *   `openCat`, `present` and `startCat`.
  */
 const gradedCallsOver = (
   fileOf: (path: string) => Option.Option<Uint8Array>,
   engines: ReadonlyMap<string, CatEngine>,
 ) =>
   Effect.gen(function* gradedCalls() {
+    const login = yield* SuiteLogin;
     const db = yield* openRunner;
     const programs = storedProgramsOf(db);
 
@@ -310,27 +328,65 @@ const gradedCallsOver = (
       );
 
     /**
+     * The retirement of every registration the sitting's sessions found their engine holds no
+     * more (`catUnknownSections`), as an application follows a step's write with it: a
+     * registration call of `retireSection` each, on the engines given, so the registration ends as
+     * the engine answers its `endSection`, `unknown` where it holds no such section. One another
+     * call retired first lives no more, its retirement refused (`none`), and is left.
+     *
+     * @param call - The sitting.
+     * @returns Nothing; a retirement refused otherwise dies, the suite's defect.
+     */
+    const retireUnknown = (call: SittingCall) =>
+      Effect.gen(function* retireUnknownSections() {
+        const unknown = yield* db.workload.catUnknownSections.once({
+          facts: {},
+          params: { child: call.child, stage: call.stage },
+        });
+        for (const registration of unknown) {
+          const key = {
+            path: registration.path,
+            section: registration.section,
+            testPackage: registration.testPackage,
+          };
+          const sent = yield* sectionOf(registration);
+          yield* registrationCall(
+            engines,
+            (state) => retireSection({ key, section: sent, state }),
+            key,
+          ).pipe(
+            Effect.catchTag("CatRegistrationRefused", (refused) =>
+              refused.reason === "none" ? Effect.void : Effect.die(refused),
+            ),
+          );
+        }
+      }).pipe(Effect.provideService(SuiteLogin, login));
+
+    /**
      * An answer, or a skip where `posted` is the default submission, to the member whose item ref
      * is `item`, moving to the member `next` names where it names one, which ends every part the
-     * move leaves.
+     * move leaves, with `between` run after its CAT read and before its step, as a write another
+     * call commits between the two runs, and the parameters of a write a CAT step decided sent
+     * as `edit` makes them, a breaking write's harness; then the retirement of every registration
+     * its sessions found unknown to their engine ({@link retireUnknown}).
      *
      * @param call - The sitting, the item ref, the browser's reading and the next member.
      * @param posted - What the candidate submitted.
+     * @param between - What runs between the CAT read and the step.
+     * @param edit - The parameters a CAT step's write is sent, from those its grade built.
      * @returns The write's outcome, the refusal or the closed session.
      */
-    const answer = (
-      call: SittingCall & {
-        readonly given: BrowserReadingValue;
-        readonly item: string;
-        readonly next: readonly { readonly item: string }[];
-      },
+    const answerWith = <E, R>(
+      call: AnswerCall,
       posted: Posted,
+      between: Effect.Effect<unknown, E, R>,
+      edit: (params: CatAnswerParams) => CatAnswerParams,
     ) =>
       answerItem(
         {
-          cat: catRead(call),
+          cat: Effect.tap(catRead(call), () => between),
           catWrite: (params) =>
-            db.workload.catAnswerGraded.once({ facts: {}, params: { ...call, ...params } }),
+            db.workload.catAnswerGraded.once({ facts: {}, params: { ...call, ...edit(params) } }),
           move: (item) =>
             moveRead(
               call,
@@ -353,12 +409,58 @@ const gradedCallsOver = (
         },
         posted,
         env,
-      ).pipe(Effect.provideService(CatEngines, engines));
+      ).pipe(
+        Effect.provideService(CatEngines, engines),
+        Effect.tap(() => retireUnknown(call)),
+      );
+
+    /**
+     * An answer with `between` run after its CAT read and before its step, as a write another
+     * call commits between the two runs: a race's harness ({@link answerWith}).
+     *
+     * @param call - The sitting, the item ref, the browser's reading and the next member.
+     * @param posted - What the candidate submitted.
+     * @param between - What runs between the CAT read and the step.
+     * @returns The write's outcome, the refusal or the closed session.
+     */
+    const answerAfter = <E, R>(
+      call: AnswerCall,
+      posted: Posted,
+      between: Effect.Effect<unknown, E, R>,
+    ) => answerWith(call, posted, between, (params) => params);
+
+    /**
+     * An answer whose CAT step's write is sent the parameters `edit` makes of those its grade
+     * built: a breaking write's harness, the laws' oracle ({@link answerWith}).
+     *
+     * @param call - The sitting, the item ref, the browser's reading and the next member.
+     * @param posted - What the candidate submitted.
+     * @param edit - The parameters the write is sent, from those its grade built.
+     * @returns The write's outcome, the refusal or the closed session.
+     */
+    const answerEdited = (
+      call: AnswerCall,
+      posted: Posted,
+      edit: (params: CatAnswerParams) => CatAnswerParams,
+    ) => answerWith(call, posted, Effect.void, edit);
+
+    /**
+     * An answer, or a skip where `posted` is the default submission, to the member whose item ref
+     * is `item`, moving to the member `next` names where it names one, which ends every part the
+     * move leaves.
+     *
+     * @param call - The sitting, the item ref, the browser's reading and the next member.
+     * @param posted - What the candidate submitted.
+     * @returns The write's outcome, the refusal or the closed session.
+     */
+    const answer = (call: AnswerCall, posted: Posted) => answerAfter(call, posted, Effect.void);
 
     /**
      * A start the CAT step decides (`catStart`): where the sitting's test begins with an adaptive
      * section the take placed nothing before, its entry, and the start at the member it presents
-     * with the step's rows; else nothing written, the start the suite's own at the member it names.
+     * with the step's rows; else nothing written, the start the suite's own at the member it names;
+     * then the retirement of every registration its sessions found unknown to their engine
+     * ({@link retireUnknown}).
      *
      * @param call - The sitting.
      * @returns The write's outcome, or the static start.
@@ -371,14 +473,18 @@ const gradedCallsOver = (
             db.workload.catStart.once({ facts: {}, params: { ...call, ...params } }),
         },
         env,
-      ).pipe(Effect.provideService(CatEngines, engines));
+      ).pipe(
+        Effect.provideService(CatEngines, engines),
+        Effect.tap(() => retireUnknown(call)),
+      );
 
     /**
      * A sitting taken and started in one write, as metis's open (`catOpen`): its CAT read before
      * the take, under the seed the call gives the take (`catOpenInputs`), the step's entry of the
      * test's first adaptive section where no member stands before it, and the take with the start
      * after it (`catOpen`), at the member the step presents or the take places first; the
-     * application gives no section prior data.
+     * application gives no section prior data. Then the retirement of every registration its
+     * sessions found unknown to their engine ({@link retireUnknown}).
      *
      * @param call - The sitting, its test and its decision's seed.
      * @returns The write's outcome.
@@ -403,7 +509,10 @@ const gradedCallsOver = (
             db.workload.catOpen.once({ facts: {}, params: { ...call, ...params } }),
         },
         env,
-      ).pipe(Effect.provideService(CatEngines, engines));
+      ).pipe(
+        Effect.provideService(CatEngines, engines),
+        Effect.tap(() => retireUnknown(call)),
+      );
 
     /**
      * An answer, or a skip where `posted` is the default submission, of the item of an item stage
@@ -433,7 +542,9 @@ const gradedCallsOver = (
     /**
      * An end of the sitting through the part `part` names (its `qti-test-part` identifier), graded,
      * by `by`: `candidate`, the candidate's submission of a part, or `event`, the delivery's
-     * "expected event" (§2.5), a forced end, which names the test's last part.
+     * "expected event" (§2.5), a forced end, which names the test's last part. Where the sitting's
+     * test has an adaptive section, the end's CAT step meets each session of a part it ends
+     * (`catEndPart`), its engines called in process, and its write holds the step's strata.
      *
      * @param call - The sitting, the part and who ends it.
      * @returns The write's outcome.
@@ -441,8 +552,15 @@ const gradedCallsOver = (
     const endPart = (
       call: SittingCall & { readonly by: "candidate" | "event"; readonly part: string },
     ) =>
-      endPartGraded(
+      catEndPart(
         {
+          by: call.by,
+          cat: catRead(call),
+          catWrite: (params) =>
+            db.workload.catEndPartGraded.once({
+              facts: {},
+              params: { ...call, ...params, next: [] },
+            }),
           read: Effect.flatMap(
             db.workload.endInputs.once({
               facts: {},
@@ -453,8 +571,8 @@ const gradedCallsOver = (
           write: (params) =>
             db.workload.endPartGraded.once({ facts: {}, params: { ...call, ...params, next: [] } }),
         },
-        programs,
-      );
+        env,
+      ).pipe(Effect.provideService(CatEngines, engines));
 
     /**
      * A presentation of the member `item` names, graded: the ends of every part it leaves.
@@ -519,7 +637,17 @@ const gradedCallsOver = (
         programs,
       );
 
-    return { answer, answerStage, endPart, evaluate, openCat, present, startCat } as const;
+    return {
+      answer,
+      answerAfter,
+      answerEdited,
+      answerStage,
+      endPart,
+      evaluate,
+      openCat,
+      present,
+      startCat,
+    } as const;
   });
 
 /**
@@ -528,7 +656,8 @@ const gradedCallsOver = (
  *
  * @param read - The suite's package, as the import read it.
  * @param engines - The engines a CAT step calls, by roster name.
- * @returns `answer`, `answerStage`, `endPart`, `evaluate`, `openCat`, `present` and `startCat`.
+ * @returns `answer`, `answerAfter`, `answerEdited`, `answerStage`, `endPart`, `evaluate`,
+ *   `openCat`, `present` and `startCat`.
  */
 export const gradedCallsWith = (read: QtiPackage, engines: ReadonlyMap<string, CatEngine>) =>
   gradedCallsOver((path) => fileBytesOf(read, path), engines);
@@ -536,6 +665,7 @@ export const gradedCallsWith = (read: QtiPackage, engines: ReadonlyMap<string, C
 /**
  * The suite's graded calls over its login, for a package with no adaptive section: no CAT step
  * calls an engine or sends a section ({@link gradedCallsOver}, no engines and no files):
- * `answer`, `answerStage`, `endPart`, `evaluate`, `openCat`, `present` and `startCat`.
+ * `answer`, `answerAfter`, `answerEdited`, `answerStage`, `endPart`, `evaluate`, `openCat`,
+ * `present` and `startCat`.
  */
 export const gradedCalls = gradedCallsOver(() => Option.none(), new Map());

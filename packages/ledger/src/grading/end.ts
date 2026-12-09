@@ -75,6 +75,22 @@ export interface EndParams extends GradeParams {
 }
 
 /**
+ * A member an end closes, as its grade left it: its item ref's identifier, its item's program and
+ * document, the responses the end submitted, its result, and the instant and the presented time
+ * its grade read, in microseconds. What a CAT 1.0 step reports of it at a part's end
+ * (`#ledger/cat-step.ts` catEndStep).
+ */
+export interface EndClosed {
+  readonly duration: bigint;
+  readonly identifier: string;
+  readonly item: CompiledItem;
+  readonly path: string;
+  readonly readAt: bigint;
+  readonly responses: ReadonlyMap<string, Value>;
+  readonly result: ItemResult;
+}
+
+/**
  * A part's end the pure grader could not grade: a stated limit reached or a value no variable may
  * hold (`Failed`), never a grade and never the candidate's, so the end dies on it.
  */
@@ -203,22 +219,58 @@ const paramsOf = Effect.fnUntraced(function* paramsOf(
 });
 
 /**
- * The end strata's parameters from an end's read: each part it ends graded, its own or, the last,
- * the sitting's ({@link endParamsOf} module note).
- *
- * @param rows - The end's read's row (`#ledger/grading/reads.ts` endInputsOf, moveInputsOf).
- * @param programs - The compiled programs.
- * @returns The parameters; an end that ends no part, {@link noEnd}.
+ * A member the write that ends parts grades itself, beside the ends: an answer's, whose attempt the
+ * write inserts, so the end's read holds none of it. Its member as its grade read it, its item
+ * document and its result.
  */
-export const endParamsOf = Effect.fnUntraced(function* endParamsOf<E, R>(
+export interface OwnMember {
+  readonly member: ClosingMember;
+  readonly path: string;
+  readonly result: ItemResult;
+}
+
+/**
+ * The grades of an end's read beside the members its write grades itself (`own`, the answer of a
+ * CAT 1.0 step that finishes the test, `#ledger/cat-step.ts` CatFinish): each read as its grade
+ * left it, in place of what the read holds of its item session, a processed one carried and a
+ * pending one pending, so the sitting's grade reads it as the write leaves it; its own grade is
+ * the write's, never the end's. A pending one read at an end is that end's
+ * (`ownPending`, by the part's place, its instant the write's), never a stored attempt's.
+ *
+ * @param rows - The end's read's row.
+ * @param programs - The compiled programs.
+ * @param own - The members the write grades itself.
+ * @returns The parameters, the closed members and each own member read as pending; an end that
+ *   ends no part, {@link noEnd} and none.
+ */
+export const endGradesWith = Effect.fnUntraced(function* endGradesWith<E, R>(
   rows: SubmitRows,
   programs: Programs<E, R>,
+  own: readonly OwnMember[],
 ) {
   if (rows.ending.length === 0) {
-    return noEnd;
+    return { closed: [], ownPending: [], params: noEnd };
   }
 
-  const input = yield* sittingInputOf(rows, programs);
+  const read = yield* sittingInputOf(rows, programs);
+  const ownPaths = new Set(own.map(({ path }) => path));
+  const ownRefs = new Set(own.map(({ member }) => member.ref.identifier));
+  const elsewhere = (member: { readonly ref: MemberRef }) => !ownRefs.has(member.ref.identifier);
+  const input = {
+    ...read,
+    carried: [
+      ...read.carried.filter(elsewhere),
+      ...own.flatMap(({ member, result }) =>
+        result.kind === "pending" ? [] : [carriedOf(member, result)],
+      ),
+    ],
+    closing: read.closing.filter(elsewhere),
+    pending: [
+      ...read.pending.filter(elsewhere),
+      ...own.flatMap(({ member, result }) => (result.kind === "pending" ? [member] : [])),
+    ],
+    unpresented: read.unpresented.filter(elsewhere),
+  };
   const { context, readAt, test } = input;
   const documents = new Map(rows.members.map(({ item, path }) => [item, path]));
   const documentOf = (ref: MemberRef) => {
@@ -246,7 +298,8 @@ export const endParamsOf = Effect.fnUntraced(function* endParamsOf<E, R>(
 
   const ending = rows.ending.map(({ part }) => part).toSorted((a, b) => (a < b ? -1 : 1));
   const graded: GradedAttempt[] = [];
-  const gradedPaths = new Set<string>();
+  const gradedPaths = new Set(ownPaths);
+  const ownPending: { readonly part: bigint; readonly path: string }[] = [];
   const closedSaves: EndParams["closedSaves"][number][] = [];
   const closedDefaults: EndParams["closedDefaults"][number][] = [];
   const endReads: EndParams["endReads"][number][] = [];
@@ -260,6 +313,25 @@ export const endParamsOf = Effect.fnUntraced(function* endParamsOf<E, R>(
   const pendingClosed: ClosingMember[] = [];
   const pendingAnswered: ClosingMember[] = [];
   const endedHere = new Set<string>();
+  const closedOf = (attempts: readonly GradedAttempt[]): readonly EndClosed[] =>
+    input.closing.flatMap((member): EndClosed[] => {
+      const path = documents.get(member.ref.identifier);
+      const attempt = attempts.find((each) => each.path === path);
+
+      return path === undefined || attempt === undefined
+        ? []
+        : [
+            {
+              duration: attempt.duration,
+              identifier: member.ref.identifier,
+              item: member.item,
+              path,
+              readAt: attempt.readAt,
+              responses: submittedResponsesOf(member),
+              result: attempt.result,
+            },
+          ];
+    });
   const gradedOf = Effect.fnUntraced(function* gradedOf(
     members: readonly MemberGrade[],
     inputDigest: g.Sha256,
@@ -296,7 +368,9 @@ export const endParamsOf = Effect.fnUntraced(function* endParamsOf<E, R>(
     for (const member of members) {
       const path = yield* documentOf(member.ref);
       const at = latestAt(path);
-      if (at !== undefined) {
+      if (ownPaths.has(path)) {
+        ownPending.push({ part, path });
+      } else if (at !== undefined) {
         endPending.push({ at, part, path });
       }
     }
@@ -338,14 +412,18 @@ export const endParamsOf = Effect.fnUntraced(function* endParamsOf<E, R>(
   }
 
   if (!ending.includes(last)) {
-    return yield* paramsOf(graded, rows, {
-      closedDefaults,
-      closedSaves,
-      endPending,
-      endReads,
-      run: Option.none(),
-      sittingEnded: false,
-    });
+    return {
+      closed: closedOf(graded),
+      ownPending,
+      params: yield* paramsOf(graded, rows, {
+        closedDefaults,
+        closedSaves,
+        endPending,
+        endReads,
+        run: Option.none(),
+        sittingEnded: false,
+      }),
+    };
   }
 
   const lastPart = yield* identifierOf(last);
@@ -374,15 +452,42 @@ export const endParamsOf = Effect.fnUntraced(function* endParamsOf<E, R>(
   yield* pendingOf(stillPending, last);
   yield* gradedOf(grade.members, inputDigest, proof.readAt.microseconds);
 
-  return yield* paramsOf(graded, rows, {
-    closedDefaults,
-    closedSaves,
-    endPending,
-    endReads,
-    run: grade.kind === "done" ? Option.some(grade.test) : Option.none(),
-    sittingEnded: true,
-  });
+  return {
+    closed: closedOf(graded),
+    ownPending,
+    params: yield* paramsOf(graded, rows, {
+      closedDefaults,
+      closedSaves,
+      endPending,
+      endReads,
+      run: grade.kind === "done" ? Option.some(grade.test) : Option.none(),
+      sittingEnded: true,
+    }),
+  };
 });
+
+/**
+ * The grades of an end's read: the end strata's parameters ({@link endParamsOf}) and each member
+ * the end closes as its grade left it ({@link EndClosed}).
+ *
+ * @param rows - The end's read's row (`#ledger/grading/reads.ts` endInputsOf, moveInputsOf).
+ * @param programs - The compiled programs.
+ * @returns The parameters and the closed members; an end that ends no part, {@link noEnd} and
+ * none.
+ */
+export const endGradesOf = <E, R>(rows: SubmitRows, programs: Programs<E, R>) =>
+  endGradesWith(rows, programs, []);
+
+/**
+ * The end strata's parameters from an end's read: each part it ends graded, its own or, the last,
+ * the sitting's ({@link endParamsOf} module note).
+ *
+ * @param rows - The end's read's row (`#ledger/grading/reads.ts` endInputsOf, moveInputsOf).
+ * @param programs - The compiled programs.
+ * @returns The parameters; an end that ends no part, {@link noEnd}.
+ */
+export const endParamsOf = <E, R>(rows: SubmitRows, programs: Programs<E, R>) =>
+  Effect.map(endGradesOf(rows, programs), ({ params }) => params);
 
 /**
  * A graded write that may end parts, graded in TypeScript: the application's read, the pure grades

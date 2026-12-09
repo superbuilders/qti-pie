@@ -7374,7 +7374,7 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      is presented.
 
 338. [`cat-processed-before-submit`] **A submission is claimed only once every item it reports has its closing attempt
-     processed; while one awaits an evaluation, the candidate waits.** "The delivery engine runs Response and Outcome
+     processed; no pool item whose processing can await an evaluation is delivered.** "The delivery engine runs Response and Outcome
      processing ... The results sent to the CAT engine include the values set in the Step 2 processing" (IG §2.4), and
      the minimal report's `SCORE` is the value "computed by response processing" (IG §4.3.1). An item's response
      processing may wait for the value of a recorded custom operator (the ledger's `ApplicationDemand`, answered by an
@@ -7383,12 +7383,19 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      `SessionStatus` admits `pendingResponseProcessing` (IM §7.3.6), but sending it would hand the engine an item before
      the processing the IG's flow puts first, and the engine would choose a stage from a `SCORE` not yet computed. So a
      submission is claimed in the first write at which its stage's Nth item has closed and every closing attempt it
-     reports is a `ProcessedAttempt` (a skip's default submission is processed as any attempt): the move on itself where
-     every such attempt is processed, else the write that processes the last of them. Until then the candidate waits at
-     the section as for an engine's answer: nothing of it is presented, and the part's clock runs (reading
-     `cat-engine-time`). A closing submission at a part's end waits the same way (reading `cat-part-end`). So no report
-     qti-pie sends holds an item whose status is not `final`. Refusing pool items whose processing may await an
-     evaluation, instead, is an open question ([cat/open-questions.md](cat/open-questions.md)).
+     reports is a `ProcessedAttempt` (a skip's default submission is processed as any attempt). So no report qti-pie
+     sends holds an item whose status is not `final`. A pool item whose processing can await an evaluation (one holding
+     an application of a recorded class, `RecordedApplication`) is not delivered ("Delivered shape"): the write that
+     records an evaluation calls no engine, so nothing would claim the submission the item holds back, and the
+     candidate would wait at the section for good. Every delivered pool item's closing attempt is processed in the
+     write that closes it, so the move on itself claims the submission, and a closing submission at a part's end is
+     the end's (reading `cat-part-end`). The lift is the evaluation's write taking the engine's step: the claim made by
+     the write that processes the last such attempt, the candidate waiting at the section until then as for an
+     engine's answer, nothing of it presented and the part's clock running (reading `cat-engine-time`). A static
+     member's evaluation is no bar: it holds no submission. (Amended 2026-12-09, lane ADAPTIVE's commit 3, by the
+     coordinator's ruling, metis confirming that no metis CAT pool can hold such an item: the candidate waited at the
+     section, which no write could end; the refusal is [cat/open-questions.md](cat/open-questions.md)'s option (b),
+     "Pool items whose processing may await an evaluation", held at delivery rather than as an `AdaptiveRefusalCause`.)
 
 339. [`cat-processing-order`] **Response and outcome processing run before `submitResults`, and outcome processing runs
      once more after the engine's outcomes are merged.** "The delivery engine runs Response and Outcome processing ...
@@ -7612,9 +7619,12 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
 
      A fed declaration whose cardinality or base type differs from the report's is not fed (`typeMismatch`): the
      declaration's type is the variable's (IM §7.1.9.2: "taken from the corresponding declaration"). At test level a
-     name is owned by the first engine, as the roster names engines, whose report of it was not ignored for another
-     cause; a later report of it by another engine is ignored (`otherEngine`), and the owner's later reports replace its
-     value. At item level an item is in one section, so one engine reports it.
+     variable an engine has fed is that engine's (`CatTestOutcomeOwner`, the engine of the earliest answer whose report
+     fed it): a later report by another engine feeds it no more, a report that would feed only such variables is
+     ignored (`otherEngine`), and the owner's later reports replace its value. At item level an item is in one section,
+     so one engine reports it. (Amended 2026-12-09, lane ADAPTIVE's commit 3, as the merge is written: a test-level
+     owner is of each variable fed, not of a reported name, so a name two declarations map is owned declaration by
+     declaration, each by the engine whose answer first fed it, "One owner a test outcome".)
 
 354. [`cat-variable-identifier-ref`] **A `variable-identifier-ref`'s text is the engine name it maps; the element it
      refers to plays no part.** pantry reads the attribute as an `xs:IDREF`, so its text names an `xs:ID` of the same
@@ -7636,9 +7646,13 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      item sessions alone, and one run gives what any number of runs since the last change would (a run that adds 1 to a
      fed outcome leaves the engine's value plus 1, however often it runs). An item's fed outcomes are reported after the
      item closes, so they reach the test's outcome processing (which reads item variables) and reports, never the item's
-     own response processing. Servable admits `externalMachine` declarations in an adaptive section's items and in a
-     test holding an adaptive section, the engine being their scorer; a `human` declaration is still never served for
-     credit.
+     own response processing. Servable admits an `externalMachine` declaration of an adaptive section's pool item, the
+     section's engine being its scorer, and serves such an item in its pool alone ("Scored by its engine": every
+     session of it is its sitting's place of a pool item of its test), so a take of it alone, or as a static member,
+     which no engine scores, is refused. A test's own `external-scored` declarations bar nothing at delivery, so a test
+     holding an adaptive section needs no amendment for the test outcomes its engine feeds. A `human` declaration is
+     still never served for credit. (Amended 2026-12-09, lane ADAPTIVE's commit 3: an `externalMachine` pool item was
+     admitted wherever it stood.)
 
 356. [`cat-results-reporting`] **A sitting's results carry the engine's outcomes: a results report reports them as
      `externalMachine`, with the mapped name, and the engine's session identifiers in its context.** "CAT

@@ -69,12 +69,15 @@ is the session's adaptive section, "its registration" the one its `CatSessionReq
   write before it, which did not end the registration, so the write that ends it is its last; a `CatSectionEnd` is at
   the write that ended its registration, which every such write has, and a `CatSectionRead` at one that did not. So no
   read is at or after its registration's `CatSectionEnd`, and no `CatSectionIncident` is after it, the incident of the
-  call that ends it being at its instant. A `CatSessionRequest` naming the registration is not this law's but its
-  step's ("Session on a usable registration"): the step reads the registration usable, and one that ends between that
-  read and the step's commit is answered as a retired one, the session ending `section` at its next step. So at most
-  one `createSession` per session follows an end, a departure from IM §5.2.3's "should not" that the registrations'
-  having no unit leaves ([open-questions.md](open-questions.md), "Where the CAT relations live in the ledger").
-  _Source:_ IM §5.2.3 ("should not make any further requests related to the section"). _Oracle:_ law oracle.
+  call that ends it being at its instant. Nor is any engine call of a session on the registration claimed after its
+  end commits: a `CatSessionRequest`, a `CatSubmission`, and a `CatSessionEnd` qti-pie wrote at a call (`abandoned`,
+  `platform`, `withdrawn`) are each at a `CatSessionCall` of their session, which its write holds only where it read
+  the registration's `CatSectionEnd` absent at the end row's whole key, under that row's own lock, borrowed shared,
+  which every write of an end borrows exclusive ([open-questions.md](open-questions.md), "The end read absent"). A call
+  whose registration ends after its step's read is so refused at its write, which the graded write answers as stale,
+  and its retry reads the registration ended: the session ends `section` with no call. _Source:_ IM §5.2.3 ("should
+  not make any further requests related to the section or any session for the section"). _Oracle:_ law oracle; the
+  race of a retirement and a submission (`cat-sessions.db.test.ts`).
 - **"Usage data and metadata as referenced"** (containment, both ways). A registration has a
   `CatSectionRequestUsagedata` exactly where its section has an `AdaptiveRef` of role `usagedata`, and a
   `CatSectionRequestMetadata` exactly where it has one of role `metadata`. _Source:_ IM §7.1.14.1–2 [0..1]; IG §2.2,
@@ -117,15 +120,15 @@ is the session's adaptive section, "its registration" the one its `CatSessionReq
   ("when each candidate enters the adaptive section"); reading `cat-session-scope`. _Oracle:_ law oracle.
 - **"Session on a usable registration"** (program, containment). A `CatSessionRequest` names a registration of
   its section that answered (`CatSection`, the containment), the one its step's read found `CatSectionUsable`:
-  answered, not ended, its latest read agreeing with the pool. The request's write does not read the registration
-  again: the registration relations sit in no unit ([open-questions.md](open-questions.md), "Where the CAT relations
-  live in the ledger"), so a write's read of their state could miss a concurrent end, and generate refuses it. A
-  registration that ends between the step's read and its write serves the session as a retired one does, which ends
-  `section` at its next step ([open-questions.md](open-questions.md), "Retiring a registration with live sessions"),
-  so only in that window is a request at or after its registration's end, at most one `createSession` a session
-  after an end: a departure from IM §5.2.3 ("should not make any further requests related to the section or any
-  session for the section"). _Source:_ IG §2.2 ("must be in agreement"); IM §5.2.2; reading `cat-pool-agreement`.
-  _Oracle:_ sequence oracle; law oracle (the containment).
+  answered, not ended, its latest read agreeing with the pool; and every `CatSessionCall` of a session is on its
+  request's registration (the containment). That the registration had not ended by a call's write is "Nothing after a
+  registration's end"'s, and a session whose registration its step's read finds ended calls nothing more and ends
+  `section` ([open-questions.md](open-questions.md), "Retiring a registration with live sessions"). _Source:_ IG §2.2
+  ("must be in agreement"); IM §5.2.2; reading `cat-pool-agreement`. _Oracle:_ sequence oracle; law oracle (the
+  containments). The take reads no registration: a section none of whose registrations is usable when its sitting
+  enters it ends its session `unavailable`, with no request and no call, and the candidate moves past it (a take's
+  read of `CatSectionUsable` binds no key of a unit, so grizzle refuses it, and the law that would hold a take to it
+  needs a row the take writes).
 - **"Session answers its request"** (containment). Every `CatSession` is of a `CatSessionRequest`, at a later
   instant, with its registration's `engine`. _Source:_ IM §5.3.1. _Oracle:_ law oracle.
 - **"Session LUID unique"** (key). `CatSession (engine, identifier)`. _Source:_ IM §7.2.2; reading `cat-luid`.
@@ -216,7 +219,18 @@ is the session's adaptive section, "its registration" the one its `CatSessionReq
 - **"Session ends with its part"** (program). Once a session's part has ended, the session has a `CatSessionEnd` as
   soon as no request of it is outstanding and, at an end by the candidate or by time, no closed item it has not
   reported awaits processing; at an administration's end the end's write ends it `withdrawn` where no request of it is
-  outstanding. _Source:_ reading `cat-part-end`, reading `cat-processed-before-submit`. _Oracle:_ sequence oracle.
+  outstanding, and ends no session that is not live (ended by its engine, `lost`, `abandoned` or `unavailable`). At
+  either end, a session whose registration the end's read finds ended ends `section`, with no call. _Source:_ reading
+  `cat-part-end`, reading `cat-processed-before-submit`. _Oracle:_ sequence oracle; every way a session is not live at
+  an administration's end (`cat-sessions.db.test.ts`).
+- **"Test ends with its last section"** (containment). Every `CatSessionEnd` of the session of its test's last
+  adaptive section, one no member outside it and no part follows, is of its part's `PartEnd`, the test's last, written
+  by the same write or before it: the session of such a section ends only with its part, and the write that ends it on
+  its own (by its engine, `lost`, `abandoned`, `section`, `unavailable`) ends the part and the test, by `event`, at its
+  instant, so a sitting is never left live with nothing to present. Such a write makes its sitting final where nothing
+  else holds it ("Final after the engines"). _Source:_ IG §4.2 ("the sessionIdentifier becomes invalid and no further
+  requests should be made"); reading `cat-session-end`; the coordinator's ruling C1 (2026-12-09). _Oracle:_ law
+  oracle; a write that leaves the session live past the last section refused (`cat-sessions.db.test.ts`).
 - **"Owed abort settled"** (program). Every `CatAbortOwed` is settled: `endSession` is sent, and sent again only
   while its outcome is unknown, until an answer settles it. _Source:_ IG §3.5; reading `cat-not-idempotent`,
   reading `cat-engine-failure`. _Oracle:_ crash oracle.
@@ -271,15 +285,30 @@ Each of these replaces or adds to a law the ledger states now ([qti-bridge.md](q
 
 - **"Members placed"** (amended, containment). A sitting's places are exactly its placed members, one each: every
   member before the test's first adaptive section, placed by the take; every presented pool item, placed by the write
-  that presents it; and every member after an ended adaptive session up to the next adaptive section, placed by the
-  write that ends that session. _Source:_ reading `cat-selected-presented`. _Oracle:_ law oracle.
+  that presents it; and every static member with no open adaptive section before it, open meaning neither its session
+  nor its part has ended, placed by the write that ends the last such session or part, which presents the first of
+  them only where the part goes on. _Source:_ reading `cat-selected-presented`. _Oracle:_ law oracle.
 - **"Placed in order"** (amended, check). A member placed after another is after it in the sitting's order: within a
   run of static members by the test's order and ranks, as now; within an adaptive section by presentation; and an
   adaptive section's members after every member before the section and before every member after it. _Source:_
   IM §7.1.5.2; reading `cat-sequence-index`. _Oracle:_ law oracle.
-- **"Adaptive sections registered"** (program, added). A take of a test holding an adaptive section is refused unless
-  every adaptive section of it has a `CatSectionUsable` registration. _Source:_ IG §2.2; reading
-  `cat-pool-agreement`. _Oracle:_ sequence oracle.
+- **"Delivered shape"** (amended, containment). A test with a pool item whose response processing can await an
+  evaluation, one holding an application of a recorded class (`RecordedApplication`, a handoff's among them), is not
+  delivered: a submission reports an item only once its attempt is processed, and no write claims the submission when
+  the evaluation arrives. The refusal keys on what the processing can await, not on an interaction's kind. _Source:_
+  reading `cat-processed-before-submit`; [open-questions.md](open-questions.md), "Pool items whose processing may
+  await an evaluation". _Oracle:_ content oracle; the sitting of such a test refused (`cat-sessions.db.test.ts`).
+- **"Scored by its engine"** (containment, added). Every item session of an item that declares an `externalMachine`
+  outcome is its sitting's place of a pool item of its test (`PoolPlace`): such an item, no bar to service as a pool
+  item ("Served for credit", amended), is served only where its section's engine scores it, never taken alone or as a
+  static member. _Source:_ IG §4.3.2 ("If an outcome variable is to be provided by the CAT engine then the outcome
+  variable should be declared as external-scored ... with a value of externalMachine"); reading
+  `cat-engine-value-in-force`. _Oracle:_ law oracle.
+- **"Sitting order"** (amended, check). A sitting's end by the candidate is after the sitting's last visit, as now; an
+  end by the delivery's event may share the visit's instant: a start that leaves nothing to present opens the visit
+  and ends the test in one write ("Test ends with its last section"). _Source:_ the coordinator's ruling C1
+  (2026-12-09). _Oracle:_ law oracle; a start whose `createSession` fails in a test nothing follows the section of
+  (`cat-sessions.db.test.ts`).
 - **"Final after the engines"** (check, added). A `SittingFinal` is of a sitting every `CatSessionRequest` of which has
   a `CatSessionEnd`, and none of which has a `CatOutstanding` row. _Source:_ IG §4.3.2 (processing "may refer to the
   outcome variables reported by the CAT engine"); reading `cat-processing-order`. _Oracle:_ law oracle.

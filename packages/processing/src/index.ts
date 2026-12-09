@@ -8,7 +8,7 @@
  */
 export type { Digest, GradeProof, Instant, ResponsesRead } from "#processing/graded.ts";
 
-export { admitSave, proofOf } from "#processing/grade.ts";
+export { admitSave, noFed, proofOf } from "#processing/grade.ts";
 
 export {
   compileItem,
@@ -59,6 +59,7 @@ export type {
   CarriedMember,
   ClosingMember,
   CompletionInput,
+  Fed,
   ItemSession,
   MemberGrade,
   MemberRef,
