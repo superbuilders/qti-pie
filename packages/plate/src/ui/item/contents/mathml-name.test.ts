@@ -59,6 +59,7 @@ const body: ContentWalk = {
       writing: "original",
     },
     credit: Option.none(),
+    fileAddress: (href) => href,
     formulas: "drawn",
     headingOffset: 0,
     locale: "en",

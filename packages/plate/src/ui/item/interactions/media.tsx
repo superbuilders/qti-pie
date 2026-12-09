@@ -6,12 +6,12 @@
  * The media element is the author's, handed to the one player as data (`playedOf` in
  * `#plate/ui/item/played.ts`), which alone draws an `audio` or a `video`: its sources and tracks,
  * each file at the address the one resolver gives (`fileAddress`, `addressOf` in
- * `#plate/speech/spoken.ts`), a withheld file's dropped, and its `controls`, `muted` and each
- * track's `default` as the author set them, a written `false` unset. QTI's rules for it change two
- * of its attributes (information model 5.92): `loop` is the interaction's, and `autoplay` is never
- * written, so the element never starts or repeats what the interaction did not ask for. The island
- * starts it for `autostart` once it counts the plays; a replay starts nothing, as a review is no
- * attempt.
+ * `#plate/speech/spoken.ts`), a file with no address failing the item, and its `controls`, `muted`
+ * and each track's `default` as the author set them, a written `false` unset. QTI's rules for it
+ * change two of its attributes (information model 5.92): `loop` is the interaction's, and
+ * `autoplay` is never written, so the element never starts or repeats what the interaction did not
+ * ask for. The island starts it for `autostart` once it counts the plays; a replay starts nothing,
+ * as a review is no attempt.
  *
  * The author's `track` children stay the element's, each `src` its address, and a `video` holding a
  * captions or subtitles track has the island's Captions toggle (WCAG 1.2.2).

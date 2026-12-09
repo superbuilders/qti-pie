@@ -69,6 +69,7 @@ const markup: ContentWalk = {
       writing: "original",
     },
     credit: Option.none(),
+    fileAddress: (href) => href,
     formulas: "authored",
     headingOffset: 0,
     locale: "en",

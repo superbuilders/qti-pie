@@ -127,9 +127,9 @@ export interface IslandContext {
   readonly content: (nodes: readonly RedactedNode[], options: ContentOptions) => ReactNode;
   /**
    * The signed address of a package file the item names, by the one resolver (`addressOf` in
-   * `#plate/speech/spoken.ts`), none for a file the host withholds: a Media's sources and tracks,
-   * which the player plays from it (`playedOf`, `#plate/ui/item/played.ts`). The shell refuses a
-   * file the configuration's assets give no entry before it writes any of the item.
+   * `#plate/speech/spoken.ts`): a Media's sources and tracks, which the player plays from it
+   * (`playedOf`, `#plate/ui/item/played.ts`). A file the configuration's assets give no address,
+   * or withhold, throws `AssetMissing`: the item fails closed.
    */
   readonly fileAddress: FileAddress;
   /**

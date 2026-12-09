@@ -8035,7 +8035,16 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
        (`media/<sha256>.<ext>`); any other is refused. The file is addressed through the same `assets` lookup as a
        card's (`#plate/speech/spoken.ts`), signed by the host (ledger's `Host.mediaUrlOf`).
      - **The resolver** gives a file's one signed address; a file `assets` gives no address, or withholds, fails the
-       page (`AssetMissing`), and nothing falls back.
+       page (`AssetMissing`, `RubricAssetMissing`), and nothing falls back: a recorded card's file, a Media's source
+       and track, and any other media element's alike.
+     - **One player** (`#plate/ui/player/player.tsx`) is the only module that draws an `audio` or a `video`: a
+       Media's, handed to it as data (`PlayedMedia`, `#plate/ui/item/played.ts`), a said part's recorded card, and
+       every other media element of the content, which the content walk hands it the same way (`Played`). It never
+       writes `autoplay`. The lint rule `workspace/one-player` holds every other module of plate to no sounding
+       global and no media element.
+     - **Fail closed** (Bjorn's decision D5 of 2026-12-09: "always fail closed, because the silent fallbacks are the
+       thing that kills everything else"): for a candidate who reads aloud, a document read-aloud refuses fails the
+       page (`ReadAloudRefused`, `RubricReadAloudRefused`), never rendered silent.
      - The English, Sayable, Stated, Speech and `alike` laws are withdrawn, and with them reading
        `stated-reading-lifts-refusal` and reading `read-aloud-prose-shapes` and plate's word reading (`read`), since
        no computer voices a document's text. Each said part's recording is written at authoring, by metis's blueprint

@@ -36,6 +36,7 @@
  *
  * @module
  */
+import type { FileAddress } from "#plate/ui/item/played.ts";
 import { Option } from "effect";
 import { createElement } from "react";
 import type { Key, ReactNode } from "react";
@@ -232,6 +233,14 @@ const noItemPart = (detail: string): never => {
  */
 export interface StimulusSetting {
   readonly assets: Addressing["assets"];
+  /**
+   * The one resolver's addresses of a stimulus's files, by its document's location: a file the
+   * configuration's assets give no address, or withhold, fails the item closed.
+   *
+   * @param document The stimulus's location.
+   * @returns Its files' addresses.
+   */
+  readonly fileAddress: (document: PackagePath) => FileAddress;
   readonly headingLevel: number;
   readonly locale: Locale;
   readonly mode: RenderMode;
@@ -280,6 +289,7 @@ export const stimulusArticle = (
   const outside: Walk = {
     addressing,
     credit: Option.none(),
+    fileAddress: setting.fileAddress(redacted.document),
     formulas: "drawn",
     headingOffset: headingOffsetOf(nodesWritten(shown), setting.headingLevel),
     locale: setting.locale,

@@ -60,6 +60,7 @@ import {
 } from "#plate/ui/item/errors.ts";
 import { feedbackBlockOf, verdictOf } from "#plate/ui/item/feedback.tsx";
 import type { Addressing } from "#plate/ui/item/html.ts";
+import type { FileAddress } from "#plate/ui/item/played.ts";
 import {
   renderAfter,
   renderAnswer,
@@ -296,6 +297,20 @@ export const Item = (
     instance,
     writing: "original",
   };
+  /**
+   * The one resolver's addresses of a document of the page, the item's or a stimulus's: a file
+   * the configuration's assets give no address, or withhold, fails the item closed.
+   *
+   * @param document The document's location.
+   * @returns Its files' addresses.
+   */
+  const fileAddressIn =
+    (document: PackagePath): FileAddress =>
+    (href) =>
+      Result.getOrThrowWith(
+        addressOf(href, { assets: configuration.assets, document }),
+        (path) => new AssetMissing({ document, item: redacted.identifier, path }),
+      );
   const headingOffset = headingOffsetOf(
     [
       ...redacted.body,
@@ -379,6 +394,7 @@ export const Item = (
     const walk: Walk = {
       addressing: { ...addressing, writing: options.writing ?? "original" },
       credit,
+      fileAddress: fileAddressIn(redacted.document),
       formulas: options.formulas ?? "drawn",
       headingOffset,
       locale: configuration.locale,
@@ -394,7 +410,7 @@ export const Item = (
     bankCaption: configuration.bankCaption,
     body: redacted.body,
     content,
-    fileAddress: (href: string) => Result.getSuccess(addressOf(href, addressing)),
+    fileAddress: fileAddressIn(redacted.document),
     instance,
     locale: configuration.locale,
     shows: showsOf(props),
@@ -439,6 +455,7 @@ export const Item = (
   const outside: Walk = {
     addressing,
     credit,
+    fileAddress: fileAddressIn(redacted.document),
     formulas: "drawn",
     headingOffset,
     locale: configuration.locale,
@@ -455,6 +472,7 @@ export const Item = (
   );
   const setting: StimulusSetting = {
     assets: configuration.assets,
+    fileAddress: fileAddressIn,
     headingLevel: configuration.headingLevel,
     locale: configuration.locale,
     mode,

@@ -66,6 +66,7 @@ import type { Addressing } from "#plate/ui/item/html.ts";
 import type { RubricProps } from "#plate/ui/props.ts";
 import { contentRootOf } from "#plate/ui/attributes.ts";
 import { ReadAloudItem } from "#plate/ui/read-aloud/session.tsx";
+import { addressOf } from "#plate/speech/spoken.ts";
 import { missingRecording, speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
 import {
   RubricAssetMissing,
@@ -214,6 +215,11 @@ export const Rubric = (props: RubricProps & { readonly namer: Namer }): ReactNod
   const outside: Walk = {
     addressing,
     credit: Option.none(),
+    fileAddress: (href) =>
+      Result.getOrThrowWith(
+        addressOf(href, addressing),
+        (path) => new RubricAssetMissing({ document: test.document, path, test: test.identifier }),
+      ),
     formulas: "drawn",
     headingOffset: headingOffsetOf(written, configuration.headingLevel),
     locale: configuration.locale,

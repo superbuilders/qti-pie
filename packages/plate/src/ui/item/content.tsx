@@ -16,7 +16,7 @@
  *
  * @module
  */
-import { Array as Arr, Option, Predicate, Result } from "effect";
+import { Array as Arr, Option, Predicate } from "effect";
 import { createElement, Fragment } from "react";
 import type { Attributes, Key, ReactNode } from "react";
 import { formulaName } from "#plate/content/text.ts";
@@ -55,8 +55,8 @@ import type { SlotSize } from "#plate/content/math-slots.ts";
 import type { Credit, Formulas, Position, ReadsAloud } from "#plate/ui/item/context.ts";
 import { NestedInteraction, UnrenderedNode } from "#plate/ui/item/errors.ts";
 import { playedOf, setOn } from "#plate/ui/item/played.ts";
+import type { FileAddress } from "#plate/ui/item/played.ts";
 import { Played } from "#plate/ui/player/player.tsx";
-import { addressOf } from "#plate/speech/spoken.ts";
 import { feedbackBlockOf, isExplanation } from "#plate/ui/item/feedback.tsx";
 import {
   headingLevelOf,
@@ -143,6 +143,12 @@ export interface ContentWalk {
  */
 export interface Walk {
   readonly addressing: Addressing;
+  /**
+   * The signed address of a file a media element of the walk names, by the one resolver
+   * (`addressOf` in `#plate/speech/spoken.ts`): a file the configuration's assets give no address,
+   * or withhold, fails the page with the document's own refusal, never drawn silent.
+   */
+  readonly fileAddress: FileAddress;
   /**
    * The credit the attempt shown earned, which each feedback part carries ({@link feedbackOf}):
    * the redacted item's `credit`.
@@ -822,6 +828,7 @@ const disclosuresAfter = (
   const after: Walk = {
     addressing: walk.addressing,
     credit: walk.credit,
+    fileAddress: walk.fileAddress,
     formulas: walk.formulas,
     headingOffset: walk.headingOffset,
     locale: walk.locale,
@@ -972,9 +979,7 @@ const elementOf = (element: BodyElement<RedactedLevel>, key: Key, walk: Walk): R
   if (mediaTags.has(element.tag)) {
     return createElement(Played, {
       key,
-      media: playedOf(element, setOn(element, "loop"), (href) =>
-        Result.getSuccess(addressOf(href, walk.addressing)),
-      ),
+      media: playedOf(element, setOn(element, "loop"), walk.fileAddress),
     });
   }
 

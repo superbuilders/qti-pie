@@ -52,10 +52,12 @@ export interface PlayedMedia {
 }
 
 /**
- * Give a file's address, none for a file the host withholds: the one resolver's (`addressOf` in
- * `#plate/speech/spoken.ts`), over the document's location and the configuration's assets.
+ * Give a file's signed address: the one resolver's (`addressOf` in `#plate/speech/spoken.ts`),
+ * over the document's location and the configuration's assets. A file they give no address, or
+ * withhold, throws the document's own refusal (`AssetMissing`, `RubricAssetMissing`): the page
+ * fails closed, never playing silent (Bjorn's decision D5 of 2026-12-09).
  */
-export type FileAddress = (href: string) => Option.Option<string>;
+export type FileAddress = (href: string) => string;
 
 /**
  * Give an attribute of a media element or of one of its children, as written.
@@ -82,12 +84,12 @@ export const setOn = (element: BodyElement<RedactedLevel>, name: string): boolea
 };
 
 /**
- * Give the address of a file an element names, where it names one the host does not withhold.
+ * Give the address of a file an element names, where it names one.
  *
  * @param element The element.
  * @param name The URL attribute's name.
  * @param address The one resolver's addresses.
- * @returns Its address, or undefined where the attribute is not written or the file is withheld.
+ * @returns Its address, or undefined where the attribute is not written.
  */
 const addressAt = (
   element: BodyElement<RedactedLevel>,
@@ -96,7 +98,7 @@ const addressAt = (
 ): string | undefined => {
   const href = attributeOf(element, name);
 
-  return href === undefined ? undefined : Option.getOrUndefined(address(href));
+  return href === undefined ? undefined : address(href);
 };
 
 /**
@@ -115,12 +117,12 @@ const childrenTagged = (
   );
 
 /**
- * Give an `audio` or a `video` as the data the one player draws it from: its sources, its own
- * `src` first and then each `source`, and each `track`, every file at the address the one resolver
- * gives, a withheld file's dropped as every URL of the content is (`propsOf` in
- * `#plate/ui/item/html.ts`); `controls`, `muted` and each track's `default` as the author set them,
- * a written `false` unset; `loop` as the caller gives it; and no `autoplay`, so nothing sounds that
- * the candidate or the interaction did not start (information model 5.92).
+ * Give an `audio` or a `video` as the data the one player draws it from: its sources, its own `src`
+ * first and then each `source`, and each `track`, every file at the address the one resolver gives,
+ * a file with no address failing the page ({@link FileAddress}); `controls`, `muted` and each
+ * track's `default` as the author set them, a written `false` unset; `loop` as the caller gives it;
+ * and no `autoplay`, so nothing sounds that the candidate or the interaction did not start
+ * (information model 5.92).
  *
  * @param element The media element.
  * @param loop Whether it loops: a Media's own `loop`, or the element's as the author set it.
