@@ -7663,13 +7663,13 @@ const holdWindowsTurn = Effect.gen(function* windowsTurn() {
  * that probe's scan by the head's statistics, the head's key while the head holds a few rows and
  * a sequential scan of it, reading every learner's row before the written one's, once its
  * statistics count more. What each guard is installed to run is read off the copy's catalog
- * (`#ledger/test/scanned-rows.ts` clockGuardsOf), and no plan: twelve guards read a head, the
- * guard of each of the six clocked relations' inserts and the guard of each one's moves (an update
- * of its clock or its key, which no login here is granted but which 672526a2 advises alike), and
- * each guard's advice names one of the head's indexes, which no statistics, no load and no history
- * move. An index is named by its whole schema-qualified name as one of the advice's tokens, its
- * words apart from its parentheses, never as a part of a longer name. So a head's reads follow the
- * call alone, as every other advised read's do, and the budgets count them
+ * (`#ledger/test/scanned-rows.ts` clockGuardsOf), and no plan: fourteen guards read a head, the
+ * guard of each of the seven clocked relations' inserts and the guard of each one's moves (an
+ * update of its clock or its key, which no login here is granted but which 672526a2 advises alike),
+ * and each guard's advice names one of the head's indexes, which no statistics, no load and no
+ * history move. An index is named by its whole schema-qualified name as one of the advice's tokens,
+ * its words apart from its parentheses, never as a part of a longer name. So a head's reads follow
+ * the call alone, as every other advised read's do, and the budgets count them
  * (`#ledger/test/scanned-rows.ts` Reads, `rest`).
  */
 const holdHeadAdvice = Effect.gen(function* headAdvice() {
@@ -7687,8 +7687,8 @@ const holdHeadAdvice = Effect.gen(function* headAdvice() {
     guards.filter((guard) => guard.kind === kind).map(({ clocked }) => clocked);
   assert.strictEqual(
     guards.length,
-    12,
-    "twelve clock guards on the copy read a clock's head, an insert guard and a move guard of each of the six clocked relations",
+    14,
+    "fourteen clock guards on the copy read a clock's head, an insert guard and a move guard of each of the seven clocked relations",
   );
   assertThat(
     clockedOf("move"),
@@ -7697,8 +7697,8 @@ const holdHeadAdvice = Effect.gen(function* headAdvice() {
   );
   assert.strictEqual(
     new Set(clockedOf("insert")).size,
-    6,
-    "six clocked relations, each guarded once a kind",
+    7,
+    "seven clocked relations, each guarded once a kind",
   );
   assert.deepStrictEqual(
     unadvised.map(({ advice, guard, head }) => `${guard} of ${head} under '${advice}'`),
@@ -11116,7 +11116,7 @@ describe("the part clock's budget, on a copy of the result database no long-live
     );
 
     it.effect(
-      "probes the clock's head under advice that names one of its indexes at every insert and move of a clocked relation, as the copy's catalog installs each of its twelve guards",
+      "probes the clock's head under advice that names one of its indexes at every insert and move of a clocked relation, as the copy's catalog installs each of its fourteen guards",
       () => holdHeadAdvice.pipe(Effect.orDie),
     );
   });
