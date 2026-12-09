@@ -11,12 +11,12 @@ import { processWidth } from "#pantry/test/settings.ts";
 import { inputsCommand } from "#pantry/vocab/derive/sources.ts";
 
 /**
- * The version of this module's own extraction code, one of the four inputs of every fixture's hash.
+ * The version of this module's own extraction code, one of the five inputs of every fixture's hash.
  *
  * A fix-forward of the materializer that changes what any directory holds bumps it, so the
  * corrected directories appear beside the old ones under new names instead of replacing them.
  */
-const FIXTURES_VERSION = "3" as const;
+const FIXTURES_VERSION = "4" as const;
 
 /**
  * A string edit applied to one file of a freshly extracted package, as plain data.
@@ -175,26 +175,31 @@ export class ExamplesError extends Schema.TaggedError<ExamplesError>()("Examples
 /**
  * Compute the hex sha256 that names a fixture's directory.
  *
- * Every input is an argument, so the hash cannot depend on anything but the spec and the version a
- * caller names. The module itself always passes {@link FIXTURES_VERSION}.
+ * Every input is an argument, so the hash cannot depend on anything but the spec, the version and
+ * the tarball a caller names. The module itself always passes {@link FIXTURES_VERSION} and the
+ * pinned tarball's SHA-256, so a repin of the examples extracts afresh under new names instead of
+ * reading a directory built from the tarball before it.
  *
  * @param spec - The fixture's name, tarball member and edit list.
  * @param version - The extraction code's version.
+ * @param tarball - The SHA-256 of the tarball the fixture is extracted from.
  * @returns The 64 lower-case hex digits of the sha256 of `JSON.stringify([name, member, edits,
- *   version])`.
+ *   version, tarball])`.
  */
-const transformHash = (spec: FixtureSpec, version: string): string =>
+const transformHash = (spec: FixtureSpec, version: string, tarball: string): string =>
   createHash("sha256")
-    .update(JSON.stringify([spec.name, spec.member, spec.edits, version]))
+    .update(JSON.stringify([spec.name, spec.member, spec.edits, version, tarball]))
     .digest("hex");
 
 /**
  * Shorten {@link transformHash} to the 12 digits that go into a directory name.
  *
  * @param spec - The fixture's name, tarball member and edit list.
- * @returns The first 12 hex digits of the hash under {@link FIXTURES_VERSION}.
+ * @returns The first 12 hex digits of the hash under {@link FIXTURES_VERSION} and the pinned
+ *   tarball.
  */
-const hash12 = (spec: FixtureSpec): string => transformHash(spec, FIXTURES_VERSION).slice(0, 12);
+const hash12 = (spec: FixtureSpec): string =>
+  transformHash(spec, FIXTURES_VERSION, pinnedTarball.sha256).slice(0, 12);
 
 /**
  * The names of the cut items: one `cut-<interaction>` fixture per interaction that has an
@@ -7336,10 +7341,11 @@ const fileElementPattern = regex(
 
 /**
  * The attributes whose values may name a file of the package: `src`, `data`, `href`, `poster`,
- * `srcset`, `cite` and `altimg` (an `m:math`'s image fallback).
+ * `srcset`, `cite`, `altimg` (an `m:math`'s image fallback) and `longdesc` (an `img`'s or an
+ * `m:math`'s long description).
  */
 const fileAttributePattern = regex(
-  "\\s(?<name>src|data|href|poster|srcset|cite|altimg)\\s*=\\s*(?:\"(?<double>[^\"]*)\"|'(?<single>[^']*)')",
+  "\\s(?<name>src|data|href|poster|srcset|cite|altimg|longdesc)\\s*=\\s*(?:\"(?<double>[^\"]*)\"|'(?<single>[^']*)')",
   "gu",
 );
 
