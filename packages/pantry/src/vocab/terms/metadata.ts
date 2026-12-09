@@ -6,6 +6,7 @@
  * schema.
  */
 import type { DocumentType, NodeKind } from "#pantry/grammar/install.ts";
+import { itemKind, testKind } from "#pantry/vocab/terms/tests.ts";
 
 /**
  * The root kinds of the documents of `objectTypes` (`#pantry/qti/metadata.ts`), whose `identifier`,
@@ -13,10 +14,7 @@ import type { DocumentType, NodeKind } from "#pantry/grammar/install.ts";
  * §2.7.1.1: "One of the values given for the identifier must have an entry that matches the
  * identifier of the associated item, test or object bank"; §2.7.1.2 likewise of the title).
  */
-export const objectKinds = [
-  "qti-assessment-item",
-  "qti-assessment-test",
-] as const satisfies readonly (typeof NodeKind.handles)[number][];
+export const objectKinds = [itemKind, testKind] as const;
 
 /**
  * A usage statistic's value, `ValueDType` of `imsqti_usagedatav3p0_v1p0.xsd`, which may name its
