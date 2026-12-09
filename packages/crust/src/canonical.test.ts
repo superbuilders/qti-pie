@@ -12,13 +12,17 @@
  */
 import { availableParallelism } from "node:os";
 import { assert, describe, it } from "@effect/vitest";
-import { drawn, explore } from "@bjornpagen/testing/explore";
-import { required } from "@bjornpagen/testing/features";
+import { drawn, exhaust, explore } from "@bjornpagen/testing/explore";
+import { required, requiredInSpace } from "@bjornpagen/testing/features";
+import { boolean, element as oneOfThe } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
+import { word, dictionary } from "@bjornpagen/testing/dictionary";
 import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Effect, Formatter, Result } from "effect";
+import { Effect, Formatter, Option, Result } from "effect";
 import { canonicalize } from "#crust/canonical.ts";
+import { boxHolds } from "#crust/test/box.ts";
 import {
   caseHang,
   documentSituations,
@@ -231,6 +235,165 @@ describe("canonicalize gives the recursive canonicalizer's bytes", () => {
                 text(recursiveCanonicalize(document)),
               );
             }),
+        ),
+      ),
+  );
+});
+
+/**
+ * A namespace declaration's value and how the specifications class it: an `absolute-URI` (RFC 3986
+ * section 4.3) begins with a `scheme` and a colon, every other reference is a `relative-ref`
+ * (section 4.2), and the empty value undeclares a namespace (Namespaces in XML 1.0 section 6.2, and
+ * 1.1 section 6.1 for a prefix), so it names no URI.
+ */
+interface NamespaceValue {
+  readonly kind: "absolute" | "relative" | "undeclared";
+  readonly value: string;
+}
+
+/**
+ * The references RFC 3986 section 5.4 resolves in its examples, its `g:h` and two names of a
+ * registered scheme among them, and the empty value.
+ */
+const namespaceValues = dictionary<NamespaceValue>([
+  { kind: "undeclared", value: "" },
+  { kind: "absolute", value: "g:h" },
+  { kind: "absolute", value: "urn:a" },
+  { kind: "absolute", value: "http://a/b/c/d;p?q" },
+  { kind: "relative", value: "g" },
+  { kind: "relative", value: "./g" },
+  { kind: "relative", value: "g/" },
+  { kind: "relative", value: "/g" },
+  { kind: "relative", value: "//g" },
+  { kind: "relative", value: "?y" },
+  { kind: "relative", value: "g?y" },
+  { kind: "relative", value: "#s" },
+  { kind: "relative", value: "g#s" },
+  { kind: "relative", value: ";x" },
+  { kind: "relative", value: "." },
+  { kind: "relative", value: ".." },
+  { kind: "relative", value: "../g" },
+]);
+
+/**
+ * A case of the relative-namespace box: a value, the prefix it declares (the empty prefix being
+ * the default namespace) and whether the root or its child declares it.
+ */
+interface DeclaredValue extends NamespaceValue {
+  readonly child: boolean;
+  readonly prefix: "" | "p";
+}
+
+const declaredValue: Gen<DeclaredValue> = (source) => ({
+  ...source.draw(word(namespaceValues)),
+  child: source.draw(boolean),
+  prefix: source.draw(oneOfThe(["", "p"] as const)),
+});
+
+const DECLARED_VALUES = 17 * 2 * 2;
+
+/**
+ * The document of a case: `<r><c/></r>`, the declaration on the root or on `c`.
+ *
+ * @param declared - The case.
+ * @returns The document.
+ */
+const declaringDocument = ({ child, prefix, value }: DeclaredValue): XmlDocument => {
+  const declaration: Attribute =
+    prefix === ""
+      ? {
+          local: "xmlns",
+          namespace: xmlnsNamespace,
+          prefix: "",
+          qname: "xmlns",
+          references: [],
+          value,
+        }
+      : {
+          local: prefix,
+          namespace: xmlnsNamespace,
+          prefix: "xmlns",
+          qname: `xmlns:${prefix}`,
+          references: [],
+          value,
+        };
+  const namespace = prefix === "" ? value : "";
+  const element = (
+    qname: string,
+    attributes: readonly Attribute[],
+    children: readonly Child[],
+  ): Element => ({
+    attributes,
+    children,
+    kind: "element",
+    local: qname,
+    namespace,
+    prefix: "",
+    qname,
+  });
+  const inner = element("c", child ? [declaration] : [], []);
+
+  return {
+    charset: "UTF-8",
+    declaration: Option.none(),
+    epilog: [],
+    prolog: [],
+    root: {
+      ...element("r", child ? [] : [declaration], [inner]),
+      namespace: child ? "" : namespace,
+    },
+  };
+};
+
+describe("canonicalize refuses a relative namespace URI", () => {
+  it.effect(
+    `refuses a document exactly when it declares a relative-ref as a namespace URI, on the root or below it: ${String(DECLARED_VALUES)} documents`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(declaredValue, DECLARED_VALUES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "RFC 3986 section 5.4's example references, g:h, urn:a, an http URI and the empty value, each declared as the default namespace and as p, on the root and on its child",
+              caseHang,
+              coverage: requiredInSpace<DeclaredValue["kind"]>([
+                "absolute",
+                "relative",
+                "undeclared",
+              ]),
+              generator: declaredValue,
+              literal: (declared) => JSON.stringify(declared),
+              oracle: {
+                kind: "specification",
+                name: 'Canonical XML 1.0 section 2.1: "implementations of XML canonicalization MUST report an operation failure on documents containing relative namespace URIs"; RFC 3986 sections 4.2 and 4.3 class each example as a relative-ref or an absolute-URI, and Namespaces in XML (1.0 section 6.2, 1.1 section 6.1) makes an empty value an undeclaration, no namespace URI',
+              },
+              suite: "crust/canonical/relative-namespaces",
+            },
+            (declared, c) =>
+              Effect.sync(() => {
+                c.note(declared.kind);
+                const name = JSON.stringify(declared);
+                const result = canonicalize(declaringDocument(declared));
+
+                if (declared.kind === "relative") {
+                  assert.deepStrictEqual(
+                    Result.match(result, {
+                      onFailure: (failure) => Option.some(failure._tag),
+                      onSuccess: () => Option.none(),
+                    }),
+                    Option.some("RelativeNamespace"),
+                    name,
+                  );
+                } else {
+                  assert.strictEqual(
+                    Result.isSuccess(result) ? "written" : "refused",
+                    "written",
+                    name,
+                  );
+                }
+              }),
+          ),
         ),
       ),
   );
