@@ -17,13 +17,14 @@ export const picks = dimension("Picks", [
 ]);
 
 /**
- * How many of the choices are right, of a response that takes several picks: one, half (at least
- * one), or all but one.
+ * How many of the choices are right, of a response that takes several picks: one, all but one, or
+ * half (at least one). In this order, the shares that give distinct counts of right choices at a
+ * count of choices are the first {@link shares} of them.
  */
 export const right = dimension("Right choices", [
-  ["half", "Half", "half"],
   ["one", "One", "one"],
   ["all-but-one", "All but one", "all-but-one"],
+  ["half", "Half", "half"],
 ]);
 
 /**
@@ -95,3 +96,33 @@ export const maxChoices = (held: Picks, choices: number): number => {
  */
 export const cardinalityOf = (held: Picks): "multiple" | "single" =>
   held.kind === "one" ? "single" : "multiple";
+
+/**
+ * Whether several picks are limited, so the author has a limit message to write: picks of at most
+ * the right ones (`max-choices` above 0), or any number with `min-choices` written. A single pick
+ * has no limit a message tells the child of.
+ *
+ * @param held How many picks the child may make.
+ * @param least The `min-choices`: unwritten, or 1.
+ * @returns Whether the picks have a limit to break.
+ */
+export const limited = (held: Picks["kind"], least: "none" | "one"): boolean =>
+  held === "at-most" || (held === "any" && least === "one");
+
+/**
+ * How many of {@link right}'s shares, from the first, give distinct counts of right choices at a
+ * count of choices: the longest run of them no two of which give one count, so a kind that draws
+ * its share among them writes no two settings alike (`#specimen/kind.ts`). At 2 choices every
+ * share gives 1; at 3, half gives 1 as one does; from 4 all three differ.
+ *
+ * @param held Several picks, whose share is to be drawn.
+ * @param choices How many choices there are, at least 2.
+ * @returns How many shares to draw among, at least 1.
+ */
+export const shares = (held: "any" | "at-most", choices: number): number => {
+  const counts = right.values.map(({ value }) => rightCount({ kind: held, right: value }, choices));
+
+  const repeated = counts.findIndex((count, at) => counts.indexOf(count) !== at);
+
+  return repeated === -1 ? counts.length : repeated;
+};

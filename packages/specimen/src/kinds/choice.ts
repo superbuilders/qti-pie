@@ -10,7 +10,7 @@ import { identifierValue, responding } from "#specimen/posted.ts";
 import { mapped } from "#specimen/credit.ts";
 import { counted, dimension } from "#specimen/dimension.ts";
 import { kind } from "#specimen/kind.ts";
-import { cardinalityOf, maxChoices, picks, right, rightCount } from "#specimen/picks.ts";
+import { cardinalityOf, maxChoices, picks, right, rightCount, shares } from "#specimen/picks.ts";
 import type { Picks } from "#specimen/picks.ts";
 import { aspect, image, scale } from "#specimen/picture.ts";
 import type { Picture } from "#specimen/picture.ts";
@@ -133,22 +133,29 @@ export const choice = kind("choice", {
     (pick) =>
     (source): ChoiceSettings => {
       const held = source.draw(pick("picks"));
+      const content: ChoiceSettings["content"] =
+        source.draw(pick("content")) === "text"
+          ? { kind: "text", length: source.draw(pick("text")) }
+          : {
+              kind: "picture",
+              picture: {
+                aspect: source.draw(pick("picture-aspect")),
+                scale: source.draw(pick("picture-scale")),
+              },
+            };
+      const labels = source.draw(pick("labels"));
+      const options = source.draw(pick("options"));
+      const orientation = source.draw(pick("orientation"));
 
       return {
-        content:
-          source.draw(pick("content")) === "text"
-            ? { kind: "text", length: source.draw(pick("text")) }
-            : {
-                kind: "picture",
-                picture: {
-                  aspect: source.draw(pick("picture-aspect")),
-                  scale: source.draw(pick("picture-scale")),
-                },
-              },
-        labels: source.draw(pick("labels")),
-        options: source.draw(pick("options")),
-        orientation: source.draw(pick("orientation")),
-        picks: held === "one" ? { kind: "one" } : { kind: held, right: source.draw(pick("right")) },
+        content,
+        labels,
+        options,
+        orientation,
+        picks:
+          held === "one"
+            ? { kind: "one" }
+            : { kind: held, right: source.draw(pick.among("right", shares(held, options))) },
         stacking: source.draw(pick("stacking")),
       };
     },
