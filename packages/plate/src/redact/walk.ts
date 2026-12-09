@@ -34,9 +34,9 @@ import type { ItemNodesKept } from "#plate/content/modules.ts";
 import { textBound } from "#plate/redact/format.ts";
 import {
   decideRegions,
-  interactionsIn,
   isInteraction,
   redactRegions,
+  redactedInteractionsIn,
   referencingChoicesOf,
   regionsOf,
 } from "#plate/model/interactions.ts";
@@ -277,14 +277,11 @@ const testPath = "qti-assessment-test";
 
 /**
  * What {@link printBody} reads of the document it shows: its body, its modal feedback and its
- * item-placed content, and the declarations of the variables these print and are shown by. An
- * item gives its own; a stimulus declares no variable and holds no modal feedback
- * ({@link redactStimulus}).
+ * item-placed content, and the template declarations a printed math value and a `param-variable`
+ * parameter are read through. An item gives its own; a stimulus declares no variable and holds no
+ * modal feedback ({@link redactStimulus}).
  */
-type Printed = Pick<
-  Item,
-  "body" | "content" | "modalFeedback" | "outcomes" | "responses" | "templates"
->;
+type Printed = Pick<Item, "body" | "content" | "modalFeedback" | "templates">;
 
 /**
  * The feature a withheld `param`'s notice names: its element's name, as for a printed variable.
@@ -873,7 +870,7 @@ const printBody = (
  * @param interaction The interaction.
  * @returns Whether it starts at its response's default.
  */
-const startsAtDefault = (interaction: Interaction): boolean =>
+const startsAtDefault = (interaction: Interaction<RedactedLevel>): boolean =>
   interaction.kind !== "choice" && interaction.kind !== "end-attempt";
 
 /**
@@ -884,9 +881,9 @@ const startsAtDefault = (interaction: Interaction): boolean =>
  * @param body The redacted body.
  * @returns The responses' identifiers.
  */
-const startingResponses = (body: readonly BodyNode[]): ReadonlySet<string> => {
-  const first = new Map<string, Interaction>();
-  for (const interaction of interactionsIn(body)) {
+const startingResponses = (body: readonly RedactedNode[]): ReadonlySet<string> => {
+  const first = new Map<string, Interaction<RedactedLevel>>();
+  for (const interaction of redactedInteractionsIn(body)) {
     if (!first.has(interaction.response)) {
       first.set(interaction.response, interaction);
     }
@@ -908,20 +905,31 @@ const startingResponses = (body: readonly BodyNode[]): ReadonlySet<string> => {
  * @param item The item, whose template processing's presence decides a record-less start.
  * @param identifier The response.
  * @param declared Its declared default.
- * @param printing The record the redaction prints from ({@link printingOf}), none for a page with
- *   no record.
+ * @param defaults The defaults of the record the redaction prints from ({@link printingOf}), none
+ *   for a page with no record.
  * @returns The value it starts at, or none.
  */
 const startOf = (
   item: Pick<Item, "templated">,
   identifier: string,
   declared: Option.Option<Value>,
-  printing: Option.Option<RedactRecord>,
+  defaults: Option.Option<RedactRecord["defaults"]>,
 ): Option.Option<Value> =>
-  Option.match(printing, {
+  Option.match(defaults, {
     onNone: () => (item.templated ? Option.none() : declared),
-    onSome: (record) => Option.orElse(own(record.defaults, identifier), () => declared),
+    onSome: (held) => Option.orElse(own(held, identifier), () => declared),
   }).pipe(Option.filter((value) => value.kind !== "null"));
+
+/**
+ * Give the part of the record a redaction prints from that a response's start reads: its
+ * defaults, the only part {@link startOf} reads, so a binding is built from nothing else of it.
+ *
+ * @param printing The record the redaction prints from ({@link printingOf}).
+ * @returns Its defaults, none for a page with no record.
+ */
+const defaultsOf = (
+  printing: Option.Option<RedactRecord>,
+): Option.Option<RedactRecord["defaults"]> => Option.map(printing, (record) => record.defaults);
 
 /**
  * Give the response bindings a redaction lists: each response the item declares but the
@@ -937,14 +945,14 @@ const startOf = (
  * @param item The item.
  * @param hiddenOnly The responses only content the page does not see binds.
  * @param body The redacted body, whose interactions show the defaults.
- * @param printing The values the redaction prints from ({@link printingOf}).
+ * @param defaults The defaults of the record the redaction prints from ({@link printingOf}).
  * @returns The bindings.
  */
 const bindingsShown = (
   item: Item,
   hiddenOnly: ReadonlySet<string>,
-  body: readonly BodyNode[],
-  printing: Option.Option<RedactRecord>,
+  body: readonly RedactedNode[],
+  defaults: Option.Option<RedactRecord["defaults"]>,
 ): readonly ResponseBinding[] => {
   const starting = startingResponses(body);
 
@@ -958,7 +966,7 @@ const bindingsShown = (
                 baseType,
                 cardinality,
                 defaultValue: starting.has(identifier)
-                  ? startOf(item, identifier, defaultValue, printing)
+                  ? startOf(item, identifier, defaultValue, defaults)
                   : Option.none(),
                 identifier,
               },
@@ -1095,7 +1103,7 @@ export const redactItem = (item: Item, options: RedactOptions, showing: Showing)
     identifier: item.identifier,
     lang: item.lang,
     modalFeedback,
-    responses: bindingsShown(item, hiddenOnly, body, printing),
+    responses: bindingsShown(item, hiddenOnly, body, defaultsOf(printing)),
     shownInPlace,
     title: item.title,
     unprinted,
@@ -1137,7 +1145,7 @@ export interface RedactedStructure {
  * response, so the supports and the view change none of what it reads.
  *
  * @example
- *   interactionsIn(redactStructure(item, showing).body);
+ *   redactedInteractionsIn(redactStructure(item, showing).body);
  *   // the interactions redactItem(item, options, showing).body holds, each with the same choices
  *
  * @param item The item.
@@ -1157,7 +1165,11 @@ export const redactStructure = (item: Item, showing: Showing): RedactedStructure
     defaultView,
   );
 
-  return { body, hiddenOnly, responses: bindingsShown(item, hiddenOnly, body, printing) };
+  return {
+    body,
+    hiddenOnly,
+    responses: bindingsShown(item, hiddenOnly, body, defaultsOf(printing)),
+  };
 };
 
 /**
@@ -1238,9 +1250,7 @@ const brandStimulus = Brand.nominal<RedactedStimulus>();
  * (information model §4.3), so nothing in it reads an item's variables, and the XSD gives a
  * stimulus no declaration of its own.
  */
-const undeclared: Pick<Item, "outcomes" | "responses" | "templates"> = {
-  outcomes: new Map(),
-  responses: new Map(),
+const undeclared: Pick<Item, "templates"> = {
   templates: new Map(),
 };
 
