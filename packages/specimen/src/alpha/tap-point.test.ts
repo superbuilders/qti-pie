@@ -53,17 +53,18 @@ import { noCoverage } from "@bjornpagen/testing/features";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { searched } from "@bjornpagen/testing/vitest";
 import { regex } from "arkregex";
-import { Context, Effect, Exit, Layer } from "effect";
+import { Context, Effect, Exit, Layer, Option } from "effect";
 import { tapPoint } from "@qti-pie/plate/alpha/pci-modules";
 import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
 import {
   chromeFrames,
-  hostedItem,
   hostedPage,
   hostedPageServing,
   moduleScript,
 } from "#specimen/alpha/hosted-pci.ts";
-import type { HostedItem, HostedPage, Point, Start } from "#specimen/alpha/hosted-pci.ts";
+import type { HostedItem, HostedPage, HostedRunning, Start } from "#specimen/alpha/hosted-pci.ts";
+import { anchoredAt, meantFor } from "#specimen/alpha/delivered.ts";
+import type { Point, Target } from "#specimen/alpha/delivered.ts";
 import { reviewedAppliedStyles } from "#specimen/ui/frame-watch.ts";
 
 /**
@@ -90,6 +91,11 @@ interface Figure {
    * Whether every text lies inside the drawing's box, none cut at its edge.
    */
   readonly inside: boolean;
+  /**
+   * The drawing's box's corner, in the frame's document: where a tap's place inside it is counted
+   * from.
+   */
+  readonly corner: Point;
   readonly marks: readonly Point[];
   /**
    * The figure's accessible name.
@@ -137,6 +143,10 @@ const readFigure = (): Figure => {
   return {
     box: svg?.getAttribute("viewBox") ?? "",
     columns: below.map((text) => ({ at: centre(text).x, text: text.textContent })),
+    corner: {
+      x: svg?.getBoundingClientRect().x ?? Number.NaN,
+      y: svg?.getBoundingClientRect().y ?? Number.NaN,
+    },
     fits:
       (svg?.getBoundingClientRect().right ?? Number.POSITIVE_INFINITY) <=
       document.documentElement.clientWidth,
@@ -385,23 +395,47 @@ class Hosted extends Context.Service<Hosted, HostedPage>()(
 const HostedLayer = Layer.effect(Hosted, Effect.orDie(hostedPage(tapPoint)));
 
 /**
+ * How a case starts a frame: the response it is bound to and the state it restores, each absent
+ * for none, and the status, `interacting` where absent.
+ */
+interface Given {
+  readonly boundTo?: unknown;
+  readonly state?: unknown;
+  readonly status?: Start["status"];
+}
+
+/**
+ * The start a case gives ({@link Given}).
+ *
+ * @param given The case's start.
+ * @returns The start.
+ */
+const startOf = (given: Given): Omit<Start, "layout"> => ({
+  boundTo: Option.fromUndefinedOr(given.boundTo),
+  state: Option.fromUndefinedOr(given.state),
+  status: given.status ?? "interacting",
+});
+
+/**
  * Start a fresh frame for an item and require it ready.
  *
  * @param page The page.
  * @param item The item.
- * @param start The response it is bound to, the state and the status.
- * @returns What it draws.
+ * @param given The response it is bound to, the state and the status.
+ * @returns The frame, running, and what it draws.
  */
 const started = Effect.fnUntraced(function* started(
   page: HostedPage,
   item: HostedItem,
-  start: Start,
+  given: Given,
 ) {
-  const ready = yield* Effect.orDie(page.start(item, start));
+  const ready = yield* Effect.orDie(page.start(item, startOf(given)));
 
-  assert.strictEqual(ready.kind, "ready", `the PCI runs: ${JSON.stringify(ready.failure)}`);
+  if (ready.kind === "failed") {
+    return assert.fail(`the PCI runs: ${JSON.stringify(ready.failure)}`);
+  }
 
-  return yield* Effect.orDie(page.read(readFigure));
+  return { figure: yield* Effect.orDie(ready.running.read(readFigure)), running: ready.running };
 });
 
 /**
@@ -412,14 +446,21 @@ const started = Effect.fnUntraced(function* started(
  * @param points The points.
  * @returns Once tapped.
  */
-const tapped = (page: HostedPage, figure: Figure, points: readonly (readonly [number, number])[]) =>
+const tapped = (
+  page: HostedRunning,
+  figure: Figure,
+  points: readonly (readonly [number, number])[],
+) =>
   Effect.orDie(
-    page.tapAt(
-      points.map((point, index) => {
+    page.tap(
+      points.map((point, index): Target => {
         const at = placeOf(figure, point);
         const off = index % 2 === 0 ? offTarget : -offTarget;
 
-        return { x: at.x + off, y: at.y - off };
+        return {
+          anchor: anchoredAt(0, 0, at.x + off - figure.corner.x, at.y - off - figure.corner.y),
+          meant: meantFor("[data-pci-dom] svg", 0),
+        };
       }),
     ),
   );
@@ -430,7 +471,7 @@ const tapped = (page: HostedPage, figure: Figure, points: readonly (readonly [nu
  * @param page The page.
  * @returns All three, as the frame posted them.
  */
-const finished = Effect.fnUntraced(function* finished(page: HostedPage) {
+const finished = Effect.fnUntraced(function* finished(page: HostedRunning) {
   const completed = yield* Effect.orDie(page.complete);
   const messages = yield* Effect.orDie(page.messages);
   const last = messages.findLast((message) => message.kind === "changed")?.value;
@@ -502,13 +543,13 @@ const lineNames = (page: HostedPage) =>
     ] as const,
     ([name, parts]) =>
       Effect.gen(function* named() {
-        const item = yield* Effect.orDie(hostedItem(tapPoint, name));
-        const figure = yield* started(page, item, {});
+        const item = yield* Effect.orDie(page.item(name));
+        const { figure, running: ready } = yield* started(page, item, {});
 
         assertLineNames(figure, parts, false, name);
-        yield* tapped(page, figure, [[2, 0]]);
+        yield* tapped(ready, figure, [[2, 0]]);
 
-        const after = yield* Effect.orDie(page.read(readFigure));
+        const after = yield* Effect.orDie(ready.read(readFigure));
 
         assertLineNames(after, parts, true, `${name}, a tick marked`);
         assert.deepStrictEqual(after.targets, figure.targets, `${name}: no name moved`);
@@ -553,8 +594,8 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
       () =>
         Effect.gen(function* lineScreen() {
           const page = yield* Hosted;
-          const item = yield* Effect.orDie(hostedItem(tapPoint, name));
-          const figure = yield* started(page, item, {});
+          const item = yield* Effect.orDie((yield* Hosted).item(name));
+          const { figure } = yield* started(page, item, {});
           const gaps = figure.ticks
             .slice(1)
             .map((tick, index) => tick.x - (figure.ticks[index]?.x ?? 0));
@@ -613,8 +654,8 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
       () =>
         Effect.gen(function* gridScreen() {
           const page = yield* Hosted;
-          const item = yield* Effect.orDie(hostedItem(tapPoint, name));
-          const figure = yield* started(page, item, {});
+          const item = yield* Effect.orDie((yield* Hosted).item(name));
+          const { figure } = yield* started(page, item, {});
           const units = Array.from({ length: size + 1 }, (_unused, unit) => String(unit));
 
           assert.deepStrictEqual(
@@ -649,7 +690,7 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
     () =>
       Effect.gen(function* line() {
         const page = yield* Hosted;
-        const item = yield* Effect.orDie(hostedItem(tapPoint, "line-0-1-5"));
+        const item = yield* Effect.orDie((yield* Hosted).item("line-0-1-5"));
         const scripts: readonly (readonly [
           readonly (readonly [number, number])[],
           number | null,
@@ -682,11 +723,11 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
           scripts,
           ([taps, expected, why]) =>
             Effect.gen(function* lineScript() {
-              const figure = yield* started(page, item, {});
+              const { figure, running: ready } = yield* started(page, item, {});
 
-              yield* tapped(page, figure, taps);
+              yield* tapped(ready, figure, taps);
 
-              const after = yield* Effect.orDie(page.read(readFigure));
+              const after = yield* Effect.orDie(ready.read(readFigure));
 
               assert.strictEqual(
                 after.marks.length,
@@ -706,7 +747,7 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
                 );
               }
 
-              const { last, response } = yield* finished(page);
+              const { last, response } = yield* finished(ready);
 
               assert.deepStrictEqual(response, lineJson(expected), why);
               assert.deepStrictEqual(
@@ -753,7 +794,7 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
     () =>
       Effect.gen(function* grid() {
         const page = yield* Hosted;
-        const item = yield* Effect.orDie(hostedItem(tapPoint, "grid-10"));
+        const item = yield* Effect.orDie((yield* Hosted).item("grid-10"));
         const scripts: readonly (readonly [
           readonly (readonly [number, number])[],
           readonly number[] | null,
@@ -786,11 +827,11 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
           scripts,
           ([taps, expected, why]) =>
             Effect.gen(function* gridScript() {
-              const figure = yield* started(page, item, {});
+              const { figure, running: ready } = yield* started(page, item, {});
 
-              yield* tapped(page, figure, taps);
+              yield* tapped(ready, figure, taps);
 
-              const after = yield* Effect.orDie(page.read(readFigure));
+              const after = yield* Effect.orDie(ready.read(readFigure));
 
               assert.strictEqual(
                 after.marks.length,
@@ -810,7 +851,7 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
                 );
               }
 
-              const { last, response } = yield* finished(page);
+              const { last, response } = yield* finished(ready);
 
               assert.deepStrictEqual(response, gridJson(expected), why);
               assert.deepStrictEqual(
@@ -832,21 +873,25 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
   it.effect("TP4: coming back, the bound point is marked and given back; NULL marks none", () =>
     Effect.gen(function* resume() {
       const page = yield* Hosted;
-      const line = yield* Effect.orDie(hostedItem(tapPoint, "line-0-1-5"));
-      const grid = yield* Effect.orDie(hostedItem(tapPoint, "grid-10"));
-      const lineFigure = yield* started(page, line, { boundTo: { base: { integer: 2 } } });
+      const line = yield* Effect.orDie((yield* Hosted).item("line-0-1-5"));
+      const grid = yield* Effect.orDie((yield* Hosted).item("grid-10"));
+      const { figure: lineFigure, running: ready } = yield* started(page, line, {
+        boundTo: { base: { integer: 2 } },
+      });
 
       assert.strictEqual(lineFigure.marks.length, 1);
       assertLineNames(lineFigure, 5, true, "bound to a tick");
-      assert.deepStrictEqual((yield* finished(page)).response, lineJson(2));
-      yield* started(page, line, { state: lineJson(4) });
+      assert.deepStrictEqual((yield* finished(ready)).response, lineJson(2));
+      const { running: ready2 } = yield* started(page, line, { state: lineJson(4) });
       assert.deepStrictEqual(
-        (yield* finished(page)).response,
+        (yield* finished(ready2)).response,
         lineJson(4),
         "a state stored as the response object marks its tick",
       );
 
-      const gridFigure = yield* started(page, grid, { boundTo: { list: { integer: [3, 6] } } });
+      const { figure: gridFigure, running: ready3 } = yield* started(page, grid, {
+        boundTo: { list: { integer: [3, 6] } },
+      });
       const at = placeOf(gridFigure, [3, 6]);
 
       assertGridNames(gridFigure, 10, true, "bound to a point");
@@ -855,29 +900,32 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
         Math.hypot((gridFigure.marks[0]?.x ?? 0) - at.x, (gridFigure.marks[0]?.y ?? 0) - at.y),
         1,
       );
-      assert.deepStrictEqual((yield* finished(page)).response, gridJson([3, 6]));
-      yield* started(page, grid, { state: gridJson([7, 2]) });
+      assert.deepStrictEqual((yield* finished(ready3)).response, gridJson([3, 6]));
+      const { running: ready4 } = yield* started(page, grid, { state: gridJson([7, 2]) });
       assert.deepStrictEqual(
-        (yield* finished(page)).response,
+        (yield* finished(ready4)).response,
         gridJson([7, 2]),
         "a state stored as the response object marks its point",
       );
-      assert.deepStrictEqual((yield* started(page, grid, { boundTo: { list: null } })).marks, []);
       assert.deepStrictEqual(
-        (yield* started(page, grid, { boundTo: { list: { integer: [] } } })).marks,
+        (yield* started(page, grid, { boundTo: { list: null } })).figure.marks,
+        [],
+      );
+      assert.deepStrictEqual(
+        (yield* started(page, grid, { boundTo: { list: { integer: [] } } })).figure.marks,
         [],
         "an empty container is NULL: no point",
       );
-      assert.deepStrictEqual((yield* finished(page)).response, gridJson(null));
+      assert.deepStrictEqual((yield* finished(ready4)).response, gridJson(null));
     }),
   );
 
   it.effect("TP5: an item the PCI cannot read fails to run", () =>
     Effect.gen(function* refused() {
       const page = yield* Hosted;
-      const line = yield* Effect.orDie(hostedItem(tapPoint, "line-0-1-5"));
-      const grid = yield* Effect.orDie(hostedItem(tapPoint, "grid-10"));
-      const cases: readonly (readonly [string, HostedItem, Start])[] = [
+      const line = yield* Effect.orDie((yield* Hosted).item("line-0-1-5"));
+      const grid = yield* Effect.orDie((yield* Hosted).item("grid-10"));
+      const cases: readonly (readonly [string, HostedItem, Given])[] = [
         ["no kind", withProperties(line, { kind: undefined }), {}],
         ["an unknown kind", withProperties(line, { kind: "circle" }), {}],
         ["one part", withProperties(line, { parts: "1" }), {}],
@@ -904,7 +952,7 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
         ([why, broken, start]) =>
           Effect.gen(function* refusedCase() {
             assert.strictEqual(
-              (yield* Effect.orDie(page.start(broken, start))).kind,
+              (yield* Effect.orDie(page.start(broken, startOf(start)))).kind,
               "failed",
               why,
             );
@@ -917,18 +965,18 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
   it.effect("TP6: the keyboard moves over the points and Enter or Space taps", () =>
     Effect.gen(function* keyboard() {
       const page = yield* Hosted;
-      const line = yield* Effect.orDie(hostedItem(tapPoint, "line-0-1-5"));
-      const grid = yield* Effect.orDie(hostedItem(tapPoint, "grid-10"));
+      const line = yield* Effect.orDie((yield* Hosted).item("line-0-1-5"));
+      const grid = yield* Effect.orDie((yield* Hosted).item("grid-10"));
 
-      yield* started(page, line, {});
-      yield* Effect.orDie(page.tabIn);
-      yield* Effect.orDie(page.press(["ArrowRight", "ArrowRight", "Enter"]));
-      assert.deepStrictEqual((yield* finished(page)).response, lineJson(2));
+      const { running: ready } = yield* started(page, line, {});
+      yield* Effect.orDie(ready.tabIn);
+      yield* Effect.orDie(ready.press(["ArrowRight", "ArrowRight", "Enter"]));
+      assert.deepStrictEqual((yield* finished(ready)).response, lineJson(2));
 
-      yield* started(page, grid, {});
-      yield* Effect.orDie(page.tabIn);
+      const { running: ready2 } = yield* started(page, grid, {});
+      yield* Effect.orDie(ready2.tabIn);
       yield* Effect.orDie(
-        page.press([
+        ready2.press([
           ...Array.from({ length: 3 }, () => "ArrowRight"),
           ...Array.from({ length: 6 }, () => "ArrowUp"),
           "Space",
@@ -936,37 +984,37 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
         ]),
       );
       assert.deepStrictEqual(
-        (yield* finished(page)).response,
+        (yield* finished(ready2)).response,
         gridJson(null),
         "Space taps, and taps again",
       );
-      yield* started(page, grid, {});
-      yield* Effect.orDie(page.tabIn);
+      const { running: ready3 } = yield* started(page, grid, {});
+      yield* Effect.orDie(ready3.tabIn);
       yield* Effect.orDie(
-        page.press([
+        ready3.press([
           ...Array.from({ length: 3 }, () => "ArrowRight"),
           ...Array.from({ length: 6 }, () => "ArrowUp"),
           "Space",
         ]),
       );
-      assert.deepStrictEqual((yield* finished(page)).response, gridJson([3, 6]));
+      assert.deepStrictEqual((yield* finished(ready3)).response, gridJson([3, 6]));
     }),
   );
 
   it.effect("TP7: in review the PCI takes no tap", () =>
     Effect.gen(function* review() {
       const page = yield* Hosted;
-      const grid = yield* Effect.orDie(hostedItem(tapPoint, "grid-10"));
-      const figure = yield* started(page, grid, {
+      const grid = yield* Effect.orDie((yield* Hosted).item("grid-10"));
+      const { figure, running: ready } = yield* started(page, grid, {
         boundTo: { list: { integer: [3, 6] } },
         status: "closed",
       });
 
-      yield* tapped(page, figure, [[1, 1]]);
-      yield* Effect.orDie(page.press(["Enter"]));
+      yield* tapped(ready, figure, [[1, 1]]);
+      yield* Effect.orDie(ready.press(["Enter"]));
 
       const at = placeOf(figure, [3, 6]);
-      const after = yield* Effect.orDie(page.read(readFigure));
+      const after = yield* Effect.orDie(ready.read(readFigure));
 
       assertGridNames(after, 10, true, "in review");
       assert.strictEqual(after.marks.length, 1);
@@ -982,7 +1030,7 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
     (ctx) =>
       Effect.gen(function* contracted() {
         const page = yield* Hosted;
-        const line = yield* Effect.orDie(hostedItem(tapPoint, "line-0-1-5"));
+        const line = yield* Effect.orDie((yield* Hosted).item("line-0-1-5"));
 
         assert.deepStrictEqual(
           propertyContract.unwritten,
@@ -1008,14 +1056,16 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
             (contractCase) =>
               Effect.gen(function* refusedOrRun() {
                 const outcome = yield* Effect.orDie(
-                  page.start({ ...line, properties: contractCase.properties }, {}),
+                  page.start({ ...line, properties: contractCase.properties }, startOf({})),
                 );
 
                 judge(
                   tapPoint,
                   contractCase,
                   outcome.kind === "ready" ? "ready" : "failed",
-                  yield* Effect.orDie(page.thrown),
+                  outcome.kind === "ready"
+                    ? yield* Effect.orDie(outcome.running.thrown)
+                    : outcome.thrown,
                 );
               }),
           ),
@@ -1028,11 +1078,11 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
     () =>
       Effect.gen(function* toldTheGrid() {
         const page = yield* Hosted;
-        const grid = yield* Effect.orDie(hostedItem(tapPoint, "grid-10"));
+        const grid = yield* Effect.orDie((yield* Hosted).item("grid-10"));
 
-        yield* started(page, grid, {});
+        const { running: ready } = yield* started(page, grid, {});
         yield* Effect.orDie(
-          page.read(() => {
+          ready.read(() => {
             document.querySelector("[data-pci-dom]")?.addEventListener(
               "qti-interaction-changed",
               (event) => {
@@ -1045,9 +1095,9 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
             return true;
           }),
         );
-        yield* Effect.orDie(page.tabIn);
+        yield* Effect.orDie(ready.tabIn);
         yield* Effect.orDie(
-          page.press([
+          ready.press([
             ...Array.from({ length: 3 }, () => "ArrowRight"),
             ...Array.from({ length: 6 }, () => "ArrowUp"),
             "Space",
@@ -1055,7 +1105,7 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
         );
 
         const told = yield* Effect.orDie(
-          page.read(() => {
+          ready.read(() => {
             const figure = document.querySelector('[role="grid"]');
             const rows = figure === null ? [] : [...figure.querySelectorAll('[role="row"]')];
             const gridcells = [...document.querySelectorAll('[role="gridcell"]')];
@@ -1093,7 +1143,7 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
             };
           }),
         );
-        const { state } = yield* finished(page);
+        const { state } = yield* finished(ready);
 
         assert.deepStrictEqual(
           told.cells,
@@ -1115,9 +1165,9 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
           "the active cell is the square the keyboard is on, at the point the keys reached",
         );
         assert.isString(state, "the state is a text");
-        yield* started(page, grid, { state });
+        const { running: ready2 } = yield* started(page, grid, { state });
         assert.deepStrictEqual(
-          (yield* finished(page)).response,
+          (yield* finished(ready2)).response,
           gridJson([3, 6]),
           "the text marks its point again",
         );

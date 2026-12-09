@@ -50,11 +50,13 @@ import { assert, layer } from "@effect/vitest";
 import { noCoverage } from "@bjornpagen/testing/features";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, Option } from "effect";
 import { enterNumbers } from "@qti-pie/plate/alpha/pci-modules";
 import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
-import { chromeFrames, hostedItem, hostedPage } from "#specimen/alpha/hosted-pci.ts";
-import type { HostedItem, HostedPage, Point, Start } from "#specimen/alpha/hosted-pci.ts";
+import { anchoredAt, meantFor } from "#specimen/alpha/delivered.ts";
+import type { Point } from "#specimen/alpha/delivered.ts";
+import { chromeFrames, hostedPage } from "#specimen/alpha/hosted-pci.ts";
+import type { HostedItem, HostedPage, HostedRunning, Start } from "#specimen/alpha/hosted-pci.ts";
 import { reviewedAppliedStyles } from "#specimen/ui/frame-watch.ts";
 
 /**
@@ -378,21 +380,47 @@ class Hosted extends Context.Service<Hosted, HostedPage>()(
 const HostedLayer = Layer.effect(Hosted, Effect.orDie(hostedPage(enterNumbers)));
 
 /**
+ * How a case starts a frame: the response it is bound to and the state it restores, each absent
+ * for none, and the status, `interacting` where absent.
+ */
+interface Given {
+  readonly boundTo?: unknown;
+  readonly state?: unknown;
+  readonly status?: Start["status"];
+}
+
+/**
+ * The start a case gives ({@link Given}).
+ *
+ * @param given The case's start.
+ * @returns The start.
+ */
+const startOf = (given: Given): Omit<Start, "layout"> => ({
+  boundTo: Option.fromUndefinedOr(given.boundTo),
+  state: Option.fromUndefinedOr(given.state),
+  status: given.status ?? "interacting",
+});
+
+/**
  * Start a fresh frame for an item and require it ready.
  *
  * @param page The page.
  * @param item The item.
- * @param start The response it is bound to, the state it restores and the status.
- * @returns Once the PCI is ready.
+ * @param given The response it is bound to, the state it restores and the status.
+ * @returns The frame, running.
  */
 const started = Effect.fnUntraced(function* started(
   page: HostedPage,
   item: HostedItem,
-  start: Start,
+  given: Given,
 ) {
-  const ready = yield* Effect.orDie(page.start(item, start));
+  const ready = yield* Effect.orDie(page.start(item, startOf(given)));
 
-  assert.strictEqual(ready.kind, "ready", `the PCI runs: ${JSON.stringify(ready.failure)}`);
+  if (ready.kind === "failed") {
+    return assert.fail(`the PCI runs: ${JSON.stringify(ready.failure)}`);
+  }
+
+  return ready.running;
 });
 
 /**
@@ -402,21 +430,42 @@ const started = Effect.fnUntraced(function* started(
  * @param entry Each box's keys, in box order.
  * @returns Once typed.
  */
-const typed = Effect.fnUntraced(function* typed(page: HostedPage, entry: readonly string[]) {
+const typed = Effect.fnUntraced(function* typed(page: HostedRunning, entry: readonly string[]) {
   for (const [index, keys] of entry.entries()) {
     const screen = yield* Effect.orDie(page.read(readScreen));
-    const box = screen.boxes[index];
 
-    assert.isDefined(box, `box ${String(index)} is on screen`);
-    yield* Effect.orDie(page.tapAt([box.centre]));
+    assert.isDefined(screen.boxes[index], `box ${String(index)} is on screen`);
+    yield* Effect.orDie(page.tap([boxTarget(index)]));
 
     for (const key of keys.split("")) {
-      const button = screen.keys.find((each) => each.label === key);
+      const button = screen.keys.findIndex((each) => each.label === key);
 
-      assert.isDefined(button, `the keypad has the key ${key}`);
-      yield* Effect.orDie(page.tapAt([button.centre]));
+      assert.notStrictEqual(button, -1, `the keypad has the key ${key}`);
+      yield* Effect.orDie(page.tap([keyTarget(button)]));
     }
   }
+});
+
+/**
+ * A tap on a box, by its place among the boxes, at its centre.
+ *
+ * @param at The box's place.
+ * @returns The target.
+ */
+const boxTarget = (at: number) => ({
+  anchor: anchoredAt(0.5, 0.5, 0, 0),
+  meant: meantFor('[data-pci-dom] [role="textbox"]', at),
+});
+
+/**
+ * A tap on a key of the keypad, by its place among the frame's buttons, at its centre.
+ *
+ * @param at The key's place.
+ * @returns The target.
+ */
+const keyTarget = (at: number) => ({
+  anchor: anchoredAt(0.5, 0.5, 0, 0),
+  meant: meantFor("[data-pci-dom] button", at),
 });
 
 /**
@@ -425,7 +474,7 @@ const typed = Effect.fnUntraced(function* typed(page: HostedPage, entry: readonl
  * @param page The page.
  * @returns The completed response and the last relayed value.
  */
-const finished = Effect.fnUntraced(function* finished(page: HostedPage) {
+const finished = Effect.fnUntraced(function* finished(page: HostedRunning) {
   const completed = yield* Effect.orDie(page.complete);
   const messages = yield* Effect.orDie(page.messages);
   const changes = messages.filter((message) => message.kind === "changed");
@@ -439,7 +488,7 @@ const finished = Effect.fnUntraced(function* finished(page: HostedPage) {
  * @param page The page.
  * @returns The texts, in box order.
  */
-const boxTexts = (page: HostedPage) =>
+const boxTexts = (page: HostedRunning) =>
   Effect.map(Effect.orDie(page.read(readScreen)), (screen) => screen.boxes.map((box) => box.text));
 
 /**
@@ -501,11 +550,11 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
       () =>
         Effect.gen(function* screen() {
           const page = yield* Hosted;
-          const item = yield* Effect.orDie(hostedItem(enterNumbers, golden.name));
+          const item = yield* Effect.orDie((yield* Hosted).item(golden.name));
 
-          yield* started(page, item, {});
+          const ready = yield* started(page, item, {});
 
-          const shown = yield* Effect.orDie(page.read(readScreen));
+          const shown = yield* Effect.orDie(ready.read(readScreen));
 
           assert.deepStrictEqual(shown.lines, golden.lines, "the lines, as the markup writes them");
           assert.deepStrictEqual(
@@ -568,13 +617,13 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
       () =>
         Effect.gen(function* responses() {
           const page = yield* Hosted;
-          const item = yield* Effect.orDie(hostedItem(enterNumbers, golden.name));
+          const item = yield* Effect.orDie((yield* Hosted).item(golden.name));
 
           for (const scripted of scripts[golden.name]) {
-            yield* started(page, item, {});
-            yield* typed(page, scripted.entry);
+            const ready = yield* started(page, item, {});
+            yield* typed(ready, scripted.entry);
 
-            const { last, response } = yield* finished(page);
+            const { last, response } = yield* finished(ready);
 
             assert.deepStrictEqual(response, jsonOf(scripted.response), scripted.why);
             assert.deepStrictEqual(
@@ -592,7 +641,7 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
       goldens,
       (golden) =>
         Effect.gen(function* keyScores() {
-          const item = yield* Effect.orDie(hostedItem(enterNumbers, golden.name));
+          const item = yield* Effect.orDie((yield* Hosted).item(golden.name));
           const right = scripts[golden.name].filter(
             (scripted) => scoreOf(item, scripted.response) === 1,
           );
@@ -612,32 +661,32 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
   it.effect("EN2: a key that begins no admitted number changes nothing", () =>
     Effect.gen(function* refusals() {
       const page = yield* Hosted;
-      const fraction = yield* Effect.orDie(hostedItem(enterNumbers, "fraction-sum"));
-      const decimal = yield* Effect.orDie(hostedItem(enterNumbers, "decimal-sum"));
+      const fraction = yield* Effect.orDie((yield* Hosted).item("fraction-sum"));
+      const decimal = yield* Effect.orDie((yield* Hosted).item("decimal-sum"));
 
-      yield* started(page, fraction, {});
-      yield* typed(page, ["05", "07"]);
+      const ready = yield* started(page, fraction, {});
+      yield* typed(ready, ["05", "07"]);
       assert.deepStrictEqual(
-        yield* boxTexts(page),
+        yield* boxTexts(ready),
         ["5", "7"],
         "a digit takes a lone zero's place; no zero first in a denominator",
       );
-      yield* typed(page, ["", "1234"]);
-      assert.deepStrictEqual(yield* boxTexts(page), ["5", "712"], "no digit past the box's three");
+      yield* typed(ready, ["", "1234"]);
+      assert.deepStrictEqual(yield* boxTexts(ready), ["5", "712"], "no digit past the box's three");
 
-      yield* started(page, decimal, {});
-      yield* typed(page, [".3.7.5"]);
+      const ready2 = yield* started(page, decimal, {});
+      yield* typed(ready2, [".3.7.5"]);
       assert.deepStrictEqual(
-        yield* boxTexts(page),
+        yield* boxTexts(ready2),
         ["0.375"],
         "a point first writes 0., and no second point",
       );
-      yield* started(page, decimal, {});
-      yield* typed(page, ["123456"]);
-      assert.deepStrictEqual(yield* boxTexts(page), ["12345"], "no digit past five");
-      yield* typed(page, ["."]);
+      const ready3 = yield* started(page, decimal, {});
+      yield* typed(ready3, ["123456"]);
+      assert.deepStrictEqual(yield* boxTexts(ready3), ["12345"], "no digit past five");
+      yield* typed(ready3, ["."]);
       assert.deepStrictEqual(
-        yield* boxTexts(page),
+        yield* boxTexts(ready3),
         ["12345"],
         "no point with no digit left to follow it",
       );
@@ -647,28 +696,28 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
   it.effect("EN4: an entry emptied again is NULL, and a change of mind gives the last value", () =>
     Effect.gen(function* emptied() {
       const page = yield* Hosted;
-      const item = yield* Effect.orDie(hostedItem(enterNumbers, "fraction-sum"));
-      yield* started(page, item, {});
+      const item = yield* Effect.orDie((yield* Hosted).item("fraction-sum"));
+      const ready = yield* started(page, item, {});
 
-      const screen = yield* Effect.orDie(page.read(readScreen));
-      const backspace = screen.keys.find((key) => key.label === "Backspace");
+      const screen = yield* Effect.orDie(ready.read(readScreen));
+      const backspace = screen.keys.findIndex((key) => key.label === "Backspace");
 
-      assert.isDefined(backspace);
-      yield* typed(page, ["5", "7"]);
-      yield* Effect.orDie(page.tapAt([backspace.centre]));
+      assert.notStrictEqual(backspace, -1, "the keypad has Backspace");
+      yield* typed(ready, ["5", "7"]);
+      yield* Effect.orDie(ready.tap([keyTarget(backspace)]));
       assert.deepStrictEqual(
-        (yield* finished(page)).response,
+        (yield* finished(ready)).response,
         jsonOf(null),
         "the denominator deleted",
       );
 
-      yield* started(page, item, {});
-      yield* typed(page, ["4", "7"]);
-      yield* typed(page, [""]);
-      yield* Effect.orDie(page.tapAt([backspace.centre]));
-      yield* typed(page, ["5"]);
+      const ready2 = yield* started(page, item, {});
+      yield* typed(ready2, ["4", "7"]);
+      yield* typed(ready2, [""]);
+      yield* Effect.orDie(ready2.tap([keyTarget(backspace)]));
+      yield* typed(ready2, ["5"]);
       assert.deepStrictEqual(
-        (yield* finished(page)).response,
+        (yield* finished(ready2)).response,
         jsonOf([5, 7]),
         "4/7 changed to 5/7",
       );
@@ -680,45 +729,59 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
     () =>
       Effect.gen(function* resume() {
         const page = yield* Hosted;
-        const fraction = yield* Effect.orDie(hostedItem(enterNumbers, "fraction-sum"));
-        const mixed = yield* Effect.orDie(hostedItem(enterNumbers, "mixed-product"));
-        const decimal = yield* Effect.orDie(hostedItem(enterNumbers, "decimal-sum"));
-        const pair = yield* Effect.orDie(hostedItem(enterNumbers, "quotient-remainder"));
+        const fraction = yield* Effect.orDie((yield* Hosted).item("fraction-sum"));
+        const mixed = yield* Effect.orDie((yield* Hosted).item("mixed-product"));
+        const decimal = yield* Effect.orDie((yield* Hosted).item("decimal-sum"));
+        const pair = yield* Effect.orDie((yield* Hosted).item("quotient-remainder"));
 
-        yield* started(page, fraction, { boundTo: bound([5, 7]) });
-        assert.deepStrictEqual(yield* boxTexts(page), ["5", "7"]);
-        yield* started(page, fraction, { boundTo: bound([5, 7]), state: { boxes: ["10", "14"] } });
+        const ready = yield* started(page, fraction, { boundTo: bound([5, 7]) });
+        assert.deepStrictEqual(yield* boxTexts(ready), ["5", "7"]);
+        const ready2 = yield* started(page, fraction, {
+          boundTo: bound([5, 7]),
+          state: { boxes: ["10", "14"] },
+        });
         assert.deepStrictEqual(
-          yield* boxTexts(page),
+          yield* boxTexts(ready2),
           ["10", "14"],
           "the state writes the bound value",
         );
-        yield* started(page, fraction, { boundTo: bound([5, 7]), state: { boxes: ["3", "7"] } });
-        assert.deepStrictEqual(yield* boxTexts(page), ["5", "7"], "the state writes another value");
-        yield* started(page, fraction, { boundTo: { list: null } });
-        assert.deepStrictEqual(yield* boxTexts(page), ["", ""]);
-        yield* started(page, fraction, { state: { boxes: ["5", ""] } });
-        assert.deepStrictEqual(yield* boxTexts(page), ["5", ""], "nothing bound: the state alone");
-        yield* started(page, mixed, { boundTo: bound([5, 2]) });
+        const ready3 = yield* started(page, fraction, {
+          boundTo: bound([5, 7]),
+          state: { boxes: ["3", "7"] },
+        });
         assert.deepStrictEqual(
-          yield* boxTexts(page),
+          yield* boxTexts(ready3),
+          ["5", "7"],
+          "the state writes another value",
+        );
+        const ready4 = yield* started(page, fraction, { boundTo: { list: null } });
+        assert.deepStrictEqual(yield* boxTexts(ready4), ["", ""]);
+        const ready5 = yield* started(page, fraction, { state: { boxes: ["5", ""] } });
+        assert.deepStrictEqual(
+          yield* boxTexts(ready5),
+          ["5", ""],
+          "nothing bound: the state alone",
+        );
+        const ready6 = yield* started(page, mixed, { boundTo: bound([5, 2]) });
+        assert.deepStrictEqual(
+          yield* boxTexts(ready6),
           ["2", "1", "2"],
           "a mixed number comes back as its whole part and the rest",
         );
-        yield* started(page, mixed, { boundTo: bound([1, 2]) });
-        assert.deepStrictEqual(yield* boxTexts(page), ["", "1", "2"], "below 1, no whole part");
-        yield* started(page, mixed, { boundTo: bound([3, 1]) });
+        const ready7 = yield* started(page, mixed, { boundTo: bound([1, 2]) });
+        assert.deepStrictEqual(yield* boxTexts(ready7), ["", "1", "2"], "below 1, no whole part");
+        const ready8 = yield* started(page, mixed, { boundTo: bound([3, 1]) });
         assert.deepStrictEqual(
-          yield* boxTexts(page),
+          yield* boxTexts(ready8),
           ["3", "", ""],
           "a whole number comes back in the whole-number box alone",
         );
-        yield* started(page, decimal, { boundTo: bound([15, 4]) });
-        assert.deepStrictEqual(yield* boxTexts(page), ["3.75"]);
-        yield* started(page, pair, { boundTo: bound([246, 4]) });
-        assert.deepStrictEqual(yield* boxTexts(page), ["246", "4"]);
+        const ready9 = yield* started(page, decimal, { boundTo: bound([15, 4]) });
+        assert.deepStrictEqual(yield* boxTexts(ready9), ["3.75"]);
+        const ready10 = yield* started(page, pair, { boundTo: bound([246, 4]) });
+        assert.deepStrictEqual(yield* boxTexts(ready10), ["246", "4"]);
         assert.deepStrictEqual(
-          (yield* finished(page)).response,
+          (yield* finished(ready10)).response,
           jsonOf([246, 4]),
           "it gives back what it was bound to",
         );
@@ -728,9 +791,9 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
   it.effect("EN6: an item the PCI cannot read fails to run", () =>
     Effect.gen(function* refused() {
       const page = yield* Hosted;
-      const item = yield* Effect.orDie(hostedItem(enterNumbers, "fraction-sum"));
-      const pair = yield* Effect.orDie(hostedItem(enterNumbers, "quotient-remainder"));
-      const cases: readonly (readonly [string, HostedItem, Start])[] = [
+      const item = yield* Effect.orDie((yield* Hosted).item("fraction-sum"));
+      const pair = yield* Effect.orDie((yield* Hosted).item("quotient-remainder"));
+      const cases: readonly (readonly [string, HostedItem, Given])[] = [
         ["no entry kind", withProperties(item, { entry: undefined }), {}],
         ["an unknown kind", withProperties(item, { entry: "percent" }), {}],
         ["no digits", withProperties(item, { digits: undefined }), {}],
@@ -768,7 +831,7 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
         cases,
         ([why, broken, start]) =>
           Effect.gen(function* refusedCase() {
-            const settled = yield* Effect.orDie(page.start(broken, start));
+            const settled = yield* Effect.orDie(page.start(broken, startOf(start)));
 
             assert.strictEqual(settled.kind, "failed", why);
           }),
@@ -776,8 +839,9 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
       );
 
       assert.strictEqual(
-        (yield* Effect.orDie(page.start(withProperties(item, { catalogIdref: "audio-stem" }), {})))
-          .kind,
+        (yield* Effect.orDie(
+          page.start(withProperties(item, { catalogIdref: "audio-stem" }), startOf({})),
+        )).kind,
         "ready",
         "data-catalog-idref is QTI's own and passed over",
       );
@@ -789,14 +853,14 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
     () =>
       Effect.gen(function* keyboard() {
         const page = yield* Hosted;
-        const item = yield* Effect.orDie(hostedItem(enterNumbers, "fraction-sum"));
+        const item = yield* Effect.orDie((yield* Hosted).item("fraction-sum"));
 
-        yield* started(page, item, {});
-        yield* Effect.orDie(page.tabIn);
-        yield* Effect.orDie(page.press(["1", "0", "/", "1", "4", "4", "Backspace"]));
-        assert.deepStrictEqual(yield* boxTexts(page), ["10", "14"]);
-        yield* Effect.orDie(page.press(["Shift+Tab", "Backspace", "Backspace", "5"]));
-        assert.deepStrictEqual((yield* finished(page)).response, jsonOf([5, 14]));
+        const ready = yield* started(page, item, {});
+        yield* Effect.orDie(ready.tabIn);
+        yield* Effect.orDie(ready.press(["1", "0", "/", "1", "4", "4", "Backspace"]));
+        assert.deepStrictEqual(yield* boxTexts(ready), ["10", "14"]);
+        yield* Effect.orDie(ready.press(["Shift+Tab", "Backspace", "Backspace", "5"]));
+        assert.deepStrictEqual((yield* finished(ready)).response, jsonOf([5, 14]));
       }),
   );
 
@@ -805,9 +869,9 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
     () =>
       Effect.gen(function* roundTrip() {
         const page = yield* Hosted;
-        const fraction = yield* Effect.orDie(hostedItem(enterNumbers, "fraction-sum"));
-        const mixed = yield* Effect.orDie(hostedItem(enterNumbers, "mixed-product"));
-        const decimal = yield* Effect.orDie(hostedItem(enterNumbers, "decimal-sum"));
+        const fraction = yield* Effect.orDie((yield* Hosted).item("fraction-sum"));
+        const mixed = yield* Effect.orDie((yield* Hosted).item("mixed-product"));
+        const decimal = yield* Effect.orDie((yield* Hosted).item("decimal-sum"));
         const digit = Array.from({ length: 10 }, (_unused, index) => String(index));
         const cases: readonly (readonly [HostedItem, readonly (readonly string[])[]])[] = [
           [
@@ -843,7 +907,7 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
           );
 
           return [...values.values()].flatMap((value) =>
-            ["interacting", "closed"].map((status) => ({ item, status, value })),
+            (["interacting", "closed"] as const).map((status) => ({ item, status, value })),
           );
         });
 
@@ -853,9 +917,9 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
             Effect.gen(function* boundAgain() {
               const why = `${String(item.properties["entry"])} ${value.join("/")} ${status}`;
 
-              yield* started(page, item, { boundTo: bound(value), status });
-              assert.deepStrictEqual(writtenValue(yield* boxTexts(page)), value, why);
-              assert.deepStrictEqual((yield* finished(page)).response, jsonOf(value), why);
+              const ready = yield* started(page, item, { boundTo: bound(value), status });
+              assert.deepStrictEqual(writtenValue(yield* boxTexts(ready)), value, why);
+              assert.deepStrictEqual((yield* finished(ready)).response, jsonOf(value), why);
             }),
           { discard: true },
         );
@@ -865,19 +929,22 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
   it.effect("EN8: in review the PCI takes no key and no tap", () =>
     Effect.gen(function* review() {
       const page = yield* Hosted;
-      const item = yield* Effect.orDie(hostedItem(enterNumbers, "fraction-sum"));
+      const item = yield* Effect.orDie((yield* Hosted).item("fraction-sum"));
 
-      yield* started(page, item, { boundTo: { list: { integer: [5, 7] } }, status: "closed" });
+      const ready = yield* started(page, item, {
+        boundTo: { list: { integer: [5, 7] } },
+        status: "closed",
+      });
 
-      const shown = yield* Effect.orDie(page.read(readScreen));
+      const shown = yield* Effect.orDie(ready.read(readScreen));
 
       assert.isTrue(
         shown.keys.every((key) => key.disabled),
         "every key disabled",
       );
-      yield* typed(page, ["9", ""]).pipe(Effect.ignore);
-      yield* Effect.orDie(page.press(["9"]));
-      assert.deepStrictEqual(yield* boxTexts(page), ["5", "7"]);
+      yield* typed(ready, ["9", ""]).pipe(Effect.ignore);
+      yield* Effect.orDie(ready.press(["9"]));
+      assert.deepStrictEqual(yield* boxTexts(ready), ["5", "7"]);
     }),
   );
 
@@ -886,8 +953,8 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
     (ctx) =>
       Effect.gen(function* contracted() {
         const page = yield* Hosted;
-        const boxes = yield* Effect.orDie(hostedItem(enterNumbers, "factor-pair"));
-        const line = yield* Effect.orDie(hostedItem(enterNumbers, "fraction-sum"));
+        const boxes = yield* Effect.orDie((yield* Hosted).item("factor-pair"));
+        const line = yield* Effect.orDie((yield* Hosted).item("fraction-sum"));
 
         assert.deepStrictEqual(
           propertyContract.unwritten,
@@ -918,7 +985,7 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
                       ...(contractCase.properties["entry"] === "whole" ? boxes : line),
                       properties: contractCase.properties,
                     },
-                    {},
+                    startOf({}),
                   ),
                 );
 
@@ -926,7 +993,9 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
                   enterNumbers,
                   contractCase,
                   outcome.kind === "ready" ? "ready" : "failed",
-                  yield* Effect.orDie(page.thrown),
+                  outcome.kind === "ready"
+                    ? yield* Effect.orDie(outcome.running.thrown)
+                    : outcome.thrown,
                 );
               }),
           ),
@@ -937,11 +1006,11 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
   it.effect("EN11: the host and a screen reader are told the state, the change and each box", () =>
     Effect.gen(function* told() {
       const page = yield* Hosted;
-      const fraction = yield* Effect.orDie(hostedItem(enterNumbers, "fraction-sum"));
+      const fraction = yield* Effect.orDie((yield* Hosted).item("fraction-sum"));
 
-      yield* started(page, fraction, {});
+      const ready = yield* started(page, fraction, {});
       yield* Effect.orDie(
-        page.read(() => {
+        ready.read(() => {
           document.querySelector("[data-pci-dom]")?.addEventListener(
             "qti-interaction-changed",
             (event) => {
@@ -956,7 +1025,7 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
       );
 
       const opened = yield* Effect.orDie(
-        page.read(() =>
+        ready.read(() =>
           [...document.querySelectorAll('[role="textbox"]')].map((box) => [
             box.getAttribute("aria-current"),
             box.hasAttribute("aria-readonly"),
@@ -972,10 +1041,10 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
         ],
         "the numerator alone is current, and no box is read-only",
       );
-      yield* typed(page, ["5", ""]);
+      yield* typed(ready, ["5", ""]);
       assert.deepStrictEqual(
         yield* Effect.orDie(
-          page.read(() =>
+          ready.read(() =>
             [...document.querySelectorAll('[role="textbox"]')].map((box) =>
               box.getAttribute("aria-current"),
             ),
@@ -986,7 +1055,7 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
       );
 
       const after = yield* Effect.orDie(
-        page.read(() => {
+        ready.read(() => {
           const key = document.querySelector("[data-pci-dom] button");
           const style = key === null ? undefined : getComputedStyle(key);
 
@@ -1005,11 +1074,11 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
         "the change bubbles and is cancelable, the key's effect is said, the keys are AlphaTest's",
       );
 
-      const { state } = yield* finished(page);
+      const { state } = yield* finished(ready);
 
       assert.isString(state, "the state is a text");
-      yield* started(page, fraction, { state });
-      assert.deepStrictEqual(yield* boxTexts(page), ["5", ""], "the text restores its boxes");
+      const ready2 = yield* started(page, fraction, { state });
+      assert.deepStrictEqual(yield* boxTexts(ready2), ["5", ""], "the text restores its boxes");
     }),
   );
 
