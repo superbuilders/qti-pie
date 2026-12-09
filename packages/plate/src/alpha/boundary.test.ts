@@ -19,7 +19,7 @@ describe("Alpha's published entries, every script entry of the exports map insid
     );
   });
 
-  it("export no test seam, brand constructor, mark predicate or defect, under any name", () => {
+  it("export no test seam, mark predicate or defect, under any name", () => {
     const exported = published(entries);
 
     assert.includeMembers([...exported.keys()], ["./alpha"]);

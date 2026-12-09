@@ -50,9 +50,9 @@
  * `./test/admitted`, the test support that tells a document the database
  * admitted, which specimen's UI suite sweeps the corpus by as plate's own sweeps do, and
  * `./test/records`, the record a test shows an item by before its first attempt. The tests' seams
- * (`acceptForTest` and its kin) and the redacted item's brand constructor (`brandRedacted`) are
- * never exported, so a host holds an `Accepted` only from `openAdmitted`, and a `Redacted` only
- * from `redact`.
+ * (`acceptForTest` and its kin) are never exported, and the redacted item's brand constructor is
+ * private to its module, so a host holds an `Accepted` only from `openAdmitted`, and a `Redacted`
+ * only from `redact`.
  *
  * @module
  */

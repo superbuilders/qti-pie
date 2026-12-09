@@ -9,16 +9,14 @@
 import { readFileSync } from "node:fs";
 import { regex } from "arkregex";
 import { Schema } from "effect";
-import { brandRedacted } from "#plate/redact/walk.ts";
 import { acceptForTest } from "#plate/validate/verdict.ts";
 
 /**
- * The seams that make an accepted root or a `Redacted` without `openAdmitted` or `redact`: no
- * published entry exports one.
+ * The seams that make an accepted root without `openAdmitted`: no published entry exports one. A
+ * `Redacted` has no seam: its brand constructor is private to `#plate/redact/walk.ts`.
  */
 export const seams: ReadonlyMap<string, unknown> = new Map<string, unknown>([
   ["acceptForTest", acceptForTest],
-  ["brandRedacted", brandRedacted],
 ]);
 
 /**

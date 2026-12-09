@@ -25,7 +25,7 @@ describe("the published entries outside alpha/, every script entry of the export
     );
   });
 
-  it("export no test seam, brand constructor, mark predicate or defect, under any name, the UI's server and client entries included", () => {
+  it("export no test seam, mark predicate or defect, under any name, the UI's server and client entries included", () => {
     const exported = published(entries);
 
     assert.includeMembers([...exported.keys()], [".", "./ui", "./ui/client"]);

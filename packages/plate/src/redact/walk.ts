@@ -193,10 +193,10 @@ export type Redacted = Brand.Branded<RedactedFields, "Redacted">;
  * Brand redacted fields as a {@link Redacted}, with no run-time check: the brand is nominal, and
  * gives back the same object.
  *
- * Only {@link redactItem}'s allowlisted copy calls it; `src/index.ts` does not export it. Any other
- * caller would make a `Redacted` the allowlist never saw.
+ * Only {@link redactItem}'s allowlisted copy calls it, and it is private to this module, so no other
+ * code can make a `Redacted` the allowlist never saw.
  */
-export const brandRedacted = Brand.nominal<Redacted>();
+const brandRedacted = Brand.nominal<Redacted>();
 
 /**
  * The feature a printed variable's notice names: its element's name, as for any `qti-*` element
