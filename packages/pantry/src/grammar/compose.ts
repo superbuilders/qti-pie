@@ -693,8 +693,8 @@ export interface GrammarFacts<K extends string, N extends string> {
    */
   readonly references: References<K, N>;
   /**
-   * Spec reading R9-b's census of element text that references a file, each kind with its text's
-   * whitespace class (`textReferenceKinds` of `#pantry/grammar/references.ts`).
+   * Spec reading `card-file-references`'s census of element text that references a file, each kind
+   * with its text's whitespace class (`textReferenceKinds` of `#pantry/grammar/references.ts`).
    */
   readonly textReferenceKinds: readonly TextReferenceKind[];
   /**
