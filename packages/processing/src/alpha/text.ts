@@ -136,37 +136,24 @@ export const byFirstCharacter = (
 };
 
 /**
- * The place of a text's first occurrence of another, from 1, or 0 for none.
- *
- * @param text - The text searched.
- * @param sought - The text sought.
- * @returns Its place.
- */
-export const placeOf = (text: string, sought: string): number => {
-  const at = text.indexOf(sought);
-
-  return at === -1 ? 0 : lengthOf(text.slice(0, at)) + 1;
-};
-
-/**
- * The place, from 1, of the `nth` match of a global pattern in a text, the matches read left to
- * right without overlap, or 0 where there are fewer.
+ * The places, from 1, of every match of a global pattern in a text, read left to right without
+ * overlap: one pass over the text, each match's place counted on from the last one's.
  *
  * @param text - The text.
- * @param pattern - The pattern, with the `g` flag.
- * @param nth - Which match, from 1.
- * @returns Its place.
+ * @param pattern - The pattern, with the `g` flag (`matchAll` refuses one without it).
+ * @returns Their places, in order.
  */
-export const matchPlace = (text: string, pattern: RegExp, nth: number): number => {
-  let seen = 0;
+export const matchPlaces = (text: string, pattern: RegExp): readonly number[] => {
+  const places: number[] = [];
+  let index = 0;
+  let place = 1;
   for (const match of text.matchAll(pattern)) {
-    seen += 1;
-    if (seen === nth) {
-      return lengthOf(text.slice(0, match.index)) + 1;
-    }
+    place += lengthOf(text.slice(index, match.index));
+    index = match.index;
+    places.push(place);
   }
 
-  return 0;
+  return places;
 };
 
 /**

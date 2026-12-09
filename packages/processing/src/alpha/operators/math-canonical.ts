@@ -72,12 +72,26 @@ const spaceRuns = regex(`[${whiteSpace}]+|[^${whiteSpace}]+`, "gu");
 const spaceFirst = regex(`^[${whiteSpace}]`, "u");
 
 /**
- * A fraction of two integer numerals, its numerator not zero, nothing bound after it.
+ * A fraction of two integer numerals, its numerator not zero, nothing bound after it, matched where
+ * the search starts (sticky).
  */
 const unboundFraction = regex(
-  `^(?=[0-9,]*[1-9])[0-9]+(?:,[0-9]{3})*[/÷][0-9]+(?:,[0-9]{3})*(?![0-9.]|[${whiteSpace}]*[\\^_!%])`,
-  "u",
+  `(?=[0-9,]*[1-9])[0-9]+(?:,[0-9]{3})*[/÷][0-9]+(?:,[0-9]{3})*(?![0-9.]|[${whiteSpace}]*[\\^_!%])`,
+  "uy",
 );
+
+/**
+ * Whether an unbound fraction starts at a UTF-16 index of a text.
+ *
+ * @param text - The text.
+ * @param index - The index.
+ * @returns Whether one does.
+ */
+const unboundFractionAt = (text: string, index: number): boolean => {
+  unboundFraction.lastIndex = index;
+
+  return unboundFraction.test(text);
+};
 
 /**
  * G's numerals: white space inside a numeral is a slip, so a run of it between two digits, a digit
@@ -96,11 +110,14 @@ const numeralSpaces = (text: string): string => {
   }
 
   const pieces = Array.from(text.matchAll(spaceRuns), (m) => m[0]);
+  const chars = charsOf(text);
   let endsAt = 1;
+  let index = 0;
 
   return pieces
     .map((piece, o) => {
       endsAt += lengthOf(piece);
+      index += piece.length;
       const before = o > 0 ? tail(pieces[o - 1] ?? "", 1) : undefined;
       const after = o + 1 < pieces.length ? head(pieces[o + 1] ?? "", 1) : undefined;
       if (
@@ -112,13 +129,9 @@ const numeralSpaces = (text: string): string => {
         return piece;
       }
 
-      if (before !== undefined && oneDigit.test(before)) {
-        const start = integerNumeralStart(endsAt - lengthOf(piece) - 1, text);
-        if (
-          start !== undefined &&
-          termStartsAt(start, text) &&
-          unboundFraction.test(suffix(text, endsAt))
-        ) {
+      if (before !== undefined && oneDigit.test(before) && unboundFractionAt(text, index)) {
+        const start = integerNumeralStart(endsAt - lengthOf(piece) - 1, chars);
+        if (start !== undefined && termStartsAt(start, chars)) {
           return piece;
         }
       }
