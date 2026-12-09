@@ -811,7 +811,7 @@ const codecRoundTrip = Effect.fnUntraced(function* codecRoundTrip(
     return {
       disagreements: [
         {
-          detail: `unshred cannot write a tree shred read in ${tree.success.exportCharset}: ${out.failure.where} holds U+${out.failure.codePoint.toString(16).toUpperCase()}`,
+          detail: `unshred cannot write a tree shred read in ${tree.success.exportCharset.label}: ${out.failure.where} holds U+${out.failure.codePoint.toString(16).toUpperCase()}`,
           oracle: "O4",
           signature: `${prefix} unwritable ${out.failure.where}`,
         },

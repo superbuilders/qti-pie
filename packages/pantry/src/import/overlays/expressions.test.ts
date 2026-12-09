@@ -21,6 +21,7 @@ import { boolean } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Effect, Formatter, Option } from "effect";
+import { UTF_8 } from "@qti-pie/crust/charset.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { collapsed } from "@qti-pie/crust/text.ts";
 import { integerMathOperators, referencedTables, valueBases } from "#pantry/grammar/expression.ts";
@@ -1259,7 +1260,7 @@ const documentOfRoot = (root: XdmClosedElement<Composed>): XdmDocument<Composed>
   charset: "utf-8",
   declaration: Option.none(),
   epilog: [],
-  exportCharset: "utf-8",
+  exportCharset: UTF_8,
   prolog: [],
   root,
 });

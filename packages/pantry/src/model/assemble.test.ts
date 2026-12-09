@@ -1,13 +1,14 @@
 import { assert, describe, it } from "@effect/vitest";
 import { drawn, exhaust, explore } from "@bjornpagen/testing/explore";
 import { required, requiredInSpace } from "@bjornpagen/testing/features";
-import { element, int, shuffled } from "@bjornpagen/testing/gen";
+import { characterOf, element, int, shuffled, string } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Effect, Equal, Formatter, Option, Result } from "effect";
 import { canonicalize } from "@qti-pie/crust/canonical.ts";
+import { classify, UTF_8 } from "@qti-pie/crust/charset.ts";
 import { composed } from "#pantry/grammar/compose.ts";
 import { assemble } from "#pantry/model/assemble.ts";
 import type { AssembleError } from "#pantry/model/assemble.ts";
@@ -250,7 +251,7 @@ const smallDocuments: readonly XdmDocument<Composed>[] = Array.from(
                   _tag: "comment",
                   value: "e",
                 })),
-                exportCharset: "utf-8",
+                exportCharset: UTF_8,
                 prolog: [
                   ...(doctype ? [{ _tag: "doctype", value: "<!DOCTYPE p>" } as const] : []),
                   ...Array.from(
@@ -265,6 +266,32 @@ const smallDocuments: readonly XdmDocument<Composed>[] = Array.from(
       ),
     ),
 );
+
+/**
+ * The longest export label the export-charset box holds.
+ */
+const LABEL_LENGTH = 5;
+
+/**
+ * A document of one element and nothing around it, exported in UTF-8.
+ */
+const oneElement: XdmDocument<Composed> = {
+  _tag: "document",
+  charset: "UTF-8",
+  declaration: Option.none(),
+  epilog: [],
+  exportCharset: UTF_8,
+  prolog: [],
+  root: {
+    _tag: "element",
+    attributes: [],
+    children: [],
+    governs: Option.none(),
+    kind: "p",
+    namespaces: [],
+    prefix: "",
+  },
+};
 
 /**
  * A row's text: every field, by name, as a string.
@@ -688,6 +715,55 @@ describe("assemble", () => {
           Effect.sync(() => {
             assert.strictEqual(done.cases, smallCases.length);
           }),
+        ),
+      ),
+  );
+
+  it.effect(
+    `refuses a document row whose exportCharset crust's writer has no encoder for, and reads every other as the charset it names, over every label of 1 to ${String(LABEL_LENGTH)} characters of "UTF-8"`,
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: `the rows of a document of one element, their document row's exportCharset each label of 1 to ${String(LABEL_LENGTH)} characters, each a character of "UTF-8"`,
+            caseHang,
+            coverage: requiredInSpace<"decode-only" | "writable">(["decode-only", "writable"]),
+            generator: string(characterOf(["U", "T", "F", "-", "8"]), {
+              max: LABEL_LENGTH,
+              min: 1,
+            }),
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "crust's writer encodes in a label exactly when crust's classify gives it an encoder class (crust/charset.ts): rows naming any other label leave the image of every tree, whose export charset crust decided, and rows naming one read as that charset, its label as written",
+            },
+            suite: "model/assemble-export-charset",
+          },
+          (label, c) =>
+            Effect.sync(() => {
+              const rows = flatten(oneElement);
+              const got = assemble({
+                ...rows,
+                document: { ...rows.document, exportCharset: label },
+              });
+              const labelClass = classify(label);
+              if (labelClass === "decode-only") {
+                c.note("decode-only");
+                assert.deepStrictEqual(
+                  Result.match(got, {
+                    onFailure: (refusal) =>
+                      refusal._tag === "ExportCharsetUnwritable" ? refusal.label : refusal._tag,
+                    onSuccess: () => "assembled",
+                  }),
+                  label,
+                );
+              } else {
+                c.note("writable");
+                const { encoder, label: read } = Result.getOrThrow(got).exportCharset;
+                assert.deepStrictEqual({ encoder, read }, { encoder: labelClass, read: label });
+              }
+            }),
         ),
       ),
   );

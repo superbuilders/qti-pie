@@ -52,6 +52,7 @@
  * and declarations.
  */
 import { Array as Arr, Option, Order, Record, Result, Schema } from "effect";
+import { writableCharset } from "@qti-pie/crust/charset.ts";
 import type { XmlDeclaration } from "@qti-pie/crust/tree.ts";
 import { isForeignKind } from "#pantry/grammar/kinds.ts";
 import { flatten } from "#pantry/model/xdm.ts";
@@ -229,9 +230,31 @@ export class RowsOutsideImage extends Schema.TaggedError<RowsOutsideImage>()("Ro
 }
 
 /**
+ * The document row's `exportCharset` is a label crust's writer has no encoder for. No tree holds
+ * one: a tree's export charset is the charset crust's `exportCharset` decided, always one its
+ * writer encodes in, so rows naming another leave the image of every tree.
+ */
+export class ExportCharsetUnwritable extends Schema.TaggedError<ExportCharsetUnwritable>()(
+  "ExportCharsetUnwritable",
+  {
+    /**
+     * The label the document row holds.
+     */
+    label: Schema.String,
+  },
+) {
+  /**
+   * The label, why no tree is exported in it, and the repair.
+   */
+  override get message(): string {
+    return `The document row's exportCharset is ${JSON.stringify(this.label)}, a label crust's writer has no encoder for, though every document is exported in a charset crust's exportCharset decided. Assemble the rows of one document as its scans returned them.`;
+  }
+}
+
+/**
  * Every way {@link assemble} can refuse rows.
  */
-export type AssembleError = RootMissing | RowMissing | RowsOutsideImage;
+export type AssembleError = ExportCharsetUnwritable | RootMissing | RowMissing | RowsOutsideImage;
 
 /**
  * A list's relation as the image is held to it: the key the relation gives a row, and every field
@@ -925,14 +948,19 @@ interface Open<V extends XdmVocabulary> {
  *
  * @param rows - Every row of one document, no key of a list held twice, each list in its key's
  *   order: the nodes by `start`, an attribute's entity references by offset.
- * @returns The tree; or the refusal of a row the read needs and does not find, a node of a kind its
- *   place cannot hold, or a document node with no root element.
+ * @returns The tree; or the refusal of an export charset crust's writer has no encoder for, a row
+ *   the read needs and does not find, a node of a kind its place cannot hold, or a document node
+ *   with no root element.
  */
 const readOf = <V extends XdmVocabulary>(
   rows: FlatRows<V>,
 ): Result.Result<XdmDocument<V>, AssembleError> =>
   Result.gen(function* read() {
     const { document } = rows;
+    const exportCharset = yield* Result.fromOption(
+      writableCharset(document.exportCharset),
+      () => new ExportCharsetUnwritable({ label: document.exportCharset }),
+    );
     const sentinel = yield* Result.fromNullishOr(
       rows.nodes.find(({ start }) => start === 0n),
       () => new RowMissing({ key: "0", rows: "nodes" }),
@@ -974,7 +1002,7 @@ const readOf = <V extends XdmVocabulary>(
       charset: document.charset,
       declaration: declarationOf(rows),
       epilog: parsed.epilog,
-      exportCharset: document.exportCharset,
+      exportCharset,
       prolog: parsed.prolog,
       root: element,
     };
@@ -989,7 +1017,8 @@ const readOf = <V extends XdmVocabulary>(
  *   key's.
  * @returns The document the rows stand for.
  * @throws {AssembleError} When the read needs a row it does not find, meets a node of a kind its
- *   place cannot hold, or finds no root element: the laws exclude each, so it is a defect.
+ *   place cannot hold or finds no root element, which the laws exclude, or names an export charset
+ *   crust's writer has no encoder for, which the import never stores: each is a defect.
  */
 export const readDocument = <V extends XdmVocabulary>(rows: FlatRows<V>): XdmDocument<V> =>
   Result.getOrThrow(readOf(rows));
@@ -1002,9 +1031,10 @@ export const readDocument = <V extends XdmVocabulary>(rows: FlatRows<V>): XdmDoc
  * and held to the rows.
  *
  * @param rows - Every row of one document, in any order.
- * @returns The document `flatten` writes as these rows; or the refusal of a key held twice, a row
- *   the read needs and does not find, a node of a kind its place cannot hold, no root element, or
- *   the first row outside the image of the tree read.
+ * @returns The document `flatten` writes as these rows; or the refusal of a key held twice, an
+ *   export charset crust's writer has no encoder for, a row the read needs and does not find, a
+ *   node of a kind its place cannot hold, no root element, or the first row outside the image of
+ *   the tree read.
  */
 export const assemble = <V extends XdmVocabulary>(
   rows: FlatRows<V>,

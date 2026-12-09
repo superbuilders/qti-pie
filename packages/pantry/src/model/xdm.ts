@@ -32,6 +32,7 @@
  */
 import { Array as Arr, Option } from "effect";
 import type { Types } from "effect";
+import type { WritableCharset } from "@qti-pie/crust/charset.ts";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
 import type { Standalone, XmlDeclaration, XmlVersion } from "@qti-pie/crust/tree.ts";
 import type { ForeignKind, NonElementKind, openClasses } from "#pantry/grammar/kinds.ts";
@@ -147,13 +148,15 @@ export interface XdmDocument<V extends XdmVocabulary> {
    */
   readonly epilog: readonly XdmMisc[];
   /**
-   * The label the document is written back in: the read label when its encoder can write every
-   * character the document holds where no character reference reaches, and `UTF-8` otherwise.
-   * Every document has one, so it is a value, never a null object.
+   * The charset the document is written back in, as crust's `exportCharset` decides it: the read
+   * label when its encoder can write every character the document holds where no character
+   * reference reaches, and UTF-8 otherwise. It is a charset crust's writer has an encoder for, so
+   * writing the document never parses a label. Every document has one, so it is a value, never a
+   * null object.
    *
    * @see {@link https://www.w3.org/TR/xml/#charencoding | XML 1.0, Character Encoding in Entities}
    */
-  readonly exportCharset: string;
+  readonly exportCharset: WritableCharset;
   /**
    * The document node's children before the root element, in document order: its comments and
    * processing instructions, and its doctype, at most one, where it was written among them.
@@ -486,6 +489,9 @@ export interface NodeRow<V extends XdmVocabulary> {
  */
 export interface DocumentRow {
   readonly charset: string;
+  /**
+   * The export charset's label as crust's `exportCharset` spells it, which the read parses back.
+   */
   readonly exportCharset: string;
 }
 
@@ -857,7 +863,7 @@ export const flatten = <V extends XdmVocabulary>(document: XdmDocument<V>): Flat
     attributes,
     comments,
     doctypes,
-    document: { charset: document.charset, exportCharset: document.exportCharset },
+    document: { charset: document.charset, exportCharset: document.exportCharset.label },
     ...declarationRowsOf(document.declaration),
     entityRefs,
     namespaces,

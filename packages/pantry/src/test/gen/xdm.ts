@@ -41,6 +41,7 @@ import {
 } from "@bjornpagen/testing/gen";
 import { keep, swarm, swarmChoice, weightOf } from "@bjornpagen/testing/swarm";
 import type { Swarm } from "@bjornpagen/testing/swarm";
+import { UTF_8 } from "@qti-pie/crust/charset.ts";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
 import type { XmlDeclaration } from "@qti-pie/crust/tree.ts";
 import { flags } from "#pantry/grammar/ancestry.ts";
@@ -2086,7 +2087,7 @@ export const xdmDocument = (
         charset: "UTF-8",
         declaration,
         epilog,
-        exportCharset: "UTF-8",
+        exportCharset: UTF_8,
         prolog,
         root,
       },
