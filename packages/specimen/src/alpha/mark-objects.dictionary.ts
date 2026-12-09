@@ -5,10 +5,10 @@
  * @module
  */
 import { dictionary } from "@bjornpagen/testing/dictionary";
+import { pciStatuses } from "#specimen/alpha/pci-host.ts";
 
 /**
- * The values of `status` a delivery engine may pass a PCI in its configuration, QTI 3.0.1's
- * implementation guide's (§3.7.12.7.1, after Section 4.1 of the information model): interacting,
- * the one in which the candidate answers, and the four in which the candidate does not.
+ * The values of `status` a delivery engine may pass a PCI in its configuration, from their one
+ * roster (`pciStatuses` in `#specimen/alpha/pci-host.ts`).
  */
-export const statuses = dictionary(["interacting", "suspended", "closed", "solution", "review"]);
+export const statuses = dictionary(pciStatuses);

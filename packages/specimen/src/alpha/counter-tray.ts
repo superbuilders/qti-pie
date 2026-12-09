@@ -91,6 +91,7 @@ import type {
   Target,
 } from "#specimen/alpha/delivered.ts";
 import { clientExports } from "#specimen/ui/clients.ts";
+import type { PciStatus } from "#specimen/alpha/pci-host.ts";
 import { islandsIn } from "#specimen/ui/rendered.ts";
 import type { Island } from "#specimen/ui/rendered.ts";
 import { previewSeed } from "@qti-pie/plate";
@@ -157,9 +158,15 @@ const modulePath = countPlacements.path;
 const fixtures = path.resolve(import.meta.dirname, "..", "..", "fixtures", "alpha", "counter-tray");
 
 /**
- * A zone of the counter tray: the mat, or the tray.
+ * The counter tray's two zones, where a counter stands: the tray its supply starts in and the mat
+ * it is counted on.
  */
-export type Zone = "mat" | "tray";
+export const zoneNames = ["tray", "mat"] as const;
+
+/**
+ * A zone of the counter tray ({@link zoneNames}).
+ */
+export type Zone = (typeof zoneNames)[number];
 
 /**
  * One of the fixtures' counter-tray items as plate opened it: its id, its file's name
@@ -220,7 +227,7 @@ export interface Hosted {
   readonly properties: Readonly<Record<string, string>>;
   readonly responseIdentifier: string;
   readonly routes: readonly (typeof FrameRoute.Type)[];
-  readonly status: string;
+  readonly status: PciStatus;
   readonly templates: readonly string[];
   readonly title: string;
   readonly typeIdentifier: string;
@@ -1280,23 +1287,59 @@ const tapWith = (hand: Hand, target: Target): Effect.Effect<void, GestureFailure
   Effect.flatMap(hand.down(target), hand.lift);
 
 /**
- * How a child moves one counter: `drag`, pressing a counter, carrying it and letting it go over
- * the other zone; or `taps`, tapping a counter and then the other zone; each with a mouse, a
- * finger, or (taps alone) the keyboard, Enter on the focused counter and then on the zone.
+ * The gestures a drag makes: a counter let go over the other zone (`move`), or over the zone it
+ * came from (`back`), which moves nothing.
  */
-export type Way =
-  | { readonly by: "keyboard"; readonly kind: "taps" }
-  | { readonly by: "mouse" | "touch"; readonly kind: "drag" | "taps" };
+export const dragGestureNames = ["move", "back"] as const;
 
 /**
- * What a gesture does, beyond a move to the other zone: `move`, a counter of `from` to the other
- * zone; `back`, a drag from `from` let go over `from` itself, which moves nothing; `switch`, a tap
- * on one counter of `from` and then on another of the same zone, then on the other zone, which
- * moves one; `release`, a tap on a counter of `from` and then on `from`'s own zone, which moves
- * nothing; and `onto`, a tap on a counter of `from` and then on a counter of the other zone, which
- * moves the first.
+ * The gestures taps make, a counter tapped and then: the other zone (`move`); a counter of the
+ * other zone (`onto`), which moves the first; its own zone (`release`), which moves nothing; or
+ * another counter of its zone and then the other zone (`switch`), which moves one.
  */
-export type Gesture = "back" | "move" | "onto" | "release" | "switch";
+export const tapGestureNames = ["move", "onto", "release", "switch"] as const;
+
+/**
+ * A gesture of a drag ({@link dragGestureNames}).
+ */
+export type DragGesture = (typeof dragGestureNames)[number];
+
+/**
+ * A gesture of taps ({@link tapGestureNames}).
+ */
+export type TapGesture = (typeof tapGestureNames)[number];
+
+/**
+ * Any gesture, a drag's or taps'.
+ */
+export type Gesture = DragGesture | TapGesture;
+
+/**
+ * What a child does to a counter: a drag, with a mouse or a finger, making one of a drag's
+ * gestures; or taps, with a mouse, a finger, or Enter once the keyboard's focus is on each part,
+ * making one of taps' gestures. No drag is made with the keyboard, and no drag makes a tap's
+ * gesture, so neither can be asked.
+ */
+export type Action =
+  | {
+      readonly by: "mouse" | "touch";
+      readonly gesture: DragGesture;
+      readonly kind: "drag";
+    }
+  | {
+      readonly by: "keyboard" | "mouse" | "touch";
+      readonly gesture: TapGesture;
+      readonly kind: "taps";
+    };
+
+/**
+ * How a child moves a counter: an {@link Action} but its gesture.
+ */
+export type Way = Action extends infer Each
+  ? Each extends Action
+    ? Omit<Each, "gesture">
+    : never
+  : never;
 
 /**
  * What the screen shows: the counters standing on the mat and in the tray; the centres of those on
@@ -1587,7 +1630,7 @@ type PageMessage =
         readonly contextVariables: Readonly<Record<string, never>>;
         readonly properties: Readonly<Record<string, string>>;
         readonly responseIdentifier: string;
-        readonly status: string;
+        readonly status: PciStatus;
         readonly templateVariables: Readonly<Record<string, never>>;
       };
       readonly kind: "instantiate";
@@ -1705,7 +1748,7 @@ export interface Running {
   /**
    * Do a gesture and wait until the page has painted and the frame has relayed what it changed.
    */
-  readonly act: (gesture: Gesture, from: Zone, way: Way) => Effect.Effect<void, GestureFailure>;
+  readonly act: (action: Action, from: Zone) => Effect.Effect<void, GestureFailure>;
   /**
    * Ask the PCI to complete, as plate's frame host does before it removes the frame, and wait for
    * the frame's answer.
@@ -1962,26 +2005,20 @@ const tapOn = (
       );
 
 /**
- * Do one gesture on the page, then wait until it has settled.
+ * Do one action on the page, then wait until it has settled.
  *
  * @param page The page.
- * @param gesture The gesture.
+ * @param action What the child does.
  * @param from The zone its counter stands in.
- * @param way How the child does it.
- * @returns The gesture.
+ * @returns The action.
  */
-const act = (
-  page: Page,
-  gesture: Gesture,
-  from: Zone,
-  way: Way,
-): Effect.Effect<void, GestureFailure> =>
+const act = (page: Page, action: Action, from: Zone): Effect.Effect<void, GestureFailure> =>
   Effect.gen(function* acted() {
     const other: Zone = from === "mat" ? "tray" : "mat";
     const first: Spot = { at: 0, kind: "counter", zone: from };
 
-    if (way.kind === "drag") {
-      const { by } = way;
+    if (action.kind === "drag") {
+      const { by } = action;
 
       yield* Effect.scoped(
         Effect.gen(function* dragged() {
@@ -1989,17 +2026,18 @@ const act = (
           const start = yield* aimOf(page, first);
           const end = yield* dropOn(page, {
             kind: "zone",
-            zone: gesture === "back" ? from : other,
+            zone: action.gesture === "back" ? from : other,
           });
 
           yield* carry(hand, start, end, Effect.void);
         }),
       );
     } else {
+      const way = action;
+
       yield* tapOn(page, first, way.by);
 
-      switch (gesture) {
-        case "back":
+      switch (action.gesture) {
         case "move": {
           yield* tapOn(page, { kind: "zone", zone: other }, way.by);
           break;
@@ -2137,7 +2175,7 @@ const startIn = (
         read.kind === "look" ? Effect.succeed(read.look) : failed("read the screen", read.why),
     );
     const running: Running = {
-      act: (gesture, from, way) => act(page, gesture, from, way),
+      act: (action, from) => act(page, action, from),
       complete: completion,
       completeMidDrag: dragWith(completion),
       drag: dragWith(Effect.void),
