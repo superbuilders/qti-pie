@@ -250,19 +250,35 @@ export class OracleUnreadable extends Schema.TaggedError<OracleUnreadable>()("Or
  * - `source` is `schema` for a schema validity error or warning, and `parser` for anything the parser
  *   said: a well-formedness or namespace error, its context lines appended.
  * - `element` is the element a schema message is on, as `{namespace}local` (`local` when it has no
- *   namespace), and `attribute` the attribute it names; both are none for a parser message.
+ *   namespace), and `attribute` the attribute it names, none where it names none; a parser message
+ *   ({@link ParserMessage}) has neither.
  * - `text` is the message proper, after `Element '…', attribute '…': ` for a schema message. A
  *   message whose value holds a line break goes on over the report's following lines, which are
  *   appended to it.
  * - `level` is `warning` for a message libxml2 writes as a warning, which judges nothing, and `error`
  *   for every other.
  */
-export interface XsdMessage {
-  readonly attribute: Option.Option<string>;
-  readonly element: Option.Option<string>;
+export type XsdMessage = ParserMessage | SchemaMessage;
+
+/**
+ * What the parser said of a file: a well-formedness or namespace error or warning, on no element.
+ */
+export interface ParserMessage {
   readonly level: "error" | "warning";
   readonly line: number;
-  readonly source: "parser" | "schema";
+  readonly source: "parser";
+  readonly text: string;
+}
+
+/**
+ * A schema validity error or warning, on the element it names and the attribute it names, if any.
+ */
+export interface SchemaMessage {
+  readonly attribute: Option.Option<string>;
+  readonly element: string;
+  readonly level: "error" | "warning";
+  readonly line: number;
+  readonly source: "schema";
   readonly text: string;
 }
 
@@ -352,8 +368,6 @@ const filesPerProcess = 1000;
 const messageOf = (line: number, body: string): XsdMessage =>
   Option.match(schemaMessageOf(body), {
     onNone: (): XsdMessage => ({
-      attribute: Option.none(),
-      element: Option.none(),
       level: parserWarning.test(body) ? "warning" : "error",
       line,
       source: "parser",
@@ -361,7 +375,7 @@ const messageOf = (line: number, body: string): XsdMessage =>
     }),
     onSome: ({ attribute, element, level, text }): XsdMessage => ({
       attribute,
-      element: Option.some(element),
+      element,
       level,
       line,
       source: "schema",

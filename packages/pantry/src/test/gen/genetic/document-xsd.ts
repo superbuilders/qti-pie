@@ -666,7 +666,7 @@ export const xsdFeaturesOf = (input: {
   if (input.xsd._tag === "Invalid") {
     for (const message of input.xsd.messages) {
       found.add(
-        `xsd:${Option.getOrElse(classOfMessage(message), () => "warning")} ${Option.getOrElse(message.element, () => message.source)}`,
+        `xsd:${Option.getOrElse(classOfMessage(message), () => "warning")} ${message.source === "schema" ? message.element : message.source}`,
       );
     }
   }
