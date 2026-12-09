@@ -5,8 +5,9 @@
  * `served/` and `openapi/`: the author login's served workload (`#pantry/db/served.ts`), its file
  * the module grizzle writes beside it with its declaration, and its OpenAPI document, as `grizzle
  * generate` writes them. Its census, taken by `#pantry/test/census.ts`, meets fin.md §13's zero
- * targets except the validate files and constraint triggers. The test states no count of tables or
- * triggers, which are the schema's, not targets. It lands with the migration it reads, so it is a
+ * targets except the validate files and constraint triggers. It counts the tables against the
+ * schema, one per stored relation, and states no count of triggers, which are the schema's, not
+ * targets. It lands with the migration it reads, so it is a
  * file of its own: the census's parser and its targets are `census.test.ts`'s, which need no
  * migration.
  */
@@ -21,10 +22,10 @@ import { censusOf, qtiMigrations } from "#pantry/test/census.ts";
 /**
  * Count the schema's members of one kind.
  *
- * @param kind - `closed` for a roster.
+ * @param kind - `closed` for a roster, `relation` for a stored relation.
  * @returns How many members `Qti` holds of that kind.
  */
-const membersOf = (kind: "closed"): number =>
+const membersOf = (kind: "closed" | "relation"): number =>
   Object.values(Qti.relations).filter((member) => member.kind === kind).length;
 
 describe("the committed migration", () => {
@@ -95,6 +96,7 @@ describe("the committed migration", () => {
         seededRelations: 0,
       },
     );
+    assert.strictEqual(held.tables.total, membersOf("relation"), "a table per stored relation");
     assert.strictEqual(held.functions.names, membersOf("closed"), "a names constant per roster");
     assert.strictEqual(
       held.functions.live,
