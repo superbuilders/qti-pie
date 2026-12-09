@@ -42,7 +42,7 @@ import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
 import { foreignKinds, isForeignKind } from "#pantry/grammar/kinds.ts";
 import type { ForeignKind } from "#pantry/grammar/kinds.ts";
 import type { Composed } from "#pantry/model/composed.ts";
-import { handlePrefixes, handlePrefixOf } from "#pantry/model/xdm.ts";
+import { handleNameOf } from "#pantry/model/xdm.ts";
 import type { ElementKind, ExpandedName } from "#pantry/model/xdm.ts";
 import { indexOf, kindOfDrawn, requiredUnder } from "#pantry/test/gen/xdm.ts";
 import type { Automaton, Index } from "#pantry/test/gen/xdm.ts";
@@ -455,14 +455,13 @@ const attributesOf = (build: Build, kind: string, parent: string): readonly Attr
         return id;
       },
     });
-    const prefix = handlePrefixOf(name);
-    const namespace = handlePrefixes.find((held) => held.prefix === prefix)?.namespace ?? "";
-    if (prefix !== "" && prefix !== "xml" && !attributes.some(({ local }) => local === prefix)) {
+    const { local, namespace, prefix } = handleNameOf(name);
+    if (prefix !== "" && prefix !== "xml" && !attributes.some((held) => held.local === prefix)) {
       attributes.push(declarationOf(prefix, namespace));
     }
 
     attributes.push({
-      local: prefix === "" ? name : name.slice(prefix.length + 1),
+      local,
       namespace,
       prefix,
       qname: name,

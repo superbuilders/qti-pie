@@ -121,7 +121,7 @@ import type {
 } from "#pantry/model/folds.ts";
 import { shred } from "#pantry/model/shred.ts";
 import type { ShredGrammar } from "#pantry/model/shred.ts";
-import { flatten, handlePrefixOf } from "#pantry/model/xdm.ts";
+import { flatten, handleNameOf } from "#pantry/model/xdm.ts";
 import type {
   NodeRow,
   OpenAttributeRow,
@@ -2724,7 +2724,7 @@ const unboundPrefixes: ReadonlySet<string> = new Set(["", "xml", "xmlns"]);
  * @returns Whether the prefix agrees.
  */
 const prefixAgrees = ({ name, prefix }: { readonly name: string; readonly prefix: string }) => {
-  const spelled = isOpenClass(name) ? "" : handlePrefixOf(name);
+  const spelled = isOpenClass(name) ? "" : handleNameOf(name).prefix;
   if (name === "own-namespace" || name === "foreign" || (spelled !== "" && spelled !== "xml")) {
     return !unboundPrefixes.has(prefix);
   }

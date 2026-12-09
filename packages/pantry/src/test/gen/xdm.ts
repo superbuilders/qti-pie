@@ -53,7 +53,7 @@ import { shredGrammarOf } from "#pantry/model/composed.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import type { ShredGrammar } from "#pantry/model/shred.ts";
 import type { FoldedNode, FoldedRows } from "#pantry/model/folds.ts";
-import { closedName, flatten, handlePrefixes, handlePrefixOf } from "#pantry/model/xdm.ts";
+import { closedName, flatten, handleNameOf } from "#pantry/model/xdm.ts";
 import { admittedOf, symbolRowsOf } from "#pantry/test/indexes.ts";
 import type { LawName } from "#pantry/test/oracle.ts";
 import type {
@@ -810,9 +810,8 @@ const closedNameOf =
     needed: XdmNamespace[],
   ): Gen<XdmAttribute<Composed>["name"]> =>
   (source) => {
-    const spelled = handlePrefixOf(handle);
-    const uri = handlePrefixes.find(({ prefix }) => prefix === spelled)?.namespace;
-    if (uri === undefined || uri === XML_NAMESPACE) {
+    const { namespace: uri, prefix: spelled } = handleNameOf(handle);
+    if (uri === "" || uri === XML_NAMESPACE) {
       return closedName(handle);
     }
 
@@ -2128,7 +2127,7 @@ export const featuresOf = (document: XdmDocument<Composed>): ReadonlySet<XdmFeat
 
         for (const { name } of node.attributes) {
           found.add(name._tag === "closed" ? "attribute" : "openName");
-          if (name._tag === "closed" && name.prefix !== handlePrefixOf(name.handle)) {
+          if (name._tag === "closed" && name.prefix !== handleNameOf(name.handle).prefix) {
             found.add("boundPrefix");
           }
         }
