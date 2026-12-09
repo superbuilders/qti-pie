@@ -230,6 +230,25 @@ describe("gap-capacity", () => {
     const item = timeBack(sorting(binKey, ["0", "0"], plainSorting));
     assert.strictEqual(verdict(item, binKey, "verdict"), "right");
     assert.strictEqual(verdict(item, ["W1 g1", "W2 g1", "W3 g1", "W4 g1"], "verdict"), "wrong");
+
+    const padded = timeBack(sorting(binKey, ["00", "+0"], plainSorting));
+    assert.strictEqual(
+      verdict(padded, binKey, "verdict"),
+      "right",
+      "00 and +0 are xs:nonNegativeInteger's 0 (XSD 1.1 Part 2 §3.4.20)",
+    );
+  });
+
+  it("reads the item's declarations and its interaction's sources in QTI's namespace alone", () => {
+    const xml = sorting(binKey, ["2", "2"], plainSorting).replace(
+      "<qti-outcome-declaration ",
+      '<x:qti-response-declaration xmlns:x="urn:example:foreign" identifier="RESPONSE"><x:qti-correct-response/></x:qti-response-declaration><qti-outcome-declaration ',
+    );
+    assert.include(
+      JSON.stringify(timeBackTree(xml, rootOf)),
+      '"value":"tbcap.g1.',
+      "the QTI declaration's key, not the foreign element's, fills the bins",
+    );
   });
 
   it("holds one choice in a gap the key fills once, whatever match-max it writes", () => {
