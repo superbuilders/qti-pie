@@ -106,9 +106,9 @@ export type ResponseBinding =
 /**
  * The fields of an item the page may know, which {@link redactItem} copies by name.
  *
- * `responses` lists the response bindings, every response but those only content the page does not
- * see binds ({@link hiddenOnlyResponses}): those of a base type in document order, then the record
- * responses in document order. `src/index.ts` does not export it.
+ * `responses` lists the response bindings, every response but those only content the page does
+ * not see binds ({@link RedactedStructure.hiddenOnly}): those of a base type in document order,
+ * then the record responses in document order. `src/index.ts` does not export it.
  */
 export interface RedactedFields {
   /**
@@ -193,8 +193,8 @@ export type Redacted = Brand.Branded<RedactedFields, "Redacted">;
  * Brand redacted fields as a {@link Redacted}, with no run-time check: the brand is nominal, and
  * gives back the same object.
  *
- * Only {@link redactItem}'s allowlisted copy calls it, and it is private to this module, so no other
- * code can make a `Redacted` the allowlist never saw.
+ * Only {@link redactItem}'s allowlisted copy calls it, and it is private to this module, so no
+ * other code can make a `Redacted` the allowlist never saw.
  */
 const brandRedacted = Brand.nominal<Redacted>();
 
@@ -388,7 +388,7 @@ interface RedactedBody {
   readonly modalFeedback: readonly ShownModalFeedback[];
   /**
    * The responses some interaction binds that no interaction of `body` binds, in the order the
-   * walk first meets them: {@link hiddenOnlyResponses}' set.
+   * walk first meets them: {@link RedactedStructure.hiddenOnly}.
    */
   readonly hiddenOnly: ReadonlySet<string>;
   /**
@@ -1016,10 +1016,10 @@ export interface RedactOptions {
  * {@link Redacted} from an item.
  *
  * It copies, each by name, the document location, the identifier, the title, `lang`, the body, each
- * response's binding but the ones {@link hiddenOnlyResponses} gives, with the value it starts at
- * where an interaction the page shows starts at it ({@link bindingsShown}), and the first text past
- * its bound (`unprinted`). Each printed variable of the body is
- * copied as the text it prints: the value the record holds for the variable it names, its template
+ * response's binding but the hidden-only ones ({@link RedactedStructure.hiddenOnly}), with the
+ * value it starts at where an interaction the page shows starts at it ({@link bindingsShown}), and
+ * the first text past its bound (`unprinted`). Each printed variable of the body is copied as the
+ * text it prints: the value the record holds for the variable it names, its template
  * value else its outcome value, written by `formatPrinted` (`#plate/redact/format.ts`) through its
  * `format`, `base`, `index`, `power-form` and `delimiter`, a `base` or `index` written as a name
  * read from the record too. A NULL value prints nothing. A printed variable whose value, or whose
@@ -1125,7 +1125,19 @@ export interface RedactedStructure {
    */
   readonly body: readonly RedactedNode[];
   /**
-   * The responses only content the page does not see binds: {@link hiddenOnlyResponses}' set.
+   * The responses only content the page does not see binds, in the order the walk first meets
+   * them: those some interaction binds, a rendered interaction anywhere in the body or any
+   * interaction, rendered or a notice, inside a template block or inline the record hides or
+   * withholds (or one inside content the page does not see), and that no interaction of `body`
+   * binds. {@link redactItem} lists none of them in `responses`. A response bound only to a notice
+   * on content the page sees, or bound by no interaction, is not among them, so a caller that
+   * passes such a response through keeps doing so.
+   *
+   * @example
+   *   // A block shown when T holds A binds SHOWN; a block shown when T holds B binds HIDDEN.
+   *   // The record's templates hold { T: identifierA }.
+   *   const { hiddenOnly } = redactStructure(item, { record, showFeedback: false });
+   *   // Set { "HIDDEN" }
    */
   readonly hiddenOnly: ReadonlySet<string>;
   /**
@@ -1143,8 +1155,8 @@ export interface RedactedStructure {
  *
  * It is for plate's own callers that read only what the page shows, such as `results` and a
  * session's skip rule; `src/index.ts` does not export it. It reads the item as the candidate sees
- * it with no support enabled, as {@link hiddenOnlyResponses} does: no content module binds a
- * response, so the supports and the view change none of what it reads.
+ * it with no support enabled: no content module binds a response, so the supports and the view
+ * change none of what it reads.
  *
  * @example
  *   redactedInteractionsIn(redactStructure(item, showing).body);
@@ -1173,39 +1185,6 @@ export const redactStructure = (item: Item, showing: Showing): RedactedStructure
     responses: bindingsShown(item, hiddenOnly, body, defaultsOf(printing)),
   };
 };
-
-/**
- * Give the responses only content the page does not see binds: those some interaction binds, a
- * rendered interaction anywhere in the body or any interaction, rendered or a notice, inside a
- * template block or inline the record hides or withholds (or one inside content the page does not
- * see), and that no interaction of `redactItem(item, record).body` binds. {@link redactItem} lists
- * none of them in `responses`.
- *
- * A response bound only to a notice on content the page sees, or bound by no interaction, is not
- * among them, so a caller that passes such a response through keeps doing so. The set comes
- * from the same walk `redactItem` makes, so the two never disagree, made as
- * {@link redactStructure} makes it: it formats no printed variable and no parameter's value.
- *
- * @example
- *   // A block shown when T holds A binds SHOWN; a block shown when T holds B binds HIDDEN.
- *   hiddenOnlyResponses(item, { record: { …, templates: { T: identifierA } }, showFeedback: false });
- *   // Set { "HIDDEN" }
- *
- * @param item The item.
- * @param showing Whether the page shows feedback, and the record of the attempt shown, as
- *   `redactItem` takes them.
- * @returns The responses, in the order the walk first meets them.
- */
-export const hiddenOnlyResponses = (item: Item, showing: Showing): ReadonlySet<string> =>
-  printBody(
-    item,
-    itemPath,
-    printingOf(showing),
-    feedbackValuesOf(showing),
-    structureOnly,
-    noSupports,
-    defaultView,
-  ).hiddenOnly;
 
 /**
  * The fields of a stimulus the page may know, which {@link redactStimulus} copies by name.

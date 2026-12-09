@@ -53,7 +53,7 @@ import { interactionPayload } from "#plate/payload.ts";
 import type { PairedInteraction, View } from "#plate/payload.ts";
 import { redact } from "#plate/redact.ts";
 import { shownResponses, startingResponses } from "#plate/starting.ts";
-import { hiddenOnlyResponses, redactItem, redactStructure } from "#plate/redact/walk.ts";
+import { redactItem, redactStructure } from "#plate/redact/walk.ts";
 import type { Redacted } from "#plate/redact/walk.ts";
 import { jsonField } from "#plate/test/fixtures.ts";
 import { refusedCalls } from "#plate/test/refusals.ts";
@@ -2168,7 +2168,7 @@ describe("redactItem on responses only hidden content binds", () => {
       },
     ]);
     assert.deepStrictEqual(
-      [...hiddenOnlyResponses(accepted.item, underRecord(showingA))],
+      [...redactStructure(accepted.item, underRecord(showingA)).hiddenOnly],
       ["HIDDEN_ANSWER"],
     );
     assert.deepStrictEqual(shownResponses(accepted, underRecord(showingA)), ["SHOWN_ANSWER"]);
@@ -2179,7 +2179,7 @@ describe("redactItem on responses only hidden content binds", () => {
       "HIDDEN_ANSWER",
     ]);
     assert.deepStrictEqual(
-      [...hiddenOnlyResponses(accepted.item, underRecord(showingB))],
+      [...redactStructure(accepted.item, underRecord(showingB)).hiddenOnly],
       ["SHOWN_ANSWER"],
     );
   });
@@ -2197,12 +2197,12 @@ describe("redactItem on responses only hidden content binds", () => {
     const hiding = holding({ VISIBLE: multipleOf("W") });
     const showing = holding({ VISIBLE: multipleOf("X") });
 
-    assert.deepStrictEqual([...hiddenOnlyResponses(holdingOrder, underRecord(hiding))], ["R2"]);
+    assert.deepStrictEqual([...redactStructure(holdingOrder, underRecord(hiding)).hiddenOnly], ["R2"]);
     assert.deepStrictEqual(
       respondedTo(redactItem(holdingOrder, shownToCandidate, underRecord(hiding))),
       [],
     );
-    assert.deepStrictEqual([...hiddenOnlyResponses(holdingOrder, underRecord(showing))], []);
+    assert.deepStrictEqual([...redactStructure(holdingOrder, underRecord(showing)).hiddenOnly], []);
     assert.deepStrictEqual(
       respondedTo(redactItem(holdingOrder, shownToCandidate, underRecord(showing))),
       ["R2"],
@@ -2236,7 +2236,7 @@ describe("redactItem on responses only hidden content binds", () => {
               Effect.sync(() => {
                 const showing: Showing = { record, showFeedback: false };
 
-                assert.deepStrictEqual([...hiddenOnlyResponses(loose, showing)], []);
+                assert.deepStrictEqual([...redactStructure(loose, showing).hiddenOnly], []);
                 assert.deepStrictEqual(respondedTo(redactItem(loose, shownToCandidate, showing)), [
                   "R2",
                 ]);
@@ -2285,7 +2285,7 @@ describe("redactItem on responses only hidden content binds", () => {
               Effect.sync(() => {
                 const showing: Showing = { record, showFeedback: false };
 
-                assert.deepStrictEqual([...hiddenOnlyResponses(twice, showing)], []);
+                assert.deepStrictEqual([...redactStructure(twice, showing).hiddenOnly], []);
                 assert.deepStrictEqual(respondedTo(redactItem(twice, shownToCandidate, showing)), [
                   "R1",
                 ]);
@@ -2309,7 +2309,7 @@ describe("redactItem on responses only hidden content binds", () => {
       [],
     );
 
-    assert.deepStrictEqual([...hiddenOnlyResponses(inside, feedbackHidden)], ["R1", "R3"]);
+    assert.deepStrictEqual([...redactStructure(inside, feedbackHidden).hiddenOnly], ["R1", "R3"]);
     assert.deepStrictEqual(respondedTo(redactItem(inside, shownToCandidate, feedbackHidden)), [
       "R2",
       "R4",
@@ -4097,7 +4097,7 @@ const STRUCTURE_CASES = 2 + 1 + VISIBLE_RECORDS + 4 + 3 + 3;
 
 describe("redactStructure", () => {
   it.effect(
-    `decides what redactItem decides over the templated fixtures: the same interactions and choices, responses and hidden-only responses, under each fixture's records: ${String(STRUCTURE_CASES)} pages`,
+    `decides what redactItem decides over the templated fixtures: the same interactions and choices, and responses, under each fixture's records: ${String(STRUCTURE_CASES)} pages`,
     (ctx) => {
       const subjects: Readonly<Record<StructureSubject, Item>> = {
         answers: acceptedFrom(inlineAnswers),
@@ -4121,7 +4121,7 @@ describe("redactStructure", () => {
               literal: Formatter.format,
               oracle: {
                 kind: "second-implementation",
-                name: "redactItem, the full redaction, and hiddenOnlyResponses: the structure decides the same parts, responses and hidden-only responses",
+                name: "redactItem, the full redaction: the structure decides the same parts and responses",
               },
               suite: "plate/payload/structure",
             },
@@ -4136,10 +4136,6 @@ describe("redactStructure", () => {
 
                 assert.deepStrictEqual(shownParts(structure.body), shownParts(full.body));
                 assert.deepStrictEqual(structure.responses, full.responses);
-                assert.deepStrictEqual(
-                  [...structure.hiddenOnly],
-                  [...hiddenOnlyResponses(subjectItem, showing)],
-                );
               }),
           ),
         ),
@@ -4166,7 +4162,7 @@ describe("redactStructure", () => {
     );
   });
 
-  it("formats no printed variable or parameter, and neither does hiddenOnlyResponses, where redactItem formats each", () => {
+  it("formats no printed variable or parameter, where redactItem formats each", () => {
     const parameters = acceptedFrom(parameterDocument);
     const list = counted(orderedIntegers([10n, 20n, 30n]));
     const count = counted(integerValue(255n));
@@ -4177,8 +4173,6 @@ describe("redactStructure", () => {
     const passing = holding({ ...parameterValues.templates, N: count.value });
     redactStructure(templated, underRecord(covering));
     redactStructure(parameters, underRecord(passing));
-    hiddenOnlyResponses(templated, underRecord(covering));
-    hiddenOnlyResponses(parameters, underRecord(passing));
 
     assert.deepStrictEqual([list.reads(), count.reads()], [0, 0]);
 
