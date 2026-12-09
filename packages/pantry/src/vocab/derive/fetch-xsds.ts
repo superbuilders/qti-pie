@@ -14,7 +14,7 @@
 import { regex } from "arkregex";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Console, Effect, FileSystem, Layer, Option, Path, Result, Schema } from "effect";
+import { Console, Effect, FileSystem, Layer, Match, Option, Path, Result, Schema } from "effect";
 import { Command } from "effect/cli";
 import { Digest } from "effect/crypto";
 import { FetchHttpClient, HttpClient } from "effect/http";
@@ -307,48 +307,56 @@ export interface FetchReport {
 }
 
 /**
+ * What the client said of a failure it met before or around the exchange: its own description,
+ * else its cause's message, with the system code the cause carries; any of them may be missing.
+ *
+ * @param reason - A transport or encoding failure.
+ * @returns The phrase.
+ */
+const clientSaid = (
+  reason: HttpClientError.TransportError | HttpClientError.EncodeError,
+): string => {
+  const cause = Option.liftPredicate(reason.cause, (held): held is Error => Error.isError(held));
+  const detail = Option.orElse(Option.fromNullishOr(reason.description), () =>
+    cause.pipe(Option.map(({ message }) => message)),
+  );
+  const code = cause.pipe(
+    Option.flatMap((held) =>
+      Error.isError(held.cause) && "code" in held.cause
+        ? Option.some(String(held.cause.code))
+        : Option.none(),
+    ),
+  );
+
+  return Option.match(detail, {
+    onNone: () =>
+      Option.match(code, {
+        onNone: () => "the client gave no reason",
+        onSome: (held) => `the client gave only the code ${held}`,
+      }),
+    onSome: (held) =>
+      Option.match(code, { onNone: () => held, onSome: (named) => `${held} (${named})` }),
+  });
+};
+
+/**
  * Say what a download ended with, for the `reason` of {@link XsdDownloadFailed} and of the spec
- * cache's `SpecDownloadFailed`.
+ * cache's `SpecDownloadFailed`: one phrase for each of the client's six reasons, the three that
+ * end a request before any answer (the URL unread, the request unencoded, the transport broken)
+ * and the three that end it at the answer (its status, its body undecoded, its body empty).
  *
  * @param error - The request's failure.
  * @returns A phrase that follows "was not downloaded from <url>:".
  */
-export const reasonOf = (error: HttpClientError.HttpClientError): string => {
-  const { reason } = error;
-  if (reason._tag === "StatusCodeError") {
-    return `the server answered HTTP ${String(reason.response.status)}`;
-  }
-
-  if (reason._tag === "TransportError") {
-    const cause = Option.liftPredicate(reason.cause, (held): held is Error => Error.isError(held));
-    /**
-     * The client's own description, else its cause's message; either may be missing.
-     */
-    const detail = Option.orElse(Option.fromNullishOr(reason.description), () =>
-      cause.pipe(Option.map(({ message }) => message)),
-    );
-    const code = cause.pipe(
-      Option.flatMap((held) =>
-        Error.isError(held.cause) && "code" in held.cause
-          ? Option.some(String(held.cause.code))
-          : Option.none(),
-      ),
-    );
-    const said = Option.match(detail, {
-      onNone: () =>
-        Option.match(code, {
-          onNone: () => "the client gave no reason",
-          onSome: (held) => `the client gave only the code ${held}`,
-        }),
-      onSome: (held) =>
-        Option.match(code, { onNone: () => held, onSome: (named) => `${held} (${named})` }),
-    });
-
-    return `the request did not complete: ${said}`;
-  }
-
-  return `the answer could not be read: ${reason.message}`;
-};
+export const reasonOf = (error: HttpClientError.HttpClientError): string =>
+  Match.valueTags(error.reason, {
+    DecodeError: (reason) => `the answer could not be read: ${reason.message}`,
+    EmptyBodyError: (reason) => `the answer had no body: ${reason.message}`,
+    EncodeError: (reason) => `the request could not be written: ${clientSaid(reason)}`,
+    InvalidUrlError: (reason) => `the URL could not be read: ${reason.message}`,
+    StatusCodeError: (reason) => `the server answered HTTP ${String(reason.response.status)}`,
+    TransportError: (reason) => `the request did not complete: ${clientSaid(reason)}`,
+  });
 
 /**
  * What the cache holds at a pinned path: `pinned` when the file there hashes to the pin, `stale`
