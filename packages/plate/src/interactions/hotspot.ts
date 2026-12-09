@@ -42,7 +42,7 @@ import type {
   OwnRegion,
   ReaderKit,
 } from "#plate/interactions/contract.ts";
-import { authoredSizeOf, imageElementOf } from "#plate/interactions/image-size.ts";
+import { authoredSizeOf, requiredImageOf } from "#plate/interactions/image-size.ts";
 import type { AuthoredSize } from "#plate/interactions/image-size.ts";
 import type {
   BodyNode,
@@ -291,19 +291,14 @@ export const hotspotModule: InteractionModule<"hotspot", HotspotByLevel, Hotspot
   kind: "hotspot",
   /**
    * Read a `qti-hotspot-interaction` through the kit: its binding, which the body walk has judged
-   * ({@link binding}), its Prompt, its image (the notice `qti-hotspot-interaction` when it has
-   * none), `max-choices`, `min-choices`, the author's messages, and each `qti-hotspot-choice`.
+   * ({@link binding}), its Prompt, its image ({@link requiredImageOf}), `max-choices`,
+   * `min-choices`, the author's messages, and each `qti-hotspot-choice`.
    */
   read: boundRead(binding, (source, context) => {
     const { bound, read } = context;
     const response = bound.identifier;
     const { cardinality } = bound;
-    const imageElement = imageElementOf(read, source);
-    if (Option.isNone(imageElement)) {
-      return context.notice(element);
-    }
-
-    const image = imageElement.value;
+    const image = requiredImageOf(read, source);
 
     read.markElement(source);
 

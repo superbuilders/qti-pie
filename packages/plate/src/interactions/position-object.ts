@@ -79,7 +79,7 @@ import type {
   ReaderKit,
   RedactKit,
 } from "#plate/interactions/contract.ts";
-import { authoredSizeOf, imageElementOf, imageElements } from "#plate/interactions/image-size.ts";
+import { authoredSizeOf, imageElements, requiredImageOf } from "#plate/interactions/image-size.ts";
 import type { AuthoredSize, ImageSize } from "#plate/interactions/image-size.ts";
 import { collapsed, trimmed } from "@qti-pie/crust/text.ts";
 import type {
@@ -410,11 +410,11 @@ const sizedStageImageOf = (
 
 /**
  * Read `qti-position-object-interaction`, which the body walk has bound to a `single` or `multiple`
- * `point` response ({@link binding}): the notice when it stands outside a stage or in one with no
- * sized image ({@link sizedStageImageOf}), when it holds no
- * object image, or when the object image writes no size while it writes no `center-point`;
- * otherwise its object, its counts with their defaults, and the effective centre point, the object
- * image marked {@link unnamedObject} where it has no text alternative.
+ * `point` response ({@link binding}): its object image ({@link requiredImageOf}); the notice when
+ * it stands outside a stage or in one with no sized image ({@link sizedStageImageOf}), or when the
+ * object image writes no size while it writes no `center-point`; otherwise its object, its counts
+ * with their defaults, and the effective centre point, the object image marked {@link unnamedObject}
+ * where it has no text alternative.
  *
  * @param source The element.
  * @param context The element's path, its notice, the kit it is read with and the declaration it
@@ -426,56 +426,49 @@ const parsePositionObject = (
   context: ModuleParseContext<Bound>,
 ): Parsed<PositionObjectInteraction> | Unsupported => {
   const { read } = context;
+  const { cardinality } = context.bound;
+  const stage = read.isQti(context.parent, stageElement)
+    ? sizedStageImageOf(read, context.parent)
+    : Option.none();
+  if (Option.isNone(stage)) {
+    return context.notice(element);
+  }
 
-  return (() => {
-    const { cardinality } = context.bound;
-    const stage = read.isQti(context.parent, stageElement)
-      ? sizedStageImageOf(read, context.parent)
-      : Option.none();
-    if (Option.isNone(stage)) {
-      return context.notice(element);
-    }
+  const imageElement = requiredImageOf(read, source);
+  const written = centerPointOf(read, source, context.path);
+  const object = read.nodes(source, { children: [imageElement] });
+  const objectSize = authoredSizeOf(read, imageElement);
+  const centre = Option.orElse(written, () =>
+    objectSize.kind === "both"
+      ? Option.some([objectSize.size.width / 2, objectSize.size.height / 2] as const)
+      : Option.none(),
+  );
+  if (Option.isNone(centre)) {
+    return context.notice(element);
+  }
 
-    const imageElement = imageElementOf(read, source);
-    if (Option.isNone(imageElement)) {
-      return context.notice(element);
-    }
+  read.markElement(source);
 
-    const written = centerPointOf(read, source, context.path);
-    const object = read.nodes(source, { children: [imageElement.value] });
-    const objectSize = authoredSizeOf(read, imageElement.value);
-    const centre = Option.orElse(written, () =>
-      objectSize.kind === "both"
-        ? Option.some([objectSize.size.width / 2, objectSize.size.height / 2] as const)
-        : Option.none(),
-    );
-    if (Option.isNone(centre)) {
-      return context.notice(element);
-    }
+  const minChoices = read.countAttribute(source, "min-choices");
+  const maxChoices = read.countAttribute(source, "max-choices");
 
-    read.markElement(source);
+  markUnnamed(read, imageElement, unnamedObject);
 
-    const minChoices = read.countAttribute(source, "min-choices");
-    const maxChoices = read.countAttribute(source, "max-choices");
-
-    markUnnamed(read, imageElement.value, unnamedObject);
-
-    return {
-      ariaLabel: read.valueOf(source, "aria-label"),
-      ariaLabelledby: read.valueOf(source, "aria-labelledby"),
-      cardinality,
-      centerPoint: centre.value,
-      class: read.valueOf(source, "class"),
-      kind: "position-object" as const,
-      maxChoices: Option.getOrElse(maxChoices, () => 1n),
-      minChoices: Option.getOrElse(minChoices, () => 0n),
-      object,
-      objectSize,
-      path: context.path,
-      response: context.bound.identifier,
-      stage: stage.value.size,
-    };
-  })();
+  return {
+    ariaLabel: read.valueOf(source, "aria-label"),
+    ariaLabelledby: read.valueOf(source, "aria-labelledby"),
+    cardinality,
+    centerPoint: centre.value,
+    class: read.valueOf(source, "class"),
+    kind: "position-object",
+    maxChoices: Option.getOrElse(maxChoices, () => 1n),
+    minChoices: Option.getOrElse(minChoices, () => 0n),
+    object,
+    objectSize,
+    path: context.path,
+    response: context.bound.identifier,
+    stage: stage.value.size,
+  };
 };
 
 /**

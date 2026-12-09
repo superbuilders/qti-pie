@@ -56,7 +56,7 @@ import type {
 } from "#plate/interactions/contract.ts";
 import { orderBoundsOf } from "#plate/interactions/counts.ts";
 import type { OrderBounds } from "#plate/interactions/counts.ts";
-import { authoredSizeOf, imageElementOf } from "#plate/interactions/image-size.ts";
+import { authoredSizeOf, requiredImageOf } from "#plate/interactions/image-size.ts";
 import type { AuthoredSize } from "#plate/interactions/image-size.ts";
 import type {
   BodyNode,
@@ -108,7 +108,7 @@ interface GraphicOrderHotspot extends ReferencingChoice {
  * A `qti-graphic-order-interaction` as the item model holds it (Q-9, `graphic-order`): its Prompt,
  * its image and the size written on it, its hotspots in document order, and the bounds it enforces
  * ({@link orderBoundsOf}). `image` holds the author's image element (`img`, `picture` or `object`)
- * as body nodes, none when the document has no such element, which the database refuses first.
+ * as body nodes ({@link requiredImageOf}).
  *
  * @template L The level of its content.
  */
@@ -128,8 +128,7 @@ interface GraphicOrderInteraction<
   readonly image: Nodes<L>;
   readonly prompt: Option.Option<Nodes<L>>;
   /**
-   * The size the author wrote on the image, the pixel space the hotspots are drawn in; `neither`
-   * where there is no image.
+   * The size the author wrote on the image, the pixel space the hotspots are drawn in.
    */
   readonly size: AuthoredSize;
 }
@@ -339,11 +338,8 @@ export const graphicOrderModule: InteractionModule<
     const elements = read.childrenNamed(source, "qti-hotspot-choice");
     const bounds = orderBoundsOf(read, source, elements.length);
     const prompt = read.content(source, "qti-prompt");
-    const imageElement = imageElementOf(read, source);
-    const image = Option.match(imageElement, {
-      onNone: (): readonly BodyNode[] => [],
-      onSome: (child) => read.nodes(source, { children: [child] }),
-    });
+    const imageElement = requiredImageOf(read, source);
+    const image = read.nodes(source, { children: [imageElement] });
     const hotspots = elements.map((choice) => hotspotOf(read, choice));
 
     return {
@@ -357,10 +353,7 @@ export const graphicOrderModule: InteractionModule<
       path,
       prompt,
       response: bound.identifier,
-      size: Option.match(imageElement, {
-        onNone: (): AuthoredSize => ({ kind: "neither" }),
-        onSome: (child) => authoredSizeOf(read, child),
-      }),
+      size: authoredSizeOf(read, imageElement),
     };
   }),
   /**

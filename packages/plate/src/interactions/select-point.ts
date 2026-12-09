@@ -49,7 +49,7 @@ import type {
   OwnRegion,
   RedactKit,
 } from "#plate/interactions/contract.ts";
-import { authoredSizeOf, imageElementOf, sizeCarrierOf } from "#plate/interactions/image-size.ts";
+import { authoredSizeOf, requiredImageOf, sizeCarrierOf } from "#plate/interactions/image-size.ts";
 import type { BodyNode, Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
 import type { ImagePoint } from "#plate/graphic/geometry.ts";
 import type { Single } from "@qti-pie/processing/value.ts";
@@ -235,55 +235,42 @@ export const selectPointModule: InteractionModule<
   kind: "select-point",
   /**
    * Read `qti-select-point-interaction`: its binding, which the body walk has judged
-   * ({@link binding}); the notice `element` when
-   * it holds no image; the notice `<tag>[width][height]` when its image carries no positive
-   * integer `width` and `height`; otherwise its Prompt, its image with its size, and the counts it
-   * wrote.
+   * ({@link binding}); its image ({@link requiredImageOf}), the notice `<tag>[width][height]` when
+   * it carries no positive integer `width` and `height`; otherwise its Prompt, its image with its
+   * size, and the counts it wrote.
    */
-  read: boundRead(binding, (source, context) => {
-    const { read } = context;
+  read: boundRead(binding, (source, { bound, notice, path, read }) => {
+    const imageElement = requiredImageOf(read, source);
+    const size = authoredSizeOf(read, imageElement);
+    if (size.kind !== "both") {
+      const tag = Option.match(sizeCarrierOf(read, imageElement), {
+        onNone: () => read.nameOf(imageElement),
+        onSome: read.nameOf,
+      });
 
-    return (() => {
-      const { cardinality } = context.bound;
+      return notice(`${tag}[width][height]`);
+    }
 
-      const imageElement = imageElementOf(read, source);
-      if (Option.isNone(imageElement)) {
-        return context.notice(element);
-      }
+    read.markElement(source);
 
-      const size = authoredSizeOf(read, imageElement.value);
-      if (size.kind !== "both") {
-        const tag = Option.match(sizeCarrierOf(read, imageElement.value), {
-          onNone: () => read.nameOf(imageElement.value),
-          onSome: read.nameOf,
-        });
+    const prompt = read.content(source, "qti-prompt");
+    const image = read.nodes(source, { children: [imageElement] });
 
-        return context.notice(`${tag}[width][height]`);
-      }
-
-      read.markElement(source);
-
-      const minChoices = read.countAttribute(source, "min-choices");
-      const maxChoices = read.countAttribute(source, "max-choices");
-      const prompt = read.content(source, "qti-prompt");
-      const image = read.nodes(source, { children: [imageElement.value] });
-
-      return {
-        ariaLabel: read.valueOf(source, "aria-label"),
-        ariaLabelledby: read.valueOf(source, "aria-labelledby"),
-        cardinality,
-        class: read.valueOf(source, "class"),
-        height: size.size.height,
-        image,
-        kind: "select-point" as const,
-        maxChoices: Option.getOrElse(maxChoices, () => 0n),
-        minChoices: Option.getOrElse(minChoices, () => 0n),
-        path: context.path,
-        prompt,
-        response: context.bound.identifier,
-        width: size.size.width,
-      };
-    })();
+    return {
+      ariaLabel: read.valueOf(source, "aria-label"),
+      ariaLabelledby: read.valueOf(source, "aria-labelledby"),
+      cardinality: bound.cardinality,
+      class: read.valueOf(source, "class"),
+      height: size.size.height,
+      image,
+      kind: "select-point",
+      maxChoices: Option.getOrElse(read.countAttribute(source, "max-choices"), () => 0n),
+      minChoices: Option.getOrElse(read.countAttribute(source, "min-choices"), () => 0n),
+      path,
+      prompt,
+      response: bound.identifier,
+      width: size.size.width,
+    };
   }),
   /**
    * Select Point's payload copy: {@link redactSelectPoint}.

@@ -64,7 +64,7 @@ import type {
 } from "#plate/interactions/contract.ts";
 import { listedIn, matchGroupOf } from "#plate/interactions/match-group.ts";
 import type { MatchGroup } from "#plate/interactions/match-group.ts";
-import { authoredSizeOf, imageElementOf } from "#plate/interactions/image-size.ts";
+import { authoredSizeOf, requiredImageOf } from "#plate/interactions/image-size.ts";
 import { unorderedKey, unorderedPairsOf } from "#plate/interactions/pair.ts";
 import type { UnorderedPair } from "#plate/interactions/pair.ts";
 import type { AuthoredSize } from "#plate/interactions/image-size.ts";
@@ -130,8 +130,8 @@ interface GraphicAssociateHotspot extends ReferencingChoice {
  * its Prompt, its image and the size written on it, its hotspots in document order, and the bounds
  * on its pairs, bound to a `pair` response of `single` or `multiple` cardinality.
  *
- * `image` holds the author's image element (`img`, `picture` or `object`) as body nodes, none when
- * the document has no such element, which the database refuses first.
+ * `image` holds the author's image element (`img`, `picture` or `object`) as body nodes
+ * ({@link requiredImageOf}).
  *
  * @template L The level of its content.
  */
@@ -159,8 +159,7 @@ interface GraphicAssociateInteraction<
   readonly minAssociations: bigint;
   readonly prompt: Option.Option<Nodes<L>>;
   /**
-   * The size the author wrote on the image, the pixel space the hotspots are drawn in; `neither`
-   * where there is no image.
+   * The size the author wrote on the image, the pixel space the hotspots are drawn in.
    */
   readonly size: AuthoredSize;
 }
@@ -409,45 +408,33 @@ export const graphicAssociateModule: InteractionModule<
    * `single` or `multiple` cardinality ({@link binding}): its Prompt, its image, its
    * `qti-associable-hotspot` children and the bounds it wrote.
    */
-  read: boundRead(binding, (source, context) => {
-    const { read } = context;
+  read: boundRead(binding, (source, { bound, path, read }) => {
+    read.markElement(source);
 
-    return (() => {
-      const { cardinality } = context.bound;
-      read.markElement(source);
+    const maxAssociations = read.countAttribute(source, "max-associations");
+    const minAssociations = read.countAttribute(source, "min-associations");
+    const prompt = read.content(source, "qti-prompt");
+    const imageElement = requiredImageOf(read, source);
+    const image = read.nodes(source, { children: [imageElement] });
+    const hotspots = read
+      .childrenNamed(source, "qti-associable-hotspot")
+      .map((choice) => hotspotOf(read, choice));
 
-      const maxAssociations = read.countAttribute(source, "max-associations");
-      const minAssociations = read.countAttribute(source, "min-associations");
-      const prompt = read.content(source, "qti-prompt");
-      const imageElement = imageElementOf(read, source);
-      const image = Option.match(imageElement, {
-        onNone: (): readonly BodyNode[] => [],
-        onSome: (child) => read.nodes(source, { children: [child] }),
-      });
-      const hotspots: GraphicAssociateHotspot[] = [];
-      for (const choice of read.childrenNamed(source, "qti-associable-hotspot")) {
-        hotspots.push(hotspotOf(read, choice));
-      }
-
-      return {
-        ariaLabel: read.valueOf(source, "aria-label"),
-        ariaLabelledby: read.valueOf(source, "aria-labelledby"),
-        cardinality,
-        class: read.valueOf(source, "class"),
-        hotspots,
-        image,
-        kind: "graphic-associate" as const,
-        maxAssociations: Option.getOrElse(maxAssociations, () => 1n),
-        minAssociations: Option.getOrElse(minAssociations, () => 0n),
-        path: context.path,
-        prompt,
-        response: context.bound.identifier,
-        size: Option.match(imageElement, {
-          onNone: (): AuthoredSize => ({ kind: "neither" }),
-          onSome: (child) => authoredSizeOf(read, child),
-        }),
-      };
-    })();
+    return {
+      ariaLabel: read.valueOf(source, "aria-label"),
+      ariaLabelledby: read.valueOf(source, "aria-labelledby"),
+      cardinality: bound.cardinality,
+      class: read.valueOf(source, "class"),
+      hotspots,
+      image,
+      kind: "graphic-associate",
+      maxAssociations: Option.getOrElse(maxAssociations, () => 1n),
+      minAssociations: Option.getOrElse(minAssociations, () => 0n),
+      path,
+      prompt,
+      response: bound.identifier,
+      size: authoredSizeOf(read, imageElement),
+    };
   }),
   /**
    * Graphic Associate's payload copy: {@link redactGraphicAssociate}.

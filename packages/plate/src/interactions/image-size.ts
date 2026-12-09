@@ -32,7 +32,7 @@ export const imageElements = ["img", "object", "picture"] as const;
  * Find the image an element holds: its first child that is an `img`, a `picture` or an `object`.
  *
  * @param read The reader kit.
- * @param parent The interaction, or a gap image.
+ * @param parent A gap text or a gap image.
  * @returns The image element, none where it holds none.
  */
 export const imageElementOf = (
@@ -41,6 +41,26 @@ export const imageElementOf = (
 ): Option.Option<SourceElement> =>
   Arr.findFirst(read.elementsOf(parent), (child) =>
     imageElements.some((local) => read.isQti(child, local)),
+  );
+
+/**
+ * Read the image a graphic interaction draws on, its child that is an `img`, a `picture` or an
+ * `object`, which the XSD requires exactly once of every graphic interaction (5.68.5, the
+ * Hotspot's `imageSelection`, and its siblings'). The database refuses one without it before any
+ * item is built, so its absence is refused here as the document's, never read as no image.
+ *
+ * @param read The reader kit.
+ * @param interaction The interaction.
+ * @returns The image element.
+ * @throws {InadmissibleDocument} When the interaction holds none.
+ */
+export const requiredImageOf = (read: ReaderKit, interaction: SourceElement): SourceElement =>
+  Option.getOrElse(imageElementOf(read, interaction), () =>
+    read.inadmissible("child-count", read.pathOf(interaction), {
+      child: imageElements.join("|"),
+      element: read.nameOf(interaction),
+      required: "exactly one",
+    }),
   );
 
 /**

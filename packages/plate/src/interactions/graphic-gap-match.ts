@@ -73,7 +73,7 @@ import type {
 } from "#plate/interactions/contract.ts";
 import { listedIn, matchGroupOf } from "#plate/interactions/match-group.ts";
 import type { MatchGroup } from "#plate/interactions/match-group.ts";
-import { authoredSizeOf, imageElementOf } from "#plate/interactions/image-size.ts";
+import { authoredSizeOf, imageElementOf, requiredImageOf } from "#plate/interactions/image-size.ts";
 import type { AuthoredSize } from "#plate/interactions/image-size.ts";
 import { pairsOf } from "#plate/interactions/pair.ts";
 import type { Pair } from "#plate/interactions/pair.ts";
@@ -84,7 +84,6 @@ import type {
   Nodes,
   RedactedLevel,
   ReferencingChoice,
-  Unsupported,
 } from "#plate/model/item.ts";
 import type { Declared } from "#plate/model/values.ts";
 import type { AreaGeometry } from "#plate/vocabulary.ts";
@@ -419,28 +418,22 @@ const readHotspot = (read: ReaderKit, hotspot: SourceElement): AssociableHotspot
  * Read a `qti-graphic-gap-match-interaction` into its model node, through the kit.
  *
  * The body walk has bound it to a `directedPair` response of cardinality `multiple`
- * ({@link binding}). The interaction must hold an image (the notice
- * `qti-graphic-gap-match-interaction` when it has none). The Prompt, each choice's content and the
- * image are read by the body walk. The features it reads and does not render are recorded as
- * marks: `data-choices-container-width`, and `template-identifier` on a choice or a hotspot.
+ * ({@link binding}). The interaction holds an image ({@link requiredImageOf}). The Prompt, each
+ * choice's content and the image are read by the body walk. The features it reads and does not
+ * render are recorded as marks: `data-choices-container-width`, and `template-identifier` on a
+ * choice or a hotspot.
  *
  * @param source The interaction's source element.
- * @param context The element's path, its notice, the reader kit and the declaration it is bound
- *   to.
- * @returns The model node, its notice.
+ * @param context The element's path, the reader kit and the declaration it is bound to.
+ * @returns The model node.
  */
 const parse = (
   source: SourceElement,
   context: ModuleParseContext<Bound>,
-): Parsed<GraphicGapMatchInteraction> | Unsupported => {
+): Parsed<GraphicGapMatchInteraction> => {
   const { bound, read } = context;
   const response = bound.identifier;
-  const imageElement = imageElementOf(read, source);
-  if (Option.isNone(imageElement)) {
-    return context.notice(element);
-  }
-
-  const image = imageElement.value;
+  const image = requiredImageOf(read, source);
 
   read.markElement(source);
   if (Option.isSome(read.valueOf(source, "data-choices-container-width"))) {
