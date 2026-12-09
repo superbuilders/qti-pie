@@ -10,10 +10,11 @@
  *
  * @module
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Effect, Schema } from "effect";
+import { Effect, FileSystem, Schema } from "effect";
 import { format } from "oxfmt";
 import { rulesClosureAt } from "#checks/registry.closure.ts";
 
@@ -41,15 +42,23 @@ const OxfmtSettings = Schema.fromJsonString(
 );
 
 /**
- * A formatting oxfmt refused.
+ * Oxfmt could not format the generated text: it reported errors, or its formatting failed.
  */
 class FormatRefused extends Schema.TaggedError<FormatRefused>()("FormatRefused", {
-  errors: Schema.String,
-}) {}
+  detail: Schema.String,
+}) {
+  /**
+   * What oxfmt reported, and the repair: the text is this generator's own template.
+   */
+  override get message(): string {
+    return `oxfmt could not format ${generated}: ${this.detail}. The text is the template in packages/checks/src/registry.generate.ts; repair it so oxfmt formats it under .oxfmtrc.json, then run pnpm run generate again.`;
+  }
+}
 
 const program = Effect.gen(function* generate() {
+  const fs = yield* FileSystem.FileSystem;
   const settings = yield* Schema.decodeUnknownEffect(OxfmtSettings)(
-    readFileSync(path.join(root, ".oxfmtrc.json"), "utf8"),
+    yield* fs.readFileString(path.join(root, ".oxfmtrc.json")),
   );
   const { digest, files, packages } = yield* rulesClosureAt(root);
   const text = `/**
@@ -76,17 +85,18 @@ export const rulesPackages = ${JSON.stringify(packages)} as const;
  */
 export const rulesDigest: readonly number[] = ${JSON.stringify(digest)};
 `;
-  const result = yield* Effect.promise(async () =>
-    format(path.join(root, generated), text, settings),
-  );
+  const result = yield* Effect.tryPromise({
+    catch: (cause) => new FormatRefused({ detail: String(cause) }),
+    try: async () => format(path.join(root, generated), text, settings),
+  });
 
   if (result.errors.length > 0) {
-    return yield* new FormatRefused({ errors: JSON.stringify(result.errors) });
+    return yield* new FormatRefused({
+      detail: result.errors.map(({ message }) => message).join("; "),
+    });
   }
 
-  writeFileSync(path.join(root, generated), result.code);
+  yield* fs.writeFileString(path.join(root, generated), result.code);
 });
 
-if (import.meta.main) {
-  await Effect.runPromise(program);
-}
+NodeRuntime.runMain(program.pipe(Effect.provide(NodeServices.layer)));

@@ -17,16 +17,17 @@ import { Hex } from "effect/encoding";
 const rulesRoot = "packages/checks/src/check.ts";
 
 /**
- * The resolver gave no closure of the rules' root.
+ * The toolchain's resolver gave no closure of the rules' root in a checkout.
  */
 class RulesUnclosed extends Schema.TaggedError<RulesUnclosed>()("RulesUnclosed", {
-  root: Schema.String,
+  checkout: Schema.String,
 }) {
   /**
-   * The root.
+   * The root and checkout it gave none of, and the repair: the toolchain reads the root's path and
+   * keys a closure by each root it is given, so a toolchain that does not is the one to replace.
    */
   override get message(): string {
-    return `no closure of ${this.root}`;
+    return `The toolchain's resolver gave no closure of ${rulesRoot} in the checkout at ${this.checkout}; its repoPathOf reads that path and its closuresAt keys a closure by each root it is given. Update vendor/toolchain to a release that does, then run pnpm run generate again.`;
   }
 }
 
@@ -41,12 +42,12 @@ class RulesUnclosed extends Schema.TaggedError<RulesUnclosed>()("RulesUnclosed",
 export const rulesClosureAt = (checkout: string) =>
   Effect.gen(function* rulesClosure() {
     const root = yield* Option.match(repoPathOf(rulesRoot), {
-      onNone: () => Effect.fail(new RulesUnclosed({ root: rulesRoot })),
+      onNone: () => Effect.fail(new RulesUnclosed({ checkout })),
       onSome: Effect.succeed,
     });
     const closures = yield* closuresAt(checkout, [root], []);
     const closure = yield* Option.match(Option.fromNullishOr(closures.get(root)), {
-      onNone: () => Effect.fail(new RulesUnclosed({ root: rulesRoot })),
+      onNone: () => Effect.fail(new RulesUnclosed({ checkout })),
       onSome: Effect.succeed,
     });
     const digest = yield* Effect.fromResult(Hex.decode(closure.hash));
