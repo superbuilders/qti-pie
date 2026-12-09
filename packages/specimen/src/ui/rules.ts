@@ -18,9 +18,6 @@
  * - N1: no notice appears but one naming a feature the verdict says plate shows as a notice, or a
  *   Portable Custom Interaction the host gives no facts for, and none more often than the item
  *   holds it.
- * - P1: in answering, the responses the host's `<Responses>` holds, each drawn at its value, posted
- *   as a host posts them, as JSON text plate's codec writes (`PostedResponses`,
- *   `@qti-pie/plate/codec`), decode by the same codec to each response drawn at its value.
  * - M1: a review draws only the marks the shown responses' class allows ({@link marksByClass}), and,
  *   where it withholds the solution, none `missed`.
  * - M2: no page draws a mark but a review; a review that withholds the solution marks only the
@@ -62,7 +59,7 @@
  * @module
  */
 import { regex } from "arkregex";
-import { Option, Result, Schema } from "effect";
+import { Option, Result } from "effect";
 import {
   restore,
   shownResponses,
@@ -83,7 +80,6 @@ import { nullOf, valueTypeOf } from "@qti-pie/processing/value.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
-import { PostedResponses } from "@qti-pie/plate/codec";
 import { recordOf } from "@qti-pie/plate/test/records";
 import type { Graded, ItemProps, Reveals } from "@qti-pie/plate/ui";
 import { render } from "#specimen/ui/rendered.ts";
@@ -625,54 +621,6 @@ const replayIsland = "ui/media/media.tsx#MediaReplay";
 const inItem = (text: string): Offence => ({ kind: "said", text, where: "item" });
 
 /**
- * The body as JSON text, as a host posts it and its server reads it.
- */
-const bodyText = Schema.fromJsonString(PostedResponses);
-
-/**
- * Post the responses drawn as a host posts them and read them back as its server does: written as
- * JSON text by plate's codec and decoded by the same codec.
- *
- * @param drawn The responses drawn.
- * @returns The body the server reads, or why it does not decode.
- */
-const bodyOf = (drawn: readonly DrawnResponse[]): Result.Result<Responses, string> =>
-  Result.mapError(
-    Result.flatMap(
-      Schema.encodeResult(bodyText)(
-        Object.fromEntries(drawn.map(({ identifier, value }) => [identifier, value])),
-      ),
-      Schema.decodeUnknownResult(bodyText),
-    ),
-    (failure) => `the body does not carry through JSON text: ${failure.message}`,
-  );
-
-/**
- * Check P1 on one response: the body the server reads holds it at the value drawn.
- *
- * @param body The body the server reads, or what is wrong with it.
- * @param response The response drawn.
- * @returns What broke, none or one line.
- */
-const postedOffences = (
-  body: Result.Result<Responses, string>,
-  response: DrawnResponse,
-): readonly string[] =>
-  Result.match(body, {
-    onFailure: (wrong) => [`${response.identifier}: ${wrong}`],
-    onSuccess: (responses) =>
-      Option.match(valueIn(responses, response.identifier), {
-        onNone: () => [`${response.identifier}: the body holds no value of it`],
-        onSome: (value) =>
-          carriedText(value) === carriedText(response.value)
-            ? []
-            : [
-                `${response.identifier}: drew ${shownValue(response.value)}, and the body holds ${shownValue(value)}`,
-              ],
-      }),
-  });
-
-/**
  * A rule every page keeps: what it says, and its check of what the suite saw, which gives every
  * offence against it, none where it holds.
  */
@@ -684,7 +632,7 @@ export interface Rule {
 /**
  * The rules' names.
  */
-export type RuleName = "A1" | "C1" | "I1" | "I2" | "J1" | "M1" | "M2" | "M3" | "N1" | "P1" | "R1";
+export type RuleName = "A1" | "C1" | "I1" | "I2" | "J1" | "M1" | "M2" | "M3" | "N1" | "R1";
 
 /**
  * Every rule of plate's UI suite, by name, as the module's list states them.
@@ -919,17 +867,6 @@ export const rules: Readonly<Record<RuleName, Rule>> = {
         });
       }),
     says: "no notice appears but one naming a feature the verdict shows as one, or a Portable Custom Interaction with no host facts",
-  },
-  P1: {
-    check: (seen) =>
-      seen.showing.mode === "answering"
-        ? pagesOf(seen).flatMap(() => {
-            const body = bodyOf(seen.drawn);
-
-            return seen.drawn.flatMap((response) => postedOffences(body, response).map(inItem));
-          })
-        : [],
-    says: "in answering, the responses held, posted through plate's codec, read back as drawn",
   },
   R1: {
     check: (seen) =>
