@@ -228,7 +228,14 @@ const allowedValues: Readonly<Record<Field, string>> = {
 /**
  * What the whole input admits when it is not an object of fields at all.
  */
-const allowedInput = "an object of configuration fields, such as {} for every default";
+const allowedInput =
+  'an object of configuration fields holding a seed, such as { seed: "7" } for every other default';
+
+/**
+ * The fields the input must hold, which take no default: a refusal of one says to set it, never to
+ * leave it out.
+ */
+const requiredFields: ReadonlySet<Field> = new Set(["seed"]);
 
 /**
  * The fields a configuration may hold, as {@link InvalidConfiguration}'s message lists them for a
@@ -265,10 +272,15 @@ export class InvalidConfiguration extends Schema.TaggedError<InvalidConfiguratio
   override get message(): string {
     return Option.match(this.field, {
       onNone: () => `The configuration is not an object. Pass ${this.allowed}.`,
-      onSome: (field) =>
-        isField(field)
-          ? `The configuration's ${field} is not allowed. Set it to ${this.allowed}, or leave it out.`
-          : `The configuration has no field ${field}. Remove it, or use one of ${this.allowed}.`,
+      onSome: (field) => {
+        if (!isField(field)) {
+          return `The configuration has no field ${field}. Remove it, or use one of ${this.allowed}.`;
+        }
+
+        return requiredFields.has(field)
+          ? `The configuration's ${field} is missing or not allowed. Set ${field} to ${this.allowed}; it is required.`
+          : `The configuration's ${field} is not allowed. Set it to ${this.allowed}, or leave it out.`;
+      },
     });
   }
 }
