@@ -1,11 +1,24 @@
 /**
- * The planner-memory ceiling the first check judges an action's cold plans by: the memory whose
- * planning, on a CPU of this machine's cluster, reaches the 100 ms bar, fitted over every statement
- * of every measured composition (#plan-budget/calibrate.ts, its record in calibration.json beside
- * this package).
+ * The bar every check judges by, and the planner-memory ceiling the first check judges an action's
+ * cold plans by: the memory whose planning, on a CPU of this machine's cluster, reaches the bar,
+ * fitted over every statement of every measured composition (#plan-budget/calibrate.ts, its record
+ * in calibration.json beside this package).
  *
  * @module
  */
+
+/**
+ * The bar: a student action's database time, in milliseconds (Bjorn, approved 2026-11-23).
+ *
+ * @limitKind product
+ * @owner Bjorn's planning budget (out/rc-cutover/PLAN.md, "The planning budget is a test")
+ * @unit milliseconds of database time
+ * @scope one student action, from a fresh connection, on realistic data
+ * @constraint the bar every check judges by
+ * @source out/rc-cutover/PLAN.md: "100 ms of database time per student action, from a fresh connection"
+ * @verified 2026-11-23
+ */
+export const budgetMs = 100;
 
 /**
  * The ceiling, in kilobytes of planner memory ("Memory Used"), summed over an action's cold plans.

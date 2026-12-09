@@ -6,11 +6,10 @@
  * @module
  */
 import { appendFileSync } from "node:fs";
-import { Array as Arr, Effect } from "effect";
+import { Array as Arr, Effect, Option } from "effect";
 import { loadNow } from "#plan-budget/backend.ts";
 import { installedActions, measurePlans } from "#plan-budget/plans.ts";
 import type { ActionPlans, Connections, MeasureFailed } from "#plan-budget/plans.ts";
-import { loginsIn } from "#plan-budget/served.ts";
 import type { ServedAction } from "#plan-budget/served.ts";
 
 /**
@@ -46,14 +45,15 @@ export interface MemoryRecord {
 
 /**
  * What a run of the first check reads: the composition's migrations and the logins it measures, the
- * bar, the ceiling, and where it writes each action's record.
+ * bar its watchdog holds each action's cold planning to, the ceiling, and where it writes each
+ * action's record, if anywhere.
  */
 export interface MemoryRun {
   readonly migrations: string;
-  readonly logins: readonly string[] | undefined;
+  readonly logins: readonly string[];
   readonly budgetMs: number;
   readonly ceilingKb: number;
-  readonly out: string | undefined;
+  readonly out: Option.Option<string>;
 }
 
 /**
@@ -155,11 +155,7 @@ export const measureMemory = (
   run: MemoryRun,
 ): Effect.Effect<readonly MemoryRecord[], MeasureFailed> =>
   Effect.gen(function* measureMemoryOf() {
-    const served = yield* installedActions(
-      connections,
-      run.migrations,
-      run.logins ?? loginsIn(run.migrations),
-    );
+    const served = yield* installedActions(connections, run.migrations, run.logins);
     const records: MemoryRecord[] = [];
 
     for (const action of served) {
@@ -169,8 +165,8 @@ export const measureMemory = (
       records.push(record);
       yield* Effect.logInfo(memoryLineOf(record));
 
-      if (run.out !== undefined) {
-        appendFileSync(run.out, `${JSON.stringify(record)}\n`);
+      if (Option.isSome(run.out)) {
+        appendFileSync(run.out.value, `${JSON.stringify(record)}\n`);
       }
     }
 

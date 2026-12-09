@@ -22,6 +22,14 @@ import { descentSlope, slopeOf } from "#plan-budget/growth.ts";
 import type { Grow, PopulationRefused } from "#plan-budget/population.ts";
 
 /**
+ * An action's bar: its name and the milliseconds of database time it is held to.
+ */
+export interface Bar {
+  readonly name: string;
+  readonly barMs: number;
+}
+
+/**
  * A student action a composition declares that its programs do not hold yet: it is listed, and
  * fails, until they do.
  */
@@ -306,10 +314,7 @@ const scaleReasonsOf = (scale: ScaleVerdict, barMs: number): readonly string[] =
  * @param records - Every record, of any action, each scale's in the order it was measured.
  * @returns The verdict.
  */
-export const verdictOf = (
-  action: { readonly name: string; readonly barMs: number },
-  records: readonly MeasuredAt[],
-): ActionVerdict => {
+export const verdictOf = (action: Bar, records: readonly MeasuredAt[]): ActionVerdict => {
   const byScale = Rec.values(
     Arr.groupBy(
       records.filter((record) => record.action === action.name),
