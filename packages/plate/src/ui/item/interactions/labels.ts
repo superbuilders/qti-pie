@@ -17,6 +17,7 @@ import type { Locale, MessageKey } from "#plate/messages.ts";
 import { redactedInteractionsIn } from "#plate/model/interactions.ts";
 import type { ModelOf } from "#plate/model/interactions.ts";
 import { trimmed } from "@qti-pie/crust/text.ts";
+import { literalLabel, takesValues } from "#plate/ui/labels.ts";
 import { elementsIn } from "#plate/ui/item/reach.ts";
 import type { ClassRoot, DataRoot, Named, NameAttributes } from "#plate/ui/attributes.ts";
 import type { IslandContext } from "#plate/ui/item/context.ts";
@@ -34,14 +35,19 @@ import { asciiTokens } from "#plate/model/whitespace.ts";
 
 /**
  * Give the author's text where it is written and not blank, else the catalog's: a blank message
- * would say nothing where plate's own words say why.
+ * would say nothing where plate's own words say why. Where the catalog's text is a template an
+ * island fills, the author's is handed as a template of no placeholder (`literalLabel`), so the
+ * island's fill leaves it as the author wrote it.
  *
  * @param written The author's text, as written, none when absent.
  * @param catalog The catalog's text.
  * @returns The author's text, or the catalog's.
  */
 const authorsOr = (written: Option.Option<string>, catalog: string): string =>
-  Option.getOrElse(written.pipe(Option.filter((text) => trimmed(text) !== "")), () => catalog);
+  Option.match(written.pipe(Option.filter((text) => trimmed(text) !== "")), {
+    onNone: () => catalog,
+    onSome: (text) => (takesValues(catalog) ? literalLabel(text) : text),
+  });
 
 /**
  * The catalog's message for each label a kind's island writes, by the label's field: a kind's
