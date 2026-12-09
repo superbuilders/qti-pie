@@ -2004,6 +2004,22 @@ const seatless: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Give the seat of an element written as itself where it stands: in the body proper at its
+ * position, or in a region of an interaction's own content, which holds no standing (`Run` in
+ * `#plate/read-aloud/placement.ts`).
+ *
+ * @param at Where it stands.
+ * @param tag Its tag.
+ * @returns Its seat.
+ */
+const elementSeat = (at: Seating, tag: string): Seat => ({
+  ...(at.run === "body" ? { run: "body", standing: positionOf(at.standing) } : { run: at.run }),
+  kind: "element",
+  tag,
+  within: at.within,
+});
+
+/**
  * Give an element's seat, by its key in the page's plan, where it stands, and where its children
  * stand: the one reading of a source element the page's seats are judged by.
  *
@@ -2049,32 +2065,14 @@ const seatingOf = (
   if (name === "qti-rubric-block") {
     return {
       below: at,
-      seat: [
-        elementKey(path),
-        {
-          kind: "element",
-          run: at.run,
-          standing: positionOf(at.standing),
-          tag: name,
-          within: at.within,
-        },
-      ],
+      seat: [elementKey(path), elementSeat(at, name)],
     };
   }
 
   if (name === "qti-feedback-block") {
     return {
       below: { ...at, within: [...at.within, name] },
-      seat: [
-        elementKey(path),
-        {
-          kind: "element",
-          run: at.run,
-          standing: positionOf(at.standing),
-          tag: name,
-          within: at.within,
-        },
-      ],
+      seat: [elementKey(path), elementSeat(at, name)],
     };
   }
 
@@ -2132,16 +2130,7 @@ const seatingOf = (
         standing: at.run === "body" ? standingBelow(name, at.standing) : at.standing,
         within: [...at.within, name],
       },
-      seat: [
-        elementKey(path),
-        {
-          kind: "element",
-          run: at.run,
-          standing: positionOf(at.standing),
-          tag: name,
-          within: at.within,
-        },
-      ],
+      seat: [elementKey(path), elementSeat(at, name)],
     };
   }
 

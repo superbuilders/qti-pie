@@ -66,16 +66,16 @@ import { barsControls, fixedInParent, holdsPhrasing, htmlSubset } from "#plate/u
 /**
  * A part of a document's body that may hold read-aloud's control, with where it stands:
  *
- * - `element`: an element, at a `flow` or a `phrasing` position, with the tags of the elements it
- *   stands inside, outermost first, from the body, and the run it stands in: the body proper
- *   (`body`), or a region of an interaction's own content that stands outside or inside every
+ * - `element`: an element, with the tags of the elements it stands inside, outermost first, from the
+ *   body, and the run it stands in ({@link Run}): the body proper, at a `flow` or a `phrasing`
+ *   position, or a region of an interaction's own content that stands outside or inside every
  *   control of the interaction;
  * - `interaction`: an interaction's root, at a `flow` or a `phrasing` position, `phrasing` too for
  *   one a formula draws in its slot, which no control stands beside;
  * - `container`: a module's container, such as a Position Object stage, at a `flow` or a `phrasing`
  *   position;
  * - `block`: the block the page draws for a rubric block or a modal feedback, which holds its content
- *   body's own runs, at its path, as a feedback block's element does;
+ *   body's own runs, at its path, as a feedback block's element does, in the body proper;
  * - `formula`: a MathML `math` of the body proper, at a `flow` or a `phrasing` position, with the
  *   tags of the elements it stands inside, whose part is its own where it stands as a block
  *   (`#plate/speech/said.ts`);
@@ -83,13 +83,11 @@ import { barsControls, fixedInParent, holdsPhrasing, htmlSubset } from "#plate/u
  * - `choice`: a choice of an interaction, a hotspot or a hottext among them.
  */
 export type Reference =
-  | {
+  | (Run & {
       readonly element: BodyElement<RedactedLevel>;
       readonly kind: "element";
-      readonly run: "body" | RegionControls;
-      readonly standing: "flow" | "phrasing";
       readonly within: readonly string[];
-    }
+    })
   | {
       readonly interaction: Interaction<RedactedLevel>;
       readonly kind: "interaction";
@@ -103,7 +101,6 @@ export type Reference =
   | {
       readonly kind: "block";
       readonly path: string;
-      readonly run: "body" | RegionControls;
       readonly standing: "flow" | "phrasing";
       readonly tag: BlockSeat;
       readonly within: readonly string[];
@@ -120,6 +117,16 @@ export type Reference =
       readonly interaction: Interaction<RedactedLevel>;
       readonly kind: "choice";
     };
+
+/**
+ * The run an element stands in: the body proper (`body`), at a `flow` or a `phrasing` position; or
+ * a region of an interaction's own content that stands outside or inside every control of the
+ * interaction (`RegionControls`), which is phrasing content of the interaction, its island's to
+ * lay out, so it holds no standing of its own and no control stands before an element there.
+ */
+export type Run =
+  | { readonly run: "body"; readonly standing: "flow" | "phrasing" }
+  | { readonly run: RegionControls };
 
 /**
  * Where a reference's controls stand: `before` the element, the interaction or the container,
@@ -308,13 +315,11 @@ export const blockSeats: ReadonlySet<string> = new Set<BlockSeat>([
  * a formula, a prompt, a choice.
  */
 export type Seat =
-  | {
+  | (Run & {
       readonly kind: "element";
-      readonly run: "body" | RegionControls;
-      readonly standing: "flow" | "phrasing";
       readonly tag: string;
       readonly within: readonly string[];
-    }
+    })
   | {
       readonly kind: "formula";
       readonly standing: "flow" | "phrasing";
@@ -329,14 +334,15 @@ export type Seat =
  * inside a control or below an element that bars controls (`barsControls`); for an element,
  * `before` one the walk writes as itself at a flow position, which only the body proper gives,
  * outside every cell, and whose parent leaves its place free (`fixedInParent` in
- * `#plate/ui/item/html.ts`: no `span` may stand before a `figcaption` or a `dt`), a block
- * ({@link blockSeats}) `before` at a flow position outside every cell and `after` its content
- * anywhere else, and
- * `after` any other that may hold phrasing content; for a formula, `before` it at a flow position
- * outside every cell, and none elsewhere, since no control stands inside a `math`; for an
+ * `#plate/ui/item/html.ts`: no `span` may stand before a `figcaption` or a `dt`), a block ({@link
+ * blockSeats}) `before` at a flow position outside every cell and `after` its content anywhere
+ * else, and `after` any other that may hold phrasing content; for a formula, `before` it at a flow
+ * position outside every cell, and none elsewhere, since no control stands inside a `math`; for an
  * interaction's root and a container, `before` at a flow position, none at a phrasing one, whose
- * parent may admit no control beside it; for a prompt `beside` it; for a choice `beside` it, but an
- * Inline Choice's, whose `option` admits only text.
+ * parent may admit no control beside it; for an element of an interaction's own content, which
+ * stands at a phrasing position there, `after` a block's content or the content of one that may
+ * hold phrasing content; for a prompt `beside` it; for a choice `beside` it, but an Inline
+ * Choice's, whose `option` admits only text.
  *
  * @param seat The seat.
  * @returns Its place, none where it holds no control.
@@ -348,14 +354,14 @@ export const placeAt = (seat: Seat): Option.Option<Place> => {
         return Option.none();
       }
 
+      const flow = seat.run === "body" && seat.standing === "flow";
+
       if (blockSeats.has(seat.tag)) {
-        return seat.standing === "flow" && !seat.within.some(isCell)
-          ? Option.some("before")
-          : Option.some("after");
+        return flow && !seat.within.some(isCell) ? Option.some("before") : Option.some("after");
       }
 
       if (
-        seat.standing === "flow" &&
+        flow &&
         htmlSubset.has(seat.tag) &&
         !fixedInParent(seat.tag) &&
         !seat.within.some(isCell)
@@ -395,9 +401,10 @@ const seatOf = (reference: Reference): Seat => {
   switch (reference.kind) {
     case "element": {
       return {
+        ...(reference.run === "body"
+          ? { run: "body", standing: reference.standing }
+          : { run: reference.run }),
         kind: "element",
-        run: reference.run,
-        standing: reference.standing,
         tag: reference.element.tag,
         within: reference.within,
       };
@@ -405,7 +412,7 @@ const seatOf = (reference: Reference): Seat => {
     case "block": {
       return {
         kind: "element",
-        run: reference.run,
+        run: "body",
         standing: reference.standing,
         tag: reference.tag,
         within: reference.within,

@@ -89,13 +89,7 @@ const regionReferences = (
             : undefined;
 
         return [
-          {
-            element,
-            kind: "element",
-            run: region.controls,
-            standing: "phrasing",
-            within: inside,
-          },
+          { element, kind: "element", run: region.controls, within: inside },
           ...(part?.kind === "choice"
             ? [{ choice: part, interaction, kind: "choice" } as const]
             : []),
@@ -200,7 +194,6 @@ const referencesAt = (node: RedactedNode, where: Where): readonly Reference[] =>
             {
               kind: "block",
               path: node.path,
-              run: "body",
               standing: positionOf(where.standing),
               tag: "qti-rubric-block",
               within: where.within,
@@ -259,7 +252,6 @@ export const modalReferences = (shown: ShownModalFeedback): readonly Reference[]
         {
           kind: "block",
           path: shown.path,
-          run: "body",
           standing: "flow",
           tag: "qti-modal-feedback",
           within: [],
