@@ -6,25 +6,21 @@ import { ErrorObject, successEnvelope } from "#pantry/cli/output.ts";
 import { RoundtripData } from "#pantry/cli/roundtrip.ts";
 
 /**
- * The envelope each name stands for: a command's success envelope with its full data union, and
- * the error object a failure prints. `qti schema` lists exactly these names.
+ * The names `qti schema` accepts, in the order the help lists them.
+ */
+const names = ["import", "export", "roundtrip", "error"] as const;
+
+/**
+ * The envelope each of {@link names} stands for: a command's success envelope with its full data
+ * union, and the error object a failure prints. It is keyed by the names both ways, so a name
+ * without its envelope and an envelope without its name each fail to compile.
  */
 const envelopes = {
   error: ErrorObject,
   export: successEnvelope("export", ExportData),
   import: successEnvelope("import", ImportData),
   roundtrip: successEnvelope("roundtrip", RoundtripData),
-} as const;
-
-/**
- * The names `qti schema` accepts, in the order the help lists them.
- */
-const names = [
-  "import",
-  "export",
-  "roundtrip",
-  "error",
-] as const satisfies readonly (keyof typeof envelopes)[];
+} as const satisfies Readonly<Record<(typeof names)[number], Schema.Top>>;
 
 /**
  * The JSON Schema 2020-12 document of one envelope.
