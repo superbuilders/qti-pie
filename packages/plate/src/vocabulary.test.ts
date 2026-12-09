@@ -7,7 +7,8 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { array, boolean, constant, element, int, map, oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Array as Arr, Duration, Effect, Formatter, Option } from "effect";
+import { Array as Arr, Duration, Effect, Formatter, Option, Schema } from "effect";
+import { XsdFloat } from "@qti-pie/afa-pnp/model.ts";
 import { catalogSupports } from "@qti-pie/afa-pnp/supports.ts";
 import type { CatalogSupport, Supports } from "@qti-pie/afa-pnp/supports.ts";
 import { boxHolds } from "#plate/test/box.ts";
@@ -124,7 +125,12 @@ const carriedCase: Gen<CarriedCase> = (source) => ({
     display: {
       invertDisplayPolarity: source.draw(boolean),
       keywordEmphasis: source.draw(boolean),
-      magnification: source.draw(oneOf([constant(Option.none()), map(int(1, 3), Option.some)])),
+      magnification: source.draw(
+        oneOf([
+          constant(Option.none()),
+          map(int(1, 3), (factor) => Option.some(Schema.decodeSync(XsdFloat)(factor))),
+        ]),
+      ),
     },
   },
   written: source.draw(

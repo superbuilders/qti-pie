@@ -6491,9 +6491,12 @@ C2: the oracle's own reader.)
      Set has no CDATA boundary), and it does not collapse the whitespace around `NaN` and `INF` in an `xs:float`, which
      the type's `collapse` facet removes (`asLibxml2Reads`, `read.xsd.test.ts`). A set states the features it names
      (IM §5.9, §4.1.49 to §4.1.51), so one that names none and holds no extension states nothing: the reader reads it
-     as no set, and the writer writes a set only where it names a feature or holds an extension. The writer writes only a value the
-     model's Schema decodes (`writePnpDocument`), so no value it writes breaks a law the reader holds. This follows the profile XSD over the guide's examples. This binds `@qti-pie/afa-pnp` and
-     every reader of a PNP over it (its `pnpSupportsOf`). (Stated 2026-12-01.)
+     as no set, and the writer writes a set only where it names a feature or holds an extension. The model's types carry
+     every law the reader holds: each checked leaf is a branded type only its Schema mints, an extension is branded
+     whole, and a records file is made only by decoding or by `pnpRecords`, so a value of the model is one the reader
+     could have read, and the writer (`writePnpDocument`) writes any such value whole and checks nothing. This follows
+     the profile XSD over the guide's examples. This binds `@qti-pie/afa-pnp` and every reader of a PNP over it (its
+     `pnpSupportsOf`). (Stated 2026-12-01; amended 2026-12-08 by lane AFA-FIX.)
 
 279. [`afa-pnp-multiplicity`] **A PNP class's multiplicities are the information model's, where the XSD's repeating
      choices lose them: an attribute of [0..1] is given at most once, and one of [1] is required.** The profile XSD

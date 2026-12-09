@@ -568,7 +568,7 @@ describe("readPnpDocument against the XSD", () => {
 
       return Result.isSuccess(read) ? [read.success] : [];
     });
-    const written = accepted.map((document) => Result.getOrThrow(writePnpDocument(document)));
+    const written = accepted.map((document) => writePnpDocument(document));
     const verdicts = judge("written", written);
 
     accepted.forEach((document, at) => {
@@ -586,7 +586,7 @@ describe("readPnpDocument against the XSD", () => {
       }
 
       assert.deepStrictEqual(again.success, document);
-      assert.strictEqual(Result.getOrThrow(writePnpDocument(again.success)), text);
+      assert.strictEqual(writePnpDocument(again.success), text);
       assert.deepStrictEqual(Schema.decodeUnknownSync(PnpDocument)(document), document);
     });
   });

@@ -6,7 +6,7 @@
  */
 import { Option } from "effect";
 import { personKey } from "#afa-pnp/model.ts";
-import type { AccessForAllPnp, AccessForAllPnpRecords, PersonSourcedId } from "#afa-pnp/model.ts";
+import type { AccessForAllPnp, AccessForAllPnpRecords } from "#afa-pnp/model.ts";
 
 /**
  * Choose the profile in force for a person in an assessment context: the record for that
@@ -22,17 +22,18 @@ import type { AccessForAllPnp, AccessForAllPnpRecords, PersonSourcedId } from "#
  * the profile for g8ela5678 "has removed the keyword-translation support"). A record that names
  * several appointments applies in each ("the test taker's profile should apply to both assessment
  * assignments"). A person is the pair of `source-system` and the id (spec reading
- * `afa-pnp-records`); a file holds at most one record per person and context, which the reader
- * and the model's Schema hold, so the choice is never ambiguous.
+ * `afa-pnp-records`); a file holds at most one record per person and context, which its type
+ * carries, so the choice is never ambiguous.
  *
  * @param file The records file.
- * @param person The person.
+ * @param person The person, by the system that allocated their id and the id, as a host names
+ *   them.
  * @param appointment The appointment-id of the context, or none for the universal context.
  * @returns The profile in force, none when the file holds no record for the person that applies.
  */
 export const profileFor = (
   file: AccessForAllPnpRecords,
-  person: PersonSourcedId,
+  person: { readonly sourceSystem: string; readonly sourcedId: string },
   appointment: Option.Option<string>,
 ): Option.Option<AccessForAllPnp> => {
   const key = personKey(person);
@@ -46,9 +47,9 @@ export const profileFor = (
     onNone: universal,
     onSome: (id) =>
       Option.orElse(
-        Option.fromNullishOr(theirs.find((record) => record.appointmentIds.includes(id))).pipe(
-          Option.map((record) => record.accessForAllPnp),
-        ),
+        Option.fromNullishOr(
+          theirs.find((record) => record.appointmentIds.some((held) => held === id)),
+        ).pipe(Option.map((record) => record.accessForAllPnp)),
         universal,
       ),
   });

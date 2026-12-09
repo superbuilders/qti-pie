@@ -13,19 +13,12 @@
  *
  * @module
  */
-import { Option, Result, Schema } from "effect";
-import type { WriteRefusal } from "@qti-pie/crust/errors.ts";
+import { Option, Result } from "effect";
 import type { Attribute, Child, Element, XmlDocument } from "@qti-pie/crust/tree.ts";
 import { XML_NAMESPACE, XMLNS_NAMESPACE } from "@qti-pie/crust/tree.ts";
 import { writeXmlText } from "@qti-pie/crust/write.ts";
 import { floatText } from "#afa-pnp/float.ts";
-import {
-  PnpDocument as PnpDocumentSchema,
-  accessModes,
-  assignedOf,
-  features,
-  pnpNamespace,
-} from "#afa-pnp/model.ts";
+import { accessModes, assignedOf, features, pnpNamespace } from "#afa-pnp/model.ts";
 import type {
   AccessForAllPnp,
   AccessForAllPnpRecords,
@@ -608,12 +601,17 @@ const indented = (node: Element, depth: number): Element => {
 };
 
 /**
- * Write a checked document.
+ * Write a PNP document as canonical XML.
  *
- * @param document The document, decoded with the model's Schema.
- * @returns Its text, or crust's refusal, which the Schema's character checks leave no case for.
+ * Every document is written: its type carries the model's laws, each leaf a value the reader or
+ * the model's Schema minted and each extension checked whole, so its text is a valid PNP document
+ * that the reader reads back as the document. crust refuses no tree written from such a value; a
+ * refusal would be this writer's defect, and is thrown.
+ *
+ * @param document The document.
+ * @returns Its text.
  */
-const serialized = (document: PnpDocument): Result.Result<string, WriteRefusal> => {
+export const writePnpDocument = (document: PnpDocument): string => {
   const root = element(
     document._tag,
     [
@@ -642,42 +640,5 @@ const serialized = (document: PnpDocument): Result.Result<string, WriteRefusal> 
     root: indented(root, 0),
   };
 
-  return Result.map(writeXmlText(xml), (written) => `${written}\n`);
+  return `${Result.getOrThrow(writeXmlText(xml))}\n`;
 };
-
-/**
- * A value the writer refuses: one the model's Schema refuses, so its text would be no valid PNP
- * document or would read back as another value. `detail` is the Schema's account of the law it
- * breaks.
- */
-export class UnwritablePnp extends Schema.TaggedError<UnwritablePnp>()("UnwritablePnp", {
-  detail: Schema.String,
-}) {
-  /**
-   * The law the value breaks, and what to do.
-   */
-  override get message(): string {
-    return `The PNP value cannot be written, because it breaks a law of the model: ${this.detail}. Build the value from readPnpDocument or decode it with PnpDocument first, and fix what the law names.`;
-  }
-}
-
-/**
- * Write a PNP document as canonical XML. The value is decoded with the model's {@link PnpDocument}
- * Schema first, so every law the reader holds holds of what the writer writes: no value the
- * reader would refuse, or read back as another, is written.
- *
- * @param document The document.
- * @returns Its text; an {@link UnwritablePnp} for a value the Schema refuses.
- */
-export const writePnpDocument = (document: PnpDocument): Result.Result<string, UnwritablePnp> =>
-  Result.flatMap(
-    Result.mapError(
-      Schema.decodeUnknownResult(PnpDocumentSchema)(document),
-      (issue) => new UnwritablePnp({ detail: issue.message }),
-    ),
-    (checked) =>
-      Result.mapError(
-        serialized(checked),
-        (refusal) => new UnwritablePnp({ detail: refusal.message }),
-      ),
-  );

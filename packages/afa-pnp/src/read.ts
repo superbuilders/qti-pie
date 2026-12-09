@@ -17,36 +17,43 @@ import type { ReaderRefusal, WellFormednessError } from "@qti-pie/crust/errors.t
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import { XML_NAMESPACE, XMLNS_NAMESPACE } from "@qti-pie/crust/tree.ts";
-import { Effect, Option, Result, Schema } from "effect";
+import { Array as Arr, Effect, Option, Result, Schema } from "effect";
 import { floatValueOf } from "#afa-pnp/float.ts";
 import {
-  AccessForAllPnp,
-  AccessForAllPnpRecords,
+  Extension,
+  ExtensionString,
+  Hex,
+  Language,
+  Minutes,
+  Multiplier,
+  NormalizedString,
+  SafeInteger,
+  Volume,
+  XsdFloat,
   accessModes,
   brailleTypes,
   calculatorTypes,
   controlFlexibilities,
   deliveryModes,
-  extensionPattern,
   features,
   featuresFrom,
   genericFontFaces,
   grades,
   hazards,
-  hexPattern,
-  languagePattern,
   linkIndications,
   mathTypes,
   pnpNamespace,
+  pnpRecords,
   profileDroppedAttributes,
   profileProhibitedHazards,
   readingTypes,
-  repeatedContext,
   restrictionTypes,
   typingEchoes,
 } from "#afa-pnp/model.ts";
 import type {
+  AccessForAllPnp,
   AccessForAllPnpRecord,
+  AccessForAllPnpRecords,
   AccessMode,
   AdditionalTestingTime,
   Braille,
@@ -161,6 +168,32 @@ const refuse = <A = never>(
   detail: string,
   source: string,
 ): Read<A> => Result.fail(new InvalidPnp({ detail, path, rule, source }));
+
+/**
+ * Mint a value of a type of the model from what the document holds. The type's Schema decides, so
+ * each law is the model's, stated once, and the value carries its proof; a value the Schema
+ * refuses is refused under the reader's rule.
+ *
+ * @param schema The type's Schema.
+ * @param value What the document holds.
+ * @param rule The rule a value the Schema refuses breaks.
+ * @param path Its place.
+ * @param detail What was found and what to change.
+ * @param source The specification broken.
+ * @returns The value, of the type.
+ */
+const minted = <S extends Schema.ConstraintDecoder<unknown>>(
+  schema: S,
+  value: unknown,
+  rule: InvalidPnpRule,
+  path: string,
+  detail: string,
+  source: string,
+): Read<S["Type"]> =>
+  Result.mapError(
+    Schema.decodeUnknownResult(schema)(value),
+    () => new InvalidPnp({ detail, path, rule, source }),
+  );
 
 /**
  * The XML Schema instance namespace, of `xsi:schemaLocation` and `xsi:type`.
@@ -439,21 +472,19 @@ const extensibleOf = <const Value extends string>(
   text: string,
   path: string,
   source: string,
-): Read<Value | `ext:${string}`> => {
+): Read<Value | ExtensionString> => {
   const found = values.find((value) => value === text);
 
-  if (found !== undefined) {
-    return Result.succeed(found);
-  }
-
-  return extensionPattern.test(text)
-    ? Result.succeed(`ext:${text.slice("ext:".length)}` as const)
-    : refuse(
+  return found === undefined
+    ? minted(
+        ExtensionString,
+        text,
         "lexical",
         path,
         `${JSON.stringify(text)} is neither one of ${values.map((value) => JSON.stringify(value)).join(", ")} nor an extension, which is ext: followed by ASCII letters, '|', '.' or '_' alone (no digit, hyphen or space)`,
         `${source}; ${xsd}, ExtensionStringDType (IM §7.2)`,
-      );
+      )
+    : Result.succeed(found);
 };
 
 /**
@@ -464,19 +495,14 @@ const extensibleOf = <const Value extends string>(
  * @param source The section that types it.
  * @returns The binary32 value it denotes (`#afa-pnp/float.ts`).
  */
-const floatOf = (text: string, path: string, source: string): Read<number> => {
+const floatOf = (text: string, path: string, source: string): Read<XsdFloat> => {
   const value = collapse(text);
+  const detail = `${JSON.stringify(text)} is not an xs:float; write a decimal number such as 1.5 or 2E3`;
+  const cited = `${source} (XML Schema 1.0 Part 2 §3.2.4.1)`;
 
-  if (!floatForm.test(value)) {
-    return refuse(
-      "lexical",
-      path,
-      `${JSON.stringify(text)} is not an xs:float; write a decimal number such as 1.5 or 2E3`,
-      `${source} (XML Schema 1.0 Part 2 §3.2.4.1)`,
-    );
-  }
-
-  return Result.succeed(floatValueOf(value));
+  return floatForm.test(value)
+    ? minted(XsdFloat, floatValueOf(value), "lexical", path, detail, cited)
+    : refuse("lexical", path, detail, cited);
 };
 
 /**
@@ -487,27 +513,23 @@ const floatOf = (text: string, path: string, source: string): Read<number> => {
  * @param source The section that types it.
  * @returns The integer.
  */
-const integerOf = (text: string, path: string, source: string): Read<number> => {
+const integerOf = (text: string, path: string, source: string): Read<SafeInteger> => {
   const value = collapse(text);
 
-  if (!integerForm.test(value)) {
-    return refuse(
-      "lexical",
-      path,
-      `${JSON.stringify(text)} is not an xs:integer; write a whole number such as 30`,
-      `${source} (XML Schema 1.0 Part 2 §3.3.13.1)`,
-    );
-  }
-
-  const exact = BigInt(value);
-
-  return exact <= BigInt(Number.MAX_SAFE_INTEGER) && exact >= BigInt(Number.MIN_SAFE_INTEGER)
-    ? Result.succeed(Number(exact))
-    : refuse(
+  return integerForm.test(value)
+    ? minted(
+        SafeInteger,
+        Number(BigInt(value)),
         "safe-integer",
         path,
         `${value} lies beyond ±(2^53 − 1), the integers this reader holds exactly; write a smaller number`,
         "spec reading `afa-pnp-safe-integer`, a stated limit",
+      )
+    : refuse(
+        "lexical",
+        path,
+        `${JSON.stringify(text)} is not an xs:integer; write a whole number such as 30`,
+        `${source} (XML Schema 1.0 Part 2 §3.3.13.1)`,
       );
 };
 
@@ -544,15 +566,15 @@ const booleanOf = (text: string, path: string, source: string): Read<boolean> =>
  * @param source The section that types it.
  * @returns The colour.
  */
-const hexOf = (text: string, path: string, source: string): Read<string> =>
-  hexPattern.test(text)
-    ? Result.succeed(text)
-    : refuse(
-        "lexical",
-        path,
-        `${JSON.stringify(text)} is not a hex colour; write # and three or six hex digits, such as #336699, with no whitespace`,
-        `${source}; ${xsd}, HexDType (IM §7.3)`,
-      );
+const hexOf = (text: string, path: string, source: string): Read<Hex> =>
+  minted(
+    Hex,
+    text,
+    "lexical",
+    path,
+    `${JSON.stringify(text)} is not a hex colour; write # and three or six hex digits, such as #336699, with no whitespace`,
+    `${source}; ${xsd}, HexDType (IM §7.3)`,
+  );
 
 /**
  * Read an `xml:lang` that names a language: a value of `xs:language` after `collapse` (`xml.xsd`'s
@@ -563,27 +585,44 @@ const hexOf = (text: string, path: string, source: string): Read<string> =>
  * @param source The section that declares it.
  * @returns The language tag.
  */
-const languageOf = (text: string, path: string, source: string): Read<string> => {
+const languageOf = (text: string, path: string, source: string): Read<Language> => {
   const value = collapse(text);
 
-  if (value === "") {
-    return refuse(
-      "empty-language",
-      path,
-      "xml:lang is empty, which names no language; write the language's BCP 47 tag, such as es",
-      `${source}; spec reading \`afa-pnp-language\``,
-    );
-  }
-
-  return languagePattern.test(value)
-    ? Result.succeed(value)
-    : refuse(
+  return value === ""
+    ? refuse(
+        "empty-language",
+        path,
+        "xml:lang is empty, which names no language; write the language's BCP 47 tag, such as es",
+        `${source}; spec reading \`afa-pnp-language\``,
+      )
+    : minted(
+        Language,
+        value,
         "lexical",
         path,
         `${JSON.stringify(text)} is not a language tag; write a BCP 47 tag such as en-US`,
         `${source}; xml.xsd, xml:lang (XML Schema 1.0 Part 2 §3.3.3)`,
       );
 };
+
+/**
+ * Read a normalized string (XML Schema's `normalizedString`): the value with each tab, line feed
+ * and carriage return a space, as its `replace` whitespace facet gives it.
+ *
+ * @param text The value as written.
+ * @param path Its place.
+ * @param source The section that types it.
+ * @returns The string.
+ */
+const normalizedOf = (text: string, path: string, source: string): Read<NormalizedString> =>
+  minted(
+    NormalizedString,
+    replaceWhitespace(text),
+    "lexical",
+    path,
+    `${JSON.stringify(text)} holds a character XML cannot carry; remove it`,
+    `${source} (XML Schema 1.0 Part 2 §3.3.1, normalizedString)`,
+  );
 
 /**
  * The text of an element of simple content that declares a default: the default when the element
@@ -834,16 +873,15 @@ const additionalTestingTimeOf = (element: Element, path: string): Read<Additiona
     const here = childPath(path, chosen);
 
     if (isPnp(chosen, "time-multiplier")) {
-      const multiplier = yield* floatOf(yield* plainTextOf(chosen, here), here, "IM §5.6.1, Float");
-
-      if (!Number.isFinite(multiplier) || multiplier < 1) {
-        return yield* refuse(
-          "additional-time",
-          here,
-          `a multiplier of ${String(multiplier)} allows no additional time; write a finite number of at least 1, such as 1.5`,
-          "IM §4.1.20 and §5.6.1; spec reading `afa-pnp-additional-time`",
-        );
-      }
+      const value = yield* floatOf(yield* plainTextOf(chosen, here), here, "IM §5.6.1, Float");
+      const multiplier = yield* minted(
+        Multiplier,
+        value,
+        "additional-time",
+        here,
+        `a multiplier of ${String(value)} allows no additional time; write a finite number of at least 1, such as 1.5`,
+        "IM §4.1.20 and §5.6.1; spec reading `afa-pnp-additional-time`",
+      );
 
       return {
         allowance: { _tag: "time-multiplier", multiplier },
@@ -852,20 +890,15 @@ const additionalTestingTimeOf = (element: Element, path: string): Read<Additiona
     }
 
     if (isPnp(chosen, "fixed-minutes")) {
-      const minutes = yield* integerOf(
-        yield* plainTextOf(chosen, here),
+      const value = yield* integerOf(yield* plainTextOf(chosen, here), here, "IM §5.6.2, Integer");
+      const minutes = yield* minted(
+        Minutes,
+        value,
+        "additional-time",
         here,
-        "IM §5.6.2, Integer",
+        `${String(value)} minutes allows no additional time; write a number of at least 0`,
+        "IM §4.1.20 and §5.6.2; spec reading `afa-pnp-additional-time`",
       );
-
-      if (minutes < 0) {
-        return yield* refuse(
-          "additional-time",
-          here,
-          `${String(minutes)} minutes allows no additional time; write a number of at least 0`,
-          "IM §4.1.20 and §5.6.2; spec reading `afa-pnp-additional-time`",
-        );
-      }
 
       return { allowance: { _tag: "fixed-minutes", minutes }, replacesAccessModes: modes } as const;
     }
@@ -920,7 +953,7 @@ const invertDisplayPolarityOf = (element: Element, path: string): Read<InvertDis
       const color = attributes.get(name);
 
       return color === undefined
-        ? Result.succeed(Option.none<string>())
+        ? Result.succeed(Option.none<Hex>())
         : Result.map(hexOf(color, `${path}/@${name}`, source), Option.some);
     };
 
@@ -1064,21 +1097,21 @@ const magnificationOf = (element: Element, path: string): Read<Magnification> =>
  * @param names The local names it admits.
  * @param repeating The names it admits more than once.
  * @param source The container's class and type, for refusals.
- * @returns The children by local name, in document order.
+ * @returns The children of an admitted name, in document order.
  */
-const byName = (
+const byName = <const Name extends string>(
   elements: readonly Element[],
   path: string,
-  names: readonly string[],
-  repeating: readonly string[],
+  names: readonly Name[],
+  repeating: readonly Name[],
   source: string,
-): Read<ReadonlyMap<string, readonly Element[]>> => {
-  const found = new Map<string, Element[]>();
+): Read<(name: Name) => readonly Element[]> => {
+  const seen = new Set<string>();
 
   for (const element of elements) {
     const here = childPath(path, element);
 
-    if (element.namespace !== pnpNamespace || !names.includes(element.local)) {
+    if (element.namespace !== pnpNamespace || !names.some((name) => name === element.local)) {
       return unexpected(
         here,
         `the element admits only ${names.join(", ")}${names.length > 0 ? " " : ""}after its replace-access-mode-* children; remove this one`,
@@ -1086,65 +1119,58 @@ const byName = (
       );
     }
 
-    const held = found.get(element.local);
-
-    if (held === undefined) {
-      found.set(element.local, [element]);
-    } else if (repeating.includes(element.local)) {
-      held.push(element);
-    } else {
+    if (seen.has(element.local) && !repeating.some((name) => name === element.local)) {
       return repeated(here, source);
     }
+
+    seen.add(element.local);
   }
 
-  return Result.succeed(found);
+  return Result.succeed((name: Name) => elements.filter((element) => element.local === name));
 };
 
 /**
  * Read the one child of a name, if any.
  *
- * @param found The children by name.
+ * @param found The children of each name.
  * @param name The name.
  * @param path The parent's path.
  * @param read How to read it.
  * @returns Its value, none without it.
  */
-const optionalChild = <A>(
-  found: ReadonlyMap<string, readonly Element[]>,
-  name: string,
+const optionalChild = <Name extends string, A>(
+  found: (name: Name) => readonly Element[],
+  name: Name,
   path: string,
   read: (element: Element, path: string) => Read<A>,
-): Read<Option.Option<A>> => {
-  const element = found.get(name)?.[0];
-
-  return element === undefined
-    ? Result.succeed(Option.none())
-    : Result.map(read(element, `${path}/${name}`), Option.some);
-};
+): Read<Option.Option<A>> =>
+  Option.match(Arr.head(found(name)), {
+    onNone: () => Result.succeed(Option.none()),
+    onSome: (element) => Result.map(read(element, `${path}/${name}`), Option.some),
+  });
 
 /**
  * Read the required child of a name.
  *
- * @param found The children by name.
+ * @param found The children of each name.
  * @param name The name.
  * @param path The parent's path.
  * @param source The section that requires it.
  * @param read How to read it.
  * @returns Its value.
  */
-const requiredChild = <A>(
-  found: ReadonlyMap<string, readonly Element[]>,
-  name: string,
+const requiredChild = <Name extends string, A>(
+  found: (name: Name) => readonly Element[],
+  name: Name,
   path: string,
   source: string,
   read: (element: Element, path: string) => Read<A>,
-): Read<A> => {
-  const element = found.get(name)?.[0];
-
-  return element === undefined
-    ? refuse("missing-element", `${path}/${name}`, `the element requires ${name}; add it`, source)
-    : read(element, `${path}/${name}`);
-};
+): Read<A> =>
+  Option.match(Arr.head(found(name)), {
+    onNone: () =>
+      refuse("missing-element", `${path}/${name}`, `the element requires ${name}; add it`, source),
+    onSome: (element) => read(element, `${path}/${name}`),
+  });
 
 /**
  * Read a Spoken (IM §5.17).
@@ -1192,7 +1218,7 @@ const spokenOf = (element: Element, path: string): Read<Spoken> =>
           return yield* termOf(values, text, here, source);
         });
     const restrictionTypes_ = yield* Result.all(
-      (found.get("restriction-type") ?? []).map((child) => {
+      found("restriction-type").map((child) => {
         const here = `${path}/restriction-type`;
 
         return Result.gen(function* readRestriction() {
@@ -1208,8 +1234,8 @@ const spokenOf = (element: Element, path: string): Read<Spoken> =>
       }),
     );
     const numberChild =
-      (fallback: string, read: (text: string, here: string) => Read<number>) =>
-      (child: Element, here: string): Read<number> =>
+      <A>(fallback: string, read: (text: string, here: string) => Read<A>) =>
+      (child: Element, here: string): Read<A> =>
         Result.gen(function* readNumber() {
           yield* attributesOf(child, here, [], false);
 
@@ -1258,14 +1284,14 @@ const spokenOf = (element: Element, path: string): Read<Spoken> =>
         path,
         numberChild("0.5", (text, here) =>
           Result.flatMap(floatOf(text, here, "IM §5.17.5, Volume"), (volume) =>
-            volume <= 1
-              ? Result.succeed(volume)
-              : refuse(
-                  "lexical",
-                  here,
-                  `a volume of ${String(volume)} is above 1.0; write a number from 0.0 to 1.0`,
-                  `IM §7.5; ${xsd}, VolumeDType, maxInclusive 1.0`,
-                ),
+            minted(
+              Volume,
+              volume,
+              "lexical",
+              here,
+              `a volume of ${String(volume)} is above 1.0; write a number from 0.0 to 1.0`,
+              `IM §7.5; ${xsd}, VolumeDType, maxInclusive 1.0`,
+            ),
           ),
         ),
       ),
@@ -1366,8 +1392,8 @@ const environmentOf = (element: Element, path: string): Read<Environment> =>
       [],
       `IM §5.8, each child [0..1]; ${xsd}, EnvironmentDType`,
     );
-    const normalized = (child: Element, here: string): Read<string> =>
-      Result.map(plainTextOf(child, here), replaceWhitespace);
+    const normalized = (child: Element, here: string): Read<NormalizedString> =>
+      Result.flatMap(plainTextOf(child, here), (text) => normalizedOf(text, here, "IM §5.8"));
 
     return {
       breaks: yield* optionalChild(found, "breaks", path, (child, here) =>
@@ -1404,8 +1430,10 @@ const fontFaceOf = (element: Element, path: string): Read<FontFace> =>
 
     return {
       fontNames: yield* Result.all(
-        (found.get("font-name") ?? []).map((child) =>
-          Result.map(plainTextOf(child, `${path}/font-name`), replaceWhitespace),
+        found("font-name").map((child) =>
+          Result.flatMap(plainTextOf(child, `${path}/font-name`), (text) =>
+            normalizedOf(text, `${path}/font-name`, "IM §5.10.1"),
+          ),
         ),
       ),
       genericFontFace: yield* requiredChild(
@@ -1456,13 +1484,11 @@ const textAppearanceOf = (element: Element, path: string): Read<TextAppearance> 
       Result.flatMap(plainTextOf(child, here), (text) => hexOf(text, here, source));
     const float = (source: string) => (child: Element, here: string) =>
       Result.flatMap(plainTextOf(child, here), (text) => floatOf(text, here, source));
-    const present = (name: string): Read<boolean> => {
-      const child = found.get(name)?.[0];
-
-      return child === undefined
-        ? Result.succeed(false)
-        : Result.map(emptyOf(child, `${path}/${name}`, []), () => true);
-    };
+    const present = (name: "uniform-font-sizing" | "word-wrapping"): Read<boolean> =>
+      Result.map(
+        optionalChild(found, name, path, (child, here) => emptyOf(child, here, [])),
+        Option.isSome,
+      );
 
     return {
       backgroundColor: yield* optionalChild(found, "background-color", path, hex("IM §5.18.1")),
@@ -1522,12 +1548,12 @@ const calculatorOf = (element: Element, path: string): Read<Calculator> =>
   });
 
 /**
- * Read an element of another namespace, an extension, as written: its attributes but namespace
- * declarations, and its elements and text, comments and processing instructions read past.
+ * Read an element of another namespace as written: its attributes but namespace declarations, and
+ * its elements and text, comments and processing instructions read past.
  *
  * @param element The element.
  * @param path Its path.
- * @returns Its value.
+ * @returns Its value, its laws not yet checked.
  */
 const foreignOf = (element: Element, path: string): Read<ForeignElement> =>
   Result.gen(function* readForeign() {
@@ -1569,6 +1595,26 @@ const foreignOf = (element: Element, path: string): Read<ForeignElement> =>
   });
 
 /**
+ * Read an extension (IM §4.1.52, §5.9.39): an element of another namespace, which
+ * {@link Extension} checks with every descendant.
+ *
+ * @param element The element.
+ * @param path Its path.
+ * @returns The extension.
+ */
+const extensionOf = (element: Element, path: string): Read<Extension> =>
+  Result.flatMap(foreignOf(element, path), (foreign) =>
+    minted(
+      Extension,
+      foreign,
+      "lexical",
+      path,
+      "the extension holds what no element of another namespace may: an attribute twice, or an element in the namespace of namespace declarations; write it as XML 1.0 with namespaces allows",
+      `IM §4.1.52; ${xsd}, grpStrict.any (Namespaces in XML 1.0)`,
+    ),
+  );
+
+/**
  * Whether an element is an extension: of a namespace that is neither the PNP's nor none (XSD
  * `grpStrict.any`, `##other`).
  *
@@ -1596,7 +1642,7 @@ type SetName = (typeof setNames)[number];
  * A FeatureSet as read: the features it names and its extensions, in document order.
  */
 interface NamedSet {
-  readonly extensions: readonly ForeignElement[];
+  readonly extensions: readonly Extension[];
   readonly features: ReadonlySet<Feature>;
 }
 
@@ -1613,13 +1659,13 @@ const featureSetOf = (element: Element, path: string): Read<NamedSet> =>
     yield* attributesOf(element, path, [], false);
 
     const named = new Set<Feature>();
-    const extensions: ForeignElement[] = [];
+    const extensions: Extension[] = [];
 
     for (const child of yield* elementsOf(element, path)) {
       const here = childPath(path, child);
 
       if (isExtension(child)) {
-        extensions.push(yield* foreignOf(child, here));
+        extensions.push(yield* extensionOf(child, here));
         continue;
       }
 
@@ -1647,27 +1693,6 @@ const featureSetOf = (element: Element, path: string): Read<NamedSet> =>
 
     return { extensions, features: named };
   });
-
-/**
- * Decode a value the reader built with its model Schema, so every law the Schema states holds of
- * what the reader returns; a law the reader's own checks missed is refused here.
- *
- * @param schema The Schema.
- * @param value The value.
- * @param path The element it was read from.
- * @returns The decoded value.
- */
-const modelChecked = <A>(schema: Schema.Codec<A>, value: unknown, path: string): Read<A> =>
-  Result.mapError(
-    Schema.decodeUnknownResult(schema)(value),
-    (issue) =>
-      new InvalidPnp({
-        detail: `the value breaks a law of the model: ${issue.message}`,
-        path,
-        rule: "lexical",
-        source: "#afa-pnp/model.ts",
-      }),
-  );
 
 /**
  * Read a `hazard-avoidance` (IM §4.1.5): a HazardValue term or an extension, the two terms the
@@ -1810,7 +1835,7 @@ const profileOf = (element: Element, path: string): Read<AccessForAllPnp> =>
       "prohibit-set": noSet,
     };
     const assigned: Assigned<Feature> = {};
-    const extensions: ForeignElement[] = [];
+    const extensions: Extension[] = [];
     const hazardAvoidance: HazardValue[] = [];
     const languageOfInterface: LanguageMode[] = [];
     const seen = new Set<string>();
@@ -1821,7 +1846,7 @@ const profileOf = (element: Element, path: string): Read<AccessForAllPnp> =>
       const name = child.local;
 
       if (isExtension(child)) {
-        extensions.push(yield* foreignOf(child, here));
+        extensions.push(yield* extensionOf(child, here));
         continue;
       }
 
@@ -1902,21 +1927,17 @@ const profileOf = (element: Element, path: string): Read<AccessForAllPnp> =>
             atInitialization: sets["activate-at-initialization-set"].features.has(feature),
           };
 
-    return yield* modelChecked(
-      AccessForAllPnp,
-      {
-        environment,
-        extensions,
-        features: featuresFrom(listingOf),
-        hazardAvoidance,
-        setExtensions: {
-          activateAsOption: sets["activate-as-option-set"].extensions,
-          activateAtInitialization: sets["activate-at-initialization-set"].extensions,
-          prohibit: sets["prohibit-set"].extensions,
-        },
+    return {
+      environment,
+      extensions,
+      features: featuresFrom(listingOf),
+      hazardAvoidance,
+      setExtensions: {
+        activateAsOption: sets["activate-as-option-set"].extensions,
+        activateAtInitialization: sets["activate-at-initialization-set"].extensions,
+        prohibit: sets["prohibit-set"].extensions,
       },
-      path,
-    );
+    };
   });
 
 /**
@@ -1927,7 +1948,7 @@ const profileOf = (element: Element, path: string): Read<AccessForAllPnp> =>
  * @param path Its path.
  * @returns The file, its one-profile-per-context law checked.
  */
-const recordsOf = (element: Element, path: string) =>
+const recordsOf = (element: Element, path: string): Read<AccessForAllPnpRecords> =>
   Result.gen(function* readRecords() {
     yield* attributesOf(element, path, [], false);
 
@@ -1971,8 +1992,17 @@ const recordsOf = (element: Element, path: string) =>
         );
       }
 
-      const sourcedId = replaceWhitespace(yield* textOf(person, personPath));
-      const appointmentIds: string[] = [];
+      const sourcedId = yield* normalizedOf(
+        yield* textOf(person, personPath),
+        personPath,
+        "IM §7.4, PersonSourcedId",
+      );
+      const sourceSystemId = yield* normalizedOf(
+        sourceSystem,
+        `${personPath}/@source-system`,
+        "IM §7.4.1, source-system",
+      );
+      const appointmentIds: NormalizedString[] = [];
       let at = 0;
 
       for (; at < after.length; at += 1) {
@@ -1983,7 +2013,11 @@ const recordsOf = (element: Element, path: string) =>
         }
 
         appointmentIds.push(
-          replaceWhitespace(yield* plainTextOf(appointment, `${here}/appointment-id`)),
+          yield* normalizedOf(
+            yield* plainTextOf(appointment, `${here}/appointment-id`),
+            `${here}/appointment-id`,
+            "IM §5.1.2, appointment-id",
+          ),
         );
       }
 
@@ -2015,11 +2049,13 @@ const recordsOf = (element: Element, path: string) =>
       records.push({
         accessForAllPnp: yield* profileOf(profile, `${here}/access-for-all-pnp`),
         appointmentIds,
-        personSourcedId: { sourceSystem: replaceWhitespace(sourceSystem), sourcedId },
+        personSourcedId: { sourceSystem: sourceSystemId, sourcedId },
       });
     }
 
-    if (records.length === 0) {
+    const [first, ...rest] = records;
+
+    if (first === undefined) {
       return yield* refuse(
         "missing-element",
         `${path}/access-for-all-pnp-record`,
@@ -2028,18 +2064,17 @@ const recordsOf = (element: Element, path: string) =>
       );
     }
 
-    const found = repeatedContext(records);
-
-    if (found !== undefined) {
-      return yield* refuse(
-        "repeated-context",
-        path,
-        `person ${found.person.sourcedId} of ${found.person.sourceSystem} has two profiles for ${found.appointmentId === undefined ? "the universal context (two records without an appointment-id)" : `appointment ${found.appointmentId}`}; keep one`,
-        'IG §5.5, "there can only be a single universal profile for an individual test taker" and "should never contain multiple profiles for a specific candidate ... for the same appointment-id"',
-      );
-    }
-
-    return yield* modelChecked(AccessForAllPnpRecords, { records }, path);
+    return yield* Result.mapError(
+      pnpRecords.result({ records: [first, ...rest] }),
+      (refusal) =>
+        new InvalidPnp({
+          detail: refusal.message,
+          path,
+          rule: "repeated-context",
+          source:
+            'IG §5.5, "there can only be a single universal profile for an individual test taker" and "should never contain multiple profiles for a specific candidate ... for the same appointment-id"',
+        }),
+    );
   });
 
 /**

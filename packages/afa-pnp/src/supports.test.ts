@@ -10,8 +10,14 @@ import { nameChar, nameStart } from "@bjornpagen/grizzle-text/regex/xml";
 import { assert, describe, it } from "@effect/vitest";
 import { regex } from "arkregex";
 import { Effect, Option, Result, Schema } from "effect";
-import { LocalName, pnpNamespace } from "#afa-pnp/model.ts";
-import type { TestingTimeAllowance } from "#afa-pnp/model.ts";
+import {
+  LocalName,
+  SafeInteger,
+  TestingTimeAllowance,
+  Volume,
+  XsdFloat,
+  pnpNamespace,
+} from "#afa-pnp/model.ts";
 import { readPnpDocument } from "#afa-pnp/read.ts";
 import type { InvalidPnp } from "#afa-pnp/read.ts";
 import {
@@ -141,12 +147,12 @@ describe("pnpSupportsOf", () => {
       supports.spoken,
       Option.some({
         linkIndication: Option.some("none"),
-        pitch: 0.5,
+        pitch: Schema.decodeSync(XsdFloat)(0.5),
         readingType: "computer-read-aloud",
         restrictions: new Set(),
-        speechRate: 180,
+        speechRate: Schema.decodeSync(SafeInteger)(180),
         typingEcho: Option.some("words"),
-        volume: 0.5,
+        volume: Schema.decodeSync(Volume)(0.5),
       }),
     );
     assert.isTrue(
@@ -216,19 +222,23 @@ describe("pnpSupportsOf's additional testing time, AfA PNP 3.0's AdditionalTesti
 
     assert.deepStrictEqual(
       allowanceOf("<time-multiplier>1.5</time-multiplier>"),
-      Option.some<TestingTimeAllowance>({ _tag: "time-multiplier", multiplier: 1.5 }),
+      Option.some(
+        Schema.decodeSync(TestingTimeAllowance)({ _tag: "time-multiplier", multiplier: 1.5 }),
+      ),
     );
     assert.deepStrictEqual(
       allowanceOf("<time-multiplier>1</time-multiplier>"),
-      Option.some<TestingTimeAllowance>({ _tag: "time-multiplier", multiplier: 1 }),
+      Option.some(
+        Schema.decodeSync(TestingTimeAllowance)({ _tag: "time-multiplier", multiplier: 1 }),
+      ),
     );
     assert.deepStrictEqual(
       allowanceOf("<fixed-minutes> 45 </fixed-minutes>"),
-      Option.some<TestingTimeAllowance>({ _tag: "fixed-minutes", minutes: 45 }),
+      Option.some(Schema.decodeSync(TestingTimeAllowance)({ _tag: "fixed-minutes", minutes: 45 })),
     );
     assert.deepStrictEqual(
       allowanceOf("<fixed-minutes>0</fixed-minutes>"),
-      Option.some<TestingTimeAllowance>({ _tag: "fixed-minutes", minutes: 0 }),
+      Option.some(Schema.decodeSync(TestingTimeAllowance)({ _tag: "fixed-minutes", minutes: 0 })),
     );
     assert.deepStrictEqual(allowanceOf("<unlimited/>"), Option.some(unlimited));
     assert.deepStrictEqual(

@@ -124,6 +124,7 @@ import {
   Order,
   Ref,
   Result,
+  Schema,
 } from "effect";
 import { toReplyScore } from "#ledger/evaluations.ts";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
@@ -144,7 +145,7 @@ import type { Value } from "@qti-pie/processing/value.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
 import { inFlightGraceMicros, presenceGraceMicros } from "#ledger/delivery.ts";
-import type { TestingTimeAllowance } from "@qti-pie/afa-pnp/model.ts";
+import { TestingTimeAllowance } from "@qti-pie/afa-pnp/model.ts";
 import { maxTimeWithAdditionalTime } from "@qti-pie/afa-pnp/time.ts";
 import type { LedgerLawName } from "#ledger/laws.ts";
 import {
@@ -1884,10 +1885,15 @@ const budgetOf = (allowance: Allowance) => (allowance.kind === "budget" ? allowa
 const additionalOf: Gen<Option.Option<TestingTimeAllowance>> = oneOf([
   constant(Option.none<TestingTimeAllowance>()),
   map(int(4, 8), (quarters) =>
-    Option.some<TestingTimeAllowance>({ _tag: "time-multiplier", multiplier: quarters / 4 }),
+    Option.some(
+      Schema.decodeSync(TestingTimeAllowance)({
+        _tag: "time-multiplier",
+        multiplier: quarters / 4,
+      }),
+    ),
   ),
   map(int(0, 1), (minutes) =>
-    Option.some<TestingTimeAllowance>({ _tag: "fixed-minutes", minutes }),
+    Option.some(Schema.decodeSync(TestingTimeAllowance)({ _tag: "fixed-minutes", minutes })),
   ),
 ]);
 
@@ -6015,7 +6021,9 @@ const holdMinimum = Effect.gen(function* minimum() {
       {
         part: allowanceAt(
           4,
-          Option.some<TestingTimeAllowance>({ _tag: "time-multiplier", multiplier: 2 }),
+          Option.some(
+            Schema.decodeSync(TestingTimeAllowance)({ _tag: "time-multiplier", multiplier: 2 }),
+          ),
         ),
       },
       MEMBER,

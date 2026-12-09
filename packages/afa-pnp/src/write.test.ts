@@ -1,52 +1,54 @@
 /**
- * The writer's laws: it writes only a value the model's Schema decodes, so no value breaks a law
- * the reader holds on its way out. Each law of the model is broken once, on the profile and the
- * records file that hold every class, and the writer and the Schema both refuse the result; the
- * unbroken values are written.
+ * The writer and the model's laws. The model's Schema refuses a value that breaks any law the
+ * reader holds, and a value of the model's types is made only by reading or by decoding, so the
+ * writer writes any document whole and checks nothing. Each law is broken once, in the encoded form
+ * of the profile and the records file that hold every class, and the Schema refuses the result;
+ * the unbroken documents decode, and are written and read back as themselves.
  *
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option, Result, Schema } from "effect";
-import { PnpDocument, assignedOf } from "#afa-pnp/model.ts";
-import type {
+import {
   AccessForAllPnp,
   AccessForAllPnpRecords,
-  Features,
-  ForeignElement,
-  Listing,
+  PnpDocument,
+  assignedOf,
 } from "#afa-pnp/model.ts";
+import type { Features, ForeignElement, Listing } from "#afa-pnp/model.ts";
 import { readPnpDocument } from "#afa-pnp/read.ts";
 import { everyClass, everyRecord } from "#afa-pnp/test/fixtures.ts";
 import { extensionNamespace } from "#afa-pnp/test/xsd.ts";
 import { writePnpDocument } from "#afa-pnp/write.ts";
 
 /**
- * Read a fixture.
+ * Read a document.
  *
- * @param text The fixture.
- * @returns Its document.
+ * @param text The document.
+ * @returns Its value.
  */
 const documentOf = (text: string): PnpDocument =>
   Effect.runSync(Effect.orDie(readPnpDocument(new TextEncoder().encode(text))));
 
 /**
- * The profile of {@link everyClass}.
+ * The encoded profile of {@link everyClass}.
  */
-const base = (): AccessForAllPnp => {
+const base = (): typeof AccessForAllPnp.Encoded => {
   const document = documentOf(everyClass);
 
-  return document._tag === "access-for-all-pnp" ? document.profile : assert.fail("not a profile");
+  return document._tag === "access-for-all-pnp"
+    ? Schema.encodeSync(AccessForAllPnp)(document.profile)
+    : assert.fail("not a profile");
 };
 
 /**
- * The records of {@link everyRecord}.
+ * The encoded records of {@link everyRecord}.
  */
-const baseRecords = (): AccessForAllPnpRecords => {
+const baseRecords = (): typeof AccessForAllPnpRecords.Encoded => {
   const document = documentOf(everyRecord);
 
   return document._tag === "access-for-all-pnp-records"
-    ? document.file
+    ? Schema.encodeSync(AccessForAllPnpRecords)(document.file)
     : assert.fail("not records");
 };
 
@@ -64,23 +66,34 @@ const assignedTo = <Held>(held: Held): Listing<Held> => ({
 });
 
 /**
- * The profile with one law broken, by the law's name: a value of every kind the Schema checks.
+ * An extension element in the fixtures' extension namespace, with some of its parts given.
+ *
+ * @param fields The parts given.
+ * @returns The element.
  */
-const brokenProfiles = (pnp: AccessForAllPnp): Readonly<Record<string, AccessForAllPnp>> => {
+const extension = (fields: Partial<ForeignElement>): ForeignElement => ({
+  attributes: [],
+  children: [],
+  local: "any-content",
+  namespace: extensionNamespace,
+  ...fields,
+});
+
+/**
+ * The encoded profile with one law broken, by the law's name: a value of every kind the Schema
+ * checks.
+ *
+ * @param pnp The encoded profile.
+ * @returns The broken profiles.
+ */
+const brokenProfiles = (
+  pnp: typeof AccessForAllPnp.Encoded,
+): Readonly<Record<string, typeof AccessForAllPnp.Encoded>> => {
   const spoken = Option.getOrThrow(assignedOf(pnp.features.spoken));
   const text = Option.getOrThrow(assignedOf(pnp.features["text-appearance"]));
-  const extension = (fields: {
-    readonly attributes?: ForeignElement["attributes"];
-    readonly children?: ForeignElement["children"];
-    readonly local?: string;
-    readonly namespace?: string;
-  }): ForeignElement => ({
-    attributes: fields.attributes ?? [],
-    children: fields.children ?? [],
-    local: fields.local ?? "any-content",
-    namespace: fields.namespace ?? extensionNamespace,
-  });
-  const withFeatures = (features: Partial<Features>): AccessForAllPnp => ({
+  const withFeatures = (
+    features: Partial<typeof Features.Encoded>,
+  ): typeof AccessForAllPnp.Encoded => ({
     ...pnp,
     features: { ...pnp.features, ...features },
   });
@@ -190,33 +203,44 @@ const brokenProfiles = (pnp: AccessForAllPnp): Readonly<Record<string, AccessFor
 };
 
 describe("writePnpDocument", () => {
-  it("writes the documents that hold every class", () => {
+  it("writes the documents that hold every class, which read back as themselves", () => {
+    const profile = documentOf(everyClass);
+    const records = documentOf(everyRecord);
+
+    assert.deepStrictEqual(documentOf(writePnpDocument(profile)), profile);
+    assert.deepStrictEqual(documentOf(writePnpDocument(records)), records);
+  });
+});
+
+describe("PnpDocument", () => {
+  it("decodes the encoded documents that hold every class", () => {
     assert.isTrue(
-      Result.isSuccess(writePnpDocument(documentOf(everyClass))),
-      "every class is written",
+      Result.isSuccess(
+        Schema.decodeUnknownResult(PnpDocument)({ _tag: "access-for-all-pnp", profile: base() }),
+      ),
+      "every class decodes",
     );
     assert.isTrue(
-      Result.isSuccess(writePnpDocument(documentOf(everyRecord))),
-      "every record shape is written",
+      Result.isSuccess(
+        Schema.decodeUnknownResult(PnpDocument)({
+          _tag: "access-for-all-pnp-records",
+          file: baseRecords(),
+        }),
+      ),
+      "every record shape decodes",
     );
   });
 
-  it("refuses a value that breaks each law of the model, as the Schema does", () => {
+  it("refuses a value that breaks each law of the model", () => {
     const broken = brokenProfiles(base());
 
     assert.isAbove(Object.keys(broken).length, 15);
 
     for (const [law, pnp] of Object.entries(broken)) {
-      const document: PnpDocument = { _tag: "access-for-all-pnp", profile: pnp };
-
-      assert.strictEqual(
-        Result.isFailure(writePnpDocument(document)),
-        true,
-        `the writer writes ${law}`,
-      );
-      assert.strictEqual(
-        Result.isFailure(Schema.decodeUnknownResult(PnpDocument)(document)),
-        true,
+      assert.isTrue(
+        Result.isFailure(
+          Schema.decodeUnknownResult(PnpDocument)({ _tag: "access-for-all-pnp", profile: pnp }),
+        ),
         `the Schema decodes ${law}`,
       );
     }
@@ -224,15 +248,15 @@ describe("writePnpDocument", () => {
 
   it("refuses a records file of two universal profiles for one person", () => {
     const [universal] = baseRecords().records;
-    const document: PnpDocument = {
-      _tag: "access-for-all-pnp-records",
-      file: { records: [universal, { ...universal }] },
-    };
 
-    assert.strictEqual(
-      Result.isFailure(writePnpDocument(document)),
-      true,
-      "the writer writes two universal profiles",
+    assert.isTrue(
+      Result.isFailure(
+        Schema.decodeUnknownResult(PnpDocument)({
+          _tag: "access-for-all-pnp-records",
+          file: { records: [universal, { ...universal }] },
+        }),
+      ),
+      "the Schema decodes two universal profiles",
     );
   });
 });

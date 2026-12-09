@@ -30,14 +30,17 @@
  * true). The guide's defaults for an omitted preference (IG §5.2.1.4 to §5.2.1.6, §5.2.2) are its
  * reader's to apply, as `pnpSupportsOf` (`supports.ts`) does.
  *
- * Every Schema here checks the laws its class carries, so a value one decodes is a value the writer
- * can write and the reader reads back as itself.
+ * Every Schema here checks the laws its class carries, and its type carries them too: each checked
+ * leaf is branded, an extension is branded whole, and a records file is branded by
+ * {@link pnpRecords}, so a value of these types is one a Schema decoded or the reader read, the
+ * writer writes it as it is, and the reader reads the writing back as the same value.
  *
  * @module
  */
 import { regex } from "arkregex";
-import { Option, Schema } from "effect";
+import { Brand, Option, Schema } from "effect";
 import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
+import { codePointOf, isXmlCharacter } from "@qti-pie/crust/charset.ts";
 import { isFloatValue } from "#afa-pnp/float.ts";
 
 /**
@@ -66,15 +69,15 @@ export const profileDroppedAttributes = [
  * every pattern: `ext:` then one or more ASCII letters, `|`, `.` or `_` (IM §7.2: "The extensions
  * must be strings that start with the sub-string of 'ext:'"). A hyphen or a digit is no part of it.
  */
-export const extensionPattern = regex("^ext:[a-z|A-Z._]+$", "u");
+const extensionPattern = regex("^ext:[a-z|A-Z._]+$", "u");
 
 /**
  * An extension of an extensible vocabulary (IM §7.2, ExtensionString; XSD
  * `ExtensionStringDType`).
  */
-export const ExtensionString = Schema.TemplateLiteral(["ext:", Schema.String]).check(
-  Schema.isPattern(extensionPattern),
-);
+export const ExtensionString = Schema.TemplateLiteral(["ext:", Schema.String])
+  .check(Schema.isPattern(extensionPattern))
+  .pipe(Schema.brand("ExtensionString"));
 
 /**
  * An extension of a vocabulary, `ext:` and its name (IM §7.2).
@@ -85,57 +88,44 @@ export type ExtensionString = typeof ExtensionString.Type;
  * The pattern of `HexDType`, `(#)([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})`, anchored (IM §7.3, Hex: "A
  * data-type that constrains the value to a hex number").
  */
-export const hexPattern = regex("^#(?:[A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$", "u");
+const hexPattern = regex("^#(?:[A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$", "u");
 
 /**
  * A colour as a hex number, `#` and three or six hex digits (IM §7.3; XSD `HexDType`).
  */
-export const Hex = Schema.String.check(Schema.isPattern(hexPattern));
+export const Hex = Schema.String.check(Schema.isPattern(hexPattern)).pipe(Schema.brand("Hex"));
+
+/**
+ * A colour as a hex number (IM §7.3).
+ */
+export type Hex = typeof Hex.Type;
 
 /**
  * The pattern of XML Schema's `language`, the type of `xml:lang` beside the empty string
  * (`xml.xsd`; XML Schema 1.0 Part 2 §3.3.3).
  */
-export const languagePattern = regex("^[a-zA-Z]{1,8}(?:-[a-zA-Z0-9]{1,8})*$", "u");
+const languagePattern = regex("^[a-zA-Z]{1,8}(?:-[a-zA-Z0-9]{1,8})*$", "u");
 
 /**
  * A language tag, the value of an `xml:lang` that names a language (IM §5.12.1, LanguageMode's
  * `language`, "Identification of the language", per RFC 3066; spec reading `afa-pnp-language`).
  */
-export const Language = Schema.String.check(Schema.isPattern(languagePattern));
+export const Language = Schema.String.check(Schema.isPattern(languagePattern)).pipe(
+  Schema.brand("Language"),
+);
 
 /**
- * Whether every character of a text is one XML 1.0 can carry (production [2], `Char`): tab, line
- * feed, carriage return, U+0020 to U+D7FF, U+E000 to U+FFFD and U+10000 up; a lone surrogate is
- * none.
- *
- * @param text The text.
- * @returns Whether it is.
+ * A language tag (IM §5.12.1).
  */
-export const isXmlCharacters = (text: string): boolean => {
-  for (const character of text) {
-    const code = character.codePointAt(0) ?? 0;
-    const legal =
-      code === 0x9 ||
-      code === 0xa ||
-      code === 0xd ||
-      (code >= 0x20 && code <= 0xd7ff) ||
-      (code >= 0xe000 && code <= 0xfffd) ||
-      code >= 0x10000;
-
-    if (!legal) {
-      return false;
-    }
-  }
-
-  return true;
-};
+export type Language = typeof Language.Type;
 
 /**
- * The check that a text holds only characters XML can carry, so the writer can write it.
+ * The check that a text holds only characters XML 1.0 can carry (production [2], `Char`: tab, line
+ * feed, carriage return, U+0020 to U+D7FF, U+E000 to U+FFFD and U+10000 up; a lone surrogate is
+ * none), so the writer can write it.
  */
 const xmlCharacters = Schema.makeFilter((text: string) =>
-  isXmlCharacters(text)
+  Array.from(text).every((character) => isXmlCharacter(codePointOf(character)))
     ? undefined
     : "the text holds a character XML cannot carry (a control character other than tab, line feed and carriage return, U+FFFE, U+FFFF or a lone surrogate); remove it",
 );
@@ -143,7 +133,7 @@ const xmlCharacters = Schema.makeFilter((text: string) =>
 /**
  * A text XML can carry.
  */
-export const XmlText = Schema.String.check(xmlCharacters);
+const XmlText = Schema.String.check(xmlCharacters);
 
 /**
  * An XML name without a colon, as Namespaces in XML 1.0 production [4] writes a local name.
@@ -161,9 +151,14 @@ export const LocalName = Schema.String.check(
  * (XML Schema 1.0 Part 2 §3.3.1), the type of a person's id, an appointment id, a font name and the
  * environment's descriptions.
  */
-export const NormalizedString = Schema.String.check(
-  Schema.isPattern(regex("^[^\\t\\n\\r]*$", "u")),
-).check(xmlCharacters);
+export const NormalizedString = Schema.String.check(Schema.isPattern(regex("^[^\\t\\n\\r]*$", "u")))
+  .check(xmlCharacters)
+  .pipe(Schema.brand("NormalizedString"));
+
+/**
+ * A normalized string (XML Schema 1.0 Part 2 §3.3.1).
+ */
+export type NormalizedString = typeof NormalizedString.Type;
 
 /**
  * An `xs:integer` within the integers a JavaScript number holds exactly, the stated limit of spec
@@ -175,7 +170,12 @@ export const SafeInteger = Schema.Number.check(
       ? undefined
       : "an integer here must lie within ±(2^53 − 1), the integers a JavaScript number holds exactly",
   ),
-);
+).pipe(Schema.brand("SafeInteger"));
+
+/**
+ * An integer a JavaScript number holds exactly (spec reading `afa-pnp-safe-integer`).
+ */
+export type SafeInteger = typeof SafeInteger.Type;
 
 /**
  * An `xs:float`: a binary32 value, the infinities and NaN among them (XML Schema 1.1 Part 2
@@ -187,7 +187,12 @@ export const XsdFloat = Schema.Number.check(
       ? undefined
       : "an xs:float here is a binary32 value (Math.fround leaves it as it is), and 0 rather than -0",
   ),
-);
+).pipe(Schema.brand("XsdFloat"));
+
+/**
+ * An `xs:float`, as the JavaScript number equal to it (XML Schema 1.1 Part 2 §3.3.4).
+ */
+export type XsdFloat = typeof XsdFloat.Type;
 
 /**
  * The access modes whose operation a support replaces, one per `replace-access-mode-*` child of
@@ -303,6 +308,33 @@ export const ControlFlexibilityValue = Schema.Union([
 export type ControlFlexibilityValue = typeof ControlFlexibilityValue.Type;
 
 /**
+ * A time multiplier that allows additional time: a finite `xs:float` of at least 1, since it
+ * multiplies the set time to give the time "allowed additional" (IM §4.1.20, §5.6.1; spec reading
+ * `afa-pnp-additional-time`).
+ */
+export const Multiplier = XsdFloat.check(Schema.isFinite(), Schema.isGreaterThanOrEqualTo(1)).pipe(
+  Schema.brand("Multiplier"),
+);
+
+/**
+ * A multiplier of the set time (IM §5.6.1).
+ */
+export type Multiplier = typeof Multiplier.Type;
+
+/**
+ * A number of additional minutes: an integer of at least 0 (IM §4.1.20, §5.6.2; spec reading
+ * `afa-pnp-additional-time`).
+ */
+export const Minutes = SafeInteger.check(Schema.isGreaterThanOrEqualTo(0)).pipe(
+  Schema.brand("Minutes"),
+);
+
+/**
+ * A number of additional minutes (IM §5.6.2).
+ */
+export type Minutes = typeof Minutes.Type;
+
+/**
  * The additional testing time, exactly one of three (IM §5.6, "Only one of the available options
  * can be selected"; XSD `AdditionalTestingTimeDType`'s choice):
  *
@@ -311,16 +343,12 @@ export type ControlFlexibilityValue = typeof ControlFlexibilityValue.Type;
  * - `fixed-minutes` (IM §5.6.2, Integer): "an additional number of minutes";
  * - `unlimited` (IM §5.6.3, Empty): "an unlimited time".
  *
- * A multiplier is a finite number of at least 1 and a number of minutes at least 0, since either is
- * time "allowed additional" to the set time (IM §4.1.20; spec reading `afa-pnp-additional-time`).
+ * A multiplier is a {@link Multiplier} and a number of minutes {@link Minutes}, since either is
+ * time "allowed additional" to the set time.
  */
 export const TestingTimeAllowance = Schema.Union([
-  Schema.TaggedStruct("time-multiplier", {
-    multiplier: XsdFloat.check(Schema.isFinite(), Schema.isGreaterThanOrEqualTo(1)),
-  }),
-  Schema.TaggedStruct("fixed-minutes", {
-    minutes: SafeInteger.check(Schema.isGreaterThanOrEqualTo(0)),
-  }),
+  Schema.TaggedStruct("time-multiplier", { multiplier: Multiplier }),
+  Schema.TaggedStruct("fixed-minutes", { minutes: Minutes }),
   Schema.TaggedStruct("unlimited", {}),
 ]);
 
@@ -455,7 +483,12 @@ export const typingEchoes = ["characters", "words", "characters-and-words", "non
  */
 export const Volume = XsdFloat.check(
   Schema.makeFilter((value: number) => (value <= 1 ? undefined : "a volume is at most 1.0")),
-);
+).pipe(Schema.brand("Volume"));
+
+/**
+ * A volume, at most 1.0 (IM §7.5).
+ */
+export type Volume = typeof Volume.Type;
 
 /**
  * Spoken (IM §5.17; XSD `SpokenDType`): "the ways in which information is 'spoken'". Its
@@ -903,11 +936,12 @@ export const ForeignElement: Schema.Codec<ForeignElement> = Schema.Struct({
     ]),
   ).check(
     Schema.makeFilter((children: readonly ForeignChild[]) =>
-      children.every(
-        (child, at) => !("_tag" in child) || at === 0 || !("_tag" in (children[at - 1] ?? child)),
+      children.some(
+        (child, at) =>
+          "_tag" in child && children.slice(at + 1, at + 2).some((next) => "_tag" in next),
       )
-        ? undefined
-        : "a run of text is one child, never two side by side",
+        ? "a run of text is one child, never two side by side"
+        : undefined,
     ),
   ),
   local: LocalName,
@@ -921,7 +955,8 @@ export const ForeignElement: Schema.Codec<ForeignElement> = Schema.Struct({
 });
 
 /**
- * An extension: an element of another namespace than {@link pnpNamespace}, never of none.
+ * An extension: an element of another namespace than {@link pnpNamespace}, never of none, whose
+ * every descendant keeps the laws of {@link ForeignElement}, so the writer writes it as it is.
  */
 export const Extension = ForeignElement.check(
   Schema.makeFilter((element: ForeignElement) =>
@@ -929,7 +964,12 @@ export const Extension = ForeignElement.check(
       ? undefined
       : "an extension is an element of a namespace other than the PNP's, never of no namespace",
   ),
-);
+).pipe(Schema.brand("Extension"));
+
+/**
+ * An extension element (IM §4.1.52, §5.9.39).
+ */
+export type Extension = typeof Extension.Type;
 
 /**
  * The extensions each of a profile's sets holds (IM §5.9.39, `extensions`, in document order):
@@ -1009,13 +1049,16 @@ export const AccessForAllPnpRecord = Schema.Struct({
 export type AccessForAllPnpRecord = typeof AccessForAllPnpRecord.Type;
 
 /**
- * The key of a person, for comparing two records' persons.
+ * The key of a person, for comparing two persons: the pair of their source system and their id
+ * (spec reading `afa-pnp-records`).
  *
- * @param person The person.
+ * @param person The person, as read or as a host names them.
  * @returns A string two persons share exactly when both their parts are equal.
  */
-export const personKey = (person: PersonSourcedId): string =>
-  JSON.stringify([person.sourceSystem, person.sourcedId]);
+export const personKey = (person: {
+  readonly sourceSystem: string;
+  readonly sourcedId: string;
+}): string => JSON.stringify([person.sourceSystem, person.sourcedId]);
 
 /**
  * Find the first context two records of a file both give a person: the universal context (IG
@@ -1025,22 +1068,22 @@ export const personKey = (person: PersonSourcedId): string =>
  * record that names one appointment twice is one profile for it.
  *
  * @param records The records.
- * @returns The person and the context given twice, none when each pair is given once.
+ * @returns What is given twice and what to do, none when each pair is given once.
  */
-export const repeatedContext = (
-  records: readonly AccessForAllPnpRecord[],
-): { readonly appointmentId: string | undefined; readonly person: PersonSourcedId } | undefined => {
+const repeatedContext = (records: readonly AccessForAllPnpRecord[]): string | undefined => {
   const seen = new Set<string>();
 
   for (const record of records) {
-    const contexts =
-      record.appointmentIds.length === 0 ? [undefined] : [...new Set(record.appointmentIds)];
+    const contexts: readonly (string | null)[] =
+      record.appointmentIds.length === 0 ? [null] : [...new Set(record.appointmentIds)];
 
     for (const appointmentId of contexts) {
-      const key = JSON.stringify([personKey(record.personSourcedId), appointmentId ?? null]);
+      const key = JSON.stringify([personKey(record.personSourcedId), appointmentId]);
 
       if (seen.has(key)) {
-        return { appointmentId, person: record.personSourcedId };
+        const { sourceSystem, sourcedId } = record.personSourcedId;
+
+        return `person ${sourcedId} of ${sourceSystem} has two profiles for ${appointmentId === null ? "the universal context (two records without an appointment-id)" : `appointment ${appointmentId}`}; keep one`;
       }
 
       seen.add(key);
@@ -1051,26 +1094,30 @@ export const repeatedContext = (
 };
 
 /**
- * AccessForAllPNPRecords (IM §4.2; XSD `AccessForAllPNPRecordsDType`): "There must be at least one
- * record and the order of the records is not significant" (IM §4.2, §4.2.1 [1..unbounded]). Its
- * law: each (person, context) pair is given once ({@link repeatedContext}).
+ * A bulk file of records (IM §4.2), each (person, context) pair given once.
  */
-export const AccessForAllPnpRecords = Schema.Struct({
-  records: Schema.NonEmptyArray(AccessForAllPnpRecord),
-}).check(
-  Schema.makeFilter((file: { readonly records: readonly AccessForAllPnpRecord[] }) => {
-    const found = repeatedContext(file.records);
+export type AccessForAllPnpRecords = {
+  readonly records: readonly [AccessForAllPnpRecord, ...AccessForAllPnpRecord[]];
+} & Brand.Brand<"AccessForAllPnpRecords">;
 
-    return found === undefined
-      ? undefined
-      : `person ${found.person.sourcedId} of ${found.person.sourceSystem} has two profiles for ${found.appointmentId === undefined ? "the universal context" : `appointment ${found.appointmentId}`} (IG §5.5)`;
-  }),
+/**
+ * Make a bulk file of records, refusing one that gives a person two profiles for one context
+ * ({@link AccessForAllPnpRecords}' law): the one way to build a file but decoding its Schema.
+ */
+export const pnpRecords = Brand.check<AccessForAllPnpRecords>(
+  Schema.makeFilter((file: Brand.Brand.Unbranded<AccessForAllPnpRecords>) =>
+    repeatedContext(file.records),
+  ),
 );
 
 /**
- * A bulk file of records (IM §4.2).
+ * AccessForAllPNPRecords (IM §4.2; XSD `AccessForAllPNPRecordsDType`): "There must be at least one
+ * record and the order of the records is not significant" (IM §4.2, §4.2.1 [1..unbounded]). Its
+ * law: each (person, context) pair is given once (IG §5.5), which {@link pnpRecords} checks.
  */
-export type AccessForAllPnpRecords = typeof AccessForAllPnpRecords.Type;
+export const AccessForAllPnpRecords = Schema.Struct({
+  records: Schema.NonEmptyArray(AccessForAllPnpRecord),
+}).pipe(Schema.fromBrand("AccessForAllPnpRecords", pnpRecords));
 
 /**
  * A PNP document: one profile, rooted at `access-for-all-pnp` (IM §3.1), or a bulk file, rooted at

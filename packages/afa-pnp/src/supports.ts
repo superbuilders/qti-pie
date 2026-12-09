@@ -903,8 +903,18 @@ const brailleOf = (braille: Option.Option<Braille>): BraillePreferences => ({
 });
 
 /**
- * The spoken preferences, with the guide's defaults: a speech rate of 180, a pitch and a volume of
- * 0.5 (IG §5.2.1.4 to §5.2.1.6), the screen reader where a set alone activates the support.
+ * The guide's defaults of the spoken preferences a profile omits (IG §5.2.1.4 to §5.2.1.6): a
+ * speech rate of 180, a pitch and a volume of 0.5.
+ */
+const spokenDefaults = {
+  pitch: Schema.decodeSync(XsdFloat)(0.5),
+  speechRate: Schema.decodeSync(SafeInteger)(180),
+  volume: Schema.decodeSync(Volume)(0.5),
+} as const;
+
+/**
+ * The spoken preferences, with the guide's defaults ({@link spokenDefaults}), the screen reader
+ * where a set alone activates the support.
  *
  * @param spoken The profile's spoken support, none when a set alone activates it.
  * @returns The preferences.
@@ -913,7 +923,7 @@ const spokenOf = (spoken: Option.Option<Spoken>): SpokenPreferences => ({
   linkIndication: Option.map(spoken, (held) => held.linkIndication),
   pitch: Option.getOrElse(
     Option.flatMap(spoken, (held) => held.pitch),
-    () => 0.5,
+    () => spokenDefaults.pitch,
   ),
   readingType: Option.match(spoken, {
     onNone: () => "screen-reader" as const,
@@ -924,12 +934,12 @@ const spokenOf = (spoken: Option.Option<Spoken>): SpokenPreferences => ({
   ),
   speechRate: Option.getOrElse(
     Option.flatMap(spoken, (held) => held.speechRate),
-    () => 180,
+    () => spokenDefaults.speechRate,
   ),
   typingEcho: Option.map(spoken, (held) => held.typingEcho),
   volume: Option.getOrElse(
     Option.flatMap(spoken, (held) => held.volume),
-    () => 0.5,
+    () => spokenDefaults.volume,
   ),
 });
 
@@ -941,17 +951,17 @@ const spokenOf = (spoken: Option.Option<Spoken>): SpokenPreferences => ({
  */
 const textPreferencesOf = (text: Option.Option<TextAppearance>): TextPreferences => {
   const face = Option.flatMap(text, (held) => held.fontFace);
-  const field = (pick: (held: TextAppearance) => Option.Option<number>) =>
+  const field = (pick: (held: TextAppearance) => Option.Option<XsdFloat>) =>
     Option.flatMap(text, pick);
 
   return {
     fontNames: Option.match(face, { onNone: () => [], onSome: (held) => held.fontNames }),
     fontSize: Option.map(
       field((held) => held.fontSize),
-      (value) => ({
-        kind: value < fontSizeFactorLimit ? ("factor" as const) : ("points" as const),
-        value,
-      }),
+      (value) =>
+        value < fontSizeFactorLimit
+          ? ({ kind: "factor", value } as const)
+          : ({ kind: "points", value } as const),
     ),
     genericFontFace: Option.map(face, (held) => held.genericFontFace),
     letterSpacing: field((held) => held.letterSpacing),
@@ -993,7 +1003,7 @@ const zoomAmountsOf = (zoom: MagnificationZoom): readonly ZoomAmount[] => {
  * @param magnification The profile's magnification.
  * @returns The factor.
  */
-const magnificationOf = (magnification: Option.Option<Magnification>): Option.Option<number> =>
+const magnificationOf = (magnification: Option.Option<Magnification>): Option.Option<XsdFloat> =>
   Option.flatMap(
     Option.flatMap(magnification, (held) => held.zoom),
     (zoom) =>

@@ -61,7 +61,7 @@ const manyRecords = (count: number): Uint8Array =>
  * @returns The computation.
  */
 const roundTrip = (bytes: Uint8Array) => () => {
-  Result.getOrThrow(writePnpDocument(Effect.runSync(Effect.orDie(readPnpDocument(bytes)))));
+  writePnpDocument(Effect.runSync(Effect.orDie(readPnpDocument(bytes))));
 };
 
 /**
