@@ -727,11 +727,11 @@ interface RowsOfSet extends Struct.Lambda {
 const rowsOfSet = Struct.lambda<RowsOfSet>((set) => [...set.values()]);
 
 /**
- * Read one package's facts, the rows of each relation of its inputs as `insertAll` takes them: each
- * keyed set's rows, in the order the set holds them. They are what the uploader login's
- * `insertWrite` member inserts (`db.workload.insertWrite.once({ facts: { insert: facts }, params:
- * {} })`), which grizzle checks as each relation's insert checks its rows. The rows are a set: no
- * order of them changes what the write holds or which law refuses it.
+ * Read one package's facts, the rows of each relation of its inputs with their `package`, as
+ * grizzle's `insertAll` and a preview take them: each keyed set's rows, in the order the set holds
+ * them, which grizzle checks as each relation's insert checks its rows. The publish writes
+ * {@link writtenFactsOf}'s, without the `package`. The rows are a set: no order of them changes
+ * what the write holds or which law refuses it.
  *
  * @param inputs - The package's inputs.
  * @returns The facts, one array of rows per relation.
