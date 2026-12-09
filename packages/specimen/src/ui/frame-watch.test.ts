@@ -20,7 +20,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
-import { chromeFor } from "#specimen/ui/chrome.ts";
+import { watchedChromeFor } from "#specimen/ui/chrome.ts";
 import type { FrameWatchFailure } from "#specimen/ui/frame-watch.ts";
 
 /**
@@ -206,7 +206,7 @@ const readingOf = (read: Effect.Effect<readonly string[], FrameWatchFailure>) =>
 const readAfter = (steps: Steps, late: string) =>
   Effect.scoped(
     Effect.gen(function* lived() {
-      const chrome = chromeFor((_step, cause) => cause);
+      const chrome = watchedChromeFor((_step, cause) => cause);
       const origin = yield* serving;
       const folder = yield* Effect.promise(() => mkdtemp(path.join(tmpdir(), "frame-watch-")));
       const script = path.join(folder, "module.js");

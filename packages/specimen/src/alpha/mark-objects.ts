@@ -42,7 +42,7 @@ import { Digest } from "effect/crypto";
 import { parseHTML } from "linkedom";
 import type { CDPSession, Frame, Page, Route } from "playwright-core";
 import type { FrameWatch } from "#specimen/ui/frame-watch.ts";
-import { chromeFor, unboundedPrimaryWait } from "#specimen/ui/chrome.ts";
+import { unboundedPrimaryWait, watchedChromeFor } from "#specimen/ui/chrome.ts";
 import { resolvePciModules } from "@qti-pie/plate";
 import type { PciModules } from "@qti-pie/plate";
 import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
@@ -378,7 +378,7 @@ const harnessServer: Effect.Effect<string, MarkObjectsFailure, Scope.Scope> = Ef
 /**
  * Chrome, through the suites' one launcher (`#specimen/ui/chrome.ts`), its failures this harness's.
  */
-const launched = chromeFor((step, cause) => new MarkObjectsFailure({ cause, step }));
+const launched = watchedChromeFor((step, cause) => new MarkObjectsFailure({ cause, step }));
 
 /**
  * The watch on every frame this harness's Chrome opens, which its suite reads: the blocks of the
