@@ -6,11 +6,13 @@
  * - **ApplicationOperands** `(child, stage, package, path, at, operator, identifier) → response,
  *   rubric, grader`: each recorded application whose request is made, the attempt's demand of it
  *   (`ApplicationDemand`, what the grader's run reached with a response), with the response its
- *   essay operand names (`identifier`, `ApplicationResponse`'s) and that response's text, the
- *   rubric group its `rubric` operand names (`RubricApplication`) and the grader version in force
- *   for its class (`InForceGrader`). The response's identifier is a column, never projected away,
- *   so the relation keeps its root key: an application of a class with several essay operands has a
- *   row of each, and two responses of one text are two rows, never one.
+ *   essay operand names (`identifier`, `ApplicationResponse`'s) and that response's text, read at
+ *   the attempt's own instant, or, for an attempt a part's end submitted from a save
+ *   (`SubmittedSave`, which copies none of the save's values), at the save's, the rubric group its
+ *   `rubric` operand names (`RubricApplication`) and the grader version in force for its class
+ *   (`InForceGrader`). The response's identifier is a column, never projected away, so the relation
+ *   keeps its root key: an application of a class with several essay operands has a row of each,
+ *   and two responses of one text are two rows, never one.
  * - The maximum, the value its `maximum` operand, a `qti-default`, takes in the attempt's item
  *   session ("This expression looks up the declaration of an itemVariable and returns the
  *   associated defaultValue or NULL if no default value was declared", ASI Table 5.42), is no
@@ -52,47 +54,105 @@ export const applicationOperandsOf = (ledger: LedgerLevel) => {
     RecordedApplication,
     RubricApplication,
     SnapshotSingle,
+    SubmittedSave,
   } = ledger.relations;
 
-  return g.query(ledger).rule((r) => {
-    const { child, package: pkg, path, stage, at, operator } = g.v(ApplicationDemand, "requested");
-    const { class: operatorClass } = g.v(RecordedApplication, "requestedApplication");
-    const { identifier } = g.v(ApplicationResponse, "requestedResponse");
-    const { value: cell } = g.v(SnapshotSingle, "requestedSingle");
-    const text = QtiValue.arm(cell, "string");
-    const { value: response } = g.v(text, "requestedText");
-    const { rubric } = g.v(RubricApplication, "requestedRubric");
-    const { version: grader } = g.v(InForceGrader, "requestedGrader");
-
-    return r
-      .match(ApplicationDemand, { at, child, operator, package: pkg, path, stage })
-      .match(RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
-      .match(ApplicationResponse, { identifier, package: pkg, path, start: operator })
-      .match(SnapshotSingle, {
-        at,
+  return g
+    .query(ledger)
+    .rule((r) => {
+      const {
         child,
         package: pkg,
         path,
         stage,
-        value: cell,
-        variable: identifier,
-      })
-      .match(text, { value: response })
-      .match(RubricApplication, { package: pkg, path, rubric, start: operator })
-      .match(InForceGrader, { class: operatorClass, version: grader })
-      .find({
         at,
-        child,
-        grader,
-        identifier,
         operator,
+      } = g.v(ApplicationDemand, "requested");
+      const { class: operatorClass } = g.v(RecordedApplication, "requestedApplication");
+      const { identifier } = g.v(ApplicationResponse, "requestedResponse");
+      const { value: cell } = g.v(SnapshotSingle, "requestedSingle");
+      const text = QtiValue.arm(cell, "string");
+      const { value: response } = g.v(text, "requestedText");
+      const { rubric } = g.v(RubricApplication, "requestedRubric");
+      const { version: grader } = g.v(InForceGrader, "requestedGrader");
+
+      return r
+        .match(ApplicationDemand, { at, child, operator, package: pkg, path, stage })
+        .match(RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
+        .match(ApplicationResponse, { identifier, package: pkg, path, start: operator })
+        .match(SnapshotSingle, {
+          at,
+          child,
+          package: pkg,
+          path,
+          stage,
+          value: cell,
+          variable: identifier,
+        })
+        .match(text, { value: response })
+        .match(RubricApplication, { package: pkg, path, rubric, start: operator })
+        .match(InForceGrader, { class: operatorClass, version: grader })
+        .find({
+          at,
+          child,
+          grader,
+          identifier,
+          operator,
+          package: pkg,
+          path,
+          response,
+          rubric,
+          stage,
+        });
+    })
+    .rule((r) => {
+      const {
+        child,
         package: pkg,
         path,
-        response,
-        rubric,
         stage,
-      });
-  });
+        at,
+        operator,
+      } = g.v(ApplicationDemand, "savedRequested");
+      const { saved } = g.v(SubmittedSave, "requestedSave");
+      const { class: operatorClass } = g.v(RecordedApplication, "savedApplication");
+      const { identifier } = g.v(ApplicationResponse, "savedResponse");
+      const { value: cell } = g.v(SnapshotSingle, "savedSingle");
+      const text = QtiValue.arm(cell, "string");
+      const { value: response } = g.v(text, "savedText");
+      const { rubric } = g.v(RubricApplication, "savedRubric");
+      const { version: grader } = g.v(InForceGrader, "savedGrader");
+
+      return r
+        .match(ApplicationDemand, { at, child, operator, package: pkg, path, stage })
+        .match(SubmittedSave, { at, child, package: pkg, path, saved, stage })
+        .match(RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
+        .match(ApplicationResponse, { identifier, package: pkg, path, start: operator })
+        .match(SnapshotSingle, {
+          at: saved,
+          child,
+          package: pkg,
+          path,
+          stage,
+          value: cell,
+          variable: identifier,
+        })
+        .match(text, { value: response })
+        .match(RubricApplication, { package: pkg, path, rubric, start: operator })
+        .match(InForceGrader, { class: operatorClass, version: grader })
+        .find({
+          at,
+          child,
+          grader,
+          identifier,
+          operator,
+          package: pkg,
+          path,
+          response,
+          rubric,
+          stage,
+        });
+    });
 };
 
 /**
