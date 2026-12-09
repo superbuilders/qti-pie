@@ -1,8 +1,8 @@
 /**
  * Read-aloud's facts beside a package's content, `QtiSpeech`, the level over pantry's LOM level
- * (`@qti-pie/pantry/qti/lom.ts`) that the registry and every level above it read: each said
- * sentence of a published document by its key ({@link SaidSentence}), and the recording each key
- * plays ({@link SpeechRecording}).
+ * (`@qti-pie/pantry/qti/lom.ts`) that the registry and every level above it read: each spoken
+ * document read-aloud accepted ({@link SaidDocument}), each said sentence of one by its key
+ * ({@link SaidSentence}), and the recording each key plays ({@link SpeechRecording}).
  *
  * **The sentences are the content's.** A document's said sentences are plate's (`saidSentences`,
  * `@qti-pie/plate/speech/voiced`): each part of the document a read-aloud control reads, keyed by
@@ -10,7 +10,9 @@
  * publication reads them from each document as the export writes it and writes them beside the
  * package's rows, in the one transaction that founds it (`#ledger/publication.ts`), so they sit in
  * the package's sealed unit like the rest of its content and are never computed again. A document
- * plate's read-aloud refuses (its QC level, or a said part that reads to no script) has none.
+ * plate's read-aloud accepts is a {@link SaidDocument}, its sentences under it, none among them
+ * where it says none; one it refuses (its QC level, or a said part that reads to no script) is
+ * none and has no sentence, so acceptance is read off a row, never off an absence of sentences.
  *
  * **The recording is the host's.** A recording is a file the host's voicing made, named by the
  * SHA-256 of its own bytes in the host's content-addressed store, which never removes one. Its
@@ -38,9 +40,39 @@ import { named } from "#ledger/laws.ts";
 const { Document } = QtiLom.relations;
 
 /**
+ * The documents plate reads aloud, by their root: an item, the stimuli its passages are, and a
+ * test, whose rubric blocks the candidate reads. The publication reads each such document's said
+ * sentences (`#ledger/publication.ts` saidOfPackage), and only such a document is a
+ * {@link SaidDocument}.
+ */
+export const spokenRoots = [
+  "qti-assessment-item",
+  "qti-assessment-stimulus",
+  "qti-assessment-test",
+] as const;
+
+/**
+ * Each spoken document of a published package plate's read-aloud accepted, by its key: an item, a
+ * stimulus or a test ({@link spokenRoots}) whose said parts pass plate's QC level and each read to
+ * a script, however many sentences it says, none among them. A spoken document read-aloud refuses
+ * ({@link SpeechRefused}) has no row, so "this document was accepted" is a stored fact, which a
+ * host that holds read-aloud's QC level states its publish law over ({@link SpokenDocument},
+ * `#ledger/publication.ts`). Written by the transaction that founds the package, keyed by it, so it
+ * sits in the package's sealed unit like the rest of its content and is never computed again.
+ */
+export const SaidDocument = named(
+  "One acceptance a document",
+  g.relation("SaidDocument", { package: Document.fields.package, path: Document.fields.path }, [
+    "package",
+    "path",
+  ]),
+);
+
+/**
  * Each said sentence of a published document, by its key: a document says one key once here
  * however often it says the sentence, since one sentence is one recording wherever it stands.
- * Keyed by its document first, so it sits in the package's sealed unit.
+ * Keyed by its {@link SaidDocument} first, which it sits under ("Said in its document"), so it sits
+ * in the package's sealed unit.
  */
 export const SaidSentence = named(
   "Said sentence of a document",
@@ -49,6 +81,26 @@ export const SaidSentence = named(
     { key: g.sha256, package: Document.fields.package, path: Document.fields.path },
     ["package", "path", "key"],
   ),
+);
+
+/**
+ * Every spoken document of every package, by its key: each document whose root is one of
+ * {@link spokenRoots}, whether read-aloud accepted it or not. The read-aloud level lists it nowhere:
+ * it is the side of the law a host that holds read-aloud's QC level states in its own level,
+ * listing it there, `contained(on(SpokenDocument, "package", "path"), on(SaidDocument, "package",
+ * "path"))`, so a package with a document read-aloud refuses is refused at its publish's commit
+ * (`#ledger/publication.ts`).
+ */
+export const SpokenDocument = g.derived(
+  "SpokenDocument",
+  g.query(QtiLom).rule((r) => {
+    const { package: pkg, path, rootKind } = g.v(Document, "spoken");
+
+    return r
+      .match(Document, { package: pkg, path, rootKind })
+      .where(r.in(rootKind, spokenRoots))
+      .find({ package: pkg, path });
+  }),
 );
 
 /**
@@ -62,18 +114,29 @@ export const SpeechRecording = named(
 );
 
 /**
- * The read-aloud level: pantry's QTI levels, its package media and LOM, with each published
- * document's said sentences, contained in its documents, and each key's recording, mutable under
- * the key's own unit.
+ * The read-aloud level: pantry's QTI levels, its package media and LOM, with each spoken document
+ * read-aloud accepted, contained in its package's spoken documents, each accepted document's said
+ * sentences, contained in it, and each key's recording, mutable under the key's own unit.
  */
 export const QtiSpeech = g.schema.extend(
   [QtiLom],
   "QtiSpeech",
-  [SaidSentence, SpeechRecording],
+  [SaidDocument, SaidSentence, SpeechRecording],
   [
     named(
+      "Said document spoken",
+      g.contained(
+        g.on(SaidDocument, "package", "path"),
+        g.on(
+          g.select(Document, (d) => d.in(d.rootKind, spokenRoots)),
+          "package",
+          "path",
+        ),
+      ),
+    ),
+    named(
       "Said in its document",
-      g.contained(g.on(SaidSentence, "package", "path"), g.on(Document, "package", "path")),
+      g.contained(g.on(SaidSentence, "package", "path"), g.on(SaidDocument, "package", "path")),
     ),
     g.unit("SpeechKey", { key: g.sha256 }),
     g.mutable(SpeechRecording),
@@ -124,19 +187,20 @@ export const keyDigestOf = (key: SpeechKey): Effect.Effect<g.Sha256> => {
 };
 
 /**
- * The {@link SaidSentence} rows of one document of a package, each without the package's name,
- * which the publishing ChangeSet's `package` parameter states (`#ledger/publication.ts`): each key
- * of its said sentences once, in the order the document first says it, read from the document's
- * bytes as the export writes them, the bytes the delivery opens it from. A document plate's
- * read-aloud refuses has no rows, and fails as {@link SpeechRefused}, which the publication hands
- * the host beside the publish's input (`readAloudRefused`, `#ledger/publication.ts`
- * publishInputOf) and does not refuse the package on. The reader's failure dies: the bytes are
- * pantry's export of a tree crust read, which crust reads back as it wrote them (pantry's round
- * trips hold it), and the path is a pantry entry path, every one of which is a plate
- * `PackagePath` (no empty, `.` or `..` segment), so neither a `ReaderRefusal`, a
- * `WellFormednessError` nor a `LocationNotInPackage` is a refusal of a document pantry admitted:
- * each is a defect of crust, pantry's writer or plate's reader, and refusing the package for it
- * would hide that.
+ * The {@link SaidSentence} rows of one document of a package, each without the package's name, which
+ * the publishing ChangeSet's `package` parameter states (`#ledger/publication.ts`): each key of its
+ * said sentences once, in the order the document first says it, read from the document's bytes as
+ * the export writes them, the bytes the delivery opens it from. A document this returns rows for,
+ * none among them, is one read-aloud accepts, a {@link SaidDocument} (`#ledger/publication.ts`
+ * saidOfPackage). A document plate's read-aloud refuses has no rows, and fails as
+ * {@link SpeechRefused}, which the publication hands the host beside the publish's input
+ * (`readAloudRefused`, `#ledger/publication.ts` publishInputOf) and does not refuse the package on.
+ * The reader's failure dies: the bytes are pantry's export of a tree crust read, which crust reads
+ * back as it wrote them (pantry's round trips hold it), and the path is a pantry entry path, every
+ * one of which is a plate `PackagePath` (no empty, `.` or `..` segment), so neither a
+ * `ReaderRefusal`, a `WellFormednessError` nor a `LocationNotInPackage` is a refusal of a document
+ * pantry admitted: each is a defect of crust, pantry's writer or plate's reader, and refusing the
+ * package for it would hide that.
  *
  * @param pkg The package's name, which a refusal names.
  * @param path The document's path in it.

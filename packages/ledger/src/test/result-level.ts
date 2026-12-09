@@ -21,7 +21,8 @@
  * `evaluationGraded`), each of which `#ledger/test/graded-calls.ts` composes around the pure grade;
  * takes a timed sitting with the applied limits the call gives (`takeTimed`), as an application's
  * level writes them at the take; puts a said sentence's recording as a host's voicing does
- * (`voiceFacts`) and reads a package's said sentences (`saidSentencesOf`); and reads the Delivery
+ * (`voiceFacts`) and reads a package's documents read-aloud accepted and their said sentences
+ * (`saidDocumentsOf`, `saidSentencesOf`); and reads the Delivery
  * relations the suite holds to its table, its parts' clocks (`partClockOf`) beside their
  * definition (`OnScreenTime`, `OnScreenRunOut`), one child's at a time. Its presence role beacons
  * and pauses on the database's clock, writes a presence window and a part clock as host rows and
@@ -897,6 +898,18 @@ const storedDocumentOf = g
   .attach("document", (found) => documentScanOf(found), "array");
 
 /**
+ * The documents of the call's package read-aloud accepted, by their path (`SaidDocument`,
+ * `#ledger/speech.ts`), as its publication wrote them.
+ */
+const saidDocumentsOf = g.query(ResultLevel).rule((r) => {
+  const { path } = g.v(QtiSpeech.relations.SaidDocument, "accepted");
+
+  return r
+    .match(QtiSpeech.relations.SaidDocument, { package: r.param("package", PackageName), path })
+    .find({ path });
+});
+
+/**
  * The said sentences of the call's package, each by its document's path and its key
  * (`SaidSentence`, `#ledger/speech.ts`), as its publication wrote them.
  */
@@ -1125,6 +1138,7 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       resumeTest,
       reviewOf,
       runAfterFinal,
+      saidDocumentsOf,
       saidSentencesOf,
       saveTestItem,
       savesOf,
