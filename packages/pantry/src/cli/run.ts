@@ -13,33 +13,8 @@ import {
   OutputModeOfRun,
   resolveOutputMode,
 } from "#pantry/cli/output.ts";
-import {
-  commandOfArguments,
-  followsValuedFlag,
-  presenterFor,
-  printFailures,
-} from "#pantry/cli/present.ts";
+import { commandOfArguments, presenterFor, printFailures } from "#pantry/cli/present.ts";
 import { verbosityGlobalFlags, withVerbosity } from "#pantry/cli/verbosity.ts";
-
-/**
- * Read `-v` as `--verbose`. Effect's `--version` built-in claims the alias `v`, and an alias on the
- * command tree would collide with it under Effect's default configuration, so the runner rewrites
- * each argument that is exactly `-v` before the first `--`. A cluster that holds `v`, such as
- * `-qv`, is left alone and fails as an unknown flag, and so is a `-v` that is the value of a
- * valued global flag (`valuedGlobalFlags`).
- *
- * @param args - The command line after the program name.
- * @returns The same line with each bare `-v` before `--` spelled `--verbose`.
- */
-const rewriteVerbose = (args: readonly string[]): readonly string[] => {
-  const end = args.indexOf("--");
-
-  return args.map((arg, index) =>
-    arg === "-v" && (end === -1 || index < end) && !followsValuedFlag(args, index)
-      ? "--verbose"
-      : arg,
-  );
-};
 
 /**
  * One of the command line's programs: its command tree, and the command its failures are shown as
@@ -97,8 +72,7 @@ export const runCli = <Name extends string, Input, ContextInput, E, R>(
 ) =>
   Effect.gen(function* runWithMode() {
     const { command } = program;
-    const stdio = yield* Stdio.Stdio;
-    const args = rewriteVerbose(yield* stdio.args);
+    const args = yield* (yield* Stdio.Stdio).args;
     /**
      * The mode the raw arguments name, else the environment's, which is read only when the line
      * names none: the mode of a failure before `Command.run` has parsed the line, so a parse error
@@ -121,7 +95,6 @@ export const runCli = <Name extends string, Input, ContextInput, E, R>(
     } as const;
 
     return yield* Command.run(command, config).pipe(
-      Effect.provideService(Stdio.Stdio, { ...stdio, args: Effect.succeed(args) }),
       Effect.provideService(FailureMode, failureMode),
       printFailures(shown.command, failureMode),
       Effect.provide(CliOutput.layerPresenter(presenterFor(shown))),

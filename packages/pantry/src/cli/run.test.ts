@@ -154,6 +154,22 @@ layer(NodeServices.layer, { excludeTestServices: true })("the run's exit code", 
     }),
   );
 
+  live.effect(
+    "-v is --verbose's own alias: the help lists it, and with --quiet it is the same disagreement",
+    () =>
+      Effect.gen(function* verboseAlias() {
+        const help = yield* captureCli(qtiImport, ["--help"], Option.none());
+        const both = yield* captureCli(
+          qtiImport,
+          ["-v", "--quiet", "/nonexistent", "simple"],
+          Option.none(),
+        );
+
+        assert.include(help.stdout, "--verbose, -v");
+        assert.include(both.stderr, "--quiet and --verbose ask for opposite things");
+      }),
+  );
+
   live.effect("bare qti, with or without --json, exits 0 with its help on stdout alone", () =>
     Effect.gen(function* bare() {
       for (const args of [[], ["--json"]]) {

@@ -3,8 +3,8 @@ import { CliOutput, Flag, GlobalFlag } from "effect/cli";
 
 /**
  * The `--version` built-in with the alias `V`. Effect's own `Version` takes `-v`, which this
- * program gives to `--verbose` (see `rewriteVerbose`), so the runner provides this action in its
- * place.
+ * program gives to `--verbose` (`#pantry/cli/verbosity.ts`), so the runner provides this action in
+ * its place.
  */
 const version: GlobalFlag.Action<boolean> = GlobalFlag.Action({
   flag: Flag.Boolean("version").pipe(
