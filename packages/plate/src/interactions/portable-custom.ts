@@ -49,6 +49,7 @@ import type {
 } from "#plate/interactions/contract.ts";
 import { collapsed } from "@qti-pie/crust/text.ts";
 import type { BodyNode, Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
+import type { Declared, RecordDeclared } from "#plate/model/values.ts";
 import type { PciHostFacts, PciModuleRoute } from "#plate/pci/host.ts";
 import type { FrameDigest } from "#plate/ui/portable-custom/protocol.ts";
 
@@ -120,15 +121,13 @@ export interface PortableCustomInteraction<L extends Level = ModelLevel> extends
   "data"
 > {
   /**
-   * The bound declaration's `base-type` as written, none when absent, outside the vocabulary or
-   * undeclared: a PCI binds a response of any base type its module defines.
+   * The response the PCI writes, as its bound declaration types it: a value of any base type a
+   * delivered item declares, of a `single`, `multiple` or `ordered` declaration, or a record, its
+   * fields as the PCI gives them (QTI 3.0.1 PCI, Appendix C). The body walk hands it to `parse`
+   * (`BoundDeclaration`), read once from a document the database admitted: a PCI binds a response
+   * of any type (`binding` `any`).
    */
-  readonly baseType: Option.Option<string>;
-  /**
-   * The bound declaration's `cardinality` as written, none when absent, outside the vocabulary or
-   * undeclared.
-   */
-  readonly cardinality: Option.Option<string>;
+  readonly declared: Declared | RecordDeclared;
   /**
    * The author's `class`, as written, none when absent.
    */
@@ -511,10 +510,9 @@ export const portableCustomModule: InteractionModule<
     return {
       ariaLabel: read.valueOf(pci, "aria-label"),
       ariaLabelledby: read.valueOf(pci, "aria-labelledby"),
-      baseType: bound.cardinality === "record" ? Option.none() : Option.some(bound.baseType),
-      cardinality: Option.some(bound.cardinality),
       class: read.valueOf(pci, "class"),
       contextVariables,
+      declared: bound,
       inertTemplates,
       kind: "portable-custom",
       markup,

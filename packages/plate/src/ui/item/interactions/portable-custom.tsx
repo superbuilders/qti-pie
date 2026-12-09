@@ -4,11 +4,11 @@
  * (`#plate/ui/portable-custom/portable-custom.tsx`) and its server markup in `review` and
  * `solution`.
  *
- * The island stands where the PCI can run and its response can be held: the host passed its `pci`
- * facts and routed the PCI's response (the payload node's `host`), and the response is declared of
- * a cardinality and a base type the item can post, every one but `file` ({@link declaredOf}).
- * Anywhere else the PCI is plate's Notice part naming the element, as a kind plate does not render
- * is, rather than a frame whose answers could not be kept.
+ * The island stands where the PCI can run: the host passed its `pci` facts and routed the PCI's
+ * response (the payload node's `host`). Its response is held as its bound declaration types it
+ * (the model node's `declared`), which the body walk read once, of a base type a delivered item
+ * declares, every one but `file`. Where the host gave no facts the PCI is plate's Notice part
+ * naming the element, as a kind plate does not render is, rather than a frame that could not run.
  *
  * A review or a solution shows the response as text, with no frame: the value the record holds, or
  * the correct one, each value in plate's lexical form, a record field by field. Plate's rule for
@@ -32,11 +32,10 @@ import { portableCustomModule } from "#plate/interactions/portable-custom.ts";
 import type { PortableCustomHost } from "#plate/interactions/portable-custom.ts";
 import { messageText } from "#plate/messages.ts";
 import type { Locale, MessageKey } from "#plate/messages.ts";
-import type { ModelOf } from "#plate/model/interactions.ts";
-import type { RedactedLevel } from "#plate/model/item.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
-import type { ContainerCardinality, Value } from "@qti-pie/processing/value.ts";
-import { deliveredBaseTypes, fromSingles, singlesIn, writable } from "#plate/model/values.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
+import { fromSingles, singlesIn, writable } from "#plate/model/values.ts";
+import type { Declared, RecordDeclared } from "#plate/model/values.ts";
 import type { Paired } from "#plate/payload.ts";
 import type { PciFrameRoute } from "#plate/pci/frame-protocol.ts";
 import type { PciModuleRoute } from "#plate/pci/host.ts";
@@ -53,44 +52,7 @@ import type { Words } from "#plate/ui/item/interactions/words.tsx";
 import type { FrameFacts } from "#plate/ui/portable-custom/host.ts";
 import { portableCustomKeys } from "#plate/ui/portable-custom/labels.ts";
 import { PortableCustom } from "#plate/ui/portable-custom/portable-custom.tsx";
-import type { PciDeclared } from "#plate/ui/portable-custom/response.ts";
 import { PromptPart } from "#plate/ui/prompt.tsx";
-
-/**
- * Tell whether a declaration's cardinality is one a value of a base type has.
- *
- * @param cardinality The cardinality as written.
- * @returns Whether it is `single`, `multiple` or `ordered`.
- */
-const isValueCardinality = (cardinality: string): cardinality is "single" | ContainerCardinality =>
-  cardinality === "single" || cardinality === "multiple" || cardinality === "ordered";
-
-/**
- * Give the declaration a PCI's response is typed by, as the island writes it: a record, or a value
- * of a base type a delivered item declares.
- *
- * @param model The PCI's model node: its bound declaration's identifier, cardinality and base type,
- *   as written.
- * @returns The declaration, none for a response the island cannot write: undeclared, or of no base
- *   type a delivered item declares.
- */
-const declaredOf = (model: ModelOf<"portable-custom", RedactedLevel>): Option.Option<PciDeclared> =>
-  model.cardinality.pipe(
-    Option.flatMap((cardinality): Option.Option<PciDeclared> => {
-      if (cardinality === "record") {
-        return Option.some({ cardinality, identifier: model.response });
-      }
-
-      return isValueCardinality(cardinality)
-        ? model.baseType.pipe(
-            Option.flatMap((written) =>
-              Option.fromUndefinedOr(deliveredBaseTypes.find((base) => base === written)),
-            ),
-            Option.map((baseType) => ({ baseType, cardinality, identifier: model.response })),
-          )
-        : Option.none();
-    }),
-  );
 
 /**
  * Write a route the host resolved as the frame protocol carries it: its primary and its fallback
@@ -132,15 +94,16 @@ const frameOf = (host: PortableCustomHost): FrameFacts => ({
  *   configuration, the host's facts, the prompt, the markup and its templates, and the names.
  * @param context What the page may know of the render.
  * @returns The island; or the Notice part naming `qti-portable-custom-interaction`, where the host
- *   gave no facts for it or its response cannot be held.
+ *   gave no facts for it.
  */
 export const island = (
   { model, payload: node }: Paired<"portable-custom">,
   context: IslandContext,
 ): ReactNode =>
-  Option.match(Option.all({ host: node.host, posted: declaredOf(model) }), {
+  Option.match(node.host, {
     onNone: () => noticeOf(portableCustomModule.element, context.locale, "flow"),
-    onSome: ({ host, posted }) => {
+    onSome: (host) => {
+      const posted = model.declared;
       const prompt = promptAt(node.prompt, node.response, context);
       const frame = frameOf(host);
       const { properties, responseIdentifier } = node.configuration;
@@ -253,18 +216,21 @@ const valuePart = (shown: Value | undefined, marked: ValueMark, locale: Locale):
  * @param shown The value shown, none for no value: NULL holds no answer to mark, and a record has
  *   no marks.
  * @param marking The marks handed for the response.
- * @param cardinality The bound response's cardinality, the right answer's.
+ * @param declared The bound response's declaration, whose cardinality is the right answer's; a
+ *   record's has none written.
  * @returns The mark.
  */
 const markOf = (
   shown: Value | undefined,
   marking: Marking,
-  cardinality: "single" | ContainerCardinality,
+  declared: Declared | RecordDeclared,
 ): ControlMark<Value> =>
   controlMarkOf(marking, shown !== undefined && shown.kind !== "null", () =>
-    marking.kind === "marked"
+    marking.kind === "marked" && declared.cardinality !== "record"
       ? Option.flatMap(correctShown(marking), (values) =>
-          Option.map(Arr.head(values), (first) => fromSingles(first.base, cardinality, values)),
+          Option.map(Arr.head(values), (first) =>
+            fromSingles(first.base, declared.cardinality, values),
+          ),
         )
       : Option.none(),
   );
@@ -326,14 +292,7 @@ export const review = (
   const { locale } = context;
   const prompt = promptAt(node.prompt, node.response, context);
   const shown = context.values.get(node.response);
-  const mark = markOf(
-    shown,
-    markingOf(node.response, context),
-    model.cardinality.pipe(
-      Option.filter(isValueCardinality),
-      Option.getOrElse(() => "single" as const),
-    ),
-  );
+  const mark = markOf(shown, markingOf(node.response, context), model.declared);
 
   return (
     <div
