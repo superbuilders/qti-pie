@@ -20,6 +20,7 @@
  * The host's judge is a fast pre-filter (`#pantry/test/gen/genetic/host-laws.ts`, the owner's Q4
  * ruling): a class it reports becomes an entry only once its package reproduces it on PostgreSQL.
  */
+import type { Array as Arr } from "effect";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
 import type { Signature } from "#pantry/test/gen/genetic/judge.ts";
 import type { Noise } from "#pantry/test/gen/genetic/noise.ts";
@@ -194,9 +195,11 @@ export const known: readonly Known[] = [
 
 /**
  * The disagreements a fix closed, each kept as a seed: the closed class's signature, the lane that
- * fixed it, the fix, and the package that showed it, which must never show it again.
+ * fixed it, the fix, and the package that showed it, which must never show it again. It holds at
+ * least one entry, so the register the replay draws from (`src/test/genetic.oracle.test.ts`) is a
+ * dictionary whatever {@link known} holds.
  */
-export const fixed: readonly Known[] = [
+export const fixed: Arr.NonEmptyReadonlyArray<Known> = [
   {
     files: [
       [

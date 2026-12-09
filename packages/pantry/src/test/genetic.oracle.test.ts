@@ -40,12 +40,12 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterAll, assert, layer } from "@effect/vitest";
 import { exhaust, explore, steered } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
-import { word } from "@bjornpagen/testing/dictionary";
+import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { boolean, int } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { boundedShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Duration, Effect, Option } from "effect";
+import { Array as Arr, Duration, Effect, Option } from "effect";
 import * as g from "@bjornpagen/grizzle";
 import { grammar } from "#pantry/grammar/install.ts";
 import { lawTable } from "#pantry/vocab/laws.ts";
@@ -68,6 +68,7 @@ import {
 } from "#pantry/test/gen/genetic/judge.ts";
 import type { Disagreement, Feature, Signature } from "#pantry/test/gen/genetic/judge.ts";
 import { fixed, known, knownEntries } from "#pantry/test/gen/genetic/known.ts";
+import type { Known } from "#pantry/test/gen/genetic/known.ts";
 import { plantedCases } from "#pantry/test/gen/genetic/planted.dictionary.ts";
 import type { Planted } from "#pantry/test/gen/genetic/planted.dictionary.ts";
 import {
@@ -101,12 +102,30 @@ const chosen = {
 };
 
 /**
- * The known entries, which must still show their class, then the fixed ones, which must not.
+ * An entry of the register, and whether its package must still show its class.
  */
-const knownList = [
-  ...known.map((entry) => ({ entry, shows: true })),
-  ...fixed.map((entry) => ({ entry, shows: false })),
-] as const;
+interface Held {
+  readonly entry: Known;
+  readonly shows: boolean;
+}
+
+/**
+ * The register, the known entries, which must still show their class, then the fixed ones, which
+ * must not: a dictionary of the classes the search has met, each recorded with its package by the
+ * search and its owner (`#pantry/test/gen/genetic/known.ts`), never a case a test chose, so the
+ * replay draws every entry with `word`.
+ */
+const knownList = dictionary<Held>(
+  Arr.appendAll(
+    Arr.map(known, (entry): Held => ({ entry, shows: true })),
+    Arr.map(fixed, (entry): Held => ({ entry, shows: false })),
+  ),
+);
+
+/**
+ * The replay's space: each entry of the register.
+ */
+const heldOf: Gen<Held> = word(knownList);
 
 /**
  * Whether a disagreement shows an entry's class as the replay below reads it: a known entry's as it
@@ -482,12 +501,8 @@ layer(NodeServices.layer, { excludeTestServices: true })(
               box: "every known and fixed disagreement's package",
               caseHang: Duration.minutes(5),
               coverage: noCoverage,
-              generator: int(0, knownList.length - 1),
-              literal: (at) => {
-                const held = knownList[at];
-
-                return held === undefined ? String(at) : shownSignature(held.entry.signature);
-              },
+              generator: heldOf,
+              literal: (held) => shownSignature(held.entry.signature),
               /**
                * A second implementation, the law oracle, against readProgram's refusal and the laws
                * its rows hold on the host.
@@ -498,12 +513,10 @@ layer(NodeServices.layer, { excludeTestServices: true })(
               },
               suite: "pantry/genetic-known",
             },
-            (at) =>
+            (held) =>
               Effect.gen(function* knownCase() {
-                const held = knownList[at];
-                assert.isDefined(held, `no known entry ${String(at)}`);
-
                 const { entry, shows } = held;
+                const at = knownList.indexOf(held);
                 const genome = yield* genomeOf(knownEntries(entry));
                 const judged = yield* judgeOne(genome, bench, at);
                 const moved =

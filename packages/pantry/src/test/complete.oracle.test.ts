@@ -376,13 +376,15 @@ describe("every law the oracle declares", () => {
 const absentBase = everyRelationPackage({ choices: 3, hotspots: 2, hottexts: 2 });
 
 /**
- * One declaration of each kind that each of the base's items writes, by its document and its start
- * tag, each a site a declaration with no cardinality is written at: the declaration's kind and its
- * document are what AL3 and the laws over cardinality read, so a second declaration of one kind in
- * one document is a case the first already decides.
+ * One declaration of each kind that each of the base's documents writes, by its document and its
+ * start tag, each a site a declaration with no cardinality is written at: the declaration's kind
+ * and its document are what AL3 and the laws over cardinality read, so a second declaration of one
+ * kind in one document is a case the first already decides. The documents are the base's own XML
+ * entries, so a document the base gains joins the box.
  */
-const declarationSites = ["items/item.xml", "items/item2.xml", "items/item3.xml"].flatMap(
-  (path) => [
+const declarationSites = [...absentBase.keys()]
+  .filter((path) => path.endsWith(".xml"))
+  .flatMap((path) => [
     ...new Map(
       [
         ...textOf(absentBase, path).matchAll(
@@ -393,8 +395,7 @@ const declarationSites = ["items/item.xml", "items/item2.xml", "items/item3.xml"
         ),
       ].map((match) => [match.groups?.["kind"], { path, tag: match[0] }] as const),
     ).values(),
-  ],
-);
+  ]);
 
 describe("a declaration that writes no cardinality", () => {
   it.effect("is refused under required-attribute alone, an absent attribute no empty one", (ctx) =>
@@ -406,7 +407,7 @@ describe("a declaration that writes no cardinality", () => {
            * One declaration of each kind in each of the every-relation items and in its test, each
            * its cardinality dropped, exhausted.
            */
-          box: "one declaration of each kind in each item, its cardinality dropped",
+          box: "one declaration of each kind in each document of the base, its cardinality dropped",
           caseHang: Duration.seconds(60),
           coverage: noCoverage,
           generator: int(0, declarationSites.length - 1),

@@ -21,9 +21,11 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
+import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { int } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Duration, Effect, Option } from "effect";
+import { Duration, Effect } from "effect";
 import { grammar } from "#pantry/grammar/install.ts";
 import { ObjectIdentifier } from "#pantry/qti/queries.ts";
 import { Qti } from "#pantry/qti/schema.ts";
@@ -44,25 +46,26 @@ const laws = lawsOf(grammar);
 const asi = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 
 /**
- * How a case writes its items' identifiers: one identifier as is, padded before, padded after, or
- * each its own.
+ * How a case writes its items' identifiers, the spellings {@link identifierOf} branches on: one
+ * identifier as is, padded before, padded after, or each its own.
  */
-const spellings = ["same", "padded before", "padded after", "distinct"] as const;
+const spellings = dictionary(["same", "padded before", "padded after", "distinct"] as const);
 
 /**
  * One case of the box: how many items, and how each writes its identifier.
  */
 interface SharedCase {
-  readonly items: 2 | 3;
+  readonly items: number;
   readonly spelling: (typeof spellings)[number];
 }
 
 /**
- * Every case of the box.
+ * The box: two or three items, under each spelling.
  */
-const cases: readonly SharedCase[] = ([2, 3] as const).flatMap((items) =>
-  spellings.map((spelling) => ({ items, spelling })),
-);
+const sharedCase: Gen<SharedCase> = (source) => ({
+  items: source.draw(int(2, 3)),
+  spelling: source.draw(word(spellings)),
+});
 
 /**
  * Write a case as text.
@@ -167,22 +170,16 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                 "three items share one identifier",
                 "two share it once collapsed",
               ]),
-              generator: int(0, cases.length - 1),
-              literal: (at) =>
-                Option.match(Option.fromUndefinedOr(cases[at]), {
-                  onNone: () => String(at),
-                  onSome: literalOf,
-                }),
+              generator: sharedCase,
+              literal: literalOf,
               oracle: {
                 kind: "specification",
                 name: "QTI 3.0 information model §4.1.1 (info:6346) and §7.43 (info:83233)",
               },
               suite: "pantry/shared-identifier",
             },
-            (at, c) =>
+            (input, c) =>
               Effect.gen(function* sharedIdentifierCase() {
-                const input = cases[at];
-                assert.isDefined(input, `no case ${String(at)}`);
                 if (input.items === 3 && input.spelling === "same") {
                   c.note("three items share one identifier");
                 }
@@ -191,7 +188,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                   c.note("two share it once collapsed");
                 }
 
-                const judged = yield* judgeOne(yield* genomeOf(packageOf(input)), bench, at);
+                const judged = yield* judgeOne(yield* genomeOf(packageOf(input)), bench, 0);
 
                 assert.deepStrictEqual(
                   judged.disagreements.map(shownDisagreement),

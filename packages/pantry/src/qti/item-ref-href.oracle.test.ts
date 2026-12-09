@@ -27,7 +27,9 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { int } from "@bjornpagen/testing/gen";
+import { dictionary, word } from "@bjornpagen/testing/dictionary";
+import { boolean } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Option } from "effect";
 import { grammar } from "#pantry/grammar/install.ts";
@@ -58,10 +60,18 @@ const named = ["part", "outer section", "inner section", "item ref"] as const;
 type Named = (typeof named)[number];
 
 /**
- * What a case's item ref's href is: unwritten, the package's item, a path no entry holds, an
- * external URI, the empty reference, which names the test itself, or an absolute path.
+ * What a case's item ref's href is, the kinds {@link hrefOf} writes: unwritten, the package's item,
+ * a path no entry holds, an external URI, the empty reference, which names the test itself, or an
+ * absolute path.
  */
-const hrefKinds = ["unwritten", "item", "unlisted", "external", "empty", "absolute"] as const;
+const hrefKinds = dictionary([
+  "unwritten",
+  "item",
+  "unlisted",
+  "external",
+  "empty",
+  "absolute",
+] as const);
 
 /**
  * An element of {@link hrefKinds}.
@@ -91,22 +101,14 @@ interface ItemRefCase {
 }
 
 /**
- * List every subset of some elements.
- *
- * @param elements - The elements.
- * @returns Each subset, in the elements' order.
+ * The box: each element of {@link named} writing its identifier or not, each href, and each mapping
+ * choice.
  */
-const subsetsOf = ([first, ...rest]: readonly Named[]): readonly (readonly Named[])[] =>
-  first === undefined ? [[]] : subsetsOf(rest).flatMap((subset) => [subset, [first, ...subset]]);
-
-/**
- * Every case of the box: each subset of {@link named}, each href and each mapping choice.
- */
-const cases: readonly ItemRefCase[] = subsetsOf(named).flatMap((written) =>
-  hrefKinds.flatMap((href) =>
-    [false, true].map((mapped) => ({ href, mapped, written: new Set(written) })),
-  ),
-);
+const itemRefCase: Gen<ItemRefCase> = (source) => ({
+  href: source.draw(word(hrefKinds)),
+  mapped: source.draw(boolean),
+  written: new Set(named.filter(() => source.draw(boolean))),
+});
 
 /**
  * Write a case as text.
@@ -194,23 +196,16 @@ layer(NodeServices.layer, { excludeTestServices: true })("an item ref's href", (
                 "item ref unnamed, href names nothing",
                 "item ref unnamed, mapped",
               ]),
-              generator: int(0, cases.length - 1),
-              literal: (at) =>
-                Option.match(Option.fromUndefinedOr(cases[at]), {
-                  onNone: () => String(at),
-                  onSome: literalOf,
-                }),
+              generator: itemRefCase,
+              literal: literalOf,
               oracle: {
                 kind: "second-implementation",
                 name: "the law oracle against the laws the import's rows break on the host",
               },
               suite: "pantry/item-ref-href",
             },
-            (at, c) =>
+            (input, c) =>
               Effect.gen(function* itemRefHrefCase() {
-                const input = cases[at];
-                assert.isDefined(input, `no case ${String(at)}`);
-
                 const pathUnnamed = named.some(
                   (element) => element !== "item ref" && !input.written.has(element),
                 );
@@ -245,7 +240,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("an item ref's href", (
                   c.note("item ref unnamed, mapped");
                 }
 
-                const judged = yield* judgeOne(yield* genomeOf(packageOf(input)), bench, at);
+                const judged = yield* judgeOne(yield* genomeOf(packageOf(input)), bench, 0);
 
                 assert.deepStrictEqual(
                   judged.disagreements.map(shownDisagreement),

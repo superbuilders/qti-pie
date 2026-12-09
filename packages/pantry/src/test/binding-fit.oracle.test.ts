@@ -40,7 +40,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
-import { int } from "@bjornpagen/testing/gen";
+import { word } from "@bjornpagen/testing/dictionary";
+import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import type * as g from "@bjornpagen/grizzle";
 import { Duration, Effect, Option } from "effect";
@@ -404,9 +405,11 @@ const holds = (site: BindingSite, state: BindingState) =>
   });
 
 /**
- * Every (site, state) of the scope, by its number.
+ * The scope: each binding site under each state.
  */
-const cases = bindingSites.flatMap((site) => bindingStates.map((state) => ({ site, state })));
+const bindingCases: Gen<{ readonly site: BindingSite; readonly state: BindingState }> = (
+  source,
+) => ({ site: source.draw(word(bindingSites)), state: source.draw(word(bindingStates)) });
 
 describe("the bindings the fit laws judge", () => {
   layer(NodeServices.layer)("over the every-relation package", (it) => {
@@ -427,12 +430,8 @@ describe("the bindings the fit laws judge", () => {
               box: "every binding site of binding-cases.ts under every state",
               caseHang: Duration.seconds(60),
               coverage: noCoverage,
-              generator: int(0, cases.length - 1),
-              literal: (at) => {
-                const drawn = cases[at];
-
-                return drawn === undefined ? String(at) : `${drawn.site.identifier} ${drawn.state}`;
-              },
+              generator: bindingCases,
+              literal: (drawn) => `${drawn.site.identifier} ${drawn.state}`,
               /**
                * A second implementation, the law oracle, against the importer's rows and the
                * schema's closed fit relations read over them.
@@ -440,10 +439,8 @@ describe("the bindings the fit laws judge", () => {
               oracle: { kind: "second-implementation", name: "the law oracle's binding laws" },
               suite: "pantry/binding-fit",
             },
-            (at) =>
+            (drawn) =>
               Effect.gen(function* bindingCaseHolds() {
-                const drawn = cases[at];
-                assert.isDefined(drawn, `no case ${String(at)}`);
                 yield* holds(drawn.site, drawn.state);
               }).pipe(Effect.scoped),
           ),

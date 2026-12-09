@@ -16,17 +16,18 @@
  * `judgeOne`, which also builds the import's rows). The host judge leaves a rule over a query
  * unjudged, so the import's side states neither law.
  *
- * Bound: a package of one resource and its document, of the one resource type a record names (an
- * item's), each of 3 roots (an item's, and a test's and a stimulus's, which are no assessment
- * object), and each of 3 forms of the record's identifier and of its title (absent, the
- * document's, another): 27 cases, exhausted.
+ * Bound: a package of one resource and its document, of the item's resource type, each of 3 roots
+ * (an item's, and a test's and a stimulus's, which are no assessment object), and each of 3 forms
+ * of the record's identifier and of its title (absent, the document's, another): 27 cases,
+ * exhausted.
  */
 import { regex } from "arkregex";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
-import { int } from "@bjornpagen/testing/gen";
+import { dictionary, word } from "@bjornpagen/testing/dictionary";
+import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect } from "effect";
 import { grammar } from "#pantry/grammar/install.ts";
@@ -41,42 +42,51 @@ import { laws } from "#pantry/test/installed-laws.ts";
 const document = { identifier: "choice", title: "Unattended Luggage" } as const;
 
 /**
- * The resource types whose records name their document (`objectTypes`, `#pantry/qti/metadata.ts`).
+ * A document's root: its element, and whether it is an assessment object.
  */
-const types = ["imsqti_item_xmlv3p0"] as const;
+interface Root {
+  readonly kind: string;
+  readonly object: boolean;
+}
 
 /**
  * The document's root: an item's, an assessment object, and a test's and a stimulus's, none.
  */
-const roots = [
+const roots = dictionary<Root>([
   { kind: "qti-assessment-item", object: true },
   { kind: "qti-assessment-test", object: false },
   { kind: "qti-assessment-stimulus", object: false },
-] as const;
+]);
 
 /**
- * A record's identifier entry or title string: none, the document's, or another.
+ * A record's identifier entry or title string, the forms {@link valueOf} writes: none, the
+ * document's, or another.
  */
-const forms = ["absent", "the document's", "another"] as const;
+const forms = dictionary(["absent", "the document's", "another"] as const);
 
 /**
  * One case of the bound.
  */
 interface Case {
   readonly identifier: (typeof forms)[number];
-  readonly root: (typeof roots)[number];
+  readonly root: Root;
   readonly title: (typeof forms)[number];
-  readonly type: (typeof types)[number];
 }
 
 /**
- * Every case of the bound.
+ * The resource type of every case, an item's, one of the types whose records name their document
+ * (`objectTypes`, `#pantry/qti/metadata.ts`).
  */
-const cases: readonly Case[] = types.flatMap((type) =>
-  roots.flatMap((root) =>
-    forms.flatMap((identifier) => forms.map((title): Case => ({ identifier, root, title, type }))),
-  ),
-);
+const type = "imsqti_item_xmlv3p0";
+
+/**
+ * The bound: each root, and each form of the record's identifier and title.
+ */
+const lomCase: Gen<Case> = (source) => ({
+  identifier: source.draw(word(forms)),
+  root: source.draw(word(roots)),
+  title: source.draw(word(forms)),
+});
 
 /**
  * Write a form as the record's value: none, the document's own, or another.
@@ -114,7 +124,7 @@ const packageOf = (of: Case): ReadonlyMap<string, Uint8Array> => {
     '<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" xmlns:imsmd="http://ltsc.ieee.org/xsd/LOM">',
     "  <metadata><schemaversion>3.0.1</schemaversion></metadata>",
     "  <resources>",
-    `    <resource identifier="doc-res" type="${of.type}" href="doc.xml">`,
+    `    <resource identifier="doc-res" type="${type}" href="doc.xml">`,
     "      <metadata><imsmd:lom><imsmd:general>",
     ...(identifier === undefined
       ? []
@@ -145,7 +155,7 @@ const packageOf = (of: Case): ReadonlyMap<string, Uint8Array> => {
  * @returns Its name.
  */
 const nameOf = (of: Case): string =>
-  `${of.type} naming a ${of.root.kind}, its record's identifier ${of.identifier} and title ${of.title}`;
+  `${type} naming a ${of.root.kind}, its record's identifier ${of.identifier} and title ${of.title}`;
 
 layer(NodeServices.layer, { excludeTestServices: true })(
   "a record's identifier and title, against the document its resource names",
@@ -159,31 +169,22 @@ layer(NodeServices.layer, { excludeTestServices: true })(
             const directory = yield* scratchDirectory("lom-object-");
             const bench = { directory, grammar, laws };
 
-            assert.strictEqual(cases.length, 27);
-
             return yield* exhaust(
               {
-                box: "the named resource type, 3 roots, and 3 forms each of the record's identifier and title",
+                box: "the item's resource type, 3 roots, and 3 forms each of the record's identifier and title",
                 caseHang: Duration.minutes(5),
                 coverage: noCoverage,
-                generator: int(0, cases.length - 1),
-                literal: (at) => {
-                  const of = cases[at];
-
-                  return of === undefined ? String(at) : nameOf(of);
-                },
+                generator: lomCase,
+                literal: nameOf,
                 oracle: {
                   kind: "specification",
                   name: "§2.7.1.1 and §2.7.1.2, against the law oracle",
                 },
                 suite: "pantry/lom-object",
               },
-              (at) =>
+              (of) =>
                 Effect.gen(function* lomObjectCase() {
-                  const of = cases[at];
-                  assert.isDefined(of, `no case ${String(at)}`);
-
-                  const judged = yield* judgeOne(yield* genomeOf(packageOf(of)), bench, at);
+                  const judged = yield* judgeOne(yield* genomeOf(packageOf(of)), bench, 0);
                   const said = `${nameOf(of)}: the oracle ${judged.summary.oracle}; the import ${judged.summary.import}`;
                   const identifierBreaks =
                     of.identifier !== "absent" &&

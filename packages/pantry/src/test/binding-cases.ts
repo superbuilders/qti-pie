@@ -14,6 +14,7 @@
  * alone, and one written as no cardinality its value domain's alone (the orchestrator's ruling of
  * 2026-11-06: an absent attribute is no empty one, and one cause is refused under one rule).
  */
+import { dictionary } from "@bjornpagen/testing/dictionary";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
 import { editText, replaceOnce } from "#pantry/test/oracle-complete/mutation.ts";
 
@@ -72,11 +73,12 @@ const templated = "items/item2.xml";
 const quoted = "<p>It says <q>read this</q> and stops.</p>";
 
 /**
- * The item's interactions and their binding attributes: a choice of an identifier, a slider of an
- * integer, a custom interaction of any type, a text entry's response and string identifiers, which
- * the base gains, and the fragment's text entry, bound under the item that places it.
+ * The item's interactions and their binding attributes, the every-relation package's binding sites:
+ * a choice of an identifier, a slider of an integer, a custom interaction of any type, a text
+ * entry's response and string identifiers, which the base gains, and the fragment's text entry,
+ * bound under the item that places it.
  */
-export const bindingSites: readonly BindingSite[] = [
+export const bindingSites = dictionary<BindingSite>([
   {
     attribute: "response-identifier",
     binding: item,
@@ -143,7 +145,7 @@ export const bindingSites: readonly BindingSite[] = [
     kind: "qti-text-entry-interaction",
     prepare: (entries) => entries,
   },
-];
+]);
 
 /**
  * The cardinalities a declaration writes as a cardinality is spelled, the `Cardinality` roster's.
@@ -151,11 +153,12 @@ export const bindingSites: readonly BindingSite[] = [
 export const spelled = ["single", "multiple", "ordered", "record"] as const;
 
 /**
- * The state of the response a site binds: renamed to a name no declaration holds, to an outcome's,
- * or to a built-in variable's; or declared with its `cardinality` dropped, empty, spelling no
- * cardinality, padded, or one of {@link spelled}.
+ * The state of the response a site binds, the states {@link expectationOf} and {@link bindingCase}
+ * branch on: renamed to a name no declaration holds, to an outcome's, or to a built-in variable's;
+ * or declared with its `cardinality` dropped, empty, spelling no cardinality, padded, or one of
+ * {@link spelled}.
  */
-export const bindingStates = [
+export const bindingStates = dictionary([
   "undeclared",
   "outcome",
   "built-in",
@@ -164,7 +167,7 @@ export const bindingStates = [
   "unspelled",
   "padded",
   ...spelled,
-] as const;
+] as const);
 
 /**
  * One state of {@link bindingStates}.
