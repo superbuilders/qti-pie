@@ -31,8 +31,10 @@
  * - RA9, named once: the suite's own render of a page (`render`, `#specimen/ui/rendered.ts`), which
  *   both walks the page's islands and writes its markup, names the controls as the page does, from
  *   1 in each part (spec reading `read-aloud-controls`), its walk counting none of the markup's.
- * - RA8, uncarded: the same item with no card refuses read-aloud's verdict (the Carded law), so its
- *   page holds no control and no recording; and no card of the carded item is listed.
+ * - RA8, uncarded: the same item with no card, rendered for a candidate who reads aloud, is refused
+ *   whole (`ReadAloudRefused`, each refusal the Carded law's), never rendered silent (Bjorn's
+ *   decision D5 of 2026-12-09: "always fail closed"); without read-aloud it renders; and no card of
+ *   the carded item is listed.
  * - RA9, withheld: an item a said part of which has a card whose file the host withholds is refused
  *   whole (`AssetMissing`, naming the file), never a page without its control, since the one
  *   resolver fails loudly on a missing file (spec reading `read-aloud-recorded-cards`).
@@ -48,7 +50,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { acceptedItem, configure, startingResponses } from "@qti-pie/plate";
 import type { Accepted, Configuration } from "@qti-pie/plate";
 import { admitted } from "@qti-pie/plate/test/admitted";
-import { AssetMissing, Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
+import {
+  AssetMissing,
+  Item,
+  ReadAloudRefused,
+  pageNamer,
+  standardRenderers,
+} from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
@@ -401,20 +409,29 @@ describe("read-aloud", () => {
     }),
   );
 
-  it.effect("RA8: the item with no card refuses read-aloud's verdict and reads nothing", () =>
+  it.effect("RA8: the item with no card fails closed for a candidate who reads aloud", () =>
     Effect.gen(function* uncarded() {
-      const { document } = yield* page({
-        mode: "answering",
-        supports: Option.some(spokenAt("computer-read-aloud")),
-        xml: itemXml,
-      });
+      const refused = yield* Effect.result(
+        page({
+          mode: "answering",
+          supports: Option.some(spokenAt("computer-read-aloud")),
+          xml: itemXml,
+        }).pipe(Effect.catchDefect(Effect.fail)),
+      );
+      const silent = yield* page({ mode: "answering", supports: Option.none(), xml: itemXml });
       const carded = yield* page({
         mode: "answering",
         supports: Option.some(spokenAt("computer-read-aloud")),
       });
 
-      assert.deepStrictEqual(controlsOf(document), []);
-      assert.strictEqual(document.querySelectorAll("audio").length, 0);
+      assert.isTrue(
+        Result.isFailure(refused) &&
+          refused.failure instanceof ReadAloudRefused &&
+          refused.failure.refusals.length > 0 &&
+          refused.failure.refusals.every(({ law }) => law === "carded"),
+        "the item is refused whole, naming each uncarded part under the Carded law",
+      );
+      assert.deepStrictEqual(controlsOf(silent.document), [], "without read-aloud it renders");
       assert.strictEqual(
         carded.document.querySelectorAll('[data-slot="plate-catalog"]').length,
         0,

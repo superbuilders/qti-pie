@@ -9,6 +9,7 @@
  * @module
  */
 import { Data } from "effect";
+import type { Refusal } from "#plate/speech/qc.ts";
 import type { InstanceBreach } from "#plate/instance.ts";
 
 /**
@@ -179,5 +180,43 @@ export class UnrenderedNode extends Data.TaggedError("UnrenderedNode")<{
    */
   override get message(): string {
     return `The server shell met ${this.detail}, which it cannot render: a module landed without the shell's view of its container, or a walk of an interaction's own content met one. Give the module its container view, as #plate/ui/item/interactions/position-object.tsx gives Position Object's, dispatched from renderContainer in #plate/ui/item/interactions/index.tsx.`;
+  }
+}
+
+/**
+ * Name a document's read-aloud refusals as a message does: each law and the path it holds at.
+ *
+ * @param refusals The refusals.
+ * @returns Their words.
+ */
+const refusalsText = (refusals: readonly Refusal[]): string =>
+  refusals.map(({ law, path }) => `${law} at ${path}`).join("; ");
+
+/**
+ * A document of an item, its own or a stimulus it shows, whose read-aloud the QC level refuses
+ * (`qcOf`, `#plate/speech/qc.ts`), rendered for a candidate whose supports read aloud by computer:
+ * a said part with no playable card, or a reading the check refuses. `<Item>` fails closed, never
+ * rendering the item silent for a child who reads aloud (Bjorn's decision D5 of 2026-12-09: "always
+ * fail closed, because the silent fallbacks are the thing that kills everything else").
+ */
+export class ReadAloudRefused extends Data.TaggedError("ReadAloudRefused")<{
+  /**
+   * The document's location, its path from the package root as the host named it.
+   */
+  readonly document: string;
+  /**
+   * The item's identifier.
+   */
+  readonly item: string;
+  /**
+   * What the QC level refused, each law and where it holds.
+   */
+  readonly refusals: readonly Refusal[];
+}> {
+  /**
+   * The item, the document, each refusal, and the repairs.
+   */
+  override get message(): string {
+    return `Item ${JSON.stringify(this.item)} is read aloud for this candidate, but read-aloud refuses its document ${JSON.stringify(this.document)} (${refusalsText(this.refusals)}), so <Item> rendered none of the item. Give each said part a recorded spoken card, or mark a part no one hears data-qti-suppress-tts, and publish the package again; until then, serve the item without read-aloud only where the candidate's profile allows it.`;
   }
 }

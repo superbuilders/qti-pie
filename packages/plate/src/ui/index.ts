@@ -11,7 +11,12 @@
  *
  * @module
  */
-export { AssetMissing, InvalidInstance, OutputTooLarge } from "#plate/ui/item/errors.ts";
+export {
+  AssetMissing,
+  InvalidInstance,
+  OutputTooLarge,
+  ReadAloudRefused,
+} from "#plate/ui/item/errors.ts";
 
 export { contentRoots, interactionStates } from "#plate/ui/attributes.ts";
 export type { ContentRoot } from "#plate/ui/attributes.ts";
@@ -27,6 +32,7 @@ export {
   RubricAssetMissing,
   RubricMissing,
   RubricOutputTooLarge,
+  RubricReadAloudRefused,
 } from "#plate/ui/rubric/errors.ts";
 
 export {

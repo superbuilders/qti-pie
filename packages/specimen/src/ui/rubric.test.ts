@@ -16,13 +16,15 @@
  *   a card is "dormant content that can be made active ... based on the candidate's PNP
  *   information" (information model §5.28). A spoken card is never listed (read-aloud plays it at
  *   its part's control), but one whose file the configuration gives no address is refused
- *   (`RubricAssetMissing`) once the card is active.
- * - RR3, one page of names: a page that shows a test's rubric, a part's and an item, handed one
- *   namer, the candidate reading aloud by computer, draws one control per said sentence, playing
- *   its card's file, and names no two alike (WCAG 2.4.6; reading `read-aloud-controls`). Its
- *   rubrics are the catalog test's, whose blocks read-aloud's verdict refuses (their words stand
- *   where no seat holds a control), so they draw none: a test whose blocks say their words where a
- *   control stands waits on the admission run (a database run).
+ *   (`RubricAssetMissing`) once the card is active, and with its files addressed the rubric's
+ *   refused read-aloud fails it closed (`RubricReadAloudRefused`).
+ * - RR3, one page fails closed: a page that shows a test's rubric, a part's or both and an item, the
+ *   candidate reading aloud by computer, is refused (`RubricReadAloudRefused`) wherever the item
+ *   stands among them, since the catalog test's blocks say their words where no seat holds a
+ *   control, which read-aloud's verdict refuses; never rendered with the rubric silent (Bjorn's
+ *   decision D5 of 2026-12-09: "always fail closed"). The item alone draws its controls. A test
+ *   whose blocks say their words where a control stands waits on the admission run (a database
+ *   run).
  * - RR5, the block's own files: a package URL in a block's content, a picture's, whose file the
  *   configuration gives no address is refused (`RubricAssetMissing`), and one it gives is written
  *   as that address.
@@ -53,6 +55,7 @@ import {
   RubricAssetMissing,
   RubricMissing,
   RubricOutputTooLarge,
+  RubricReadAloudRefused,
   pageNamer,
   standardRenderers,
 } from "@qti-pie/plate/ui";
@@ -501,10 +504,14 @@ describe("<Rubric>", () => {
                   }),
                 );
 
-                if (spoken && !drawn.addressed) {
+                if (spoken) {
                   c.note("refused");
                   assert.isTrue(
-                    Result.isFailure(result) && result.failure instanceof RubricAssetMissing,
+                    Result.isFailure(result) &&
+                      (drawn.addressed
+                        ? result.failure instanceof RubricReadAloudRefused
+                        : result.failure instanceof RubricAssetMissing),
+                    "an active spoken card's missing file, else the rubric's refused read-aloud",
                   );
 
                   return;
@@ -543,7 +550,7 @@ describe("<Rubric>", () => {
   );
 
   it.effect(
-    `RR3: names no two read-aloud controls of a page alike, its item's and its rubrics' handed one namer: ${String(PAGED)} pages`,
+    `RR3: a page whose rubric read-aloud refuses fails closed, wherever its item stands: ${String(PAGED)} pages`,
     (ctx) =>
       Effect.gen(function* named() {
         const test = yield* openTest("tests/rubric-catalogs.xml", catalogTestXml);
@@ -592,7 +599,7 @@ describe("<Rubric>", () => {
               literal: Formatter.format,
               oracle: {
                 kind: "specification",
-                name: "WCAG 2.4.6 and reading read-aloud-controls: no two controls of a page share a name",
+                name: 'Bjorn\'s decision D5 of 2026-12-09, "always fail closed": a page whose rubric read-aloud refuses renders none of it for a candidate who reads aloud',
               },
               suite: "plate-ui/rubric/names",
             },
@@ -633,24 +640,14 @@ describe("<Rubric>", () => {
                         test,
                       }),
                 );
-                const html = renderToStaticMarkup(createElement("div", {}, parts));
-                const names = factsOf(html)
-                  .controls.map((control) => control.name)
-                  .filter((name) => name.startsWith("Listen"));
-
-                const sources = [
-                  ...documentOf(html).querySelectorAll(
-                    '[data-slot="plate-read-aloud"] audio > source',
-                  ),
-                ].map((source) => source.getAttribute("src") ?? "");
-
-                assert.strictEqual(names.length, itemControls, names.join(", "));
-                assert.isTrue(
-                  sources.length === itemControls &&
-                    sources.every((src) => src.startsWith("https://media.example/")),
-                  sources.join(", "),
+                const html = Result.try(() =>
+                  renderToStaticMarkup(createElement("div", {}, parts)),
                 );
-                assert.strictEqual(new Set(names).size, names.length, names.join(", "));
+
+                assert.isTrue(
+                  Result.isFailure(html) && html.failure instanceof RubricReadAloudRefused,
+                  "a page holding a rubric whose read-aloud is refused fails closed",
+                );
               }),
           ),
         );

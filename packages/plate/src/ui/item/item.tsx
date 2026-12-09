@@ -52,7 +52,12 @@ import {
   missingInMaterials,
 } from "#plate/ui/item/contents/companion-materials.tsx";
 import type { ContentOptions, ReviewContext, Shows } from "#plate/ui/item/context.ts";
-import { AssetMissing, InvalidInstance, OutputTooLarge } from "#plate/ui/item/errors.ts";
+import {
+  AssetMissing,
+  InvalidInstance,
+  OutputTooLarge,
+  ReadAloudRefused,
+} from "#plate/ui/item/errors.ts";
 import { feedbackBlockOf, verdictOf } from "#plate/ui/item/feedback.tsx";
 import type { Addressing } from "#plate/ui/item/html.ts";
 import {
@@ -251,6 +256,8 @@ const classOf = (paired: PairedInteraction): Option.Option<string> => paired.pay
  * @throws {AssetMissing} When a package URL in what the page shows names a file the
  *   configuration's `assets` gives no address, a recorded part's file among them where the page
  *   reads aloud.
+ * @throws {ReadAloudRefused} Where the page reads aloud and read-aloud refuses the item's document
+ *   or a stimulus it shows: it fails closed, never silent.
  */
 export const Item = (
   props: ItemProps & { readonly namer: Namer; readonly renderers: Renderers },
@@ -311,10 +318,10 @@ export const Item = (
   /**
    * The read-aloud controls of one document of the page, the item's or a passage's: a control for
    * each of its said sentences, computed from its source when it was accepted (`said` of
-   * `Accepted`), each playing its card's one file, at the part of its body or its
-   * modal feedback that shows it (`planOf` in `#plate/read-aloud/placement.ts`); none for a
-   * document whose sentences read-aloud refused (its QC level, or a said part no recording reads),
-   * which a host never publishes. The walk of each makes a control as it
+   * `Accepted`), each playing its card's one file, at the part of its body or its modal feedback
+   * that shows it (`planOf` in `#plate/read-aloud/placement.ts`). A document whose sentences
+   * read-aloud refused (its QC level, or a said part no recording reads) fails the page closed
+   * ({@link ReadAloudRefused}), never rendered silent. The walk of each makes a control as it
    * writes the part it stands at, so the page's namer names them in the order the page shows them.
    *
    * @param references The parts of the document's body and modal feedback, as the page shows
@@ -326,6 +333,8 @@ export const Item = (
    * @returns The document's holding.
    * @throws {AssetMissing} When a recorded sentence's file is one the configuration's `assets`
    *   gives no address.
+   * @throws {ReadAloudRefused} Where the page reads aloud and the document's said sentences are
+   *   refused.
    */
   const holdingOf = (
     references: readonly Reference[],
@@ -337,8 +346,12 @@ export const Item = (
       return noSpoken;
     }
 
+    if (!said.ok) {
+      throw new ReadAloudRefused({ document, item: redacted.identifier, refusals: said.refusals });
+    }
+
     const located = { assets: configuration.assets, document };
-    const sentences = said.ok ? said.sentences : [];
+    const { sentences } = said;
     const missing = missingRecording(sentences, located);
     if (missing !== undefined) {
       throw new AssetMissing({ document, item: redacted.identifier, path: missing });

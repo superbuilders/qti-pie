@@ -9,6 +9,7 @@
  */
 import { Data } from "effect";
 import type { TestStructure } from "#plate/model/item.ts";
+import type { Refusal } from "#plate/speech/qc.ts";
 
 /**
  * Name a structure of a test as a message does.
@@ -100,5 +101,42 @@ export class RubricOutputTooLarge extends Data.TaggedError("RubricOutputTooLarge
     return this.limit === "text"
       ? `Test ${JSON.stringify(this.test)} would print more than ${String(this.bound)} characters for the variable ${JSON.stringify(this.identifier)} in a rubric block, so <Rubric> rendered none of it. Shorten that variable's value, or the width or precision in its printed variable's format, so its text fits.`
       : `Test ${JSON.stringify(this.test)} prints more than ${String(this.bound)} characters of variables in a rubric, plate's output budget, by the variable ${JSON.stringify(this.identifier)}, so <Rubric> rendered none of it. The upload's "Printed text bound" refuses such a test, so it was published before that gate: republish its package, and shorten what its outcomes may hold until the upload admits it.`;
+  }
+}
+
+/**
+ * Name a document's read-aloud refusals as a message does: each law and the path it holds at.
+ *
+ * @param refusals The refusals.
+ * @returns Their words.
+ */
+const refusalsText = (refusals: readonly Refusal[]): string =>
+  refusals.map(({ law, path }) => `${law} at ${path}`).join("; ");
+
+/**
+ * A test whose rubric's read-aloud the QC level refuses (`qcOf`, `#plate/speech/qc.ts`), rendered
+ * for a candidate whose supports read aloud by computer. `<Rubric>` fails closed, as `<Item>` does
+ * (`ReadAloudRefused`, `#plate/ui/item/errors.ts`; Bjorn's decision D5 of 2026-12-09: "always fail
+ * closed, because the silent fallbacks are the thing that kills everything else").
+ */
+export class RubricReadAloudRefused extends Data.TaggedError("RubricReadAloudRefused")<{
+  /**
+   * The test's location, its path from the package root as the host named it.
+   */
+  readonly document: string;
+  /**
+   * What the QC level refused, each law and where it holds.
+   */
+  readonly refusals: readonly Refusal[];
+  /**
+   * The test's identifier.
+   */
+  readonly test: string;
+}> {
+  /**
+   * The test, each refusal, and the repairs.
+   */
+  override get message(): string {
+    return `Test ${JSON.stringify(this.test)} at ${JSON.stringify(this.document)} is read aloud for this candidate, but read-aloud refuses its rubric (${refusalsText(this.refusals)}), so <Rubric> rendered none of it. Give each said part of its rubric blocks a recorded spoken card, or mark a part no one hears data-qti-suppress-tts, and publish the package again.`;
   }
 }

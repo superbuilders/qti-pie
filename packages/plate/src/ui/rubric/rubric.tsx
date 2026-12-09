@@ -69,6 +69,7 @@ import { ReadAloudItem } from "#plate/ui/read-aloud/session.tsx";
 import { missingRecording, speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
 import {
   RubricAssetMissing,
+  RubricReadAloudRefused,
   RubricMissing,
   RubricOutputTooLarge,
 } from "#plate/ui/rubric/errors.ts";
@@ -122,6 +123,8 @@ const noItemPart = (detail: string): never => {
  *   text passed its bound.
  * @throws {RubricAssetMissing} When a package URL in the rubric, its kept cards among it, names a
  *   file the configuration's `assets` gives no address.
+ * @throws {RubricReadAloudRefused} Where the candidate reads aloud and read-aloud refuses the
+ *   test's rubric: it fails closed, never silent.
  */
 export const Rubric = (props: RubricProps & { readonly namer: Namer }): ReactNode => {
   const { configuration, instance, structure } = props;
@@ -172,19 +175,27 @@ export const Rubric = (props: RubricProps & { readonly namer: Namer }): ReactNod
   }
 
   /**
-   * The rubric's read-aloud controls, as `<Item>`'s: a control for each said sentence of the
-   * test's candidate rubric blocks, computed from the test's source when it was accepted (`said` of
-   * `AcceptedTest`), each playing its card's one file, at the part of the shown
-   * blocks that shows it (`planOf` in `#plate/read-aloud/placement.ts`), playing its catalog card's
-   * files, where the candidate's supports read aloud by computer (`Supports.readAloud`); none
-   * otherwise, and none for a
-   * test whose sentences the QC level refused. A test rubric shows no conditional content, so
-   * nothing is shown in place. The walk makes each control as it writes the part it stands at, so
-   * the page's namer names them in the order the page shows them.
+   * The rubric's read-aloud controls, as `<Item>`'s: a control for each said sentence of the test's
+   * candidate rubric blocks, computed from the test's source when it was accepted (`said` of
+   * `AcceptedTest`), each playing its card's one file, at the part of the shown blocks that shows
+   * it (`planOf` in `#plate/read-aloud/placement.ts`), playing its catalog card's files, where the
+   * candidate's supports read aloud by computer (`Supports.readAloud`); none otherwise. A test
+   * whose rubric read-aloud refuses fails closed for a candidate who reads aloud
+   * ({@link RubricReadAloudRefused}), never rendered silent. A test rubric shows no conditional
+   * content, so nothing is shown in place. The walk makes each control as it writes the part it
+   * stands at, so the page's namer names them in the order the page shows them.
    */
   const { said } = props.test;
-  const sentences = said.ok ? said.sentences : [];
   const reads = Option.exists(supports.readAloud, (reading) => reading === "computer-read-aloud");
+  if (reads && !said.ok) {
+    throw new RubricReadAloudRefused({
+      document: test.document,
+      refusals: said.refusals,
+      test: test.identifier,
+    });
+  }
+
+  const sentences = said.ok ? said.sentences : [];
   const unrecorded = reads ? missingRecording(sentences, addressing) : undefined;
   if (unrecorded !== undefined) {
     throw new RubricAssetMissing({
