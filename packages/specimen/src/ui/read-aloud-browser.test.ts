@@ -2795,7 +2795,7 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
               ...(control.startsWith("Play")
                 ? []
                 : [`the control shows "${control}" once the media failed`]),
-              ...(told.startsWith("This audio is unavailable")
+              ...(told.startsWith("This media is unavailable")
                 ? []
                 : [`the child was told "${told}" once the media failed`]),
               ...(yield* soundsNow(page, "the media failed")),
