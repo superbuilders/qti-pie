@@ -369,6 +369,9 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.1.7(effect@4.1.7)(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0)))
+      '@qti-pie/inputs':
+        specifier: workspace:*
+        version: link:../inputs
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0))
@@ -452,6 +455,25 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0))
+
+  packages/inputs:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.1.7(effect@4.1.7)(redis@6.3.1)
+      arkregex:
+        specifier: 'catalog:'
+        version: 0.0.21(patch_hash=9afab86a59716bc2aa6fb05b0f8030bb8b0db2931a173246f4b1a0e60f4e7a8c)
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.7
+    devDependencies:
+      '@bjornpagen/devtools':
+        specifier: workspace:*
+        version: link:../../vendor/toolchain/packages/devtools
+      '@types/node':
+        specifier: '>=26.6.11'
+        version: 26.6.11
 
   packages/ledger:
     dependencies:
@@ -550,6 +572,9 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.1.7(effect@4.1.7)(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0)))
+      '@qti-pie/inputs':
+        specifier: workspace:*
+        version: link:../inputs
       '@qti-pie/plan-budget':
         specifier: workspace:*
         version: link:../plan-budget
@@ -654,6 +679,9 @@ importers:
       '@mdn/browser-compat-data':
         specifier: 'catalog:'
         version: 8.1.12
+      '@qti-pie/inputs':
+        specifier: workspace:*
+        version: link:../inputs
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.3
@@ -713,43 +741,6 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0))
 
-  packages/processing-oracle:
-    dependencies:
-      '@qti-pie/crust':
-        specifier: workspace:*
-        version: link:../crust
-      '@qti-pie/plate':
-        specifier: workspace:*
-        version: link:../plate
-      '@qti-pie/processing':
-        specifier: workspace:*
-        version: link:../processing
-      '@qti-pie/specimen':
-        specifier: workspace:*
-        version: link:../specimen
-      arkregex:
-        specifier: 'catalog:'
-        version: 0.0.21(patch_hash=9afab86a59716bc2aa6fb05b0f8030bb8b0db2931a173246f4b1a0e60f4e7a8c)
-      effect:
-        specifier: 'catalog:'
-        version: 4.1.7
-    devDependencies:
-      '@bjornpagen/devtools':
-        specifier: workspace:*
-        version: link:../../vendor/toolchain/packages/devtools
-      '@bjornpagen/testing':
-        specifier: workspace:*
-        version: link:../../vendor/toolchain/packages/testing
-      '@effect/vitest':
-        specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7)(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0)))
-      '@types/node':
-        specifier: '>=26.6.11'
-        version: 26.6.11
-      vitest:
-        specifier: 'catalog:'
-        version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0))
-
   packages/specimen:
     dependencies:
       '@bjornpagen/testing':
@@ -777,6 +768,9 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.1.7(effect@4.1.7)(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0)))
+      '@qti-pie/inputs':
+        specifier: workspace:*
+        version: link:../inputs
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.3
