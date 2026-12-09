@@ -959,20 +959,6 @@ export default defineConfig(
         rules: active({ "eslint/no-script-url": "off" }),
       },
       {
-        files: ["packages/plate/src/ui/extended-text/rich-text.tsx"],
-        /**
-         * The rich-text essay reads Quill's document as its Delta (`editor.getContents().ops`),
-         * which the type-aware lint types as an error type where tsc types it as quill-delta's
-         * Delta: the lint does not follow quill's typings into quill-delta's CommonJS `Delta.d.ts`.
-         * The island reads only `ops`, the `Op[]` `#plate/rich-text/xhtml.ts` takes, which tsc
-         * checks.
-         */
-        rules: active({
-          "typescript/no-unsafe-argument": "off",
-          "typescript/no-unsafe-member-access": "off",
-        }),
-      },
-      {
         files: ["packages/processing/src/invariant.ts"],
         /**
          * Processing's one invariant door throws its Error: a defect of the package, never its
