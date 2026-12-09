@@ -60,8 +60,7 @@ import { Qti } from "#pantry/qti/schema.ts";
  * row (`insertAll`, which types and checks each key's rows as that relation's own insert), every
  * owner in the same stratum as its whole family (the W5 amendment's A, C19): {@link insertWrite}'s
  * inserts.
- */
-/**
+ *
  * GRIZZLE-PENDING: Q2: the rowless ChangeSet builder declares these inserts by relation name with
  * no rows.
  */

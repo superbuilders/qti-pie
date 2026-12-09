@@ -99,12 +99,12 @@ const ncName = `[${ncStart}][${ncChar}]*`;
  *
  * @see {@link https://www.w3.org/TR/xml/#syntax | XML 1.0, §2.4 Character Data and Markup}
  */
-export const textChars = g.Text.pattern(`^[${xmlChar}]*[${xmlNonSpace}][${xmlChar}]*$`);
+const textChars = g.Text.pattern(`^[${xmlChar}]*[${xmlNonSpace}][${xmlChar}]*$`);
 
 /**
  * The text of a node of kind `ws`: a non-empty run of XML whitespace (`XdmWhitespace`).
  */
-export const whitespaceChars = g.Text.pattern("^[ \\t\\n\\r]+$");
+const whitespaceChars = g.Text.pattern("^[ \\t\\n\\r]+$");
 
 /**
  * The characters of a node of kind `entityRef`: the reference as written, `&name;`, its name an
@@ -112,7 +112,7 @@ export const whitespaceChars = g.Text.pattern("^[ \\t\\n\\r]+$");
  *
  * @see {@link https://www.w3.org/TR/xml/#NT-EntityRef | XML 1.0, EntityRef}
  */
-export const entityRefChars = g.Text.pattern(`^&${ncName};$`);
+const entityRefChars = g.Text.pattern(`^&${ncName};$`);
 
 /**
  * XML 1.0's `Char` less `-`: a comment's character that no `-` may precede within it.
@@ -127,7 +127,7 @@ const charNoDash =
  *
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const CommentText = g.law(
+const CommentText = g.law(
   entryOf("XML production"),
   g.str.regex(`^(?:[${charNoDash}]|-[${charNoDash}])*$`),
 );
@@ -143,7 +143,7 @@ export const CommentText = g.law(
  *
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const PiTarget = g.law(
+const PiTarget = g.law(
   entryOf("XML production"),
   g.str.regex(
     `^(?:[${ncStart}][${ncChar}]?|[A-WYZ_a-wyz${nameStartWide}][${ncChar}]{2}|[Xx](?:[\\-.0-9A-LN-Z_a-ln-z${nameStartWide}${nameCharWide}][${ncChar}]|[Mm][\\-.0-9A-KM-Z_a-km-z${nameStartWide}${nameCharWide}])|[${ncStart}][${ncChar}]{3}[${ncChar}]*)$`,
@@ -180,7 +180,7 @@ const piDataRest = `(?:[${charNoQuestion}]|\\?+[${charNoClose}])*\\?*`;
  *
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const PiData = g.law(
+const PiData = g.law(
   entryOf("XML production"),
   g.str.regex(
     `^(?:[\\u{21}-\\u{3E}\\u{40}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-\\u{10FFFF}]${piDataRest}|\\?+(?:[${charNoClose}]${piDataRest})?)?$`,
@@ -195,7 +195,7 @@ export const PiData = g.law(
  *
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const DoctypeText = g.law(
+const DoctypeText = g.law(
   entryOf("XML production"),
   g.str.regex(`^<!DOCTYPE[ \\t\\n\\r][${xmlChar}]*>$`),
 );
@@ -292,7 +292,7 @@ export const ForeignNamespace = g.law(
  *
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const ForeignLocal = g.law(
+const ForeignLocal = g.law(
   entryOf("Key text bound"),
   g.str.bytes(foreignNameBytes, g.str.regex(`^${ncName}$`)),
 );

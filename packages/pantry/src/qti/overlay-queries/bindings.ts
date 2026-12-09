@@ -43,7 +43,7 @@ const adaptiveItems = g.query(QtiBase).rule((r) => {
  * true, else its XSD default, false (`imsqti_asiv3p0p1_v1p0.xsd`, `qti-assessment-item`:
  * `<xs:attribute name="adaptive" use="optional" default="false" type="xs:boolean" />`).
  */
-export const itemModes = g
+const itemModes = g
   .query(QtiBase)
   .rule((r) => {
     const { package: pkg, path } = g.v(Document, "item");

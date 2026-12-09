@@ -115,7 +115,7 @@ export const printedRefs = g
  * The context variable a PCI's `qti-context-variable` binds, by its element's place and
  * `identifier`.
  */
-export const contextRefs = ownOf(references.context);
+const contextRefs = ownOf(references.context);
 
 /**
  * {@link feedbackRefs} as a relation of `Qti`.

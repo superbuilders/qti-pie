@@ -1269,7 +1269,7 @@ export const ContextNode = g.derived(
 /**
  * The shared views, each carrying its own name.
  */
-export const viewRelations = [
+const viewRelations = [
   ContextNode,
   DeclaredIdentifierText,
   DeclarationBaseType,

@@ -294,7 +294,7 @@ export const LiteralTyped = g.law(
  * The relations of what processing makes under each placement, in one list, as
  * `#pantry/qti/schema.ts` composes them: each expression and each reference placed.
  */
-export const placedRelations = [PlacedExpression, PlacedVariableRef] as const;
+const placedRelations = [PlacedExpression, PlacedVariableRef] as const;
 
 /**
  * A `VariableRef` row as a row check reads it.
