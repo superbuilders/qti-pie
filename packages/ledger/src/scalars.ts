@@ -4,7 +4,7 @@
  * any size (grizzle's `exactInteger`).
  */
 import * as g from "@bjornpagen/grizzle";
-import { BaseType, Chars } from "@qti-pie/pantry/grammar/install.ts";
+import { BaseType } from "@qti-pie/pantry/grammar/install.ts";
 import { someText } from "#ledger/keys.ts";
 
 /**
@@ -28,15 +28,16 @@ export const QtiFloat = g.float8;
  * file's: the only frontend posts no file, so no value the ledger records is one, and a file-typed
  * variable is NULL, no row, by construction.
  *
- * Each text field keeps the domain its value's old column stated: an identifier's, a URI's and a
- * string's of one character or more, a pair's and a directed pair's identifiers runs of XML
- * characters (pantry's `Chars`). None has a byte bound for a key's sake: QTI bounds no identifier,
- * string or URI (SPEC-AUDIT SV-LEDGER-01: QTI sets no length on a value, and delivery "must be able
- * to collect and store the responses", conformance §2.2), and no key holds a cell's field, a
- * multiple's member being keyed by its image. The cell has one equality,
- * its identity, which its digest (`QtiValue.digest`, a SHA-256 of its tag and its fields' images,
- * every float by its IEEE 754 bits with every NaN one) keys: a multiple holds `-0` and `0` as two
- * values, as plate's does, and a string of any length by 32 bytes.
+ * Each text field is of one character or more (`someText`): an identifier's, a URI's and a
+ * string's, and a pair's and a directed pair's two identifiers, so the column judges what the
+ * ledger's reader assumes of every text it reads back (`#ledger/value-cells.ts` textOf), and no
+ * cell is stored that it cannot read. None has a byte bound for a key's sake: QTI bounds no
+ * identifier, string or URI (SPEC-AUDIT SV-LEDGER-01: QTI sets no length on a value, and delivery
+ * "must be able to collect and store the responses", conformance §2.2), and no key holds a cell's
+ * field, a multiple's member being keyed by its image. The cell has one equality, its identity,
+ * which its digest (`QtiValue.digest`, a SHA-256 of its tag and its fields' images, every float by
+ * its IEEE 754 bits with every NaN one) keys: a multiple holds `-0` and `0` as two values, as
+ * plate's does, and a string of any length by 32 bytes.
  *
  * A host value is its tag and its arm's fields: `{ tag: "integer", value: 3n }`.
  */
@@ -45,12 +46,12 @@ export const QtiValue = g.variant(
   BaseType,
   {
     boolean: { value: g.bool },
-    directedPair: { source: Chars, target: Chars },
+    directedPair: { source: someText, target: someText },
     duration: { value: QtiFloat },
     float: { value: QtiFloat },
     identifier: { value: someText },
     integer: { value: g.exactInteger },
-    pair: { greatest: Chars, least: Chars },
+    pair: { greatest: someText, least: someText },
     point: { x: g.exactInteger, y: g.exactInteger },
     string: { value: someText },
     uri: { value: someText },
