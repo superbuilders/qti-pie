@@ -213,50 +213,72 @@ export const listed = (
   }));
 
 /**
- * An address's key or value that no listed dimension holds: the key, the text, and what the key
- * admits, or every key when it names no dimension.
+ * An address's pair that names no one case: `unlisted`, a key that names no listed dimension or a
+ * text that names no value of its dimension, with what the key admits (every key when it names no
+ * dimension); or `repeated`, a key the address already fixed, with the text it first gave.
  */
-export interface Unreadable {
-  readonly allowed: readonly string[];
-  readonly key: string;
-  readonly text: string;
-}
+export type Unreadable =
+  | {
+      readonly allowed: readonly string[];
+      readonly key: string;
+      readonly kind: "unlisted";
+      readonly text: string;
+    }
+  | {
+      readonly first: string;
+      readonly key: string;
+      readonly kind: "repeated";
+      readonly text: string;
+    };
 
 /**
  * Read a query from an address's pairs: each pair fixes the dimension its key names at the value
- * its text names.
+ * its text names, and each key is given once.
  *
  * @param dimensions Every dimension, as {@link listed} lists them.
  * @param pairs The address's `[key, text]` pairs.
- * @returns The query, or the first pair whose key names no dimension or whose text names no value
- *   of its dimension.
+ * @returns The query, or the first pair whose key names no dimension, whose text names no value of
+ *   its dimension, or whose key an earlier pair gave.
  */
 export const queryIn = (
   dimensions: readonly Listed[],
   pairs: Iterable<readonly [key: string, text: string]>,
-): Result.Result<Query, Unreadable> =>
-  Result.map(
-    Result.all(
-      Arr.map(Arr.fromIterable(pairs), ([key, text]) =>
-        Option.match(
-          Arr.findFirst(dimensions, (listing) => listing.key === key),
-          {
-            onNone: () =>
-              Result.fail({ allowed: dimensions.map((listing) => listing.key), key, text }),
-            onSome: (listing) =>
-              listing.values.some((value) => value.name === text)
-                ? Result.succeed([key, text] as const)
-                : Result.fail({
-                    allowed: listing.values.map((value) => value.name),
+): Result.Result<Query, Unreadable> => {
+  const none: Result.Result<ReadonlyMap<string, string>, Unreadable> = Result.succeed(new Map());
+
+  return Result.map(
+    Arr.reduce(Arr.fromIterable(pairs), none, (read, [key, text]) =>
+      Result.flatMap(read, (fixed) =>
+        Option.match(Option.fromUndefinedOr(fixed.get(key)), {
+          onNone: () =>
+            Option.match(
+              Arr.findFirst(dimensions, (listing) => listing.key === key),
+              {
+                onNone: () =>
+                  Result.fail({
+                    allowed: dimensions.map((listing) => listing.key),
                     key,
+                    kind: "unlisted",
                     text,
-                  }),
-          },
-        ),
+                  } as const),
+                onSome: (listing) =>
+                  listing.values.some((value) => value.name === text)
+                    ? Result.succeed(new Map([...fixed, [key, text]]))
+                    : Result.fail({
+                        allowed: listing.values.map((value) => value.name),
+                        key,
+                        kind: "unlisted",
+                        text,
+                      } as const),
+              },
+            ),
+          onSome: (first) => Result.fail({ first, key, kind: "repeated", text } as const),
+        }),
       ),
     ),
-    (fixed) => query(new Map(fixed)),
+    (fixed) => query(fixed),
   );
+};
 
 /**
  * Write a query as an address's pairs.
