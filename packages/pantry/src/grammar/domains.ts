@@ -3795,19 +3795,6 @@ export const compile = (
   });
 
 /**
- * The compiled domain of `xs:anySimpleType`, every value with its whitespace preserved: the domain
- * an open name's value is read under, which a declaration of that type compiles to alike.
- */
-export const openCompiled: CompiledDomain = {
-  bound: Option.none(),
-  identity: Option.none(),
-  pattern: emitWhole(anything),
-  primitive: "anySimpleType",
-  qualified: Option.none(),
-  value: { _tag: "uniform", whiteSpace: "preserve" },
-};
-
-/**
  * Read the values an atomic definition's enumeration keeps, in the order it states them, each one
  * its compiled pattern matches: what an explanation lists of a value outside them, and what a
  * search draws a domain's edges from. Empty for a definition that states no enumeration, and for a
