@@ -21,7 +21,7 @@
  *
  * @module
  */
-import { regex } from "arkregex";
+import { comparedText, signsWritten } from "#processing/alpha/compared-text.ts";
 import { constants, evaluate, parseExpression } from "#processing/alpha/math-expression.ts";
 import type { Expression } from "#processing/alpha/math-expression.ts";
 import { inlineEntry } from "#processing/operator.ts";
@@ -68,60 +68,6 @@ const baseSamples = [
 ] as const;
 
 /**
- * Zero-width characters: ZWSP, BOM, ZWNJ, ZWJ.
- */
-const zeroWidth = regex("[\\u200B\\uFEFF\\u200C\\u200D]", "g");
-
-/**
- * A run of ECMAScript white space, the no-break space among it.
- */
-const whiteRun = regex("[\\s\\u00A0]+", "g");
-
-/**
- * Curly single quotes and the modifier apostrophe.
- */
-const singleQuotes = regex("[\\u2018\\u2019\\u201B\\u02BC]", "g");
-
-/**
- * Curly double quotes.
- */
-const doubleQuotes = regex("[\\u201C\\u201D\\u201F]", "g");
-
-/**
- * Dashes, the minus sign and the soft hyphen.
- */
-const dashes = regex("[\\u2010\\u2011\\u2012\\u2013\\u2014\\u2015\\u2212\\u00AD]", "g");
-
-/**
- * The divide sign.
- */
-const divideSign = regex("÷", "g");
-
-/**
- * The times signs: `×` and `·`.
- */
-const timesSigns = regex("[\\u00D7\\u00B7]", "g");
-
-/**
- * A text as the service compares it: zero-width characters dropped, every white-space run one space
- * and trimmed, curly quotes straight, dashes as `-`, then the typed times and divide signs as `*`
- * and `/`.
- *
- * @param text - The text.
- * @returns It, normalised.
- */
-export const comparedText = (text: string): string =>
-  text
-    .replace(zeroWidth, "")
-    .replace(whiteRun, " ")
-    .trim()
-    .replace(singleQuotes, "'")
-    .replace(doubleQuotes, '"')
-    .replace(dashes, "-")
-    .replace(divideSign, "/")
-    .replace(timesSigns, "*");
-
-/**
  * One side, parsed: `undefined` where it is empty, too long or no expression.
  *
  * @param input - The side's text.
@@ -132,7 +78,7 @@ const parseSide = (input: string): Expression | undefined => {
 
   return trimmed.length === 0 || trimmed.length > maxInputLength
     ? undefined
-    : parseExpression(comparedText(trimmed), maxNodes);
+    : parseExpression(signsWritten(comparedText(trimmed)), maxNodes);
 };
 
 /**

@@ -33,6 +33,7 @@
  * @module
  */
 import { regex } from "arkregex";
+import { comparedText, signsWritten } from "#processing/alpha/compared-text.ts";
 import { slotsOf, slotted } from "#processing/alpha/timeback/gap-capacity.ts";
 import type { Interaction } from "#processing/compile/body.ts";
 import { containerOfSingles } from "#processing/compile/declarations.ts";
@@ -82,31 +83,6 @@ const noAnswer = regex("^[\\s\\u25A2]*$", "u");
 const numeral = regex("^\\s*[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*$", "u");
 
 /**
- * Zero-width characters: ZWSP, BOM, ZWNJ, ZWJ.
- */
-const zeroWidth = regex("[\\u200B\\uFEFF\\u200C\\u200D]", "g");
-
-/**
- * A run of ECMAScript white space, the no-break space among it.
- */
-const whiteRun = regex("[\\s\\u00A0]+", "g");
-
-/**
- * Curly single quotes and the modifier apostrophe.
- */
-const singleQuotes = regex("[\\u2018\\u2019\\u201B\\u02BC]", "g");
-
-/**
- * Curly double quotes.
- */
-const doubleQuotes = regex("[\\u201C\\u201D\\u201F]", "g");
-
-/**
- * Dashes, the minus sign and the soft hyphen.
- */
-const dashes = regex("[\\u2010\\u2011\\u2012\\u2013\\u2014\\u2015\\u2212\\u00AD]", "g");
-
-/**
  * A digit, anywhere.
  */
 const anyDigit = regex("\\d", "u");
@@ -138,16 +114,6 @@ const groupInExpression = regex("(?<![\\d.,])\\d{1,3}(?:,\\d{3})+(?!\\d|,\\d)", 
 const comma = regex(",", "g");
 
 /**
- * The divide sign.
- */
-const divideSign = regex("÷", "g");
-
-/**
- * The times signs: `×` and `·`.
- */
-const timesSigns = regex("[\\u00D7\\u00B7]", "g");
-
-/**
  * A whole number written in thousands groups, with any fraction after it.
  */
 const groupedDigits = regex("^[+-]?\\d{1,3}(?:,\\d{3})+(?=(?:\\.\\d*)?$)", "u");
@@ -161,22 +127,6 @@ const integerNumeral = regex("^([+-]?)0*(0|[1-9]\\d*)(?:\\.0*)?$", "u");
  * A decimal numeral, an exponent allowed.
  */
 const decimalNumeral = regex("^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?$", "u");
-
-/**
- * A text as the old service compares it (`normalizeTextForComparison`): zero-width characters
- * deleted, every white-space run one space and trimmed, curly quotes straight, dashes as `-`.
- *
- * @param text - The text.
- * @returns It, normalised.
- */
-const comparedText = (text: string): string =>
-  text
-    .replace(zeroWidth, "")
-    .replace(whiteRun, " ")
-    .trim()
-    .replace(singleQuotes, "'")
-    .replace(doubleQuotes, '"')
-    .replace(dashes, "-");
 
 /**
  * DR-F1: a text-entry's text as the old service compared it: normalised, and where the whole text
@@ -194,11 +144,11 @@ export const textEntryNormal = (text: string): string => {
     return normal;
   }
 
-  return normal
-    .replace(spacedSign, "$1")
-    .replace(groupInExpression, (group) => group.replace(comma, ""))
-    .replace(divideSign, "/")
-    .replace(timesSigns, "*");
+  return signsWritten(
+    normal
+      .replace(spacedSign, "$1")
+      .replace(groupInExpression, (group) => group.replace(comma, "")),
+  );
 };
 
 /**
