@@ -19,7 +19,8 @@
 import { regex } from "arkregex";
 import type * as g from "@bjornpagen/grizzle";
 import { Option } from "effect";
-import { collapse, namingText } from "#pantry/grammar/domains.ts";
+import { collapsed } from "@qti-pie/crust/text.ts";
+import { namingText } from "#pantry/grammar/domains.ts";
 import {
   BaseTypeLexical,
   CardinalityLexical,
@@ -267,7 +268,7 @@ interface DeclaredName {
 const nameAt = (index: Index, place: string, name: string): string | undefined => {
   const lexical = index.attributeAt(place, name);
 
-  return lexical !== undefined && namingForm.test(lexical) ? collapse(lexical) : undefined;
+  return lexical !== undefined && namingForm.test(lexical) ? collapsed(lexical) : undefined;
 };
 
 /**
@@ -547,7 +548,7 @@ const typedAttribute = (baseType: string, written: string): boolean => {
 
   return (
     pattern !== undefined &&
-    regex.as(pattern, "u").test(baseType === "string" ? written : collapse(written))
+    regex.as(pattern, "u").test(baseType === "string" ? written : collapsed(written))
   );
 };
 
@@ -779,7 +780,7 @@ const doubleForm = regex(
  * @returns The double, none where it names none.
  */
 const doubleOf = (lexical: string | undefined): Option.Option<number> => {
-  const form = lexical === undefined ? undefined : collapse(lexical);
+  const form = lexical === undefined ? undefined : collapsed(lexical);
   if (form === undefined || !doubleForm.test(form)) {
     return Option.none();
   }
@@ -945,7 +946,7 @@ export const viewedDeclarationsOf = (inputs: PackageInputs): readonly ViewedDecl
         kind,
         name:
           identifier !== undefined && namingForm.test(identifier)
-            ? collapse(identifier)
+            ? collapsed(identifier)
             : undefined,
         package: pkg,
         path,

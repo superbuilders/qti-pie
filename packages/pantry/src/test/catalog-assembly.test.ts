@@ -22,7 +22,7 @@ import { array, boolean, element } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Formatter, Option, Predicate } from "effect";
-import { collapse } from "#pantry/grammar/domains.ts";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
@@ -256,7 +256,7 @@ const unresolvedReference = (rows: g.PreviewRows<typeof Qti>): boolean => {
   );
   const catalogs = new Set(
     catalogIds.map((row) =>
-      keyTextOf(at(row, "package"), at(row, "path"), collapse(String(at(row, "lexical")))),
+      keyTextOf(at(row, "package"), at(row, "path"), collapsed(String(at(row, "lexical")))),
     ),
   );
   const catalogElements = new Set(

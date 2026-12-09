@@ -22,6 +22,7 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Effect, Formatter, Option } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import { integerMathOperators, referencedTables, valueBases } from "#pantry/grammar/expression.ts";
 import {
   BaseTypeLexical,
@@ -36,7 +37,6 @@ import {
 } from "#pantry/grammar/install.ts";
 import { testRoots } from "#pantry/grammar/references.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
-import { collapse } from "#pantry/grammar/domains.ts";
 import { placedRowsOf, placingPackageOf, rowsOf } from "#pantry/import/overlays/expressions.ts";
 import type { ExpressionRows, Typed } from "#pantry/import/overlays/expressions.ts";
 import { ownViewOf } from "#pantry/import/fold.ts";
@@ -666,7 +666,10 @@ const declarationOf = (v: Reference, rows: Rows) => {
     ([start, { kind }]) =>
       declaring.has(kind) &&
       Option.contains(
-        Option.map(Option.fromUndefinedOr(rows.attributes.get(start)?.get("identifier")), collapse),
+        Option.map(
+          Option.fromUndefinedOr(rows.attributes.get(start)?.get("identifier")),
+          collapsed,
+        ),
         v.identifier,
       ),
   );

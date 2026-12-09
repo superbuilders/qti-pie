@@ -207,7 +207,6 @@ const crossings: ByStep = [
       "import/overlays/expressions.ts: #pantry/qti/expressions.ts",
       "import/overlays/expressions.ts: #pantry/qti/templates.ts",
       "import/overlays/expressions.ts: #pantry/qti/tests.ts",
-      "import/overlays/identity.ts: #pantry/grammar/domains.ts",
       "import/overlays/identity.ts: #pantry/qti/identity.ts",
       "import/overlays/interactions.ts: #pantry/grammar/domains.ts",
       "import/overlays/interactions.ts: #pantry/qti/interactions.ts",

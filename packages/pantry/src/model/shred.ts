@@ -32,8 +32,9 @@ import { regex } from "arkregex";
 import { Effect, Option, Order, Result, Schema } from "effect";
 import { codePointOrder, exportCharset } from "@qti-pie/crust/charset.ts";
 import type { Attribute, Child, Element, Misc, XmlDocument } from "@qti-pie/crust/tree.ts";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import { XML_NAMESPACE, XMLNS_NAMESPACE } from "@qti-pie/crust/tree.ts";
-import { collapse, qNamePartsOf, unboundPrefixesOf } from "#pantry/grammar/domains.ts";
+import { qNamePartsOf, unboundPrefixesOf } from "#pantry/grammar/domains.ts";
 import type { Qualified } from "#pantry/grammar/domains.ts";
 import { foreignKinds } from "#pantry/grammar/kinds.ts";
 import type { ForeignKind } from "#pantry/grammar/kinds.ts";
@@ -496,8 +497,8 @@ const scopeOf = (outer: Scope, declarations: readonly XdmNamespace[]): Scope =>
     : new Map([...outer, ...declarations.map(({ prefix, uri }) => [prefix, uri] as const)]);
 
 /**
- * Read an `xsi:type` value as the expanded name it is: once its whitespace is collapsed
- * ({@link collapse}), a QName resolved against the bindings in scope, an unprefixed name taking the
+ * Read an `xsi:type` value as the expanded name it is: once its whitespace is collapsed (crust's
+ * `collapsed`), a QName resolved against the bindings in scope, an unprefixed name taking the
  * default namespace (XML Schema 1.0 Part 1, §3.15.3; spec reading `prefix-binding`).
  *
  * @param typed - The `xsi:type` attribute.
@@ -511,7 +512,7 @@ const qNameOf = (
   element: Element,
   scope: Scope,
 ): Result.Result<ExpandedName, UnmodeledVocabulary> => {
-  const parts = qNamePartsOf(collapse(typed.value));
+  const parts = qNamePartsOf(collapsed(typed.value));
   const namespace = parts.pipe(
     Option.flatMap(({ prefix }) => Option.fromNullishOr(scope.get(prefix))),
   );
