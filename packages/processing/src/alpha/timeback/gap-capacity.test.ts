@@ -9,10 +9,15 @@
  * shape is the store's, their text made up.
  */
 import { assert, describe, it } from "@effect/vitest";
-import { compileTimeBackItem, timeBackResponses } from "#processing/alpha/timeback.ts";
+import {
+  compileTimeBackItem,
+  timeBackResponses,
+  timeBackTree,
+} from "#processing/alpha/timeback.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { summaryOf } from "#processing/summary.ts";
 import { compiledFrom, gradedOnce, rootOf } from "#processing/test/xml.ts";
+import type { XmlElement } from "#processing/xml.ts";
 
 /**
  * No outside grader's feedback: these items call none.
@@ -193,6 +198,17 @@ const placed = (one: number, two: number): readonly string[] => [
   ...Array.from({ length: two }, () => "S g2"),
 ];
 
+/**
+ * Every element's place in a tree, in document order.
+ *
+ * @param element - The tree's root.
+ * @returns The places.
+ */
+const placesOf = (element: XmlElement): readonly number[] => [
+  element.start,
+  ...element.children.flatMap((child) => (child.kind === "element" ? placesOf(child) : [])),
+];
+
 describe("gap-capacity", () => {
   it("grades a bin key right on TimeBack's entry, which the core refuses as overfilling a gap", () => {
     const xml = sorting(binKey, ["2", "2"], plainSorting);
@@ -260,6 +276,25 @@ describe("gap-capacity", () => {
     assert.strictEqual(verdict(item, placed(3, 3), "verdict"), "right");
     assert.strictEqual(verdict(item, placed(3, 4), "score"), "0.5");
     assert.strictEqual(verdict(item, placed(2, 3), "score"), "0.5");
+  });
+
+  it("places every slot it adds past each place of the tree, after an earlier fallback dropped nodes from it", () => {
+    const graderCall = `<qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.ExternalApiScore">${'<qti-base-value base-type="string">prompt</qti-base-value>'.repeat(8)}</qti-custom-operator></qti-set-outcome-value>`;
+    const xml = sorting(["S g1", "S g1", "S g1", "S g2", "S g2", "S g2"], ["7", "7"], {
+      ...plainSorting,
+      processing: exactlyThree.replace(
+        "<qti-response-processing>",
+        `<qti-response-processing>${graderCall}`,
+      ),
+      wordMax: "0",
+      words: ["S"],
+    });
+    const places = placesOf(timeBackTree(xml, rootOf));
+    assert.deepStrictEqual(
+      places.filter((place, index) => places.indexOf(place) !== index),
+      [],
+      "no two elements share a place",
+    );
   });
 
   it("leaves an item whose own rules read several sources as written", () => {

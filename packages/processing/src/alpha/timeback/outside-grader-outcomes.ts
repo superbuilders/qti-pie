@@ -27,6 +27,7 @@
  *
  * @module
  */
+import { lastPlace } from "#processing/alpha/timeback/tree.ts";
 import { qtiChildren, qtiNamespace } from "#processing/xml.ts";
 import type { XmlElement, XmlNode } from "#processing/xml.ts";
 
@@ -208,32 +209,6 @@ export const outsideGraderUnreadDefault = (root: XmlElement): XmlElement => {
 };
 
 /**
- * The last place of a tree: the largest `start` of its elements, of every namespace (MathML's and
- * any other's among them).
- *
- * @param element - The tree's root.
- * @returns The place.
- */
-const lastPlace = (element: XmlElement): number =>
-  element.children.reduce(
-    (last, child) => Math.max(last, child.kind === "element" ? lastPlace(child) : 0),
-    element.start,
-  );
-
-/**
- * The number of a tree's nodes below its root, of every kind: an element's place is its pre-order
- * position among them, so no node of the tree has a place past its root's by more.
- *
- * @param element - The tree's root.
- * @returns The number.
- */
-const nodeCount = (element: XmlElement): number =>
-  element.children.reduce(
-    (count, child) => count + 1 + (child.kind === "element" ? nodeCount(child) : 0),
-    0,
-  );
-
-/**
  * A QTI element, its attributes in no namespace.
  *
  * @param start - Its place.
@@ -318,7 +293,7 @@ export const outsideGraderNullScore = (root: XmlElement): XmlElement => {
    * Places past every node's of the document (pantry numbers its text and other nodes too), so no
    * place the item names moves or is shared.
    */
-  let past = Math.max(lastPlace(root), root.start + nodeCount(root));
+  let past = lastPlace(root);
   const zeroRule = (): XmlElement => {
     const at = past;
     past += 6;

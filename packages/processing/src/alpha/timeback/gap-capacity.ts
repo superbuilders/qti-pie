@@ -21,6 +21,7 @@
  * @module
  */
 import { regex } from "arkregex";
+import { lastPlace } from "#processing/alpha/timeback/tree.ts";
 import type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";
 
 /**
@@ -172,18 +173,6 @@ const descendantsOf = (element: XmlElement): readonly XmlElement[] =>
  */
 const textOf = (element: XmlElement): string =>
   element.children.map((child) => (child.kind === "text" ? child.value : "")).join("");
-
-/**
- * The number of nodes under an element.
- *
- * @param element - The element.
- * @returns The number.
- */
-const nodeCount = (element: XmlElement): number =>
-  element.children.reduce(
-    (total, child) => total + 1 + (child.kind === "element" ? nodeCount(child) : 0),
-    0,
-  );
 
 /**
  * What a reading of one interaction changes: the response it binds, and its gaps' slots.
@@ -523,7 +512,7 @@ const split = (element: XmlElement, splitting: Splitting): XmlElement => {
  * @returns The item.
  */
 const applied = (root: XmlElement, plans: readonly Plan[]): XmlElement => {
-  let next = root.start + nodeCount(root) + 1;
+  let next = lastPlace(root) + 1;
   const splitting: Splitting = {
     allSlots: new Map(plans.flatMap((plan) => [...plan.slots])),
     byResponse: new Map(plans.map((plan) => [plan.response, plan.slots])),
