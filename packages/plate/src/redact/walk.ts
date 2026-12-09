@@ -48,6 +48,7 @@ import type {
   Interaction,
   Item,
   Nodes,
+  PrintedVariable,
   RedactedLevel,
   RedactedNode,
   StructureRubric,
@@ -64,6 +65,7 @@ import {
   feedbackValuesOf,
   mathText,
   mathValueOf,
+  parameterOf,
   parameterText,
   printedText,
   printingOf,
@@ -296,11 +298,27 @@ const parameterNotice = "param";
  * parameter the values cover: `"text"` writes the text each prints or passes, through
  * `formatPrinted`, as {@link redactItem} gives the page, at most `budget` characters of it in all;
  * `"structure"` writes none, for the callers that read only which parts the page shows
- * ({@link redactStructure}). Either decides every visibility, binding and notice the same way.
+ * ({@link redactStructure}); `"slots"` writes none and records every place a value could be
+ * written, seen or not, for {@link printedSlotsOf}. Each decides every visibility, binding and
+ * notice the same way.
  * Content the page does not see is walked as `"structure"` under either, so it formats nothing and
  * spends none of the budget.
  */
-type Writing = { readonly budget: number; readonly kind: "text" } | { readonly kind: "structure" };
+type Writing =
+  | { readonly budget: number; readonly kind: "text" }
+  | { readonly kind: "slots"; readonly slots: PrintedSlot[] }
+  | { readonly kind: "structure" };
+
+/**
+ * A place in an item where some rendering may write a template or outcome value as text, as
+ * {@link printedSlotsOf} finds it: a printed variable (`printed`), by its node, which holds the
+ * attributes it prints by; a `param` whose `value` names a `param-variable` template variable
+ * (`parameter`); or a MathML `mi` or `ci` naming a `math-variable` one (`math`), each by the
+ * variable and its path (a token's, its `math` element's).
+ */
+export type PrintedSlot =
+  | { readonly kind: "math" | "parameter"; readonly identifier: string; readonly path: string }
+  | { readonly kind: "printed"; readonly node: PrintedVariable };
 
 /**
  * The walk that writes no text.
@@ -476,7 +494,7 @@ interface RedactedBody {
  * @param feedbackBy The outcome values feedback shows by, none where the page shows no feedback
  *   ({@link feedbackValuesOf}).
  * @param writing Whether the walk writes each printed variable's and parameter's text (`"text"`),
- *   within its budget, or none (`"structure"`).
+ *   within its budget, or none (`"structure"`), or records every slot it meets (`"slots"`).
  * @param supports The supports the host enabled, which each content module's `redact` decides by.
  * @param view The view the item is shown to, which each content module's `redact` decides by.
  * @returns The body, every printed variable its text (nothing under `"structure"`) or its notice,
@@ -527,7 +545,7 @@ const printBody = (
    * @returns The text, or the empty text past its bound.
    */
   const written = (print: Printer, identifier: string, path: string): string => {
-    if (writing.kind === "structure" || exhausted) {
+    if (writing.kind !== "text" || exhausted) {
       return "";
     }
 
@@ -652,12 +670,21 @@ const printBody = (
      * @returns The kit.
      */
     contentKit: (seen: boolean, path: string): ContentRedactKit => ({
-      mathText: (name) =>
-        seen && writing.kind === "text"
+      mathText: (name) => {
+        if (writing.kind === "slots") {
+          if (item.templates.get(name)?.mathVariable === true) {
+            writing.slots.push({ identifier: name, kind: "math", path });
+          }
+
+          return Option.none();
+        }
+
+        return seen && writing.kind === "text"
           ? Option.map(mathValueOf(item, printing, name), (value) =>
               written((bound) => mathText(value, bound), name, path),
             )
-          : Option.none(),
+          : Option.none();
+      },
       nodes: (nodes) => walk.nodes(nodes, seen),
       supports,
       view,
@@ -676,6 +703,16 @@ const printBody = (
      * @returns The nodes the page is given in its place.
      */
     element: (node: BodyElement, seen: boolean): Nodes<RedactedLevel> => {
+      if (writing.kind === "slots") {
+        for (const declaration of Option.toArray(parameterOf(item, node))) {
+          writing.slots.push({
+            identifier: declaration.identifier,
+            kind: "parameter",
+            path: node.path,
+          });
+        }
+      }
+
       const parameter = expandedParameter(item, printing, node);
       const withheld = Option.exists(parameter, Option.isNone);
       const children = walk.nodes(node.children, seen && !withheld);
@@ -768,6 +805,10 @@ const printBody = (
           return Option.isSome(kept) ? [kept.value] : [];
         }
         case "printed-variable": {
+          if (writing.kind === "slots") {
+            writing.slots.push({ kind: "printed", node });
+          }
+
           return Option.match(
             printing.pipe(Option.flatMap((record) => printedText(node, record))),
             {
@@ -1213,6 +1254,34 @@ export const redactStructure = (document: Accepted, showing: Showing): RedactedS
     hiddenOnly,
     responses: bindingsShown(item, hiddenOnly, body, defaultsOf(printing)),
   };
+};
+
+/**
+ * Give every place in an item where some rendering may write a template or outcome value as text
+ * ({@link PrintedSlot}), in walk order: the walk {@link redactItem} makes, with no values, so
+ * nothing is printed and every template block and inline, every feedback block, inline and modal
+ * feedback and every choice with a template visibility is content the page does not see, which
+ * the walk still walks, as it walks what a content module withholds under the supports and the
+ * view (`ContentRedactKit.withhold`). So every slot of every rendering is found, whatever its
+ * values, its feedback, its supports, its view or its order: the order is a shuffle's, which moves
+ * slots and adds none.
+ *
+ * @param item The item.
+ * @returns Its slots, a slot inside a catalog card or a rubric block once for each walk of it.
+ */
+export const printedSlotsOf = (item: Item): readonly PrintedSlot[] => {
+  const slots: PrintedSlot[] = [];
+  printBody(
+    item,
+    itemPath,
+    Option.none(),
+    Option.none(),
+    { kind: "slots", slots },
+    noSupports,
+    defaultView,
+  );
+
+  return slots;
 };
 
 /**

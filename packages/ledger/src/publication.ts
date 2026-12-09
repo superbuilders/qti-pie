@@ -75,9 +75,16 @@ import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
 import { PackageName } from "@qti-pie/pantry/qti/limits.ts";
 import { insertWrite, itemTraitsOf, uploaderWrites } from "@qti-pie/pantry/qti/logins.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
-import { compileItem, compileTest } from "@qti-pie/processing";
-import type { CompiledItem } from "@qti-pie/processing";
-import { Effect, Result, Schema } from "effect";
+import { acceptedItem, openAdmitted, printedTextRefusal } from "@qti-pie/plate";
+import {
+  compileItem,
+  compileTest,
+  sizeOfExpression,
+  topOf,
+  valueSizesOf,
+} from "@qti-pie/processing";
+import type { CompiledItem, CompiledTest, ValueSize } from "@qti-pie/processing";
+import { Effect, Option, Result, Schema } from "effect";
 import { treeInputOf } from "#ledger/grading/programs.ts";
 import { compiledOutcomeOf } from "#ledger/ledger.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
@@ -151,8 +158,9 @@ const writtenInputOf = (pkg: string, listed: ListedDocument) =>
  * @param pkg - The package's name, which a document the export cannot write is named by.
  * @param documents - The package's documents, as the import read them.
  * @param itemRefs - Every item ref's item document, as the import resolved it.
- * @returns Each item's and test's path with its verdict; {@link DocumentUnwritten} for a document
- *   the export cannot write.
+ * @returns Each item's and test's path with its verdict, and the programs of the items and tests
+ *   that compiled, each item's by its path; {@link DocumentUnwritten} for a document the export
+ *   cannot write.
  */
 export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf(
   pkg: string,
@@ -177,6 +185,7 @@ export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf
   }
 
   const refs = [...itemRefs];
+  const tests: CompiledTest[] = [];
 
   for (const listed of documents.filter(({ tree }) => tree.root.kind === "qti-assessment-test")) {
     const { digest, root } = yield* writtenInputOf(pkg, listed);
@@ -190,13 +199,110 @@ export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf
         }),
     );
 
-    verdicts.push({
-      path: listed.path,
-      verdict: compiledOutcomeOf(compileTest(root, digest, members)),
-    });
+    const checked = compileTest(root, digest, members);
+
+    if (checked.ok) {
+      tests.push(checked.value);
+    }
+
+    verdicts.push({ path: listed.path, verdict: compiledOutcomeOf(checked) });
   }
 
-  return verdicts;
+  return { items: compiled, tests, verdicts };
+});
+
+/**
+ * What each template variable of an item may hold as the default a test's ref gives it
+ * (`qti-template-default`, §5.152), by item program and identifier, joined over every ref of every
+ * test: each expression sized as `@qti-pie/processing`'s `sizeOfExpression` sizes it, every test
+ * variable it reads at its type's ceiling.
+ *
+ * @param tests - The package's compiled tests.
+ * @returns Each item program's template defaults' sizes, by template identifier.
+ */
+const templateDefaultSizesOf = (
+  tests: readonly CompiledTest[],
+): ReadonlyMap<CompiledItem, ReadonlyMap<string, ValueSize>> => {
+  const sizes = new Map<CompiledItem, Map<string, ValueSize>>();
+  for (const ref of tests.flatMap((test) => test.itemRefs)) {
+    const item = sizes.get(ref.item) ?? new Map<string, ValueSize>();
+    for (const { expression, template } of ref.templateDefaults) {
+      const size = sizeOfExpression(expression, (variable) => topOf(variable.type));
+      const was = item.get(template);
+      item.set(
+        template,
+        was === undefined
+          ? size
+          : {
+              bits: Math.max(was.bits, size.bits),
+              chars: Math.max(was.chars, size.chars),
+              members: Math.max(was.members, size.members),
+            },
+      );
+    }
+
+    sizes.set(ref.item, item);
+  }
+
+  return sizes;
+};
+
+/**
+ * Whether an item declares a variable of base type `file`, pantry's trait `fileDeclaration`: an
+ * item no test this runtime delivers holds (`DeliveredTest`, `#ledger/delivery.ts`).
+ *
+ * @param item - The compiled item.
+ * @returns Whether one of its declarations is of base type `file`.
+ */
+const declaresFile = (item: CompiledItem): boolean =>
+  [...item.declarations.values()].some(
+    ({ type }) => type.cardinality !== "record" && type.base === "file",
+  );
+
+/**
+ * Judge every item of a package that compiled, the items a delivery serves, by plate's "Printed
+ * text bound" (`printedTextRefusal`): each opened from its bytes as the export writes them, as the
+ * delivery opens it, and bounded by what its variables may hold (`valueSizesOf`), its tests'
+ * template defaults among them. An item plate leaves unchecked renders nothing and is not judged,
+ * nor is an item that declares a variable of base type `file` ({@link declaresFile}): no delivery
+ * serves it (`DeliveredTest`, `#ledger/delivery.ts`), and plate, which opens only what a delivery
+ * serves, admits no such declaration.
+ *
+ * @param pkg - The package's name, which a document the export cannot write is named by.
+ * @param documents - The package's documents, as the import read them.
+ * @param items - The compiled items, by path.
+ * @param tests - The compiled tests.
+ * @returns Nothing, or the first item's refusal; {@link DocumentUnwritten} for a document the
+ *   export cannot write.
+ */
+const printedTextOf = Effect.fn("publication.printedText")(function* printedTextOf(
+  pkg: string,
+  documents: readonly ListedDocument[],
+  items: ReadonlyMap<string, CompiledItem>,
+  tests: readonly CompiledTest[],
+) {
+  const defaults = templateDefaultSizesOf(tests);
+  for (const listed of documents) {
+    const item = items.get(listed.path);
+    if (item === undefined || declaresFile(item)) {
+      continue;
+    }
+
+    const verdict = yield* Effect.flatMap(
+      Effect.mapError(
+        treeXml(listed.tree),
+        ({ message }) =>
+          new DocumentUnwritten({ package: pkg, path: listed.path, reason: message }),
+      ),
+      (bytes) => openAdmitted(listed.path, bytes),
+    );
+    const refusal = Option.flatMap(acceptedItem(verdict), (accepted) =>
+      printedTextRefusal(accepted, valueSizesOf(item, defaults.get(item) ?? new Map())),
+    );
+    if (Option.isSome(refusal)) {
+      return yield* Effect.fail(refusal.value);
+    }
+  }
 });
 
 /**
@@ -316,25 +422,34 @@ export const foreignRecordedOf = <
  * with its said sentences ({@link saidOfPackage}), each keyed by the package's name, which the
  * `package` parameter states; and, beside the input, each document plate's read-aloud refuses
  * (`readAloudRefused`), for the host to report; a host that refuses the package on it states its
- * law over `SaidDocument` instead (the module's doc). It judges no law, and reads the database only
- * through `reads`, the publisher's own reads of the other packages its item refs name
- * ({@link ForeignReads}): their items' traits and their items that hold an application of a
+ * law over `SaidDocument` instead (the module's doc). It judges no law of the database's, and reads
+ * the database only through `reads`, the publisher's own reads of the other packages its item refs
+ * name ({@link ForeignReads}): their items' traits and their items that hold an application of a
  * recorded class, which the publish states at its own package (`ItemRefTrait`, `RecordedItemRef`).
- * The media files, each with its digest, go in the application's store before the call, as
- * pantry's `importPackage` puts them.
+ * It refuses a package one of whose compiled items some rendering would print more text than
+ * plate's `<Item>` writes, plate's "Printed text bound" (`PrintedTextTooLarge`), since such an item
+ * could never be shown: the upload is where that content defect is refused, before any student is
+ * served it. The media files, each with its digest, go in the application's store before the call,
+ * as pantry's `importPackage` puts them.
  *
  * @param pkg - The package, as `readPackage` read it under its name.
  * @param reads - The publisher's reads of other packages, `db.workload` of its `PublisherApp`.
  * @returns `input`, what `db.workload.publish.once` takes, the media files to store first, and the
  *   read-aloud refusals, which hold only plate's (`SpeechRefused`); {@link DocumentUnwritten} where
- *   the export cannot write a document, which publishes nothing.
+ *   the export cannot write a document, which publishes nothing; or `PrintedTextTooLarge` naming
+ *   the first item refused.
  */
 export const publishInputOf = Effect.fn("publication.input")(function* publishInputOf(
   pkg: QtiPackage,
   reads: ForeignReads,
 ) {
   const rows = yield* importRowsOf(pkg);
-  const verdicts = yield* verdictsOf(rows.package, pkg.documents, rows.insert.ItemRefDocument);
+  const { items, tests, verdicts } = yield* verdictsOf(
+    rows.package,
+    pkg.documents,
+    rows.insert.ItemRefDocument,
+  );
+  yield* printedTextOf(rows.package, pkg.documents, items, tests);
   const said = yield* saidOfPackage(rows.package, pkg.documents);
   const traits = yield* foreignTraitsOf(rows.insert.PackageItemRef, (itemPackage) =>
     reads.itemTraitsOf.once({ facts: {}, params: { package: itemPackage } }),

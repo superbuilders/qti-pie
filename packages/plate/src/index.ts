@@ -45,7 +45,9 @@
  * client islands and `<Responses>`, which holds an item's responses as the host's state.
  *
  * Plate judges no document's validity: the database does (pantry's laws), and a host serves only
- * what it admitted, through `openAdmitted`, which secures it by the ASI XSD's tables.
+ * what it admitted, through `openAdmitted`, which secures it by the ASI XSD's tables. What plate
+ * judges is whether it can render an item at all: `printedTextRefusal` refuses, at upload, an item
+ * some rendering of which would print more text than `<Item>` writes ("Printed text bound").
  *
  * `openAdmitted` and `configure` return Effects. Every other function is plain, callable with no
  * Effect runtime: it returns its value, or a `Result` when a caller can make it fail.
@@ -157,6 +159,12 @@ export { solution } from "#plate/solution.ts";
 export { LocationNotInPackage } from "#plate/document/read.ts";
 
 export { openAdmitted } from "#plate/validate/admitted.ts";
+
+export {
+  PrintedTextTooLarge,
+  printedTextRefusal,
+  printedTextRule,
+} from "#plate/validate/printed-text.ts";
 
 export type {
   Accepted,

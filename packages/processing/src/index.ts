@@ -118,3 +118,7 @@ export type { Completion, Member, Need, Requirement } from "#processing/completi
 export { completions, itemCompletion, responseCompletion } from "#processing/completion.ts";
 
 export { requirementsOf } from "#processing/requirements.ts";
+
+export type { ValueSize, VariableSize } from "#processing/sizes.ts";
+
+export { sizeOfExpression, topOf, valueSizesOf } from "#processing/sizes.ts";

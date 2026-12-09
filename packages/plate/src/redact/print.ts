@@ -272,7 +272,7 @@ export const mathText = (value: Value, bound: number): Result.Result<string, Unf
  * @returns The declaration; none for an element other than `param`, and for a `param` whose
  *   `value` names no template variable or one not declared `param-variable`.
  */
-const parameterOf = (
+export const parameterOf = (
   item: Pick<Item, "templates">,
   node: BodyElement,
 ): Option.Option<TemplateDeclaration> =>
@@ -318,15 +318,22 @@ export const parameterText = (value: Value, bound: number): Result.Result<string
     {
       ...plainPrinting,
       format: Option.some(
-        conversionAlone(
-          singlesIn(value).some((single) => single.base === "float" || single.base === "duration")
-            ? "G"
-            : "i",
+        parameterLayout(
+          singlesIn(value).some((single) => single.base === "float" || single.base === "duration"),
         ),
       ),
     },
     bound,
   );
+
+/**
+ * Give the layout a parameter's value is converted by ({@link parameterText}): `%G` for a float
+ * or a duration, `%i` for every other base type, which only an integer's printing reads.
+ *
+ * @param floating Whether the value is a float or a duration.
+ * @returns The layout.
+ */
+export const parameterLayout = (floating: boolean): Layout => conversionAlone(floating ? "G" : "i");
 
 /**
  * A `param-variable` parameter the values expand: the template variable it names, and the value

@@ -30,7 +30,8 @@
 import { regex } from "arkregex";
 import { Function, Option, Result } from "effect";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
-import type { Single, Value } from "@qti-pie/processing/value.ts";
+import type { ValueSize } from "@qti-pie/processing";
+import type { BaseType, Single, Value, ValueType } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
 import { fieldBound } from "#plate/model/print-format.ts";
 import type { Conversion, Layout } from "#plate/model/print-format.ts";
@@ -806,4 +807,196 @@ export const formatPrinted = (
         ? joinedWithin(shown, print, options.delimiter, bound, "bound")
         : joinedWithin(shown, print, options.delimiter, textBound, "text"),
   });
+};
+
+/**
+ * A printed variable's attributes as {@link printedTextBound} reads them: {@link PrintOptions}
+ * with `base` none where the attribute names a variable, whose value only a session holds, so the
+ * bound takes the radix that writes the most digits; `index` is not read, since a container's
+ * whole text bounds any one member's.
+ */
+export interface BoundOptions extends Omit<PrintOptions, "base" | "index"> {
+  readonly base: Option.Option<bigint>;
+}
+
+/**
+ * The most characters a floating conversion writes of a finite double around its precision,
+ * sign included: `f` writes up to 310 integer digits (309 and a carry), the point and the
+ * fraction; `r` and `R` write a value as small as 2^−1074 in fixed form, `0.` and up to 323 zeros
+ * before the precision's digits, one more digit where the precision is 0; scientific forms write
+ * the mantissa and at most `e-324`, or ` x 10 to the power -324` under `power-form`.
+ *
+ * @formatConstant IEEE 754 binary64: 309 decimal digits before the point of its largest finite
+ *   value, 324 places after it of its smallest subnormal; the margin covers the sign and the point.
+ */
+const floatAroundPrecision = 330;
+
+/**
+ * The most characters an integer of some bits writes under a floating conversion, beyond its
+ * decimal digits and the precision: the point, a sign, and a scientific form's exponent of at
+ * most seven digits, ` x 10 to the power ` under `power-form`.
+ *
+ * @formatConstant ` x 10 to the power ` is 19 characters, an exponent of 301,030 digits' value 6.
+ */
+const integerAroundPrecision = 50;
+
+/**
+ * The most characters a double writes in its default form, `String`'s shortest decimal: 17
+ * significant digits, a sign, `0.` and five zeros below 10^−5 before it switches to `e-`, or the
+ * exponent `e-324`; `power-form` writes ` x 10 to the power -324` for `e-324`, 18 more.
+ *
+ * @formatConstant ECMA-262 Number::toString, which writes at most 17 significant digits of a double
+ *   and uses exponential form below 10^−6 and from 10^21.
+ */
+const defaultDoubleText = 26;
+
+/**
+ * The extra characters `power-form` gives a double's default form: ` x 10 to the power -324` (23)
+ * in place of `e-324` (5).
+ *
+ * @formatConstant The lengths of those two texts.
+ */
+const powerFormExtra = 18;
+
+/**
+ * Give the most digits a magnitude of some bits takes in a radix, held to at least 1. One digit
+ * more than the ratio of the bits to the radix's bits covers the rounding of the logarithm.
+ *
+ * @param bits The magnitude's bits.
+ * @param radix The radix, 2 to 36.
+ * @returns The digits.
+ */
+const digitsIn = (bits: number, radix: number): number =>
+  Math.max(1, Math.ceil(bits / Math.log2(radix)) + 1);
+
+/**
+ * Give the most characters a numeric member writes under a conversion, its field fitted to the
+ * width and the format's text around it: an integer conversion's digits in the radix that writes
+ * the most (`base` named by a variable is any of 2 to 36, so 2), a float's truncated integer of
+ * at most 1024 bits under one, and a floating conversion's precision with what the member's
+ * magnitude may add ({@link floatAroundPrecision}, {@link integerAroundPrecision}).
+ *
+ * @param base The member's base type, an integer, a float or a duration.
+ * @param bits The most bits an integer member's magnitude takes.
+ * @param layout The format's conversion and the text around it.
+ * @param options The printed variable's attributes.
+ * @returns The bound.
+ */
+const conversionBound = (
+  base: "duration" | "float" | "integer",
+  bits: number,
+  layout: Extract<Layout, { readonly kind: "conversion" }>,
+  options: BoundOptions,
+): number => {
+  const { conversion } = layout;
+  const around = layout.before.length + layout.after.length;
+  const precision = Option.getOrElse(conversion.precision, () => 6);
+  let field: number;
+  if ("ioXx".includes(conversion.code)) {
+    const radix = Option.match(options.base, {
+      onNone: () => (conversion.code === "i" ? 2 : radixOf(conversion, 10n)),
+      onSome: (literal) => radixOf(conversion, literal),
+    });
+    const magnitude = base === "integer" ? bits : doubleIntegerBits;
+    field =
+      Math.max(
+        Option.getOrElse(conversion.precision, () => 0),
+        digitsIn(magnitude, radix),
+      ) + 4;
+  } else {
+    field =
+      base === "integer"
+        ? digitsIn(bits, 10) + precision + integerAroundPrecision
+        : precision + floatAroundPrecision;
+  }
+
+  return around + Math.max(conversion.width, field);
+};
+
+/**
+ * The most bits the integer part of a finite double takes, which an integer conversion of a float
+ * writes: every finite double is below 2^1024.
+ *
+ * @formatConstant IEEE 754 binary64's largest finite value, (2 − 2^−52) × 2^1023.
+ */
+const doubleIntegerBits = 1024;
+
+/**
+ * Give the most characters one member of a base type writes, whatever its value within a size.
+ *
+ * @param base The member's base type.
+ * @param size What the value may hold.
+ * @param options The printed variable's attributes.
+ * @returns The bound, `Infinity` where nothing bounds it.
+ */
+const memberBound = (base: BaseType, size: ValueSize, options: BoundOptions): number => {
+  switch (base) {
+    case "boolean": {
+      return "false".length;
+    }
+    case "identifier":
+    case "string":
+    case "uri":
+    case "file": {
+      return size.chars;
+    }
+    case "pair":
+    case "directedPair": {
+      return 2 * size.chars + 1;
+    }
+    case "point": {
+      return 2 * (digitsIn(size.bits, 10) + 1) + 1;
+    }
+    case "duration":
+    case "float":
+    case "integer": {
+      const plain =
+        base === "integer"
+          ? digitsIn(size.bits, 10) + 1
+          : defaultDoubleText + (options.powerForm ? powerFormExtra : 0);
+
+      return Option.match(options.format, {
+        onNone: () => plain,
+        onSome: (layout) => {
+          switch (layout.kind) {
+            case "oversized": {
+              return Number.POSITIVE_INFINITY;
+            }
+            case "literal": {
+              return layout.text.length;
+            }
+            case "conversion": {
+              return conversionBound(base, size.bits, layout, options);
+            }
+          }
+        },
+      });
+    }
+  }
+};
+
+/**
+ * Give the most characters {@link formatPrinted} writes for any value of a type within a size,
+ * through a printed variable's attributes: each member's most ({@link memberBound}) times the
+ * most members, and the delimiter between each two. A bound past {@link textBound} says some
+ * value of the size may print no text at all, which `<Item>` refuses with `OutputTooLarge`; one
+ * at or within it says none can. It is a bound, never the text's length: no value need reach it.
+ *
+ * @param type The variable's declared type; a record prints nothing.
+ * @param size What its value may hold (`@qti-pie/processing`'s `valueSizesOf`).
+ * @param options The printed variable's attributes, `base` none where a variable names it.
+ * @returns The bound, in UTF-16 code units, `Infinity` where nothing bounds it.
+ */
+export const printedTextBound = (
+  type: ValueType,
+  size: ValueSize,
+  options: BoundOptions,
+): number => {
+  if (type.cardinality === "record" || size.members === 0) {
+    return 0;
+  }
+
+  const member = memberBound(type.base, size, options);
+
+  return size.members * member + (size.members - 1) * options.delimiter.length;
 };
