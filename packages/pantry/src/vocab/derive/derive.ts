@@ -17,8 +17,11 @@
  *   built-in; a name in the target namespace names a top-level component of the schema.
  * - A complex type's content is its own particles, after its base type's content when it is a
  *   `complexContent` extension of a type of this document ({@link contentParticles}). A
- *   `complexContent` restriction states its whole content itself. The content-model IR
- *   (`models.ts`) reads those particles; this module reads no content model of its own.
+ *   `complexContent` restriction states its whole content itself. A step's base is read only where
+ *   its content and attributes are ({@link derivedOf}): a complex type of the schema, `xs:anyType`
+ *   for a `complexContent` restriction, a built-in or a simple type of the schema for a
+ *   `simpleContent` extension; every other base is refused. The content-model IR (`models.ts`)
+ *   reads those particles; this module reads no content model of its own.
  * - A complex type's attributes are its own declarations, then those of its attribute groups in
  *   reference order. A type derived by extension or restriction lists its base type's attributes,
  *   then those of the derivation step. A reference into the XML namespace carries no type here:
@@ -1372,20 +1375,84 @@ export const derivationOf = (
 };
 
 /**
- * The complex type of this document a derivation step's base names.
+ * What a complex type's derivation step derives from, by what the reading reads of it:
  *
- * @param schema - The schema the step is in.
- * @param step - The `xs:extension` or `xs:restriction` element.
- * @returns The base type, or `None` for a built-in or foreign base such as `xs:anyType`.
+ * - `complex`: a complex type of this schema, whose content, attributes and wildcard the step
+ *   inherits.
+ * - `anyType`: `xs:anyType`, the base of a `complexContent` restriction that states its whole content
+ *   and attributes itself.
+ * - `simple`: a simple type, built-in or of this schema, the text of a `simpleContent` extension.
  */
-const baseTypeOf = (
-  schema: XsdSchema,
-  step: Element,
-): Result.Result<Option.Option<Element>, XsdReadingError> =>
-  Result.gen(function* baseTypeOfBody() {
-    const base = yield* resolve(schema, yield* requireAttribute(step, "base"));
+type StepBase =
+  | { readonly _tag: "anyType" }
+  | { readonly _tag: "complex"; readonly definition: Element }
+  | { readonly _tag: "simple"; readonly lexical: string };
 
-    return componentOf(schema, schema.complexTypes, base);
+/**
+ * A complex type's derivation step and its base, classified.
+ */
+interface Derived {
+  readonly base: StepBase;
+  readonly step: Element;
+}
+
+/**
+ * Read a complex type's derivation step and classify its base, refusing every base the reading
+ * would read past: a `complexContent` extension of anything but a complex type of this schema (of
+ * `xs:anyType`, whose content and attribute wildcard are not read, or of another schema's type,
+ * whose content the schema's own prefixes cannot read), a `complexContent` restriction of anything
+ * but such a type or `xs:anyType`, a `simpleContent` extension of a type of another schema, and a
+ * `simpleContent` restriction, which the reading rules do not read.
+ *
+ * @param schema - The schema the type is in.
+ * @param complexType - The `xs:complexType` element, named or anonymous.
+ * @returns The step and its base, `None` for a type with no derivation step, or an
+ *   {@link XsdReadingError} for a base the reading does not read.
+ */
+const derivedOf = (
+  schema: XsdSchema,
+  complexType: Element,
+): Result.Result<Option.Option<Derived>, XsdReadingError> =>
+  Result.gen(function* derivedOfBody() {
+    const step = yield* derivationOf(complexType);
+
+    if (Option.isNone(step)) {
+      return Option.none();
+    }
+
+    const lexical = yield* requireAttribute(step.value, "base");
+    const name = yield* resolve(schema, lexical);
+    const complex = componentOf(schema, schema.complexTypes, name);
+    const simpleContent = Option.isSome(firstXs(complexType, "simpleContent"));
+    const extension = isXs(step.value, "extension");
+    const derived = (base: StepBase): Option.Option<Derived> =>
+      Option.some({ base, step: step.value });
+
+    if (Option.isSome(complex)) {
+      return derived({ _tag: "complex", definition: complex.value });
+    }
+
+    if (simpleContent) {
+      if (!extension) {
+        return yield* refuse("a simpleContent restriction is not read");
+      }
+
+      if (name.namespace === XS || Option.isSome(componentOf(schema, schema.simpleTypes, name))) {
+        return derived({ _tag: "simple", lexical });
+      }
+
+      return yield* refuse(
+        `a simpleContent extends ${nameKey(name)}, which is no built-in and no type of this schema`,
+      );
+    }
+
+    if (!extension && name.namespace === XS && name.local === "anyType") {
+      return derived({ _tag: "anyType" });
+    }
+
+    return yield* refuse(
+      `a complexContent ${extension ? "extension" : "restriction"} derives from ${nameKey(name)}, which is no complex type of this schema, so its content and attributes are not read`,
+    );
   });
 
 /**
@@ -1401,18 +1468,15 @@ const attributesOf = (
 ): Result.Result<readonly Element[], XsdReadingError> =>
   Result.gen(function* attributesOfBody() {
     const found = [...(yield* ownAttributes(schema, complexType))];
-    const step = yield* derivationOf(complexType);
 
-    if (Option.isSome(step)) {
-      const base = yield* baseTypeOf(schema, step.value);
-
-      if (Option.isSome(base)) {
-        for (const each of yield* attributesOf(schema, base.value)) {
+    for (const { base, step } of Option.toArray(yield* derivedOf(schema, complexType))) {
+      if (base._tag === "complex") {
+        for (const each of yield* attributesOf(schema, base.definition)) {
           found.push(each);
         }
       }
 
-      for (const each of yield* ownAttributes(schema, step.value)) {
+      for (const each of yield* ownAttributes(schema, step)) {
         found.push(each);
       }
     }
@@ -1587,7 +1651,8 @@ const completeWildcardOf = (
  * @param schema - The schema the type is in.
  * @param complexType - The `xs:complexType` element, named or anonymous.
  * @returns The wildcard, `None` when the type admits only its declared attributes; an
- *   {@link XsdReadingError} for an extension of `xs:anyType`, whose wildcard is not read.
+ *   {@link XsdReadingError} for a base the reading does not read ({@link derivedOf}), an
+ *   extension of `xs:anyType` among them, whose wildcard is not read.
  * @see {@link https://www.w3.org/TR/xmlschema-1/#Complex_Type_Definitions | XML Schema 1.0, Complex Type Definitions}
  */
 export const attributeWildcardOf = (
@@ -1595,23 +1660,19 @@ export const attributeWildcardOf = (
   complexType: Element,
 ): Result.Result<Option.Option<AttributeWildcardReading>, XsdReadingError> =>
   Result.gen(function* attributeWildcardOfBody() {
-    const step = yield* derivationOf(complexType);
-    const complete = yield* completeWildcardOf(schema, [complexType, ...Option.toArray(step)]);
+    const derived = yield* derivedOf(schema, complexType);
+    const complete = yield* completeWildcardOf(schema, [
+      complexType,
+      ...Option.toArray(derived).map(({ step }) => step),
+    ]);
 
-    if (Option.isNone(step) || isXs(step.value, "restriction")) {
+    if (Option.isNone(derived) || isXs(derived.value.step, "restriction")) {
       return complete;
     }
 
-    const base = yield* resolve(schema, yield* requireAttribute(step.value, "base"));
-
-    if (base.namespace === XS && base.local === "anyType") {
-      return yield* refuse("the attribute wildcard of an extension of xs:anyType is not read");
-    }
-
-    const baseType = componentOf(schema, schema.complexTypes, base);
-    const inherited = Option.isSome(baseType)
-      ? yield* attributeWildcardOf(schema, baseType.value)
-      : Option.none();
+    const { base } = derived.value;
+    const inherited =
+      base._tag === "complex" ? yield* attributeWildcardOf(schema, base.definition) : Option.none();
 
     return Option.match(complete, {
       onNone: () => inherited,
@@ -1683,10 +1744,11 @@ export const mixedOf = (
       return mixedDefault;
     }
 
-    const step = yield* requireChild(content.value, ["extension", "restriction"]);
-    const base = yield* baseTypeOf(schema, step);
+    const base = Option.map(yield* derivedOf(schema, complexType), (derived) => derived.base);
 
-    return Option.isSome(base) ? yield* mixedOf(schema, base.value) : mixedDefault;
+    return Option.isSome(base) && base.value._tag === "complex"
+      ? yield* mixedOf(schema, base.value.definition)
+      : mixedDefault;
   });
 
 /**
@@ -1694,32 +1756,28 @@ export const mixedOf = (
  * the simple content of a complex base.
  *
  * @param schema - The schema the type is in.
- * @param simpleContent - The type's `xs:simpleContent` element.
- * @returns The text's type, or an {@link XsdReadingError} for a `simpleContent` restriction, which
- *   the reading rules do not read, or a complex base with no simple content.
+ * @param complexType - The `xs:complexType`, of simple content.
+ * @returns The text's type, or an {@link XsdReadingError} for a type of no simple content, a base
+ *   the reading does not read ({@link derivedOf}), a `simpleContent` restriction among them, or a
+ *   complex base with no simple content.
  */
 export const textTypeOf = (
   schema: XsdSchema,
-  simpleContent: Element,
+  complexType: Element,
 ): Result.Result<ValueType, XsdReadingError> =>
   Result.gen(function* textTypeOfBody() {
-    const step = yield* requireChild(simpleContent, ["extension", "restriction"]);
+    const derived = yield* derivedOf(schema, complexType);
 
-    if (!isXs(step, "extension")) {
-      return yield* refuse("a simpleContent restriction is not read");
+    if (Option.isNone(derived) || Option.isNone(firstXs(complexType, "simpleContent"))) {
+      return yield* refuse(`an ${complexType.qname} has no simple content`);
     }
 
-    const lexical = yield* requireAttribute(step, "base");
-    const base = componentOf(schema, schema.complexTypes, yield* resolve(schema, lexical));
+    const { base } = derived.value;
 
-    if (Option.isNone(base)) {
-      return yield* valueTypeOf(schema, { _tag: "Named", lexical });
-    }
-
-    return yield* Option.match(firstXs(base.value, "simpleContent"), {
-      onNone: () =>
-        refuse(`a simpleContent extends the complex type ${lexical}, which has no simple content`),
-      onSome: (inherited) => textTypeOf(schema, inherited),
+    return yield* Match.valueTags(base, {
+      anyType: () => refuse("a simpleContent derives from xs:anyType"),
+      complex: ({ definition }) => textTypeOf(schema, definition),
+      simple: ({ lexical }) => valueTypeOf(schema, { _tag: "Named", lexical }),
     });
   });
 
@@ -1837,9 +1895,17 @@ export const contentParticles = (
       return elementsOf(complexType).filter(isParticle);
     }
 
-    const step = yield* requireChild(content.value, ["extension", "restriction"]);
-    const base = isXs(step, "extension") ? yield* baseTypeOf(schema, step) : Option.none();
-    const inherited = Option.isSome(base) ? yield* contentParticles(schema, base.value) : [];
+    const derived = yield* derivedOf(schema, complexType);
+
+    if (Option.isNone(derived)) {
+      return yield* refuse(`an ${complexType.qname}'s complexContent holds no derivation step`);
+    }
+
+    const { base, step } = derived.value;
+    const inherited =
+      isXs(step, "extension") && base._tag === "complex"
+        ? yield* contentParticles(schema, base.definition)
+        : [];
 
     return [...inherited, ...elementsOf(step).filter(isParticle)];
   });

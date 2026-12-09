@@ -7,8 +7,8 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Result } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
-import type { XmlDocument } from "@qti-pie/crust/tree.ts";
-import { indexSchema } from "#pantry/vocab/derive/derive.ts";
+import type { Element, XmlDocument } from "@qti-pie/crust/tree.ts";
+import { attributeRowsOf, contentParticles, indexSchema } from "#pantry/vocab/derive/derive.ts";
 import type { XsdReadingError, XsdSchema } from "#pantry/vocab/derive/derive.ts";
 import { derivationsOf, modelsOf } from "#pantry/vocab/derive/models.ts";
 import type { SchemaView } from "#pantry/vocab/derive/models.ts";
@@ -339,5 +339,100 @@ describe("modelsOf refuses an element of a union type (XML Schema 1.0 Part 1, §
         "a list type has no member types",
       );
     }),
+  );
+});
+
+/**
+ * Read one schema document of the ASI namespace, which binds MathML's at `m`, and apply a reading
+ * to its complex type `E`.
+ *
+ * @param body - The schema's components, one a complex type named `E`.
+ * @param reading - What to read of `E`.
+ * @returns The reading, or the index's refusal.
+ */
+const readingOfE = <A>(
+  body: string,
+  reading: (schema: XsdSchema, complexType: Element) => Result.Result<A, XsdReadingError>,
+): Effect.Effect<Result.Result<A, XsdReadingError>> =>
+  Effect.map(
+    indexed(
+      schemaText(
+        `<xs:import namespace="${mathmlNamespace}"/>${body}`,
+        ` xmlns:m="${mathmlNamespace}"`,
+      ),
+    ),
+    (index) =>
+      Result.flatMap(index, (schema) => {
+        const complexType = schema.complexTypes.get("E");
+
+        assert.isDefined(complexType, "the case writes a complex type E");
+
+        return reading(schema, complexType);
+      }),
+  );
+
+describe("a derivation step's base is read only where its content and attributes are (XML Schema 1.0 Part 1, §3.4.2)", () => {
+  it.effect("a complexContent extension of xs:anyType, whose content is not read, is refused", () =>
+    Effect.gen(function* extendsAnyType() {
+      assertRefused(
+        yield* readingOfE(
+          `<xs:complexType name="E"><xs:complexContent><xs:extension base="xs:anyType"><xs:sequence><xs:element name="a"/></xs:sequence></xs:extension></xs:complexContent></xs:complexType>`,
+          contentParticles,
+        ),
+        "anyType",
+      );
+    }),
+  );
+
+  it.effect("a complexContent extension of another schema's type is refused", () =>
+    Effect.gen(function* extendsForeign() {
+      assertRefused(
+        yield* readingOfE(
+          `<xs:complexType name="E"><xs:complexContent><xs:extension base="m:B"/></xs:complexContent></xs:complexType>`,
+          contentParticles,
+        ),
+        "no complex type of this schema",
+      );
+    }),
+  );
+
+  it.effect("a complexContent restriction of another schema's type is refused", () =>
+    Effect.gen(function* restrictsForeign() {
+      assertRefused(
+        yield* readingOfE(
+          `<xs:complexType name="E"><xs:complexContent><xs:restriction base="m:B"/></xs:complexContent></xs:complexType>`,
+          attributeRowsOf,
+        ),
+        "no complex type of this schema",
+      );
+    }),
+  );
+
+  it.effect("a simpleContent extension of another schema's type is refused", () =>
+    Effect.gen(function* extendsForeignText() {
+      assertRefused(
+        yield* readingOfE(
+          `<xs:complexType name="E"><xs:simpleContent><xs:extension base="m:B"/></xs:simpleContent></xs:complexType>`,
+          attributeRowsOf,
+        ),
+        "no built-in",
+      );
+    }),
+  );
+
+  it.effect(
+    "a complexContent restriction of xs:anyType and extensions of the schema's types are read",
+    () =>
+      Effect.gen(function* localBases() {
+        const result = yield* readingOfE(
+          `<xs:complexType name="A"><xs:sequence><xs:element name="a"/></xs:sequence><xs:attribute name="x"/></xs:complexType><xs:complexType name="R"><xs:complexContent><xs:restriction base="xs:anyType"><xs:sequence><xs:element name="b"/></xs:sequence></xs:restriction></xs:complexContent></xs:complexType><xs:complexType name="E"><xs:complexContent><xs:extension base="t:A"><xs:attribute name="y"/></xs:extension></xs:complexContent></xs:complexType>`,
+          attributeRowsOf,
+        );
+
+        assert.deepStrictEqual(
+          Result.map(result, (rows) => rows.map(({ name }) => name)),
+          Result.succeed(["x", "y"]),
+        );
+      }),
   );
 });
