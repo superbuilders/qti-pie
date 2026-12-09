@@ -48,12 +48,14 @@ const counterModule = { id: "specimen-counter", path: "modules/specimen-counter"
 /**
  * The counter: an AMD module that defines against `qtiCustomInteractionContext` and registers a
  * factory for {@link typeIdentifier}. It counts from the interaction's `data-start` up to its
- * `data-max-count`, shows the markup's `template` face when the markup holds one and a count of its
- * own when not, and reports the count as a single integer in the Appendix C JSON binding.
+ * `data-max-count`, or from the count a saved state holds, which it restores before it shows itself
+ * and tells the host it is ready (IMS PCI 1.0 `getInstance`'s `state`, `onready`'s), shows the
+ * markup's `template` face when the markup holds one and a count of its own when not, and reports
+ * the count as a single integer in the Appendix C JSON binding.
  */
 const moduleText = `define(["qtiCustomInteractionContext"], function (context) {
   "use strict";
-  function Counter(dom, configuration) {
+  function Counter(dom, configuration, state) {
     var properties = configuration.properties || {};
     var face = dom.querySelector("template");
     var self = this;
@@ -62,6 +64,8 @@ const moduleText = `define(["qtiCustomInteractionContext"], function (context) {
     this.count = Number(properties.start || 0);
     this.most = Number(properties.maxCount || 5);
     this.status = configuration.status || "interacting";
+    var saved = typeof state === "string" ? JSON.parse(state) : state;
+    if (saved && typeof saved.count === "number") { this.count = saved.count; }
     dom.appendChild(face ? face.content.cloneNode(true) : dom.ownerDocument.createElement("output"));
     this.value = dom.querySelector(".counter-value") || dom.querySelector("output");
     this.button = dom.ownerDocument.createElement("button");
@@ -84,7 +88,6 @@ const moduleText = `define(["qtiCustomInteractionContext"], function (context) {
   };
   Counter.prototype.getResponse = function () { return { base: { integer: this.count } }; };
   Counter.prototype.getState = function () { return { count: this.count }; };
-  Counter.prototype.setState = function (state) { if (state && typeof state.count === "number") { this.count = state.count; this.show(); } };
   Counter.prototype.checkValidity = function () { return true; };
   Counter.prototype.getCustomValidity = function () { return ""; };
   Counter.prototype.setStatus = function (status) { this.status = status; this.show(); };
@@ -95,9 +98,7 @@ const moduleText = `define(["qtiCustomInteractionContext"], function (context) {
   context.register({
     typeIdentifier: "${typeIdentifier}",
     getInstance: function (dom, configuration, state) {
-      var counter = new Counter(dom, configuration);
-      if (state) { counter.setState(typeof state === "string" ? JSON.parse(state) : state); }
-      return counter;
+      return new Counter(dom, configuration, state);
     }
   });
 });
