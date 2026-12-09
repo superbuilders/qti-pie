@@ -332,7 +332,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
       assert.notStrictEqual(run.code, 0);
       assert.include(
         run.stderr,
-        `Cannot read the database's CA certificate at ${missing}, the file QTI_PIE_PG_CA names.`,
+        `Cannot read the database's CA certificate at ${missing}, the file QTI_PIE_PG_CA names: NotFound`,
       );
 
       yield* runScript("create", environment);

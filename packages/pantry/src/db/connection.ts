@@ -86,13 +86,13 @@ const passwordCommandKillGraceSeconds = 1;
  */
 export class ClusterConfigError extends Schema.TaggedError<ClusterConfigError>()(
   "ClusterConfigError",
-  { path: Schema.String },
+  { path: Schema.String, reason: Schema.String },
 ) {
   /**
-   * The unreadable file and how to supply it.
+   * The unreadable file, why the file system could not read it, and how to supply it.
    */
   override get message(): string {
-    return `Cannot read the database's CA certificate at ${this.path}, the file QTI_PIE_PG_CA names. Set QTI_PIE_PG_CA to a readable PEM file: the shared server's CA, or the certificate bundle of the server's RDS region.`;
+    return `Cannot read the database's CA certificate at ${this.path}, the file QTI_PIE_PG_CA names: ${this.reason}. Set QTI_PIE_PG_CA to a readable PEM file: the shared server's CA, or the certificate bundle of the server's RDS region.`;
   }
 }
 
@@ -550,7 +550,11 @@ const connectionAt = (
     const fileDatabase = yield* FileDatabase;
     const text = yield* fs
       .readFileString(settings.ca)
-      .pipe(Effect.mapError(() => new ClusterConfigError({ path: settings.ca })));
+      .pipe(
+        Effect.mapError(
+          (failure) => new ClusterConfigError({ path: settings.ca, reason: failure.message }),
+        ),
+      );
     const transport: gRuntime.DirectTlsTransport = {
       ca: text,
       host: settings.host,
