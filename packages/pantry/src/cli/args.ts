@@ -217,11 +217,12 @@ export const requireReplaceable = Effect.fn("cli.requireReplaceable")(function* 
  * The target's path is resolved to an absolute path first. `write` is handed a location of the
  * target's kind at `<staging>/<name>`, where the staging folder is made fresh beside the target
  * (random name, owner-only), so nothing a process left at a guessable name is ever followed. When
- * `write` succeeds, the old target is removed (a symlink as a link, never what it points to) and
- * the written item is renamed onto its place. The staging folder is removed on every exit, so a
- * failure of `write`, a defect or an interruption before the swap leaves the old target as it was.
- * The swap, the removal and the rename, runs uninterruptibly, so no interruption leaves the old
- * target removed and the new one unplaced.
+ * `write` succeeds, the old target, where there is one, is moved into the staging folder (a symlink
+ * as a link, never what it points to), the written item is renamed onto its place, and the old
+ * target is moved back where that rename fails. The staging folder, the old target in it, is
+ * removed on every exit, so a failure of `write` or of the swap, a defect or an interruption leaves
+ * the old target as it was, or the new one in its place: never neither. The swap runs
+ * uninterruptibly.
  *
  * @param target - The directory or zip file being replaced.
  * @param write - Writes the new content at the location it is given, of the target's kind.
@@ -244,13 +245,28 @@ export const replaceWith = Effect.fn("cli.replaceWith")(function* replaceWith<A,
     (staging) =>
       Effect.gen(function* swap() {
         const written = path.join(staging, name);
+        const previous = path.join(staging, `${name}.previous`);
         const result = yield* write(PackageLocation[target._tag]({ path: written }));
 
         yield* Effect.uninterruptible(
-          Effect.andThen(
-            fs.remove(absolute, { force: true, recursive: true }),
-            fs.rename(written, absolute),
-          ),
+          Effect.gen(function* swapIn() {
+            const held = yield* fs.lstat(absolute).pipe(
+              Effect.as(true),
+              Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false)),
+            );
+
+            if (held) {
+              yield* fs.rename(absolute, previous);
+            }
+
+            yield* fs
+              .rename(written, absolute)
+              .pipe(
+                Effect.tapError(() =>
+                  held ? Effect.ignore(fs.rename(previous, absolute)) : Effect.void,
+                ),
+              );
+          }),
         );
 
         return result;
