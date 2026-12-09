@@ -168,12 +168,14 @@ export interface SessionFacts {
 /**
  * An item session's control as a read carries it, `#ledger/session-control.ts`
  * `sessionControlOf`'s row: the control, `open`, some exactly where the session takes another
- * attempt, `counted`, its counted attempts, one row where it has one, `during`, some exactly where
+ * attempt, `counted`, its counted attempts, some where it has one, `during`, some exactly where
  * it is a member of a simultaneous part of a test sitting whose last part has not ended, and
- * `left`, one row where its max-attempts leaves it a number of attempts.
+ * `left`, one row where its max-attempts leaves it a number of attempts (a list of at most one,
+ * which grizzle's evidence proves no option of: docs/grizzle-findings.md, "A union of disjoint
+ * rules proves no option").
  */
 export interface SessionRow extends SessionControl {
-  readonly counted: readonly { readonly attempts: bigint }[];
+  readonly counted: Option.Option<{ readonly attempts: bigint }>;
   readonly during: Option.Option<unknown>;
   readonly left: readonly { readonly left: bigint }[];
   readonly open: Option.Option<unknown>;
@@ -198,7 +200,7 @@ export const sessionFactsOf = (rows: readonly SessionRow[]) =>
         showSolution: row.showSolution,
       },
       session: {
-        attempts: Option.match(Option.fromUndefinedOr(row.counted[0]), {
+        attempts: Option.match(row.counted, {
           onNone: () => 0n,
           onSome: ({ attempts }) => attempts,
         }),

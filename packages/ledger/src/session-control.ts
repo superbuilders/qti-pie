@@ -5,11 +5,11 @@
  * setting of its own or decides what a served item shows (`#ledger/served-item.ts` reads them).
  *
  * - **ItemSessionControl** `(child, package, path, n) → maxAttempts, showFeedback, showSolution,
- *   allowReview`: the session's effective `qti-item-session-control`. A test sitting's member's is its test's, each
- *   setting the nearest scope's that writes it, else QTI's default, the Ledger's `MemberControl`
- *   stored at publication (`#ledger/member-controls.ts`), read by the session's test and item
- *   document; an item stage's is its `StageControl`, which the application's decision states, since
- *   no test's scope holds the item.
+ *   allowReview`: the session's effective `qti-item-session-control`. A test sitting's member's is
+ *   its test's, each setting the nearest scope's that writes it, else QTI's default, the Ledger's
+ *   `MemberControl` stored at publication (`#ledger/member-controls.ts`), read by the session's
+ *   test and item document; an item stage's is its `StageControl`, which the application's decision
+ *   states, since no test's scope holds the item.
  * - **ItemSessionOpen** `(child, package, path, n)`: each session that takes another attempt. An
  *   adaptive item's until its `completionStatus` is completed, "the number of attempts is limited
  *   by the value of the completion-status built-in outcome variable"; any other's under
@@ -245,9 +245,11 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
 type DeliveryLevel = ReturnType<typeof deliveryOf>;
 
 /**
- * A text field as a parent row carries it to the reads attached to it.
+ * A text field as a parent row carries it to the reads attached to it: of the parent's head
+ * (`g.InputOrigin`), so an equality of a child's key with it proves the child's `"option"`
+ * delivery (grizzle's reads-and-writes, "grizzle knows each result's keys").
  */
-type TextTerm = g.Term<string, unknown, unknown, "text", unknown, g.Facts, unknown>;
+type TextTerm = g.Term<string, unknown, g.InputOrigin, "text", unknown, g.Facts, unknown>;
 
 /**
  * A sitting's stage as a parent row carries it.
@@ -255,7 +257,7 @@ type TextTerm = g.Term<string, unknown, unknown, "text", unknown, g.Facts, unkno
 type SittingKeyTerm = g.Term<
   g.DomainOf<typeof SittingKey>,
   unknown,
-  unknown,
+  g.InputOrigin,
   "int8",
   unknown,
   g.Facts,
@@ -290,11 +292,12 @@ const keyOf = (key: SessionKey) => ({
  * one item session, by the session's key its parent row carries (edullm's `servedItem`,
  * `decideStage`'s read-back, `sittingItem` and an answer's read-back; metis's member reads): its
  * `ItemSessionControl`, with `open`, some exactly where it takes another attempt
- * (`ItemSessionOpen`), `counted`, its attempts `numAttempts` counts, one row where it has one,
+ * (`ItemSessionOpen`), `counted`, its attempts `numAttempts` counts, some where it has one,
  * `during`, some exactly where it is a member of a simultaneous part of a test sitting whose last
- * part has not ended, and
- * `left`, the attempts its max-attempts leaves it, one row but under max-attempts 0 and for an
- * adaptive item. What
+ * part has not ended, and `left`, the attempts its max-attempts leaves it, one row but under
+ * max-attempts 0 and for an adaptive item: an `"array"` of at most one, its two rules disjoint by a
+ * negation, which grizzle's evidence proves no option of (docs/grizzle-findings.md, "A union of
+ * disjoint rules proves no option"). What
  * `#ledger/served-item.ts`'s `sessionFactsOf` reads; no parameter of the reading statement's.
  *
  * @param delivery The Delivery level.
@@ -423,7 +426,7 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
           g.query(delivery).rule((r) => r.match(ItemSessionOpen, keyOf(control)).find({})),
         "option",
       )
-      .attach("counted", (control) => countedOf(control), "array")
+      .attach("counted", (control) => countedOf(control), "option")
       .attach("during", (control) => duringOf(control), "option")
       .attach("left", (control) => leftOf(control), "array");
 };
