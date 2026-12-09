@@ -12,11 +12,10 @@ import { isPackagePath } from "#plate/model/url.ts";
 import type { Asset } from "#plate/model/url.ts";
 
 /**
- * The output budget a configuration holds when the host sets none, and the one a redaction runs
- * under when its caller passes none: 16,777,216 characters (16 MiB of ASCII), counted as a
- * string's `length` counts them (UTF-16 code units).
+ * The output budget a configuration holds when the host sets none: 16,777,216 characters (16 MiB of
+ * ASCII), counted as a string's `length` counts them (UTF-16 code units).
  */
-export const defaultOutputBudget = 16_777_216;
+const defaultOutputBudget = 16_777_216;
 
 /**
  * The largest output budget a configuration admits: 536,870,888 characters, V8's longest string,
