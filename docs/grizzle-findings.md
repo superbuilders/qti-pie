@@ -4170,3 +4170,50 @@ Reproduction, needing nothing of this repository: (1) on a cluster with no serve
 database, write enough rows to start autovacuum in it, then `dropDatabase` while the worker runs: 42501. Asked of
 grizzle: set the preload on every database it makes or copies, and drop without `FORCE` (close to connections,
 terminate the installation's roles' backends, plain `DROP DATABASE`). Reported to the grizzle session.
+
+## A unit's heading is admitted in any order and then read in its own order, an internal invariant (grizzle defect; at the pin `ba267d2a`, lane CAT-CODE, 2026-12-08)
+
+A unit admits a stored relation whose primary key leads with the unit's heading fields "by name and type in any
+order" (`engine/src/schema/own.ts:513-528`, `leadingFields`; `engine/src/ir/desc.ts:1696-1709`, `leadsWithHeading`,
+which tests the key's first fields as a set). The member it records lists the heading's fields in the heading's
+order, not the key's (`own.ts:524`). The instants analysis then reads a clocked relation's child by position. It
+requires the heading's field at each index to be the child's field at that index, and otherwise stops on an internal
+invariant (`engine/src/analysis/theory/instants.ts:138-167`, `headOf`, the `defect` at 160). So a unit whose heading
+lists the key's fields in another order is accepted as a schema, and its first clock is never compiled:
+`grizzle generate` exits with "grizzle internal invariant: the unit CatRegistration's field path leads the child of
+CatSectionMoment.at".
+
+qti-pie met it in the ledger's CAT 1.0 registrations (`packages/ledger/src/cat/registrations.ts`). The unit
+`g.unit("CatRegistration", { path, section, testPackage })` has its fields in sort-keys order, a rule of this
+repository's lint, over relations keyed `(testPackage, path, section, at)`. The workaround is to key every relation
+under the unit with the heading's fields first, in the heading's declared order: `sectionKey` is `["path", "section",
+"testPackage"]`. Either side would close it: `leadingFields` admitting only the heading's own order, refused by a
+compile error that names the key, or `headOf` pairing the heading's fields with the child's by name.
+
+Reproduction (grizzle `ba267d2a`, nothing of this repository): a schema of one relation `R { a: g.natural, b:
+g.natural, at: g.instant }` keyed `["b", "a", "at"]` and `g.unit("U", { a: g.natural, b: g.natural })`; `grizzle
+generate` stops on the invariant. Keyed `["a", "b", "at"]`, it compiles.
+
+## A test's deliverability read at QtiViews breaks the borrow proof of the part clock's reads (grizzle limit or defect, its cause untraced; at the pin `ba267d2a`, lane CAT-CODE, 2026-12-08)
+
+pantry's `DeliverableTest` was a QtiBase query (`packages/pantry/src/qti/overlay-queries/tests.ts`). The ledger's
+`DeliveredTest` reads it, and "Delivered shape" holds every sitting's test to `DeliveredTest`. Commit `2d81ed22` made
+`DeliverableTest` and its `undeliverable` rules QtiViews queries, so that they could read `AdaptiveRefusal`, whose
+`scoreUndeclared` rule read `DeclarationName` and `TypedDeclarationName`, two QtiViews relations. No rule's rows
+changed. The ledger's result composition (`packages/ledger/grizzle.result.config.ts`) then refused at generate with
+BorrowRefused in fourteen change members (`startTest`, `saveTestItem`, `beaconTest`, `endFacts` among them). Each
+refusal names the law `__part_clock_in_clock_reach_…` ("Clock on screen", `packages/ledger/src/delivery.ts`,
+`PartClock` contained in `ClockReach`), which reads `PriorPart`, "which another call can make true unseen, joined to
+the written row at PartClock(part) = PriorPart(part), a group no single row both reference holds"
+(`engine/src/core/errors.ts:1139`). `PriorPart` reads pantry's `TestPart` alone and was unchanged. Returning the two
+queries to QtiBase, with nothing else changed, generates again. qti-pie carries the fix, which is also the
+workaround: `DeliverableTest`, `undeliverable` and `AdaptiveRefusal`'s rules are QtiBase queries, and the score rule
+reads two QtiBase queries that `packages/pantry/src/qti/names.ts` exports, `declarationNameRows` and
+`typedDeclarationNameRows`, from which `DeclarationName` and `TypedDeclarationName` are derived.
+
+The cause in grizzle's borrow checker is not traced here. The refusal's text says the checker joins the written row
+to `PriorPart` only on `part`. It does not say why the proof that held with `DeliverableTest` at QtiBase, presumably
+through the sitting's reference to its delivered test, fails once that relation is defined at a level above it. Until
+it is traced, a derived relation that a containment over a unit's rows reaches should be defined at the lowest level
+its reads allow. The reproduction is this repository at `2d81ed22`, `pnpm -s run result:generate` from
+`packages/ledger`. No reproduction outside it has been written.
