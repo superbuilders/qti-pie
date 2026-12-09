@@ -151,6 +151,9 @@ export interface PageFacts {
   }[];
   readonly Subject: readonly {
     readonly digest: g.Sha256;
+    readonly gated: bigint;
+    readonly ran: bigint;
+    readonly refusals: bigint;
     readonly registry: g.Sha256;
     readonly test: TestIdentifier;
   }[];
@@ -391,7 +394,14 @@ export const loadOf = (page: Page) =>
             ? [{ identifier: record.identifier, line: record.line, source, store }]
             : [],
         ),
-        Subject: checked.map(({ digest, test }) => ({ digest, registry: registryVersion, test })),
+        Subject: checked.map(({ digest, grade, ran, rows, test }) => ({
+          digest,
+          gated: Option.isSome(grade) ? 1n : 0n,
+          ran: BigInt(ran.length),
+          refusals: BigInt(rows.length),
+          registry: registryVersion,
+          test,
+        })),
         SubjectGate: checked.flatMap(({ digest, grade }) =>
           Option.match(grade, {
             onNone: () => [],

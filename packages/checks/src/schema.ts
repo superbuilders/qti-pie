@@ -10,8 +10,12 @@
  *   `#checks/pull.ts` registryVersion). Opened by one write; its pages follow.
  * - **PullDone** `(store, source)`: the pull's last page landed, written by its own last write. Only
  *   a done pull is ever current.
- * - **Subject** `(digest) → test, registry`: what was checked, keyed by the SHA-256 of a framed
- *   encoding of everything the checks read (`#checks/pull.ts` subjectDigestOf).
+ * - **Subject** `(digest) → test, registry, ran, refusals, gated`: what was checked, keyed by the
+ *   SHA-256 of a framed encoding of everything the checks read (`#checks/pull.ts` subjectDigestOf),
+ *   and sealed: it states how many checks ran on it, how many refusals they wrote and whether it
+ *   was declared a gate (0 or 1), each held by the level's laws to its own rows ({@link Checks}),
+ *   so no later write adds a run, a refusal or a gate to a stored subject, and a subject runs at
+ *   least one check.
  * - **PullTest** `(store, source, test) → digest, registry`: each test a pull's pages saw, once, and
  *   its subject; its test and registry copies are held by containments to its subject's `(digest,
  *   test, registry)` and its pull's `(store, source, registry)`, so a page's subjects are checked
@@ -142,11 +146,20 @@ const PullDone = g.relation(
 );
 
 /**
- * What was checked: its digest, its test and the registry it was checked under.
+ * What was checked: its digest, its test and the registry it was checked under, and its seal: the
+ * checks run on it, the refusals they wrote and its declared gates (0 or 1), each count held to its
+ * rows by the level's laws ({@link Checks}).
  */
 const Subject = g.relation(
   "Subject",
-  { digest: g.sha256, registry: g.sha256, test: TestIdentifier },
+  {
+    digest: g.sha256,
+    gated: g.natural,
+    ran: g.natural,
+    refusals: g.natural,
+    registry: g.sha256,
+    test: TestIdentifier,
+  },
   ["digest"],
 );
 
@@ -259,6 +272,7 @@ const Stored = g.schema(
     g.contained(g.on(Refusal, "digest", "check"), g.on(Ran, "digest", "check")),
     g.contained(g.on(Refusal, "check", "code"), g.on(CheckCode, "check", "code")),
     g.unit("PullUnit", { source: g.natural, store: Store }),
+    g.unit("SubjectUnit", { digest: g.sha256 }),
   ],
 );
 
@@ -308,15 +322,76 @@ const RefusalTally = g.derived(
 );
 
 /**
- * The level as served: the stored facts, and the closed-pull laws: a pull's done fact states its
- * tests and its records kept apart as its rows count them, so its close is held to the pages that
- * landed before it, and a page after the close breaks the count its done fact states (grizzle main,
- * 2026-12-01, item 3). Each pull is a unit (`PullUnit`), so a close reads its own counts alone.
+ * How many checks ran on each subject: a count of its runs, with no arm for a subject that ran
+ * none, so a subject that states no run is held to no row and refused: every record runs at least
+ * `record-readable`.
+ */
+const SubjectRanTally = g.derived(
+  "SubjectRanTally",
+  g.query(Stored).rule((r) => {
+    const { check, digest } = g.v(Ran, "run");
+
+    return r.match(Ran, { check, digest }).find({ digest, n: r.count() });
+  }),
+);
+
+/**
+ * How many refusals each subject's checks wrote: a count of them, and 0 for a subject they passed.
+ */
+const SubjectRefusalTally = g.derived(
+  "SubjectRefusalTally",
+  g
+    .query(Stored)
+    .rule((r) => {
+      const { check, code, digest, path } = g.v(Refusal, "refused");
+
+      return r.match(Refusal, { check, code, digest, path }).find({ digest, n: r.count() });
+    })
+    .rule((r) => {
+      const { digest } = g.v(Subject, "subject");
+
+      return r.match(Subject, { digest }).where(r.not(Refusal, { digest })).find({ digest, n: 0n });
+    }),
+);
+
+/**
+ * How many gates each subject was declared: 1 for a subject declared one, its digest keying its
+ * gate, and 0 for one declared none.
+ */
+const SubjectGateTally = g.derived(
+  "SubjectGateTally",
+  g
+    .query(Stored)
+    .rule((r) => {
+      const { digest, grade } = g.v(SubjectGate, "gate");
+
+      return r.match(SubjectGate, { digest, grade }).find({ digest, n: r.count() });
+    })
+    .rule((r) => {
+      const { digest } = g.v(Subject, "subject");
+
+      return r
+        .match(Subject, { digest })
+        .where(r.not(SubjectGate, { digest }))
+        .find({ digest, n: 0n });
+    }),
+);
+
+/**
+ * The level as served: the stored facts, the closed-pull laws and the sealed-subject laws. A pull's
+ * done fact states its tests and its records kept apart as its rows count them, so its close is
+ * held to the pages that landed before it, and a page after the close breaks the count its done
+ * fact states (grizzle main, 2026-12-01, item 3). Each pull is a unit (`PullUnit`), so a close
+ * reads its own counts alone. A subject states its runs, its refusals and its gates as its rows
+ * count them, so a run, a refusal or a gate written after its subject breaks the count the subject
+ * states: what a subject's checks found is fixed by the write that first stored it. Each subject is
+ * a unit (`SubjectUnit`), its runs, refusals and gate under it, so a write of a subject's rows
+ * holds its digest and reads its own counts alone.
  */
 export const Checks = g.schema.extend(
   [Stored],
   "CheckPulls",
-  [TestTally, RefusalTally],
+  [TestTally, RefusalTally, SubjectRanTally, SubjectRefusalTally, SubjectGateTally],
   [
     g.contained(
       g.on(PullDone, "store", "source", "tests"),
@@ -326,6 +401,9 @@ export const Checks = g.schema.extend(
       g.on(PullDone, "store", "source", "refused"),
       g.on(RefusalTally, "store", "source", "n"),
     ),
+    g.contained(g.on(Subject, "digest", "ran"), g.on(SubjectRanTally, "digest", "n")),
+    g.contained(g.on(Subject, "digest", "refusals"), g.on(SubjectRefusalTally, "digest", "n")),
+    g.contained(g.on(Subject, "digest", "gated"), g.on(SubjectGateTally, "digest", "n")),
   ],
 );
 
@@ -374,7 +452,8 @@ const openPull = g.ChangeSet.empty(Loader).insert(Pull, []);
  * One page of a pull loaded, all given as the call's facts, one ChangeSet: its subjects, their
  * gates and runs, its pull's subjects, kept-apart records and refusals. A subject an earlier page
  * loaded as given changes nothing; a test a pull already holds under another subject is refused by
- * the key over its named subjects. A page of 5,000 records loads as one ChangeSet
+ * the key over its named subjects; a run, a refusal or a gate of a subject stored before is
+ * refused by the subject's seal. A page of 5,000 records loads as one ChangeSet
  * (`load.db.test.ts`, "the 5k page loads").
  */
 const loadPullPage = g.ChangeSet.empty(Loader)
