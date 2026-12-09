@@ -120,6 +120,18 @@ export const shareResolution = g.contained(
 );
 
 /**
+ * A share of an assembled document resolves under every instance of its document: its
+ * placements, the {@link PlacedShareTarget} rows `ShareFragment.placements` counts, are as many as
+ * its document's instances. A share whose id names nothing in an assembly has no placed row there,
+ * so this is the one statement it breaks beside "Idref target"'s own, and it is stated under that
+ * law, as {@link shareResolution} is for a share of a document in no assembly (decision 428).
+ */
+export const placedShareResolution = g.contained(
+  g.on(assembledShares, "package", "path", "placements"),
+  g.on(AssembledDocument, "package", "path", "instances"),
+);
+
+/**
  * Each share's placements, counted by `ShareFragment.placements`.
  */
 const placedShareFamily = g.counted(
@@ -140,9 +152,9 @@ export const shareRelations = [PlacedShareTarget, ShareTarget] as const;
  *   target"), its `targetStart` an owner of its id in its document's ID/IDREF table (a rule over a
  *   query, `#pantry/qti/overlay-queries/identity.ts`);
  * - **the placed targets:** the same per instance of an assembled document: a
- *   {@link PlacedShareTarget} row for each share under every instance of its document, its target
- *   resolved over its assembly's ID/IDREF table (a rule over a query) under an instance of the
- *   assembly.
+ *   {@link PlacedShareTarget} row for each share under every instance of its document that resolves
+ *   ({@link placedShareResolution}, under "Idref target"), its target resolved over its assembly's
+ *   ID/IDREF table (a rule over a query) under an instance of the assembly.
  *
  * "MathML share cycle" itself reads the walks of `#pantry/qti/overlay-queries/expression.ts`.
  */
@@ -163,10 +175,7 @@ export const shareLaws = [
     g.on(Instance, "package", "assembly", "start", "document"),
   ),
   placedShareFamily,
-  g.contained(
-    g.on(assembledShares, "package", "path", "placements"),
-    g.on(AssembledDocument, "package", "path", "instances"),
-  ),
+  placedShareResolution,
   g.contained(
     g.on(PlacedShareTarget, "package", "assembly", "targetInstance", "target"),
     g.on(Instance, "package", "assembly", "start", "document"),

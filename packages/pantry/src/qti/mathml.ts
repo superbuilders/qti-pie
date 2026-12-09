@@ -11,7 +11,12 @@
  */
 import { alignRelations } from "#pantry/qti/mathml-align.ts";
 import { cnRelations } from "#pantry/qti/mathml-cn.ts";
-import { shareLaws, shareRelations, shareResolution } from "#pantry/qti/mathml-share.ts";
+import {
+  placedShareResolution,
+  shareLaws,
+  shareRelations,
+  shareResolution,
+} from "#pantry/qti/mathml-share.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 
 /**
@@ -24,8 +29,9 @@ export const mathmlRelations = [...cnRelations, ...alignRelations, ...shareRelat
  * every other module names its laws where it states them (`namedLaws`,
  * `#pantry/test/law-namer.ts`):
  *
- * - **Idref target:** a share's resolution ({@link shareResolution}): a share of a document in no
- *   assembly has its target, which one whose id names nothing breaks beside that law's own
+ * - **Idref target:** a share's resolution ({@link shareResolution}, {@link placedShareResolution}):
+ *   a share of a document in no assembly has its target, and a share of an assembled one its
+ *   placement under every instance, which one whose id names nothing breaks beside that law's own
  *   statement over its id, so it is refused under that law alone (decision 428);
  * - **E1 derived:** every other statement of the share family, a restatement of the tree (decision
  *   426: uniqueness of derived rows, not a document's identity).
@@ -36,9 +42,11 @@ export const mathmlRelations = [...cnRelations, ...alignRelations, ...shareRelat
 export const mathmlLawsByName = {
   "E1 derived": declared(
     "E1 derived",
-    shareLaws.filter((statement) => statement !== shareResolution),
+    shareLaws.filter(
+      (statement) => statement !== shareResolution && statement !== placedShareResolution,
+    ),
   ),
-  "Idref target": declared("Idref target", [shareResolution]),
+  "Idref target": declared("Idref target", [shareResolution, placedShareResolution]),
 } as const;
 
 /**
