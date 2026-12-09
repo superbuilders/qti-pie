@@ -42,10 +42,12 @@ import {
   container,
   isText,
   nullOf,
+  recordOf as recordValueOf,
   single,
   textValue,
   valueTypeOf,
 } from "@qti-pie/processing/value.ts";
+import { solution } from "#plate/solution.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { BaseType, Text, Value } from "@qti-pie/processing/value.ts";
 import { singlesIn, writable } from "#plate/model/values.ts";
@@ -4741,6 +4743,27 @@ describe("a record-bound control", () => {
       NUMBER: nullRecord,
       WORKING: nullRecord,
     });
+  });
+
+  it("shows as a record response's solution the correct response template processing set, as a base-typed response's", () => {
+    const recordItem = acceptedFrom(recordBound);
+    const typed = textValue("string", "24");
+    const set =
+      typed.kind === "single"
+        ? recordValueOf([{ name: "stringValue", value: typed }])
+        : assert.fail("24 is a string");
+    const shown = solution(acceptForTest(recordItem), { correct: { NUMBER: set } });
+
+    assert.deepStrictEqual(
+      shown["NUMBER"],
+      set,
+      "qti-set-correct-response sets a response variable's correct value whatever its cardinality (QTI 3.0 information model, SetCorrectResponse), so the record's correct value is the one template processing set, not the declaration's",
+    );
+    assert.deepStrictEqual(
+      shown["WORKING"],
+      nullRecord,
+      "a record no rule set keeps its declared one",
+    );
   });
 });
 
