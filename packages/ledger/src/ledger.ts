@@ -4,6 +4,7 @@ import type { RefusalCode } from "@qti-pie/processing";
 import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 import { catRegistrationsOf } from "#ledger/cat/registrations.ts";
 import { catRosters } from "#ledger/cat/rosters.ts";
+import { CatView, catSessionsOf } from "#ledger/cat-sessions.ts";
 import { CreditKind } from "#ledger/credit.ts";
 import { DeclineReason, Feedback, ReplyScore } from "#ledger/evaluations.ts";
 import { DecisionSeed, LearnerId, SittingKey } from "#ledger/keys.ts";
@@ -1187,6 +1188,12 @@ export const ledgerOf = (qti: RegistryLevel) => {
   const catRegistrations = catRegistrationsOf(qti);
 
   /**
+   * The sittings' CAT 1.0 candidate sessions (`#ledger/cat-sessions.ts`): each sitting's passage
+   * through one adaptive section of its test.
+   */
+  const catSessions = catSessionsOf(qti, catRegistrations, sittings.tables);
+
+  /**
    * The variables a snapshot records: its responses and its outcomes.
    */
   const recorded = ["qti-response-declaration", "qti-outcome-declaration"] as const;
@@ -1321,6 +1328,40 @@ export const ledgerOf = (qti: RegistryLevel) => {
       catRegistrations.tables.CatSectionIncidentMinor,
       catRegistrations.tables.CatSectionIncidentDescription,
       catRegistrations.tables.CatSectionIncidentInvalid,
+      CatView,
+      catSessions.tables.CatSessionRequest,
+      catSessions.tables.CatSessionPnp,
+      catSessions.tables.CatSessionDemographics,
+      catSessions.tables.CatPriorData,
+      catSessions.tables.CatPriorDataGlossary,
+      catSessions.tables.CatSession,
+      catSessions.tables.CatStage,
+      catSessions.tables.CatStageItem,
+      catSessions.tables.CatStageLength,
+      catSessions.tables.CatSessionState,
+      catSessions.tables.CatSubmission,
+      catSessions.tables.CatSubmissionClosing,
+      catSessions.tables.CatSubmissionAnswer,
+      catSessions.tables.CatSubmissionAttempt,
+      catSessions.tables.CatOutcome,
+      catSessions.tables.CatOutcomeItem,
+      catSessions.tables.CatOutcomeBaseType,
+      catSessions.tables.CatOutcomeView,
+      catSessions.tables.CatOutcomeInterpretation,
+      catSessions.tables.CatOutcomeLongInterpretation,
+      catSessions.tables.CatOutcomeNormalMaximum,
+      catSessions.tables.CatOutcomeNormalMinimum,
+      catSessions.tables.CatOutcomeMasteryValue,
+      catSessions.tables.CatOutcomeValue,
+      catSessions.tables.CatOutcomeValueField,
+      catSessions.tables.CatEngineContext,
+      catSessions.tables.CatSessionEnd,
+      catSessions.tables.CatSessionAbort,
+      catSessions.tables.CatSessionIncident,
+      catSessions.tables.CatSessionIncidentStatus,
+      catSessions.tables.CatSessionIncidentMinor,
+      catSessions.tables.CatSessionIncidentDescription,
+      catSessions.tables.CatSessionIncidentInvalid,
     ],
     [
       learnerUnit,
@@ -1726,6 +1767,14 @@ export const ledgerOf = (qti: RegistryLevel) => {
       ),
       ...sittings.laws,
       ...catRegistrations.laws,
+      ...catSessions.laws,
+      named(
+        "Reported attempt processed",
+        g.contained(
+          g.on(catSessions.tables.CatSubmissionAttempt, "child", "stage", "package", "path", "at"),
+          g.on(ProcessedAttempt, "child", "stage", "package", "path", "at"),
+        ),
+      ),
     ],
   );
 };

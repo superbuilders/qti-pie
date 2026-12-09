@@ -69,6 +69,7 @@ export interface CompletionRows extends Pick<
   | "stage"
   | "started"
   | "test"
+  | "unselected"
 > {
   readonly carried: readonly (ValueRows &
     SubmissionRows & {
@@ -507,10 +508,11 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
             take,
           });
         }
+        const unselected = new Set(rows.unselected.map(({ path }) => path));
         const unpresented = rows.members.flatMap((member) => {
           const item = items.get(member.item);
 
-          return placed.has(member.path) || item === undefined
+          return placed.has(member.path) || unselected.has(member.path) || item === undefined
             ? []
             : [{ item, ref: { identifier: member.item, occurrence: 1n } }];
         });

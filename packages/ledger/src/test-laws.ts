@@ -51,19 +51,29 @@
  *   (`#ledger/part-ends.ts`) alone. Sound while a delivered test holds no qti-selection,
  *   qti-pre-condition or qti-branch-rule (`#ledger/delivery.ts` undeliveredKinds; a pre-condition
  *   skips an item and a branch rule jumps, §5.159.7, §5.23).
- * - **Members placed** and **Placed at its item ref**: a sitting's places are exactly its members,
- *   one each, which its take writes, each place's item ref and section its member's, held by the
- *   test's own rows' keys so no law over places reads a test's members by document.
+ * - **Members placed** and **Placed at its item ref**: a sitting's places are exactly its placed
+ *   members, one each, each place's item ref and section its member's, held by the test's own rows'
+ *   keys so no law over places reads a test's members by document. A member is owed its place once
+ *   no adaptive section before it is still open in its sitting (`AdaptiveSection`; open: neither
+ *   its candidate session nor its part ended, `CatSessionEnd`, `PartEnd`), so the take places the
+ *   members before the test's first adaptive section, and the write that ends an adaptive section's
+ *   session, or its part, places the members after it up to the next one: the sequence past an
+ *   adaptive section is unknown until its engine is done with it. A pool item is placed by the
+ *   write that first presents it and never otherwise (**Adaptive members are presented**; reading
+ *   `cat-selected-presented`), so an item its engine staged and its candidate never saw is no
+ *   member of the sitting.
  * - **Placed from the first** and **Placed in order**: a sitting's places run from 1 with no gap, and
  *   each member placed after another is after it in the test's order: by its item ref's place, but
- *   within one shuffling section by its rank. A sitting's places are a total order of its members
- *   (One member a place), so every step in order makes them the one order its test and ranks give,
- *   each place held by its neighbour's alone, one key probe a member (its `prior`), never by a
- *   comparison of every pair.
- * - **Shuffled members ranked** and **Ranked members only**: a sitting's ranks are exactly the
- *   members of its test's shuffling sections, one each, which its take draws (§5.98.1: "If 'true'
- *   causes the order of the child elements to be randomized"; §5.98: "If no ordering rule is given,
- *   assume that the elements are to be ordered in the order in which they are defined").
+ *   within one shuffling section by its rank, and within an adaptive section by presentation, the
+ *   order its engine staged (reading `cat-sequence-index`). A sitting's places are a total order of
+ *   its members (One member a place), so every step in order makes them the one order its test and
+ *   ranks give, each place held by its neighbour's alone, one key probe a member (its `prior`),
+ *   never by a comparison of every pair.
+ * - **Shuffled members ranked** and **Ranked members only**: a sitting's ranks are exactly the owed
+ *   members of its test's shuffling sections, one each, which the write that places them draws
+ *   (§5.98.1: "If 'true' causes the order of the child elements to be randomized"; §5.98: "If no
+ *   ordering rule is given, assume that the elements are to be ordered in the order in which they
+ *   are defined").
  * - **Shown before saved**: a save is of a presented member, in any part. An item session is in its
  *   initial state "before the delivery has taken place" (§2.2.1), and the candidate sets or updates
  *   its response variables only in the interacting state, in which "The body must be presented to
@@ -80,6 +90,9 @@ import { openPresentationsOf } from "#ledger/part-ends.ts";
 
 export const testLawsOf = (ledger: LedgerLevel) => {
   const {
+    AdaptivePoolItem,
+    AdaptiveSection,
+    CatSessionEnd,
     ItemRefDocument,
     MemberPlace,
     NavigationMode,
@@ -117,22 +130,100 @@ export const testLawsOf = (ledger: LedgerLevel) => {
       .match(TestMember, { document, package: pkg, part, path: test })
       .find({ child, package: pkg, part, path: document, stage, test });
   });
-  const SittingMember = g.derived("SittingMember", sittingMembers);
 
   /**
-   * Each member of each sitting in a section whose ordering shuffles, by the item document its ref
-   * names: `section` the section's place, `test` the test's, the members its sitting ranks
-   * (`ShuffleRank`).
+   * Each member of each sitting with an adaptive section before it in its test that is still open
+   * in the sitting, by its item ref's place, `start`: neither the section's candidate session
+   * (`CatSessionEnd`) nor its part (`PartEnd`) has ended, so the sequence up to the member is still
+   * its engine's to draw. A pool item is after its own section, so every pool item of an open
+   * section is one.
    */
-  const shuffledMembers = g.query(ledger).rule((r) => {
-    const { child, stage, package: pkg, path: test } = g.v(TestSession, "shuffledSitting");
-    const { document, section } = g.v(TestMember, "shuffledMember");
+  const pastOpenSection = g.query(ledger).rule((r) => {
+    const { child, stage, package: pkg, path: test } = g.v(TestSession, "openSectionSitting");
+    const { start } = g.v(TestMember, "pastOpenMember");
+    const { part, section } = g.v(AdaptiveSection, "openSection");
 
     return r
       .match(TestSession, { child, package: pkg, path: test, stage })
-      .match(TestMember, { document, package: pkg, path: test, section })
-      .match(SectionShuffle, { package: pkg, path: test, section })
+      .match(TestMember, { package: pkg, path: test, start })
+      .match(AdaptiveSection, { package: pkg, part, path: test, section })
+      .where(
+        r.lt(section, start),
+        r.not(CatSessionEnd, { child, section, stage }),
+        r.not(PartEnd, { child, part, stage }),
+      )
+      .find({ child, package: pkg, stage, start, test });
+  });
+
+  /**
+   * Each member each sitting owes a place in its order, by the item document its ref names: every
+   * member of its test but a pool item (`AdaptivePoolItem`), once no adaptive section before it is
+   * open ({@link pastOpenSection}); `section` its section's place, `test` the test's.
+   */
+  const owedMembers = g.query(ledger).rule((r) => {
+    const { child, stage, package: pkg, path: test } = g.v(TestSession, "owingSitting");
+    const { document, section, start } = g.v(TestMember, "owedMember");
+
+    return r
+      .match(TestSession, { child, package: pkg, path: test, stage })
+      .match(TestMember, { document, package: pkg, path: test, section, start })
+      .where(
+        r.not(AdaptivePoolItem, { package: pkg, path: test, start }),
+        r.not(pastOpenSection, { child, package: pkg, stage, start, test }),
+      )
       .find({ child, package: pkg, path: document, section, stage, test });
+  });
+  const OwedMember = g.derived("OwedMember", owedMembers);
+
+  /**
+   * Each place of each sitting of a member that is no pool item of its test: what only an owed
+   * member may hold.
+   */
+  const PlacedStatic = g.derived(
+    "PlacedStatic",
+    g.query(ledger).rule((r) => {
+      const { child, stage, package: pkg, path: test } = g.v(TestSession, "staticSitting");
+      const { path, ref } = g.v(MemberPlace, "staticPlace");
+
+      return r
+        .match(TestSession, { child, package: pkg, path: test, stage })
+        .match(MemberPlace, { child, package: pkg, path, ref, stage })
+        .where(r.not(AdaptivePoolItem, { package: pkg, path: test, start: ref }))
+        .find({ child, package: pkg, path, stage });
+    }),
+  );
+
+  /**
+   * Each place of each sitting of a pool item of its test (`AdaptivePoolItem`): what only a
+   * presentation of it may have made.
+   */
+  const PoolPlace = g.derived(
+    "PoolPlace",
+    g.query(ledger).rule((r) => {
+      const { child, stage, package: pkg, path: test } = g.v(TestSession, "poolSitting");
+      const { path, ref } = g.v(MemberPlace, "poolPlace");
+
+      return r
+        .match(TestSession, { child, package: pkg, path: test, stage })
+        .match(MemberPlace, { child, package: pkg, path, ref, stage })
+        .match(AdaptivePoolItem, { document: path, package: pkg, path: test, start: ref })
+        .find({ child, package: pkg, path, stage });
+    }),
+  );
+
+  /**
+   * Each owed member of each sitting in a section whose ordering shuffles, by the item document its
+   * ref names: `section` the section's place, `test` the test's, the members its sitting ranks
+   * (`ShuffleRank`). An adaptive section's members are its pool items, which no sitting owes, so
+   * its engine's order is never a rank's.
+   */
+  const shuffledMembers = g.query(ledger).rule((r) => {
+    const { child, stage, package: pkg, path, section, test } = g.v(owedMembers, "shuffledMember");
+
+    return r
+      .match(owedMembers, { child, package: pkg, path, section, stage, test })
+      .match(SectionShuffle, { package: pkg, path: test, section })
+      .find({ child, package: pkg, path, section, stage, test });
   });
   const ShuffledMember = g.derived("ShuffledMember", shuffledMembers);
 
@@ -467,7 +558,10 @@ export const testLawsOf = (ledger: LedgerLevel) => {
             test,
             to,
           })
-          .where(r.not(SectionShuffle, { package: pkg, path: test, section }))
+          .where(
+            r.not(SectionShuffle, { package: pkg, path: test, section }),
+            r.not(AdaptiveSection, { package: pkg, path: test, section }),
+          )
           .find({ child, from, later, stage, to });
       }),
   );
@@ -540,7 +634,9 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   );
 
   const relations = [
-    SittingMember,
+    OwedMember,
+    PlacedStatic,
+    PoolPlace,
     ShuffledMember,
     LimitedTestAttempt,
     AttemptedMember,
@@ -656,13 +752,34 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   );
 
   /**
-   * Members placed: every member of a sitting has its place in the sitting's order.
+   * Members placed: every member a sitting owes a place has it in the sitting's order, and every
+   * place of a member that is no pool item is owed.
    */
   const membersPlaced = named(
     "Members placed",
     g.contained(
-      g.on(SittingMember, "child", "stage", "package", "path"),
+      g.on(OwedMember, "child", "stage", "package", "path"),
       g.on(MemberPlace, "child", "stage", "package", "path"),
+    ),
+  );
+  const placedOwed = named(
+    "Members placed",
+    g.contained(
+      g.on(PlacedStatic, "child", "stage", "package", "path"),
+      g.on(OwedMember, "child", "stage", "package", "path"),
+    ),
+  );
+
+  /**
+   * Adaptive members are presented: a pool item's place is of a member its sitting presented, so
+   * with "Presented item session" (`#ledger/item-sessions.ts`: a presentation is of an item
+   * session, a pool item's only once placed) the write that first presents it places it.
+   */
+  const poolPlacedPresented = named(
+    "Adaptive members are presented",
+    g.contained(
+      g.on(PoolPlace, "child", "stage", "package", "path"),
+      g.on(PresentedMember, "child", "stage", "package", "path"),
     ),
   );
 
@@ -727,6 +844,8 @@ export const testLawsOf = (ledger: LedgerLevel) => {
 
   const laws = [
     membersPlaced,
+    placedOwed,
+    poolPlacedPresented,
     placedAtRefDocument,
     placedAtRefSection,
     placedByRef,

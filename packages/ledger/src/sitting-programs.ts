@@ -10,17 +10,21 @@
  *   never written (`#ledger/ledger.ts` ItemSession), the rank each member of a shuffling section
  *   takes in the sitting's order (`ShuffleRank`, §5.98.1) and every member's place in it
  *   (`MemberPlace`), each with its item ref and section, all in one stratum, so `taken` is read
- *   once. Its template processing is the TypeScript grade's and render's (`@qti-pie/processing`
- *   takeItem), under the seed it draws from the sitting's decision seed, and nothing of it is
- *   stored. The application binds `taken` to its query of what its decision wrote, in the stratum
- *   after it, its guard in that query (`ChangeSet.sequence(appDecide, take.bind({ taken: appTaken
- *   }))`). Every program below that the candidate's screen makes (a start, a resumption, a
- *   presentation, a save, an answer) is also a sign of presence at `now`, the database's clock
- *   (each served `clocked(…, { now: "micros" })`), one rule for every sign, the beacon's
- *   (`presenceAt`; QTI 3.0.1 §2.8.5: a part's time is "the durations of all the item sessions plus
- *   any other time spent navigating that part of the test"; the ruling of 2026-12-01), so a client
- *   that saves and sends no beacon is on screen as one that beacons, and its part runs out at its
- *   `max-time`.
+ *   once. The take places and ranks the members before the test's first adaptive section alone: a
+ *   place past one follows its engine's order, a pool item's written by the write that presents it
+ *   and a later static member's by the write that ends the section's candidate session
+ *   (`#ledger/test-laws.ts` "Members placed"). It reads no registration: an adaptive section's is
+ *   the one usable when the candidate reaches it (`#ledger/cat-sessions.ts` CatSessionRequest). Its
+ *   template processing is the TypeScript grade's and render's (`@qti-pie/processing` takeItem),
+ *   under the seed it draws from the sitting's decision seed, and nothing of it is stored. The
+ *   application binds `taken` to its query of what its decision wrote, in the stratum after it, its
+ *   guard in that query (`ChangeSet.sequence(appDecide, take.bind({ taken: appTaken }))`). Every
+ *   program below that the candidate's screen makes (a start, a resumption, a presentation, a save,
+ *   an answer) is also a sign of presence at `now`, the database's clock (each served `clocked(…, {
+ *   now: "micros" })`), one rule for every sign, the beacon's (`presenceAt`; QTI 3.0.1 §2.8.5: a
+ *   part's time is "the durations of all the item sessions plus any other time spent navigating
+ *   that part of the test"; the ruling of 2026-12-01), so a client that saves and sends no beacon
+ *   is on screen as one that beacons, and its part runs out at its `max-time`.
  * - `startTest`, `resumeTest` { sittings, entries, now }: a sitting's candidate session (§1.5,
  *   §2.2.1), presenting the member its entry names by its item document, the application binding
  *   `entries` to the entries its call makes (`firstEntries`, the member its sitting places first;
@@ -427,6 +431,24 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   });
 
   /**
+   * Each member of a test with an adaptive section before it (`AdaptiveSection`), by its item
+   * ref's place, `start`: what the take never places, since its place follows an engine's order
+   * (a pool item's, its presentation's; a static member's, the end of the section's candidate
+   * session; `#ledger/test-laws.ts` "Members placed"). A pool item is after its own section, so
+   * every pool item is one.
+   */
+  const pastAdaptive = g.query(delivery).rule((r) => {
+    const { package: pkg, path, start } = g.v(f.TestMember, "pastAdaptiveMember");
+    const { section } = g.v(f.AdaptiveSection, "adaptiveBefore");
+
+    return r
+      .match(f.TestMember, { package: pkg, path, start })
+      .match(f.AdaptiveSection, { package: pkg, path, section })
+      .where(r.lt(section, start))
+      .find({ package: pkg, path, start });
+  });
+
+  /**
    * The ranks of the take's members in shuffling sections, each with its section's place: each
    * member's from its decision's seed over the test's package and its item ref's identifier (the
    * `#ledger/ordering.ts` orderingRank, keyed as plate's digests are), so its sitting presents the
@@ -441,6 +463,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       .match(taken, { child, package: pkg, path: test, seed: decision, stage })
       .match(f.TestMember, { document, item, package: pkg, path: test, section, start: ref })
       .match(f.SectionShuffle, { package: pkg, path: test, section })
+      .where(r.not(pastAdaptive, { package: pkg, path: test, start: ref }))
       .find({
         child,
         package: pkg,
@@ -492,7 +515,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           path: test,
           start: before.start,
         })
-        .where(r.lt(before.start, section))
+        .where(
+          r.lt(before.start, section),
+          r.not(pastAdaptive, { package: pkg, path: test, start: ref }),
+        )
         .find({
           child,
           package: pkg,
@@ -558,6 +584,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         })
         .where(
           r.not(f.SectionShuffle, { package: pkg, path: test, section: placed.section }),
+          r.not(pastAdaptive, { package: pkg, path: test, start: placed.start }),
           r.le(earlier.start, placed.start),
         )
         .find({

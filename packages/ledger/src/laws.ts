@@ -37,6 +37,12 @@ interface LedgerLaw {
  * Every law the ledger's levels state, by name, with its source.
  */
 export const ledgerLaws = {
+  "Abort only what qti-pie ended": {
+    source: `${catIg} §3.5, §4.2 (endSession aborts a session the engine has not ended): an abort is of a session qti-pie ended, by platform or abandoned, one a session (spec reading cat-end-operations; src/cat-sessions.ts CatSessionAbort)`,
+  },
+  "Adaptive members are presented": {
+    source: `${catIm} §7.1.1.3; ${catIg} §4.3.1: an adaptive section's selected items are the items it presents, so a pool item's MemberPlace is of a presented member, written by the write that first presents it, and a pool item never presented has no place, no item session, no snapshot and no attempt (spec reading cat-selected-presented; src/test-laws.ts PoolPlace; src/item-sessions.ts ItemSession)`,
+  },
   "Admission of a save": {
     source:
       "src/ledger.ts SavedOn, SavedFirst: a save's admission names the save and the attempt its admission read, itself an attempt of the session",
@@ -57,6 +63,9 @@ export const ledgerLaws = {
   },
   "Budget of a timed part": {
     source: `${info}#DerivedCharacteristic_TimeLimits (Table 7.40, 'Parents: ... AssessmentTest, TestPart'): a part's applied limit, or its unlimited grant, is of a part of its sitting's test that states a max-time, its own or, in a test of one part, its test's (src/delivery.ts TimedSittingPart; src/sittings.ts PartBudget, PartUnlimited)`,
+  },
+  "Candidate data of its request": {
+    source: `${catIm} §5.3.1 (createSession's personalNeedsAndPreferences, demographics and priorData): the candidate data a session was created with is its request's, so every digest and prior data pair is of a CatSessionRequest (spec reading cat-pnp-demographics-prior; src/cat-sessions.ts)`,
   },
   "Candidate session place": {
     source: `${info}#Main2p2 (§2.2.1: 'During each attempt the candidate interacts with the item through one or more candidate sessions'): a sitting's candidate sessions by their place k, a visit and its suspension one a place (src/sittings.ts TestVisit, TestSuspension)`,
@@ -114,6 +123,9 @@ export const ledgerLaws = {
     source:
       "src/sittings.ts PartEnd: an end records the sitting's latest presence window when it was written, by its ordinal, so the next part's anchor is a window of its sitting (src/delivery.ts partAnchors), and the presence's reach it records lies in that window, past its first sign and at most its end (src/delivery.ts EndReach)",
   },
+  "End by engine at an answer": {
+    source: `${catIg} §4.2 (a session ends when submitResults returns no stage): a session ended by its engine is ended at the answer to its last submission, which staged nothing (spec reading cat-session-end; src/cat-sessions.ts CatSessionEnd; src/cat-session-laws.ts EngineEndStage)`,
+  },
   "End of a visit": {
     source:
       "src/sittings.ts PartEnd: the end of a sitting's test part, 'the candidate's move on out of it, its submission, or the delivery engine's close', ends a candidate session of it",
@@ -160,6 +172,10 @@ export const ledgerLaws = {
     source:
       "src/cat/registrations.ts CatSectionMoment: a registration's request, reads, incidents and end are each at a moment of its own registration on one clock, its section's own, the moment of one write, numbered within its registration from w = 1 ((n, w) a key), its request at its first; each instant stamped by the write that adds it above every instant its section holds, one to a write (docs/cat/resources.md, Instants), so they are ordered as they were committed",
   },
+  "Every moment the sitting's": {
+    source:
+      "src/sittings.ts TestMoment: every instant a candidate session's request, submission, end or incident carries is a moment of its sitting's clock, so a session's facts are ordered as they were committed beside the sitting's own (src/cat-sessions.ts)",
+  },
   "File value bound": {
     source:
       "src/scalars.ts FileName, FileType: a file value's name at most NAME_MAX bytes, as a file system bounds one (pantry's src/qti/limits.ts nameMaxBytes), and its MIME type at most RFC 6838's type and subtype of 127 characters each about a slash (pantry's src/qti/media.ts mediaTypeBytes)",
@@ -167,6 +183,9 @@ export const ledgerLaws = {
   "Final after the end": {
     source:
       "src/sittings.ts SittingFinal: 'A sitting whose outcomes are final', stored once its sitting has ended (src/part-ends.ts SittingEnd, its last part's PartEnd)",
+  },
+  "Final after the engines": {
+    source: `${catIg} §4.3.2 (test outcome processing 'may refer to the outcome variables reported by the CAT engine'): a sitting is final only once every candidate session it requested has ended (spec reading cat-processing-order; src/cat-session-laws.ts UnendedFinal)`,
   },
   "Final at its run": {
     source: `${info}#DataCharacteristic_OutcomeProcessing (§5.102: 'It happens after any (item level) response processing triggered by the submission'): a final sitting's run in force is the one the write that made it final ran, after every attempt's response processing it completed, so its outcomes are the final ones, and no run follows it (src/results.ts FinalRun)`,
@@ -185,6 +204,9 @@ export const ledgerLaws = {
   "Final settled": {
     source:
       "src/results.ts SittingFinal ⊆ SettledSitting: a final sitting has ended and holds no attempt not final",
+  },
+  "First stage at creation": {
+    source: `${catIg} §3.3 (nextItems 'Required'), §4.2 ('one Create Session request returning at minimum a one-item stage'): a session has stage 0 exactly where it has its CatSession, a containment both ways (spec reading cat-session-end; src/cat-sessions.ts CatStage)`,
   },
   "Given snapshot": {
     source:
@@ -215,6 +237,9 @@ export const ledgerLaws = {
   },
   "Incident of a registration": {
     source: `${catIm} App. B Table B1.1, §7.3.8-10: every incident of a registration is of its request and of a section's operation (createSection, getSection, endSection), gapless from i = 1, each detail of its incident and its code minor fields gapless from m = 1 (spec reading cat-status; src/cat/registrations.ts CatSectionIncident)`,
+  },
+  "Incident of a session": {
+    source: `${catIm} App. B Table B1.1, §7.3.8-10: every incident of a session is of its request and of a session's operation (createSession, submitResults, endSession), gapless from i = 1, each detail of its incident and its code minor fields gapless from m = 1 (spec reading cat-status; src/cat-sessions.ts CatSessionIncident)`,
   },
   "Item of the content": {
     source:
@@ -256,7 +281,7 @@ export const ledgerLaws = {
       "src/ledger.ts ApplicationMaximum: 'the maximum of an application the attempt's run demanded', a fact of the run, beside its demand",
   },
   "Members placed": {
-    source: `${info}#Data_Ordering (§5.98: 'If no ordering rule is given, assume that the elements are to be ordered in the order in which they are defined'; §5.98.1): every member of a sitting has its place in the sitting's order from its start, which its take writes (src/sittings.ts MemberPlace; src/test-laws.ts)`,
+    source: `${info}#Data_Ordering (§5.98: 'If no ordering rule is given, assume that the elements are to be ordered in the order in which they are defined'; §5.98.1): every member of a sitting has its place in the sitting's order once it is owed one, and a place is of an owed member or a presented pool item: the take places the members before the test's first adaptive section, the write that presents a pool item places it, and the write that ends an adaptive section's candidate session, or its part, places the members after it up to the next adaptive section (spec reading cat-selected-presented; src/sittings.ts MemberPlace; src/test-laws.ts OwedMember, PlacedStatic)`,
   },
   Micros: {
     source:
@@ -280,15 +305,21 @@ export const ledgerLaws = {
   "Moment of its test session": {
     source: "src/sittings.ts TestMoment: a moment of a sitting's test session (TestSession)",
   },
+  "No stage after part end": {
+    source: `spec reading part-end-closes; ${catIg} §4.2: no stage after the first is staged by an answer at or after its part's end, the closing submission's answer staging nothing (spec reading cat-part-end; src/cat-session-laws.ts StageAtPartEnd)`,
+  },
   "Nonempty text": {
     source: `${info}#OpIsNull (§2.11, qti-is-null: 'Note that empty containers and empty strings are both treated as NULL'): 'A text of one character or more' (src/keys.ts someText), and a feedback that is no empty string (src/evaluations.ts Feedback)`,
+  },
+  "Nothing after a registration's end": {
+    source: `${catIm} §5.2.3 (endSection: 'The delivery engine should not make any further requests related to the section or any session for the section'): no read of a registration is at or after its end and no incident after it: each of its writes after its first follows one that did not end it, its reads at writes that did not end it, its end at the write that did (src/cat/registrations.ts CatSectionMoment, CatSectionEnd)`,
+  },
+  "Nothing after a session's end": {
+    source: `${catIg} §4.2 ('the sessionIdentifier becomes invalid and no further requests should be made'); ${catIm} §5.3.2: no pool item of an ended session's section is presented after its end (src/cat-session-laws.ts PresentedAfterEnd)`,
   },
   "One acceptance a document": {
     source:
       "src/speech.ts SaidDocument: 'each spoken document of a published package plate's read-aloud accepted, by its key', @qti-pie/plate's saidSentences of the document's source accepting it (its QC level passed, each said part read to a script), however many sentences it says, one row a document",
-  },
-  "Nothing after a registration's end": {
-    source: `${catIm} §5.2.3 (endSection: 'The delivery engine should not make any further requests related to the section or any session for the section'): no read of a registration is at or after its end and no incident after it: each of its writes after its first follows one that did not end it, its reads at writes that did not end it, its end at the write that did (src/cat/registrations.ts CatSectionMoment, CatSectionEnd)`,
   },
   "One admission a save": {
     source:
@@ -300,6 +331,12 @@ export const ledgerLaws = {
   "One budget a part": {
     source:
       "AfA PNP 3.0 Table 5.6, AdditionalTestingTime: 'Only one of the available options can be selected': a sitting's part has one applied limit, or the unlimited grant, never both (src/sittings.ts PartBudget, PartUnlimited; src/delivery.ts BudgetTwice)",
+  },
+  "One candidate data digest": {
+    source: `${catIm} §5.3.1 (createSession: personalNeedsAndPreferences [0..1], demographics [0..1]): a session's PNP and demographics are sent once, at its creation, so each digest is one row a session, and none where the application gave none (spec reading cat-pnp-demographics-prior; src/cat-sessions.ts CatSessionPnp, CatSessionDemographics)`,
+  },
+  "One candidate session a section": {
+    source: `${catIg} §3.3 ('when each candidate enters the adaptive section'): a candidate session is one sitting's passage through one adaptive section of its test, so a sitting holds at most one request and one session a section, each a row by (child, stage, section) (spec reading cat-session-scope; src/cat-sessions.ts CatSessionRequest, CatSession)`,
   },
   "One context value": {
     source:
@@ -385,6 +422,9 @@ export const ledgerLaws = {
     source:
       "src/item-sessions.ts SittingStage: a stage is a test's sitting (TestSession) or an item stage (ItemStage), never both, so its item sessions are one sitting's",
   },
+  "One stage a place": {
+    source: `${catIm} §5.3.3 (submitResults returns nextItems, stageLength and sessionState once an answer): a session's stage s is one row, and its length and its state each one where the engine gave it (src/cat-sessions.ts CatStage, CatStageLength, CatSessionState)`,
+  },
   "One test session a sitting": {
     source: `${info}#Main2p8 (§2.8: a test session is 'a group of assessment-items with an associated set of rules'): 'A stage that delivers a test holds one TestSession' (src/sittings.ts)`,
   },
@@ -404,6 +444,12 @@ export const ledgerLaws = {
   },
   "Ordered gapless": {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'ordered' - '[A,B,C] is equivalent to a similar one with value [C,B,A] whereas these two values would be considered distinct for containers with cardinality ordered'): 'an ordered's values at their places from 0, gapless' (src/ledger.ts)`,
+  },
+  "Outcome of a pool item": {
+    source: `${catIg} §4.3.1 ('must never include ... items outside the adaptive section'): an outcome reported of an item is of a pool item of the session's section (spec reading cat-engine-outcomes; src/cat-session-laws.ts CatOutcomeScope)`,
+  },
+  "Outcome of an answer": {
+    source: `${catIm} §7.1.9 (OutcomeVariable: identifier, cardinality, baseType [0..1], view, interpretation, longInterpretation, normalMaximum, normalMinimum, masteryValue, value); ${catIg} §4.3.2: every outcome and every engine context is of a valid answer, each gapless from 1, and every detail of its outcome (spec reading cat-engine-outcomes; src/cat-sessions.ts CatOutcome, CatEngineContext)`,
   },
   "Part clock": {
     source:
@@ -441,7 +487,7 @@ export const ledgerLaws = {
       "src/sittings.ts MemberPlace: 'the 1-based place the member ... takes in its sitting's order; and prior, the place before it': every place at least 1 and one more than its prior, and each prior of a place after the first a member's place, so a sitting's places are 1 to its count of members",
   },
   "Placed in order": {
-    source: `${info}#Data_Ordering (§5.98: 'If no ordering rule is given, assume that the elements are to be ordered in the order in which they are defined'; §5.98.1, Ordering's shuffle: 'If 'true' causes the order of the child elements to be randomized'): a member placed after another in its sitting is after it in the test's order, by its item ref's place, but within one shuffling section by its sitting's rank (src/sittings.ts MemberPlace, ShuffleRank; src/test-laws.ts RefSteps, RankSteps)`,
+    source: `${info}#Data_Ordering (§5.98: 'If no ordering rule is given, assume that the elements are to be ordered in the order in which they are defined'; §5.98.1, Ordering's shuffle: 'If 'true' causes the order of the child elements to be randomized'): a member placed after another in its sitting is after it in the test's order, by its item ref's place, but within one shuffling section by its sitting's rank, and within an adaptive section by presentation, which its engine orders (${catIm} §7.1.5.2; spec reading cat-sequence-index): an adaptive section's members are still after every member before the section and before every member after it (src/sittings.ts MemberPlace, ShuffleRank; src/test-laws.ts RefSteps, RankSteps)`,
   },
   "Presence moment": {
     source:
@@ -469,6 +515,9 @@ export const ledgerLaws = {
   "Presented item session": {
     source:
       "src/sittings.ts TestPresented: 'the item session entering the interacting state', an item session of the sitting",
+  },
+  "Prior data in turn": {
+    source: `${catIm} §7.1.7 (PriorData: key [1], value [1], glossaryURI [0..1]): a session's prior data pairs run gapless from k = 1 in the order sent, and a glossary URI is of a pair (spec reading cat-pnp-demographics-prior; src/cat-sessions.ts CatPriorData, CatPriorDataGlossary)`,
   },
   "Processed attempt": {
     source:
@@ -516,6 +565,12 @@ export const ledgerLaws = {
   "Reply within maximum": {
     source:
       "src/operands.ts ReplyBound: a machine's reply is at most its application's maximum at the attempt",
+  },
+  "Reported attempt processed": {
+    source: `${catIg} §2.4 ('The results sent to the CAT engine include the values set in the Step 2 processing'), §4.3.1: every reported attempt is a ProcessedAttempt of its item at its instant (a skip's DefaultSubmission among them), committed at or before its submission's claim, of a submission of the session, its item a pool item of the session's section (spec readings cat-processed-before-submit, cat-skipped-item; src/cat-sessions.ts CatSubmissionAttempt; src/cat-session-laws.ts)`,
+  },
+  "Reported once": {
+    source: `${catIg} §4.3.1 (a report holds every item attempted): an item's closing attempt is first reported by one submission, and reported by every later one from then on, so the first is one row an item and sitting (spec reading cat-flow; src/cat-sessions.ts CatSubmissionAttempt)`,
   },
   "Response in time": {
     source: `${info}#DerivedCharacteristic_TimeLimits.Attr_allow-late-submission (Table 7.40.3: 'The allow-late-submission attribute regulates whether a candidate's response that is beyond the max-time should still be accepted', 'Default = "false".'): a response the candidate gave to a member of a timed part whose time limits allow no late submission, each part's own, arrived, by the database's stamp, by the instant the part's time ran out and the in-flight grace past it (src/delivery.ts TimedResponse, PartRunOut; src/ledger.ts LatePart)`,
@@ -568,14 +623,29 @@ export const ledgerLaws = {
     source:
       "src/servable.ts: 'every item session is of an item served for credit, so an item outside the verdict ... is stored as written and never served (Conformance §3)'",
   },
+  "Session LUID unique": {
+    source: `${catIm} §7.2.2 (an LUID 'must be unique for the set of Section and Session interactions'): an engine never hands out one session identifier twice, CatSession (engine, identifier) a key (spec reading cat-luid)`,
+  },
+  "Session answers its request": {
+    source: `${catIm} §5.3.1 (createSession returns the sessionIdentifier): every CatSession is of a CatSessionRequest, and its engine is the engine of the registration the request names (src/cat-sessions.ts CatSession; src/cat-session-laws.ts CatSessionEngine)`,
+  },
   "Session context of its test session": {
     source: `${info}#Data_ContextDeclaration (Table 5.34, ContextDeclaration: 'Context variables are typically used to inject the 'context' under which an item or test session is operating'): a value the delivery engine bound for a sitting's context declaration (src/ledger.ts SessionContext)`,
+  },
+  "Session ended once": {
+    source: `${catIg} §4.2: a session ends once, by CatSessionEndBy, after its s submissions: one unavailable has no request and every other is of one, and no submission of it is numbered past its s (spec readings cat-session-end, cat-engine-failure; src/cat-sessions.ts CatSessionEnd; src/cat-session-laws.ts)`,
+  },
+  "Session in an adaptive section of its test": {
+    source: `${catIg} §3.3 ('when each candidate enters the adaptive section'): every candidate session, requested or unavailable, is of an AdaptiveSection of its sitting's test (spec reading cat-session-scope; src/cat-session-laws.ts CatSessionSection)`,
+  },
+  "Session on a usable registration": {
+    source: `${catIg} §2.2 ('must be in agreement'); ${catIm} §5.2.2: a session request names a registration of its section that answered with a CatSection; that it was usable when claimed is its program's (spec reading cat-pool-agreement; src/cat-session-laws.ts CatSessionRegistration)`,
   },
   "Shown before saved": {
     source: `${info}#Main2p2 (§2.2.1: 'The initial state of an item session represents the state after it has been determined that the item will be delivered to the candidate but before the delivery has taken place'; §2.3: 'The body must be presented to the candidate when the associated item session is in the interacting state. In this state, the candidate must be able to interact with each of the visible interactions and therefore set or update the values of the associated response variables'): a save is of a member the candidate was shown, in any part (src/test-laws.ts)`,
   },
   "Shuffled members ranked": {
-    source: `${info}#Data_Ordering (§5.98.1, Ordering's shuffle: 'If 'true' causes the order of the child elements to be randomized'): every member of a sitting's shuffling section has its rank from the sitting's start, so its order is drawn once (src/sittings.ts ShuffleRank; src/test-laws.ts ShuffledMember)`,
+    source: `${info}#Data_Ordering (§5.98.1, Ordering's shuffle: 'If 'true' causes the order of the child elements to be randomized'): every member of a sitting's shuffling section has its rank from the write that places it, the take's or, past an adaptive section, the end of that section's candidate session, each drawn from the sitting's decision seed, so its order is drawn once (src/sittings.ts ShuffleRank; src/test-laws.ts ShuffledMember)`,
   },
   "Single value": {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'single' - 'a cardinality of single i.e. a single value'): a single variable's relation holds one row a variable, its value (src/ledger.ts SnapshotSingle: 'one row a variable')`,
@@ -605,12 +675,30 @@ export const ledgerLaws = {
   "Some occurrence": {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'multiple' - 'containers may contain multiple occurrences of the same value'): 'a multiple's distinct values, each with how many times it occurs' (src/ledger.ts), at least once`,
   },
+  "Stage holds items": {
+    source: `${catIm} §7.1.8.1 (NextItems.itemIdentifiers [1..unbounded]): a stage's items run gapless from i = 1, at least one, each of its stage, as are its length and its state (spec reading cat-all-parameters; src/cat-sessions.ts CatStageItem)`,
+  },
+  "Stage length bound": {
+    source: `${catIg} §4.2 (stageLength: 'It must be less than or equal to the itemIdentifiers list length'): a stage's length of at least 1 names one of its items' places, so with its items gapless it is at most their number (spec reading cat-stage-length; src/cat-sessions.ts CatStageLength)`,
+  },
+  "Stage of an answer": {
+    source: `${catIm} §5.3.3: a stage after the first is the answer to the submission of its number, never to a closing one, after which no stage is presented (spec reading cat-part-end; src/cat-sessions.ts CatStage; src/cat-session-laws.ts ClosingStage)`,
+  },
+  "Staged from the pool": {
+    source: `${catIg} §2.2 (the engine's pool is the section's); ${catIm} §7.1.8.1: every item a stage lists is a pool item of its session's section, by its identifier (spec reading cat-item-identifiers; src/cat-session-laws.ts CatStagedItem)`,
+  },
   "Status of its kind": {
     source: `${catIm} App. B Table B1.1, §7.3.8-10: over registration and session incidents alike, an incident of kind warning has the status success with severity warning, of kind failure the status failure or unsupported with severity status or error, and of kind invalid the rule its answer broke, which no other kind has, with a status exactly where the rule is not statusTerm (a status outside the IM's vocabularies has none to record); an incident's status is the one it says it carries; a code minor field and a description are of a status (spec reading cat-status; src/cat/registrations.ts CatSectionIncident)`,
   },
   "Stretches in turn": {
     source:
       "src/sittings.ts PartStretch: a part clock's stretches run gapless from 0 up to its current one, each in the window after the one before it, a containment of each stretch's place and window before its own into the earlier stretch's (src/delivery.ts ClockStep, ClockAhead)",
+  },
+  "Submission answers its claim": {
+    source: `${catIm} §5.3.3 (submitResults): every CatSubmissionAnswer is of a CatSubmission, the claim written before the call (spec reading cat-not-idempotent; src/cat-sessions.ts CatSubmissionAnswer)`,
+  },
+  "Submissions in turn": {
+    source: `${catIg} §3.4; ${catIm} §4.4 ('The CAT Service ... one outstanding request'): a session's submissions run from s = 1, the first after its creation and each later one after the answer to the one before it; a closing submission is one of them (spec reading cat-one-outstanding; src/cat-sessions.ts CatSubmission, CatSubmissionClosing, CatSubmissionAnswer)`,
   },
   "Submitted by an attempt": {
     source:
@@ -656,6 +744,9 @@ export const ledgerLaws = {
   "Value in its header": {
     source:
       "src/ledger.ts: a value's row is in the relation of its declared cardinality beside its header ('Snapshot<Single|Multiple|Ordered|Record>' and TestOutcome's alike), so a value's row has its header's",
+  },
+  "Values of an outcome": {
+    source: `${catIm} §7.1.9.3 (baseType [0..1]: absent for a record), §7.1.19, §7.3.2: an outcome's values run gapless from v = 0, a single one has at most one, a record's every value has its field and no other's has one, a non-record outcome has its base type and every value of it has that base type as its tag (spec reading cat-value-forms; src/cat-sessions.ts CatOutcomeValue, CatOutcomeValueField, CatOutcomeBaseType; src/cat-session-laws.ts CatValueTag)`,
   },
   "Visits between suspensions": {
     source: `${info}#Main2p2 (§2.2.1: 'At the end of a candidate session the item may be placed into the suspended state ready for the next candidate session'): each later candidate session follows a suspension of the one before it (src/sittings.ts TestVisit)`,

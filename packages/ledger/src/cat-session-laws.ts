@@ -1,0 +1,449 @@
+/**
+ * A sitting's CAT 1.0 candidate sessions' laws over their sitting, its test and its pool
+ * (docs/cat/laws.md, "Candidate sessions"), in the delivery level: rules over queries of the
+ * ledger's stored relations (`#ledger/cat-sessions.ts`, `#ledger/sittings.ts`) and pantry's
+ * adaptive section views (`AdaptiveSection`, `AdaptivePoolItem`), each a law a session's own rows
+ * cannot state, since it joins the session to its sitting's test:
+ *
+ * - **Session in an adaptive section of its test**: every session, requested or `unavailable`, is of
+ *   an adaptive section of its sitting's test (reading `cat-session-scope`).
+ * - **Session on a usable registration** and **Session answers its request**: a request names a
+ *   registration of its section that answered (`CatSection`), and its session carries that
+ *   registration's engine; that the registration was usable when claimed is its program's.
+ * - **Staged from the pool**: every item a stage lists is a pool item of its section, by its
+ *   identifier (reading `cat-item-identifiers`).
+ * - **Stage of an answer** and **End by engine at an answer**: a closing submission's answer, and the
+ *   answer its engine ended the session at, stage nothing.
+ * - **Session ended once**: one `unavailable` has no request, and no submission is numbered past its
+ *   session's end.
+ * - **Nothing after a session's end** and **No stage after part end**: no pool item of an ended
+ *   session's section is presented after its end, and no answer at or after its part's end stages.
+ * - **Reported attempt processed**: a reported attempt closed at or before its submission's claim, of
+ *   a pool item of the session's section (its being a `ProcessedAttempt` is the ledger's).
+ * - **Outcome of a pool item** and **Values of an outcome**: an outcome of an item is of a pool item
+ *   of the section, and a non-record outcome's every value has its base type.
+ * - **Final after the engines**: a sitting is final only once every session it requested ended
+ *   (reading `cat-processing-order`).
+ *
+ * Every relation here is derived and stores nothing; a law named "empty" holds its relation empty
+ * by a row check no row meets.
+ *
+ * @module
+ */
+import * as g from "@bjornpagen/grizzle";
+import type { LedgerLevel } from "#ledger/delivery.ts";
+import { named } from "#ledger/laws.ts";
+
+/**
+ * The candidate session laws of the delivery level.
+ *
+ * @param ledger - The Sessions level, the stored relations and pantry's views beneath it.
+ * @returns The derived relations and their laws.
+ */
+export const catSessionLawsOf = (ledger: LedgerLevel) => {
+  const {
+    AdaptivePoolItem,
+    AdaptiveSection,
+    CatOutcome,
+    CatOutcomeBaseType,
+    CatOutcomeItem,
+    CatOutcomeValue,
+    CatSection,
+    CatSession,
+    CatSessionEnd,
+    CatSessionRequest,
+    CatStage,
+    CatStageItem,
+    CatSubmission,
+    CatSubmissionAttempt,
+    CatSubmissionClosing,
+    PartEnd,
+    SittingFinal,
+    TestPresented,
+    TestSession,
+  } = ledger.relations;
+
+  /**
+   * Each candidate session of each sitting with its sitting's test: a request's, or an end's that
+   * no request precedes (`unavailable`).
+   */
+  const CatSessionSection = g.derived(
+    "CatSessionSection",
+    g
+      .query(ledger)
+      .rule((r) => {
+        const { child, section, stage } = g.v(CatSessionRequest, "requested");
+        const { package: pkg, path } = g.v(TestSession, "requestedSitting");
+
+        return r
+          .match(CatSessionRequest, { child, section, stage })
+          .match(TestSession, { child, package: pkg, path, stage })
+          .find({ package: pkg, path, section });
+      })
+      .rule((r) => {
+        const { child, section, stage } = g.v(CatSessionEnd, "ended");
+        const { package: pkg, path } = g.v(TestSession, "endedSitting");
+
+        return r
+          .match(CatSessionEnd, { child, section, stage })
+          .match(TestSession, { child, package: pkg, path, stage })
+          .find({ package: pkg, path, section });
+      }),
+  );
+
+  /**
+   * Each session request's registration, by its section and its number `n`.
+   */
+  const CatSessionRegistration = g.derived(
+    "CatSessionRegistration",
+    g.query(ledger).rule((r) => {
+      const { child, n, section, stage } = g.v(CatSessionRequest, "registeredRequest");
+      const { package: pkg, path } = g.v(TestSession, "registeredSitting");
+
+      return r
+        .match(CatSessionRequest, { child, n, section, stage })
+        .match(TestSession, { child, package: pkg, path, stage })
+        .find({ n, package: pkg, path, section });
+    }),
+  );
+
+  /**
+   * Each session's registration with the engine its session names.
+   */
+  const CatSessionEngine = g.derived(
+    "CatSessionEngine",
+    g.query(ledger).rule((r) => {
+      const { child, engine, section, stage } = g.v(CatSession, "engineSession");
+      const { n } = g.v(CatSessionRequest, "engineRequest");
+      const { package: pkg, path } = g.v(TestSession, "engineSitting");
+
+      return r
+        .match(CatSession, { child, engine, section, stage })
+        .match(CatSessionRequest, { child, n, section, stage })
+        .match(TestSession, { child, package: pkg, path, stage })
+        .find({ engine, n, package: pkg, path, section });
+    }),
+  );
+
+  /**
+   * Each item a stage lists, by its section in its sitting's test and its identifier.
+   */
+  const CatStagedItem = g.derived(
+    "CatStagedItem",
+    g.query(ledger).rule((r) => {
+      const { child, item, section, stage } = g.v(CatStageItem, "stagedItem");
+      const { package: pkg, path } = g.v(TestSession, "stagedSitting");
+
+      return r
+        .match(CatStageItem, { child, item, section, stage })
+        .match(TestSession, { child, package: pkg, path, stage })
+        .find({ item, package: pkg, path, section });
+    }),
+  );
+
+  /**
+   * Each stage of a closing submission's answer: none may be.
+   */
+  const ClosingStage = g.derived(
+    "ClosingStage",
+    g.query(ledger).rule((r) => {
+      const { child, s, section, stage } = g.v(CatSubmissionClosing, "closing");
+
+      return r
+        .match(CatSubmissionClosing, { child, s, section, stage })
+        .match(CatStage, { child, s, section, stage })
+        .find({ child, s, section, stage });
+    }),
+  );
+
+  /**
+   * Each stage of the answer its engine ended its session at: none may be.
+   */
+  const EngineEndStage = g.derived(
+    "EngineEndStage",
+    g.query(ledger).rule((r) => {
+      const { child, s, section, stage } = g.v(CatSessionEnd, "engineEnd");
+
+      return r
+        .match(CatSessionEnd, { by: "engine", child, s, section, stage })
+        .match(CatStage, { child, s, section, stage })
+        .find({ child, s, section, stage });
+    }),
+  );
+
+  /**
+   * Each session ended `unavailable` that has a request: none may be.
+   */
+  const UnavailableRequest = g.derived(
+    "UnavailableRequest",
+    g.query(ledger).rule((r) => {
+      const { child, s, section, stage } = g.v(CatSessionEnd, "unavailable");
+
+      return r
+        .match(CatSessionEnd, { by: "unavailable", child, s, section, stage })
+        .match(CatSessionRequest, { child, section, stage })
+        .find({ child, s, section, stage });
+    }),
+  );
+
+  /**
+   * Each submission of an ended session, `s` its number and `ended` the number of submissions its
+   * end counts.
+   */
+  const SubmissionPastEnd = g.derived(
+    "SubmissionPastEnd",
+    g.query(ledger).rule((r) => {
+      const { child, s, section, stage } = g.v(CatSubmission, "endedSubmission");
+      const { s: ended } = g.v(CatSessionEnd, "submissionsEnd");
+
+      return r
+        .match(CatSubmission, { child, s, section, stage })
+        .match(CatSessionEnd, { child, s: ended, section, stage })
+        .find({ child, ended, s, section, stage });
+    }),
+  );
+
+  /**
+   * Each presentation of a pool item of an ended session's section, `at` its instant and `ended`
+   * the session's end's.
+   */
+  const PresentedAfterEnd = g.derived(
+    "PresentedAfterEnd",
+    g.query(ledger).rule((r) => {
+      const { at, child, package: pkg, path, stage } = g.v(TestPresented, "poolPresented");
+      const { path: test } = g.v(TestSession, "poolPresentedSitting");
+      const { section } = g.v(AdaptivePoolItem, "presentedPoolItem");
+      const { at: ended } = g.v(CatSessionEnd, "presentedEnd");
+
+      return r
+        .match(TestPresented, { at, child, package: pkg, path, stage })
+        .match(TestSession, { child, package: pkg, path: test, stage })
+        .match(AdaptivePoolItem, { document: path, package: pkg, path: test, section })
+        .match(CatSessionEnd, { at: ended, child, section, stage })
+        .find({ at, child, ended, section, stage });
+    }),
+  );
+
+  /**
+   * Each stage after the first whose part has ended: `at` its submission's claim, the instant of
+   * its answer, and `ended` its part's end's.
+   */
+  const StageAtPartEnd = g.derived(
+    "StageAtPartEnd",
+    g.query(ledger).rule((r) => {
+      const { child, s, section, stage } = g.v(CatStage, "partStage");
+      const { at } = g.v(CatSubmission, "partStageClaim");
+      const { package: pkg, path } = g.v(TestSession, "partStageSitting");
+      const { part } = g.v(AdaptiveSection, "partStageSection");
+      const { at: ended } = g.v(PartEnd, "partStageEnd");
+
+      return r
+        .match(CatStage, { child, s, section, stage })
+        .match(CatSubmission, { at, child, s, section, stage })
+        .match(TestSession, { child, package: pkg, path, stage })
+        .match(AdaptiveSection, { package: pkg, part, path, section })
+        .match(PartEnd, { at: ended, child, part, stage })
+        .find({ at, child, ended, s, section, stage });
+    }),
+  );
+
+  /**
+   * Each reported attempt beside its submission's claim: `at` the attempt's instant, `claimed`
+   * the claim's.
+   */
+  const ReportedClaim = g.derived(
+    "ReportedClaim",
+    g.query(ledger).rule((r) => {
+      const {
+        at,
+        child,
+        package: pkg,
+        path,
+        s,
+        section,
+        stage,
+      } = g.v(CatSubmissionAttempt, "reported");
+      const { at: claimed } = g.v(CatSubmission, "reportingClaim");
+
+      return r
+        .match(CatSubmissionAttempt, { at, child, package: pkg, path, s, section, stage })
+        .match(CatSubmission, { at: claimed, child, s, section, stage })
+        .find({ at, child, claimed, package: pkg, path, stage });
+    }),
+  );
+
+  /**
+   * Each reported attempt's item by its session's section in its sitting's test.
+   */
+  const ReportedPoolItem = g.derived(
+    "ReportedPoolItem",
+    g.query(ledger).rule((r) => {
+      const {
+        child,
+        package: pkg,
+        path,
+        section,
+        stage,
+      } = g.v(CatSubmissionAttempt, "reportedItem");
+      const { path: test } = g.v(TestSession, "reportedSitting");
+
+      return r
+        .match(CatSubmissionAttempt, { child, package: pkg, path, section, stage })
+        .match(TestSession, { child, package: pkg, path: test, stage })
+        .find({ package: pkg, path, section, test });
+    }),
+  );
+
+  /**
+   * Each item an outcome was reported of, by its session's section in its sitting's test.
+   */
+  const CatOutcomeScope = g.derived(
+    "CatOutcomeScope",
+    g.query(ledger).rule((r) => {
+      const { child, path, section, stage } = g.v(CatOutcomeItem, "itemOutcome");
+      const { package: pkg, path: test } = g.v(TestSession, "itemOutcomeSitting");
+
+      return r
+        .match(CatOutcomeItem, { child, path, section, stage })
+        .match(TestSession, { child, package: pkg, path: test, stage })
+        .find({ package: pkg, path, section, test });
+    }),
+  );
+
+  /**
+   * Each value of an outcome that is no record, with its tag: what its outcome's base type holds.
+   */
+  const CatValueTag = g.derived(
+    "CatValueTag",
+    g.query(ledger).rule((r) => {
+      const { baseType, child, o, s, section, stage } = g.v(CatOutcomeValue, "taggedValue");
+
+      return r
+        .match(CatOutcomeValue, { baseType, child, o, s, section, stage })
+        .match(CatOutcome, { child, o, s, section, stage })
+        .where(r.not(CatOutcome, { cardinality: "record", child, o, s, section, stage }))
+        .find({ baseType, child, o, s, section, stage });
+    }),
+  );
+
+  /**
+   * Each final sitting with a candidate session it requested that has not ended: none may be.
+   */
+  const UnendedFinal = g.derived(
+    "UnendedFinal",
+    g.query(ledger).rule((r) => {
+      const { child, stage } = g.v(SittingFinal, "finalSitting");
+      const { n, section } = g.v(CatSessionRequest, "unendedRequest");
+
+      return r
+        .match(SittingFinal, { child, stage })
+        .match(CatSessionRequest, { child, n, section, stage })
+        .where(r.not(CatSessionEnd, { child, section, stage }))
+        .find({ child, n, section, stage });
+    }),
+  );
+
+  const relations = [
+    CatSessionSection,
+    CatSessionRegistration,
+    CatSessionEngine,
+    CatStagedItem,
+    ClosingStage,
+    EngineEndStage,
+    UnavailableRequest,
+    SubmissionPastEnd,
+    PresentedAfterEnd,
+    StageAtPartEnd,
+    ReportedClaim,
+    ReportedPoolItem,
+    CatOutcomeScope,
+    CatValueTag,
+    UnendedFinal,
+  ] as const;
+
+  const laws = [
+    named(
+      "Session in an adaptive section of its test",
+      g.contained(
+        g.on(CatSessionSection, "package", "path", "section"),
+        g.on(AdaptiveSection, "package", "path", "section"),
+      ),
+    ),
+    named(
+      "Session on a usable registration",
+      g.contained(
+        g.on(CatSessionRegistration, "package", "path", "section", "n"),
+        g.on(CatSection, "testPackage", "path", "section", "n"),
+      ),
+    ),
+    named(
+      "Session answers its request",
+      g.contained(
+        g.on(CatSessionEngine, "package", "path", "section", "n", "engine"),
+        g.on(CatSection, "testPackage", "path", "section", "n", "engine"),
+      ),
+    ),
+    named(
+      "Staged from the pool",
+      g.contained(
+        g.on(CatStagedItem, "package", "path", "section", "item"),
+        g.on(AdaptivePoolItem, "package", "path", "section", "item"),
+      ),
+    ),
+    named(
+      "Stage of an answer",
+      g.check("No_stage_of_a_closing_answer", ClosingStage, (c) => c.lt(c.s, c.s)),
+    ),
+    named(
+      "End by engine at an answer",
+      g.check("No_stage_at_the_engines_end", EngineEndStage, (c) => c.lt(c.s, c.s)),
+    ),
+    named(
+      "Session ended once",
+      g.check("Unavailable_never_requested", UnavailableRequest, (c) => c.lt(c.s, c.s)),
+    ),
+    named(
+      "Session ended once",
+      g.check("No_submission_past_the_end", SubmissionPastEnd, (c) => c.le(c.s, c.ended)),
+    ),
+    named(
+      "Nothing after a session's end",
+      g.check("No_pool_item_after_the_end", PresentedAfterEnd, (c) => c.le(c.at, c.ended)),
+    ),
+    named(
+      "No stage after part end",
+      g.check("No_stage_after_part_end", StageAtPartEnd, (c) => c.lt(c.at, c.ended)),
+    ),
+    named(
+      "Reported attempt processed",
+      g.check("Reported_before_its_claim", ReportedClaim, (c) => c.le(c.at, c.claimed)),
+    ),
+    named(
+      "Reported attempt processed",
+      g.contained(
+        g.on(ReportedPoolItem, "package", "test", "section", "path"),
+        g.on(AdaptivePoolItem, "package", "path", "section", "document"),
+      ),
+    ),
+    named(
+      "Outcome of a pool item",
+      g.contained(
+        g.on(CatOutcomeScope, "package", "test", "section", "path"),
+        g.on(AdaptivePoolItem, "package", "path", "section", "document"),
+      ),
+    ),
+    named(
+      "Values of an outcome",
+      g.contained(
+        g.on(CatValueTag, "child", "stage", "section", "s", "o", "baseType"),
+        g.on(CatOutcomeBaseType, "child", "stage", "section", "s", "o", "baseType"),
+      ),
+    ),
+    named(
+      "Final after the engines",
+      g.check("Final_after_the_engines", UnendedFinal, (c) => c.lt(c.n, c.n)),
+    ),
+  ] as const;
+
+  return { laws, relations } as const;
+};

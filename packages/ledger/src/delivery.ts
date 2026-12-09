@@ -80,6 +80,7 @@
 import * as g from "@bjornpagen/grizzle";
 import { booleanTrue } from "@qti-pie/pantry/grammar/domains.ts";
 import { nonElementKinds } from "@qti-pie/pantry/grammar/kinds.ts";
+import { catSessionLawsOf } from "#ledger/cat-session-laws.ts";
 import { gradedLawsOf } from "#ledger/graded-laws.ts";
 import { itemSessionsOf } from "#ledger/item-sessions.ts";
 import { named } from "#ledger/laws.ts";
@@ -226,6 +227,7 @@ const PieceEnd = named(
 export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   const ledger = itemSessionsOf(stored);
   const {
+    AdaptiveSection,
     Attribute,
     DeclarationBaseType,
     DeliverableTest,
@@ -247,6 +249,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     SectionShuffle,
     SessionControl,
     SnapshotGiven,
+    SubmissionMode,
     Presence,
     PresenceLatest,
     PresenceSessionLast,
@@ -276,9 +279,12 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * test (one stands only in a rubric block or test feedback there, and prints a test outcome
    * during the test, which outcome processing run once at the sitting's end does not serve: reading
    * `outcome-once-at-sitting-end`), an ordering extended by an element of any namespace or none
-   * (§5.98.3: its character data, comments and instructions extend nothing), or a shuffling section
+   * (§5.98.3: its character data, comments and instructions extend nothing), a shuffling section
    * that holds a section or a fixed item ref (§5.98.1, §5.6.3: a fixed one's place, a section's
-   * visibility and keep-together, which the sitting's ranks do not keep).
+   * visibility and keep-together, which the sitting's ranks do not keep), or an adaptive section
+   * (`AdaptiveSection`) in a part whose navigation mode is not `linear` or whose submission mode is
+   * not `individual` (reading `cat-linear-individual`, "Adaptive only where delivered": the IG
+   * allows both, CAT 1.0 IG §2.3, §2.4, and qti-pie delivers the recommended form alone).
    */
   /**
    * The elements a delivered test's time limits may stand on, and the timed parts that allow late
@@ -580,6 +586,36 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
           value,
         })
         .where(r.in(value, booleanTrue))
+        .find({ package: pkg, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { part } = g.v(AdaptiveSection, "nonlinearAdaptive");
+
+      return r
+        .match(TestRoot, { package: pkg, path })
+        .match(AdaptiveSection, { package: pkg, part, path })
+        .match(TestPart, {
+          navigation: NavigationMode.handle("nonlinear"),
+          package: pkg,
+          path,
+          start: part,
+        })
+        .find({ package: pkg, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { part } = g.v(AdaptiveSection, "simultaneousAdaptive");
+
+      return r
+        .match(TestRoot, { package: pkg, path })
+        .match(AdaptiveSection, { package: pkg, part, path })
+        .match(TestPart, {
+          package: pkg,
+          path,
+          start: part,
+          submission: SubmissionMode.handle("simultaneous"),
+        })
         .find({ package: pkg, path });
     });
 
@@ -1683,7 +1719,10 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * part, so a part's members take the places after every earlier part's members, the same in
    * every sitting: `last` the count of the test's members in the part and the parts before it, and
    * `first` that less the part's own count, plus one. A test's content, known once its package is
-   * published, which every reader probes by the part's key.
+   * published, which every reader probes by the part's key. A part holding an adaptive section
+   * (`AdaptiveSection`), and every part after it, has none: how many of its pool items the
+   * candidate is presented is its engine's to decide, so neither its places nor a later part's are
+   * known before its candidate session ends.
    */
   const memberPlaces = g.query(ledger).rule((r) => {
     const { package: pkg, part, path, start } = g.v(TestMember, "placedMember");
@@ -1692,10 +1731,23 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
       .match(TestMember, { package: pkg, part, path, start })
       .find({ package: pkg, part, path, start });
   });
+  const adaptiveOnward = g.query(ledger).rule((r) => {
+    const { package: pkg, path, start } = g.v(TestPart, "adaptiveOnward");
+    const { part } = g.v(AdaptiveSection, "adaptiveBefore");
+
+    return r
+      .match(TestPart, { package: pkg, path, start })
+      .match(AdaptiveSection, { package: pkg, part, path })
+      .where(r.le(part, start))
+      .find({ package: pkg, path, start });
+  });
   const testParts = g.query(ledger).rule((r) => {
     const { package: pkg, path, start } = g.v(TestPart, "rangedPart");
 
-    return r.match(TestPart, { package: pkg, path, start }).find({ package: pkg, path, start });
+    return r
+      .match(TestPart, { package: pkg, path, start })
+      .where(r.not(adaptiveOnward, { package: pkg, path, start }))
+      .find({ package: pkg, path, start });
   });
   const throughCounts = g.query(ledger).rule((r) => {
     const { package: pkg, path, start: part } = g.v(testParts, "throughPart");
@@ -2226,6 +2278,12 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   const testLaws = testLawsOf(ledger);
 
   /**
+   * A sitting's CAT candidate sessions' laws against its test and its adaptive sections' pools
+   * (docs/cat/laws.md, "Candidate sessions").
+   */
+  const catLaws = catSessionLawsOf(ledger);
+
+  /**
    * Each attempt's status and what it waits for, the sittings that are final, and each sitting's
    * run in force.
    */
@@ -2287,6 +2345,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     LastPresence,
     ...parts.relations,
     ...testLaws.relations,
+    ...catLaws.relations,
     ...servable.relations,
     ...modules.relations,
     ...results.relations,
@@ -2462,6 +2521,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     responseInTime,
     ...parts.laws,
     ...testLaws.laws,
+    ...catLaws.laws,
     ...servable.laws,
     ...modules.laws,
     ...results.laws,

@@ -10,6 +10,9 @@
  * session began and the read's instant. Attached to it, each keyed by the sitting:
  *
  * - `members`: its test's members, each by its item document, its item ref's identifier and place;
+ * - `unselected`: the pool items of its test's adaptive sections it never placed, by item document:
+ *   items no engine of its selected, which are no members of the sitting (reading
+ *   `cat-selected-presented`), so its grade reads nothing of them;
  * - `parts`: its test's parts, each by its identifier and place;
  * - `ending`: the parts the end or the move would end now, each unended, by place;
  * - `closing`: the members their ends would submit now (`#ledger/sitting-queries.ts` closeReadsOf,
@@ -50,8 +53,16 @@ import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
  *   and presented time, and the context values.
  */
 export const sittingReadsOf = (delivery: DeliveryLevel) => {
-  const { CountedAttempt, ItemDuration, SessionContext, TestMember, TestPart, TestSession } =
-    delivery.relations;
+  const {
+    AdaptivePoolItem,
+    CountedAttempt,
+    ItemDuration,
+    MemberPlace,
+    SessionContext,
+    TestMember,
+    TestPart,
+    TestSession,
+  } = delivery.relations;
 
   const membersOf = (sitting: SittingTerms) =>
     g.query(delivery).rule((r) => {
@@ -67,6 +78,35 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
         })
         .match(TestMember, { document, item, package: pkg, path: test, start })
         .find({ item, path: document, start });
+    });
+
+  /**
+   * Each pool item of an adaptive section of the sitting's test (`AdaptivePoolItem`) the sitting
+   * never placed (`MemberPlace`), by its item document: one its engine never selected, which no
+   * write presented, so it is no member of the sitting and holds no item session.
+   */
+  const unselectedOf = (sitting: SittingTerms) =>
+    g.query(delivery).rule((r) => {
+      const { package: pkg, path: test } = g.v(TestSession, "unselectedTest");
+      const { document } = g.v(AdaptivePoolItem, "unselected");
+
+      return r
+        .match(TestSession, {
+          child: sitting.child,
+          package: pkg,
+          path: test,
+          stage: sitting.stage,
+        })
+        .match(AdaptivePoolItem, { document, package: pkg, path: test })
+        .where(
+          r.not(MemberPlace, {
+            child: sitting.child,
+            package: pkg,
+            path: document,
+            stage: sitting.stage,
+          }),
+        )
+        .find({ path: document });
     });
 
   const sittingAt = g.query(delivery).rule((r) =>
@@ -138,6 +178,7 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
     membersOf,
     partsOf,
     sittingAt,
+    unselectedOf,
   } as const;
 };
 
@@ -510,7 +551,7 @@ const endReadsOf = (delivery: DeliveryLevel) => {
   const { closing } = closeReadsOf(delivery);
   const attempts = attemptRowsOf(delivery);
   const submission = submissionOf(delivery);
-  const { contextsOf, countsOf, durationsOf, membersOf, partsOf, sittingAt } =
+  const { contextsOf, countsOf, durationsOf, membersOf, partsOf, sittingAt, unselectedOf } =
     sittingReadsOf(delivery);
 
   return {
@@ -528,6 +569,7 @@ const endReadsOf = (delivery: DeliveryLevel) => {
     pending: pendingRowsOf(delivery),
     saved: savedRowsOf(delivery),
     sittingAt,
+    unselectedOf,
   } as const;
 };
 
@@ -698,6 +740,7 @@ export const endInputsOf = (delivery: DeliveryLevel) => {
         });
     })
     .attach("members", reads.membersOf, "array")
+    .attach("unselected", reads.unselectedOf, "array")
     .attach("parts", reads.partsOf, "array")
     .attach(
       "ending",
@@ -779,6 +822,7 @@ export const moveInputsOf = (delivery: DeliveryLevel) => {
         });
     })
     .attach("members", reads.membersOf, "array")
+    .attach("unselected", reads.unselectedOf, "array")
     .attach("parts", reads.partsOf, "array")
     .attach(
       "ending",
@@ -963,7 +1007,8 @@ export const itemAnswerInputsOf = (delivery: DeliveryLevel) => {
  * The completion read over a Delivery level: a sitting whose recorded replies may complete a
  * pending grade, as its grades read it (`#ledger/grading/completion.ts`). Its row: the sitting's
  * key, its test and decision seed and the instant its first candidate session began. Attached: the
- * test's members and parts, the context values, the attempts a rebuild regrades (`pending`, with
+ * test's members and the pool items the sitting never placed (`unselected`), its parts, the context
+ * values, the attempts a rebuild regrades (`pending`, with
  * what each's grade read), each part's end's read (`ends`: `EndRead`, with the end's instant), and,
  * where the sitting has ended, each item session's presented time its end's grade read
  * (`endDurations`) and each item session's latest processed attempt, at or before the sitting's
@@ -985,7 +1030,7 @@ export const evaluationInputsOf = (delivery: DeliveryLevel) => {
   } = delivery.relations;
   const { attempt } = attemptRowsOf(delivery);
   const submission = submissionOf(delivery);
-  const { contextsOf, membersOf, partsOf } = sittingReadsOf(delivery);
+  const { contextsOf, membersOf, partsOf, unselectedOf } = sittingReadsOf(delivery);
 
   return g
     .query(delivery)
@@ -1001,6 +1046,7 @@ export const evaluationInputsOf = (delivery: DeliveryLevel) => {
         .find({ child, package: pkg, seed, stage, started, test });
     })
     .attach("members", membersOf, "array")
+    .attach("unselected", unselectedOf, "array")
     .attach("parts", partsOf, "array")
     .attach("contexts", contextsOf, "array")
     .attach("pending", pendingRowsOf(delivery), "array")

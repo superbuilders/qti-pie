@@ -2,7 +2,8 @@
  * A sitting's end's read ({@link SubmitRows}, `#ledger/grading/reads.ts` endInputsOf and
  * moveInputsOf) as the pure grader's input (`@qti-pie/processing` SittingInput): every member of
  * the sitting's test once, as a member an end closes now (`closing`), one processed before
- * (`carried`), one whose answer is pending (`pending`) or one never presented (`unpresented`), each
+ * (`carried`), one whose answer is pending (`pending`) or one never presented (`unpresented`), but
+ * a pool item its sitting never placed (`unselected`), which is no member of the sitting; each
  * with its item's compiled program, its session's take, attempts, duration and seed, and the values
  * the ledger holds of it, read by the ledger's one cell codec (`#ledger/value-cells.ts` valuesOf).
  * Seeds are `@qti-pie/processing`'s processingSeed of the sitting's decision seed, its package and
@@ -84,6 +85,11 @@ export interface SubmitRows {
   readonly stage: SittingKeyValue;
   readonly started: bigint;
   readonly test: string;
+  /**
+   * The pool items of the test's adaptive sections the sitting never placed, by item document:
+   * none is a member of the sitting, so none is graded (reading `cat-selected-presented`).
+   */
+  readonly unselected: readonly { readonly path: string }[];
 }
 
 /**
@@ -586,6 +592,7 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
   const { items, test } = yield* sittingProgramsFor(rows, programs);
   const context = yield* contextOf(test, rows.contexts);
   const closing = new Set(rows.closing.map(({ path }) => path));
+  const unselected = new Set(rows.unselected.map(({ path }) => path));
   const closingMembers: ClosingMember[] = [];
   const carried: CarriedMember[] = [];
   const unpresented: { item: CompiledItem; ref: { identifier: string; occurrence: bigint } }[] = [];
@@ -593,7 +600,7 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
 
   for (const member of rows.members) {
     const item = items.get(member.item);
-    if (item === undefined) {
+    if (item === undefined || unselected.has(member.path)) {
       continue;
     }
 

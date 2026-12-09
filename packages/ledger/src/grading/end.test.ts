@@ -189,6 +189,7 @@ const rowsOfCase = (each: Case) =>
       stage: toSittingKey(1n),
       started: 1n,
       test: "test.xml",
+      unselected: [],
     } satisfies SubmitRows;
   });
 
