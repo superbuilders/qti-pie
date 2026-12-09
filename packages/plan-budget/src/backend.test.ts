@@ -1,7 +1,8 @@
 /**
  * The machine's counts, held to how Linux writes them (proc(5)): a running process's scheduler
  * counts are read and only grow, the machine's load is read, and a process that does not exist,
- * as a backend that has ended, is refused as unreadable rather than thrown. And the watchdog, held
+ * as a backend that has ended, has none, so a watch of it never answers past its limit and the
+ * work it watches ends it. And the watchdog, held
  * to how PostgreSQL cancels (pg_cancel_backend reaches the statement running as it lands, which
  * fails by it): its stop stands whatever the work then did, its cancel has completed before the
  * work's outcome is answered, a cancel that fails fails the watch, and within the limit nothing is
@@ -14,8 +15,9 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
-import { Deferred, Duration, Effect, Formatter, Ref, Result } from "effect";
-import { besideWatchdog, loadNow, scheduledOf } from "#plan-budget/backend.ts";
+import { Deferred, Duration, Effect, Fiber, Formatter, Option, Ref, Result } from "effect";
+import { TestClock } from "effect/testing";
+import { besideWatchdog, loadNow, pastLimit, scheduledOf } from "#plan-budget/backend.ts";
 
 /**
  * A process id no Linux process can hold: one past PID_MAX_LIMIT (2^22 on a 64-bit kernel), the
@@ -33,13 +35,13 @@ const busy = (): number =>
 
 describe("the machine's counts", () => {
   it.effect(
-    "of a running process are read and grow, the machine's load is read, and a process that does not exist is refused as unreadable",
+    "of a running process are read and grow, the machine's load is read, and a process that does not exist has none, its watch answering no limit passed",
     (ctx) =>
       searched(
         ctx,
         exhaust(
           {
-            box: "this test's own process, read before and after work; the machine's load; a process id past PID_MAX_LIMIT",
+            box: "this test's own process, read before and after work; the machine's load; a process id past PID_MAX_LIMIT, read and watched past a limit of nothing",
             caseHang: Duration.seconds(30),
             coverage: requiredInSpace<"ended" | "machine" | "running">([
               "ended",
@@ -61,10 +63,16 @@ describe("the machine's counts", () => {
               c.note(watched);
               switch (watched) {
                 case "ended": {
-                  const failed = yield* Effect.flip(scheduledOf(neverPid));
+                  assert.deepStrictEqual(yield* scheduledOf(neverPid), Option.none());
+                  const pastWatch = yield* Effect.forkChild(
+                    Effect.timeoutOption(
+                      pastLimit(neverPid, { cpuNs: 0, queuedNs: 0 }, 0, 1),
+                      Duration.millis(100),
+                    ),
+                  );
 
-                  assert.strictEqual(failed.rule, "read");
-                  assert.strictEqual(failed.source, `/proc/${String(neverPid)}/schedstat`);
+                  yield* TestClock.adjust(Duration.millis(200));
+                  assert.deepStrictEqual(yield* Fiber.join(pastWatch), Option.none());
 
                   return;
                 }
@@ -74,10 +82,14 @@ describe("the machine's counts", () => {
                   return;
                 }
                 case "running": {
-                  const before = yield* scheduledOf(process.pid);
+                  const before = yield* Effect.flatMap(scheduledOf(process.pid), (counts) =>
+                    Effect.fromOption(counts),
+                  );
 
                   assert.isAbove(busy(), 0);
-                  const after = yield* scheduledOf(process.pid);
+                  const after = yield* Effect.flatMap(scheduledOf(process.pid), (counts) =>
+                    Effect.fromOption(counts),
+                  );
 
                   assert.isAbove(before.cpuNs, 0);
                   assert.isAtLeast(after.cpuNs, before.cpuNs);

@@ -35,7 +35,7 @@ import {
   pastLimit,
   scheduledOf,
 } from "#plan-budget/backend.ts";
-import type { WatchFailed } from "#plan-budget/backend.ts";
+import type { Scheduled, WatchFailed } from "#plan-budget/backend.ts";
 import { rowsOf } from "#plan-budget/rows.ts";
 import {
   actionsOf,
@@ -173,9 +173,9 @@ const measureRepair =
   "The scratch installation's cluster must stay up and stand as plan-budget install left it: install it again where it does not, then measure again.";
 
 /**
- * A measurement's failure outside its plan requests: the connection itself, its backend's pid,
- * BEGIN, a run step, the installation's catalog, or a plan request's answer, which PostgreSQL
- * writes in one form.
+ * A measurement's failure outside its plan requests: the connection itself, its backend's pid or
+ * its backend's end before the measurement's, BEGIN, a run step, the installation's catalog, or a
+ * plan request's answer, which PostgreSQL writes in one form.
  */
 export class MeasureFailed extends Schema.TaggedError<MeasureFailed>()("MeasureFailed", {
   action: Schema.String,
@@ -264,6 +264,27 @@ const explainOf = (sql: string): string =>
   `EXPLAIN (GENERIC_PLAN, SUMMARY, MEMORY, FORMAT JSON) ${sql}`;
 
 /**
+ * The action's backend's scheduler counts now, which it holds while the measurement's connection
+ * lives.
+ *
+ * @param pid - Its backend.
+ * @param failed - The measurement's failure at a point of the request.
+ * @returns Its counts; refused where it has ended.
+ */
+const backendCountsOf = (
+  pid: number,
+  failed: (at: string) => (detail: string) => MeasureFailed,
+): Effect.Effect<Scheduled, MeasureFailed | WatchFailed> =>
+  Effect.flatMap(
+    scheduledOf(pid),
+    Effect.fromOption(() =>
+      failed("the backend's scheduler counts")(
+        `the action's backend ${String(pid)} has ended, its entry of /proc gone`,
+      ),
+    ),
+  );
+
+/**
  * One planning request on the action's backend, watched: the watchdog cancels it once the backend
  * has run `limitMs` on a CPU since the request was sent, and the request ends over the budget,
  * whatever it then answered.
@@ -274,8 +295,8 @@ const explainOf = (sql: string): string =>
  * @param sql - The statement.
  * @param limitMs - The CPU the request may reach.
  * @param failed - The measurement's failure at a point of the request.
- * @returns How the request ended; an answer of another form than PostgreSQL's fails as
- *   {@link MeasureFailed}.
+ * @returns How the request ended; an answer of another form than PostgreSQL's, and a backend
+ *   that ended, fail as {@link MeasureFailed}.
  */
 const planOnce = (
   connections: Connections,
@@ -286,7 +307,7 @@ const planOnce = (
   failed: (at: string) => (detail: string) => MeasureFailed,
 ): Effect.Effect<Requested, MeasureFailed | WatchFailed> =>
   Effect.gen(function* planOnceAt() {
-    const before = yield* scheduledOf(pid);
+    const before = yield* backendCountsOf(pid, failed);
     const answered = Effect.tryPromise({
       catch: String,
       try: () => client.query(explainOf(sql)),
@@ -302,7 +323,7 @@ const planOnce = (
             ] = yield* Effect.mapError(Schema.decodeUnknownEffect(GenericAnswer)(rows), (error) =>
               failed("EXPLAIN's answer")(error.message),
             );
-            const after = yield* scheduledOf(pid);
+            const after = yield* backendCountsOf(pid, failed);
 
             return {
               kind: "planned",
