@@ -46,6 +46,12 @@ const markupStyleMessage =
   "plate's UI writes no style in its markup: no style attribute anywhere, and one style element, the frame page's pins of its root and body, at the sites the rule's markupPins option lists.";
 
 /**
+ * The diagnostic for options of another shape than the rule's, naming the rule by `{{id}}`.
+ */
+const optionsMessage =
+  "{{id}} takes one object option, { markupPins: string[], passthrough: string[] }, the files whose markup pins its root's and body's style, and the files that pass the author's class through.";
+
+/**
  * A `style` element in markup written as a string.
  */
 const styleElement = regex("<style[\\s>]", "giu");
@@ -56,18 +62,41 @@ const styleElement = regex("<style[\\s>]", "giu");
 const styleAttribute = regex("<[A-Za-z][\\w-]*(?:\\s[^<>]*?)?\\sstyle\\s*=", "giu");
 
 /**
- * The styles markup written as a string holds: its `style` elements and its `style` attributes.
+ * A `link` element in markup written as a string, which loads a stylesheet into the document.
+ */
+const linkElement = regex("<link[\\s/>]", "giu");
+
+/**
+ * What a template's substitution reads as in its markup: a name and a space, so it may stand for a
+ * tag's name, an attribute or text, and a `style` attribute after it reads as one
+ * (`<${tag} style="…">`).
+ */
+const substitutionText = "x ";
+
+/**
+ * The styles markup written as a string holds: its `style` elements, its `style` attributes and its
+ * `link` elements.
  */
 interface MarkupStyles {
   readonly attributes: number;
   readonly elements: number;
+  readonly links: number;
 }
 
 /**
+ * Give the text a template's part writes: as it is cooked, or as written where it holds an escape
+ * that cooks to nothing.
+ *
+ * @param quasi A part of a template.
+ * @returns Its text.
+ */
+const quasiTextOf = (quasi: NodeOf<"TemplateElement">): string =>
+  quasi.value.cooked ?? quasi.value.raw;
+
+/**
  * Give the text a string literal or a template writes: a string literal's value, none for a
- * literal of another kind (a number, a regular expression); a template's text with each
- * substitution a space, each part as it is cooked, or as written where it holds an escape that
- * cooks to nothing.
+ * literal of another kind (a number, a regular expression); a template's text ({@link quasiTextOf})
+ * with each substitution read as {@link substitutionText}.
  *
  * @param node A literal or a template.
  * @returns Its text.
@@ -78,14 +107,14 @@ const textOf = (node: NodeOf<"Literal"> | NodeOf<"TemplateLiteral">): string => 
       return Predicate.isString(node.value) ? node.value : "";
     }
     case "TemplateLiteral": {
-      return node.quasis.map((quasi) => quasi.value.cooked ?? quasi.value.raw).join(" ");
+      return node.quasis.map(quasiTextOf).join(substitutionText);
     }
   }
 };
 
 /**
  * Count the styles of markup written as a string, the markup a string literal's value, or a
- * template's text with each substitution a space ({@link textOf}).
+ * template's text with each substitution read as a name ({@link textOf}).
  *
  * @param node A literal or a template.
  * @returns How many of each.
@@ -96,14 +125,74 @@ const markupStylesOf = (node: NodeOf<"Literal"> | NodeOf<"TemplateLiteral">): Ma
   return {
     attributes: [...text.matchAll(styleAttribute)].length,
     elements: [...text.matchAll(styleElement)].length,
+    links: [...text.matchAll(linkElement)].length,
   };
+};
+
+/**
+ * Give the string an expression writes whole: a string literal's value, or the text of a template
+ * with no substitution.
+ *
+ * @param node The expression, or none where there is none (a call's missing argument).
+ * @returns The string, or none for any other expression.
+ */
+const writtenStringOf = (node: AnyNode | undefined): Option.Option<string> => {
+  if (node?.type === "Literal") {
+    return Predicate.isString(node.value) ? Option.some(node.value) : Option.none();
+  }
+
+  return node?.type === "TemplateLiteral" && node.expressions.length === 0
+    ? Option.fromNullishOr(node.quasis[0]).pipe(Option.map(quasiTextOf))
+    : Option.none();
+};
+
+/**
+ * Tell whether a class value writes class text of plate's own, which no passthrough site admits: a
+ * literal, a template with text of its own, or one of those as a branch, an operand or a typed
+ * expression's value (`author ?? "plate"`, `"plate" as const`). A value the code computes, a name,
+ * a member or a call, carries the author's class.
+ *
+ * @param node The value a class is written with.
+ * @returns Whether it writes text of its own.
+ */
+const writesOwnClass = (node: AnyNode): boolean => {
+  if (node.type === "Literal") {
+    return true;
+  }
+
+  if (node.type === "TemplateLiteral") {
+    return (
+      node.quasis.some((quasi) => quasiTextOf(quasi).trim() !== "") ||
+      node.expressions.some(writesOwnClass)
+    );
+  }
+
+  if (node.type === "JSXExpressionContainer") {
+    return writesOwnClass(node.expression);
+  }
+
+  if (node.type === "ConditionalExpression") {
+    return writesOwnClass(node.consequent) || writesOwnClass(node.alternate);
+  }
+
+  if (node.type === "LogicalExpression" || node.type === "BinaryExpression") {
+    return writesOwnClass(node.left) || writesOwnClass(node.right);
+  }
+
+  return (
+    (node.type === "TSAsExpression" ||
+      node.type === "TSSatisfiesExpression" ||
+      node.type === "TSNonNullExpression" ||
+      node.type === "TSTypeAssertion") &&
+    writesOwnClass(node.expression)
+  );
 };
 
 /**
  * The diagnostic for a stylesheet plate's UI imports.
  */
 const cssMessage =
-  "plate's UI imports no stylesheet: a host imports @qti-pie/plate/styles/base.css and theme.css, or its own theme, itself.";
+  "plate's UI imports no stylesheet, by a module's import or a link element: a host imports @qti-pie/plate/styles/base.css and theme.css, or its own theme, itself.";
 
 /**
  * Tell whether a name carries classes: `className`, `class`, or a component's `*ClassName` slot.
@@ -135,40 +224,103 @@ const keyOf = (property: NodeOf<"Property">): Option.Option<string> => {
 };
 
 /**
- * Read the name a member expression reads, where it is written as a name.
+ * Read the name a member expression reads where it is written: its name, or a written string
+ * (`part["className"]`).
  *
  * @param member A member expression.
- * @returns The property's name, or none for a computed one.
+ * @returns The property's name, or none where the code computes it.
  */
-const memberNameOf = (member: NodeOf<"MemberExpression">): Option.Option<string> =>
-  !member.computed && member.property.type === "Identifier"
-    ? Option.some(member.property.name)
-    : Option.none();
+const memberNameOf = (member: NodeOf<"MemberExpression">): Option.Option<string> => {
+  if (member.computed) {
+    return writtenStringOf(member.property);
+  }
+
+  return member.property.type === "Identifier" ? Option.some(member.property.name) : Option.none();
+};
 
 /**
- * Tell whether a module specifier names a stylesheet.
+ * A stylesheet's specifier as Vite reads one: a path ending in the extension of CSS or of a
+ * language Vite compiles to it, before any query (`?inline`, `?url`), Vite's `CSS_LANGS_RE`.
+ */
+const stylesheetSpecifier = regex(
+  "\\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss)(?:$|\\?)",
+  "u",
+);
+
+/**
+ * Tell whether a module specifier names a stylesheet ({@link stylesheetSpecifier}).
  *
- * @param source A string literal or anything else a module's source is written as.
- * @returns Whether it is a `.css` specifier.
+ * @param source A string, a template or anything else a module's source is written as.
+ * @returns Whether it is a stylesheet's specifier.
  */
 const isStylesheet = (source: AnyNode | null): boolean =>
-  source?.type === "Literal" && Predicate.isString(source.value) && source.value.endsWith(".css");
+  source !== null &&
+  Option.exists(writtenStringOf(source), (specifier) => stylesheetSpecifier.test(specifier));
+
+/**
+ * Give the attribute a call of `setAttribute` or `setAttributeNS` writes, by its name as written,
+ * lowercased as HTML reads it, and the value it writes.
+ *
+ * @param node A call.
+ * @returns The attribute's name and value, or none for a call of anything else, or one whose name
+ *   the code computes.
+ */
+const attributeSetOf = (
+  node: NodeOf<"CallExpression">,
+): Option.Option<{ readonly name: string; readonly value: AnyNode | undefined }> => {
+  if (node.callee.type !== "MemberExpression") {
+    return Option.none();
+  }
+
+  const method = memberNameOf(node.callee);
+  const at = Option.contains(method, "setAttribute")
+    ? Option.some(0)
+    : Option.contains(method, "setAttributeNS")
+      ? Option.some(1)
+      : Option.none();
+
+  return at.pipe(
+    Option.flatMap((index) =>
+      writtenStringOf(node.arguments[index]).pipe(
+        Option.map((name) => ({ name: name.toLowerCase(), value: node.arguments[index + 1] })),
+      ),
+    ),
+  );
+};
+
+/**
+ * Give the values a `classList` read writes: the arguments of the method called on it
+ * (`part.classList.add(…)`), none where it is read otherwise.
+ *
+ * @param node The `classList` read.
+ * @returns The values.
+ */
+const classListValuesOf = (node: NodeOf<"MemberExpression">): ReadonlyArray<AnyNode> =>
+  node.parent.type === "MemberExpression" &&
+  node.parent.object === node &&
+  node.parent.parent.type === "CallExpression" &&
+  node.parent.parent.callee === node.parent
+    ? node.parent.parent.arguments
+    : [];
 
 /**
  * Refuses a look written in plate's UI, on the files Oxlint's configuration runs it on: no class
  * (a JSX `className`, `class` or `*ClassName`, an object literal's key of those names, which a
- * spread writes as an attribute, a `.className` assignment or `.classList`), no style (a JSX
- * `style`, an object literal's `style`, a `.style` read or write, a `style` attribute or element in
- * markup a string or a template writes, but one `style` element in the whole of a `markupPins`
- * site's file, however its markup is split among strings) and no stylesheet import. Its
- * look is the separate imports `plate/src/styles/base.css` and `theme.css`, which a host chooses,
- * so a part names itself by `data-slot` and its state by `data-*`, and a new look replaces the
- * stylesheet alone. The one class plate writes is the author's QTI class, passed through at the
- * sites the `passthrough` option lists; a stylesheet has no such site, and a style one: the frame
+ * spread writes as an attribute, a `className` assignment, a `class` attribute `setAttribute`
+ * writes, or a `classList`, read by name or a written string, or destructured), no style (a JSX
+ * `style` attribute or `<style>` element, an object literal's `style`, a `style` read or write,
+ * destructured or set as an attribute, a `style` attribute or element in markup a string or a
+ * template writes, but one `style` element in the whole of a `markupPins` site's file, however its
+ * markup is split among strings) and no stylesheet (an import of one, as Vite reads its specifier,
+ * its query too, or a `link` element, in JSX or in markup). Its look is the separate imports
+ * `plate/src/styles/base.css` and `theme.css`, which a host chooses, so a part names itself by
+ * `data-slot` and its state by `data-*`, and a new look replaces the stylesheet alone. The one
+ * class plate writes is the author's QTI class, passed through at the sites the `passthrough`
+ * option lists, and there only as a value the code computes: a literal class is plate's own
+ * there too ({@link writesOwnClass}). A stylesheet has no such site, and a style one: the frame
  * page's own `style` element, which pins its root's and its body's geometry (`pins` in
  * `packages/plate/src/ui/portable-custom/frame-page.ts`), at the sites the `markupPins` option
- * lists, one per string. A `style` attribute in markup fails everywhere, and a second element
- * there too.
+ * lists. A `style` attribute in markup fails everywhere, and a second element there too.
  */
 const classesLiveInStyles = {
   /**
@@ -184,10 +336,7 @@ const classesLiveInStyles = {
          * @param node The file, which the malformed options keep from being linted.
          */
         Program(node) {
-          context.report({
-            message: `${context.id} takes one object option, { markupPins: string[], passthrough: string[] }, the files whose markup pins its root's and body's style, and the files that pass the author's class through.`,
-            node,
-          });
+          context.report({ data: { id: context.id }, messageId: "invalidOptions", node });
         },
       };
     }
@@ -203,8 +352,15 @@ const classesLiveInStyles = {
     const written = { elements: 0 };
 
     /**
+     * @param node A stylesheet plate's UI imports or links.
+     */
+    const reportStylesheet = (node: AnyNode): void => {
+      context.report({ messageId: "noStylesheet", node });
+    };
+
+    /**
      * @param node A string or a template, whose markup may carry a style: refused but for one
-     *   `style` element in the whole of a `markupPins` site's file.
+     *   `style` element in the whole of a `markupPins` site's file; and a stylesheet it links.
      */
     const reportMarkup = (node: NodeOf<"Literal"> | NodeOf<"TemplateLiteral">): void => {
       const styles = markupStylesOf(node);
@@ -212,16 +368,22 @@ const classesLiveInStyles = {
       written.elements += styles.elements;
 
       if (styles.attributes > 0 || (styles.elements > 0 && written.elements > allowed)) {
-        context.report({ message: markupStyleMessage, node });
+        context.report({ messageId: "noMarkupStyle", node });
+      }
+
+      if (styles.links > 0) {
+        reportStylesheet(node);
       }
     };
 
     /**
      * @param node A class plate writes.
+     * @param own Whether what it writes the class with is class text of its own
+     *   ({@link writesOwnClass}), refused at a passthrough site too.
      */
-    const reportClass = (node: AnyNode): void => {
-      if (!passes) {
-        context.report({ message: classMessage, node });
+    const reportClass = (node: AnyNode, own: boolean): void => {
+      if (!passes || own) {
+        context.report({ messageId: "noClass", node });
       }
     };
 
@@ -229,26 +391,37 @@ const classesLiveInStyles = {
      * @param node A style plate writes.
      */
     const reportStyle = (node: AnyNode): void => {
-      context.report({ message: styleMessage, node });
-    };
-
-    /**
-     * @param node A stylesheet plate's UI imports.
-     */
-    const reportStylesheet = (node: AnyNode): void => {
-      context.report({ message: cssMessage, node });
+      context.report({ messageId: "noStyle", node });
     };
 
     return {
       /**
-       * @param node An assignment, a `.className` one among them.
+       * @param node An assignment, a `className` one among them.
        */
       AssignmentExpression(node) {
         if (
           node.left.type === "MemberExpression" &&
           Option.contains(memberNameOf(node.left), "className")
         ) {
-          reportClass(node);
+          reportClass(node, writesOwnClass(node.right));
+        }
+      },
+      /**
+       * @param node A call, a `style` or a `class` attribute's `setAttribute` among them.
+       */
+      CallExpression(node) {
+        const set = attributeSetOf(node);
+
+        if (Option.isNone(set)) {
+          return;
+        }
+
+        const { name, value } = set.value;
+
+        if (name === "style") {
+          reportStyle(node);
+        } else if (name === "class") {
+          reportClass(node, value !== undefined && writesOwnClass(value));
         }
       },
       /**
@@ -284,7 +457,8 @@ const classesLiveInStyles = {
         }
       },
       /**
-       * @param node A JSX attribute, a class or a style among them.
+       * @param node A JSX attribute, a class or a style among them: a class without a value is a
+       *   literal one.
        */
       JSXAttribute(node) {
         if (node.name.type !== "JSXIdentifier") {
@@ -294,7 +468,21 @@ const classesLiveInStyles = {
         if (node.name.name === "style") {
           reportStyle(node);
         } else if (isClassName(node.name.name)) {
-          reportClass(node);
+          reportClass(node, node.value === null || writesOwnClass(node.value));
+        }
+      },
+      /**
+       * @param node A JSX element's opening tag, a `style` or a `link` element's among them.
+       */
+      JSXOpeningElement(node) {
+        if (node.name.type !== "JSXIdentifier") {
+          return;
+        }
+
+        if (node.name.name === "style") {
+          reportStyle(node);
+        } else if (node.name.name === "link") {
+          reportStylesheet(node);
         }
       },
       /**
@@ -304,7 +492,7 @@ const classesLiveInStyles = {
         reportMarkup(node);
       },
       /**
-       * @param node A member read or written: `.style`, `.classList`.
+       * @param node A member read or written: `style`, `classList`.
        */
       MemberExpression(node) {
         const name = memberNameOf(node);
@@ -312,24 +500,25 @@ const classesLiveInStyles = {
         if (Option.contains(name, "style")) {
           reportStyle(node);
         } else if (Option.contains(name, "classList")) {
-          reportClass(node);
+          reportClass(node, classListValuesOf(node).some(writesOwnClass));
         }
       },
       /**
        * @param node An object literal's property, which a spread writes as an attribute, or a
-       *   pattern's, which only reads.
+       *   pattern's, which reads: a `style` either way, and a pattern's `classList`, which writes
+       *   the classes it is handed.
        */
       Property(node) {
-        if (node.parent.type !== "ObjectExpression") {
-          return;
-        }
-
         const key = keyOf(node);
 
         if (Option.contains(key, "style")) {
           reportStyle(node);
-        } else if (Option.exists(key, isClassName)) {
-          reportClass(node);
+        } else if (node.parent.type === "ObjectExpression") {
+          if (Option.exists(key, isClassName)) {
+            reportClass(node, writesOwnClass(node.value));
+          }
+        } else if (Option.contains(key, "classList")) {
+          reportClass(node, false);
         }
       },
       /**
@@ -343,7 +532,14 @@ const classesLiveInStyles = {
   meta: {
     docs: {
       description:
-        "Disallow classes, styles and stylesheet imports in plate's UI but the author's class at its passthrough sites and the frame page's own style element, its pins, at its markupPins sites, so plate's look is its separate stylesheets.",
+        "Disallow classes, styles and stylesheets in plate's UI but the author's class, as a value the code computes, at its passthrough sites and the frame page's own style element, its pins, at its markupPins sites, so plate's look is its separate stylesheets.",
+    },
+    messages: {
+      invalidOptions: optionsMessage,
+      noClass: classMessage,
+      noMarkupStyle: markupStyleMessage,
+      noStyle: styleMessage,
+      noStylesheet: cssMessage,
     },
     schema: [{ type: "object" }],
     type: "problem",
