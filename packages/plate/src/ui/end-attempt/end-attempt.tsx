@@ -34,7 +34,7 @@ import { endedName } from "#plate/instance.ts";
 import type { Instance } from "#plate/instance.ts";
 import type { Declared } from "#plate/model/values.ts";
 import { flag } from "#plate/ui/attributes.ts";
-import type { Authored, Named, Unnamed } from "#plate/ui/attributes.ts";
+import type { Authored, Named } from "#plate/ui/attributes.ts";
 
 /**
  * What an End Attempt's button shows and is named by: `titled`, its `title`, the text that names it
@@ -44,7 +44,7 @@ import type { Authored, Named, Unnamed } from "#plate/ui/attributes.ts";
  */
 export type Face =
   | { readonly kind: "named"; readonly naming: Named }
-  | { readonly kind: "titled"; readonly naming: Unnamed; readonly title: string };
+  | { readonly kind: "titled"; readonly title: string };
 
 /**
  * What the server gives an End Attempt's island, as QTI's `qti-end-attempt-interaction` and
@@ -101,7 +101,7 @@ export const EndAttempt = (props: EndAttemptProps) => {
   return (
     <span {...root} data-pending={flag(pending)} data-slot="plate-end-attempt">
       <Button
-        {...face.naming}
+        {...(face.kind === "named" ? face.naming : {})}
         disabled={pending}
         focusableWhenDisabled
         name={endedName(instance)}

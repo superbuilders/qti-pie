@@ -26,6 +26,7 @@ import { formulaName, namesSomething } from "#plate/content/text.ts";
 import { bodyAttributeOf } from "#plate/model/attributes.ts";
 import type { BodyAttribute, Interaction, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
 import type { Prompt, PromptContent } from "#plate/ui/prompt.tsx";
+import { PromptUnsaid } from "#plate/ui/defects.ts";
 import type { ChoiceInteraction } from "#plate/interactions/choice.ts";
 import type { BankCaptionKey } from "#plate/interactions/plot-roles.ts";
 import type { ExtendedTextInteraction } from "#plate/interactions/extended-text.ts";
@@ -357,6 +358,13 @@ const isShown = (written: ReactNode): written is PromptContent =>
   written !== null && written !== undefined && written !== true && written !== false;
 
 /**
+ * The `aria-label` of each `said` prompt {@link promptAt} gave, its text with each formula said,
+ * which names its group or control: held on the server beside the prompt, which an island is
+ * handed, so no island's prompt carries it.
+ */
+const saidNames = new WeakMap<Prompt, string>();
+
+/**
  * Give an interaction's prompt as an island and a review write it: the `qti-prompt` written
  * through the shell where flow content stands, with read-aloud's control for it where the context
  * gives one (`spokenPrompt` of `IslandContext`). A prompt whose content names something
@@ -385,18 +393,18 @@ export const promptAt = (
             const unsaid: Prompt = namesSomething(nodes, context.locale)
               ? { content, id: scopedId(context.instance, response, "prompt"), kind: "naming" }
               : { content, kind: "silent" };
-            const shown: Prompt = Option.match(
-              Option.fromUndefinedOr(formulaName(nodes, context.locale)),
-              {
-                onNone: () => unsaid,
-                onSome: (label): Prompt => ({ content, kind: "said", label }),
-              },
-            );
-
-            return Option.match(context.spokenPrompt.pipe(Option.filter(isShown)), {
+            const label = formulaName(nodes, context.locale);
+            const shown: Prompt = label === undefined ? unsaid : { content, kind: "said" };
+            const given: Prompt = Option.match(context.spokenPrompt.pipe(Option.filter(isShown)), {
               onNone: () => shown,
               onSome: (readAloud) => ({ ...shown, readAloud }),
             });
+
+            if (label !== undefined) {
+              saidNames.set(given, label);
+            }
+
+            return given;
           }),
         ),
       ),
@@ -413,6 +421,7 @@ export const promptAt = (
  * @param names The author's names, as written.
  * @param context What the shell knows: the instance and the redacted body.
  * @returns The name, none where nothing the item writes names it.
+ * @throws {PromptUnsaid} When a `said` prompt is not one {@link promptAt} gave.
  * @see https://www.w3.org/TR/accname-1.2/#computation-steps
  */
 export const authorsNameOf = (
@@ -425,7 +434,13 @@ export const authorsNameOf = (
   }
 
   if (prompt?.kind === "said") {
-    return Option.some({ "aria-label": prompt.label });
+    const label = saidNames.get(prompt);
+
+    if (label === undefined) {
+      throw new PromptUnsaid();
+    }
+
+    return Option.some({ "aria-label": label });
   }
 
   const labelledBy = labelledByOf(names.ariaLabelledby, context);

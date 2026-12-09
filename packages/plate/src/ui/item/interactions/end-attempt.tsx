@@ -49,7 +49,7 @@ const faceOf = (
           context,
         ),
       }
-    : { kind: "titled", naming: {}, title: payload.title };
+    : { kind: "titled", title: payload.title };
 
 /**
  * Render an End Attempt's island.

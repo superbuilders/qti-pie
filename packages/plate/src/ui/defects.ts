@@ -72,6 +72,37 @@ export class GapOutsideGapMatch extends Data.TaggedError("GapOutsideGapMatch") {
 }
 
 /**
+ * A `said` prompt reached the naming of its group or control without the name `promptAt` gave it:
+ * a shell built the prompt itself, where only `promptAt` makes one.
+ */
+export class PromptUnsaid extends Data.TaggedError("PromptUnsaid") {
+  /**
+   * What was built where, and what builds it.
+   */
+  override get message(): string {
+    return "A said prompt names its group only as promptAt gave it; build every prompt with promptAt.";
+  }
+}
+
+/**
+ * A gap's response pairs it with a gap text its Gap Match does not show: the host built the state
+ * from something other than the server's start of this item, which pairs only the gap texts shown.
+ */
+export class GapTextUnknown extends Data.TaggedError("GapTextUnknown")<{
+  /**
+   * The gap text's identifier.
+   */
+  readonly gapText: string;
+}> {
+  /**
+   * Which gap text, and what to start from.
+   */
+  override get message(): string {
+    return `<Responses>' state pairs a gap with the gap text ${JSON.stringify(this.gapText)}, which its Gap Match does not show; start the item from heldOf of the server's startingOf for this item.`;
+  }
+}
+
+/**
  * A part of a picks group was rendered outside its `PicksGroup`, whose picks it reads: the server
  * placed an option somewhere other than inside its interaction's group.
  */

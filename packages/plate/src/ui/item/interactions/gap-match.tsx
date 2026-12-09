@@ -78,11 +78,18 @@ export const island = (
 ): ReactNode => {
   const prompt = promptAt(node.prompt, node.response, context);
   const gapAt = gapsAt(node.gaps);
+  const { gap, ...labels } = labelsOf(gapMatchKeys, context.locale, {
+    totalReached: model.messages.max,
+  });
   const own = (element: BodyElement<RedactedLevel>): ReactNode => {
     const shown = gapAt.get(element.path);
 
     return shown === undefined ? undefined : (
-      <Gap key={shown.gap.identifier} identifier={shown.gap.identifier} index={shown.index} />
+      <Gap
+        key={shown.gap.identifier}
+        identifier={shown.gap.identifier}
+        name={fillLabel(gap, { n: shown.index + 1 })}
+      />
     );
   };
 
@@ -93,7 +100,7 @@ export const island = (
         associableOf(choice, { count: node.choices.length, n: index + 1 }, "phrasing", context),
       )}
       gaps={node.gaps.map(({ identifier, matchGroup }) => ({ identifier, matchGroup }))}
-      labels={labelsOf(gapMatchKeys, context.locale, { totalReached: model.messages.max })}
+      labels={labels}
       associations={node.associations}
       naming={groupNameOf(prompt, node, context)}
       prompt={prompt}

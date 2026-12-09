@@ -9,7 +9,7 @@
  * (`#plate/ui/placement/parts.tsx`). The sentence is the server's: it renders the interaction's
  * block content as the island's `children`, with a {@link Gap} wherever a `qti-gap` stands, so the
  * text, its MathML and its images ship as HTML and only the gaps are client parts. Each {@link Gap}
- * reads the island's gap texts and labels from its context and the placements from the primitive's.
+ * reads the island's gap texts from its context and the placements from the primitive's.
  *
  * QTI decides the board (QTI 3.0 information model 5.57; `gapBoardOf` in
  * `#plate/placement/gap-board.ts`): the gap texts are the sources and the gaps the targets; "Each
@@ -30,9 +30,8 @@
 import { createContext, use, useMemo } from "react";
 import type { ReactNode } from "react";
 import type { Authored, NameAttributes } from "#plate/ui/attributes.ts";
-import { GapOutsideGapMatch } from "#plate/ui/defects.ts";
+import { GapOutsideGapMatch, GapTextUnknown } from "#plate/ui/defects.ts";
 import type { GapMatchLabels } from "#plate/ui/gap-match/labels.ts";
-import { fillLabel } from "#plate/ui/labels.ts";
 import type { Associations } from "#plate/placement/limit.ts";
 import { directedPairsOf, placementsOf } from "#plate/ui/placement/associable.ts";
 import { gapBoardOf } from "#plate/placement/gap-board.ts";
@@ -102,11 +101,10 @@ export interface GapMatchProps extends Authored<NameAttributes> {
 
 /**
  * What a Gap Match shares with the {@link Gap}s in its sentence: its gap texts by identifier, which
- * a gap shows the one it holds from, and its labels, which name the gaps.
+ * a gap shows the one it holds from.
  */
 interface GapMatchContextValue {
   readonly gapTexts: ReadonlyMap<string, AssociableChoice>;
-  readonly labels: GapMatchLabels;
 }
 
 /**
@@ -150,9 +148,8 @@ export const GapMatch = (props: GapMatchProps) => {
   const context = useMemo(
     (): GapMatchContextValue => ({
       gapTexts: new Map(gapTexts.map((gapText) => [gapText.identifier, gapText])),
-      labels,
     }),
-    [gapTexts, labels],
+    [gapTexts],
   );
   const placements = useMemo(() => placementsOf(pairs), [pairs]);
 
@@ -201,10 +198,11 @@ export interface GapProps {
    */
   readonly identifier: string;
   /**
-   * The gap's position among the interaction's gaps shown, in document order, counted from 0: its
-   * place in the island's `gaps`. Its name is the `gap` label with `{n}` as this plus 1.
+   * The gap's name, which announcements and refusals name it by: the `gap` label with `{n}` its
+   * number among the interaction's gaps shown, in document order, counted from 1, as the server
+   * filled it.
    */
-  readonly index: number;
+  readonly name: string;
 }
 
 /**
@@ -234,21 +232,30 @@ export interface GapProps {
  * @returns The gap, showing the gap text it holds or the place for one.
  * @throws {GapOutsideGapMatch} When it is rendered outside a {@link GapMatch}, whose context it
  *   reads.
+ * @throws {GapTextUnknown} When the response pairs it with a gap text the Gap Match does not show.
  */
 export const Gap = (props: GapProps) => {
-  const { identifier, index } = props;
+  const { identifier, name } = props;
   const gapMatch = use(GapMatchContext);
 
   if (gapMatch === undefined) {
     throw new GapOutsideGapMatch();
   }
 
-  const gapName = fillLabel(gapMatch.labels.gap, { n: index + 1 });
+  const gapText = (chip: string): AssociableChoice => {
+    const shown = gapMatch.gapTexts.get(chip);
+
+    if (shown === undefined) {
+      throw new GapTextUnknown({ gapText: chip });
+    }
+
+    return shown;
+  };
 
   return (
     <span data-slot="plate-gap">
       <PlacementTarget
-        name={{ by: "aria-label", text: gapName }}
+        name={{ by: "aria-label", text: name }}
         render={<span />}
         spot={{ id: identifier, kind: "target" }}
       >
@@ -256,15 +263,15 @@ export const Gap = (props: GapProps) => {
           chips.length === 0 ? (
             <PlacementSlot />
           ) : (
-            chips.map((chip, at) => (
-              <PlacementChip
-                key={`${chip} ${String(at)}`}
-                aria-label={gapMatch.gapTexts.get(chip)?.label}
-                value={chip}
-              >
-                {gapMatch.gapTexts.get(chip)?.content}
-              </PlacementChip>
-            ))
+            chips.map((chip, at) => {
+              const { content, label } = gapText(chip);
+
+              return (
+                <PlacementChip key={`${chip} ${String(at)}`} aria-label={label} value={chip}>
+                  {content}
+                </PlacementChip>
+              );
+            })
           )
         }
       </PlacementTarget>

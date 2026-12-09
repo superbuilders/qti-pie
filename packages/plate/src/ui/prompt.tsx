@@ -24,11 +24,12 @@ export type PromptContent = Exclude<ReactNode, boolean | null | undefined>;
  * author's names or plate's own, as one with no prompt does. A `said` prompt shows a formula,
  * which a name computed from the prompt would not read (Chrome reads no MathML into a name), so it
  * carries no id either, and its group or control carries the prompt's text with each formula said
- * (`formulaName` in `#plate/content/text.ts`) as its own `aria-label`.
+ * (`formulaName` in `#plate/content/text.ts`) as its own `aria-label`, which the server wrote into
+ * the group's or control's naming, so the prompt carries none of it.
  */
 export type Prompt = (
   | { readonly content: PromptContent; readonly id: string; readonly kind: "naming" }
-  | { readonly content: PromptContent; readonly kind: "said"; readonly label: string }
+  | { readonly content: PromptContent; readonly kind: "said" }
   | { readonly content: PromptContent; readonly kind: "silent" }
 ) & { readonly readAloud?: PromptContent };
 
