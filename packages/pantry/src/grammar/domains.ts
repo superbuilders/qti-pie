@@ -4284,13 +4284,3 @@ export const anyUriPattern = (() => {
 
   return `(${scheme}:${uricNoSlash}${uric}*|(${scheme}:)?${path}${query}?|${relSegment}+${absPath}*${query}?)?${fragment}?`;
 })();
-
-/**
- * Translate one XSD `pattern` facet into the pattern of the whole value both dialects read: the
- * one translation of XSD's regular expressions every domain's pattern is built with.
- *
- * @param source - The pattern as the XSD writes it.
- * @returns The anchored pattern, or an {@link UnreadPattern}.
- */
-export const translatePattern = (source: string): Result.Result<string, UnreadPattern> =>
-  Result.map(readPattern(source), emitWhole);

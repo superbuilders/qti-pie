@@ -46,7 +46,6 @@ import {
   idField,
   indexed,
   indexedSourced,
-  prefixHandle,
   roster,
   rowsAt,
   sourced,
@@ -964,24 +963,6 @@ const modelsOf = <V>(signed: readonly Signed<V>[]): Models<V> => {
 };
 
 /**
- * Read a count a generator states for every handle of a roster.
- *
- * @param counts - The counts, by handle.
- * @param handle - The handle.
- * @param relation - The relation the counts are, as the defect's message names it.
- * @returns The handle's count.
- * @throws {Error} When the counts hold none for the handle, which every handle of the roster has.
- */
-const countOf = (counts: ReadonlyMap<string, number>, handle: string, relation: string): number =>
-  Option.getOrThrowWith(
-    Option.fromNullishOr(counts.get(handle)),
-    () =>
-      new Error(
-        `${relation} states no count for ${handle}, and it states one for every model of its roster. Count ${handle}'s positions.`,
-      ),
-  );
-
-/**
  * A particle's greatest number of occurrences, `Infinity` for `unbounded`: `{max occurs}` is
  * "either a non-negative integer or unbounded" (XML Schema 1.0 Part 1, §3.9.1), and the IR holds
  * `unbounded` as none.
@@ -1203,14 +1184,6 @@ export const contentOf = (input: {
     const installedAt = (family: Family): Option.Option<Installed> =>
       Option.fromNullishOr(byFamily.get(family.parent));
     /**
-     * A family no content model holds reads the empty language: its start alone.
-     */
-    const automatonAt = (family: Family): Automaton =>
-      Option.match(installedAt(family), {
-        onNone: () => emptyLanguage,
-        onSome: ({ automaton }) => automaton,
-      });
-    /**
      * Each child a family's model admits, at its position: the one position its kind names, with
      * that position's source, or 0 with the model's, for a kind several positions name and for
      * character data the model gives no position, which carries its predecessor's state.
@@ -1344,15 +1317,9 @@ export const contentOf = (input: {
     /**
      * A family's positions are 0, its start, then its model's own: the dependent sum Σ (P + 1).
      */
-    const position = dependentField(
-      "position",
-      positions,
-      (prefix) => automatonAt({ parent: prefixHandle(prefix, "parent") }).next.length,
-    );
+    const position = dependentField("position", positions);
     const modelPosition = <const Name extends string>(name: Name) =>
-      dependentField(name, positions, (prefix) =>
-        countOf(modelSizes, prefixHandle(prefix, "model"), "ModelPositions"),
-      );
+      dependentField(name, positions);
     /**
      * Each installed family with the children its model admits, read once: its admission map's,
      * and `StrictlyHeld`'s among them.
