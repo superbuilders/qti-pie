@@ -132,8 +132,9 @@ type Resolver = (
 ) => readonly string[];
 
 /**
- * Plate's resolver: `assetPaths` from the item's location read as plate reads one (`isPackagePath`,
- * as `openAdmitted` does), a location that is no `PackagePath` naming no file.
+ * Plate's resolver: `assetPaths` of a QTI-namespace element from the item's location read as plate
+ * reads one (`isPackagePath`, as `openAdmitted` does), a location that is no `PackagePath` naming
+ * no file.
  *
  * @param location - The item's location.
  * @param element - The element's local name.
@@ -142,7 +143,9 @@ type Resolver = (
  * @returns The files plate names.
  */
 const plateResolver: Resolver = (location, element, attribute, value) =>
-  isPackagePath(location) ? assetPaths(location, element, attribute, value) : [];
+  isPackagePath(location)
+    ? assetPaths(location, { local: element, namespace: qtiNamespace }, attribute, value)
+    : [];
 
 /**
  * Report whether plate writes a URL into an attribute of an element: a plain file name there names

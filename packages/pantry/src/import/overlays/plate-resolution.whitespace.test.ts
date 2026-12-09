@@ -19,7 +19,7 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Option } from "effect";
-import { assetPaths, isPackagePath } from "@qti-pie/plate";
+import { assetPaths, isPackagePath, qtiNamespace } from "@qti-pie/plate";
 import { valueReadingOf } from "#pantry/import/names.ts";
 import {
   documentBase,
@@ -81,8 +81,9 @@ type Resolver = (
 ) => readonly string[];
 
 /**
- * Plate's resolver: `assetPaths` from the item's location read as plate reads one (`isPackagePath`,
- * as `openAdmitted` does), a location that is no `PackagePath` naming no file.
+ * Plate's resolver: `assetPaths` of a QTI-namespace element from the item's location read as plate
+ * reads one (`isPackagePath`, as `openAdmitted` does), a location that is no `PackagePath` naming
+ * no file.
  *
  * @param location - The item's location.
  * @param element - The element's local name.
@@ -91,7 +92,9 @@ type Resolver = (
  * @returns The files plate names.
  */
 const plateResolver: Resolver = (location, element, attribute, value) =>
-  isPackagePath(location) ? assetPaths(location, element, attribute, value) : [];
+  isPackagePath(location)
+    ? assetPaths(location, { local: element, namespace: qtiNamespace }, attribute, value)
+    : [];
 
 /**
  * Resolve one attribute's lexical form as the importer does: read by its whitespace class, the

@@ -35,6 +35,7 @@ import {
   configure,
   openAdmitted,
   pciModulesIn,
+  qtiNamespace,
   resolvePciModules,
   restore,
   shownResponses,
@@ -434,7 +435,14 @@ const xmlOf = (read: DocumentRead) =>
  *   indicate relative paths in the QTI content package" (§5.77.1, §5.77.2).
  */
 const packagePathOf = (item: PackagePath, location: string): Option.Option<string> =>
-  Option.fromUndefinedOr(assetPaths(item, "qti-interaction-module", "primary-path", location)[0]);
+  Option.fromUndefinedOr(
+    assetPaths(
+      item,
+      { local: "qti-interaction-module", namespace: qtiNamespace },
+      "primary-path",
+      location,
+    )[0],
+  );
 
 /**
  * Give the configuration files a PCI's resolution reads, by the paths plate's resolution asks for

@@ -30,7 +30,7 @@
 import { Array as Arr, Option, pipe } from "effect";
 import type { ItemContentModule } from "#plate/content/contract.ts";
 import { qtiNamespace } from "#plate/document/source.ts";
-import { assetPaths, isPackagePath } from "#plate/model/url.ts";
+import { assetPaths } from "#plate/model/url.ts";
 import type { PackagePath } from "#plate/model/url.ts";
 
 /**
@@ -84,7 +84,7 @@ export const stimulusRefModule: ItemContentModule<
       onNone: () => context.mark(element),
       onSome: (href) =>
         pipe(
-          Arr.findFirst(assetPaths(read.location, element, "href", href), isPackagePath),
+          Arr.head(assetPaths(read.location, source, "href", href)),
           Option.match({
             onNone: () => read.inadmissible("stimulus-ref-target", context.path, { element, href }),
             onSome: (target) => Option.some({ identifier, target }),
