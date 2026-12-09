@@ -36,12 +36,14 @@ import { finite } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
+import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
+import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { materialize } from "@qti-pie/pantry/test/fixtures.ts";
 import type { FixtureName } from "@qti-pie/pantry/test/fixtures.ts";
-import { Duration, Effect, FileSystem, Option } from "effect";
+import { Duration, Effect, FileSystem } from "effect";
 import { treeInputOf } from "#ledger/grading/programs.ts";
 import { storedInputOf } from "#ledger/test/graded-calls.ts";
-import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
  * The file's copy of the result database (`#ledger/test/result-suite.ts` ResultFile).
@@ -240,11 +242,11 @@ const packageOf = (name: FixtureName) =>
       const written = Buffer.from(yield* fs.readFile(manifest)).toString("latin1");
       yield* fs.writeFile(manifest, Buffer.from(lomWritten(written), "latin1"));
 
-      return yield* readPackage(dir, name);
+      return yield* readPackage(PackageLocation.Directory({ path: dir }), StoredName.make(name));
     }),
   );
 
-describe.skipIf(Option.isNone(lease))("one program of a document, published and graded", () => {
+describe("one program of a document, published and graded", () => {
   layer(suiteLayerOf(copy), { excludeTestServices: true })(
     "a document's compile reads one input from its tree and from its stored rows",
     (it) => {

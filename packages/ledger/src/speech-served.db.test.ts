@@ -1,5 +1,5 @@
 /**
- * Read-aloud's recordings served as files, on the lease's result database (the result composition,
+ * Read-aloud's recordings served as files, on the run's result database (the result composition,
  * `#ledger/test/result-level.ts`): a package of an item with a picture and a passage it refs, one
  * sentence said by both, is published through the publisher's login, the one door, its said
  * sentences written beside it (`SaidSentence`, `#ledger/speech.ts`), and its item opened for
@@ -31,9 +31,12 @@ import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, layer } from "@effect/vitest";
+import { previewSeed } from "@qti-pie/plate";
 import type { ItemRecord } from "@qti-pie/plate";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
+import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
+import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { memoryMediaStore } from "@qti-pie/pantry/package/media.ts";
 import { isText, single } from "@qti-pie/processing/value.ts";
 import type { Text } from "@qti-pie/processing/value.ts";
@@ -45,12 +48,12 @@ import { publishInputOf } from "#ledger/publication.ts";
 import { answeringOf, openServedItem } from "#ledger/served-item.ts";
 import type { ItemRows, SessionItem } from "#ledger/served-item.ts";
 import { keyDigestOf } from "#ledger/speech.ts";
-import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
  * This run's package, so a replay of the file meets no package of an earlier run.
  */
-const name = `speech-served-${randomBytes(6).toString("hex")}`;
+const name = StoredName.make(`speech-served-${randomBytes(6).toString("hex")}`);
 
 /**
  * The item's path in the package.
@@ -200,7 +203,7 @@ const published = Effect.fn("speech-served.publish")(function* published() {
   yield* fs.writeFileString(`${dir}/${STIMULUS}`, stimulusXml);
   yield* fs.writeFileString(`${dir}/${PICTURE}`, pictureText);
 
-  const pkg = yield* readPackage(dir, name);
+  const pkg = yield* readPackage(PackageLocation.Directory({ path: dir }), name);
   const { readAloudRefused } = yield* publishInputOf(pkg);
   const outcome = yield* publishedOf(pkg);
   assert.strictEqual(outcome._tag, "accepted", `${name}: published`);
@@ -227,11 +230,11 @@ const opened = Effect.fn("speech-served.open")(function* opened(readAloud: boole
     () => new Error(`${name}: no item read`),
   );
   const { host, written } = counted();
-  const served = yield* openServedItem(rows, "seed", { readAloud }, host);
+  const served = yield* openServedItem(rows, previewSeed("seed"), { readAloud }, host);
   const files = written.length;
   const session: SessionItem = {
     ...served,
-    control: { maxAttempts: 1n, showFeedback: false, showSolution: false },
+    control: { allowReview: true, maxAttempts: 1n, showFeedback: false, showSolution: false },
     session: { attempts: 0n, closed: false, during: false, left: Option.some(1n) },
   };
   const page = yield* answeringOf(session, rows, begun, host).pipe(
@@ -281,7 +284,7 @@ const recordedText = ({ key, recording }: ItemRows["said"][number]): string =>
 const keysOf = (said: SessionItem["item"]["said"]): readonly SpeechKey[] =>
   said.ok ? Arr.dedupe(said.sentences.map(({ key }) => key)) : [];
 
-describe.skipIf(Option.isNone(lease))("Speech served, on the lease's result database", () => {
+describe("Speech served, on the run's result database", () => {
   layer(suiteLayerOf("speech_served"), { excludeTestServices: true })(
     "a said sentence's recording is a file the item's read addresses by its digest",
     (it) => {

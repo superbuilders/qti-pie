@@ -1,6 +1,6 @@
 /**
  * The publisher's login is the one door a package is published through wherever the ledger is
- * installed (`#ledger/publication.ts` publisherOf), on the lease's result database, with PostgreSQL
+ * installed (`#ledger/publication.ts` publisherOf), on the run's result database, with PostgreSQL
  * as the oracle: its one call writes a package's rows and its compile's verdicts in one
  * transaction, so the verdicts the delivery serves by are there; the same package again under its
  * name is `unchanged`; pantry's `UploaderApp`, installed in the same database, publishes the
@@ -18,6 +18,8 @@ import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
 import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
+import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
+import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { UploaderApp } from "@qti-pie/pantry/qti/logins.ts";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import { Array as Arr, ConfigProvider, Effect, FileSystem, Option, Result, Schema } from "effect";
@@ -29,9 +31,9 @@ import {
 } from "#ledger/test/result-database.ts";
 import { ResultPublisher, ResultSuite } from "#ledger/test/result-level.ts";
 import {
-  lease,
   onePool,
   onPublisherSession,
+  runDatabase,
   suiteLayerOf,
   SuiteLogin,
 } from "#ledger/test/result-suite.ts";
@@ -80,7 +82,7 @@ const readOf = (pkg: string) =>
     yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifestXmlOf(pkg));
     yield* fs.writeFileString(`${dir}/${ITEM}`, itemXml);
 
-    return yield* readPackage(dir, pkg);
+    return yield* readPackage(PackageLocation.Directory({ path: dir }), StoredName.make(pkg));
   });
 
 /**
@@ -93,10 +95,10 @@ const readOf = (pkg: string) =>
  */
 const asOwner = <Row extends Record<string, unknown>>(query: string, params: readonly unknown[]) =>
   Effect.acquireUseRelease(
-    migrationClientOf(`${resultDatabaseOf(Option.getOrThrow(lease))}_${copy}`).pipe(
+    migrationClientOf(`${resultDatabaseOf(runDatabase)}_${copy}`).pipe(
       Effect.provide(
         ConfigProvider.layer(
-          ConfigProvider.fromUnknown(resultSettingsOf(process.env, Option.getOrThrow(lease))),
+          ConfigProvider.fromUnknown(resultSettingsOf(process.env, runDatabase)),
         ),
       ),
       Effect.tap((client) => Effect.promise(() => client.connect())),
@@ -159,7 +161,7 @@ const uploaderServed = Effect.gen(function* uploader() {
   return yield* gCompile.compileServed(UploaderApp, snapshot, UploaderApp.workload);
 });
 
-describe.skipIf(Option.isNone(lease))("the publisher's login, the one door", () => {
+describe("the publisher's login, the one door", () => {
   layer(suiteLayerOf(copy), { excludeTestServices: true })((it) => {
     it.effect(
       "publishes a package and its verdicts in one call, and the same package again unchanged",
