@@ -304,11 +304,16 @@ export const sittingProgramsFor = Effect.fnUntraced(function* sittingProgramsFor
 
 /**
  * A sitting's context values, by its scope's context declarations: a test's, or an item stage's
- * item's.
+ * item's. Only a context the sitting binds, one a row names, has a value here; an unbound one is
+ * absent, so processing gives it its declared default ("An optional default value for the
+ * variable", QTI 3.0.1 information model, Table 5.34.4), else NULL, as the `SessionContext`
+ * relation's contract says: no row is a context the engine does not bind, whose declared default
+ * stands. A NULL here would stand in the default's place, since processing falls back to the
+ * default only for a context the map does not hold.
  *
  * @param scope - The test's program, or the item stage's item's.
  * @param contexts - The sitting's context rows.
- * @returns The values.
+ * @returns The bound contexts' values.
  */
 export const contextOf = (
   scope: Pick<CompiledItem | CompiledTest, "declarations">,
@@ -316,7 +321,11 @@ export const contextOf = (
 ) =>
   valuesOf(
     [...scope.declarations.values()]
-      .filter((declaration) => declaration.role === "context")
+      .filter(
+        (declaration) =>
+          declaration.role === "context" &&
+          contexts.some(({ identifier }) => identifier === declaration.identifier),
+      )
       .map((declaration) => ({ type: declaration.type, variable: declaration.identifier })),
     {
       multiple: [],
