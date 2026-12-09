@@ -37,7 +37,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Child } from "@qti-pie/crust/tree.ts";
 import { regex } from "arkregex";
-import { Array as Arr, Effect, Exit, Formatter, Option } from "effect";
+import { Array as Arr, Effect, Exit, Formatter, Option, Result } from "effect";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { acceptedItem, configure } from "@qti-pie/plate";
@@ -53,7 +53,7 @@ import {
 } from "@qti-pie/plate/rich-text";
 import type { Line, LineFormat, Run, RunFormat } from "@qti-pie/plate/rich-text";
 import { admitted } from "@qti-pie/plate/test/admitted";
-import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, parseInstance, standardRenderers } from "@qti-pie/plate/ui";
 import { ExtendedText, heldOf, radixOf, RichText } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
 import { boxHolds } from "#specimen/test/box.ts";
@@ -388,8 +388,8 @@ const reviewHtml = (xhtml: string) =>
     return renderToStaticMarkup(
       createElement(Item, {
         configuration,
-        instance: "suite",
         graded: { credit: Option.none(), marks: Option.none() },
+        instance: Result.getOrThrow(parseInstance("suite")),
         item: accepted,
         mode: "review",
         namer: pageNamer(),

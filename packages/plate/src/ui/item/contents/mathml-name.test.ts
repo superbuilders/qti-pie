@@ -22,9 +22,10 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { regex } from "arkregex";
-import { Option, Predicate } from "effect";
+import { Option, Predicate, Result } from "effect";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { MathChild, MathNode } from "#plate/content/mathml.ts";
+import { parseInstance } from "#plate/instance.ts";
 import type { RedactedLevel, RedactedNode } from "#plate/model/item.ts";
 import { noSlots, noSpoken, referentProps, termProps } from "#plate/ui/item/content.tsx";
 import type { ContentWalk } from "#plate/ui/item/content.tsx";
@@ -45,6 +46,11 @@ type Formula = MathNode<RedactedLevel>;
 type Writer = (formula: Formula) => string;
 
 /**
+ * The instance every formula's item is rendered under.
+ */
+const formulaInstance = Result.getOrThrow(parseInstance("formula"));
+
+/**
  * The walk a body's formula stands in: drawn, its item's instance and location, no slots and
  * nothing read aloud.
  */
@@ -55,7 +61,7 @@ const body: ContentWalk = {
     addressing: {
       assets: new Map(),
       document: packagePathOf("items/formula.xml"),
-      instance: "formula",
+      instance: formulaInstance,
       writing: "original",
     },
     credit: Option.none(),
@@ -289,12 +295,12 @@ const groupName: Naming = (prompt) =>
       authorsNameOf(
         promptAt(Option.some(prompt), "RESPONSE", {
           content: () => "shown",
-          instance: "formula",
+          instance: formulaInstance,
           locale: "en",
           spokenPrompt: Option.none(),
         }),
         { ariaLabel: Option.none(), ariaLabelledby: Option.none() },
-        { body: [], instance: "formula" },
+        { body: [], instance: formulaInstance },
       ),
       (named) => ("aria-label" in named ? Option.some(named["aria-label"]) : Option.none()),
     ),

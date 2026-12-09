@@ -37,7 +37,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { inspect } from "node:util";
-import { Data, Effect, Option, Schema } from "effect";
+import { Data, Effect, Option, Result, Schema } from "effect";
 import type { Scope } from "effect";
 import { Digest } from "effect/crypto";
 import { parseHTML } from "linkedom";
@@ -59,7 +59,7 @@ import {
 import type { Accepted, Configuration, PciHostFacts, PciInteractionModules } from "@qti-pie/plate";
 import { countPlacements } from "@qti-pie/plate/alpha/pci-modules";
 import { recordOf } from "@qti-pie/plate/test/records";
-import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, parseInstance, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
@@ -663,7 +663,7 @@ const hostIn = (
     const props: ItemProps = {
       configuration,
       host: { pci: host },
-      instance: "tray",
+      instance: Result.getOrThrow(parseInstance("tray")),
       item: item.accepted,
       mode: "answering",
       record: Option.none(),

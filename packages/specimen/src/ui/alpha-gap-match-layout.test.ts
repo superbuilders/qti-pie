@@ -52,7 +52,7 @@ import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
-import { Array as Arr, Effect, Formatter, Option } from "effect";
+import { Array as Arr, Effect, Formatter, Option, Result } from "effect";
 import type { Browser } from "playwright-core";
 import { chromeFor } from "#specimen/ui/chrome.ts";
 import { plateSource } from "#specimen/ui/clients.ts";
@@ -61,7 +61,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { acceptedItem, configure, startingResponses } from "@qti-pie/plate";
 import { directedPairValue } from "#specimen/posted.ts";
 import { admitted } from "@qti-pie/plate/test/admitted";
-import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, parseInstance, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
@@ -235,7 +235,7 @@ const pageOf = (laid: Laid) =>
     };
     const props: ItemProps = {
       configuration,
-      instance: "layout",
+      instance: Result.getOrThrow(parseInstance("layout")),
       item: accepted,
       ...(laid.mode === "review"
         ? { graded: { credit: Option.none(), marks: Option.none() }, mode: "review", values }

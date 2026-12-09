@@ -60,6 +60,7 @@ import type {
 } from "@qti-pie/plate";
 import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
+import { parseInstance } from "@qti-pie/plate/ui/props";
 import type {
   AnswerMark,
   Credit,
@@ -697,7 +698,8 @@ interface Opening {
  * @param xml Its XML, as pantry writes it back from its rows ({@link xmlOf}).
  * @param opening How it is opened.
  * @param host The application's addresses.
- * @returns The served item; one plate does not render dies as {@link ItemNotRenderable}.
+ * @returns The served item; one plate does not render dies as {@link ItemNotRenderable}, and an
+ *   instance token plate's `parseInstance` refuses as its `InvalidInstance`.
  */
 const openItem = Effect.fn("qti.item.open")(function* openItem(
   rows: ItemRows,
@@ -730,10 +732,11 @@ const openItem = Effect.fn("qti.item.open")(function* openItem(
     ],
     seed: opening.seed,
   }).pipe(Effect.orDie);
+  const instance = yield* Effect.fromResult(parseInstance(opening.instance)).pipe(Effect.orDie);
 
   return {
     configuration,
-    instance: opening.instance,
+    instance,
     item: accepted,
     stimuli,
     supports: opening.supports,
@@ -860,14 +863,19 @@ export const openTestRubrics = Effect.fn("qti.test.rubrics.open")(function* open
   }).pipe(Effect.orDie);
   const supports = supportsOf(settings.readAloud);
 
-  return test.test.rubrics.map(({ structure }, place): ServedRubric => ({
-    configuration,
-    instance: `rubric.${String(place)}`,
-    outcomes: {},
-    structure,
-    supports,
-    test,
-  }));
+  return yield* Effect.forEach(test.test.rubrics, ({ structure }, place) =>
+    Effect.map(
+      Effect.fromResult(parseInstance(`rubric.${String(place)}`)),
+      (instance): ServedRubric => ({
+        configuration,
+        instance,
+        outcomes: {},
+        structure,
+        supports,
+        test,
+      }),
+    ),
+  ).pipe(Effect.orDie);
 });
 
 /**

@@ -13,7 +13,7 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter, Option, Result } from "effect";
 import { answerOf, EndedUnheld, endedOf, heldOf, sameResponse } from "#plate/held.ts";
-import { endedName } from "#plate/instance.ts";
+import { endedName, parseInstance } from "#plate/instance.ts";
 import { recordOf, single, textValue } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { boxHolds } from "#plate/test/box.ts";
@@ -106,9 +106,10 @@ describe("answerOf and endedOf", () => {
   });
 
   it("reads a file under the End Attempt's name as no press, since plate's button posts text alone", () => {
+    const instance = Result.getOrThrow(parseInstance("item-1"));
     const form = new FormData();
-    form.set(endedName("item-1"), new File(["x"], "x.txt"));
+    form.set(endedName(instance), new File(["x"], "x.txt"));
 
-    assert.deepStrictEqual(endedOf(form, "item-1"), Option.none());
+    assert.deepStrictEqual(endedOf(form, instance), Option.none());
   });
 });

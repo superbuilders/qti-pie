@@ -43,7 +43,8 @@ import type { Key, ReactNode } from "react";
 import { copyItemContent, itemContentNodes } from "#plate/content/modules.ts";
 import { passageName } from "#plate/content/passage-names.ts";
 import type { ItemPayloadsHeld } from "#plate/content/modules.ts";
-import { scopedId } from "#plate/instance.ts";
+import { stimulusInstance } from "#plate/instance.ts";
+import type { Instance } from "#plate/instance.ts";
 import { message } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
 import type { BodyElement, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
@@ -85,10 +86,10 @@ export interface ShownStimulus {
   readonly identifier: string;
   /**
    * The scope its ids are written under, `<instance>-stimulus-<n>` by the ref's place among the
-   * item's refs: a segment no other id of plate's starts with, so an author's `id` in it never
-   * meets the item's own `<instance>--<id>` or another stimulus's.
+   * item's refs (`stimulusInstance`): a segment no other id of plate's starts with, so an author's
+   * `id` in it never meets the item's own `<instance>--<id>` or another stimulus's.
    */
-  readonly instance: string;
+  readonly instance: Instance;
   readonly redacted: RedactedStimulus;
   /**
    * Its said sentences, computed from its source when it was accepted (`said` of
@@ -116,7 +117,7 @@ export const shownStimuli = (
   options: RedactOptions,
   showFeedback: Showing["showFeedback"],
   item: { readonly document: PackagePath; readonly identifier: string },
-  instance: string,
+  instance: Instance,
 ): readonly ShownStimulus[] => {
   const byDocument = new Map(
     stimuli.map((accepted) => [accepted.stimulus.document, accepted] as const),
@@ -141,7 +142,7 @@ export const shownStimuli = (
         "qti-companion-materials-info": [],
       })["qti-catalog-info"],
       identifier: ref.identifier,
-      instance: scopedId(instance, "stimulus", index),
+      instance: stimulusInstance(instance, index),
       redacted,
       said: accepted.said,
     };

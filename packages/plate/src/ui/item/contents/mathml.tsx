@@ -35,6 +35,7 @@ import type { MathAttribute, MathChild, MathElement } from "#plate/content/mathm
 import { elementAttributes } from "#plate/content/mathml-attributes.ts";
 import type { ContentPayload } from "#plate/content/modules.ts";
 import { mathmlNamespace } from "#plate/document/source.ts";
+import type { Instance } from "#plate/instance.ts";
 import { addressUrl, classifyUrl, missingPathOf, urlContextOf } from "#plate/model/url.ts";
 import type { KeptUrl, UrlContext } from "#plate/model/url.ts";
 import type { ContentWalk } from "#plate/ui/item/content.tsx";
@@ -78,7 +79,7 @@ const admits = (local: string, name: string): boolean =>
  * @param instance The instance.
  * @returns The value, its fragment scoped when it is one.
  */
-const scopedFragment = (url: KeptUrl, instance: string): KeptUrl =>
+const scopedFragment = (url: KeptUrl, instance: Instance): KeptUrl =>
   url.kind === "fragment" && url.fragment !== ""
     ? { fragment: authoredId(instance, url.fragment), kind: "fragment" }
     : url;

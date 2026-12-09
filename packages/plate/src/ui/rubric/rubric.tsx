@@ -44,7 +44,7 @@ import { Option, Result } from "effect";
 import type { ReactNode } from "react";
 import { defaultView } from "#plate/content/contract.ts";
 import { copyItemContent, itemContentNodes } from "#plate/content/modules.ts";
-import { checkInstance, scopedId } from "#plate/instance.ts";
+import { scopedId } from "#plate/instance.ts";
 import { message } from "#plate/messages.ts";
 import type { StructureRubric, TestStructure } from "#plate/model/item.ts";
 import type { Namer } from "#plate/read-aloud/naming.ts";
@@ -61,7 +61,7 @@ import {
 } from "#plate/ui/item/content.tsx";
 import type { Holding, Walk } from "#plate/ui/item/content.tsx";
 import { glossaryOf, listing, missingInCatalog } from "#plate/ui/item/contents/catalog.tsx";
-import { InvalidInstance, UnrenderedNode } from "#plate/ui/item/errors.ts";
+import { UnrenderedNode } from "#plate/ui/item/errors.ts";
 import type { Addressing } from "#plate/ui/item/html.ts";
 import type { RubricProps } from "#plate/ui/props.ts";
 import { contentRootOf } from "#plate/ui/attributes.ts";
@@ -105,7 +105,7 @@ const noItemPart = (detail: string): never => {
  * @example
  *   <Rubric
  *     configuration={configuration}
- *     instance="sitting-42.part-1"
+ *     instance={part} // Result.getOrThrow(parseInstance("sitting-42.part-1")), read once by the host
  *     namer={namer}
  *     outcomes={testOutcomes}
  *     structure={{ identifier: "P1", kind: "test-part" }}
@@ -119,7 +119,6 @@ const noItemPart = (detail: string): never => {
  *   shows (`pageNamer`, reading `read-aloud-controls`).
  * @returns The rubric's root.
  * @throws {RubricMissing} When the test lists no candidate rubric for the structure.
- * @throws {InvalidInstance} When the instance breaks a requirement of `checkInstance`.
  * @throws {RubricOutputTooLarge} When a printed variable of the rubric printed nothing, since its
  *   text passed its bound.
  * @throws {RubricAssetMissing} When a package URL in the rubric, its kept cards among it, names a
@@ -134,12 +133,6 @@ export const Rubric = (props: RubricProps & { readonly namer: Namer }): ReactNod
 
   if (rubric === undefined) {
     throw new RubricMissing({ document: test.document, structure, test: test.identifier });
-  }
-
-  const breach = checkInstance(instance);
-
-  if (Option.isSome(breach)) {
-    throw new InvalidInstance({ breach: breach.value, token: instance });
   }
 
   const supports = props.supports ?? noSupports;

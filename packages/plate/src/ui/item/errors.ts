@@ -10,49 +10,6 @@
  */
 import { Data } from "effect";
 import type { Refusal } from "#plate/speech/qc.ts";
-import type { InstanceBreach } from "#plate/instance.ts";
-
-/**
- * Say what a broken token holds, by the breach `checkInstance` found.
- *
- * @param breach The breach.
- * @returns The words, after "passed to <Item>".
- */
-const breachText = (breach: InstanceBreach): string => {
-  switch (breach.requirement) {
-    case "characters": {
-      return `holds ${JSON.stringify(breach.character)}, which is not an ASCII letter, a digit, "_", ".", ":" or "-"`;
-    }
-    case "id-boundary": {
-      return breach.at === "end"
-        ? `ends in "-", so its ids can equal another instance's`
-        : `holds "--", so its ids can equal another instance's`;
-    }
-    case "non-empty": {
-      return "is empty";
-    }
-  }
-};
-
-/**
- * An `instance` that breaks a requirement `checkInstance` checks: a developer error. Every id the
- * item writes, and the entry its End Attempts post in, is scoped by the instance, so a token that
- * breaks one could collide with another instance's.
- */
-export class InvalidInstance extends Data.TaggedError("InvalidInstance")<{
-  /**
-   * How the token breaks the first requirement it breaks.
-   */
-  readonly breach: InstanceBreach;
-  readonly token: string;
-}> {
-  /**
-   * The token, what it breaks, and what to pass instead.
-   */
-  override get message(): string {
-    return `The instance ${JSON.stringify(this.token)} passed to <Item> ${breachText(this.breach)}. Pass a token of ASCII letters, digits, "_", ".", ":" and "-" that does not end in "-" and holds no "--", such as "sitting-42.1".`;
-  }
-}
 
 /**
  * An item one of whose package URLs, in what the page shows, names a file the configuration's

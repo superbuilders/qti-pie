@@ -31,14 +31,21 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Duration, Effect, Formatter, Option } from "effect";
+import { Duration, Effect, Formatter, Option, Result } from "effect";
 import type { Browser } from "playwright-core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { acceptedItem, acceptedTest, configure, startingResponses } from "@qti-pie/plate";
 import type { ItemProps, ModeProps } from "@qti-pie/plate/ui";
 import { admitted } from "@qti-pie/plate/test/admitted";
-import { Item, Rubric, interactionStates, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
+import {
+  Item,
+  Rubric,
+  interactionStates,
+  pageNamer,
+  parseInstance,
+  standardRenderers,
+} from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
 import { chromeFor } from "#specimen/ui/chrome.ts";
@@ -159,7 +166,7 @@ const pageOf = Effect.fnUntraced(function* pageOf(drawn: Rooted) {
   const namer = pageNamer();
   const props: ItemProps = {
     configuration,
-    instance: "item",
+    instance: Result.getOrThrow(parseInstance("item")),
     item,
     ...drawn.mode,
     record: Option.none(),
@@ -175,7 +182,7 @@ const pageOf = Effect.fnUntraced(function* pageOf(drawn: Rooted) {
   const rubricHtml = renderToStaticMarkup(
     createElement(Rubric, {
       configuration,
-      instance: "rubric",
+      instance: Result.getOrThrow(parseInstance("rubric")),
       namer,
       outcomes: {},
       structure: { kind: "test" },

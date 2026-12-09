@@ -12,6 +12,7 @@
  */
 import { Option, Result } from "effect";
 import { qtiNamespace } from "#plate/document/source.ts";
+import type { Instance } from "#plate/instance.ts";
 import { addressUrl, classifyUrl, missingPathOf, urlContextOf } from "#plate/model/url.ts";
 import type { Asset, KeptUrl, PackagePath } from "#plate/model/url.ts";
 import { trimmed } from "@qti-pie/crust/text.ts";
@@ -385,7 +386,7 @@ const admits = (declared: ReadonlySet<string>, name: string): boolean =>
 export interface Addressing {
   readonly assets: ReadonlyMap<PackagePath, Asset>;
   readonly document: PackagePath;
-  readonly instance: string;
+  readonly instance: Instance;
   /**
    * Which writing of the content the walk makes: `original`, which writes each of the author's
    * `id`s, scoped; or `copy`, a second writing of content the page shows elsewhere too, such as
@@ -410,7 +411,7 @@ export type Writing = "copy" | "original";
  * @param instance The instance.
  * @returns The value, its fragment scoped when it is one.
  */
-const scopedFragment = (url: KeptUrl, instance: string): KeptUrl =>
+const scopedFragment = (url: KeptUrl, instance: Instance): KeptUrl =>
   url.kind === "fragment" && url.fragment !== ""
     ? { fragment: authoredId(instance, url.fragment), kind: "fragment" }
     : url;

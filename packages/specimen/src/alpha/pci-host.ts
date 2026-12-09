@@ -38,7 +38,7 @@ import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { regex } from "arkregex";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Option, Result, Schema } from "effect";
 import type { Scope } from "effect";
 import { Digest } from "effect/crypto";
 import { parseHTML } from "linkedom";
@@ -57,7 +57,7 @@ import {
 import type { Accepted, PciHostFacts, PciInteractionModules } from "@qti-pie/plate";
 import type { AlphaPciModule } from "@qti-pie/plate/alpha/pci-modules";
 import { admitted } from "@qti-pie/plate/test/admitted";
-import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, parseInstance, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
@@ -476,7 +476,7 @@ export const hostedOf = (
     const props: ItemProps = {
       configuration,
       host: { pci: host },
-      instance: "hosted",
+      instance: Result.getOrThrow(parseInstance("hosted")),
       item: item.accepted,
       mode: "answering",
       record: Option.none(),

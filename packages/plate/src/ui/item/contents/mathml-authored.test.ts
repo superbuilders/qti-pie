@@ -23,11 +23,12 @@
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
-import { Option } from "effect";
+import { Option, Result } from "effect";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { elementAttributes } from "#plate/content/mathml-attributes.ts";
 import type { MathAttribute, MathChild, MathElement, MathNode } from "#plate/content/mathml.ts";
+import { parseInstance } from "#plate/instance.ts";
 import type { RedactedLevel, RedactedNode } from "#plate/model/item.ts";
 import { noSlots, noSpoken } from "#plate/ui/item/content.tsx";
 import type { ContentWalk } from "#plate/ui/item/content.tsx";
@@ -65,7 +66,7 @@ const markup: ContentWalk = {
     addressing: {
       assets: new Map(),
       document: packagePathOf("items/markup.xml"),
-      instance: "markup",
+      instance: Result.getOrThrow(parseInstance("markup")),
       writing: "original",
     },
     credit: Option.none(),

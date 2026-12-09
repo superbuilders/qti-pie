@@ -41,13 +41,13 @@ import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
 import { word } from "@bjornpagen/testing/dictionary";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Effect, Option } from "effect";
+import { Effect, Option, Result } from "effect";
 import { parseHTML } from "linkedom";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { acceptedItem, configure, startingResponses } from "@qti-pie/plate";
 import { admitted } from "@qti-pie/plate/test/admitted";
-import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, parseInstance, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
@@ -99,7 +99,7 @@ const page = Effect.gen(function* rendered() {
   });
   const props: ItemProps = {
     configuration,
-    instance: "suite",
+    instance: Result.getOrThrow(parseInstance("suite")),
     item: accepted,
     mode: "answering",
     record: Option.none(),

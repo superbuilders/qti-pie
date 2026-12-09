@@ -15,6 +15,7 @@
  * @module
  */
 import type { Configuration } from "#plate/configuration.ts";
+import type { Instance } from "#plate/instance.ts";
 import type { TestStructure } from "#plate/model/item.ts";
 import type { RedactRecord, Showing } from "#plate/model/record.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
@@ -27,6 +28,10 @@ import type { OutcomeView } from "#plate/vocabulary.ts";
 export type { Credit, Graded, GradedMarks, Reveals } from "#plate/ui/item/context.ts";
 
 export type { AnswerMark, PartMark } from "#plate/ui/item/interactions/marks.ts";
+
+export { InvalidInstance, parseInstance } from "#plate/instance.ts";
+
+export type { Instance, InstanceBreach, InstanceRequirement } from "#plate/instance.ts";
 
 export type { Held, Typed } from "#plate/held.ts";
 
@@ -64,10 +69,11 @@ interface ItemFields {
   readonly host?: HostFacts;
   /**
    * The host's name for this use of the item, one per item session: it scopes every id and entry
-   * name the item writes. A token `checkInstance` passes, unique per page among every `<Item>` and
-   * `<Rubric>` the page shows (`checkInstance`'s rule), so no two share an id.
+   * name the item writes. The host reads its token once with `parseInstance`, unique per page
+   * among every `<Item>` and `<Rubric>` the page shows (`parseInstance`'s rule), so no two share an
+   * id.
    */
-  readonly instance: string;
+  readonly instance: Instance;
   /**
    * The item `openAdmitted` accepted, as `acceptedItem` gives it.
    */
@@ -141,11 +147,11 @@ export interface RubricProps {
   readonly configuration: Configuration;
   /**
    * The host's name for this showing of the rubric, one per structure of a test session: it scopes
-   * every id the rubric writes and its read-aloud session. A token `checkInstance` passes, unique
-   * per page among every `<Item>` and `<Rubric>` the page shows (`checkInstance`'s rule), so no
-   * two share an id.
+   * every id the rubric writes and its read-aloud session. The host reads its token once with
+   * `parseInstance`, unique per page among every `<Item>` and `<Rubric>` the page shows
+   * (`parseInstance`'s rule), so no two share an id.
    */
-  readonly instance: string;
+  readonly instance: Instance;
   /**
    * The test's outcome values as the test session holds them when the page shows the rubric, by
    * identifier: what its printed variables print (information model §5.160.6). A printed variable

@@ -23,7 +23,7 @@ import type { Locator, Page } from "playwright-core";
 import { acceptedItem, acceptedStimulus, configure, startingResponses } from "@qti-pie/plate";
 import type { Accepted } from "@qti-pie/plate";
 import { admitted } from "@qti-pie/plate/test/admitted";
-import { standardRenderers } from "@qti-pie/plate/ui";
+import { parseInstance, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import type { ForeignTarget, Recording, Seen } from "#specimen/ui/hydrate-account.ts";
 import type { Scene } from "#specimen/ui/hydrate-page.tsx";
@@ -259,9 +259,10 @@ const answeringOf = (show: ShowSpec): Effect.Effect<Answering, DrivingFailure> =
       ],
       seed: previewSeed("read-aloud-browser"),
     });
+    const instance = yield* Effect.fromResult(parseInstance(show.instance)).pipe(Effect.orDie);
     const props: ItemProps = {
       configuration,
-      instance: show.instance,
+      instance,
       item,
       mode: "answering",
       record: Option.none(),

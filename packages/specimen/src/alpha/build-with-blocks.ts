@@ -46,7 +46,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { inspect } from "node:util";
-import { Data, Effect, Option, Schema } from "effect";
+import { Data, Effect, Option, Result, Schema } from "effect";
 import type { Scope } from "effect";
 import { Digest } from "effect/crypto";
 import { parseHTML } from "linkedom";
@@ -66,7 +66,7 @@ import type { HostFacts, PciModuleRoute, PciResolution } from "@qti-pie/plate";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { buildWithBlocks } from "@qti-pie/plate/alpha/pci-modules";
 import { admitted } from "@qti-pie/plate/test/admitted";
-import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, parseInstance, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
@@ -279,7 +279,7 @@ const packageRoot = "/package/";
 /**
  * The instance every item renders under.
  */
-const instance = "blocks";
+const instance = Result.getOrThrow(parseInstance("blocks"));
 
 /**
  * One module route as the island's frame facts carry it (`PciFrameRoute`): each location the host

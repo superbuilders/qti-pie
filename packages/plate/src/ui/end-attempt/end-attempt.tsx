@@ -31,6 +31,7 @@
 import { Button } from "@ui-sdk/react/button";
 import { useFormStatus } from "react-dom";
 import { endedName } from "#plate/instance.ts";
+import type { Instance } from "#plate/instance.ts";
 import type { Declared } from "#plate/model/values.ts";
 import { flag } from "#plate/ui/attributes.ts";
 import type { Authored, Named, Unnamed } from "#plate/ui/attributes.ts";
@@ -58,10 +59,10 @@ export interface EndAttemptProps extends Pick<Authored<Named>, "root"> {
    */
   readonly face: Face;
   /**
-   * The item instance token the page renders the item under, which names the entry the button posts
-   * its response's identifier in (`endedName`).
+   * The item instance the page renders the item under, which names the entry the button posts its
+   * response's identifier in (`endedName`).
    */
-  readonly instance: string;
+  readonly instance: Instance;
   /**
    * The response the button ends the attempt through, as its declaration types it: a single
    * `boolean` response.

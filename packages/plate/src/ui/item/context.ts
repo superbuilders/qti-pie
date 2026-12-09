@@ -16,6 +16,7 @@ import type { SpokenPart } from "#plate/read-aloud/naming.ts";
 import type { Option } from "effect";
 import type { Key, ReactNode } from "react";
 import type { TextEntryKeypad } from "#plate/configuration.ts";
+import type { Instance } from "#plate/instance.ts";
 import type { Locale } from "#plate/messages.ts";
 import type { BodyElement, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
@@ -138,7 +139,7 @@ export interface IslandContext {
    * The instance the host named, which scopes every id and names the entry the item's End Attempts
    * post in.
    */
-  readonly instance: string;
+  readonly instance: Instance;
   /**
    * The locale of plate's own text, which `message` in `#plate/messages.ts` writes the catalog in.
    */

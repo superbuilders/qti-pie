@@ -57,6 +57,7 @@ import {
   RubricOutputTooLarge,
   RubricReadAloudRefused,
   pageNamer,
+  parseInstance,
   standardRenderers,
 } from "@qti-pie/plate/ui";
 import type { ItemProps, Namer } from "@qti-pie/plate/ui";
@@ -168,7 +169,9 @@ const rendered = (shown: {
       renderToStaticMarkup(
         createElement(Rubric, {
           configuration: shown.configuration,
-          instance: shown.structure.kind === "test" ? "test" : shown.structure.identifier,
+          instance: Result.getOrThrow(
+            parseInstance(shown.structure.kind === "test" ? "test" : shown.structure.identifier),
+          ),
           namer: shown.namer,
           outcomes: shown.outcomes,
           structure: shown.structure,
@@ -574,7 +577,7 @@ describe("<Rubric>", () => {
           renderToStaticMarkup(
             createElement(Item, {
               configuration,
-              instance: "item",
+              instance: Result.getOrThrow(parseInstance("item")),
               item,
               mode: "answering",
               namer: pageNamer(),
@@ -616,7 +619,7 @@ describe("<Rubric>", () => {
                   part === "item"
                     ? createElement(Item, {
                         configuration,
-                        instance: "item",
+                        instance: Result.getOrThrow(parseInstance("item")),
                         item,
                         key: part,
                         mode: "answering",
@@ -628,7 +631,7 @@ describe("<Rubric>", () => {
                       })
                     : createElement(Rubric, {
                         configuration,
-                        instance: part,
+                        instance: Result.getOrThrow(parseInstance(part)),
                         key: part,
                         namer,
                         outcomes: {},

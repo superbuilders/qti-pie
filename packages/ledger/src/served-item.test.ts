@@ -38,12 +38,13 @@ import { assert, describe, it } from "@effect/vitest";
 import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { acceptedItem, configure, openAdmitted } from "@qti-pie/plate";
+import { parseInstance } from "@qti-pie/plate/ui/props";
 import { compileItem } from "@qti-pie/processing";
 import { numbered } from "@qti-pie/processing/testing.ts";
 import type { ItemRecord } from "@qti-pie/plate";
 import { container, isText, nullOf, single } from "@qti-pie/processing/value.ts";
 import type { Text } from "@qti-pie/processing/value.ts";
-import { Duration, Effect, Formatter, Option } from "effect";
+import { Duration, Effect, Formatter, Option, Result } from "effect";
 import { digestOf } from "#ledger/grading/programs.ts";
 import {
   correctOf,
@@ -107,7 +108,7 @@ const drawn = `<?xml version="1.0" encoding="UTF-8"?>
   </qti-response-processing>
 </qti-assessment-item>`;
 
-const instance = "served";
+const instance = Result.getOrThrow(parseInstance("served"));
 
 /**
  * The item served as an application serves it.

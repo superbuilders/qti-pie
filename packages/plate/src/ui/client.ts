@@ -76,6 +76,10 @@ export type {
 
 export { Responses, useTyping } from "#plate/ui/responses.tsx";
 
+export { InvalidInstance, parseInstance } from "#plate/instance.ts";
+
+export type { Instance, InstanceBreach, InstanceRequirement } from "#plate/instance.ts";
+
 export type { Held, Typed } from "#plate/held.ts";
 
 export {

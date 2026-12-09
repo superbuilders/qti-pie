@@ -18,7 +18,7 @@ import type { Key, ReactNode } from "react";
 import { defaultView } from "#plate/content/contract.ts";
 import { copyItemContent, itemContentNodes } from "#plate/content/modules.ts";
 import type { ItemPayloadsHeld } from "#plate/content/modules.ts";
-import { checkInstance, scopedId } from "#plate/instance.ts";
+import { scopedId } from "#plate/instance.ts";
 import { message } from "#plate/messages.ts";
 import { redactedInteractionsIn } from "#plate/model/interactions.ts";
 import type { Namer } from "#plate/read-aloud/naming.ts";
@@ -58,12 +58,7 @@ import type {
   ReviewContext,
   Shows,
 } from "#plate/ui/item/context.ts";
-import {
-  AssetMissing,
-  InvalidInstance,
-  OutputTooLarge,
-  ReadAloudRefused,
-} from "#plate/ui/item/errors.ts";
+import { AssetMissing, OutputTooLarge, ReadAloudRefused } from "#plate/ui/item/errors.ts";
 import { feedbackBlockOf, verdictOf } from "#plate/ui/item/feedback.tsx";
 import type { Addressing } from "#plate/ui/item/html.ts";
 import type { FileAddress } from "#plate/ui/item/played.ts";
@@ -251,7 +246,7 @@ const classOf = (paired: PairedInteraction): Option.Option<string> => paired.pay
  *   <Item
  *     item={accepted}
  *     configuration={configuration}
- *     instance="sitting-42.1"
+ *     instance={sitting} // Result.getOrThrow(parseInstance("sitting-42.1")), read once by the host
  *     mode="answering"
  *     namer={namer}
  *     renderers={standardRenderers}
@@ -266,7 +261,6 @@ const classOf = (paired: PairedInteraction): Option.Option<string> => paired.pay
  *   (`pageNamer`, reading `read-aloud-controls`), which the host makes once for the page and hands
  *   to every `<Item>` and `<Rubric>` the page shows, so no two controls of the page share a name.
  * @returns The item's root.
- * @throws {InvalidInstance} When the instance breaks a requirement of `checkInstance`.
  * @throws {OutputTooLarge} When a printed variable on content the page shows printed nothing,
  *   since its text passed its bound.
  * @throws {AssetMissing} When a package URL in what the page shows names a file the
@@ -280,12 +274,6 @@ export const Item = (
 ): ReactNode => {
   const { configuration, instance, item, mode, renderers } = props;
   const supports = props.supports ?? noSupports;
-  const breach = checkInstance(instance);
-
-  if (Option.isSome(breach)) {
-    throw new InvalidInstance({ breach: breach.value, token: instance });
-  }
-
   const redacted = Result.getOrElse(
     redact(item, { supports, view: props.view ?? defaultView }, props),
     ({ bound, identifier, limit }) => {

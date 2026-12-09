@@ -86,6 +86,7 @@ import type { Value } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
 import { recordOf } from "@qti-pie/plate/test/records";
 import type { Graded, ItemProps, ModeProps, Reveals } from "@qti-pie/plate/ui";
+import { parseInstance } from "@qti-pie/plate/ui/props";
 import { isWalkDefect, render } from "#specimen/ui/rendered.ts";
 import type { InteractionKind, Page, Reference, Showable, Where } from "#specimen/ui/rendered.ts";
 import { classOf, derived, handedMarks, itemClassOf } from "#specimen/ui/showing.ts";
@@ -191,7 +192,7 @@ export interface Seen {
 /**
  * The instance every page of the suite renders under.
  */
-export const instance = "suite";
+export const instance = Result.getOrThrow(parseInstance("suite"));
 
 /**
  * Give the value a set of responses holds for one, read from its own keys alone.

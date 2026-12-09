@@ -2,8 +2,8 @@
  * What `<Rubric>` refuses. As `<Item>` does (`#plate/ui/item/errors.ts`), it throws each refusal
  * before it renders any of the rubric: the host's nearest error boundary shows it, and no page
  * holds part of a rubric. Each is a tagged error whose message names the cause and the repair, and
- * none names the test's content beyond its identifier and location. A broken `instance` is
- * `InvalidInstance`, `<Item>`'s own.
+ * none names the test's content beyond its identifier and location. A broken instance token is
+ * the host's to refuse, where `parseInstance` reads it.
  *
  * @module
  */

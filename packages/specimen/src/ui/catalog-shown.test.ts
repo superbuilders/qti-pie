@@ -22,7 +22,7 @@ import { noCoverage } from "@bjornpagen/testing/features";
 import { subset } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Effect, Option } from "effect";
+import { Effect, Option, Result } from "effect";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { acceptedItem, configure, startingResponses } from "@qti-pie/plate";
@@ -35,7 +35,7 @@ import {
   shownCatalogsXml,
   supportsHeld,
 } from "@qti-pie/plate/test/catalog-shown";
-import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, parseInstance, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
@@ -85,7 +85,7 @@ const page = Effect.fnUntraced(function* page(supports: Supports) {
   const clients = yield* clientExports;
   const props: ItemProps = {
     configuration,
-    instance: "suite",
+    instance: Result.getOrThrow(parseInstance("suite")),
     item: accepted,
     mode: "answering",
     record: Option.none(),

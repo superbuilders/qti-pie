@@ -29,6 +29,7 @@
  */
 import { Data, Option, Result } from "effect";
 import { endedName } from "#plate/instance.ts";
+import type { Instance } from "#plate/instance.ts";
 import { sameSingle, single, singlesOf } from "@qti-pie/processing/value.ts";
 import type { Container, RecordValue, Single, Value } from "@qti-pie/processing/value.ts";
 import type { Responses } from "#plate/model/values.ts";
@@ -122,10 +123,10 @@ export class EndedUnheld extends Data.TaggedError("EndedUnheld")<{
  * A name that is no End Attempt's response {@link answerOf} refuses.
  *
  * @param form The form's entries, as the host's form action receives them.
- * @param instance The item instance token the page renders the item under.
+ * @param instance The item instance the page renders the item under, as `parseInstance` read it.
  * @returns The End Attempt's response, or none.
  */
-export const endedOf = (form: FormData, instance: string): Option.Option<string> =>
+export const endedOf = (form: FormData, instance: Instance): Option.Option<string> =>
   Option.filter(
     Option.fromNullishOr(form.get(endedName(instance))),
     (entry): entry is string => typeof entry === "string",

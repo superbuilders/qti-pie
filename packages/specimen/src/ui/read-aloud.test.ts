@@ -55,6 +55,7 @@ import {
   Item,
   ReadAloudRefused,
   pageNamer,
+  parseInstance,
   standardRenderers,
 } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
@@ -74,7 +75,7 @@ type Supports = NonNullable<ItemProps["supports"]>;
 /**
  * The instance every page of the test renders under.
  */
-const instance = "suite";
+const instance = Result.getOrThrow(parseInstance("suite"));
 
 /**
  * The synthetic item with no card (RA8): a stem, and a Choice of a prompt and two choices.
