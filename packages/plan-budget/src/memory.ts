@@ -14,7 +14,7 @@ import { Array as Arr, Effect, Option, Schema } from "effect";
 import { loadNow } from "#plan-budget/backend.ts";
 import { ActionPlans, installedActions, measurePlans } from "#plan-budget/plans.ts";
 import type { Connections, MeasureFailed } from "#plan-budget/plans.ts";
-import type { ServedAction } from "#plan-budget/served.ts";
+import type { ServedAction, ServedUnreadable } from "#plan-budget/served.ts";
 import { storeLine } from "#plan-budget/store.ts";
 import type { StoreFailed } from "#plan-budget/store.ts";
 
@@ -145,11 +145,11 @@ const memoryRecordOf = (
   action: served.action,
   budgetMs: run.budgetMs,
   ceilingKb: run.ceilingKb,
-  judges: served.judges,
+  judges: served.steps.filter(({ kind, source }) => source === "judge" && kind === "plan").length,
   load: loadNow(),
   measured,
   run: served.steps.filter(({ kind }) => kind === "run").length,
-  statements: served.statements,
+  statements: served.steps.filter(({ source }) => source === "statement").length,
 });
 
 /**
@@ -203,7 +203,7 @@ export const memoryReasonOf = (record: MemoryRecord): string => {
 export const measureMemory = (
   connections: Connections,
   run: MemoryRun,
-): Effect.Effect<readonly MemoryRecord[], MeasureFailed | StoreFailed> =>
+): Effect.Effect<readonly MemoryRecord[], MeasureFailed | ServedUnreadable | StoreFailed> =>
   Effect.gen(function* measureMemoryOf() {
     const served = yield* installedActions(connections, run.migrations, run.logins);
     const records: MemoryRecord[] = [];

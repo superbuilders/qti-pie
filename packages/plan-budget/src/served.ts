@@ -1,43 +1,48 @@
 /**
- * What one call of each served program sends, read from the files `grizzle generate` wrote: a
- * login's served file (`served/<login>.json`) gives each program's statements in their largest
- * form, and the migrations' validate files (`NNNNNNNNNNNNNN_<name>/NN-validate.sql`) give each
- * commit-time judge block, armed for a program when a table its statements write is a table whose
- * delta the block reads. Both are read through the engine facades the grizzle checkout exports
- * (`internal/plan/serve.ts` servedFile, `internal/plan/migration.ts` splitStatements and lex), so
- * any composition that checkout generated reads here. grizzle's PLANBUDGET lane wrote this reading
- * as its standalone tool (`plan-budget.mjs`); this is that tool's reading, kept as it was.
+ * What one call of each served program sends, read from what `grizzle generate` wrote and what
+ * the installation holds: a login's served file (`served/<login>.json`), decoded once by the
+ * engine's own served decoder (`internal/plan/serve.ts` servedFile), gives each program's
+ * statements in their largest form, a single statement assembled of every unit as the engine
+ * assembles it (`assembled`); and the installed judge functions' bodies (`pg_proc.prosrc`), lexed
+ * by the engine's lexer (`internal/plan/migration.ts` lex), give each commit-time judge block,
+ * armed for a program when a table its statements write is a table whose delta the block reads.
+ * grizzle's PLANBUDGET lane wrote this reading as its standalone tool (`plan-budget.mjs`).
+ *
+ * The statements are found by a walk of the decoded program's values, not by its types: a served
+ * program holds its statements at every depth of its read's, page's and write's forms, and the
+ * engine's facade names no list of them.
  *
  * @module
  */
 import { regex } from "arkregex";
-import { readdirSync, readFileSync } from "node:fs";
+import type { Regex } from "arkregex";
 import path from "node:path";
 import { lex } from "@bjornpagen/grizzle-engine/internal/plan/migration.ts";
-import { servedFile } from "@bjornpagen/grizzle-engine/internal/plan/serve.ts";
-import { Schema } from "effect";
+import { assembled, servedFile } from "@bjornpagen/grizzle-engine/internal/plan/serve.ts";
+import type {
+  CutText,
+  PartedUnit,
+  ServedMember,
+} from "@bjornpagen/grizzle-engine/internal/plan/serve.ts";
+import { Effect, Option, Result, Schema } from "effect";
+import { namesIn, textIn } from "#plan-budget/store.ts";
+import type { StoreFailed } from "#plan-budget/store.ts";
 
 /**
- * A served program, as its login's decoded served file holds it.
- */
-type ServedMember = Extract<
-  ReturnType<typeof servedFile>,
-  { readonly ok: true }
->["value"]["roles"][number]["members"][number];
-
-/**
- * A served file this grizzle cannot decode: the file is another grizzle's, or not one `grizzle
- * generate` wrote.
+ * A served file this grizzle cannot read: its text is not JSON (`json`), or it is JSON this
+ * grizzle's served decoder refuses (`form`), a file another grizzle's generate wrote, or one no
+ * `grizzle generate` wrote.
  */
 export class ServedUnreadable extends Schema.TaggedError<ServedUnreadable>()("ServedUnreadable", {
+  detail: Schema.String,
   file: Schema.String,
-  reason: Schema.String,
+  rule: Schema.Literals(["form", "json"]),
 }) {
   /**
-   * The file and why it was refused.
+   * The file, what broke it, and what repairs it.
    */
   override get message(): string {
-    return `The served file ${this.file} does not decode with this grizzle (${this.reason}): measure it with the grizzle checkout whose generate wrote it.`;
+    return `The served file ${this.file} does not read with this grizzle (${this.rule}): ${this.detail}. Write it again with this checkout's \`grizzle generate\`, or measure it with the grizzle checkout whose generate wrote it.`;
   }
 }
 
@@ -46,7 +51,7 @@ export class ServedUnreadable extends Schema.TaggedError<ServedUnreadable>()("Se
  * statement whose text is every unit a call can send, as grizzle's runtime/write/parted.ts
  * assembles it; and its text.
  */
-export interface SentStatement {
+interface SentStatement {
   readonly name: string;
   readonly sql: string;
 }
@@ -80,8 +85,8 @@ export interface ActionStep {
 
 /**
  * One program of one role of a login, as a call of it reaches the database: its statements, then
- * the judge blocks its writes arm; named `<login>.<role>.<program>`, with its login and role as the
- * served file names them, by which a check takes the roles it holds.
+ * the delta tables its judge blocks read and those judge blocks, the ones its writes arm; named
+ * `<login>.<role>.<program>`.
  */
 export interface ServedAction {
   readonly action: string;
@@ -91,100 +96,37 @@ export interface ServedAction {
    * read's or a key's own, a paged read's page's. A change has none here: each of its variants
    * carries its own, which the call's fill contexts choose.
    */
-  readonly advice: string | undefined;
-  readonly login: string;
-  readonly role: string;
+  readonly advice: Option.Option<string>;
   readonly steps: readonly ActionStep[];
-  readonly statements: number;
-  readonly judges: number;
 }
 
 /**
- * A text cut at its placeholders, as the served file holds it (runtime/write/parted.ts CutText):
- * its head, then each placeholder's number among its unit's parameters and the text after it.
- */
-export interface CutText {
-  readonly head: string;
-  readonly holes: readonly { readonly hole: number; readonly after: string }[];
-}
-
-/**
- * A unit of a parted statement as the served file holds it (runtime/write/parted.ts PartedUnit):
- * its CTEs' text, its parameters, and its arm (a part) or arms (an always unit), each a cut text.
- */
-export type ServedUnit =
-  | {
-      readonly kind: "always";
-      readonly ctes: CutText;
-      readonly arms: readonly CutText[];
-      readonly params: readonly object[];
-    }
-  | {
-      readonly kind: "part";
-      readonly ctes: CutText;
-      readonly arm: CutText;
-      readonly params: readonly object[];
-    };
-
-/**
- * A record of the served file's own, neither a list, a map nor a set, whose members the walk reads
- * by name and goes on into.
- */
-interface ServedRecord {
-  readonly [member: string]: ServedNode;
-}
-
-/**
- * Any value of a decoded served file, as the walk meets it: a record, a list, a map or a set of
- * further values, or a scalar the walk passes over.
- */
-type ServedNode =
-  | ReadonlyMap<ServedNode, ServedNode>
-  | ReadonlySet<ServedNode>
-  | ServedRecord
-  | bigint
-  | boolean
-  | number
-  | readonly ServedNode[]
-  | string
-  | null;
-
-/**
- * Whether a program is a value the walk reads: every program of a decoded served file is, a record
- * of records, lists, maps, sets and scalars.
+ * Every match of a global pattern in a text, in order, each with its pattern's named groups.
  *
- * @param member - A program of the decoded file.
- * @returns True for every program of the file.
+ * @param pattern - The pattern, global.
+ * @param text - The text.
+ * @returns The matches.
  */
-const isNode = (member: ServedMember): member is ServedMember & ServedRecord =>
-  typeof member === "object";
+const matchesIn = <Pattern extends Regex>(
+  pattern: Pattern,
+  text: string,
+): readonly Pattern["inferExecArray"][] => {
+  const found: Pattern["inferExecArray"][] = [];
+
+  for (let match = pattern.exec(text); match !== null; match = pattern.exec(text)) {
+    found.push(match);
+  }
+
+  return found;
+};
 
 /**
- * Whether a value is a list of further values.
+ * Whether a value of a decoded served file is a record of its own, neither a list, a map nor a set.
  *
  * @param value - A value of the decoded file.
- * @returns True for a list.
- */
-const isList = (value: ServedNode): value is readonly ServedNode[] => Array.isArray(value);
-
-/**
- * Whether a value is a map or a set of further values.
- *
- * @param value - A value of the decoded file.
- * @returns True for a map or a set.
- */
-const isCollection = (
-  value: ServedNode,
-): value is ReadonlyMap<ServedNode, ServedNode> | ReadonlySet<ServedNode> =>
-  value instanceof Map || value instanceof Set;
-
-/**
- * Whether a value is a record of the served file's own, neither a list, a map nor a set.
- *
- * @param value - Any value of the decoded file.
  * @returns True for a plain record.
  */
-const isRecord = (value: unknown): value is ServedRecord =>
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" &&
   value !== null &&
   !Array.isArray(value) &&
@@ -192,31 +134,66 @@ const isRecord = (value: unknown): value is ServedRecord =>
   !(value instanceof Set);
 
 /**
- * Whether a value is a parted statement's unit.
+ * Whether a value of a decoded served file is a list.
  *
- * @param value - Any value of the decoded file.
+ * @param value - A value of the decoded file.
+ * @returns True for a list.
+ */
+const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
+
+/**
+ * Whether a value of a decoded served file is a map or a set.
+ *
+ * @param value - A value of the decoded file.
+ * @returns True for a map or a set.
+ */
+const isCollection = (
+  value: unknown,
+): value is ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> =>
+  value instanceof Map || value instanceof Set;
+
+/**
+ * Whether a value of a decoded served file is a cut text (runtime/write/parted.ts CutText).
+ *
+ * @param value - A value of the decoded file.
+ * @returns True for a cut text.
+ */
+const isCut = (value: unknown): value is CutText =>
+  isRecord(value) && typeof value["head"] === "string" && isList(value["holes"]);
+
+/**
+ * Whether a value of a decoded served file is a single statement's unit (runtime/write/parted.ts
+ * PartedUnit): an always unit's arms, or a part's needs and arm, with its CTEs and parameters.
+ *
+ * @param value - A value of the decoded file.
  * @returns True for a unit.
  */
-const isUnit = (value: unknown): value is ServedUnit =>
-  isRecord(value) &&
-  (value["kind"] === "part" || value["kind"] === "always") &&
-  isRecord(value["ctes"]) &&
-  typeof value["ctes"]["head"] === "string" &&
-  Array.isArray(value["params"]);
+const isUnit = (value: unknown): value is PartedUnit<unknown> => {
+  if (!(isRecord(value) && isCut(value["ctes"]) && isList(value["params"]))) {
+    return false;
+  }
+
+  const { arm, arms, kind, needs } = value;
+
+  return (
+    (kind === "always" && isList(arms) && arms.every((each) => isCut(each))) ||
+    (kind === "part" && isCut(arm) && isList(needs))
+  );
+};
 
 /**
- * Whether a value is a list of units.
+ * Whether a value of a decoded served file is a single statement's units.
  *
- * @param value - Any value of the decoded file.
+ * @param value - A value of the decoded file.
  * @returns True for a non-empty list of units.
  */
-const isUnits = (value: unknown): value is readonly ServedUnit[] =>
-  Array.isArray(value) && value.length > 0 && value.every((unit) => isUnit(unit));
+const isUnits = (value: unknown): value is readonly PartedUnit<unknown>[] =>
+  isList(value) && value.length > 0 && value.every((unit) => isUnit(unit));
 
 /**
- * Whether a value is a named statement: a `grizzle_…` name and its text.
+ * Whether a value of a decoded served file is a named statement: a `grizzle_…` name and its text.
  *
- * @param value - Any value of the decoded file.
+ * @param value - A value of the decoded file.
  * @returns True for a named text.
  */
 const isNamedText = (value: unknown): value is SentStatement =>
@@ -226,117 +203,47 @@ const isNamedText = (value: unknown): value is SentStatement =>
   typeof value["sql"] === "string";
 
 /**
- * A write's stand-up as its served file holds it (grizzle runtime/write/flight.ts StandUp): a
- * judged table's call, its one text, named.
- */
-interface ServedStandUp {
-  readonly kind: "judged";
-  readonly call: SentStatement;
-}
-
-/**
- * Whether a value is a write's stand-up.
+ * Every statement a value of a served file holds, in the order a depth-first walk meets them: each
+ * named text, and each single statement's whole text, every unit sent, as grizzle assembles it
+ * (runtime/write/parted.ts assembled), its largest form.
  *
- * @param value - Any value of the decoded file.
- * @returns True for a carrier's or a judged table's stand-up.
+ * @param value - A value of the decoded file: a program, or any value within one.
+ * @returns Its statements, a statement held twice twice.
  */
-const isStandUp = (value: unknown): value is ServedStandUp =>
-  isRecord(value) && value["kind"] === "judged" && isNamedText(value["call"]);
-
-/**
- * A unit's cut text, its CTEs' or an arm's, with its placeholders numbered after the units sent
- * before it (runtime/write/parted.ts placed).
- *
- * @param cut - The cut text.
- * @param before - The parameters the units before it take.
- * @returns Its text.
- */
-const placed = (cut: CutText, before: number): string => {
-  let text = cut.head;
-
-  for (const { after, hole } of cut.holes) {
-    text += `$${String(before + hole + 1)}${after}`;
+const statementsIn = (value: unknown): readonly SentStatement[] => {
+  if (isCollection(value)) {
+    return [...value.values()].flatMap((each) => statementsIn(each));
   }
 
-  return text;
+  if (isUnits(value)) {
+    return [{ name: "assembled", sql: assembled(value).text }];
+  }
+
+  if (isList(value)) {
+    return value.flatMap((each) => statementsIn(each));
+  }
+
+  if (isNamedText(value)) {
+    return [{ name: value.name, sql: value.sql }];
+  }
+
+  if (isRecord(value)) {
+    return Object.values(value).flatMap((each) => statementsIn(each));
+  }
+
+  return [];
 };
 
 /**
- * A single statement's whole text, every unit sent, as grizzle assembles it
- * (runtime/write/parted.ts assembled).
+ * Every statement a served program sends, each once, in the order a depth-first walk first meets
+ * it.
  *
- * @param units - Its units, in their order.
- * @returns The text.
- */
-export const assembledText = (units: readonly ServedUnit[]): string => {
-  const ctes: string[] = [];
-  const arms: string[] = [];
-  let params = 0;
-
-  for (const unit of units) {
-    const before = params;
-    const ctesText = placed(unit.ctes, before);
-
-    if (ctesText !== "") {
-      ctes.push(ctesText);
-    }
-
-    for (const arm of unit.kind === "part" ? [unit.arm] : unit.arms) {
-      arms.push(placed(arm, before));
-    }
-
-    params += unit.params.length;
-  }
-
-  return `${ctes.length === 0 ? "" : `WITH ${ctes.join(",\n")}\n`}${arms.join("\nUNION ALL\n")}`;
-};
-
-/**
- * Every statement a served program sends, in its largest form: each named text its form holds, and
- * each single statement's whole text, each once, in the order a depth-first walk meets them; a
- * stand-up's one text, its judged table's call.
- *
- * @param member - The decoded member.
+ * @param member - The decoded program.
  * @returns Its statements.
  */
-const statementsIn = (member: ServedMember): readonly SentStatement[] => {
-  const found = new Map<string, SentStatement>();
-  const stack: ServedNode[] = isNode(member) ? [member] : [];
-
-  for (let value = stack.pop(); value !== undefined; value = stack.pop()) {
-    if (isCollection(value)) {
-      for (const each of [...value.values()].toReversed()) {
-        stack.push(each);
-      }
-    } else if (isUnits(value)) {
-      const sql = assembledText(value);
-
-      found.set(sql, { name: "assembled", sql });
-    } else if (isList(value)) {
-      for (const each of value.toReversed()) {
-        stack.push(each);
-      }
-    } else if (isStandUp(value)) {
-      found.set(value.call.sql, value.call);
-    } else if (isNamedText(value)) {
-      found.set(value.sql, { name: value.name, sql: value.sql });
-    } else if (isRecord(value)) {
-      const { units } = value;
-
-      if (isUnits(units)) {
-        const sql = assembledText(units);
-
-        found.set(sql, { name: "assembled", sql });
-      } else {
-        for (const each of Object.values(value).toReversed()) {
-          stack.push(each);
-        }
-      }
-    }
-  }
-
-  return [...found.values()];
-};
+const sentBy = (member: ServedMember): readonly SentStatement[] => [
+  ...new Map(statementsIn(member).map((statement) => [statement.sql, statement] as const)).values(),
+];
 
 /**
  * The statements that plan: every other head (a `DO` block, a `LOCK`) is run where it stands.
@@ -356,12 +263,12 @@ const plannable: ReadonlySet<string> = new Set([
  * A statement's first word, upper-cased, by grizzle's own lexer.
  *
  * @param sql - The statement.
- * @returns Its head, or nothing.
+ * @returns Its head; none where it begins with no word.
  */
-const headWord = (sql: string): string => {
+const headOf = (sql: string): Option.Option<string> => {
   const [first] = lex(sql).tokens;
 
-  return first?.kind === "word" ? first.upper : "";
+  return first?.kind === "word" ? Option.some(first.upper) : Option.none();
 };
 
 /**
@@ -374,11 +281,10 @@ const headWord = (sql: string): string => {
 const writtenBy = (statements: readonly SentStatement[]): ReadonlySet<string> =>
   new Set(
     statements.flatMap(({ sql }) =>
-      [
-        ...sql.matchAll(
-          regex('(?:INSERT INTO|UPDATE|DELETE FROM) "[^"]+"\\."(?<table>[^"]+)"', "gu"),
-        ),
-      ].map((match) => match.groups?.["table"] ?? ""),
+      matchesIn(
+        regex('(?:INSERT INTO|UPDATE|DELETE FROM) "[^"]+"\\."(?<table>[^"]+)"', "gu"),
+        sql,
+      ).map((match) => match.groups.table),
     ),
   );
 
@@ -431,16 +337,15 @@ export const judgeBlocksOf = (judge: string, body: string): readonly JudgeBlock[
 
     const sql = `SELECT ${body.slice(from.start, tokens[end]?.start ?? body.length).trimEnd()}`;
     const tables = new Set(
-      [
-        ...sql.matchAll(
-          regex('__(?:reader|delta)_(?:news|olds)_(?<table>[a-z0-9_]+)_[a-z0-9]{10}"', "gu"),
-        ),
-      ].map((match) => match.groups?.["table"] ?? ""),
+      matchesIn(
+        regex('__(?:reader|delta)_(?:news|olds)_(?<table>[a-z0-9_]+)_[a-z0-9]{10}"', "gu"),
+        sql,
+      ).map((match) => match.groups.table),
     );
     const deltas = new Set(
-      [
-        ...sql.matchAll(regex('"pg_temp"\\."(?<delta>__delta_(?:news|olds)_[a-z0-9_]+)"', "gu")),
-      ].map((match) => match.groups?.["delta"] ?? ""),
+      matchesIn(regex('"pg_temp"\\."(?<delta>__delta_(?:news|olds)_[a-z0-9_]+)"', "gu"), sql).map(
+        (match) => match.groups.delta,
+      ),
     );
 
     blocks.push({ deltas, name: `${judge}#${String(blocks.length)}`, sql, tables });
@@ -462,14 +367,13 @@ export const judgeBlocksOf = (judge: string, body: string): readonly JudgeBlock[
  */
 export const deltaTablesOf = (body: string): ReadonlyMap<string, string> =>
   new Map(
-    [
-      ...body.matchAll(
-        regex(
-          'CREATE TEMPORARY TABLE "pg_temp"\\."(?<delta>__delta_(?:news|olds)_[a-z0-9_]+)" \\((?<columns>[^;]*?)\\)(?<tail> ON COMMIT [A-Z ]+)?;',
-          "gu",
-        ),
+    matchesIn(
+      regex(
+        'CREATE TEMPORARY TABLE "pg_temp"\\."(?<delta>__delta_(?:news|olds)_[a-z0-9_]+)" \\((?<columns>[^;]*?)\\)(?<tail> ON COMMIT [A-Z ]+)?;',
+        "gu",
       ),
-    ].map((match) => [match.groups?.["delta"] ?? "", match[0]]),
+      body,
+    ).map((match) => [match.groups.delta, match[0]] as const),
   );
 
 /**
@@ -487,33 +391,112 @@ export const judgeBodiesQuery = `SELECT p.proname AS name, p.prosrc AS body FROM
  * The logins a migrations directory serves: each `served/<login>.json`.
  *
  * @param migrations - The schema's migrations directory.
- * @returns The logins' names.
+ * @returns The logins' names, in order.
  */
-export const loginsIn = (migrations: string): readonly string[] =>
-  readdirSync(path.join(migrations, "served"))
-    .filter((file) => file.endsWith(".json"))
-    .map((file) => file.slice(0, -".json".length))
-    .toSorted();
+export const loginsIn = (migrations: string): Effect.Effect<readonly string[], StoreFailed> =>
+  Effect.map(namesIn(path.join(migrations, "served"), ".json"), (files) =>
+    files.map((file) => file.slice(0, -".json".length)),
+  );
 
 /**
- * The plan advice a call of a served member is served under (ServedAction `advice`).
+ * The plan advice a call of a served program is served under (ServedAction `advice`).
  *
- * @param member - The decoded member.
- * @returns A read's or a key's own advice, a paged read's page's, none for a change.
+ * @param member - The decoded program.
+ * @returns A read's or a key's own advice, a paged read's page's; none for a change.
  */
-const adviceOf = (member: ServedMember): string | undefined => {
+const adviceOf = (member: ServedMember): Option.Option<string> => {
   switch (member.kind) {
     case "read":
     case "key": {
-      return member.read.advice;
+      return Option.some(member.read.advice);
     }
     case "paged": {
-      return member.page.advice;
+      return Option.some(member.page.advice);
     }
     case "change": {
-      return undefined;
+      return Option.none();
     }
   }
+};
+
+/**
+ * A login's served file, decoded by this grizzle.
+ *
+ * @param file - The file.
+ * @returns Its programs, role by role; refused where it cannot be read, is not JSON, or this
+ *   grizzle's served decoder refuses it.
+ */
+const servedIn = (file: string) =>
+  Effect.flatMap(textIn(file), (text) =>
+    Effect.fromResult(
+      Result.mapError(
+        Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))(text),
+        (error) => new ServedUnreadable({ detail: error.message, file, rule: "json" }),
+      ),
+    ).pipe(
+      Effect.flatMap((json) => {
+        const decoded = servedFile(json);
+
+        return decoded.ok
+          ? Effect.succeed(decoded.value)
+          : Effect.fail(
+              new ServedUnreadable({ detail: decoded.error.message, file, rule: "form" }),
+            );
+      }),
+    ),
+  );
+
+/**
+ * One program's action: its statements, each planned or run by its head, then the delta tables
+ * its armed judge blocks read as temporary tables, created as the write's capture trigger would,
+ * then those judge blocks.
+ *
+ * @param action - The action's name, `<login>.<role>.<program>`.
+ * @param member - The decoded program.
+ * @param judges - The installation's judge blocks.
+ * @param deltaTables - The installation's temporary delta tables, by name.
+ * @returns The action.
+ */
+const actionOf = (
+  action: string,
+  member: ServedMember,
+  judges: readonly JudgeBlock[],
+  deltaTables: ReadonlyMap<string, string>,
+): ServedAction => {
+  const statements = sentBy(member);
+  const written = writtenBy(statements);
+  const armed = judges.filter(({ tables }) => [...tables].some((table) => written.has(table)));
+  const deltas = [...new Set(armed.flatMap((block) => [...block.deltas]))].flatMap((delta) =>
+    Option.toArray(Option.fromUndefinedOr(deltaTables.get(delta))),
+  );
+
+  return {
+    action,
+    advice: adviceOf(member),
+    steps: [
+      ...statements.map(({ name, sql }): ActionStep => ({
+        bytes: Buffer.byteLength(sql),
+        kind: Option.exists(headOf(sql), (head) => plannable.has(head)) ? "plan" : "run",
+        name,
+        source: "statement",
+        sql,
+      })),
+      ...deltas.map((sql): ActionStep => ({
+        bytes: Buffer.byteLength(sql),
+        kind: "run",
+        name: "delta table",
+        source: "judge",
+        sql,
+      })),
+      ...armed.map(({ name, sql }): ActionStep => ({
+        bytes: Buffer.byteLength(sql),
+        kind: "plan",
+        name,
+        source: "judge",
+        sql,
+      })),
+    ],
+  };
 };
 
 /**
@@ -524,64 +507,19 @@ const adviceOf = (member: ServedMember): string | undefined => {
  * @param login - The login, by its served file's name.
  * @param judges - The installation's judge blocks ({@link judgeBlocksOf}).
  * @param deltaTables - The installation's temporary delta tables ({@link deltaTablesOf}).
- * @returns The actions, in the file's order; a file this grizzle cannot decode fails as
- *   {@link ServedUnreadable}.
+ * @returns The actions, in the file's order; refused where the file cannot be read, or this
+ *   grizzle cannot decode it.
  */
 export const actionsOf = (
   migrations: string,
   login: string,
   judges: readonly JudgeBlock[],
   deltaTables: ReadonlyMap<string, string>,
-): readonly ServedAction[] => {
-  const file = path.join(migrations, "served", `${login}.json`);
-  const decoded = servedFile(JSON.parse(readFileSync(file, "utf-8")));
-
-  if (!decoded.ok) {
-    throw new ServedUnreadable({ file, reason: JSON.stringify(decoded.error).slice(0, 300) });
-  }
-
-  return decoded.value.roles.flatMap((role) =>
-    role.members.map((member) => {
-      const statements = statementsIn(member);
-      const written = writtenBy(statements);
-      const armed = judges.filter(({ tables }) => [...tables].some((table) => written.has(table)));
-      const deltas = [...new Set(armed.flatMap((block) => [...block.deltas]))].flatMap((delta) => {
-        const create = deltaTables.get(delta);
-
-        return create === undefined ? [] : [create];
-      });
-
-      return {
-        action: `${login}.${role.name}.${member.name}`,
-        advice: adviceOf(member),
-        judges: armed.length,
-        login,
-        role: role.name,
-        statements: statements.length,
-        steps: [
-          ...statements.map(({ name, sql }): ActionStep => ({
-            bytes: Buffer.byteLength(sql),
-            kind: plannable.has(headWord(sql)) ? "plan" : "run",
-            name,
-            source: "statement",
-            sql,
-          })),
-          ...deltas.map((sql): ActionStep => ({
-            bytes: Buffer.byteLength(sql),
-            kind: "run",
-            name: "delta table",
-            source: "judge",
-            sql,
-          })),
-          ...armed.map(({ name, sql }): ActionStep => ({
-            bytes: Buffer.byteLength(sql),
-            kind: "plan",
-            name,
-            source: "judge",
-            sql,
-          })),
-        ],
-      };
-    }),
+): Effect.Effect<readonly ServedAction[], ServedUnreadable | StoreFailed> =>
+  Effect.map(servedIn(path.join(migrations, "served", `${login}.json`)), (served) =>
+    served.roles.flatMap((role) =>
+      role.members.map((member) =>
+        actionOf(`${login}.${role.name}.${member.name}`, member, judges, deltaTables),
+      ),
+    ),
   );
-};

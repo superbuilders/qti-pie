@@ -111,19 +111,21 @@ export const scannedRows = (node: PlanNode): number =>
  * @param read - The read's name in the suite's workload.
  * @returns Its text and its advice.
  */
-const servedRead = (read: string): { readonly sql: string; readonly advice: string } => {
-  const action = actionsOf(path.join(resultMigrations, "qti"), "result_suite", [], new Map()).find(
-    ({ action: name }) => name.endsWith(`.${read}`),
+const servedRead = (read: string) =>
+  Effect.map(
+    actionsOf(path.join(resultMigrations, "qti"), "result_suite", [], new Map()),
+    (actions): { readonly sql: string; readonly advice: string } => {
+      const action = actions.find(({ action: name }) => name.endsWith(`.${read}`));
+      const [step, ...more] = action?.steps ?? [];
+
+      assert.isTrue(step?.kind === "plan" && more.length === 0, `${read} is one planned statement`);
+      const advice = action === undefined ? undefined : Option.getOrUndefined(action.advice);
+
+      assert.isDefined(advice, `${read} is served under its own advice`);
+
+      return { advice, sql: step?.sql ?? "" };
+    },
   );
-  const [step, ...more] = action?.steps ?? [];
-
-  assert.isTrue(step?.kind === "plan" && more.length === 0, `${read} is one planned statement`);
-  const advice = action?.advice;
-
-  assert.isDefined(advice, `${read} is served under its own advice`);
-
-  return { advice, sql: step?.sql ?? "" };
-};
 
 /**
  * `use` with a migration client of a test file's copy of the result database, connected first and
@@ -161,28 +163,28 @@ const onCopyClient = <A, E, R>(file: string, use: (client: Client) => Effect.Eff
  */
 export const scannedRowsOf = (file: string, read: string, params: readonly string[]) =>
   onCopyClient(file, (client) =>
-    Effect.promise(async () => {
-      const served = servedRead(read);
+    Effect.flatMap(servedRead(read), (served) =>
+      Effect.promise(async () => {
+        await client.query("BEGIN READ ONLY");
+        await client.query("SET LOCAL plan_cache_mode = force_generic_plan");
+        const advised = await client.query<QueryResultRow>(
+          "SELECT EXISTS (SELECT FROM pg_get_loaded_modules() WHERE module_name = 'pg_plan_advice') AS loaded, set_config('pg_plan_advice.advice', $1, true) AS advice",
+          [served.advice],
+        );
+        assert.deepStrictEqual(
+          advised.rows,
+          [{ advice: served.advice, loaded: true }],
+          `${read} is planned under its advice`,
+        );
+        await client.query(`PREPARE scanned_rows AS ${served.sql}`);
+        const explained = await client.query<QueryResultRow>(
+          `EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE scanned_rows(${params.map((param) => client.escapeLiteral(param)).join(", ")})`,
+        );
+        await client.query("ROLLBACK");
 
-      await client.query("BEGIN READ ONLY");
-      await client.query("SET LOCAL plan_cache_mode = force_generic_plan");
-      const advised = await client.query<QueryResultRow>(
-        "SELECT EXISTS (SELECT FROM pg_get_loaded_modules() WHERE module_name = 'pg_plan_advice') AS loaded, set_config('pg_plan_advice.advice', $1, true) AS advice",
-        [served.advice],
-      );
-      assert.deepStrictEqual(
-        advised.rows,
-        [{ advice: served.advice, loaded: true }],
-        `${read} is planned under its advice`,
-      );
-      await client.query(`PREPARE scanned_rows AS ${served.sql}`);
-      const explained = await client.query<QueryResultRow>(
-        `EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE scanned_rows(${params.map((param) => client.escapeLiteral(param)).join(", ")})`,
-      );
-      await client.query("ROLLBACK");
-
-      return explained.rows;
-    }).pipe(
+        return explained.rows;
+      }),
+    ).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(Schema.Tuple([ExplainRow]))),
       Effect.map(([row]) => scannedRows(row["QUERY PLAN"][0].Plan)),
     ),

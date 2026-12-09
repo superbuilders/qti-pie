@@ -35,7 +35,8 @@ import {
   judgeBlocksOf,
   judgeBodiesQuery,
 } from "#plan-budget/served.ts";
-import type { ServedAction } from "#plan-budget/served.ts";
+import type { ServedAction, ServedUnreadable } from "#plan-budget/served.ts";
+import type { StoreFailed } from "#plan-budget/store.ts";
 
 /**
  * How often the watchdog reads a planning backend's CPU: the cancellation lands at most this late
@@ -359,7 +360,7 @@ export const installedActions = (
   connections: Connections,
   migrations: string,
   logins: readonly string[],
-): Effect.Effect<readonly ServedAction[], MeasureFailed> =>
+): Effect.Effect<readonly ServedAction[], MeasureFailed | ServedUnreadable | StoreFailed> =>
   Effect.gen(function* installedActionsOf() {
     const bodies = yield* Effect.tryPromise({
       catch: (cause) =>
@@ -381,5 +382,9 @@ export const installedActions = (
       `${String(judges.length)} judge blocks in ${String(bodies.rows.length)} judge functions`,
     );
 
-    return logins.flatMap((login) => actionsOf(migrations, login, judges, deltaTables));
+    const actions = yield* Effect.forEach(logins, (login) =>
+      actionsOf(migrations, login, judges, deltaTables),
+    );
+
+    return actions.flat();
   });

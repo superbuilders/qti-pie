@@ -60,6 +60,7 @@ import type { CheckSummary } from "#plan-budget/report.ts";
 import { partNames, RecordLine, verdictOf } from "#plan-budget/run-actions.ts";
 import type { ActionVerdict, ScaleVerdict } from "#plan-budget/run-actions.ts";
 import { loginsIn } from "#plan-budget/served.ts";
+import type { ServedUnreadable } from "#plan-budget/served.ts";
 import { storedLinesIn, writeText } from "#plan-budget/store.ts";
 import type { StoreFailed } from "#plan-budget/store.ts";
 import { planTableOf } from "#plan-budget/table.ts";
@@ -132,7 +133,9 @@ const memory = (command: Extract<Command, { readonly kind: "memory" }>) =>
         budgetMs: command.watchMs,
         ceilingKb: command.ceilingKb,
         logins:
-          command.logins.kind === "every" ? loginsIn(command.migrations) : command.logins.logins,
+          command.logins.kind === "every"
+            ? yield* loginsIn(command.migrations)
+            : command.logins.logins,
         migrations: command.migrations,
         out: command.out,
       },
@@ -305,7 +308,10 @@ const calibrate = (command: Extract<Command, { readonly kind: "calibrate" }>) =>
  */
 const run = (
   command: Command,
-): Effect.Effect<void, Config.ConfigError | InstallFailed | MeasureFailed | StoreFailed> => {
+): Effect.Effect<
+  void,
+  Config.ConfigError | InstallFailed | MeasureFailed | ServedUnreadable | StoreFailed
+> => {
   switch (command.kind) {
     case "install": {
       return install(command);
