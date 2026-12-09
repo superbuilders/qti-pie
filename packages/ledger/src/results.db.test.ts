@@ -10391,7 +10391,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
       );
 
       it.effect(
-        'refuses an end that leaves its sitting settled with no SittingFinal row, naming "Unfinal ended" alone, and stores the graded end\'s',
+        'refuses an end that leaves its sitting settled with no SittingFinal row, naming "Unfinal ended" alone, and one that turns it final with no test outcome run, naming "Final has its run" alone, stores the graded end\'s, and refuses a run after it, naming "Final at its run" alone',
         () =>
           Effect.gen(function* holdUnfinalEnd() {
             yield* Effect.scoped(published);
@@ -10438,6 +10438,34 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
               `the end with no final stratum: ${Formatter.format(unfinal)}`,
             );
 
+            const unrun = yield* Effect.flip(
+              endPartGraded(
+                {
+                  read,
+                  write: (params) =>
+                    db.workload.endPartGraded.once({
+                      facts: {},
+                      params: {
+                        ...call,
+                        ...params,
+                        by: "candidate",
+                        next: [],
+                        run: [],
+                        runFields: [],
+                        runMultiples: [],
+                        runOrdereds: [],
+                        runSingles: [],
+                      },
+                    }),
+                },
+                programs,
+              ),
+            );
+            assert.isTrue(
+              unrun._tag === "refused" && refusedAlone(unrun.refused, "Final has its run"),
+              `the end turning final with no test outcome run: ${Formatter.format(unrun)}`,
+            );
+
             const ended = yield* endPartGraded(
               {
                 read,
@@ -10450,6 +10478,14 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
               programs,
             );
             assert.strictEqual(ended._tag, "accepted", "the graded end, its final stratum with it");
+
+            const rerun = yield* Effect.flip(
+              db.workload.runAfterFinal.once({ facts: {}, params: sitting }),
+            );
+            assert.isTrue(
+              rerun._tag === "refused" && refusedAlone(rerun.refused, "Final at its run"),
+              `a test outcome run after the sitting turned final: ${Formatter.format(rerun)}`,
+            );
           }).pipe(Effect.orDie),
       );
 

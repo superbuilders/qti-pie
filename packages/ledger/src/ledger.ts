@@ -1645,6 +1645,13 @@ export const ledgerOf = (qti: RegistryLevel) => {
         ),
       ),
       named(
+        "Final has its run",
+        g.contained(
+          g.on(sittings.tables.SittingFinal, "child", "stage"),
+          g.on(TestOutcomeRun, "child", "stage"),
+        ),
+      ),
+      named(
         "Session context of its test session",
         g.contained(
           g.on(SessionContext, "child", "stage"),

@@ -608,8 +608,9 @@ const latestCleared = g.ChangeSet.empty(ResultLevel).deleteWhere({
  * read, which "End at a window" judges, at the moment of the sitting the same statement stamps
  * (`TestMoment`), with the read its grade names (`EndRead`), as every end is written with one
  * ("Ended on a read"); then, one stratum after, the named sitting (`child`, `stage`) turning final
- * where the end settles it, as a graded end's last stratum writes it (`#ledger/grading/writes.ts`
- * finalOf, "Unfinal ended"), so an end of a sitting's last part breaks only the law its rows are
+ * where the end settles it, with its test outcome run at the same instant, as a graded end writes
+ * them (`#ledger/grading/writes.ts` settledOf and finalOf, "Unfinal ended", "Final has its run",
+ * "Final at its run"), so an end of a sitting's last part breaks only the law its rows are
  * written to break.
  */
 const endFacts = g.ChangeSet.sequence(
@@ -617,18 +618,31 @@ const endFacts = g.ChangeSet.sequence(
     .insert(ResultLevel.relations.TestMoment, [])
     .insert(ResultLevel.relations.PartEnd, [])
     .insert(ResultLevel.relations.EndRead, []),
-  g.ChangeSet.empty(ResultLevel).insert(
-    SittingFinal,
-    g.query(ResultLevel).rule((r) => {
-      const child = r.param("child", LearnerId);
-      const stage = r.param("stage", SittingKey);
+  g.ChangeSet.empty(ResultLevel)
+    .insert(
+      ResultLevel.relations.TestOutcomeRun,
+      g.query(ResultLevel).rule((r) => {
+        const child = r.param("child", LearnerId);
+        const stage = r.param("stage", SittingKey);
 
-      return r
-        .match(SettledSitting, { child, stage })
-        .where(r.not(SittingFinal, { child, stage }))
-        .find({ child, stage });
-    }),
-  ),
+        return r
+          .match(SettledSitting, { child, stage })
+          .where(r.not(SittingFinal, { child, stage }))
+          .find({ child, stage });
+      }),
+    )
+    .insert(
+      SittingFinal,
+      g.query(ResultLevel).rule((r) => {
+        const child = r.param("child", LearnerId);
+        const stage = r.param("stage", SittingKey);
+
+        return r
+          .match(SettledSitting, { child, stage })
+          .where(r.not(SittingFinal, { child, stage }))
+          .find({ child, stage });
+      }),
+    ),
 );
 
 /**
@@ -988,6 +1002,21 @@ const endPartGraded = endPartGradedOf(ResultLevel).bind({ sittings: namedSitting
 const endPartUnfinal = endPartStrataOf(ResultLevel).bind({ sittings: namedSitting });
 
 /**
+ * A test outcome run of the named sitting (`child`, `stage`) once it is final, written as no grade
+ * writes one (`#ledger/grading/writes.ts` settledOf runs none for a final sitting): a run after
+ * the final, the write "Final at its run" refuses, which the suite plants as that law's kill.
+ */
+const runAfterFinal = g.ChangeSet.empty(ResultLevel).insert(
+  ResultLevel.relations.TestOutcomeRun,
+  g.query(ResultLevel).rule((r) => {
+    const child = r.param("child", LearnerId);
+    const stage = r.param("stage", SittingKey);
+
+    return r.match(SittingFinal, { child, stage }).find({ child, stage });
+  }),
+);
+
+/**
  * A presentation's write, graded: the presentation of the member the call names and the ends of
  * every part it leaves, over the sitting the call names.
  */
@@ -1119,6 +1148,7 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       ),
       resumeTest,
       reviewOf,
+      runAfterFinal,
       saidSentencesOf,
       saveTestItem,
       savesOf,

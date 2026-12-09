@@ -481,7 +481,10 @@ const settledOf = (delivery: DeliveryLevel) => {
 
   /**
    * Each of the call's ended sittings (`SittingEnd`, its last part's: the test's outcome processing
-   * runs only after it, "Run after the end") the grade ran the test's outcome processing for.
+   * runs only after it, "Run after the end") the grade ran the test's outcome processing for, and
+   * not yet final: a final sitting's outcomes are the run of the write that made it final, and no
+   * run follows it ("Final at its run"), so a reply or a decline redelivered after it, which
+   * changes nothing, writes no run.
    */
   const runSitting = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
@@ -492,6 +495,7 @@ const settledOf = (delivery: DeliveryLevel) => {
       .match(sittings, { child, stage })
       .match(f.SittingEnd, { child, stage })
       .match(run, { stage })
+      .where(r.not(f.SittingFinal, { child, stage }))
       .find({ child, stage });
   });
   const runIn = (r: g.Rule<DeliveryLevel>) =>
