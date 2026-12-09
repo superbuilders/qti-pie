@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
-import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
+import { QtiSpeech } from "#ledger/speech.ts";
 import { registryOf } from "#ledger/registry/levels.ts";
 import { customOperators } from "#ledger/registry/operators.ts";
 
@@ -38,7 +38,7 @@ const metisDigest = "073e20fb8d88fa6f92d076daf15016a6c86c7acaa4a3cb39f2e4bebe519
 
 describe("the grader roster", () => {
   it("stores each grader version's prompt digest computed from its instructions and criteria", () => {
-    const { RegistryRoster } = registryOf(QtiLom, {
+    const { RegistryRoster } = registryOf(QtiSpeech, {
       graders: [alphaTest, { ...alphaTest, criteria: "{{rubric}}", version: "rubric-score-2" }],
       operators: customOperators,
       rubricUses: ["ext:criteria"],
@@ -83,7 +83,7 @@ describe("the operator roster", () => {
           Effect.try({
             catch: (error) => error,
             try: () =>
-              registryOf(QtiLom, {
+              registryOf(QtiSpeech, {
                 graders: [],
                 operators: [first, { ...second, definition: first.definition }],
                 rubricUses: [],
@@ -94,7 +94,7 @@ describe("the operator roster", () => {
 
         assert.strictEqual(refused.reason.at.label, "closed.relation DefinitionClass rows 0 and 1");
         assert.doesNotThrow(() =>
-          registryOf(QtiLom, { graders: [], operators: [first, second], rubricUses: [] }),
+          registryOf(QtiSpeech, { graders: [], operators: [first, second], rubricUses: [] }),
         );
       }),
   );
