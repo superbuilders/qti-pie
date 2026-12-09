@@ -210,7 +210,8 @@ const reasonOf = (cause: unknown): string =>
 
 /**
  * Give the features an item may show a notice for: each the verdict says plate shows as a notice,
- * and one for each Portable Custom Interaction, which the suite renders with no host facts.
+ * and, where the host gives no facts of where the item's scripts run, one for each Portable Custom
+ * Interaction, which plate shows as a notice with none; a host that gives them runs the PCI.
  *
  * @param item The item.
  * @returns The features, each as often as the item may show its notice.
@@ -219,9 +220,11 @@ const noticedOf = (item: SourceItem): readonly string[] => [
   ...item.accepted.item.unsupported
     .filter((feature) => feature.shown === "notice")
     .map((feature) => feature.feature),
-  ...item.kinds
-    .filter((kind) => kind === "portable-custom")
-    .map(() => "qti-portable-custom-interaction"),
+  ...(Option.isNone(item.host)
+    ? item.kinds
+        .filter((kind) => kind === "portable-custom")
+        .map(() => "qti-portable-custom-interaction")
+    : []),
 ];
 
 /**
