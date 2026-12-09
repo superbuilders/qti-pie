@@ -1,0 +1,4628 @@
+[
+  {
+    "setup": "player",
+    "tag": "named 1+2+3) left x4 ( 9 (#2558)",
+    "class": "A",
+    "keys": "\"1\" \"+\" \"2\" \"+\" \"3\" \")\" P(ArrowLeft) P(ArrowLeft) P(ArrowLeft) P(ArrowLeft) \"(\" \"9\"",
+    "v105": "19+\\left(2+3\\right)",
+    "v111": "1+\\left(92+3\\right)"
+  },
+  {
+    "setup": "player",
+    "tag": "named \\alpha space (#2732)",
+    "class": "B",
+    "keys": "\"\\\\\" \"a\" \"l\" \"p\" \"h\" \"a\" \" \" \"1\"",
+    "v105": "",
+    "v111": "\\alpha1"
+  },
+  {
+    "setup": "player",
+    "tag": "named \\frac{1}{2} typed (#2732)",
+    "class": "B",
+    "keys": "\"\\\\\" \"f\" \"r\" \"a\" \"c\" \"{\" \"1\" \"}\" \"{\" \"2\" \"}\" \"3\"",
+    "v105": "",
+    "v111": "\\frac123"
+  },
+  {
+    "setup": "player",
+    "tag": "named \\ backspace (#2957)",
+    "class": "B",
+    "keys": "\"\\\\\" P(Backspace) \"1\"",
+    "v105": "",
+    "v111": "1"
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/6",
+    "class": "C",
+    "keys": "B0 P(Backspace) K(\\mid▢\\mid) K((▢)) \".\" K((▢)^{\\frac{▢}{▢}}) \"C\" B0 K(<) P(ArrowDown) K(4) \"#\"",
+    "v105": "\\mid▢4\\#\\mid(▢).(▢)^{\\frac{▢}{▢}}C",
+    "v111": "\\mid▢<4\\#\\mid(▢).(▢)^{\\frac{▢}{▢}}C",
+    "at600msBetweenKeys": {
+      "v105": ["\\mid▢<4\\#\\mid(▢).(▢)^{\\frac{▢}{▢}}C"],
+      "v111": ["\\mid▢<4\\#\\mid(▢).(▢)^{\\frac{▢}{▢}}C"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/35",
+    "class": "C",
+    "keys": "K(,) \"M\" K((▢)) K((▢)^{\\frac{▢}{▢}}) \"}\" B1 K([▢]) \"N\" \"f\" P(ArrowLeft) \"i\"",
+    "v105": ",M(▢)(▢Nif)^{\\frac{▢}{▢}}\\rbrace",
+    "v111": ",M(▢)(▢[▢]Nif)^{\\frac{▢}{▢}}\\rbrace",
+    "at600msBetweenKeys": {
+      "v105": [",M(▢)(▢[▢]Nif)^{\\frac{▢}{▢}}\\rbrace"],
+      "v111": [",M(▢)(▢[▢]Nif)^{\\frac{▢}{▢}}\\rbrace"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/63",
+    "class": "C",
+    "keys": "K(<) K(▢^{▢}) K(>) B0 K(▢^{▢})",
+    "v105": "<▢^{▢}>",
+    "v111": "<▢▢^{▢}^{▢}>",
+    "at600msBetweenKeys": {
+      "v105": ["<▢▢^{▢}^{▢}>"],
+      "v111": ["<▢▢^{▢}^{▢}>"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/106",
+    "class": "C",
+    "keys": "K(,) B2 \"e\" \"j\" K(▢\\frac{▢}{▢}) B0 \"*\" K(\\pm) K((▢)) P(Delete)",
+    "v105": ",ej▢*(▢)\\frac{▢}{▢}",
+    "v111": ",ej▢*\\pm(▢)\\frac{▢}{▢}",
+    "at600msBetweenKeys": {
+      "v105": [",ej▢*\\pm(▢)\\frac{▢}{▢}"],
+      "v111": [",ej▢*\\pm(▢)\\frac{▢}{▢}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/109",
+    "class": "C",
+    "keys": "B0 K(5) K((▢)^{\\frac{▢}{▢}}) B1 B1 K([backspace]) K(/) P(Delete) B1 \"G\"",
+    "v105": "5(▢)^{▢G/▢}",
+    "v111": "5(▢)^{/▢G}",
+    "sameSpeedRerunsX3": {
+      "v105": ["5(▢)^{/▢G}"],
+      "v111": ["5(▢)^{/▢G}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["5(▢)^{/▢G}"],
+      "v111": ["5(▢)^{/▢G}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/121",
+    "class": "D",
+    "keys": "\"9\" \"a\" K(<) K(\\sqrt{▢}) K(2) \"/\" \"_\" K(3)",
+    "v105": "9a<\\frac{\\sqrt{▢}2}{\\placeholder{}_3}",
+    "v111": "9a<\\frac{\\sqrt{▢}2}{_3}",
+    "sameSpeedRerunsX3": {
+      "v105": ["9a<\\frac{\\sqrt{▢}2}{\\placeholder{}_3}"],
+      "v111": ["9a<\\frac{\\sqrt{▢}2}{_3}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["9a<\\frac{\\sqrt{▢}2}{\\placeholder{}_3}"],
+      "v111": ["9a<\\frac{\\sqrt{▢}2}{_3}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 6,
+      "key": "\"_\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "9a<\\frac{\\sqrt{▢}2}{\\placeholder{}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "9a<\\frac{\\sqrt{▢}2}{\\placeholder{}}"
+        }
+      },
+      "after": {
+        "v105": "9a<\\frac{\\sqrt{▢}2}{\\placeholder{}_{}}",
+        "v111": "9a<\\frac{\\sqrt{▢}2}{_{}}"
+      }
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/154",
+    "class": "C",
+    "keys": "K(\\pi) K(8) \"t\" K((▢)^{\\frac{▢}{▢}}) K(x) \",\" K(\\infty) B2 K(\\mid▢\\mid) B2 K(\\times)",
+    "v105": "\\pi8t(▢)^{\\frac{▢}{▢\\times}}x,\\infty",
+    "v111": "\\pi8t(▢)^{\\frac{▢\\times}{▢\\mid▢\\mid}}x,\\infty",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\pi8t(▢)^{\\frac{▢}{▢}}x,\\infty", "\\pi8t(▢)^{\\frac{▢}{▢\\mid▢\\mid}}x,\\infty"],
+      "v111": ["\\pi8t(▢)^{\\frac{▢\\times}{▢\\mid▢\\mid}}x,\\infty"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\pi8t(▢)^{\\frac{▢\\times}{▢\\mid▢\\mid}}x,\\infty"],
+      "v111": ["\\pi8t(▢)^{\\frac{▢\\times}{▢\\mid▢\\mid}}x,\\infty"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/226",
+    "class": "C",
+    "keys": "B2 \"U\" K(▢^{▢}) \"r\" \"8\" P(Home) K(\\pi) B0 K(+) K(▢^{▢}) P(ArrowRight) K(2)",
+    "v105": "\\pi U▢▢^{▢}^{2▢}r8",
+    "v111": "\\pi U▢+▢^{▢}^{2▢}r8",
+    "at600msBetweenKeys": {
+      "v105": ["\\pi U▢+▢^{▢}^{2▢}r8"],
+      "v111": ["\\pi U▢+▢^{▢}^{2▢}r8"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/231",
+    "class": "C",
+    "keys": "K(\\frac{▢}{▢}) K(-) B0 K(\\frac{▢}{▢}) P(Backspace) \"~\" P(Delete) P(Delete) \"#\"",
+    "v105": "\\~\\#-",
+    "v111": "▢\\frac{▢}{▢\\~}\\#▢-",
+    "at600msBetweenKeys": {
+      "v105": ["▢\\frac{▢}{▢\\~}\\#▢-"],
+      "v111": ["▢\\frac{▢}{▢\\~}\\#▢-"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/278",
+    "class": "C",
+    "keys": "P(Delete) P(Delete) \"=\" K(\\frac{▢}{▢}) P(ArrowRight) K(\\frac{▢}{▢}) P(Backspace) B0 K(\\div) P(Delete) K(4)",
+    "v105": "=▢4▢\\frac{▢}{▢}",
+    "v111": "=▢\\div4▢\\frac{▢}{▢}",
+    "at600msBetweenKeys": {
+      "v105": ["=▢\\div4▢\\frac{▢}{▢}"],
+      "v111": ["=▢\\div4▢\\frac{▢}{▢}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/331",
+    "class": "C",
+    "keys": "K(\\times) \"K\" K(+) K(+) K(▢\\frac{▢}{▢}) K(/) P(ArrowUp) B0 K(\\times) \"]\" \"e\" \"U\"",
+    "v105": "\\times K++▢]eU\\frac{▢}{▢}/",
+    "v111": "\\times K++▢\\times]eU\\frac{▢}{▢}/",
+    "at600msBetweenKeys": {
+      "v105": ["\\times K++▢\\times]eU\\frac{▢}{▢}/"],
+      "v111": ["\\times K++▢\\times]eU\\frac{▢}{▢}/"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/375",
+    "class": "C",
+    "keys": "K(\\frac{▢}{▢}) K(\\pi) \"1\" B0 K(▢^{\\frac{▢}{▢}}) K(\\pm) B2",
+    "v105": "\\frac{▢\\pm}{▢}\\pi1",
+    "v111": "\\frac{▢▢^{\\frac{▢}{▢}}\\pm}{▢}\\pi1",
+    "at600msBetweenKeys": {
+      "v105": ["\\frac{▢▢^{\\frac{▢}{▢}}\\pm}{▢}\\pi1"],
+      "v111": ["\\frac{▢▢^{\\frac{▢}{▢}}\\pm}{▢}\\pi1"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/389",
+    "class": "C",
+    "keys": "\"#\" K(/) \"s\" K(+) \"r\" P(ArrowUp) K(9) B1 K(▢^{▢}) K(6) B1 K(,)",
+    "v105": "\\#/s+r9▢^{▢}6",
+    "v111": "\\#/s+r9▢^{▢,}6",
+    "at600msBetweenKeys": {
+      "v105": ["\\#/s+r9▢^{▢,}6"],
+      "v111": ["\\#/s+r9▢^{▢,}6"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/391",
+    "class": "C",
+    "keys": "K([backspace]) B0 K(▢^{▢}) K(y) B0 K(\\frac{▢}{▢}) K(\\frac{▢}{▢})",
+    "v105": "▢\\frac{▢}{▢}^{▢}y",
+    "v111": "▢\\frac{▢}{▢}\\frac{▢}{▢}^{▢}y",
+    "at600msBetweenKeys": {
+      "v105": ["▢\\frac{▢}{▢}\\frac{▢}{▢}^{▢}y"],
+      "v111": ["▢\\frac{▢}{▢}\\frac{▢}{▢}^{▢}y"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/419",
+    "class": "C",
+    "keys": "K(0) \"G\" B0 K((▢)^{\\frac{▢}{▢}}) B0 K(▢^{\\frac{▢}{▢}})",
+    "v105": "0G(▢)^{\\frac{▢}{▢}}",
+    "v111": "0G(▢▢^{\\frac{▢}{▢}})^{\\frac{▢}{▢}}",
+    "at600msBetweenKeys": {
+      "v105": ["0G(▢▢^{\\frac{▢}{▢}})^{\\frac{▢}{▢}}"],
+      "v111": ["0G(▢▢^{\\frac{▢}{▢}})^{\\frac{▢}{▢}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/425",
+    "class": "C",
+    "keys": "\"T\" K(x) \"8\" B2 K(2) K(▢^{\\frac{▢}{▢}}) B2 B1 K(8)",
+    "v105": "Tx82▢^{\\frac{▢}{▢}}",
+    "v111": "Tx82▢^{\\frac{▢8}{▢}}",
+    "at600msBetweenKeys": {
+      "v105": ["Tx82▢^{\\frac{▢8}{▢}}"],
+      "v111": ["Tx82▢^{\\frac{▢8}{▢}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/442",
+    "class": "C",
+    "keys": "P(Home) \"^\" K(-) \"H\" K(▢^{▢}) K(▢^{\\frac{▢}{▢}}) \"$\" K(/) B1 K(▢^{▢}) K(\\times)",
+    "v105": "^{-H▢^{▢}▢^{\\frac{▢}{▢}}\\$/}",
+    "v111": "^{-H▢^{▢▢^{▢}\\times}▢^{\\frac{▢}{▢}}\\$/}",
+    "at600msBetweenKeys": {
+      "v105": ["^{-H▢^{▢▢^{▢}\\times}▢^{\\frac{▢}{▢}}\\$/}"],
+      "v111": ["^{-H▢^{▢▢^{▢}\\times}▢^{\\frac{▢}{▢}}\\$/}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/525",
+    "class": "C",
+    "keys": "\" \" K(▢\\frac{▢}{▢}) K(<) K(6) B1 B2 K(=)",
+    "v105": "▢\\frac{▢}{▢}<6",
+    "v111": "▢\\frac{▢}{▢=}<6",
+    "at600msBetweenKeys": {
+      "v105": ["▢\\frac{▢}{▢=}<6"],
+      "v111": ["▢\\frac{▢}{▢=}<6"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/538",
+    "class": "C",
+    "keys": "K(\\sqrt{▢}) K([right]) K(\\pi) B2 K([backspace]) B0 K(\\infty) K((▢)^{\\frac{▢}{▢}}) \"l\"",
+    "v105": "\\sqrt{▢(▢)^{\\frac{▢}{▢}}l}",
+    "v111": "\\sqrt{▢\\infty(▢)^{\\frac{▢}{▢}}l}",
+    "at600msBetweenKeys": {
+      "v105": ["\\sqrt{▢\\infty(▢)^{\\frac{▢}{▢}}l}"],
+      "v111": ["\\sqrt{▢\\infty(▢)^{\\frac{▢}{▢}}l}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/539",
+    "class": "C",
+    "keys": "K([backspace]) P(End) P(ArrowLeft) K(▢^{▢}) B0 K(5) K(/) \"\\\\\" K(4)",
+    "v105": "▢\\^{▢}",
+    "v111": "▢5/\\^{▢}",
+    "at600msBetweenKeys": {
+      "v105": ["▢5/\\^{▢}"],
+      "v111": ["▢5/\\^{▢}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/546",
+    "class": "C",
+    "keys": "K(▢\\frac{▢}{▢}) B1 K(\\mid▢\\mid) K([left]) K(=) K(y) \"o\" K(1)",
+    "v105": "▢\\frac{=yo1▢}{▢}",
+    "v111": "▢\\frac{▢\\mid▢=yo1\\mid}{▢}",
+    "sameSpeedRerunsX3": {
+      "v105": ["▢\\frac{=yo1▢}{▢}"],
+      "v111": ["▢\\frac{▢\\mid▢=yo1\\mid}{▢}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["▢\\frac{▢\\mid▢=yo1\\mid}{▢}"],
+      "v111": ["▢\\frac{▢\\mid▢=yo1\\mid}{▢}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/554",
+    "class": "C",
+    "keys": "K(5) B2 K(+) K(▢\\frac{▢}{▢}) K(4) B0 K([▢]) B2 B1 K(\\leq)",
+    "v105": "5+▢\\frac{▢\\leq}{▢}4",
+    "v111": "5+▢[▢\\leq]\\frac{▢}{▢}4",
+    "sameSpeedRerunsX3": {
+      "v105": ["5+▢\\frac{▢\\leq}{▢}4", "5+▢[▢\\leq]\\frac{▢}{▢}4"],
+      "v111": ["5+▢[▢\\leq]\\frac{▢}{▢}4"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["5+▢[▢\\leq]\\frac{▢}{▢}4"],
+      "v111": ["5+▢[▢\\leq]\\frac{▢}{▢}4"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/636",
+    "class": "C",
+    "keys": "\"K\" P(ArrowDown) P(ArrowUp) K((▢)^{\\frac{▢}{▢}}) \"s\" K(8) P(Backspace) K(\\infty) K(\\pm) B2 K(▢^{▢}) P(ArrowLeft)",
+    "v105": "K(▢)^{\\frac{▢}{▢}}s\\infty\\pm",
+    "v111": "K(▢)^{\\frac{▢}{▢▢^{▢}}}s\\infty\\pm",
+    "at600msBetweenKeys": {
+      "v105": ["K(▢)^{\\frac{▢}{▢▢^{▢}}}s\\infty\\pm"],
+      "v111": ["K(▢)^{\\frac{▢}{▢▢^{▢}}}s\\infty\\pm"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/639",
+    "class": "C",
+    "keys": "K([backspace]) K([▢]) K(\\geq) B0 P(Enter) K(2) \"q\" K(1) \")\" B2",
+    "v105": "[▢q1)]\\geq",
+    "v111": "[▢2q1)]\\geq",
+    "at600msBetweenKeys": {
+      "v105": ["[▢2q1)]\\geq"],
+      "v111": ["[▢2q1)]\\geq"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/648",
+    "class": "C",
+    "keys": "P(Home) \"&\" K(x) K(▢^{▢}) B1 \";\" \"D\" K(\\leq)",
+    "v105": "\\&x▢^{▢;D}",
+    "v111": "\\&x▢^{▢;D\\leq}",
+    "at600msBetweenKeys": {
+      "v105": ["\\&x▢^{▢;D\\leq}"],
+      "v111": ["\\&x▢^{▢;D\\leq}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/691",
+    "class": "C",
+    "keys": "B1 \"}\" \"p\" K(,) K(+) K(\\mid▢\\mid) B0 K((▢)) K([hide-keyboard]) \"9\" P(Home) \"A\"",
+    "v105": "A\\rbrace p,+\\mid▢9\\mid",
+    "v111": "A\\rbrace p,+\\mid▢(▢)9\\mid",
+    "at600msBetweenKeys": {
+      "v105": ["A\\rbrace p,+\\mid▢(▢)9\\mid"],
+      "v111": ["A\\rbrace p,+\\mid▢(▢)9\\mid"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/703",
+    "class": "C",
+    "keys": "P(End) K(6) K(▢^{\\frac{▢}{▢}}) K(▢^{▢}) \"P\" B2 \"b\" K([backspace]) B0 \"|\"",
+    "v105": "6▢\\left|^{\\frac{▢}{▢b}}▢^{▢}P\\right|",
+    "v111": "6▢\\left|^{\\frac{▢}{▢}}▢^{▢}P\\right|",
+    "sameSpeedRerunsX3": {
+      "v105": ["6▢\\left|^{\\frac{▢}{▢b}}▢^{▢}P\\right|", "6▢\\left|^{\\frac{▢}{▢}}▢^{▢}P\\right|"],
+      "v111": ["6▢\\left|^{\\frac{▢}{▢}}▢^{▢}P\\right|"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["6▢\\left|^{\\frac{▢}{▢}}▢^{▢}P\\right|"],
+      "v111": ["6▢\\left|^{\\frac{▢}{▢}}▢^{▢}P\\right|"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/720",
+    "class": "C",
+    "keys": "B1 K([right]) K(2) K(▢^{▢}) K(\\infty) \"e\" K(4) B1 B1 K(=)",
+    "v105": "2▢^{▢}\\infty e4",
+    "v111": "2▢^{▢=}\\infty e4",
+    "at600msBetweenKeys": {
+      "v105": ["2▢^{▢=}\\infty e4"],
+      "v111": ["2▢^{▢=}\\infty e4"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/750",
+    "class": "C",
+    "keys": "\"E\" K(\\infty) B1 K(▢^{\\frac{▢}{▢}}) K(2) B0 K(\\div) \"G\" \",\"",
+    "v105": "E\\infty▢G,^{\\frac{▢}{▢}}2",
+    "v111": "E\\infty▢\\div G,^{\\frac{▢}{▢}}2",
+    "at600msBetweenKeys": {
+      "v105": ["E\\infty▢\\div G,^{\\frac{▢}{▢}}2"],
+      "v111": ["E\\infty▢\\div G,^{\\frac{▢}{▢}}2"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/780",
+    "class": "C",
+    "keys": "B0 P(Backspace) K(\\leq) B1 K(▢^{\\frac{▢}{▢}}) B2 K(9) \"\\\\\" P(ArrowDown) K(=) \" \"",
+    "v105": "\\leq▢^{\\frac{▢}{▢\\}}",
+    "v111": "\\leq▢^{\\frac{▢}{▢9\\}}",
+    "at600msBetweenKeys": {
+      "v105": ["\\leq▢^{\\frac{▢}{▢9\\}}"],
+      "v111": ["\\leq▢^{\\frac{▢}{▢9\\}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/787",
+    "class": "C",
+    "keys": "K([backspace]) P(End) P(ArrowLeft) \"t\" K(\\leq) K(<) \"p\" K(▢^{\\frac{▢}{▢}}) B0 K(3) P(Home)",
+    "v105": "t\\leq<p▢^{\\frac{▢}{▢}}",
+    "v111": "t\\leq<p▢3^{\\frac{▢}{▢}}",
+    "at600msBetweenKeys": {
+      "v105": ["t\\leq<p▢3^{\\frac{▢}{▢}}"],
+      "v111": ["t\\leq<p▢3^{\\frac{▢}{▢}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/790",
+    "class": "C",
+    "keys": "K([right]) K(▢^{\\frac{▢}{▢}}) B2 K(2) B1 P(Backspace) P(ArrowDown) K(\\pi) B2 K(▢^{\\frac{▢}{▢}})",
+    "v105": "▢^{\\frac{▢}{▢^{\\frac{▢}{▢}}2}}",
+    "v111": "▢^{\\frac{▢}{\\pi▢^{\\frac{▢}{▢}}2}}",
+    "at600msBetweenKeys": {
+      "v105": ["▢^{\\frac{▢}{\\pi▢^{\\frac{▢}{▢}}2}}"],
+      "v111": ["▢^{\\frac{▢}{\\pi▢^{\\frac{▢}{▢}}2}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/820",
+    "class": "C",
+    "keys": "B1 K(\\leq) K(\\frac{▢}{▢}) K(\\geq) P(Delete) \",\" \"D\" K(-) B0 K(<)",
+    "v105": "\\leq\\frac{▢}{▢}\\geq,D-",
+    "v111": "\\leq\\frac{▢<}{▢}\\geq,D-",
+    "at600msBetweenKeys": {
+      "v105": ["\\leq\\frac{▢<}{▢}\\geq,D-"],
+      "v111": ["\\leq\\frac{▢<}{▢}\\geq,D-"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/835",
+    "class": "C",
+    "keys": "B1 K((▢)^{\\frac{▢}{▢}}) B1 \"4\" K(3) K(\\geq) B0 K(▢^{▢}) K(6)",
+    "v105": "(▢6)^{\\frac{▢43\\geq}{▢}}",
+    "v111": "(▢▢^{▢}6)^{\\frac{▢43\\geq}{▢}}",
+    "at600msBetweenKeys": {
+      "v105": ["(▢▢^{▢}6)^{\\frac{▢43\\geq}{▢}}"],
+      "v111": ["(▢▢^{▢}6)^{\\frac{▢43\\geq}{▢}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/842",
+    "class": "C",
+    "keys": "\"M\" \"g\" \"7\" K(▢\\frac{▢}{▢}) B1 K(\\times) K([backspace]) B1 K(\\sqrt{▢}) B0 B2 \"9\"",
+    "v105": "Mg7▢\\frac{▢}{▢9}",
+    "v111": "Mg7▢\\frac{▢\\sqrt{▢}}{▢9}",
+    "at600msBetweenKeys": {
+      "v105": ["Mg7▢\\frac{▢\\sqrt{▢}}{▢9}"],
+      "v111": ["Mg7▢\\frac{▢\\sqrt{▢}}{▢9}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/843",
+    "class": "C",
+    "keys": "\"J\" B1 B1 K(.) K(5) \":\" \">\" K((▢)^{\\frac{▢}{▢}}) \"x\" \"k\" B0 K([backspace])",
+    "v105": "J.5:>(▢)^{\\frac{▢}{▢}}xk",
+    "v111": "J.5:>()^{\\frac{▢}{▢}}xk",
+    "sameSpeedRerunsX3": {
+      "v105": ["J.5:>(▢)^{\\frac{▢}{▢}}xk"],
+      "v111": ["J.5:>()^{\\frac{▢}{▢}}xk"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["J.5:>()^{\\frac{▢}{▢}}xk"],
+      "v111": ["J.5:>()^{\\frac{▢}{▢}}xk"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/850",
+    "class": "B",
+    "keys": "B0 \"\\\\\" \"w\" P(End) \"d\" K(y) K(4) K(9)",
+    "v105": "\\wd49",
+    "v111": "\\w dy49",
+    "at600msBetweenKeys": {
+      "v105": ["\\wd49"],
+      "v111": ["\\w dy49"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 3,
+      "key": "P(End)",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": ""
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": ""
+        }
+      },
+      "after": {
+        "v105": "",
+        "v111": "\\w"
+      }
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/867",
+    "class": "C",
+    "keys": "B0 K(▢\\frac{▢}{▢}) B2 K(8) \"o\" K([hide-keyboard])",
+    "v105": "▢\\frac{▢}{▢o}",
+    "v111": "▢\\frac{▢}{▢8o}",
+    "at600msBetweenKeys": {
+      "v105": ["▢\\frac{▢}{▢8o}"],
+      "v111": ["▢\\frac{▢}{▢8o}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/878",
+    "class": "C",
+    "keys": "P(End) K(<) K(3) P(ArrowDown) K(▢\\frac{▢}{▢}) B2 P(End) \"(\" K(x) K(\\mid▢\\mid) K(/) \"T\"",
+    "v105": "<3▢\\frac{▢}{▢}\\left(\\mid▢\\mid/T\\right)",
+    "v111": "<3▢\\frac{▢}{▢}\\left(x\\mid▢\\mid/T\\right)",
+    "at600msBetweenKeys": {
+      "v105": ["<3▢\\frac{▢}{▢}\\left(x\\mid▢\\mid/T\\right)"],
+      "v111": ["<3▢\\frac{▢}{▢}\\left(x\\mid▢\\mid/T\\right)"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/879",
+    "class": "C",
+    "keys": "\"h\" K(▢^{\\frac{▢}{▢}}) K(\\times) K(=) B1 P(Delete) P(ArrowUp) K([right]) K(-) K(>) P(Delete) K((▢))",
+    "v105": "h▢^{▢->(▢)}\\times=",
+    "v111": "h▢^{▢▢->}(▢)\\times=",
+    "sameSpeedRerunsX3": {
+      "v105": ["h▢^{▢▢->}(▢)\\times="],
+      "v111": ["h▢^{▢▢->}(▢)\\times="]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["h▢^{▢▢->}(▢)\\times="],
+      "v111": ["h▢^{▢▢->}(▢)\\times="],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/966",
+    "class": "C",
+    "keys": "K(\\frac{▢}{▢}) B0 K(4) \"[\" K(\\times) K(\\leq)",
+    "v105": "\\frac{▢\\left\\lbrack\\times\\leq\\right\\rbrack}{▢}",
+    "v111": "\\frac{▢4\\left\\lbrack\\times\\leq\\right\\rbrack}{▢}",
+    "at600msBetweenKeys": {
+      "v105": ["\\frac{▢4\\left\\lbrack\\times\\leq\\right\\rbrack}{▢}"],
+      "v111": ["\\frac{▢4\\left\\lbrack\\times\\leq\\right\\rbrack}{▢}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/967",
+    "class": "C",
+    "keys": "K(▢^{▢}) K(2) K(\\pm) K(y) K(,) \"@\" B1 K((▢))",
+    "v105": "▢^{▢}2\\pm y,@",
+    "v111": "▢^{▢(▢)}2\\pm y,@",
+    "at600msBetweenKeys": {
+      "v105": ["▢^{▢(▢)}2\\pm y,@"],
+      "v111": ["▢^{▢(▢)}2\\pm y,@"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1069",
+    "class": "C",
+    "keys": "K([hide-keyboard]) B2 B0 K(▢^{▢}) B0 K(-) P(ArrowDown) \",\" K(\\sqrt{▢})",
+    "v105": "▢,\\sqrt{▢}^{▢}",
+    "v111": "▢-,\\sqrt{▢}^{▢}",
+    "at600msBetweenKeys": {
+      "v105": ["▢-,\\sqrt{▢}^{▢}"],
+      "v111": ["▢-,\\sqrt{▢}^{▢}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1083",
+    "class": "C",
+    "keys": "\"C\" \".\" K(\\mid▢\\mid) \"e\" P(Delete) B0 K(3) P(ArrowUp) K(,) K(1) B0",
+    "v105": "C.\\mid▢,1\\mid e",
+    "v111": "C.\\mid▢3,1\\mid e",
+    "at600msBetweenKeys": {
+      "v105": ["C.\\mid▢3,1\\mid e"],
+      "v111": ["C.\\mid▢3,1\\mid e"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1143",
+    "class": "B",
+    "keys": "\"\\\\\" \"#\" K([right]) B1 K(>) B2 \"G\"",
+    "v105": "\\#G",
+    "v111": "\\#>G",
+    "at600msBetweenKeys": {
+      "v105": ["\\#G"],
+      "v111": ["\\#>G"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 2,
+      "key": "K([right])",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": ""
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": ""
+        }
+      },
+      "after": {
+        "v105": "",
+        "v111": "\\#"
+      }
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1197",
+    "class": "C",
+    "keys": "K(\\mid▢\\mid) K(\\mid▢\\mid) \"r\" \"#\" P(ArrowDown) P(ArrowUp) B0 \"o\" B1 K(▢\\frac{▢}{▢})",
+    "v105": "\\mid▢o\\mid\\mid▢\\mid r\\#",
+    "v111": "\\mid▢o\\mid\\mid▢▢\\frac{▢}{▢}\\mid r\\#",
+    "at600msBetweenKeys": {
+      "v105": ["\\mid▢o\\mid\\mid▢▢\\frac{▢}{▢}\\mid r\\#"],
+      "v111": ["\\mid▢o\\mid\\mid▢▢\\frac{▢}{▢}\\mid r\\#"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1212",
+    "class": "C",
+    "keys": "K(\\pi) K(>) \"d\" \"_\" K(\\mid▢\\mid) K(.) K(\\pm) K(\\pm) \"!\" K(>) B0 K(3)",
+    "v105": "\\pi>d_{\\mid▢\\mid.\\pm\\pm!>}",
+    "v111": "\\pi>d_{\\mid▢3\\mid.\\pm\\pm!>}",
+    "at600msBetweenKeys": {
+      "v105": ["\\pi>d_{\\mid▢3\\mid.\\pm\\pm!>}"],
+      "v111": ["\\pi>d_{\\mid▢3\\mid.\\pm\\pm!>}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1285",
+    "class": "C",
+    "keys": "K(▢^{▢}) K([hide-keyboard]) K(\\mid▢\\mid) K(-) B2 K(\\sqrt{▢})",
+    "v105": "▢^{▢}\\mid▢\\mid-",
+    "v111": "▢^{▢}\\mid▢\\sqrt{▢}\\mid-",
+    "at600msBetweenKeys": {
+      "v105": ["▢^{▢}\\mid▢\\sqrt{▢}\\mid-"],
+      "v111": ["▢^{▢}\\mid▢\\sqrt{▢}\\mid-"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1289",
+    "class": "C",
+    "keys": "K(3) K([hide-keyboard]) \"7\" P(Delete) K((▢)^{\\frac{▢}{▢}}) B1 P(End) K(\\times) K(▢^{▢}) \"\\\\\" K(8)",
+    "v105": "37(▢)^{\\frac{▢}{▢}}▢^{▢}\\",
+    "v111": "37(▢)^{\\frac{▢}{▢}}\\times▢^{▢}\\",
+    "at600msBetweenKeys": {
+      "v105": ["37(▢)^{\\frac{▢}{▢}}\\times▢^{▢}\\"],
+      "v111": ["37(▢)^{\\frac{▢}{▢}}\\times▢^{▢}\\"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1313",
+    "class": "C",
+    "keys": "\"z\" \"-\" K(▢\\frac{▢}{▢}) B0 P(ArrowLeft) K(▢\\frac{▢}{▢}) \"V\"",
+    "v105": "z-V▢\\frac{▢}{▢}",
+    "v111": "z-▢\\frac{▢}{▢}V▢\\frac{▢}{▢}",
+    "at600msBetweenKeys": {
+      "v105": ["z-▢\\frac{▢}{▢}V▢\\frac{▢}{▢}"],
+      "v111": ["z-▢\\frac{▢}{▢}V▢\\frac{▢}{▢}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1315",
+    "class": "C",
+    "keys": "K(y) \" \" B1 K(<) B2 K(\\div) K(<) P(ArrowDown) K(\\mid▢\\mid) B0 K(-)",
+    "v105": "y<\\div<\\mid▢\\mid",
+    "v111": "y<\\div<\\mid▢-\\mid",
+    "at600msBetweenKeys": {
+      "v105": ["y<\\div<\\mid▢-\\mid"],
+      "v111": ["y<\\div<\\mid▢-\\mid"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1388",
+    "class": "C",
+    "keys": "\"r\" K(0) K(9) K(▢^{\\frac{▢}{▢}}) B1 K(<)",
+    "v105": "r09▢^{\\frac{▢}{▢}}",
+    "v111": "r09▢^{\\frac{▢<}{▢}}",
+    "at600msBetweenKeys": {
+      "v105": ["r09▢^{\\frac{▢<}{▢}}"],
+      "v111": ["r09▢^{\\frac{▢<}{▢}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1464",
+    "class": "C",
+    "keys": "K(>) K(\\frac{▢}{▢}) B1 K(y) K(\\times) K([backspace]) B1 \"7\"",
+    "v105": ">\\frac{▢}{▢7}",
+    "v111": ">\\frac{▢7}{▢y}",
+    "sameSpeedRerunsX3": {
+      "v105": [">\\frac{▢7}{▢y}"],
+      "v111": [">\\frac{▢7}{▢y}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": [">\\frac{▢7}{▢y}"],
+      "v111": [">\\frac{▢7}{▢y}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1497",
+    "class": "C",
+    "keys": "\"G\" \"2\" K(\\frac{▢}{▢}) \".\" K((▢)^{\\frac{▢}{▢}}) K(x) K(>) \"_\" K(\\sqrt{▢}) B0 K(=) K(\\geq)",
+    "v105": "G2\\frac{▢\\geq}{▢}.(▢)^{\\frac{▢}{▢}}x>_{\\sqrt{▢}}",
+    "v111": "G2\\frac{▢=\\geq}{▢}.(▢)^{\\frac{▢}{▢}}x>_{\\sqrt{▢}}",
+    "at600msBetweenKeys": {
+      "v105": ["G2\\frac{▢=\\geq}{▢}.(▢)^{\\frac{▢}{▢}}x>_{\\sqrt{▢}}"],
+      "v111": ["G2\\frac{▢=\\geq}{▢}.(▢)^{\\frac{▢}{▢}}x>_{\\sqrt{▢}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1499",
+    "class": "C",
+    "keys": "B2 \"n\" K(6) K(▢^{\\frac{▢}{▢}}) \"l\" B1 P(ArrowLeft) B0 K(+) P(ArrowDown) K(.)",
+    "v105": "n6▢.^{\\frac{▢}{▢}}l",
+    "v111": "n6▢+.^{\\frac{▢}{▢}}l",
+    "at600msBetweenKeys": {
+      "v105": ["n6▢+.^{\\frac{▢}{▢}}l"],
+      "v111": ["n6▢+.^{\\frac{▢}{▢}}l"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1550",
+    "class": "F",
+    "keys": "K(\\sqrt{▢}) K(▢^{▢}) K([backspace]) K(4) K(\\times) \"_\" \"5\" K([hide-keyboard]) K(x) \"0\"",
+    "v105": "\\sqrt{▢}▢_{5x0}^{▢4\\times}",
+    "v111": "\\sqrt{▢}▢^{▢4\\times_{5x0}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\sqrt{▢}▢_{5x0}^{▢4\\times}"],
+      "v111": ["\\sqrt{▢}▢^{▢4\\times_{5x0}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\sqrt{▢}▢_{5x0}^{▢4\\times}"],
+      "v111": ["\\sqrt{▢}▢^{▢4\\times_{5x0}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 5,
+      "key": "\"_\"",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "math",
+          "value": "\\sqrt{▢}▢^{▢4\\times}"
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "math",
+          "value": "\\sqrt{▢}▢^{▢4\\times}"
+        }
+      },
+      "after": {
+        "v105": "\\sqrt{▢}▢_{}^{▢4\\times}",
+        "v111": "\\sqrt{▢}▢^{▢4\\times_{}}"
+      }
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1551",
+    "class": "C",
+    "keys": "K((▢)) \"z\" K(,) K((▢)^{\\frac{▢}{▢}}) \"F\" B2 K(3) \"B\" \"2\"",
+    "v105": "(▢)z,(▢)^{\\frac{▢B2}{▢}}F",
+    "v111": "(▢)z,(▢)^{\\frac{▢3B2}{▢}}F",
+    "at600msBetweenKeys": {
+      "v105": ["(▢)z,(▢)^{\\frac{▢3B2}{▢}}F"],
+      "v111": ["(▢)z,(▢)^{\\frac{▢3B2}{▢}}F"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1584",
+    "class": "B",
+    "keys": "K([left]) \":\" K(\\geq) \"\\\\\" P(End) K([backspace]) K(,) B2 P(ArrowRight) K(0)",
+    "v105": ":\\geq0",
+    "v111": ":\\geq,0",
+    "at600msBetweenKeys": {
+      "v105": [":\\geq0"],
+      "v111": [":\\geq,0"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 4,
+      "key": "P(End)",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": ":\\geq"
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": ":\\geq"
+        }
+      },
+      "after": {
+        "v105": ":\\geq",
+        "v111": ":\\geq\\"
+      }
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1608",
+    "class": "C",
+    "keys": "\"A\" P(End) K((▢)^{\\frac{▢}{▢}}) K(=) \"f\" P(End) B0 K(5) \"2\" \"/\"",
+    "v105": "A(\\frac{▢2}{\\placeholder{}})^{\\frac{▢}{▢}}=f",
+    "v111": "A(\\frac{▢52}{\\placeholder{}})^{\\frac{▢}{▢}}=f",
+    "at600msBetweenKeys": {
+      "v105": ["A(\\frac{▢52}{\\placeholder{}})^{\\frac{▢}{▢}}=f"],
+      "v111": ["A(\\frac{▢52}{\\placeholder{}})^{\\frac{▢}{▢}}=f"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1638",
+    "class": "C",
+    "keys": "K(4) K(▢\\frac{▢}{▢}) B1 P(Delete) K(0) K(=) \"J\" \"9\" K(=) \"u\" K(8) \"-\"",
+    "v105": "4▢▢=J9=u8-▢",
+    "v111": "4▢▢0=J9=u8-▢",
+    "at600msBetweenKeys": {
+      "v105": ["4▢▢0=J9=u8-▢"],
+      "v111": ["4▢▢0=J9=u8-▢"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1641",
+    "class": "C",
+    "keys": "K(\\geq) \"<\" \"x\" P(Backspace) K(▢^{\\frac{▢}{▢}}) B1 K(<)",
+    "v105": "\\geq<▢^{\\frac{▢}{▢}}",
+    "v111": "\\geq<▢^{\\frac{▢<}{▢}}",
+    "at600msBetweenKeys": {
+      "v105": ["\\geq<▢^{\\frac{▢<}{▢}}"],
+      "v111": ["\\geq<▢^{\\frac{▢<}{▢}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1847",
+    "class": "C",
+    "keys": "K(▢^{\\frac{▢}{▢}}) K(▢\\frac{▢}{▢}) B2 K([▢]) \"1\" B0",
+    "v105": "▢^{\\frac{▢}{▢1}}▢\\frac{▢}{▢}",
+    "v111": "▢^{\\frac{▢}{▢[▢]1}}▢\\frac{▢}{▢}",
+    "at600msBetweenKeys": {
+      "v105": ["▢^{\\frac{▢}{▢[▢]1}}▢\\frac{▢}{▢}"],
+      "v111": ["▢^{\\frac{▢}{▢[▢]1}}▢\\frac{▢}{▢}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1876",
+    "class": "C",
+    "keys": "\")\" \"u\" K((▢)^{\\frac{▢}{▢}}) K((▢)^{\\frac{▢}{▢}}) P(ArrowLeft) P(End) B1 K(>) K(0) \"o\" B2",
+    "v105": ")u(▢)^{\\frac{▢0o}{▢}}(▢)^{\\frac{▢}{▢}}",
+    "v111": ")u(▢)^{\\frac{▢>0o}{▢}}(▢)^{\\frac{▢}{▢}}",
+    "at600msBetweenKeys": {
+      "v105": [")u(▢)^{\\frac{▢>0o}{▢}}(▢)^{\\frac{▢}{▢}}"],
+      "v111": [")u(▢)^{\\frac{▢>0o}{▢}}(▢)^{\\frac{▢}{▢}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1890",
+    "class": "C",
+    "keys": "K(y) K(▢\\frac{▢}{▢}) K([backspace]) \"R\" K(=) B0 K(5) K(6) K(▢\\frac{▢}{▢})",
+    "v105": "y▢6▢\\frac{▢}{▢}\\frac{▢}{▢R=}",
+    "v111": "y▢56▢\\frac{▢}{▢}\\frac{▢}{▢R=}",
+    "at600msBetweenKeys": {
+      "v105": ["y▢56▢\\frac{▢}{▢}\\frac{▢}{▢R=}"],
+      "v111": ["y▢56▢\\frac{▢}{▢}\\frac{▢}{▢R=}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1917",
+    "class": "C",
+    "keys": "K(6) B0 K(▢^{▢}) \"n\" \"r\" \"G\" \"!\" \"F\" B1 K(>) \"{\"",
+    "v105": "6▢^{▢\\left\\lbrace\\right\\rbrace}nrG!F",
+    "v111": "6▢^{▢>\\left\\lbrace\\right\\rbrace}nrG!F",
+    "at600msBetweenKeys": {
+      "v105": ["6▢^{▢>\\left\\lbrace\\right\\rbrace}nrG!F"],
+      "v111": ["6▢^{▢>\\left\\lbrace\\right\\rbrace}nrG!F"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1927",
+    "class": "C",
+    "keys": "K([backspace]) B0 \"&\" \"y\" K(▢^{▢}) K(y) \"R\" \"L\" B0 \"7\" K(\\frac{▢}{▢})",
+    "v105": "\\&y▢7^{▢}yRL",
+    "v111": "\\&y▢7\\frac{▢}{▢}^{▢}yRL",
+    "at600msBetweenKeys": {
+      "v105": ["\\&y▢7\\frac{▢}{▢}^{▢}yRL"],
+      "v111": ["\\&y▢7\\frac{▢}{▢}^{▢}yRL"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1931",
+    "class": "C",
+    "keys": "\">\" P(Enter) K((▢)^{\\frac{▢}{▢}}) K(\\geq) B0 \"y\" K(=) K(>) K(\\pi) \"v\"",
+    "v105": ">(▢y>\\pi v)^{\\frac{▢}{▢}}\\geq",
+    "v111": ">(▢y=>\\pi v)^{\\frac{▢}{▢}}\\geq",
+    "at600msBetweenKeys": {
+      "v105": [">(▢y=>\\pi v)^{\\frac{▢}{▢}}\\geq"],
+      "v111": [">(▢y=>\\pi v)^{\\frac{▢}{▢}}\\geq"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/1969",
+    "class": "C",
+    "keys": "K(=) B0 K(▢^{▢}) \"N\" \"u\" B0 K(8) P(ArrowUp) K((▢)) \"{\" P(ArrowDown) \"P\"",
+    "v105": "=▢(▢)\\left\\lbrace P^{▢}Nu\\right\\rbrace",
+    "v111": "=▢8(▢)\\left\\lbrace P^{▢}Nu\\right\\rbrace",
+    "at600msBetweenKeys": {
+      "v105": ["=▢8(▢)\\left\\lbrace P^{▢}Nu\\right\\rbrace"],
+      "v111": ["=▢8(▢)\\left\\lbrace P^{▢}Nu\\right\\rbrace"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2018",
+    "class": "C",
+    "keys": "K(▢^{\\frac{▢}{▢}}) K(\\infty) P(ArrowLeft) P(Delete) K(\\mid▢\\mid) P(End) B2 \"T\" K(9)",
+    "v105": "▢^{\\frac{▢}{▢T}}\\mid▢\\mid",
+    "v111": "▢^{\\frac{▢}{▢T9}}\\mid▢\\mid",
+    "at600msBetweenKeys": {
+      "v105": ["▢^{\\frac{▢}{▢T9}}\\mid▢\\mid"],
+      "v111": ["▢^{\\frac{▢}{▢T9}}\\mid▢\\mid"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2072",
+    "class": "C",
+    "keys": "\"/\" \"E\" K(y) K(.) P(ArrowDown) K((▢)) B0 K(1) P(Delete)",
+    "v105": "\\frac{Ey.}{(▢}",
+    "v111": "\\frac{Ey.}{(▢1}",
+    "at600msBetweenKeys": {
+      "v105": ["\\frac{Ey.}{(▢1}"],
+      "v111": ["\\frac{Ey.}{(▢1}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2077",
+    "class": "C",
+    "keys": "\"1\" \"[\" \"2\" K(▢^{\\frac{▢}{▢}}) B1 K(3) K(7) K(4) P(End)",
+    "v105": "1\\left\\lbrack2▢^{\\frac{▢74}{▢}}\\right\\rbrack",
+    "v111": "1\\left\\lbrack2▢^{\\frac{▢374}{▢}}\\right\\rbrack",
+    "at600msBetweenKeys": {
+      "v105": ["1\\left\\lbrack2▢^{\\frac{▢374}{▢}}\\right\\rbrack"],
+      "v111": ["1\\left\\lbrack2▢^{\\frac{▢374}{▢}}\\right\\rbrack"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2102",
+    "class": "C",
+    "keys": "K((▢)) \"o\" K(\\sqrt{▢}) \"#\" B1 P(Delete) K(.) K(3) \"F\" P(Delete) \"\\\"\"",
+    "v105": "(▢)o\\sqrt{▢}3F",
+    "v111": "(▢)o\\sqrt{▢}.3F",
+    "at600msBetweenKeys": {
+      "v105": ["(▢)o\\sqrt{▢}.3F"],
+      "v111": ["(▢)o\\sqrt{▢}.3F"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2111",
+    "class": "C",
+    "keys": "K([backspace]) K(\\mid▢\\mid) \"n\" \"G\" K(\\mid▢\\mid) B1 \"u\" \"*\" K(\\infty)",
+    "v105": "\\mid▢\\mid nG\\mid▢u*\\mid",
+    "v111": "\\mid▢\\mid nG\\mid▢u*\\infty\\mid",
+    "at600msBetweenKeys": {
+      "v105": ["\\mid▢\\mid nG\\mid▢u*\\infty\\mid"],
+      "v111": ["\\mid▢\\mid nG\\mid▢u*\\infty\\mid"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2246",
+    "class": "C",
+    "keys": "P(Home) B0 K(\\leq) K(<) K((▢)^{\\frac{▢}{▢}}) K(\\pi) K(\\frac{▢}{▢}) B1 K(1)",
+    "v105": "\\leq<(▢)^{\\frac{▢}{▢}}\\pi\\frac{▢}{▢}",
+    "v111": "\\leq<(▢)^{\\frac{▢1}{▢}}\\pi\\frac{▢}{▢}",
+    "at600msBetweenKeys": {
+      "v105": ["\\leq<(▢)^{\\frac{▢1}{▢}}\\pi\\frac{▢}{▢}"],
+      "v111": ["\\leq<(▢)^{\\frac{▢1}{▢}}\\pi\\frac{▢}{▢}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2283",
+    "class": "C",
+    "keys": "P(Home) K([hide-keyboard]) K(\\mid▢\\mid) K(2) \"e\" P(ArrowRight) B0 K(/) K(2) P(Enter) P(ArrowRight) \"c\"",
+    "v105": "\\mid▢2\\mid c2e",
+    "v111": "\\mid▢/2\\mid c2e",
+    "at600msBetweenKeys": {
+      "v105": ["\\mid▢/2\\mid c2e"],
+      "v111": ["\\mid▢/2\\mid c2e"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2285",
+    "class": "C",
+    "keys": "K(.) K(<) \"6\" P(End) \"'\" K(x) K(▢\\frac{▢}{▢}) B0 P(Delete) P(ArrowLeft) K((▢)^{\\frac{▢}{▢}})",
+    "v105": ".<6^{\\prime}x▢\\frac{▢}{▢}",
+    "v111": ".<6^{\\prime}x▢(▢)^{\\frac{▢}{▢}}\\frac{▢}{▢}",
+    "at600msBetweenKeys": {
+      "v105": [".<6^{\\prime}x▢(▢)^{\\frac{▢}{▢}}\\frac{▢}{▢}"],
+      "v111": [".<6^{\\prime}x▢(▢)^{\\frac{▢}{▢}}\\frac{▢}{▢}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2309",
+    "class": "C",
+    "keys": "\"3\" K(▢\\frac{▢}{▢}) P(End) B1 P(Delete) B2 K(4) \"U\" K(4)",
+    "v105": "3▢▢▢U4",
+    "v111": "3▢▢▢4U4",
+    "at600msBetweenKeys": {
+      "v105": ["3▢▢▢4U4"],
+      "v111": ["3▢▢▢4U4"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2313",
+    "class": "B",
+    "keys": "\"\\\\\" K([right]) \"2\" K(\\infty) B1 K((▢)^{\\frac{▢}{▢}}) K(\\frac{▢}{▢}) K(=) K(=) \"U\" K(9) K([left])",
+    "v105": "\\2(▢)^{\\frac{▢}{▢}}\\frac{▢}{▢}==U9",
+    "v111": "\\2\\infty(▢)^{\\frac{▢}{▢}}\\frac{▢}{▢}==U9",
+    "at600msBetweenKeys": {
+      "v105": ["\\2(▢)^{\\frac{▢}{▢}}\\frac{▢}{▢}==U9"],
+      "v111": ["\\2\\infty(▢)^{\\frac{▢}{▢}}\\frac{▢}{▢}==U9"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 1,
+      "key": "K([right])",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": ""
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": ""
+        }
+      },
+      "after": {
+        "v105": "",
+        "v111": "\\"
+      }
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2364",
+    "class": "C",
+    "keys": "K(▢^{▢}) K(0) \"Z\" B0 K(5) \"3\" P(ArrowDown)",
+    "v105": "▢3^{▢}0Z",
+    "v111": "▢53^{▢}0Z",
+    "at600msBetweenKeys": {
+      "v105": ["▢53^{▢}0Z"],
+      "v111": ["▢53^{▢}0Z"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2390",
+    "class": "C",
+    "keys": "K(1) K(\\mid▢\\mid) \"@\" K(5) K(1) B1 \"L\" B0 K(y) \")\" \"H\"",
+    "v105": "1\\mid▢)H\\mid@51L",
+    "v111": "1\\mid▢y)H\\mid@51L",
+    "at600msBetweenKeys": {
+      "v105": ["1\\mid▢y)H\\mid@51L"],
+      "v111": ["1\\mid▢y)H\\mid@51L"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2394",
+    "class": "C",
+    "keys": "K(9) K(\\geq) P(End) \"A\" K(-) K([▢]) K(/) P(Enter) K(▢^{\\frac{▢}{▢}}) B2 K([backspace])",
+    "v105": "9\\geq A-[▢]/▢^{\\frac{▢}{▢}}",
+    "v111": "9\\geq A-[▢]/▢^{\\frac{}{▢}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["9\\geq A-[▢]/▢^{\\frac{▢}{▢}}", "9\\geq A-[▢]/▢^{\\frac{}{▢}}"],
+      "v111": ["9\\geq A-[▢]/▢^{\\frac{}{▢}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["9\\geq A-[▢]/▢^{\\frac{}{▢}}"],
+      "v111": ["9\\geq A-[▢]/▢^{\\frac{}{▢}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2439",
+    "class": "C",
+    "keys": "K(▢^{\\frac{▢}{▢}}) B2 \"S\" \"p\" K(▢\\frac{▢}{▢}) K(\\infty) \"g\" \"r\" P(Delete)",
+    "v105": "▢^{\\frac{▢}{▢Sp\\infty gr}}",
+    "v111": "▢^{\\frac{▢}{▢Sp▢\\frac{▢}{▢}\\infty gr}}",
+    "at600msBetweenKeys": {
+      "v105": ["▢^{\\frac{▢}{▢Sp▢\\frac{▢}{▢}\\infty gr}}"],
+      "v111": ["▢^{\\frac{▢}{▢Sp▢\\frac{▢}{▢}\\infty gr}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2502",
+    "class": "C",
+    "keys": "\"X\" P(ArrowUp) K(\\mid▢\\mid) P(End) B0 \"i\" K(\\infty)",
+    "v105": "X\\mid▢i\\mid",
+    "v111": "X\\mid▢i\\infty\\mid",
+    "at600msBetweenKeys": {
+      "v105": ["X\\mid▢i\\infty\\mid"],
+      "v111": ["X\\mid▢i\\infty\\mid"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2612",
+    "class": "C",
+    "keys": "P(ArrowUp) K(\\frac{▢}{▢}) P(ArrowRight) B1 K(\\frac{▢}{▢}) \"o\" K(,) K(3) K(9) K(<) B2",
+    "v105": "\\frac{▢}{▢o,39<}",
+    "v111": "\\frac{▢}{▢\\frac{▢}{▢}o,39<}",
+    "at600msBetweenKeys": {
+      "v105": ["\\frac{▢}{▢\\frac{▢}{▢}o,39<}"],
+      "v111": ["\\frac{▢}{▢\\frac{▢}{▢}o,39<}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2626",
+    "class": "C",
+    "keys": "K(▢\\frac{▢}{▢}) K((▢)^{\\frac{▢}{▢}}) B0 \"F\" K(▢^{\\frac{▢}{▢}}) K(>)",
+    "v105": "▢F>\\frac{▢}{▢}(▢)^{\\frac{▢}{▢}}",
+    "v111": "▢F▢^{\\frac{▢}{▢}}>\\frac{▢}{▢}(▢)^{\\frac{▢}{▢}}",
+    "at600msBetweenKeys": {
+      "v105": ["▢F▢^{\\frac{▢}{▢}}>\\frac{▢}{▢}(▢)^{\\frac{▢}{▢}}"],
+      "v111": ["▢F▢^{\\frac{▢}{▢}}>\\frac{▢}{▢}(▢)^{\\frac{▢}{▢}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2731",
+    "class": "C",
+    "keys": "K(\\times) K(\\sqrt{▢}) P(Enter) P(ArrowRight) K((▢)^{\\frac{▢}{▢}}) \" \" B1 K(▢\\frac{▢}{▢}) \"O\" K([left]) K(▢^{▢})",
+    "v105": "\\times\\sqrt{▢}(▢▢^{▢}O)^{\\frac{▢}{▢}}",
+    "v111": "\\times\\sqrt{▢}(▢▢\\frac{▢}{▢}▢^{▢}O)^{\\frac{▢}{▢}}",
+    "at600msBetweenKeys": {
+      "v105": ["\\times\\sqrt{▢}(▢▢\\frac{▢}{▢}▢^{▢}O)^{\\frac{▢}{▢}}"],
+      "v111": ["\\times\\sqrt{▢}(▢▢\\frac{▢}{▢}▢^{▢}O)^{\\frac{▢}{▢}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2739",
+    "class": "B",
+    "keys": "\"\\\\\" P(ArrowLeft) \"^\" P(Home) K(\\mid▢\\mid) P(ArrowDown) K(>) K(4) K([backspace]) B1",
+    "v105": "^{\\}>",
+    "v111": "\\mid▢\\mid>^{}\\",
+    "at600msBetweenKeys": {
+      "v105": ["^{\\}>"],
+      "v111": ["\\mid▢\\mid>^{}\\"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 1,
+      "key": "P(ArrowLeft)",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": ""
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": ""
+        }
+      },
+      "after": {
+        "v105": "",
+        "v111": "\\"
+      }
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2876",
+    "class": "C",
+    "keys": "K(\\div) \")\" K(y) K(1) K(▢^{\\frac{▢}{▢}}) \",\" K(.) B2 \"G\" K(\\infty) K(\\pi)",
+    "v105": "\\div)y1▢^{\\frac{▢}{▢G\\pi}},.",
+    "v111": "\\div)y1▢^{\\frac{▢}{▢G\\infty\\pi}},.",
+    "at600msBetweenKeys": {
+      "v105": ["\\div)y1▢^{\\frac{▢}{▢G\\infty\\pi}},."],
+      "v111": ["\\div)y1▢^{\\frac{▢}{▢G\\infty\\pi}},."],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2908",
+    "class": "C",
+    "keys": "K(-) K(x) P(End) K([left]) K(5) K(\\sqrt{▢}) K(>) K(▢^{▢}) B0 K(4) \"f\"",
+    "v105": "-5\\sqrt{▢f}>▢^{▢}x",
+    "v111": "-5\\sqrt{▢4f}>▢^{▢}x",
+    "at600msBetweenKeys": {
+      "v105": ["-5\\sqrt{▢4f}>▢^{▢}x"],
+      "v111": ["-5\\sqrt{▢4f}>▢^{▢}x"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2925",
+    "class": "C",
+    "keys": "K(\\mid▢\\mid) K(\\leq) \"@\" K(9) K(\\sqrt{▢}) B1 \"z\" K(\\geq) K(6) K(y)",
+    "v105": "\\mid▢\\mid\\leq@9\\sqrt{▢z6y}",
+    "v111": "\\mid▢\\mid\\leq@9\\sqrt{▢z\\geq6y}",
+    "at600msBetweenKeys": {
+      "v105": ["\\mid▢\\mid\\leq@9\\sqrt{▢z\\geq6y}"],
+      "v111": ["\\mid▢\\mid\\leq@9\\sqrt{▢z\\geq6y}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2926",
+    "class": "B",
+    "keys": "\"d\" \"\\\\\" \"\\\"\" P(End) K(+) \"r\" \"O\" \"%\" \"d\" \"!\" \"F\" \"q\"",
+    "v105": "d\\\"rO\\%d!Fq",
+    "v111": "d\\\"+rO\\%d!Fq",
+    "at600msBetweenKeys": {
+      "v105": ["d\\\"rO\\%d!Fq"],
+      "v111": ["d\\\"+rO\\%d!Fq"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 3,
+      "key": "P(End)",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": "d"
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": "d"
+        }
+      },
+      "after": {
+        "v105": "d",
+        "v111": "d\\\""
+      }
+    }
+  },
+  {
+    "setup": "player",
+    "tag": "random 1105/2968",
+    "class": "C",
+    "keys": "K(2) \"A\" B1 K(<) K([right]) K(\\infty) \"x\" K(▢^{\\frac{▢}{▢}}) K(2) K(x) B0 K(\\frac{▢}{▢})",
+    "v105": "2A<\\infty x▢^{\\frac{▢}{▢}}2x",
+    "v111": "2A<\\infty x▢\\frac{▢}{▢}^{\\frac{▢}{▢}}2x",
+    "at600msBetweenKeys": {
+      "v105": ["2A<\\infty x▢\\frac{▢}{▢}^{\\frac{▢}{▢}}2x"],
+      "v111": ["2A<\\infty x▢\\frac{▢}{▢}^{\\frac{▢}{▢}}2x"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "named 1+2+3) left x4 ( 9 (#2558)",
+    "class": "A",
+    "keys": "\"1\" \"+\" \"2\" \"+\" \"3\" \")\" P(ArrowLeft) P(ArrowLeft) P(ArrowLeft) P(ArrowLeft) \"(\" \"9\"",
+    "v105": "19+\\left(2+3\\right)",
+    "v111": "1+\\left(92+3\\right)"
+  },
+  {
+    "setup": "plate",
+    "tag": "named \\alpha space (#2732)",
+    "class": "B",
+    "keys": "\"\\\\\" \"a\" \"l\" \"p\" \"h\" \"a\" \" \" \"1\"",
+    "v105": "",
+    "v111": "\\alpha1"
+  },
+  {
+    "setup": "plate",
+    "tag": "named \\frac{1}{2} typed (#2732)",
+    "class": "B",
+    "keys": "\"\\\\\" \"f\" \"r\" \"a\" \"c\" \"{\" \"1\" \"}\" \"{\" \"2\" \"}\" \"3\"",
+    "v105": "",
+    "v111": "\\frac123"
+  },
+  {
+    "setup": "plate",
+    "tag": "named \\ backspace (#2957)",
+    "class": "B",
+    "keys": "\"\\\\\" P(Backspace) \"1\"",
+    "v105": "",
+    "v111": "1"
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/42",
+    "class": "C",
+    "keys": "K((▢)^{\\frac{▢}{▢}}) K(\\sqrt{▢}) B1 \"V\" K(9) K(6) K(8) K(7) B0 K([left]) K(>) B1",
+    "v105": "(\\sqrt{>})^{\\frac{V9687}{\\placeholder{}}}",
+    "v111": "(>\\sqrt{\\placeholder{}})^{\\frac{V9687}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["(>\\sqrt{\\placeholder{}})^{\\frac{V9687}{\\placeholder{}}}"],
+      "v111": ["(>\\sqrt{\\placeholder{}})^{\\frac{V9687}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["(>\\sqrt{\\placeholder{}})^{\\frac{V9687}{\\placeholder{}}}"],
+      "v111": ["(>\\sqrt{\\placeholder{}})^{\\frac{V9687}{\\placeholder{}}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/63",
+    "class": "C",
+    "keys": "K(9) K(\\theta) K(\\infty) P(ArrowUp) K((▢)) P(ArrowDown) K(▢\\frac{▢}{▢}) \"A\" B0 K(\\infty) K(▢^{\\frac{▢}{▢}}) K(\\degree)",
+    "v105": "9\\theta\\infty(A\\frac{\\degree^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}})",
+    "v111": "9\\theta\\infty(A\\frac{\\infty\\degree^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}})",
+    "at600msBetweenKeys": {
+      "v105": [
+        "9\\theta\\infty(A\\frac{\\infty\\degree^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}})"
+      ],
+      "v111": [
+        "9\\theta\\infty(A\\frac{\\infty\\degree^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}})"
+      ],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/72",
+    "class": "B",
+    "keys": "K((▢)) B2 \"\\\\\" P(Delete) K(0)",
+    "v105": "(0)",
+    "v111": "(\\)",
+    "at600msBetweenKeys": {
+      "v105": ["(0)"],
+      "v111": ["(\\)"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 2,
+      "key": "\"\\\\\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "(\\placeholder{})"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "(\\placeholder{})"
+        }
+      },
+      "after": {
+        "v105": "()",
+        "v111": "()"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/99",
+    "class": "C",
+    "keys": "B1 \"@\" K([▢]) B0 K(\\sqrt{▢}) K(9)",
+    "v105": "@[\\placeholder{}]",
+    "v111": "@[\\sqrt9]",
+    "sameSpeedRerunsX3": {
+      "v105": ["@[9]"],
+      "v111": ["@[\\sqrt9]"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["@[\\sqrt9]"],
+      "v111": ["@[\\sqrt9]"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/106",
+    "class": "D",
+    "keys": "P(Enter) \"X\" K(-) K(▢^{▢}) \")\" B1 K(4) B0 \"0\" P(Enter) B1",
+    "v105": "X-\\left)0\\right)^{\\placeholder{}}",
+    "v111": "X-)4^0",
+    "sameSpeedRerunsX3": {
+      "v105": ["X-\\left)0\\right)^4", "X-\\left)0\\right)^{\\placeholder{}}"],
+      "v111": ["X-)4^0"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["X-\\left)0\\right)^4"],
+      "v111": ["X-)4^0"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 4,
+      "key": "\")\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "X-\\placeholder{}^{\\placeholder{}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "X-\\placeholder{}^{\\placeholder{}}"
+        }
+      },
+      "after": {
+        "v105": "X-\\left)\\placeholder{}\\right)^{\\placeholder{}}",
+        "v111": "X-)^{\\placeholder{}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/109",
+    "class": "C",
+    "keys": "\"/\" \"-\" \"T\" K(\\frac{▢}{▢}) B0 B1 B0 K(4) P(ArrowRight) K(,) K(\\sqrt{▢}) B0",
+    "v105": "\\frac{-T\\frac{\\placeholder{}}{\\placeholder{}}}{\\placeholder{}},\\sqrt{\\placeholder{}}",
+    "v111": "\\frac{-T\\frac{\\placeholder{}}{\\placeholder{}}}{4},\\sqrt{\\placeholder{}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "\\frac{-T\\frac{\\placeholder{}}{\\placeholder{}}}{\\placeholder{}},\\sqrt{\\placeholder{}}",
+        "\\frac{-T\\frac{\\placeholder{}}{\\placeholder{}}}{4},\\sqrt{\\placeholder{}}"
+      ],
+      "v111": ["\\frac{-T\\frac{\\placeholder{}}{\\placeholder{}}}{4},\\sqrt{\\placeholder{}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\frac{-T\\frac{\\placeholder{}}{\\placeholder{}}}{4},\\sqrt{\\placeholder{}}"],
+      "v111": ["\\frac{-T\\frac{\\placeholder{}}{\\placeholder{}}}{4},\\sqrt{\\placeholder{}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/111",
+    "class": "D",
+    "keys": "K(9) \"&\" B1 K(/) P(Backspace) K(-) K(8) K(\\infty) K(\\div) K(\\mid▢\\mid) \"[\"",
+    "v105": "9\\&-8\\infty\\div\\mid\\left\\lbrack\\placeholder{}\\right\\rbrack\\mid",
+    "v111": "9\\&-8\\infty\\div\\mid\\left\\lbrack\\mid\\right\\rbrack",
+    "sameSpeedRerunsX3": {
+      "v105": ["9\\&-8\\infty\\div\\mid\\left\\lbrack\\placeholder{}\\right\\rbrack\\mid"],
+      "v111": ["9\\&-8\\infty\\div\\mid\\left\\lbrack\\mid\\right\\rbrack"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["9\\&-8\\infty\\div\\mid\\left\\lbrack\\placeholder{}\\right\\rbrack\\mid"],
+      "v111": ["9\\&-8\\infty\\div\\mid\\left\\lbrack\\mid\\right\\rbrack"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 10,
+      "key": "\"[\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "9\\&-8\\infty\\div\\mid\\placeholder{}\\mid"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "9\\&-8\\infty\\div\\mid\\placeholder{}\\mid"
+        }
+      },
+      "after": {
+        "v105": "9\\&-8\\infty\\div\\mid\\left\\lbrack\\placeholder{}\\right\\rbrack\\mid",
+        "v111": "9\\&-8\\infty\\div\\mid\\left\\lbrack\\mid\\right\\rbrack"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/112",
+    "class": "G",
+    "keys": "K((▢)^{\\frac{▢}{▢}}) K(2) \")\" K(7) \";\"",
+    "v105": "\\left(2\\right)7;)^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "\\left((2\\right)7;)^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\left(2\\right)7;)^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["\\left((2\\right)7;)^{\\frac{\\placeholder{}}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\left(2\\right)7;)^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["\\left((2\\right)7;)^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 2,
+      "key": "\")\"",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "math",
+          "value": "(2)^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "math",
+          "value": "(2)^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "\\left(2\\right))^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "v111": "\\left((2\\right))^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/132",
+    "class": "C",
+    "keys": "P(ArrowRight) K((▢)^{\\frac{▢}{▢}}) \"'\" K(<) K(=) \"D\" B0 K(0) K([left])",
+    "v105": "(^{\\prime}<=D)^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "(^{\\prime}<=D)^{\\frac{0}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "(^{\\prime}<=D)^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "(^{\\prime}<=D)^{\\frac{0}{\\placeholder{}}}"
+      ],
+      "v111": ["(^{\\prime}<=D)^{\\frac{0}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["(^{\\prime}<=D)^{\\frac{0}{\\placeholder{}}}"],
+      "v111": ["(^{\\prime}<=D)^{\\frac{0}{\\placeholder{}}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/143",
+    "class": "D",
+    "keys": "K(\\degree) K(\\theta) \"X\" \"c\" K(-) K((▢)^{\\frac{▢}{▢}}) \"@\" K((▢)^{\\frac{▢}{▢}}) \"]\" K(5) B2 \"y\"",
+    "v105": "\\degree\\theta Xc-(@(\\left\\rbrack5\\right\\rbrack)^{\\frac{\\placeholder{}}{\\placeholder{}}})^{\\frac{y}{\\placeholder{}}}",
+    "v111": "\\degree\\theta Xc-(@(]5)^{\\frac{\\placeholder{}}{\\placeholder{}}})^{\\frac{y}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "\\degree\\theta Xc-(@(\\left\\rbrack5\\right\\rbrack)^{\\frac{\\placeholder{}}{\\placeholder{}}})^{\\frac{y}{\\placeholder{}}}"
+      ],
+      "v111": [
+        "\\degree\\theta Xc-(@(]5)^{\\frac{\\placeholder{}}{\\placeholder{}}})^{\\frac{y}{\\placeholder{}}}"
+      ]
+    },
+    "at600msBetweenKeys": {
+      "v105": [
+        "\\degree\\theta Xc-(@(\\left\\rbrack5\\right\\rbrack)^{\\frac{\\placeholder{}}{\\placeholder{}}})^{\\frac{y}{\\placeholder{}}}"
+      ],
+      "v111": [
+        "\\degree\\theta Xc-(@(]5)^{\\frac{\\placeholder{}}{\\placeholder{}}})^{\\frac{y}{\\placeholder{}}}"
+      ],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 8,
+      "key": "\"]\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\degree\\theta Xc-(@(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\degree\\theta Xc-(@(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "\\degree\\theta Xc-(@(\\left\\rbrack\\placeholder{}\\right\\rbrack)^{\\frac{\\placeholder{}}{\\placeholder{}}})^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "v111": "\\degree\\theta Xc-(@(])^{\\frac{\\placeholder{}}{\\placeholder{}}})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/231",
+    "class": "C",
+    "keys": "\"~\" K(▢^{\\frac{▢}{▢}}) B0 B0 \"&\" K(\\mid▢\\mid) \"T\" K(\\pi) B0 K(6) \"{\" \"R\"",
+    "v105": "\\~\\&T\\pi^{\\frac{6\\left\\lbrace R\\right\\rbrace}{\\placeholder{}}}",
+    "v111": "\\~\\&\\mid T\\pi\\mid^{\\frac{6\\left\\lbrace R\\right\\rbrace}{\\placeholder{}}}",
+    "at600msBetweenKeys": {
+      "v105": [
+        "\\~\\&\\mid T\\pi\\mid^{\\frac{6\\left\\lbrace R\\right\\rbrace}{\\placeholder{}}}"
+      ],
+      "v111": [
+        "\\~\\&\\mid T\\pi\\mid^{\\frac{6\\left\\lbrace R\\right\\rbrace}{\\placeholder{}}}"
+      ],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/243",
+    "class": "D",
+    "keys": "K(\\leq) P(Backspace) K((▢)^{\\frac{▢}{▢}}) \"^\" B0 K(6)",
+    "v105": "(\\placeholder{}^{})^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "(^{})^{\\frac{6}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "(\\placeholder{}^{})^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "(6^{})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "v111": ["(^{})^{\\frac{6}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["(6^{})^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["(^{})^{\\frac{6}{\\placeholder{}}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 3,
+      "key": "\"^\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "(\\placeholder{}^{})^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "v111": "(^{})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/286",
+    "class": "C",
+    "keys": "K(▢\\frac{▢}{▢}) B1 K(+) P(ArrowDown) \"U\" K(\\times) K(▢\\frac{▢}{▢}) \"'\" P(Home) K(\\geq)",
+    "v105": "\\geq\\frac{\\placeholder{}}{U\\times^{\\prime}\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "\\geq\\frac{+}{U\\times^{\\prime}\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "\\geq\\frac{+}{U\\times^{\\prime}\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "\\geq\\frac{\\placeholder{}}{U\\times^{\\prime}\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "v111": ["\\geq\\frac{+}{U\\times^{\\prime}\\frac{\\placeholder{}}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\geq\\frac{+}{U\\times^{\\prime}\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["\\geq\\frac{+}{U\\times^{\\prime}\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/296",
+    "class": "C",
+    "keys": "\"Z\" K((▢)^{\\frac{▢}{▢}}) P(End) K(\\pi) K(▢^{\\frac{▢}{▢}}) B2 K(2) P(ArrowLeft)",
+    "v105": "Z(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}\\pi\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "Z(\\placeholder{})^{\\frac{\\placeholder{}}{2}}\\pi\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "Z(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}\\pi\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "Z(\\placeholder{})^{\\frac{\\placeholder{}}{2}}\\pi\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "v111": [
+        "Z(\\placeholder{})^{\\frac{\\placeholder{}}{2}}\\pi\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ]
+    },
+    "at600msBetweenKeys": {
+      "v105": [
+        "Z(\\placeholder{})^{\\frac{\\placeholder{}}{2}}\\pi\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "v111": [
+        "Z(\\placeholder{})^{\\frac{\\placeholder{}}{2}}\\pi\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/328",
+    "class": "C",
+    "keys": "K([right]) P(Delete) K(+) K(▢^{\\frac{▢}{▢}}) K(-) K(x) B1 K(>) \"e\" \"Z\" \"l\" \"]\"",
+    "v105": "+-x^{\\frac{\\placeholder{}}{eZl]}}",
+    "v111": "+-x^{\\frac{\\placeholder{}}{>eZl]}}",
+    "at600msBetweenKeys": {
+      "v105": ["+-x^{\\frac{\\placeholder{}}{>eZl]}}"],
+      "v111": ["+-x^{\\frac{\\placeholder{}}{>eZl]}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/334",
+    "class": "D",
+    "keys": "P(Enter) K((▢)^{\\frac{▢}{▢}}) \"|\" B0 \"]\"",
+    "v105": "(\\left|\\left\\rbrack\\placeholder{}\\right\\rbrack\\right|)^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "(\\left|)^{\\frac{]}{\\placeholder{}}}\\right|",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "(\\left|\\left\\rbrack\\placeholder{}\\right\\rbrack\\right|)^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "v111": ["(\\left|)^{\\frac{]}{\\placeholder{}}}\\right|"]
+    },
+    "at600msBetweenKeys": {
+      "v105": [
+        "(\\left|\\left\\rbrack\\placeholder{}\\right\\rbrack\\right|)^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "v111": ["(\\left|)^{\\frac{]}{\\placeholder{}}}\\right|"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 2,
+      "key": "\"|\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "(\\left|\\placeholder{}\\right|)^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "v111": "(\\left|)^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right|"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/399",
+    "class": "B",
+    "keys": "\"L\" P(ArrowRight) \"k\" \"\\\\\" \"h\" P(End) B1 K(y) B2 K(8)",
+    "v105": "Lk\\h8",
+    "v111": "Lk\\h y8",
+    "at600msBetweenKeys": {
+      "v105": ["Lk\\h8"],
+      "v111": ["Lk\\h y8"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 5,
+      "key": "P(End)",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": "Lk"
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": "Lk"
+        }
+      },
+      "after": {
+        "v105": "Lk",
+        "v111": "Lk\\h"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/447",
+    "class": "C",
+    "keys": "B2 \"x\" \"]\" K(▢\\frac{▢}{▢}) B2 K(/) B1",
+    "v105": "x]\\placeholder{}\\frac{\\placeholder{}}{\\placeholder{}}",
+    "v111": "x]\\placeholder{}\\frac{\\placeholder{}}{/}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "x]\\placeholder{}\\frac{\\placeholder{}}{/}",
+        "x]\\placeholder{}\\frac{\\placeholder{}}{\\placeholder{}}"
+      ],
+      "v111": ["x]\\placeholder{}\\frac{\\placeholder{}}{/}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["x]\\placeholder{}\\frac{\\placeholder{}}{/}"],
+      "v111": ["x]\\placeholder{}\\frac{\\placeholder{}}{/}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/450",
+    "class": "D",
+    "keys": "K((▢)^{\\frac{▢}{▢}}) \"\\\"\" K(\\mid▢\\mid) K(1) \"s\" B1 K(-) K(\\infty) B2 \"E\"",
+    "v105": "(\\mid)\\mid1s^{\\frac{\\placeholder{}}{\\infty E}}",
+    "v111": "(\\mid1s\\mid)^{\\frac{\\placeholder{}}{-\\infty E}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "(\\mid)\\mid1s^{\\frac{\\placeholder{}}{-\\infty E}}",
+        "(\\mid)\\mid1s^{\\frac{\\placeholder{}}{\\infty E}}"
+      ],
+      "v111": ["(\\mid1s\\mid)^{\\frac{\\placeholder{}}{-\\infty E}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["(\\mid)\\mid1s^{\\frac{\\placeholder{}}{-\\infty E}}"],
+      "v111": ["(\\mid1s\\mid)^{\\frac{\\placeholder{}}{-\\infty E}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 1,
+      "key": "\"\\\"\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "()^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "v111": "()^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/457",
+    "class": "C",
+    "keys": "K(<) P(Enter) K(4) K(▢^{\\frac{▢}{▢}}) P(ArrowLeft) K(5) B0 K(8) K(/) \"W\" K(/)",
+    "v105": "<54/W/^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "<548/W/^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "at600msBetweenKeys": {
+      "v105": ["<548/W/^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["<548/W/^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/463",
+    "class": "C",
+    "keys": "B1 B2 K(▢^{\\frac{▢}{▢}}) B1 \"!\" K(9) \"G\" K(\\div)",
+    "v105": "\\placeholder{}^{\\frac{!G\\div}{\\placeholder{}}}",
+    "v111": "\\placeholder{}^{\\frac{!9G\\div}{\\placeholder{}}}",
+    "at600msBetweenKeys": {
+      "v105": ["\\placeholder{}^{\\frac{!9G\\div}{\\placeholder{}}}"],
+      "v111": ["\\placeholder{}^{\\frac{!9G\\div}{\\placeholder{}}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/512",
+    "class": "C",
+    "keys": "K(▢\\frac{▢}{▢}) \"2\" \"m\" B1 K(\\pm)",
+    "v105": "2m\\frac{\\placeholder{}}{\\placeholder{}}",
+    "v111": "2m\\frac{\\placeholder{}}{\\pm}",
+    "sameSpeedRerunsX3": {
+      "v105": ["2m\\frac{\\placeholder{}}{\\placeholder{}}"],
+      "v111": ["2m\\frac{\\placeholder{}}{\\pm}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["2m\\frac{\\placeholder{}}{\\pm}"],
+      "v111": ["2m\\frac{\\placeholder{}}{\\pm}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/568",
+    "class": "D",
+    "keys": "P(Home) K([▢]) \")\" B0 B2 B0",
+    "v105": "[\\left)\\placeholder{}\\right)]",
+    "v111": "[)]",
+    "sameSpeedRerunsX3": {
+      "v105": ["[\\left)\\placeholder{}\\right)]"],
+      "v111": ["[)]"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["[\\left)\\placeholder{}\\right)]"],
+      "v111": ["[)]"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 2,
+      "key": "\")\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "[\\placeholder{}]"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "[\\placeholder{}]"
+        }
+      },
+      "after": {
+        "v105": "[\\left)\\placeholder{}\\right)]",
+        "v111": "[)]"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/571",
+    "class": "D",
+    "keys": "K(<) \"^\" \"]\" \"\\\"\" B0 P(ArrowDown) K(▢^{\\frac{▢}{▢}}) K(,) B1 \"[\"",
+    "v105": "<^{],^{\\frac{\\placeholder{}}{\\left\\lbrack\\placeholder{}\\right\\rbrack}}}",
+    "v111": "<^{],^{\\frac{\\placeholder{}}{\\left\\lbrack\\right\\rbrack}}}",
+    "at600msBetweenKeys": {
+      "v105": ["<^{],^{\\frac{\\placeholder{}}{\\left\\lbrack\\placeholder{}\\right\\rbrack}}}"],
+      "v111": ["<^{],^{\\frac{\\placeholder{}}{\\left\\lbrack\\right\\rbrack}}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 9,
+      "key": "\"[\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "<^{],^{\\frac{\\placeholder{}}{\\placeholder{}}}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "<^{],^{\\frac{\\placeholder{}}{\\placeholder{}}}}"
+        }
+      },
+      "after": {
+        "v105": "<^{],^{\\frac{\\placeholder{}}{\\left\\lbrack\\placeholder{}\\right\\rbrack}}}",
+        "v111": "<^{],^{\\frac{\\placeholder{}}{\\left\\lbrack\\right\\rbrack}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/588",
+    "class": "D",
+    "keys": "K([▢]) \"\\\"\" K(=) K(▢^{\\frac{▢}{▢}}) P(ArrowDown) K(-) K(▢^{▢}) \"?\" \"-\" \"{\" K(\\mid▢\\mid)",
+    "v105": "[=-?-\\left\\lbrace\\mid\\placeholder{}\\mid^{\\placeholder{}}^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right\\rbrace",
+    "v111": "[=-?-\\left\\lbrace\\mid\\placeholder{}\\mid^{\\placeholder{}}^{\\frac{\\placeholder{}}{\\placeholder{}}}]\\right\\rbrace",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "[=-?-\\left\\lbrace\\mid\\placeholder{}\\mid^{\\placeholder{}}^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right\\rbrace"
+      ],
+      "v111": [
+        "[=-?-\\left\\lbrace\\mid\\placeholder{}\\mid^{\\placeholder{}}^{\\frac{\\placeholder{}}{\\placeholder{}}}]\\right\\rbrace"
+      ]
+    },
+    "at600msBetweenKeys": {
+      "v105": [
+        "[=-?-\\left\\lbrace\\mid\\placeholder{}\\mid^{\\placeholder{}}^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right\\rbrace"
+      ],
+      "v111": [
+        "[=-?-\\left\\lbrace\\mid\\placeholder{}\\mid^{\\placeholder{}}^{\\frac{\\placeholder{}}{\\placeholder{}}}]\\right\\rbrace"
+      ],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 1,
+      "key": "\"\\\"\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "[\\placeholder{}]"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "[\\placeholder{}]"
+        }
+      },
+      "after": {
+        "v105": "[]",
+        "v111": "[]"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/621",
+    "class": "C",
+    "keys": "P(ArrowRight) K((▢)^{\\frac{▢}{▢}}) P(ArrowLeft) B2 \"T\" K(2) P(Delete) \"[\"",
+    "v105": "(\\placeholder{})^{\\frac{\\placeholder{}}{T}\\left\\lbrack\\right\\rbrack}",
+    "v111": "(\\placeholder{})^{\\frac{\\placeholder{}}{T2}\\left\\lbrack\\right\\rbrack}",
+    "at600msBetweenKeys": {
+      "v105": ["(\\placeholder{})^{\\frac{\\placeholder{}}{T2}\\left\\lbrack\\right\\rbrack}"],
+      "v111": ["(\\placeholder{})^{\\frac{\\placeholder{}}{T2}\\left\\lbrack\\right\\rbrack}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/694",
+    "class": "C",
+    "keys": "\"3\" K(\\theta) K(▢^{▢}) K(\\pm) B0 K([left]) P(ArrowRight) K(1) K(0) B2 B0",
+    "v105": "3\\theta\\pm^{\\placeholder{}}10",
+    "v111": "3\\theta\\pm^{10}",
+    "sameSpeedRerunsX3": {
+      "v105": ["3\\theta\\pm^{\\placeholder{}}10", "3\\theta\\pm^{10}"],
+      "v111": ["3\\theta\\pm^{10}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["3\\theta\\pm^{10}"],
+      "v111": ["3\\theta\\pm^{10}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/713",
+    "class": "D",
+    "keys": "K(\\frac{▢}{▢}) \"_\" \"3\" \"w\" B0 B1 \"(\" \"C\" K(\\theta) \"\\\"\" K(1) K(/)",
+    "v105": "\\frac{\\placeholder{}_{3w}}{\\left(C\\theta1/\\right)}",
+    "v111": "\\frac{_{3w}}{\\left(C\\theta1/\\right)}",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\frac{\\placeholder{}_{3w}}{\\left(C\\theta1/\\right)}"],
+      "v111": ["\\frac{_{3w}}{\\left(C\\theta1/\\right)}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\frac{\\placeholder{}_{3w}}{\\left(C\\theta1/\\right)}"],
+      "v111": ["\\frac{_{3w}}{\\left(C\\theta1/\\right)}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 1,
+      "key": "\"_\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\frac{\\placeholder{}}{\\placeholder{}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\frac{\\placeholder{}}{\\placeholder{}}"
+        }
+      },
+      "after": {
+        "v105": "\\frac{\\placeholder{}_{}}{\\placeholder{}}",
+        "v111": "\\frac{_{}}{\\placeholder{}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/720",
+    "class": "C",
+    "keys": "\"s\" K((▢)) K(>) K(\\frac{▢}{▢}) K(2) \"V\" K(\\frac{▢}{▢}) K(\\pi) B0 \"f\" K(3)",
+    "v105": "s(>\\frac{2V\\frac{\\pi}{\\placeholder{}}}{f})",
+    "v111": "s(>\\frac{2V\\frac{\\pi}{\\placeholder{}}}{f3})",
+    "at600msBetweenKeys": {
+      "v105": ["s(>\\frac{2V\\frac{\\pi}{\\placeholder{}}}{f3})"],
+      "v111": ["s(>\\frac{2V\\frac{\\pi}{\\placeholder{}}}{f3})"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/803",
+    "class": "C",
+    "keys": "B0 B1 K([▢]) B0 K(8) \"1\" \"M\" B2 K(5) K(\\times)",
+    "v105": "[1M5\\times]",
+    "v111": "[81M5\\times]",
+    "at600msBetweenKeys": {
+      "v105": ["[81M5\\times]"],
+      "v111": ["[81M5\\times]"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/840",
+    "class": "C",
+    "keys": "K(x) \"$\" K(\\pm) K(.) P(End) B1 \"6\" \"n\" K(▢^{\\frac{▢}{▢}}) K(5) B1 K(\\sqrt{▢})",
+    "v105": "x\\$\\pm.6n5^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "x\\$\\pm.6n5^{\\frac{\\placeholder{}}{\\sqrt{\\placeholder{}}}}",
+    "at600msBetweenKeys": {
+      "v105": ["x\\$\\pm.6n5^{\\frac{\\placeholder{}}{\\sqrt{\\placeholder{}}}}"],
+      "v111": ["x\\$\\pm.6n5^{\\frac{\\placeholder{}}{\\sqrt{\\placeholder{}}}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/842",
+    "class": "C",
+    "keys": "K(\\frac{▢}{▢}) \"0\" \"b\" K(4) K(9) K(8) K(+) K(<) B0 P(Delete) K(7) B2",
+    "v105": "0b498+<",
+    "v111": "0b498+<7",
+    "at600msBetweenKeys": {
+      "v105": ["0b498+<7"],
+      "v111": ["0b498+<7"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/848",
+    "class": "C",
+    "keys": "P(End) K(▢^{\\frac{▢}{▢}}) B1 K(\\pm) K(▢^{\\frac{▢}{▢}}) \"@\" \"3\" K([right]) P(ArrowUp)",
+    "v105": "\\placeholder{}^{\\frac{@3^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}}",
+    "v111": "\\placeholder{}^{\\frac{\\pm@3^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}}",
+    "at600msBetweenKeys": {
+      "v105": [
+        "\\placeholder{}^{\\frac{\\pm@3^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}}"
+      ],
+      "v111": [
+        "\\placeholder{}^{\\frac{\\pm@3^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}}"
+      ],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/859",
+    "class": "D",
+    "keys": "K(\\frac{▢}{▢}) \"|\" P(End)",
+    "v105": "\\frac{\\left|\\placeholder{}\\right|}{\\placeholder{}}",
+    "v111": "\\frac{\\left|\\right|}{\\placeholder{}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\frac{\\left|\\placeholder{}\\right|}{\\placeholder{}}"],
+      "v111": ["\\frac{\\left|\\right|}{\\placeholder{}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\frac{\\left|\\placeholder{}\\right|}{\\placeholder{}}"],
+      "v111": ["\\frac{\\left|\\right|}{\\placeholder{}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 1,
+      "key": "\"|\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\frac{\\placeholder{}}{\\placeholder{}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\frac{\\placeholder{}}{\\placeholder{}}"
+        }
+      },
+      "after": {
+        "v105": "\\frac{\\left|\\placeholder{}\\right|}{\\placeholder{}}",
+        "v111": "\\frac{\\left|\\right|}{\\placeholder{}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/872",
+    "class": "D",
+    "keys": "K([▢]) K(4) \"_\" K((▢)^{\\frac{▢}{▢}}) \"{\" K(/) \"e\" K([right]) P(ArrowUp) P(End) \"q\"",
+    "v105": "[4_{(\\left\\lbrace/e\\right\\rbrace)^{\\frac{\\placeholder{}}{\\placeholder{}}}}]q",
+    "v111": "[4_{(\\left\\lbrace/e)^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right\\rbrace}]q",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "[4_{(\\left\\lbrace/e\\right\\rbrace)^{\\frac{\\placeholder{}}{\\placeholder{}}}}]q"
+      ],
+      "v111": [
+        "[4_{(\\left\\lbrace/e)^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right\\rbrace}]q"
+      ]
+    },
+    "at600msBetweenKeys": {
+      "v105": [
+        "[4_{(\\left\\lbrace/e\\right\\rbrace)^{\\frac{\\placeholder{}}{\\placeholder{}}}}]q"
+      ],
+      "v111": [
+        "[4_{(\\left\\lbrace/e)^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right\\rbrace}]q"
+      ],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 4,
+      "key": "\"{\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "[4_{(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}}]"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "[4_{(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}}]"
+        }
+      },
+      "after": {
+        "v105": "[4_{(\\left\\lbrace\\placeholder{}\\right\\rbrace)^{\\frac{\\placeholder{}}{\\placeholder{}}}}]",
+        "v111": "[4_{(\\left\\lbrace)^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right\\rbrace}]"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/888",
+    "class": "D",
+    "keys": "B1 K([right]) \"/\" \"C\" B2 \"b\" K(▢\\frac{▢}{▢}) \"[\" \"`\" \"&\"",
+    "v105": "\\frac{Cb\\left\\lbrack`\\&\\right\\rbrack\\frac{\\placeholder{}}{\\placeholder{}}}{\\placeholder{}}",
+    "v111": "\\frac{Cb\\left\\lbrack`\\&\\frac{\\placeholder{}}{\\placeholder{}}\\right\\rbrack}{\\placeholder{}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "\\frac{Cb\\left\\lbrack`\\&\\right\\rbrack\\frac{\\placeholder{}}{\\placeholder{}}}{\\placeholder{}}"
+      ],
+      "v111": [
+        "\\frac{Cb\\left\\lbrack`\\&\\frac{\\placeholder{}}{\\placeholder{}}\\right\\rbrack}{\\placeholder{}}"
+      ]
+    },
+    "at600msBetweenKeys": {
+      "v105": [
+        "\\frac{Cb\\left\\lbrack`\\&\\right\\rbrack\\frac{\\placeholder{}}{\\placeholder{}}}{\\placeholder{}}"
+      ],
+      "v111": [
+        "\\frac{Cb\\left\\lbrack`\\&\\frac{\\placeholder{}}{\\placeholder{}}\\right\\rbrack}{\\placeholder{}}"
+      ],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 7,
+      "key": "\"[\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\frac{Cb\\placeholder{}\\frac{\\placeholder{}}{\\placeholder{}}}{\\placeholder{}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\frac{Cb\\placeholder{}\\frac{\\placeholder{}}{\\placeholder{}}}{\\placeholder{}}"
+        }
+      },
+      "after": {
+        "v105": "\\frac{Cb\\left\\lbrack\\placeholder{}\\right\\rbrack\\frac{\\placeholder{}}{\\placeholder{}}}{\\placeholder{}}",
+        "v111": "\\frac{Cb\\left\\lbrack\\frac{\\placeholder{}}{\\placeholder{}}\\right\\rbrack}{\\placeholder{}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/921",
+    "class": "C",
+    "keys": "\"A\" B0 K(▢^{\\frac{▢}{▢}}) \"l\" K([left]) K(<) P(ArrowLeft) B0 K(8)",
+    "v105": "A<l^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "A<l^{\\frac{8}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "A<l^{\\frac{8}{\\placeholder{}}}",
+        "A<l^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "v111": ["A<l^{\\frac{8}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["A<l^{\\frac{8}{\\placeholder{}}}"],
+      "v111": ["A<l^{\\frac{8}{\\placeholder{}}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/956",
+    "class": "D",
+    "keys": "\"6\" \"^\" K((▢)) \")\"",
+    "v105": "6^{(\\left)\\placeholder{}\\right))}",
+    "v111": "6^{\\left(\\right))}",
+    "sameSpeedRerunsX3": {
+      "v105": ["6^{(\\left)\\placeholder{}\\right))}"],
+      "v111": ["6^{\\left(\\right))}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["6^{(\\left)\\placeholder{}\\right))}"],
+      "v111": ["6^{\\left(\\right))}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 3,
+      "key": "\")\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "6^{(\\placeholder{})}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "6^{(\\placeholder{})}"
+        }
+      },
+      "after": {
+        "v105": "6^{(\\left)\\placeholder{}\\right))}",
+        "v111": "6^{\\left(\\right))}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/960",
+    "class": "B",
+    "keys": "\"|\" K(\\theta) P(ArrowUp) K((▢)^{\\frac{▢}{▢}}) \"\\\\\" B2 P(ArrowUp) K(=) K(\\sqrt{▢}) K(5) B1",
+    "v105": "\\left|\\theta(\\sqrt5)^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right|",
+    "v111": "\\left|\\theta(\\\\sqrt5)^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right|",
+    "at600msBetweenKeys": {
+      "v105": ["\\left|\\theta(\\sqrt5)^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right|"],
+      "v111": ["\\left|\\theta(\\\\sqrt5)^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right|"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 4,
+      "key": "\"\\\\\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\left|\\theta(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right|"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\left|\\theta(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right|"
+        }
+      },
+      "after": {
+        "v105": "\\left|\\theta()^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right|",
+        "v111": "\\left|\\theta()^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right|"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1127",
+    "class": "G",
+    "keys": "K((▢)^{\\frac{▢}{▢}}) \"0\" \")\" K([right]) K(\\infty)",
+    "v105": "\\left(0\\right))\\infty^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "\\left((0\\right))\\infty^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\left(0\\right))\\infty^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["\\left((0\\right))\\infty^{\\frac{\\placeholder{}}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\left(0\\right))\\infty^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["\\left((0\\right))\\infty^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 2,
+      "key": "\")\"",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "math",
+          "value": "(0)^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "math",
+          "value": "(0)^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "\\left(0\\right))^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "v111": "\\left((0\\right))^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1131",
+    "class": "F",
+    "keys": "K(▢^{▢}) K(▢^{▢}) B2 K(7) \"_\" \"M\" P(End) K(6) K(>) K(▢^{▢}) K(>) B1",
+    "v105": "\\placeholder{}^{\\placeholder{}}_{M}^76>>^{\\placeholder{}}",
+    "v111": "\\placeholder{}^{\\placeholder{}}^{7_{M}}6>>^{\\placeholder{}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "\\placeholder{}^{\\placeholder{}}_{M}^76>>^{\\placeholder{}}",
+        "\\placeholder{}^{\\placeholder{}}_{M}^{\\placeholder{}}6>>^{\\placeholder{}}"
+      ],
+      "v111": ["\\placeholder{}^{\\placeholder{}}^{7_{M}}6>>^{\\placeholder{}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\placeholder{}^{\\placeholder{}}_{M}^76>>^{\\placeholder{}}"],
+      "v111": ["\\placeholder{}^{\\placeholder{}}^{7_{M}}6>>^{\\placeholder{}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 4,
+      "key": "\"_\"",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "math",
+          "value": "\\placeholder{}^{\\placeholder{}}^7"
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "math",
+          "value": "\\placeholder{}^{\\placeholder{}}^7"
+        }
+      },
+      "after": {
+        "v105": "\\placeholder{}^{\\placeholder{}}_{}^7",
+        "v111": "\\placeholder{}^{\\placeholder{}}^{7_{}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1150",
+    "class": "D",
+    "keys": "K(\\mid▢\\mid) B0 K(\\leq) B2 B2 P(Backspace) B2 \"$\" B0 P(ArrowUp) K((▢)^{\\frac{▢}{▢}}) \"_\"",
+    "v105": "\\mid\\$(\\placeholder{}_{})^{\\frac{\\placeholder{}}{\\placeholder{}}}\\mid",
+    "v111": "\\mid\\$(_{})^{\\frac{\\placeholder{}}{\\placeholder{}}}\\mid",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\mid\\$(\\placeholder{}_{})^{\\frac{\\placeholder{}}{\\placeholder{}}}\\mid"],
+      "v111": ["\\mid\\$(_{})^{\\frac{\\placeholder{}}{\\placeholder{}}}\\mid"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\mid\\$(\\placeholder{}_{})^{\\frac{\\placeholder{}}{\\placeholder{}}}\\mid"],
+      "v111": ["\\mid\\$(_{})^{\\frac{\\placeholder{}}{\\placeholder{}}}\\mid"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 11,
+      "key": "\"_\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\mid\\$(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}\\mid"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\mid\\$(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}\\mid"
+        }
+      },
+      "after": {
+        "v105": "\\mid\\$(\\placeholder{}_{})^{\\frac{\\placeholder{}}{\\placeholder{}}}\\mid",
+        "v111": "\\mid\\$(_{})^{\\frac{\\placeholder{}}{\\placeholder{}}}\\mid"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1189",
+    "class": "C",
+    "keys": "B2 K(▢\\frac{▢}{▢}) K((▢)^{\\frac{▢}{▢}}) B2 K(\\times) \"[\" K(=) P(Enter) K(2) B2",
+    "v105": "(\\placeholder{})^{\\frac{\\placeholder{}}{\\left\\lbrack2\\right\\rbrack}}\\frac{\\placeholder{}}{\\placeholder{}}",
+    "v111": "(\\placeholder{})^{\\frac{\\placeholder{}}{\\times\\left\\lbrack=2\\right\\rbrack}}\\frac{\\placeholder{}}{\\placeholder{}}",
+    "at600msBetweenKeys": {
+      "v105": [
+        "(\\placeholder{})^{\\frac{\\placeholder{}}{\\times\\left\\lbrack=2\\right\\rbrack}}\\frac{\\placeholder{}}{\\placeholder{}}"
+      ],
+      "v111": [
+        "(\\placeholder{})^{\\frac{\\placeholder{}}{\\times\\left\\lbrack=2\\right\\rbrack}}\\frac{\\placeholder{}}{\\placeholder{}}"
+      ],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1203",
+    "class": "D",
+    "keys": "K(\\div) K(=) K(▢^{▢}) \"c\" K([left]) P(ArrowRight) B0 \"[\"",
+    "v105": "\\div=c^{\\left\\lbrack\\placeholder{}\\right\\rbrack}",
+    "v111": "\\div=c^{\\left\\lbrack\\right\\rbrack}",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\div=c^{\\left\\lbrack\\placeholder{}\\right\\rbrack}"],
+      "v111": ["\\div=c^{\\left\\lbrack\\right\\rbrack}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\div=c^{\\left\\lbrack\\placeholder{}\\right\\rbrack}"],
+      "v111": ["\\div=c^{\\left\\lbrack\\right\\rbrack}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 7,
+      "key": "\"[\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\div=c^{\\placeholder{}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\div=c^{\\placeholder{}}"
+        }
+      },
+      "after": {
+        "v105": "\\div=c^{\\left\\lbrack\\placeholder{}\\right\\rbrack}",
+        "v111": "\\div=c^{\\left\\lbrack\\right\\rbrack}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1204",
+    "class": "D",
+    "keys": "K([left]) B2 K(\\pi) K(/) K(4) K(\\leq) K(▢^{\\frac{▢}{▢}}) \"_\"",
+    "v105": "\\pi/4\\leq\\placeholder{}_{}^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "\\pi/4\\leq_{}^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\pi/4\\leq\\placeholder{}_{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["\\pi/4\\leq_{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\pi/4\\leq\\placeholder{}_{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["\\pi/4\\leq_{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 7,
+      "key": "\"_\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\pi/4\\leq\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\pi/4\\leq\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "\\pi/4\\leq\\placeholder{}_{}^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "v111": "\\pi/4\\leq_{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1218",
+    "class": "D",
+    "keys": "K([hide-keyboard]) \"2\" K((▢)^{\\frac{▢}{▢}}) K(9) \"]\" \">\" B0 \"H\" K([right]) \"_\" K(1)",
+    "v105": "2(9]>)^{\\frac{H}{\\placeholder{}_1}}",
+    "v111": "2(9]>)^{\\frac{H}{_1}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["2(9]>)^{\\frac{H}{\\placeholder{}_1}}", "2(9]>)^{\\frac{H_1}{\\placeholder{}}}"],
+      "v111": ["2(9]>)^{\\frac{H}{_1}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["2(9]>)^{\\frac{H}{\\placeholder{}_1}}"],
+      "v111": ["2(9]>)^{\\frac{H}{_1}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 9,
+      "key": "\"_\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "2(9]>)^{\\frac{H}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "2(9]>)^{\\frac{H}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "2(9]>)^{\\frac{H}{\\placeholder{}_{}}}",
+        "v111": "2(9]>)^{\\frac{H}{_{}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1309",
+    "class": "D",
+    "keys": "K(-) \"1\" K(9) K(▢^{▢}) \")\" P(Home) K(1)",
+    "v105": "1-19\\left)\\placeholder{}\\right)^{\\placeholder{}}",
+    "v111": "1-19)^{\\placeholder{}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["1-19\\left)\\placeholder{}\\right)^{\\placeholder{}}"],
+      "v111": ["1-19)^{\\placeholder{}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["1-19\\left)\\placeholder{}\\right)^{\\placeholder{}}"],
+      "v111": ["1-19)^{\\placeholder{}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 4,
+      "key": "\")\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "-19\\placeholder{}^{\\placeholder{}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "-19\\placeholder{}^{\\placeholder{}}"
+        }
+      },
+      "after": {
+        "v105": "-19\\left)\\placeholder{}\\right)^{\\placeholder{}}",
+        "v111": "-19)^{\\placeholder{}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1310",
+    "class": "C",
+    "keys": "K(\\geq) K(▢\\frac{▢}{▢}) B1 K([left]) K(\\times) K((▢)) P(Delete) B0",
+    "v105": "\\geq\\placeholder{}",
+    "v111": "\\geq\\times()\\frac{\\placeholder{}}{\\placeholder{}}",
+    "at600msBetweenKeys": {
+      "v105": ["\\geq\\times()\\frac{\\placeholder{}}{\\placeholder{}}"],
+      "v111": ["\\geq\\times()\\frac{\\placeholder{}}{\\placeholder{}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1321",
+    "class": "C",
+    "keys": "K(1) K(7) K((▢)^{\\frac{▢}{▢}}) K(1) \"2\" K(▢\\frac{▢}{▢}) \"`\" \"L\" B1 K([backspace])",
+    "v105": "17(12`L\\frac{\\placeholder{}}{\\placeholder{}})^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "17(12`L)^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "17(12`L\\frac{\\placeholder{}}{\\placeholder{}})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "v111": ["17(12`L)^{\\frac{\\placeholder{}}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["17(12`L)^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["17(12`L)^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1325",
+    "class": "C",
+    "keys": "K(+) K(▢^{\\frac{▢}{▢}}) K(▢^{\\frac{▢}{▢}}) K(\\pi) P(Enter) B0 K(\\pm) K(6) \"K\"",
+    "v105": "+\\pi^{\\frac{6K}{\\placeholder{}}}^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "+\\pi^{\\frac{\\pm6K}{\\placeholder{}}}^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "at600msBetweenKeys": {
+      "v105": [
+        "+\\pi^{\\frac{\\pm6K}{\\placeholder{}}}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "v111": [
+        "+\\pi^{\\frac{\\pm6K}{\\placeholder{}}}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1334",
+    "class": "C",
+    "keys": "\"C\" K(x) B0 K(=) K(\\frac{▢}{▢}) \"q\" K(8) B0 B0 K((▢)) \"G\"",
+    "v105": "Cx=\\frac{q8}{G}",
+    "v111": "Cx=\\frac{q8}{(G)}",
+    "at600msBetweenKeys": {
+      "v105": ["Cx=\\frac{q8}{(G)}"],
+      "v111": ["Cx=\\frac{q8}{(G)}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1342",
+    "class": "C",
+    "keys": "K(▢^{\\frac{▢}{▢}}) P(ArrowLeft) B1 K(,) B0",
+    "v105": "\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "\\placeholder{}^{\\frac{,}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["\\placeholder{}^{\\frac{,}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\placeholder{}^{\\frac{,}{\\placeholder{}}}"],
+      "v111": ["\\placeholder{}^{\\frac{,}{\\placeholder{}}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1396",
+    "class": "B",
+    "keys": "\"D\" K(0) K(>) K(8) \"\\\\\" P(ArrowRight)",
+    "v105": "D0>8",
+    "v111": "D0>8\\",
+    "at600msBetweenKeys": {
+      "v105": ["D0>8"],
+      "v111": ["D0>8\\"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 5,
+      "key": "P(ArrowRight)",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": "D0>8"
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": "D0>8"
+        }
+      },
+      "after": {
+        "v105": "D0>8",
+        "v111": "D0>8\\"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1404",
+    "class": "C",
+    "keys": "K(▢\\frac{▢}{▢}) K(8) K(.) \"3\" B0 \"`\" K(\\theta)",
+    "v105": "8.3\\frac{`}{\\placeholder{}}",
+    "v111": "8.3\\frac{`\\theta}{\\placeholder{}}",
+    "at600msBetweenKeys": {
+      "v105": ["8.3\\frac{`\\theta}{\\placeholder{}}"],
+      "v111": ["8.3\\frac{`\\theta}{\\placeholder{}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1428",
+    "class": "D",
+    "keys": "K((▢)) \"[\" P(ArrowDown) K(1) K((▢)^{\\frac{▢}{▢}}) B2 P(ArrowDown) P(ArrowUp) K(9) \"s\" \"V\"",
+    "v105": "(\\left\\lbrack1(\\placeholder{})^{\\frac{9sV}{\\placeholder{}}}\\right\\rbrack)",
+    "v111": "(\\left\\lbrack1(\\placeholder{})^{\\frac{9sV}{\\placeholder{}}})\\right\\rbrack",
+    "sameSpeedRerunsX3": {
+      "v105": ["(\\left\\lbrack1(\\placeholder{})^{\\frac{sV}{\\placeholder{}}}\\right\\rbrack)"],
+      "v111": ["(\\left\\lbrack1(\\placeholder{})^{\\frac{9sV}{\\placeholder{}}})\\right\\rbrack"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["(\\left\\lbrack1(\\placeholder{})^{\\frac{9sV}{\\placeholder{}}}\\right\\rbrack)"],
+      "v111": ["(\\left\\lbrack1(\\placeholder{})^{\\frac{9sV}{\\placeholder{}}})\\right\\rbrack"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 1,
+      "key": "\"[\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "(\\placeholder{})"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "(\\placeholder{})"
+        }
+      },
+      "after": {
+        "v105": "(\\left\\lbrack\\placeholder{}\\right\\rbrack)",
+        "v111": "(\\left\\lbrack)\\right\\rbrack"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1488",
+    "class": "C",
+    "keys": "\"+\" K(\\frac{▢}{▢}) B2 K(\\theta) P(ArrowUp) B0 \"'\" K(\\times)",
+    "v105": "+\\frac{\\theta}{^{\\prime}}",
+    "v111": "+\\frac{\\theta}{^{\\prime}\\times}",
+    "at600msBetweenKeys": {
+      "v105": ["+\\frac{\\theta}{^{\\prime}\\times}"],
+      "v111": ["+\\frac{\\theta}{^{\\prime}\\times}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1502",
+    "class": "C",
+    "keys": "P(Delete) \"&\" K(▢\\frac{▢}{▢}) K(9) B1 K(,) \"\\\\\" \"n\" \",\"",
+    "v105": "\\&9\\frac{\\placeholder{}}{}",
+    "v111": "\\&9\\frac{\\placeholder{}}{,}",
+    "at600msBetweenKeys": {
+      "v105": ["\\&9\\frac{\\placeholder{}}{,}"],
+      "v111": ["\\&9\\frac{\\placeholder{}}{,}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1510",
+    "class": "D",
+    "keys": "K(=) \"O\" \"/\" \")\" P(Delete) K(▢^{\\frac{▢}{▢}})",
+    "v105": "=\\frac{O}{\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}}",
+    "v111": "=\\frac{O}{)}\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["=\\frac{O}{\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}}"],
+      "v111": ["=\\frac{O}{)}\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["=\\frac{O}{\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}}"],
+      "v111": ["=\\frac{O}{)}\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 3,
+      "key": "\")\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "=\\frac{O}{\\placeholder{}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "=\\frac{O}{\\placeholder{}}"
+        }
+      },
+      "after": {
+        "v105": "=\\frac{O}{\\left)\\placeholder{}\\right)}",
+        "v111": "=\\frac{O}{)}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1540",
+    "class": "C",
+    "keys": "K(▢^{▢}) K(7) P(Backspace) K(▢\\frac{▢}{▢}) \"$\" B1 P(ArrowDown) K(\\div)",
+    "v105": "\\$\\frac{\\placeholder{}}{\\placeholder{}}^{\\placeholder{}}",
+    "v111": "\\$\\frac{\\placeholder{}}{\\div}^{\\placeholder{}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\$\\frac{\\placeholder{}}{\\placeholder{}}^{\\placeholder{}}"],
+      "v111": ["\\$\\frac{\\placeholder{}}{\\div}^{\\placeholder{}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\$\\frac{\\placeholder{}}{\\div}^{\\placeholder{}}"],
+      "v111": ["\\$\\frac{\\placeholder{}}{\\div}^{\\placeholder{}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1545",
+    "class": "C",
+    "keys": "K(▢\\frac{▢}{▢}) K(▢^{\\frac{▢}{▢}}) \"z\" K(4) K(-) B2 K(,) \"+\" K(>) \"|\" K(9)",
+    "v105": "z4-^{\\frac{\\placeholder{}}{\\placeholder{}}}\\frac{+>\\left|9\\right|}{\\placeholder{}}",
+    "v111": "z4-^{\\frac{\\placeholder{}}{\\placeholder{}}}\\frac{,+>\\left|9\\right|}{\\placeholder{}}",
+    "at600msBetweenKeys": {
+      "v105": [
+        "z4-^{\\frac{\\placeholder{}}{\\placeholder{}}}\\frac{,+>\\left|9\\right|}{\\placeholder{}}"
+      ],
+      "v111": [
+        "z4-^{\\frac{\\placeholder{}}{\\placeholder{}}}\\frac{,+>\\left|9\\right|}{\\placeholder{}}"
+      ],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1620",
+    "class": "C",
+    "keys": "K(\\frac{▢}{▢}) \"4\" K(\\infty) K(5) B0 K(0) K(\\geq) \"_\" \"3\" K(3) B1",
+    "v105": "\\frac{4\\infty5}{\\geq_{33}}",
+    "v111": "\\frac{4\\infty5}{0\\geq_{33}}",
+    "at600msBetweenKeys": {
+      "v105": ["\\frac{4\\infty5}{0\\geq_{33}}"],
+      "v111": ["\\frac{4\\infty5}{0\\geq_{33}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1625",
+    "class": "C",
+    "keys": "B1 K(\\mid▢\\mid) \"j\" K(▢\\frac{▢}{▢}) B1 K((▢)^{\\frac{▢}{▢}})",
+    "v105": "\\mid j\\placeholder{}\\frac{\\placeholder{}}{\\placeholder{}}\\mid",
+    "v111": "\\mid j\\placeholder{}\\frac{(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}\\mid",
+    "at600msBetweenKeys": {
+      "v105": [
+        "\\mid j\\placeholder{}\\frac{(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}\\mid"
+      ],
+      "v111": [
+        "\\mid j\\placeholder{}\\frac{(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}\\mid"
+      ],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1660",
+    "class": "D",
+    "keys": "K((▢)^{\\frac{▢}{▢}}) \"_\" \"{\" K(\\times) B1 \"g\" K(x) K((▢)^{\\frac{▢}{▢}}) K(\\theta) K(4) K(▢^{▢})",
+    "v105": "(\\placeholder{}_{\\left\\lbrace\\times\\right\\rbrace})^{\\frac{g(\\theta4\\placeholder{}^{\\placeholder{}})^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}}",
+    "v111": "(_{\\left\\lbrace\\times\\right\\rbrace})^{\\frac{\\placeholder{}}{gx(\\theta4\\placeholder{}^{\\placeholder{}})^{\\frac{\\placeholder{}}{\\placeholder{}}}}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "(\\placeholder{}_{\\left\\lbrace\\times\\right\\rbrace})^{\\frac{g(\\theta4\\placeholder{}^{\\placeholder{}})^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}}"
+      ],
+      "v111": [
+        "(_{\\left\\lbrace\\times\\right\\rbrace})^{\\frac{\\placeholder{}}{gx(\\theta4\\placeholder{}^{\\placeholder{}})^{\\frac{\\placeholder{}}{\\placeholder{}}}}}"
+      ]
+    },
+    "at600msBetweenKeys": {
+      "v105": [
+        "(\\placeholder{}_{\\left\\lbrace\\times\\right\\rbrace})^{\\frac{gx(\\theta4\\placeholder{}^{\\placeholder{}})^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}}"
+      ],
+      "v111": [
+        "(_{\\left\\lbrace\\times\\right\\rbrace})^{\\frac{\\placeholder{}}{gx(\\theta4\\placeholder{}^{\\placeholder{}})^{\\frac{\\placeholder{}}{\\placeholder{}}}}}"
+      ],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 1,
+      "key": "\"_\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "(\\placeholder{}_{})^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "v111": "(_{})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1704",
+    "class": "C",
+    "keys": "K(\\mid▢\\mid) P(ArrowUp) B0 K(▢\\frac{▢}{▢}) B2 \"K\" K(/) \"7\" P(ArrowRight) K(3) P(ArrowRight)",
+    "v105": "\\mid K/7\\mid3",
+    "v111": "\\mid\\placeholder{}\\frac{\\placeholder{}}{K/7}3\\mid",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\mid K/7\\mid3"],
+      "v111": ["\\mid\\placeholder{}\\frac{\\placeholder{}}{K/7}3\\mid"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\mid\\placeholder{}\\frac{\\placeholder{}}{K/7}3\\mid"],
+      "v111": ["\\mid\\placeholder{}\\frac{\\placeholder{}}{K/7}3\\mid"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1721",
+    "class": "D",
+    "keys": "K(1) \"H\" K(▢\\frac{▢}{▢}) \"_\" K(6) K(▢^{\\frac{▢}{▢}}) K(4) K(\\geq) \" \" K([backspace]) K(<) P(ArrowRight)",
+    "v105": "1H\\placeholder{}_{64\\geq<^{\\frac{\\placeholder{}}{\\placeholder{}}}}\\frac{\\placeholder{}}{\\placeholder{}}",
+    "v111": "1H_{64\\geq<^{\\frac{\\placeholder{}}{\\placeholder{}}}}\\frac{\\placeholder{}}{\\placeholder{}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "1H\\placeholder{}_{64\\geq<^{\\frac{\\placeholder{}}{\\placeholder{}}}}\\frac{\\placeholder{}}{\\placeholder{}}"
+      ],
+      "v111": [
+        "1H_{64\\geq<^{\\frac{\\placeholder{}}{\\placeholder{}}}}\\frac{\\placeholder{}}{\\placeholder{}}"
+      ]
+    },
+    "at600msBetweenKeys": {
+      "v105": [
+        "1H\\placeholder{}_{64\\geq<^{\\frac{\\placeholder{}}{\\placeholder{}}}}\\frac{\\placeholder{}}{\\placeholder{}}"
+      ],
+      "v111": [
+        "1H_{64\\geq<^{\\frac{\\placeholder{}}{\\placeholder{}}}}\\frac{\\placeholder{}}{\\placeholder{}}"
+      ],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 3,
+      "key": "\"_\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "1H\\placeholder{}\\frac{\\placeholder{}}{\\placeholder{}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "1H\\placeholder{}\\frac{\\placeholder{}}{\\placeholder{}}"
+        }
+      },
+      "after": {
+        "v105": "1H\\placeholder{}_{}\\frac{\\placeholder{}}{\\placeholder{}}",
+        "v111": "1H_{}\\frac{\\placeholder{}}{\\placeholder{}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1735",
+    "class": "C",
+    "keys": "K(\\mid▢\\mid) K(.) K(\\sqrt{▢}) K([right]) K(▢^{▢}) B2 K((▢)^{\\frac{▢}{▢}}) P(Delete) \"7\" K(,) P(ArrowLeft)",
+    "v105": "\\mid.\\sqrt{\\placeholder{}}7,\\mid",
+    "v111": "\\mid.\\sqrt{\\placeholder{}}\\placeholder{}^{(7,)^{\\frac{\\placeholder{}}{\\placeholder{}}}}\\mid",
+    "at600msBetweenKeys": {
+      "v105": [
+        "\\mid.\\sqrt{\\placeholder{}}\\placeholder{}^{(7,)^{\\frac{\\placeholder{}}{\\placeholder{}}}}\\mid"
+      ],
+      "v111": [
+        "\\mid.\\sqrt{\\placeholder{}}\\placeholder{}^{(7,)^{\\frac{\\placeholder{}}{\\placeholder{}}}}\\mid"
+      ],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1766",
+    "class": "B",
+    "keys": "\"\\\\\" K([right]) P(ArrowUp) B0 K(7) K(5)",
+    "v105": "\\5",
+    "v111": "\\75",
+    "at600msBetweenKeys": {
+      "v105": ["\\5"],
+      "v111": ["\\75"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 1,
+      "key": "K([right])",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": ""
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": ""
+        }
+      },
+      "after": {
+        "v105": "",
+        "v111": "\\"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1839",
+    "class": "C",
+    "keys": "\"%\" K((▢)^{\\frac{▢}{▢}}) K(-) B0 P(ArrowDown) K(\\theta) \"H\" B0 K(2)",
+    "v105": "\\%(-)^{\\frac{\\placeholder{}}{\\theta H}}",
+    "v111": "\\%(-)^{\\frac{2}{\\theta H}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\%(-)^{\\frac{\\placeholder{}}{H}}"],
+      "v111": ["\\%(-)^{\\frac{2}{\\theta H}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\%(-)^{\\frac{2}{\\theta H}}"],
+      "v111": ["\\%(-)^{\\frac{2}{\\theta H}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1859",
+    "class": "E",
+    "keys": "\"n\" \"\\\"\" \"T\" B1 \"6\" \"H\" K((▢)) \"-\" \"y\" K(x) K(4)",
+    "v105": "n\\text{T6H}(\\text{-y}x4)",
+    "v111": "n\\text{T6H}(-yx4)",
+    "sameSpeedRerunsX3": {
+      "v105": ["n\\text{T6H}(\\text{-y}x4)"],
+      "v111": ["n\\text{T6H}(-yx4)"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["n\\text{T6H}(\\text{-y}x4)"],
+      "v111": ["n\\text{T6H}(-yx4)"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 7,
+      "key": "\"-\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "text",
+          "value": "n\\text{T6H}(\\placeholder{})"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "text",
+          "value": "n\\text{T6H}(\\placeholder{})"
+        }
+      },
+      "after": {
+        "v105": "n\\text{T6H}(\\text{-})",
+        "v111": "n\\text{T6H}(-)"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1932",
+    "class": "C",
+    "keys": "K(▢\\frac{▢}{▢}) K(x) B1 \"{\" K(7) B0 \"g\" \"#\" K(y) K(=)",
+    "v105": "x\\frac{g\\#=}{\\left\\lbrace7\\right\\rbrace}",
+    "v111": "x\\frac{g\\#y=}{\\left\\lbrace7\\right\\rbrace}",
+    "at600msBetweenKeys": {
+      "v105": ["x\\frac{g\\#y=}{\\left\\lbrace7\\right\\rbrace}"],
+      "v111": ["x\\frac{g\\#y=}{\\left\\lbrace7\\right\\rbrace}"],
+      "agree": true
+    },
+    "firstDiverging": {
+      "step": 3,
+      "key": "\"{\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "x\\frac{\\placeholder{}}{\\placeholder{}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "x\\frac{\\placeholder{}}{\\placeholder{}}"
+        }
+      },
+      "after": {
+        "v105": "x\\frac{\\placeholder{}}{\\left\\lbrace\\placeholder{}\\right\\rbrace}",
+        "v111": "x\\frac{\\placeholder{}}{\\left\\lbrace\\right\\rbrace}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1940",
+    "class": "C",
+    "keys": "P(ArrowUp) K((▢)^{\\frac{▢}{▢}}) \"d\" K((▢)) K((▢)) \"S\" K(\\pi) K(=) B1 K(\\times) P(ArrowDown)",
+    "v105": "(d((S\\pi=)))^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "(d((S\\pi=)))^{\\frac{\\placeholder{}}{\\times}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["(d((S\\pi=)))^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["(d((S\\pi=)))^{\\frac{\\placeholder{}}{\\times}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["(d((S\\pi=)))^{\\frac{\\placeholder{}}{\\times}}"],
+      "v111": ["(d((S\\pi=)))^{\\frac{\\placeholder{}}{\\times}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1943",
+    "class": "C",
+    "keys": "\"Y\" B2 K(\\frac{▢}{▢}) \" \" K(\\frac{▢}{▢}) B0 K(5)",
+    "v105": "Y\\frac{\\,\\frac{\\placeholder{}}{\\placeholder{}}}{\\placeholder{}}",
+    "v111": "Y\\frac{\\,\\frac{\\placeholder{}}{\\placeholder{}}}{5}",
+    "sameSpeedRerunsX3": {
+      "v105": ["Y\\frac{\\,\\frac{\\placeholder{}}{\\placeholder{}}}{\\placeholder{}}"],
+      "v111": ["Y\\frac{\\,\\frac{\\placeholder{}}{\\placeholder{}}}{5}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["Y\\frac{\\,\\frac{\\placeholder{}}{\\placeholder{}}}{5}"],
+      "v111": ["Y\\frac{\\,\\frac{\\placeholder{}}{\\placeholder{}}}{5}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/1973",
+    "class": "C",
+    "keys": "B1 K(▢\\frac{▢}{▢}) B2 K(3) K(8) K(0) \"s\" K(\\leq) K(\\pi) K(\\times) K([backspace]) P(ArrowLeft)",
+    "v105": "\\placeholder{}\\frac{\\placeholder{}}{80s\\leq\\pi}",
+    "v111": "\\placeholder{}\\frac{\\placeholder{}}{380s\\leq\\pi}",
+    "at600msBetweenKeys": {
+      "v105": ["\\placeholder{}\\frac{\\placeholder{}}{380s\\leq\\pi}"],
+      "v111": ["\\placeholder{}\\frac{\\placeholder{}}{380s\\leq\\pi}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2005",
+    "class": "D",
+    "keys": "K(\\div) P(End) K((▢)) \"]\" K(6) B0 \"X\" K(1) K(/)",
+    "v105": "\\div(\\left\\rbrack6X1/\\right\\rbrack)",
+    "v111": "\\div(]6X1/)",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\div(\\left\\rbrack6X1/\\right\\rbrack)"],
+      "v111": ["\\div(]6X1/)"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\div(\\left\\rbrack6X1/\\right\\rbrack)"],
+      "v111": ["\\div(]6X1/)"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 3,
+      "key": "\"]\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\div(\\placeholder{})"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\div(\\placeholder{})"
+        }
+      },
+      "after": {
+        "v105": "\\div(\\left\\rbrack\\placeholder{}\\right\\rbrack)",
+        "v111": "\\div(])"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2027",
+    "class": "C",
+    "keys": "K(\\frac{▢}{▢}) B2 \"c\" K(/) \"c\" K(.) B0 \"W\" P(ArrowLeft) K(3) K(\\frac{▢}{▢}) K(>)",
+    "v105": "\\frac{c/c.}{\\frac{>}{\\placeholder{}}W}",
+    "v111": "\\frac{c/c.}{3\\frac{>}{\\placeholder{}}W}",
+    "at600msBetweenKeys": {
+      "v105": ["\\frac{c/c.}{3\\frac{>}{\\placeholder{}}W}"],
+      "v111": ["\\frac{c/c.}{3\\frac{>}{\\placeholder{}}W}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2031",
+    "class": "D",
+    "keys": "K(▢^{▢}) K(+) K([right]) B1 B1 \"Q\" K([left]) K((▢)) P(Enter) \"(\" P(End) \"*\"",
+    "v105": "+^{(\\left(\\placeholder{}\\right))Q}*",
+    "v111": "+^{(\\left(\\right)Q}*",
+    "sameSpeedRerunsX3": {
+      "v105": ["+^{(\\left(\\placeholder{}\\right))Q}*"],
+      "v111": ["+^{(\\left(\\right)Q}*"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["+^{(\\left(\\placeholder{}\\right))Q}*"],
+      "v111": ["+^{(\\left(\\right)Q}*"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 9,
+      "key": "\"(\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "+^{(\\placeholder{})Q}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "+^{(\\placeholder{})Q}"
+        }
+      },
+      "after": {
+        "v105": "+^{(\\left(\\placeholder{}\\right))Q}",
+        "v111": "+^{(\\left(\\right)Q}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2120",
+    "class": "C",
+    "keys": "K([right]) K(6) P(ArrowRight) K(-) K(▢\\frac{▢}{▢}) B1 K(3) \"c\" K((▢))",
+    "v105": "6-\\placeholder{}\\frac{c(\\placeholder{})}{\\placeholder{}}",
+    "v111": "6-\\placeholder{}\\frac{3c(\\placeholder{})}{\\placeholder{}}",
+    "at600msBetweenKeys": {
+      "v105": ["6-\\placeholder{}\\frac{3c(\\placeholder{})}{\\placeholder{}}"],
+      "v111": ["6-\\placeholder{}\\frac{3c(\\placeholder{})}{\\placeholder{}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2131",
+    "class": "C",
+    "keys": "K([▢]) B2 K(\\theta) P(Delete) K(7) K(3) K([▢]) B0 B0 \"0\" K(6) K(7)",
+    "v105": "[\\theta73[07]",
+    "v111": "[\\theta73[067]",
+    "at600msBetweenKeys": {
+      "v105": ["[\\theta73[067]"],
+      "v111": ["[\\theta73[067]"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2135",
+    "class": "B",
+    "keys": "K(1) \"\\\\\" P(Backspace) \"X\" P(ArrowDown) K(\\leq) B2 B1 K(3) K([right]) \"2\" K(8)",
+    "v105": "1X328",
+    "v111": "1X\\leq328",
+    "at600msBetweenKeys": {
+      "v105": ["1X328"],
+      "v111": ["1X\\leq328"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 3,
+      "key": "\"X\"",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "latex",
+          "value": "1"
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "math",
+          "value": "1"
+        }
+      },
+      "after": {
+        "v105": "1",
+        "v111": "1X"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2146",
+    "class": "C",
+    "keys": "\"A\" K(\\degree) K([hide-keyboard]) K((▢)^{\\frac{▢}{▢}}) K(8) K(/) K(\\degree) K(y) K(-) B0 K(=) P(ArrowUp)",
+    "v105": "A\\degree(8/\\degree y-)^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "A\\degree(8/\\degree y-)^{\\frac{=}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["A\\degree(8/\\degree y-)^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["A\\degree(8/\\degree y-)^{\\frac{=}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["A\\degree(8/\\degree y-)^{\\frac{=}{\\placeholder{}}}"],
+      "v111": ["A\\degree(8/\\degree y-)^{\\frac{=}{\\placeholder{}}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2150",
+    "class": "C",
+    "keys": "K(▢\\frac{▢}{▢}) \"e\" B0 K(\\pi)",
+    "v105": "e\\frac{\\placeholder{}}{\\placeholder{}}",
+    "v111": "e\\frac{\\pi}{\\placeholder{}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["e\\frac{\\placeholder{}}{\\placeholder{}}"],
+      "v111": ["e\\frac{\\pi}{\\placeholder{}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["e\\frac{\\pi}{\\placeholder{}}"],
+      "v111": ["e\\frac{\\pi}{\\placeholder{}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2199",
+    "class": "D",
+    "keys": "K(2) K(▢^{▢}) \"|\" K(1) \"8\" \"j\" \"$\" \"E\" \"G\"",
+    "v105": "2\\left|18j\\$EG\\right|^{\\placeholder{}}",
+    "v111": "2\\left|18j\\$EG^{\\placeholder{}}\\right|",
+    "sameSpeedRerunsX3": {
+      "v105": ["2\\left|18j\\$EG\\right|^{\\placeholder{}}"],
+      "v111": ["2\\left|18j\\$EG^{\\placeholder{}}\\right|"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["2\\left|18j\\$EG\\right|^{\\placeholder{}}"],
+      "v111": ["2\\left|18j\\$EG^{\\placeholder{}}\\right|"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 2,
+      "key": "\"|\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "2\\placeholder{}^{\\placeholder{}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "2\\placeholder{}^{\\placeholder{}}"
+        }
+      },
+      "after": {
+        "v105": "2\\left|\\placeholder{}\\right|^{\\placeholder{}}",
+        "v111": "2\\left|^{\\placeholder{}}\\right|"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2219",
+    "class": "C",
+    "keys": "K(\\div) K(1) P(ArrowUp) \"e\" \"r\" K(▢^{\\frac{▢}{▢}}) P(End) B1 K(>) K(6) P(Enter) K(4)",
+    "v105": "\\div1er\\placeholder{}^{\\frac{64}{\\placeholder{}}}",
+    "v111": "\\div1er\\placeholder{}^{\\frac{>64}{\\placeholder{}}}",
+    "at600msBetweenKeys": {
+      "v105": ["\\div1er\\placeholder{}^{\\frac{>64}{\\placeholder{}}}"],
+      "v111": ["\\div1er\\placeholder{}^{\\frac{>64}{\\placeholder{}}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2248",
+    "class": "D",
+    "keys": "K(\\frac{▢}{▢}) P(ArrowRight) P(ArrowLeft) \"[\"",
+    "v105": "\\frac{\\left\\lbrack\\placeholder{}\\right\\rbrack}{\\placeholder{}}",
+    "v111": "\\frac{\\left\\lbrack\\right\\rbrack}{\\placeholder{}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\frac{\\left\\lbrack\\placeholder{}\\right\\rbrack}{\\placeholder{}}"],
+      "v111": ["\\frac{\\left\\lbrack\\right\\rbrack}{\\placeholder{}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\frac{\\left\\lbrack\\placeholder{}\\right\\rbrack}{\\placeholder{}}"],
+      "v111": ["\\frac{\\left\\lbrack\\right\\rbrack}{\\placeholder{}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 3,
+      "key": "\"[\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\frac{\\placeholder{}}{\\placeholder{}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\frac{\\placeholder{}}{\\placeholder{}}"
+        }
+      },
+      "after": {
+        "v105": "\\frac{\\left\\lbrack\\placeholder{}\\right\\rbrack}{\\placeholder{}}",
+        "v111": "\\frac{\\left\\lbrack\\right\\rbrack}{\\placeholder{}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2357",
+    "class": "B",
+    "keys": "K((▢)^{\\frac{▢}{▢}}) B0 K(\\pm) P(Home) B0 \"^\" \"\\\\\" K(▢\\frac{▢}{▢}) \"8\"",
+    "v105": "(\\pm)^{\\frac{\\placeholder{}^{}}{\\placeholder{}}}",
+    "v111": "(\\pm)^{\\frac{^{}}{\\placeholder{}}}",
+    "at600msBetweenKeys": {
+      "v105": ["(\\pm)^{\\frac{\\placeholder{}^{}}{\\placeholder{}}}"],
+      "v111": ["(\\pm)^{\\frac{^{}}{\\placeholder{}}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 5,
+      "key": "\"^\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "(\\pm)^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "(\\pm)^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "(\\pm)^{\\frac{\\placeholder{}^{}}{\\placeholder{}}}",
+        "v111": "(\\pm)^{\\frac{^{}}{\\placeholder{}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2375",
+    "class": "D",
+    "keys": "K(▢\\frac{▢}{▢}) \"I\" K(\\mid▢\\mid) P(Home) B1 \"|\"",
+    "v105": "I\\mid\\placeholder{}\\mid\\frac{\\left|\\placeholder{}\\right|}{\\placeholder{}}",
+    "v111": "I\\mid\\placeholder{}\\mid\\frac{\\left|\\right|}{\\placeholder{}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["I\\mid\\placeholder{}\\mid\\frac{\\left|\\placeholder{}\\right|}{\\placeholder{}}"],
+      "v111": ["I\\mid\\placeholder{}\\mid\\frac{\\left|\\right|}{\\placeholder{}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["I\\mid\\placeholder{}\\mid\\frac{\\left|\\placeholder{}\\right|}{\\placeholder{}}"],
+      "v111": ["I\\mid\\placeholder{}\\mid\\frac{\\left|\\right|}{\\placeholder{}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 5,
+      "key": "\"|\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "I\\mid\\placeholder{}\\mid\\frac{\\placeholder{}}{\\placeholder{}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "I\\mid\\placeholder{}\\mid\\frac{\\placeholder{}}{\\placeholder{}}"
+        }
+      },
+      "after": {
+        "v105": "I\\mid\\placeholder{}\\mid\\frac{\\left|\\placeholder{}\\right|}{\\placeholder{}}",
+        "v111": "I\\mid\\placeholder{}\\mid\\frac{\\left|\\right|}{\\placeholder{}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2387",
+    "class": "A",
+    "keys": "K((▢)^{\\frac{▢}{▢}}) K(6) K(\\leq) K(\\div) \"(\" K(\\infty)",
+    "v105": "(\\infty6\\leq\\div\\left(\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "(6\\leq\\div\\left(\\infty\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["(\\infty6\\leq\\div\\left(\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["(6\\leq\\div\\left(\\infty\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["(\\infty6\\leq\\div\\left(\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["(6\\leq\\div\\left(\\infty\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 5,
+      "key": "K(\\infty)",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "math",
+          "value": "(6\\leq\\div\\left(\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "math",
+          "value": "(6\\leq\\div\\left(\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "(\\infty6\\leq\\div\\left(\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "v111": "(6\\leq\\div\\left(\\infty\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2404",
+    "class": "C",
+    "keys": "K(/) K(8) K(\\frac{▢}{▢}) K(,) B0 K(<) K(4)",
+    "v105": "/8\\frac{,}{\\placeholder{}}",
+    "v111": "/8\\frac{,}{<4}",
+    "sameSpeedRerunsX3": {
+      "v105": ["/8\\frac{,}{4}"],
+      "v111": ["/8\\frac{,}{<4}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["/8\\frac{,}{<4}"],
+      "v111": ["/8\\frac{,}{<4}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2428",
+    "class": "E",
+    "keys": "K(6) K(x) B1 \"\\\"\" P(ArrowUp) K(▢^{\\frac{▢}{▢}}) \"r\" K(\\div) K(>) P(End)",
+    "v105": "6x\\text{r}\\div>^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "6xr\\div>^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["6x\\text{r}\\div>^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["6xr\\div>^{\\frac{\\placeholder{}}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["6x\\text{r}\\div>^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["6xr\\div>^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 6,
+      "key": "\"r\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "text",
+          "value": "6x\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "text",
+          "value": "6x\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "6x\\text{r}^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "v111": "6xr^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2489",
+    "class": "C",
+    "keys": "B2 \"!\" K(\\theta) K(\\degree) K([▢]) K((▢)^{\\frac{▢}{▢}}) K(\\mid▢\\mid) B1 K(5) K(0)",
+    "v105": "!\\theta\\degree[(\\mid\\placeholder{}\\mid)^{\\frac{0}{\\placeholder{}}}]",
+    "v111": "!\\theta\\degree[(\\mid\\placeholder{}\\mid)^{\\frac{50}{\\placeholder{}}}]",
+    "at600msBetweenKeys": {
+      "v105": ["!\\theta\\degree[(\\mid\\placeholder{}\\mid)^{\\frac{50}{\\placeholder{}}}]"],
+      "v111": ["!\\theta\\degree[(\\mid\\placeholder{}\\mid)^{\\frac{50}{\\placeholder{}}}]"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2495",
+    "class": "C",
+    "keys": "\"F\" K(\\frac{▢}{▢}) B1 B0 \"\\\"\" K([▢]) K((▢)^{\\frac{▢}{▢}}) P(ArrowLeft) B1",
+    "v105": "F\\frac{(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}",
+    "v111": "F\\frac{[(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}]}{\\placeholder{}}",
+    "at600msBetweenKeys": {
+      "v105": [
+        "F\\frac{[(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}]}{\\placeholder{}}"
+      ],
+      "v111": [
+        "F\\frac{[(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}]}{\\placeholder{}}"
+      ],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2524",
+    "class": "D",
+    "keys": "K(<) K(\\degree) P(Home) \"}\" K([▢]) \"(\" K(5) P(Enter) K(4)",
+    "v105": "\\rbrace[\\left(54\\right)]<\\degree",
+    "v111": "\\rbrace[\\left(54]<\\degree\\right)",
+    "at600msBetweenKeys": {
+      "v105": ["\\rbrace[\\left(54\\right)]<\\degree"],
+      "v111": ["\\rbrace[\\left(54]<\\degree\\right)"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 5,
+      "key": "\"(\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\rbrace[\\placeholder{}]<\\degree"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\rbrace[\\placeholder{}]<\\degree"
+        }
+      },
+      "after": {
+        "v105": "\\rbrace[\\left(\\placeholder{}\\right)]<\\degree",
+        "v111": "\\rbrace[\\left(]<\\degree\\right)"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2532",
+    "class": "C",
+    "keys": "B2 K(▢\\frac{▢}{▢}) K(\\times) K(\\pm) B0 K([backspace]) K(2) K(\\times)",
+    "v105": "\\times\\pm\\frac{2\\times}{\\placeholder{}}",
+    "v111": "\\times\\pm2\\times",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\times\\pm\\frac{2\\times}{\\placeholder{}}"],
+      "v111": ["\\times\\pm2\\times"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\times\\pm2\\times"],
+      "v111": ["\\times\\pm2\\times"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2539",
+    "class": "D",
+    "keys": "K(▢^{\\frac{▢}{▢}}) \"(\" P(Enter) P(ArrowUp) B0 \"L\" \" \" K(\\theta) \"_\" K(2)",
+    "v105": "\\left(L\\,_2\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "\\left(^{\\frac{L\\,\\theta_2}{\\placeholder{}}}\\right)",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\left(L\\,\\theta_2\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["\\left(^{\\frac{L\\,\\theta_2}{\\placeholder{}}}\\right)"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\left(L\\,\\theta_2\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["\\left(^{\\frac{L\\,\\theta_2}{\\placeholder{}}}\\right)"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 1,
+      "key": "\"(\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "\\left(\\placeholder{}\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "v111": "\\left(^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right)"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2597",
+    "class": "A",
+    "keys": "K(.) K(-) K((▢)^{\\frac{▢}{▢}}) K([backspace]) \"(\" \"b\" \"u\" K(\\div) K(\\degree) K(0) \"5\" \"<\"",
+    "v105": ".bu\\div\\degree05<-(\\left(\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": ".-(\\left(bu\\div\\degree05<\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": [".bu\\div\\degree05<-(\\left(\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": [".-(\\left(bu\\div\\degree05<\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": [".bu\\div\\degree05<-(\\left(\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": [".-(\\left(bu\\div\\degree05<\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 5,
+      "key": "\"b\"",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "math",
+          "value": ".-(\\left(\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "math",
+          "value": ".-(\\left(\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": ".b-(\\left(\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "v111": ".-(\\left(b\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2601",
+    "class": "C",
+    "keys": "\"n\" \"b\" K(\\mid▢\\mid) P(End) \"+\" K(▢\\frac{▢}{▢}) \"Y\" K(y) B0 K(8) K(\\div)",
+    "v105": "nb\\mid\\div\\mid+Yy\\frac{\\placeholder{}}{\\placeholder{}}",
+    "v111": "nb\\mid8\\div\\mid+Yy\\frac{\\placeholder{}}{\\placeholder{}}",
+    "at600msBetweenKeys": {
+      "v105": ["nb\\mid8\\div\\mid+Yy\\frac{\\placeholder{}}{\\placeholder{}}"],
+      "v111": ["nb\\mid8\\div\\mid+Yy\\frac{\\placeholder{}}{\\placeholder{}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2633",
+    "class": "D",
+    "keys": "\"g\" \"9\" P(Home) P(ArrowDown) P(Backspace) K(4) K(\\frac{▢}{▢}) B1 \"_\"",
+    "v105": "4\\frac{\\placeholder{}}{\\placeholder{}_{}}g9",
+    "v111": "4\\frac{\\placeholder{}}{_{}}g9",
+    "sameSpeedRerunsX3": {
+      "v105": ["4\\frac{\\placeholder{}}{\\placeholder{}_{}}g9"],
+      "v111": ["4\\frac{\\placeholder{}}{_{}}g9"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["4\\frac{\\placeholder{}}{\\placeholder{}_{}}g9"],
+      "v111": ["4\\frac{\\placeholder{}}{_{}}g9"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 8,
+      "key": "\"_\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "4\\frac{\\placeholder{}}{\\placeholder{}}g9"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "4\\frac{\\placeholder{}}{\\placeholder{}}g9"
+        }
+      },
+      "after": {
+        "v105": "4\\frac{\\placeholder{}}{\\placeholder{}_{}}g9",
+        "v111": "4\\frac{\\placeholder{}}{_{}}g9"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2640",
+    "class": "C",
+    "keys": "K(\\times) K((▢)^{\\frac{▢}{▢}}) K(x) B0 K(▢^{▢}) K((▢)^{\\frac{▢}{▢}}) K(x) K(.)",
+    "v105": "\\times(x)^{\\frac{(x.)^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}}",
+    "v111": "\\times(x)^{\\frac{(x.)^{\\frac{\\placeholder{}}{\\placeholder{}}}^{\\placeholder{}}}{\\placeholder{}}}",
+    "at600msBetweenKeys": {
+      "v105": [
+        "\\times(x)^{\\frac{(x.)^{\\frac{\\placeholder{}}{\\placeholder{}}}^{\\placeholder{}}}{\\placeholder{}}}"
+      ],
+      "v111": [
+        "\\times(x)^{\\frac{(x.)^{\\frac{\\placeholder{}}{\\placeholder{}}}^{\\placeholder{}}}{\\placeholder{}}}"
+      ],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2657",
+    "class": "D",
+    "keys": "K(\\degree) K(5) K(▢\\frac{▢}{▢}) \"8\" \"n\" K(\\pm) P(ArrowDown) K(\\infty) K([hide-keyboard]) P(ArrowRight) \"[\"",
+    "v105": "\\degree58n\\pm\\infty\\frac{\\left\\lbrack\\placeholder{}\\right\\rbrack}{\\placeholder{}}",
+    "v111": "\\degree58n\\pm\\infty\\frac{\\left\\lbrack\\right\\rbrack}{\\placeholder{}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "\\degree58n\\pm\\infty\\frac{\\left\\lbrack\\placeholder{}\\right\\rbrack}{\\placeholder{}}"
+      ],
+      "v111": ["\\degree58n\\pm\\infty\\frac{\\left\\lbrack\\right\\rbrack}{\\placeholder{}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": [
+        "\\degree58n\\pm\\infty\\frac{\\left\\lbrack\\placeholder{}\\right\\rbrack}{\\placeholder{}}"
+      ],
+      "v111": ["\\degree58n\\pm\\infty\\frac{\\left\\lbrack\\right\\rbrack}{\\placeholder{}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 10,
+      "key": "\"[\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\degree58n\\pm\\infty\\frac{\\placeholder{}}{\\placeholder{}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\degree58n\\pm\\infty\\frac{\\placeholder{}}{\\placeholder{}}"
+        }
+      },
+      "after": {
+        "v105": "\\degree58n\\pm\\infty\\frac{\\left\\lbrack\\placeholder{}\\right\\rbrack}{\\placeholder{}}",
+        "v111": "\\degree58n\\pm\\infty\\frac{\\left\\lbrack\\right\\rbrack}{\\placeholder{}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2679",
+    "class": "D",
+    "keys": "K(\\leq) K(8) K(\\infty) \"r\" K(▢^{\\frac{▢}{▢}}) B1 \"]\" B2",
+    "v105": "\\leq8\\infty r\\placeholder{}^{\\frac{\\left\\rbrack\\placeholder{}\\right\\rbrack}{\\placeholder{}}}",
+    "v111": "\\leq8\\infty r\\placeholder{}^{\\frac{]}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "\\leq8\\infty r\\placeholder{}^{\\frac{\\left\\rbrack\\placeholder{}\\right\\rbrack}{\\placeholder{}}}"
+      ],
+      "v111": ["\\leq8\\infty r\\placeholder{}^{\\frac{]}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": [
+        "\\leq8\\infty r\\placeholder{}^{\\frac{\\left\\rbrack\\placeholder{}\\right\\rbrack}{\\placeholder{}}}"
+      ],
+      "v111": ["\\leq8\\infty r\\placeholder{}^{\\frac{]}{\\placeholder{}}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 6,
+      "key": "\"]\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\leq8\\infty r\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\leq8\\infty r\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "\\leq8\\infty r\\placeholder{}^{\\frac{\\left\\rbrack\\placeholder{}\\right\\rbrack}{\\placeholder{}}}",
+        "v111": "\\leq8\\infty r\\placeholder{}^{\\frac{]}{\\placeholder{}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2680",
+    "class": "D",
+    "keys": "K(x) K((▢)^{\\frac{▢}{▢}}) B2 \"_\"",
+    "v105": "x(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}_{}}}",
+    "v111": "x(\\placeholder{})^{\\frac{\\placeholder{}}{_{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["x(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}_{}}}"],
+      "v111": ["x(\\placeholder{})^{\\frac{\\placeholder{}}{_{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["x(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}_{}}}"],
+      "v111": ["x(\\placeholder{})^{\\frac{\\placeholder{}}{_{}}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 3,
+      "key": "\"_\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "x(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "x(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "x(\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}_{}}}",
+        "v111": "x(\\placeholder{})^{\\frac{\\placeholder{}}{_{}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2712",
+    "class": "D",
+    "keys": "K(▢^{\\frac{▢}{▢}}) K(0) \"]\" K([backspace]) \"9\" K(\\frac{▢}{▢}) \"&\" K([hide-keyboard]) K(\\infty) \"y\" K(▢^{\\frac{▢}{▢}}) \"|\"",
+    "v105": "09\\frac{\\&\\infty y\\left|\\placeholder{}\\right|^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "09\\frac{\\&\\infty y\\left|^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right|}{\\placeholder{}}^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "at600msBetweenKeys": {
+      "v105": [
+        "09\\frac{\\&\\infty y\\left|\\placeholder{}\\right|^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "v111": [
+        "09\\frac{\\&\\infty y\\left|^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right|}{\\placeholder{}}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 11,
+      "key": "\"|\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "09\\frac{\\&\\infty y\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "09\\frac{\\&\\infty y\\placeholder{}^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "09\\frac{\\&\\infty y\\left|\\placeholder{}\\right|^{\\frac{\\placeholder{}}{\\placeholder{}}}}{\\placeholder{}}^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "v111": "09\\frac{\\&\\infty y\\left|^{\\frac{\\placeholder{}}{\\placeholder{}}}\\right|}{\\placeholder{}}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2713",
+    "class": "C",
+    "keys": "K(▢^{\\frac{▢}{▢}}) B1 K(\\degree) B0 \"P\" K(▢^{\\frac{▢}{▢}}) K(\\leq) K(-) \"+\" B2",
+    "v105": "P\\leq-+^{\\frac{\\placeholder{}}{\\placeholder{}}}^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "P\\leq-+^{\\frac{\\placeholder{}}{\\placeholder{}}}^{\\frac{\\degree}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "P\\leq-+^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "P\\leq-+^{\\frac{\\placeholder{}}{\\placeholder{}}}^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "v111": [
+        "P\\leq-+^{\\frac{\\placeholder{}}{\\placeholder{}}}^{\\frac{\\degree}{\\placeholder{}}}"
+      ]
+    },
+    "at600msBetweenKeys": {
+      "v105": [
+        "P\\leq-+^{\\frac{\\placeholder{}}{\\placeholder{}}}^{\\frac{\\degree}{\\placeholder{}}}"
+      ],
+      "v111": [
+        "P\\leq-+^{\\frac{\\placeholder{}}{\\placeholder{}}}^{\\frac{\\degree}{\\placeholder{}}}"
+      ],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2729",
+    "class": "C",
+    "keys": "K(\\pi) K(\\frac{▢}{▢}) K(9) \"B\" \"w\" \"l\" B0 K(>) \"C\" P(ArrowLeft) K(,) \"-\"",
+    "v105": "\\pi\\frac{9Bwl}{,-C}",
+    "v111": "\\pi\\frac{9Bwl}{>,-C}",
+    "at600msBetweenKeys": {
+      "v105": ["\\pi\\frac{9Bwl}{>,-C}"],
+      "v111": ["\\pi\\frac{9Bwl}{>,-C}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2754",
+    "class": "D",
+    "keys": "\"3\" B2 \"s\" \"l\" K([left]) \"W\" K(\\geq) K(▢^{▢}) \"N\" \"R\" K((▢)) \"|\"",
+    "v105": "3sW\\geq NR(\\left|\\placeholder{}\\right|)^{\\placeholder{}}l",
+    "v111": "3sW\\geq NR(\\left|)^{\\placeholder{}}l\\right|",
+    "sameSpeedRerunsX3": {
+      "v105": ["3sW\\geq NR(\\left|\\placeholder{}\\right|)^{\\placeholder{}}l"],
+      "v111": ["3sW\\geq NR(\\left|)^{\\placeholder{}}l\\right|"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["3sW\\geq NR(\\left|\\placeholder{}\\right|)^{\\placeholder{}}l"],
+      "v111": ["3sW\\geq NR(\\left|)^{\\placeholder{}}l\\right|"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 11,
+      "key": "\"|\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "3sW\\geq NR(\\placeholder{})^{\\placeholder{}}l"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "3sW\\geq NR(\\placeholder{})^{\\placeholder{}}l"
+        }
+      },
+      "after": {
+        "v105": "3sW\\geq NR(\\left|\\placeholder{}\\right|)^{\\placeholder{}}l",
+        "v111": "3sW\\geq NR(\\left|)^{\\placeholder{}}l\\right|"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2825",
+    "class": "C",
+    "keys": "\"H\" K((▢)^{\\frac{▢}{▢}}) P(ArrowRight) K(y) \"k\" B0 K(\\theta) B2 K(\\div)",
+    "v105": "H(\\placeholder{})yk^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "H(\\theta\\div)yk^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["H(\\placeholder{})yk^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["H(\\theta\\div)yk^{\\frac{\\placeholder{}}{\\placeholder{}}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["H(\\theta\\div)yk^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "v111": ["H(\\theta\\div)yk^{\\frac{\\placeholder{}}{\\placeholder{}}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2854",
+    "class": "C",
+    "keys": "K(,) \"j\" K(\\theta) \"]\" \"j\" \"^\" K(▢^{\\frac{▢}{▢}}) K(\\geq) K(9) \"P\" B1 K(▢^{▢})",
+    "v105": ",j\\theta]j^{\\geq9P^{\\frac{\\placeholder{}}{\\placeholder{}}}}",
+    "v111": ",j\\theta]j^{\\geq9P^{\\frac{\\placeholder{}}{\\placeholder{}^{\\placeholder{}}}}}",
+    "at600msBetweenKeys": {
+      "v105": [
+        ",j\\theta]j^{\\geq9P^{\\frac{\\placeholder{}}{\\placeholder{}^{\\placeholder{}}}}}"
+      ],
+      "v111": [
+        ",j\\theta]j^{\\geq9P^{\\frac{\\placeholder{}}{\\placeholder{}^{\\placeholder{}}}}}"
+      ],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2867",
+    "class": "C",
+    "keys": "\"k\" K([▢]) P(End) K(6) P(Enter) K(6) K(\\div) B0 K(\\theta) \"^\" \"Y\"",
+    "v105": "k[\\placeholder{}^{Y}]66\\div",
+    "v111": "k[\\theta^{Y}]66\\div",
+    "sameSpeedRerunsX3": {
+      "v105": ["k[\\placeholder{}^{Y}]66\\div"],
+      "v111": ["k[\\theta^{Y}]66\\div"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["k[\\theta^{Y}]66\\div"],
+      "v111": ["k[\\theta^{Y}]66\\div"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2870",
+    "class": "B",
+    "keys": "\"[\" K(\\sqrt{▢}) B1 \"\\\\\" \"z\" K(9) K(▢^{▢}) B0 \"l\"",
+    "v105": "\\left\\lbrack\\sqrt{zl^{\\placeholder{}}}\\right\\rbrack",
+    "v111": "\\left\\lbrack\\sqrt{\\z l^{\\placeholder{}}}\\right\\rbrack",
+    "at600msBetweenKeys": {
+      "v105": ["\\left\\lbrack\\sqrt{zl^{\\placeholder{}}}\\right\\rbrack"],
+      "v111": ["\\left\\lbrack\\sqrt{\\z l^{\\placeholder{}}}\\right\\rbrack"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 3,
+      "key": "\"\\\\\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\left\\lbrack\\sqrt{\\placeholder{}}\\right\\rbrack"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\left\\lbrack\\sqrt{\\placeholder{}}\\right\\rbrack"
+        }
+      },
+      "after": {
+        "v105": "\\left\\lbrack\\sqrt{}\\right\\rbrack",
+        "v111": "\\left\\lbrack\\sqrt{}\\right\\rbrack"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2903",
+    "class": "C",
+    "keys": "\"c\" K(\\infty) K(\\pi) P(Delete) P(ArrowUp) B1 K((▢)^{\\frac{▢}{▢}}) K(9) P(ArrowRight) B1 K(3) \"x\"",
+    "v105": "c\\infty\\pi(9)^{\\frac{\\placeholder{}}{x}}",
+    "v111": "c\\infty\\pi(9)^{\\frac{\\placeholder{}}{3x}}",
+    "at600msBetweenKeys": {
+      "v105": ["c\\infty\\pi(9)^{\\frac{\\placeholder{}}{3x}}"],
+      "v111": ["c\\infty\\pi(9)^{\\frac{\\placeholder{}}{3x}}"],
+      "agree": true
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2906",
+    "class": "D",
+    "keys": "B2 \"`\" \"/\" B1 K(\\sqrt{▢}) \"}\"",
+    "v105": "\\frac{`}{\\sqrt{\\left\\rbrace\\placeholder{}\\right\\rbrace}}",
+    "v111": "\\frac{`}{\\sqrt{\\rbrace}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["\\frac{`}{\\sqrt{\\left\\rbrace\\placeholder{}\\right\\rbrace}}"],
+      "v111": ["\\frac{`}{\\sqrt{\\rbrace}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["\\frac{`}{\\sqrt{\\left\\rbrace\\placeholder{}\\right\\rbrace}}"],
+      "v111": ["\\frac{`}{\\sqrt{\\rbrace}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 5,
+      "key": "\"}\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\frac{`}{\\sqrt{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "\\frac{`}{\\sqrt{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "\\frac{`}{\\sqrt{\\left\\rbrace\\placeholder{}\\right\\rbrace}}",
+        "v111": "\\frac{`}{\\sqrt{\\rbrace}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2918",
+    "class": "D",
+    "keys": "P(Home) K((▢)^{\\frac{▢}{▢}}) K((▢)) P(Backspace) K((▢)^{\\frac{▢}{▢}}) \"(\" \"?\" \"=\" B1 K(8) K(<)",
+    "v105": "(((\\left(?=\\right))^{\\frac{\\placeholder{}}{<}}))^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "v111": "(((\\left(?=\\right)^{\\frac{\\placeholder{}}{8<}}))^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+    "sameSpeedRerunsX3": {
+      "v105": [
+        "(((\\left(?=\\right))^{\\frac{\\placeholder{}}{<}}))^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "v111": [
+        "(((\\left(?=\\right)^{\\frac{\\placeholder{}}{8<}}))^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ]
+    },
+    "at600msBetweenKeys": {
+      "v105": [
+        "(((\\left(?=\\right))^{\\frac{\\placeholder{}}{8<}}))^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "v111": [
+        "(((\\left(?=\\right)^{\\frac{\\placeholder{}}{8<}}))^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      ],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 5,
+      "key": "\"(\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "(((\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}))^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "(((\\placeholder{})^{\\frac{\\placeholder{}}{\\placeholder{}}}))^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+        }
+      },
+      "after": {
+        "v105": "(((\\left(\\placeholder{}\\right))^{\\frac{\\placeholder{}}{\\placeholder{}}}))^{\\frac{\\placeholder{}}{\\placeholder{}}}",
+        "v111": "(((\\left(\\right)^{\\frac{\\placeholder{}}{\\placeholder{}}}))^{\\frac{\\placeholder{}}{\\placeholder{}}}"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2931",
+    "class": "D",
+    "keys": "B1 \"+\" K([▢]) P(Enter) P(ArrowLeft) K(/) \"`\" \"p\" P(Enter) K(6) B0 \"[\"",
+    "v105": "+/`p6[\\left\\lbrack\\placeholder{}\\right\\rbrack]",
+    "v111": "+/`p6[\\left\\lbrack]\\right\\rbrack",
+    "sameSpeedRerunsX3": {
+      "v105": ["+/`p6[\\left\\lbrack\\placeholder{}\\right\\rbrack]"],
+      "v111": ["+/`p6[\\left\\lbrack]\\right\\rbrack"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["+/`p6[\\left\\lbrack\\placeholder{}\\right\\rbrack]"],
+      "v111": ["+/`p6[\\left\\lbrack]\\right\\rbrack"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 11,
+      "key": "\"[\"",
+      "before": {
+        "v105": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "+/`p6[\\placeholder{}]"
+        },
+        "v111": {
+          "sel": "\\placeholder{}",
+          "collapsed": false,
+          "mode": "math",
+          "value": "+/`p6[\\placeholder{}]"
+        }
+      },
+      "after": {
+        "v105": "+/`p6[\\left\\lbrack\\placeholder{}\\right\\rbrack]",
+        "v111": "+/`p6[\\left\\lbrack]\\right\\rbrack"
+      }
+    }
+  },
+  {
+    "setup": "plate",
+    "tag": "random 2111/2935",
+    "class": "F",
+    "keys": "K(<) \"W\" K(0) B1 P(ArrowDown) \"^\" \")\" \"D\" K(7) K(+) \"A\" \"_\"",
+    "v105": "<W0_{}^{)D7+A}",
+    "v111": "<W0^{)D7+A_{}}",
+    "sameSpeedRerunsX3": {
+      "v105": ["<W0_{}^{)D7+A}"],
+      "v111": ["<W0^{)D7+A_{}}"]
+    },
+    "at600msBetweenKeys": {
+      "v105": ["<W0_{}^{)D7+A}"],
+      "v111": ["<W0^{)D7+A_{}}"],
+      "agree": false
+    },
+    "firstDiverging": {
+      "step": 11,
+      "key": "\"_\"",
+      "before": {
+        "v105": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "math",
+          "value": "<W0^{)D7+A}"
+        },
+        "v111": {
+          "sel": "",
+          "collapsed": true,
+          "mode": "math",
+          "value": "<W0^{)D7+A}"
+        }
+      },
+      "after": {
+        "v105": "<W0_{}^{)D7+A}",
+        "v111": "<W0^{)D7+A_{}}"
+      }
+    }
+  }
+]
