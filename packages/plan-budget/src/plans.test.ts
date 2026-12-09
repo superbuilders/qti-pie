@@ -1,7 +1,8 @@
 /**
  * An action's steps measured on its session: each planned step under the plan advice its call's
  * transaction is planned under, set before its plans, cold then warm, and the first planning the
- * watchdog stops or PostgreSQL refuses ending the action at its step.
+ * watchdog stops or PostgreSQL refuses ending the action at its step and planning, and a cold
+ * planning that answered past what was left of the bar ending it there too.
  *
  * @module
  */
@@ -61,32 +62,31 @@ type Answer =
 
 describe("an action's steps, measured", () => {
   it.effect(
-    "plan each step under its own advice, set before its plans, cold then warm, and end at the first planning stopped or refused",
+    "plan each step under its own advice, set before its plans, cold then warm, and end at the first planning stopped, refused or past the bar, cold kept apart from warm",
     (ctx) =>
       searched(
         ctx,
         exhaust(
           {
-            box: "a run step, two statements and a judge block, every planning answered, or one stopped or refused, cold or warm",
+            box: "a run step, two statements and a judge block, each cold planning of 10 or 45 ms of CPU, every planning answered, or one stopped or refused, cold or warm",
             caseHang: Duration.seconds(60),
-            coverage: requiredInSpace<"complete" | "stopped cold" | "stopped warm">([
-              "complete",
-              "stopped cold",
-              "stopped warm",
-            ] as const),
+            coverage: requiredInSpace<
+              "complete" | "past the bar" | "stopped cold" | "stopped warm"
+            >(["complete", "past the bar", "stopped cold", "stopped warm"] as const),
             generator: (source) => ({
               at: source.draw(element([1, 2, 3] as const)),
+              coldMs: source.draw(element([10, 45] as const)),
               ended: source.draw(element(["complete", "overBudget", "refused"] as const)),
               planning: source.draw(element(["cold", "warm"] as const)),
             }),
             literal: Formatter.format,
             oracle: {
               kind: "specification",
-              name: "plans.ts's header: each planned step's advice set local to the transaction before it is planned cold, then warm, the first planning the watchdog stops or PostgreSQL refuses ending the action at its step",
+              name: "plans.ts's header: each planned step's advice set local to the transaction before it is planned cold, then warm, the action failing at the step where its cold planning has run longer on a CPU than the bar, or the watchdog stops or PostgreSQL refuses a planning",
             },
             suite: "plan-budget/steps-measured",
           },
-          ({ at, ended, planning }, c) =>
+          ({ at, coldMs, ended, planning }, c) =>
             Effect.gen(function* measuredSteps() {
               const calls: (readonly (number | string)[])[] = [];
               const planned = new Set<string>();
@@ -96,13 +96,18 @@ describe("an action's steps, measured", () => {
 
                 planned.add(sql);
 
+                const answer = {
+                  kind: "planned",
+                  planning: planningOf(plannedAs === "cold" ? coldMs : 1),
+                } as const;
+
                 if (step !== at || plannedAs !== planning) {
-                  return { kind: "planned", planning: planningOf(10) };
+                  return answer;
                 }
 
                 switch (ended) {
                   case "complete": {
-                    return { kind: "planned", planning: planningOf(10) };
+                    return answer;
                   }
                   case "overBudget": {
                     return { kind: "overBudget" };
@@ -132,7 +137,7 @@ describe("an action's steps, measured", () => {
                 calls: [],
                 plans: [],
               };
-              let coldMs = 0;
+              let spentMs = 0;
               let end = "complete";
 
               for (const [step, each] of steps.entries()) {
@@ -143,32 +148,47 @@ describe("an action's steps, measured", () => {
 
                 const stops = step === at && ended !== "complete";
 
-                expected.calls.push(["advise", each.advice], ["plan", each.sql, budgetMs - coldMs]);
+                expected.calls.push(
+                  ["advise", each.advice],
+                  ["plan", each.sql, budgetMs - spentMs],
+                );
 
                 if (stops && planning === "cold") {
-                  end = `${ended} at ${String(step)}`;
+                  c.note("stopped cold");
+                  end = `${ended} at ${String(step)}, cold`;
+                  break;
+                }
+
+                spentMs += coldMs;
+
+                if (spentMs > budgetMs) {
+                  c.note("past the bar");
+                  end = `overBudget at ${String(step)}, cold`;
                   break;
                 }
 
                 expected.calls.push(["plan", each.sql, budgetMs]);
 
                 if (stops) {
-                  end = `${ended} at ${String(step)}`;
+                  c.note("stopped warm");
+                  end = `${ended} at ${String(step)}, warm`;
                   break;
                 }
 
-                coldMs += 10;
                 expected.plans.push(step);
               }
 
-              c.note(ended === "complete" ? "complete" : `stopped ${planning}`);
+              if (end === "complete") {
+                c.note("complete");
+              }
+
               assert.deepStrictEqual(
                 {
                   calls,
                   end:
                     measured.end.kind === "complete"
                       ? "complete"
-                      : `${measured.end.kind} at ${String(measured.end.step)}`,
+                      : `${measured.end.kind} at ${String(measured.end.step)}, ${measured.end.planning}`,
                   plans: measured.plans.map(({ step }) => step),
                 },
                 { ...expected, end },

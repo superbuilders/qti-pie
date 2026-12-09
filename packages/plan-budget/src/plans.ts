@@ -122,13 +122,29 @@ const PlannedStep = Schema.Struct({ ...stepFields, cold: Planning, warm: Plannin
 type PlannedStep = typeof PlannedStep.Type;
 
 /**
- * How an action's measurement ended: every step planned or run; or stopped at a step, which the
- * watchdog cancelled past the bar or PostgreSQL refused to plan, saying why.
+ * Which planning of a step stopped its action: the cold one, the action's cold planning past the
+ * bar; or the warm one, past the bar alone.
+ */
+const StoppedPlanning = Schema.Literals(["cold", "warm"]);
+
+/**
+ * How an action's measurement ended: every step planned or run; or stopped at a step's cold or warm
+ * planning, which passed the bar, the watchdog cancelling it or its CPU found past the bar once it
+ * answered, or which PostgreSQL refused, saying why.
  */
 const PlansEnd = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("complete") }),
-  Schema.Struct({ ...stepFields, kind: Schema.Literal("overBudget") }),
-  Schema.Struct({ ...stepFields, detail: Schema.String, kind: Schema.Literal("refused") }),
+  Schema.Struct({
+    ...stepFields,
+    kind: Schema.Literal("overBudget"),
+    planning: StoppedPlanning,
+  }),
+  Schema.Struct({
+    ...stepFields,
+    detail: Schema.String,
+    kind: Schema.Literal("refused"),
+    planning: StoppedPlanning,
+  }),
 ]);
 
 /**
@@ -335,7 +351,8 @@ interface PlanSession<E> {
  * An action's steps measured on its session, in order: a run step run; a planned step's advice set,
  * then the step planned cold, held to what is left of the bar after the cold plans before it, then
  * warm, held to the bar. The first planning the watchdog stops or PostgreSQL refuses ends the
- * measurement at its step.
+ * measurement at its step, and so does a cold planning that answered before the watchdog read its
+ * CPU past what was left of the bar, the action's cold planning then past it.
  *
  * @param steps - The action's steps.
  * @param budgetMs - The bar, in milliseconds of the backend's CPU.
@@ -352,8 +369,17 @@ export const stepsMeasured = <E>(
     let coldCpuMs = 0;
 
     for (const [at, step] of steps.entries()) {
-      const stoppedBy = (ended: Exclude<Requested, { readonly kind: "planned" }>) => {
-        const stopped = { bytes: step.bytes, name: step.name, source: step.source, step: at };
+      const stoppedBy = (
+        ended: Exclude<Requested, { readonly kind: "planned" }>,
+        planning: typeof StoppedPlanning.Type,
+      ) => {
+        const stopped = {
+          bytes: step.bytes,
+          name: step.name,
+          planning,
+          source: step.source,
+          step: at,
+        };
 
         return {
           end:
@@ -375,16 +401,21 @@ export const stepsMeasured = <E>(
           const cold = yield* session.plan(step.sql, budgetMs - coldCpuMs);
 
           if (cold.kind !== "planned") {
-            return stoppedBy(cold);
+            return stoppedBy(cold, "cold");
+          }
+
+          coldCpuMs += cold.planning.cpuMs;
+
+          if (coldCpuMs > budgetMs) {
+            return stoppedBy(overBudget, "cold");
           }
 
           const warm = yield* session.plan(step.sql, budgetMs);
 
           if (warm.kind !== "planned") {
-            return stoppedBy(warm);
+            return stoppedBy(warm, "warm");
           }
 
-          coldCpuMs += cold.planning.cpuMs;
           plans.push({
             bytes: step.bytes,
             cold: cold.planning,
