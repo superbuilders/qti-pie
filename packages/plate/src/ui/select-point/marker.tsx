@@ -30,21 +30,8 @@ import { DrawnArea, GraphicMark } from "#plate/ui/graphic/drawn.tsx";
 import type { Drawing } from "#plate/graphic/geometry.ts";
 import { stageScaleOf } from "#plate/graphic/scale.ts";
 import type { StageScale } from "#plate/graphic/scale.ts";
+import type { PageScale } from "#plate/ui/graphic/pointing.ts";
 import type { Reach } from "#plate/ui/select-point/points.ts";
-
-/**
- * How many CSS pixels one image pixel is drawn as on the page, across and down.
- */
-export interface MarkerScale {
-  readonly x: number;
-  readonly y: number;
-}
-
-/**
- * The `data-slot` of a mark on the stage, `GraphicMark`'s, which a press on the board finds a
- * marker by.
- */
-export const markSlot = "plate-graphic-mark";
 
 /**
  * The radius, in CSS pixels, of a marker's ring, whose disc is its target: half the 64 px a K–3
@@ -86,7 +73,7 @@ export const selectPointScaleOf = (size: ImageSize): StageScale =>
  * @param scale The image's scale on the page.
  * @returns The reach, across and down.
  */
-export const reachOf = (scale: MarkerScale): Reach => ({
+export const reachOf = (scale: PageScale): Reach => ({
   x: ringRadius / scale.x,
   y: ringRadius / scale.y,
 });
@@ -147,13 +134,14 @@ export const Marker = (props: { readonly index: number; readonly state: MarkerSt
 const crossPath = `M ${String(-crossArm)} 0 h ${String(2 * crossArm)} M 0 ${String(-crossArm)} v ${String(2 * crossArm)}`;
 
 /**
- * Draw the keyboard's cross round its pin's origin, twice for its two tones, in CSS pixels.
+ * Draw the keyboard's cross's lines round its pin's origin, twice for its two tones, in CSS pixels,
+ * inside the island's `plate-select-point-cross` part.
  *
- * @returns The cross.
+ * @returns The lines.
  */
-export const Cross = () => (
-  <g data-slot="plate-select-point-cross">
+export const CrossLines = () => (
+  <>
     <path d={crossPath} data-tone="light" />
     <path d={crossPath} data-tone="ink" />
-  </g>
+  </>
 );

@@ -40,6 +40,7 @@ import {
   createChange,
   createFocusRecovery,
   createRovingFocus,
+  elements,
   prepareAnnouncements,
 } from "@ui-sdk/core";
 import type { ChangeDetails } from "@ui-sdk/core";
@@ -49,8 +50,8 @@ import { flag } from "#plate/ui/attributes.ts";
 import type { ImagePoint } from "#plate/graphic/geometry.ts";
 import { fillLabel } from "#plate/ui/labels.ts";
 import type { SelectPointLabels } from "#plate/ui/select-point/labels.ts";
-import { markSlot, reachOf } from "#plate/ui/select-point/marker.tsx";
-import type { MarkerScale } from "#plate/ui/select-point/marker.tsx";
+import { reachOf } from "#plate/ui/select-point/marker.tsx";
+import type { StageView } from "#plate/ui/graphic/stage.tsx";
 import { middleOf, nearestPixel, nudge, pixelOn, thresholdOf } from "#plate/ui/graphic/pixels.ts";
 import type { Pixel } from "#plate/ui/graphic/pixels.ts";
 import { isOnImage } from "#plate/ui/graphic/pointing.ts";
@@ -155,19 +156,24 @@ interface PointProps {
 }
 
 /**
- * The `data-slot` of the stage's overlay, whose screen matrix maps a pointer to the image's pixels.
+ * A marker's handle's props: its point's index, which a press on it drags or removes. `id` keys
+ * the part, made by the adapter, so each marker is a part of its own whose handler reads its own
+ * index.
  */
-const overlaySlot = "plate-graphic-overlay";
+interface HandleProps {
+  readonly id?: string;
+  readonly index: number;
+}
 
 /**
- * The `data-slot` of the stage's region, the image's one tab stop.
+ * The layer's props: the stage's geometry, from the stage it is drawn in (`StageView` in
+ * `#plate/ui/graphic/stage.tsx`): its pointer's map to the image's pixels, the image's scale on
+ * the page, and its region. `id` keys the part, made by the adapter, as every slot whose parts
+ * take props declares one.
  */
-const regionSlot = "plate-graphic";
-
-/**
- * The `data-slot` of the keyboard's cross, which a move of it brings into view.
- */
-const crossSlot = "plate-select-point-cross";
+interface LayerProps extends Pick<StageView, "pointAt" | "region" | "scaleNow"> {
+  readonly id?: string;
+}
 
 /**
  * Join cleanups into one.
@@ -231,74 +237,23 @@ export const selectPoint = definePrimitive({
     });
     let board: HTMLElement | undefined;
     let stop: (() => void) | undefined;
+    /**
+     * Read the stage's geometry, from the layer drawn in it.
+     *
+     * @returns The layer's props, none while the stage draws no layer.
+     */
+    const stage = (): LayerProps | undefined => elements<LayerProps>(context, "layer")[0]?.props;
     const recovery = createFocusRecovery<PointProps>({
       fallback: (lost) => {
         const items = pointFocus.items();
 
-        const region = board?.querySelector(`[data-slot="${regionSlot}"]`);
-
-        return (
-          (items[lost.props.index] ?? items.at(-1))?.el ??
-          (region instanceof HTMLElement ? region : undefined)
-        );
+        return (items[lost.props.index] ?? items.at(-1))?.el ?? stage()?.region();
       },
     });
 
     context.onDestroy(() => {
       stop?.();
     });
-
-    /**
-     * Read the stage's overlay inside the board, and its screen matrix. While no board is bound,
-     * as off the page, it reads nothing, and touches none of the page's globals.
-     *
-     * @returns The matrix from the image's pixels to the viewport, or none while the overlay is
-     *   not on the page.
-     */
-    const overlayMatrix = (): DOMMatrix | null => {
-      if (board === undefined) {
-        return null;
-      }
-
-      const overlay = board.querySelector(`[data-slot="${overlaySlot}"]`);
-
-      return overlay instanceof SVGSVGElement ? overlay.getScreenCTM() : null;
-    };
-
-    /**
-     * Map a viewport position to the image's pixels, through the overlay's screen matrix, as the
-     * stage maps a tap: the overlay's `viewBox` is the image's pixel space, whatever the page
-     * scales the image to.
-     *
-     * @param clientX The pointer's `clientX`.
-     * @param clientY The pointer's `clientY`.
-     * @returns The point, or none while the overlay is not on the page.
-     */
-    const imagePointAt = (clientX: number, clientY: number): ImagePoint | undefined => {
-      const matrix = overlayMatrix();
-      if (matrix === null) {
-        return undefined;
-      }
-
-      const { x, y } = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
-
-      return { x, y };
-    };
-
-    /**
-     * Give the image's scale on the page now, from the overlay's screen matrix, which is what the
-     * marks are drawn by, so the cross reaches a marker exactly where a tap does: 1 while the
-     * overlay is not on the page.
-     *
-     * @returns The scale.
-     */
-    const scaleNow = (): MarkerScale => {
-      const matrix = overlayMatrix();
-
-      return matrix === null || matrix.a <= 0 || matrix.d <= 0
-        ? { x: 1, y: 1 }
-        : { x: matrix.a, y: matrix.d };
-    };
 
     /**
      * Commit a step: ask the host for its points, move the cross to a point marked or moved, and
@@ -336,7 +291,9 @@ export const selectPoint = definePrimitive({
     /**
      * Take a key on the board, as plain data: an arrow moves the cross and says where it is,
      * Enter or Space presses at it, and Delete or Backspace removes the point whose marker it is
-     * on. Every key during a press on a marker is the press's.
+     * on. Every key during a press on a marker is the press's. While the stage draws the image at
+     * no size, no marker is reached anywhere, so Enter, Space, Delete and Backspace are none of the
+     * board's.
      *
      * @param key The key, `KeyboardEvent.key`.
      * @param far Whether Shift is held.
@@ -357,7 +314,13 @@ export const selectPoint = definePrimitive({
         return true;
       }
 
-      const reach = reachOf(scaleNow());
+      const scale = stage()?.scaleNow();
+
+      if (scale === undefined) {
+        return false;
+      }
+
+      const reach = reachOf(scale);
 
       if (key === "Enter" || key === " ") {
         commit(pressAt(state.points, state.cross, state.picks, reach), { event, reason: "press" });
@@ -512,9 +475,10 @@ export const selectPoint = definePrimitive({
 
         if (store.get().cross !== cross) {
           requestAnimationFrame(() => {
-            board
-              ?.querySelector(`[data-slot="${crossSlot}"]`)
-              ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+            elements(context, "cross")[0]?.el.scrollIntoView({
+              block: "nearest",
+              inline: "nearest",
+            });
           });
         }
       },
@@ -541,33 +505,29 @@ export const selectPoint = definePrimitive({
       pointFocus,
 
       /**
-       * Follow a press on the board that lands on a marker: {@link pressMarker}, then
-       * {@link dragMarker} past the threshold and {@link releaseMarker} or {@link cancelMarker}
-       * when it ends. A press anywhere else on the board is the stage's, whose tap marks a point.
-       * UI SDK swallows the click a drag past its `dragThreshold` sends, and the stage leaves
-       * every click on a mark alone, so the release is the gesture's one effect.
+       * Follow a press on a marker's handle: {@link pressMarker}, then {@link dragMarker} past the
+       * threshold and {@link releaseMarker} or {@link cancelMarker} when it ends, the board
+       * following the pointer. A press anywhere else on the board is the stage's, whose tap marks a
+       * point. UI SDK swallows the click a drag past its `dragThreshold` sends, and the stage
+       * leaves every click on a mark alone, so the release is the gesture's one effect.
        *
        * @param event The press.
-       * @param el The board's element, which follows the pointer.
+       * @param index The marker's point's index.
        */
-      pointerdown: (event: PointerEvent, el: HTMLElement) => {
-        const marker =
-          event.target instanceof Element
-            ? event.target.closest(`[data-slot="${markSlot}"]`)
-            : null;
-        const index = marker instanceof SVGElement ? Number(marker.dataset["index"]) : Number.NaN;
-
+      pressHandle: (event: PointerEvent, index: number) => {
         if (
+          board === undefined ||
           event.button !== 0 ||
           !event.isPrimary ||
           stop !== undefined ||
-          !Number.isInteger(index) ||
           !pressMarker(index)
         ) {
           return;
         }
 
-        stop = bindDrag(el, event, {
+        const pointAt = (x: number, y: number): ImagePoint | undefined => stage()?.pointAt(x, y);
+
+        stop = bindDrag(board, event, {
           cancelOnEscape: true,
           onEnd: (end, canceled) => {
             stop = undefined;
@@ -575,11 +535,11 @@ export const selectPoint = definePrimitive({
             if (canceled) {
               cancelMarker();
             } else {
-              releaseMarker(imagePointAt(end.clientX, end.clientY), end);
+              releaseMarker(pointAt(end.clientX, end.clientY), end);
             }
           },
           onMove: ({ x, y }) => {
-            dragMarker(imagePointAt(x, y));
+            dragMarker(pointAt(x, y));
           },
           threshold: thresholdOf(event.pointerType),
         });
@@ -637,11 +597,6 @@ export const selectPoint = definePrimitive({
             api.keydownBoard(event);
           }
         },
-        pointerdown: (event, { api, el }) => {
-          if (el !== undefined && event instanceof PointerEvent) {
-            api.pointerdown(event, el);
-          }
-        },
       },
       state: (state) => ({
         cross: state.cross,
@@ -651,6 +606,18 @@ export const selectPoint = definePrimitive({
             : { at: state.pressed.at, index: state.pressed.index },
         focused: state.focused,
       }),
+    }),
+    cross: slot({}),
+    handle: slot<HandleProps>({
+      on: {
+        pointerdown: (event, { api, props }) => {
+          api.pressHandle(event, props.index);
+        },
+      },
+      props: { id: "id", index: "number" },
+    }),
+    layer: slot<LayerProps>({
+      props: { id: "id", pointAt: "value", region: "value", scaleNow: "value" },
     }),
     limit: slot<object, SelectPointLimitState>({
       present: (state) => state.message !== null,

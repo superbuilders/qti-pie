@@ -15,6 +15,15 @@ import type { ImageSize } from "#plate/interactions/image-size.ts";
 import type { ImagePoint } from "#plate/graphic/geometry.ts";
 
 /**
+ * How many CSS px one of the image's pixels is drawn as on the page, across and down: each
+ * positive.
+ */
+export interface PageScale {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
  * Map a viewport position to the image's pixels, through an overlay's screen matrix.
  *
  * @param overlay The stage's overlay, whose `viewBox` is the image's pixel space.
@@ -35,6 +44,21 @@ export const overlayPointAt = (
   const { x, y } = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
 
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined;
+};
+
+/**
+ * Give how large an overlay draws the image's pixels on the page now, from its screen matrix.
+ *
+ * @param overlay The stage's overlay.
+ * @returns The scale, or none while the overlay has no screen matrix or draws the image at no
+ *   size along an axis.
+ */
+export const overlayScale = (overlay: SVGSVGElement): PageScale | undefined => {
+  const matrix = overlay.getScreenCTM();
+
+  return matrix === null || !(matrix.a > 0 && matrix.d > 0)
+    ? undefined
+    : { x: matrix.a, y: matrix.d };
 };
 
 /**

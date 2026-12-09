@@ -62,7 +62,8 @@ import { hitOf, paintedOf } from "#plate/graphic/geometry.ts";
 import type { AuthoredSize, ImageSize } from "#plate/interactions/image-size.ts";
 import type { Drawing, GraphicArea, ImagePoint } from "#plate/graphic/geometry.ts";
 import type { GraphicLabels } from "#plate/ui/graphic/labels.ts";
-import { isOnImage, overlayPointAt } from "#plate/ui/graphic/pointing.ts";
+import { isOnImage, overlayPointAt, overlayScale } from "#plate/ui/graphic/pointing.ts";
+import type { PageScale } from "#plate/ui/graphic/pointing.ts";
 import { noPress, pressStep } from "#plate/ui/graphic/press.ts";
 import type { Press, PressEvent, Spot } from "#plate/ui/graphic/press.ts";
 import { floorWidthOf, smallestTargetOf, stageScaleOf } from "#plate/graphic/scale.ts";
@@ -116,6 +117,20 @@ export interface StageView {
    * @returns The point, or none while the overlay is not on the page.
    */
   readonly pointAt: (clientX: number, clientY: number) => ImagePoint | undefined;
+  /**
+   * Give the stage's region, its root, where focus goes when nothing else of the island's can take
+   * it.
+   *
+   * @returns The region, or none while it is not on the page.
+   */
+  readonly region: () => HTMLElement | undefined;
+  /**
+   * Give how large the image's pixels are drawn on the page now, through the overlay's screen
+   * matrix (`overlayScale`).
+   *
+   * @returns The scale, or none while the overlay is not on the page or is drawn at no size.
+   */
+  readonly scaleNow: () => PageScale | undefined;
   readonly size: ImageSize;
 }
 
@@ -270,6 +285,7 @@ const graphic = definePrimitive({
   api: (context) => {
     const { store } = context;
     let overlay: SVGSVGElement | undefined;
+    let region: HTMLElement | undefined;
     let press: Press = noPress;
     const down = new Set<number>();
 
@@ -392,6 +408,8 @@ const graphic = definePrimitive({
        * @returns The cleanup.
        */
       bindRoot: (el: HTMLElement): (() => void) => {
+        region = el;
+
         const observer = new ResizeObserver(() => {
           const scrolls = el.scrollWidth > el.clientWidth;
           const { scrolling } = store.get();
@@ -416,6 +434,7 @@ const graphic = definePrimitive({
         children.observe(el, { childList: true });
 
         return () => {
+          region = undefined;
           children.disconnect();
           observer.disconnect();
         };
@@ -480,6 +499,21 @@ const graphic = definePrimitive({
           step("up", event);
         }
       },
+
+      /**
+       * Give the stage's region ({@link StageView.region}).
+       *
+       * @returns The root part, none while it is not bound.
+       */
+      region: (): HTMLElement | undefined => region,
+
+      /**
+       * Give how large the image's pixels are drawn now ({@link StageView.scaleNow}).
+       *
+       * @returns The scale, none while the overlay is not bound or is drawn at no size.
+       */
+      scaleNow: (): PageScale | undefined =>
+        overlay === undefined ? undefined : overlayScale(overlay),
     };
   },
   name: "plate-graphic",
@@ -536,7 +570,16 @@ const graphic = definePrimitive({
 
         return {
           scrolls: state.scrolling.kind === "measured" && state.scrolling.scrolls,
-          view: size === undefined ? undefined : { areaAt: api.areaAt, pointAt: api.pointAt, size },
+          view:
+            size === undefined
+              ? undefined
+              : {
+                  areaAt: api.areaAt,
+                  pointAt: api.pointAt,
+                  region: api.region,
+                  scaleNow: api.scaleNow,
+                  size,
+                },
         };
       },
     }),

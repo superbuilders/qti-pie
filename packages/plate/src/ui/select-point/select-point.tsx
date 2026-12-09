@@ -38,7 +38,7 @@ import { PromptPart } from "#plate/ui/prompt.tsx";
 import type { Prompt } from "#plate/ui/prompt.tsx";
 import { pointSingles, useResponse } from "#plate/ui/responses.tsx";
 import type { SelectPointLabels } from "#plate/ui/select-point/labels.ts";
-import { Cross, Marker, selectPointScaleOf } from "#plate/ui/select-point/marker.tsx";
+import { CrossLines, Marker, selectPointScaleOf } from "#plate/ui/select-point/marker.tsx";
 import { pixelsOf, valuesOf } from "#plate/ui/graphic/pixels.ts";
 import type { Picks } from "#plate/interactions/picks.ts";
 import type { Pixel } from "#plate/ui/graphic/pixels.ts";
@@ -96,7 +96,14 @@ export interface SelectPointProps extends Authored<NameAttributes> {
  * The parts UI SDK makes from the primitive, one per tagged slot. The root is the island's own,
  * rendered with `usePart`, so the island holds the instance whose api takes the stage's taps.
  */
-const parts = createParts(selectPoint, { board: "div", limit: "p", point: "button" });
+const parts = createParts(selectPoint, {
+  board: "div",
+  cross: "g",
+  handle: "g",
+  layer: "g",
+  limit: "p",
+  point: "button",
+});
 
 /**
  * Pin the island's marks over the image: each point's marker, the one dragged where it is dragged
@@ -119,26 +126,30 @@ const Marks = (props: {
   readonly points: readonly Pixel[];
 }) => {
   const { cross, drag, focused, points } = props;
-  const { size } = useGraphicStage();
+  const { pointAt, region, scaleNow, size } = useGraphicStage();
 
   return (
-    <>
+    <parts.Layer pointAt={pointAt} region={region} scaleNow={scaleNow}>
       {points.map((point, index) => {
         const dragging = drag?.index === index;
 
         return (
           <Pin key={index} at={dragging ? drag.at : point} size={size}>
-            <Marker
-              index={index}
-              state={{ dragging, focusVisible: focused === index, kind: "answering" }}
-            />
+            <parts.Handle index={index}>
+              <Marker
+                index={index}
+                state={{ dragging, focusVisible: focused === index, kind: "answering" }}
+              />
+            </parts.Handle>
           </Pin>
         );
       })}
       <Pin at={cross} size={size}>
-        <Cross />
+        <parts.Cross>
+          <CrossLines />
+        </parts.Cross>
       </Pin>
-    </>
+    </parts.Layer>
   );
 };
 
@@ -205,10 +216,11 @@ const Board = (props: {
  * - `plate-prompt`, the prompt;
  * - `plate-select-point-board`, around the graphic stage, `plate-graphic` and its parts, whose region
  *   is the image's one tab stop, an application with the `role` label as its role description,
- *   named as the group is and described by the keys, and whose marks draw each point's marker
- *   (`#plate/ui/select-point/marker.tsx`) and the keyboard's cross, `plate-select-point-cross`; the
- *   board takes the keys pressed in the region, and a press on a marker, with `data-dragging`
- *   during a drag;
+ *   named by `stageNaming` and described by the keys, and whose pins hold
+ *   `plate-select-point-layer`, which hands the primitive the stage's geometry, and in it each
+ *   point's marker (`#plate/ui/select-point/marker.tsx`) inside its `plate-select-point-handle`,
+ *   which takes a press on it, and the keyboard's cross, `plate-select-point-cross`; the board
+ *   takes the keys pressed in the region, with `data-dragging` during a drag;
  * - `plate-select-point-keys`, the keys, which describe the region;
  * - `plate-select-point-points`, the points as a list, an `ol` that says `role="list"` outright,
  *   since the stylesheet may take its markers off, present while there is a point. Each
