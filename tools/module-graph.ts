@@ -961,44 +961,6 @@ export const packagesLoaded = (
   ].toSorted();
 
 /**
- * The folder of crust's package.
- */
-const crustFolder = fileURLToPath(new URL("../packages/crust/", import.meta.url));
-
-/**
- * Crust's run time: every module a crust entry loads when it runs, by real path, through every load
- * its code makes (declarations that load a module, dynamic imports and CommonJS requires), into
- * every dependency's modules as Node resolves them (saxes and its xmlchars, effect, arkregex,
- * grizzle-text). Its roots are the modules crust's exports map names, but its test support
- * (`./test/*`). A module's source is the file's on disk, but where `planted` gives another.
- *
- * @param planted Sources that stand in for some modules' own, by real path; none for the tree as
- *   it is.
- * @returns The closure.
- */
-export const crustRuntime = (planted: ReadonlyMap<string, string>): Closure => {
-  const { exports } = manifestIn(crustFolder);
-  const roots = Object.entries(exports === undefined ? {} : exportsMap(exports))
-    .filter(([subpath]) => !subpath.startsWith("./test/"))
-    .flatMap(([, target]) => {
-      const file = targetOf(target, importConditions);
-
-      return file === undefined ? [] : [realpathSync(path.join(crustFolder, file))];
-    });
-
-  return closureOf(
-    {
-      follows: (load) => !load.typeOnly,
-      resolve: nodeResolve,
-      sourceOf: (module) =>
-        planted.get(module) ??
-        (module.endsWith(".json") ? undefined : readFileSync(module, "utf-8")),
-    },
-    roots,
-  );
-};
-
-/**
  * Name what one export of a module exports under: its name, `default` for a default export, and
  * `*` for an `export *`, which names nothing of its own.
  *
@@ -1225,34 +1187,6 @@ export const importsNaming = (
         .map((load): NamedImport => ({ module, names: load.names })),
     ];
   });
-
-/**
- * Give the lines of a module that name an identifier: a reference, a binding, a property's or a
- * member's name, anywhere in its code.
- *
- * @param module The module's path, which says how to parse it.
- * @param source Its source.
- * @param name The identifier.
- * @returns The lines, in source order, one for each place it is named.
- */
-export const linesNaming = (module: string, source: string, name: string): readonly number[] => {
-  const lang = languageOf(module);
-  const { program } = parseSync(`module.${lang}`, source, {
-    lang,
-    sourceType: lang === "js" ? "unambiguous" : "module",
-  });
-  const lines: number[] = [];
-
-  new Visitor({
-    Identifier: (node) => {
-      if (node.name === name) {
-        lines.push(lineOf(source, node.start));
-      }
-    },
-  }).visit(program);
-
-  return lines;
-};
 
 /**
  * A module's leading `"use client"` directive, after any comments: what a React Server Components

@@ -1,85 +1,76 @@
 /**
- * Crust's run time names no `Buffer`: crust runs in browsers, which have none, so no module a crust
- * entry can load names Node's `Buffer`, read by the root's one reader of module graphs
- * (`crustRuntime` in `#tools/module-graph.ts`). Every module of the walk is read, crust's own and
- * every dependency's it loads (saxes and its xmlchars, effect, arkregex, grizzle-text), through
- * every load its code makes, so the proof holds for every path a crust entry can take, not the one
- * a run took. A planted `Buffer` in a module crust loads, and a planted import of a module that
- * names one, each turn it red.
+ * Crust runs in a browser: in a realm with no `Buffer`, no `process` and no `global`, its entries
+ * load and give the bytes they give in Node. The realm is `#tools/crust-realm.ts`'s, a `node:vm`
+ * context holding only the web platform's globals, into which the work module
+ * (`#tools/crust-workload.ts`) and every module it reaches, crust's and every dependency's, are
+ * loaded; the work reads a document, writes it back and canonicalizes it. The oracle is a second
+ * implementation: the same work module run in Node, whose bytes the realm's must equal. A Node
+ * global one of the modules calls as it loads or runs, planted in crust's decoder, fails the
+ * realm's run, so the test is red where crust would be. A name alone is no failure: Effect's Base64
+ * reads `Buffer` only where `process.versions.node` is a string (effect 4.1.7,
+ * `internal/base64.js`), as it never is in a browser.
  *
  * @module
  */
-import { readFileSync, realpathSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { assert, describe, it } from "@effect/vitest";
-import { crustRuntime, linesNaming } from "#tools/module-graph.ts";
-import type { Closure } from "#tools/module-graph.ts";
+import { Schema } from "effect";
+import { document, work } from "#tools/crust-workload.ts";
 
 /**
- * Crust's decoder, by its real path: a module every reading entry loads, where the plants stand.
+ * The realm's runner, by its path.
+ */
+const realm = fileURLToPath(new URL("crust-realm.ts", import.meta.url));
+
+/**
+ * Crust's decoder, by its real path: a module every reading entry loads, where the plant stands.
  */
 const decoder = realpathSync(
   fileURLToPath(new URL("../packages/crust/src/decode.ts", import.meta.url)),
 );
 
 /**
- * Give the modules of a closure that name `Buffer`, each read from `planted` where it stands there
- * and from disk where it does not.
- *
- * @param closure The closure.
- * @param planted The sources that stand in for some modules' own.
- * @returns The modules, in the order the walk reached them.
+ * What the realm prints: the work's output, and `typeof` of each Node global, read in the realm.
  */
-const namingBuffer = (closure: Closure, planted: ReadonlyMap<string, string>): readonly string[] =>
-  closure.reached.filter(
-    (module) =>
-      !module.endsWith(".json") &&
-      linesNaming(module, planted.get(module) ?? readFileSync(module, "utf-8"), "Buffer").length >
-        0,
-  );
+const Printed = Schema.Struct({
+  globals: Schema.Struct({ Buffer: Schema.String, global: Schema.String, process: Schema.String }),
+  worked: Schema.Struct({ canonical: Schema.Array(Schema.Number), text: Schema.String }),
+});
 
 /**
- * Plant a line at the end of crust's decoder, leaving the tree as it is on disk.
+ * Run the realm, with a plant: lines appended to some modules' sources, by real path.
  *
- * @param line The line.
- * @returns The decoder's planted source, by its real path.
+ * @param plant The plant; none for the tree as it is.
+ * @returns The run's exit status, its output and its errors.
  */
-const plantedDecoder = (line: string): ReadonlyMap<string, string> =>
-  new Map([[decoder, `${readFileSync(decoder, "utf-8")}\n${line}\n`]]);
+const runRealm = (plant: Readonly<Record<string, string>>) =>
+  spawnSync(
+    process.execPath,
+    ["--no-warnings", "--experimental-vm-modules", realm, JSON.stringify(plant)],
+    { encoding: "utf-8", maxBuffer: 268_435_456 },
+  );
 
 describe("crust's run time", () => {
-  it("reaches past crust into every dependency it loads, and follows every load it reads", () => {
-    const closure = crustRuntime(new Map());
-    const packages = closure.reached.map((module) => module.split("/node_modules/").at(-1) ?? "");
+  it("runs in a realm with no Buffer, no process and no global, giving the bytes it gives in Node", () => {
+    const run = runRealm({});
 
-    assert.includeMembers(packages, [
-      "saxes/saxes.js",
-      "xmlchars/xml/1.0/ed5.js",
-      "effect/dist/index.js",
-      "arkregex/out/index.js",
-    ]);
-    assert.include(closure.reached, decoder);
-    assert.deepStrictEqual([closure.unresolved, closure.unreadable], [[], []]);
+    assert.strictEqual(run.status, 0, run.stderr);
+    const printed = Schema.decodeUnknownSync(Printed)(JSON.parse(run.stdout));
+
+    assert.deepStrictEqual(printed.globals, {
+      Buffer: "undefined",
+      global: "undefined",
+      process: "undefined",
+    });
+    assert.deepStrictEqual(printed.worked, work([...new TextEncoder().encode(document)]));
   });
 
-  it("loads no module that names Node's Buffer", () => {
-    assert.deepStrictEqual(namingBuffer(crustRuntime(new Map()), new Map()), []);
-  });
+  it("fails where a module crust loads calls Buffer (the plant)", () => {
+    const run = runRealm({ [decoder]: "Buffer.from([0]);" });
 
-  it("refuses a Buffer named in a module crust loads (the plant)", () => {
-    const planted = plantedDecoder("export const planted = globalThis.Buffer;");
-
-    assert.deepStrictEqual(namingBuffer(crustRuntime(planted), planted), [decoder]);
-  });
-
-  it("refuses an import of a module that names Buffer, effect's HTTP bodies among them (the plant)", () => {
-    const planted = plantedDecoder('import "effect/http";');
-    const named = namingBuffer(crustRuntime(planted), planted);
-
-    assert.notInclude(named, decoder);
-    assert.includeMembers(
-      named.map((module) => module.split("/node_modules/").at(-1) ?? ""),
-      ["effect/dist/http/HttpBody.js"],
-    );
+    assert.notStrictEqual(run.status, 0, "the planted call loaded");
+    assert.include(run.stderr, "ReferenceError: Buffer is not defined");
   });
 });
