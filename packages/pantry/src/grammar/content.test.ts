@@ -1,13 +1,29 @@
 import { regex } from "arkregex";
-import { assert, beforeAll, describe, layer } from "@effect/vitest";
-import { shuffled } from "@bjornpagen/testing/gen";
+import { assert, beforeAll, describe, it, layer } from "@effect/vitest";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { boolean, element, shuffled } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { floorSeed, rotatingSeed } from "@bjornpagen/testing/random";
 import { sample } from "@bjornpagen/testing/source";
+import { searched } from "@bjornpagen/testing/vitest";
 import { runOfProcess } from "@bjornpagen/testing/vitest/run";
-import { Context, Effect, FileSystem, Layer, Option, Ref } from "effect";
+import {
+  Context,
+  Duration,
+  Effect,
+  FileSystem,
+  Formatter,
+  Layer,
+  Option,
+  Ref,
+  Result,
+} from "effect";
+import { roster } from "#pantry/grammar/closed.ts";
 import { composed } from "#pantry/grammar/compose.ts";
-import { schemas } from "#pantry/grammar/content.dictionary.ts";
+import { contentOf } from "#pantry/grammar/content.ts";
+import type { ModelEdit } from "#pantry/grammar/content.ts";
+import { modelEdits, schemas } from "#pantry/grammar/content.dictionary.ts";
 import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
 import { documentLayer, openVocabulary, vocabularyFacets } from "#pantry/grammar/facets.ts";
 import { foreignKinds } from "#pantry/grammar/kinds.ts";
@@ -25,6 +41,7 @@ import {
 import { accepts, admittedOf, arityOf, countBoundsOf } from "#pantry/test/indexes.ts";
 import type { Content, Particle, XsdSet } from "#pantry/test/gen/grammar.ts";
 import { relaxNgModels, semanticsContexp } from "#pantry/test/gen/relaxng.ts";
+import { searchWidth } from "#pantry/test/settings.ts";
 import type { MathClasses } from "#pantry/test/gen/relaxng.ts";
 import { xsdCachePresent } from "#pantry/test/xsd-catalog.ts";
 
@@ -373,11 +390,11 @@ const arityStates = (
   );
 };
 
-layer(SchemaReadings.layer)("the pinned schema sets' content models", (it) => {
+layer(SchemaReadings.layer)("the pinned schema sets' content models", (suite) => {
   describe("the content automata against the XSD", () => {
     beforeAll(xsdCachePresent);
 
-    it.effect(
+    suite.effect(
       "accept exactly the child sequences the independent reading's automaton accepts, every model with one content: every sequence of at most 2 children (3 over an alphabet of at most 4) over at most 4 kinds it names, one only its wildcard admits and one it refuses, drawn from the run seed",
       (ctx) =>
         Effect.gen(function* everyModel() {
@@ -499,7 +516,7 @@ layer(SchemaReadings.layer)("the pinned schema sets' content models", (it) => {
   describe("the occurrence bounds the automata relax", () => {
     beforeAll(xsdCachePresent);
 
-    it.effect(
+    suite.effect(
       "are laws beside them: an element particle's in Counted and CountedMax, a group's in OperatorArity and OperatorMax at exactly its bound, and Capped the LOM binding's Schematron caps and a figure's one caption, nothing else",
       () =>
         Effect.gen(function* relaxed() {
@@ -587,4 +604,120 @@ layer(SchemaReadings.layer)("the pinned schema sets' content models", (it) => {
         }).pipe(Effect.provide(XsdOracleLayer)),
     );
   });
+});
+
+describe("a spec reading's edit of a model", () => {
+  /**
+   * A kind `a` whose model is one `b`, and the content grammar a reading's edits make of it.
+   */
+  const source = { _tag: "spec", cite: "a model of one b" } as const;
+  const contentWith = (edits: readonly ModelEdit[]) =>
+    contentOf({
+      facets: [{ edits, models: [], roots: [] }],
+      foreignRoots: new Set(),
+      globalKinds: () => [],
+      kinds: roster("NodeKind", ["a", "b", "c", "d"]),
+      models: [
+        {
+          content: {
+            _tag: "element-only",
+            particle: {
+              _tag: "element",
+              kinds: ["b"],
+              occurs: { max: Option.some(1), min: 1 },
+              source,
+            },
+          },
+          kind: "a",
+          source,
+          type: Option.none(),
+        },
+      ],
+      namespaceOf: () => ({ _tag: "nameless" }),
+      stated: [],
+    });
+  /**
+   * An edit of a kind of edit on `a`, whose model is one `b`, or on `c`, which has none, naming
+   * `b`, which the model holds, or `c`, which it does not: a leading, ending or capped kind, the
+   * kind another is admitted beside, or the one kind of a restated particle.
+   *
+   * @param edit - The kind of edit.
+   * @param modelled - Whether the parent has a model.
+   * @param held - Whether the kind it names is one the model holds.
+   * @returns The edit.
+   */
+  const editOf = (
+    edit: (typeof modelEdits)[number],
+    modelled: boolean,
+    held: boolean,
+  ): ModelEdit => {
+    const parent = modelled ? "a" : "c";
+    const named = held ? "b" : "c";
+    switch (edit) {
+      case "first":
+      case "ends": {
+        return { _tag: edit, kinds: [named], parent, source: edit };
+      }
+      case "cap": {
+        return { _tag: edit, kind: named, parent, source: edit };
+      }
+      case "beside": {
+        return { _tag: edit, kind: "d", parent, source: edit, with: named };
+      }
+      case "restate": {
+        return {
+          _tag: edit,
+          parent,
+          particle: {
+            _tag: "element",
+            kinds: [named],
+            occurs: { max: Option.some(1), min: 1 },
+            source,
+          },
+          source: edit,
+        };
+      }
+    }
+  };
+
+  it.effect(
+    "is read, or the composition is refused: an edit naming what its parent's model does not hold never leaves the model as the XSD states it, every kind of edit on a parent with a model and one without, naming a kind the model holds and one it does not",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "every kind of edit, on a parent with a model of one b and on one with none, naming b or c: 20 edits",
+            caseHang: Duration.minutes(1),
+            concurrency: searchWidth,
+            coverage: requiredInSpace<"read" | "UnfoundEdit">(["read", "UnfoundEdit"]),
+            generator: (draw) => ({
+              edit: draw.draw(element(modelEdits)),
+              held: draw.draw(boolean),
+              modelled: draw.draw(boolean),
+            }),
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "each edit's contract: the parent has a model, and a leading kind, a capped or ending kind, and the kind another is admitted beside are each one the parent's model names, since an edit that finds nothing would leave its reading unread; a restated model replaces the model whatever it names",
+            },
+            suite: "grammar/content/edits",
+          },
+          ({ edit, held, modelled }, c) =>
+            Effect.sync(() => {
+              const expected = modelled && (held || edit === "restate") ? "read" : "UnfoundEdit";
+              c.note(expected);
+
+              assert.strictEqual(
+                Result.match(contentWith([editOf(edit, modelled, held)]), {
+                  onFailure: (error) => error._tag,
+                  onSuccess: () => "read",
+                }),
+                expected,
+                Formatter.format({ edit, held, modelled }),
+              );
+            }),
+        ),
+      ),
+  );
 });

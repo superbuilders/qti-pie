@@ -16,3 +16,9 @@ export const schemas = dictionary<SourcePath>([
   "imsqtiv3p0p1_imscpv1p2_v1p0.xsd",
   "imsqti_metadatav3p0_v1p0.xsd",
 ]);
+
+/**
+ * The edits a spec reading makes of a content model, as `ModelEdit` (`#pantry/grammar/content.ts`)
+ * names them.
+ */
+export const modelEdits = dictionary(["first", "ends", "cap", "beside", "restate"] as const);
