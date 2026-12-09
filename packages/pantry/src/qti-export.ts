@@ -10,7 +10,7 @@ import { Command } from "effect/cli";
 import { replaceWith, requireReplaceable } from "#pantry/cli/args.ts";
 import { requireName, withAuthorApp } from "#pantry/cli/engine.ts";
 import { ExportData, exportDefinition, reportExported } from "#pantry/cli/export.ts";
-import { emitSuccess, outputMode } from "#pantry/cli/output.ts";
+import { emitSuccess, OutputModeOfRun } from "#pantry/cli/output.ts";
 import { asProgram, runMain } from "#pantry/cli/run.ts";
 import { exportEntries, exportPackage } from "#pantry/export/package.ts";
 import { PackageLocation } from "#pantry/package/read.ts";
@@ -33,7 +33,7 @@ const handleExport = Effect.fn("cli.export")(function* exportHandler({
   readonly yes: boolean;
   readonly zip: boolean;
 }) {
-  const mode = yield* outputMode;
+  const mode = yield* OutputModeOfRun;
   const target = zip && !dir.endsWith(".zip") ? `${dir}.zip` : dir;
   const form = target.endsWith(".zip") ? PackageLocation.Zip : PackageLocation.Directory;
 

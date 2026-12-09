@@ -1,13 +1,17 @@
-import { Array as Arr, Cause, Console, Effect, Match, Option, Predicate, Schema } from "effect";
+import {
+  Array as Arr,
+  Cause,
+  Console,
+  Effect,
+  Match,
+  Option,
+  Predicate,
+  Ref,
+  Schema,
+} from "effect";
 import { CliError, CliOutput } from "effect/cli";
 import type { HelpDoc } from "effect/cli";
-import {
-  classifyFailure,
-  describeClassified,
-  describeFailure,
-  kindExitCode,
-  kindHelp,
-} from "#pantry/cli/errors.ts";
+import { classifyFailure, describeClassified, kindExitCode, kindHelp } from "#pantry/cli/errors.ts";
 import type { Classified, DatabaseRefusal, FailureDescription } from "#pantry/cli/errors.ts";
 import { ErrorObject } from "#pantry/cli/output.ts";
 import type { OutputMode } from "#pantry/cli/output.ts";
@@ -287,25 +291,6 @@ export const presenterFor = (shown: Presentation): CliOutput.Presenter => ({
 });
 
 /**
- * Effect's formatter, except that a handler's own usage failure (the conflicting output modes)
- * prints as every other failure does, in the run's mode.
- *
- * @param shown - The mode and the command's name.
- * @returns The formatter `Command.run` renders such a failure with.
- */
-export const formatterFor = (shown: Presentation): CliOutput.Formatter => {
-  const base = CliOutput.defaultFormatter();
-
-  return {
-    formatCliError: base.formatCliError,
-    formatError: (error) => render(shown, describeFailure(error), error.message, [], {}),
-    formatErrors: base.formatErrors,
-    formatHelpDoc: base.formatHelpDoc,
-    formatVersion: base.formatVersion,
-  };
-};
-
-/**
  * What to print for a defect: an `error[internal]:` line, then in `text` the defect's pretty
  * cause, the one case a stack is wanted. A defect that is one of the import's defects, such as two
  * of the importer's builders that disagree on a row, prints its own message and help and its tag;
@@ -361,18 +346,28 @@ const printFailure = (shown: Presentation, failure: unknown) => {
  * A failure prints as `error[<kind>]:` with its message and `= help:` with what to do next, or as
  * one error object under `json` and `jsonl`; `Command.run` has already presented a usage error. A
  * refused import adds where each of its laws is stated, and an import defect its tag
- * (`factsOf`). A defect prints as {@link renderDefect} lays it out.
+ * (`factsOf`). A defect prints as {@link renderDefect} lays it out. Each prints in the mode the
+ * run's failures print in when it ends (`FailureMode` of `#pantry/cli/output.ts`): the mode Effect
+ * resolved, once it has.
  *
- * @param shown - The mode and the command's name.
+ * @param command - The command's name.
+ * @param mode - The mode the run's failures print in.
  * @returns A function from a run to the same run, printing its failure to standard error on the
  *   way out.
  */
 export const printFailures =
-  (shown: Presentation) =>
-  <A, E, R>(run: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-    run.pipe(
+  (command: string, mode: Ref.Ref<OutputMode>) =>
+  <A, E, R>(run: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => {
+    const shown = Effect.map(Ref.get(mode), (now): Presentation => ({ command, mode: now }));
+
+    return run.pipe(
       Effect.tapError((failure) =>
-        CliError.isCliError(failure) ? Effect.void : printFailure(shown, failure),
+        CliError.isCliError(failure)
+          ? Effect.void
+          : Effect.flatMap(shown, (now) => printFailure(now, failure)),
       ),
-      Effect.tapDefect((defect) => Console.error(renderDefect(shown, defect))),
+      Effect.tapDefect((defect) =>
+        Effect.flatMap(shown, (now) => Console.error(renderDefect(now, defect))),
+      ),
     );
+  };

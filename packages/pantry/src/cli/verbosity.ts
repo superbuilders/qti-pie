@@ -2,9 +2,9 @@
  * How much a run says on standard error: the `--quiet` and `--verbose` settings and the minimum log
  * level they choose.
  */
-import { Config, Effect, Option, References } from "effect";
+import { Config, Effect, Option, References, Schema } from "effect";
 import type { LogLevel } from "effect";
-import { CliError, Command, Flag, GlobalFlag } from "effect/cli";
+import { Command, Flag, GlobalFlag } from "effect/cli";
 
 /**
  * The `--quiet` / `-q` setting: log nothing, so standard error holds only errors.
@@ -35,11 +35,27 @@ const verboseSetting = GlobalFlag.Setting("verbose")({
 export const verbosityGlobalFlags = [quietSetting, verboseSetting] as const;
 
 /**
+ * `--quiet` and `--verbose`, or their `QTI_*` variables, given together.
+ */
+export class ConflictingVerbosity extends Schema.TaggedError<ConflictingVerbosity>()(
+  "ConflictingVerbosity",
+  {},
+) {
+  /**
+   * What is wrong and what to do about it.
+   */
+  override get message(): string {
+    return "--quiet and --verbose ask for opposite things. Give one of them.";
+  }
+}
+
+/**
  * The minimum log level this run uses. `--log-level` wins when it is given. Otherwise `--quiet`
  * chooses `None` and `--verbose` chooses `Debug`, and with neither the level the run already has
  * stays.
  *
- * Both flags at once fail with a usage error, so a handler fails before it does any work.
+ * Both flags at once fail with {@link ConflictingVerbosity}, so a handler fails before it does any
+ * work.
  */
 const minimumLogLevel = Effect.gen(function* resolveMinimumLogLevel() {
   /**
@@ -56,10 +72,7 @@ const minimumLogLevel = Effect.gen(function* resolveMinimumLogLevel() {
   const verbose = yield* verboseSetting;
 
   if (quiet && verbose) {
-    return yield* new CliError.UserError({
-      cause: "conflicting verbosity",
-      userMessage: "--quiet and --verbose ask for opposite things. Give one of them.",
-    });
+    return yield* new ConflictingVerbosity();
   }
 
   if (quiet) {

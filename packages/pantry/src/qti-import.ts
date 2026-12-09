@@ -10,7 +10,7 @@ import { Command } from "effect/cli";
 import { databaseNotChecked, requirePackage } from "#pantry/cli/args.ts";
 import { requireName, withUploaderApp } from "#pantry/cli/engine.ts";
 import { ImportData, importDefinition, reportImported } from "#pantry/cli/import.ts";
-import { emitSuccess, outputMode } from "#pantry/cli/output.ts";
+import { emitSuccess, OutputModeOfRun } from "#pantry/cli/output.ts";
 import { asProgram, runMain } from "#pantry/cli/run.ts";
 import { uploaderDb } from "#pantry/db/layer.ts";
 import { importPackage } from "#pantry/import/package.ts";
@@ -31,7 +31,7 @@ const handleImport = Effect.fn("cli.import")(function* importHandler({
   readonly dryRun: boolean;
   readonly name: string;
 }) {
-  const mode = yield* outputMode;
+  const mode = yield* OutputModeOfRun;
 
   const location = yield* requirePackage(dir);
   const named = yield* requireName(name);

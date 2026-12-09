@@ -8,6 +8,8 @@ import { Match, Option, Schema } from "effect";
 import type { Effect } from "effect";
 import { CliError } from "effect/cli";
 import { BadName, NotADirectory, TargetNotEmpty, TargetProtected } from "#pantry/cli/args.ts";
+import { ConflictingOutputModes } from "#pantry/cli/output.ts";
+import { ConflictingVerbosity } from "#pantry/cli/verbosity.ts";
 import type { OverlayConflict } from "#pantry/import/overlays/index.ts";
 import type { importPackage } from "#pantry/import/package.ts";
 import { RefusalOrigin } from "#pantry/package/refusal-origin.ts";
@@ -319,11 +321,14 @@ export class RoundtripDiffers extends Schema.TaggedError<RoundtripDiffers>()("Ro
 }
 
 /**
- * Every error this program defines: the command line's (`#pantry/cli/args.ts`) and a round trip's
+ * Every error this program defines: the command line's (`#pantry/cli/args.ts`), two settings of
+ * the run that disagree (`#pantry/cli/output.ts`, `#pantry/cli/verbosity.ts`), and a round trip's
  * that differs.
  */
 const OwnErrors = Schema.Union([
   BadName,
+  ConflictingOutputModes,
+  ConflictingVerbosity,
   NotADirectory,
   RoundtripDiffers,
   TargetNotEmpty,
@@ -343,13 +348,16 @@ const isOwnError = Schema.is(OwnErrors);
 /**
  * The kind of each error this program defines, by its tag: a name the person gave that is no
  * package's (`BadName`) or a target no command replaces (`TargetProtected`) is
- * `cli-bad-argument`; a path that is neither a directory nor a `.zip` file is `cli-path-missing`; a
- * target with something in it is `target-not-empty`; and a round trip whose export differs is
- * `roundtrip-differs`. It is held total over {@link OwnError}'s tags, so an error the program gains
- * fails to compile here until it has a kind.
+ * `cli-bad-argument`; two settings that disagree are `cli-usage`; a path that is neither a
+ * directory nor a `.zip` file is `cli-path-missing`; a target with something in it is
+ * `target-not-empty`; and a round trip whose export differs is `roundtrip-differs`. It is held
+ * total over {@link OwnError}'s tags, so an error the program gains fails to compile here until it
+ * has a kind.
  */
 const ownKinds = {
   BadName: "cli-bad-argument",
+  ConflictingOutputModes: "cli-usage",
+  ConflictingVerbosity: "cli-usage",
   NotADirectory: "cli-path-missing",
   RoundtripDiffers: "roundtrip-differs",
   TargetNotEmpty: "target-not-empty",
@@ -368,6 +376,8 @@ const ownHelpOf = (error: OwnError): string =>
   Match.valueTags(error, {
     BadName: () =>
       "Name the package with at most 255 bytes of letters, digits, '-', '_' and '.', starting with a letter or '_'; to export, use the name it was imported under.",
+    ConflictingOutputModes: () => kindHelp["cli-usage"],
+    ConflictingVerbosity: () => kindHelp["cli-usage"],
     NotADirectory: () => "Name the directory of an unzipped QTI package, or its .zip file.",
     RoundtripDiffers: ({ exportDir }) =>
       `Run \`diff -r <dir> ${exportDir}\`, with the package you named for <dir>, to see which entries differ.`,

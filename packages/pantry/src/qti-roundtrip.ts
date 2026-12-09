@@ -15,7 +15,7 @@ import {
 } from "#pantry/cli/args.ts";
 import { requireName, withUploaderAndAuthorApps } from "#pantry/cli/engine.ts";
 import { RoundtripDiffers } from "#pantry/cli/errors.ts";
-import { emitSuccess, outputMode } from "#pantry/cli/output.ts";
+import { emitSuccess, OutputModeOfRun } from "#pantry/cli/output.ts";
 import type { OutputMode } from "#pantry/cli/output.ts";
 import {
   RoundtripData,
@@ -89,7 +89,7 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
   readonly yes: boolean;
   readonly zip: boolean;
 }) {
-  const mode = yield* outputMode;
+  const mode = yield* OutputModeOfRun;
 
   const location = yield* requirePackage(dir);
   const named = yield* requireName(name);
