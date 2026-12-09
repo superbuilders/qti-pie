@@ -697,6 +697,12 @@ const kills: readonly Kill[] = [
     why: "a tap's travel a whole picture's side, so a drag of most of a counter taps",
     write: "const tapTravel = face.side;",
   },
+  {
+    at: '"stroke-width": border,\n        tabindex: interacting ? 0 : -1,',
+    caughtBy: "beside",
+    why: "the zones' backgrounds written with no tabindex, so no tab stop while interacting",
+    write: '"stroke-width": border,',
+  },
 ];
 
 /**
