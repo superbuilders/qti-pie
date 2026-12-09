@@ -13,6 +13,8 @@
  *
  * @module
  */
+import { Option } from "effect";
+import { lineOf } from "#plan-budget/fit.ts";
 
 /**
  * The fewest keys an 8 KB B-tree page holds, which bounds how many levels a descent gains as rows
@@ -39,32 +41,22 @@ export const descentSlope = Math.log(2) / Math.log(keysPerPage);
  * One population's measurement of an action: its size, relative to 1x, and the pages the action
  * touched.
  */
-export interface GrowthPoint {
+interface GrowthPoint {
   readonly size: number;
   readonly pages: number;
 }
 
 /**
- * The least-squares slope of log pages on log size.
- *
- * @param points - The populations' measurements, at least two sizes.
- * @returns The slope.
- */
-export const slopeOf = (points: readonly GrowthPoint[]): number => {
-  const xs = points.map(({ size }) => Math.log(size));
-  const ys = points.map(({ pages }) => Math.log(Math.max(1, pages)));
-  const meanX = xs.reduce((sum, x) => sum + x, 0) / xs.length;
-  const meanY = ys.reduce((sum, y) => sum + y, 0) / ys.length;
-  const sxy = xs.reduce((sum, x, at) => sum + (x - meanX) * ((ys[at] ?? 0) - meanY), 0);
-  const sxx = xs.reduce((sum, x) => sum + (x - meanX) ** 2, 0);
-
-  return sxy / sxx;
-};
-
-/**
- * Whether the action's pages grow beyond its descents' own.
+ * The least-squares slope of log pages on log size, a measurement that touched no page counted at
+ * one, the least a read touches.
  *
  * @param points - The populations' measurements.
- * @returns True when the slope passes {@link descentSlope}.
+ * @returns The slope; none where they hold fewer than two sizes.
  */
-export const grows = (points: readonly GrowthPoint[]): boolean => slopeOf(points) > descentSlope;
+export const slopeOf = (points: readonly GrowthPoint[]): Option.Option<number> =>
+  Option.map(
+    lineOf(
+      points.map(({ pages, size }) => ({ x: Math.log(size), y: Math.log(Math.max(1, pages)) })),
+    ),
+    ({ slope }) => slope,
+  );

@@ -15,58 +15,90 @@
  *
  * @module
  */
-import { Array as Arr } from "effect";
+import { Array as Arr, Option, Order, Record as Rec, Result, Schema } from "effect";
+import { lineOf } from "#plan-budget/fit.ts";
 import { sumsOf } from "#plan-budget/memory.ts";
 import type { MemoryRecord } from "#plan-budget/memory.ts";
 
 /**
  * One action's point of the fit: its cold planner memory and the least cold CPU of its runs.
  */
-export interface CalibrationPoint {
-  readonly action: string;
-  readonly coldKb: number;
-  readonly coldCpuMs: number;
-  readonly runs: number;
-}
+const CalibrationPoint = Schema.Struct({
+  action: Schema.String,
+  coldCpuMs: Schema.Number,
+  coldKb: Schema.Number,
+  runs: Schema.Number,
+});
 
 /**
- * The calibration's record: its corpus, the fitted line, how well it fits, and the ceiling it
+ * One action's point of the fit.
+ */
+type CalibrationPoint = typeof CalibrationPoint.Type;
+
+/**
+ * The calibration's record: its corpus, the fitted power, how well it fits, and the ceiling it
  * gives.
  */
-export interface Calibration {
-  readonly budgetMs: number;
+export const Calibration = Schema.Struct({
+  budgetMs: Schema.Number,
+  /**
+   * The memory at which the power reaches the bar, in kilobytes.
+   */
+  ceilingKb: Schema.Number,
   /**
    * Where and how the runs were made: the cluster, that no other client used it, the slice the runs
    * ran in, and the machine.
    */
-  readonly conditions: string;
+  conditions: Schema.String,
+  /**
+   * The power's exponent: cold CPU = msAtOneMb × megabytes^exponent.
+   */
+  exponent: Schema.Number,
+  loads: Schema.Struct({ least: Schema.Number, most: Schema.Number }),
   /**
    * The power's factor: the cold CPU of an action whose cold plans use one megabyte, in
    * milliseconds.
    */
-  readonly msAtOneMb: number;
-  /**
-   * The power's exponent: cold CPU = msAtOneMb × megabytes^exponent.
-   */
-  readonly exponent: number;
+  msAtOneMb: Schema.Number,
+  points: Schema.Array(CalibrationPoint),
   /**
    * The fit's coefficient of determination, in log CPU.
    */
-  readonly r2: number;
+  r2: Schema.Number,
   /**
    * The residuals' quantiles (5 %, 50 %, 95 %), as factors of measured over fitted CPU.
    */
-  readonly residualFactor: { readonly p05: number; readonly p50: number; readonly p95: number };
-  /**
-   * The memory at which the line reaches the bar, in kilobytes.
-   */
-  readonly ceilingKb: number;
+  residualFactor: Schema.Struct({ p05: Schema.Number, p50: Schema.Number, p95: Schema.Number }),
   /**
    * Actions whose memory differed between runs, which an exact count never does.
    */
-  readonly unequalMemory: readonly string[];
-  readonly loads: { readonly least: number; readonly most: number };
-  readonly points: readonly CalibrationPoint[];
+  unequalMemory: Schema.Array(Schema.String),
+});
+
+/**
+ * The calibration's record.
+ */
+export type Calibration = typeof Calibration.Type;
+
+/**
+ * Records no power can be fitted over: fewer than two actions of distinct cold planner memory, each
+ * of some memory and some CPU, ended complete (`points`), so no one line is the least; or every
+ * such action's cold CPU the same (`spread`), so the fit explains no spread and its r2 is
+ * undefined.
+ */
+export class CalibrationRefused extends Schema.TaggedError<CalibrationRefused>()(
+  "CalibrationRefused",
+  {
+    detail: Schema.String,
+    rule: Schema.Literals(["points", "spread"]),
+  },
+) {
+  /**
+   * What the records hold, and what repairs it.
+   */
+  override get message(): string {
+    return `The ceiling cannot be calibrated from these records (${this.rule}): ${this.detail}. Calibrate from the records of first checks over compositions whose actions plan in more than one size, each run to its end.`;
+  }
 }
 
 /**
@@ -81,9 +113,8 @@ const kbPerMb = 1024;
  * @param q - The quantile, from 0 to 1.
  * @returns The value at that rank.
  */
-const quantile = (sorted: readonly number[], q: number): number =>
-  sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(q * (sorted.length - 1))))] ??
-  Number.NaN;
+const quantile = (sorted: Arr.NonEmptyReadonlyArray<number>, q: number): number =>
+  Arr.lastNonEmpty(Arr.splitAtNonEmpty(sorted, Math.round(q * (sorted.length - 1)) + 1)[0]);
 
 /**
  * The calibration of the first check's records, grouped by action.
@@ -91,73 +122,99 @@ const quantile = (sorted: readonly number[], q: number): number =>
  * @param records - The records of every run, each run one full run of the first check.
  * @param budgetMs - The bar.
  * @param conditions - Where and how the runs were made.
- * @returns The calibration.
+ * @returns The calibration; refused where the records hold no power to fit.
+ */
+const calibrationOfSome = (
+  records: Arr.NonEmptyReadonlyArray<MemoryRecord>,
+  budgetMs: number,
+  conditions: string,
+): Result.Result<Calibration, CalibrationRefused> => {
+  const byAction = Rec.toEntries(
+    Arr.groupBy(
+      records.flatMap(({ action, measured }) =>
+        measured.end.kind === "complete" && measured.plans.length > 0
+          ? [{ action, ...sumsOf(measured) }]
+          : [],
+      ),
+      ({ action }) => action,
+    ),
+  );
+  const points = byAction.map(([action, runs]): CalibrationPoint => ({
+    action,
+    coldCpuMs: Arr.min(
+      Arr.map(runs, ({ coldCpuMs }) => coldCpuMs),
+      Order.Number,
+    ),
+    coldKb: Arr.min(
+      Arr.map(runs, ({ coldKb }) => coldKb),
+      Order.Number,
+    ),
+    runs: runs.length,
+  }));
+  const logs = points
+    .filter(({ coldCpuMs, coldKb }) => coldKb > 0 && coldCpuMs > 0)
+    .map(({ coldCpuMs, coldKb }) => ({ x: Math.log(coldKb / kbPerMb), y: Math.log(coldCpuMs) }));
+
+  return Option.match(lineOf(logs), {
+    onNone: () =>
+      Result.fail(
+        new CalibrationRefused({
+          detail: `${String(logs.length)} of ${String(points.length)} actions ended complete with some cold memory and CPU, fewer than two of them of distinct memory`,
+          rule: "points",
+        }),
+      ),
+    onSome: ({ intercept, residuals, slope }) => {
+      const meanY = logs.reduce((sum, { y }) => sum + y, 0) / logs.length;
+      const ssRes = residuals.reduce((sum, r) => sum + r ** 2, 0);
+      const ssTot = logs.reduce((sum, { y }) => sum + (y - meanY) ** 2, 0);
+      const sorted = Arr.sort(residuals, Order.Number);
+      const loads = Arr.map(records, ({ load }) => load);
+
+      return ssTot === 0
+        ? Result.fail(
+            new CalibrationRefused({
+              detail: `every one of the ${String(logs.length)} fitted actions spent ${Math.exp(meanY).toFixed(3)} ms of cold CPU`,
+              rule: "spread",
+            }),
+          )
+        : Result.succeed({
+            budgetMs,
+            ceilingKb: Math.floor(Math.exp((Math.log(budgetMs) - intercept) / slope) * kbPerMb),
+            conditions,
+            exponent: slope,
+            loads: { least: Arr.min(loads, Order.Number), most: Arr.max(loads, Order.Number) },
+            msAtOneMb: Math.exp(intercept),
+            points: points.toSorted((a, b) => a.coldKb - b.coldKb),
+            r2: 1 - ssRes / ssTot,
+            residualFactor: {
+              p05: Math.exp(quantile(sorted, 0.05)),
+              p50: Math.exp(quantile(sorted, 0.5)),
+              p95: Math.exp(quantile(sorted, 0.95)),
+            },
+            unequalMemory: byAction.flatMap(([action, runs]) =>
+              new Set(runs.map(({ coldKb }) => coldKb)).size > 1 ? [action] : [],
+            ),
+          });
+    },
+  });
+};
+
+/**
+ * The calibration of the first check's records, grouped by action: for each action its cold
+ * planner memory and the least cold CPU of its runs, and the power fitted over them.
+ *
+ * @param records - The records of every run, each run one full run of the first check.
+ * @param budgetMs - The bar.
+ * @param conditions - Where and how the runs were made.
+ * @returns The calibration; refused where the records hold no power to fit.
  */
 export const calibrationOf = (
   records: readonly MemoryRecord[],
   budgetMs: number,
   conditions: string,
-): Calibration => {
-  const byAction = Map.groupBy(
-    records.flatMap(({ action, measured }) =>
-      measured.end.kind === "complete" && measured.plans.length > 0
-        ? [{ action, ...sumsOf(measured) }]
-        : [],
-    ),
-    ({ action }) => action,
-  );
-  const points: CalibrationPoint[] = [];
-  const unequalMemory: string[] = [];
-
-  for (const [action, runs] of byAction) {
-    const memories = new Set(runs.map(({ coldKb }) => coldKb));
-
-    if (memories.size > 1) {
-      unequalMemory.push(action);
-    }
-
-    points.push({
-      action,
-      coldCpuMs: Arr.reduce(runs, Number.POSITIVE_INFINITY, (least, { coldCpuMs }) =>
-        Math.min(least, coldCpuMs),
-      ),
-      coldKb: Arr.reduce(memories, Number.POSITIVE_INFINITY, (least, kb) => Math.min(least, kb)),
-      runs: runs.length,
-    });
-  }
-
-  const fitted = points.filter(({ coldCpuMs, coldKb }) => coldKb > 0 && coldCpuMs > 0);
-  const xs = fitted.map(({ coldKb }) => Math.log(coldKb / kbPerMb));
-  const ys = fitted.map(({ coldCpuMs }) => Math.log(coldCpuMs));
-  const meanX = xs.reduce((sum, x) => sum + x, 0) / xs.length;
-  const meanY = ys.reduce((sum, y) => sum + y, 0) / ys.length;
-  const sxy = xs.reduce((sum, x, at) => sum + (x - meanX) * ((ys[at] ?? 0) - meanY), 0);
-  const sxx = xs.reduce((sum, x) => sum + (x - meanX) ** 2, 0);
-  const exponent = sxy / sxx;
-  const logAtOneMb = meanY - exponent * meanX;
-  const residuals = ys.map((y, at) => y - (logAtOneMb + exponent * (xs[at] ?? 0)));
-  const ssRes = residuals.reduce((sum, r) => sum + r ** 2, 0);
-  const ssTot = ys.reduce((sum, y) => sum + (y - meanY) ** 2, 0);
-  const sorted = residuals.toSorted((a, b) => a - b);
-  const loads = records.map(({ load }) => load);
-
-  return {
-    budgetMs,
-    ceilingKb: Math.floor(Math.exp((Math.log(budgetMs) - logAtOneMb) / exponent) * kbPerMb),
-    conditions,
-    exponent,
-    loads: {
-      least: Arr.reduce(loads, Number.POSITIVE_INFINITY, (least, load) => Math.min(least, load)),
-      most: Arr.reduce(loads, Number.NEGATIVE_INFINITY, (most, load) => Math.max(most, load)),
-    },
-    msAtOneMb: Math.exp(logAtOneMb),
-    points: points.toSorted((a, b) => a.coldKb - b.coldKb),
-    r2: 1 - ssRes / ssTot,
-    residualFactor: {
-      p05: Math.exp(quantile(sorted, 0.05)),
-      p50: Math.exp(quantile(sorted, 0.5)),
-      p95: Math.exp(quantile(sorted, 0.95)),
-    },
-    unequalMemory,
-  };
-};
+): Result.Result<Calibration, CalibrationRefused> =>
+  Arr.match(records, {
+    onEmpty: () =>
+      Result.fail(new CalibrationRefused({ detail: "the records hold none", rule: "points" })),
+    onNonEmpty: (some) => calibrationOfSome(some, budgetMs, conditions),
+  });
