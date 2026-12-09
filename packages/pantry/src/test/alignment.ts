@@ -203,6 +203,11 @@ const readingEntries = {
       "the record: an element's attributes and declarations are sets (`counted` families `Node.attributes`, `Node.openAttributes` and `Node.namespaces`), and `unshred` writes declarations by prefix, then attributes by namespace name and local name, Canonical XML's order; no law reads either order, and shred's `refusalOrder` names a codec refusal by Canonical XML's keys",
     status: "G",
   },
+  "baked-audio-only": {
+    owner:
+      "plate's read-aloud: `spokenCardsOf` takes a recording as one audio/webm file named by its SHA-256 (`#plate/speech/spoken.ts`), `readingsOf` gives each part its card or none and finds a silenced card (`both`) and an orphan (`#plate/speech/said.ts`), and the QC level's Carded, Recorded, Media and Dialect laws (`#plate/speech/qc.ts`); held by `#plate/speech/speech.test.ts`; pantry stores the catalog and the media as written",
+    status: "G",
+  },
   "bdo-dir": {
     owner:
       "AL1 (`overrideDirection`, `bdo`'s `dir` without `auto`) and AL3 (`readingUses` through `readDeclarations`, `bdo`'s `dir` required)",
@@ -1314,17 +1319,16 @@ const readingEntries = {
   },
   "read-aloud-controls": {
     owner:
-      "plate's read-aloud control before a body element at a flow position and an interaction, after a prompt, inside a Gap Match sentence's label and a said element in a table cell, and beside each choice kind's choice, playing each said part's recording, a voiced part's at the host's address for its key and a recorded part's `spoken` card's files (`#plate/ui/read-aloud/speech.ts`), every control of the page in one voice (`#plate/ui/voice.ts`); pantry stores the catalog as written",
+      "plate's read-aloud control before a body element at a flow position and an interaction, after a prompt, inside a Gap Match sentence's label and a said element in a table cell, and beside each choice kind's choice, playing each said part's recorded `spoken` card's one file (`#plate/ui/read-aloud/speech.ts`), every control of the page in one voice (`#plate/ui/voice.ts`); pantry stores the catalog as written",
     status: "G",
   },
   "read-aloud-prose-shapes": {
-    owner:
-      "plate's read-aloud: `read`'s closed shapes for a numbered range (`RANGES`, `isDayRangeEnd`), a gloss's article (`isGlossArticle`), an abbreviation's gloss (`abbreviatedUnitOf`, `glossedOf`), a rate's label (`isRateLabel`), a year before \"in\" (`isYearBeforeIn`), a span of years (`yearSpanOf`), a state's code (`isStateAt`), a unit of place value (`isPlaceValueUnit`) and a text of marks alone (`#plate/speech/read.ts`); held by `#plate/speech/read.test.ts`",
-    status: "G",
+    owner: "withdrawn: plate's word reading is deleted, every part said by its recording",
+    status: "meta",
   },
   "read-aloud-recorded-cards": {
     owner:
-      "plate's read-aloud: `recordedOf` finds each catalog whose one `spoken` card is a recording, `saidOf` gives each part its reading, recorded or voiced (`readingsOf`, `#plate/speech/said.ts`), the QC level states the English and Sayable laws over voiced parts and the Recorded law over recorded ones (`#plate/speech/qc.ts`), and the page plays a recorded part's files (`#plate/ui/read-aloud/speech.ts`); held by `#plate/speech/speech.test.ts`; pantry stores the catalog as written",
+      "plate's read-aloud: `spokenCardsOf` finds each catalog whose one `spoken` card is a recording (`#plate/speech/spoken.ts`), `readingsOf` gives each part its card or none (`#plate/speech/said.ts`), the QC level's Recorded law (`#plate/speech/qc.ts`), and the page plays a recorded part's file (`#plate/ui/read-aloud/speech.ts`); held by `#plate/speech/speech.test.ts`; pantry stores the catalog as written",
     status: "G",
   },
   "record-number-fields": {
@@ -1540,9 +1544,8 @@ const readingEntries = {
     status: "meta",
   },
   "stated-reading-lifts-refusal": {
-    owner:
-      "plate's read-aloud: `saidOf` walks a document that says an alias once more with each alias the page sets apart between `STATED_OPEN` and `STATED_CLOSE` (`#plate/speech/said.ts`, `#plate/speech/read.ts`), and `read` reads the text without the marks first, lifting only a refusal at a run's own words, never beside a number, said as `read` says the alias alone (`statedSaidOf`); choices heard alike are judged on their writing without the marks; held by `#plate/speech/read.test.ts` and `#plate/speech/speech.test.ts`; pantry stores `data-ssml` as written",
-    status: "G",
+    owner: "withdrawn: plate reads no words and refuses every data-ssml as dialect",
+    status: "meta",
   },
   "string-map-key-case": {
     owner:

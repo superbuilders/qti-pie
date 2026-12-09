@@ -279,7 +279,7 @@ const box = '<qti-text-entry-interaction response-identifier="T" id="box"/>';
 
 describe("seats", () => {
   it.effect(
-    "gives every said part of every generated item exactly one control on each page that shows it, RED's and COLD's probes all passing the QC level, and the QC level refusing a body no seat holds, which the XSD forbids",
+    "gives every said part of every generated item exactly one control on each page that shows it, RED's and COLD's probes all passing the QC level but its Carded law (where a control stands is a part's place, never its card), and the QC level refusing a body no seat holds, which the XSD forbids",
     () =>
       Effect.gen(function* everyPartHeld() {
         const cases = constructs.flatMap((construct) =>
@@ -296,7 +296,9 @@ describe("seats", () => {
             ({ accepted, source }) => {
               const name = `${construct.name} in ${place.name}`;
               const red = construct.red.includes(place.name);
-              const refusals = qcOf(source).map((refusal) => `${refusal.path}: ${refusal.why}`);
+              const refusals = qcOf(source)
+                .filter((refusal) => refusal.law !== "carded")
+                .map((refusal) => `${refusal.path}: ${refusal.why}`);
 
               if (Option.isNone(accepted) || refusals.length > 0) {
                 const why = Option.isNone(accepted) ? ["not accepted"] : refusals;

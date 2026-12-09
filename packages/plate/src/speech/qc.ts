@@ -1,95 +1,58 @@
 /**
  * The read-aloud QC level: our strict profile of QTI 3.0.1's spoken support, as computed facts
- * held by laws, each a refusal and never a warning. A document passes when every part it says is
- * either its author's recording, a catalog's recorded `spoken` card, or stated in English words a
- * voice says as written, it silences only by `data-qti-suppress-tts`, and it holds none of the
- * read-aloud dialect this profile replaces. Pure and synchronous.
+ * held by laws, each a refusal and never a warning. Every sound a candidate hears is a package
+ * file the content names (Bjorn's ruling of 2026-12-09: "No just-in-time or real-time voiceover
+ * anywhere. Every sound a student hears is a pre-existing media link baked into the content"), so
+ * a document passes when each part it says (`saidOf`, `#plate/speech/said.ts`) is read by exactly
+ * one recorded `spoken` card or silenced, every card is read, every Media interaction plays a
+ * package file named by its digest, and it writes no other speech markup. Pure and synchronous.
  *
- * Each said part is read one way (`SaidPart` in `#plate/speech/said.ts`), and each law is stated
- * over its reading: the English, Sayable and Stated laws judge the text of a part the computer
- * voices (`VoicedPart`), and the Recorded law the place of a part its author recorded
- * (`RecordedPart`), whose words its recording says, so no law of a computer's reading judges
- * them.
+ * The laws, each a {@link Refusal}'s `law` (spec readings `read-aloud-recorded-cards` and
+ * `baked-audio-only`):
  *
- * The laws, each a {@link Refusal}'s `law`:
- *
- * - **Silence written** (`silence`): a part is silent only where `data-qti-suppress-tts` is
+ * - **Carded** (`carded`): each said part the page can show is read by exactly one recorded `spoken`
+ *   card (`spokenCardsOf` in `#plate/speech/spoken.ts`: one `qti-card-entry` for
+ *   `computer-read-aloud` holding one `audio/webm` file of the package named `<sha256>.webm`), or
+ *   silenced by `data-qti-suppress-tts`; never neither, never both; and no card is an orphan.
+ * - **Recorded** (`recorded`): each element whose catalog holds a recording says exactly one part,
+ *   its whole said content, which no part said whole holds and no run of other words shares, and
+ *   stands inside no other such element; and no recording says words the page shows only at times
+ *   (a printed variable, an inline feedback inside its sentence, a box a formula draws only while
+ *   conditional content shows).
+ * - **Silence** (`silence`): a part is silent only where `data-qti-suppress-tts` is
  *   `computer-read-aloud` or `all` on it or an ancestor (implementation guide 5.2.1 and 5.2.1.9),
- *   so the attribute's value is one of the shared vocabulary's three tokens wherever it is written,
- *   and an `aria-hidden="true"` that would hide said text from assistive technology stands only
- *   where the same content is suppressed, so the two marks never disagree.
- * - **No silence by kind** (`silence`): no `data-qti-suppress-tts` silences a whole item, its body,
- *   or any feedback (a stimulus may be silent whole: a measured passage): what a candidate who is
- *   read aloud to sees is said, feedback as every other part, and a silence is written only where
- *   speaking a part defeats what the item measures.
- * - **English** (`english`): every voiced part's language, its nearest `xml:lang`, is English, its
- *   primary subtag `en` (BCP 47 section 2.2.1, compared case-insensitively, section 2.1.1), so the
- *   one English reading (`#plate/speech/read.ts`) is the reading of every said part, and one
- *   sentence's words are one address.
- * - **Sayable** (`sayable`): every voiced part has words: `read` says its text (a character no rule
- *   says is refused there), a MathML `math` in it writes its `alttext`, no `qti-printed-variable`
- *   stands in it, whose words only an attempt knows, and no element of it writes a second text a
- *   voice could read in its place (`aria-label`, `title`, `placeholder-text`; a hotspot's
- *   `aria-label` and an End Attempt's `title` are their words), no answer box is drawn in a
- *   formula's slot only while conditional content shows, so its sentence says it or not by what the
- *   page shows, and a `figure` that references a catalog and holds a block, which is one part read
- *   whole (`#plate/speech/said.ts`), holds no element that references a catalog too and no part of
- *   its own (an interaction but a wordless answer box, a choice, a prompt, a hotspot, a feedback or
- *   a template's conditional content, a `details`), so one alternative stands for its words and its
- *   reading hides no part's.
- * - **Stated in words** (`stated`): a stated reading is QTI's SSML substitution in its one form,
- *   `data-ssml='{"sub":{"alias":"…"}}'` (implementation guide 5.2.1.8; 1EdTech's SSML using
- *   `data-ssml`, the Sub class), and its alias is already the words said: a voice says it as
- *   written: `read` gives it back unchanged but for its case and its sentence's end (a digit or a
- *   sign `read` turns into words, or a character it refuses, makes no alias).
- * - **Carded** (`carded`, {@link cardedRefusals}): every said part the page shows is a recorded part.
- *   Every sound a candidate hears is a recording baked into the content (Bjorn's ruling of
- *   2026-12-09: "No just-in-time or real-time voiceover anywhere"), so a said part no recorded
- *   `spoken` card reads, and that `data-qti-suppress-tts` does not silence, is refused: a part the
- *   computer would voice has no recording to play.
- * - **Recorded** (`recorded`): an element that references a catalog holding a recording, a `spoken`
- *   card whose one `qti-card-entry` is for the `computer-read-aloud` reading type and holds the
- *   package's audio files (implementation guide 5.2.8.3; `spokenCardsOf` in
- *   `#plate/speech/spoken.ts`), says exactly one part, its whole said content, which no part said
- *   whole holds and no run of other words shares, and stands inside no other such element: its
- *   recording is the reading of that one part, played by its control.
- * - **No legacy dialect** (`dialect`): none of the markup an earlier read-aloud wrote: an element of
- *   the SSML namespace, a `data-ssml` of any other operation (a break, an emphasis, a prosody, a
- *   say-as, a phoneme: the voice's delivery is one setting of the product, never content), a
- *   catalog card for speech that is no recording (`support` `spoken`, `text-to-speech`,
- *   `audio-text-synchronization` or `ssml`, or an entry of `data-reading-type`
- *   `computer-read-aloud`, but a recorded `spoken` card and its entry), an identifier or id of a
- *   `tts-audio` resource, and the attributes `data-tts-*`, `data-audio-*`, `delivery-mode` and
- *   `data-speech` (the mark a delivery writes on what it serves, never content's). A package's
- *   manifest lists no PLS lexicon and no `tts-audio` resource ({@link manifestRefusals}).
- * - **Speech present** (`speech`): every voiced sentence has a recording, a law whose input is the
- *   host's store (`speechRefusals` in `#plate/speech/voiced.ts`); a recorded part's recording is
- *   the package's own file.
+ *   the attribute's value one of the shared vocabulary's three tokens wherever it is written; an
+ *   `aria-hidden="true"` that would hide said text stands only where the same content is
+ *   suppressed; and no silence covers a whole item, its body, or any feedback.
+ * - **Host** (`host`): every said part stands where a read-aloud control can.
+ * - **Media** (`media`): a Media interaction keeps its own media as QTI 3.0.1 models it (information
+ *   model 5.92), and each `source` of its `audio` or `video`, and its `object`'s `data`, is a
+ *   package file named by the SHA-256 of its bytes (`<sha256>.<extension>`); no `audio`, `video` or
+ *   `object` of audio or video stands outside a Media interaction.
+ * - **Dialect** (`dialect`), an allowlist: the only speech markup a document writes is
+ *   `data-qti-suppress-tts` and a recorded card's `support="spoken"` and
+ *   `data-reading-type="computer-read-aloud"`. Refused: an element of the SSML namespace, any
+ *   `data-ssml`, any other card for speech (`spoken`, `text-to-speech`,
+ *   `audio-text-synchronization`, `ssml`), a `data-reading-type` anywhere else, an identifier or id
+ *   of a `tts-audio` resource or a `tts-audio` file, the attributes `data-tts-*`, `data-audio-*`,
+ *   `delivery-mode` and `data-speech`; and in a package's manifest a PLS lexicon or a `tts-audio`
+ *   resource ({@link manifestRefusals}).
  *
  * @module
  */
 import { regex } from "arkregex";
 import type { SourceDocument, SourceElement } from "#plate/document/source.ts";
-import { ssmlNamespace, walk } from "#plate/document/source.ts";
-import { read } from "#plate/speech/read.ts";
-import { aliasOf, isWords, saidOf, voicedOf } from "#plate/speech/said.ts";
-import { spokenCardsOf } from "#plate/speech/spoken.ts";
-import type { Said, VoicedPart } from "#plate/speech/said.ts";
+import { qtiNamespace, ssmlNamespace, walk } from "#plate/document/source.ts";
+import { classifyUrl } from "#plate/model/url.ts";
+import { saidOf, uncardedOf } from "#plate/speech/said.ts";
+import { digestNamed, spokenCardsOf } from "#plate/speech/spoken.ts";
 
 /**
  * A law of the QC level a document breaks, where, and why, in words a reviewer reads: the element
  * path (`walk`'s, `#plate/document/source.ts`), the law, and the fact.
  */
 export interface Refusal {
-  readonly law:
-    | "carded"
-    | "dialect"
-    | "english"
-    | "recorded"
-    | "sayable"
-    | "silence"
-    | "speech"
-    | "stated";
+  readonly law: "carded" | "dialect" | "host" | "media" | "recorded" | "silence";
   readonly path: string;
   readonly why: string;
 }
@@ -113,31 +76,6 @@ const speechSupports: ReadonlySet<string> = new Set([
   "audio-text-synchronization",
   "ssml",
 ]);
-
-/**
- * Whether a language tag is English: its primary subtag, before the first hyphen, is `en`,
- * compared case-insensitively.
- *
- * @param tag The tag as written.
- * @returns Whether it is English.
- */
-export const isEnglish = (tag: string): boolean => {
-  const [primary] = tag.trim().split("-");
-
-  return primary?.toLowerCase() === "en";
-};
-
-/**
- * The refusals of a stated reading's alias: it must already be the words said.
- *
- * @param alias The alias.
- * @param path Its element's path.
- * @returns Its refusals.
- */
-const aliasRefusals = (alias: string, path: string): readonly Refusal[] =>
-  isWords(alias)
-    ? []
-    : [{ law: "stated", path, why: `the alias "${alias}" is not words read as written` }];
 
 /**
  * The feedback elements, whose content a candidate who is read aloud to hears as any other: no
@@ -200,7 +138,7 @@ const kindRefusals = (element: SourceElement, path: string): readonly Refusal[] 
 };
 
 /**
- * The refusals of the dialect and value laws on one element: what it writes, read off its own
+ * The refusals of the dialect and silence laws on one element: what it writes, read off its own
  * attributes and name. A recorded `spoken` card and its entry (`spokenCardsOf` in
  * `#plate/speech/spoken.ts`) are no dialect: the card is the recording of the portion that
  * references its catalog.
@@ -237,6 +175,14 @@ const elementRefusals = (
       refusals.push({ law: "dialect", path, why: `the read-aloud attribute ${local}` });
     }
 
+    if (local === "data-ssml") {
+      refusals.push({
+        law: "dialect",
+        path,
+        why: "data-ssml, pronunciation guidance for a computer voice, which no page has: a part's words are its recording's",
+      });
+    }
+
     if ((local === "identifier" || local === "id") && folded.startsWith("tts-audio")) {
       refusals.push({ law: "dialect", path, why: `a tts-audio resource, ${local} "${value}"` });
     }
@@ -244,8 +190,13 @@ const elementRefusals = (
     if ((local === "src" || local === "data" || local === "href") && folded.includes("tts-audio")) {
       refusals.push({ law: "dialect", path, why: `a tts-audio file, ${local} "${value}"` });
     }
+
     if (local === "support" && speechSupports.has(folded) && !recorded.has(element)) {
-      refusals.push({ law: "dialect", path, why: `a catalog card for speech, support "${value}"` });
+      refusals.push({
+        law: "dialect",
+        path,
+        why: `a catalog card for speech that is no recording, support "${value}": a recorded spoken card holds one computer-read-aloud entry of one audio/webm file named by its SHA-256`,
+      });
     }
 
     if (
@@ -253,7 +204,7 @@ const elementRefusals = (
       folded === "computer-read-aloud" &&
       !recorded.has(element)
     ) {
-      refusals.push({ law: "dialect", path, why: "a catalog entry for the computer's read-aloud" });
+      refusals.push({ law: "dialect", path, why: "a reading type outside a recorded spoken card" });
     }
 
     if (local === "data-qti-suppress-tts" && !suppressTokens.has(value)) {
@@ -263,20 +214,69 @@ const elementRefusals = (
         why: `data-qti-suppress-tts "${value}" is none of computer-read-aloud, screen-reader, all`,
       });
     }
+  }
 
-    if (local === "data-ssml") {
-      const alias = aliasOf(value);
-      if (alias === undefined) {
-        refusals.push({
-          law: "dialect",
-          path,
-          why: `data-ssml ${value} is not the one stated reading, {"sub":{"alias":"…"}}`,
-        });
-      } else {
-        for (const refusal of aliasRefusals(alias, path)) {
-          refusals.push(refusal);
-        }
-      }
+  return refusals;
+};
+
+/**
+ * The media elements that sound.
+ */
+const sounding: ReadonlySet<string> = new Set(["audio", "video"]);
+
+/**
+ * The media types of an `object` that sounds.
+ */
+const soundingType = regex("^(?:audio|video)/", "u");
+
+/**
+ * Tell whether a URL is a package file named by its digest: a package path whose last segment is
+ * 64 lowercase hex digits and an extension (`digestNamed` in `#plate/speech/spoken.ts`).
+ *
+ * @param href The URL as written.
+ * @returns Whether it is.
+ */
+const isDigestFile = (href: string): boolean =>
+  classifyUrl("resource", href.trim()).kind === "package" && digestNamed.test(href.trim());
+
+/**
+ * The refusals of the Media law over a document: each `source` of an `audio` or `video` inside a
+ * `qti-media-interaction`, and its `object`'s `data`, a package file named by its digest; and no
+ * `audio`, `video`, or `object` of an audio or video type, outside one.
+ *
+ * @param document The document.
+ * @returns Its refusals.
+ */
+const mediaRefusals = (document: SourceDocument): readonly Refusal[] => {
+  const refusals: Refusal[] = [];
+  for (const { element, path } of walk(document)) {
+    if (element.namespace !== qtiNamespace) {
+      continue;
+    }
+
+    const inMedia = path.split("/").some((step) => step.startsWith("qti-media-interaction"));
+    const type = element.attributes.find((each) => each.local === "type")?.value.trim() ?? "";
+    const soundingObject = element.local === "object" && soundingType.test(type);
+    if (!inMedia && (sounding.has(element.local) || soundingObject)) {
+      refusals.push({
+        law: "media",
+        path,
+        why: `a ${element.local} outside a Media interaction: every sound plays through read-aloud's card or a Media interaction`,
+      });
+    }
+
+    const named =
+      element.local === "source" ? "src" : element.local === "object" ? "data" : undefined;
+    const value =
+      named === undefined
+        ? undefined
+        : element.attributes.find((each) => each.namespace === "" && each.local === named)?.value;
+    if (inMedia && value !== undefined && !isDigestFile(value)) {
+      refusals.push({
+        law: "media",
+        path,
+        why: `a Media interaction's ${named} "${value}" is no package file named by the SHA-256 of its bytes, media/<sha256>.<extension>`,
+      });
     }
   }
 
@@ -284,36 +284,56 @@ const elementRefusals = (
 };
 
 /**
- * The refusals of the English and Sayable laws on one voiced part.
- *
- * @param part The part.
- * @returns Its refusals.
+ * The law and the words of each finding of the part finder (`Finding` in `#plate/speech/said.ts`).
  */
-const partRefusals = (part: VoicedPart): readonly Refusal[] => {
-  if (part.lang === undefined) {
-    return [{ law: "english", path: part.path, why: "no xml:lang reaches this said part" }];
-  }
-
-  if (!isEnglish(part.lang)) {
-    return [{ law: "english", path: part.path, why: `this said part is in "${part.lang}"` }];
-  }
-
-  const said = read(part.spoken, part.document);
-
-  return said.ok
-    ? []
-    : [
-        {
-          law: "sayable",
-          path: part.path,
-          why: `no reading of "${said.character}" in "${said.shown}"`,
-        },
-      ];
-};
+const findingLaws = {
+  both: [
+    "carded",
+    "an element whose catalog holds a recording is silenced too: a said part is carded or silenced, never both",
+  ],
+  enclosed: [
+    "recorded",
+    "a part of its own stands inside an element read whole by one alternative, a figure that references a catalog or an element whose catalog holds a recording, whose one reading would say its words and hide its part",
+  ],
+  hidden: [
+    "silence",
+    'aria-hidden="true" hides said text that data-qti-suppress-tts does not silence',
+  ],
+  host: ["host", "said text stands where no read-aloud control can stand"],
+  inline: [
+    "recorded",
+    "an inline feedback stands inside a sentence, whose words then depend on whether it shows, so no one recording says them",
+  ],
+  nested: [
+    "recorded",
+    "a catalog is referenced inside an element read whole by one alternative, so two alternatives stand for its words",
+  ],
+  orphan: ["carded", "a catalog's recorded spoken card no said part reads"],
+  portion: [
+    "recorded",
+    "an element whose catalog holds a recording does not say exactly one part: it stands inside a part said whole or a run of other words, or leaves more than one part under it that no recording inside it reads",
+  ],
+  printed: [
+    "recorded",
+    "a printed variable's words are known only to an attempt, so no recording made before it says them",
+  ],
+  slot: [
+    "recorded",
+    "an answer box a formula draws only while conditional content shows, so its sentence's words depend on what the page shows",
+  ],
+  twice: [
+    "recorded",
+    "every part under an element whose catalog holds a recording is read by a recording inside it already, so two recordings stand for one part",
+  ],
+  whole: [
+    "silence",
+    "a silence by kind: it covers a whole item body, stimulus body or modal feedback",
+  ],
+} as const satisfies Record<string, readonly [Refusal["law"], string]>;
 
 /**
- * Every refusal of the QC level on a document, an item's or a stimulus's, in document order: none
- * where it passes.
+ * Every refusal of the QC level on a document, an item's, a stimulus's or a test's, in document
+ * order: none where it passes.
  *
  * @param document The document's source.
  * @returns Its refusals.
@@ -329,202 +349,27 @@ export const qcOf = (document: SourceDocument): readonly Refusal[] => {
       refusals.push(refusal);
     }
   }
+
   const said = saidOf(document);
   for (const finding of said.findings) {
-    switch (finding.kind) {
-      case "hidden": {
-        refusals.push({
-          law: "silence",
-          path: finding.path,
-          why: 'aria-hidden="true" hides said text that data-qti-suppress-tts does not silence',
-        });
-        break;
-      }
-      case "math": {
-        refusals.push({
-          law: "sayable",
-          path: finding.path,
-          why: "a math with no alttext is said",
-        });
-        break;
-      }
-      case "printed": {
-        refusals.push({
-          law: "sayable",
-          path: finding.path,
-          why: "a printed variable's words are known only to an attempt",
-        });
-        break;
-      }
-      case "embed": {
-        refusals.push({
-          law: "sayable",
-          path: finding.path,
-          why: "an iframe shows another page, whose words no reading of this document holds",
-        });
-        break;
-      }
-      case "placeholder": {
-        refusals.push({
-          law: "sayable",
-          path: finding.path,
-          why: "an image's alt is a placeholder, a reference or a file name, no text alternative (WCAG 2.2 F30)",
-        });
-        break;
-      }
-      case "object": {
-        refusals.push({
-          law: "sayable",
-          path: finding.path,
-          why: "an object with no type holds text that is a picture's or fallback no page shows",
-        });
-        break;
-      }
-      case "inline": {
-        refusals.push({
-          law: "sayable",
-          path: finding.path,
-          why: "an inline feedback stands inside a sentence, whose words then depend on whether it shows",
-        });
-        break;
-      }
-      case "whole": {
-        refusals.push({
-          law: "silence",
-          path: finding.path,
-          why: "a silence by kind: it covers a whole item body, stimulus body or modal feedback",
-        });
-        break;
-      }
-      case "cover": {
-        refusals.push({
-          law: "stated",
-          path: finding.path,
-          why: "a stated reading over an interaction or a part of its own hides their words",
-        });
-        break;
-      }
-      case "label": {
-        refusals.push({
-          law: "sayable",
-          path: finding.path,
-          why: `${finding.attribute ?? ""} gives a second text a voice could read in place of what is said`,
-        });
-        break;
-      }
-      case "script": {
-        refusals.push({
-          law: "sayable",
-          path: finding.path,
-          why: "a superscript or subscript whose words its markup carries is said",
-        });
-        break;
-      }
-      case "lang": {
-        if (!isEnglish(finding.lang ?? "")) {
-          refusals.push({
-            law: "english",
-            path: finding.path,
-            why: `said text inside a part is in "${finding.lang ?? ""}"`,
-          });
-        }
-
-        break;
-      }
-      case "host": {
-        refusals.push({
-          law: "sayable",
-          path: finding.path,
-          why: "said text stands where no read-aloud control can stand",
-        });
-        break;
-      }
-      case "slot": {
-        refusals.push({
-          law: "sayable",
-          path: finding.path,
-          why: "an answer box a formula draws only while conditional content shows, or in a formula whose alttext says fewer blanks than it draws boxes",
-        });
-        break;
-      }
-      case "alike": {
-        refusals.push({
-          law: "silence",
-          path: finding.path,
-          why: "choices written apart are heard alike: mark them data-qti-suppress-tts",
-        });
-        break;
-      }
-      case "option": {
-        refusals.push({
-          law: "sayable",
-          path: finding.path,
-          why: "a drop-down's option no reading says: dashes alone, or a lone x beside an option with no letter or digit, which may be times or the letter",
-        });
-        break;
-      }
-      case "nested": {
-        refusals.push({
-          law: "sayable",
-          path: finding.path,
-          why: "a catalog is referenced inside an element read whole by one alternative, a figure that references a catalog or an element whose catalog holds a recording, so two alternatives stand for its words",
-        });
-        break;
-      }
-      case "enclosed": {
-        refusals.push({
-          law: "sayable",
-          path: finding.path,
-          why: "a part of its own stands inside an element read whole by one alternative, a figure that references a catalog or an element whose catalog holds a recording, whose one reading would say its words and hide its part",
-        });
-        break;
-      }
-      case "portion": {
-        refusals.push({
-          law: "recorded",
-          path: finding.path,
-          why: "an element whose catalog holds a recording does not say exactly one part: it stands inside a part said whole or a run of other words, or leaves more than one part under it that no recording inside it reads",
-        });
-        break;
-      }
-      case "twice": {
-        refusals.push({
-          law: "recorded",
-          path: finding.path,
-          why: "every part under an element whose catalog holds a recording is read by a recording inside it already, so two recordings stand for one part",
-        });
-        break;
-      }
-      case "alias": {
-        break;
-      }
-    }
+    const [law, why] = findingLaws[finding.kind];
+    refusals.push({ law, path: finding.path, why });
   }
-  for (const part of voicedOf(said)) {
-    for (const refusal of partRefusals(part)) {
-      refusals.push(refusal);
-    }
+
+  for (const part of uncardedOf(said)) {
+    refusals.push({
+      law: "carded",
+      path: part.path,
+      why: "a said part no recorded spoken card reads: give its element a catalog whose spoken card holds its recording, or silence it with data-qti-suppress-tts",
+    });
+  }
+
+  for (const refusal of mediaRefusals(document)) {
+    refusals.push(refusal);
   }
 
   return refusals;
 };
-
-/**
- * The refusals of the Carded law on a document: one at each said part no recorded `spoken` card
- * reads (a voiced part, `VoicedPart` in `#plate/speech/said.ts`), which `data-qti-suppress-tts`
- * does not silence, since a silenced part is no said part. Held apart from {@link qcOf} while the
- * computer's laws over a voiced part's words stand beside it; the read-aloud verdict
- * (`saidSentences` in `#plate/speech/voiced.ts`) holds both.
- *
- * @param said What the document says.
- * @returns Its refusals.
- */
-export const cardedRefusals = (said: Said): readonly Refusal[] =>
-  voicedOf(said).map((part): Refusal => ({
-    law: "carded",
-    path: part.path,
-    why: "a said part no recorded spoken card reads: give its element a catalog whose spoken card holds its recording, or silence it with data-qti-suppress-tts",
-  }));
 
 /**
  * The refusals of the dialect law on a package's manifest: a resource of type `pls` (a

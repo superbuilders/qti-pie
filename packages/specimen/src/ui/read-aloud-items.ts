@@ -12,6 +12,8 @@
  * @module
  */
 
+import { createHash } from "node:crypto";
+
 /**
  * A synthetic document: its location in its package, its XML, the package path of each said
  * part's card's file, by a name of the suite's own, and the package path of each Media's
@@ -25,8 +27,19 @@ export interface Synthetic {
 }
 
 /**
- * Give a document's cards: each said part's card's file, `media/<name>.webm` from the document's
- * folder, by its name, as the package path the card resolves to.
+ * A said part's recording's file name: the SHA-256 of its name, in lowercase hex, and `.webm`, as a
+ * recording is named by the digest of its bytes (spec reading `baked-audio-only`), the suite's own
+ * name standing for its bytes.
+ *
+ * @param name The part's name.
+ * @returns The file's name.
+ */
+const takeOf = (name: string): string =>
+  `${createHash("sha256").update(name, "utf8").digest("hex")}.webm`;
+
+/**
+ * Give a document's cards: each said part's card's file, `media/<digest>.webm` from the document's
+ * folder ({@link takeOf}), by its name, as the package path the card resolves to.
  *
  * @param location The document's location.
  * @param names The said parts' names, each its catalog's id.
@@ -36,13 +49,13 @@ const cardsAt = (location: string, names: readonly string[]): Readonly<Record<st
   Object.fromEntries(
     names.map((name) => [
       name,
-      `${location.slice(0, location.lastIndexOf("/") + 1)}media/${name}.webm`,
+      `${location.slice(0, location.lastIndexOf("/") + 1)}media/${takeOf(name)}`,
     ]),
   );
 
 /**
  * Write a document's `qti-catalog-info`: for each said part, a catalog of its name holding one
- * recorded `spoken` card, its `computer-read-aloud` entry naming `media/<name>.webm`.
+ * recorded `spoken` card, its `computer-read-aloud` entry naming its file ({@link takeOf}).
  *
  * @param names The said parts' names.
  * @returns The catalog info.
@@ -51,7 +64,7 @@ const catalogsOf = (names: readonly string[]): string =>
   `<qti-catalog-info>${names
     .map(
       (name) =>
-        `<qti-catalog id="${name}"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">media/${name}.webm</qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
+        `<qti-catalog id="${name}"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">media/${takeOf(name)}</qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
     )
     .join("")}</qti-catalog-info>`;
 
@@ -153,15 +166,16 @@ const mediaOf = (
 /**
  * An item of three Media interactions, after a said stem ("Listen to text 1"): M1 under `max-plays`
  * 1, M2 looping with no limit, and M3 under `max-plays` 1, each over its own recording
- * (`audio/m1.wav` to `audio/m3.wav`).
+ * (`audio/<sha256>.wav`, each named by the SHA-256 of its name, as a Media's source is named by
+ * the digest of its bytes, spec reading `baked-audio-only`).
  */
 export const media: Synthetic = {
   cards: cardsAt("items/media.xml", ["stem"]),
   location: "items/media.xml",
   media: {
-    m1: "items/audio/m1.wav",
-    m2: "items/audio/m2.wav",
-    m3: "items/audio/m3.wav",
+    m1: "items/audio/ca0df2c95aa144c1d0ff2ff3c8f967fdc1de9ef0c4120b3726416701b519d619.wav",
+    m2: "items/audio/29c1b289e7522195b362e44f54e05470b69ad20540ab60a18a05e5bf6951f13d.wav",
+    m3: "items/audio/153812ae5fea0b73a011bf28bd7cea93644437c3fe3260b7b2d7e1e2f9f46bde.wav",
   },
   xml: `${itemHead(
     "media",
@@ -175,9 +189,9 @@ export const media: Synthetic = {
   )}
   <qti-item-body>
     <p${ref("stem")}>Listen to each recording.</p>
-    ${mediaOf("M1", "audio/m1.wav", { loop: false, maxPlays: 1 })}
-    ${mediaOf("M2", "audio/m2.wav", { loop: true, maxPlays: undefined })}
-    ${mediaOf("M3", "audio/m3.wav", { loop: false, maxPlays: 1 })}
+    ${mediaOf("M1", "audio/ca0df2c95aa144c1d0ff2ff3c8f967fdc1de9ef0c4120b3726416701b519d619.wav", { loop: false, maxPlays: 1 })}
+    ${mediaOf("M2", "audio/29c1b289e7522195b362e44f54e05470b69ad20540ab60a18a05e5bf6951f13d.wav", { loop: true, maxPlays: undefined })}
+    ${mediaOf("M3", "audio/153812ae5fea0b73a011bf28bd7cea93644437c3fe3260b7b2d7e1e2f9f46bde.wav", { loop: false, maxPlays: 1 })}
   </qti-item-body>
   ${catalogsOf(["stem"])}
 </qti-assessment-item>

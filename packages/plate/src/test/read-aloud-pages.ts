@@ -200,7 +200,10 @@ export const locator = (sentence: Pick<RecordedPart, "path" | "run">): string =>
  */
 const placed: RecordedPart["recording"] = {
   catalog: "placed",
-  files: [{ href: "media/placed.webm", mimeType: "audio/webm" }],
+  file: {
+    href: "media/0000000000000000000000000000000000000000000000000000000000000000.webm",
+    mimeType: "audio/webm",
+  },
 };
 
 /**

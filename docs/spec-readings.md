@@ -5269,13 +5269,11 @@ against it. A reading that is not an information-model-over-XSD case says which 
      section 3.7.10.2), so a picture and its credit, a table and its source, a quotation and its source are heard from
      one control. Such a figure holding an element that references a catalog too, or a part of its own (an interaction
      but a wordless answer box, a choice, a prompt, a hotspot, a feedback or a template's conditional content, a
-     `details`), is refused by the read-aloud QC level's Sayable law; every other element that references a catalog, a
-     `div` among them (HTML: it "represents its children"), keeps its runs, and a figure of text and phrasing alone is
-     one run already. Each part's script is read once and keyed by its SHA-256 (`#plate/speech/key.ts`), and the host
-     gives, by that key, the address of its recording, WebM of Opus, a file named by the SHA-256 of its own bytes (a
-     re-voice is a new file, to which the key's recording moves), so one sentence has one recording wherever it stands,
-     and one with no recording has no control; a document the read-aloud QC level refuses has no sentences, and the
-     publish law never publishes it. Plate presents each part the page shows as one play control: a
+     `details`), is refused by the read-aloud QC level's Recorded law; every other element that references a catalog,
+     a `div` among them (HTML: it "represents its children"), keeps its runs, and a figure of text and phrasing alone
+     is one run already. Each part's recording is its catalog's recorded `spoken` card's one file, WebM of Opus named by
+     the SHA-256 of its own bytes, which the page plays at the address the configuration's `assets` gives it (reading
+     `baked-audio-only`); a document the read-aloud QC level refuses has no sentences, and no host publishes it. Plate presents each part the page shows as one play control: a
      native toggle button whose name says what it reads, the part it reads and its place among the page's controls of
      that part, from 1 ("Listen to question 2", "Listen to choice 3", "Listen to text 1", "Listen to label 2"), the
      page's one namer counting across the item and its passages in the order the page writes them, a pane's passages
@@ -5310,9 +5308,9 @@ against it. A reading that is not an information-model-over-XSD case says which 
      `#plate/read-aloud/placement.test.ts` holds it over every fixture item); a part the page does not show, a feedback
      the record hides, a template's content no template value shows, a part plate renders as its notice, has no
      control. A catalog's `spoken` card is never presented or listed apart from what it reads: read-aloud plays each
-     said part's recording at that part's control, a voiced part's the host keeps by its key and a recorded part's its
-     catalog's recorded `spoken` card's files (reading `read-aloud-recorded-cards`), and a recording heard apart from
-     its text, or a link to it, presents nothing the candidate can follow. A review and a solution present no control: their page ships no island
+     said part's recording at that part's control, its catalog's recorded `spoken` card's one file (readings
+     `read-aloud-recorded-cards` and `baked-audio-only`), and a recording heard apart from its text, or a link to it,
+     presents nothing the candidate can follow. A review and a solution present no control: their page ships no island
      but a Media's replay (plate's UI suite's J1). Each control plays its own part alone, and only at its own press: the
      guide stores a recording as the alternative to the written text of the part that references its catalog (section
      5.2.8.3; "A catalog is referenced from a specific portion of the content body", information model section 5.28) and
@@ -5358,7 +5356,8 @@ against it. A reading that is not an information-model-over-XSD case says which 
      playing the recording the host keeps by the part's key, under the `computer-read-aloud` reading type, with no
      catalog support. Amended 2026-12-09 by lane QC-SPOKEN on Bjorn's ruling (reading `read-aloud-recorded-cards`),
      overturning that cutover's refusal of recorded cards: a part whose catalog's `spoken` card holds its author's
-     recording plays that card's files at its own control, and the host's recording by key is a voiced part's alone.
+     recording plays that card's file at its own control; and again the same day by reading `baked-audio-only`: no
+     host recording by key remains, every said part is carded or silenced.
      Amended 2026-12-01 by lane ISEE-CLOCK on the rubric car's reviews: the namer is the host's, one
      per page, handed to every `<Item>` and `<Rubric>` the page shows, so a test's rubric beside an item shares its
      names with no control of the item. Amended 2026-12-04 by lane GEO-FORMS, Bjorn approving through the coordinator: a
@@ -6855,76 +6854,13 @@ against it. A reading that is not an information-model-over-XSD case says which 
      delivery over it. This is not a case of documents in conflict. (Stated 2026-12-01 by lane ISEE-PARTS, car 4, under
      ISEE-BUILD's ruling D4 = A.)
 
-298. [`stated-reading-lifts-refusal`] **A stated reading lifts only the reading's own refusal at its words: the text of
-     an element whose `data-ssml` is a substitution (`{"sub":{"alias":"…"}}`) is said as its alias, its words read
-     beside their neighbours as any words are; only where the reading refuses the part at the alias's own words are
-     they said as the reading says the alias alone, and wherever the reading says the part, that reading stands.**
-     SSML 1.1 says of `sub`: "The REQUIRED alias attribute specifies the string to be spoken instead of the enclosed
-     string", and the element "can only contain text" (section 3.1.11, https://www.w3.org/TR/speech-synthesis11/).
-     1EdTech's binding of `data-ssml` says the same of its Sub class: "sub is employed to indicate that the text in the
-     alias attribute value replaces the contained text for pronunciation". QTI's implementation guide gives `data-ssml`
-     as pronunciation guidance (section 5.2.1.8, "Pronunciation Guidance for Spoken Candidates"). The alias is spoken
-     instead of the text, so where the reading refuses a part only because it cannot tell what the alias's words are
-     where they stand (an article it cannot tell from the letter: "The river runs on, however long a storm lasts."),
-     the alias settles it. `saidOf` (`src/speech/said.ts`) walks a document that says an alias twice, once as written
-     and once with each alias said between two marks no document's text can hold (`STATED_OPEN` U+FFFE and
-     `STATED_CLOSE` U+FFFF, `src/speech/read.ts`: Unicode noncharacters, outside the `Char` of XML 1.0 and of XML 1.1,
-     which crust's reader refuses written, referenced, in an attribute, in CDATA, through an entity and as an
-     attribute's default), and gives a part the marked spoken text only where it is the unmarked one with its marks.
-     The marked walk marks a run only where the page sets it apart from the words beside it (`statedApart`): a space or
-     the text's edge on each side, past an opening bracket or quotation mark before it and a closing one or a stop after
-     it; an alias the page writes against a word, a letter, a digit, an apostrophe, a hyphen, a dash or another alias
-     ("a storm's", "as", "-1", "one2") is left unmarked and read as the page reads it. `read` reads a marked text
-     without its marks first, and that reading stands wherever it says the text; a text whose marks open no run is
-     never read again. Only where it is refused does `read` read the text again: each run's pieces spared the refusals
-     that judge a piece where it stands and said as `read` says the alias alone (`statedSaidOf`), every other piece
-     judged as before beside the same neighbours, and no run cut beside a piece that reads as a number (a number in any
-     form or a blank, or a sign or a hyphen written against one: "4 A end.", "Buy 5 A batteries.", "A -1"), where the
-     doubt is the number's, which the alias does not state; that reading stands where it is said and holds the law of
-     marks, and the refusal stands where it is not. Which choices are heard alike is judged on their writing without
-     the marks, so a choice that holds a stated reading and one the page writes alike are one writing. So a stated
-     reading turns a refusal into a script and never changes a script: with the alias "a storm" the river's sentence
-     is said with the article and its noun; "Pick a." with the alias "a" is said "Pick A.", as written; a refusal at
-     other words ("4 Later we ran."), a piece cut across the alias's edge ("Segment A-B is long."), a run across a
-     line, and an alias in a poem's joined lines stay as the reading has them. The limit, plainly: where the reading
-     already says the part, the alias's words are read as their neighbours make them, not as alone, so an alias
-     settles only what the reading refuses; and an alias the page writes against its neighbours, or sets beside a
-     number, settles nothing. An alias is still only words read as written (the
-     Stated law, `isWords`): an alias `read` alone would not give back as written, a unit's abbreviation alone ("cm",
-     which alone is said "centimeters"), a number, a sign or a stated reading's mark is refused. The QC level and the
-     voicing job read the one spoken text, so both hear it alike. This binds plate's read-aloud. This is not a case of
-     documents in conflict. (Stated 2026-12-05 by lane GEO-FORMS, car 2, under the coordinator's rulings on F3-Q15 and
-     on its first review.)
-299. [`read-aloud-prose-shapes`] **Read-aloud says these shapes of ordinary English prose by the reading English gives
-     them, each a closed shape of `read` (`src/speech/read.ts`), and refuses only what a shape leaves read two ways.**
-     "In QTI 3, any text or alternative text (including WAI-ARIA content) is by default expected to be read aloud to
-     spoken candidates" (implementation guide section 5.2.1), so a sentence a style guide writes and a reader reads one
-     way is said, never refused. A dash between two numbers, the second greater, is "to" ("The en dash signifies up to
-     and including (or through)", The Chicago Manual of Style, 17th edition, 6.78) after a noun whose members a number
-     names, singular or plural ("Day 1-3" "Day one to three", "Days 4–10", "pages 4-9"), and after a month's day, both
-     ends then said by their ordinals as an American date's day is ("April 6-10" "April sixth to tenth"), with a
-     hyphen-minus or an en dash alike; one that runs down ("Day 5-3") is no range and stays refused. The article "a"
-     opening a phrase in parentheses before a word the article stands before ("kept a log (a dated record)", "the
-     apiary (a bee farm)") is the article, as a gloss is a noun phrase; "(a)", "(a + b)" and "(a is 3)" keep the
-     variable. An abbreviation in parentheses after the words it abbreviates says nothing, a rate's and a degree's
-     scale's as a unit's ("kilometers per hour (km/h)", "degrees Fahrenheit (°F)", "yards (yd.)"): the parentheses
-     introduce the short form of the words just said, and a reader says them once. A rate of two units in a label's
-     parentheses after any other word is its units' words ("Speed (km/h)" "Speed, kilometers per hour"). Four digits
-     a year's shape holds, a month dates or a name follows, then "in", are a year and the preposition ("August 2021
-     in Columbus", "in 2021 in Ohio"); four digits from 2000 a year's place shows are a year said in a count's words,
-     never a count beside the text's years. A span of years a dateline writes (opening its text, or after a place's
-     word or a state's code and a comma: "Columbus, OH, 1991-2020") or one "from" opens in a sentence of prose ("from
-     1991 to 2020") is said by its years ("nineteen ninety-one to twenty twenty"), and a span before a noun it may
-     count, after a noun whose members a number names, after a weekday or wider than a life ("Score Range,
-     1200–1600") keeps a count's words. A state's two-letter code after a city's name and a comma is the state's name
-     ("Columbus, OH" "Columbus, Ohio"; USPS Publication 28, Appendix B), but after a word a reply or an exclamation
-     opens with ("Sure, OK.") it may be the word its letters spell, and is refused. A unit of place value after its
-     count is the word, beside a sign too ("1 ten = 10" "One ten equals ten"; "10 can be thought of as a bundle of ten
-     ones — called a 'ten'", Common Core State Standards, 1.NBT.B.2a). A text of marks alone ("?", "?!") has no reading
-     of its own: a lone "?" may stand for a missing value, a question or the mark, so it is refused, its refusal naming
-     the marks it shows; a stated reading (reading `stated-reading-lifts-refusal`) gives it one. This binds plate's
-     read-aloud. This is not a case of documents in conflict. (Stated 2026-12-09 by lane SPEECH-READ, on the alphatest
-     session's mandate for AlphaTest's G3.22 science form, relayed by the metis coordinator.)
+298. [`stated-reading-lifts-refusal`] **Withdrawn.** It read how a `data-ssml` substitution's alias lifted plate's word
+     reading's refusal at its words. No computer voices a document's text any more (reading `baked-audio-only`): plate
+     reads no words, refuses every `data-ssml` as dialect, and each part's recording is written at authoring.
+299. [`read-aloud-prose-shapes`] **Withdrawn.** It read the shapes of English prose plate's word reading (`read`) said:
+     ranges, glosses, years, states' codes, place-value units. The reading is deleted with every computer voice
+     (reading `baked-audio-only`); a part's words are its recording's, written at authoring by metis's blueprint
+     process.
 
 300. [`package-item-ref`] **An item ref's `href` names an item of another package by the scheme `qti-package:`, then the
      package's name as one percent-encoded segment, `/`, and the item document's path from that package's root; the
@@ -8070,4 +8006,40 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      control named and placed as every part's. This amends reading `read-aloud-controls`, whose 2026-11-30 cutover
      (lane RA-QC) refused every catalog card for speech as dialect. This binds plate's read-aloud and ledger's said
      sentences, which hold a voiced sentence's key alone. This is not a case of documents in conflict. (Stated
-     2026-12-09 by lane QC-SPOKEN, on Bjorn's ruling as relayed.)
+     2026-12-09 by lane QC-SPOKEN, on Bjorn's ruling as relayed. Amended the same day by reading `baked-audio-only`:
+     no part is voiced, so each is carded or silenced; a recording is one `audio/webm` file named by its SHA-256; and
+     the English and Sayable laws are withdrawn with plate's word reading.)
+368. [`baked-audio-only`] **Every sound a candidate hears is a package file the content names, played by one player
+     through one resolver; a said part is either recorded by exactly one card or silenced, never both; and a Media
+     interaction's source is such a file.** Bjorn ruled on 2026-12-09 (relayed by alphatest through the coordinator):
+     "No just-in-time or real-time voiceover anywhere. Every sound a student hears is a pre-existing media link baked
+     into the content," and "The explicit play button and the read-aloud accommodation use exactly the same audio,
+     through one resolver: part -> catalog -> spoken card -> file"; and, on Media (with alphatest's reading, which the
+     coordinator adopted): one resolver takes a digest reference, from a spoken card or from a Media interaction's
+     source, and returns its signed address, and one player module plays both. So:
+     - **Carded** (`carded`): each said part the page shows is read by exactly one recorded `spoken` card (reading
+       `read-aloud-recorded-cards`) or silenced by `data-qti-suppress-tts` `computer-read-aloud` or `all`
+       (implementation guide 5.2.1.9). A part with neither, a carded element that is silenced as well, and a recorded
+       card no said part reads (an orphan) are refused.
+     - **One file a card**: a recorded card's one `qti-card-entry` holds exactly one `qti-file-href` of `mime-type`
+       `audio/webm`, a package path whose file name is `<sha256>.webm`, the SHA-256 of the file's bytes in lowercase
+       hex (`media/<sha256>.webm`). Any other spoken card stays dialect.
+     - **Dialect, an allowlist**: the speech markup a document may write is `data-qti-suppress-tts` and a recorded
+       card's `support="spoken"` and `data-reading-type="computer-read-aloud"`. Every other piece of speech markup
+       is refused: an SSML element, any `data-ssml` (pronunciation guidance for a computer voice, implementation
+       guide 5.2.1.8, which no longer exists), `data-tts-*`, `data-audio-*`, `delivery-mode`, `data-speech`,
+       `tts-audio` ids and files, PLS lexicons, and any other speech card.
+     - **Media** (`media`): QTI 3.0.1 keeps a Media interaction's own media (information model 5.92: its `object` or
+       its HTML5 `audio` or `video` with `source`s), and plate keeps that model. Each `source` of its `audio` or
+       `video`, and its `object`'s `data`, must be a package path whose file name is `<sha256>` with its extension
+       (`media/<sha256>.<ext>`); any other is refused. The file is addressed through the same `assets` lookup as a
+       card's (`#plate/speech/spoken.ts`), signed by the host (ledger's `Host.mediaUrlOf`).
+     - **The resolver** gives a file's one signed address; a file `assets` gives no address, or withholds, fails the
+       page (`AssetMissing`), and nothing falls back.
+     - The English, Sayable, Stated, Speech and `alike` laws are withdrawn, and with them reading
+       `stated-reading-lifts-refusal` and reading `read-aloud-prose-shapes` and plate's word reading (`read`), since
+       no computer voices a document's text. Each said part's recording is written at authoring, by metis's blueprint
+       process (option M).
+       This amends reading `read-aloud-recorded-cards`. This binds plate's read-aloud and Media and ledger's
+       publication. This is not a case of documents in conflict. (Stated 2026-12-09 by lane QC-SPOKEN, on Bjorn's
+       rulings as relayed.)

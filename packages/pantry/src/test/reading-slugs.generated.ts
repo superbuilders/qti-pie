@@ -369,6 +369,7 @@ export const readingSlugs = [
   "response-domain",
   "literal-operands",
   "read-aloud-recorded-cards",
+  "baked-audio-only",
 ] as const;
 
 /**

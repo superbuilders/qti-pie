@@ -33,22 +33,22 @@
  *   1 in each part (spec reading `read-aloud-controls`), its walk counting none of the markup's.
  * - RA8, uncarded: the same item with no card refuses read-aloud's verdict (the Carded law), so its
  *   page holds no control and no recording; and no card of the carded item is listed.
- * - RA9, withheld: a said part whose card's file the host withholds has no control, and the page's
- *   namer counts the others alone: the first choice withheld, the second is choice 1 (WCAG 2.4.6
- *   still holds: no two names alike, and none for a control that is not there).
+ * - RA9, withheld: an item a said part of which has a card whose file the host withholds is refused
+ *   whole (`AssetMissing`, naming the file), never a page without its control, since the one
+ *   resolver fails loudly on a missing file (spec reading `read-aloud-recorded-cards`).
  *
  * @module
  */
 import { regex } from "arkregex";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Option } from "effect";
+import { Effect, Option, Result } from "effect";
 import { parseHTML } from "linkedom";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { acceptedItem, configure, startingResponses } from "@qti-pie/plate";
 import type { Accepted, Configuration } from "@qti-pie/plate";
 import { admitted } from "@qti-pie/plate/test/admitted";
-import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
+import { AssetMissing, Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
@@ -95,7 +95,7 @@ const itemXml = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqti
  * @returns Its address.
  */
 const addressOf = (path: string): string =>
-  `https://cdn.edullm.ai/sha256/${path.slice("media/".length, -".mp3".length)}`;
+  `https://cdn.edullm.ai/sha256/${path.slice("media/".length, -".webm".length)}`;
 
 /**
  * The source a control of a part plays: the address `assets` gives its card's file, typed as the
@@ -106,7 +106,7 @@ const addressOf = (path: string): string =>
  */
 const recordingAt = (part: keyof typeof recordings): readonly [string, string] => [
   addressOf(recordings[part]),
-  "audio/mpeg",
+  "audio/webm",
 ];
 
 /**
@@ -334,50 +334,22 @@ describe("read-aloud", () => {
   );
 
   it.effect(
-    "RA9: a said part whose recording the host withholds has no control, and the page's names skip it",
+    "RA9: an item a said part of which has its recording withheld is refused whole, naming the file",
     () =>
       Effect.gen(function* unrecorded() {
-        const { document, facts } = yield* page({
-          mode: "answering",
-          supports: Option.some(spokenAt("computer-read-aloud")),
-          withheld: "optionA",
-        });
-        const prompt = document.querySelector('[data-slot="plate-prompt"]');
-        const options = [...document.querySelectorAll('[data-slot="plate-choice-option"]')];
+        const result = yield* Effect.result(
+          page({
+            mode: "answering",
+            supports: Option.some(spokenAt("computer-read-aloud")),
+            withheld: "optionA",
+          }).pipe(Effect.catchDefect(Effect.fail)),
+        );
 
-        assert.deepStrictEqual(
-          controlsOf(document).map(sourcesOf),
-          [[recordingAt("stem")], [recordingAt("prompt")], [recordingAt("optionB")]],
-          "the stem, the prompt and the second choice, in document order, and nothing for the first",
-        );
-        assert.isNotNull(prompt, "the page shows the prompt");
         assert.isTrue(
-          prompt.nextElementSibling?.matches(readAloudPart),
-          "the prompt's control follows it",
-        );
-        assert.deepStrictEqual(
-          options.map((option) => [
-            textOf(option),
-            sourcesOf(
-              option.closest('[data-slot="plate-choice-row"]')?.querySelector(readAloudPart) ??
-                option,
-            ),
-          ]),
-          [
-            ["Erie", []],
-            ["Michigan", [recordingAt("optionB")]],
-          ],
-          "the first choice stands in no row of a control, the second beside its own",
-        );
-        assert.deepStrictEqual(
-          facts.controls
-            .filter(
-              (control) =>
-                control.element.startsWith("button") && control.name.startsWith("Listen"),
-            )
-            .map((control) => control.name),
-          ["Listen to text 1", "Listen to question 1", "Listen to choice 1"],
-          "the namer counts the recorded choice alone",
+          Result.isFailure(result) &&
+            result.failure instanceof AssetMissing &&
+            result.failure.path === recordings.optionA,
+          "the item is refused, naming the withheld file",
         );
       }),
   );

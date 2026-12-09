@@ -12,6 +12,6 @@
       <p data-catalog-idref="audio-line"><span>least</span> <qti-gap identifier="position-1"/> <qti-gap identifier="position-2"/> <qti-gap identifier="position-3"/> <span>greatest</span></p>
     </qti-gap-match-interaction>
   </qti-item-body>
-  <qti-catalog-info><qti-catalog id="audio-stem"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">media/audio-stem.webm</qti-file-href></qti-card-entry></qti-card></qti-catalog><qti-catalog id="audio-line"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">media/audio-line.webm</qti-file-href></qti-card-entry></qti-card></qti-catalog></qti-catalog-info>
+  <qti-catalog-info><qti-catalog id="audio-stem"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">media/a4552129770fc6cfacf05b63ce52d5afbbf5b677fc73ac3b5e30a4d99e5e066f.webm</qti-file-href></qti-card-entry></qti-card></qti-catalog><qti-catalog id="audio-line"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">media/203174c699ca5cfaf6065bfa97945f71c4f974018b4ea3026111ff022172737e.webm</qti-file-href></qti-card-entry></qti-card></qti-catalog></qti-catalog-info>
   <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>

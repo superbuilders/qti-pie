@@ -207,9 +207,7 @@ const saidAsNamed = (
 ): Effect.Effect<void, DrivingFailure> => {
   const folder = document.location.slice(0, document.location.lastIndexOf("/") + 1);
   const found = said.ok
-    ? said.sentences
-        .flatMap((sentence) => sentence.recording.files.map((file) => `${folder}${file.href}`))
-        .toSorted()
+    ? said.sentences.map((sentence) => `${folder}${sentence.recording.file.href}`).toSorted()
     : [];
   const named = Object.values(document.cards).toSorted();
 

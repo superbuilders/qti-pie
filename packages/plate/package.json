@@ -40,7 +40,6 @@
     "./speech/key": "./src/speech/key.ts",
     "./speech/pictures": "./src/speech/pictures.ts",
     "./speech/qc": "./src/speech/qc.ts",
-    "./speech/read": "./src/speech/read.ts",
     "./speech/said": "./src/speech/said.ts",
     "./speech/spoken": "./src/speech/spoken.ts",
     "./speech/voiced": "./src/speech/voiced.ts",

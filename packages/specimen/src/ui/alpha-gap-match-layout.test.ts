@@ -221,9 +221,10 @@ const pageOf = (laid: Laid) =>
       Effect.fromOption(acceptedItem(yield* admitted(location, bytes))),
     );
     const configuration = yield* configure({
-      assets: ["audio-stem", "audio-line"].map(
-        (id) => [`gap-match/media/${id}.webm`, `https://media.example/${id}.webm`] as const,
-      ),
+      assets: [
+        "a4552129770fc6cfacf05b63ce52d5afbbf5b677fc73ac3b5e30a4d99e5e066f.webm",
+        "203174c699ca5cfaf6065bfa97945f71c4f974018b4ea3026111ff022172737e.webm",
+      ].map((file) => [`gap-match/media/${file}`, `https://media.example/${file}`] as const),
       seed: previewSeed("alpha-layout"),
     });
     const values = {

@@ -6,6 +6,7 @@
  *
  * @module
  */
+import { createHash } from "node:crypto";
 import { dictionary } from "@bjornpagen/testing/dictionary";
 
 /**
@@ -159,6 +160,17 @@ export const body = [
 ].join("");
 
 /**
+ * A part's recording's file name: the SHA-256 of its catalog's id and `.webm`, as a recording is
+ * named by the digest of its bytes (spec reading `baked-audio-only`), the id standing for its
+ * bytes.
+ *
+ * @param id The catalog's id.
+ * @returns The file's name.
+ */
+const takeOf = (id: string): string =>
+  `${createHash("sha256").update(id, "utf8").digest("hex")}.webm`;
+
+/**
  * The ids of the catalogs the body's parts reference, one a part.
  */
 const cardIds = Array.from({ length: 33 }, (_unused, at) => `s${String(at + 1)}`);
@@ -167,7 +179,7 @@ const cardIds = Array.from({ length: 33 }, (_unused, at) => `s${String(at + 1)}`
  * Each part's recording's package path, by its catalog's id, which the configuration's `assets`
  * must give.
  */
-export const recordings: readonly string[] = cardIds.map((id) => `media/${id}.webm`);
+export const recordings: readonly string[] = cardIds.map((id) => `media/${takeOf(id)}`);
 
 /**
  * The item's `qti-catalog-info`: for each id of {@link cardIds}, a catalog of one recorded `spoken`
@@ -176,6 +188,6 @@ export const recordings: readonly string[] = cardIds.map((id) => `media/${id}.we
 export const cards = `<qti-catalog-info>${cardIds
   .map(
     (id) =>
-      `<qti-catalog id="${id}"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">media/${id}.webm</qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
+      `<qti-catalog id="${id}"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">media/${takeOf(id)}</qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
   )
   .join("")}</qti-catalog-info>`;

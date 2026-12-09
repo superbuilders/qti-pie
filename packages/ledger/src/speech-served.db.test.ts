@@ -62,8 +62,16 @@ const PICTURE = "items/picture.png";
 const pictureText = "the dog's picture";
 
 /**
+ * The hex of a text's SHA-256.
+ *
+ * @param text The text.
+ * @returns The hex.
+ */
+const sha256Hex = (text: string) => createHash("sha256").update(text, "utf-8").digest("hex");
+
+/**
  * Each said part's recording, by the catalog that holds it: its bytes, as text, at
- * `items/media/<catalog>.webm`.
+ * `items/media/<sha256>.webm`.
  */
 const takes = {
   cat: "the take of the cat choice",
@@ -77,12 +85,20 @@ const takes = {
 } as const;
 
 /**
- * A recording's path in the package.
+ * A recording's path in the package, named by the SHA-256 of its bytes.
+ *
+ * @param take The recording's bytes.
+ * @returns Its path.
+ */
+const takeFile = (take: string): string => `items/media/${sha256Hex(take)}.webm`;
+
+/**
+ * The path of a catalog's recording in the package.
  *
  * @param catalog The catalog that holds it.
  * @returns Its path.
  */
-const takePath = (catalog: string): string => `items/media/${catalog}.webm`;
+const takePath = (catalog: keyof typeof takes): string => takeFile(takes[catalog]);
 
 /**
  * The catalogs of a document's parts, each one recorded `spoken` card whose
@@ -91,11 +107,11 @@ const takePath = (catalog: string): string => `items/media/${catalog}.webm`;
  * @param catalogs The catalogs' ids.
  * @returns The `qti-catalog-info`.
  */
-const cards = (...catalogs: readonly string[]): string =>
+const cards = (...catalogs: readonly (keyof typeof takes)[]): string =>
   `<qti-catalog-info>${catalogs
     .map(
       (id) =>
-        `<qti-catalog id="${id}"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">media/${id}.webm</qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
+        `<qti-catalog id="${id}"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">${takePath(id).slice("items/".length)}</qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
     )
     .join("")}</qti-catalog-info>`;
 
@@ -108,7 +124,7 @@ const cards = (...catalogs: readonly string[]): string =>
  * @returns Its XML.
  */
 const itemXml = (uncarded: boolean): string => `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="speech" title="Speech" adaptive="false" time-dependent="false" xml:lang="en"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>dog</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-assessment-stimulus-ref identifier="passage" href="passage.xml"/><qti-item-body><p${uncarded ? "" : ' data-catalog-idref="look"'}>Look at the picture.</p><p data-catalog-idref="sat">The dog sat on the mat.</p><p data-catalog-idref="picture"><img src="picture.png" alt="A dog on a mat"/></p><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-prompt data-catalog-idref="prompt">Which animal is on the mat?</qti-prompt><qti-simple-choice identifier="dog" data-catalog-idref="dog">The dog</qti-simple-choice><qti-simple-choice identifier="cat" data-catalog-idref="cat">The cat</qti-simple-choice></qti-choice-interaction></qti-item-body>${cards("look", "sat", "picture", "prompt", "dog", "cat")}<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/></qti-assessment-item>`;
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="speech" title="Speech" adaptive="false" time-dependent="false" xml:lang="en"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>dog</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-assessment-stimulus-ref identifier="passage" href="passage.xml"/><qti-item-body><p${uncarded ? "" : ' data-catalog-idref="look"'}>Look at the picture.</p><p data-catalog-idref="sat">The dog sat on the mat.</p><p data-catalog-idref="picture"><img src="picture.png" alt="A dog on a mat"/></p><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-prompt data-catalog-idref="prompt">Which animal is on the mat?</qti-prompt><qti-simple-choice identifier="dog" data-catalog-idref="dog">The dog</qti-simple-choice><qti-simple-choice identifier="cat" data-catalog-idref="cat">The cat</qti-simple-choice></qti-choice-interaction></qti-item-body>${uncarded ? cards("sat", "picture", "prompt", "dog", "cat") : cards("look", "sat", "picture", "prompt", "dog", "cat")}<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/></qti-assessment-item>`;
 
 /**
  * The passage: two lines, each recorded.
@@ -119,12 +135,12 @@ const stimulusXml = `<?xml version="1.0" encoding="UTF-8"?>
 /**
  * The item's recordings' paths.
  */
-const itemTakes = ["look", "sat", "picture", "prompt", "dog", "cat"].map(takePath);
+const itemTakes = (["look", "sat", "picture", "prompt", "dog", "cat"] as const).map(takePath);
 
 /**
  * The passage's recordings' paths.
  */
-const passageTakes = ["mat", "chair"].map(takePath);
+const passageTakes = (["mat", "chair"] as const).map(takePath);
 
 /**
  * The manifest: the item's resource, listing the item, its picture and its recordings, on which
@@ -135,14 +151,6 @@ const passageTakes = ["mat", "chair"].map(takePath);
  */
 const manifestXml = (pkg: string): string => `<?xml version="1.0" encoding="UTF-8"?>
 <manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${pkg}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="item" type="imsqti_item_xmlv3p0" href="${ITEM}"><file href="${ITEM}"/><file href="${PICTURE}"/>${itemTakes.map((at) => `<file href="${at}"/>`).join("")}<dependency identifierref="passage"/></resource><resource identifier="passage" type="imsqti_stimulus_xmlv3p0" href="${STIMULUS}"><file href="${STIMULUS}"/>${passageTakes.map((at) => `<file href="${at}"/>`).join("")}</resource></resources></manifest>`;
-
-/**
- * The hex of a text's SHA-256.
- *
- * @param text The text.
- * @returns The hex.
- */
-const sha256Hex = (text: string) => createHash("sha256").update(text, "utf-8").digest("hex");
 
 /**
  * The address the host serves a file at, by the SHA-256 of its bytes: one form for every file a
@@ -223,8 +231,8 @@ const packaged = Effect.fn("speech-served.package")(function* packaged(
   yield* fs.writeFileString(`${dir}/${ITEM}`, itemXml(uncarded));
   yield* fs.writeFileString(`${dir}/${STIMULUS}`, stimulusXml);
   yield* fs.writeFileString(`${dir}/${PICTURE}`, pictureText);
-  for (const [catalog, take] of Object.entries(takes)) {
-    yield* fs.writeFileString(`${dir}/${takePath(catalog)}`, take);
+  for (const take of Object.values(takes)) {
+    yield* fs.writeFileString(`${dir}/${takeFile(take)}`, take);
   }
 
   return yield* readPackage(PackageLocation.Directory({ path: dir }), pkg);
@@ -294,7 +302,7 @@ describe("Speech served, on the run's result database", () => {
               [path, { address: addressOf(sha256Hex(text)), kind: "served" }] as const;
             const assets = Object.fromEntries([
               address(PICTURE, pictureText),
-              ...Object.entries(takes).map(([catalog, take]) => address(takePath(catalog), take)),
+              ...Object.values(takes).map((take) => address(takeFile(take), take)),
             ]);
             const reading = yield* opened(true);
             const files = (served: Pick<SessionItem, "configuration">) =>

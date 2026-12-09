@@ -66,7 +66,7 @@ import type { Addressing } from "#plate/ui/item/html.ts";
 import type { RubricProps } from "#plate/ui/props.ts";
 import { contentRootOf } from "#plate/ui/attributes.ts";
 import { ReadAloudItem } from "#plate/ui/read-aloud/session.tsx";
-import { missingRecording, playedOf, speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
+import { missingRecording, speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
 import {
   RubricAssetMissing,
   RubricMissing,
@@ -174,7 +174,7 @@ export const Rubric = (props: RubricProps & { readonly namer: Namer }): ReactNod
   /**
    * The rubric's read-aloud controls, as `<Item>`'s: a control for each said sentence of the
    * test's candidate rubric blocks, computed from the test's source when it was accepted (`said` of
-   * `AcceptedTest`) whose card's files the host serves (`playedOf`), at the part of the shown
+   * `AcceptedTest`), each playing its card's one file, at the part of the shown
    * blocks that shows it (`planOf` in `#plate/read-aloud/placement.ts`), playing its catalog card's
    * files, where the candidate's supports read aloud by computer (`Supports.readAloud`); none
    * otherwise, and none for a
@@ -196,7 +196,7 @@ export const Rubric = (props: RubricProps & { readonly namer: Namer }): ReactNod
 
   const spoken: Holding = reads
     ? {
-        plan: planOf(referencesIn(redacted.body), playedOf(sentences, addressing), new Set()),
+        plan: planOf(referencesIn(redacted.body), sentences, new Set()),
         readAloud: speechReadAloud(addressing, props.namer, configuration.locale),
       }
     : noSpoken;

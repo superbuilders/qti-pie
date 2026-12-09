@@ -12,6 +12,6 @@
       <p data-qti-suppress-tts="computer-read-aloud">47 <qti-gap identifier="relation"/> 74</p>
     </qti-gap-match-interaction>
   </qti-item-body>
-  <qti-catalog-info><qti-catalog id="audio-stem"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">media/audio-stem.webm</qti-file-href></qti-card-entry></qti-card></qti-catalog></qti-catalog-info>
+  <qti-catalog-info><qti-catalog id="audio-stem"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">media/a4552129770fc6cfacf05b63ce52d5afbbf5b677fc73ac3b5e30a4d99e5e066f.webm</qti-file-href></qti-card-entry></qti-card></qti-catalog></qti-catalog-info>
   <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>

@@ -72,7 +72,7 @@ import type { Renderers } from "#plate/ui/registry/contract.ts";
 import type { ItemProps } from "#plate/ui/props.ts";
 import { ReadAloudItem } from "#plate/ui/read-aloud/session.tsx";
 import { contentRootOf } from "#plate/ui/attributes.ts";
-import { missingRecording, playedOf, speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
+import { missingRecording, speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
 import { carriedClass } from "#plate/vocabulary.ts";
 
 /**
@@ -310,7 +310,7 @@ export const Item = (
   /**
    * The read-aloud controls of one document of the page, the item's or a passage's: a control for
    * each of its said sentences, computed from its source when it was accepted (`said` of
-   * `Accepted`), whose card's files the host serves (`playedOf`), at the part of its body or its
+   * `Accepted`), each playing its card's one file, at the part of its body or its
    * modal feedback that shows it (`planOf` in `#plate/read-aloud/placement.ts`); none for a
    * document whose sentences read-aloud refused (its QC level, or a said part no recording reads),
    * which a host never publishes. The walk of each makes a control as it
@@ -344,7 +344,7 @@ export const Item = (
     }
 
     return {
-      plan: planOf(references, playedOf(sentences, located), inPlace),
+      plan: planOf(references, sentences, inPlace),
       readAloud: speechReadAloud(located, namer, configuration.locale),
     };
   };

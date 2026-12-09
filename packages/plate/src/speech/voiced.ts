@@ -10,21 +10,20 @@
  * so no host records a part and no key names one. Every consumer derives the same sentences from
  * the same page: the publish law what may be published, the page what each control plays.
  *
- * **The verdict.** A document with any refusal of the QC level (`qcOf`, `#plate/speech/qc.ts`),
- * or with a said part no recording reads (the Carded law, `cardedRefusals`), has no sentences: its
- * refusals stand in their place, and a host never publishes it.
+ * **The verdict.** A document with any refusal of the QC level (`qcOf`, `#plate/speech/qc.ts`), a
+ * said part no recording reads among them (the Carded law), has no sentences: its refusals stand
+ * in their place, and a host never publishes it.
  *
  * @module
  */
 import type { SourceDocument } from "#plate/document/source.ts";
-import { cardedRefusals, qcOf } from "#plate/speech/qc.ts";
+import { qcOf } from "#plate/speech/qc.ts";
 import type { Refusal } from "#plate/speech/qc.ts";
 import { saidOf } from "#plate/speech/said.ts";
 import type { RecordedPart } from "#plate/speech/said.ts";
 
 /**
- * A document's said sentences, or the refusals that leave it none: its QC level's, and the Carded
- * law's.
+ * A document's said sentences, or the refusals that leave it none: its QC level's.
  */
 export type Sentences =
   | { readonly ok: false; readonly refusals: readonly Refusal[] }
@@ -39,7 +38,7 @@ export type Sentences =
  */
 export const saidSentences = (document: SourceDocument): Sentences => {
   const said = saidOf(document);
-  const refusals = [...qcOf(document), ...cardedRefusals(said)];
+  const refusals = qcOf(document);
 
   return refusals.length > 0
     ? { ok: false, refusals }

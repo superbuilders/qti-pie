@@ -70,12 +70,11 @@ export interface ReadAloudSource {
 
 /**
  * What the server gives a read-aloud island, every member serializable: the control's name, from
- * plate's message catalog, which says what it reads, and the recording's files in document order,
- * one or more.
+ * plate's message catalog, which says what it reads, and the recording's one file.
  */
 export interface ReadAloudProps {
   readonly label: string;
-  readonly sources: readonly [ReadAloudSource, ...ReadAloudSource[]];
+  readonly source: ReadAloudSource;
 }
 
 /**
@@ -144,11 +143,11 @@ const resting = (): Shown => "resting";
  * `pause` alone; a `pause` that a press to play again overtook finds the recording playing, and is
  * no stop.
  *
- * @param props The control's name and the recording's files ({@link ReadAloudProps}).
+ * @param props The control's name and the recording's file ({@link ReadAloudProps}).
  * @returns The `plate-read-aloud` part.
  * @throws {ReadAloudOutsideItem} When it is rendered outside its item's `<ReadAloudItem>`.
  */
-const RecordingControl = ({ label, sources }: ReadAloudProps) => {
+const RecordingControl = ({ label, source }: ReadAloudProps) => {
   const { failed, mount, shown, subscribe } = useReadAloudItem();
   const control = useId();
   const audio = useRef<HTMLAudioElement>(null);
@@ -224,9 +223,7 @@ const RecordingControl = ({ label, sources }: ReadAloudProps) => {
         {label}
       </Toggle>
       <audio preload="none" ref={audio}>
-        {sources.map((source, index) => (
-          <source key={index} src={source.src} type={source.type} />
-        ))}
+        <source src={source.src} type={source.type} />
       </audio>
       <span data-slot="plate-read-aloud-notice" role="alert">
         {showing === "told" ? (
@@ -241,7 +238,7 @@ const RecordingControl = ({ label, sources }: ReadAloudProps) => {
 
 /**
  * Render the control that reads one part of the item aloud from its recording, keyed by the
- * recording's files, so a recording other than the one rendered there before is another control,
+ * recording's file, so a recording other than the one rendered there before is another control,
  * with an `audio` of its own: the one before it unmounts, which stops it, as a host that keeps one
  * item instance across items would otherwise leave the left item's recording in the element.
  *
@@ -250,5 +247,5 @@ const RecordingControl = ({ label, sources }: ReadAloudProps) => {
  * @throws {ReadAloudOutsideItem} When it is rendered outside its item's `<ReadAloudItem>`.
  */
 export const ReadAloud = (props: ReadAloudProps) => (
-  <RecordingControl key={JSON.stringify(props.sources)} {...props} />
+  <RecordingControl key={props.source.src} {...props} />
 );
