@@ -126,6 +126,8 @@ const sectionOf = (engine: string, inner: string): string =>
  * The tests, by path, each its adaptive section's text.
  */
 const tests = {
+  "after.xml": sectionOf(href.scripted, ""),
+  "arc.xml": sectionOf(href.scripted, ""),
   "failed.xml": sectionOf(href.scripted, ""),
   "laws.xml": sectionOf(href.scriptedSlash, ""),
   "luid.xml": sectionOf(href.scripted, ""),
@@ -135,6 +137,7 @@ const tests = {
   ),
   "register.xml": sectionOf(href.scripted, ""),
   "second.xml": sectionOf(href.second, ""),
+  "turn.xml": sectionOf(href.scripted, ""),
   "unknown.xml": sectionOf(href.scripted, ""),
   "unrostered.xml": sectionOf(href.nowhere, ""),
 } as const;
@@ -354,8 +357,8 @@ const keptDigestOf = (bytes: Uint8Array): g.Sha256 =>
   g.Sha256.ofBytes(new TextEncoder().encode(Buffer.from(bytes).toString("base64")));
 
 /**
- * The rows of a registration's write that claims and fails its `createSection`, under `n`, each of
- * `overrides` replacing or adding a relation's rows.
+ * The rows of a registration's write that claims and fails its `createSection`, its first write and
+ * its last, under `n`, each of `overrides` replacing or adding a relation's rows.
  *
  * @param key - The section.
  * @param n - The registration.
@@ -371,14 +374,43 @@ const registrationRows = (
 
   return {
     CatSectionEnd: [{ ...registration, by: "failed" }],
-    CatSectionMoment: [key],
+    CatSectionMoment: [{ ...registration, ends: true, w: 1n }],
     CatSectionRequest: [
-      { ...registration, configuration: keptDigestOf(settings), engine: "scripted" },
+      {
+        ...registration,
+        configuration: keptDigestOf(settings),
+        created: false,
+        engine: "scripted",
+      },
     ],
     CatSectionRequestUsagedata: [{ ...registration, digest: keptDigestOf(usage) }],
     ...overrides,
   };
 };
+
+/**
+ * The rows of a registration's write that claims its `createSection` and is answered with a
+ * section of `identifier`, the registration living on: registration 1's first write.
+ *
+ * @param key - The section.
+ * @param identifier - The section's identifier.
+ * @returns The rows.
+ */
+const liveRows = (key: CatSectionKey, identifier: string): Partial<CatRegistrationRows> =>
+  registrationRows(key, 1n, {
+    CatSection: [{ ...key, engine: "scripted", identifier, n: 1n }],
+    CatSectionEnd: [],
+    CatSectionMoment: [{ ...key, ends: false, n: 1n, w: 1n }],
+    CatSectionRequest: [
+      {
+        ...key,
+        configuration: keptDigestOf(settings),
+        created: true,
+        engine: "scripted",
+        n: 1n,
+      },
+    ],
+  });
 
 /**
  * Whether a write was refused by a law of the given name.
@@ -497,6 +529,16 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
               { section, sectionIdentifier: "sec-1" },
               "the section read by its identifier",
             );
+            assert.deepStrictEqual(
+              one.planned.facts.CatSectionMoment,
+              [{ ...key, ends: false, n: 1n, w: 1n }],
+              "the registration's first write, which does not end it",
+            );
+            assert.deepStrictEqual(
+              one.planned.facts.CatSectionRequest.map(({ created }) => created),
+              [true],
+              "a request createSection answered with a section",
+            );
 
             const registeredState = yield* catStateOf(key);
             assert.deepStrictEqual(
@@ -512,6 +554,7 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
             assert.deepStrictEqual(registeredState.reads, [{ n: 1n, r: 1n }]);
             assert.deepStrictEqual(registeredState.ends, []);
             assert.deepStrictEqual(registeredState.incidents, []);
+            assert.deepStrictEqual(registeredState.writes, [{ n: 1n, w: 1n }]);
             assert.deepStrictEqual(yield* usableOf("register.xml"), [
               { n: 1n, section: key.section },
             ]);
@@ -644,6 +687,11 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
               n: 1n,
               r: 4n,
             });
+            assert.deepStrictEqual(
+              warned.planned.facts.CatSectionIncident.map(({ status }) => status),
+              [true],
+              "a warning's incident carries its status",
+            );
             assert.deepStrictEqual((yield* catStateOf(key)).incidents, [{ i: 1n, n: 1n }]);
 
             const retired = yield* registrationCall(
@@ -656,18 +704,24 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
               incidents: 0,
               n: 1n,
             });
-            assert.deepStrictEqual((yield* catStateOf(key)).ends, [{ by: "retired", n: 1n }]);
+            assert.deepStrictEqual(
+              retired.planned.facts.CatSectionMoment,
+              [{ ...key, ends: true, n: 1n, w: 5n }],
+              "the registration's fifth write, after its registration and three reads, ends it",
+            );
+            const retiredState = yield* catStateOf(key);
+            assert.deepStrictEqual(retiredState.ends, [{ by: "retired", n: 1n }]);
+            assert.deepStrictEqual(retiredState.writes, [{ n: 1n, w: 5n }]);
             assert.deepStrictEqual(yield* usableOf("register.xml"), [], "a retired registration");
 
             const late = yield* recordOf({
-              CatSectionMoment: [key],
+              CatSectionMoment: [{ ...key, ends: false, n: 1n, w: 6n }],
               CatSectionRead: [{ ...key, n: 1n, r: 5n }],
               CatSectionReadItem: [{ ...key, item: "a", n: 1n, r: 5n }],
               CatSectionReadSection: [
                 {
                   ...key,
-                  configuration:
-                    (yield* catStateOf(key)).requests[0]?.configuration ?? assert.fail(),
+                  configuration: retiredState.requests[0]?.configuration ?? assert.fail(),
                   n: 1n,
                   r: 5n,
                 },
@@ -694,6 +748,14 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
             assert.deepStrictEqual(
               reused.calls.map(({ operation }) => operation),
               ["createSection"],
+            );
+            assert.deepStrictEqual(
+              {
+                created: two.planned.facts.CatSectionRequest.map(({ created }) => created),
+                moments: two.planned.facts.CatSectionMoment,
+              },
+              { created: [false], moments: [{ ...key, ends: true, n: 2n, w: 1n }] },
+              "a failed registration's one write, its request answered with no section, ends it",
             );
 
             const three = yield* registrationCall(
@@ -853,6 +915,11 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
               failedKey,
             );
             assert.deepStrictEqual(failed.planned.outcome, { _tag: "failed", incidents: 1, n: 1n });
+            assert.deepStrictEqual(
+              failed.planned.facts.CatSectionIncident.map(({ status }) => status),
+              [true],
+              "a failure's incident carries its status",
+            );
             assert.deepStrictEqual(failed.planned.facts.CatSectionIncidentMinor, [
               { ...failedKey, field: "engine", i: 1n, m: 1n, n: 1n, value: "invaliddata" },
               { ...failedKey, field: "store", i: 1n, m: 2n, n: 1n, value: "internal_server_error" },
@@ -895,6 +962,75 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
         }),
       );
 
+      it.effect(
+        "refuses a registration's writes out of turn or after its end, by construction",
+        () =>
+          Effect.gen(function* order() {
+            yield* publish;
+            const arc = yield* keyOf("arc.xml");
+            const turn = yield* keyOf("turn.xml");
+            const after = yield* keyOf("after.xml");
+            const request = { configuration: keptDigestOf(settings), engine: "scripted" } as const;
+
+            const failedWithSection = yield* recordOf(
+              registrationRows(arc, 1n, {
+                CatSection: [{ ...arc, engine: "scripted", identifier: "arc-1", n: 1n }],
+                CatSectionRequest: [{ ...arc, ...request, created: true, n: 1n }],
+              }),
+            );
+
+            const live = yield* recordOf(liveRows(turn, "turn-1"));
+            assert.isTrue(Result.isSuccess(live), "a live registration is written");
+            const endAndNext = yield* recordOf({
+              CatSectionEnd: [
+                { ...turn, by: "retired", n: 1n },
+                { ...turn, by: "failed", n: 2n },
+              ],
+              CatSectionMoment: [{ ...turn, ends: true, n: 2n, w: 1n }],
+              CatSectionRequest: [{ ...turn, ...request, created: false, n: 2n }],
+              CatSectionRequestUsagedata: [{ ...turn, digest: keptDigestOf(usage), n: 2n }],
+            });
+
+            const failed = yield* recordOf(registrationRows(after, 1n, {}));
+            assert.isTrue(Result.isSuccess(failed), "a failed registration is written");
+            const incidentAfter = yield* recordOf({
+              CatSectionIncident: [
+                {
+                  ...after,
+                  i: 1n,
+                  kind: "failure",
+                  n: 1n,
+                  operation: "getSection",
+                  status: true,
+                },
+              ],
+              CatSectionIncidentStatus: [
+                { ...after, codeMajor: "failure", i: 1n, n: 1n, severity: "error" },
+              ],
+              CatSectionMoment: [{ ...after, ends: false, n: 1n, w: 2n }],
+            });
+
+            assert.deepStrictEqual(
+              {
+                "a failed end of a registration with its section":
+                  refusedLawsOf(failedWithSection).includes("Registration ended once"),
+                "an end and the next registration's request in one write": refusedLawsOf(
+                  endAndNext,
+                ).includes("Nothing after a registration's end"),
+                "an incident after the end": refusedLawsOf(incidentAfter).includes(
+                  "Nothing after a registration's end",
+                ),
+              },
+              {
+                "a failed end of a registration with its section": true,
+                "an end and the next registration's request in one write": true,
+                "an incident after the end": true,
+              },
+              "each refused by the law it breaks",
+            );
+          }),
+      );
+
       it.effect("refuses each write that breaks a registration's law, by its name", () =>
         Effect.gen(function* laws() {
           yield* publish;
@@ -924,6 +1060,7 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
                   {
                     ...key,
                     configuration: keptDigestOf(settings),
+                    created: false,
                     engine: "second",
                     n: 1n,
                   },
@@ -949,7 +1086,12 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
             "a request without the usage data its section references",
           );
           assertRefusedBy(
-            yield* recordOf(registrationRows(key, 1n, { CatSectionEnd: [] })),
+            yield* recordOf(
+              registrationRows(key, 1n, {
+                CatSectionEnd: [],
+                CatSectionMoment: [{ ...key, ends: false, n: 1n, w: 1n }],
+              }),
+            ),
             "Section answers its request",
             "a request with no answer",
           );
@@ -959,12 +1101,7 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
             "a registration numbered 0",
           );
 
-          const live = yield* recordOf(
-            registrationRows(key, 1n, {
-              CatSection: [{ ...key, engine: "scripted", identifier: "laws-1", n: 1n }],
-              CatSectionEnd: [],
-            }),
-          );
+          const live = yield* recordOf(liveRows(key, "laws-1"));
           assert.isTrue(Result.isSuccess(live), "a live registration is written");
 
           assertRefusedBy(
@@ -975,25 +1112,96 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
           assertRefusedBy(
             yield* recordOf({
               CatSectionIncident: [
-                { ...key, i: 1n, kind: "warning", n: 1n, operation: "getSection" },
+                {
+                  ...key,
+                  i: 1n,
+                  kind: "warning",
+                  n: 1n,
+                  operation: "getSection",
+                  status: true,
+                },
               ],
               CatSectionIncidentStatus: [
                 { ...key, codeMajor: "failure", i: 1n, n: 1n, severity: "error" },
               ],
-              CatSectionMoment: [key],
+              CatSectionMoment: [{ ...key, ends: false, n: 1n, w: 2n }],
             }),
             "Status of its kind",
             "a warning whose status is a failure's",
+          );
+          assertRefusedBy(
+            yield* recordOf({
+              CatSectionIncident: [
+                {
+                  ...key,
+                  i: 1n,
+                  kind: "failure",
+                  n: 1n,
+                  operation: "getSection",
+                  status: false,
+                },
+              ],
+              CatSectionIncidentStatus: [
+                { ...key, codeMajor: "failure", i: 1n, n: 1n, severity: "error" },
+              ],
+              CatSectionMoment: [{ ...key, ends: false, n: 1n, w: 2n }],
+            }),
+            "Status of its kind",
+            "a status of an incident that says it carries none",
+          );
+
+          assertRefusedBy(
+            yield* recordOf({ CatSectionMoment: [{ ...key, ends: false, n: 1n, w: 3n }] }),
+            "Nothing after a registration's end",
+            "a registration's write after a gap in its writes",
+          );
+          assertRefusedBy(
+            yield* recordOf({ CatSectionMoment: [{ ...key, ends: true, n: 1n, w: 2n }] }),
+            "Nothing after a registration's end",
+            "a write that says it ends its registration and records no end",
+          );
+          assertRefusedBy(
+            yield* recordOf({
+              CatSectionEnd: [{ ...key, by: "retired", n: 1n }],
+              CatSectionMoment: [{ ...key, ends: true, n: 1n, w: 2n }],
+              CatSectionRead: [{ ...key, n: 1n, r: 1n }],
+              CatSectionReadItem: [{ ...key, item: "a", n: 1n, r: 1n }],
+              CatSectionReadSection: [
+                { ...key, configuration: keptDigestOf(settings), n: 1n, r: 1n },
+              ],
+            }),
+            "Nothing after a registration's end",
+            "a read in the write that ends its registration",
+          );
+          assertRefusedBy(
+            yield* recordOf({
+              CatSection: [{ ...key, engine: "scripted", identifier: "laws-2", n: 2n }],
+              CatSectionEnd: [{ ...key, by: "retired", n: 1n }],
+              CatSectionMoment: [{ ...key, ends: true, n: 1n, w: 2n }],
+              CatSectionRequest: [
+                {
+                  ...key,
+                  configuration: keptDigestOf(settings),
+                  created: true,
+                  engine: "scripted",
+                  n: 2n,
+                },
+              ],
+              CatSectionRequestUsagedata: [{ ...key, digest: keptDigestOf(usage), n: 2n }],
+            }),
+            "Every moment the registration's",
+            "a registration's request in the write that ends the one before",
           );
 
           const incidentRows = (
             operation: "createSession" | "getSection",
             rule: "itemSetForm" | "statusTerm",
+            status: boolean,
             rest: Partial<CatRegistrationRows>,
           ): Partial<CatRegistrationRows> => ({
-            CatSectionIncident: [{ ...key, i: 1n, kind: "invalid", n: 1n, operation }],
+            CatSectionIncident: [{ ...key, i: 1n, kind: "invalid", n: 1n, operation, status }],
             CatSectionIncidentInvalid: [{ ...key, i: 1n, n: 1n, rule }],
-            CatSectionMoment: [key],
+            CatSectionMoment: [{ ...key, ends: false, n: 1n, w: 2n }],
             ...rest,
           });
           const status = {
@@ -1005,7 +1213,7 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
           } as const;
           assertRefusedBy(
             yield* recordOf(
-              incidentRows("getSection", "statusTerm", {
+              incidentRows("getSection", "statusTerm", false, {
                 CatSectionIncidentDescription: [{ ...key, i: 1n, n: 1n, text: "why" }],
               }),
             ),
@@ -1013,33 +1221,30 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
             "a description with no status",
           );
           assertRefusedBy(
-            yield* recordOf(incidentRows("getSection", "itemSetForm", {})),
+            yield* recordOf(incidentRows("getSection", "itemSetForm", false, {})),
             "Status of its kind",
             "an invalid answer's incident under a rule past the status's terms, with no status",
           );
           assertRefusedBy(
             yield* recordOf(
-              incidentRows("getSection", "statusTerm", { CatSectionIncidentStatus: [status] }),
+              incidentRows("getSection", "statusTerm", true, {
+                CatSectionIncidentStatus: [status],
+              }),
             ),
             "Status of its kind",
             "a status outside its vocabularies recorded",
           );
           assertRefusedBy(
-            yield* recordOf(incidentRows("createSession", "statusTerm", {})),
+            yield* recordOf(incidentRows("createSession", "statusTerm", false, {})),
             "Incident of a registration",
             "a registration's incident of a session's operation",
           );
           assert.isTrue(
-            Result.isSuccess(yield* recordOf(incidentRows("getSection", "statusTerm", {}))),
+            Result.isSuccess(yield* recordOf(incidentRows("getSection", "statusTerm", false, {}))),
             "a getSection's incident of a status outside its vocabularies, with no status, is written",
           );
           assertRefusedBy(
-            yield* recordOf(
-              registrationRows(luid, 1n, {
-                CatSection: [{ ...luid, engine: "scripted", identifier: "laws-1", n: 1n }],
-                CatSectionEnd: [],
-              }),
-            ),
+            yield* recordOf(liveRows(luid, "laws-1")),
             "Section LUID unique",
             "a second section of one identifier",
           );

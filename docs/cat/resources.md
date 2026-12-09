@@ -21,8 +21,8 @@ each holds.
   names it, `(package, path)`, its document; a stage's items are kept as the text the engine sent.
 - **Instants.** A sitting's every `at` is a moment of the sitting's clock (`TestMoment`), stamped by the insert that
   adds it, so a session's facts are ordered as they were committed. A registration's every `at` is a moment of its
-  section's clock (`CatSectionMoment`), stamped by the write that adds it above every moment the section holds, so a
-  section's registrations are ordered as they were committed.
+  own registration on its section's clock (`CatSectionMoment`), stamped by the write that adds it above every moment
+  the section holds, one to a write, so a section's registrations are ordered as they were committed.
 - **Digests** are SHA-256, 32 raw bytes (grizzle's `sha256`), of the exact text sent or received. qti-pie keeps the
   digest of a document it sends or receives and never the document: the content is pantry's or the application's,
   and the digest proves which one travelled.
@@ -124,17 +124,20 @@ engine's name, and is no relation.
 A registration is one `createSection` of one adaptive section of a delivered test, and what follows from it
 (reading `cat-registration`), keyed `(path, section, testPackage, n)`: the test document's path, the section's place in
 it and the test's package (`testPackage`, the section's `package` in pantry), then `n`, which counts the section's
-registrations from 1. Every registration of a section is one unit of the ledger, `CatRegistration`, its heading
-`(path, section, testPackage)`, which leads every key below in that order: two writes of one section's registrations
-take turns, and none waits on a learner's (open question 1). Each call of the engine is one write of its claim and its
-answer ([engine-seam.md](engine-seam.md), "The writes of a call").
+registrations from 1. The registrations are in no unit of the ledger (open question 1, decided (a)): two writes of
+one section's registrations take turns at its clock's head, and none waits on a learner's or on another section's.
+Each call of the engine is one write of its claim and its answer ([engine-seam.md](engine-seam.md), "The writes of a
+call").
 
-- **CatSectionMoment** `(path, section, testPackage, at)`: the section's clock, each moment stamped by the write that
-  adds it above every moment the section holds. Every `at` below is one of its section's moments.
-- **CatSectionRequest** `(path, section, testPackage, n) → at, engine, configuration`: the claim, recorded in the
-  write that calls `createSection` and records its answer (reading `cat-not-idempotent`): the engine called (its
-  roster name, the one its section's engine ref names), and the digest of the `sectionConfiguration` sent, the Base64
-  text (reading `cat-config-files`).
+- **CatSectionMoment** `(path, section, testPackage, at) → n, w, ends`: the section's clock, each moment stamped by the
+  write that adds it above every moment the section holds, one to a write: the write `w` of registration `n`, `w` from
+  1 with no gap and `(path, section, testPackage, n, w)` a key, and whether it ended its registration; a write after
+  the first follows one that did not end it. Every `at` below is a moment of its own registration: a request at its
+  first write, a read at a write that did not end it, an end at the write that did.
+- **CatSectionRequest** `(path, section, testPackage, n) → at, engine, configuration, created`: the claim, recorded in
+  the write that calls `createSection` and records its answer (reading `cat-not-idempotent`): the engine called (its
+  roster name, the one its section's engine ref names), the digest of the `sectionConfiguration` sent, the Base64 text
+  (reading `cat-config-files`), and whether `createSection` answered a section.
 - **CatSectionRequestUsagedata** `(…, n) → digest` and **CatSectionRequestMetadata** `(…, n) → digest`: the digests of
   the `qtiUsagedata` sent and of the `qtiMetadata` sent, in the form sent, each where the section references one.
 - **CatSection** `(…, n) → engine, identifier`: `createSection` succeeded: the engine's `sectionIdentifier`, as text
@@ -148,8 +151,8 @@ answer ([engine-seam.md](engine-seam.md), "The writes of a call").
   **CatSectionReadMetadata** `(…, n, r) → digest`: the digests of the `Section` the read returned, recorded and never
   compared (reading `cat-get-section-section`).
 - **CatSectionEnd** `(…, n) → at, by`: the registration ended, by `CatSectionEndBy`.
-- **CatSectionIncident** `(…, n, i) → at, operation, kind`: the registration's `i`-th incident,
-  `i` from 1, of a call of `operation`, of `CatIncidentKind`; with, where it applies:
+- **CatSectionIncident** `(…, n, i) → at, operation, kind, status`: the registration's `i`-th incident, `i` from 1, of
+  a call of `operation`, of `CatIncidentKind`, and whether it carries a status; with, where it applies:
   - **CatSectionIncidentStatus** `(…, i) → codeMajor, severity`: the answer's status, where it carried one in the
     vocabularies;
   - **CatSectionIncidentMinor** `(…, i, m) → field, value`: its code minor fields in order, `m` from 1, the field name

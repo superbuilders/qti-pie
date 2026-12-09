@@ -17,11 +17,16 @@ the option the code took, for the operator to confirm, and **Decided** an owner'
   A level of their own over `Ledger`, which cannot hold the amended laws ("Members placed", "Placed in order", "Final
   after the engines"): they amend the ledger's own.
 - **Default.** (a).
-- **Taken.** (b), departing from the default: the registrations are in a unit of their own, `CatRegistration`, keyed
-  `(path, section, testPackage)` ([resources.md](resources.md)). An engine call is one write (owner ruling,
-  2026-12-08), which leaves no lock to serialize a registration's calls, and grizzle admits the unit beside the
-  learner unit, its relations keyed with the heading's fields first (`docs/grizzle-findings.md`, "A unit's heading is
-  admitted in any order"). For the operator to confirm.
+- **Decided.** (a), the coordinator's ruling (2026-12-09), after code had taken (b): the registration relations are in
+  no unit. An engine call is one write (owner ruling, 2026-12-08), and a section's writes are serialized by its
+  clock's head: `CatSectionMoment` sits in no unit, so its scope is its child, the section, whose head row every write
+  of the section's registrations takes when it stamps its moment and holds until it commits. Six laws, which ordered
+  a registration's instants or held a join of its rows empty, were a trigger's, which grizzle holds only over the rows
+  of a unit the write holds (`docs/grizzle-findings.md`, "A trigger law over rows of no unit"). They are now keys and
+  containments: each moment names its registration and its write, numbered from 1 with no gap, each write after the
+  first follows one that did not end the registration, a request, a read, an end and an incident are each at a write
+  of their own registration, and a request and an incident each say what their write holds of them, a section or a
+  status ([resources.md](resources.md), [laws.md](laws.md)).
 
 ## When the CAT readings join the register
 

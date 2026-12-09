@@ -371,7 +371,7 @@ const readingEntries = {
   },
   "cat-one-outstanding": {
     owner:
-      "the ledger's unit `CatRegistration` (`src/cat/registrations.ts`): a registration's writes take turns under it, each call one write; a session's requests are lane ADAPTIVE's, under the learner's unit",
+      "the ledger's `CatSectionMoment` (`src/cat/registrations.ts`): a section's registrations, in no unit, write in turn at its clock's head, each call one write, each write numbered within its registration and following one that did not end it, a new registration's request following the last one's end (\"Registrations in turn\", \"Nothing after a registration's end\"); a session's requests are lane ADAPTIVE's, under the learner's unit",
     status: "G",
   },
   "cat-outcome-merge": {
@@ -407,7 +407,7 @@ const readingEntries = {
   },
   "cat-registration": {
     owner:
-      'the ledger\'s `registerSection`, `verifySection` and `retireSection` (`src/cat/registrations.ts`): a delivered test\'s adaptive section, by its path, place and package (`CatRegistration`), registered on the application\'s act ("Registered delivered", "Registration ended once"); held by `src/cat/registrations.db.test.ts`',
+      'the ledger\'s `registerSection`, `verifySection` and `retireSection` (`src/cat/registrations.ts`): a delivered test\'s adaptive section, by its path, place and package (`CatSectionKey`), registered on the application\'s act ("Registered delivered", "Registration ended once"); held by `src/cat/registrations.db.test.ts`',
     status: "G",
   },
   "cat-repeats": {

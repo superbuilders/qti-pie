@@ -117,6 +117,7 @@ export const catStateOf = (key: CatSectionKey) =>
       reads: [...(yield* db.workload.catSectionReadsOf.once(read))],
       requests: [...(yield* db.workload.catSectionRequestsOf.once(read))],
       usagedata: [...(yield* db.workload.catSectionRequestUsagedataOf.once(read))],
+      writes: [...(yield* db.workload.catSectionWritesOf.once(read))],
     } satisfies CatRegistrationState;
   });
 

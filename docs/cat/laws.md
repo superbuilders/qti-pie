@@ -44,12 +44,14 @@ is the session's adaptive section, "its registration" the one its `CatSessionReq
   `CatEngineRef.engine` of its `AdaptiveSection.engine`. _Source:_ IG §2.2 ("The URL prefix of the CAT engine");
   reading `cat-engine-ref`. _Oracle:_ law oracle.
 - **"Registrations in turn"** (check, containment). A section's registrations run gapless from `n` = 1, and
-  request `n` + 1 follows a `CatSectionEnd` of `n` at an earlier instant, so a section has at most one registration
-  that has not ended. _Source:_ reading `cat-registration`. _Oracle:_ law oracle.
-- **"Section answers its request"** (containment, empty). Every `CatSection` is of a `CatSectionRequest` of the same
-  `engine`, written by its request's write; and every request is answered in that write, by its `CatSection` or by
-  a `CatSectionEnd` by `failed`. _Source:_ IM §5.2.1; [engine-seam.md](engine-seam.md), "The writes of a call".
-  _Oracle:_ law oracle.
+  request `n` + 1 is of a `CatSectionEnd` of `n`, so it is written after it, at a later moment ("Every moment the
+  registration's"), and a section has at most one registration that has not ended. _Source:_ reading
+  `cat-registration`. _Oracle:_ law oracle.
+- **"Section answers its request"** (containment). A `CatSectionRequest` says whether `createSection` answered a
+  section (`created`). Every `CatSection` is of a request of the same `engine` that says it did, and every such
+  request has one; every request that says it did not has a `CatSectionEnd` by `failed`. Neither answer can be
+  written before its request or left out of its write, so every request is answered in that write. _Source:_ IM
+  §5.2.1; [engine-seam.md](engine-seam.md), "The writes of a call". _Oracle:_ law oracle.
 - **"Section LUID unique"** (key). `CatSection (engine, identifier)`: an engine never hands out one section identifier
   twice. _Source:_ IM §7.2.2 ("must be unique for the set of Section and Session interactions"); reading
   `cat-luid`. _Oracle:_ law oracle.
@@ -57,15 +59,18 @@ is the session's adaptive section, "its registration" the one its `CatSessionReq
   `CatSection (engine, identifier)`. _Source:_ IM §7.2.2; reading `cat-luid`. _Oracle:_ law oracle.
 - **"LUID bound"** (check). Every `CatSection.identifier` and `CatSession.identifier` is non-empty and at most 503
   UTF-8 bytes. _Source:_ reading `cat-luid`; reading `key-text-length`. _Oracle:_ schema oracle.
-- **"Read after registration"** (containment, check). Every `CatSectionRead` is of a `CatSection`, at or after its
-  request's instant (the first read is made in the write of its `createSection`), its reads gapless from `r` = 1; every
-  `CatSectionReadItem`, `CatSectionReadSection`, `CatSectionReadUsagedata` and `CatSectionReadMetadata` row is of a
-  read, and every read has a `CatSectionReadSection` and at least one item. _Source:_ IM §5.2.2 ("may be made at any
-  time after a successful Create Section request"), §7.1.6.1 [1..unbounded], §7.1.14.3 [1]. _Oracle:_ law oracle.
-- **"Nothing after a registration's end"** (check). No `CatSectionRead` is at or after its registration's
-  `CatSectionEnd`, and no `CatSectionIncident` is after it, the incident of the call that ends it being at its
-  instant; nor is any `CatSessionRequest` naming the registration at or after it. _Source:_ IM §5.2.3 ("should not
-  make any further requests related to the section"). _Oracle:_ law oracle.
+- **"Read after registration"** (containment, check). Every `CatSectionRead` is of a `CatSection`, at a write of its
+  registration ("Nothing after a registration's end") and so at or after its request's instant (the first read is
+  made in the write of its `createSection`), its reads gapless from `r` = 1; every `CatSectionReadItem`,
+  `CatSectionReadSection`, `CatSectionReadUsagedata` and `CatSectionReadMetadata` row is of a read, and every read has
+  a `CatSectionReadSection` and at least one item. _Source:_ IM §5.2.2 ("may be made at any time after a successful
+  Create Section request"), §7.1.6.1 [1..unbounded], §7.1.14.3 [1]. _Oracle:_ law oracle.
+- **"Nothing after a registration's end"** (containment). Each write of a registration after its first is of the
+  write before it, which did not end the registration, so the write that ends it is its last; a `CatSectionEnd` is at
+  the write that ended its registration, which every such write has, and a `CatSectionRead` at one that did not. So no
+  read is at or after its registration's `CatSectionEnd`, and no `CatSectionIncident` is after it, the incident of the
+  call that ends it being at its instant; nor is any `CatSessionRequest` naming the registration at or after it.
+  _Source:_ IM §5.2.3 ("should not make any further requests related to the section"). _Oracle:_ law oracle.
 - **"Usage data and metadata as referenced"** (containment, both ways). A registration has a
   `CatSectionRequestUsagedata` exactly where its section has an `AdaptiveRef` of role `usagedata`, and a
   `CatSectionRequestMetadata` exactly where it has one of role `metadata`. _Source:_ IM §7.1.14.1–2 [0..1]; IG §2.2,
@@ -74,22 +79,28 @@ is the session's adaptive section, "its registration" the one its `CatSessionReq
   Base64 of the settings file's content, `qtiUsagedata` that of the usage data file's, `qtiMetadata` the metadata
   file's record (reading `cat-config-files`, reading `cat-usagedata` and reading `cat-metadata-file`), and
   the request's digests are theirs. _Source:_ IG §4.1; IM §7.1.14. _Oracle:_ request oracle.
-- **"Registration ended once"** (key, containment, empty). `CatSectionEnd (path, section, testPackage, n)`, of a
-  `CatSectionRequest`; one `retired` or `unknown` is of a `CatSection`, one `failed` of none. _Source:_ IM §5.2.3;
-  reading `cat-unknownobject`, reading `cat-engine-failure`. _Oracle:_ law oracle.
+- **"Registration ended once"** (key, containment). `CatSectionEnd (path, section, testPackage, n)`, of a
+  `CatSectionRequest`; one `retired` or `unknown` is of a `CatSection`, one `failed` of a request that says
+  `createSection` answered none, so of no `CatSection`. _Source:_ IM §5.2.3; reading `cat-unknownobject`, reading
+  `cat-engine-failure`. _Oracle:_ law oracle.
 - **"Incident of a registration"** (containment, check). Every `CatSectionIncident` is of a `CatSectionRequest` and of
   a section's operation (`createSection`, `getSection`, `endSection`), its incidents gapless from `i` = 1, each detail
   row of an incident. _Source:_ reading `cat-status`. _Oracle:_ law oracle.
-- **"Every moment the registration's"** (containment). Every `at` of a registration relation is a `CatSectionMoment` of
-  its section, and each moment is stamped by the write that adds it above every moment its section holds. _Source:_
-  the ledger's clock; open question 1 (a unit of their own). _Oracle:_ law oracle.
+- **"Every moment the registration's"** (key, check, containment). A `CatSectionMoment` is the moment of one write of
+  one registration of its section, of its `CatSectionRequest`, the write `w` of registration `n`, numbered from
+  `w` = 1 (`(n, w)` a key); a request is at its registration's first write, and every other `at` of a registration
+  relation is a moment of its own registration. Each moment is stamped by the write that adds it above every moment
+  its section holds, one to a write, so a section's moments are ordered as their writes committed, and a write that
+  references another's row is above it. _Source:_ the ledger's clock; open question 1, decided (a): in no unit.
+  _Oracle:_ law oracle.
 
 ## Statuses
 
-- **"Status of its kind"** (check). Over registration and session incidents alike: an incident of kind `warning` has
-  the status `success`/`warning`; of kind `failure`, `failure` or `unsupported` with `status` or `error`; of kind
-  `invalid`, a `CatInvalidRule` row, which no other kind has, and a status exactly where its rule is not `statusTerm`,
-  a status outside the IM's vocabularies having none to record. A `CodeMinor` row and a description are of a status.
+- **"Status of its kind"** (containment). Over registration and session incidents alike: an incident says whether it
+  carries a status (`status`), and has one exactly where it says so; an incident of kind `warning` has the status
+  `success`/`warning`; of kind `failure`, `failure` or `unsupported` with `status` or `error`; of kind `invalid`, a
+  `CatInvalidRule` row, which no other kind has, and a status exactly where its rule is not `statusTerm`, a status
+  outside the IM's vocabularies having none to record. A `CodeMinor` row and a description are of a status.
   _Source:_ IM App. B Table B1.1, §7.3.8–10; reading `cat-status`. _Oracle:_ status oracle.
 - **"Answer valid or an incident"** (program). Every answer either passes every rule of [engine-seam.md](engine-seam.md)
   and is recorded whole, or is an incident naming the first rule it broke, and nothing else of it is kept. _Source:_

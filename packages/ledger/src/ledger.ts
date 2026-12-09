@@ -1180,7 +1180,8 @@ export const ledgerOf = (qti: RegistryLevel) => {
   const sittings = sittingTablesOf(qti);
 
   /**
-   * CAT 1.0's registrations of the adaptive sections of the delivered tests, a unit of their own
+   * CAT 1.0's registrations of the adaptive sections of the delivered tests, in no unit, a
+   * section's writes taking turns at its clock's head and chained by keys
    * (`#ledger/cat/registrations.ts`).
    */
   const catRegistrations = catRegistrationsOf(qti);

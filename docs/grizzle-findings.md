@@ -4188,7 +4188,9 @@ qti-pie met it in the ledger's CAT 1.0 registrations (`packages/ledger/src/cat/r
 repository's lint, over relations keyed `(testPackage, path, section, at)`. The workaround is to key every relation
 under the unit with the heading's fields first, in the heading's declared order: `sectionKey` is `["path", "section",
 "testPackage"]`. Either side would close it: `leadingFields` admitting only the heading's own order, refused by a
-compile error that names the key, or `headOf` pairing the heading's fields with the child's by name.
+compile error that names the key, or `headOf` pairing the heading's fields with the child's by name. qti-pie no longer
+carries the unit: CAT 1.0's open question 1 was decided for no unit on 2026-12-09 ("A trigger law over rows of no
+unit", below). The defect stands, and its reproduction needs nothing of this repository.
 
 Reproduction (grizzle `ba267d2a`, nothing of this repository): a schema of one relation `R { a: g.natural, b:
 g.natural, at: g.instant }` keyed `["b", "a", "at"]` and `g.unit("U", { a: g.natural, b: g.natural })`; `grizzle
@@ -4217,3 +4219,60 @@ through the sitting's reference to its delivered test, fails once that relation 
 it is traced, a derived relation that a containment over a unit's rows reaches should be defined at the lowest level
 its reads allow. The reproduction is this repository at `2d81ed22`, `pnpm -s run result:generate` from
 `packages/ledger`. No reproduction outside it has been written.
+
+## A trigger law over rows of no unit is refused, though every served write of its rows takes one clock head at the law's key (grizzle limit, as documented; at the pin `ba267d2a`, lane CAT-CODE, 2026-12-09)
+
+qti-pie's CAT 1.0 registrations (`packages/ledger/src/cat/registrations.ts`) sat in a unit of their own,
+`g.unit("CatRegistration", { path, section, testPackage })`. Six of their laws were a trigger's, each a check over a
+derived relation: three compared a registration's instants ("Registrations in turn", "Read after registration",
+"Nothing after a registration's end"), and three held a join empty ("Section answers its request", "Registration
+ended once", "Status of its kind"). The coordinator decided CAT's open question 1 (`docs/cat/open-questions.md`) for
+no unit. With the unit removed from `catRegistrationsOf` at `xvsovuwz` (`98622897`) and nothing else changed, the
+result composition's generate (`pnpm run result:generate` from `packages/ledger`) refused with BorrowRefused in
+change member `catRecord` of login `result_suite`, role `result_runner`: twelve `law` faults over the six rules. Each
+reads "the law __cat_… reads CatSectionEnd, which another call can make true unseen at no field of the written row:
+hold it in the unit that holds the law's rows, or key it to the written row"
+(`packages/engine/src/core/errors.ts:1140`).
+
+The refusal is grizzle's documented rule. A trigger's law is held where every row it reads beside the written one is
+one no role's write can make true, or a row of a unit the write borrows exclusively at the key the rule ties to the
+written row (`docs/errors-and-concurrency.md`, "A law a trigger holds"). In the code, `witnessAt`
+(`packages/engine/src/analysis/isolation/borrows.ts:3488-3540`) credits a declared unit's place, a reference to an
+insert-only row, a founded row, or a borrow; it credits no clock's head. Here every relation of the six laws was keyed
+by the section, and every served write of them stamps `CatSectionMoment`, whose scope, in no unit, is its child, the
+section. The stamp's upsert holds the section's head row from the stamp to the commit, so two such writes of one
+section take turns (`docs/reads-and-writes.md`, "Instants", "Two calls that stamp the key take turns"). The rule is
+sound not to credit it. Only a clock must be stamped, by the guard `__clocked`, and `CatSection` carries no instant,
+while the other relations' instants are references into `CatSectionMoment.at`, which a write may state as a stored
+instant instead of stamping it. So a write of those rows, served or direct, need not take the head. Crediting it would
+ask that every writer of every relation a law reads stamp the key the law ties to the written row, which generate
+could check of served writes but not of direct ones.
+
+It is a documented limit, not a defect. The workaround, which the decision took, states the six laws as keys and
+containments, so no borrow is asked:
+
+- `CatSectionMoment (…, at) → n, w, ends` names its registration and its write, `(n, w)` a key, `w` from 1.
+- Each write after the first references its registration's write before it, which did not end it.
+- A request is at its registration's first write, a read at a write that did not end it, an end at the write that
+  did, which every such write has, and an incident at a write of its own registration.
+- `CatSectionRequest.created` says whether `createSection` answered a section, which then exists, else a `failed`
+  end does.
+- `CatSectionIncident.status` says whether the incident has a status row.
+
+A write that references another write's row commits after it, so it is stamped above it, and the order the triggers
+compared follows (the module's doc). The one law no containment states, a read at or after its request, follows from
+the read's `CatSection`, which is written in its request's write.
+
+A question, untested and not this case's: `groupPlaces`' doc (`borrows.ts:230-236`) says a served write's group lock
+holds "a law's row of that unit at that key". That lock is a declared unit's or, for a referenced relation in no unit,
+its derived unit's (`BorrowLock` `rows`). But `writtenPlaces` (`borrows.ts:219-228`) keeps only a declared unit's
+places (`p.lock.kind === "unit"`), so in `witnessAt` a derived unit's group lock holds no law's row. Either the doc
+means a declared unit only, or the code drops a credit the doc describes. It does not bear here: a registration row's
+group is the moment it references, keyed `(…, at)`, not the registration the laws joined at.
+
+Reproduction: this repository at `xvsovuwz`, the unit removed from `catRegistrationsOf`, then `pnpm run
+result:generate` from `packages/ledger`. With the unit, as committed, it generates. Outside this repository, the
+shape, not run: `Moment { s: g.natural, at: g.instant }` keyed `["s", "at"]`; `Opened { s, at }` and `Closed { s, at }`
+keyed `["s"]`, each `(s, at)` contained in `Moment`'s; and a check over `Opened` joined to `Closed` on `s` that the
+opening is before the closing, with a ChangeSet that inserts a `Moment` and a `Closed`. Generate should refuse it with
+`law`, and generate it under `g.unit("S", { s: g.natural })` over the three.

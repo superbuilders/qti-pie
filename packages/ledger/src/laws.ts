@@ -158,7 +158,7 @@ export const ledgerLaws = {
   },
   "Every moment the registration's": {
     source:
-      "src/cat/registrations.ts CatSectionMoment: a registration's request, reads, incidents and end are on one clock, its section's own, each instant stamped by the write that adds it above every instant its section holds (docs/cat/resources.md, Instants), so they are ordered as they were committed",
+      "src/cat/registrations.ts CatSectionMoment: a registration's request, reads, incidents and end are each at a moment of its own registration on one clock, its section's own, the moment of one write, numbered within its registration from w = 1 ((n, w) a key), its request at its first; each instant stamped by the write that adds it above every instant its section holds, one to a write (docs/cat/resources.md, Instants), so they are ordered as they were committed",
   },
   "File value bound": {
     source:
@@ -288,7 +288,7 @@ export const ledgerLaws = {
       "src/speech.ts SaidDocument: 'each spoken document of a published package plate's read-aloud accepted, by its key', @qti-pie/plate's saidSentences of the document's source accepting it (its QC level passed, each said part read to a script), however many sentences it says, one row a document",
   },
   "Nothing after a registration's end": {
-    source: `${catIm} §5.2.3 (endSection: 'The delivery engine should not make any further requests related to the section or any session for the section'): no read and no incident of a registration is at or after its end (src/cat/registrations.ts CatSectionEnd; src/item-sessions.ts)`,
+    source: `${catIm} §5.2.3 (endSection: 'The delivery engine should not make any further requests related to the section or any session for the section'): no read of a registration is at or after its end and no incident after it: each of its writes after its first follows one that did not end it, its reads at writes that did not end it, its end at the write that did (src/cat/registrations.ts CatSectionMoment, CatSectionEnd)`,
   },
   "One admission a save": {
     source:
@@ -482,7 +482,7 @@ export const ledgerLaws = {
     source: `${info}#Data_Ordering (§5.98: 'If no ordering rule is given, assume that the elements are to be ordered in the order in which they are defined'): a sitting's rank is of a member of a section of its test whose ordering shuffles, every other member presented at its place: its rank's section is its place's (src/sittings.ts ShuffleRank, MemberPlace), and that section shuffles (src/test-laws.ts RankedSection, SectionShuffle), each by its key`,
   },
   "Read after registration": {
-    source: `${catIm} §5.2.2 (getSection 'may be made at any time after a successful Create Section request, as many times as required'), §7.1.6.1 [1..unbounded], §7.1.14.3 [1]: every read of a registration is of its CatSection, at or after its request, its reads gapless from r = 1, each with its section's configuration and at least one item, and every detail of a read (src/cat/registrations.ts CatSectionRead)`,
+    source: `${catIm} §5.2.2 (getSection 'may be made at any time after a successful Create Section request, as many times as required'), §7.1.6.1 [1..unbounded], §7.1.14.3 [1]: every read of a registration is of its CatSection, at a write of its registration and so at or after its request, its reads gapless from r = 1, each with its section's configuration and at least one item, and every detail of a read (src/cat/registrations.ts CatSectionRead)`,
   },
   "Read of an end": {
     source:
@@ -499,11 +499,11 @@ export const ledgerLaws = {
     source: `${catIg} §2, §2.2 ('When a QTI assessment test containing adaptive sections is registered'): a registration is of an adaptive section of a delivered test (spec reading cat-registration; src/delivery.ts)`,
   },
   "Registration ended once": {
-    source: `${catIm} §5.2.3: a registration ends once, by CatSectionEndBy, of its request; one retired or unknown is of a CatSection, one failed of none (spec reading cat-unknownobject; spec reading cat-engine-failure; src/cat/registrations.ts CatSectionEnd)`,
+    source: `${catIm} §5.2.3: a registration ends once, by CatSectionEndBy, of its request; one retired or unknown is of a CatSection, one failed of a request createSection answered with none, so of no CatSection (spec reading cat-unknownobject; spec reading cat-engine-failure; src/cat/registrations.ts CatSectionEnd)`,
   },
   "Registrations in turn": {
     source:
-      "spec reading cat-registration: a section's registrations run gapless from n = 1, and request n + 1 follows the end of n at an earlier instant, so a section has at most one registration that has not ended (src/cat/registrations.ts CatSectionRequest, CatSectionEnd; src/item-sessions.ts)",
+      "spec reading cat-registration: a section's registrations run gapless from n = 1, and request n + 1 is of the end of n, written at an earlier instant since a request is at its own registration's first write, so a section has at most one registration that has not ended (src/cat/registrations.ts CatSectionRequest, CatSectionEnd, CatSectionMoment)",
   },
   "Reply feedback": {
     source:
@@ -562,7 +562,7 @@ export const ledgerLaws = {
     source: `${catIm} §7.2.2 (an LUID 'must be unique for the set of Section and Session interactions between the consumer and the CAT Engine'): an engine never hands out one section identifier twice, CatSection (engine, identifier) a key (spec reading cat-luid)`,
   },
   "Section answers its request": {
-    source: `${catIm} §5.2.1 (createSection returns the sectionIdentifier): every CatSection is of a CatSectionRequest of the same engine, written in its request's one write, and every request is answered, by a section or by a failed end (src/cat/registrations.ts CatSection; src/item-sessions.ts)`,
+    source: `${catIm} §5.2.1 (createSection returns the sectionIdentifier): every CatSection is of a CatSectionRequest of the same engine, written in its request's one write, and every request is answered as it says, by a section where createSection answered one and by a failed end where it answered none (src/cat/registrations.ts CatSection, CatSectionRequest)`,
   },
   "Served for credit": {
     source:
@@ -606,7 +606,7 @@ export const ledgerLaws = {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'multiple' - 'containers may contain multiple occurrences of the same value'): 'a multiple's distinct values, each with how many times it occurs' (src/ledger.ts), at least once`,
   },
   "Status of its kind": {
-    source: `${catIm} App. B Table B1.1, §7.3.8-10: over registration and session incidents alike, an incident of kind warning has the status success with severity warning, of kind failure the status failure or unsupported with severity status or error, and of kind invalid the rule its answer broke, which no other kind has, with a status exactly where the rule is not statusTerm (a status outside the IM's vocabularies has none to record); a code minor field and a description are of a status (spec reading cat-status; src/cat/registrations.ts CatSectionIncident)`,
+    source: `${catIm} App. B Table B1.1, §7.3.8-10: over registration and session incidents alike, an incident of kind warning has the status success with severity warning, of kind failure the status failure or unsupported with severity status or error, and of kind invalid the rule its answer broke, which no other kind has, with a status exactly where the rule is not statusTerm (a status outside the IM's vocabularies has none to record); an incident's status is the one it says it carries; a code minor field and a description are of a status (spec reading cat-status; src/cat/registrations.ts CatSectionIncident)`,
   },
   "Stretches in turn": {
     source:

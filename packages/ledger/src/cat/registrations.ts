@@ -3,14 +3,17 @@
  * one adaptive section of a delivered test, and what follows from it, keyed `(path, section,
  * testPackage, n)`, `n` counting the section's registrations from 1 (reading
  * `cat-registration`): the test document's path, the section's place in it and the test's package
- * lead, the unit's heading in the order it declares them.
+ * lead, in that order.
  *
- * - **CatSectionMoment** `(path, section, testPackage, at)`: the registration's clock, its section's
- *   own: every write of a section's registrations stamps one moment above every moment the section
- *   holds, and every `at` below is one of them ("Every moment the registration's").
- * - **CatSectionRequest** `(…, n) → at, engine, configuration`: the claim, the engine called (its
- *   roster name, the one its section's engine ref names, "Engine of its ref") and the SHA-256 of
- *   the `sectionConfiguration` sent, its Base64 text (reading `cat-config-files`); with
+ * - **CatSectionMoment** `(path, section, testPackage, at) → n, w, ends`: the registration's clock,
+ *   its section's own: every write of a section's registrations stamps one moment above every
+ *   moment the section holds, the write `w` of registration `n`, numbered from 1 with no gap, and
+ *   whether it ended the registration; every `at` below is one of its registration's moments
+ *   ("Every moment the registration's"), a reference to it.
+ * - **CatSectionRequest** `(…, n) → at, engine, configuration, created`: the claim, the engine called
+ *   (its roster name, the one its section's engine ref names, "Engine of its ref"), the SHA-256 of
+ *   the `sectionConfiguration` sent, its Base64 text (reading `cat-config-files`), and whether
+ *   `createSection` answered a section ("Section answers its request"); with
  *   **CatSectionRequestUsagedata** and **CatSectionRequestMetadata** `(…, n) → digest`, the digests
  *   of the `qtiUsagedata` and `qtiMetadata` sent, each where the section references one.
  * - **CatSection** `(…, n) → engine, identifier`: `createSection` succeeded, the engine's
@@ -21,17 +24,30 @@
  *   digests of the `Section` it returned, recorded and never compared (reading
  *   `cat-get-section-section`).
  * - **CatSectionEnd** `(…, n) → at, by`: the registration ended, by `CatSectionEndBy`.
- * - **CatSectionIncident** `(…, n, i) → at, operation, kind`: the registration's `i`-th incident,
- *   with its status, code minor fields, description and broken rule where it has them (reading
- *   `cat-status`).
+ * - **CatSectionIncident** `(…, n, i) → at, operation, kind, status`: the registration's `i`-th
+ *   incident, whether it carries a status, and with its status, code minor fields, description and
+ *   broken rule where it has them (reading `cat-status`).
  *
  * The engine is called in process, a pure synchronous function, inside the write that records its
  * answer (docs/cat/engine-seam.md, "The writes of a call"): a call's claim, the call and its answer
  * are one write, committed together or not at all, so no claim stands unanswered, and a section
- * answered by `createSection` is read by `getSection` in the same write, at the same instant. Every
- * registration of a section is one unit (`CatRegistration`, its heading `(path, section,
- * testPackage)`), so two writes of one section's registrations take turns and its moments rise in
- * commit order (open question 1: a unit of their own, beside the learner's).
+ * answered by `createSection` is read by `getSection` in the same write, at the same instant.
+ *
+ * The registrations sit in no unit (docs/cat/open-questions.md, the first, decided (a)), and the
+ * laws of their turns and their times are keys and containments, none a trigger's. Their writes are
+ * serialized by their section's clock's head: `CatSectionMoment` sits in no unit, so its scope is
+ * its child, the section, whose one head row every write of the section's registrations takes when
+ * it stamps its moment and holds until it commits, so its moments rise in commit order, one to a
+ * write (grizzle's docs/reads-and-writes.md, "Instants"), and no write of another section or of a
+ * learner waits on them. The order the laws of time ask is then held by keys: a moment names its
+ * registration and its write, `(n, w)` a key of it, and a write after the first references its
+ * registration's write before it, which did not end it; a request is at its registration's first
+ * write, a read at a write that did not end it, an end at the write that did, and an incident at a
+ * write of its own registration. A write that references another write's row commits after it, and
+ * so, the head held from stamp to commit, is stamped above it: a registration's moments rise with
+ * `w`, its reads are after its request and before its end, its incidents by its end, and the next
+ * registration's request, which references its end ("Registrations in turn"), after its end
+ * (docs/cat/laws.md, "Registrations").
  *
  * @module
  */
@@ -73,9 +89,9 @@ import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 export const catLuid = named("LUID bound", g.str.bytes(identifierBytes, someText));
 
 /**
- * The key fields of a registration's section, the unit's heading: the test document's path, the
- * section's place in it (`AdaptiveSection.section`) and the test's package, in the order the unit
- * declares them, which leads every key under it.
+ * The key fields of a registration's section, the child of its clock: the test document's path,
+ * the section's place in it (`AdaptiveSection.section`) and the test's package, which lead every
+ * key below in that order.
  */
 const sectionKey = ["path", "section", "testPackage"] as const;
 
@@ -91,11 +107,11 @@ const registrationKey = [...sectionKey, "n"] as const;
 type CatFileRole = "metadata" | "usagedata";
 
 /**
- * CAT 1.0's registrations in the ledger: the stored relations, the unit they sit under and the laws
- * over them and the levels below (docs/cat/laws.md, "Registrations").
+ * CAT 1.0's registrations in the ledger: the stored relations, in no unit, and the laws over them
+ * and the levels below (docs/cat/laws.md, "Registrations").
  *
  * @param qti - The registry level the ledger is built over.
- * @returns The tables by name, the unit and the laws.
+ * @returns The tables by name and the laws.
  */
 export const catRegistrationsOf = (qti: RegistryLevel) => {
   const { AdaptiveRef, CatEngine, CatSectionEngine, Document, Package } = qti.relations;
@@ -110,13 +126,17 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
 
   const CatSectionMoment = named(
     "Every moment the registration's",
-    g.relation("CatSectionMoment", { ...section, at: g.instant }, [...sectionKey, "at"]),
+    g.relation(
+      "CatSectionMoment",
+      { ...section, at: g.instant, ends: g.bool, n: g.natural, w: g.natural },
+      [...sectionKey, "at"],
+    ),
   );
   const CatSectionRequest = named(
     "Registrations in turn",
     g.relation(
       "CatSectionRequest",
-      { ...registered, at: g.instant, configuration: g.sha256, engine },
+      { ...registered, at: g.instant, configuration: g.sha256, created: g.bool, engine },
       registrationKey,
     ),
   );
@@ -186,6 +206,7 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
         i: g.natural,
         kind: g.closedId(CatIncidentKind),
         operation: g.closedId(CatOperation),
+        status: g.bool,
       },
       [...registrationKey, "i"],
     ),
@@ -247,12 +268,6 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
   } as const;
 
   /**
-   * A section's registrations, one unit: every relation keyed by the section, so two writes of
-   * them take turns and every instant they stamp is of the section's one clock.
-   */
-  const unit = g.unit("CatRegistration", section);
-
-  /**
    * An adaptive section's ref of one role, by its section.
    *
    * @param role - The ref's role.
@@ -282,34 +297,106 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
       "i",
     );
 
+  /**
+   * A section's writes that ended their registration, by registration and moment.
+   */
+  const endingWrites = g.select(CatSectionMoment, (m) => m.ends);
+
+  /**
+   * A section's writes that did not end their registration, by registration and moment.
+   */
+  const livingWrites = g.select(CatSectionMoment, (m) => m.not(m.ends));
+
+  /**
+   * A section's requests that `createSection` answered with a section, by registration.
+   */
+  const createdRequests = g.select(CatSectionRequest, (q) => q.created);
+
+  /**
+   * A section's requests that `createSection` answered with none, by registration.
+   */
+  const uncreatedRequests = g.select(CatSectionRequest, (q) => q.not(q.created));
+
+  /**
+   * A section's registrations that ended `failed`, by registration.
+   */
+  const failedEnds = g.select(CatSectionEnd, (e) => e.eq(e.by, "failed"));
+
+  /**
+   * A section's incidents that carry a status, by incident.
+   */
+  const statusIncidents = g.select(CatSectionIncident, (c) => c.status);
+
   const laws = [
-    unit,
+    named(
+      "Every moment the registration's",
+      g.key(g.on(CatSectionMoment, "testPackage", "path", "section", "n", "w")),
+    ),
+    named(
+      "Every moment the registration's",
+      g.check("Write_from_one", CatSectionMoment, (m) => m.ge(m.w, 1n)),
+    ),
     named(
       "Every moment the registration's",
       g.contained(
-        g.on(CatSectionRequest, "testPackage", "path", "section", "at"),
-        g.on(CatSectionMoment, "testPackage", "path", "section", "at"),
+        g.on(CatSectionMoment, "testPackage", "path", "section", "n"),
+        g.on(CatSectionRequest, "testPackage", "path", "section", "n"),
       ),
     ),
     named(
       "Every moment the registration's",
       g.contained(
-        g.on(CatSectionRead, "testPackage", "path", "section", "at"),
-        g.on(CatSectionMoment, "testPackage", "path", "section", "at"),
+        g.on(CatSectionRequest, "testPackage", "path", "section", "n", "at"),
+        g.on(
+          g.select(CatSectionMoment, (m) => m.eq(m.w, 1n)),
+          "testPackage",
+          "path",
+          "section",
+          "n",
+          "at",
+        ),
       ),
     ),
     named(
       "Every moment the registration's",
       g.contained(
-        g.on(CatSectionEnd, "testPackage", "path", "section", "at"),
-        g.on(CatSectionMoment, "testPackage", "path", "section", "at"),
+        g.on(CatSectionIncident, "testPackage", "path", "section", "n", "at"),
+        g.on(CatSectionMoment, "testPackage", "path", "section", "n", "at"),
       ),
     ),
     named(
-      "Every moment the registration's",
+      "Nothing after a registration's end",
       g.contained(
-        g.on(CatSectionIncident, "testPackage", "path", "section", "at"),
-        g.on(CatSectionMoment, "testPackage", "path", "section", "at"),
+        g.on(
+          g.select(CatSectionMoment, (m) => m.gt(m.w, 1n)),
+          "testPackage",
+          "path",
+          "section",
+          "n",
+          g.pred("w"),
+        ),
+        g.on(livingWrites, "testPackage", "path", "section", "n", "w"),
+      ),
+    ),
+    named(
+      "Nothing after a registration's end",
+      g.contained(
+        g.on(CatSectionRead, "testPackage", "path", "section", "n", "at"),
+        g.on(livingWrites, "testPackage", "path", "section", "n", "at"),
+      ),
+    ),
+    named(
+      "Nothing after a registration's end",
+      g.contained(
+        g.on(CatSectionEnd, "testPackage", "path", "section", "n", "at"),
+        g.on(endingWrites, "testPackage", "path", "section", "n", "at"),
+      ),
+    ),
+    named(
+      "Nothing after a registration's end",
+      g.contained(
+        g.on(endingWrites, "testPackage", "path", "section", "n"),
+        g.on(CatSectionEnd, "testPackage", "path", "section", "n"),
       ),
     ),
     named(
@@ -368,7 +455,21 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
       "Section answers its request",
       g.contained(
         g.on(CatSection, "testPackage", "path", "section", "n", "engine"),
-        g.on(CatSectionRequest, "testPackage", "path", "section", "n", "engine"),
+        g.on(createdRequests, "testPackage", "path", "section", "n", "engine"),
+      ),
+    ),
+    named(
+      "Section answers its request",
+      g.contained(
+        g.on(createdRequests, "testPackage", "path", "section", "n"),
+        g.on(CatSection, "testPackage", "path", "section", "n"),
+      ),
+    ),
+    named(
+      "Section answers its request",
+      g.contained(
+        g.on(uncreatedRequests, "testPackage", "path", "section", "n"),
+        g.on(failedEnds, "testPackage", "path", "section", "n"),
       ),
     ),
     named("Section LUID unique", g.key(g.on(CatSection, "engine", "identifier"))),
@@ -453,6 +554,13 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
       ),
     ),
     named(
+      "Registration ended once",
+      g.contained(
+        g.on(failedEnds, "testPackage", "path", "section", "n"),
+        g.on(uncreatedRequests, "testPackage", "path", "section", "n"),
+      ),
+    ),
+    named(
       "Incident of a registration",
       g.contained(
         g.on(CatSectionIncident, "testPackage", "path", "section", "n"),
@@ -474,13 +582,6 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
           "n",
           g.pred("i"),
         ),
-        g.on(CatSectionIncident, "testPackage", "path", "section", "n", "i"),
-      ),
-    ),
-    named(
-      "Incident of a registration",
-      g.contained(
-        g.on(CatSectionIncidentStatus, "testPackage", "path", "section", "n", "i"),
         g.on(CatSectionIncident, "testPackage", "path", "section", "n", "i"),
       ),
     ),
@@ -514,6 +615,41 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
           g.pred("m"),
         ),
         g.on(CatSectionIncidentMinor, "testPackage", "path", "section", "n", "i", "m"),
+      ),
+    ),
+    named(
+      "Status of its kind",
+      g.contained(
+        g.on(CatSectionIncidentStatus, "testPackage", "path", "section", "n", "i"),
+        g.on(statusIncidents, "testPackage", "path", "section", "n", "i"),
+      ),
+    ),
+    named(
+      "Status of its kind",
+      g.contained(
+        g.on(statusIncidents, "testPackage", "path", "section", "n", "i"),
+        g.on(CatSectionIncidentStatus, "testPackage", "path", "section", "n", "i"),
+      ),
+    ),
+    named(
+      "Status of its kind",
+      g.contained(
+        g.on(
+          g.select(CatSectionIncidentInvalid, (v) => v.eq(v.rule, "statusTerm")),
+          "testPackage",
+          "path",
+          "section",
+          "n",
+          "i",
+        ),
+        g.on(
+          g.select(CatSectionIncident, (c) => c.not(c.status)),
+          "testPackage",
+          "path",
+          "section",
+          "n",
+          "i",
+        ),
       ),
     ),
     named(
@@ -595,7 +731,7 @@ export const catRegistrationsOf = (qti: RegistryLevel) => {
     ),
   ] as const;
 
-  return { laws, tables, unit } as const;
+  return { laws, tables } as const;
 };
 
 /**
@@ -622,96 +758,12 @@ export const catRegistrationViewsOf = (ledger: StoredLevel) => {
     AdaptiveRef,
     CatSection,
     CatSectionEnd,
-    CatSectionIncident,
-    CatSectionIncidentInvalid,
-    CatSectionIncidentStatus,
     CatSectionRead,
     CatSectionReadItem,
     CatSectionRequest,
     CatSectionRequestMetadata,
     CatSectionRequestUsagedata,
   } = ledger.relations;
-
-  /**
-   * Each request after a section's first with the end of the registration before it: the end's
-   * instant and the request's, which "Registrations in turn" holds in order.
-   */
-  const CatRegistrationTurn = g.derived(
-    "CatRegistrationTurn",
-    g.query(ledger).rule((r) => {
-      const { at, n, path, section, testPackage } = g.v(CatSectionRequest, "laterRequest");
-      const { at: ended, n: prior } = g.v(CatSectionEnd, "priorEnd");
-
-      return r
-        .match(CatSectionRequest, { at, n, path, section, testPackage })
-        .match(CatSectionEnd, { at: ended, n: prior, path, section, testPackage })
-        .where(r.eq(g.Type.base(n), g.Num.add(g.Type.base(prior), 1n)))
-        .find({ at, ended, n, path, section, testPackage });
-    }),
-  );
-
-  /**
-   * Each request neither a section nor a failed end answers: none, since a request and its answer
-   * are one write ("Section answers its request").
-   */
-  const CatRequestUnanswered = g.derived(
-    "CatRequestUnanswered",
-    g.query(ledger).rule((r) => {
-      const { n, path, section, testPackage } = g.v(CatSectionRequest, "unanswered");
-
-      return r
-        .match(CatSectionRequest, { n, path, section, testPackage })
-        .where(
-          r.not(CatSection, { n, path, section, testPackage }),
-          r.not(CatSectionEnd, {
-            by: CatSectionEndBy.handle("failed"),
-            n,
-            path,
-            section,
-            testPackage,
-          }),
-        )
-        .find({ n, path, section, testPackage });
-    }),
-  );
-
-  /**
-   * Each registration ended `failed` that has a section: none ("Registration ended once").
-   */
-  const CatFailedSection = g.derived(
-    "CatFailedSection",
-    g.query(ledger).rule((r) => {
-      const { n, path, section, testPackage } = g.v(CatSection, "failedSection");
-
-      return r
-        .match(CatSection, { n, path, section, testPackage })
-        .match(CatSectionEnd, {
-          by: CatSectionEndBy.handle("failed"),
-          n,
-          path,
-          section,
-          testPackage,
-        })
-        .find({ n, path, section, testPackage });
-    }),
-  );
-
-  /**
-   * Each read with its registration's request's instant, which it is at or after ("Read after
-   * registration"): the first read is its request's write's, every later one a write of its own.
-   */
-  const CatReadAfterRequest = g.derived(
-    "CatReadAfterRequest",
-    g.query(ledger).rule((r) => {
-      const { at, n, path, r: read, section, testPackage } = g.v(CatSectionRead, "requestRead");
-      const { at: requested } = g.v(CatSectionRequest, "readRequest");
-
-      return r
-        .match(CatSectionRead, { at, n, path, r: read, section, testPackage })
-        .match(CatSectionRequest, { at: requested, n, path, section, testPackage })
-        .find({ at, n, path, r: read, requested, section, testPackage });
-    }),
-  );
 
   /**
    * Each read with no item: none, every read holding at least one ("Read after registration", IM
@@ -726,67 +778,6 @@ export const catRegistrationViewsOf = (ledger: StoredLevel) => {
         .match(CatSectionRead, { n, path, r: read, section, testPackage })
         .where(r.not(CatSectionReadItem, { n, path, r: read, section, testPackage }))
         .find({ n, path, r: read, section, testPackage });
-    }),
-  );
-
-  /**
-   * Each read of an ended registration with the end's instant, which the read is before ("Nothing
-   * after a registration's end").
-   */
-  const CatReadBeforeEnd = g.derived(
-    "CatReadBeforeEnd",
-    g.query(ledger).rule((r) => {
-      const { at, n, path, r: read, section, testPackage } = g.v(CatSectionRead, "endedRead");
-      const { at: ended } = g.v(CatSectionEnd, "readEnd");
-
-      return r
-        .match(CatSectionRead, { at, n, path, r: read, section, testPackage })
-        .match(CatSectionEnd, { at: ended, n, path, section, testPackage })
-        .find({ at, ended, n, path, r: read, section, testPackage });
-    }),
-  );
-
-  /**
-   * Each incident of an ended registration with the end's instant, which the incident is at or
-   * before ("Nothing after a registration's end"): an incident the end's own write records, the
-   * answer that ended it, is at its instant.
-   */
-  const CatIncidentByEnd = g.derived(
-    "CatIncidentByEnd",
-    g.query(ledger).rule((r) => {
-      const { at, i, n, path, section, testPackage } = g.v(CatSectionIncident, "endedIncident");
-      const { at: ended } = g.v(CatSectionEnd, "incidentEnd");
-
-      return r
-        .match(CatSectionIncident, { at, i, n, path, section, testPackage })
-        .match(CatSectionEnd, { at: ended, n, path, section, testPackage })
-        .find({ at, ended, i, n, path, section, testPackage });
-    }),
-  );
-
-  /**
-   * Each `statusTerm` incident with a status: none, an answer whose status is outside the IM's
-   * vocabularies having none to record ("Status of its kind").
-   */
-  const CatStatusTermWithStatus = g.derived(
-    "CatStatusTermWithStatus",
-    g.query(ledger).rule((r) => {
-      const { i, n, path, section, testPackage } = g.v(
-        CatSectionIncidentInvalid,
-        "statusTermIncident",
-      );
-
-      return r
-        .match(CatSectionIncidentInvalid, {
-          i,
-          n,
-          path,
-          rule: CatInvalidRule.handle("statusTerm"),
-          section,
-          testPackage,
-        })
-        .match(CatSectionIncidentStatus, { i, n, path, section, testPackage })
-        .find({ i, n, path, section, testPackage });
     }),
   );
 
@@ -878,14 +869,7 @@ export const catRegistrationViewsOf = (ledger: StoredLevel) => {
   );
 
   const relations = [
-    CatRegistrationTurn,
-    CatRequestUnanswered,
-    CatFailedSection,
-    CatReadAfterRequest,
     CatReadItemless,
-    CatReadBeforeEnd,
-    CatIncidentByEnd,
-    CatStatusTermWithStatus,
     CatUsagedataOwed,
     CatMetadataOwed,
     CatPoolAgreement,
@@ -894,36 +878,8 @@ export const catRegistrationViewsOf = (ledger: StoredLevel) => {
 
   const laws = [
     named(
-      "Registrations in turn",
-      g.check("Registration_after_its_prior_end", CatRegistrationTurn, (t) => t.lt(t.ended, t.at)),
-    ),
-    named(
-      "Section answers its request",
-      g.check("Request_answered", CatRequestUnanswered, (u) => u.lt(u.n, u.n)),
-    ),
-    named(
-      "Registration ended once",
-      g.check("Failed_without_section", CatFailedSection, (f) => f.lt(f.n, f.n)),
-    ),
-    named(
-      "Read after registration",
-      g.check("Read_after_its_request", CatReadAfterRequest, (a) => a.le(a.requested, a.at)),
-    ),
-    named(
       "Read after registration",
       g.check("Read_holds_an_item", CatReadItemless, (a) => a.lt(a.n, a.n)),
-    ),
-    named(
-      "Nothing after a registration's end",
-      g.check("Read_before_its_end", CatReadBeforeEnd, (a) => a.lt(a.at, a.ended)),
-    ),
-    named(
-      "Nothing after a registration's end",
-      g.check("Incident_by_its_end", CatIncidentByEnd, (a) => a.le(a.at, a.ended)),
-    ),
-    named(
-      "Status of its kind",
-      g.check("Status_term_without_status", CatStatusTermWithStatus, (s) => s.lt(s.n, s.n)),
     ),
     named(
       "Usage data and metadata as referenced",
@@ -1123,9 +1079,9 @@ export const catSectionsUsableOf = (level: DeliveryLevel) => {
  * The reads a registration's write is planned from, each over one section (`testPackage`, `path`,
  * `section`): its requests with their engines and configuration digests, and the digests of the
  * usage data and metadata they sent, its sections' identifiers, its ends, each registration's
- * latest read and latest incident; and the registration, if any, that holds an engine's identifier
- * (`catSectionLuidOf`), what a section's `createSection` answer is checked against
- * (`luidReused`).
+ * latest read, latest incident and latest write; and the registration, if any, that holds an
+ * engine's identifier (`catSectionLuidOf`), what a section's `createSection` answer is checked
+ * against (`luidReused`).
  *
  * @param level - The level the reads are served over.
  * @returns The reads, by name.
@@ -1136,6 +1092,7 @@ export const catRegistrationReadsOf = (level: DeliveryLevel) => {
     CatSection,
     CatSectionEnd,
     CatSectionIncident,
+    CatSectionMoment,
     CatSectionRead,
     CatSectionRequest,
     CatSectionRequestMetadata,
@@ -1191,6 +1148,11 @@ export const catRegistrationReadsOf = (level: DeliveryLevel) => {
 
     return r.match(CatSectionIncident, { i, n, ...keyOf(r) }).find({ i: r.max(i), n });
   });
+  const catSectionWritesOf = g.query(level).rule((r) => {
+    const { n, w } = g.v(CatSectionMoment, "write");
+
+    return r.match(CatSectionMoment, { n, w, ...keyOf(r) }).find({ n, w: r.max(w) });
+  });
   const catSectionLuidOf = g.query(level).rule((r) => {
     const { n, path, section, testPackage } = g.v(CatSection, "holder");
 
@@ -1215,6 +1177,7 @@ export const catRegistrationReadsOf = (level: DeliveryLevel) => {
     catSectionRequestMetadataOf,
     catSectionRequestUsagedataOf,
     catSectionRequestsOf,
+    catSectionWritesOf,
   } as const;
 };
 
@@ -1326,6 +1289,7 @@ export interface CatRegistrationState {
   readonly ends: ReadonlyArray<{ readonly n: bigint }>;
   readonly reads: ReadonlyArray<{ readonly n: bigint; readonly r: bigint }>;
   readonly incidents: ReadonlyArray<{ readonly n: bigint; readonly i: bigint }>;
+  readonly writes: ReadonlyArray<{ readonly n: bigint; readonly w: bigint }>;
 }
 
 /**
@@ -1454,20 +1418,23 @@ class RegistrationRows {
 
   readonly n: bigint;
 
+  readonly w: bigint;
+
   private nextIncident: bigint;
 
   /**
-   * A write of one registration, its section's moment stamped first.
+   * A write of one registration, its section's moment stamped when it is planned.
    *
    * @param key - The registration's section.
    * @param n - The registration's number.
+   * @param w - The write's number among the registration's.
    * @param nextIncident - The number its next incident takes.
    */
-  constructor(key: CatSectionKey, n: bigint, nextIncident: bigint) {
+  constructor(key: CatSectionKey, n: bigint, w: bigint, nextIncident: bigint) {
     this.key = key;
     this.n = n;
+    this.w = w;
     this.nextIncident = nextIncident;
-    this.rows.CatSectionMoment.push({ ...key });
   }
 
   /**
@@ -1480,9 +1447,34 @@ class RegistrationRows {
   }
 
   /**
-   * Record an answer that is no plain success as the registration's next incident: its kind, its
-   * status where it carried one, its code minor fields in order, its description, and the rule it
-   * broke where it was invalid (reading `cat-status`).
+   * Record the registration's request: the engine called, the digests of the `Section` sent, and
+   * whether `createSection` answered a section.
+   *
+   * @param engine - The engine's roster name.
+   * @param digests - The digests of the `Section` sent.
+   * @param created - Whether `createSection` answered a section.
+   */
+  request(engine: string, digests: CatSectionDigests, created: boolean): void {
+    const at = this.registration();
+    this.rows.CatSectionRequest.push({
+      ...at,
+      configuration: digests.configuration,
+      created,
+      engine,
+    });
+    if (digests.usagedata !== undefined) {
+      this.rows.CatSectionRequestUsagedata.push({ ...at, digest: digests.usagedata });
+    }
+
+    if (digests.metadata !== undefined) {
+      this.rows.CatSectionRequestMetadata.push({ ...at, digest: digests.metadata });
+    }
+  }
+
+  /**
+   * Record an answer that is no plain success as the registration's next incident: its kind,
+   * whether it carried a status and that status, its code minor fields in order, its description,
+   * and the rule it broke where it was invalid (reading `cat-status`).
    *
    * @param operation - The call answered.
    * @param checked - The checked answer, a warning, a failure or invalid.
@@ -1494,7 +1486,7 @@ class RegistrationRows {
     const at = { ...this.registration(), i };
     const kind: CatIncidentKindTerm =
       checked.outcome === "invalid" || checked.outcome === "warning" ? checked.outcome : "failure";
-    this.rows.CatSectionIncident.push({ ...at, kind, operation });
+    this.rows.CatSectionIncident.push({ ...at, kind, operation, status: "status" in checked });
     if (checked.outcome === "invalid") {
       this.rows.CatSectionIncidentInvalid.push({ ...at, rule: checked.rule });
     }
@@ -1556,12 +1548,19 @@ class RegistrationRows {
   }
 
   /**
-   * The plan: the rows and the outcome.
+   * The plan: the rows, the write's moment among them, whether it ended its registration, and the
+   * outcome.
    *
    * @param outcome - What the call came to.
    * @returns The plan.
    */
   plan<Outcome extends CatRegistrationOutcome>(outcome: Outcome): CatRegistrationPlan<Outcome> {
+    this.rows.CatSectionMoment.push({
+      ...this.registration(),
+      ends: this.rows.CatSectionEnd.length > 0,
+      w: this.w,
+    });
+
     return { facts: this.rows, outcome };
   }
 }
@@ -1635,9 +1634,10 @@ const sameSection = (a: CatSectionDigests, b: CatSectionDigests): boolean =>
   sameDigest(a.metadata, b.metadata);
 
 /**
- * The number after the greatest of a registration's reads or incidents, 1 where it has none.
+ * The number after the greatest of a registration's reads, incidents or writes, 1 where it has
+ * none.
  *
- * @param rows - The section's latest reads or incidents, by registration.
+ * @param rows - The section's latest reads, incidents or writes, by registration.
  * @param n - The registration.
  * @param pick - The number of a row.
  * @returns The next number.
@@ -1704,13 +1704,14 @@ const readInto = (
 
 /**
  * Plan a section's next registration, its one write (docs/cat/engine-seam.md, "The writes of a
- * call"; readings `cat-registration`, `cat-not-idempotent`): the request, numbered after the
- * section's last, with the digests of the `Section` sent; the engine's `createSection`, called in
- * process, its answer checked whole, the identifier it returns looked up (`luidTaken`, reading
- * `cat-luid`) only where the verdict waits on it ({@link draftCreateSection}); on success the
- * `CatSection` and at once a `getSection`, the registration's first read; on any other answer the
- * incident and the registration's end, `failed`. A success with severity `warning` is recorded with
- * its incident beside it. Refused before any call where a registration of the section lives.
+ * call"; readings `cat-registration`, `cat-not-idempotent`), the registration's first: the request,
+ * numbered after the section's last, with the digests of the `Section` sent and whether
+ * `createSection` answered a section; the engine's `createSection`, called in process, its answer
+ * checked whole, the identifier it returns looked up (`luidTaken`, reading `cat-luid`) only where
+ * the verdict waits on it ({@link draftCreateSection}); on success the `CatSection` and at once a
+ * `getSection`, the registration's first read; on any other answer the incident and the
+ * registration's end, `failed`. A success with severity `warning` is recorded with its incident
+ * beside it. Refused before any call where a registration of the section lives.
  *
  * @param input - The section, its registrations, the engine its ref names, the `Section` and how to
  *   look up an identifier the engine returned before.
@@ -1732,38 +1733,21 @@ export const registerSection = <E, R>(input: {
     const engine = yield* engineOf(input.engine);
     const n =
       state.requests.reduce((last, request) => (request.n > last ? request.n : last), 0n) + 1n;
-    const rows = new RegistrationRows(key, n, 1n);
+    const rows = new RegistrationRows(key, n, 1n, 1n);
     const digests = catSectionDigestsOf(section);
-    rows.rows.CatSectionRequest.push({
-      ...rows.registration(),
-      configuration: digests.configuration,
-      engine: input.engine,
-    });
-    if (digests.usagedata !== undefined) {
-      rows.rows.CatSectionRequestUsagedata.push({
-        ...rows.registration(),
-        digest: digests.usagedata,
-      });
-    }
-
-    if (digests.metadata !== undefined) {
-      rows.rows.CatSectionRequestMetadata.push({
-        ...rows.registration(),
-        digest: digests.metadata,
-      });
-    }
-
     const draft = draftCreateSection(engine.createSection({ section }));
     const checked =
       draft._tag === "checked"
         ? draft.checked
         : draft.finish(yield* input.luidTaken(input.engine, draft.luid));
     if (checked.outcome !== "success" && checked.outcome !== "warning") {
+      rows.request(input.engine, digests, false);
       rows.incident("createSection", checked);
       rows.end("failed");
       return rows.plan<CatRegisterOutcome>({ _tag: "failed", incidents: rows.incidents, n });
     }
 
+    rows.request(input.engine, digests, true);
     if (checked.outcome === "warning") {
       rows.incident("createSection", checked);
     }
@@ -1837,6 +1821,7 @@ export const verifySection = (input: {
     const rows = new RegistrationRows(
       key,
       live.n,
+      nextOf(state.writes, live.n, ({ w }) => w),
       nextOf(state.incidents, live.n, ({ i }) => i),
     );
     const r = nextOf(state.reads, live.n, (row) => row.r);
@@ -1882,6 +1867,7 @@ export const retireSection = (input: {
     const rows = new RegistrationRows(
       key,
       live.n,
+      nextOf(state.writes, live.n, ({ w }) => w),
       nextOf(state.incidents, live.n, ({ i }) => i),
     );
     const checked = checkEndSection(

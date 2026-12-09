@@ -69,8 +69,9 @@ crash, leaves nothing, and the application decides afresh whether to call. The e
 call leaves no trace of its own (reading `cat-not-idempotent`). A remote engine's adapter, where a request may
 act and then lose its answer, is out of scope (README, "Scope").
 
-A registration's writes take turns under its unit (`CatRegistration`, keyed by the section's path, place and test
-package), and a session's under its sitting's. Sessions and registrations call concurrently (reading
+A section's registrations' writes take turns at its clock's head (`CatSectionMoment`, in no unit, its scope the
+section's path, place and test package), each numbered within its registration and following one that did not end
+it, and a session's under its sitting's. Sessions and registrations call concurrently (reading
 `cat-one-outstanding`).
 
 ## Validation
