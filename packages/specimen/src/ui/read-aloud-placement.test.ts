@@ -56,6 +56,7 @@ import {
 } from "#specimen/ui/read-aloud-placement.dictionary.ts";
 import type { Part } from "#specimen/ui/read-aloud-placement.dictionary.ts";
 import { speechFacts } from "#specimen/ui/speech-facts.ts";
+import { previewSeed } from "@qti-pie/plate";
 
 /**
  * The synthetic item: the body of every part ({@link body}).
@@ -85,7 +86,7 @@ const page = Effect.gen(function* rendered() {
   const accepted = yield* Effect.fromOption(acceptedItem(verdict));
   const configuration = yield* configure({
     assets: [[picture, "https://example.com/map.png"]],
-    seed: "placed",
+    seed: previewSeed("placed"),
   });
   const props: ItemProps = {
     configuration,

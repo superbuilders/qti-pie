@@ -10,6 +10,7 @@ import { Effect, Option, Predicate, Schema, SchemaTransformation } from "effect"
 import { locales } from "#plate/messages.ts";
 import { isPackagePath } from "#plate/model/url.ts";
 import type { Asset } from "#plate/model/url.ts";
+import type { ShuffleSeed } from "#plate/seed.ts";
 
 /**
  * The output budget a configuration holds when the host sets none: 16,777,216 characters (16 MiB of
@@ -131,6 +132,16 @@ const textEntryKeypads = ["none", "on-screen"] as const;
 export type TextEntryKeypad = (typeof textEntryKeypads)[number];
 
 /**
+ * A {@link ShuffleSeed} on both sides of the configuration: the input's `seed` is one already, which
+ * `shuffleSeed` or `previewSeed` (`#plate/seed.ts`) named, so a decision's own seed, or any other
+ * text, does not compile where it goes. The brand exists only in the type, so the check at run time
+ * is that the value is a string.
+ */
+const ShuffleSeedSchema = Schema.declare((value: unknown): value is ShuffleSeed =>
+  Predicate.isString(value),
+);
+
+/**
  * The Schema of the renderer's configuration, which owns every field's constraint and default, and
  * which field has none.
  *
@@ -160,11 +171,11 @@ export type TextEntryKeypad = (typeof textEntryKeypads)[number];
  * string's `length` counts them (UTF-16 code units), and is 16,777,216 (16 MiB of ASCII) by
  * default: `redact` stops printing once their text passes it, and `<Item>` then refuses the item
  * with `OutputTooLarge`. Its maximum, 536,870,888, is V8's longest string, the smallest of the
- * engines' limits, so no budget asks an engine for a string it cannot build. `seed` is a string,
- * used as given and required, since every order a page shows is keyed by it: the served item's
- * shuffle seed (`shuffleSeed`), or the key a host's preview states for itself, which keys a
- * shuffled interaction's order with the response, and nothing else. Processing never reads it: the
- * QTI database runs processing under a seed of its own.
+ * engines' limits, so no budget asks an engine for a string it cannot build. `seed` is a
+ * {@link ShuffleSeed}, used as given and required, since every order a page shows is keyed by it:
+ * the served item's shuffle seed (`shuffleSeed`), or the key a host's preview states for itself,
+ * which keys a shuffled interaction's order with the response, and nothing else. Processing never
+ * reads it: the QTI database runs processing under a seed of its own.
  */
 export const ConfigurationSchema = Schema.Struct({
   assets: Assets.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
@@ -182,7 +193,7 @@ export const ConfigurationSchema = Schema.Struct({
   outputBudget: Schema.Int.check(
     Schema.isBetween({ maximum: maximumOutputBudget, minimum: 1 }),
   ).pipe(Schema.withDecodingDefaultKey(Effect.succeed(defaultOutputBudget))),
-  seed: Schema.String,
+  seed: ShuffleSeedSchema,
   textEntryKeypad: Schema.Literals(textEntryKeypads).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed("none")),
   ),

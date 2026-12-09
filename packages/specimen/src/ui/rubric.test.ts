@@ -61,6 +61,7 @@ import { single } from "@qti-pie/processing/value.ts";
 import { factsOf } from "#specimen/ui/rendered.ts";
 import { speechFacts } from "#specimen/ui/speech-facts.ts";
 import { boxHolds } from "#specimen/test/box.ts";
+import { previewSeed } from "@qti-pie/plate";
 
 /**
  * The supports a host enables for one candidate, `<Rubric>`'s `supports`.
@@ -360,7 +361,7 @@ describe("<Rubric>", () => {
     `RR1: writes exactly a structure's candidate blocks, each with its use where it writes one, under the candidate's keyword emphasis, and refuses a structure with none: ${String(SHOWN)} renders`,
     (ctx) =>
       Effect.gen(function* shown() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
 
         yield* boxHolds(shownCases, SHOWN);
         yield* searched(
@@ -507,7 +508,7 @@ describe("<Rubric>", () => {
                         (path) => [`tests/${path}`, addressOf(`tests/${path}`)] as const,
                       )
                     : [],
-                  seed: "",
+                  seed: previewSeed(""),
                 });
                 const spoken = drawn.catalog.includes("spoken");
                 const result = yield* Effect.result(
@@ -579,7 +580,7 @@ describe("<Rubric>", () => {
             ...Object.values(recordings).map((path) => `tests/${path}`),
             "items/media/77ab.mp3",
           ].map((path) => [path, addressOf(path)] as const),
-          seed: "",
+          seed: previewSeed(""),
         });
         const supports = supportsOf(["spoken"], false);
 
@@ -712,7 +713,7 @@ describe("<Rubric>", () => {
             },
             (outputBudget, c) =>
               Effect.gen(function* printed() {
-                const configuration = yield* configure({ outputBudget, seed: "" });
+                const configuration = yield* configure({ outputBudget, seed: previewSeed("") });
                 const result = yield* Effect.result(
                   rendered({
                     configuration,
@@ -788,7 +789,7 @@ describe("<Rubric>", () => {
               Effect.gen(function* written() {
                 const configuration = yield* configure({
                   assets: drawn.addressed ? [[picture, addressOf(picture)]] : [],
-                  seed: "",
+                  seed: previewSeed(""),
                 });
                 const result = yield* Effect.result(
                   rendered({

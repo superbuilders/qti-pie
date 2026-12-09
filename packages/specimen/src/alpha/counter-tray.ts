@@ -93,6 +93,7 @@ import type {
 import { clientExports } from "#specimen/ui/clients.ts";
 import { islandsIn } from "#specimen/ui/rendered.ts";
 import type { Island } from "#specimen/ui/rendered.ts";
+import { previewSeed } from "@qti-pie/plate";
 
 /**
  * The digest of the frame page this build writes, as `framePage` computes it, which the host's
@@ -609,7 +610,7 @@ const hostIn = (
         assets: [...item.files]
           .filter(([file]) => file.endsWith(".svg"))
           .map(([file, bytes]) => [file, svgAddress(bytes)] as const),
-        seed: "",
+        seed: previewSeed(""),
       }),
       (cause) => new CounterTrayFailure({ cause, step: "configured the page" }),
     );

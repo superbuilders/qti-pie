@@ -57,6 +57,7 @@ import { openServedItem, pciFactsOf } from "#ledger/served-item.ts";
 import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
+import { previewSeed } from "@qti-pie/plate";
 
 /**
  * This run's own token, in every package name it publishes under, so no run meets a package an
@@ -1063,7 +1064,7 @@ const routedCase = Effect.fn("module-held.routed")(function* routedCase(
     const bytes = new TextEncoder().encode(text);
     yield* store.put(bytes);
   }
-  const served = yield* openServedItem(rows, "seed", { readAloud: false }, host);
+  const served = yield* openServedItem(rows, previewSeed("seed"), { readAloud: false }, host);
   const facts = yield* pciFactsOf(host, served.item, rows);
   const texts = new Map(files);
 

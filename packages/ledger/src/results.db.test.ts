@@ -167,6 +167,7 @@ import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import { Digest as DigestService } from "effect/crypto";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
+import { previewSeed } from "@qti-pie/plate";
 
 /**
  * How long one case of any search here may run before it is stopped and reported, the suite's one
@@ -9712,7 +9713,7 @@ const servedPair = Effect.gen(function* served() {
         Option.fromUndefinedOr(Arr.fromIterable(found)[0]?.item[0]),
         () => new Error(`${ref}: no item read`),
       );
-      const opened = yield* openServedItem(rows, "seed", { readAloud: false }, host);
+      const opened = yield* openServedItem(rows, previewSeed("seed"), { readAloud: false }, host);
 
       return [
         ref,

@@ -15,6 +15,7 @@
  * @module
  */
 import { regex } from "arkregex";
+import type { Brand } from "effect";
 
 /**
  * How an answer's text is read: a plain answer as typed, a rich one with the zero-width characters
@@ -57,9 +58,23 @@ export const wordsIn = (text: string, read: WordText): number =>
     .filter((part) => part !== "").length;
 
 /**
- * A least number of words, at least 2, and how the answer's text is read.
+ * A least number of words a word minimum asks for: an integer of at least 2, since a minimum of 1
+ * is any answer at all and one below it none. {@link isLeastWords} narrows a number to it.
  */
-export type WordMinimum = Readonly<{ least: number; text: WordText }>;
+export type LeastWords = Brand.Branded<number, "LeastWords">;
+
+/**
+ * Report whether a number is a {@link LeastWords}: an integer of at least 2.
+ *
+ * @param n The number.
+ * @returns Whether it is one.
+ */
+export const isLeastWords = (n: number): n is LeastWords => Number.isInteger(n) && n >= 2;
+
+/**
+ * A least number of words and how the answer's text is read.
+ */
+export type WordMinimum = Readonly<{ least: LeastWords; text: WordText }>;
 
 /**
  * A word minimum's `pattern-mask` and the message a candidate who misses it reads.

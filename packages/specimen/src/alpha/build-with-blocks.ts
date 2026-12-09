@@ -102,6 +102,7 @@ import { chromeFor, unboundedPrimaryWait } from "#specimen/ui/chrome.ts";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { islandsIn } from "#specimen/ui/rendered.ts";
 import type { Island } from "#specimen/ui/rendered.ts";
+import { previewSeed } from "@qti-pie/plate";
 
 /**
  * The digest of the frame page this build writes, as `framePage` computes it, which the host's
@@ -431,7 +432,7 @@ export const blocksHosted = Effect.fn("specimen.blocks.hosted")(function* blocks
       modules: new Map([[pci.response, resolution.routes.map(servedRoute)]]),
     },
   };
-  const configuration = yield* Effect.orDie(configure({ assets: [], seed: "" }));
+  const configuration = yield* Effect.orDie(configure({ assets: [], seed: previewSeed("") }));
   const props: ItemProps = {
     configuration,
     host,

@@ -21,6 +21,7 @@ import { interactionPayload } from "#plate/payload.ts";
 import type { View } from "#plate/payload.ts";
 import type { Redacted, RedactOptions } from "#plate/redact/walk.ts";
 import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
+import { previewSeed } from "#plate/seed.ts";
 
 /**
  * The options `<Item>` redacts with for a host that sets no `supports` and no `view`: the
@@ -28,7 +29,7 @@ import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
  * and the candidate's view.
  */
 export const shownToCandidate: RedactOptions = {
-  configuration: Effect.runSync(configure({ seed: "" })),
+  configuration: Effect.runSync(configure({ seed: previewSeed("") })),
   supports: noSupports,
   view: defaultView,
 };

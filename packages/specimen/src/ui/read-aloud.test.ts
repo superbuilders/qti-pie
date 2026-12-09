@@ -56,6 +56,7 @@ import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { factsOf, islandsIn } from "#specimen/ui/rendered.ts";
+import { previewSeed } from "@qti-pie/plate";
 
 /**
  * The supports a host enables for one candidate, `<Item>`'s `supports`.
@@ -222,7 +223,7 @@ const opened = (
     const accepted = yield* Effect.fromOption(acceptedItem(verdict));
     const configuration = yield* configure({
       assets: Object.values(recordings).map((path) => [path, addressOf(path)] as const),
-      seed: "read-aloud",
+      seed: previewSeed("read-aloud"),
     });
 
     return { accepted, configuration };

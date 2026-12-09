@@ -57,6 +57,7 @@ import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import { ExtendedText, heldOf, radixOf, RichText } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
 import { boxHolds } from "#specimen/test/box.ts";
+import { previewSeed } from "@qti-pie/plate";
 
 /**
  * QTI 3.0.1's HTML elements the essay may write (`imsqti_asiv3p0p1_v1p0.xsd`), each one a command
@@ -382,7 +383,7 @@ const reviewHtml = (xhtml: string) =>
   Effect.gen(function* reviewed() {
     const verdict = yield* admitted("essay.xml", new TextEncoder().encode(essayXml));
     const accepted = yield* Effect.fromOption(acceptedItem(verdict));
-    const configuration = yield* configure({ assets: [], seed: "rich-text" });
+    const configuration = yield* configure({ assets: [], seed: previewSeed("rich-text") });
 
     return renderToStaticMarkup(
       createElement(Item, {

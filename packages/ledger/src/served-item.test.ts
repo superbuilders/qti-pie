@@ -62,6 +62,7 @@ import type {
   SessionControl,
   SessionFacts,
 } from "#ledger/served-item.ts";
+import { previewSeed } from "@qti-pie/plate";
 
 /**
  * A question drawn on paper, the chemistry import's `draw` (`@edullm/chemistry-import`'s
@@ -113,7 +114,7 @@ const instance = "served";
 const opened = Effect.gen(function* opened() {
   const verdict = yield* openAdmitted("items/draw.xml", new TextEncoder().encode(drawn));
   const item = Option.getOrThrow(acceptedItem(verdict));
-  const configuration = yield* configure({ seed: "1" });
+  const configuration = yield* configure({ seed: previewSeed("1") });
 
   return { configuration, instance, item, stimuli: [], supports: noSupports } satisfies ServedItem;
 });

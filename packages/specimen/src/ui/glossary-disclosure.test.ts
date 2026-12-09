@@ -30,6 +30,7 @@ import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
+import { previewSeed } from "@qti-pie/plate";
 
 /**
  * The blocks a term may stand in, each as the body writes it around the term: those whose content
@@ -100,7 +101,7 @@ const pageOf = (xml: string) =>
   Effect.gen(function* rendered() {
     const verdict = yield* admitted("glossed.xml", new TextEncoder().encode(xml));
     const accepted = yield* Effect.fromOption(acceptedItem(verdict));
-    const configuration = yield* configure({ seed: "glossed" });
+    const configuration = yield* configure({ seed: previewSeed("glossed") });
     const props: ItemProps = {
       configuration,
       instance: "suite",

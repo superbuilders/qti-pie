@@ -42,6 +42,7 @@ import { textOf } from "#plate/test/page.ts";
 import { attr, declaration, doc, el, text } from "#plate/test/source.ts";
 import { acceptedTest } from "#plate/validate/verdict.ts";
 import type { AcceptedTest } from "#plate/validate/verdict.ts";
+import { previewSeed } from "#plate/seed.ts";
 
 /**
  * The most one case may take before the explorer names it hung.
@@ -297,7 +298,7 @@ describe("a test's rubric for the candidate", () => {
     `shows a test's or part's block exactly when its view names the candidate, and names each section's block for the candidate unshown, over both structures and every nonempty view set: ${String(PLACED)} documents`,
     (ctx) =>
       Effect.gen(function* views() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const options = { configuration, supports: noSupports, view: "candidate" as const };
 
         yield* boxHolds(placed, PLACED);
@@ -379,7 +380,7 @@ describe("a test's rubric for the candidate", () => {
     `lists each structure's candidate blocks in document order, the test's first, then each part's by its identifier, and marks every section's candidate block at any depth: ${String(ORDERED)} documents`,
     (ctx) =>
       Effect.gen(function* order() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const options = { configuration, supports: noSupports, view: "candidate" as const };
 
         yield* boxHolds(ordered, ORDERED);
@@ -481,7 +482,7 @@ describe("a test's rubric for the candidate", () => {
     `prints a test outcome in a block, inside its content or as the block's own printed variable, as ISO C prints the integer under its format, and leaves it its notice where the host hands no value: ${String(PRINTED)} cases`,
     (ctx) =>
       Effect.gen(function* printed() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const options = { configuration, supports: noSupports, view: "candidate" as const };
         const declared = [declaration("qti-outcome-declaration", "SCORE", "integer", "single", [])];
 

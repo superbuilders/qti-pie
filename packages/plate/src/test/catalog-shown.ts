@@ -23,6 +23,7 @@ import type { redact } from "#plate/redact.ts";
 import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 import type { CatalogSupport, Supports } from "@qti-pie/afa-pnp/supports.ts";
 import type { Accepted } from "#plate/validate/verdict.ts";
+import { previewSeed } from "#plate/seed.ts";
 
 /**
  * The item's location in its package.
@@ -198,7 +199,7 @@ export const keptByRule = (showing: "hidden" | "shown"): readonly string[] =>
  *   throughout.
  */
 export const walkShownCatalogs = (subject: Subject): Option.Option<string> => {
-  const configuration = Effect.runSync(configure({ seed: "" }));
+  const configuration = Effect.runSync(configure({ seed: previewSeed("") }));
   for (const names of supportSets) {
     const supports: Supports = { ...noSupports, catalog: new Set(names) };
     for (const [name, showing] of showings) {

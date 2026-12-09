@@ -42,6 +42,7 @@ import { answeringServed } from "#specimen/ui/answering.tsx";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { islandsIn } from "#specimen/ui/rendered.ts";
 import { boxHolds } from "#specimen/test/box.ts";
+import { previewSeed } from "@qti-pie/plate";
 
 /**
  * The supports a host enables for one candidate, `<Item>`'s `supports`.
@@ -80,7 +81,7 @@ const page = Effect.fnUntraced(function* page(supports: Supports) {
     new TextEncoder().encode(shownCatalogsXml),
   );
   const accepted = yield* Effect.fromOption(acceptedItem(verdict)).pipe(Effect.orDie);
-  const configuration = yield* configure({ seed: "catalog-shown" }).pipe(Effect.orDie);
+  const configuration = yield* configure({ seed: previewSeed("catalog-shown") }).pipe(Effect.orDie);
   const clients = yield* clientExports;
   const props: ItemProps = {
     configuration,
