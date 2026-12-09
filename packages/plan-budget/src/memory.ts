@@ -12,6 +12,7 @@
  */
 import { Array as Arr, Effect, Option, Schema } from "effect";
 import { loadNow } from "#plan-budget/backend.ts";
+import type { WatchFailed } from "#plan-budget/backend.ts";
 import { ActionPlans, installedActions, measurePlans } from "#plan-budget/plans.ts";
 import type { Connections, MeasureFailed } from "#plan-budget/plans.ts";
 import type { ServedAction, ServedUnreadable } from "#plan-budget/served.ts";
@@ -135,18 +136,20 @@ export const stopDetailOf = (
  * @param served - The action.
  * @param measured - Its measurement.
  * @param run - The run's settings.
+ * @param load - The machine's load at its record.
  * @returns Its record.
  */
 const memoryRecordOf = (
   served: ServedAction,
   measured: ActionPlans,
   run: MemoryRun,
+  load: number,
 ): MemoryRecord => ({
   action: served.action,
   budgetMs: run.budgetMs,
   ceilingKb: run.ceilingKb,
   judges: served.steps.filter(({ kind, source }) => source === "judge" && kind === "plan").length,
-  load: loadNow(),
+  load,
   measured,
   run: served.steps.filter(({ kind }) => kind === "run").length,
   statements: served.steps.filter(({ source }) => source === "statement").length,
@@ -203,7 +206,10 @@ export const memoryReasonOf = (record: MemoryRecord): string => {
 export const measureMemory = (
   connections: Connections,
   run: MemoryRun,
-): Effect.Effect<readonly MemoryRecord[], MeasureFailed | ServedUnreadable | StoreFailed> =>
+): Effect.Effect<
+  readonly MemoryRecord[],
+  MeasureFailed | ServedUnreadable | StoreFailed | WatchFailed
+> =>
   Effect.gen(function* measureMemoryOf() {
     const served = yield* installedActions(connections, run.migrations, run.logins);
     const records: MemoryRecord[] = [];
@@ -213,6 +219,7 @@ export const measureMemory = (
         action,
         yield* measurePlans(connections, action, run.budgetMs),
         run,
+        yield* loadNow,
       );
 
       records.push(record);

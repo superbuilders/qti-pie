@@ -16,6 +16,7 @@ import type {
   StudentAction,
   StudentCallFailed,
 } from "#plan-budget/actions.ts";
+import type { WatchFailed } from "#plan-budget/backend.ts";
 import { descentSlope, slopeOf } from "#plan-budget/growth.ts";
 import type { Grow, PopulationRefused } from "#plan-budget/population.ts";
 import { store, storedIn, storeLine } from "#plan-budget/store.ts";
@@ -354,7 +355,7 @@ export const measureActions = <R, E>(
   out: string,
 ): Effect.Effect<
   readonly ActionVerdict[],
-  ActionMeasureFailed | E | PopulationRefused | StoreFailed | StudentCallFailed
+  ActionMeasureFailed | E | PopulationRefused | StoreFailed | StudentCallFailed | WatchFailed
 > =>
   Effect.scoped(
     Effect.gen(function* measureActionsOf() {

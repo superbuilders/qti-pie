@@ -20,15 +20,15 @@ import type pg from "pg";
 export class PopulationRefused extends Schema.TaggedError<PopulationRefused>()(
   "PopulationRefused",
   {
-    cause: Schema.Unknown,
+    detail: Schema.String,
     step: Schema.String,
   },
 ) {
   /**
-   * The step and the cause.
+   * The step, what failed, and the repair.
    */
   override get message(): string {
-    return `Growing the population failed at ${this.step}: ${String(this.cause)}`;
+    return `Growing the population failed at ${this.step}: ${this.detail}. The growth runs on the installation's superuser session, over seed units its composition's programs wrote: install the scratch database again, then measure again.`;
   }
 }
 
@@ -99,7 +99,7 @@ $copy$`;
  */
 const run = (client: pg.Client, step: string, sql: string) =>
   Effect.tryPromise({
-    catch: (cause) => new PopulationRefused({ cause, step }),
+    catch: (cause) => new PopulationRefused({ detail: String(cause), step }),
     try: () => client.query(sql),
   });
 

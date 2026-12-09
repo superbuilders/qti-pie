@@ -42,6 +42,7 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import { Config, Effect, Option, Result } from "effect";
 import { Client } from "pg";
 import { loadNow } from "#plan-budget/backend.ts";
+import type { WatchFailed } from "#plan-budget/backend.ts";
 import { Calibration, calibrationOf } from "#plan-budget/calibrate.ts";
 import type { CalibrationRefused } from "#plan-budget/calibrate.ts";
 import { budgetMs } from "#plan-budget/ceiling.ts";
@@ -99,15 +100,17 @@ const freshOf =
 const kept = (
   keep: Keep,
   run: Pick<CheckSummary, "check" | "failing" | "measured">,
-): Effect.Effect<void, StoreFailed> =>
+): Effect.Effect<void, StoreFailed | WatchFailed> =>
   Effect.andThen(
-    keepSummary(keep.summaries, {
-      ...run,
-      at: new Date().toISOString(),
-      composition: keep.composition,
-      load: loadNow(),
-      subject: keep.subject,
-    }),
+    Effect.flatMap(loadNow, (load) =>
+      keepSummary(keep.summaries, {
+        ...run,
+        at: new Date().toISOString(),
+        composition: keep.composition,
+        load,
+        subject: keep.subject,
+      }),
+    ),
     Option.match(keep.backlog, {
       onNone: () => Effect.void,
       onSome: (backlog) => writeBacklog(keep.summaries, backlog),
@@ -319,6 +322,7 @@ const run = (
   | MeasureFailed
   | ServedUnreadable
   | StoreFailed
+  | WatchFailed
 > => {
   switch (command.kind) {
     case "install": {

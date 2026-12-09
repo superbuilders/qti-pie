@@ -186,27 +186,39 @@ const testXml = (
 </qti-assessment-test>`;
 
 /**
- * A two-part test's document: each part its modes, the gate control, and one invisible section of
- * its items; its SCORE and MAXSCORE the sums of every item's, across both parts.
+ * One part of a two-part test: its modes, the gate control, and one invisible section of its items.
+ *
+ * @param id - The test's identifier, its sections' title.
+ * @param part - The part's identifier.
+ * @param section - The section's identifier.
+ * @param modes - The part's navigation and submission modes.
+ * @param items - The part's items, in its document's order.
+ * @returns Its XML.
+ */
+const partXml = (
+  id: string,
+  part: string,
+  section: string,
+  [navigation, submission]: readonly [string, string],
+  items: readonly string[],
+) =>
+  `<qti-test-part identifier="${part}" navigation-mode="${navigation}" submission-mode="${submission}">${gateControl}<qti-assessment-section identifier="${section}" title="${id}" visible="false">${items.map((q) => `<qti-assessment-item-ref identifier="${q}" href="${itemPathOf(q)}"/>`).join("")}</qti-assessment-section></qti-test-part>`;
+
+/**
+ * A two-part test's document: its first part of the modes given, its second linear and individual,
+ * each a part of its own items ({@link partItems}); its SCORE and MAXSCORE the sums of every
+ * item's, across both parts.
  *
  * @param id - Its identifier.
  * @param first - Its first part's navigation and submission modes.
  * @returns Its XML.
  */
 const twoPartXml = (id: string, first: readonly [string, string]) => {
-  const parts = partIds
-    .map((part, k) => {
-      const [navigation, submission] = k === 0 ? first : (["linear", "individual"] as const);
-      const refs = (partItems[k] ?? [])
-        .map((q) => `<qti-assessment-item-ref identifier="${q}" href="${itemPathOf(q)}"/>`)
-        .join("");
-
-      return `<qti-test-part identifier="${part}" navigation-mode="${navigation}" submission-mode="${submission}">${gateControl}<qti-assessment-section identifier="S${String(k + 1)}" title="${id}" visible="false">${refs}</qti-assessment-section></qti-test-part>`;
-    })
-    .join("");
+  const [firstPart, secondPart] = partIds;
+  const [firstItems, secondItems] = partItems;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-test xmlns="${asi}" identifier="${id}" title="${id}"><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"/>${parts}<qti-outcome-processing><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-test-variables variable-identifier="SCORE"/></qti-sum></qti-set-outcome-value><qti-set-outcome-value identifier="MAXSCORE"><qti-sum><qti-test-variables variable-identifier="MAXSCORE"/></qti-sum></qti-set-outcome-value></qti-outcome-processing>
+<qti-assessment-test xmlns="${asi}" identifier="${id}" title="${id}"><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"/>${partXml(id, firstPart, "S1", first, firstItems)}${partXml(id, secondPart, "S2", ["linear", "individual"], secondItems)}<qti-outcome-processing><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-test-variables variable-identifier="SCORE"/></qti-sum></qti-set-outcome-value><qti-set-outcome-value identifier="MAXSCORE"><qti-sum><qti-test-variables variable-identifier="MAXSCORE"/></qti-sum></qti-set-outcome-value></qti-outcome-processing>
 </qti-assessment-test>`;
 };
 
