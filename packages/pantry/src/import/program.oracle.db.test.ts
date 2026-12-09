@@ -31,9 +31,8 @@ import { Duration, Effect, Formatter, Layer, Option, Result } from "effect";
 import { describe, inject } from "vitest";
 import { composed } from "#pantry/grammar/compose.ts";
 
-import { WrapApply } from "#pantry/import/package.ts";
 import { boxHolds } from "#pantry/test/box.ts";
-import { importDir } from "#pantry/test/import-dir.ts";
+import { importDir, importDirThrough } from "#pantry/test/import-dir.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 
 import type { NodeMember, NodeRoot, PackageInputs } from "#pantry/import/write.ts";
@@ -510,15 +509,13 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
          */
         const injected = yield* editedSimple("injected-failure", []);
         const failed = yield* Effect.flip(
-          importDir(injected, nameOf(injected)).pipe(
-            Effect.provideService(WrapApply, () => Effect.fail(commitUnknown)),
-          ),
+          importDirThrough(injected, nameOf(injected), () => Effect.fail(commitUnknown)),
         );
 
         assert.strictEqual(
           failed,
           commitUnknown,
-          "commitUnknown's resolution: the failure stands in for the apply, so nothing ran, and the importer runs nothing again, so the import fails with the injected failure, where an apply run outside WrapApply would answer the package",
+          "commitUnknown's resolution: the failure stands in for the apply, so nothing ran, and the importer runs nothing again, so the import fails with the injected failure, where the call itself would answer the package",
         );
       }),
     );

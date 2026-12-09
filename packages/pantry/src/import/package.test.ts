@@ -2,7 +2,7 @@
  * The importer's front door (`#pantry/import/package.ts`), on the lease: its verdicts, its one
  * attempt, which a transient refusal fails with the refusal itself, and a `commitUnknown`, which
  * fails the import and which importing the package again settles, the write being insert-only,
- * with the failures injected through `WrapApply`.
+ * with the failures injected through the workload the import is handed (`importDirThrough`).
  *
  * A verdict on the lease is judged against the law oracle (`#pantry/test/oracle-verdict.ts`
  * `oracleVerdict`, a second implementation): a package the oracle accepts commits, and one it
@@ -29,9 +29,9 @@ import { Client, DatabaseError, escapeIdentifier } from "pg";
 import { describe, inject } from "vitest";
 import { installationConnection, migrationConnection } from "#pantry/db/connection.ts";
 import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
-import { WrapApply } from "#pantry/import/package.ts";
-import { memoryMediaStore } from "#pantry/package/media.ts";
-import { importDir } from "#pantry/test/import-dir.ts";
+import { digestOf, MediaStore, memoryMediaStore } from "#pantry/package/media.ts";
+import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
+import { importDir, importDirThrough } from "#pantry/test/import-dir.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { packageStored } from "#pantry/test/apply-edited.ts";
 
@@ -224,6 +224,53 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
       excludeTestServices: true,
     },
   )("importPackage on the lease", (it) => {
+    it.effect(
+      "puts two media files of one content in the content-addressed store once, under their one digest",
+      () =>
+        Effect.scoped(
+          Effect.gen(function* oncePerDigest() {
+            const encode = (text: string) => new TextEncoder().encode(text);
+            const media = new Uint8Array([1, 2, 3, 4]);
+            const dir = yield* scopedPackage(
+              new Map([
+                [
+                  "imsmanifest.xml",
+                  encode(
+                    `<?xml version="1.0" encoding="UTF-8"?>\n<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="M"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="R0" type="imsqti_item_xmlv3p0" href="item.xml"><file href="item.xml"/><file href="media/a.bin"/><file href="media/b.bin"/></resource></resources></manifest>\n`,
+                  ),
+                ],
+                [
+                  "item.xml",
+                  encode(
+                    `<?xml version="1.0" encoding="UTF-8"?>\n<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="item" title="Item" adaptive="false" time-dependent="false"><qti-item-body><p>x</p></qti-item-body></qti-assessment-item>\n`,
+                  ),
+                ],
+                ["media/a.bin", media],
+                ["media/b.bin", media],
+              ]),
+            );
+            const puts = yield* Ref.make<readonly string[]>([]);
+            const imported = yield* importDir(dir, nameOf(dir)).pipe(
+              Effect.provideService(MediaStore, {
+                get: () => Effect.die("the import reads no media"),
+                put: (bytes) =>
+                  Effect.as(
+                    Ref.update(puts, (held) => [...held, digestOf(bytes).toHex()]),
+                    digestOf(bytes),
+                  ),
+              }),
+            );
+
+            assert.include(["accepted", "unchanged"], imported.outcome);
+            assert.deepStrictEqual(
+              yield* Ref.get(puts),
+              [digestOf(media).toHex()],
+              "a content-addressed store holds one file per digest, so two files of one content are one put",
+            );
+          }),
+        ),
+    );
+
     it.effect("stores simple under its name, and again is no change", () =>
       Effect.gen(function* acceptsSimple() {
         const first = yield* importDir(fixtures.simple, nameOf(fixtures.simple));
@@ -299,13 +346,14 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
           const name = StoredName.make(`transient-once-${randomUUID()}`);
           const attempts = yield* Ref.make(0);
           const failed = yield* Effect.flip(
-            importDir(fixtures.simple, name).pipe(
-              Effect.provideService(WrapApply, <A>(_apply: Effect.Effect<A, gRuntime.CallError>) =>
+            importDirThrough(
+              fixtures.simple,
+              name,
+              <A>(_apply: Effect.Effect<A, gRuntime.CallError>) =>
                 Effect.andThen(
                   Ref.update(attempts, (n) => n + 1),
                   Effect.fail(deadlock),
                 ),
-              ),
             ),
           );
 
@@ -341,13 +389,14 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
           assert.isFalse(yield* packageStored(name), `${name} is stored before the import`);
 
           const failed = yield* Effect.flip(
-            importDir(fixtures.simple, name).pipe(
-              Effect.provideService(WrapApply, <A>(apply: Effect.Effect<A, gRuntime.CallError>) =>
+            importDirThrough(
+              fixtures.simple,
+              name,
+              <A>(apply: Effect.Effect<A, gRuntime.CallError>) =>
                 Effect.andThen(
                   Ref.update(attempts, (n) => n + 1),
                   Effect.andThen(apply, Effect.fail(commitUnknown)),
                 ),
-              ),
             ),
           );
           const again = yield* importDir(fixtures.simple, name);
@@ -375,9 +424,7 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
          */
         const name = StoredName.make("commit-unknown-never-stored");
         const result = yield* Effect.result(
-          importDir(fixtures.simple, name).pipe(
-            Effect.provideService(WrapApply, () => Effect.fail(commitUnknown)),
-          ),
+          importDirThrough(fixtures.simple, name, () => Effect.fail(commitUnknown)),
         );
 
         assert.isTrue(
