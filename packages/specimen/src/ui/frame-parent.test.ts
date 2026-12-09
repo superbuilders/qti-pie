@@ -1598,12 +1598,17 @@ describe("plate's PCI frame page in Chrome", () => {
             [
               [
                 {
-                  cause: "threw",
-                  column: 7,
-                  line: 1,
-                  message: "Uncaught Error: thrown while loading",
-                  module: "a",
-                  url: `${origin}/modules/a.js`,
+                  cause: "route",
+                  locations: [
+                    {
+                      cause: "threw",
+                      column: 7,
+                      line: 1,
+                      message: "Uncaught Error: thrown while loading",
+                      module: "a",
+                      url: `${origin}/modules/a.js`,
+                    },
+                  ],
                 },
               ],
               [
@@ -1616,7 +1621,7 @@ describe("plate's PCI frame page in Chrome", () => {
                 },
               ],
             ],
-            "the module scripts are fetched with CORS, so Chrome gives each error its message, file, line and column, which the frame posts as threw: as the script runs, its location's failure; in its factory, run after every script loaded, the frame's",
+            "the module scripts are fetched with CORS, so Chrome gives each error its message, file, line and column, which the frame posts as threw: as the script runs, its route's failure at that location; in its factory, run after every script loaded, the frame's",
           );
         }),
       ),

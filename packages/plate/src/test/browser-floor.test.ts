@@ -223,7 +223,9 @@ const reviewedPartialMembers: readonly string[] = [
  * change when the page is zoomed), which the island and the frame read to round a height. A `get`
  * named in a module is a map's (`Map.prototype.get`, at the floor in every browser of it: Chrome
  * 38, Safari 8, Firefox 13), never the custom element registry's: count-placements reads the
- * counter or zone a press passes through from its map of the board's buttons.
+ * counter or zone a press passes through from its map of the board's buttons, and the PCI island's
+ * reader of a frame message reads its kind's reader from a map built of `Object.entries`, never a
+ * font set's.
  */
 const reviewedPartialReach: readonly string[] = [
   "held.ts: CustomElementRegistry.get",
@@ -239,8 +241,11 @@ const reviewedPartialReach: readonly string[] = [
   "pci/json.ts: WakeLockSentinel.type",
   "pci/type-identifier.ts: SourceBufferList.length",
   "ui/portable-custom/failures.tsx: SourceBufferList.length",
+  "ui/portable-custom/host.ts: CustomElementRegistry.get",
+  "ui/portable-custom/host.ts: FontFaceSet.entries",
   "ui/portable-custom/host.ts: SourceBuffer.abort",
   "ui/portable-custom/host.ts: SourceBuffer.remove",
+  "ui/portable-custom/host.ts: SourceBufferList.length",
   "ui/portable-custom/host.ts: WakeLockSentinel.type",
   "ui/portable-custom/host.ts: Window.devicePixelRatio",
   "ui/portable-custom/landing.ts: SourceBufferList.length",

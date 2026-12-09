@@ -20,7 +20,8 @@ import type { FrameFailure, LocationFailure, RouteFailure } from "#plate/pci/fra
  * (`FrameFailure` in `#plate/pci/frame-protocol.ts`), or the island's own: `no-factory`, no factory
  * the PCI's modules registered serves its type identifier, by the registered ones, and none is the
  * only one (`factoryFor` in `#plate/pci/type-identifier.ts`); `loader`, the frame page's URL the
- * host gave is no URL.
+ * host gave is no URL; `unparsed-route`, a route the host gave locations of, none a URL
+ * ({@link UnparsedRoute}).
  */
 export type PciFailureCause =
   | FrameFailure
@@ -29,7 +30,18 @@ export type PciFailureCause =
       readonly cause: "no-factory";
       readonly registered: readonly string[];
       readonly typeIdentifier: string;
-    };
+    }
+  | UnparsedRoute;
+
+/**
+ * A route the host gave locations of, none of which is a URL: its module, and its locations as the
+ * host wrote them, its primary's before its fallback's, at least one.
+ */
+export interface UnparsedRoute {
+  readonly cause: "unparsed-route";
+  readonly locations: readonly string[];
+  readonly module: string;
+}
 
 /**
  * A Portable Custom Interaction its frame could not run: the response it binds, its
@@ -69,16 +81,14 @@ const locationText = (failure: LocationFailure): string => {
 };
 
 /**
- * Write how a route failed as English: why its primary was left, where a fallback followed it,
- * then how its last location failed.
+ * Write how a route failed as English: how each location it tried failed, in order, so why its
+ * primary was left comes before how its fallback failed.
  *
  * @param failure The route's failure.
  * @returns The text.
  */
 const routeText = (failure: RouteFailure): string =>
-  failure.primary === undefined
-    ? locationText(failure)
-    : `${locationText(failure.primary)} ${locationText(failure)}`;
+  failure.locations.map((location) => locationText(location)).join(" ");
 
 /**
  * Write a stale frame page's failure as one English sentence: the island was built with another
@@ -108,18 +118,11 @@ export const pciFailureText = (failure: PciFailureCause): string => {
     case "dependency": {
       return `The module "${failure.from}" depends on "${failure.module}", which no route defines.`;
     }
-    case "load":
-    case "timeout":
-    case "undefined-module": {
-      return routeText(failure);
-    }
     case "loader": {
       return `The frame page's URL "${failure.loader}" is no URL.`;
     }
     case "masked": {
-      return "module" in failure
-        ? routeText(failure)
-        : "A script in the frame threw an error the browser masked, a script the PCI added without CORS, so its message, file and line are unknown.";
+      return "A script in the frame threw an error the browser masked, a script the PCI added without CORS, so its message, file and line are unknown.";
     }
     case "no-factory": {
       return failure.registered.length === 0
@@ -140,13 +143,17 @@ export const pciFailureText = (failure: PciFailureCause): string => {
     case "stale": {
       return staleText(failure.digest);
     }
+    case "route": {
+      return routeText(failure);
+    }
     case "threw": {
-      return "module" in failure
-        ? routeText(failure)
-        : `A script in the frame threw at ${failure.url}:${String(failure.line)}:${String(failure.column)}: ${failure.message}`;
+      return `A script in the frame threw at ${failure.url}:${String(failure.line)}:${String(failure.column)}: ${failure.message}`;
     }
     case "undefined-entry": {
       return `The entry module "${failure.module}" was not defined by any route.`;
+    }
+    case "unparsed-route": {
+      return `The module "${failure.module}" has no location that is a URL: ${failure.locations.map((location) => JSON.stringify(location)).join(", ")}.`;
     }
     case "unpinned": {
       return `The frame page's ${failure.element} element does not take the boot's pin of ${failure.property}: a declaration outranks it, so no height the frame posts could be trusted. No declaration may outrank a pinned property.`;

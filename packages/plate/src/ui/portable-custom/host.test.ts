@@ -19,7 +19,7 @@
 import { Effect, Function } from "effect";
 import { Digest } from "effect/crypto";
 import { afterEach, assert, beforeEach, describe, it, vi } from "vitest";
-import type { FrameToPage } from "#plate/pci/frame-protocol.ts";
+import type { FrameFailure, FrameToPage } from "#plate/pci/frame-protocol.ts";
 import { framePage } from "#plate/ui/portable-custom/frame-page.ts";
 import { hostFrame } from "#plate/ui/portable-custom/host.ts";
 import type { HeardRelease, HostedPci } from "#plate/ui/portable-custom/host.ts";
@@ -36,7 +36,15 @@ import {
  * sentence, which the island's check must refuse.
  */
 interface RefusedFailure {
-  readonly failure?: Readonly<Record<string, number | string | Readonly<Record<string, string>>>>;
+  readonly failure?: Readonly<
+    Record<
+      string,
+      | number
+      | string
+      | Readonly<Record<string, string>>
+      | readonly Readonly<Record<string, string>>[]
+    >
+  >;
   readonly kind: "failed";
   readonly nonce: string;
   readonly reason?: string;
@@ -381,14 +389,19 @@ describe("plate's island, as it answers its frame", () => {
 
   it("hears each failure the frame posts by its closed cause, and none whose cause it does not know, a free sentence, or a throw with no file, which only a masked error has, or with a file that is no absolute URL", () => {
     const page = hosted(null, plainly, Function.constVoid);
-    const failure: PciFailureCause = {
-      cause: "threw",
-      column: 7,
-      line: 3,
-      message: "thrown as it ran",
-      module: "a",
-      primary: { cause: "timeout", module: "a", url: "modules/a.js", waitSeconds: 5 },
-      url: "https://host.test/modules/fallback.js",
+    const failure: FrameFailure = {
+      cause: "route",
+      locations: [
+        { cause: "timeout", module: "a", url: "modules/a.js", waitSeconds: 5 },
+        {
+          cause: "threw",
+          column: 7,
+          line: 3,
+          message: "thrown as it ran",
+          module: "a",
+          url: "https://host.test/modules/fallback.js",
+        },
+      ],
     };
 
     page.fromAny({
@@ -409,7 +422,7 @@ describe("plate's island, as it answers its frame", () => {
     page.fromAny({ failure: { cause: "exploded" }, kind: "failed", nonce: page.nonce });
     page.fromAny({ kind: "failed", nonce: page.nonce, reason: "A script in the frame threw." });
     page.fromAny({
-      failure: { ...failure, primary: { cause: "load" } },
+      failure: { cause: "route", locations: [{ cause: "load" }] },
       kind: "failed",
       nonce: page.nonce,
     });

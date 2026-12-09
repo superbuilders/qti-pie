@@ -807,7 +807,7 @@ describe("a PCI frame's wait for a module script", () => {
     await setImmediate();
     assert.deepStrictEqual(
       failuresIn(frame),
-      [{ cause: "undefined-module", module: "a", url: primary }],
+      [{ cause: "route", locations: [{ cause: "undefined-module", module: "a", url: primary }] }],
       "refused at its script's load; the define that came after, which no script runs, answers nothing again",
     );
     assert.isFalse(registeredIn(frame), "the define that came after registers nothing");
@@ -877,13 +877,14 @@ describe("a PCI frame's wait for a module script", () => {
       failuresIn(frame),
       [
         {
-          cause: "load",
-          module: "a",
-          primary: { cause: "timeout", module: "a", url: primary, waitSeconds: 1 },
-          url: fallbackAt,
+          cause: "route",
+          locations: [
+            { cause: "timeout", module: "a", url: primary, waitSeconds: 1 },
+            { cause: "load", module: "a", url: fallbackAt },
+          ],
         },
       ],
-      "one failure, the fallback's cause with the primary's beside it",
+      "one failure, the primary's cause before the fallback's",
     );
   });
 
@@ -913,7 +914,7 @@ describe("a PCI frame's wait for a module script", () => {
     await setImmediate();
     assert.deepStrictEqual(
       failuresIn(frame),
-      [{ cause: "undefined-module", module: "b", url: secondAt }],
+      [{ cause: "route", locations: [{ cause: "undefined-module", module: "b", url: secondAt }] }],
       "`b`'s own script defined nothing, so `b` fails by name: the late primary's module is `a`'s, set aside as its wait ran out, and never stands under `b`",
     );
     assert.isFalse(registeredIn(frame), "nothing registered");
@@ -988,20 +989,21 @@ describe("a PCI frame's wait for a module script", () => {
       failuresIn(frame),
       [
         {
-          cause: "masked",
-          module: "a",
-          primary: {
-            cause: "threw",
-            column: 7,
-            line: 3,
-            message: "thrown as it ran",
-            module: "a",
-            url: thrower,
-          },
-          url: fallbackAt,
+          cause: "route",
+          locations: [
+            {
+              cause: "threw",
+              column: 7,
+              line: 3,
+              message: "thrown as it ran",
+              module: "a",
+              url: thrower,
+            },
+            { cause: "masked", module: "a", url: fallbackAt },
+          ],
         },
       ],
-      "the route fails as its fallback's masked error, the primary's throw beside it with its file, line and column; a masked error no script of the frame's runs after the load is answered answers nothing again",
+      "the route fails as its fallback's masked error, the primary's throw before it with its file, line and column; a masked error no script of the frame's runs after the load is answered answers nothing again",
     );
   });
 
@@ -10935,15 +10937,15 @@ describe("the frame's boot, run", () => {
       "no nonce: ",
       'its whole life: booted, touched, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:unregistered"}, ready, changed, changed, changed, changed, changed, done, height 216, height 240, height 258, height 343, height 360, height 375, height 425, height 500, height 520, height 520, height 520, height 530, height 600, height 610, height 900, height 888, height 1100, height 1300, height 1500, height 1540, height 1540, height 1600, height 1620, height 2050, height 2125, height 2350, height 2238, height 3762, height 3116, height 3150, height 3149, height 3148, height 3150, height 4534, height 5183, height 4600, height 8530, height 5400, height 5398, height 6602, height 6120, height 6300, height 6299, height 6298, height 6300, height 6299, height 6300, height 6299, height 7200, height 8000, height 8100, height 8099, height 8098, height 8100, height 300, height 500, height 600, height 599, height 598, height 600, height 300, height 800, height 900, height 300, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 4650, height 300, height 9000, height 9100, height 9099, height 9098, height 9099, height 9098, height 9100, height 300, height 372, height 444, height 443, height 442, height 444, height 443, height 442, height 300, height 300, height 300, height 299, height 300, height 299, height 300, completed',
       "a fallback: booted, registered, completed",
-      'a route exhausted: booted, failed {"cause":"load","module":"a","url":"modules/a.js"}',
-      'a wait run out: booted, failed {"cause":"undefined-module","module":"a","url":"modules/fallback.js","primary":{"cause":"timeout","module":"a","url":"modules/a.js","waitSeconds":5}}',
+      'a route exhausted: booted, failed {"cause":"route","locations":[{"cause":"load","module":"a","url":"modules/a.js"}]}',
+      'a wait run out: booted, failed {"cause":"route","locations":[{"cause":"timeout","module":"a","url":"modules/a.js","waitSeconds":5},{"cause":"undefined-module","module":"a","url":"modules/fallback.js"}]}',
       'a missing dependency: booted, failed {"cause":"dependency","from":"a","module":"missing"}',
       'a missing entry: booted, failed {"cause":"undefined-entry","module":"x"}',
       'its own code throwing as it loads: booted, failed {"cause":"rejected","message":"append refused"}',
       "errors after it registers: booted, registered",
       'an error before it answers: booted, failed {"cause":"threw","column":3,"line":9,"message":"thrown in a timer while b loads","url":"https://frame.example/modules/thrower.js"}',
       'a factory refusing: booted, registered, failed {"cause":"threw","column":1,"line":2,"message":"refused by its factory","url":"https://frame.example/modules/a.js"}',
-      'errors before the PCI runs: booted, failed {"cause":"threw","column":7,"line":3,"message":"thrown while loading","url":"https://frame.example/modules/fallback.js","module":"a","primary":{"cause":"masked","module":"a","url":"modules/a.js"}}',
+      'errors before the PCI runs: booted, failed {"cause":"route","locations":[{"cause":"masked","module":"a","url":"modules/a.js"},{"cause":"threw","column":7,"line":3,"message":"thrown while loading","url":"https://frame.example/modules/fallback.js","module":"a"}]}',
       'a factory that throws: booted, failed {"cause":"threw","column":1,"line":1,"message":"Uncaught Error: thrown in its factory","url":"https://frame.example/module.js"}',
       "a require's throw caught: booted, registered",
       'a stale load: booted, failed {"cause":"stale","digest":"another"}, failed {"cause":"stale"}',

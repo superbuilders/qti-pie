@@ -213,17 +213,23 @@ export interface ThrewFailure {
 export type ScriptUrl = `${string}:${string}`;
 
 /**
- * Why a route failed: how its last location failed, and, where a fallback followed a primary that
- * failed, how the primary did, so an author reads why the primary was left beside why the fallback
- * failed.
+ * Why a route failed, under its own cause, `route`, so no failure of the frame's own shares a cause
+ * with one of a route's locations: the failures of the locations it tried, in order, its primary's
+ * before its fallback's where a fallback followed a primary that failed, so an author reads why the
+ * primary was left beside why the fallback failed; the one location's where it tried one.
  */
-export type RouteFailure = LocationFailure & { readonly primary?: LocationFailure };
+export interface RouteFailure {
+  readonly cause: "route";
+  readonly locations:
+    | readonly [only: LocationFailure]
+    | readonly [primary: LocationFailure, fallback: LocationFailure];
+}
 
 /**
  * Why the frame cannot serve the PCI, as a closed cause the host can report and the island
  * formats, never a sentence of the frame's:
  *
- * - A route's failure ({@link RouteFailure});
+ * - `route`: a route's failure, how each location it tried failed ({@link RouteFailure});
  * - `dependency`: a module names a dependency no route defines;
  * - `undefined-entry`: the entry module the PCI names, which no route defines;
  * - `anonymous-define`: an anonymous `define` no module script of the frame's ran, so it names no

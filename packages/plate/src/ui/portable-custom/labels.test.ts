@@ -29,7 +29,10 @@ describe("a Portable Custom Interaction's status when its frame fails", () => {
     );
     assert.strictEqual(
       statusText(
-        failedPhase({ cause: "load", module: "a", url: "https://host.test/a.js" }),
+        failedPhase({
+          cause: "route",
+          locations: [{ cause: "load", module: "a", url: "https://host.test/a.js" }],
+        }),
         labels,
       ),
       "This activity can't open.",

@@ -37,9 +37,17 @@
  * @module
  * @see https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-iframe-element
  */
-import { Brand } from "effect";
-import type { Result } from "effect";
-import type { FrameToPage, PciFrameFallback, PciFrameRoute } from "#plate/pci/frame-protocol.ts";
+import { Brand, Result } from "effect";
+import type {
+  FrameFailure,
+  FrameToPage,
+  LocationFailure,
+  PciFrameFallback,
+  PciFrameRoute,
+  RouteFailure,
+  ScriptUrl,
+  ThrewFailure,
+} from "#plate/pci/frame-protocol.ts";
 import { fromPciJson } from "#plate/pci/json.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import type { PciJson, PciJsonRefused } from "#plate/pci/json.ts";
@@ -54,7 +62,7 @@ import type {
   PageLoad,
   PageMessage,
 } from "#plate/ui/portable-custom/protocol.ts";
-import type { PciFailureCause } from "#plate/ui/portable-custom/failures.tsx";
+import type { PciFailureCause, UnparsedRoute } from "#plate/ui/portable-custom/failures.tsx";
 import type { BoundDeclaration } from "#plate/interactions/contract.ts";
 
 /**
@@ -188,8 +196,8 @@ const nonceOf = Brand.nominal<FrameNonce>();
 const drawNonce = (): FrameNonce => nonceOf(crypto.randomUUID());
 
 /**
- * An object whose keys are read one by one at this boundary: a frame's message before a predicate
- * has read it.
+ * An object whose keys are read one by one at this boundary: a frame's message before
+ * {@link frameMessageOf} has read it.
  */
 interface Fields {
   readonly [key: string]: unknown;
@@ -202,6 +210,14 @@ interface Fields {
  * @returns Whether it is.
  */
 const isObject = (node: unknown): node is Fields => typeof node === "object" && node !== null;
+
+/**
+ * Give a value as an object whose keys can be read, none where it is no object.
+ *
+ * @param node The value.
+ * @returns The object, or `undefined`.
+ */
+const fieldsOf = (node: unknown): Fields | undefined => (isObject(node) ? node : undefined);
 
 /**
  * Report whether a value is a string.
@@ -221,160 +237,253 @@ const isNumber = (node: unknown): node is number =>
   typeof node === "number" && Number.isFinite(node);
 
 /**
- * Report whether a value is an uncaught error's failure, unmasked: its message, its line and
- * column, and the file it was thrown in, which a masked error has none of, so a `threw` with no
- * file is refused here as the frame never posts one.
+ * Report whether a value is a script's URL as the browser gives one for an error it does not
+ * mask: a string with a colon, after a scheme ({@link ScriptUrl}).
  *
  * @param node The value.
- * @returns Whether it is a `ThrewFailure` of `#plate/pci/frame-protocol.ts`.
+ * @returns Whether it is.
  */
-const isThrew = (node: Fields): boolean =>
-  node["cause"] === "threw" &&
-  isString(node["message"]) &&
-  isString(node["url"]) &&
-  node["url"].includes(":") &&
-  isNumber(node["line"]) &&
-  isNumber(node["column"]);
+const isScriptUrl = (node: unknown): node is ScriptUrl => isString(node) && node.includes(":");
 
 /**
- * Report whether a value is how one location of a module failed, by its cause and what that cause
- * names.
+ * Read an uncaught error's failure, unmasked: its message, its line and column, and the file it
+ * was thrown in, which a masked error has none of, so a `threw` with no file is refused here as the
+ * frame never posts one.
  *
- * @param node The value.
- * @returns Whether it is a `LocationFailure` of `#plate/pci/frame-protocol.ts`.
+ * @param node The failure's fields.
+ * @returns The failure, built afresh of exactly its own fields; none where it is no `threw`.
  */
-const isLocationFailure = (node: Fields): boolean => {
-  if (!isString(node["module"])) {
-    return false;
-  }
+const threwOf = (node: Fields): ThrewFailure | undefined => {
+  const { column, line, message, url } = node;
 
-  switch (node["cause"]) {
-    case "load":
-    case "masked":
-    case "undefined-module": {
-      return isString(node["url"]);
-    }
-    case "timeout": {
-      return isString(node["url"]) && isNumber(node["waitSeconds"]);
-    }
-    case "threw": {
-      return isThrew(node);
-    }
-    default: {
-      return false;
-    }
-  }
+  return isString(message) && isScriptUrl(url) && isNumber(line) && isNumber(column)
+    ? { cause: "threw", column, line, message, url }
+    : undefined;
 };
 
 /**
- * Report whether a value is why the frame cannot serve the PCI, by its closed cause and what that
- * cause names: a route's failure, with its primary's where one is given, or one of the frame's own.
+ * How one closed cause, or one kind, is read: its fields, to the value of exactly its own, none
+ * where they are not its.
  *
- * @param node The value.
- * @returns Whether it is a `FrameFailure` of `#plate/pci/frame-protocol.ts`.
+ * @template K The cause, or the kind.
+ * @template A The value read.
  */
-const isFrameFailure = (node: Fields): boolean => {
-  if (isLocationFailure(node)) {
-    const before = node["primary"];
+type Readers<K extends string, A> = { readonly [C in K]: (fields: Fields) => A | undefined };
 
-    return before === undefined || (isObject(before) && isLocationFailure(before));
-  }
+/**
+ * Read a value by the reader its tag names, none where the tag names no reader.
+ *
+ * @param readers The readers, by tag.
+ * @param tag The tag, as the value wrote it.
+ * @param fields The value's fields.
+ * @returns The value, or `undefined`.
+ */
+const readBy = <K extends string, A>(
+  readers: Readers<K, A>,
+  tag: unknown,
+  fields: Fields,
+): A | undefined =>
+  new Map<unknown, (fields: Fields) => A | undefined>(Object.entries(readers)).get(tag)?.(fields);
 
-  switch (node["cause"]) {
-    case "anonymous-define":
-    case "masked":
-    case "pins": {
-      return true;
-    }
-    case "dependency": {
-      return isString(node["from"]) && isString(node["module"]);
-    }
-    case "no-instance": {
-      return isString(node["typeIdentifier"]);
-    }
-    case "rejected": {
-      return node["message"] === undefined || isString(node["message"]);
-    }
-    case "stale": {
-      return node["digest"] === undefined || isString(node["digest"]);
-    }
-    case "threw": {
-      return isThrew(node);
-    }
-    case "undefined-entry": {
-      return isString(node["module"]);
-    }
-    case "unpinned": {
-      return (
-        (node["element"] === "body" || node["element"] === "root") && isString(node["property"])
-      );
-    }
-    default: {
-      return false;
-    }
-  }
+/**
+ * Read a location's failure that names its module and its URL alone.
+ *
+ * @param cause The cause.
+ * @returns Its reader.
+ */
+const urlFailure =
+  (cause: "load" | "masked" | "undefined-module") =>
+  ({ module: id, url }: Fields): LocationFailure | undefined =>
+    isString(id) && isString(url) ? { cause, module: id, url } : undefined;
+
+/**
+ * The reader of each cause a location fails by.
+ */
+const locationReaders: Readers<LocationFailure["cause"], LocationFailure> = {
+  load: urlFailure("load"),
+  masked: urlFailure("masked"),
+  threw: (fields) => {
+    const thrown = threwOf(fields);
+    const id = fields["module"];
+
+    return thrown === undefined || !isString(id) ? undefined : { ...thrown, module: id };
+  },
+  timeout: ({ module: id, url, waitSeconds }) =>
+    isString(id) && isString(url) && isNumber(waitSeconds)
+      ? { cause: "timeout", module: id, url, waitSeconds }
+      : undefined,
+  "undefined-module": urlFailure("undefined-module"),
 };
 
 /**
- * Report whether a value is a message the frame sends, by its kind and the fields the island
- * reads of it.
+ * Read how one location of a module failed, by its cause and what that cause names.
  *
  * @param node The value.
- * @returns Whether it is a {@link FrameToPage}.
+ * @returns The failure, built afresh of exactly its own fields; none where it is no
+ *   `LocationFailure` of `#plate/pci/frame-protocol.ts`.
  */
-const isFrameMessage = (node: unknown): node is FrameToPage => {
-  if (!isObject(node) || !isString(node["nonce"])) {
-    return false;
-  }
+const locationFailureOf = (node: unknown): LocationFailure | undefined => {
+  const fields = fieldsOf(node);
 
-  switch (node["kind"]) {
-    case "booted":
-    case "completed":
-    case "done":
-    case "ready":
-    case "touched": {
-      return true;
-    }
-    case "changed": {
-      return isString(node["responseIdentifier"]);
-    }
-    case "failed": {
-      return isObject(node["failure"]) && isFrameFailure(node["failure"]);
-    }
-    case "height": {
-      return isNumber(node["pixels"]);
-    }
-    case "registered": {
-      const listed = node["typeIdentifiers"];
-
-      return Array.isArray(listed) && listed.every((each) => isString(each));
-    }
-    default: {
-      return false;
-    }
-  }
+  return fields === undefined ? undefined : readBy(locationReaders, fields["cause"], fields);
 };
 
 /**
- * Report whether a message event is one this frame sent: from its own `contentWindow`, a message
- * of the protocol, carrying its nonce. The one maker of a {@link Checked} message.
+ * Read a route's failure: the failures of the one or two locations it tried, each read by
+ * {@link locationFailureOf}.
+ *
+ * @param node The failure's fields.
+ * @returns The failure; none where its locations are not one or two location failures.
+ */
+const routeFailureOf = (node: Fields): RouteFailure | undefined => {
+  const listed = node["locations"];
+
+  if (!Array.isArray(listed)) {
+    return undefined;
+  }
+
+  const read = listed.map((each: unknown) => locationFailureOf(each));
+  const [first, second] = read;
+
+  if (read.length === 1 && first !== undefined) {
+    return { cause: "route", locations: [first] };
+  }
+
+  return read.length === 2 && first !== undefined && second !== undefined
+    ? { cause: "route", locations: [first, second] }
+    : undefined;
+};
+
+/**
+ * The reader of each cause the frame fails by.
+ */
+const failureReaders: Readers<FrameFailure["cause"], FrameFailure> = {
+  "anonymous-define": () => ({ cause: "anonymous-define" }),
+  dependency: ({ from, module: id }) =>
+    isString(from) && isString(id) ? { cause: "dependency", from, module: id } : undefined,
+  masked: () => ({ cause: "masked" }),
+  "no-instance": ({ typeIdentifier }) =>
+    isString(typeIdentifier) ? { cause: "no-instance", typeIdentifier } : undefined,
+  pins: () => ({ cause: "pins" }),
+  rejected: ({ message }) =>
+    message === undefined
+      ? { cause: "rejected" }
+      : isString(message)
+        ? { cause: "rejected", message }
+        : undefined,
+  route: routeFailureOf,
+  stale: ({ digest }) =>
+    digest === undefined
+      ? { cause: "stale" }
+      : isString(digest)
+        ? { cause: "stale", digest }
+        : undefined,
+  threw: threwOf,
+  "undefined-entry": ({ module: id }) =>
+    isString(id) ? { cause: "undefined-entry", module: id } : undefined,
+  unpinned: ({ element, property }) =>
+    (element === "body" || element === "root") && isString(property)
+      ? { cause: "unpinned", element, property }
+      : undefined,
+};
+
+/**
+ * Read why the frame cannot serve the PCI, by its closed cause and what that cause names.
+ *
+ * @param node The value.
+ * @returns The failure, built afresh of exactly its own fields; none where it is no
+ *   `FrameFailure` of `#plate/pci/frame-protocol.ts`.
+ */
+const frameFailureOf = (node: unknown): FrameFailure | undefined => {
+  const fields = fieldsOf(node);
+
+  return fields === undefined ? undefined : readBy(failureReaders, fields["cause"], fields);
+};
+
+/**
+ * The reader of each kind of message the frame sends, each given the message's nonce: the fields
+ * the island reads of it, and a PCI's own values, a response or a state, as the frame's structured
+ * clone gave them, for the JSON binding to read.
+ *
+ * @param nonce The message's nonce.
+ * @returns The readers.
+ */
+const messageReaders = (nonce: string): Readers<FrameToPage["kind"], FrameToPage> => ({
+  booted: () => ({ kind: "booted", nonce }),
+  changed: ({ responseIdentifier, valid, value }) =>
+    isString(responseIdentifier) && (valid === undefined || typeof valid === "boolean")
+      ? { kind: "changed", nonce, responseIdentifier, valid, value }
+      : undefined,
+  completed: ({ response, state }) => ({ kind: "completed", nonce, response, state }),
+  done: ({ response, state, status }) =>
+    status === undefined || isString(status)
+      ? { kind: "done", nonce, response, state, status }
+      : undefined,
+  failed: (fields) => {
+    const failure = frameFailureOf(fields["failure"]);
+
+    return failure === undefined ? undefined : { failure, kind: "failed", nonce };
+  },
+  height: ({ pixels }) => (isNumber(pixels) ? { kind: "height", nonce, pixels } : undefined),
+  ready: ({ state }) => ({ kind: "ready", nonce, state }),
+  registered: ({ typeIdentifiers }) => {
+    const listed: readonly unknown[] = Array.isArray(typeIdentifiers) ? typeIdentifiers : [];
+    const names = listed.filter((each) => isString(each));
+
+    return Array.isArray(typeIdentifiers) && names.length === listed.length
+      ? { kind: "registered", nonce, typeIdentifiers: names }
+      : undefined;
+  },
+  touched: () => ({ kind: "touched", nonce }),
+});
+
+/**
+ * Read a message the frame sends, by its kind and the fields the island reads of it, once, at the
+ * page's `message` boundary: every message is built afresh of exactly its kind's fields
+ * ({@link messageReaders}), so no handler reads a field the frame added or a value of another type
+ * than its kind's.
+ *
+ * @param node The event's data.
+ * @returns The message; none where it is no {@link FrameToPage}.
+ */
+const frameMessageOf = (node: unknown): FrameToPage | undefined => {
+  const fields = fieldsOf(node);
+  const nonce = fields?.["nonce"];
+
+  return fields === undefined || !isString(nonce)
+    ? undefined
+    : readBy(messageReaders(nonce), fields["kind"], fields);
+};
+
+/**
+ * Brand a message the check passed: Effect's unchecked constructor, used by {@link checkedOf}
+ * alone.
+ */
+const checked = Brand.nominal<Checked<FrameToPage>>();
+
+/**
+ * Read a message event as one this frame sent: from its own `contentWindow`, a message of the
+ * protocol ({@link frameMessageOf}), carrying its nonce. The one maker of a {@link Checked}
+ * message.
  *
  * @param event The message event.
  * @param frame The frame.
  * @param nonce The frame's nonce.
- * @param data The event's data.
- * @returns Whether the island may act on it.
+ * @returns The message the island may act on; none for any other.
  */
 const checkedOf = (
   event: MessageEvent,
   frame: HTMLIFrameElement,
   nonce: FrameNonce,
-  data: unknown,
-): data is Checked<FrameToPage> =>
-  event.source !== null &&
-  event.source === frame.contentWindow &&
-  isFrameMessage(data) &&
-  data.nonce === nonce;
+): Checked<FrameToPage> | undefined => {
+  if (event.source === null || event.source !== frame.contentWindow) {
+    return undefined;
+  }
+
+  const message = frameMessageOf(event.data);
+
+  return message?.nonce === nonce ? checked(message) : undefined;
+};
 
 /**
  * Make a URL absolute against the page's base URL.
@@ -400,14 +509,20 @@ const absoluteFallback = (fallback: PciFrameFallback): PciFrameFallback | undefi
  * Make a route's locations absolute, so the frame, whose base is its own page, loads what the
  * host meant. A location that is no URL is dropped, as if the module had none there: a fallback
  * dropped takes the primary's wait with it, so the primary then waits for its own script (R3 of
- * `#plate/pci/resolve.ts`).
+ * `#plate/pci/resolve.ts`). A route the host gave a location that leaves none is refused, so no
+ * route whose every location is no URL stands as one with no location, which loads nothing and is
+ * no failure in the frame.
  *
  * @param route The route as the host wrote it.
- * @returns The route with absolute locations.
+ * @returns The route with absolute locations, or its refusal, `unparsed-route`, naming its module
+ *   and the locations as the host wrote them.
  */
-const absoluteRoute = (route: PciFrameRoute): PciFrameRoute => {
+const absoluteRoute = (route: PciFrameRoute): Result.Result<PciFrameRoute, UnparsedRoute> => {
   const primary = route.primary === undefined ? undefined : absolute(route.primary);
   const fallback = route.fallback === undefined ? undefined : absoluteFallback(route.fallback);
+  const written = [route.primary, route.fallback?.location].filter(
+    (location) => location !== undefined,
+  );
   const made: Building<PciFrameRoute> = { id: route.id };
 
   if (primary !== undefined) {
@@ -418,7 +533,9 @@ const absoluteRoute = (route: PciFrameRoute): PciFrameRoute => {
     made.fallback = fallback;
   }
 
-  return made;
+  return written.length > 0 && primary === undefined && fallback === undefined
+    ? Result.fail({ cause: "unparsed-route", locations: written, module: route.id })
+    : Result.succeed(made);
 };
 
 /**
@@ -448,6 +565,15 @@ export const hostFrame = (
   pci: HostedPci,
   events: FrameEvents,
 ): (() => void) => {
+  const parsed = Result.all(pci.facts.routes.map(absoluteRoute));
+
+  if (Result.isFailure(parsed)) {
+    events.failed(parsed.failure, false);
+
+    return () => {};
+  }
+
+  const routes = parsed.success;
   const nonce = drawNonce();
   const frame = stage.ownerDocument.createElement("iframe");
   const listening = new AbortController();
@@ -542,7 +668,7 @@ export const hostFrame = (
           markup: pci.source.markup,
           nonce,
           ratio: devicePixelRatio,
-          routes: pci.facts.routes.map(absoluteRoute),
+          routes,
           templates: pci.source.templates,
           title: pci.title,
         };
@@ -594,6 +720,10 @@ export const hostFrame = (
         break;
       }
       case "done": {
+        if (!closing) {
+          events.response(fromPciJson(message.response, pci.posted));
+        }
+
         break;
       }
     }
@@ -609,10 +739,10 @@ export const hostFrame = (
   frame.ownerDocument.defaultView?.addEventListener(
     "message",
     (event: MessageEvent) => {
-      const data: unknown = event.data;
+      const message = checkedOf(event, frame, nonce);
 
-      if (checkedOf(event, frame, nonce, data)) {
-        accept(data);
+      if (message !== undefined) {
+        accept(message);
       }
     },
     { signal: listening.signal },

@@ -85,6 +85,7 @@
 import type {
   FrameFailure,
   FrameToPage,
+  LocationFailure,
   PciFrameRoute,
   RouteFailure,
   ScriptUrl,
@@ -204,11 +205,14 @@ interface AmdDefinition {
 }
 
 /**
- * What loading one location, or one route, came to: loaded, or failed by its closed cause.
+ * What loading one location, or one route, came to: loaded, or failed by its closed cause, a
+ * location's or a route's.
+ *
+ * @template F The failure: a location's, or a route's.
  */
-type Outcome =
+type Outcome<F extends LocationFailure | RouteFailure> =
   | { readonly kind: "loaded" }
-  | { readonly kind: "failed"; readonly failure: RouteFailure };
+  | { readonly kind: "failed"; readonly failure: F };
 
 /**
  * The frame's answer to the island's `load`: the type identifiers its modules registered, or the
@@ -243,7 +247,7 @@ interface ScriptLoad {
   readonly id: string;
   readonly url: string;
   loading: boolean;
-  readonly settle: (outcome: Outcome) => void;
+  readonly settle: (outcome: Outcome<LocationFailure>) => void;
 }
 
 /**
@@ -1569,8 +1573,12 @@ export const bootFrame = (own: string): void => {
    * @see https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers
    * @see https://github.com/requirejs/requirejs/blob/2.3.7/require.js
    */
-  const loadLocation = (id: string, url: string, waitSeconds: number): Promise<Outcome> => {
-    const { promise, resolve } = Promise.withResolvers<Outcome>();
+  const loadLocation = (
+    id: string,
+    url: string,
+    waitSeconds: number,
+  ): Promise<Outcome<LocationFailure>> => {
+    const { promise, resolve } = Promise.withResolvers<Outcome<LocationFailure>>();
     const script = document.createElement("script");
     let timer: ReturnType<typeof setTimeout> | undefined;
     const scriptLoad: ScriptLoad = {
@@ -1621,29 +1629,44 @@ export const bootFrame = (own: string): void => {
    * Load one route: its primary location, waited for as long as its fallback says, then its
    * fallback when the primary fails, waited for however long it takes. A route with no location
    * loads nothing and is no failure; a route with no fallback has no second chance, so its
-   * primary is waited for however long it takes too. A route whose fallback fails as well fails
-   * with the fallback's cause and the primary's beside it, so an author reads why the primary was
-   * left (its wait run out, its script not loaded, no module defined, or a throw) beside why the
-   * fallback failed.
+   * primary is waited for however long it takes too. A route that fails fails under its own cause,
+   * `route`, with each location's failure in the order tried: where its fallback fails as well, the
+   * primary's before the fallback's, so an author reads why the primary was left (its wait run out,
+   * its script not loaded, no module defined, or a throw) beside why the fallback failed.
    *
    * @param route The route.
    * @returns How the route came out.
    */
-  const loadRoute = async ({ fallback, id, primary }: PciFrameRoute): Promise<Outcome> => {
+  const loadRoute = async ({
+    fallback,
+    id,
+    primary,
+  }: PciFrameRoute): Promise<Outcome<RouteFailure>> => {
     const first =
       primary === undefined
         ? undefined
         : await loadLocation(id, primary, fallback?.primaryWaitSeconds ?? 0);
 
-    if (first?.kind === "loaded" || fallback === undefined) {
-      return first ?? { kind: "loaded" };
+    if (first?.kind === "loaded") {
+      return first;
+    }
+
+    const before: readonly [] | readonly [LocationFailure] =
+      first === undefined ? [] : [first.failure];
+
+    if (fallback === undefined) {
+      const [only] = before;
+
+      return only === undefined
+        ? { kind: "loaded" }
+        : { failure: { cause: "route", locations: [only] }, kind: "failed" };
     }
 
     const second = await loadLocation(id, fallback.location, 0);
 
-    return first === undefined || second.kind === "loaded"
+    return second.kind === "loaded"
       ? second
-      : { failure: { ...second.failure, primary: first.failure }, kind: "failed" };
+      : { failure: { cause: "route", locations: [...before, second.failure] }, kind: "failed" };
   };
 
   /**
@@ -1653,7 +1676,7 @@ export const bootFrame = (own: string): void => {
    * @param routes The routes.
    * @returns Loaded, or the first failure.
    */
-  const loadRoutes = async (routes: readonly PciFrameRoute[]): Promise<Outcome> => {
+  const loadRoutes = async (routes: readonly PciFrameRoute[]): Promise<Outcome<RouteFailure>> => {
     const [first, ...rest] = routes;
 
     if (first === undefined) {
