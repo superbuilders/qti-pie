@@ -551,6 +551,131 @@ const setMaximum = (
   return compiled.ok ? (compiled.value.maximum ?? "none") : compiled.refusal.code;
 };
 
+/**
+ * The oracle of the container mapping search: the information model's own definition of the map
+ * response expression and of a mapping, applied by enumeration.
+ */
+const containerMappingOracle =
+  "QTI 3.0.1 info model §2.11.1.5 (a container maps to the sum of its distinct values' mapped values), §5.88.1-§5.88.3 (lower-bound and upper-bound bound a container's result, none where unspecified; default-value maps a value no entry maps), §5.30.2 (max-choices), reading `response-limits` (only presented choices, each once, at most max-choices); every response enumerated";
+
+/**
+ * A mapping of the container search: each choice's entry value (none: unmapped), an extra entry,
+ * the default, the choice interaction's `max-choices` and the bounds written.
+ */
+interface ContainerMapping {
+  readonly defaultValue: number;
+  readonly entries: readonly (number | undefined)[];
+  readonly extra: "none" | "repeat" | "unpresented";
+  readonly lowerBound: number | undefined;
+  readonly maxChoices: number;
+  readonly upperBound: number | undefined;
+}
+
+/**
+ * The choices the search's interaction presents.
+ */
+const presentedChoices = ["A", "B", "C"] as const;
+
+/**
+ * The search's mapping as keyed entries in document order: each mapped choice, then the extra
+ * entry: A again (a later entry its first never lets reach), or D, which no choice presents.
+ *
+ * @param mapping - The mapping.
+ * @returns Its entries.
+ */
+const keyedEntries = (mapping: ContainerMapping): readonly (readonly [string, number])[] => [
+  ...presentedChoices.flatMap((choice, index) => {
+    const value = mapping.entries[index];
+
+    return value === undefined ? [] : [[choice, value] as const];
+  }),
+  ...(mapping.extra === "repeat" ? [["A", 5] as const] : []),
+  ...(mapping.extra === "unpresented" ? [["D", 5] as const] : []),
+];
+
+/**
+ * Whether every response the candidate can give maps within [0, maximum], by enumeration: each
+ * set of distinct presented choices of at most `max-choices`, the empty one the NULL response,
+ * mapped by the first entry keyed to each choice or by the default, summed, then held to the bounds
+ * written.
+ *
+ * @param mapping - The mapping.
+ * @param maximum - The item's maximum.
+ * @returns Whether every response does.
+ */
+const everyResponseWithin = (mapping: ContainerMapping, maximum: number): boolean => {
+  const entries = keyedEntries(mapping);
+  const subsets: (readonly string[])[] = [[]];
+  for (const choice of presentedChoices) {
+    for (const subset of subsets.slice()) {
+      subsets.push([...subset, choice]);
+    }
+  }
+
+  return subsets
+    .filter((subset) => subset.length <= mapping.maxChoices)
+    .every((subset) => {
+      const sum = subset.reduce(
+        (total, choice) =>
+          total + (entries.find(([key]) => key === choice)?.[1] ?? mapping.defaultValue),
+        0,
+      );
+      const held = Math.min(
+        mapping.upperBound ?? Number.POSITIVE_INFINITY,
+        Math.max(mapping.lowerBound ?? Number.NEGATIVE_INFINITY, sum),
+      );
+
+      return held >= 0 && held <= maximum;
+    });
+};
+
+/**
+ * The law's code for a Choice item whose multiple response is mapped and scored by
+ * `map_response`, SCORE out of 2.
+ *
+ * @param mapping - The mapping.
+ * @returns The code, or `ok`.
+ */
+const containerMappingCode = (mapping: ContainerMapping): string =>
+  codeOf(
+    itemOf(
+      [
+        element(
+          "qti-response-declaration",
+          { "base-type": "identifier", cardinality: "multiple", identifier: "RESPONSE" },
+          [
+            element(
+              "qti-mapping",
+              {
+                "default-value": String(mapping.defaultValue),
+                ...(mapping.lowerBound === undefined
+                  ? {}
+                  : { "lower-bound": String(mapping.lowerBound) }),
+                ...(mapping.upperBound === undefined
+                  ? {}
+                  : { "upper-bound": String(mapping.upperBound) }),
+              },
+              keyedEntries(mapping).map(([key, value]) =>
+                element("qti-map-entry", { "map-key": key, "mapped-value": String(value) }, []),
+              ),
+            ),
+          ],
+        ),
+        score("2"),
+        element("qti-response-processing", { template: template("map_response") }, []),
+      ],
+      [
+        element(
+          "qti-choice-interaction",
+          { "max-choices": String(mapping.maxChoices), "response-identifier": "RESPONSE" },
+          presentedChoices.map((choice) =>
+            element("qti-simple-choice", { identifier: choice }, [text(choice)]),
+          ),
+        ),
+      ],
+    ),
+  );
+
 describe("the scoring law", () => {
   it("does not judge a writing item, whose verdict is an input (D8)", () => {
     const essay = element(
@@ -1212,5 +1337,83 @@ describe("the scoring law", () => {
       [element("qti-extended-text-interaction", { "response-identifier": "RESPONSE" }, [])],
     );
     assert.strictEqual(writing.ok ? writing.value.maximum : writing.refusal.code, undefined);
+  });
+  it.effect(
+    "admits a container mapping exactly where every response the candidate can give maps within [0, maximum], an absent bound bounding nothing (§2.11.1.5, §5.88, readings `mapping-bounds` and `response-limits`)",
+    (ctx) => {
+      const values = [undefined, -1, 1, 2];
+      const entries = values.flatMap((a) =>
+        values.flatMap((b) => values.map((c) => [a, b, c] as const)),
+      );
+      const [first, ...rest] = entries.flatMap((mapped) =>
+        (["none", "repeat", "unpresented"] as const).flatMap((extra) =>
+          [-1, 0, 1].flatMap((defaultValue) =>
+            [1, 2, 3].flatMap((maxChoices) =>
+              [undefined, -1, 0].flatMap((lowerBound) =>
+                [undefined, 2, 3].map((upperBound): ContainerMapping => ({
+                  defaultValue,
+                  entries: mapped,
+                  extra,
+                  lowerBound,
+                  maxChoices,
+                  upperBound,
+                })),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      return everyMember(
+        ctx,
+        {
+          box: "a Choice of A, B and C, its multiple response mapped A, B and C each unmapped, -1, 1 or 2, then A again or D at 5 or no entry, default -1, 0 or 1, max-choices 1 to 3, lower-bound none, -1 or 0, upper-bound none, 2 or 3, SCORE out of 2 by map_response",
+          members: [first ?? assert.fail("a member is listed"), ...rest],
+          oracle: containerMappingOracle,
+          suite: "processing/compile/container-mapping",
+        },
+        (mapping) => {
+          const code = containerMappingCode(mapping);
+          if (everyResponseWithin(mapping, 2)) {
+            assert.notStrictEqual(code, "undeclared-scoring", JSON.stringify(mapping));
+          } else {
+            assert.strictEqual(code, "undeclared-scoring", JSON.stringify(mapping));
+          }
+        },
+      );
+    },
+  );
+
+  it("refuses a container mapping whose default no limit on the response's values bounds, and names why (§5.88.3, reading `mapping-bounds`)", () => {
+    const portable = (defaultValue: string) => {
+      const compiled = itemOf(
+        [
+          element(
+            "qti-response-declaration",
+            { "base-type": "identifier", cardinality: "multiple", identifier: "RESPONSE" },
+            [
+              element("qti-mapping", { "default-value": defaultValue }, [
+                element("qti-map-entry", { "map-key": "A", "mapped-value": "1" }, []),
+                element("qti-map-entry", { "map-key": "B", "mapped-value": "1" }, []),
+              ]),
+            ],
+          ),
+          score("2"),
+          element("qti-response-processing", { template: template("map_response") }, []),
+        ],
+        [
+          element(
+            "qti-portable-custom-interaction",
+            { "custom-interaction-type-identifier": "x", "response-identifier": "RESPONSE" },
+            [],
+          ),
+        ],
+      );
+
+      return compiled.ok ? "ok" : `${compiled.refusal.code}: ${compiled.refusal.detail}`;
+    };
+    assert.notInclude(portable("0"), "undeclared-scoring");
+    assert.include(portable("-0.5"), "nothing limits how many values the response holds");
+    assert.include(portable("0.5"), "nothing limits how many values the response holds");
   });
 });

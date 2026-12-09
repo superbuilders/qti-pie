@@ -4729,6 +4729,47 @@ C2: the oracle's own reader.)
      nothing. This is not a case of documents in conflict. (Decided 2026-11-15 by lane R3-ENGINE, survey rows RQ-d and
      EX#20, R4 gap 8.)
 
+     A mapping need not write its bounds, and the scoring law reads an absent one as no bound, then holds the values the
+     mapping can give within [0, the item's maximum]. Both bounds are optional, of multiplicity [0..1], and "If
+     unspecified there is no lower-bound" and "If unspecified there is no upper-bound" (sections 5.88.1 and 5.88.2);
+     `default-value` is "the default value from the target set to be used when no explicit mapping for a source value
+     is given", default 0 (section 5.88.3); and "If a container contains multiple instances of the same value then that
+     value is counted once only. To continue the example above {B,B,C} would still map to 1.5 and not 2.5" (section
+     2.11.1.5). So a container's sum adds each distinct value's mapped value once, a value no entry maps adding
+     `default-value` once, whether the container is `multiple` or `ordered`. Each entry is reached at most once where
+     the response's distinctness is the entry's matching, as it is for every base type but `string`: an integer, a
+     float (`-0` is `0`, NaN matches nothing), a pair in either order, a directed pair and a point are distinct exactly
+     where no entry tells them apart. A string entry that is not case-sensitive, its default (section 7.21.3), matches
+     every case form of its key, and `York` and `YORK` are two distinct values, so it is reached once for each case
+     form the response holds, as `default-value` is once for each distinct value no entry maps. So the bound a mapping
+     meets depends on the response's values as well as on its entries, and the alphatest content lane's proposal, an
+     absent upper bound taken as the sum of the positive entries and an absent lower bound as the least of 0, the
+     default and the sum of the negative entries, holds only where the default is 0 and no string entry folds case.
+     Processing proves the range from what the item says (`mappedRangeOf`, `#processing/compile/mapped-range.ts`):
+     where the response's one interaction presents its values (a Choice's, Hotspot's, Hottext's, Order's or Inline
+     Choice's choices, a Graphic Order's areas, the pairs of an Associate's choices or a Graphic Associate's areas, the
+     directed pairs of a Match's sources and targets, a Gap Match's sources and gaps or a Graphic Gap Match's choices
+     and areas), each presented value maps once by its entry or the default, and a response holds at most its
+     `max-choices` or `max-associations` of them where above 0 ("If max-choices is 0 then there is no restriction",
+     section 5.30.2), since admission refuses any other response (reading `response-limits`); the extremes are the sums
+     of the most positive and the most negative values it can hold, exactly. Elsewhere the values are open: each entry
+     an earlier one does not shadow is reached once, the default and a case-folding string entry as often as the
+     response holds values, which a Select Point's or Position Object's `max-choices` above 0 limits and nothing else
+     does; an area mapping maps each area once and its default once for each distinct point in no area (reading
+     `area-mapping`). A container's range is then held to the bounds it writes, and a single response's is not; a
+     `min-choices` narrows no extreme, since a response that misses it may be accepted. An item whose range leaves [0,
+     maximum] is refused as `undeclared-scoring`, its detail naming the response, the range and, where an extreme is
+     endless, that nothing limits how many values the response holds. So a Choice's multiple response mapped by
+     non-negative entries with `default-value` 0 and no bounds, its most `max-choices` entries summing to at most
+     SCORE's `normal-maximum`, is admitted, as is a negative default no presented choice is left to reach; a Portable
+     Custom interaction's container with a default other than 0 and no bound on that side is refused. A mapping a
+     response can reach a `mapped-value` of NaN through, or of `INF` and `-INF` both, maps it to NaN, which no bound
+     holds, and is refused. This admits items the law refused, among them an Inline Choice's or a Choice's single
+     response whose default no choice is left to reach, and newly refuses only a container bounded within [0, maximum]
+     whose sum can be NaN, which the law admitted and which scored NaN. Plate's and processing's scores do not change. This binds processing's scoring law; pantry stores the mapping as
+     written. This is not a case of documents in conflict. (Decided 2026-12-09 by lane MAPPING-BOUNDS, on the alphatest
+     content lane's defect report.)
+
 208. [`infinite-rounding-operand`] **An infinite operand of `qti-round`, `qti-truncate`, or a `qti-math-operator` `floor` or `ceil` gives the integer
      NULL.** The information model says of `qti-round` "The result is a value of base-type integer formed by rounding
      the value of the sub-expression ... If the sub-expression is INF, then the result is INF. If the sub-expression is

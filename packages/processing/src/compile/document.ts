@@ -15,6 +15,7 @@ import { resolveArea } from "#processing/compile/area.ts";
 import type { ImageSize } from "#processing/compile/area.ts";
 import type { Interaction } from "#processing/compile/body.ts";
 import { childNamed, childrenNamed, declarationsOf } from "#processing/compile/declarations.ts";
+import { mappedRangeOf } from "#processing/compile/mapped-range.ts";
 import { expressionCompiler } from "#processing/compile/expression.ts";
 import { earningKey, enterableKey } from "#processing/compile/key.ts";
 import { outcomeRulesOf, responseRulesOf, templateRulesOf } from "#processing/compile/rules.ts";
@@ -441,15 +442,17 @@ const declaredOrNone = (declared: DeclaredMaximum): number | undefined =>
 
 /**
  * A partial-capable item's maximum: its declared maximum (`declaredMaximumOf`), above 0, with
- * every mapping SCORE reads bounded within it: a container's `lower-bound` 0 or more and
- * `upper-bound` at most the maximum, a single response's default and every mapped value within
- * [0, maximum], since a mapping's bounds apply to a container's sum alone (§5.83, reading
- * `mapping-bounds`). A mapping SCORE reads by no path moves no credit and keeps its own bounds
- * (reading `score-read-mappings`).
+ * every mapping SCORE reads giving only values within it: the range `mappedRangeOf` proves of the
+ * response, from its entries, its default, the values its interaction presents and the most it
+ * holds, held for a container to its `lower-bound` and `upper-bound`, each unbounded where
+ * unwritten (§5.88.1, §5.88.2), lies within [0, maximum] (reading `mapping-bounds`). A mapping
+ * SCORE reads by no path moves no credit and keeps its own bounds (reading
+ * `score-read-mappings`).
  *
  * @param stated - The item's declared maximum.
  * @param declarations - The item's declarations.
  * @param scored - The responses whose mapping SCORE reads.
+ * @param interactions - The item's interactions.
  * @param processing - Its `qti-response-processing`.
  * @returns The maximum, or the refusal.
  */
@@ -457,6 +460,7 @@ const partialMaximumOf = (
   stated: DeclaredMaximum,
   declarations: ReadonlyMap<string, Declaration>,
   scored: ReadonlySet<string>,
+  interactions: readonly Interaction[],
   processing: XmlElement,
 ): Checked<number> => {
   if (stated.kind === "unstated") {
@@ -472,26 +476,49 @@ const partialMaximumOf = (
     );
   }
 
-  const within = (value: number): boolean => value >= 0 && value <= declared;
-  const unbounded = declaredAs(declarations, "response").some((declaration) =>
-    [declaration.mapping, declaration.areaMapping].some((mapping) => {
-      if (mapping === undefined || !scored.has(declaration.identifier)) {
-        return false;
-      }
+  const outside = [...declarations].flatMap(([identifier, declaration]) => {
+    if (
+      !scored.has(identifier) ||
+      declaration.role !== "response" ||
+      declaration.type.cardinality === "record"
+    ) {
+      return [];
+    }
 
-      return declaration.type.cardinality === "single"
-        ? !within(mapping.defaultValue) || mapping.entries.some((entry) => !within(entry.value))
-        : !(mapping.lowerBound >= 0 && mapping.upperBound <= declared);
-    }),
+    const response = {
+      base: declaration.type.base,
+      container: declaration.type.cardinality !== "single",
+      interactions: interactions.filter((interaction) => interaction.response === identifier),
+    };
+    const ranges = [
+      ...(declaration.mapping === undefined
+        ? []
+        : [mappedRangeOf(response, { kind: "mapping", mapping: declaration.mapping })]),
+      ...(declaration.areaMapping === undefined
+        ? []
+        : [mappedRangeOf(response, { areas: declaration.areaMapping, kind: "area" })]),
+    ];
+
+    return ranges
+      .filter((range) => !(range.lower >= 0 && range.upper <= declared))
+      .map((range) => ({ identifier, range }));
+  });
+  const [first] = outside;
+  if (first === undefined) {
+    return checked(declared);
+  }
+
+  const { identifier, range } = first;
+  const endless =
+    range.endless && !(Number.isFinite(range.lower) && Number.isFinite(range.upper))
+      ? ", since its default-value, or an entry that is not case-sensitive, maps every distinct value it reaches and nothing limits how many values the response holds"
+      : "";
+
+  return refused(
+    "undeclared-scoring",
+    processing.start,
+    `bound every mapping within the item's maximum: the mapping of ${identifier} can give from ${String(range.lower)} to ${String(range.upper)}, outside [0, ${String(declared)}]${endless}; write a lower-bound and an upper-bound that hold a container's sum within [0, ${String(declared)}], or entries and a default-value that keep every response it can hold there (reading \`mapping-bounds\`)`,
   );
-
-  return unbounded
-    ? refused(
-        "undeclared-scoring",
-        processing.start,
-        "bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (reading `mapping-bounds`)",
-      )
-    : checked(declared);
 };
 
 /**
@@ -520,9 +547,10 @@ const partialMaximumOf = (
  *   with no operands, an outside grader, whose service is posted every response) reads every part.
  * - An item whose credit can be partial (multi-part, a mapping declared or applied, or SCORE set to
  *   anything but constants, or to two different positive ones) declares its maximum, above 0, by a
- *   `normal-maximum` or a MAXSCORE that states one, and bounds every mapping SCORE reads within it,
- *   a `lower-bound` of 0 or more and an `upper-bound` of at most that maximum (§5.83; a mapping
- *   SCORE reads by no path, such as a feedback bitmask, moves no credit: reading
+ *   `normal-maximum` or a MAXSCORE that states one, and every mapping SCORE reads gives only values
+ *   within [0, maximum]: the range its entries, default and bounds give every response the item
+ *   lets the candidate give, each bound unbounded where unwritten (§5.88; reading `mapping-bounds`;
+ *   a mapping SCORE reads by no path, such as a feedback bitmask, moves no credit: reading
  *   `score-read-mappings`).
  * - An all-or-nothing item (one part, no mapping, SCORE set only to constants, one of them above 0,
  *   as `match_correct` sets 1) takes that constant as its maximum, read from the document; a
@@ -611,6 +639,7 @@ const scoringOf = (
           childrenNamed(root, "qti-template-processing"),
           interactions.flatMap((interaction) => gatesOf(interaction).map((gate) => gate.variable)),
         ),
+        interactions,
         processing,
       );
 };

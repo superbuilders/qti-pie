@@ -36,8 +36,8 @@ import type {
   OperatorTable,
 } from "#processing/operators/operator.ts";
 import { foldCase } from "#processing/operators/strings.ts";
-import { isText, nullOf, sameScalar, single } from "#processing/value.ts";
-import type { BaseType, Point, Scalars, Value } from "#processing/value.ts";
+import { nullOf, sameScalar, single } from "#processing/value.ts";
+import type { BaseType, Point, Scalars, Single, Value } from "#processing/value.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
 /**
@@ -122,36 +122,59 @@ const isContainer = (value: Value): boolean => {
 };
 
 /**
- * The values a mapping gives a response's distinct members.
+ * The first listed entry whose key a member of a base type other than `string` is.
  *
  * @param mapping - The mapping.
- * @param base - The members' base type.
- * @param members - The members.
- * @returns Each distinct member's mapped value, in order.
+ * @param base - The member's base type.
+ * @param member - The member.
+ * @returns The entry; none where the default maps it.
  */
-const mappedValues = <B extends BaseType>(
+const memberEntry = <B extends BaseType>(
   mapping: Mapping,
   base: B,
-  members: readonly Scalars[B][],
-): readonly number[] =>
-  distinct(base, members).map(
-    (member) =>
-      mapping.entries.find((entry) => keys(entry, base, member))?.value ?? mapping.defaultValue,
-  );
+  member: Scalars[B],
+): MapEntry | undefined => mapping.entries.find((entry) => keys(entry, base, member));
 
 /**
- * The values a mapping gives a string response's distinct members, an entry that is not
- * case-sensitive matching by fold (section 7.21.3).
+ * The first listed entry whose key a string member is, by fold where the entry is not
+ * case-sensitive.
  *
  * @param mapping - The mapping.
- * @param members - The members.
- * @returns Each distinct member's mapped value, in order.
+ * @param member - The member.
+ * @returns The entry; none where the default maps it.
  */
-const mappedStrings = (mapping: Mapping, members: readonly string[]): readonly number[] =>
-  distinct("string", members.filter(isText)).map(
-    (member) =>
-      mapping.entries.find((entry) => keysString(entry, member))?.value ?? mapping.defaultValue,
-  );
+const stringEntry = (mapping: Mapping, member: string): MapEntry | undefined =>
+  mapping.entries.find((entry) => keysString(entry, member));
+
+/**
+ * The entry a mapping maps a value by: the first listed whose key it is (readings `map-key-repeats`
+ * and `string-map-key-case`), a string entry that is not case-sensitive matching by fold (section
+ * 7.21.3).
+ *
+ * @param mapping - The mapping.
+ * @param value - The single value.
+ * @returns The entry; none where the mapping's default maps the value.
+ */
+export const entryOf = (mapping: Mapping, value: Single): MapEntry | undefined => {
+  const [text] = membersOf("string", value) ?? [];
+  if (text !== undefined) {
+    return stringEntry(mapping, text);
+  }
+
+  const [member] = membersOf(value.base, value) ?? [];
+
+  return member === undefined ? undefined : memberEntry(mapping, value.base, member);
+};
+
+/**
+ * The value a mapping gives a single value: its entry's, else the default.
+ *
+ * @param mapping - The mapping.
+ * @param value - The single value.
+ * @returns The mapped value.
+ */
+export const mappedValueOf = (mapping: Mapping, value: Single): number =>
+  entryOf(mapping, value)?.value ?? mapping.defaultValue;
 
 /**
  * The value of `qti-map-response`: the mapped values of the response's distinct members, summed
@@ -169,8 +192,12 @@ export const mappedResponseOf = (mapping: Mapping, value: Value): Value => {
   const strings = membersOf("string", value);
   const mapped =
     strings === undefined
-      ? mappedValues(mapping, value.base, membersOf(value.base, value) ?? [])
-      : mappedStrings(mapping, strings);
+      ? distinct(value.base, membersOf(value.base, value) ?? []).map(
+          (member) => memberEntry(mapping, value.base, member)?.value ?? mapping.defaultValue,
+        )
+      : distinct("string", strings).map(
+          (member) => stringEntry(mapping, member)?.value ?? mapping.defaultValue,
+        );
 
   return bounded(mapping, isContainer(value), exactSum(mapped));
 };
