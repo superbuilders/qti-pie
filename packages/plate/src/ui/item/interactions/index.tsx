@@ -11,15 +11,16 @@
  * Media's, which replays its media through its replay island, an island that posts nothing
  * (Bjorn's ruling, 2026-11-18; plate's UI suite's J1). A kind that stands inside the author's
  * sentence and writes a right answer, Text Entry and Inline Choice, has an `answer` too, which the
- * body walk writes after the block that holds it; one that writes an island below the body while
- * the child answers, a Text Entry's on-screen keypad, has an `after`.
+ * body walk writes after the block that holds it; Text Entry, which writes an island below the body
+ * while the child answers, its on-screen keypad, has an `after`. Each is required of exactly its
+ * kinds (`Renderer` in `#plate/ui/registry/contract.ts`).
  *
  * @module
  */
 import { Fragment, Suspense } from "react";
 import type { Key, ReactNode } from "react";
 import type { ModuleKind } from "#plate/interactions/contract.ts";
-import type { Paired, RenderMode, View } from "#plate/payload.ts";
+import type { Paired, PairedInteraction, RenderMode, View } from "#plate/payload.ts";
 import type { ContainerAt } from "#plate/ui/item/content.tsx";
 import type { IslandContext, Rendering, ReviewContext } from "#plate/ui/item/context.ts";
 import * as positionObject from "#plate/ui/item/interactions/position-object.tsx";
@@ -56,49 +57,72 @@ export const renderInteraction = <K extends ModuleKind>(
 
 /**
  * Render the right answer a review writes for one interaction of an item's body apart from it
- * (`Renderer.answer` in `#plate/ui/registry/contract.ts`): its kind's `answer`, which writes
- * nothing where the answer shown is right or the render marks nothing; nothing for a kind whose
- * renderer has no `answer`. Only a review and a solution have a {@link ReviewContext} to hand it.
+ * (`Answered` in `#plate/ui/registry/contract.ts`): an inline kind's `answer`, which writes
+ * nothing where the answer shown is right or the render marks nothing; nothing for every other
+ * kind, whose renderer has none. Only a review and a solution have a {@link ReviewContext} to hand
+ * it.
  *
- * @template K The interaction's kind.
  * @param renderers The renderer of every kind, as the host composed them.
  * @param paired The interaction and its payload node.
  * @param context What the shell knows of the item and the render.
  * @param key The answer's key among the nodes after the block.
  * @returns The answer, or nothing.
  */
-export const renderAnswer = <K extends ModuleKind>(
+export const renderAnswer = (
   renderers: Renderers,
-  paired: Paired<K>,
+  paired: PairedInteraction,
   context: ReviewContext,
   key: Key,
 ): ReactNode => {
-  const { answer } = renderers[paired.kind];
-
-  return answer === undefined ? null : <Fragment key={key}>{answer(paired, context)}</Fragment>;
+  switch (paired.kind) {
+    case "inline-choice": {
+      return <Fragment key={key}>{renderers[paired.kind].answer(paired, context)}</Fragment>;
+    }
+    case "text-entry": {
+      return <Fragment key={key}>{renderers[paired.kind].answer(paired, context)}</Fragment>;
+    }
+    case "associate":
+    case "choice":
+    case "end-attempt":
+    case "extended-text":
+    case "gap-match":
+    case "graphic-associate":
+    case "graphic-gap-match":
+    case "graphic-order":
+    case "hotspot":
+    case "hottext":
+    case "match":
+    case "media":
+    case "order":
+    case "portable-custom":
+    case "position-object":
+    case "select-point":
+    case "slider": {
+      return null;
+    }
+  }
 };
 
 /**
  * Render the island one interaction writes after the item's body while the child answers, such as
- * a Text Entry's on-screen keypad (`Renderer.after` in `#plate/ui/registry/contract.ts`): its
- * kind's `after`, inside its own `<Suspense fallback={null}>`, as every island is; nothing for a
- * kind whose renderer has no `after`, or where it writes none.
+ * a Text Entry's on-screen keypad (`Followed` in `#plate/ui/registry/contract.ts`): a Text
+ * Entry's `after`, inside its own `<Suspense fallback={null}>`, as every island is; nothing for
+ * every other kind, whose renderer has none, or where it writes none.
  *
- * @template K The interaction's kind.
  * @param renderers The renderer of every kind, as the host composed them.
  * @param paired The interaction and its payload node.
  * @param context What the page may know of the render.
  * @param key The island's key among those after the body.
  * @returns The island, or nothing.
  */
-export const renderAfter = <K extends ModuleKind>(
+export const renderAfter = (
   renderers: Renderers,
-  paired: Paired<K>,
+  paired: PairedInteraction,
   context: IslandContext,
   key: Key,
 ): ReactNode => {
-  const { after } = renderers[paired.kind];
-  const island = after === undefined ? null : after(paired, context);
+  const island =
+    paired.kind === "text-entry" ? renderers[paired.kind].after(paired, context) : null;
 
   return island === null ? null : (
     <Suspense fallback={null} key={key}>
