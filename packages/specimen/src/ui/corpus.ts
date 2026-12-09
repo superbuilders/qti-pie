@@ -9,7 +9,7 @@
  * A file a corpus stimulus names that the corpus lacks (the sharedStimulus example's passage names
  * `images/apip_VE_IP_05_croc.png` and its kin, which its package does not hold) is given an address
  * under `/corpus-placeholder/`, as the admission run judged the stimulus with a placeholder of the
- * file's kind in its place (`pantry/src/test/admission.ts`): the suite shows the document the
+ * file's kind in its place (`pantry/src/package/admission.ts`): the suite shows the document the
  * database admitted.
  *
  * The corpus is fetched and extracted into the cache by the suite itself, as plate's own corpus
