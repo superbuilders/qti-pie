@@ -355,7 +355,7 @@ const complexReadingOf = (
 
     const simple = firstXs(definition, "simpleContent");
     const text: Option.Option<ValueType> = Option.isSome(simple)
-      ? Option.some(yield* textTypeOf(view.schema, simple.value))
+      ? Option.some(yield* textTypeOf(view.schema, definition))
       : Option.none();
 
     return {
