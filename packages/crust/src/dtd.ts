@@ -91,10 +91,17 @@ export type ValuePiece =
   | { readonly kind: "text"; readonly text: string };
 
 /**
- * The type and the default value of one declared attribute.
+ * How a declared attribute's value is normalized, the one fact of its type a non-validating reader
+ * acts on (XML 1.0 section 3.3.3): a `cdata` value is kept as normalized, and every other type's
+ * value, a tokenized type's, a `NOTATION`'s or an enumeration's, is `collapsed`, its leading and
+ * trailing spaces discarded and each run of spaces made one.
+ */
+export type Normalization = "cdata" | "collapsed";
+
+/**
+ * The normalization and the default value of one declared attribute.
  *
- * `type` is the type keyword (`CDATA`, `ID`, `NMTOKENS`, `NOTATION`, ...) or, for an enumeration,
- * the parenthesized list as written. `default` is the value the declaration supplies, as pieces
+ * `normalization` is what its type asks of a value ({@link Normalization}). `default` is the value the declaration supplies, as pieces
  * with no two text pieces adjacent and none empty: its character references, the five predefined
  * entity references and the general entities declared before the list expanded into text, any
  * other entity reference a reference piece, and its white space normalized (XML 1.0 section
@@ -102,7 +109,7 @@ export type ValuePiece =
  */
 export interface AttlistEntry {
   readonly default: Option.Option<readonly ValuePiece[]>;
-  readonly type: string;
+  readonly normalization: Normalization;
 }
 
 /**
@@ -283,10 +290,20 @@ const ENUMERATION = regex.as(
 );
 
 /**
- * The keyword after `<!` of each markup declaration the internal subset may hold.
+ * The keyword after `<!` of each markup declaration the internal subset may hold ([29] markupdecl).
+ */
+const MARKUP_KEYWORDS = ["ATTLIST", "ELEMENT", "ENTITY", "NOTATION"] as const;
+
+/**
+ * One keyword of {@link MARKUP_KEYWORDS}.
+ */
+type MarkupKeyword = (typeof MARKUP_KEYWORDS)[number];
+
+/**
+ * `<!` and a keyword of {@link MARKUP_KEYWORDS}, the whole of a name.
  */
 const DECLARATION_KEYWORD = regex.as(
-  String.raw`<!(ENTITY|ATTLIST|ELEMENT|NOTATION)(?![${NAME_CHAR}])`,
+  String.raw`<!(?:${MARKUP_KEYWORDS.join("|")})(?![${NAME_CHAR}])`,
   "uy",
 );
 
@@ -1222,15 +1239,15 @@ const lexEntity = Effect.fnUntraced(function* lexEntityDeclaration(
  * Read an attribute's type: a keyword, `NOTATION` with its names, or an enumeration.
  *
  * @param cursor - The read position, at the type.
- * @returns The keyword, or the enumeration as written; fails when it is none of the types.
+ * @returns How the type normalizes a value: `cdata` for `CDATA`, else `collapsed`; fails when it is
+ *   none of the types.
  */
 const lexAttributeType = Effect.fnUntraced(function* lexAttributeTypeDeclaration(
   cursor: Cursor,
-): Effect.fn.Return<string, WellFormednessError> {
+): Effect.fn.Return<Normalization, WellFormednessError> {
   const context = "attribute-list declaration";
-  const enumeration = consume(cursor, ENUMERATION);
-  if (Option.isSome(enumeration)) {
-    return enumeration.value;
+  if (Option.isSome(consume(cursor, ENUMERATION))) {
+    return "collapsed";
   }
 
   const start = cursor.offset;
@@ -1259,7 +1276,7 @@ const lexAttributeType = Effect.fnUntraced(function* lexAttributeTypeDeclaration
     yield* namesHeldTo(cursor, names.value, listed, "NCName", `${context}, notation name`);
   }
 
-  return keyword;
+  return keyword === "CDATA" ? "cdata" : "collapsed";
 });
 
 /**
@@ -1338,12 +1355,12 @@ const lexAttlist = Effect.fnUntraced(function* lexAttlistDeclaration(
     const name = yield* readName(cursor, `${context}, attribute name`, "QName");
     yield* expectSpace(cursor, context);
 
-    const type = yield* lexAttributeType(cursor);
+    const normalization = yield* lexAttributeType(cursor);
     yield* expectSpace(cursor, context);
 
     const entry = {
       default: yield* lexAttributeDefault(tables, cursor, { attribute: name, element }),
-      type,
+      normalization,
     };
     const attributes = tables.attlists.get(element);
     if (attributes === undefined) {
@@ -1465,13 +1482,15 @@ const readParameterReference = Effect.fnUntraced(function* readParameterEntityRe
  * Read the keyword that follows `<!` in a markup declaration of the internal subset.
  *
  * @param cursor - The read position, at `<` of something that is not a comment or an instruction.
- * @returns The consumed `<!ENTITY`, `<!ATTLIST`, `<!ELEMENT` or `<!NOTATION`; fails when the text is
- *   none of them.
+ * @returns The keyword of the consumed `<!ENTITY`, `<!ATTLIST`, `<!ELEMENT` or `<!NOTATION`; fails
+ *   when the text is none of them.
  */
 const readDeclarationKeyword = Effect.fnUntraced(function* readSubsetDeclarationKeyword(
   cursor: Cursor,
-): Effect.fn.Return<string, WellFormednessError> {
-  const keyword = consume(cursor, DECLARATION_KEYWORD);
+): Effect.fn.Return<MarkupKeyword, WellFormednessError> {
+  const keyword = Option.flatMap(consume(cursor, DECLARATION_KEYWORD), (opened) =>
+    Arr.findFirst(MARKUP_KEYWORDS, (named) => opened === `<!${named}`),
+  );
   if (Option.isNone(keyword)) {
     return yield* failure(
       cursor,
@@ -1548,23 +1567,31 @@ const lexMarkup = Effect.fnUntraced(function* lexSubsetMarkup(
   } else if (cursor.text.startsWith("<?", cursor.offset)) {
     yield* skipInstruction(cursor);
   } else {
-    const keyword = yield* readDeclarationKeyword(cursor);
     /**
      * After the subset stopped, an entity or attribute-list declaration is not processed (XML 1.0
      * section 5.1) but is still held to its production: it is lexed into tables of its own, which
      * are dropped.
      */
-    const into = tables.stopped ? unprocessed(tables) : tables;
-    if (keyword.endsWith("ELEMENT")) {
-      yield* lexElementNames(cursor);
-    } else if (keyword.endsWith("NOTATION")) {
-      yield* expectSpace(cursor, "notation declaration");
-      yield* readName(cursor, "notation declaration", "NCName");
-      yield* readDeclarationRest(cursor);
-    } else if (keyword.endsWith("ENTITY")) {
-      yield* lexEntity(into, cursor);
-    } else {
-      yield* lexAttlist(into, cursor);
+    const into = (): Tables => (tables.stopped ? unprocessed(tables) : tables);
+    switch (yield* readDeclarationKeyword(cursor)) {
+      case "ELEMENT": {
+        yield* lexElementNames(cursor);
+        break;
+      }
+      case "NOTATION": {
+        yield* expectSpace(cursor, "notation declaration");
+        yield* readName(cursor, "notation declaration", "NCName");
+        yield* readDeclarationRest(cursor);
+        break;
+      }
+      case "ENTITY": {
+        yield* lexEntity(into(), cursor);
+        break;
+      }
+      case "ATTLIST": {
+        yield* lexAttlist(into(), cursor);
+        break;
+      }
     }
   }
 });
