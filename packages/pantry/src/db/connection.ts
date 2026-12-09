@@ -22,6 +22,7 @@ import {
   Option,
   Redacted,
   Ref,
+  Result,
   Schema,
   Stream,
 } from "effect";
@@ -202,26 +203,20 @@ export type PasswordCommandError =
 export const leaseNameBytes = 23;
 
 /**
- * A database name scripts/db.sh accepts, which is also its installation's role prefix: a lowercase
- * letter, then at most 62 lowercase letters, digits or underscores, with no `__` and not starting
- * with `pg_`, the rule at the top of that script.
- *
- * - The name leads every cluster role grizzle installs for the database, `<prefix>__<stem>`, so it
- *   holds no `__`, which parts the prefix from the stem; it starts with a letter, as grizzle's
- *   prefix must; and it does not start with `pg_`, which PostgreSQL reserves for roles. A role the
- *   prefix takes past PostgreSQL's 63 bytes is refused where the role is named, by grizzle's
- *   `roleNameOf` ({@link installedRoleOf}), since only a login's stem fixes its length.
- * - PostgreSQL folds an unquoted name to lowercase and truncates one past 63 bytes, so `db.sh
- *   create`, which writes the name unquoted, would make another database than the one a connection
- *   names as written.
- *
- * @see https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-IDENTIFIERS
- * @see https://www.postgresql.org/docs/current/sql-createrole.html
+ * A database name pantry accepts, which is also its installation's role prefix: exactly a role
+ * prefix grizzle admits (`rolePrefixOf`, the one rule every installation's prefix keeps), refused
+ * with grizzle's own words for the fault (`rolePrefixFaultText`). The name leads every cluster role
+ * grizzle installs for the database, `<prefix>__<stem>`, so a name grizzle refuses as a prefix
+ * would make a database that migrate then refuses. scripts/db.sh creates the database by this rule
+ * (plan-budget's `src/database.ts`).
  */
 export const DatabaseName = Schema.String.check(
-  Schema.isPattern(regex("^(?!pg_)(?!.*__)[a-z][a-z0-9_]{0,62}$", "u"), {
-    message:
-      "Use a lowercase letter, then at most 62 lowercase letters, digits or underscores, with no __ and not starting with pg_, so that scripts/db.sh creates the database this connection names and grizzle accepts the name as the installation's role prefix",
+  Schema.makeFilter((name: string) => {
+    const prefix = gRuntime.rolePrefixOf(name);
+
+    return Result.isSuccess(prefix)
+      ? true
+      : `${name} names the installation's role prefix, which grizzle admits only with ${gRuntime.rolePrefixFaultText(prefix.failure)}`;
   }),
 ).pipe(Schema.brand("DatabaseName"));
 
@@ -501,6 +496,27 @@ const primedPassword = Effect.fnUntraced(function* primedPassword(
 });
 
 /**
+ * The name of a copy of the lane's database a test file takes (`#pantry/test/file-database.ts`):
+ * the lane's name ({@link DatabaseName}), `_` and the file's suffix. A copy is no installation of
+ * its own (it keeps its template's roles and role prefix), so its name keeps only PostgreSQL's rule
+ * for a name written unquoted and kept whole: lowercase letters, digits and `_`, led by a letter,
+ * at most 63 bytes, past which PostgreSQL truncates it.
+ *
+ * @see https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-IDENTIFIERS
+ */
+export const DatabaseCopyName = Schema.String.check(
+  Schema.isPattern(regex("^[a-z][a-z0-9_]{0,62}$", "u"), {
+    message:
+      "Use a lowercase letter, then at most 62 lowercase letters, digits or underscores, so PostgreSQL keeps the copy's name whole",
+  }),
+).pipe(Schema.brand("DatabaseCopyName"));
+
+/**
+ * A name {@link DatabaseCopyName} has judged.
+ */
+export type DatabaseCopyName = typeof DatabaseCopyName.Type;
+
+/**
  * The database a test file's connections name in place of `QTI_PIE_PG_DATABASE`'s, a copy of it of
  * the file's own (`#pantry/test/file-database.ts`), or none, the live default, for the database the
  * settings name. A copy keeps its template's roles, so the role prefix stays the settings'
@@ -508,7 +524,7 @@ const primedPassword = Effect.fnUntraced(function* primedPassword(
  * this module builds reads it, so a layer, a command line run in the test's process and a session
  * the test opens all reach the file's database with no builder of their own.
  */
-export const FileDatabase = Context.Reference<Option.Option<DatabaseName>>(
+export const FileDatabase = Context.Reference<Option.Option<DatabaseCopyName>>(
   "pantry/db/FileDatabase",
   {
     defaultValue: () => Option.none(),
