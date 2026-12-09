@@ -1,5 +1,6 @@
 /**
- * The long values `qti/long-values.db.test.ts` stores and exports, with PostgreSQL as the judge.
+ * The long values `qti/long-values.db.test.ts` stores and exports, with PostgreSQL as the judge,
+ * and the table sites whose identifier keys it holds to their bound.
  */
 import * as g from "@bjornpagen/grizzle";
 
@@ -9,3 +10,10 @@ import * as g from "@bjornpagen/grizzle";
  * one package.
  */
 export const longValueLengths = [433, g.keyTextBytes([]) + 1, 65_536] as const;
+
+/**
+ * Where an item's identifier-typed declarations hold a key a table keys: a response declaration's
+ * mapping as a map entry's `map-key`, or an outcome declaration's match table as an entry's
+ * `target-value`.
+ */
+export const keyedSites = ["map-key", "target-value"] as const;
