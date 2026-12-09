@@ -1,10 +1,11 @@
 /**
  * A `data-ssml` value whose decoded strings no text of the store holds, in the run's database,
- * PostgreSQL the judge: RFC 8259 §7 decodes `\u0000` as U+0000 and a lone `\uD800` as an unpaired surrogate,
- * and Data-SSML 1.0 §3.4 refuses neither (`sub`'s `alias` is any string), but PostgreSQL's text
- * holds no U+0000 and UTF-8 encodes no surrogate. Each is refused under the stated limit "Data
- * SSML text" (rule `data-ssml-text`, `#pantry/qti/data-ssml.ts`), as the law oracle refuses it
- * (`#pantry/test/oracle-verdict.ts`), and never fails the import as a call error.
+ * PostgreSQL the judge: RFC 8259 §7 decodes `\u0000` as U+0000 and a lone `\uD800` as an unpaired
+ * surrogate, and Data-SSML 1.0 §3.4 refuses neither (`sub`'s `alias` is any string), but
+ * PostgreSQL's text holds no U+0000 and UTF-8 encodes no surrogate. Each is refused under the
+ * stated limit "Data SSML text" (rule `data-ssml-text`, `#pantry/qti/data-ssml.ts`), as the law
+ * oracle refuses it (`#pantry/test/oracle-verdict.ts`), and never fails the import as a call
+ * error.
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
@@ -18,16 +19,8 @@ import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { oracleVerdict } from "#pantry/test/oracle-verdict.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
+import { unholdableDataSsml } from "#pantry/test/data-ssml-values.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
-
-/**
- * Each case's `data-ssml` value as the attribute writes it, a `sub` whose `alias` decodes to a
- * string the store cannot hold.
- */
-const values = [
-  ["U+0000", String.raw`{"sub":{"alias":"\u0000"}}`],
-  ["a lone high surrogate", String.raw`{"sub":{"alias":"\uD800"}}`],
-] as const;
 
 /**
  * A package of one item whose paragraph writes `value` as its `data-ssml`, attribute-escaped.
@@ -58,11 +51,13 @@ describe("qti/data-ssml.db.test.ts, on the run's database", () => {
     ),
     { excludeTestServices: true },
   )("a data-ssml string the store cannot hold", (it) => {
-    for (const [what, value] of values) {
+    for (const [what, value] of unholdableDataSsml) {
       it.effect(`refuses a sub alias decoding to ${what} under data-ssml-text alone`, () =>
         Effect.gen(function* oneValue() {
           const dir = yield* scopedPackage(packageOf(value));
-          const verdict = yield* oracleVerdict(yield* readEntries(PackageLocation.Directory({ path: dir })));
+          const verdict = yield* oracleVerdict(
+            yield* readEntries(PackageLocation.Directory({ path: dir })),
+          );
           const refused = yield* Effect.flip(importDir(dir, nameOf(dir)));
           const rules: readonly string[] =
             refused instanceof ImportRefused ? refused.rules : [refused._tag];

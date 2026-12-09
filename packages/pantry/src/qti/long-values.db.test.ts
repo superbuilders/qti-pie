@@ -38,7 +38,7 @@ import {
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
-import { longValueLengths } from "#pantry/test/long-values.ts";
+import { keyedSites, longValueLengths } from "#pantry/test/long-values.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 import { PackageLocation } from "#pantry/package/read.ts";
 
@@ -403,7 +403,7 @@ describe("qti/long-values.db.test.ts, on the run's database", () => {
         }).pipe(Effect.scoped),
     );
 
-    for (const site of ["map-key", "target-value"] as const) {
+    for (const site of keyedSites) {
       it.effect(
         `refuses an identifier ${site} a byte past literalTextBytes under key-text-bound alone`,
         () =>

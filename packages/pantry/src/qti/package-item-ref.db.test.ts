@@ -1,6 +1,6 @@
 /**
- * An item ref that names an item of another package (spec reading `package-item-ref`), in the
- * run's database, with PostgreSQL as the judge: its `PackageItemRef` (`#pantry/qti/package.ts`), the laws
+ * An item ref that names an item of another package (spec reading `package-item-ref`), in the run's
+ * database, with PostgreSQL as the judge: its `PackageItemRef` (`#pantry/qti/package.ts`), the laws
  * that hold it, and the export of the test that holds it.
  *
  * A pool package of two items and a stimulus is imported, then a test package whose section names
@@ -38,6 +38,7 @@ import { Qti } from "#pantry/qti/schema.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { asi, manifestOf } from "#pantry/test/probe.ts";
+import { itemRefRefusals } from "#pantry/test/package-item-refs.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
 /**
@@ -245,59 +246,6 @@ const refusalOf = (refused: unknown): Refusal =>
       }
     : { laws: [], message: String(refused), rules: [] };
 
-/**
- * Each way an item ref can fail to name an item of another package: its label, the package it is
- * imported as, its item ref, written beside a pool published under the package's name and `_pool`
- * as its `href` names it, and the one law the database refuses it under, with that law's rule.
- */
-const refusals = [
-  {
-    label: "a path the pool lacks",
-    law: "Package item ref target",
-    name: "pkgref_lacks",
-    ref: (held: string) => ({ href: `qti-package:${held}/items/k.xml`, identifier: "k" }),
-    rule: "package-item-ref-target",
-  },
-  {
-    label: "a document of the pool that is no item, its stimulus",
-    law: "Package item ref target",
-    name: "pkgref_stimulus",
-    ref: (held: string) => ({ href: `qti-package:${held}/stimuli/s.xml`, identifier: "s" }),
-    rule: "package-item-ref-target",
-  },
-  {
-    label: "a package never published",
-    law: "Package item ref target",
-    name: "pkgref_nowhere",
-    ref: (held: string) => ({
-      href: `qti-package:${held}_unpublished/items/i.xml`,
-      identifier: "i",
-    }),
-    rule: "package-item-ref-target",
-  },
-  {
-    label: "the test's own package, by its own name, whose items a relative href names",
-    law: "Package item ref target",
-    name: "pkgref_own",
-    ref: () => ({ href: "qti-package:pkgref_own/items/own.xml", identifier: "own2" }),
-    rule: "package-item-ref-target",
-  },
-  {
-    label: "an identifier other than its item's",
-    law: "Item ref identifier",
-    name: "pkgref_identifier",
-    ref: (held: string) => ({ href: `qti-package:${held}/items/i.xml`, identifier: "other" }),
-    rule: "item-ref-identifier",
-  },
-  {
-    label: "a name that is no package name, an NCName that starts with a digit",
-    law: "Href form",
-    name: "pkgref_malformed",
-    ref: () => ({ href: "qti-package:1pool/items/i.xml", identifier: "i" }),
-    rule: "href-form",
-  },
-] as const;
-
 describe("qti/package-item-ref.db.test.ts, on the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
@@ -313,7 +261,9 @@ describe("qti/package-item-ref.db.test.ts, on the run's database", () => {
           const dir = yield* scopedPackage(
             testEntriesOf(poolRefs.map(({ href, identifier }) => ({ href, identifier }))),
           );
-          const early = refusalOf(yield* Effect.flip(importDir(dir, StoredName.make("pkgref_test"))));
+          const early = refusalOf(
+            yield* Effect.flip(importDir(dir, StoredName.make("pkgref_test"))),
+          );
 
           assert.deepStrictEqual(
             early.laws,
@@ -352,9 +302,7 @@ describe("qti/package-item-ref.db.test.ts, on the run's database", () => {
             (yield* comparePackage(
               PackageLocation.Directory({ path: dir }),
               PackageLocation.Directory({ path: target }),
-            )).filter(
-              ({ outcome }) => outcome.kind === "differs",
-            ),
+            )).filter(({ outcome }) => outcome.kind === "differs"),
             [],
             "the export differs from its source, by the exporter's comparison of the source with an export of the package read back from the database: each href is written as it was read",
           );
@@ -369,7 +317,7 @@ describe("qti/package-item-ref.db.test.ts, on the run's database", () => {
         }).pipe(Effect.scoped),
     );
 
-    for (const { label, law, name, ref, rule } of refusals) {
+    for (const { label, law, name, ref, rule } of itemRefRefusals) {
       it.effect(`refuses an item ref to ${label} under ${law} alone`, () =>
         Effect.gen(function* refused() {
           const held = StoredName.make(`${name}_pool`);
@@ -377,7 +325,9 @@ describe("qti/package-item-ref.db.test.ts, on the run's database", () => {
           assert.strictEqual(published.outcome, "accepted", `${label}: the pool`);
 
           const refusal = refusalOf(
-            yield* Effect.flip(importDir(yield* scopedPackage(testEntriesOf([ref(held)])), StoredName.make(name))),
+            yield* Effect.flip(
+              importDir(yield* scopedPackage(testEntriesOf([ref(held)])), StoredName.make(name)),
+            ),
           );
 
           assert.deepStrictEqual(refusal.laws, [law], `${label}: ${refusal.message}`);
