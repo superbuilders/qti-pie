@@ -64,8 +64,7 @@ import type {
   Environment,
   Feature,
   FontFace,
-  ForeignChild,
-  ForeignElement,
+  ForeignElementEncoded,
   HazardValue,
   InvertDisplayPolarity,
   LanguageMode,
@@ -1555,9 +1554,9 @@ const calculatorOf = (element: Element, path: string): Read<Calculator> =>
  * @param path Its path.
  * @returns Its value, its laws not yet checked.
  */
-const foreignOf = (element: Element, path: string): Read<ForeignElement> =>
+const foreignOf = (element: Element, path: string): Read<ForeignElementEncoded> =>
   Result.gen(function* readForeign() {
-    const children: ForeignChild[] = [];
+    const children: ForeignElementEncoded["children"][number][] = [];
 
     for (const child of element.children) {
       if (child.kind === "element") {

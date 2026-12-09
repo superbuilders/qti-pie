@@ -15,7 +15,7 @@ import {
   PnpDocument,
   assignedOf,
 } from "#afa-pnp/model.ts";
-import type { Features, ForeignElement, Listing } from "#afa-pnp/model.ts";
+import type { Features, ForeignElementEncoded, Listing } from "#afa-pnp/model.ts";
 import { readPnpDocument } from "#afa-pnp/read.ts";
 import { everyClass, everyRecord } from "#afa-pnp/test/fixtures.ts";
 import { extensionNamespace } from "#afa-pnp/test/xsd.ts";
@@ -71,7 +71,7 @@ const assignedTo = <Held>(held: Held): Listing<Held> => ({
  * @param fields The parts given.
  * @returns The element.
  */
-const extension = (fields: Partial<ForeignElement>): ForeignElement => ({
+const extension = (fields: Partial<ForeignElementEncoded>): ForeignElementEncoded => ({
   attributes: [],
   children: [],
   local: "any-content",

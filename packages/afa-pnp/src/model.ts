@@ -144,7 +144,12 @@ export const LocalName = Schema.String.check(
       ? undefined
       : "a local name is an NCName: a letter or _ first, then no space or colon",
   ),
-);
+).pipe(Schema.brand("LocalName"));
+
+/**
+ * A local name, an NCName (Namespaces in XML 1.0 production [4]).
+ */
+export type LocalName = typeof LocalName.Type;
 
 /**
  * A normalized string, XML Schema's `normalizedString`: no tab, line feed or carriage return
@@ -907,7 +912,7 @@ export type ForeignAttribute = typeof ForeignAttribute.Type;
 export interface ForeignElement {
   readonly attributes: readonly ForeignAttribute[];
   readonly children: readonly ForeignChild[];
-  readonly local: string;
+  readonly local: LocalName;
   readonly namespace: string;
 }
 
@@ -917,10 +922,23 @@ export interface ForeignElement {
 export type ForeignChild = ForeignElement | { readonly _tag: "text"; readonly text: string };
 
 /**
+ * A {@link ForeignElement} as written, before its Schema checks it: each name a string.
+ */
+export interface ForeignElementEncoded {
+  readonly attributes: readonly (typeof ForeignAttribute.Encoded)[];
+  readonly children: readonly (
+    | ForeignElementEncoded
+    | { readonly _tag: "text"; readonly text: string }
+  )[];
+  readonly local: string;
+  readonly namespace: string;
+}
+
+/**
  * The Schema of {@link ForeignElement}. Its own namespace is never {@link pnpNamespace} or none;
  * its descendants' may be any.
  */
-export const ForeignElement: Schema.Codec<ForeignElement> = Schema.Struct({
+export const ForeignElement: Schema.Codec<ForeignElement, ForeignElementEncoded> = Schema.Struct({
   attributes: Schema.Array(ForeignAttribute).check(
     Schema.makeFilter((attributes: readonly ForeignAttribute[]) =>
       new Set(attributes.map((attribute) => JSON.stringify([attribute.namespace, attribute.local])))
