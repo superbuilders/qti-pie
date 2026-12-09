@@ -24,6 +24,7 @@ import { readProgram } from "#pantry/import/program.ts";
 import { readPackage } from "#pantry/import/read.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
 import { PackageLocation } from "#pantry/package/read.ts";
+import { attributeText } from "#pantry/test/xml-escape.ts";
 
 /**
  * The QTI 3.0.1 ASI namespace, the namespace of every root an admission package lists.
@@ -49,6 +50,12 @@ export const openedRoots: ReadonlySet<string> = new Set([
 const rootTypes: ReadonlyMap<string, string> = new Map(
   vocabularyFacets.asi.package.roots.toReversed().map(({ root, type }) => [root, type]),
 );
+
+/**
+ * The resource type of an item, which the main resource of a package is listed under where its
+ * document has no ASI root to name its own.
+ */
+const itemType = "imsqti_item_xmlv3p0";
 
 /**
  * The root element of a document in the ASI namespace, as crust's reader reads it.
@@ -90,7 +97,7 @@ const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
  * @param file The file's path.
  * @returns The `file` element.
  */
-const fileOf = (file: string): string => `<file href="${file}"/>`;
+const fileOf = (file: string): string => `<file href="${attributeText(file)}"/>`;
 
 /**
  * A one-pixel PNG, the placeholder of a picture no package holds.
@@ -132,13 +139,18 @@ const placeholderOf = (file: string): Uint8Array => {
 };
 
 /**
- * One file of a package being written: its path, its bytes, and the resource type it is listed
- * under where it is a document of its own.
+ * One file of a package being written: its path and its bytes.
  */
 interface Entry {
   readonly bytes: Uint8Array;
   readonly file: string;
-  readonly type: Option.Option<string>;
+}
+
+/**
+ * A document of a package being written, listed as a resource of its own under its type.
+ */
+interface DocumentEntry extends Entry {
+  readonly type: string;
 }
 
 /**
@@ -151,17 +163,17 @@ interface Entry {
  */
 const writeEntries = Effect.fn("admission.entries")(function* writeEntries(
   out: string,
-  documents: readonly [Entry, ...Entry[]],
+  documents: readonly [DocumentEntry, ...DocumentEntry[]],
   plain: readonly Entry[],
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const [main, ...rest] = documents;
   const resources = [
-    `<resource identifier="R0" type="${Option.getOrElse(main.type, () => "imsqti_item_xmlv3p0")}" href="${main.file}">${[main, ...plain].map(({ file }) => fileOf(file)).join("")}${rest.map((_, index) => `<dependency identifierref="R${String(index + 1)}"/>`).join("")}</resource>`,
+    `<resource identifier="R0" type="${attributeText(main.type)}" href="${attributeText(main.file)}">${[main, ...plain].map(({ file }) => fileOf(file)).join("")}${rest.map((_, index) => `<dependency identifierref="R${String(index + 1)}"/>`).join("")}</resource>`,
     ...rest.map(
       ({ file, type }, index) =>
-        `<resource identifier="R${String(index + 1)}" type="${Option.getOrElse(type, () => "")}" href="${file}">${fileOf(file)}</resource>`,
+        `<resource identifier="R${String(index + 1)}" type="${attributeText(type)}" href="${attributeText(file)}">${fileOf(file)}</resource>`,
     ),
   ];
   const manifest = `<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="M">
@@ -213,12 +225,17 @@ export const writePackageOf = Effect.fn("admission.packageOf")(function* writePa
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const [first, ...others] = yield* Effect.forEach(candidates, (candidate) =>
-    Effect.map(resourceTypeOf(candidate.bytes), (type): Entry => ({
+    Effect.map(resourceTypeOf(candidate.bytes), (type) => ({
       bytes: candidate.bytes,
       file: candidate.at,
       type,
     })),
   );
+  /**
+   * The first candidate is the package's main resource, an item where its root names no type of
+   * its own; a later one whose root names none is a plain file of the main resource.
+   */
+  const main: DocumentEntry = { ...first, type: Option.getOrElse(first.type, () => itemType) };
   const folders = candidates.flatMap(({ folder }) => Option.toArray(folder));
   const entryOf = Effect.fnUntraced(function* entryOf(file: string) {
     let held = Option.none<Uint8Array>();
@@ -229,14 +246,25 @@ export const writePackageOf = Effect.fn("admission.packageOf")(function* writePa
     }
     const bytes = Option.getOrElse(held, () => placeholderOf(file));
 
-    return { bytes, file, type: yield* resourceTypeOf(bytes) } satisfies Entry;
+    return { bytes, file, type: yield* resourceTypeOf(bytes) };
   });
-  const documents: Entry[] = [...others];
+  const documents: DocumentEntry[] = [];
   const plain: Entry[] = [];
+  const add = (entry: Entry & { readonly type: Option.Option<string> }): void => {
+    Option.match(entry.type, {
+      onNone: () => {
+        plain.push({ bytes: entry.bytes, file: entry.file });
+      },
+      onSome: (type) => {
+        documents.push({ bytes: entry.bytes, file: entry.file, type });
+      },
+    });
+  };
+  others.forEach(add);
   for (let more = true; more;) {
-    yield* writeEntries(out, [first, ...documents], plain);
+    yield* writeEntries(out, [main, ...documents], plain);
 
-    const listed = new Set([first, ...documents, ...plain].map(({ file }) => file));
+    const listed = new Set([main, ...documents, ...plain].map(({ file }) => file));
     const read = yield* Effect.option(
       readProgram(PackageLocation.Directory({ path: out }), StoredName.make("admission")),
     );
@@ -257,9 +285,7 @@ export const writePackageOf = Effect.fn("admission.packageOf")(function* writePa
     const added = yield* Effect.forEach(missing, (file) => entryOf(file));
 
     more = added.length > 0;
-    for (const entry of added) {
-      (Option.isSome(entry.type) ? documents : plain).push(entry);
-    }
+    added.forEach(add);
   }
 });
 
