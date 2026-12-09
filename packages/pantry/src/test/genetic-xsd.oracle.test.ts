@@ -75,6 +75,7 @@ import { settings } from "#pantry/test/settings.ts";
 import { XsdOracleLayer } from "#pantry/test/gen/grammar.ts";
 import {
   compareJudgments,
+  differenceText,
   SchemaSets,
   schemaSetOf,
   writeXsdOracle,
@@ -84,6 +85,7 @@ import type { Difference, XsdOracle } from "#pantry/test/xsd-catalog.ts";
 import { liveReadings, stillSays } from "#pantry/test/live-readings.ts";
 import {
   elementGrainDifferences,
+  elementPlacesOf,
   everyRecord,
   foreignNamesOf,
   fragmentOnlyKinds,
@@ -136,22 +138,12 @@ const signatureOf = (difference: Difference): string =>
   [
     difference.direction,
     difference.class,
-    difference.rule,
-    [
-      ...new Set(
-        difference.detail
-          .split(" | ")
-          .map((message) =>
-            message
-              .replaceAll(regex("line \\d+", "gu"), "line #")
-              .replaceAll(regex("\\[\\d+\\]", "gu"), "")
-              .replaceAll(regex("'[^']*'", "gu"), "'…'")
-              .replaceAll(regex('"(?:[^"\\\\]|\\\\.)*"', "gu"), '"…"'),
-          ),
-      ),
-    ]
-      .toSorted()
-      .join(" | "),
+    ...(difference.direction === "xsd-only" ? [] : [difference.rule]),
+    difference.detail
+      .replaceAll(regex("line \\d+", "gu"), "line #")
+      .replaceAll(regex("\\[\\d+\\]", "gu"), "")
+      .replaceAll(regex("'[^']*'", "gu"), "'…'")
+      .replaceAll(regex('"(?:[^"\\\\]|\\\\.)*"', "gu"), '"…"'),
   ].join(" ");
 
 /**
@@ -267,8 +259,12 @@ const judgeAll = Effect.fn("test.geneticXsd.judgeAll")(function* judgeAll(input:
         laws: input.laws,
         path: file,
       });
-      const comparison = compareJudgments(xsd, law);
       const rows = yield* rowsOf(bytes.value, input.grammar);
+      const elements = Option.match(rows, {
+        onNone: () => [],
+        onSome: (held) => elementPlacesOf(held, input.grammar),
+      });
+      const comparison = compareJudgments(xsd, law, elements);
       /**
        * The law oracle names a foreign element by its foreign kind; the element grain reads
        * their expanded names from the rows' OpenElementName.
@@ -284,7 +280,7 @@ const judgeAll = Effect.fn("test.geneticXsd.judgeAll")(function* judgeAll(input:
       );
       const differences = [
         ...comparison.differences,
-        ...elementGrainDifferences(xsd, law, comparison, input.grammar, foreign),
+        ...elementGrainDifferences(xsd, law, comparison, input.grammar, foreign, elements),
       ];
       if (differences.length > 0) {
         /**
@@ -643,8 +639,7 @@ const shown = (genome: XsdGenome) =>
  * @param difference - The disagreement.
  * @returns The line.
  */
-const shownOf = (difference: Difference): string =>
-  `${difference.direction} ${difference.class} ${difference.rule}: ${difference.detail.slice(0, 400)}`;
+const shownOf = (difference: Difference): string => differenceText(difference, 400);
 
 /**
  * The kept documents as genomes, read from their text.
@@ -892,7 +887,7 @@ describe("genetic-xsd.oracle.test.ts", () => {
                 reduction.batch,
               );
               const report = [
-                `${difference.direction} ${difference.class} ${difference.rule}: ${difference.detail.slice(0, 600)}`,
+                differenceText(difference, 600),
                 `  bred from ${seedNames.get(finding.genome.seed) ?? "a seed"} by: ${finding.lineage.join(" ; ") || "(no edit)"}`,
                 `  ${reducing ? `reduced in ${String(reduced.tries)} tries` : "unreduced"} to: ${yield* shown(reduced.genome)}`,
               ].join("\n");

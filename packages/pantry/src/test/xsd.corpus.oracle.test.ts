@@ -25,8 +25,7 @@
 import { regex } from "arkregex";
 import path from "node:path";
 import { assert, beforeAll, describe, it as unit, layer } from "@effect/vitest";
-import { Console, Effect, FileSystem, Layer } from "effect";
-import type { Option } from "effect";
+import { Console, Effect, FileSystem, Layer, Option } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import * as production from "#pantry/grammar/production.ts";
@@ -39,6 +38,7 @@ import { settings } from "#pantry/test/settings.ts";
 import { XsdOracleLayer } from "#pantry/test/gen/grammar.ts";
 import {
   compareJudgments,
+  differenceText,
   SchemaSets,
   schemaSetOf,
   writeXsdOracle,
@@ -52,7 +52,7 @@ import {
   elementGrainDifferences,
   emptyIdrefsRecord,
   foreignNamesOf,
-  gateHolds,
+  gatedRecordOf,
   isLaxXsiType,
   isNestedRoot,
   isNestedRootLaw,
@@ -68,7 +68,6 @@ import {
   nestedRootLaw,
   paddedTypeRecord,
   reasonText,
-  recordOf,
   recorded,
   skippedContentRecord,
   validated,
@@ -135,30 +134,6 @@ const documentRowsOf = Effect.fn("xsd.documentRowsOf")(function* documentRowsOf(
 
   return { names, root } satisfies DocumentRows;
 });
-
-/**
- * Find the record a difference matches, holding libxml2's gated classes to the document's own rows
- * by the gate the generated path judges by ({@link gateHolds}). Each such record's detail names
- * less than its class, so by the detail alone it would match a difference of the same words but
- * not the same shape.
- *
- * @param document - The document, by a zip and a path, as a record's `document` pattern reads it.
- * @param difference - The difference.
- * @param records - The records it may match.
- * @param rows - The document's rows.
- * @returns The first record that matches it and whose gate holds, or `undefined`.
- */
-const gatedRecordOf = (
-  document: { readonly path: string; readonly zip: string },
-  difference: Difference,
-  records: readonly Recorded[],
-  rows: DocumentRows,
-): Recorded | undefined =>
-  recordOf(
-    document,
-    difference,
-    records.filter((held) => gateHolds(held, difference, rows.names, rows.root)),
-  );
 
 /**
  * Write rows as TSV: a header, then one line per row, each field's tabs and line breaks spaced
@@ -240,18 +215,11 @@ describe.skipIf(!settings.corpusRequested)("xsd.corpus.oracle.test.ts, the corpu
               laws,
               path: document.path,
             });
-            const comparison = compareJudgments(xsd, law);
-            /**
-             * The gated classes read the document's rows, which only a difference needs.
-             */
-            const matches =
-              comparison.differences.length === 0
-                ? []
-                : yield* Effect.map(documentRowsOf(document.bytes, grammar), (rows) =>
-                    comparison.differences.map((difference) =>
-                      gatedRecordOf(document, difference, records, rows),
-                    ),
-                  );
+            const rows = yield* documentRowsOf(document.bytes, grammar);
+            const comparison = compareJudgments(xsd, law, rows.names.elements);
+            const matches = comparison.differences.map((difference) =>
+              gatedRecordOf(document, difference, records, rows.names, rows.root),
+            );
 
             judged.push({ comparison, document, matches });
           }
@@ -284,7 +252,7 @@ describe.skipIf(!settings.corpusRequested)("xsd.corpus.oracle.test.ts, the corpu
                     document.path,
                     difference.direction,
                     difference.class,
-                    difference.rule,
+                    difference.direction === "xsd-only" ? "" : difference.rule,
                     match === undefined ? "UNRECORDED" : reasonText(match.reason),
                     difference.detail.slice(0, 600),
                   ];
@@ -298,9 +266,7 @@ describe.skipIf(!settings.corpusRequested)("xsd.corpus.oracle.test.ts, the corpu
           const unrecorded = judged.flatMap(({ comparison, document, matches }) =>
             comparison.differences.flatMap((difference, at) =>
               matches[at] === undefined
-                ? [
-                    `${document.zip}/${document.path} ${difference.direction} ${difference.class} ${difference.rule}: ${difference.detail.slice(0, 300)}`,
-                  ]
+                ? [`${document.zip}/${document.path} ${differenceText(difference, 300)}`]
                 : [],
             ),
           );
@@ -486,8 +452,8 @@ const controlled = Effect.fn("test.controlled")(function* controlled(
     Effect.gen(function* compared() {
       const xsd = verdicts[at] ?? (yield* Effect.die(new Error(`no verdict for ${file}`)));
       const law = yield* judgeDocument({ bytes, grammar, laws, path: file });
-      const comparison = compareJudgments(xsd, law);
       const rows = yield* documentRowsOf(bytes, grammar);
+      const comparison = compareJudgments(xsd, law, rows.names.elements);
       const { names } = rows;
       const document: CorpusDocument = {
         bytes,
@@ -509,7 +475,7 @@ const controlled = Effect.fn("test.controlled")(function* controlled(
 
           return isLaxXsiType(difference, new Set([...names.lax, ...names.outside]))
             ? laxXsiType
-            : gatedRecordOf(document, difference, libxml2Records, rows);
+            : gatedRecordOf(document, difference, libxml2Records, rows.names, rows.root);
         }),
       };
     }),
@@ -741,7 +707,7 @@ describe.skipIf(!settings.corpusRequested)(
               );
               assert.deepStrictEqual(
                 held.map(({ records }) => records),
-                [[nestedRoot, nestedRoot], []],
+                [[nestedRoot, nestedRoot, nestedRoot, nestedRoot], []],
                 "reading `nested-root-in-wildcard`'s class matches every difference the nested item makes",
               );
             }),
@@ -831,34 +797,103 @@ const xsdOnly = (detail: string): Difference => ({
   class: "attribute-value",
   detail,
   direction: "xsd-only",
-  rule: "",
+  element: Option.none(),
+  line: 4,
+});
+
+describe("xsd.corpus.oracle.test.ts, where xmllint stops assessing", () => {
+  /**
+   * Oracle: XML Schema 1.0 Part 1, 3.4.4 clause 2.4 and 3.3.4: an element its parent's content
+   * model does not expect, and every later child of the parent, has no context-determined
+   * declaration, so nothing at or below them is assessed; the parent's earlier children and every
+   * other element of the document are.
+   */
+  const stopScoped = Effect.gen(function* scoped() {
+    const asi = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
+    const file = "stopped.xml";
+    const [xsd] = yield* verdictsOf(
+      [file],
+      [
+        `${file}:3: Schemas validity error : Element '{${asi}}div': This element is not expected.`,
+        `${file} fails to validate`,
+      ].join("\n"),
+    );
+    assert.isDefined(xsd, "the report's one file has a verdict");
+
+    const elements = [
+      { name: `{${asi}}qti-ordering`, path: "/qti-ordering[0]" },
+      { name: `{${asi}}p`, path: "/qti-ordering[0]/p[0]" },
+      { name: `{${asi}}div`, path: "/qti-ordering[0]/div[1]" },
+      { name: `{${asi}}ruby`, path: "/qti-ordering[0]/ruby[2]" },
+      { name: `{${asi}}b`, path: "/qti-ordering[0]/ruby[2]/b[0]" },
+    ];
+    const refusalAt = (node: string) => ({
+      class: "attribute-value" as const,
+      detail: "a value its domain refuses",
+      law: "value domain",
+      namespace: Option.none(),
+      node,
+      rule: "attribute-lexical",
+    });
+    const law = {
+      refusals: [
+        "/qti-ordering[0]/p[0]",
+        "/qti-ordering[0]/div[1]",
+        "/qti-ordering[0]/ruby[2]/b[0]",
+      ].map(refusalAt),
+      stopped: false,
+    };
+
+    assert.deepStrictEqual(
+      compareJudgments(xsd, law, elements).differences.flatMap((difference) =>
+        difference.direction === "oracle-only" ? [difference.node] : [],
+      ),
+      ["/qti-ordering[0]/p[0]"],
+      "the refusal before the unexpected element is compared, those at and after it are not",
+    );
+  });
+
+  unit.effect(
+    "masks a law refusal at or after the unexpected element under its parent, and no other",
+    () => stopScoped,
+  );
 });
 
 describe("xsd.corpus.oracle.test.ts, reading `nested-root-in-wildcard`'s class", () => {
-  unit(
-    "matches an xsd-only difference whose every message is on an element within a nested root",
-    () => {
-      const nested = new Set(["{urn:q}item", "{urn:q}config"]);
-      const within = `line 4 {urn:q}item: The attribute 'identifier' is required but missing. | line 5 {urn:q}config: This element is not expected.`;
+  unit("matches an xsd-only message on an element within a nested root, and no other", () => {
+    const nested = new Set(["{urn:q}item", "{urn:q}config"]);
+    const within = "line 4 {urn:q}item: The attribute 'identifier' is required but missing.";
 
-      assert.isTrue(isNestedRoot(xsdOnly(within), nested), "the root and an element within it");
-      assert.isFalse(
-        isNestedRoot(
-          xsdOnly(`${within} | line 2 {urn:q}section: Missing child element(s).`),
-          nested,
-        ),
-        "a difference that also holds a message on an element outside",
-      );
-      assert.isFalse(
-        isNestedRoot(xsdOnly("line 4: Character content is not allowed."), nested),
-        "a message on no element",
-      );
-      assert.isFalse(
-        isNestedRoot({ ...xsdOnly(within), direction: "oracle-only" }, nested),
-        "a difference the law oracle refuses",
-      );
-    },
-  );
+    assert.isTrue(isNestedRoot(xsdOnly(within), nested), "a message on the nested root");
+    assert.isTrue(
+      isNestedRoot(xsdOnly("line 5 {urn:q}config: This element is not expected."), nested),
+      "a message on an element within it",
+    );
+
+    assert.isFalse(
+      isNestedRoot(xsdOnly("line 2 {urn:q}section: Missing child element(s)."), nested),
+      "a message on an element outside",
+    );
+    assert.isFalse(
+      isNestedRoot(xsdOnly("line 4: Character content is not allowed."), nested),
+      "a message on no element",
+    );
+    assert.isFalse(
+      isNestedRoot(
+        {
+          class: "attribute-value",
+          detail: within,
+          direction: "oracle-only",
+          law: "AL3 required",
+          namespace: Option.none(),
+          node: "/item[0]",
+          rule: "required-attribute",
+        },
+        nested,
+      ),
+      "a difference the law oracle refuses",
+    );
+  });
 
   unit.effect(
     "matches the element-grain difference of a nested root's messages, which compares the document's foreign elements as one",
@@ -900,6 +935,7 @@ describe("xsd.corpus.oracle.test.ts, reading `nested-root-in-wildcard`'s class",
             class: cls,
             detail: "elsewhere",
             law: cls === "content" ? "N7 Last" : "AL3 required",
+            namespace: Option.none(),
             node: "/qti-assessment-stimulus[0]",
             rule: cls === "content" ? "child-set" : "required-attribute",
           })),
@@ -908,9 +944,10 @@ describe("xsd.corpus.oracle.test.ts, reading `nested-root-in-wildcard`'s class",
         const differences = elementGrainDifferences(
           xsd,
           law,
-          compareJudgments(xsd, law),
+          compareJudgments(xsd, law, []),
           grammar,
           new Set([item]),
+          [],
         );
 
         assert.isAbove(differences.length, 0, "the element grain reports the item's messages");
@@ -960,6 +997,7 @@ describe("xsd.corpus.oracle.test.ts, reading `nested-root-in-wildcard`'s class",
               detail:
                 "qti-assessment-item lacks {identifier, title, time-dependent}, which Required holds",
               law: "AL3 required",
+              namespace: Option.none(),
               node: "/qti-assessment-item[0]",
               rule: "required-attribute",
             },
@@ -969,9 +1007,10 @@ describe("xsd.corpus.oracle.test.ts, reading `nested-root-in-wildcard`'s class",
         const differences = elementGrainDifferences(
           xsd,
           law,
-          compareJudgments(xsd, law),
+          compareJudgments(xsd, law, []),
           grammar,
           new Set([item]),
+          [],
         );
 
         assert.deepStrictEqual(

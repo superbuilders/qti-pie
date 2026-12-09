@@ -31,12 +31,23 @@ import { foldGrammarOf, shredGrammarOf } from "#pantry/model/composed.ts";
 import { fold } from "#pantry/model/folds.ts";
 import { shred } from "#pantry/model/shred.ts";
 import { flatten } from "#pantry/model/xdm.ts";
+import type { FlatRows } from "#pantry/model/xdm.ts";
+import type { Composed } from "#pantry/model/composed.ts";
 import { documentBreaches, explain, judgedAlone, ruleOf } from "#pantry/test/oracle.ts";
 import type { Laws } from "#pantry/test/oracle.ts";
-import { classOfLaw, classOfMessage, driverFor, schemaSetOf } from "#pantry/test/xsd-catalog.ts";
+import {
+  classOfLaw,
+  classOfMessage,
+  driverFor,
+  isUnexpected,
+  messageDetail,
+  schemaSetOf,
+  unassessedBy,
+} from "#pantry/test/xsd-catalog.ts";
 import type {
   Comparison,
   Difference,
+  ElementPlace,
   LawClass,
   LawJudgment,
   RefusalClass,
@@ -265,10 +276,7 @@ export const base64Record: Recorded = {
  */
 export const absentTypeRecord: Recorded = {
   class: "other",
-  detail: regex.as(
-    "^line \\d+ (?:\\{[^}]*\\})?\\S+: The type definition is absent\\.(?: \\| line \\d+ (?:\\{[^}]*\\})?\\S+: The type definition is absent\\.)*$",
-    "u",
-  ),
+  detail: regex.as("^line \\d+ (?:\\{[^}]*\\})?\\S+: The type definition is absent\\.$", "u"),
   direction: "xsd-only",
   reason: {
     _tag: "libxml2",
@@ -294,7 +302,7 @@ const paddedTypeMessage =
  */
 export const paddedTypeRecord: Recorded = {
   class: "attribute-value",
-  detail: regex.as(`^(?:${paddedTypeMessage})(?: \\| (?:${paddedTypeMessage}))*$`, "u"),
+  detail: regex.as(`^(?:${paddedTypeMessage})$`, "u"),
   direction: "xsd-only",
   reason: {
     _tag: "libxml2",
@@ -516,9 +524,9 @@ const unresolvedXsiType = regex.as<string, { names: Record<string, string | unde
 );
 
 /**
- * Decide whether a difference is reading `wildcard-xsi-type`'s class ({@link laxXsiType}): every
- * message `xmllint` gave for it says an `xsi:type` resolves to no type definition, each on an
- * element the law oracle's rows hold as laxly assessed. A padded value is libxml2's ({@link
+ * Decide whether a difference is reading `wildcard-xsi-type`'s class ({@link laxXsiType}): the
+ * message `xmllint` gave says an `xsi:type` resolves to no type definition, on an element the law
+ * oracle's rows hold as laxly assessed. A padded value is libxml2's ({@link
  * paddedTypeRecord}), since its collapsed QName may name a type. xmllint names an element in no
  * namespace by its local name alone, which the rows write `{}` before.
  *
@@ -529,11 +537,9 @@ const unresolvedXsiType = regex.as<string, { names: Record<string, string | unde
 export const isLaxXsiType = (difference: Difference, laxNames: ReadonlySet<string>): boolean =>
   difference.direction === laxXsiType.direction &&
   difference.class === laxXsiType.class &&
-  difference.detail.split(" | ").every((message) => {
-    const name = unresolvedXsiType.exec(message)?.groups["name"];
-
-    return name !== undefined && laxNames.has(name.startsWith("{") ? name : `{}${name}`);
-  });
+  ((name) => name !== undefined && laxNames.has(name.startsWith("{") ? name : `{}${name}`))(
+    unresolvedXsiType.exec(difference.detail)?.groups["name"],
+  );
 
 /**
  * Decide whether one `xmllint` message is on an element of a set: within a nested root (reading
@@ -577,8 +583,8 @@ export const laxComplexType: Recorded = {
 
 /**
  * Decide whether a difference is reading `unchecked-xsi-type`'s class ({@link laxComplexType}):
- * every message `xmllint` gave for it is on an element at or within a laxly held element whose
- * `xsi:type` names a complex type.
+ * the message `xmllint` gave is on an element at or within a laxly held element whose `xsi:type`
+ * names a complex type.
  *
  * @param difference - The difference.
  * @param laxComplex - The expanded names of those elements.
@@ -588,8 +594,7 @@ export const isLaxComplexType = (
   difference: Difference,
   laxComplex: ReadonlySet<string>,
 ): boolean =>
-  difference.direction === laxComplexType.direction &&
-  difference.detail.split(" | ").every((message) => isMessageOn(message, laxComplex));
+  difference.direction === laxComplexType.direction && isMessageOn(difference.detail, laxComplex);
 
 /**
  * The class of disagreement spec reading `include-fallback` departs from the XSD by: an include's
@@ -614,8 +619,8 @@ export const ignoredIncludeContent: Recorded = {
 
 /**
  * Decide whether a difference is reading `include-fallback`'s class ({@link
- * ignoredIncludeContent}): every message `xmllint` gave for it is on an element at or within an
- * include's ignored content.
+ * ignoredIncludeContent}): the message `xmllint` gave is on an element at or within an include's
+ * ignored content.
  *
  * @param difference - The difference.
  * @param ignored - The expanded names of those elements.
@@ -626,7 +631,7 @@ export const isIgnoredIncludeContent = (
   ignored: ReadonlySet<string>,
 ): boolean =>
   difference.direction === ignoredIncludeContent.direction &&
-  difference.detail.split(" | ").every((message) => isMessageOn(message, ignored));
+  isMessageOn(difference.detail, ignored);
 
 /**
  * The class of disagreement spec reading `nested-root-in-wildcard` departs from the XSD by: a QTI
@@ -649,15 +654,14 @@ export const nestedRoot: Recorded = {
 
 /**
  * Decide whether a difference is reading `nested-root-in-wildcard`'s class ({@link nestedRoot}):
- * every message `xmllint` gave for it is on an element within a nested root.
+ * the message `xmllint` gave is on an element within a nested root.
  *
  * @param difference - The difference.
  * @param nested - The expanded names of the document's elements within a nested root.
  * @returns Whether it is.
  */
 export const isNestedRoot = (difference: Difference, nested: ReadonlySet<string>): boolean =>
-  difference.direction === nestedRoot.direction &&
-  difference.detail.split(" | ").every((message) => isMessageOn(message, nested));
+  difference.direction === nestedRoot.direction && isMessageOn(difference.detail, nested);
 
 /**
  * The class of disagreement spec reading `wildcard-global-declarations` states as its known limit:
@@ -969,11 +973,13 @@ const extensionAttribute: Recorded = {
 /**
  * Decide whether a bred document's difference is reading `wildcard-global-declarations`'s limit
  * ({@link outsideSet}) by where its edits were made: the law oracle stopped at the codec or a fold,
- * refusing what an edit made at an element whose namespace the document's schema set does not
- * declare, which only a kind standing in more than one set reads as its declaration, so the law
- * oracle refuses what XML Schema assesses against nothing. The codec refuses such an edit before
- * any law reads a row, so {@link isOutsideSet}, which reads the oracle's rows, cannot see it; a
- * judgment the oracle did not stop is left to {@link isOutsideSet}.
+ * refusing an element, or an attribute of one, that an edit changed and whose namespace the
+ * document's schema set does not declare, which only a kind standing in more than one set reads as
+ * its declaration, so the law oracle refuses what XML Schema assesses against nothing. The codec
+ * refuses such an edit before any law reads a row, so {@link isOutsideSet}, which reads the
+ * oracle's rows, cannot see it; a judgment the oracle did not stop is left to
+ * {@link isOutsideSet}. The refusal is held to the element it stands on, never to an edit made
+ * elsewhere in the document.
  *
  * @param difference - The difference.
  * @param stopped - Whether the law oracle stopped at the reader, the codec or a fold.
@@ -988,8 +994,8 @@ const isOutsideEdit = (
   set: ReadonlySet<string>,
 ): boolean =>
   stopped &&
-  difference.direction === outsideSet.direction &&
-  [...edited].some((namespace) => !set.has(namespace));
+  difference.direction === "oracle-only" &&
+  Option.exists(difference.namespace, (namespace) => edited.has(namespace) && !set.has(namespace));
 
 /**
  * Every difference between the two oracles on the corpus, classified.
@@ -1156,8 +1162,7 @@ const langBreach = String.raw`|\S+: lang: "(?!(?:${bcp47Tag})?")`;
  * The two messages of xmllint's that reading `mathml-validity` records on MathML content, each as
  * one `line N {MathML}name: ...` segment: an element whose XSD content type is empty holding text,
  * and a `semantics` where the XSD's content expression, `apply` through `piecewise` and perhaps
- * more members, does not name it. A document's message joins its segments with " | ", and only a
- * document every segment of which matches is covered.
+ * more members, does not name it. Each message is a difference of its own, which matches alone.
  */
 const mathmlSegment = (() => {
   const name = String.raw`\{http://www\.w3\.org/1998/Math/MathML\}`;
@@ -1179,7 +1184,7 @@ const mathmlSegment = (() => {
   return String.raw`line \d+ ${name}(?:\S+: Character content is not allowed, because the content type is empty|semantics: This element is not expected\. Expected is one of \( ${members}(?:, ${name}[\w.-]+)* \))\.`;
 })();
 
-const coveredMessages = regex.as(String.raw`^${mathmlSegment}(?: \| ${mathmlSegment})*$`, "u");
+const coveredMessages = regex.as(String.raw`^${mathmlSegment}$`, "u");
 
 /**
  * One message of xmllint's refusing an element at a `##other` wildcard of QTI's namespace, which
@@ -1189,63 +1194,9 @@ const coveredMessages = regex.as(String.raw`^${mathmlSegment}(?: \| ${mathmlSegm
 const orderingSlotSegment = String.raw`line \d+ (?:\{[^}]*\})?[^\s:]+: This element is not expected\. Expected is \( ##other\{http:\/\/www\.imsglobal\.org\/xsd\/imsqtiasi_v3p0\}\* \)\.`;
 
 /**
- * A difference every message of which is {@link orderingSlotSegment}'s.
+ * A difference that is one message of {@link orderingSlotSegment}'s.
  */
-const orderingSlotMessages = regex.as(
-  String.raw`^${orderingSlotSegment}(?: \| ${orderingSlotSegment})*$`,
-  "u",
-);
-
-/**
- * One message of reading `mathml-validity`'s MathML classes ({@link mathmlSegment}), alone.
- */
-const mathmlMessage = regex.as(String.raw`^${mathmlSegment}$`, "u");
-
-/**
- * Two reading classes in one difference: `xmllint` gives one content difference for a document, so
- * a MathML element that holds only whitespace (reading `mathml-validity`'s records above) and a
- * nested root that holds text (reading `nested-root-in-wildcard`, {@link nestedRoot}) in one
- * document show as one difference, which neither class matches alone, since each needs every
- * message to be its own. The nested root is reading `nested-root-in-wildcard`'s and the MathML
- * element reading `mathml-validity`'s, wherever the document holds them, an include's content among
- * them.
- */
-export const nestedRootBesideMath: Recorded = {
-  class: "content",
-  direction: "xsd-only",
-  reason: {
-    _tag: "reading",
-    reading: "nested-root-in-wildcard",
-    says: "It is kept as foreign content like any other element",
-    why: "two recorded classes in one content difference: a QTI root nested in lax wildcard content is kept as foreign content, and a MathML element whose RelaxNG content is empty admits whitespace-only text (reading `mathml-validity`); xmllint assesses the root against its global declaration and the MathML element against QTI's bundled XSD",
-  },
-};
-
-/**
- * Decide whether a difference is {@link nestedRootBesideMath}'s: every message `xmllint` gave for it
- * is reading `mathml-validity`'s on MathML content or on an element within a nested root, and it
- * holds one of each, since a difference of one class alone is that class's record.
- *
- * @param difference - The difference.
- * @param nested - The expanded names of the document's elements within a nested root.
- * @returns Whether it is.
- */
-export const isNestedRootBesideMath = (
-  difference: Difference,
-  nested: ReadonlySet<string>,
-): boolean => {
-  const messages = difference.detail.split(" | ");
-  const math = messages.filter((message) => mathmlMessage.test(message));
-  const other = messages.filter((message) => !mathmlMessage.test(message));
-
-  return (
-    difference.direction === nestedRootBesideMath.direction &&
-    difference.class === nestedRootBesideMath.class &&
-    math.length > 0 &&
-    other.length > 0 &&
-    other.every((message) => isMessageOn(message, nested))
-  );
-};
+const orderingSlotMessages = regex.as(String.raw`^${orderingSlotSegment}$`, "u");
 
 /**
  * One message of libxml2's refusing a match table entry's `target-value` as no base-type name: the
@@ -1400,24 +1351,6 @@ export const generatedRecorded: readonly Recorded[] = [
   },
   {
     class: "attribute-value",
-    /**
-     * The media URLs share one domain, whose handle names the reading that compiled it first.
-     */
-    detail: regex.as(
-      '^value domain at \\S*\\/(?:(?:audio|source|video)(?:\\[\\d+\\])?: src|video(?:\\[\\d+\\])?: poster|source(?:\\[\\d+\\])?: srcset): "(?:\\\\[tnr]| )*" is outside URLDType \\((?:source-attributes|track-srclang)\\)',
-      "u",
-    ),
-    direction: "oracle-only",
-    reason: {
-      _tag: "reading",
-      reading: "source-attributes",
-      says: 'Each media URL the information model describes as "a valid non-empty URL potentially surrounded by spaces" holds a character other than a space',
-      why: "the information model says an audio's and a video's src, a video's poster and a source's src each hold a valid non-empty URL potentially surrounded by spaces (5.9.1, 5.166.1, 5.166.9, 5.135.1), and the HTML Standard that a srcset holds one or more image candidate strings, each a valid non-empty URL; the XSD types each URLDType, an xs:normalizedString that may be empty or blank",
-    },
-    rule: "attribute-lexical",
-  },
-  {
-    class: "attribute-value",
     detail: regex.as(
       '^value domain at \\S*\\/track(?:\\[\\d+\\])?: src: "(?:\\\\[tnr]| )*" is outside URLDType \\((?:source-attributes|track-srclang)\\)',
       "u",
@@ -1470,7 +1403,7 @@ export const generatedRecorded: readonly Recorded[] = [
   },
   {
     class: "attribute-value",
-    detail: regex.as(`^${targetValueMessage}(?: \\| ${targetValueMessage})*$`, "u"),
+    detail: regex.as(`^${targetValueMessage}$`, "u"),
     direction: "xsd-only",
     reason: {
       _tag: "reading",
@@ -1671,7 +1604,7 @@ export const generatedRecorded: readonly Recorded[] = [
   {
     class: "content",
     detail: regex.as(
-      "^line \\d+ \\{http://www\\.w3\\.org/1998/Math/MathML\\}\\S+: Character content is not allowed, because the content type is empty\\.(?: \\| line \\d+ \\{http://www\\.w3\\.org/1998/Math/MathML\\}\\S+: Character content is not allowed, because the content type is empty\\.)*$",
+      "^line \\d+ \\{http://www\\.w3\\.org/1998/Math/MathML\\}\\S+: Character content is not allowed, because the content type is empty\\.$",
       "u",
     ),
     direction: "xsd-only",
@@ -1965,6 +1898,11 @@ export const generatedRecorded: readonly Recorded[] = [
  */
 export interface ForeignNames {
   /**
+   * Every element of the document, its expanded name and its place, as the law oracle writes them,
+   * which tells where `xmllint` stopped assessing ({@link unassessedBy}).
+   */
+  readonly elements: readonly ElementPlace[];
+  /**
    * The expanded names of the elements at or within an include's content other than its
    * fallback, which reading `include-fallback` ignores ({@link ignoredIncludeContent}).
    */
@@ -2013,6 +1951,50 @@ const writtenName = ({ local, namespace }: { local: string; namespace: string })
   `{${namespace}}${local}`;
 
 /**
+ * Every element of a document's rows: its expanded name as `{namespace}local`, a foreign element's
+ * as written (`OpenElementName`) and a kind's as the grammar names it, and its place as the law
+ * oracle writes it (`/kind[at]/…`).
+ *
+ * @param rows - The document's rows.
+ * @param grammar - The composed grammar, whose `ElementName` names each kind's element.
+ * @returns The elements, in row order.
+ */
+export const elementPlacesOf = (
+  rows: FlatRows<Composed>,
+  grammar: ComposedGrammar,
+): readonly ElementPlace[] => {
+  const opened = new Map(rows.openElementNames.map((row) => [row.start, writtenName(row)]));
+  const byStart = new Map(rows.nodes.map((node) => [node.start, node]));
+  const placeOf = (node: (typeof rows.nodes)[number]): string => {
+    const steps: string[] = [];
+    for (
+      let at = byStart.get(node.start);
+      at !== undefined && at.start > 0n;
+      at = byStart.get(at.parent)
+    ) {
+      steps.push(`${at.kind}[${String(at.at)}]`);
+    }
+
+    return `/${steps.toReversed().join("/")}`;
+  };
+
+  return rows.nodes.flatMap((node) =>
+    Option.toArray(
+      Option.orElse(Option.fromNullishOr(opened.get(node.start)), () =>
+        Option.map(grammar.kinds.elementName.lookup({ kind: node.kind }), writtenName),
+      ),
+    ).map((name): ElementPlace => ({ name, path: placeOf(node) })),
+  );
+};
+
+/**
+ * A lexical form with XML whitespace at either end: a space, a tab, a line feed or a carriage
+ * return, the four characters XML Schema's whiteSpace facet collapses (Part 2, 4.3.6), and no
+ * other, so a no-break space or a byte order mark pads nothing.
+ */
+const xmlPadded = regex("^[ \\t\\n\\r]|[ \\t\\n\\r]$", "u");
+
+/**
  * Collect a document's {@link ForeignNames} from its rows: its foreign elements by their
  * `OpenElementName` rows, and its nested roots, foreign elements named as one of `foreignRoots`'
  * kinds, with every element whose interval lies within one, a kind by its `ElementName`.
@@ -2034,6 +2016,7 @@ export const foreignNamesOf = Effect.fn("test.foreignNamesOf")(function* foreign
   );
   if (Result.isFailure(tree)) {
     return {
+      elements: [],
       ignored: new Set(),
       lax: new Set(),
       laxComplex: new Set(),
@@ -2079,7 +2062,7 @@ export const foreignNamesOf = Effect.fn("test.foreignNamesOf")(function* foreign
   };
   const padded = new Set(
     rows.attributes.flatMap(({ lexical, name, start }) =>
-      name === "xsi:type" && lexical.trim() !== lexical ? [start] : [],
+      name === "xsi:type" && xmlPadded.test(lexical) ? [start] : [],
     ),
   );
   const typed = rows.nodes.filter((node) => padded.has(node.start));
@@ -2156,6 +2139,7 @@ export const foreignNamesOf = Effect.fn("test.foreignNamesOf")(function* foreign
     );
 
   return {
+    elements: elementPlacesOf(rows, grammar),
     ignored: new Set([...ignoredChildren, ...below(ignoredChildren)].flatMap(nameOf)),
     lax: new Set(opened.values()),
     laxComplex: new Set([...complexTyped, ...below(complexTyped)].flatMap(nameOf)),
@@ -2198,10 +2182,44 @@ export const foreignNamesOf = Effect.fn("test.foreignNamesOf")(function* foreign
  * @param cls - The refusal's class.
  * @returns The judgment, stopped.
  */
-const stop = (law: string, rule: string, detail: string, cls: LawClass): LawJudgment => ({
-  refusals: [{ class: cls, detail, law, node: "", rule }],
+const stop = (
+  law: string,
+  rule: string,
+  detail: string,
+  cls: LawClass,
+  namespace: Option.Option<string>,
+): LawJudgment => ({
+  refusals: [{ class: cls, detail, law, namespace, node: "", rule }],
   stopped: true,
 });
+
+/**
+ * The namespace of the element a codec refusal names, read off the tree crust read: the first
+ * element of its qualified name, under an element of its parent's where the refusal names one. The
+ * codec names elements by their qualified names as written, which the tree holds beside each
+ * element's namespace.
+ *
+ * @param root - The tree's root.
+ * @param qname - The element's qualified name.
+ * @param parent - Its parent's qualified name, where the refusal names one.
+ * @returns The namespace, none where no element of the tree is so named.
+ */
+const namespaceOfNamed = (
+  root: Element,
+  qname: string,
+  parent: Option.Option<string>,
+): Option.Option<string> => {
+  const visit = (element: Element, above: Option.Option<string>): Option.Option<string> =>
+    element.qname === qname && (Option.isNone(parent) || Option.contains(above, parent.value))
+      ? Option.some(element.namespace)
+      : Option.firstSomeOf(
+          element.children.flatMap((child) =>
+            child.kind === "element" ? [visit(child, Option.some(element.qname))] : [],
+          ),
+        );
+
+  return visit(root, Option.none());
+};
 
 /**
  * Judge one document by the law oracle alone: crust's reader, the codec (shred),
@@ -2225,7 +2243,7 @@ export const judgeDocument = Effect.fn("test.judgeDocument")(function* judgeDocu
   if (Result.isFailure(read)) {
     const rule = read.failure._tag === "WellFormednessError" ? "well-formedness" : "reader-refusal";
 
-    return stop("reader", rule, read.failure.message, "well-formed");
+    return stop("reader", rule, read.failure.message, "well-formed", Option.none());
   }
 
   const tree = yield* Effect.result(shred(read.success, shredGrammarOf(input.grammar)));
@@ -2279,14 +2297,34 @@ export const judgeDocument = Effect.fn("test.judgeDocument")(function* judgeDocu
       failure.reason === "unadmitted" ? "attribute-admission" : "unmodeled-vocabulary",
       failure.message,
       cls,
+      failure.kind === "attribute"
+        ? Option.flatMap(failure.parent, (carrier) =>
+            namespaceOfNamed(read.success.root, carrier, Option.none()),
+          )
+        : namespaceOfNamed(read.success.root, failure.name, failure.parent),
     );
   }
 
   const rows = fold(tree.success, foldGrammarOf(input.grammar));
   if (Result.isFailure(rows)) {
+    const namespaceOfKind = (kind: string): Option.Option<string> =>
+      Option.map(input.grammar.kinds.elementName.lookup({ kind }), ({ namespace }) => namespace);
+
     return rows.failure._tag === "ChildUnadmitted"
-      ? stop("N5 admitted", "admission", rows.failure.message, "content")
-      : stop("AL1 admission", "attribute-admission", rows.failure.message, "attribute-allowed");
+      ? stop(
+          "N5 admitted",
+          "admission",
+          rows.failure.message,
+          "content",
+          namespaceOfKind(rows.failure.kind),
+        )
+      : stop(
+          "AL1 admission",
+          "attribute-admission",
+          rows.failure.message,
+          "attribute-allowed",
+          namespaceOfKind(rows.failure.kind),
+        );
   }
 
   /**
@@ -2307,7 +2345,13 @@ export const judgeDocument = Effect.fn("test.judgeDocument")(function* judgeDocu
     }),
   );
   if (Result.isFailure(breaches)) {
-    return stop("oracle", "internal", `a law threw: ${breaches.failure}`, "internal");
+    return stop(
+      "oracle",
+      "internal",
+      `a law threw: ${breaches.failure}`,
+      "internal",
+      Option.none(),
+    );
   }
 
   return {
@@ -2315,6 +2359,7 @@ export const judgeDocument = Effect.fn("test.judgeDocument")(function* judgeDocu
       class: classOfLaw(breach.law, ruleOf(breach.law)),
       detail: explain(breach.law, breach.keys, input.grammar),
       law: breach.law,
+      namespace: Option.none(),
       node: breach.keys["node"] ?? "",
       rule: ruleOf(breach.law),
     })),
@@ -2342,7 +2387,8 @@ export const recordOf = (
     (record) =>
       record.direction === difference.direction &&
       (record.class === undefined || record.class === difference.class) &&
-      (record.rule === undefined || record.rule === difference.rule) &&
+      (record.rule === undefined ||
+        (difference.direction !== "xsd-only" && record.rule === difference.rule)) &&
       (record.detail === undefined || record.detail.test(difference.detail)) &&
       (record.document === undefined || record.document.test(`${document.zip}/${document.path}`)),
   );
@@ -2464,8 +2510,10 @@ const kindOfNode = (node: string): string =>
  * written as {@link compareJudgments} writes one, so the same records classify it. The class-level
  * comparison sees none there, since both sides hold the class.
  *
- * It holds only where both judgments are whole: the law oracle stopped at no refusal, and
- * `xmllint` met no element its parent's model did not expect, below which it assesses nothing.
+ * It holds only where both judgments read the element: the law oracle stopped at no refusal, and
+ * `xmllint` assessed the node ({@link unassessedBy}); where `xmllint` met an element its parent's
+ * model did not expect, which it names where the law oracle names the parent, content is not
+ * compared at all.
  * The law oracle names a foreign element by its foreign kind, not its expanded name, so the
  * document's foreign elements are compared as one: an `xmllint` message on one of them is matched
  * by any refusal of its class at a node of a foreign kind, and such a refusal by any such message.
@@ -2482,6 +2530,7 @@ const kindOfNode = (node: string): string =>
  * @param grammar - The composed grammar, which names each kind's element.
  * @param foreign - The expanded names of the document's foreign elements, as `{namespace}local`
  *   (`ForeignNames.lax`).
+ * @param elements - The document's elements, by name and place (`ForeignNames.elements`).
  * @returns The differences the class-level comparison does not report.
  */
 export const elementGrainDifferences = (
@@ -2490,14 +2539,19 @@ export const elementGrainDifferences = (
   comparison: Comparison,
   grammar: ComposedGrammar,
   foreign: ReadonlySet<string>,
+  elements: readonly ElementPlace[],
 ): readonly Difference[] => {
-  if (
-    law.stopped ||
-    xsd._tag !== "Invalid" ||
-    xsd.messages.some(({ text }) => text.startsWith("This element is not expected."))
-  ) {
+  if (law.stopped || xsd._tag !== "Invalid") {
     return [];
   }
+
+  /**
+   * Where `xmllint` met an element its parent's model did not expect, it names the child where the
+   * law oracle names the parent, so content is compared only where it met none, and a refusal at a
+   * node it assessed nothing at is no refusal it could share ({@link unassessedBy}).
+   */
+  const stoppedAt = xsd.messages.some(isUnexpected);
+  const unassessed = unassessedBy(xsd.messages, elements);
 
   const kinds = new Set(grammar.kinds.elementName.rows.map(messageName));
   const foreignNames = new Set([...foreign].map((name) => name.replace(regex("^\\{\\}", "u"), "")));
@@ -2521,7 +2575,11 @@ export const elementGrainDifferences = (
   ];
 
   return comparison.xsdClasses.flatMap((cls): readonly Difference[] => {
-    if (!elementGrainClasses.has(cls) || !comparison.lawClasses.includes(cls)) {
+    if (
+      !elementGrainClasses.has(cls) ||
+      !comparison.lawClasses.includes(cls) ||
+      (stoppedAt && cls === "content")
+    ) {
       return [];
     }
 
@@ -2537,7 +2595,8 @@ export const elementGrainDifferences = (
     });
     const refused = Map.groupBy(
       law.refusals.flatMap((refusal) => {
-        const name = refusal.class === cls ? nameOfNode(refusal.node) : undefined;
+        const name =
+          refusal.class === cls && !unassessed(refusal.node) ? nameOfNode(refusal.node) : undefined;
 
         return name === undefined ? [] : [{ name, refusal }];
       }),
@@ -2550,22 +2609,20 @@ export const elementGrainDifferences = (
     const heard = new Set(messages.flatMap(({ groups }) => groups));
 
     return [
-      ...[...said].map(([, held]): Difference => ({
-        class: cls,
-        /**
-         * Each message names its own element, never the group's, so a classifier that reads where a
-         * message stands (reading `nested-root-in-wildcard`'s nested roots, reading
-         * `wildcard-global-declarations`'s sets) still can.
-         */
-        detail: held
-          .map(
-            ({ message, name }) =>
-              `line ${String(message.line)} ${message.source === "schema" ? message.element : name}: ${message.text}`,
-          )
-          .join(" | "),
-        direction: "xsd-only",
-        rule: "",
-      })),
+      ...[...said].flatMap(([, held]) =>
+        held.map(({ message }): Difference => ({
+          class: cls,
+          /**
+           * Each message names its own element, never the group's, so a classifier that reads
+           * where a message stands (reading `nested-root-in-wildcard`'s nested roots, reading
+           * `wildcard-global-declarations`'s sets) still can.
+           */
+          detail: messageDetail(message),
+          direction: "xsd-only",
+          element: message.source === "schema" ? Option.some(message.element) : Option.none(),
+          line: message.line,
+        })),
+      ),
       ...[...refused]
         .filter(([name]) => !heard.has(name))
         .flatMap(([, held]) =>
@@ -2573,6 +2630,9 @@ export const elementGrainDifferences = (
             class: cls,
             detail: `${refusal.law} at ${refusal.node === "" ? "/" : refusal.node}: ${refusal.detail}`,
             direction: "oracle-only",
+            law: refusal.law,
+            namespace: refusal.namespace,
+            node: refusal.node,
             rule: refusal.rule,
           })),
         ),
@@ -2608,7 +2668,7 @@ export interface GeneratedContext {
 /**
  * Find the record a generated or bred document's difference matches: reading
  * `include-as-information-model`'s fragment root, reading `nested-root-in-wildcard`'s nested roots
- * on `xmllint`'s side, alone and beside reading `mathml-validity`'s MathML whitespace, and on the
+ * on `xmllint`'s side, and on the
  * law oracle's side, reading `wildcard-global-declarations`'s schema set by the rows or by an edit
  * the codec refused, reading `wildcard-xsi-type`'s lax `xsi:type`, reading `unchecked-xsi-type`'s
  * lax complex type, and then the corpus's, libxml2's and the generated records, each held to its
@@ -2623,16 +2683,15 @@ export const generatedRecordOf = (
   context: GeneratedContext,
 ): Recorded | undefined => {
   const { names, root } = context;
-  if (fragmentOnlyRoots.has(`${root.namespace}}${root.local}`)) {
+  if (
+    fragmentOnlyRoots.has(`${root.namespace}}${root.local}`) &&
+    difference.direction === fragmentRoot.direction
+  ) {
     return fragmentRoot;
   }
 
   if (isNestedRoot(difference, names.nested)) {
     return nestedRoot;
-  }
-
-  if (isNestedRootBesideMath(difference, names.nested)) {
-    return nestedRootBesideMath;
   }
 
   if (isNestedRootLaw(difference, names.nestedPaths)) {
@@ -2662,17 +2721,44 @@ export const generatedRecordOf = (
     return ignoredIncludeContent;
   }
 
-  const holds = (held: Recorded): boolean => gateHolds(held, difference, names, Option.some(root));
+  return gatedRecordOf(
+    context.document,
+    difference,
+    [...recorded, ...libxml2Records, ...generatedRecorded],
+    names,
+    Option.some(root),
+  );
+};
+
+/**
+ * Find the record a difference matches among some records, each held to its gate
+ * ({@link gateHolds}): the one dispatch the corpus's and the generated suites both read. A gated
+ * record's detail names less than its class, so by the detail alone it would match a difference of
+ * the same words but not the same shape.
+ *
+ * @param document - The document, by a zip and a path, as a record's `document` pattern reads it.
+ * @param difference - The difference.
+ * @param records - The records it may match, in the order they are tried.
+ * @param names - The document's names, which the gates read.
+ * @param root - The document's root, none where it could not be read.
+ * @returns The record, or `undefined` for a difference no record matches.
+ */
+export const gatedRecordOf = (
+  document: { readonly path: string; readonly zip: string },
+  difference: Difference,
+  records: readonly Recorded[],
+  names: Pick<ForeignNames, "skippedPaths" | "skippedValues" | "xmlIds">,
+  root: Option.Option<Element>,
+): Recorded | undefined => {
+  const holds = (held: Recorded): boolean => gateHolds(held, difference, names, root);
   /**
    * WHY: nilValueRecord's gate is judged after the match, so a difference it matches by detail in a
    * document that holds no such xsi:nil is matched by no record rather than by a later one.
    */
   const record = recordOf(
-    context.document,
+    document,
     difference,
-    [...recorded, ...libxml2Records, ...generatedRecorded].filter(
-      (held) => held === nilValueRecord || holds(held),
-    ),
+    records.filter((held) => held === nilValueRecord || holds(held)),
   );
 
   return record === undefined || holds(record) ? record : undefined;
@@ -2691,7 +2777,6 @@ export const everyRecord: readonly Recorded[] = [
   laxComplexType,
   laxXsiType,
   nestedRoot,
-  nestedRootBesideMath,
   nestedRootLaw,
   outsideSet,
   paddedTypeLaw,
