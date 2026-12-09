@@ -5,10 +5,14 @@
  * a place (PostgreSQL's `substr`, `strpos`, `regexp_instr`), so a child's emoji is one character
  * and the literal ports of `tex-normal` and `math-canonical` keep their places.
  *
- * Every regular expression an operator writes is a JavaScript one with the `u` flag (code points,
- * and `\p{..}` read by Node's Unicode 17.0 tables, grizzle-text's own) and the `s` flag (`.`
- * matches a line end, as PostgreSQL's does), and none uses `\s`, `\d`, `\w` or `i`: white space is
- * {@link whiteSpace}, written out.
+ * Every regular expression of the operators ported from the SQL grader (`tex-normal`,
+ * `math-canonical` and the others that read this module's places) is a JavaScript one with the `u`
+ * flag (code points, and `\p{..}` read by Node's Unicode 17.0 tables, grizzle-text's own) and the
+ * `s` flag (`.` matches a line end, as PostgreSQL's does), and none uses `\s`, `\d`, `\w` or `i`:
+ * white space is {@link whiteSpace}, written out. The readings ported from TimeBack's old
+ * TypeScript service (`#processing/alpha/compared-text.ts`,
+ * `#processing/alpha/timeback-responses.ts`) keep that service's ECMAScript `\s` and `\d`, since
+ * their oracle is its code, not PostgreSQL.
  *
  * @module
  */
