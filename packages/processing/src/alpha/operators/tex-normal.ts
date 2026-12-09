@@ -24,17 +24,7 @@
  */
 import { regex } from "arkregex";
 import { isGreekCommand } from "#processing/alpha/greek.ts";
-import {
-  charsOf,
-  head,
-  lengthOf,
-  matchPlace,
-  placeOf,
-  suffix,
-  slice,
-  tail,
-  whiteSpace,
-} from "#processing/alpha/text.ts";
+import { charsOf, head, lengthOf, matchPlaces, tail, whiteSpace } from "#processing/alpha/text.ts";
 import { alphaDefinitionPrefix, inlineOperator } from "#processing/operator.ts";
 import { textValue } from "#processing/value.ts";
 
@@ -99,21 +89,16 @@ interface Argument {
 }
 
 /**
- * A control word or a control symbol at the start.
- */
-const controlSequence = regex("^\\\\(?:[A-Za-z]+|.)", "su");
-
-/**
  * TeX's reading of one macro argument from place `at`: white space skipped, then a balanced brace
  * group (a backslash escaping the character after it), or a control word or symbol, or one
- * character; none at the end of the text, before a `}`, or for an unbalanced group.
+ * character; none at the end of the text, before a `}`, or for an unbalanced group. It reads the
+ * text's characters from `at` to the argument's end, nothing before or past it.
  *
- * @param text - The text.
+ * @param chars - The text's characters.
  * @param at - The place the argument is read from.
  * @returns The argument, or none.
  */
-const argumentAt = (text: string, at: number): Argument | undefined => {
-  const chars = charsOf(text);
+const argumentAt = (chars: readonly string[], at: number): Argument | undefined => {
   const n = chars.length;
   const charAt = (place: number): string => chars[place - 1] ?? "";
   let j = at;
@@ -140,7 +125,7 @@ const argumentAt = (text: string, at: number): Argument | undefined => {
       } else if (d === "}") {
         depth -= 1;
         if (depth === 0) {
-          return { braced: true, content: slice(text, j + 1, k - j - 1), endsAt: k + 1 };
+          return { braced: true, content: chars.slice(j, k - 1).join(""), endsAt: k + 1 };
         }
       }
 
@@ -155,11 +140,19 @@ const argumentAt = (text: string, at: number): Argument | undefined => {
   }
 
   if (c === "\\") {
-    const command = controlSequence.exec(suffix(text, j))?.[0];
+    if (j === n) {
+      return undefined;
+    }
 
-    return command === undefined
-      ? undefined
-      : { braced: false, content: command, endsAt: j + lengthOf(command) };
+    let endsAt = j + 1;
+    while (endsAt <= n && oneAsciiLetter.test(charAt(endsAt))) {
+      endsAt += 1;
+    }
+    if (endsAt === j + 1) {
+      endsAt = j + 2;
+    }
+
+    return { braced: false, content: chars.slice(j - 1, endsAt - 1).join(""), endsAt };
   }
 
   return { braced: false, content: c, endsAt: j + 1 };
@@ -176,6 +169,27 @@ const fracCommand = regex("\\\\frac(?![A-Za-z])", "gu");
 const sqrtCommand = regex("\\\\sqrt(?![A-Za-z])", "gu");
 
 /**
+ * For each character of a text, the place of the first `]` at or after it, or 0 where none
+ * follows: one pass from the end, so a `\\sqrt[` reads its index's end without a scan of its own.
+ *
+ * @param chars - The text's characters.
+ * @returns The places, by index.
+ */
+const closingBrackets = (chars: readonly string[]): readonly number[] => {
+  const closings = chars.map(() => 0);
+  let next = 0;
+  for (let i = chars.length - 1; i >= 0; i -= 1) {
+    if (chars[i] === "]") {
+      next = i + 1;
+    }
+
+    closings[i] = next;
+  }
+
+  return closings;
+};
+
+/**
  * T-5's argument bracing: the first `\frac` or `\sqrt` (an index `[n]` kept) whose arguments are
  * not written braced and side by side, so written; the spaces between them dropped. One rewrite a
  * pass.
@@ -184,53 +198,51 @@ const sqrtCommand = regex("\\\\sqrt(?![A-Za-z])", "gu");
  * @returns It with that one command's arguments braced.
  */
 const braced = (text: string): string => {
-  for (let nth = 1; ; nth += 1) {
-    const at = matchPlace(text, fracCommand, nth);
-    if (at === 0) {
-      break;
-    }
-
-    const a = argumentAt(text, at + 5);
-    const b = a === undefined ? undefined : argumentAt(text, a.endsAt);
+  const chars = charsOf(text);
+  const between = (from: number, endsAt: number): string =>
+    chars.slice(from - 1, endsAt - 1).join("");
+  const rewritten = (at: number, endsAt: number, canonical: string): string =>
+    between(1, at) + canonical + chars.slice(endsAt - 1).join("");
+  for (const at of matchPlaces(text, fracCommand)) {
+    const a = argumentAt(chars, at + 5);
+    const b = a === undefined ? undefined : argumentAt(chars, a.endsAt);
     if (a !== undefined && b !== undefined) {
       const canonical = `\\frac{${a.content}}{${b.content}}`;
-      if (slice(text, at, b.endsAt - at) !== canonical) {
-        return head(text, at - 1) + canonical + suffix(text, b.endsAt);
+      if (between(at, b.endsAt) !== canonical) {
+        return rewritten(at, b.endsAt, canonical);
       }
     }
   }
-  for (let nth = 1; ; nth += 1) {
-    const at = matchPlace(text, sqrtCommand, nth);
-    if (at === 0) {
-      return text;
-    }
-
+  const closings = closingBrackets(chars);
+  for (const at of matchPlaces(text, sqrtCommand)) {
     let j = at + 5;
     let k = j;
     let index = "";
-    while (k <= lengthOf(text) && oneSpace.test(slice(text, k, 1))) {
+    while (k <= chars.length && oneSpace.test(chars[k - 1] ?? "")) {
       k += 1;
     }
-    if (slice(text, k, 1) === "[") {
-      const closing = placeOf(suffix(text, k), "]");
+    if (chars[k - 1] === "[") {
+      const closing = closings[k - 1] ?? 0;
       if (closing === 0) {
         continue;
       }
 
-      index = slice(text, k, closing);
-      j = k + closing;
+      index = between(k, closing + 1);
+      j = closing + 1;
     }
 
-    const a = argumentAt(text, j);
+    const a = argumentAt(chars, j);
     if (a === undefined) {
       continue;
     }
 
     const canonical = `\\sqrt${index}{${a.content}}`;
-    if (slice(text, at, a.endsAt - at) !== canonical) {
-      return head(text, at - 1) + canonical + suffix(text, a.endsAt);
+    if (between(at, a.endsAt) !== canonical) {
+      return rewritten(at, a.endsAt, canonical);
     }
   }
+
+  return text;
 };
 
 /**
@@ -299,43 +311,34 @@ const withoutEmpty = (input: string): string => {
     return text;
   }
 
+  const chars = charsOf(text);
   const kept = new Set<number>();
   const keep = (argument: Argument | undefined): void => {
     if (argument?.braced === true) {
       kept.add(argument.endsAt - lengthOf(argument.content) - 2);
     }
   };
-  for (let nth = 1; ; nth += 1) {
-    const at = matchPlace(text, fracCommand, nth);
-    if (at === 0) {
-      break;
-    }
-
-    const a = argumentAt(text, at + 5);
+  for (const at of matchPlaces(text, fracCommand)) {
+    const a = argumentAt(chars, at + 5);
     if (a === undefined) {
       continue;
     }
 
     keep(a);
-    keep(argumentAt(text, a.endsAt));
+    keep(argumentAt(chars, a.endsAt));
   }
-  for (let nth = 1; ; nth += 1) {
-    const at = matchPlace(text, sqrtCommand, nth);
-    if (at === 0) {
-      break;
-    }
-
+  const closings = closingBrackets(chars);
+  for (const at of matchPlaces(text, sqrtCommand)) {
     let j = at + 5;
-    if (slice(text, j, 1) === "[") {
-      const closing = placeOf(suffix(text, j), "]");
+    if (chars[j - 1] === "[") {
+      const closing = closings[j - 1] ?? 0;
       if (closing > 0) {
-        j += closing;
+        j = closing + 1;
       }
     }
 
-    keep(argumentAt(text, j));
+    keep(argumentAt(chars, j));
   }
-  const chars = charsOf(text);
   const charAt = (place: number): string | undefined => chars[place - 1];
   const escapes = (place: number): boolean => {
     const c = charAt(place);
@@ -389,14 +392,14 @@ const fractionPart = (text: string): string => {
 };
 
 /**
- * A text that ends where a term may start.
+ * A character where a term may start after it.
  */
-const termOpening = regex("[(\\[{+\\-±=<>≤≥≠,]$", "u");
+const termOpening = regex("^[(\\[{+\\-±=<>≤≥≠,]$", "u");
 
 /**
- * A text that ends in a relation command.
+ * A relation command, the whole text.
  */
-const relationCommandEnd = regex("\\\\(?:le|ge|ne)$", "u");
+const relationCommandEnd = regex("^\\\\(?:le|ge|ne)$", "u");
 
 /**
  * Whether a term may start at place `at`, judged on the text before it, white space skipped: the
@@ -404,19 +407,26 @@ const relationCommandEnd = regex("\\\\(?:le|ge|ne)$", "u");
  * or `,`. T-6's mixed number and G's take this one condition.
  *
  * @param at - The place of the term's first character.
- * @param text - The text.
+ * @param chars - The text's characters.
  * @returns Whether a term may start there.
  */
-export const termStartsAt = (at: number, text: string): boolean => {
-  const before = head(text, at - 1).replace(trailingSpace, "");
+export const termStartsAt = (at: number, chars: readonly string[]): boolean => {
+  let end = Math.min(at - 1, chars.length);
+  while (end > 0 && oneSpace.test(chars[end - 1] ?? "")) {
+    end -= 1;
+  }
 
-  return before === "" || termOpening.test(before) || relationCommandEnd.test(before);
+  return (
+    end === 0 ||
+    termOpening.test(chars[end - 1] ?? "") ||
+    relationCommandEnd.test(chars.slice(Math.max(end - 3, 0), end).join(""))
+  );
 };
 
 /**
- * The longest run of digits, commas and white space at the end.
+ * A digit, a comma or white space: a character of a numeral's tail, the whole text.
  */
-const numeralTail = regex(`[0-9,${whiteSpace}]*$`, "u");
+const numeralTailChar = regex(`^[0-9,${whiteSpace}]$`, "u");
 
 /**
  * One digit or comma, the whole text.
@@ -542,17 +552,22 @@ const numeralEnd = (
  * `2`; `1 ,000` is `1`, white space, `,000`.
  *
  * @param last - The place of the numeral's last character.
- * @param text - The text.
+ * @param chars - The text's characters.
  * @returns The place of its first character, or none.
  */
-export const integerNumeralStart = (last: number, text: string): number | undefined => {
-  const cs = charsOf(numeralTail.exec(head(text, last))?.[0] ?? "");
+export const integerNumeralStart = (last: number, chars: readonly string[]): number | undefined => {
+  const end = Math.min(last, chars.length);
+  let from = end;
+  while (from > 0 && numeralTailChar.test(chars[from - 1] ?? "")) {
+    from -= 1;
+  }
+  const cs = chars.slice(from, end);
   const masked = spacesInside(cs);
   let r = cs.length;
   while (r > 0 && (digitOrComma.test(cs[r - 1] ?? "") || masked[r - 1] === true)) {
     r -= 1;
   }
-  const after = charsOf(slice(text, last + 1, 5));
+  const after = chars.slice(last, last + 5);
   const pos = numeralEnd(
     [...cs.slice(r), ...after],
     [...masked.slice(r), ...after.map(() => false)],
@@ -564,7 +579,7 @@ export const integerNumeralStart = (last: number, text: string): number | undefi
 
   const first = last - cs.length + r + pos + 1;
 
-  return first > 1 && slice(text, first - 1, 1) === "." ? undefined : first;
+  return first > 1 && chars[first - 2] === "." ? undefined : first;
 };
 
 /**
@@ -597,14 +612,15 @@ const oneLetter = regex("^\\p{L}$", "u");
  * @returns The text with the fraction placed.
  */
 const placed = (text: string, at: number, endsAt: number, fraction: string): string => {
-  const front = head(text, at - 1);
-  const back = suffix(text, endsAt);
+  const chars = charsOf(text);
+  const front = chars.slice(0, Math.max(at - 1, 0)).join("");
+  const back = chars.slice(Math.max(endsAt, 1) - 1).join("");
   const kept = front.replace(trailingSpace, "");
   const before = tail(kept, 1);
   const after = head(back.replace(leadingSpace, ""), 1);
   if (oneDigit.test(before) && head(fraction, 1) !== "-") {
-    const numeral = integerNumeralStart(lengthOf(kept), text);
-    if (numeral !== undefined && termStartsAt(numeral, text)) {
+    const numeral = integerNumeralStart(lengthOf(kept), chars);
+    if (numeral !== undefined && termStartsAt(numeral, chars)) {
       return `${kept} ${fraction}${back}`;
     }
   }
@@ -625,18 +641,14 @@ const placed = (text: string, at: number, endsAt: number, fraction: string): str
  * @returns It with that one fraction written a/b.
  */
 const fractions = (text: string): string => {
-  for (let nth = 1; ; nth += 1) {
-    const at = matchPlace(text, fracCommand, nth);
-    if (at === 0) {
-      return text;
-    }
-
-    const a = argumentAt(text, at + 5);
-    const b = a === undefined ? undefined : argumentAt(text, a.endsAt);
+  const chars = charsOf(text);
+  for (const at of matchPlaces(text, fracCommand)) {
+    const a = argumentAt(chars, at + 5);
+    const b = a === undefined ? undefined : argumentAt(chars, a.endsAt);
     if (
       a === undefined ||
       b === undefined ||
-      slice(text, at, b.endsAt - at) !== `\\frac{${a.content}}{${b.content}}` ||
+      chars.slice(at - 1, b.endsAt - 1).join("") !== `\\frac{${a.content}}{${b.content}}` ||
       a.content.includes("\\frac") ||
       b.content.includes("\\frac")
     ) {
@@ -645,6 +657,8 @@ const fractions = (text: string): string => {
 
     return placed(text, at, b.endsAt, `${fractionPart(a.content)}/${fractionPart(b.content)}`);
   }
+
+  return text;
 };
 
 /**
@@ -733,15 +747,13 @@ const vulgarFraction = regex("[\\u00bc-\\u00be\\u2150-\\u215e]", "gu");
  */
 const vulgar = (input: string): string => {
   let text = input;
-  for (;;) {
-    const at = matchPlace(text, vulgarFraction, 1);
-    if (at === 0) {
-      return text;
-    }
-
-    const c = slice(text, at, 1);
+  for (let at = matchPlaces(text, vulgarFraction)[0]; at !== undefined;) {
+    const c = charsOf(text)[at - 1] ?? "";
     text = placed(text, at, at + 1, isVulgarFraction(c) ? vulgarFractions[c] : c);
+    at = matchPlaces(text, vulgarFraction)[0];
   }
+
+  return text;
 };
 
 /**
