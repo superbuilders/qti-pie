@@ -195,4 +195,8 @@ export const stillSays = (
   readings: ReadonlyMap<string, string>,
   reading: string,
   says: string,
-): boolean => (readings.get(reading) ?? "").includes(says.replaceAll(regex("\\s+", "gu"), " "));
+): boolean => {
+  const text = readings.get(reading);
+
+  return text?.includes(says.replaceAll(regex("\\s+", "gu"), " ")) ?? false;
+};
