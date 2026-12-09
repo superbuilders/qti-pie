@@ -28,8 +28,8 @@ import {
   set,
 } from "@qti-pie/crust/regex.ts";
 import type { Typed } from "#plate/held.ts";
-import { compileLanguage, languageOf, matches, prefixesOf } from "#plate/model/regex.ts";
-import type { Language, Matcher } from "#plate/model/regex.ts";
+import type { Matcher, RegexNode } from "@qti-pie/crust/regex.ts";
+import { compileLanguage, languageOf, prefixesOf } from "#plate/model/regex.ts";
 import { nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
 import { readDouble, writeValue } from "@qti-pie/processing/lexical.ts";
 import type {
@@ -419,7 +419,7 @@ const digitRuns = (base: number, least: "0" | "1"): string => {
  * @param base The number base.
  * @returns The language, written over the regex IR.
  */
-const writtenIntegers = (base: number): Language => {
+const writtenIntegers = (base: number): RegexNode => {
   if (!Number.isInteger(base) || base < 2 || base > 36) {
     return noText;
   }
@@ -504,7 +504,7 @@ export const typedEntry = (
 export const takesTyped = (entry: TypedEntry, text: string): boolean =>
   Option.match(entry, {
     onNone: () => true,
-    onSome: (matchers) => matchers.every((matcher) => matches(matcher, text)),
+    onSome: (matchers) => matchers.every((matcher) => matcher.matches(text)),
   });
 
 /**

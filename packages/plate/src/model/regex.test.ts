@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Option } from "effect";
-import { compile, matches } from "#plate/model/regex.ts";
+import { compile } from "#plate/model/regex.ts";
 
 /**
  * Assert that a pattern compiles, takes one text and refuses another.
@@ -18,14 +18,14 @@ const holds = (pattern: string, match: string, nonMatch: string): void => {
     [nonMatch, false],
   ] as const) {
     assert.strictEqual(
-      Option.exists(matcher, (compiled) => matches(compiled, text)),
+      Option.exists(matcher, (compiled) => compiled.matches(text)),
       expected,
       `${JSON.stringify(pattern)} against ${JSON.stringify(text)}`,
     );
   }
 };
 
-describe("compile and matches, against Appendix F", () => {
+describe("compile and its matcher, against Appendix F", () => {
   it("reads the corpus's three patterns", () => {
     /**
      * The corpus's signed decimal: `\\` is an escaped backslash and the `-` before `]` is a literal

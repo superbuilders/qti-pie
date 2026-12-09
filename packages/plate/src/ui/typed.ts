@@ -18,8 +18,8 @@
  */
 import { Option, Result } from "effect";
 import { useMemo, useState } from "react";
-import { compile, matches } from "#plate/model/regex.ts";
-import type { Matcher } from "#plate/model/regex.ts";
+import { compile } from "#plate/model/regex.ts";
+import type { Matcher } from "@qti-pie/crust/regex.ts";
 import {
   readTyped,
   takesTyped,
@@ -70,7 +70,7 @@ const fails = (matcher: Matcher, text: string, reading: TypedReading): boolean =
   posts(text, reading) &&
   Result.match(readTyped(text, { ...reading, blankIsEmpty: false }), {
     onFailure: () => true,
-    onSuccess: (single) => Option.exists(single, (read) => !matches(matcher, writeValue(read))),
+    onSuccess: (single) => Option.exists(single, (read) => !matcher.matches(writeValue(read))),
   });
 
 /**

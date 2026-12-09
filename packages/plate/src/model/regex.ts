@@ -43,16 +43,6 @@ import {
 import type { RegexNode } from "@qti-pie/crust/regex.ts";
 
 /**
- * A compiled pattern: grizzle's matcher of its automaton.
- */
-export type { Matcher } from "@qti-pie/crust/regex.ts";
-
-/**
- * A language plate writes over the IR, of whole texts: a node that tests no assertion.
- */
-export type { RegexNode as Language } from "@qti-pie/crust/regex.ts";
-
-/**
  * Compile an XML Schema regular expression into its matcher.
  *
  * @param pattern The pattern as the item writes it.
@@ -64,15 +54,6 @@ export const compile = (pattern: string): Option.Option<Matcher> => {
 
   return read.ok ? Option.some(Matcher.of(buildNfa(read.value))) : Option.none();
 };
-
-/**
- * Whether a whole value matches a compiled pattern.
- *
- * @param matcher The compiled pattern.
- * @param value The value.
- * @returns Whether the pattern holds the value whole.
- */
-export const matches = (matcher: Matcher, value: string): boolean => matcher.matches(value);
 
 /**
  * A language of whole texts that tests an assertion, which no language plate writes does and no
