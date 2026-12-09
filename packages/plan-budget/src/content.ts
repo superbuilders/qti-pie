@@ -99,6 +99,11 @@ export const partsTest = "parts.xml";
 export const partsSimTest = "parts-sim.xml";
 
 /**
+ * The identifier of a one-part test's part, which its end names.
+ */
+export const onePartId = "P";
+
+/**
  * The identifiers of a two-part test's parts, in its document's order.
  */
 export const partIds = ["P1", "P2"] as const;
@@ -177,7 +182,7 @@ const testXml = (
   items: readonly string[],
   ordering: string,
 ) => `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-test xmlns="${asi}" identifier="${id}" title="${id}"><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"/><qti-test-part identifier="P" navigation-mode="${navigation}" submission-mode="${submission}"><qti-assessment-section identifier="S" title="S" visible="true">${ordering}${items.map((q) => `<qti-assessment-item-ref identifier="${q}" href="${itemPathOf(q)}"/>`).join("")}</qti-assessment-section></qti-test-part><qti-outcome-processing><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-test-variables variable-identifier="SCORE"/></qti-sum></qti-set-outcome-value><qti-set-outcome-value identifier="MAXSCORE"><qti-sum><qti-test-variables variable-identifier="MAXSCORE"/></qti-sum></qti-set-outcome-value></qti-outcome-processing>
+<qti-assessment-test xmlns="${asi}" identifier="${id}" title="${id}"><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"/><qti-test-part identifier="${onePartId}" navigation-mode="${navigation}" submission-mode="${submission}"><qti-assessment-section identifier="S" title="S" visible="true">${ordering}${items.map((q) => `<qti-assessment-item-ref identifier="${q}" href="${itemPathOf(q)}"/>`).join("")}</qti-assessment-section></qti-test-part><qti-outcome-processing><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-test-variables variable-identifier="SCORE"/></qti-sum></qti-set-outcome-value><qti-set-outcome-value identifier="MAXSCORE"><qti-sum><qti-test-variables variable-identifier="MAXSCORE"/></qti-sum></qti-set-outcome-value></qti-outcome-processing>
 </qti-assessment-test>`;
 
 /**
