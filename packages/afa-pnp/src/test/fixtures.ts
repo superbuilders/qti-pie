@@ -7,6 +7,7 @@
  * @module
  */
 import { pnpNamespace } from "#afa-pnp/model.ts";
+import type { InvalidPnpRule } from "#afa-pnp/read.ts";
 import { extensionNamespace } from "#afa-pnp/test/xsd.ts";
 
 /**
@@ -138,7 +139,7 @@ export const everyRecord = recordsFile(
  */
 export interface Fixture {
   readonly name: string;
-  readonly reader: string;
+  readonly reader: "valid" | InvalidPnpRule;
   readonly text: string;
   readonly xsd: boolean;
 }
@@ -152,7 +153,12 @@ export interface Fixture {
  * @param reader The reader's verdict.
  * @returns The fixture.
  */
-const inProfile = (name: string, children: string, xsd: boolean, reader: string): Fixture => ({
+const inProfile = (
+  name: string,
+  children: string,
+  xsd: boolean,
+  reader: Fixture["reader"],
+): Fixture => ({
   name,
   reader,
   text: profile(children),
