@@ -71,7 +71,7 @@ import type { Renderers } from "#plate/ui/registry/contract.ts";
 import type { ItemProps } from "#plate/ui/props.ts";
 import { ReadAloudItem } from "#plate/ui/read-aloud/session.tsx";
 import { contentRootOf } from "#plate/ui/attributes.ts";
-import { speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
+import { recordedOf, speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
 import { carriedClass } from "#plate/vocabulary.ts";
 
 /**
@@ -207,13 +207,13 @@ const classOf = (paired: PairedInteraction): Option.Option<string> => paired.pay
  * - `plate-glossary`, the disclosure of a catalog's `glossary-on-screen` card after the block of each
  *   term of the body that references the catalog, `plate-read-aloud`, in `answering` where the
  *   candidate's supports read aloud by computer and the host gives `HostFacts.speech`, read-aloud's
- *   control on each said part the page shows of the item, its modal feedback and its passages,
- *   playing the part's recording at the host's address of its key (`#plate/read-aloud/placement.ts`
- *   says where each stands), every one of the item's in one read-aloud session keyed by the
- *   instance, in which each plays its own part alone at its own press
- *   (`#plate/ui/read-aloud/session.tsx`), and `plate-catalog`, after the body, the listing of every
- *   other card the supports the host enabled keep but a spoken card, which is never drawn on the
- *   page (`#plate/ui/item/contents/catalog.tsx`);
+ *   control on each said part the page shows of the item, its modal feedback and its passages whose
+ *   recording the host gives, playing it at the address the host gives its key
+ *   (`#plate/read-aloud/placement.ts` says where each stands), every one of the item's in one
+ *   read-aloud session keyed by the instance, in which each plays its own part alone at its own
+ *   press (`#plate/ui/read-aloud/session.tsx`), and `plate-catalog`, after the body, the listing of
+ *   every other card the supports the host enabled keep but a spoken card, which is never drawn on
+ *   the page (`#plate/ui/item/contents/catalog.tsx`);
  * - Each interaction, through its kind's renderer in `renderers`: in `answering` its island inside
  *   its own `<Suspense fallback={null}>`, a hydration unit that suspends on nothing; in `review`
  *   and `solution` its server markup, with no boundary;
@@ -308,7 +308,7 @@ export const Item = (
    * Read-aloud plays its recordings while the candidate answers alone, a review's and a solution's
    * page shipping no island but a Media's replay, where the candidate's supports read aloud by
    * computer (`Supports.readAloud`, the Access for All PNP's `spoken` reading type) and the host
-   * serves the recordings (`HostFacts.speech`); else the page presents none.
+   * gives the recordings' addresses (`HostFacts.speech`); else the page presents none.
    */
   const speech =
     mode === "answering" &&
@@ -318,16 +318,18 @@ export const Item = (
   /**
    * The read-aloud controls of one document of the page, the item's or a passage's: a control for
    * each of its said sentences, computed from its source when it was accepted (`said` of
-   * `Accepted`), at the part of its body or its modal feedback that shows it (`planOf` in
-   * `#plate/read-aloud/placement.ts`), and none for a document whose sentences the QC level
-   * refused, which the publish law never publishes. The walk of each makes a control as it writes
-   * the part it stands at, so the page's namer names them in the order the page shows them.
+   * `Accepted`), that the host gives a recording of (`recordedOf`), at the part of its body or its
+   * modal feedback that shows it (`planOf` in `#plate/read-aloud/placement.ts`); none for a
+   * sentence with no recording, and none for a document whose sentences read-aloud refused (its QC
+   * level, or a said part that reads to no script), which plate's publish law never publishes and
+   * a host may publish unsaid, as ledger's publication does. The walk of each makes a control as it
+   * writes the part it stands at, so the page's namer names them in the order the page shows them.
    *
    * @param references The parts of the document's body and modal feedback, as the page shows
    *   them, that may hold a control (`referencesIn`, `modalReferences`).
    * @param inPlace The paths of the conditionals the page shows in place (`shownInPlace` of
    *   `Redacted`): none for a passage, which shows none.
-   * @param said The document's said sentences, or its QC refusals.
+   * @param said The document's said sentences, or its refusals.
    * @returns The document's holding.
    */
   const holdingOf = (
@@ -337,9 +339,9 @@ export const Item = (
   ): Holding =>
     Option.match(speech, {
       onNone: () => noSpoken,
-      onSome: (urlOf) => ({
-        plan: planOf(references, said.ok ? said.sentences : [], inPlace),
-        readAloud: speechReadAloud(urlOf, namer, configuration.locale),
+      onSome: (addresses) => ({
+        plan: planOf(references, said.ok ? recordedOf(said.sentences, addresses) : [], inPlace),
+        readAloud: speechReadAloud(addresses, namer, configuration.locale),
       }),
     });
   const spoken = holdingOf(

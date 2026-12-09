@@ -5,16 +5,18 @@
  *
  * **The sentences.** Each said part (`saidOf`, `#plate/speech/said.ts`) is read once (`read`,
  * `#plate/speech/read.ts`) into its script, the exact words a recording says, and keyed by the
- * script's SHA-256 (`speechKey`, `#plate/speech/key.ts`), its address. Every consumer derives the
- * same sentences from the same page: the voicing job what to record, the publish law what must be
- * recorded, the page what each control plays. A document with any QC refusal (`qcOf`,
- * `#plate/speech/qc.ts`) has no sentences: its refusals stand in their place.
+ * script's SHA-256 (`speechKey`, `#plate/speech/key.ts`), which names the sentence and is no
+ * address. Every consumer derives the same sentences from the same page: the voicing job what to
+ * record, the publish law what must be recorded, the page what each control plays. A document with
+ * any QC refusal (`qcOf`, `#plate/speech/qc.ts`), or with a said part that reads to no script, has
+ * no sentences: its refusals stand in their place.
  *
  * **The publish law.** Publishing refuses while any said sentence has no recording. The host
  * answers `recorded(key)` from its store before its publishing transaction begins, never inside it:
- * no I/O runs inside a database transaction. The check is sound because a recording, once stored,
- * is never removed: the store's policy denies every deletion under its speech prefix and a re-voice
- * overwrites a recording in place, so a key recorded before the commit is recorded after it.
+ * no I/O runs inside a database transaction. The check is sound because a key, once recorded, is
+ * never unrecorded: a recording is a file named by the digest of its bytes, which the store never
+ * removes, and a re-voice is a new file to which the key's one recording moves, so a key recorded
+ * before the commit is recorded after it.
  * {@link Voiced} is minted here alone, so a publish that takes one cannot be written without the
  * check.
  *
@@ -40,15 +42,16 @@ export interface SaidSentence extends SaidPart {
 }
 
 /**
- * A document's said sentences, or the QC refusals that leave it none.
+ * A document's said sentences, or the refusals that leave it none: its QC level's, or a said part
+ * that reads to no script.
  */
 export type Sentences =
   | { readonly ok: false; readonly refusals: readonly Refusal[] }
   | { readonly ok: true; readonly sentences: readonly SaidSentence[] };
 
 /**
- * The said sentences of a document, an item's or a stimulus's, in document order; or its QC
- * refusals.
+ * The said sentences of a document, in document order: an item's or a stimulus's, or a test's, in
+ * its own and its parts' rubric blocks for the candidate; or its refusals.
  *
  * @param document The document's source.
  * @returns Its sentences, or its refusals.

@@ -71,6 +71,7 @@ import {
   numberLineGaps,
 } from "#specimen/ui/alpha-gap-match-layout.dictionary.ts";
 import type { ItemWidth } from "#specimen/ui/alpha-gap-match-layout.dictionary.ts";
+import { speechFacts } from "#specimen/ui/speech-facts.ts";
 
 /**
  * The supports a host enables for one candidate, `<Item>`'s `supports`.
@@ -232,7 +233,9 @@ const pageOf = (laid: Laid) =>
     };
     const shown: ItemProps = {
       configuration,
-      host: { speech: (key) => `https://speech.example/${key}.webm` },
+      host: {
+        speech: speechFacts([accepted.said], (key) => `https://speech.example/${key}.webm`),
+      },
       instance: "layout",
       item: accepted,
       mode: laid.mode,

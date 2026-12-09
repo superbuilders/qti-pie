@@ -8,8 +8,8 @@
  * "In QTI 3, any text or alternative text (including WAI-ARIA content) is by default expected to be
  * read aloud to spoken candidates" (implementation guide §5.2.1). The server shell reads each
  * document the page shows into its said parts (`#plate/speech/said.ts`), each keyed by the SHA-256
- * of its script (`#plate/speech/key.ts`), and hands this island the recording the host serves at
- * that key's address (`speechReadAloud` in `#plate/ui/read-aloud/speech.ts`).
+ * of its script (`#plate/speech/key.ts`), and hands this island the recording at the address the
+ * host gives that key (`speechReadAloud` in `#plate/ui/read-aloud/speech.ts`).
  *
  * - **The recording.** An `audio` element with no controls, which a browser does not draw, holds one
  *   `source` per audio file, in document order, each with its `mime-type` as `type`, so the browser

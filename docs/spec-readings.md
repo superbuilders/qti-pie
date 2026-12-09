@@ -5335,10 +5335,11 @@ C2: the oracle's own reader.)
      but a wordless answer box, a choice, a prompt, a hotspot, a feedback or a template's conditional content, a
      `details`), is refused by the read-aloud QC level's Sayable law; every other element that references a catalog, a
      `div` among them (HTML: it "represents its children"), keeps its runs, and a figure of text and phrasing alone is
-     one run already. Each part's script is read once and keyed by its
-     SHA-256 (`#plate/speech/key.ts`), and the host serves its recording, WebM of Opus, at the address it gives that
-     key, so one sentence has one recording wherever it stands; a document the read-aloud QC level refuses has no
-     sentences, and the publish law never publishes it. Plate presents each part the page shows as one play control: a
+     one run already. Each part's script is read once and keyed by its SHA-256 (`#plate/speech/key.ts`), and the host
+     gives, by that key, the address of its recording, WebM of Opus, a file named by the SHA-256 of its own bytes (a
+     re-voice is a new file, to which the key's recording moves), so one sentence has one recording wherever it stands,
+     and one with no recording has no control; a document the read-aloud QC level refuses has no sentences, and the
+     publish law never publishes it. Plate presents each part the page shows as one play control: a
      native toggle button whose name says what it reads, the part it reads and its place among the page's controls of
      that part, from 1 ("Listen to question 2", "Listen to choice 3", "Listen to text 1", "Listen to label 2"), the
      page's one namer counting across the item and its passages in the order the page writes them, a pane's passages

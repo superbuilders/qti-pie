@@ -59,6 +59,7 @@ import {
 import type { ItemProps, Namer } from "@qti-pie/plate/ui";
 import { single } from "@qti-pie/processing/value.ts";
 import { factsOf } from "#specimen/ui/rendered.ts";
+import { speechFacts } from "#specimen/ui/speech-facts.ts";
 import { boxHolds } from "#specimen/test/box.ts";
 
 /**
@@ -586,7 +587,7 @@ describe("<Rubric>", () => {
           renderToStaticMarkup(
             createElement(Item, {
               configuration,
-              host: { speech: speechAddress },
+              host: { speech: speechFacts([item.said], speechAddress) },
               instance: "item",
               item,
               mode: "answering",
@@ -629,7 +630,7 @@ describe("<Rubric>", () => {
                   part === "item"
                     ? createElement(Item, {
                         configuration,
-                        host: { speech: speechAddress },
+                        host: { speech: speechFacts([item.said], speechAddress) },
                         instance: "item",
                         item,
                         key: part,
@@ -642,7 +643,7 @@ describe("<Rubric>", () => {
                       })
                     : createElement(Rubric, {
                         configuration,
-                        host: { speech: speechAddress },
+                        host: { speech: speechFacts([test.said], speechAddress) },
                         instance: part,
                         key: part,
                         namer,

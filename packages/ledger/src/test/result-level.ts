@@ -20,18 +20,18 @@
  * what they answer (`evaluationInputs`, the stored reads a pending grade was computed from, and
  * `evaluationGraded`), each of which `#ledger/test/graded-calls.ts` composes around the pure grade;
  * takes a timed sitting with the applied limits the call gives (`takeTimed`), as an application's
- * level writes them at the take; and reads the Delivery relations the suite holds to its table, its
- * parts' clocks (`partClockOf`) beside their definition (`OnScreenTime`, `OnScreenRunOut`), one
- * child's at a time. Its presence role beacons and pauses on the database's clock, writes a
- * presence window and a part clock as host rows and deletes a sitting's latest window
- * ({@link presenceWorkload}).
+ * level writes them at the take; puts a said sentence's recording as a host's voicing does
+ * (`voiceFacts`) and reads a package's said sentences (`saidSentencesOf`); and reads the Delivery
+ * relations the suite holds to its table, its parts' clocks (`partClockOf`) beside their
+ * definition (`OnScreenTime`, `OnScreenRunOut`), one child's at a time. Its presence role beacons
+ * and pauses on the database's clock, writes a presence window and a part clock as host rows and
+ * deletes a sitting's latest window ({@link presenceWorkload}).
  *
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
 import { documentScanOf } from "@qti-pie/pantry/export/scan.ts";
 import { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
-import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
 import { deliveryOf } from "#ledger/delivery.ts";
 import { evaluationWrites } from "#ledger/evaluation-programs.ts";
 import {
@@ -64,6 +64,7 @@ import { publisherOf } from "#ledger/publication.ts";
 import { attemptRowsOf } from "#ledger/attempt-rows.ts";
 import { partClockOf } from "#ledger/part-clock.ts";
 import { savedRowsOf } from "#ledger/saved-rows.ts";
+import { QtiSpeech, speechWrites } from "#ledger/speech.ts";
 import { takenHeading } from "#ledger/sitting-queries.ts";
 import { itemRowsOf, testRowsOf } from "#ledger/served-reads.ts";
 
@@ -95,7 +96,7 @@ export const rubricUse = "ext:criteria";
  */
 export const ResultLevel = deliveryOf(
   ledgerOf(
-    registryOf(QtiLom, {
+    registryOf(QtiSpeech, {
       graders: [grader],
       operators: customOperators,
       rubricUses: [rubricUse],
@@ -140,8 +141,9 @@ const {
 /**
  * The suite's role: every relation to read, and each family it writes by the mode the ledger
  * exports it in (the ledger's `*Writes`): an item session's, the evaluations and a person's value,
- * the take's values, grading's, what settling a sitting writes, and what the test runtime's
- * programs write of a sitting, its signs of presence among them.
+ * the take's values, grading's, what settling a sitting writes, what the test runtime's programs
+ * write of a sitting, its signs of presence among them, and a host's voicing, each key's
+ * recording.
  */
 const Suite = g.role(ResultLevel, "result_runner", g.wholeEntriesOf(ResultLevel), {
   insert: [
@@ -149,19 +151,21 @@ const Suite = g.role(ResultLevel, "result_runner", g.wholeEntriesOf(ResultLevel)
     ...evaluationWrites.insert,
     ...gradeWrites.insert,
     ...sittingWrites.insert,
+    ...speechWrites.insert,
   ],
   write: [
     ...sessionWrites.write,
     ...evaluationWrites.write,
     ...gradeWrites.write,
     ...sittingWrites.write,
+    ...speechWrites.write,
   ],
 });
 
 /**
- * The composition's publisher, the one door a package and its compile's verdicts are published
- * through, as every installation of the ledger publishes (`#ledger/publication.ts` publisherOf):
- * its login, `publisher_app`.
+ * The composition's publisher, the one door a package, its compile's verdicts and its said
+ * sentences are published through, as every installation of the ledger publishes
+ * (`#ledger/publication.ts` publisherOf): its login, `publisher_app`.
  */
 export const ResultPublisher = publisherOf(ResultLevel).PublisherApp;
 
@@ -901,6 +905,28 @@ const storedDocumentOf = g
   .attach("document", (found) => documentScanOf(found), "array");
 
 /**
+ * The said sentences of the call's package, each by its document's path and its key
+ * (`SaidSentence`, `#ledger/speech.ts`), as its publication wrote them.
+ */
+const saidSentencesOf = g.query(ResultLevel).rule((r) => {
+  const { key, path } = g.v(QtiSpeech.relations.SaidSentence, "said");
+
+  return r
+    .match(QtiSpeech.relations.SaidSentence, {
+      key,
+      package: r.param("package", PackageName),
+      path,
+    })
+    .find({ key, path });
+});
+
+/**
+ * Each key's recording as a host's voicing puts it (`SpeechRecording`, `#ledger/speech.ts`): a
+ * re-voice puts the key's row at its new file.
+ */
+const voiceFacts = g.ChangeSet.empty(ResultLevel).put(QtiSpeech.relations.SpeechRecording, []);
+
+/**
  * The tests of the call's package this runtime delivers (`DeliveredTest`), by their path.
  */
 const deliveredTestsOf = g.query(ResultLevel).rule((r) => {
@@ -1093,6 +1119,7 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       ),
       resumeTest,
       reviewOf,
+      saidSentencesOf,
       saveTestItem,
       savesOf,
       servedItemOf,
@@ -1118,6 +1145,7 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       testOutcomeSinglesOf,
       testPartsOf,
       testRunsOf,
+      voiceFacts,
       windowsOf,
     }),
     presenceWorkload,

@@ -51,7 +51,8 @@ export type ResultFile =
   | "clock_budget"
   | "windows_turn"
   | "programs"
-  | "publisher";
+  | "publisher"
+  | "speech_served";
 
 /**
  * The suite's login and the publisher's, compiled from the run's snapshot, and the file's

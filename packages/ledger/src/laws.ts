@@ -332,6 +332,10 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts EndRead: the read a part's end's grade was computed from, one a part's end",
   },
+  "One recording a sentence": {
+    source:
+      "src/speech.ts SpeechRecording: 'the recording a said sentence's key plays, the SHA-256 of the recording file's bytes', one a key, which a re-voice moves to its new file under the key's own unit (SpeechKey)",
+  },
   "One save an attempt": {
     source:
       "src/ledger.ts SubmittedSave: 'The save an attempt submitted', one an attempt, by the attempt's key",
@@ -483,6 +487,14 @@ export const ledgerLaws = {
   "Run of its test session": {
     source:
       "src/ledger.ts TestOutcomeRun: 'one run, by its sitting and its instant', a run of the sitting's test session's outcome processing",
+  },
+  "Said in its document": {
+    source:
+      "src/speech.ts SaidSentence: a said sentence is of a document of its package, pantry's Document, written by the transaction that founds the package (src/publication.ts)",
+  },
+  "Said sentence of a document": {
+    source:
+      "src/speech.ts SaidSentence: 'each said sentence of a published document, by its key', @qti-pie/plate's saidSentences of the document's source, the key the SHA-256 of its script (@qti-pie/plate/speech/key), one row a document and a key however often the document says it",
   },
   "Saved on its session's latest attempt": {
     source:

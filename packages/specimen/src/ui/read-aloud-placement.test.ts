@@ -55,6 +55,7 @@ import {
   picture,
 } from "#specimen/ui/read-aloud-placement.dictionary.ts";
 import type { Part } from "#specimen/ui/read-aloud-placement.dictionary.ts";
+import { speechFacts } from "#specimen/ui/speech-facts.ts";
 
 /**
  * The synthetic item: the body of every part ({@link body}).
@@ -88,7 +89,9 @@ const page = Effect.gen(function* rendered() {
   });
   const props: ItemProps = {
     configuration,
-    host: { speech: (key) => `https://speech.example.com/${key}.webm` },
+    host: {
+      speech: speechFacts([accepted.said], (key) => `https://speech.example.com/${key}.webm`),
+    },
     instance: "suite",
     item: accepted,
     mode: "answering",

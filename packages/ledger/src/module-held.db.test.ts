@@ -942,13 +942,12 @@ const framed = await Effect.runPromise(
 );
 
 /**
- * The application's addresses as a host gives them, its frame page with the digest `framePage`
- * gives it, and its recordings by their sentences' keys.
+ * The application's addresses as a host gives them: each file, a recording among them, at
+ * `media/<the hex of its SHA-256>`, and its frame page with the digest `framePage` gives it.
  */
 const host = {
   mediaUrlOf: (digest: { readonly toHex: () => string }) => `media/${digest.toHex()}`,
   pciFrame: { digest: framed.digest, loader: "/pci/frame.html" },
-  speechUrlOf: (key: string) => `speech/${key}.webm`,
 } as const;
 
 /**

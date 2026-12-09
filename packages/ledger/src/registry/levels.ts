@@ -1,5 +1,4 @@
 import * as g from "@bjornpagen/grizzle";
-import type { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
 import { Array as Arr, pipe } from "effect";
 import { named } from "#ledger/laws.ts";
 import {
@@ -11,6 +10,7 @@ import {
   rubricView,
 } from "#ledger/registry/contract.ts";
 import type { GraderVersion, Roster } from "#ledger/registry/contract.ts";
+import type { QtiSpeech } from "#ledger/speech.ts";
 
 /**
  * Any text: a closed relation's text, matched against a QTI value as the value is written.
@@ -75,12 +75,13 @@ const formKinds = [
  * student path. That replaces the earlier choice between refusing such an operator at admission and
  * evaluating it as NULL, both of which treated valid QTI as invalid or scored it silently.
  *
- * @param qti - The QTI levels the registry is built over: pantry's, as the installation composes
- *   them.
+ * @param qti - The QTI levels the registry is built over: pantry's, with read-aloud's said
+ *   sentences and recordings beside them (`QtiSpeech`, `#ledger/speech.ts`), as the installation
+ *   composes them.
  * @param roster - The deployment's roster: its operators, grader versions and rubric uses.
  * @returns The two levels, the roster's below the registry's.
  */
-export const registryOf = (qti: typeof QtiLom, roster: Roster) => {
+export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
   const {
     Attribute,
     BaseType,

@@ -7,11 +7,11 @@
  *
  * Each rule is read from the page against the specification it cites, never against plate's code:
  *
- * - RA1, off: with no support enabled, or with `computer-read-aloud` but a host that serves no
+ * - RA1, off: with no support enabled, or with `computer-read-aloud` but a host that gives no
  *   recording (`HostFacts.speech` absent), the page holds no read-aloud control and no recording.
  * - RA2, one control per said part: under the reading type `computer-read-aloud`, with the host's
- *   speech address, each part of the item the child is shown has its one control, and nothing else
- *   does: "any text or alternative text ... is by default expected to be read aloud"
+ *   recording of every said part, each part of the item the child is shown has its one control, and
+ *   nothing else does: "any text or alternative text ... is by default expected to be read aloud"
  *   (implementation guide 5.2.1).
  * - RA3, beside what it reads: the stem's control stands before the stem, at its top, the prompt's
  *   follows the prompt, and each choice's stands beside that choice's option, outside its `label`,
@@ -32,6 +32,9 @@
  * - RA8, refused: the item as an earlier read-aloud wrote it, its parts naming `spoken` catalog
  *   cards, breaks the QC level's dialect law, so its page holds no control, nor any card's
  *   recording, under `computer-read-aloud` and the host's speech address.
+ * - RA9, unrecorded: a said part whose key the host's speech facts do not hold has no recording, so
+ *   it has no control, and the page's namer counts the others alone (WCAG 2.4.6 still holds: no two
+ *   names alike, and none for a control that is not there).
  *
  * @module
  */
@@ -51,6 +54,7 @@ import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { factsOf, islandsIn } from "#specimen/ui/rendered.ts";
+import { recordedSpeechFacts } from "#specimen/ui/speech-facts.ts";
 
 /**
  * The supports a host enables for one candidate, `<Item>`'s `supports`.
@@ -216,12 +220,14 @@ const opened = (
 
 /**
  * What a page is rendered with: its mode, the supports enabled, none where absent, whether the
- * host serves recordings, and the item, {@link itemXml} where absent.
+ * host gives recordings, the script of the one said part it holds none of, none where absent, and
+ * the item, {@link itemXml} where absent.
  */
 interface Rendering {
   readonly mode: "answering" | "review";
   readonly speech: boolean;
   readonly supports: Option.Option<Supports>;
+  readonly unrecorded?: string;
   readonly xml?: string;
 }
 
@@ -242,7 +248,17 @@ const page = (rendering: Rendering) =>
       mode: rendering.mode,
       record: Option.none(),
       showFeedback: false,
-      ...(rendering.speech ? { host: { speech: speechAddress } } : {}),
+      ...(rendering.speech
+        ? {
+            host: {
+              speech: recordedSpeechFacts(
+                [accepted.said],
+                speechAddress,
+                (sentence) => sentence.script !== rendering.unrecorded,
+              ),
+            },
+          }
+        : {}),
       ...Option.match(rendering.supports, {
         onNone: () => ({}),
         onSome: (enabled) => ({ supports: enabled }),
@@ -389,6 +405,43 @@ describe("read-aloud", () => {
         assert.isTrue(
           facts.references.every((reference) => ids.includes(reference.id)),
           "I2",
+        );
+      }),
+  );
+
+  it.effect(
+    "RA9: a said part the host holds no recording of has no control, and the page's names skip it",
+    () =>
+      Effect.gen(function* unrecorded() {
+        const { document, facts } = yield* page({
+          mode: "answering",
+          speech: true,
+          supports: Option.some(spokenAt("computer-read-aloud")),
+          unrecorded: scripts.prompt,
+        });
+        const prompt = document.querySelector('[data-slot="plate-prompt"]');
+
+        assert.deepStrictEqual(
+          controlsOf(document).map(sourcesOf),
+          [
+            [recordingOf(scripts.stem)],
+            [recordingOf(scripts.optionA)],
+            [recordingOf(scripts.optionB)],
+          ],
+          "the stem and the two choices, in document order, and nothing for the prompt",
+        );
+        assert.isFalse(
+          prompt?.nextElementSibling?.matches(readAloudPart) ?? false,
+          "no control follows the prompt",
+        );
+        assert.deepStrictEqual(
+          facts.controls
+            .filter(
+              (control) =>
+                control.element.startsWith("button") && control.name.startsWith("Listen"),
+            )
+            .map((control) => control.name),
+          ["Listen to text 1", "Listen to choice 1", "Listen to choice 2"],
         );
       }),
   );

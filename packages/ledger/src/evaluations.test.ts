@@ -6,7 +6,7 @@ import { element, int, map, oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
-import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
+import { QtiSpeech } from "#ledger/speech.ts";
 import { Duration, Effect, Formatter, Result } from "effect";
 import { toReplyScore } from "#ledger/evaluations.ts";
 import { toSittingKey } from "#ledger/keys.ts";
@@ -36,7 +36,7 @@ const grader: GraderVersion = {
  * The ledger over a registry of the general-purpose operators and that one grader version.
  */
 const Ledger = ledgerOf(
-  registryOf(QtiLom, {
+  registryOf(QtiSpeech, {
     graders: [grader],
     operators: customOperators,
     rubricUses: ["ext:criteria"],

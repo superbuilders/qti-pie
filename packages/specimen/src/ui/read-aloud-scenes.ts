@@ -39,6 +39,7 @@ import type {
   Recordings,
 } from "#specimen/ui/hydrated.ts";
 import type { Synthetic } from "#specimen/ui/read-aloud-items.ts";
+import { speechFacts } from "#specimen/ui/speech-facts.ts";
 
 /**
  * A rule could not drive the page: a control it pressed was not there to press, or a document
@@ -246,7 +247,12 @@ const answeringOf = (show: ShowSpec): Effect.Effect<Answering, DrivingFailure> =
     ]);
     const props: ItemProps = {
       configuration,
-      host: { speech: (key) => addresses.get(key) ?? `unsaid:${key}` },
+      host: {
+        speech: speechFacts(
+          [item.said, ...stimuli.map((stimulus) => stimulus.said)],
+          (key) => addresses.get(key) ?? `unsaid:${key}`,
+        ),
+      },
       instance: show.instance,
       item,
       mode: "answering",
