@@ -275,26 +275,27 @@ const judge = Effect.fn("cli.corpus.judge")(function* judge(
     assert.strictEqual(errors.length, 1, `${entry.name}: one ErrorObject line on stderr`);
     assert.strictEqual(errors[0]?.kind, "import-refused", `${entry.name}: the CLI's kind`);
     assert.deepStrictEqual(
-      errors[0]?.rules,
+      errors[0]?.refusal?.rules,
       rules,
       `${entry.name}: the CLI names the importer's rules`,
     );
 
     const classified = classifyFailure(refusal);
-    const laws = Option.map(
-      classified._tag === "Refused" ? classified.database : Option.none(),
-      (database) => database.laws,
-    );
+    const laws =
+      classified._tag === "Refused" && classified.origin._tag === "Database"
+        ? Option.some(classified.origin.laws)
+        : Option.none();
+    const printed = errors[0]?.refusal?.origin;
 
     assertThat(
-      texts(errors[0]?.laws ?? []),
+      texts(printed?._tag === "Database" ? printed.laws : []),
       multisetOf(texts(Option.getOrElse(laws, () => []))),
       `${entry.name}: the CLI names the laws the database named`,
     );
     assert.strictEqual(
-      errors[0]?.sources === undefined,
-      Option.isNone(laws),
-      `${entry.name}: the CLI gives sources exactly when the database refused the package`,
+      printed?._tag === "Database",
+      Option.isSome(laws),
+      `${entry.name}: the CLI gives the database's account exactly when the database refused the package`,
     );
     tally.verdicts.push({ file: entry.member, rules, verdict: "refused" });
     tally.refused.push({ name: entry.name, rule: rules.join("|") });

@@ -142,18 +142,13 @@ const encodeErrorObject = Schema.encodeSync(Schema.fromJsonString(ErrorObject));
 
 /**
  * What a failure carries besides its kind and message, read from its fields: the tag of a named
- * `internal` failure, and the rules of a refused import, with how grizzle decided its laws, the
- * laws, their sources and the kind of its witness when the database refused it.
+ * `internal` failure, and a refused import's refusal whole, its rules and its origin.
  */
-type Facts = Pick<
-  typeof ErrorObject.Type,
-  "failure" | "laws" | "refused_kind" | "rules" | "sources" | "witness"
->;
+type Facts = Pick<typeof ErrorObject.Type, "failure" | "refusal">;
 
 /**
- * The facts of a classified failure: an import defect's tag, and a refused import's rules, with,
- * when the database refused it, how grizzle decided its laws, the laws, their sources and its
- * witness kind; none for any other arm.
+ * The facts of a classified failure: an import defect's tag, and a refused import's rules and
+ * origin; none for any other arm.
  *
  * @param classified - What the failure is.
  * @returns The facts.
@@ -166,17 +161,7 @@ const factsOf = (classified: Classified): Facts => {
     ImportDefect: ({ tag }): Facts => ({ failure: tag }),
     Media: none,
     Own: none,
-    Refused: ({ database, rules }) =>
-      Option.match(database, {
-        onNone: (): Facts => ({ rules }),
-        onSome: ({ kind, laws, sources, witness }): Facts => ({
-          laws,
-          refused_kind: kind,
-          rules,
-          sources,
-          witness,
-        }),
-      }),
+    Refused: ({ origin, rules }): Facts => ({ refusal: { origin, rules } }),
     Tagged: none,
     Uncompiled: none,
     Unnamed: none,
@@ -208,13 +193,19 @@ const refusedKindText = {
  * @param facts - The failure's facts.
  * @returns The labelled lines.
  */
-const factLines = (facts: Facts): readonly string[] => [
-  ...(facts.failure === undefined ? [] : [`failure: ${facts.failure}`]),
-  ...(facts.refused_kind === undefined
-    ? []
-    : [`refused: ${facts.refused_kind}, ${refusedKindText[facts.refused_kind]}`]),
-  ...(facts.sources ?? []).map((source) => `source: ${source}`),
-];
+const factLines = (facts: Facts): readonly string[] => {
+  const origin = facts.refusal?.origin;
+
+  return [
+    ...(facts.failure === undefined ? [] : [`failure: ${facts.failure}`]),
+    ...(origin?._tag === "Database"
+      ? [
+          `refused: ${origin.kind}, ${refusedKindText[origin.kind]}`,
+          ...origin.sources.map((source) => `source: ${source}`),
+        ]
+      : []),
+  ];
+};
 
 /**
  * What to print for a failure, its kind, help, exit code and facts all read from the one reading

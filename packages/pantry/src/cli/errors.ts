@@ -460,8 +460,8 @@ const refusalOf = Schema.decodeUnknownOption(ImportRefusedFields);
  *   schema or program, the same for every package, so retrying or checking the cluster cannot
  *   help.
  * - `ImportDefect`: one of the import's defects, a defect of qti that it names by its tag.
- * - `Refused`: a refused import, with the rules it was refused under and the database's account where
- *   the database gave it.
+ * - `Refused`: a refused import, with the rules it was refused under and its origin, the reader's or
+ *   the database's account.
  * - `Media`: the media store's failure of a package's media.
  * - `Tagged`: a failure whose tag alone gives its kind ({@link kindByTag}).
  * - `Unnamed`: anything else, a defect included.
@@ -473,7 +473,7 @@ export type Classified =
   | { readonly _tag: "Own"; readonly error: OwnError }
   | {
       readonly _tag: "Refused";
-      readonly database: Option.Option<DatabaseRefusal>;
+      readonly origin: (typeof ImportRefusedFields.Type)["origin"];
       readonly rules: readonly string[];
     }
   | { readonly _tag: "Tagged"; readonly tag: KindedTag }
@@ -515,11 +515,7 @@ export const classifyFailure = (failure: unknown): Classified => {
   if (Option.isSome(refused)) {
     const { origin, rules } = refused.value;
 
-    return {
-      _tag: "Refused",
-      database: origin._tag === "Database" ? Option.some(origin) : Option.none(),
-      rules,
-    };
+    return { _tag: "Refused", origin, rules };
   }
 
   return Option.match(
@@ -588,13 +584,12 @@ export const describeClassified = (classified: Classified): FailureDescription =
     ImportDefect: ({ tag }) => described("internal", importDefectHelps[tag]),
     Media: ({ tag }) => described(mediaFailures[tag].kind, mediaFailures[tag].help),
     Own: ({ error }) => described(ownKinds[error._tag], ownHelpOf(error)),
-    Refused: ({ database }) =>
+    Refused: ({ origin }) =>
       described(
         "import-refused",
-        Option.match(database, {
-          onNone: () => kindHelp["import-refused"],
-          onSome: ({ witness }) => databaseRefusalHelp[witness],
-        }),
+        origin._tag === "Database"
+          ? databaseRefusalHelp[origin.witness]
+          : kindHelp["import-refused"],
       ),
     Tagged: ({ tag }) => described(kindByTag[tag], kindHelp[kindByTag[tag]]),
     Uncompiled: () => described("internal", uncompiledHelp),

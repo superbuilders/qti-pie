@@ -23,43 +23,101 @@
         "target-not-empty"
       ]
     },
-    "laws": {
-      "type": "array",
-      "items": {
-        "anyOf": [
-          {
-            "type": "object",
-            "properties": {
-              "_tag": { "type": "string", "enum": ["Named"] },
-              "name": { "type": "string" },
-              "rule": { "type": "string" },
-              "text": { "type": "string" }
-            },
-            "required": ["_tag", "name", "rule", "text"],
-            "additionalProperties": true
-          },
-          {
-            "type": "object",
-            "properties": {
-              "_tag": { "type": "string", "enum": ["Unnamed"] },
-              "text": { "type": "string" }
-            },
-            "required": ["_tag", "text"],
-            "additionalProperties": true
-          }
-        ]
-      }
-    },
     "message": { "type": "string" },
     "ok": { "type": "boolean", "enum": [false] },
-    "refused_kind": {
-      "type": "string",
-      "enum": ["above every", "above none", "above unjudged", "every", "first", "some"]
+    "refusal": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "_tag": { "type": "string", "enum": ["Reader"] },
+                "entry": { "type": "string" }
+              },
+              "required": ["_tag", "entry"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "_tag": { "type": "string", "enum": ["Database"] },
+                "kind": {
+                  "type": "string",
+                  "enum": ["above every", "above none", "above unjudged", "every", "first", "some"]
+                },
+                "laws": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "_tag": { "type": "string", "enum": ["Named"] },
+                            "name": { "type": "string" },
+                            "rule": { "type": "string" },
+                            "text": { "type": "string" }
+                          },
+                          "required": ["_tag", "name", "rule", "text"],
+                          "additionalProperties": true
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "_tag": { "type": "string", "enum": ["Unnamed"] },
+                            "text": { "type": "string" }
+                          },
+                          "required": ["_tag", "text"],
+                          "additionalProperties": true
+                        }
+                      ]
+                    }
+                  ],
+                  "minItems": 1,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "_tag": { "type": "string", "enum": ["Named"] },
+                          "name": { "type": "string" },
+                          "rule": { "type": "string" },
+                          "text": { "type": "string" }
+                        },
+                        "required": ["_tag", "name", "rule", "text"],
+                        "additionalProperties": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "_tag": { "type": "string", "enum": ["Unnamed"] },
+                          "text": { "type": "string" }
+                        },
+                        "required": ["_tag", "text"],
+                        "additionalProperties": true
+                      }
+                    ]
+                  }
+                },
+                "sources": { "type": "array", "items": { "type": "string" } },
+                "witness": {
+                  "type": "string",
+                  "enum": ["drawn", "key", "unreported", "unreproduced"]
+                }
+              },
+              "required": ["_tag", "kind", "laws", "sources", "witness"],
+              "additionalProperties": true
+            }
+          ]
+        },
+        "rules": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["origin", "rules"],
+      "additionalProperties": true
     },
-    "rules": { "type": "array", "items": { "type": "string" } },
-    "schema_version": { "type": "number", "enum": [1] },
-    "sources": { "type": "array", "items": { "type": "string" } },
-    "witness": { "type": "string", "enum": ["drawn", "key", "unreported", "unreproduced"] }
+    "schema_version": { "type": "number", "enum": [1] }
   },
   "required": ["command", "error", "exit_code", "help", "kind", "message", "ok", "schema_version"],
   "additionalProperties": true,
