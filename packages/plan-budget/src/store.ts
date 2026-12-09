@@ -41,7 +41,7 @@ const repairs = {
  * @param file - The file.
  * @returns Its text; refused where it cannot be read.
  */
-const textIn = (file: string): Effect.Effect<string, StoreFailed> =>
+export const textIn = (file: string): Effect.Effect<string, StoreFailed> =>
   Effect.try({
     catch: (cause) => new StoreFailed({ detail: `${file}: ${String(cause)}`, rule: "read" }),
     try: () => readFileSync(file, "utf-8"),
