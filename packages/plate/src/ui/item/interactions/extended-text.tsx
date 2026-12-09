@@ -120,7 +120,6 @@ export const island = (
   ) : (
     <ExtendedText
       base={Option.getOrUndefined(node.base)}
-      baseType={node.baseType}
       boxes={node.boxes}
       format={node.format}
       labels={labels}

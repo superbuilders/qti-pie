@@ -113,17 +113,14 @@ export const own = <A extends Value>(
   Object.hasOwn(values, identifier) ? Option.fromUndefinedOr(values[identifier]) : Option.none();
 
 /**
- * The value of a declared type that holds some singles: the first for a `single`, NULL when there
- * is none, and a container of every one for `multiple` and `ordered`, NULL when there is none
- * (§2.2.2). A single of another base type is no member of it: the singles are read under the
- * declaration, so none is.
+ * {@link fromSingles}'s reading, over every delivered base type at once.
  *
  * @param base The declared base type.
  * @param cardinality The declared cardinality.
  * @param singles The singles, in order.
  * @returns The value.
  */
-export const fromSingles = (
+const valueOfSingles = (
   base: DeliveredBaseType,
   cardinality: "single" | ContainerCardinality,
   singles: readonly Single[],
@@ -205,6 +202,25 @@ export const fromSingles = (
     }
   }
 };
+
+/**
+ * The value of a declared type that holds some singles: the first for a `single`, NULL when there
+ * is none, and a container of every one for `multiple` and `ordered`, NULL when there is none
+ * (§2.2.2). The singles are of the declared base type by type: a caller that names one base type
+ * cannot pass a single of another. One whose base type is only known as a union, a declaration
+ * read at run time, is held to it here too: a single of another base type is no member.
+ *
+ * @template B The declared base type.
+ * @param base The declared base type.
+ * @param cardinality The declared cardinality.
+ * @param singles The singles, in order.
+ * @returns The value.
+ */
+export const fromSingles = <B extends DeliveredBaseType>(
+  base: B,
+  cardinality: "single" | ContainerCardinality,
+  singles: readonly Extract<Single, { readonly base: B }>[],
+): Value => valueOfSingles(base, cardinality, singles);
 
 /**
  * A single as one plate writes: itself, or none for a file, which no delivered item holds.

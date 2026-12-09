@@ -88,6 +88,7 @@ export {
 } from "#plate/model/typed-text.ts";
 
 export type {
+  BoxReading,
   Radix,
   TypedDeclared,
   TypedEntry,

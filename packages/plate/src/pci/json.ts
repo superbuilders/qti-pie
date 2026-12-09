@@ -61,7 +61,6 @@ import type {
   Null,
   RecordField,
   RecordValue,
-  Single,
   Text,
   Value,
 } from "@qti-pie/processing/value.ts";
@@ -444,7 +443,7 @@ const readText = (
   base: "string" | "uri",
   payload: unknown,
   path: string,
-): Read<Option.Option<Single>> => {
+): Read<Option.Option<Writable>> => {
   if (!isString(payload) || !isXmlText(payload)) {
     return refuse("malformed", path);
   }
@@ -498,7 +497,7 @@ const readTwo = <A>(
  * @param value The value.
  * @returns A successful reading that holds it.
  */
-const found = (value: Single): Read<Option.Option<Single>> => Result.succeedSome(value);
+const found = (value: Writable): Read<Option.Option<Writable>> => Result.succeedSome(value);
 
 /**
  * Read a pair or a directed pair: two identifiers, kept in written order, the source first.
@@ -512,7 +511,7 @@ const readPair = (
   baseType: "directedPair" | "pair",
   payload: unknown,
   path: string,
-): Read<Option.Option<Single>> =>
+): Read<Option.Option<Writable>> =>
   Result.flatMap(readTwo(payload, path, readIdentifier), ([first, second]) =>
     found(
       baseType === "pair"
@@ -584,7 +583,7 @@ const durationSeconds = (groups: Readonly<Record<string, string | undefined>>): 
  * @returns The duration; `duration-calendar` for years or months, and `malformed` for a node that
  *   is no string or no duration of the forms the module documents.
  */
-const readDuration = (payload: unknown, path: string): Read<Option.Option<Single>> => {
+const readDuration = (payload: unknown, path: string): Read<Option.Option<Writable>> => {
   if (!isString(payload)) {
     return refuse("malformed", path);
   }
@@ -594,7 +593,7 @@ const readDuration = (payload: unknown, path: string): Read<Option.Option<Single
   if (seconds !== undefined) {
     const read = readValue("duration", seconds);
 
-    return read.kind === "read" && read.value.kind === "single"
+    return read.kind === "read" && read.value.kind === "single" && read.value.base === "duration"
       ? found(read.value)
       : refuse("malformed", path);
   }
@@ -618,30 +617,30 @@ const readDuration = (payload: unknown, path: string): Read<Option.Option<Single
  * boolean, an integer, a number, a string, `[x, y]`, `["a", "b"]` and an ISO 8601 duration string.
  */
 const readers = {
-  boolean: (payload: unknown, path: string): Read<Option.Option<Single>> =>
+  boolean: (payload: unknown, path: string): Read<Option.Option<Writable>> =>
     isBoolean(payload) ? found(single("boolean", payload)) : refuse("malformed", path),
-  directedPair: (payload: unknown, path: string): Read<Option.Option<Single>> =>
+  directedPair: (payload: unknown, path: string): Read<Option.Option<Writable>> =>
     readPair("directedPair", payload, path),
   duration: readDuration,
-  float: (payload: unknown, path: string): Read<Option.Option<Single>> =>
+  float: (payload: unknown, path: string): Read<Option.Option<Writable>> =>
     isNumber(payload) ? found(single("float", payload)) : refuse("malformed", path),
-  identifier: (payload: unknown, path: string): Read<Option.Option<Single>> =>
+  identifier: (payload: unknown, path: string): Read<Option.Option<Writable>> =>
     Result.flatMap(readIdentifier(payload, path), (value) => found(single("identifier", value))),
-  integer: (payload: unknown, path: string): Read<Option.Option<Single>> =>
+  integer: (payload: unknown, path: string): Read<Option.Option<Writable>> =>
     Result.flatMap(readSafeInteger(payload, path), (value) => found(single("integer", value))),
-  pair: (payload: unknown, path: string): Read<Option.Option<Single>> =>
+  pair: (payload: unknown, path: string): Read<Option.Option<Writable>> =>
     readPair("pair", payload, path),
-  point: (payload: unknown, path: string): Read<Option.Option<Single>> =>
+  point: (payload: unknown, path: string): Read<Option.Option<Writable>> =>
     Result.flatMap(readTwo(payload, path, readSafeInteger), ([x, y]) =>
       found(single("point", { x, y })),
     ),
-  string: (payload: unknown, path: string): Read<Option.Option<Single>> =>
+  string: (payload: unknown, path: string): Read<Option.Option<Writable>> =>
     readText("string", payload, path),
-  uri: (payload: unknown, path: string): Read<Option.Option<Single>> =>
+  uri: (payload: unknown, path: string): Read<Option.Option<Writable>> =>
     readText("uri", payload, path),
 } as const satisfies Record<
   DeliveredBaseType,
-  (payload: unknown, path: string) => Read<Option.Option<Single>>
+  (payload: unknown, path: string) => Read<Option.Option<Writable>>
 >;
 
 /**
@@ -676,9 +675,9 @@ const readElements = (
   baseType: DeliveredBaseType,
   items: readonly unknown[],
   path: string,
-): Read<readonly Single[]> =>
+): Read<readonly Writable[]> =>
   Result.all(
-    Array.from(items, (item, index): Read<Single> =>
+    Array.from(items, (item, index): Read<Writable> =>
       Result.flatMap(readers[baseType](item, element(path, index)), (read) =>
         Option.isSome(read)
           ? Result.succeed(read.value)

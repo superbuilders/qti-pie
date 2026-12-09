@@ -64,6 +64,13 @@ const isRadix = (base: number): base is Radix => Number.isInteger(base) && base 
 export const radixOf = (base: number): Option.Option<Radix> => Option.liftPredicate(base, isRadix);
 
 /**
+ * How a box's text is read whatever its response's base type: the number base of its integers and
+ * whether blank text is no answer. {@link typedResponseOf} takes the base type from the response's
+ * declaration ({@link readingOf}), so the two cannot disagree.
+ */
+export type BoxReading = Omit<TypedReading, "baseType">;
+
+/**
  * How a box's text is read as an answer.
  */
 export interface TypedReading {
@@ -92,6 +99,20 @@ export interface TypedReading {
  * `stringValue` the box's text is.
  */
 export type TypedDeclared = Declared<TypedReading["baseType"]> | RecordDeclared;
+
+/**
+ * Read a box of a typed response as its declaration types it: the box's reading under the
+ * response's base type, `string` for a record, whose `stringValue` the text is.
+ *
+ * @param declared The response's declaration.
+ * @param box How the box's text is read whatever the base type.
+ * @returns The box's reading.
+ */
+export const readingOf = (declared: TypedDeclared, box: BoxReading): TypedReading => ({
+  base: box.base,
+  baseType: declared.cardinality === "record" ? "string" : declared.baseType,
+  blankIsEmpty: box.blankIsEmpty,
+});
 
 /**
  * Why a box's text is no value of its base type: `character`, it holds a character XML cannot
@@ -549,31 +570,32 @@ export const asTyped: Written = { read: (posted) => posted, write: (text) => tex
  * the screen holds no value of its type, and the host refuses an answer until the child changes it
  * (`answerOf` in `#plate/held.ts`).
  *
- * A Text Entry reads its box with its `base`, its response's base type (`string` for a record), and
- * `blankIsEmpty` true, its text being plain; an Extended Text with `blankIsEmpty` true but for an
- * `xhtml` one (QTI's `TextFormatEnum`, SV-DESIGN-05).
+ * A box is read under its response's base type, from the declaration ({@link readingOf}): a Text
+ * Entry's with its `base` and `blankIsEmpty` true, its text being plain; an Extended Text's with
+ * `blankIsEmpty` true but for an `xhtml` one (QTI's `TextFormatEnum`, SV-DESIGN-05).
  *
  * @example
  *   typedResponseOf(
  *     ["24 lb"],
  *     { cardinality: "record", identifier: "RESPONSE" },
- *     { base: 10, baseType: "string", blankIsEmpty: true },
+ *     { base: radixOf(10), blankIsEmpty: true },
  *     asTyped,
  *   );
  *   // [{ texts: ["24 lb"], unread: false }, a record holding stringValue "24 lb" alone]
  *
  * @param texts The boxes' texts, as typed, empty boxes included.
  * @param declared The response's declaration.
- * @param reading How a box's text is read.
+ * @param box How a box's text is read whatever the base type.
  * @param written How a box's text stands in its response.
  * @returns The boxes the state holds, and the value read from them.
  */
 export const typedResponseOf = (
   texts: readonly string[],
   declared: TypedDeclared,
-  reading: TypedReading,
+  box: BoxReading,
   written: Written,
 ): readonly [typed: Typed, value: Value] => {
+  const reading = readingOf(declared, box);
   const answers = texts
     .filter((text) => Option.isSome(typedLexical(text, reading)))
     .map(written.write);

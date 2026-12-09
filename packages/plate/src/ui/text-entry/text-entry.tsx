@@ -21,7 +21,7 @@ import { digitsOf } from "#plate/ui/text-entry/digits.ts";
 import { pressed } from "#plate/ui/text-entry/keypad.ts";
 import type { Key } from "#plate/ui/text-entry/keypad.ts";
 import type { textEntryKeys } from "#plate/ui/text-entry/labels.ts";
-import { asTyped } from "#plate/model/typed-text.ts";
+import { asTyped, readingOf } from "#plate/model/typed-text.ts";
 import type { Radix } from "#plate/model/typed-text.ts";
 import { inputModeOf, useBoxes } from "#plate/ui/typed.ts";
 import type { BoxCounts, TypedDeclared, TypedReading } from "#plate/ui/typed.ts";
@@ -43,12 +43,6 @@ export interface TextEntryProps extends Authored<Named> {
    * it takes digits alone and asks for the device's number keyboard.
    */
   readonly digits: boolean;
-  /**
-   * The base type the box's text is read as: the response's, and `string` for a `record` response,
-   * the text typed being its `stringValue`, which plate's reading of typed text reads its other
-   * fields from.
-   */
-  readonly baseType: "float" | "integer" | "string";
   /**
    * `expected-length`: how many characters the answer is expected to take, which sizes the input
    * (5.162.4). It is a hint, never a limit. Undefined when the author wrote none or 0, which sizes
@@ -160,7 +154,6 @@ const inputModeFor = (
 export const TextEntry = (props: TextEntryProps) => {
   const {
     base,
-    baseType,
     digits,
     expectedLength,
     keypadTyped,
@@ -171,7 +164,8 @@ export const TextEntry = (props: TextEntryProps) => {
     response,
     root,
   } = props;
-  const reading = { base: Option.fromUndefinedOr(base), baseType, blankIsEmpty: true };
+  const boxReading = { base: Option.fromUndefinedOr(base), blankIsEmpty: true };
+  const reading = readingOf(response, boxReading);
   const [controller] = useState(createInputController);
   const input = useRef<HTMLInputElement>(null);
   const press = useCallback(
@@ -191,10 +185,10 @@ export const TextEntry = (props: TextEntryProps) => {
     [controller],
   );
   const [[box], write, leave] = useBoxes({
+    box: boxReading,
     counts: oneBox,
     declared: response,
     patternMask,
-    reading,
     typer: press,
     written: asTyped,
   });

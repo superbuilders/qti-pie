@@ -29,7 +29,7 @@ import type { Labels } from "#plate/ui/item/interactions/labels.ts";
 import { fillLabel } from "#plate/ui/labels.ts";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 import type { Prompt } from "#plate/ui/prompt.tsx";
-import { asTyped } from "#plate/model/typed-text.ts";
+import { asTyped, readingOf } from "#plate/model/typed-text.ts";
 import type { Radix, Written } from "#plate/model/typed-text.ts";
 import { inputModeOf, useBoxes } from "#plate/ui/typed.ts";
 import type { BoxCounts, TypedDeclared } from "#plate/ui/typed.ts";
@@ -58,11 +58,6 @@ export interface ExtendedTextProps extends Authored<Named> {
    * XSD's default (5.48.1); undefined for a base outside 2 to 36, in which no text is an integer.
    */
   readonly base: Radix | undefined;
-  /**
-   * The base type of the response the interaction binds. A `record` response is a `string` here:
-   * the text written is its `stringValue`, which the server reads its other fields from.
-   */
-  readonly baseType: "float" | "integer" | "string";
   /**
    * How many boxes show, which the server derives from the bound response's cardinality,
    * `max-strings` (5.48.6) and `min-strings` (5.48.7, 0 when the author wrote none, the XSD's
@@ -161,30 +156,16 @@ const asXhtml: Written = { read: textOfXhtml, write: xhtmlOfText };
  * @see https://ui-sdk.dev/docs/react/components/field
  */
 export const ExtendedText = (props: ExtendedTextProps) => {
-  const {
-    base,
-    baseType,
-    format,
-    labels,
-    naming,
-    patternMask,
-    placeholder,
-    prompt,
-    response,
-    root,
-    size,
-  } = props;
-  const reading = {
-    base: Option.fromUndefinedOr(base),
-    baseType,
-    blankIsEmpty: format !== "xhtml",
-  };
+  const { base, format, labels, naming, patternMask, placeholder, prompt, response, root, size } =
+    props;
+  const boxReading = { base: Option.fromUndefinedOr(base), blankIsEmpty: format !== "xhtml" };
+  const reading = readingOf(response, boxReading);
   const written = format === "xhtml" ? asXhtml : asTyped;
   const [boxes, write, leave] = useBoxes({
+    box: boxReading,
     counts: props.boxes,
     declared: response,
     patternMask,
-    reading,
     typer: undefined,
     written,
   });
@@ -228,7 +209,7 @@ export const ExtendedText = (props: ExtendedTextProps) => {
           {box.flagged ? <FieldError match>{labels.pattern}</FieldError> : null}
         </Field>
       ))}
-      {others.length === 0 && baseType === "string" ? (
+      {others.length === 0 && reading.baseType === "string" ? (
         <WordCount
           labels={{ one: labels.wordOne, other: labels.words }}
           read="plain"

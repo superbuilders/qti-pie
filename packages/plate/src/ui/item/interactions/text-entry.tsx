@@ -96,7 +96,6 @@ export const box = (
 ): ReactNode => (
   <TextEntry
     base={Option.getOrUndefined(node.base)}
-    baseType={node.baseType}
     digits={isDrill(context)}
     expectedLength={hintOf(node.expectedLength)}
     keypadTyped={keypadTyped}

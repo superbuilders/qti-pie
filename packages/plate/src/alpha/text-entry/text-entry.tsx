@@ -62,7 +62,6 @@ const mathIsland = (
 ): ReactNode => (
   <MathEntry
     base={Option.getOrUndefined(node.base)}
-    baseType={node.baseType}
     response={node.declared}
     naming={controlNameOf(undefined, node, ownName(model, context), context)}
     root={rootOf(model, context)}
