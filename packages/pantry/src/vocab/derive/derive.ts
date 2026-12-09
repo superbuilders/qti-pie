@@ -1044,20 +1044,37 @@ const facetNames: readonly FacetName[] = [
 ];
 
 /**
+ * The prefix the inventory writes XML Schema's built-ins with, whatever prefix a schema binds.
+ */
+const builtinPrefix = "xs";
+
+/**
  * Write a QName-valued reference to a type as the inventory writes it.
  *
  * Public, and stable while the vocabularies are derived: every vocabulary's types are spelled with
- * it, so SSML's `xsd:token` is written `xs:token` as the ASI and MathML schemas write it.
+ * it, so SSML's `xsd:token` is written `xs:token` as the ASI and MathML schemas write it. A name
+ * spelled `xs:` is a built-in by construction, which the value domains read it as
+ * (`domains.ts`): a schema that binds `xs` to another namespace, whose names would spell the same,
+ * is refused.
  *
  * @param schema - The schema the reference is written in.
  * @param lexical - The QName as written, such as `xsd:token` or `m:length`.
  * @returns `xs:<local>` for a name in the XML Schema namespace, whatever prefix the schema binds to
- *   it, and any other name as written; an {@link XsdReadingError} for an undeclared prefix.
+ *   it, and any other name as written; an {@link XsdReadingError} for an undeclared prefix, or a
+ *   name of another namespace written with the prefix `xs`.
  */
 export const spell = (schema: XsdSchema, lexical: string): Result.Result<string, XsdReadingError> =>
-  Result.map(resolve(schema, lexical), (name) =>
-    name.namespace === XS ? `xs:${name.local}` : lexical,
-  );
+  Result.flatMap(resolve(schema, lexical), (name) => {
+    if (name.namespace === XS) {
+      return Result.succeed(`${builtinPrefix}:${name.local}`);
+    }
+
+    return lexical.trim().startsWith(`${builtinPrefix}:`)
+      ? refuse(
+          `the type ${lexical} is written with the prefix ${builtinPrefix}, which the inventory keeps for XML Schema's built-ins, but names ${nameKey(name)}`,
+        )
+      : Result.succeed(lexical.trim());
+  });
 
 /**
  * Read one facet of an anonymous restriction.

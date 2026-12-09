@@ -794,6 +794,9 @@ const readingDomainOf = (
         item: domain,
         patterns: [],
       })),
+    /**
+     * `spell` writes `xs:` for a built-in alone, so the prefix decides.
+     */
     named: ({ name: lexical }) =>
       lexical.startsWith("xs:")
         ? builtinDomainOf(lexical.slice("xs:".length))
