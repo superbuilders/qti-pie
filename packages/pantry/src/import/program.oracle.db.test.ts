@@ -38,7 +38,7 @@ import { nameOf } from "#pantry/test/package-name.ts";
 
 import type { NodeMember, NodeRoot, PackageInputs } from "#pantry/import/write.ts";
 import type { Place } from "#pantry/qti/schema.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 
 import {
   corpusPackage,
@@ -561,7 +561,11 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
                       search: "<qti-item-body>",
                     },
                   ]);
-                  const judgment = yield* judge(yield* readEntries(dir), grammar, laws);
+                  const judgment = yield* judge(
+                    yield* readEntries(PackageLocation.Directory({ path: dir })),
+                    grammar,
+                    laws,
+                  );
                   const { outcome } = yield* applyEdited(dir, asRead);
 
                   assert.strictEqual(
@@ -666,7 +670,11 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
             (dir) =>
               Effect.gen(function* oneLawBroken() {
                 const grammar = Result.getOrThrow(composed());
-                const judgment = yield* judge(yield* readEntries(dir), grammar, lawsOf(grammar));
+                const judgment = yield* judge(
+                  yield* readEntries(PackageLocation.Directory({ path: dir })),
+                  grammar,
+                  lawsOf(grammar),
+                );
 
                 assert.deepStrictEqual(
                   judgment._tag === "Judged" ? judgment.breaches.map(({ law }) => law) : judgment,
@@ -1058,7 +1066,13 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
             yield* holdsVerdict(
               name,
               dir,
-              verdictOf(yield* judge(yield* readEntries(dir), grammar, lawsOf(grammar))),
+              verdictOf(
+                yield* judge(
+                  yield* readEntries(PackageLocation.Directory({ path: dir })),
+                  grammar,
+                  lawsOf(grammar),
+                ),
+              ),
             );
 
             return;

@@ -25,7 +25,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter, Option } from "effect";
 import { grammar } from "#pantry/grammar/install.ts";
 import { readProgram } from "#pantry/import/program.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
@@ -283,13 +283,20 @@ layer(NodeServices.layer, { excludeTestServices: true })(
               Effect.scoped(
                 Effect.gen(function* oneCase() {
                   const dir = yield* scopedPackage(packageOf(drawn));
-                  const judgment = yield* judgeOracle(yield* readEntries(dir), grammar, oracleLaws);
+                  const judgment = yield* judgeOracle(
+                    yield* readEntries(PackageLocation.Directory({ path: dir })),
+                    grammar,
+                    oracleLaws,
+                  );
                   assert.strictEqual(judgment._tag, "Judged", Formatter.format(drawn));
 
                   const oracle = new Set<string>(
                     judgment._tag === "Judged" ? judgment.breaches.map(({ law }) => law) : [],
                   );
-                  const program = yield* readProgram(dir, nameOf(dir));
+                  const program = yield* readProgram(
+                    PackageLocation.Directory({ path: dir }),
+                    nameOf(dir),
+                  );
                   const host = judge(previewRowsOf(program.inputs), hostLaws);
                   const broken = named(host.broken);
                   const unjudged = named(host.skipped);

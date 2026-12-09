@@ -17,6 +17,7 @@ import { Uploader } from "#pantry/qti/roles.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import { everyRelationPackage, scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * The relations each member of a ChangeSet's Description inserts, as its `desc` holds them.
@@ -49,7 +50,7 @@ const overlayNames: readonly string[] = Object.keys(overlayRelations);
  */
 const everyRelation = Effect.gen(function* everyRelation() {
   const dir = yield* scopedPackage(everyRelationPackage({ choices: 3, hotspots: 2, hottexts: 2 }));
-  const program = yield* readProgram(dir, nameOf(dir));
+  const program = yield* readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir));
   const parts = overlayPartsOf(program.documents);
   const layers = program.documents.map(documentRowsOf);
 

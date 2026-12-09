@@ -56,7 +56,7 @@ import type { Composed } from "#pantry/model/composed.ts";
 import { shred } from "#pantry/model/shred.ts";
 import { closedName, documentFamily, flatten } from "#pantry/model/xdm.ts";
 import type { ClosedName, XdmChild, XdmClosedElement, XdmDocument } from "#pantry/model/xdm.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { materialize, materializePackage } from "#pantry/test/fixtures.ts";
 import type { FixtureName, NamedPackage } from "#pantry/test/fixtures.ts";
 import { hrefParamsPattern, hrefPathPattern } from "#pantry/qti/package.ts";
@@ -843,7 +843,7 @@ layer(TestLayer, { excludeTestServices: true })("import/overlays/package.ts, fix
           )),
         ];
         for (const [name, dir] of read) {
-          const files = yield* readEntries(dir);
+          const files = yield* readEntries(PackageLocation.Directory({ path: dir }));
           const manifest = files.find(({ kind }) => kind === "manifest");
           assert.isDefined(manifest, name);
 

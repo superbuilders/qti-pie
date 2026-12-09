@@ -30,6 +30,7 @@ import { documentLayer } from "#pantry/import/roster.ts";
 import type { ImportRefused } from "#pantry/import/rules.ts";
 import { documentRowsOf, nodeIdsOf, rootInsertOf, writtenFactsOf } from "#pantry/import/write.ts";
 import type { NodeRoot, PackageInputs, PlacedDocument } from "#pantry/import/write.ts";
+import type { PackageLocation } from "#pantry/package/read.ts";
 import type { StoredName } from "#pantry/qti/limits.ts";
 
 /**
@@ -159,24 +160,25 @@ export const importRowsOf = Effect.fn("import.importRowsOf")(function* importRow
 });
 
 /**
- * Read the package at `dir` under `name` and build what an import of it writes: `readPackage`, then
- * {@link programOf}. The dry run and the tests that judge the import's rows read a package this way.
+ * Read the package at `location` under `name` and build what an import of it writes: `readPackage`,
+ * then {@link programOf}. The dry run and the tests that judge the import's rows read a package this
+ * way.
  *
- * @param dir - The package directory or `.zip` file.
+ * @param location - The package's directory or `.zip` file.
  * @param name - The package's name (`readPackage`).
  * @returns The program. Fails with `ImportRefused` naming the rule the reader, the container or
  *   the codec refused the package under, and with the platform's error when the package cannot be
  *   read.
  */
 export const readProgram = Effect.fn("import.readProgram")(function* readProgram(
-  dir: string,
+  location: PackageLocation,
   name: StoredName,
 ): Effect.fn.Return<
   ImportProgram,
   ImportRefused | PlatformError.PlatformError,
   FileSystem.FileSystem
 > {
-  return yield* programOf(yield* readPackage(dir, name));
+  return yield* programOf(yield* readPackage(location, name));
 });
 
 /**

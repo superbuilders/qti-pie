@@ -20,6 +20,7 @@ import { mediaStoreBreaches } from "#pantry/package/media-laws.ts";
 import { directoryMediaStore, MediaStore, memoryMediaStore } from "#pantry/package/media.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * Bytes of up to 64 octets, the empty file among them.
@@ -176,7 +177,9 @@ describe("a media store", () => {
                 Effect.scoped(
                   Effect.gen(function* importDigests() {
                     const dir = yield* scopedPackage(packageOf(files));
-                    const rows = yield* importRowsOf(yield* readPackage(dir, nameOf(dir)));
+                    const rows = yield* importRowsOf(
+                      yield* readPackage(PackageLocation.Directory({ path: dir }), nameOf(dir)),
+                    );
                     const stated = yield* Effect.forEach(files, (file, at) =>
                       Effect.gen(function* stateOf() {
                         const row = [...rows.insert.Media].find(

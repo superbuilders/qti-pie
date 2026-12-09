@@ -53,7 +53,7 @@ import {
   RecordBindingFit,
 } from "#pantry/grammar/install.ts";
 import { readProgram } from "#pantry/import/program.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { anyTypeKinds } from "#pantry/qti/interactions.ts";
 import { CountDefault } from "#pantry/qti/interactions.ts";
 import type { PlacedBinding } from "#pantry/qti/interactions.ts";
@@ -313,7 +313,10 @@ const holds = (site: BindingSite, state: BindingState) =>
     const label = `${site.kind} ${site.attribute} ${site.identifier} ${state}`;
     const expected = expectationOf(site, state);
     const entries = bindingCase(base, site, state);
-    const program = yield* readProgram(yield* scopedPackage(entries), StoredName.make("scoped"));
+    const program = yield* readProgram(
+      PackageLocation.Directory({ path: yield* scopedPackage(entries) }),
+      StoredName.make("scoped"),
+    );
     const places = nodePlacesOf(program.inputs);
     const ofSite = <Row extends BindingRow>(rows: Iterable<Row>) =>
       [...rows].filter(
@@ -534,12 +537,19 @@ describe("a gap match interaction's gaps", () => {
           Effect.gen(function* gapCaseHolds() {
             const label = `${String(drawn.gaps)} gaps bound ${drawn.cardinality}, max-associations ${Option.getOrElse(drawn.most, () => "unwritten")}`;
             const dir = yield* scopedPackage(gapPackageOf(drawn));
-            const judgment = yield* judge(yield* readEntries(dir), grammar, laws);
+            const judgment = yield* judge(
+              yield* readEntries(PackageLocation.Directory({ path: dir })),
+              grammar,
+              laws,
+            );
             assert.strictEqual(judgment._tag, "Judged", label);
 
             const breaches = judgment._tag === "Judged" ? judgment.breaches : [];
             const oracle = new Set<string>(breaches.map(({ law }) => law));
-            const program = yield* readProgram(dir, nameOf(dir));
+            const program = yield* readProgram(
+              PackageLocation.Directory({ path: dir }),
+              nameOf(dir),
+            );
             const host = judgeHost(previewRowsOf(program.inputs), hostLaws);
             const broken = lawNamesOf(host.broken);
             const unjudged = lawNamesOf(host.skipped);
@@ -691,7 +701,11 @@ describe("a text entry interaction's response", () => {
           Effect.gen(function* textEntryCaseHolds() {
             const label = `a text entry bound ${drawn.cardinality} string`;
             const dir = yield* scopedPackage(textEntryPackageOf(drawn));
-            const judgment = yield* judge(yield* readEntries(dir), grammar, laws);
+            const judgment = yield* judge(
+              yield* readEntries(PackageLocation.Directory({ path: dir })),
+              grammar,
+              laws,
+            );
             assert.strictEqual(judgment._tag, "Judged", label);
 
             const breaches = judgment._tag === "Judged" ? judgment.breaches : [];

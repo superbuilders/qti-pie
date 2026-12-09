@@ -53,6 +53,7 @@ import { asi, edit, item, itemResource, manifestOf, packageOf } from "#pantry/te
 import { Scratch, scratchSchema, StandInAttribute, written } from "#pantry/test/node-scratch.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * The composed grammar `install.ts` declares its relations from, read once when it loads.
@@ -1329,7 +1330,9 @@ layer(NodeServices.layer, { excludeTestServices: true })(
             const dir = yield* scopedPackage(
               new Map(packageOf(files).map(({ bytes, path }) => [path, bytes] as const)),
             );
-            const nodes = previewRowsOf((yield* readProgram(dir, nameOf(dir))).inputs).Node;
+            const nodes = previewRowsOf(
+              (yield* readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir))).inputs,
+            ).Node;
             const textRow = nodes.find((row) => row.kind === "text" && row.parentKind === parent);
             if (textRow === undefined) {
               assert.fail(`${name}: the import writes a text row under ${parent}`);

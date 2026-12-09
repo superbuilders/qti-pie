@@ -36,7 +36,7 @@ import { Array as Arr, Duration, Effect, Formatter, Option, pipe, Predicate, Sch
 import { grammar } from "#pantry/grammar/install.ts";
 import { readProgram, rowCountsOf } from "#pantry/import/program.ts";
 import type { PackageInputs } from "#pantry/import/write.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { declarationKinds } from "#pantry/qti/declarations.ts";
 import {
   entryPathBytes,
@@ -865,7 +865,7 @@ const twinRows = (sketch: Sketch) =>
   Effect.gen(function* twinRowsOf() {
     const dir = yield* scopedPackage(packageOf(twinOf(sketch)));
 
-    return rowCountsOf(yield* readProgram(dir, nameOf(dir)));
+    return rowCountsOf(yield* readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir)));
   }).pipe(Effect.scoped);
 
 /**
@@ -889,7 +889,11 @@ const judgedEntries = (
 ) =>
   Effect.gen(function* judgedEntriesCase() {
     const dir = yield* scopedPackage(entries);
-    const judgment = yield* judge(yield* readEntries(dir), grammar, laws);
+    const judgment = yield* judge(
+      yield* readEntries(PackageLocation.Directory({ path: dir })),
+      grammar,
+      laws,
+    );
     const breaches =
       judgment._tag === "Judged"
         ? judgment.breaches
@@ -898,7 +902,7 @@ const judgedEntries = (
           );
     const bound = breaches.filter(({ law }) => law === "Key text bound");
     const named = new Set(bound.map(({ keys }) => keys["field"] ?? ""));
-    const program = yield* readProgram(dir, nameOf(dir));
+    const program = yield* readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir));
     const refused = new Set([
       ...refusedFields(program.inputs),
       ...Option.match(twin, {

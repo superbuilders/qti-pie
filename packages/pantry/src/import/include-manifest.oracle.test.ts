@@ -43,6 +43,7 @@ import { lawsOf } from "#pantry/test/oracle.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { breaksIncludeTarget } from "#pantry/test/placed-includes.ts";
 import { scratchDirectory } from "#pantry/test/scratch.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * The oracle's law tables over the composed grammar.
@@ -194,7 +195,10 @@ layer(NodeServices.layer, { excludeTestServices: true })("an include of the mani
                   assert.match(judged.summary.oracle, regex("\\bInclude target\\b", "u"), said);
 
                   const dir = yield* scopedPackage(files);
-                  const rows = previewRowsOf((yield* readProgram(dir, nameOf(dir))).inputs);
+                  const rows = previewRowsOf(
+                    (yield* readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir)))
+                      .inputs,
+                  );
                   assert.isTrue(breaksIncludeTarget(rows), said);
                   assert.notMatch(judged.summary.oracle, regex("\\bInclude root\\b", "u"), said);
                   assert.notMatch(judged.summary.import, regex("\\bInclude root\\b", "u"), said);

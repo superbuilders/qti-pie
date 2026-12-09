@@ -19,7 +19,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Option, Schema } from "effect";
 import { grammar } from "#pantry/grammar/install.ts";
 import { readProgram } from "#pantry/import/program.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import { siteLawsByName } from "#pantry/qti/overlay-queries/sites.ts";
 import { testLaws } from "#pantry/qti/tests.ts";
@@ -1028,7 +1028,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                   const expected: readonly string[] = [...structureCases[name].laws];
                   const dir = yield* scopedPackage(casePackage(name));
                   const judgment = yield* judgeOracle(
-                    yield* readEntries(dir),
+                    yield* readEntries(PackageLocation.Directory({ path: dir })),
                     grammar,
                     lawsOf(grammar),
                   );
@@ -1038,7 +1038,10 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                     judgment._tag === "Judged" ? judgment.breaches.map(({ law }) => law) : [],
                   );
                   const host = judge(
-                    previewRowsOf((yield* readProgram(dir, nameOf(dir))).inputs),
+                    previewRowsOf(
+                      (yield* readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir)))
+                        .inputs,
+                    ),
                     judgedLaws(Qti),
                   );
                   assertThat(
@@ -1166,7 +1169,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                   ];
                   const dir = yield* scopedPackage(selectionPackage(drawnCase));
                   const judgment = yield* judgeOracle(
-                    yield* readEntries(dir),
+                    yield* readEntries(PackageLocation.Directory({ path: dir })),
                     grammar,
                     lawsOf(grammar),
                   );

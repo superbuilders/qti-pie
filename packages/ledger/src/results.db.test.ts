@@ -167,6 +167,7 @@ import { grader, ResultLevel, rubricUse } from "#ledger/test/result-level.ts";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import { Digest as DigestService } from "effect/crypto";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 
 /**
  * How long one case of any search here may run before it is stopped and reported, the suite's one
@@ -1226,7 +1227,7 @@ const suiteRead = Effect.scoped(
       yield* fs.writeFileString(`${dir}/${path}`, bytes);
     }
 
-    return yield* readPackage(dir, PACKAGE);
+    return yield* readPackage(PackageLocation.Directory({ path: dir }), PACKAGE);
   }),
 );
 

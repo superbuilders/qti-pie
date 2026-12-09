@@ -44,7 +44,7 @@ import { unshred } from "#pantry/model/unshred.ts";
 import type { XdmNames } from "#pantry/model/unshred.ts";
 import { flatten } from "#pantry/model/xdm.ts";
 import type { XdmChild, XdmDocument, XdmElement } from "#pantry/model/xdm.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import type { PackageFile } from "#pantry/package/read.ts";
 import { materializeCorpus } from "#pantry/test/fixtures.ts";
 import { settings } from "#pantry/test/settings.ts";
@@ -832,7 +832,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
           const scratch = path.join(scratchDir, "out.xml");
           const reports: Report[] = [];
           for (const { dir, name } of packages) {
-            const files = yield* readEntries(dir);
+            const files = yield* readEntries(PackageLocation.Directory({ path: dir }));
             for (const file of files.filter((entry) => entry.path.endsWith(".xml"))) {
               reports.push({
                 entry: `${name}/${file.path}`,

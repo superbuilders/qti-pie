@@ -31,6 +31,7 @@ import { exportPackage } from "#pantry/export/package.ts";
 import { importPackage } from "#pantry/import/package.ts";
 import { previewPackage } from "#pantry/import/preview.ts";
 import { readPackage } from "#pantry/import/read.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * Print how the export of a stored package compares with it, then fail with
@@ -90,8 +91,7 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
 }) {
   const mode = yield* outputMode;
 
-  yield* requirePackage(dir);
-
+  const location = yield* requirePackage(dir);
   const named = yield* requireName(name);
   const path = yield* Path.Path;
   const exportDir = path.join("work", "export", zip ? `${named}.zip` : named);
@@ -99,7 +99,7 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
   const action = yield* requireReplaceable(exportDir, yes);
 
   if (dryRun) {
-    const { relations, rows } = yield* previewPackage(dir, named);
+    const { relations, rows } = yield* previewPackage(location, named);
 
     yield* emitSuccess(mode, {
       command: "roundtrip",
@@ -123,7 +123,7 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
   const { report, stored } = yield* withUploaderAndAuthorApps(
     Effect.gen(function* roundtripOnPool() {
       const db = yield* uploaderDb;
-      const pkg = yield* readPackage(dir, named);
+      const pkg = yield* readPackage(location, named);
       const imported = yield* importPackage(db.workload, pkg);
       const source = new Map(
         yield* Effect.forEach([...pkg.files], ([entryPath, file]) =>
@@ -134,8 +134,14 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
         ),
       );
       const compared = yield* replaceWith(exportDir, (written) =>
-        Effect.flatMap(exportPackage(imported.package, written), (entries) =>
-          compareSource(source, byPath(entries)),
+        Effect.flatMap(
+          exportPackage(
+            imported.package,
+            zip
+              ? PackageLocation.Zip({ path: written })
+              : PackageLocation.Directory({ path: written }),
+          ),
+          (entries) => compareSource(source, byPath(entries)),
         ),
       );
 

@@ -34,7 +34,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Formatter, Option, Result } from "effect";
 import { composed } from "#pantry/grammar/compose.ts";
 import { readProgram } from "#pantry/import/program.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { hostVerdictOf } from "#pantry/test/gen/genetic/host-laws.ts";
 import { judge, lawsOf, verdictOf } from "#pantry/test/oracle.ts";
@@ -208,8 +208,12 @@ const judgedBothWays = Effect.fn("test.manifestIdentifiers.judgedBothWays")(
         Object.entries(files).map(([path, written]) => [path, text.encode(written)] as const),
       ),
     );
-    const judgment = yield* judge(yield* readEntries(dir), grammar, laws);
-    const { inputs } = yield* readProgram(dir, nameOf(dir));
+    const judgment = yield* judge(
+      yield* readEntries(PackageLocation.Directory({ path: dir })),
+      grammar,
+      laws,
+    );
+    const { inputs } = yield* readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir));
     const oracleLaws: ReadonlySet<string> = new Set(
       judgment._tag === "Judged" ? judgment.breaches.map(({ law }) => law) : [],
     );

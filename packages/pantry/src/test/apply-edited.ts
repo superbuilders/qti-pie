@@ -16,6 +16,7 @@ import { writtenFactsOf } from "#pantry/import/write.ts";
 import type { PackageInputs } from "#pantry/import/write.ts";
 import type { QtiPackage } from "#pantry/import/read.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * What applying a package answers: grizzle's outcome of the write, or the `refused` call error the
@@ -36,7 +37,7 @@ export type Applied =
 export const applyEdited = (dir: string, edit: (inputs: PackageInputs) => PackageInputs) =>
   Effect.gen(function* appliesEdited() {
     const name = nameOf(dir);
-    const program = yield* readProgram(dir, name);
+    const program = yield* readProgram(PackageLocation.Directory({ path: dir }), name);
     const db = yield* gRuntime.Db.open((yield* UploaderLogin).roles.uploader, {});
     const [applied, outcome] = yield* Effect.timed(
       db.workload.insertWrite

@@ -33,7 +33,7 @@ import { readProgram } from "#pantry/import/program.ts";
 import type { PackagePath } from "#pantry/import/read.ts";
 import { packageRecordOf } from "#pantry/import/record.ts";
 import type { MediaFile } from "#pantry/import/record.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import type { PackageFile } from "#pantry/package/read.ts";
 import {
   Entry,
@@ -487,11 +487,17 @@ layer(TestLayer, { excludeTestServices: true })(
         Effect.gen(function* sameRecord() {
           for (const fixture of ["BPIG_22April", "BegGuide_March2025"] as const) {
             const fromDirectory = yield* readProgram(
-              yield* materializeSpec({ edits: [], member: zipMembers[fixture], name: fixture }),
+              PackageLocation.Directory({
+                path: yield* materializeSpec({
+                  edits: [],
+                  member: zipMembers[fixture],
+                  name: fixture,
+                }),
+              }),
               recordName,
             );
             const fromZip = yield* readProgram(
-              yield* materializeZip(zipMembers[fixture]),
+              PackageLocation.Zip({ path: yield* materializeZip(zipMembers[fixture]) }),
               recordName,
             );
             assert.isAbove(fromDirectory.inputs.Entry.size, 1, fixture);
@@ -542,7 +548,7 @@ const judgedFixture = (
   ...edits: readonly { readonly at: string; readonly from: string; readonly to: string }[]
 ) =>
   Effect.gen(function* judgedPackage() {
-    const files = yield* readEntries(yield* materialize(name));
+    const files = yield* readEntries(PackageLocation.Directory({ path: yield* materialize(name) }));
     const edited = files.map((file) => {
       const mine = edits.filter(({ at }) => at === file.path);
       if (mine.length === 0) {

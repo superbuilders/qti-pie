@@ -1,8 +1,8 @@
 import { availableParallelism } from "node:os";
-import { Effect, FileSystem, Option, Schema } from "effect";
+import { Data, Effect, FileSystem, Option, Schema } from "effect";
 import type { PlatformError } from "effect";
 import { packageBudget, readZip, unsafeEntryPath } from "#pantry/package/zip.ts";
-import type { ZipEntry, ZipRefusal } from "#pantry/package/zip.ts";
+import type { ZipRefusal } from "#pantry/package/zip.ts";
 
 /**
  * The file name that marks a directory as a QTI package, looked for at the directory's root only.
@@ -10,20 +10,52 @@ import type { ZipEntry, ZipRefusal } from "#pantry/package/zip.ts";
 const MANIFEST = "imsmanifest.xml";
 
 /**
- * How many entries `listPackage` inspects, and `readEntries` reads, at once: one for each CPU the
- * machine reports, never a number of its own. A package is read from a local disk, and its entries
- * are the package's, so the width keeps a package of many entries from opening a file for each of
- * them at once.
+ * How many entries `readEntries` inspects and reads at once: one for each CPU the machine reports,
+ * never a number of its own. A package is read from a local disk, and its entries are the
+ * package's, so the width keeps a package of many entries from opening a file for each of them at
+ * once.
  */
 const INSPECT_CONCURRENCY = availableParallelism();
 
 /**
+ * Where a package's files are on disk: a `Directory` that holds them, or a `Zip`, one `.zip` file
+ * that holds them as a zip archive. The reader reads a package by its kind ({@link readEntries}),
+ * and the export writes one by its kind (`exportPackage` of `#pantry/export/package.ts`), so past
+ * the place a path enters ({@link locatePackage}, or a command's own flag) no suffix and no `stat`
+ * decides a package's form.
+ */
+export type PackageLocation = Data.TaggedEnum<{
+  readonly Directory: { readonly path: string };
+  readonly Zip: { readonly path: string };
+}>;
+
+/**
+ * The constructors of a {@link PackageLocation}, one for each kind, and its exhaustive match.
+ */
+export const PackageLocation = Data.taggedEnum<PackageLocation>();
+
+/**
+ * A path named for a package to read holds none: nothing is there, or it is neither a directory
+ * nor a regular file whose name ends `.zip`.
+ */
+export class NoPackageAt extends Schema.TaggedError<NoPackageAt>()("NoPackageAt", {
+  path: Schema.String,
+}) {
+  /**
+   * The path, and that it holds no package.
+   */
+  override get message(): string {
+    return `${this.path} is not a directory or a .zip file.`;
+  }
+}
+
+/**
  * The directory or an entry path cannot be read as part of a package, under the named rule.
  *
- * `manifest-root` is a directory that has no `imsmanifest.xml` at its root. `entry-path` is a path
+ * `manifest-root` is a package that has no `imsmanifest.xml` at its root. `entry-path` is a path
  * that is no entry path by the rule a zip's entry names meet too (`unsafeEntryPath`, reading
- * `entry-path-backslash`), or not a regular file inside the package directory. `dir` is the package
- * directory and `path` the entry path concerned, `imsmanifest.xml` for `manifest-root`.
+ * `entry-path-backslash`), or not a regular file inside the package directory. `dir` is the
+ * package's path and `path` the entry path concerned, `imsmanifest.xml` for `manifest-root`.
  */
 export class PackageReadError extends Schema.TaggedError<PackageReadError>()("PackageReadError", {
   dir: Schema.String,
@@ -41,70 +73,84 @@ export class PackageReadError extends Schema.TaggedError<PackageReadError>()("Pa
 }
 
 /**
- * One regular file of a package: its path relative to the package directory and its role.
+ * One entry of a package with its bytes, untouched, as {@link readEntries} reads it: its path
+ * relative to the package root, its bytes, and its role.
  *
  * `kind` is `manifest` for the `imsmanifest.xml` at the package root and `file` for every other
  * file, an `imsmanifest.xml` in a subdirectory included.
  */
-export interface Entry {
-  readonly path: string;
-  readonly kind: "manifest" | "file";
-}
-
-/**
- * One entry of a package with its bytes, untouched, as {@link readEntries} reads it.
- */
-export interface PackageFile extends Entry {
+export interface PackageFile {
   readonly bytes: Uint8Array;
+  readonly kind: "manifest" | "file";
+  readonly path: string;
 }
 
 /**
- * Name an entry's role from its path.
+ * One entry of a package as {@link readEntries} reads it, its role named from its path.
  *
  * @param path - The entry's path relative to the package root.
- * @returns `manifest` for the root `imsmanifest.xml`, `file` for any other path.
+ * @param bytes - Its bytes.
+ * @returns The entry: `manifest` for the root `imsmanifest.xml`, `file` for any other path.
  */
-const kindOf = (path: string): Entry["kind"] => (path === MANIFEST ? "manifest" : "file");
+const packageFileOf = (path: string, bytes: Uint8Array): PackageFile => ({
+  bytes,
+  kind: path === MANIFEST ? "manifest" : "file",
+  path,
+});
 
 /**
- * Whether a path is a package zip: a regular file whose name ends `.zip`.
+ * Parse a path named for a package to read into its {@link PackageLocation}, once, where the path
+ * enters: a directory is a `Directory`, and a regular file whose name ends `.zip` a `Zip`. A
+ * symbolic link is followed, as opening the path follows it.
  *
- * @param path - The package path, a directory or a zip file.
- * @returns True for a `.zip` file, false for a directory or any other name.
+ * @param path - The path.
+ * @returns Its location. Fails with {@link NoPackageAt} where nothing is at the path or it is of
+ *   another kind, and with the platform's error where it cannot be inspected, such as a path its
+ *   reader may not read.
  */
-const isZipFile = Effect.fn("package.isZipFile")(function* isZipFile(
+export const locatePackage = Effect.fn("package.locatePackage")(function* locatePackage(
   path: string,
-): Effect.fn.Return<boolean, PlatformError.PlatformError, FileSystem.FileSystem> {
-  if (!path.endsWith(".zip")) {
-    return false;
+): Effect.fn.Return<
+  PackageLocation,
+  NoPackageAt | PlatformError.PlatformError,
+  FileSystem.FileSystem
+> {
+  const fs = yield* FileSystem.FileSystem;
+  const info = yield* fs
+    .stat(path)
+    .pipe(Effect.catchReason("PlatformError", "NotFound", () => new NoPackageAt({ path })));
+
+  if (info.type === "Directory") {
+    return PackageLocation.Directory({ path });
   }
 
-  const fs = yield* FileSystem.FileSystem;
-  const info = yield* fs.stat(path);
-
-  return info.type === "File";
+  return info.type === "File" && path.endsWith(".zip")
+    ? PackageLocation.Zip({ path })
+    : yield* new NoPackageAt({ path });
 });
 
 /**
  * Read a package zip whole, with `readZip`'s `manifest-root` refusal as a {@link PackageReadError}.
  *
- * @param dir - The `.zip` file.
+ * @param zip - The `.zip` file.
  * @returns Its files with their bytes, sorted by path, or a {@link PackageReadError} with rule
  *   `manifest-root`. Any other {@link ZipRefusal} flows out as itself.
  */
 const readZipPackage = Effect.fn("package.readZipPackage")(function* readZipPackage(
-  dir: string,
+  zip: string,
 ): Effect.fn.Return<
-  readonly ZipEntry[],
+  readonly PackageFile[],
   PackageReadError | ZipRefusal | PlatformError.PlatformError,
   FileSystem.FileSystem
 > {
-  return yield* readZip(dir, packageBudget).pipe(
+  const entries = yield* readZip(zip, packageBudget).pipe(
     Effect.catchIf(
       (refusal) => refusal._tag === "ZipRefusal" && refusal.rule === "manifest-root",
-      () => new PackageReadError({ dir, path: MANIFEST, rule: "manifest-root" }),
+      () => new PackageReadError({ dir: zip, path: MANIFEST, rule: "manifest-root" }),
     ),
   );
+
+  return entries.map(({ bytes, path }) => packageFileOf(path, bytes));
 });
 
 /**
@@ -182,101 +228,55 @@ const readDirectoryEntry = Effect.fn("package.readDirectoryEntry")(function* rea
 });
 
 /**
- * List every regular file under a package directory, or every file of a package zip.
+ * Read a package directory whole: every regular file under it with its bytes.
  *
- * Directories, symbolic links and other special files are not entries. The listing is the whole
- * tree and is sorted by UTF-16 code unit, so it is the same on every host and every run. A path
- * that is a regular file ending `.zip` is read as a zip archive, and lists the same way: its
- * files, no directory entries.
- *
- * @param dir - The package directory, or a `.zip` file.
- * @returns Its files as {@link Entry} values, `path` relative to `dir` and `/`-separated as
- *   `readDirectory` reports it on POSIX, or a {@link PackageReadError} with rule `manifest-root`
- *   when `dir` has no `imsmanifest.xml` at its root (for a zip, `readZip`'s `manifest-root`
- *   refusal). Any other {@link ZipRefusal} flows out as itself.
+ * @param dir - The package directory.
+ * @returns Its files, sorted by path, or a {@link PackageReadError}: `manifest-root` when `dir` has
+ *   no `imsmanifest.xml` at its root, `entry-path` when a listed path leads outside it through a
+ *   link.
  */
-export const listPackage = Effect.fn("package.listPackage")(function* listPackage(
-  dir: string,
-): Effect.fn.Return<
-  readonly Entry[],
-  PackageReadError | ZipRefusal | PlatformError.PlatformError,
-  FileSystem.FileSystem
-> {
-  const paths = (yield* isZipFile(dir))
-    ? (yield* readZipPackage(dir)).map((entry) => entry.path)
-    : yield* listDirectory(dir);
-
-  return paths.map((path): Entry => ({ kind: kindOf(path), path }));
-});
+const readDirectoryPackage = Effect.fn("package.readDirectoryPackage")(
+  function* readDirectoryPackage(
+    dir: string,
+  ): Effect.fn.Return<
+    readonly PackageFile[],
+    PackageReadError | PlatformError.PlatformError,
+    FileSystem.FileSystem
+  > {
+    return yield* Effect.forEach(
+      yield* listDirectory(dir),
+      (path) => Effect.map(readDirectoryEntry(dir, path), (bytes) => packageFileOf(path, bytes)),
+      { concurrency: INSPECT_CONCURRENCY },
+    );
+  },
+);
 
 /**
- * Read one file of a package directory or of a package zip.
+ * Read a package once, by its kind: every entry with its bytes.
  *
- * The path is untrusted: it comes from a manifest `href`. It must be an entry path (relative, with
- * no drive prefix, backslash or `..` segment), name a regular file (not a link or a directory) and
- * resolve, links in its directories included, to a place inside the package directory.
+ * A directory's entries are its regular files, directories, symbolic links and other special
+ * files none, and a zip's are its files, no directory entries; both are sorted by UTF-16 code unit,
+ * so they are the same on every host and every run, and a directory and a zip of the same files
+ * read the same. A zip is parsed once, with its budgets checked before any entry is inflated.
  *
- * @param dir - The package directory, or a `.zip` file, which is read whole on each call.
- * @param path - A file's path relative to `dir`, as {@link listPackage} returns it.
- * @returns The file's bytes, untouched, or a {@link PackageReadError} with rule `entry-path` when
- *   `path` is not an entry of the package. A missing file is a `PlatformError`; a zip's refusals
- *   flow out as {@link ZipRefusal}.
- */
-export const readEntry = Effect.fn("package.readEntry")(function* readEntry(
-  dir: string,
-  path: string,
-): Effect.fn.Return<
-  Uint8Array,
-  PackageReadError | ZipRefusal | PlatformError.PlatformError,
-  FileSystem.FileSystem
-> {
-  if (yield* isZipFile(dir)) {
-    const found = (yield* readZip(dir, packageBudget)).find((entry) => entry.path === path);
-
-    return found === undefined
-      ? yield* new PackageReadError({ dir, path, rule: "entry-path" })
-      : found.bytes;
-  }
-
-  return yield* readDirectoryEntry(dir, path);
-});
-
-/**
- * Read a package directory or a package zip once: every entry with its bytes.
- *
- * The entries are {@link listPackage}'s, in its order, and each one's bytes are what
- * {@link readEntry} gives for it, so a directory and a zip of the same files read the same. A zip
- * is parsed once, with its budgets checked before any entry is inflated.
- *
- * @param dir - The package directory, or a `.zip` file.
- * @returns Its entries as {@link PackageFile} values, sorted by path, or a {@link PackageReadError}:
- *   `manifest-root` when `dir` has no `imsmanifest.xml` at its root, `entry-path` when a listed
- *   path leads outside the package directory through a link. Any other {@link ZipRefusal} flows
- *   out as itself.
+ * @param location - The package's directory or `.zip` file.
+ * @returns Its entries as {@link PackageFile} values, `path` relative to the package root and
+ *   `/`-separated, sorted by path, or a {@link PackageReadError}: `manifest-root` when the package
+ *   has no `imsmanifest.xml` at its root (for a zip, `readZip`'s `manifest-root` refusal),
+ *   `entry-path` when a listed path leads outside the package directory through a link. Any other
+ *   {@link ZipRefusal} flows out as itself.
  */
 export const readEntries = Effect.fn("package.readEntries")(function* readEntries(
-  dir: string,
+  location: PackageLocation,
 ): Effect.fn.Return<
   readonly PackageFile[],
   PackageReadError | ZipRefusal | PlatformError.PlatformError,
   FileSystem.FileSystem
 > {
-  if (yield* isZipFile(dir)) {
-    return (yield* readZipPackage(dir)).map(({ bytes, path }): PackageFile => ({
-      bytes,
-      kind: kindOf(path),
-      path,
-    }));
+  switch (location._tag) {
+    case "Directory":
+      return yield* readDirectoryPackage(location.path);
+    case "Zip":
+      return yield* readZipPackage(location.path);
   }
-
-  return yield* Effect.forEach(
-    yield* listDirectory(dir),
-    (path) =>
-      Effect.map(readDirectoryEntry(dir, path), (bytes): PackageFile => ({
-        bytes,
-        kind: kindOf(path),
-        path,
-      })),
-    { concurrency: INSPECT_CONCURRENCY },
-  );
 });

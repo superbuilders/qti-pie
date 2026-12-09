@@ -22,6 +22,7 @@ import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 import { renderVerdicts, verdictsPath } from "#pantry/test/verdicts.ts";
 import type { VerdictRow } from "#pantry/test/verdicts.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * The folder every case's scratch lives under, `packages/pantry/work/cli-corpus`; each package has
@@ -152,8 +153,16 @@ const importerRun = Effect.fn("cli.corpus.importerRun")(function* importerRun(
 
   const report =
     direct._tag === "Success"
-      ? yield* exportPackage(direct.success.package, directTarget).pipe(
-          Effect.andThen(comparePackage(entry.dir, directTarget)),
+      ? yield* exportPackage(
+          direct.success.package,
+          PackageLocation.Directory({ path: directTarget }),
+        ).pipe(
+          Effect.andThen(
+            comparePackage(
+              PackageLocation.Directory({ path: entry.dir }),
+              PackageLocation.Directory({ path: directTarget }),
+            ),
+          ),
         )
       : [];
 

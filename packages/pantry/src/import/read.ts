@@ -39,7 +39,7 @@ import type { ListedDocument } from "#pantry/import/write.ts";
 import { shredGrammarOf } from "#pantry/model/composed.ts";
 import { shred } from "#pantry/model/shred.ts";
 import { PackageReadError, readEntries } from "#pantry/package/read.ts";
-import type { PackageFile } from "#pantry/package/read.ts";
+import type { PackageFile, PackageLocation } from "#pantry/package/read.ts";
 import type { StoredName } from "#pantry/qti/limits.ts";
 import { manifestPath } from "#pantry/vocab/terms/package.ts";
 
@@ -133,22 +133,27 @@ const documentTypeOf = <T extends string>(
   );
 
 /**
- * Read the package at `dir` and list its documents, one per path: the manifest, and each other
- * document its resources name that an entry holds, in the manifest's order, each shredded once.
+ * Read the package at `location` and list its documents, one per path: the manifest, and each
+ * other document its resources name that an entry holds, in the manifest's order, each shredded
+ * once.
  *
- * @param dir - The package directory or `.zip` file.
+ * @param location - The package's directory or `.zip` file.
  * @param name - The package's name, which the manifest's rows are read under.
  * @returns The entries, the manifest and the other documents; the reader's, the container's or the
  *   codec's refusal.
  */
 const listDocuments = Effect.fn("import.listDocuments")(function* listDocuments(
-  dir: string,
+  location: PackageLocation,
   name: StoredName,
 ) {
-  const entries = yield* readEntries(dir);
+  const entries = yield* readEntries(location);
   const manifestEntry = entries.find(({ kind }) => kind === "manifest");
   if (manifestEntry === undefined) {
-    return yield* new PackageReadError({ dir, path: manifestPath, rule: "manifest-root" });
+    return yield* new PackageReadError({
+      dir: location.path,
+      path: manifestPath,
+      rule: "manifest-root",
+    });
   }
 
   const manifestXml = yield* readXml(manifestEntry.bytes);
@@ -240,26 +245,26 @@ const referencedOf = (
   );
 
 /**
- * Read the package at `dir` under the name its caller gives it, as the import writes it: every
+ * Read the package at `location` under the name its caller gives it, as the import writes it: every
  * entry read once, the manifest and each document its resources name shredded once, and every
  * reference resolved ({@link QtiPackage}). `importPackage` (`#pantry/import/package.ts`) writes the
- * value it returns under that name, and reads nothing of the directory again.
+ * value it returns under that name, and reads nothing of the package again.
  *
- * @param dir - The package directory or `.zip` file.
+ * @param location - The package's directory or `.zip` file, as its boundary parsed it.
  * @param name - The package's name, the key it is stored under, as its boundary parsed it.
  * @returns The package. Fails with `ImportRefused` naming the rule the reader, the container or
  *   the codec refused the package under, and with the platform's error when the package cannot be
  *   read.
  */
 export const readPackage = Effect.fn("import.readPackage")(function* readPackage(
-  dir: string,
+  location: PackageLocation,
   name: StoredName,
 ): Effect.fn.Return<
   QtiPackage,
   ImportRefused | PlatformError.PlatformError,
   FileSystem.FileSystem
 > {
-  const { documents, entries, manifest } = yield* listDocuments(dir, name).pipe(
+  const { documents, entries, manifest } = yield* listDocuments(location, name).pipe(
     Effect.catchIf(isReadRefusal, (refusal) => Effect.fail(ruleOfError(refusal))),
   );
   const referenced = referencedOf(name, [manifest, ...documents]);

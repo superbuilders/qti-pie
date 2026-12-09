@@ -25,7 +25,7 @@ import { Array as Arr, Duration, Effect, Formatter, Option, Predicate } from "ef
 import { collapse } from "#pantry/grammar/domains.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
 import { readProgram } from "#pantry/import/program.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import { boxHolds } from "#pantry/test/box.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
@@ -332,8 +332,13 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                     }
 
                     const dir = yield* scopedPackage(filesOf(kase));
-                    const verdict = yield* oracleVerdict(yield* readEntries(dir));
-                    const program = yield* readProgram(dir, nameOf(dir));
+                    const verdict = yield* oracleVerdict(
+                      yield* readEntries(PackageLocation.Directory({ path: dir })),
+                    );
+                    const program = yield* readProgram(
+                      PackageLocation.Directory({ path: dir }),
+                      nameOf(dir),
+                    );
                     const rows = previewRowsOf(program.inputs);
                     const { broken } = judge(rows, laws);
                     const [first, ...rest] = broken.map(({ law }) => law);

@@ -19,7 +19,7 @@ import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter } from "effect";
 import { readProgram } from "#pantry/import/program.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import { everyRelationPackage, scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
@@ -148,8 +148,13 @@ layer(NodeServices.layer, { excludeTestServices: true })("a site at every placem
             Effect.scoped(
               Effect.gen(function* onePlacement() {
                 const dir = yield* scopedPackage(packageOf(placement));
-                const verdict = yield* oracleVerdict(yield* readEntries(dir));
-                const program = yield* readProgram(dir, nameOf(dir));
+                const verdict = yield* oracleVerdict(
+                  yield* readEntries(PackageLocation.Directory({ path: dir })),
+                );
+                const program = yield* readProgram(
+                  PackageLocation.Directory({ path: dir }),
+                  nameOf(dir),
+                );
                 const stored = previewRowsOf(program.inputs);
                 const sites = stored.SiteTarget.filter(
                   (site) =>

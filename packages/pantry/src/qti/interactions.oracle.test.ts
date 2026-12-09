@@ -23,7 +23,7 @@ import {
 } from "#pantry/grammar/install.ts";
 import { anyTypeKinds, cardinalityKinds, itemBuiltInNames } from "#pantry/qti/interactions.ts";
 import { Qti } from "#pantry/qti/schema.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import type { PackageFile } from "#pantry/package/read.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { viewedDeclarationsOf } from "#pantry/test/declaration-queries.ts";
@@ -668,7 +668,7 @@ const choiceNamesHold = (
         ),
       ];
       const dir = yield* scopedPackage(new Map(edited.map((file) => [file.path, file.bytes])));
-      const program = yield* readProgram(dir, nameOf(dir));
+      const program = yield* readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir));
       assert.sameMembers(
         oracle,
         [...expected],
@@ -696,7 +696,7 @@ describe("qti/interactions.ts, reading `choice-identifier-scope` by the law orac
         searched(
           ctx,
           Effect.gen(function* choiceNames() {
-            const files = yield* readEntries(fixtures.simple);
+            const files = yield* readEntries(PackageLocation.Directory({ path: fixtures.simple }));
 
             return yield* exhaust(
               {
@@ -736,7 +736,7 @@ describe("qti/interactions.ts, reading `choice-identifier-scope` by the law orac
         searched(
           ctx,
           Effect.gen(function* choiceVariables() {
-            const files = yield* readEntries(fixtures.simple);
+            const files = yield* readEntries(PackageLocation.Directory({ path: fixtures.simple }));
 
             return yield* exhaust(
               {

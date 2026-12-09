@@ -41,6 +41,7 @@ import { hostVerdictOf } from "#pantry/test/gen/genetic/host-laws.ts";
 import { scratchDirectory } from "#pantry/test/scratch.ts";
 import { lawNameOf } from "#pantry/import/refusal.ts";
 import { nameOf as packageNameOf } from "#pantry/test/package-name.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * A `webcontent` resource of a case: its identifier, the file it lists, and whether it writes that
@@ -234,7 +235,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                   yield* writePackage(packageOf(of), dir);
 
                   const { documents, inputs } = yield* Effect.orDie(
-                    readProgram(dir, packageNameOf(dir)),
+                    readProgram(PackageLocation.Directory({ path: dir }), packageNameOf(dir)),
                   );
                   yield* fs.remove(dir, { recursive: true });
 

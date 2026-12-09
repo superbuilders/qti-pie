@@ -10,7 +10,7 @@ import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
 import { byPath, compareSource } from "#pantry/export/compare.ts";
 import { exportEntries } from "#pantry/export/package.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { qtiImport } from "#pantry/qti-import.ts";
 import { qtiRoundtrip } from "#pantry/qti-roundtrip.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
@@ -32,7 +32,7 @@ const fixtures = inject("fixtures");
 const sourceReport = (source: string, name: StoredName) =>
   Effect.gen(function* reportsSource() {
     return yield* compareSource(
-      byPath(yield* readEntries(source)),
+      byPath(yield* readEntries(PackageLocation.Directory({ path: source }))),
       byPath(yield* exportEntries(name)),
     );
   });

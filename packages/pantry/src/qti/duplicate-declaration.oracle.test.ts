@@ -39,6 +39,7 @@ import { previewRowsOf } from "#pantry/test/host-judge.ts";
 import { lawsOf } from "#pantry/test/oracle.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { scratchDirectory } from "#pantry/test/scratch.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * The oracle's law tables over the composed grammar.
@@ -287,7 +288,10 @@ layer(NodeServices.layer, { excludeTestServices: true })("a second declaration o
                   Effect.gen(function* importedRows() {
                     const dir = yield* scopedPackage(packageOf(kase));
 
-                    return previewRowsOf((yield* readProgram(dir, nameOf(dir))).inputs);
+                    return previewRowsOf(
+                      (yield* readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir)))
+                        .inputs,
+                    );
                   }),
                 );
                 assert.strictEqual(

@@ -13,6 +13,7 @@ import { ExportData, exportDefinition, reportExported } from "#pantry/cli/export
 import { emitSuccess, outputMode } from "#pantry/cli/output.ts";
 import { asProgram, runMain } from "#pantry/cli/run.ts";
 import { exportEntries, exportPackage } from "#pantry/export/package.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * Write the package named `name` to `dir`, or under `--dry-run` list what it would write
@@ -34,6 +35,7 @@ const handleExport = Effect.fn("cli.export")(function* exportHandler({
 }) {
   const mode = yield* outputMode;
   const target = zip && !dir.endsWith(".zip") ? `${dir}.zip` : dir;
+  const form = target.endsWith(".zip") ? PackageLocation.Zip : PackageLocation.Directory;
 
   const named = yield* requireName(name);
   const action = yield* requireReplaceable(target, yes);
@@ -61,7 +63,7 @@ const handleExport = Effect.fn("cli.export")(function* exportHandler({
   }
 
   const written = yield* replaceWith(target, (staged) =>
-    withAuthorApp(exportPackage(named, staged)),
+    withAuthorApp(exportPackage(named, form({ path: staged }))),
   );
 
   yield* reportExported(mode, { entries: written, package: named, target });
