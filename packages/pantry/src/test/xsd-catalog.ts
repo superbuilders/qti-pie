@@ -37,6 +37,7 @@ import {
   verifySource,
   xsdDirectory,
 } from "#pantry/vocab/derive/sources.ts";
+import type { LawName, OracleRule } from "#pantry/test/oracle.ts";
 import type { SourcePath } from "#pantry/vocab/derive/sources.ts";
 import type { XsdMessage, XsdVerdict } from "#pantry/xml/oracle.ts";
 
@@ -474,9 +475,7 @@ export const classOfMessage = (message: XsdMessage): Option.Option<RefusalClass>
     const value = regex("^'(?<value>[^']*)' is not a valid value", "u").exec(text)?.groups.value;
 
     return Option.some(
-      value !== undefined && isNcName(value) && idTypes.test(text)
-        ? "identity"
-        : "attribute-value",
+      value !== undefined && isNcName(value) && idTypes.test(text) ? "identity" : "attribute-value",
     );
   }
 
@@ -497,59 +496,57 @@ export type LawClass = RefusalClass | "beyond" | "internal";
  * The class of each law the oracle names a breach by, where the law alone decides it: the laws
  * over the rows' own consistency, which every rule would otherwise misread.
  */
-const lawClasses: ReadonlyMap<string, LawClass> = new Map([
-  ["AL1 owner", "internal"],
-  ["AL2 count", "internal"],
-  ["AL2 distinct", "internal"],
-  ["AL2 fold", "internal"],
-  ["AL4 open name key", "internal"],
-  ["AL4 open names", "internal"],
-  ["AttributeEntity owner", "internal"],
-  ["OpenElementName", "internal"],
-  ["comment arm", "internal"],
-  ["doctype arm", "internal"],
-  ["entityRef arm", "internal"],
-  ["pi arm", "internal"],
-  ["text arm", "internal"],
-  ["ws arm", "internal"],
-  ["E1 derived", "internal"],
-  ["N1 DocumentNode", "internal"],
-  ["N1 one document node", "internal"],
-  ["N1 sentinel", "internal"],
-  ["N2 key", "internal"],
-  ["N2 mirrors", "internal"],
-  ["N3 rank", "internal"],
-  ["N5 first slot", "internal"],
-  ["N5 fold", "internal"],
-  ["Namespace family", "internal"],
-  ["Node key", "internal"],
-]);
+const lawClasses: Partial<Readonly<Record<LawName, LawClass>>> = {
+  "AL1 owner": "internal",
+  "AL2 count": "internal",
+  "AL2 distinct": "internal",
+  "AL2 fold": "internal",
+  "AL4 open name key": "internal",
+  "AL4 open names": "internal",
+  "AttributeEntity owner": "internal",
+  "E1 derived": "internal",
+  "N1 one document node": "internal",
+  "N1 sentinel": "internal",
+  "N2 key": "internal",
+  "N2 mirrors": "internal",
+  "N5 first slot": "internal",
+  "N5 fold": "internal",
+  "Namespace family": "internal",
+  "Node key": "internal",
+  OpenElementName: "internal",
+  "comment arm": "internal",
+  "doctype arm": "internal",
+  "entityRef arm": "internal",
+  "pi arm": "internal",
+  "text arm": "internal",
+  "ws arm": "internal",
+};
 
 /**
  * The class of each rule the oracle and the codec name a refusal by, for a law {@link lawClasses}
  * does not decide. A rule not listed states a law beyond the XSDs.
  */
-const ruleClasses: ReadonlyMap<string, LawClass> = new Map([
-  ["admission", "content"],
-  ["ancestry-ban", "content"],
-  ["attribute-admission", "attribute-allowed"],
-  ["attribute-lexical", "attribute-value"],
-  ["body-empty", "content"],
-  ["child-set", "content"],
-  ["derived", "internal"],
-  ["document-key", "identity"],
-  ["idref-target", "identity"],
-  ["ordering", "content"],
-  ["owner-copy", "content"],
-  ["operator-arity", "content"],
-  ["reachability", "internal"],
-  ["reader-refusal", "well-formed"],
-  ["required-attribute", "attribute-required"],
-  ["text-copy", "text-value"],
-  ["union-count", "content"],
-  ["well-formedness", "well-formed"],
-  ["xsi-type", "attribute-value"],
-]);
+const ruleClasses: Partial<Readonly<Record<OracleRule, LawClass>>> = {
+  admission: "content",
+  "ancestry-ban": "content",
+  "attribute-admission": "attribute-allowed",
+  "attribute-lexical": "attribute-value",
+  "body-empty": "content",
+  "child-set": "content",
+  derived: "internal",
+  "document-key": "identity",
+  "idref-target": "identity",
+  "operator-arity": "content",
+  ordering: "content",
+  "owner-copy": "content",
+  reachability: "internal",
+  "reader-refusal": "well-formed",
+  "required-attribute": "attribute-required",
+  "text-copy": "text-value",
+  "union-count": "content",
+  "well-formedness": "well-formed",
+  "xsi-type": "attribute-value",
+};
 
 /**
  * Read the class of one law refusal.
@@ -558,17 +555,19 @@ const ruleClasses: ReadonlyMap<string, LawClass> = new Map([
  * @param rule - The rule it is named by.
  * @returns Its class.
  */
-export const classOfLaw = (law: string, rule: string): LawClass =>
-  lawClasses.get(law) ?? ruleClasses.get(rule) ?? "beyond";
+export const classOfLaw = (law: LawName, rule: OracleRule): LawClass =>
+  lawClasses[law] ?? ruleClasses[rule] ?? "beyond";
 
 /**
  * One refusal the law oracle states of a document: the law, the rule it is named by, its class,
- * where it broke and what broke.
+ * where it broke and what broke, and, for the one refusal of a judgment the reader, the codec or a
+ * fold stopped, which names no node, the namespace of the element it stands on where it names one.
  */
 interface LawRefusal {
   readonly class: LawClass;
   readonly detail: string;
   readonly law: string;
+  readonly namespace: Option.Option<string>;
   readonly node: string;
   readonly rule: string;
 }
@@ -584,30 +583,65 @@ export interface LawJudgment {
 }
 
 /**
- * One way the two oracles' judgments of a document differ:
+ * One way the two oracles' judgments of a document differ, each one message of `xmllint`'s or one
+ * refusal of the law oracle's, never a class's messages joined:
  *
- * - `xsd-only`: `xmllint` refuses the document under a class the law oracle states no refusal of;
- * - `oracle-only`: the law oracle refuses it under an XSD rule's class `xmllint` does not;
+ * - `xsd-only` ({@link MessageDifference}): `xmllint` refuses the document under a class the law
+ *   oracle states no refusal of, in one message, at its line and on its element;
+ * - `oracle-only` ({@link RefusalDifference}): the law oracle refuses it under an XSD rule's class
+ *   `xmllint` does not;
  * - `beyond`: the law oracle refuses it under a law beyond the XSDs, which only a recorded reading
  *   justifies;
  * - `internal`: a law over the rows' own consistency broke.
- *
- * `detail` is what the refusing side said: `xmllint`'s messages for `xsd-only`, the breaches'
- * laws, nodes and details otherwise. `rule` is the oracle's rule, empty for `xsd-only`.
  */
-export interface Difference {
+export type Difference = MessageDifference | RefusalDifference;
+
+/**
+ * One message of `xmllint`'s the law oracle states no refusal of the class of: its class, its line,
+ * the element it names, and `detail`, the message as `line N element: text`.
+ */
+export interface MessageDifference {
+  readonly class: RefusalClass;
+  readonly detail: string;
+  readonly direction: "xsd-only";
+  readonly element: Option.Option<string>;
+  readonly line: number;
+}
+
+/**
+ * One refusal of the law oracle's that `xmllint` does not share, or that no XSD rule states: its
+ * class, the law and the rule it is named by, the node it broke at (empty for the document or a
+ * stopped judgment), the namespace of the element a stopped judgment's refusal stands on, and
+ * `detail`, `law at node: what broke`.
+ */
+export interface RefusalDifference {
   readonly class: LawClass;
   readonly detail: string;
-  readonly direction: "beyond" | "internal" | "oracle-only" | "xsd-only";
+  readonly direction: "beyond" | "internal" | "oracle-only";
+  readonly law: string;
+  readonly namespace: Option.Option<string>;
+  readonly node: string;
   readonly rule: string;
 }
+
+/**
+ * Write a difference as a report line: its direction, its class, the rule the law oracle names it
+ * by (xmllint's side names none), and its detail.
+ *
+ * @param difference - The difference.
+ * @param width - How much of the detail to show.
+ * @returns The line.
+ */
+export const differenceText = (difference: Difference, width: number): string =>
+  `${difference.direction} ${difference.class}${difference.direction === "xsd-only" ? "" : ` ${difference.rule}`}: ${difference.detail.slice(0, width)}`;
 
 /**
  * How two judgments of one document compare: whether both accept it, both refuse it, or not, and
  * every {@link Difference}. When the law oracle stopped, its one refusal is compared with
  * `xmllint`'s classes, and what `xmllint` says beyond it is `masked`: the oracle never read it.
  * When `xmllint` met an element its parent's content model did not expect, it assessed nothing
- * below it, so a law refusal of a class other than content is not a difference either.
+ * below it, so a law refusal of a class other than content inside that element is not a
+ * difference either ({@link unassessedBy}).
  */
 export interface Comparison {
   readonly differences: readonly Difference[];
@@ -618,13 +652,108 @@ export interface Comparison {
 }
 
 /**
- * Compare `xmllint`'s verdict on a document with the law oracle's judgment of it, class by class.
+ * Write one `xmllint` message as a difference's detail: `line N element: text`.
+ *
+ * @param message - The message.
+ * @returns The detail.
+ */
+export const messageDetail = (message: XsdMessage): string =>
+  `line ${String(message.line)}${message.source === "schema" ? ` ${message.element}` : ""}: ${message.text}`;
+
+/**
+ * Whether a message is `xmllint`'s refusal of an element its parent's content model did not expect.
+ *
+ * @param message - The message.
+ * @returns Whether it is.
+ */
+export const isUnexpected = ({ text }: XsdMessage): boolean =>
+  text.startsWith("This element is not expected.");
+
+/**
+ * One element of a document: its expanded name as `{namespace}local` (`{}local` in no namespace),
+ * and its place as the law oracle writes it (`/kind[at]/…`).
+ */
+export interface ElementPlace {
+  readonly name: string;
+  readonly path: string;
+}
+
+/**
+ * The index a place's last step holds, its `at` among its parent's children.
+ *
+ * @param step - The step, `kind[at]`.
+ * @returns The index, none for a step that writes none.
+ */
+const stepIndex = (step: string): Option.Option<number> =>
+  Option.map(Option.fromNullishOr(regex("\\[(?<at>\\d+)\\]$", "u").exec(step)?.groups.at), Number);
+
+/**
+ * The law oracle's nodes `xmllint` assessed nothing at. Where an element's parent's content model
+ * does not expect it, XML Schema finds no declaration for it or for any later child of the parent
+ * (Part 1, 3.4.4, clause 2.4, and the context-determined declarations of 3.3.4), and libxml2 then
+ * assesses none of them nor anything below them: a node at or below an element `xmllint` names
+ * unexpected, or at or below a later sibling of it, went unassessed. `xmllint` names the element by
+ * its expanded name, so each element of the document of that name counts. A refusal of no node,
+ * the document's or a stopped judgment's, names no place, and is read as unassessed wherever
+ * `xmllint` found any element unexpected; so is every node where `xmllint` names an unexpected
+ * element the document's places hold no element of.
+ *
+ * @param messages - `xmllint`'s messages.
+ * @param elements - The document's elements, by name and place.
+ * @returns Whether a node went unassessed.
+ */
+export const unassessedBy = (
+  messages: readonly XsdMessage[],
+  elements: readonly ElementPlace[],
+): ((node: string) => boolean) => {
+  const unexpected = new Set(
+    messages
+      .filter(isUnexpected)
+      .flatMap((message) =>
+        (message.source === "schema" ? [message.element] : []).map((name) =>
+          name.startsWith("{") ? name : `{}${name}`,
+        ),
+      ),
+  );
+  const named = new Set(elements.map(({ name }) => name));
+  const starts = elements
+    .filter(({ name }) => unexpected.has(name))
+    .flatMap(({ path }) => {
+      const parent = path.slice(0, path.lastIndexOf("/"));
+
+      return Option.toArray(stepIndex(path.slice(parent.length + 1))).map((at) => ({ at, parent }));
+    });
+  const unplaced = [...unexpected].some((name) => !named.has(name));
+
+  return (node) =>
+    unexpected.size > 0 &&
+    (node === "" ||
+      unplaced ||
+      starts.some(
+        ({ at, parent }) =>
+          node.startsWith(`${parent}/`) &&
+          Option.exists(
+            stepIndex(node.slice(parent.length + 1).split("/")[0] ?? ""),
+            (index) => index >= at,
+          ),
+      ));
+};
+
+/**
+ * Compare `xmllint`'s verdict on a document with the law oracle's judgment of it, class by class,
+ * each difference one message or one refusal.
  *
  * @param xsd - `xmllint`'s verdict.
  * @param law - The law oracle's judgment.
+ * @param elements - The document's elements, by name and place, which tell where `xmllint`
+ *   stopped assessing ({@link unassessedBy}).
  * @returns The comparison.
  */
-export const compareJudgments = (xsd: XsdVerdict, law: LawJudgment): Comparison => {
+export const compareJudgments = (
+  xsd: XsdVerdict,
+  law: LawJudgment,
+  elements: readonly ElementPlace[],
+): Comparison => {
   const messages = xsd._tag === "Invalid" ? xsd.messages : [];
   const xsdClasses = [
     ...new Set(messages.flatMap((message) => Option.toArray(classOfMessage(message)))),
@@ -632,44 +761,46 @@ export const compareJudgments = (xsd: XsdVerdict, law: LawJudgment): Comparison 
   const lawClassesHeld = [...new Set(law.refusals.map(({ class: cls }) => cls))];
   const xsdRefused = xsd._tag === "Invalid";
   const lawRefused = law.refusals.length > 0;
-  const said = (cls: RefusalClass): string =>
-    messages
-      .filter((message) => Option.contains(classOfMessage(message), cls))
-      .map(
-        (message) =>
-          `line ${String(message.line)}${message.source === "schema" ? ` ${message.element}` : ""}: ${message.text}`,
-      )
-      .join(" | ");
-  /**
-   * XML Schema assesses no element its parent's content model did not expect (Part 1, 3.4.4,
-   * clause 2.4 and 3.10.4), so below one `xmllint` judges nothing: a law refusal of another class
-   * than content there is masked, as `xmllint`'s classes are when the law oracle stops.
-   */
-  const xsdStopped = messages.some(({ text }) => text.startsWith("This element is not expected."));
+  const unassessed = unassessedBy(messages, elements);
   const differences: Difference[] = [
     ...law.refusals.flatMap((refusal): readonly Difference[] => {
-      const detail = `${refusal.law} at ${refusal.node === "" ? "/" : refusal.node}: ${refusal.detail}`;
+      const difference = {
+        class: refusal.class,
+        detail: `${refusal.law} at ${refusal.node === "" ? "/" : refusal.node}: ${refusal.detail}`,
+        law: refusal.law,
+        namespace: refusal.namespace,
+        node: refusal.node,
+        rule: refusal.rule,
+      };
 
       if (refusal.class === "beyond" || refusal.class === "internal") {
-        return [{ class: refusal.class, detail, direction: refusal.class, rule: refusal.rule }];
+        return [{ ...difference, direction: refusal.class }];
       }
 
-      return xsdClasses.includes(refusal.class) || (xsdStopped && refusal.class !== "content")
+      return xsdClasses.includes(refusal.class) ||
+        (refusal.class !== "content" && unassessed(refusal.node))
         ? []
-        : [{ class: refusal.class, detail, direction: "oracle-only", rule: refusal.rule }];
+        : [{ ...difference, direction: "oracle-only" }];
     }),
     ...(law.stopped
       ? []
-      : xsdClasses
-          .values()
-          .filter((cls) => !lawClassesHeld.includes(cls))
-          .map((cls): Difference => ({
-            class: cls,
-            detail: said(cls),
-            direction: "xsd-only",
-            rule: "",
-          }))
-          .toArray()),
+      : messages.flatMap((message): readonly Difference[] =>
+          Option.match(classOfMessage(message), {
+            onNone: () => [],
+            onSome: (cls) =>
+              lawClassesHeld.includes(cls)
+                ? []
+                : [
+                    {
+                      class: cls,
+                      detail: messageDetail(message),
+                      direction: "xsd-only",
+                      element: message.source === "schema" ? Option.some(message.element) : Option.none(),
+                      line: message.line,
+                    },
+                  ],
+          }),
+        )),
   ];
   const verdicts = ((): Comparison["verdicts"] => {
     if (xsdRefused && lawRefused) {
