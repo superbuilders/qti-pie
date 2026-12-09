@@ -17,15 +17,22 @@ import { noCoverage } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Effect, Option } from "effect";
+import { dictionary } from "@bjornpagen/testing/dictionary";
 import { fromSingles } from "@qti-pie/plate";
 import { isText, single } from "@qti-pie/processing/value.ts";
 import type { Text, Value } from "@qti-pie/processing/value.ts";
 import { classOf, derived } from "#specimen/ui/showing.ts";
 
 /**
- * The identifiers the interaction offers.
+ * The identifiers the interaction offers, a dictionary of the choices it holds.
  */
-const offered: readonly Text[] = ["A", "B", "C"].filter(isText);
+const offered: readonly Text[] = dictionary<string>(["A", "B", "C"]).filter(isText);
+
+/**
+ * The container cardinalities an identifier response takes, a dictionary of the ones the derived
+ * showings branch on.
+ */
+const containerKinds = dictionary(["multiple", "ordered"] as const);
 
 /**
  * Every sequence of the given members of a length from one to three, repeats among them.
@@ -48,7 +55,7 @@ const sequencesOf = <A>(members: readonly A[]): readonly (readonly A[])[] => {
  */
 const corrects: readonly Value[] = [
   ...offered.map((id) => fromSingles("identifier", "single", [single("identifier", id)])),
-  ...(["multiple", "ordered"] as const).flatMap((kind) =>
+  ...containerKinds.flatMap((kind) =>
     sequencesOf(offered.map((id) => single("identifier", id))).map((members) =>
       fromSingles("identifier", kind, members),
     ),
