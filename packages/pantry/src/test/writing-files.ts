@@ -25,7 +25,8 @@ export type WritingFile =
   | "views"
   | "drops"
   | "shares"
-  | "sites";
+  | "sites"
+  | "data_ssml";
 
 /**
  * A pantry database test file's own database, for every connection its layer and its effects build

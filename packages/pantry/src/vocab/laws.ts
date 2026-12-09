@@ -172,6 +172,7 @@ const lomValueSpaceRules = ["lom-vocabulary", "lom-vcard"] as const;
 const documentLayerRules = [
   "key-text-bound",
   "href-form",
+  "data-ssml-text",
   "namespace-name",
   "well-formedness",
   "unmodeled-vocabulary",
@@ -393,6 +394,11 @@ export const lawTable = {
     rule: "attribute-lexical",
     source:
       "reading `data-ssml-judgement`, over R7-a: https://www.imsglobal.org/sites/default/files/spec/qti/v3/data-ssml_infobind/imsqtiv3p0_datassml_v1p0_InfoBind.html#JSOND (Data-SSML 1.0 §3.4, Description of the JSON Schema, NORMATIVE): a closed data-ssml holds one JSON object whose members are among break, phoneme, prosody, say-as and sub, each an object of the string properties the schema lists for it (break: strength, time; phoneme: ph, alphabet, type; prosody: rate; say-as: interpret-as; sub: alias), with ph, interpret-as and alias required, strength, alphabet, type and interpret-as enumerated, and time and rate normalized strings; a name written twice is admitted and each value judged (RFC 8259 §4). The importer reads the JSON into rows and the database judges them (data-ssml.ts DataSsml, DataSsmlMember, DataSsmlProperty, Data_SSML; queries.ts RequiredSsmlProperty)",
+  },
+  "Data SSML text": {
+    rule: "data-ssml-text",
+    source:
+      "reading `data-ssml-judgement`: RFC 8259 §7 decodes a \\u escape as one UTF-16 code unit, so a data-ssml string may decode to U+0000 or an unpaired surrogate, which Data-SSML 1.0 §3.4 does not refuse; PostgreSQL's text holds no U+0000 and UTF-8 encodes no surrogate, so such a value is refused, a stated limit of the representation, not a law of the specification (vocab/data-ssml.ts dataSsmlOf; data-ssml.ts DataSsml, Data_SSML_text)",
   },
   "Declaration base type": {
     rule: "declaration-type",

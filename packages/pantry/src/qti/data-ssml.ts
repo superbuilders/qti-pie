@@ -17,8 +17,13 @@
  *   schema's table (`dataSsmlMembers` of `#pantry/vocab/data-ssml.ts`); and a member holds each
  *   property the schema requires of it (`ph`, `interpret-as`, `alias`), a rule over a query
  *   (`RequiredSsmlProperty`, `#pantry/qti/queries.ts`).
+ * - **"Data SSML text"** (rule `data-ssml-text`, a stated limit of the representation): every value's
+ *   decoded names and values are texts the store holds, none holding U+0000 or an unpaired
+ *   surrogate (RFC 8259 §7 decodes `\u0000` and a lone `\uD800` as such, and Data-SSML refuses
+ *   neither, but PostgreSQL's text holds no U+0000 and UTF-8 encodes no surrogate). Such a value is
+ *   its element's {@link DataSsml} row, `unheld`, with no member.
  * - **"E1 derived":** each {@link DataSsml} row is a closed `data-ssml`'s, each member's element has
- *   its row, and each property's member is one of its element's.
+ *   its held row, and each property's member is one of its element's.
  *
  * The importer writes every member and property it reads, and the database judges them. Which rows
  * a value has is the JSON's grammar, and no grizzle term derives rows from a text (no JSON type, no
@@ -42,17 +47,31 @@ import { entryOf } from "#pantry/vocab/laws.ts";
 const normalizedValue = g.Text.pattern("^[^\\t\\n\\r]*$");
 
 /**
+ * Whether a `data-ssml` value's decoded strings are texts the store holds: `held`, every name and
+ * value; `unheld`, one holding U+0000 or an unpaired surrogate (`dataSsmlOf` of
+ * `#pantry/vocab/data-ssml.ts`), which PostgreSQL's text and UTF-8 cannot hold, so the value has
+ * no member rows and "Data SSML text" refuses it, a stated limit of the representation.
+ */
+export const DataSsmlText = g.closed.ordered("DataSsmlText", ["held", "unheld"]);
+
+/**
  * An element whose closed `data-ssml` is one JSON object of objects of strings, keyed by the
- * element, `(package, path, start)`.
+ * element, `(package, path, start)`, with whether its decoded strings are held ({@link
+ * DataSsmlText}).
  */
 export const DataSsml = g.law(
   entryOf("E1 derived"),
-  g.relation("DataSsml", { package: PackageName, path: EntryPath, start: natural }, [
-    "package",
-    "path",
-    "start",
-  ]),
+  g.relation(
+    "DataSsml",
+    { package: PackageName, path: EntryPath, start: natural, text: g.closedId(DataSsmlText) },
+    ["package", "path", "start"],
+  ),
 );
+
+/**
+ * The `data-ssml` values whose decoded strings the store holds, the ones members are read from.
+ */
+const heldDataSsml = g.select(DataSsml, (d) => d.eq(d.text, "held"));
 
 /**
  * One member of a `data-ssml` object as written, keyed by its element and its place in the object,
@@ -105,7 +124,12 @@ export const DataSsmlProperty = g.law(
 /**
  * The relations of `data-ssml.ts`, in one list, as `#pantry/qti/base.ts` composes them.
  */
-export const dataSsmlRelations = [DataSsml, DataSsmlMember, DataSsmlProperty] as const;
+export const dataSsmlRelations = [
+  DataSsmlText,
+  DataSsml,
+  DataSsmlMember,
+  DataSsmlProperty,
+] as const;
 
 /**
  * Every closed `data-ssml` attribute, by its element: an element holds one.
@@ -174,6 +198,9 @@ export const dataSsmlLawsByName = {
       ]),
     ),
   ]),
+  "Data SSML text": declared("Data SSML text", [
+    g.check("Data_SSML_text", DataSsml, (d) => d.eq(d.text, "held")),
+  ]),
   "E1 derived": declared("E1 derived", [
     g.contained(
       g.on(DataSsml, "package", "path", "start"),
@@ -181,7 +208,7 @@ export const dataSsmlLawsByName = {
     ),
     g.contained(
       g.on(DataSsmlMember, "package", "path", "start"),
-      g.on(DataSsml, "package", "path", "start"),
+      g.on(heldDataSsml, "package", "path", "start"),
     ),
     g.contained(
       g.on(DataSsmlProperty, "package", "path", "start", "member", "memberNameDigest"),

@@ -4118,7 +4118,12 @@ C2: the oracle's own reader.)
      law oracle judges the same values with its own reader as before (`src/test/oracle-laws/data-ssml.ts`), now as the
      law "Data SSML" over a document's rows, not a refusal before any row. This binds pantry and plate alike as to what
      is valid. This is not a case of documents in conflict. (Proposed in PR #55, 2026-11-09, for the operator; Bjorn's
-     direction that the database checks everything, with no checker outside it.)
+     direction that the database checks everything, with no checker outside it.) A JSON string decodes a `\u` escape as
+     one UTF-16 code unit (RFC 8259 §7), so a value may decode to U+0000 or an unpaired surrogate, which Data-SSML
+     refuses nowhere, but which no text of the store holds (PostgreSQL's text holds no U+0000; UTF-8 encodes no
+     surrogate). Such a value is its element's `DataSsml` row marked `unheld`, with no member, and is refused under the
+     law "Data SSML text" (rule `data-ssml-text`), a stated limit of the representation, never a law of the
+     specification and never a failed call (Amended 2026-12-09, Neon round 3 pantry-vocab-1 a2a).
 178. [`package-name`] **A package is stored under the name its importer is given, and its manifest's identifier and version are its
      data.** IMS Content Packaging 1.2 says of a manifest's `identifier` "An identifier, provided by an author or
      authoring tool, that is unique within the Manifest" (section 6.11.4), and of its `version` that it "Is used to

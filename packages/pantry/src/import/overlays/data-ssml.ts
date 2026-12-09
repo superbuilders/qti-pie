@@ -8,7 +8,9 @@
  * an unknown property, a value outside its enumeration, a normalized value with a tab and a missing
  * required property are all written as they are, and the database refuses them under "Data SSML". A
  * value that is no JSON object of objects of strings has no rows, and "Data SSML" refuses its
- * attribute for having none.
+ * attribute for having none. A value one of whose decoded strings no text of the store holds
+ * (U+0000, an unpaired surrogate) is its element's row, `unheld`, and no member, which "Data SSML
+ * text" refuses.
  */
 import type * as g from "@bjornpagen/grizzle";
 import { Option } from "effect";
@@ -51,8 +53,13 @@ export const rowsOf = (view: DocumentView, ids: Place): DataSsmlRows => {
     }
 
     for (const read of Option.toArray(dataSsmlOf(lexical))) {
-      elements.set(keyTextOf(place.package, place.path, start), { ...place, start });
-      for (const [memberAt, member] of read.entries()) {
+      elements.set(keyTextOf(place.package, place.path, start), {
+        ...place,
+        start,
+        text: read._tag === "members" ? "held" : "unheld",
+      });
+      const held = read._tag === "members" ? read.members : [];
+      for (const [memberAt, member] of held.entries()) {
         const at = BigInt(memberAt);
         members.set(keyTextOf(place.package, place.path, start, at), {
           ...place,

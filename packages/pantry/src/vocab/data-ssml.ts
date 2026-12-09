@@ -143,14 +143,20 @@ const skipSpace = (text: string, at: number): number => {
 };
 
 /**
+ * The four hex digits of a `\u` escape, read where its digits start.
+ */
+const escapeDigits = regex("[0-9A-Fa-f]{4}", "uy");
+
+/**
  * Read the JSON string whose opening quote is at `start`, decoding its escapes into the string it
- * denotes: a `\u` escape is one UTF-16 code unit, so a lone surrogate or a NUL is held as such.
+ * denotes, one UTF-16 code unit at a time: a `\u` escape is one code unit, so a lone surrogate or a
+ * NUL is decoded as such, and {@link dataSsmlOf} tells such a string apart.
  */
 const readString = (text: string, start: number): Step<string> => {
   const pieces: string[] = [];
   let at = start + 1;
   let from = at;
-  for (let unit = text.codePointAt(at); unit !== undefined; unit = text.codePointAt(at)) {
+  for (let unit = text.charCodeAt(at); at < text.length; unit = text.charCodeAt(at)) {
     if (unit === 0x22) {
       pieces.push(text.slice(from, at));
 
@@ -166,12 +172,13 @@ const readString = (text: string, start: number): Step<string> => {
 
       const letter = text[at + 1] ?? "";
       const simple = letterEscapes.get(letter);
-      const hex = text.slice(at + 2, at + 6);
+      escapeDigits.lastIndex = at + 2;
+      const hex = letter === "u" ? escapeDigits.exec(text) : null;
       if (simple !== undefined) {
         pieces.push(simple);
         at += 2;
-      } else if (letter === "u" && regex("^[0-9A-Fa-f]{4}$", "u").test(hex)) {
-        pieces.push(String.fromCodePoint(Number.parseInt(hex, 16)));
+      } else if (hex !== null) {
+        pieces.push(String.fromCharCode(Number.parseInt(hex[0], 16)));
         at += 6;
       } else {
         return Option.none();
@@ -259,14 +266,54 @@ const propertiesAt =
     text[at] === "{" ? readObject(text, at, stringAt(text)) : Option.none();
 
 /**
+ * What a `data-ssml` value reads as: its members, each with its properties, in the order written;
+ * or `unheld`, a JSON object of objects of strings one of whose decoded names or values holds
+ * U+0000 or an unpaired surrogate, which no text of the store holds (PostgreSQL text holds no
+ * U+0000, and UTF-8 encodes no surrogate), so it is refused under the stated limit "Data SSML text"
+ * and never written as rows.
+ */
+export type DataSsmlRead =
+  | { readonly _tag: "members"; readonly members: readonly SsmlMemberText[] }
+  | { readonly _tag: "unheld" };
+
+/**
+ * Whether a UTF-16 code unit is a high surrogate, the first of a pair.
+ *
+ * @param unit - The code unit, `NaN` past the string's end.
+ * @returns Whether it is one.
+ */
+const isHigh = (unit: number): boolean => unit >= 0xd800 && unit <= 0xdbff;
+
+/**
+ * Whether a UTF-16 code unit is a low surrogate, the second of a pair.
+ *
+ * @param unit - The code unit, `NaN` past the string's end.
+ * @returns Whether it is one.
+ */
+const isLow = (unit: number): boolean => unit >= 0xdc00 && unit <= 0xdfff;
+
+/**
+ * Whether a decoded string holds a code unit no text of the store holds: a NUL, a high surrogate
+ * no low one follows, or a low surrogate no high one precedes.
+ *
+ * @param text - The decoded string.
+ * @returns Whether it holds U+0000 or an unpaired surrogate.
+ */
+const isUnheld = (text: string): boolean =>
+  Array.from(text).some((character) => {
+    const unit = character.charCodeAt(0);
+
+    return unit === 0 || (character.length === 1 && (isHigh(unit) || isLow(unit)));
+  });
+
+/**
  * Read a `data-ssml` value as written into its members and their properties.
  *
  * @param text - The attribute's lexical form.
- * @returns The members in the order written, each with its properties in order; none where the
- *   text is not one JSON object whose every value is an object of strings, with nothing but
- *   whitespace around it.
+ * @returns What it reads as ({@link DataSsmlRead}); none where the text is not one JSON object
+ *   whose every value is an object of strings, with nothing but whitespace around it.
  */
-export const dataSsmlOf = (text: string): Option.Option<readonly SsmlMemberText[]> => {
+export const dataSsmlOf = (text: string): Option.Option<DataSsmlRead> => {
   const open = skipSpace(text, 0);
   if (text[open] !== "{") {
     return Option.none();
@@ -274,6 +321,16 @@ export const dataSsmlOf = (text: string): Option.Option<readonly SsmlMemberText[
 
   return readObject(text, open, propertiesAt(text)).pipe(
     Option.filter(({ next }) => skipSpace(text, next) === text.length),
-    Option.map(({ value }) => value.map(({ name, value: properties }) => ({ name, properties }))),
+    Option.map(({ value }): DataSsmlRead => {
+      const members = value.map(({ name, value: properties }) => ({ name, properties }));
+
+      return members.some(
+        ({ name, properties }) =>
+          isUnheld(name) ||
+          properties.some((property) => isUnheld(property.name) || isUnheld(property.value)),
+      )
+        ? { _tag: "unheld" }
+        : { _tag: "members", members };
+    }),
   );
 };

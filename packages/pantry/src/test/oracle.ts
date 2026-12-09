@@ -234,6 +234,7 @@ export const oracleRules = [
   "choice-identifier-distinct",
   "condition-type",
   "context-variable-ref",
+  "data-ssml-text",
   "declaration-key",
   "declaration-reserved",
   "declaration-type",
@@ -4819,13 +4820,15 @@ const overlayBreaches = (
   ]);
   /**
    * Reading `data-ssml-judgement`: a closed `data-ssml` holds one JSON object Data-SSML 1.0 admits,
-   * which the database judges over the rows the importer reads the value into ("Data SSML").
+   * which the database judges over the rows the importer reads the value into ("Data SSML"); a
+   * value one of whose decoded strings no text of the store holds is "Data SSML text"'s, a stated
+   * limit.
    */
   const ssmlValues = view.members.flatMap((node) =>
     (view.attributesOf.get(node.start) ?? [])
       .filter((attribute) => attribute.name === "data-ssml")
       .flatMap((attribute) =>
-        Option.toArray(dataSsmlBreachOf(attribute.lexical)).map((path) => ({ node, path })),
+        Option.toArray(dataSsmlBreachOf(attribute.lexical)).map((breach) => ({ breach, node })),
       ),
   );
   const catalogRefs = view.members.flatMap((node) =>
@@ -4958,7 +4961,11 @@ const overlayBreaches = (
     ...catalogRefs.map(({ node, token }) =>
       at(node.start, { keys: { token }, law: "Catalog reference" }),
     ),
-    ...ssmlValues.map(({ node, path }) => at(node.start, { keys: { path }, law: "Data SSML" })),
+    ...ssmlValues.map(({ breach, node }) =>
+      breach.law === "Data SSML"
+        ? at(node.start, { keys: { path: breach.path }, law: breach.law })
+        : at(node.start, { keys: {}, law: breach.law }),
+    ),
     ...[...bindings].flatMap(([identifier, held]) =>
       held.slice(1).map(({ node }) =>
         at(node.start, {
@@ -7641,6 +7648,10 @@ const ownLaws = {
   "Data SSML": {
     explain: (keys) =>
       `the data-ssml value at ${field(keys, "path")} is one Data-SSML 1.0's JSON Schema does not admit`,
+  },
+  "Data SSML text": {
+    explain: () =>
+      "the data-ssml value decodes to a string holding U+0000 or an unpaired surrogate, which no text of the store holds",
   },
   "Declaration base type": {
     explain: (keys) =>
