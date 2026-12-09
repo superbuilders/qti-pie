@@ -163,36 +163,38 @@ const judged = (
       },
     );
 
-    if (run.status === null || run.stderr.includes("failed to compile")) {
-      return chunk.map(
-        () => `xmllint did not judge the files (status ${String(run.status)}): ${run.stderr}`,
-      );
+    const stderr = typeof run.stderr === "string" ? run.stderr : "";
+    const failure = `xmllint did not judge the files (status ${String(run.status)}, signal ${String(run.signal)}${run.error === undefined ? "" : `, ${run.error.message}`}): ${stderr}`;
+    if (run.status === null || stderr.includes("failed to compile")) {
+      return chunk.map(() => failure);
     }
 
-    const lines = run.stderr.split("\n");
+    const lines = stderr.split("\n");
 
-    return chunk.map((file) => {
+    return chunk.map((file): Verdict | string => {
       if (lines.includes(`${file} validates`)) {
-        return { valid: true as const };
+        return { valid: true };
       }
 
-      const message = lines.find((line) => line.startsWith(`${file}:`)) ?? `${file}: no verdict`;
+      const message = lines.find((line) => line.startsWith(`${file}:`));
 
-      return { message: message.slice(file.length + 1), valid: false as const };
+      return message === undefined
+        ? failure
+        : { message: message.slice(file.length + 1), valid: false };
     });
   });
 
 /**
  * Validate files against the driver with `xmllint --nonet --noout --schema`, and read each file's
  * verdict from its report: valid when xmllint says the file validates, invalid with its first
- * message otherwise.
+ * message where it names the file; a file it says nothing of means the batch was not judged.
  *
  * @param oracle The driver and the catalog.
  * @param oracle.catalog The catalog.
  * @param oracle.driver The driver.
  * @param files The files.
- * @returns Each file's verdict, in order, or what xmllint said when it judged none (it did not
- *   start, or the schema did not compile).
+ * @returns Each file's verdict, in order, or what xmllint said when it did not judge them all (it
+ *   did not start, the schema did not compile, or it gave a file no verdict line).
  */
 export const validate = (
   oracle: { readonly catalog: string; readonly driver: string },

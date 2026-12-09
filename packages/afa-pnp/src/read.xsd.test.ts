@@ -493,7 +493,7 @@ describe("readPnpDocument against the XSD", () => {
     );
 
     fixtures.forEach((fixture, at) => {
-      const xsd = verdicts[at] ?? { message: "no verdict", valid: false };
+      const xsd = verdicts[at] ?? assert.fail(`the XSD gave document ${String(at)} no verdict`);
       const read = agree(fixture.name, fixture.text, xsd);
 
       assert.strictEqual(
@@ -517,7 +517,7 @@ describe("readPnpDocument against the XSD", () => {
     const departed: { readonly message: string; readonly text: string }[] = [];
 
     mutants.forEach((text, at) => {
-      const xsd = verdicts[at] ?? { message: "no verdict", valid: false };
+      const xsd = verdicts[at] ?? assert.fail(`the XSD gave document ${String(at)} no verdict`);
       const read = agree(`mutant ${String(at)}`, text, xsd);
 
       if (Result.isSuccess(read)) {
