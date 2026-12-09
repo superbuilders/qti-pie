@@ -64,7 +64,7 @@ const rootLogin = g.login(ProbeRoot, "app", [
  * The scratch login's installed role on the default database, which names the password file its
  * connection reads.
  */
-const loginRole = gRuntime.roleNameOf(rootLogin, { rolePrefix: "qti_pie" });
+const loginRole = gRuntime.roleNameOf(rootLogin, gRuntime.roleSpace("qti_pie"));
 
 /**
  * The scratch login's connection, built from the settings a case provides.
@@ -223,10 +223,15 @@ const ports = [
 ] as const;
 
 /**
- * The longest database whose name, as its role prefix, leaves the scratch login's role within 63
- * bytes.
+ * The longest database whose name is a role prefix grizzle admits (at most `maxRolePrefixBytes`)
+ * and, as the scratch login's role prefix, leaves its role within PostgreSQL's 63 bytes.
  */
-const longestInstalled = "a".repeat(63 - "__".length - gRuntime.roleNameOf(rootLogin, {}).length);
+const longestInstalled = "a".repeat(
+  Math.min(
+    gRuntime.maxRolePrefixBytes,
+    63 - "__".length - gRuntime.roleNameOf(rootLogin, { kind: "stems" }).length,
+  ),
+);
 
 /**
  * `QTI_PIE_PG_DATABASE`: unset or empty is refused, and a name is kept exactly when it is a
@@ -341,7 +346,7 @@ const passwordFileWritten = Effect.fnUntraced(function* passwordFileWritten(
   database: string,
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const role = gRuntime.roleNameOf(rootLogin, { rolePrefix: database });
+  const role = gRuntime.roleNameOf(rootLogin, gRuntime.roleSpace(database));
 
   yield* fs.writeFileString(`${secrets}/${role}.password`, `  ${secretsPassword}  \n`);
 });
@@ -366,7 +371,7 @@ const scratchFolders = Effect.gen(function* scratchFolders() {
   yield* fs.makeDirectory(scratch.empty, { recursive: true });
   yield* fs.makeDirectory(scratch.blank, { recursive: true });
   yield* fs.writeFileString(
-    `${scratch.blank}/${gRuntime.roleNameOf(rootLogin, { rolePrefix: serverSettings.QTI_PIE_PG_DATABASE })}.password`,
+    `${scratch.blank}/${gRuntime.roleNameOf(rootLogin, gRuntime.roleSpace(serverSettings.QTI_PIE_PG_DATABASE))}.password`,
     "  \n",
   );
   yield* fs.writeFileString(scratch.caFile, namedCa);
@@ -473,15 +478,20 @@ type CommandReached = "command" | "exited" | "local" | "not run" | "silent";
 
 /**
  * The password a connection authenticates with, as grizzle reads it for one attempt as the role it
- * signs in as: the migration role for the migration identity's connection, else the scratch
- * login's role in the connection's installation, `roleNameOf(rootLogin, connection)`.
+ * signs in as: the migration role for the migration identity's connection, else the scratch login's
+ * role in the connection's installation, `roleNameOf(rootLogin,
+ * roleSpace(connection.rolePrefix))`.
  *
  * @param connection - The connection.
  * @returns The password's text.
  */
 const passwordText = (connection: gRuntime.PasswordConnection | MigrationConnection) =>
   connection
-    .password("role" in connection ? connection.role : gRuntime.roleNameOf(rootLogin, connection))
+    .password(
+      "role" in connection
+        ? connection.role
+        : gRuntime.roleNameOf(rootLogin, gRuntime.roleSpace(connection.rolePrefix)),
+    )
     .pipe(Effect.map(Redacted.value));
 
 /**

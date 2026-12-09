@@ -1105,7 +1105,7 @@ const program = (run: Run) =>
           subject: {
             database,
             layer,
-            loginRole: gRuntime.roleNameOf(suite, { rolePrefix: database }),
+            loginRole: gRuntime.roleNameOf(suite, gRuntime.roleSpace(database)),
             statistics,
           },
           unitOf: (name) => name,

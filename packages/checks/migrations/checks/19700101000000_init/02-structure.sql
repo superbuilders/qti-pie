@@ -83,7 +83,7 @@ FROM ((SELECT "r4"."c9" AS "c22", "r4"."c10"::bigint AS "c23" FROM (SELECT "r1".
 WITH NO DATA;
 
 ALTER TABLE "check_pulls"."__stored_yfcrf6su3c"
-  ADD CONSTRAINT "__subject_refusal_tally_key_digest_57x6qwv2ro" PRIMARY KEY ("digest"),
+  ADD CONSTRAINT "__subject_refusal_tally_key_digest_ixbvjqddc2" PRIMARY KEY ("digest"),
   ALTER COLUMN "n" SET NOT NULL;
 
 REVOKE ALL ON TABLE "check_pulls"."__stored_yfcrf6su3c" FROM PUBLIC;
@@ -94,7 +94,7 @@ FROM ((SELECT "r4"."c7" AS "c26", "r4"."c8" AS "c27", "r4"."c9"::bigint AS "c28"
 WITH NO DATA;
 
 ALTER TABLE "check_pulls"."__stored_44zaafi6lc"
-  ADD CONSTRAINT "__test_tally_key_source_store_dqcucxfons" PRIMARY KEY ("store", "source"),
+  ADD CONSTRAINT "__test_tally_key_source_store_oqyagtkdsr" PRIMARY KEY ("store", "source"),
   ALTER COLUMN "n" SET NOT NULL;
 
 REVOKE ALL ON TABLE "check_pulls"."__stored_44zaafi6lc" FROM PUBLIC;
@@ -105,7 +105,7 @@ FROM ((SELECT "r4"."c5" AS "c15", "r4"."c6"::bigint AS "c16" FROM (SELECT "r1"."
 WITH NO DATA;
 
 ALTER TABLE "check_pulls"."__stored_wde5og75gp"
-  ADD CONSTRAINT "__subject_gate_tally_key_digest_h34lqeobwb" PRIMARY KEY ("digest"),
+  ADD CONSTRAINT "__subject_gate_tally_key_digest_fb44vk437j" PRIMARY KEY ("digest"),
   ALTER COLUMN "n" SET NOT NULL;
 
 REVOKE ALL ON TABLE "check_pulls"."__stored_wde5og75gp" FROM PUBLIC;
@@ -116,7 +116,7 @@ FROM ((SELECT "r4"."c7" AS "c26", "r4"."c8" AS "c27", "r4"."c9"::bigint AS "c28"
 WITH NO DATA;
 
 ALTER TABLE "check_pulls"."__stored_woa4twhhcv"
-  ADD CONSTRAINT "__refusal_tally_key_source_store_febkhgf5py" PRIMARY KEY ("store", "source"),
+  ADD CONSTRAINT "__refusal_tally_key_source_store_staifhdokc" PRIMARY KEY ("store", "source"),
   ALTER COLUMN "n" SET NOT NULL;
 
 REVOKE ALL ON TABLE "check_pulls"."__stored_woa4twhhcv" FROM PUBLIC;
@@ -127,7 +127,7 @@ FROM (SELECT "r1"."digest", "pg_catalog"."count"(*)::"checks"."__domain_azhscbpa
 WITH NO DATA;
 
 ALTER TABLE "check_pulls"."__stored_orjelfr7bu"
-  ADD CONSTRAINT "__subject_ran_tally_key_digest_l6e6lwhy2t" PRIMARY KEY ("digest"),
+  ADD CONSTRAINT "__subject_ran_tally_key_digest_xgsprncdsv" PRIMARY KEY ("digest"),
   ALTER COLUMN "n" SET NOT NULL;
 
 REVOKE ALL ON TABLE "check_pulls"."__stored_orjelfr7bu" FROM PUBLIC;
@@ -137,7 +137,7 @@ SELECT "r17"."c27" AS "source", "r17"."c28" AS "store"
 FROM ((SELECT "r1"."source" AS "c27", "r1"."store" AS "c28" FROM "checks"."pull_done" AS "r1" WHERE EXISTS (SELECT 1 FROM (SELECT "r4"."source", "r4"."store" FROM "checks"."pull" AS "r4" WHERE "r4"."kind" = 2::smallint AND "r4"."source" = "r1"."source" AND "r4"."store" = "r1"."store" OFFSET 0) AS "r7"("c10", "c11")) UNION SELECT "r9"."source" AS "c27", "r9"."store" AS "c28" FROM "checks"."pull_done" AS "r9" WHERE EXISTS (SELECT 1 FROM (SELECT "r12"."source", "r12"."store" FROM "checks"."pull" AS "r12" WHERE "r12"."kind" = 1::smallint AND "r12"."source" = "r9"."source" AND "r12"."store" = "r9"."store" OFFSET 0) AS "r15"("c23", "c24")))) AS "r17"("c27", "c28")
 WITH NO DATA;
 
-ALTER TABLE "checks"."__stored_rhlvzxu36g" ADD CONSTRAINT "__canonical_0631_b_953083033_b_5_key_source_store_l55ezte2uk" PRIMARY KEY ("store", "source");
+ALTER TABLE "checks"."__stored_rhlvzxu36g" ADD CONSTRAINT "__canonical_0631_b_953083033_b_5_key_source_store_quvb4p7dd3" PRIMARY KEY ("store", "source");
 
 REVOKE ALL ON TABLE "checks"."__stored_rhlvzxu36g" FROM PUBLIC;
 
@@ -147,7 +147,7 @@ FROM "checks"."pull" AS "r1"
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r4"."source", "r4"."store" FROM "checks"."__stored_rhlvzxu36g" AS "r4" WHERE "r4"."source" = "r1"."source" AND "r4"."store" = "r1"."store" OFFSET 0) AS "r7"("c9", "c10"))
 WITH NO DATA;
 
-ALTER TABLE "checks"."__stored_x62if4urh7" ADD CONSTRAINT "__canonical_13_dbdca_2_da_8_f_176_d_key_source_anuwch3l62" PRIMARY KEY ("store", "source");
+ALTER TABLE "checks"."__stored_x62if4urh7" ADD CONSTRAINT "__canonical_13_dbdca_2_da_8_f_176_d_key_source_a3idbc5lay" PRIMARY KEY ("store", "source");
 
 REVOKE ALL ON TABLE "checks"."__stored_x62if4urh7" FROM PUBLIC;
 
@@ -157,7 +157,7 @@ FROM "checks"."ran" AS "r1"
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r4"."check", "r4"."digest" FROM "checks"."refusal" AS "r4" WHERE "r4"."check" = "r1"."check" AND "r4"."digest" = "r1"."digest" OFFSET 0) AS "r7"("c11", "c12"))
 WITH NO DATA;
 
-ALTER TABLE "checks"."__stored_wvthm5aghp" ADD CONSTRAINT "__canonical_e_09_fb_4_d_762_edddf_5_key_check_qreayz6yho" PRIMARY KEY ("digest", "check");
+ALTER TABLE "checks"."__stored_wvthm5aghp" ADD CONSTRAINT "__canonical_e_09_fb_4_d_762_edddf_5_key_check_sizxf7rcyb" PRIMARY KEY ("digest", "check");
 
 REVOKE ALL ON TABLE "checks"."__stored_wvthm5aghp" FROM PUBLIC;
 
@@ -247,32 +247,32 @@ COMMENT ON CONSTRAINT "__subject_gate_fk_digest_uphsomfkue" ON "checks"."subject
 
 COMMENT ON TABLE "check_pulls"."__stored_yfcrf6su3c" IS 'stored canonical relation 3d65c51b9bfd7121d154a666805304d340118a1981f6a442765a6297743caeb0';
 
-COMMENT ON CONSTRAINT "__subject_refusal_tally_key_digest_57x6qwv2ro" ON "check_pulls"."__stored_yfcrf6su3c" IS 'key SubjectRefusalTally(digest)';
+COMMENT ON CONSTRAINT "__subject_refusal_tally_key_digest_ixbvjqddc2" ON "check_pulls"."__stored_yfcrf6su3c" IS 'key SubjectRefusalTally(digest)';
 
 COMMENT ON TABLE "check_pulls"."__stored_44zaafi6lc" IS 'stored canonical relation 4bd3796fe689e33e19e4d019b4aced6ff8441b77336c8219c2829f5634c8f6ad';
 
-COMMENT ON CONSTRAINT "__test_tally_key_source_store_dqcucxfons" ON "check_pulls"."__stored_44zaafi6lc" IS 'key TestTally(source, store)';
+COMMENT ON CONSTRAINT "__test_tally_key_source_store_oqyagtkdsr" ON "check_pulls"."__stored_44zaafi6lc" IS 'key TestTally(source, store)';
 
 COMMENT ON TABLE "check_pulls"."__stored_wde5og75gp" IS 'stored canonical relation c95e97b2b9b31da936af57ac01c9f8336db4b3aa5c2b4bb711e993a92f116e90';
 
-COMMENT ON CONSTRAINT "__subject_gate_tally_key_digest_h34lqeobwb" ON "check_pulls"."__stored_wde5og75gp" IS 'key SubjectGateTally(digest)';
+COMMENT ON CONSTRAINT "__subject_gate_tally_key_digest_fb44vk437j" ON "check_pulls"."__stored_wde5og75gp" IS 'key SubjectGateTally(digest)';
 
 COMMENT ON TABLE "check_pulls"."__stored_woa4twhhcv" IS 'stored canonical relation e7a209945acc086d7cf1abc079ee136398831b8237afd27e211e5e4429e19309';
 
-COMMENT ON CONSTRAINT "__refusal_tally_key_source_store_febkhgf5py" ON "check_pulls"."__stored_woa4twhhcv" IS 'key RefusalTally(source, store)';
+COMMENT ON CONSTRAINT "__refusal_tally_key_source_store_staifhdokc" ON "check_pulls"."__stored_woa4twhhcv" IS 'key RefusalTally(source, store)';
 
 COMMENT ON TABLE "check_pulls"."__stored_orjelfr7bu" IS 'stored canonical relation f82110e2236e35ed2313355a2ea47f8a71b972a4f73bbc925766f65f9c01878d';
 
-COMMENT ON CONSTRAINT "__subject_ran_tally_key_digest_l6e6lwhy2t" ON "check_pulls"."__stored_orjelfr7bu" IS 'key SubjectRanTally(digest)';
+COMMENT ON CONSTRAINT "__subject_ran_tally_key_digest_xgsprncdsv" ON "check_pulls"."__stored_orjelfr7bu" IS 'key SubjectRanTally(digest)';
 
 COMMENT ON TABLE "checks"."__stored_rhlvzxu36g" IS 'stored canonical relation 0631b953083033b54b4f90b079f1acdaa1bf82d843b8730faf13ee346d210b92';
 
-COMMENT ON CONSTRAINT "__canonical_0631_b_953083033_b_5_key_source_store_l55ezte2uk" ON "checks"."__stored_rhlvzxu36g" IS 'key __canonical_0631b953083033b5(source, store)';
+COMMENT ON CONSTRAINT "__canonical_0631_b_953083033_b_5_key_source_store_quvb4p7dd3" ON "checks"."__stored_rhlvzxu36g" IS 'key __canonical_0631b953083033b5(source, store)';
 
 COMMENT ON TABLE "checks"."__stored_x62if4urh7" IS 'stored canonical relation 13dbdca2da8f176d93925126dc1b17e91a02047cb18f718b09a4723f2383f780';
 
-COMMENT ON CONSTRAINT "__canonical_13_dbdca_2_da_8_f_176_d_key_source_anuwch3l62" ON "checks"."__stored_x62if4urh7" IS 'key __canonical_13dbdca2da8f176d(source, store)';
+COMMENT ON CONSTRAINT "__canonical_13_dbdca_2_da_8_f_176_d_key_source_a3idbc5lay" ON "checks"."__stored_x62if4urh7" IS 'key __canonical_13dbdca2da8f176d(source, store)';
 
 COMMENT ON TABLE "checks"."__stored_wvthm5aghp" IS 'stored canonical relation e09fb4d762edddf59719605a689c338332bdadad44e0f259240a1d60bb7ef7ef';
 
-COMMENT ON CONSTRAINT "__canonical_e_09_fb_4_d_762_edddf_5_key_check_qreayz6yho" ON "checks"."__stored_wvthm5aghp" IS 'key __canonical_e09fb4d762edddf5(check, digest)';
+COMMENT ON CONSTRAINT "__canonical_e_09_fb_4_d_762_edddf_5_key_check_sizxf7rcyb" ON "checks"."__stored_wvthm5aghp" IS 'key __canonical_e09fb4d762edddf5(check, digest)';

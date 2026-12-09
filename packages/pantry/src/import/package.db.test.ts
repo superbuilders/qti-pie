@@ -76,13 +76,13 @@ const commitUnknown: gRuntime.CallError = {
  * session sets, and the logins', which sign in, each a NOINHERIT member of its one role.
  */
 const installedRoles = Effect.gen(function* installedRolesOf() {
-  const connection = yield* installationConnection;
+  const space = gRuntime.roleSpace((yield* installationConnection).rolePrefix);
 
   return {
-    author: gRuntime.roleNameOf(Author, connection),
-    authorApp: gRuntime.roleNameOf(yield* AuthorLogin, connection),
-    uploader: gRuntime.roleNameOf(Uploader, connection),
-    uploaderApp: gRuntime.roleNameOf(yield* UploaderLogin, connection),
+    author: gRuntime.roleNameOf(Author, space),
+    authorApp: gRuntime.roleNameOf(yield* AuthorLogin, space),
+    uploader: gRuntime.roleNameOf(Uploader, space),
+    uploaderApp: gRuntime.roleNameOf(yield* UploaderLogin, space),
   };
 });
 
