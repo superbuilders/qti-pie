@@ -52,6 +52,7 @@ import type {
 import { classifyUrlAt, formatUrl, urlContextOf, urlValueOf } from "#plate/model/url.ts";
 import type { PackagePath } from "#plate/model/url.ts";
 import { saidSentences } from "#plate/speech/voiced.ts";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import type { Sentences } from "#plate/speech/voiced.ts";
 import {
   attributeName,
@@ -394,8 +395,8 @@ const isKept = (
 /**
  * Secure one element's attributes: remove each one only a wildcard admits from a QTI-namespace
  * element, and pass each URL attribute of every element through `url.ts`, its value read under its
- * type's whiteSpace facet (`urlValueOf`), which resolves a package path against the document's
- * location.
+ * type's whiteSpace facet (`urlValueOf`), which resolves a package path against the `xml:base` in
+ * scope or else the document's location (reading `file-references`).
  *
  * A QTI-namespace element is read by the table that governs it ({@link governingTables}): a valid
  * `xsi:type`'s type, or the declaration that admitted it, a local one included, so an attribute
@@ -407,6 +408,9 @@ const isKept = (
  * notice, its attributes gone (`#plate/model/body.ts`).
  *
  * @param location The document's location as the host named it.
+ * @param bases The `xml:base` values in scope at the element, its own included, outermost first,
+ *   which its URLs resolve against (`classifyUrlAt`), each kept one written back relative to the
+ *   document's own directory, the base the server shell resolves against.
  * @param visit The element's visit.
  * @param governing The table that governs each governed element ({@link governingTables}).
  * @param marks Where securing's marks are collected.
@@ -416,6 +420,7 @@ const isKept = (
  */
 const secureAttributes = (
   location: PackagePath,
+  bases: readonly string[],
   visit: Visit,
   governing: ReadonlyMap<SourceElement, ContentTable>,
   marks: UnsupportedFeature[],
@@ -438,6 +443,7 @@ const secureAttributes = (
 
     const url = classifyUrlAt(
       location,
+      bases,
       context.value,
       urlValueOf(element, attribute, attribute.value),
     );
@@ -482,10 +488,27 @@ const secure = (source: SourceDocument, visits: readonly Visit[], tables: Tables
   const marks: UnsupportedFeature[] = [];
   const drops = new Map<string, string[]>();
   const governing = governingTables(source, tables);
-  const secured = visits.map((visit) => ({
-    attributes: secureAttributes(source.location, visit, governing, marks, drops),
-    element: visit.element,
-  }));
+  /**
+   * The `xml:base` values in scope at each element, its own included, outermost first: visits come
+   * in document order, so a parent's are known before its children's.
+   */
+  const basesAt = new Map<SourceElement, readonly string[]>();
+  const secured = visits.map((visit) => {
+    const above = Option.match(visit.parent, {
+      onNone: (): readonly string[] => [],
+      onSome: (parent) => basesAt.get(parent) ?? [],
+    });
+    const own = visit.element.attributes.find(
+      (attribute) => attribute.namespace === xmlNamespace && attribute.local === "base",
+    );
+    const bases = own === undefined ? above : [...above, collapsed(own.value)];
+    basesAt.set(visit.element, bases);
+
+    return {
+      attributes: secureAttributes(source.location, bases, visit, governing, marks, drops),
+      element: visit.element,
+    };
+  });
   const replaced = new Map<SourceElement, SourceElement>();
   for (const { attributes, element } of secured.toReversed()) {
     if (

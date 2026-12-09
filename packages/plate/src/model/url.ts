@@ -1137,38 +1137,195 @@ const packageUrlsOf = (url: ClassifiedUrl): readonly PackageUrl[] => {
 };
 
 /**
+ * Give the location a document's relative references resolve against inside the `xml:base`s in
+ * scope, as a path from the package root whose directory is the base: each `xml:base` resolved
+ * against the base above it, the outermost against the document's own location, the innermost
+ * having "the highest precedence" (RFC 3986, section 5.1; reading `file-references`). An
+ * `xml:base` whose path is empty (`""`, `#x`, `?q`) leaves the base where it is, as a reference
+ * with an empty path names its own document (RFC 3986, section 4.4). One that is an absolute URI,
+ * starts with `/` or climbs above the package root leaves the package, so no relative reference in
+ * its scope names a file of it. A base that names a directory (`sub/`) stands as a document in it.
+ *
+ * @param location The document's location, its path from the package root.
+ * @param bases The `xml:base` values in scope, outermost first, each read as an `xs:anyURI`.
+ * @returns The location the references in scope resolve against, or none outside the package.
+ * @see https://www.rfc-editor.org/rfc/rfc3986#section-5.1
+ */
+const baseInScope = (location: PackagePath, bases: readonly string[]): Option.Option<PackagePath> =>
+  bases.reduce<Option.Option<PackagePath>>(
+    (above, base) =>
+      Option.flatMap(above, (from) => {
+        if (withoutQuery(base) === "") {
+          return Option.some(from);
+        }
+
+        if (URL.canParse(base)) {
+          return Option.none();
+        }
+
+        return Option.flatMap(resolveIn(from, base), (resolved) =>
+          Option.liftPredicate(
+            resolved === "" || resolved.endsWith("/")
+              ? `${resolved}${packageRootDocument}`
+              : resolved,
+            isPackagePath,
+          ),
+        );
+      }),
+    Option.some(location),
+  );
+
+/**
+ * Write a file's path from the package root as a relative reference from a document's directory:
+ * one `../` for each of the document's directories it leaves, then its own segments below the
+ * directory they share, each percent-encoded, so the URL parser reads back the file's own name.
+ *
+ * @param location The document's location, its path from the package root.
+ * @param file The file's path from the package root.
+ * @returns The reference.
+ */
+const relativeReference = (location: PackagePath, file: PackagePath): string => {
+  const directory = location.split("/").slice(0, -1);
+  const segments = file.split("/");
+  let shared = 0;
+  while (
+    shared < directory.length &&
+    shared < segments.length - 1 &&
+    directory[shared] === segments[shared]
+  ) {
+    shared += 1;
+  }
+
+  return `${"../".repeat(directory.length - shared)}${segments
+    .slice(shared)
+    .map(encodeURIComponent)
+    .join("/")}`;
+};
+
+/**
+ * Rebase a kept package path from the base in scope onto the document's own directory: the file it
+ * names from that base, written relative to the document's directory with its query and fragment,
+ * so the server shell, which resolves a kept value against the document's location alone, reaches
+ * the same file. A PCI's module location is left as it is: it is a path from the package root,
+ * whatever `xml:base` is in scope (reading `pci-module-locations`).
+ *
+ * @param location The document's location, its path from the package root.
+ * @param base The location the references in scope resolve against ({@link baseInScope}), none
+ *   outside the package.
+ * @param url The kept package path.
+ * @returns The package path relative to the document's directory, or why it names no file of the
+ *   package from the base in scope.
+ */
+const rebased = (
+  location: PackagePath,
+  base: Option.Option<PackagePath>,
+  url: PackageUrl,
+): Result.Result<PackageUrl, Unresolved> => {
+  if (url.base === "root") {
+    return Result.succeed(url);
+  }
+
+  return Option.match(base, {
+    onNone: () => Result.fail({ feature: outsidePackageFeature, path: url.path }),
+    onSome: (from) =>
+      Result.flatMap(assetReferenceOf(from, url), ({ params, path }) => {
+        const written = classifyFetched(`${relativeReference(location, path)}${params}`, "item");
+
+        return written.kind === "package"
+          ? Result.succeed(written)
+          : Result.fail({ feature: written.feature, path });
+      }),
+  });
+};
+
+/**
+ * Rebase every package path a classified value keeps ({@link rebased}): the value itself, or each
+ * candidate of a `srcset`, which is dropped whole when one of them names no file.
+ *
+ * @param location The document's location, its path from the package root.
+ * @param bases The `xml:base` values in scope, outermost first.
+ * @param url The classification.
+ * @returns The classification rebased, or why a package path it keeps names no file.
+ */
+const rebasedUnder = (
+  location: PackagePath,
+  bases: readonly string[],
+  url: ClassifiedUrl,
+): Result.Result<ClassifiedUrl, Unresolved> => {
+  if (bases.length === 0) {
+    return Result.succeed(url);
+  }
+
+  const base = baseInScope(location, bases);
+  switch (url.kind) {
+    case "package": {
+      return rebased(location, base, url);
+    }
+
+    case "srcset": {
+      return Result.map(
+        Result.all(
+          Arr.map(url.candidates, (candidate) =>
+            Result.map(rebased(location, base, candidate.url), (each): SrcsetCandidate => ({
+              descriptors: candidate.descriptors,
+              url: each,
+            })),
+          ),
+        ),
+        (candidates): SrcsetUrl => ({ candidates, kind: "srcset" }),
+      );
+    }
+
+    case "dropped":
+    case "fragment":
+    case "remote": {
+      return Result.succeed(url);
+    }
+  }
+};
+
+/**
  * Classify a URL attribute value of the item at a location in its package, as `checkAdmitted` keeps
- * or drops it: {@link classifyUrl}'s classification, dropped whole when a package path it keeps, a
- * `srcset` candidate's included, names no file of the package from its base's location, the
- * item's or, for a PCI's module location, the package root's ({@link baseLocationOf}): as
- * {@link outsidePackageFeature} when it climbs above the package root, and as
- * {@link invalidUrlFeature} when it reaches a directory, the item's own (`./`, `?a=1`, `./#x`)
- * included (reading `href-resolution`). So every package path a kept value holds names a file, a
- * {@link PackagePath}.
+ * or drops it: {@link classifyUrl}'s classification, its package paths resolved against the
+ * `xml:base`s in scope ({@link baseInScope}) and written back relative to the item's own directory,
+ * then dropped whole when a package path it keeps, a `srcset` candidate's included, names no file
+ * of the package from its base's location, the item's or, for a PCI's module location, the package
+ * root's ({@link baseLocationOf}): as {@link outsidePackageFeature} when it climbs above the
+ * package root or an `xml:base` in scope leaves the package, and as {@link invalidUrlFeature} when
+ * it reaches a directory, the item's own (`./`, `?a=1`, `./#x`) included (reading
+ * `href-resolution`). So every package path a kept value holds names a file, a
+ * {@link PackagePath}, from the item's own location.
  *
  * @example
- *   classifyUrlAt("items/q1.xml", "resource", "../images/a.png"); // the package path ../images/a.png
- *   classifyUrlAt("q1.xml", "resource", "../images/a.png"); // dropped as url-outside-package
- *   classifyUrlAt("items/q1.xml", "package", "../modules/m"); // dropped as url-outside-package
- *   classifyUrlAt("items/q1.xml", "resource", "images/"); // dropped as url-invalid
+ *   classifyUrlAt("items/q1.xml", [], "resource", "../images/a.png"); // the package path ../images/a.png
+ *   classifyUrlAt("q1.xml", [], "resource", "../images/a.png"); // dropped as url-outside-package
+ *   classifyUrlAt("items/q1.xml", [], "package", "../modules/m"); // dropped as url-outside-package
+ *   classifyUrlAt("items/q1.xml", [], "resource", "images/"); // dropped as url-invalid
+ *   classifyUrlAt("items/q1.xml", ["sub/"], "resource", "a.png"); // the package path sub/a.png
  *
  * @param location The item's location, its path from the package root.
+ * @param bases The `xml:base` values in scope at the attribute's element, its own included,
+ *   outermost first, each read as an `xs:anyURI`; empty where none is.
  * @param context The attribute's context, from {@link urlContextOf}.
  * @param value The attribute value as written.
  * @returns The kept value in its parsed form, or the reason it is dropped.
  */
 export const classifyUrlAt = (
   location: PackagePath,
+  bases: readonly string[],
   context: UrlContext,
   value: string,
-): ClassifiedUrl => {
-  const url = classifyUrl(context, value);
-  const [unresolved] = packageUrlsOf(url).flatMap((each) =>
-    Option.toArray(Result.getFailure(assetReferenceOf(location, each))),
-  );
+): ClassifiedUrl =>
+  Result.match(rebasedUnder(location, bases, classifyUrl(context, value)), {
+    onFailure: (unresolved) => dropped(unresolved.feature),
+    onSuccess: (url) => {
+      const [unresolved] = packageUrlsOf(url).flatMap((each) =>
+        Option.toArray(Result.getFailure(assetReferenceOf(location, each))),
+      );
 
-  return unresolved === undefined ? url : dropped(unresolved.feature);
-};
+      return unresolved === undefined ? url : dropped(unresolved.feature);
+    },
+  });
 
 /**
  * Give the files a URL attribute of an item body names, as `<Item>` looks each up in the
@@ -1209,7 +1366,7 @@ export const assetPaths = (
   return Option.match(urlContextOf(element, name), {
     onNone: () => [],
     onSome: (context) =>
-      packageUrlsOf(classifyUrlAt(location, context, urlValueOf(element, name, value))).flatMap(
+      packageUrlsOf(classifyUrlAt(location, [], context, urlValueOf(element, name, value))).flatMap(
         (url) =>
           Option.toArray(
             Option.map(

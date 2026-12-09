@@ -800,24 +800,183 @@ const noFileCase: Gen<NoFileCase> = (source) => ({
 const NO_FILE_CASES = 9 * 3;
 
 describe("a package path that names no file", () => {
-  it("is dropped as url-invalid where it reaches a directory, the item's own included, and names no file", () => {
-    const item = packagePathOf("items/q1.xml");
-    for (const value of [".", "./", "images/", "?a=1", "./#x", "..", "../"]) {
-      assert.deepStrictEqual(
-        classifyUrlAt(item, "resource", value),
-        dropped("url-invalid"),
-        `${JSON.stringify(value)} in items/q1.xml reaches a directory, which no entry of a package is (RFC 3986 section 5.2, reading \`href-resolution\`, "which no entry is"), so the browser would request a directory`,
-      );
-      assert.deepStrictEqual(
-        assetPaths(item, name(qtiNamespace, "img"), "src", value),
-        [],
-        JSON.stringify(value),
-      );
-    }
+  it.effect(
+    `is dropped where it reaches a directory or the item's own document, as url-invalid, and above the package root as url-outside-package: ${String(NO_FILE_CASES)} cases`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(noFileCase, NO_FILE_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "in items/q1.xml, every one of the empty path, ., ./, .., ../, ../../, images/, a.png and images/a.png, then nothing, ?a=1 or #x, in the resource context",
+              caseHang,
+              coverage: requiredInSpace<"a file" | "no file" | "outside">([
+                "a file",
+                "no file",
+                "outside",
+              ]),
+              generator: noFileCase,
+              literal: Formatter.format,
+              oracle: {
+                kind: "specification",
+                name: "RFC 3986 by the suite's transcription (targetByRfc3986): a path that reaches a directory names no entry of a package (reading `href-resolution`, \"which no entry is\"), an empty one names the item's own document (section 4.4), and one that climbs above the package root leaves it",
+              },
+              suite: "plate/url/no-file",
+            },
+            ({ path, suffix }, c) =>
+              Effect.sync(() => {
+                const item = packagePathOf("items/q1.xml");
+                const value = `${path}${suffix}`;
+                const files = path === "" ? [] : fileByRfc3986("items/q1.xml", path);
+                const outside = targetByRfc3986("items/q1.xml", path).length === 0;
+                c.note(files.length > 0 ? "a file" : outside ? "outside" : "no file");
+
+                if (files.length === 0) {
+                  assert.deepStrictEqual(
+                    classifyUrlAt(item, [], "resource", value),
+                    dropped(outside ? outsidePackageFeature : "url-invalid"),
+                  );
+                }
+
+                assert.deepStrictEqual<readonly string[]>(
+                  assetPaths(item, name(qtiNamespace, "img"), "src", value),
+                  files,
+                );
+              }),
+          ),
+        ),
+      ),
+  );
+
+  it("drops a srcset whole where one candidate names no file", () => {
     assert.deepStrictEqual(
-      classifyUrlAt(item, "srcset", "a.png 1x, images/ 2x"),
+      classifyUrlAt(packagePathOf("items/q1.xml"), [], "srcset", "a.png 1x, images/ 2x"),
       dropped("url-invalid"),
       "a srcset is kept or dropped whole, and its candidate images/ names no file",
+    );
+  });
+});
+
+/**
+ * A case of the base box: the `xml:base` values in scope, outermost first, and a reference.
+ */
+interface BaseCase {
+  readonly bases: readonly string[];
+  readonly value: string;
+}
+
+/**
+ * Draw a case of the base box: no base, a directory, one above the item's, two nested, a document,
+ * a fragment alone, one above the package root, a remote URL and a host-absolute path, then a file
+ * beside, one directory up, or escaped with a fragment.
+ */
+const baseCase: Gen<BaseCase> = (source) => ({
+  bases: source.draw(
+    member([
+      [],
+      ["sub/"],
+      ["../images/"],
+      ["sub/", "deeper/"],
+      ["sub/page.xml"],
+      ["#x"],
+      ["../../"],
+      ["https://cdn.example/"],
+      ["/root/"],
+    ] as const),
+  ),
+  value: source.draw(member(["a.png", "../a.png", "a%20b.png#t=1"] as const)),
+});
+
+/**
+ * How many cases {@link baseCase} draws.
+ */
+const BASE_CASES = 9 * 3;
+
+/**
+ * Give the file a reference names in `items/q1.xml` inside `xml:base`s, by the suite's RFC 3986
+ * transcription: each base resolved against the one above it, the outermost against the item
+ * (section 5.1), the reference's path against the innermost, then each segment percent-decoded;
+ * none outside the package root or for a directory.
+ *
+ * @param bases The bases in scope, outermost first.
+ * @param value The reference.
+ * @returns The file's path from the package root, or none.
+ */
+const fileUnderBases = (bases: readonly string[], value: string): readonly string[] => {
+  const base = bases.reduce(resolveReference, `${oracleRoot}items/q1.xml`);
+  const target = resolveReference(base, value.split("#")[0] ?? "");
+  const path = target.slice(oracleRoot.length);
+
+  return target.startsWith(oracleRoot) && path !== "" && !path.endsWith("/")
+    ? [path.split("/").map(decodeURIComponent).join("/")]
+    : [];
+};
+
+describe("an xml:base in scope", () => {
+  it.effect(
+    `is the base a package path resolves against, the kept path written from the item's own directory: ${String(BASE_CASES)} cases`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(baseCase, BASE_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "in items/q1.xml, under no base, sub/, ../images/, sub/ then deeper/, sub/page.xml, #x, ../../, https://cdn.example/ and /root/, each of a.png, ../a.png and a%20b.png#t=1",
+              caseHang,
+              coverage: requiredInSpace<"kept" | "outside">(["kept", "outside"]),
+              generator: baseCase,
+              literal: Formatter.format,
+              oracle: {
+                kind: "specification",
+                name: "reading `file-references`: a path is merged with the xml:base in scope, each resolved against the one above it, or else the document's own path (RFC 3986 sections 5.1 and 5.2, by the suite's transcription), and the value securing keeps names that file from the item's own directory, the base the page resolves against",
+              },
+              suite: "plate/url/xml-base",
+            },
+            ({ bases, value }, c) =>
+              Effect.sync(() => {
+                const item = packagePathOf("items/q1.xml");
+                const files = fileUnderBases(bases, value);
+                const kept = classifyUrlAt(item, bases, "resource", value);
+                c.note(files.length === 0 ? "outside" : "kept");
+
+                assert.deepStrictEqual<readonly string[]>(
+                  kept.kind === "package"
+                    ? assetPaths(item, name(qtiNamespace, "img"), "src", formatUrl(kept))
+                    : [],
+                  files,
+                );
+                assert.strictEqual(kept.kind, files.length === 0 ? "dropped" : "package");
+              }),
+          ),
+        ),
+      ),
+  );
+
+  it("resolves a srcset's candidates against it, but no PCI module location and no fragment alone", () => {
+    const item = packagePathOf("items/q1.xml");
+
+    assert.deepStrictEqual(
+      classifyUrlAt(item, ["sub/"], "srcset", "a.png 1x, b.png 2x"),
+      {
+        candidates: [
+          { descriptors: ["1x"], url: inPackage("sub/a.png") },
+          { descriptors: ["2x"], url: inPackage("sub/b.png") },
+        ],
+        kind: "srcset",
+      },
+      "each srcset candidate resolves against the base in scope",
+    );
+    assert.deepStrictEqual(
+      classifyUrlAt(item, ["sub/"], "package", "modules/m.js"),
+      fromRoot("modules/m.js"),
+      "reading `pci-module-locations`: a module location resolves against the package root, never an xml:base",
+    );
+    assert.deepStrictEqual(
+      classifyUrlAt(item, ["sub/"], "link", "#q1"),
+      { fragment: "q1", kind: "fragment" },
+      "RFC 3986 section 4.4: a reference with an empty path names its own document whatever the base",
     );
   });
 });
@@ -1139,11 +1298,11 @@ describe("a PCI's module locations", () => {
       [packagePathOf("modules/counter.js")],
     );
     assert.deepStrictEqual(
-      classifyUrlAt(item, "package", "modules/counter"),
+      classifyUrlAt(item, [], "package", "modules/counter"),
       fromRoot("modules/counter"),
     );
     assert.deepStrictEqual(
-      classifyUrlAt(item, "package", "../modules/counter"),
+      classifyUrlAt(item, [], "package", "../modules/counter"),
       dropped(outsidePackageFeature),
     );
 
