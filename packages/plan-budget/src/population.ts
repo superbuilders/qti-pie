@@ -52,8 +52,17 @@ export interface Copies {
 export type Grow = (admin: pg.Client, copies: Copies) => Effect.Effect<void, PopulationRefused>;
 
 /**
+ * What {@link copyUnits} asks of the superuser's session: each statement run, answered or refused.
+ */
+interface Session {
+  readonly query: (sql: string) => Promise<unknown>;
+}
+
+/**
  * The statement that copies the seed units: one INSERT … SELECT per table that holds the unit's
- * column, each table's every column but the unit's copied as it stands.
+ * column, each table's every column but the unit's copied as it stands. A copy of no row at all is
+ * refused, since it leaves every scale holding the seed's population alone: no table holds the
+ * unit's column, or no seed unit wrote a row.
  */
 const copyStatement = `DO $copy$
 DECLARE
@@ -85,6 +94,9 @@ BEGIN
     GET DIAGNOSTICS n = ROW_COUNT;
     total := total + n;
   END LOOP;
+  IF total = 0 THEN
+    RAISE EXCEPTION 'no table holding the column % has a row of a seed unit, one whose unit is like %, so no copy was made', current_setting('plan_budget.unit'), current_setting('plan_budget.seed');
+  END IF;
   RAISE NOTICE 'copied % rows', total;
 END
 $copy$`;
@@ -97,11 +109,13 @@ $copy$`;
  * @param sql - The statement.
  * @returns Completes once it ran.
  */
-const run = (client: pg.Client, step: string, sql: string) =>
-  Effect.tryPromise({
-    catch: (cause) => new PopulationRefused({ detail: String(cause), step }),
-    try: () => client.query(sql),
-  });
+const run = (client: Session, step: string, sql: string) =>
+  Effect.asVoid(
+    Effect.tryPromise({
+      catch: (cause) => new PopulationRefused({ detail: String(cause), step }),
+      try: () => client.query(sql),
+    }),
+  );
 
 /**
  * The copy of every row a unit column holds, then VACUUM ANALYZE, so the population stands as
@@ -111,21 +125,30 @@ const run = (client: pg.Client, step: string, sql: string) =>
  * 2026-11-24: a budget population keeps ANALYZE, since BUDGET-TEST's 760 s plan flip shows only
  * after it).
  *
+ * The copy runs with `session_replication_role = replica`, and once that is set it is reset
+ * whatever follows, a refused setting or copy among it, so the session is left as it was found for
+ * whatever its owner runs on it next: no statement after the growth runs with triggers off.
+ *
  * @param unit - The unit's column, which every table of a unit's rows holds.
  * @returns The growth: given the superuser's session and the copies, it completes once they are
  *   made, vacuumed and analyzed.
  */
 export const copyUnits =
-  (unit: string): Grow =>
-  (client, copies) =>
-    Effect.gen(function* growAt() {
-      yield* run(client, "settings", "SET session_replication_role = replica");
-      yield* run(client, "settings", `SET plan_budget.unit = '${unit}'`);
-      yield* run(client, "settings", "SET plan_budget.seed = '%pbseed%'");
-      yield* run(client, "settings", `SET plan_budget.prefix = '${copies.prefix}'`);
-      yield* run(client, "settings", `SET plan_budget.first = '${String(copies.first)}'`);
-      yield* run(client, "settings", `SET plan_budget.last = '${String(copies.last)}'`);
-      yield* run(client, "copy", copyStatement);
-      yield* run(client, "settings", "RESET session_replication_role");
-      yield* run(client, "vacuum analyze", "VACUUM ANALYZE");
-    });
+  (unit: string) =>
+  (client: Session, copies: Copies): Effect.Effect<void, PopulationRefused> =>
+    Effect.andThen(
+      Effect.acquireUseRelease(
+        run(client, "settings", "SET session_replication_role = replica"),
+        () =>
+          Effect.gen(function* copyAt() {
+            yield* run(client, "settings", `SET plan_budget.unit = '${unit}'`);
+            yield* run(client, "settings", "SET plan_budget.seed = '%pbseed%'");
+            yield* run(client, "settings", `SET plan_budget.prefix = '${copies.prefix}'`);
+            yield* run(client, "settings", `SET plan_budget.first = '${String(copies.first)}'`);
+            yield* run(client, "settings", `SET plan_budget.last = '${String(copies.last)}'`);
+            yield* run(client, "copy", copyStatement);
+          }),
+        () => run(client, "settings", "RESET session_replication_role"),
+      ),
+      run(client, "vacuum analyze", "VACUUM ANALYZE"),
+    );
