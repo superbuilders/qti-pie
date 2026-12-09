@@ -4214,6 +4214,7 @@ export const admittedDocuments: ReadonlyMap<
   ["4674f2c9f5effba195535d5de128acb176f862fadbea82b2a0cbf163dd566459", []],
   ["467dfa00e5404248c205cf8698751d7d8985e6577a0f002a972889ae5b4eb5b1", []],
   ["4691261a07206a2a6ace9e94b3f57c0b68cee351b471a7d0d59d673278bc344a", []],
+  ["46af0e6cbd503fb14ec6c4728f2416e122c9600a5b1daa688280683744d089c5", []],
   ["46af50e1a00f6a322afe3ca9f9881e2b1d68f07b9c010475acd50c9aec9e7b43", []],
   ["46e67827f4272142b863f5ec81583ab23d259711dcec095840c852c4951c1ddc", []],
   ["46f47add1a616ce8abf14754ffb670486c22d007e711d71455344b21d815a81e", []],
@@ -5161,6 +5162,7 @@ export const admittedDocuments: ReadonlyMap<
       [20, "", "data-reading-type"],
     ],
   ],
+  ["5a8fb9e91b214cbe4b77fa5bf0a4ee8e6480a5589713cac1dde3fb35cf9dfe54", []],
   ["5a977aa8c53dc77dfc9eb1607ecb5ec373e1d651747f01fc535dab5ea24621a1", []],
   ["5a9fb29118a0c0d9e3b8d24a7356cbbd0e47469ff51b06030474120973230969", []],
   ["5aa19fbef4c296d4cbae4628d639a0e390fe96f6e5350db5466bff68754660df", []],
@@ -10565,6 +10567,7 @@ export const admittedDocuments: ReadonlyMap<
   ],
   ["bab9dbed48088114a0d54f323d049879aee1b0b313f793cb30a19df9d4623b32", []],
   ["babe1ccfe0944cbc7bb1f1fbb3298ca5582505980ffd12f65194a83c239c15ce", []],
+  ["bad022f3d77cfd42b7d1fe466f4172d2fda6f36d6fccbcda7140658e753a55cf", []],
   [
     "bad214d805bdee6cc38e8b8b2ab7fa74e11581da741d19717b37fd1c500ddb51",
     [

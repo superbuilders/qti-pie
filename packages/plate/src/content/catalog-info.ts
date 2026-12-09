@@ -64,7 +64,8 @@ import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
 const element = "qti-catalog-info";
 
 /**
- * One `qti-file-href` of a card or an entry: the file's href as written, a path in the package,
+ * One `qti-file-href` of a card or an entry: the file's href, an `xs:anyURI` whose white space the
+ * XSD collapses, read collapsed as Companion Materials reads its own, a path in the package,
  * and its required `mime-type`. The server shell writes each as a link; no reading says which of
  * several a delivery picks, so plate picks none (step 7).
  */
@@ -243,7 +244,7 @@ const langOf = (read: ReaderKit, source: SourceElement): Option.Option<string> =
 const filesOf = (read: ReaderKit, parent: SourceElement): readonly CatalogFile[] =>
   read.childrenNamed(parent, "qti-file-href").map((file) =>
     pipe(read.requiredValue(file, "mime-type"), (mimeType) => ({
-      href: read.textOf(file),
+      href: collapsed(read.textOf(file)),
       mimeType,
     })),
   );
