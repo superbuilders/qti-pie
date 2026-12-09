@@ -333,27 +333,16 @@ const erasuresIn = (root: Element, replaced: readonly boolean[]): ReadonlySet<Er
 
 /**
  * Encode a document as today's export writes a tree: in the label `exportCharset` decides from the
- * label it was read under, its XML declaration naming that label when it differs. A tree the reader
+ * label it was read under, which crust's encoder makes its XML declaration name. A tree the reader
  * read holds only characters XML allows, so the writer's WriteRefusal would be a defect.
  *
  * @param doc - The document.
  * @returns Its export bytes, or crust's `EncodeError`.
  */
-const exportBytes = (doc: XmlDocument): Effect.Effect<Uint8Array, EncodeError> => {
-  const label = exportCharset(doc.charset, doc);
-
-  return encode(
-    label === doc.charset
-      ? doc
-      : {
-          ...doc,
-          declaration: doc.declaration.pipe(
-            Option.map((declaration) => ({ ...declaration, encoding: Option.some(label) })),
-          ),
-        },
-    label,
-  ).pipe(Effect.catchTag("WriteRefusal", Effect.die));
-};
+const exportBytes = (doc: XmlDocument): Effect.Effect<Uint8Array, EncodeError> =>
+  encode(doc, exportCharset(doc.charset, doc)).pipe(
+    Effect.catchTag("WriteRefusal", Effect.die),
+  );
 
 /**
  * Find the first offset at which two byte strings differ.

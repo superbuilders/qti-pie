@@ -1,9 +1,9 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import type { EncoderClass } from "#crust/charset.ts";
 import { classify, threshold } from "#crust/charset.ts";
 import { EncodeError } from "#crust/errors.ts";
 import type { WriteRefusal } from "#crust/errors.ts";
-import type { XmlDocument } from "#crust/tree.ts";
+import type { XmlDeclaration, XmlDocument } from "#crust/tree.ts";
 import { writeXml } from "#crust/write.ts";
 
 /**
@@ -77,6 +77,43 @@ const bytesOf: Readonly<
 };
 
 /**
+ * The declaration a document is written with in `label`, so the bytes always name the encoding
+ * they are in. XML 1.0 section 4.3.3 lets a document leave its encoding undeclared only in UTF-8
+ * ("an entity which begins with neither a Byte Order Mark nor an encoding declaration" is UTF-8)
+ * and in UTF-16 behind its byte order mark, so an absent declaration or `encoding` is kept for
+ * those labels; an `encoding` that names `label` as spelled is kept; every other declaration's
+ * `encoding` becomes `label`, and a document with none gains a version 1.0 declaration naming it.
+ *
+ * @param declaration - The declaration the document carries.
+ * @param label - The label the document is encoded in.
+ * @param encoderClass - The label's encoder class.
+ * @returns The declaration to write.
+ * @see {@link https://www.w3.org/TR/2008/REC-xml-20081126/#charencoding | XML 1.0 (Fifth Edition), section 4.3.3}
+ */
+const labelled = (
+  declaration: Option.Option<XmlDeclaration>,
+  label: string,
+  encoderClass: Exclude<EncoderClass, "decode-only">,
+): Option.Option<XmlDeclaration> => {
+  const undeclarable = encoderClass === "utf8" || encoderClass === "utf16";
+  const encoding = Option.some(label);
+
+  return Option.match(declaration, {
+    onNone: () =>
+      undeclarable
+        ? Option.none()
+        : Option.some({ encoding, standalone: Option.none(), version: "1.0" }),
+    onSome: (held) =>
+      Option.match(held.encoding, {
+        onNone: () => undeclarable,
+        onSome: (named) => named === label,
+      })
+        ? declaration
+        : Option.some({ ...held, encoding }),
+  });
+};
+
+/**
  * Encode a document in the label it is given, and never decide a fallback.
  *
  * The label's encoder class sets the form. `utf8` writes the text through `TextEncoder`, with no
@@ -84,9 +121,8 @@ const bytesOf: Readonly<
  * document was read in; `UTF-16LE` and `UTF-16BE` write the text in their own order with no mark,
  * each code unit through a `DataView`. `latin1` and `ascii` write each code point above the class's
  * threshold as a numeric character reference, where one is possible, and the text as single bytes.
- * The declaration is written as the document carries it, so a caller that exports under another
- * label sets `declaration.encoding` first: the reader refuses bytes in another encoding than the
- * one their declaration names.
+ * The declaration is written naming the label wherever XML requires it to ({@link labelled}), since
+ * the reader refuses bytes in another encoding than the one their declaration names.
  *
  * @param doc - The tree to encode.
  * @param label - The label to encode in, as `exportCharset` decided it at import.
@@ -104,5 +140,10 @@ export const encode = (
     return Effect.fail(new EncodeError({ codePoint: 0, threshold: 0, where: "label" }));
   }
 
-  return writeXml(doc, threshold(encoderClass)).pipe(Effect.map(bytesOf[encoderClass]));
+  return writeXml(
+    { ...doc, declaration: labelled(doc.declaration, label, encoderClass) },
+    threshold(encoderClass),
+  ).pipe(
+    Effect.map(bytesOf[encoderClass]),
+  );
 };

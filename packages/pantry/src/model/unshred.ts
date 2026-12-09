@@ -24,7 +24,7 @@
  * @see {@link https://www.w3.org/TR/xml-c14n/ | Canonical XML 1.0}
  * @see {@link https://www.w3.org/TR/xml-infoset/#infoitem.element | XML Information Set, element}
  */
-import { Effect, Option, Order } from "effect";
+import { Effect, Order } from "effect";
 import { codePointOrder } from "@qti-pie/crust/charset.ts";
 import { encode } from "@qti-pie/crust/encode.ts";
 import type { EncodeError } from "@qti-pie/crust/errors.ts";
@@ -388,9 +388,9 @@ export const toXmlDocument = <V extends XdmVocabulary>(
 /**
  * Write a tree back to the bytes of its document, in the label it is exported in.
  *
- * The tree is converted by {@link toXmlDocument} and encoded by crust in `exportCharset`. A
- * document exported in a label other than the one it was read under has its XML declaration name
- * that label, so the bytes decode as they are written; a document without a declaration gains none.
+ * The tree is converted by {@link toXmlDocument} and encoded by crust in `exportCharset`, whose
+ * encoder makes the XML declaration name that label wherever XML requires it, so the bytes decode
+ * as they are written.
  * The label was decided at import, and nothing falls back to another. Every character of the tree
  * is one crust's reader admitted at import, so the writer's refusal of a character XML allows
  * nowhere would be a defect of the rows, never a refusal of the package.
@@ -409,13 +409,7 @@ export const unshred = Effect.fn("model.unshred")(function* unshred<V extends Xd
   const { charset, exportCharset } = document;
   yield* Effect.annotateCurrentSpan({ charset, exportCharset });
 
-  const tree = toXmlDocument(document, names);
-  const relabelled = tree.declaration.pipe(
-    Option.map((declaration) => ({ ...declaration, encoding: Option.some(exportCharset) })),
+  return yield* encode(toXmlDocument(document, names), exportCharset).pipe(
+    Effect.catchTag("WriteRefusal", Effect.die),
   );
-
-  return yield* encode(
-    exportCharset === charset ? tree : { ...tree, declaration: relabelled },
-    exportCharset,
-  ).pipe(Effect.catchTag("WriteRefusal", Effect.die));
 });

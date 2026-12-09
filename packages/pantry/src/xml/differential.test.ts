@@ -482,7 +482,7 @@ describe("crust's reader as pantry uses it", () => {
                 /**
                  * The round trip through crust's encoder under the charset the importer exports
                  * in (the document's own, or UTF-8 for a label crust only decodes), its
-                 * declaration naming that charset as encode's contract asks, reads back as the
+                 * declaration naming that charset as encode writes it, reads back as the
                  * same tree. By crust's contract a label it only decodes (windows-1252 here) is
                  * refused for writing with an EncodeError naming no code point, and the importer
                  * exports such a document as UTF-8 instead; a label it writes is its own export
@@ -510,7 +510,7 @@ describe("crust's reader as pantry uses it", () => {
                     })),
                   ),
                 };
-                const again = yield* readXml(yield* encode(exported, label));
+                const again = yield* readXml(yield* encode(document, label));
 
                 assert.strictEqual(
                   again.charset.toLowerCase(),
