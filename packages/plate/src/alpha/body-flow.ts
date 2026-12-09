@@ -648,14 +648,77 @@ const referenceHolds = (work: Work, xml: string, amp: number): boolean =>
   referenceAt(work, xml, amp) !== undefined;
 
 /**
+ * Whether a passage the reader passes over as a declaration (a `<!` that opens no comment or CDATA
+ * section) is one XML admits here: a document type declaration with no internal subset, which this
+ * reader, ending a declaration at its first `>`, reads whole. Any other `<!` (an internal subset,
+ * whose declarations hold `>`, or no declaration XML names) is not XML as this reader reads it.
+ *
+ * @see https://www.w3.org/TR/xml/#NT-doctypedecl
+ */
+function declarationHolds(work: Work, xml: string, tokens: Tokens, i: number): boolean {
+  const start = tokens.starts[i] ?? 0;
+  if (xml.startsWith(comment.opener, start) || !xml.startsWith(declaration.opener, start)) {
+    return true;
+  }
+  const written = sliceOf(work, xml, start, tokens.ends[i] ?? 0);
+  return (
+    written.startsWith("<!DOCTYPE") &&
+    isSpace(written.charCodeAt("<!DOCTYPE".length)) &&
+    !written.includes("[")
+  );
+}
+
+/**
+ * Whether tag `i` names each attribute once (XML 1.0's "Unique Att Spec").
+ *
+ * @see https://www.w3.org/TR/xml/#uniqattspec
+ */
+function uniqueAttributes(work: Work, xml: string, tokens: Tokens, i: number): boolean {
+  const names = new Set<string>();
+  for (const [name] of attributesOf(work, xml, tokens, i)) {
+    step(work);
+    if (names.has(name)) {
+      return false;
+    }
+    names.add(name);
+  }
+  return true;
+}
+
+/**
  * Whether markup is XML as this reader reads it: no `<` that opens nothing, no passage that never
- * ends, and every `&`, in an attribute value or in text, opening a complete reference XML admits.
- * The text of a CDATA section, a comment or an instruction holds no reference. One walk of the
- * markup's `&`s beside its tokens.
+ * ends, no declaration but a document type declaration with no internal subset
+ * ({@link declarationHolds}), each tag naming each attribute once, every end tag closing the
+ * element open last by the name it was opened with and every element opened closed, and every `&`,
+ * in an attribute value or in text, opening a complete reference XML admits. The text of a CDATA
+ * section, a comment or an instruction holds no reference. One walk of the markup's tokens and one
+ * of its `&`s beside them. A fragment of several elements is XML as this reader reads it; a
+ * document is one root element as well ({@link rootOf}).
  */
 function wellFormed(work: Work, xml: string, tokens: Tokens): boolean {
-  scanned(work, tokens.count);
-  if (tokens.kinds.subarray(0, tokens.count).includes(broken)) {
+  const open: Array<number> = [];
+  for (let i = 0; i < tokens.count; i += 1) {
+    step(work);
+    const kind = tokens.kinds[i];
+    if (kind === broken) {
+      return false;
+    }
+    if (kind === passedOver && !declarationHolds(work, xml, tokens, i)) {
+      return false;
+    }
+    if ((kind === startTag || kind === emptyTag) && !uniqueAttributes(work, xml, tokens, i)) {
+      return false;
+    }
+    if (kind === startTag) {
+      open.push(i);
+    } else if (kind === endTag) {
+      const partner = open.pop();
+      if (partner === undefined || !sameName(work, xml, tokens, partner, i)) {
+        return false;
+      }
+    }
+  }
+  if (open.length > 0) {
     return false;
   }
   let next = 0;
@@ -672,6 +735,56 @@ function wellFormed(work: Work, xml: string, tokens: Tokens): boolean {
     }
   }
   return true;
+}
+
+/**
+ * Whether the markup from `from` to `to` is white space alone, XML's `S`.
+ */
+function spaceOnly(work: Work, xml: string, from: number, to: number): boolean {
+  for (let at = from; at < to; at += 1) {
+    step(work);
+    if (!isSpace(xml.charCodeAt(at))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * The token of a well-formed markup's one root element ({@link wellFormed}), or `undefined` where
+ * the markup is no document: XML's `document` is one element with nothing beside it but white
+ * space, comments, processing instructions and a document type declaration, so no second element,
+ * no text and no CDATA section stands outside the root.
+ *
+ * @see https://www.w3.org/TR/xml/#NT-document
+ */
+function rootOf(work: Work, xml: string, tokens: Tokens): number | undefined {
+  let root: number | undefined;
+  let depth = 0;
+  let cursor = 0;
+  for (let i = 0; i < tokens.count; i += 1) {
+    step(work);
+    const kind = tokens.kinds[i];
+    const start = tokens.starts[i] ?? 0;
+    if (depth === 0) {
+      if (!spaceOnly(work, xml, cursor, start) || kind === cdataSection) {
+        return undefined;
+      }
+      if (kind === startTag || kind === emptyTag) {
+        if (root !== undefined) {
+          return undefined;
+        }
+        root = i;
+      }
+    }
+    if (kind === startTag) {
+      depth += 1;
+    } else if (kind === endTag) {
+      depth -= 1;
+    }
+    cursor = tokens.ends[i] ?? 0;
+  }
+  return depth === 0 && spaceOnly(work, xml, cursor, xml.length) ? root : undefined;
 }
 
 /**
@@ -783,6 +896,8 @@ export interface CardRecording<R = URL> {
 /**
  * The recording of each catalog asked for among an item's tokens ({@link spokenCards}): the first
  * file of its spoken card that `read` reads as one, with where the markup it was read from stands.
+ * Only a start tag opens a catalog or a card: an empty-element `qti-catalog` or `qti-card` holds
+ * nothing, so it opens neither for the markup after it.
  */
 function spokenOf<R>(
   work: Work,
@@ -846,13 +961,13 @@ function spokenOf<R>(
       continue;
     }
     if (nameIs(rawXml, tokens, i, "qti-catalog")) {
-      const id = kind === endTag ? undefined : attributeOf(work, rawXml, tokens, i, "id");
+      const id = kind === startTag ? attributeOf(work, rawXml, tokens, i, "id") : undefined;
       catalog = id !== undefined && ids.has(id) && !ownKey(found, id) ? id : undefined;
       catalogFrom = start;
       spoken = false;
     } else if (nameIs(rawXml, tokens, i, "qti-card")) {
       spoken =
-        kind !== endTag &&
+        kind === startTag &&
         catalog !== undefined &&
         attributeOf(work, rawXml, tokens, i, "support") === "spoken";
       readingType = undefined;
@@ -1286,9 +1401,21 @@ export interface MarkupPieces {
 export type BodyName = "qti-item-body" | "qti-stimulus-body";
 
 /**
- * A document read into pieces by the one reader: all of it, and the body the candidate is shown.
+ * A whole document read into pieces by the one reader: its pieces, and the name of its one root
+ * element.
  */
-export interface DocumentPieces extends MarkupPieces {
+export interface RootedPieces extends MarkupPieces {
+  /**
+   * Its root element's name without its prefix.
+   */
+  readonly root: string;
+}
+
+/**
+ * A document read into pieces by the one reader: all of it, its root, and the body the candidate
+ * is shown.
+ */
+export interface DocumentPieces extends RootedPieces {
   /**
    * The pieces inside the document's first body element as the candidate is shown it (its feedback
    * and the rubric blocks of other views removed, {@link shownItemBody}), or `undefined` when it has
@@ -1396,25 +1523,8 @@ function piecesBetween(
 }
 
 /**
- * Whether a document's tags nest: every end tag closes the element open last, by the name it was
- * opened with, and every element opened is closed.
- */
-function nests(work: Work, pieces: ReadonlyArray<Piece>): boolean {
-  const open: Array<string> = [];
-  for (const piece of pieces) {
-    step(work);
-    if (piece.kind === "start") {
-      open.push(piece.name);
-    } else if (piece.kind === "end" && open.pop() !== piece.name) {
-      return false;
-    }
-  }
-  return open.length === 0;
-}
-
-/**
  * A document's tokens and pieces, read once, or `undefined` when it is not XML as this reader reads
- * it ({@link wellFormed}) or its tags do not nest.
+ * it ({@link wellFormed}).
  */
 function readPieces(
   work: Work,
@@ -1437,9 +1547,6 @@ function readPieces(
     { end: rawXml.length, first: 0, last: tokens.count, start: 0 },
     [],
   );
-  if (!nests(work, pieces)) {
-    return undefined;
-  }
   const unread: Array<UnreadPassage> = [];
   for (let i = 0; i < tokens.count; i += 1) {
     step(work);
@@ -1455,8 +1562,9 @@ function readPieces(
 /**
  * A document read into pieces by the one reader every host holds ({@link tokensIn}), with the
  * passages it reads as no tags; `undefined` when the document is not XML as this reader reads it
- * ({@link wellFormed}) or its tags do not nest. A host that reads more of a document than its flow
- * reads it here, so no host holds a second reader.
+ * ({@link wellFormed}). A fragment of several elements, or of none, is read as one; a host reading
+ * a whole document reads it with {@link markupDocument}. A host that reads more of a document than
+ * its flow reads it here, so no host holds a second reader.
  *
  * @param rawXml - The document.
  * @returns Its pieces, or `undefined`.
@@ -1470,7 +1578,41 @@ export function markupPieces(rawXml: string): MarkupPieces | undefined {
 }
 
 /**
- * {@link markupPieces}, and the pieces of the document's first `body` element as the candidate is
+ * {@link markupPieces} of a whole document, with its one root element's name; `undefined` where the
+ * markup is no document of one root element ({@link rootOf}) as well.
+ *
+ * @param rawXml - The document.
+ * @returns Its pieces and root, or `undefined`.
+ */
+export function markupDocument(rawXml: string): RootedPieces | undefined {
+  const work = meter();
+  const read = rootedOf(work, rawXml);
+  return read === undefined
+    ? undefined
+    : { pieces: read.pieces, root: read.root, unread: read.unread, work: work.done };
+}
+
+/**
+ * A document's tokens, pieces and root element's name, read once, or `undefined` where it is no
+ * document of one root element as this reader reads it.
+ */
+function rootedOf(
+  work: Work,
+  rawXml: string,
+):
+  | (NonNullable<ReturnType<typeof readPieces>> & {
+      readonly root: string;
+    })
+  | undefined {
+  const read = readPieces(work, rawXml);
+  const root = read === undefined ? undefined : rootOf(work, rawXml, read.tokens);
+  return read === undefined || root === undefined
+    ? undefined
+    : { ...read, root: localNameOf(work, rawXml, read.tokens, root) };
+}
+
+/**
+ * {@link markupDocument}, and the pieces of the document's first `body` element as the candidate is
  * shown it.
  *
  * @param rawXml - The document.
@@ -1491,13 +1633,14 @@ function piecesOf(
   rawXml: string,
   body: BodyName,
 ): Omit<DocumentPieces, "work"> | undefined {
-  const read = readPieces(work, rawXml);
+  const read = rootedOf(work, rawXml);
   if (read === undefined) {
     return undefined;
   }
   const shown = shownOf(work, rawXml, read.tokens, body);
   return {
     pieces: read.pieces,
+    root: read.root,
     shown:
       shown === undefined
         ? undefined
@@ -1621,7 +1764,8 @@ function* keptWithin(
  * around that child, which is the `holder`. With nothing around the interaction its parts are
  * absent, and the flow still holds it. `undefined` when the item has no body, when its body holds
  * an interaction beside the one a case takes, when no case fits, when the markup does not nest, or
- * when the item is not XML as this reader reads it ({@link wellFormed}).
+ * when the item is not XML as this reader reads it ({@link wellFormed}) or no document of one root
+ * element ({@link rootOf}).
  *
  * The item is read once into tokens, and every part, and every card a part names, is read from
  * those tokens, so the read is one pass over the markup and a walk of its tokens. Each recording is
@@ -1650,7 +1794,11 @@ interface FlowShape {
 function shapeOf(work: Work, rawXml: string): FlowShape | undefined {
   const tokens = tokensIn(work, rawXml);
   const shown = shownOf(work, rawXml, tokens, itemBodyName);
-  if (shown === undefined || !wellFormed(work, rawXml, tokens)) {
+  if (
+    shown === undefined ||
+    !wellFormed(work, rawXml, tokens) ||
+    rootOf(work, rawXml, tokens) === undefined
+  ) {
     return undefined;
   }
   const holders = holdersOf(work, rawXml, tokens, shown.kept);

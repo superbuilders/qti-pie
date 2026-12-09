@@ -44,6 +44,7 @@ import {
   flowInline,
   flowSaysStem,
   interactionSlot,
+  markupDocument,
   markupPieces,
   readWork,
   shownItemBody,
@@ -603,8 +604,11 @@ const badReferences = [
 const referencePlaces = ["attribute", "text"] as const;
 
 /**
- * Markup that is not XML for want of an end or for a stray `<`: a bare `<` in text or in an
- * attribute's value, and a comment, CDATA section or processing instruction that never ends.
+ * Markup that is not XML for want of an end, for a stray `<`, for tags that do not match, for an
+ * attribute named twice or for a declaration XML does not admit there: a bare `<` in text or in an
+ * attribute's value, a comment, CDATA section or processing instruction that never ends, an end tag
+ * of another name than its start tag's, an attribute written twice (XML 1.0's Unique Att Spec), a
+ * `<!` that names no declaration, and a document type declaration with an internal subset.
  */
 const structures = [
   "bare < in text",
@@ -612,6 +616,10 @@ const structures = [
   "unended comment",
   "unended CDATA section",
   "unended instruction",
+  "end tag of another name",
+  "attribute named twice",
+  "unknown declaration",
+  "internal subset",
 ] as const;
 
 /**
@@ -689,7 +697,15 @@ const flawOf = (flaw: Flaw): string =>
           ? "<span>x</span><!-- never ended"
           : flaw.structure === "unended CDATA section"
             ? "<span>x</span><![CDATA[ never ended"
-            : "<span>x</span><?pi never ended";
+            : flaw.structure === "unended instruction"
+              ? "<span>x</span><?pi never ended"
+              : flaw.structure === "end tag of another name"
+                ? "<span>x</b>"
+                : flaw.structure === "attribute named twice"
+                  ? '<span title="a" title="b">x</span>'
+                  : flaw.structure === "unknown declaration"
+                    ? "<span>x</span><!garbage>"
+                    : '<span>x</span><!DOCTYPE x [<!ENTITY e "y">]>';
 
 /**
  * The item a flaw stands in: a well-formed body of the space with the flaw added in its body or
@@ -1127,14 +1143,14 @@ describe("Alpha's body flow", () => {
         ctx,
         exhaust(
           {
-            box: "every body of a stem and an interaction as a body child, in a table cell or as a text entry in a paragraph, with an & opening no complete reference XML admits (19 of them) in an attribute or in text, a bare < in text or in an attribute's value, or a comment, CDATA section or instruction that never ends, in its body or after its catalogs",
+            box: "every body of a stem and an interaction as a body child, in a table cell or as a text entry in a paragraph, with an & opening no complete reference XML admits (19 of them) in an attribute or in text, a bare < in text or in an attribute's value, a comment, CDATA section or instruction that never ends, an end tag of another name, an attribute named twice, a <! naming no declaration or a document type declaration with an internal subset, in its body or after its catalogs",
             caseHang: Duration.seconds(30),
             coverage: requiredInSpace<"no flow">(["no flow"] as const),
             generator: drawnIll,
             literal: Formatter.format,
             oracle: {
               kind: "specification",
-              name: "XML 1.0 well-formedness: Char, Reference, AttValue, CharData and the sections that must end",
+              name: "XML 1.0 well-formedness: Char, Reference, AttValue, CharData, the sections that must end, Element Type Match, Unique Att Spec and doctypedecl",
             },
             suite: "plate/alpha/body-flow/ill-formed",
           },
@@ -1306,5 +1322,119 @@ describe("Alpha's body flow is the body the candidate is shown, by each rubric b
       before: `${outer("")}${task}`,
     });
     assert.deepStrictEqual(bodyFlow(item(`${inner}${task}${box}`), base), { before: task });
+  });
+});
+
+/**
+ * How a markup fails to be one document: an element, text or a CDATA section beside its root, or a
+ * root whose end tag names another element.
+ */
+const notDocuments = [
+  "a second root",
+  "text after",
+  "text before",
+  "CDATA after",
+  "end tag of another name",
+] as const;
+
+/**
+ * An item made no document by a flaw of {@link notDocuments}.
+ *
+ * @param item - The item.
+ * @param flaw - The flaw.
+ * @returns The markup.
+ */
+const notDocumentOf = (item: string, flaw: (typeof notDocuments)[number]): string =>
+  flaw === "a second root"
+    ? `${item}<qti-assessment-item/>`
+    : flaw === "text after"
+      ? `${item}text`
+      : flaw === "text before"
+        ? `text${item}`
+        : flaw === "CDATA after"
+          ? `${item}<![CDATA[x]]>`
+          : item.replace("</qti-assessment-item>", "</wrong-root>");
+
+describe("Alpha's body-flow reader reads XML 1.0's document and its catalogs' tags", () => {
+  const box = '<qti-extended-text-interaction response-identifier="RESPONSE"/>';
+  const item = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="example" title="Example"><qti-item-body><p>Write.</p>${box}</qti-item-body></qti-assessment-item>`;
+
+  it("reads a document of one root element", () => {
+    assert.deepStrictEqual(bodyFlow(item, base), { before: "<p>Write.</p>" });
+    assert.strictEqual(
+      markupDocument(`<?xml version="1.0"?>\n${item}\n`)?.root,
+      "qti-assessment-item",
+    );
+    assert.strictEqual(documentPieces(item, "qti-item-body")?.root, "qti-assessment-item");
+  });
+
+  it.effect(
+    "reads none of a second root, text or CDATA beside the root, or a root whose end tag names another (XML 1.0 document, Element Type Match)",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "an item with a second root after it, text after or before it, a CDATA section after it, or its end tag of another name",
+            caseHang: Duration.seconds(30),
+            coverage: requiredInSpace<"no document">(["no document"] as const),
+            generator: (source) => source.draw(element(notDocuments)),
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "XML 1.0 document: one root element, Misc beside it",
+            },
+            suite: "plate/alpha/body-flow/one-root",
+          },
+          (flaw, c) =>
+            Effect.sync(() => {
+              const document = notDocumentOf(item, flaw);
+              c.note("no document");
+
+              assert.strictEqual(bodyFlow(document, base), undefined);
+              assert.strictEqual(documentPieces(document, "qti-item-body"), undefined);
+              assert.strictEqual(markupDocument(document), undefined);
+            }),
+        ),
+      ),
+  );
+
+  it("reads a fragment of several elements, but none whose attribute is named twice or whose <! names no declaration (Unique Att Spec, doctypedecl)", () => {
+    assert.isDefined(markupPieces("<a/><b/>"));
+    assert.isUndefined(markupDocument("<a/><b/>"));
+    assert.isUndefined(markupPieces('<p a="1" a="2"/>'));
+    assert.isUndefined(markupPieces("<!garbage><p/>"));
+    assert.isUndefined(markupPieces('<!DOCTYPE x [<!ENTITY e "y">]><x/>'));
+    assert.isDefined(markupPieces("<!DOCTYPE x><x/>"));
+  });
+
+  it("opens no catalog or card at an empty-element tag, which holds nothing (XML 1.0 EmptyElemTag)", () => {
+    const file = "<qti-file-href>https://example.com/a.mp3</qti-file-href>";
+    const ids = new Set(["c1"]);
+
+    assert.deepStrictEqual(
+      spokenCards(
+        `<x><qti-catalog id="c1"/><qti-card support="spoken">${file}</qti-card></x>`,
+        ids,
+        base,
+      ),
+      {},
+    );
+    assert.deepStrictEqual(
+      spokenCards(
+        `<x><qti-catalog id="c1"><qti-card support="spoken"/><qti-card-entry>${file}</qti-card-entry></qti-catalog></x>`,
+        ids,
+        base,
+      ),
+      {},
+    );
+    assert.strictEqual(
+      spokenCards(
+        `<x><qti-catalog id="c1"><qti-card support="spoken"><qti-card-entry>${file}</qti-card-entry></qti-card></qti-catalog></x>`,
+        ids,
+        base,
+      )["c1"]?.href,
+      "https://example.com/a.mp3",
+    );
   });
 });
