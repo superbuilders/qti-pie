@@ -47,7 +47,6 @@ import { copyItemContent, itemContentNodes } from "#plate/content/modules.ts";
 import { scopedId } from "#plate/instance.ts";
 import { message } from "#plate/messages.ts";
 import type { StructureRubric, TestStructure } from "#plate/model/item.ts";
-import type { Namer } from "#plate/read-aloud/naming.ts";
 import { planOf } from "#plate/read-aloud/placement.ts";
 import { referencesIn } from "#plate/read-aloud/references.ts";
 import { redactTestRubric } from "#plate/redact/walk.ts";
@@ -63,7 +62,7 @@ import type { Holding, Walk } from "#plate/ui/item/content.tsx";
 import { glossaryOf, listing, missingInCatalog } from "#plate/ui/item/contents/catalog.tsx";
 import { UnrenderedNode } from "#plate/ui/item/errors.ts";
 import type { Addressing } from "#plate/ui/item/html.ts";
-import type { RubricProps } from "#plate/ui/props.ts";
+import type { PageProps, RubricProps } from "#plate/ui/props.ts";
 import { contentRootOf } from "#plate/ui/attributes.ts";
 import { ReadAloudItem } from "#plate/ui/read-aloud/session.tsx";
 import { addressOf } from "#plate/speech/spoken.ts";
@@ -126,7 +125,7 @@ const noItemPart = (detail: string): never => {
  * @throws {RubricReadAloudRefused} Where the candidate reads aloud and read-aloud refuses the
  *   test's rubric: it fails closed, never silent.
  */
-export const Rubric = (props: RubricProps & { readonly namer: Namer }): ReactNode => {
+export const Rubric = (props: RubricProps & PageProps): ReactNode => {
   const { configuration, instance, structure } = props;
   const { test } = props.test;
   const rubric = test.rubrics.find((each) => isStructure(each, structure));

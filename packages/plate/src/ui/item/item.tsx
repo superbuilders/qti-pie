@@ -21,7 +21,6 @@ import type { ItemPayloadsHeld } from "#plate/content/modules.ts";
 import { scopedId } from "#plate/instance.ts";
 import { message } from "#plate/messages.ts";
 import { redactedInteractionsIn } from "#plate/model/interactions.ts";
-import type { Namer } from "#plate/read-aloud/naming.ts";
 import type { Interaction, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
 import type { PackagePath } from "#plate/model/url.ts";
 import { interactionPayload } from "#plate/payload.ts";
@@ -77,7 +76,7 @@ import {
 } from "#plate/ui/item/stimuli.tsx";
 import type { ShownStimulus, StimulusSetting } from "#plate/ui/item/stimuli.tsx";
 import type { Renderers } from "#plate/ui/registry/contract.ts";
-import type { ItemProps, ModeProps } from "#plate/ui/props.ts";
+import type { ItemProps, ModeProps, PageProps } from "#plate/ui/props.ts";
 import { ReadAloudItem } from "#plate/ui/read-aloud/session.tsx";
 import { contentRootOf } from "#plate/ui/attributes.ts";
 import { missingRecording, speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
@@ -270,7 +269,7 @@ const classOf = (paired: PairedInteraction): Option.Option<string> => paired.pay
  *   or a stimulus it shows: it fails closed, never silent.
  */
 export const Item = (
-  props: ItemProps & { readonly namer: Namer; readonly renderers: Renderers },
+  props: ItemProps & PageProps & { readonly renderers: Renderers },
 ): ReactNode => {
   const { configuration, instance, item, mode, renderers } = props;
   const supports = props.supports ?? noSupports;

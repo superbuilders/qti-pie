@@ -16,6 +16,7 @@
  */
 import type { Configuration } from "#plate/configuration.ts";
 import type { Instance } from "#plate/instance.ts";
+import type { Namer } from "#plate/read-aloud/naming.ts";
 import type { TestStructure } from "#plate/model/item.ts";
 import type { RedactRecord, Showing } from "#plate/model/record.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
@@ -123,20 +124,32 @@ export type ModeProps =
   | { readonly mode: "solution"; readonly values: Readonly<Record<string, Value>> };
 
 /**
- * What `<Item>` takes: {@link ItemFields}, the mode with its data ({@link ModeProps}), and what
- * the page shows the item by ({@link Showing}):
- * `showFeedback`, whether it shows the item's feedback, the item session control's `show-feedback`
- * the test states (information model 7.19.2), and `record`, the record of the attempt shown, such
- * as `restore`'s `record` after `score`, whose outcomes decide the feedback shown and the printed
- * variables' text, and its template values the template content and the choices shown. A page
- * that shows feedback is handed its record; one that hides it may have none, and then shows the
- * item as it reads with no record.
+ * What `<Item>` takes beside the page's {@link PageProps} and the host's renderers:
+ * {@link ItemFields}, the mode with its data ({@link ModeProps}), and what the page shows the item
+ * by ({@link Showing}): `showFeedback`, whether it shows the item's feedback, the item session
+ * control's `show-feedback` the test states (information model 7.19.2), and `record`, the record of
+ * the attempt shown, such as `restore`'s `record` after `score`, whose outcomes decide the feedback
+ * shown and the printed variables' text, and its template values the template content and the
+ * choices shown. A page that shows feedback is handed its record; one that hides it may have none,
+ * and then shows the item as it reads with no record.
  */
 export type ItemProps = ItemFields & ModeProps & Showing;
 
 /**
- * What `<Rubric>` takes: the test, the structure whose rubric it shows, and what it is written
- * under. Every field is the host's, the database's or plate's own, and none is item data.
+ * What a page hands every `<Item>` and `<Rubric>` it shows beside their props, made once for the
+ * page and never part of an item's or a test's data: `namer`, the page's one namer of its
+ * read-aloud controls (`pageNamer`, reading `read-aloud-controls`), so no two controls of the page
+ * share a name. A host builds the props it reads from the database, as ledger's do, for any page,
+ * and hands this per page.
+ */
+export interface PageProps {
+  readonly namer: Namer;
+}
+
+/**
+ * What `<Rubric>` takes beside the page's {@link PageProps}: the test, the structure whose rubric
+ * it shows, and what it is written under. Every field is the host's, the database's or plate's own,
+ * and none is item data.
  */
 export interface RubricProps {
   /**
