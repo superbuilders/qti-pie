@@ -60,7 +60,7 @@ export const kindHelp: Readonly<Record<Kind, string>> = {
     "Name the directory of an unzipped QTI package, or its .zip file, that exists.",
   "cli-usage": "Run `qti --help`, or `qti <command> --help`, to see valid usage.",
   config:
-    "Set every QTI_PIE_PG_* setting to your lane's database on the shared server and migrate it, as the project's AGENTS.md describes, then run the command again.",
+    "Fix the setting or the file the message names, then run the command again: QTI_PIE_PG_* name your lane's database on the shared server, migrated as the project's AGENTS.md describes, QTI_PIE_MEDIA its media store, and HOME the home folder no write may replace.",
   database:
     "Check that the shared database server is running (`systemctl --user status postgres`) and that the QTI_PIE_PG_* settings name it, then run the command again.",
   "import-refused":
