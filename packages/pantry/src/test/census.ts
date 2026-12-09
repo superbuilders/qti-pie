@@ -33,26 +33,16 @@ export interface MigrationFile {
 export type LawFamily = "alternatives" | "capacity" | "mirror" | "other" | "selectedSource";
 
 /**
- * The kind of an installed function: a law's trigger function; a roster's live-codes constant, the
- * bits of its live handles, which its domain's CHECK and its sets' domain's CHECK read, one per
- * roster since grizzle `503d4bd03` (no arguments, a `bit varying`, `…_live_…`); a
- * closed side's constant (no arguments, a `bit varying`); a roster's names constant (no arguments,
- * a `name[]`); a closed relation's payload of open-typed values (no arguments, any other array); a
- * roster's decode function (`<roster>_name`, a `text`); or another, which today is grizzle's own
- * runtime.
- */
-export type FunctionKind = "constant" | "decode" | "law" | "live" | "names" | "other" | "payload";
-
-/**
  * What a schema's migrations create, counted from their SQL: the objects each representation
- * choice costs.
+ * choice costs. The installed functions are no part of it: `installationMapOf` states each with
+ * its kind (`census.migration.test.ts`).
  *
  * The counts add up the `CREATE` and `INSERT` statements of every migration, so they describe the
  * installed schema while every migration only adds, which holds for one `_init` folder. Statements
- * are read as grizzle prints them: one per line start, in `Qti`'s schema, but a function's head,
- * which a `DO` block's `EXECUTE` may hold, and an `INSERT INTO`, counted wherever it stands outside
- * a dollar-quoted body: a function's own INSERTs (a statement trigger's capture of its transition
- * rows) are its work when it runs, no data step of the migration.
+ * are read as grizzle prints them: one per line start, in `Qti`'s schema, but an `INSERT INTO`,
+ * counted wherever it stands outside a function's body: a function's own INSERTs (a statement
+ * trigger's capture of its transition rows) are its work when it runs, no data step of the
+ * migration.
  */
 export interface Census {
   readonly domains: {
@@ -98,10 +88,6 @@ export interface Census {
      */
     readonly widest: number;
   };
-  /**
-   * The installed functions of each kind.
-   */
-  readonly functions: Readonly<Record<FunctionKind, number>>;
   readonly laws: {
     /**
      * The residual laws of each family.
@@ -191,8 +177,9 @@ const installed = `"${RegExp.escape(g.schemaNameOf(QtiBase))}"`;
  * A `CREATE TABLE` in `Qti`'s schema with a column list: its name and the body between its
  * parentheses, one column or constraint to a line, from the line after `(` to the line `);`.
  *
- * GRIZZLE-PENDING: Q10. The census reads the migration's SQL by pattern; the installation map
- * would give the tables, keys, functions and laws as data.
+ * GRIZZLE-PENDING: L-PLANAPI3. `installationMapOf` gives nine of `Qti`'s relation tables the kind
+ * of a field or a check that shares the table's name, so the tables are counted here until its map
+ * names each relation's table `table`.
  *
  * The opening `(` ends its line. That leaves out a `CREATE TABLE … ("secret") AS SELECT …`, the
  * installation's live secret, whose parenthesis is a name list on the statement's one line and
@@ -251,25 +238,6 @@ const lawFamilies: readonly (readonly [LawFamily, RegExp])[] = [
 ];
 
 /**
- * A function's head: its name, its parameter list, and its return type up to the first clause that
- * follows it. A head is read wherever it stands, since a closed relation's constant is created by
- * an `EXECUTE` inside the `DO` block that packs it.
- */
-const functionPattern = regex.as(
-  String.raw`(?<![\w"])CREATE (?:OR REPLACE )?FUNCTION ${installed}\."(?<name>[^"]+)"\((?<parameters>[^)]*)\) RETURNS (?<returns>.+?)(?=\s+(?:AS|BEGIN|IMMUTABLE|LANGUAGE|PARALLEL|RETURN|SECURITY|SET|STABLE|STRICT|VOLATILE)\b|$)`,
-  "gmu",
-);
-
-/**
- * A function a later migration drops, by name. Its name is a hash of its body, so a changed body is
- * a new function and the old one is dropped; the chain holds the new one only.
- */
-const droppedFunctionPattern = regex.as(
-  String.raw`^DROP FUNCTION ${installed}\."(?<name>[^"]+)"`,
-  "gmu",
-);
-
-/**
  * Order two texts by their UTF-16 code units, as grizzle orders its migration folders by name.
  *
  * @param a - A text.
@@ -277,64 +245,6 @@ const droppedFunctionPattern = regex.as(
  * @returns Negative, zero or positive as `a` sorts before, with or after `b`.
  */
 const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-
-/**
- * The function heads the migrations leave installed: each `CREATE FUNCTION` no `DROP FUNCTION` of
- * its name follows, read in the order the statements run, so a function dropped and then created
- * again by a later migration is installed and one created and then dropped is not.
- *
- * @param sql - Every migration's text, joined in the order grizzle applies them.
- * @returns The heads of the installed functions, in the order they are created.
- */
-const installedFunctions = (sql: string) => {
-  const drops = [...sql.matchAll(droppedFunctionPattern)].map(({ groups, index }) => ({
-    index,
-    name: groups?.["name"] ?? "",
-  }));
-
-  return sql
-    .matchAll(functionPattern)
-    .filter(
-      ({ groups, index }) =>
-        !drops.some((drop) => drop.name === (groups?.["name"] ?? "") && drop.index > index),
-    );
-};
-
-/**
- * A function's head, with its return type unqualified and unquoted (`"pg_catalog"."trigger"` reads
- * `trigger`).
- */
-interface FunctionHead {
-  readonly name: string;
-  readonly parameters: string;
-  readonly returns: string;
-}
-
-/**
- * The tests of the function kinds, tried in order; a function passing none is `other`.
- *
- * Erasure installs a closed side as a zero-argument IMMUTABLE function returning its cells as a
- * `bit varying` (PostgreSQL also spells it `varbit`), and a roster's names as a zero-argument
- * `name[]` that its `<roster>_name(int2)` decode function subscripts.
- */
-const functionKinds: readonly (readonly [FunctionKind, (head: FunctionHead) => boolean])[] = [
-  ["law", (head) => head.name.startsWith("__law_")],
-  [
-    "live",
-    (head) =>
-      head.parameters === "" &&
-      head.name.includes("_live_") &&
-      (head.returns === "bit varying" || head.returns === "varbit"),
-  ],
-  [
-    "constant",
-    (head) =>
-      head.parameters === "" && (head.returns === "bit varying" || head.returns === "varbit"),
-  ],
-  ["names", (head) => head.parameters === "" && head.returns === "name[]"],
-  ["payload", (head) => head.parameters === "" && head.returns.endsWith("[]")],
-  ["decode", (head) => head.name.endsWith("_name") && head.returns === "text"],
-];
 
 /**
  * A one-line `CREATE DOMAIN` in `Qti`'s schema, with its definition after `AS`.
@@ -612,14 +522,6 @@ export const census = (files: readonly MigrationFile[]): Census => {
   const families = laws.map(
     (law) => lawFamilies.find(([, pattern]) => pattern.test(law))?.[0] ?? "other",
   );
-  const kinds = installedFunctions(sql)
-    .map(({ groups }) => ({
-      name: groups?.["name"] ?? "",
-      parameters: groups?.["parameters"] ?? "",
-      returns: (groups?.["returns"] ?? "").replaceAll('"pg_catalog".', "").replaceAll('"', ""),
-    }))
-    .map((head) => functionKinds.find(([, test]) => test(head))?.[0] ?? "other")
-    .toArray();
   const definitions = [...sql.matchAll(domainPattern)].map(({ groups }) =>
     (groups?.["definition"] ?? "").replaceAll(regex('CONSTRAINT "[^"]*"', "gu"), ""),
   );
@@ -657,15 +559,6 @@ export const census = (files: readonly MigrationFile[]): Census => {
       composite: keys.filter((columns) => columns > 1).length,
       total: keys.length,
       widest: Arr.reduce(keys, 0, (most, each) => Math.max(most, each)),
-    },
-    functions: {
-      constant: tally(kinds, "constant"),
-      decode: tally(kinds, "decode"),
-      law: tally(kinds, "law"),
-      live: tally(kinds, "live"),
-      names: tally(kinds, "names"),
-      other: tally(kinds, "other"),
-      payload: tally(kinds, "payload"),
     },
     laws: {
       byFamily: {
