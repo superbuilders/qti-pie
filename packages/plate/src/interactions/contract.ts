@@ -70,6 +70,7 @@ import { Option, Result } from "effect";
 import type { SourceChild, SourceElement } from "#plate/document/source.ts";
 import type {
   BodyAttribute,
+  BodyElement,
   BodyNode,
   ContainerNode,
   Level,
@@ -427,13 +428,13 @@ export interface ReaderKit extends AttributeReaders {
    * Read children of an element as body nodes, the way the body walk reads the item body: text as
    * itself, HTML elements with their subtrees, MathML, printed variables and template content
    * intact, and any other `qti-*` element as a notice, except those the module owns, which are read
-   * as elements, their attributes as written and their children walked the same way, so a
-   * `qti-gap` inside a paragraph reaches the module's content, and the payload and the server
-   * shell carry it as an element.
+   * as elements, their attributes as written and their children walked the same way, then handed to
+   * the module's reading of each ({@link OwnRead}), so a `qti-gap` inside a paragraph reaches the
+   * module's content, and the payload and the server shell carry it as an element.
    *
    * @param parent The element whose children are read.
-   * @param options Which children (all of them where it names none), and the local names of the
-   *   `qti-*` elements the module owns (none where it names none); `{}` for every child and no
+   * @param options Which children (all of them where it names none), and the `qti-*` elements the
+   *   module owns, each with its reading (none where it names none); `{}` for every child and no
    *   owned element.
    * @returns The body nodes, in document order.
    */
@@ -441,10 +442,24 @@ export interface ReaderKit extends AttributeReaders {
     parent: SourceElement,
     options: {
       readonly children?: readonly SourceChild[];
-      readonly own?: readonly string[];
+      readonly own?: OwnedElements;
     },
   ) => readonly BodyNode[];
 }
+
+/**
+ * Read one `qti-*` element a module owns inside the content the body walk reads for it, where the
+ * walk gives a notice for any other `qti-*` element: handed the source element and the body
+ * element the walk read of it, give the body element the model holds, so the module parses what it
+ * owns of the element once, where the element is read.
+ */
+export type OwnRead = (element: SourceElement, node: BodyElement) => BodyElement;
+
+/**
+ * The `qti-*` elements a module owns inside the content the body walk reads for it, each by its
+ * local name with its reading ({@link OwnRead}).
+ */
+export type OwnedElements = ReadonlyMap<string, OwnRead>;
 
 /**
  * Record the `template-identifier` an element carries as a mark, where its module shows no part of

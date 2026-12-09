@@ -30,7 +30,7 @@
  *
  * @module
  */
-import { Option } from "effect";
+import { Array as Arr, Option } from "effect";
 import {
   bindingOf,
   boundRead,
@@ -42,7 +42,9 @@ import type {
   ByLevel,
   InteractionModule,
   ModuleInteraction,
+  OwnRead,
   OwnRegion,
+  ReaderKit,
   RedactKit,
 } from "#plate/interactions/contract.ts";
 import { bodyAttributeOf } from "#plate/model/attributes.ts";
@@ -200,8 +202,8 @@ interface HottextPayload {
  * (the body walk's `BodyElement.catalog`), or `plain` text, "simply part of the surrounding
  * material" (QTI 3.0 information model 5.65), for a hottext its template hides. `passage` is the
  * nodes it stands as in either case: its own content, inside a `span` that carries its authored
- * attributes but `identifier` when it has any, so a `class`, a `lang` or an `id` stays where the
- * author wrote it.
+ * attributes when it has any ({@link hottextRead} took the ones it settles), so a `class`, a `lang`
+ * or an `id` stays where the author wrote it.
  */
 export type HottextPart =
   | (ReferencingChoice & {
@@ -211,39 +213,30 @@ export type HottextPart =
   | { readonly kind: "plain"; readonly passage: Nodes<RedactedLevel> };
 
 /**
- * Give the marker a hottext that writes an identifier holds: the marker itself, or, for a hottext
- * that names a template variable, a template inline holding it, which the redaction shows or hides
- * by the template value as it does any template inline.
+ * Give the marker a hottext holds: the marker itself, carrying the hottext's identifier as its one
+ * attribute, or, for a hottext that names a template variable, a template inline holding it, which
+ * the redaction shows or hides by the template value as it does any template inline.
  *
- * @param hottext The hottext element.
+ * @param path The hottext's path.
  * @param identifier Its identifier, read as an identifier attribute is.
- * @param identifierOf The reader of an identifier attribute's value.
+ * @param visibility Its template visibility, read as a choice's is.
  * @returns The marker, or the template inline around it.
  */
 const controlOf = (
-  hottext: BodyElement,
+  path: string,
   identifier: string,
-  identifierOf: (written: string) => string,
+  visibility: Option.Option<TemplateVisibility>,
 ): BodyNode => {
-  const path = `${hottext.path}/${controlTag}`;
+  const controlPath = `${path}/${controlTag}`;
   const marker: BodyElement = {
-    attributes: [],
+    attributes: [{ name: "identifier", value: identifier }],
     catalog: Option.none(),
     children: [],
     kind: "element",
-    path,
+    path: controlPath,
     stimulus: Option.none(),
     tag: controlTag,
   };
-  const visibility: Option.Option<TemplateVisibility> = Option.map(
-    bodyAttributeOf(hottext.attributes, "template-identifier"),
-    (written) => ({
-      showHide: Option.contains(bodyAttributeOf(hottext.attributes, "show-hide"), "hide")
-        ? "hide"
-        : "show",
-      templateIdentifier: identifierOf(written),
-    }),
-  );
 
   return Option.match(visibility, {
     onNone: (): BodyNode => marker,
@@ -251,7 +244,7 @@ const controlOf = (
       content: [marker],
       identifier,
       kind: "template-inline",
-      path,
+      path: controlPath,
       responses: [],
       templateVisibility,
     }),
@@ -259,78 +252,51 @@ const controlOf = (
 };
 
 /**
- * Mark one hottext: put the marker first among its children, in a template inline when the hottext
- * names a template variable. A hottext that writes no `identifier`, which the database refuses
- * first, has no value to post, so it holds no marker and is never a choice.
+ * Give the reading of a `qti-hottext` the body walk lets through as the module's own element: its
+ * `identifier` read as an identifier attribute, which the XSD requires, and its template
+ * visibility read as a choice's, put on the marker it then holds first among its children
+ * ({@link controlOf}), so the model holds which hottexts are selectable and by what value; the
+ * hottext loses `identifier`, `template-identifier` and `show-hide`, which the redaction settles
+ * and the page never knows.
  *
- * @param hottext The hottext element, its children already marked.
- * @param identifierOf The reader of an identifier attribute's value.
- * @returns The hottext without `template-identifier` and `show-hide`, holding the marker first
- *   when it writes an identifier.
+ * @param read The kit the interaction is read with.
+ * @returns The reading.
  */
-const marked = (hottext: BodyElement, identifierOf: (written: string) => string): BodyElement => {
-  const attributes = hottext.attributes.filter(
-    ({ name }) => name !== "template-identifier" && name !== "show-hide",
-  );
-
-  return Option.match(bodyAttributeOf(hottext.attributes, "identifier"), {
-    onNone: () => ({ ...hottext, attributes }),
-    onSome: (identifier) => ({
-      ...hottext,
-      attributes,
-      children: [controlOf(hottext, identifierOf(identifier), identifierOf), ...hottext.children],
-    }),
-  });
-};
-
-/**
- * Add the marker to each hottext among body nodes, at any depth, so the model holds which hottexts
- * are selectable: a hottext with no `template-identifier` holds the marker as its first child, one
- * with it holds the marker inside a template inline that carries the visibility, and the hottext
- * loses both attributes, which the redaction settles and the page never knows.
- *
- * @param nodes The content the body walk read.
- * @param identifierOf The reader of an identifier attribute's value.
- * @returns The same nodes, each hottext marked.
- */
-const withMarkers = (
-  nodes: readonly BodyNode[],
-  identifierOf: (written: string) => string,
-): readonly BodyNode[] =>
-  nodes.map((node): BodyNode => {
-    if (node.kind === "template-block" || node.kind === "template-inline") {
-      return { ...node, content: withMarkers(node.content, identifierOf) };
-    }
-
-    if (node.kind !== "element") {
-      return node;
-    }
-
-    const children = withMarkers(node.children, identifierOf);
-
-    return node.tag === hottextTag
-      ? marked({ ...node, children }, identifierOf)
-      : { ...node, children };
+const hottextRead =
+  (read: ReaderKit): OwnRead =>
+  (source, hottext) => ({
+    ...hottext,
+    attributes: hottext.attributes.filter(
+      ({ name }) => name !== "identifier" && name !== "template-identifier" && name !== "show-hide",
+    ),
+    children: [
+      controlOf(
+        hottext.path,
+        read.identifierAttribute(source, "identifier"),
+        read.templateVisibility(source),
+      ),
+      ...hottext.children,
+    ],
   });
 
 /**
- * Read one hottext of the redacted content into its part: a choice when it holds the marker, which
- * the redaction keeps only where its template shows it, and writes an identifier; else plain text.
+ * Read one hottext of the redacted content into its part: a choice, posting the identifier its
+ * marker carries, when it holds the marker, which the redaction keeps only where its template shows
+ * it; else plain text.
  *
  * @param hottext The `qti-hottext` element, as the redaction left it.
  * @returns Its part.
  */
 export const partOf = (hottext: BodyElement<RedactedLevel>): HottextPart => {
-  const content = hottext.children.filter(
-    (child) => !(child.kind === "element" && child.tag === controlTag),
-  );
-  const attributes = hottext.attributes.filter(({ name }) => name !== "identifier");
+  const isMarker = (child: BodyNode<RedactedLevel>): child is BodyElement<RedactedLevel> =>
+    child.kind === "element" && child.tag === controlTag;
+  const content = hottext.children.filter((child) => !isMarker(child));
   const passage: Nodes<RedactedLevel> =
-    attributes.length === 0
+    hottext.attributes.length === 0
       ? content
       : [
           {
-            attributes,
+            attributes: hottext.attributes,
             catalog: Option.none(),
             children: content,
             kind: "element",
@@ -341,8 +307,8 @@ export const partOf = (hottext: BodyElement<RedactedLevel>): HottextPart => {
         ];
 
   return Option.match(
-    bodyAttributeOf(hottext.attributes, "identifier").pipe(
-      Option.filter(() => content.length < hottext.children.length),
+    Option.flatMap(Arr.findFirst(hottext.children, isMarker), (marker) =>
+      bodyAttributeOf(marker.attributes, "identifier"),
     ),
     {
       onNone: (): HottextPart => ({ kind: "plain", passage }),
@@ -452,12 +418,12 @@ export const hottextModule: HottextModule = {
   /**
    * Read a `qti-hottext-interaction` through the kit: its binding, `max-choices` and
    * `min-choices`, the author's messages, its Prompt, and its content with `qti-hottext` let
-   * through as the module's own element, each hottext then marked ({@link withMarkers}).
+   * through as the module's own element, each hottext marked as the walk reads it
+   * ({@link hottextRead}).
    *
    * The body walk has bound it to an identifier response of single or multiple cardinality
-   * ({@link binding}). Reading `gap-and-hottext-placement` gives the
-   * module the hottexts of its own content alone: a hottext outside it is read by the body walk as
-   * the notice `qti-hottext`.
+   * ({@link binding}). Reading `gap-and-hottext-placement` gives the module the hottexts of its own
+   * content alone: a hottext outside it is read by the body walk as the notice `qti-hottext`.
    */
   read: boundRead(binding, (source, { bound, path, read }) => {
     const { cardinality } = bound;
@@ -469,7 +435,7 @@ export const hottextModule: HottextModule = {
     const [firstPrompt] = read.childrenNamed(source, "qti-prompt");
     const content = read.nodes(source, {
       children: source.children.filter((child) => child !== firstPrompt),
-      own: [hottextTag],
+      own: new Map([[hottextTag, hottextRead(read)]]),
     });
 
     return {
@@ -477,7 +443,7 @@ export const hottextModule: HottextModule = {
       ariaLabelledby: read.valueOf(source, "aria-labelledby"),
       cardinality,
       class: read.valueOf(source, "class"),
-      content: withMarkers(content, read.identifierOf),
+      content,
       kind: "hottext" as const,
       maxChoices: Option.getOrElse(maxChoices, () => 1n),
       messages: {

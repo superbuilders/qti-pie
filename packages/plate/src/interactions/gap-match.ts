@@ -46,6 +46,7 @@ import type {
   InteractionModule,
   ModuleInteraction,
   ModuleParseContext,
+  OwnRead,
   OwnRegion,
   Parsed,
   ReaderKit,
@@ -55,7 +56,6 @@ import { listedIn, matchGroupOf } from "#plate/interactions/match-group.ts";
 import type { MatchGroup } from "#plate/interactions/match-group.ts";
 import { pairsOf } from "#plate/interactions/pair.ts";
 import type { Pair } from "#plate/interactions/pair.ts";
-import { bodyAttributeOf, xsBooleanOf } from "#plate/model/attributes.ts";
 import type {
   BodyNode,
   Level,
@@ -77,6 +77,11 @@ const feature = "Q-6";
  * The QTI element Gap Match is read from, which its notice names.
  */
 const element = "qti-gap-match-interaction";
+
+/**
+ * The element of a gap, which the module owns inside its gapped content.
+ */
+const gapTag = "qti-gap";
 
 /**
  * The binding Gap Match renders with: "The GapMatchInteraction must be bound to a response
@@ -139,9 +144,15 @@ interface GapMatchInteraction<L extends Level = ModelLevel> extends ModuleIntera
   readonly class: Option.Option<string>;
   /**
    * The block content around the gaps, as the body walk read it, with each `qti-gap` an element
-   * the module owns.
+   * the module owns, which keeps none of the attributes its {@link Gap} holds.
    */
   readonly gapped: Nodes<L>;
+  /**
+   * Each `qti-gap` of the gapped content, in document order, read once where the body walk reads
+   * it ({@link gapRead}): the gaps the model holds, of which the payload carries those the
+   * redaction left shown.
+   */
+  readonly gaps: readonly Gap[];
   /**
    * `max-associations`, 1 when absent (the default the ASI XSD gives it, reading
    * `max-associations`): the most pairs a response may hold; 0 is no limit.
@@ -175,8 +186,8 @@ interface GapMatchByLevel extends ByLevel {
 }
 
 /**
- * One `qti-gap` of the gapped content, read once from the element the body walk kept there: its
- * identifier, the choices it may hold, whether a valid response fills it, and the element's path.
+ * One `qti-gap` of the gapped content, read once where the body walk reads it: its identifier, the
+ * choices it may hold, whether a valid response fills it, and the element's path.
  */
 interface Gap {
   readonly identifier: string;
@@ -261,36 +272,35 @@ interface GapMatchPayload {
 }
 
 /**
- * Read the gaps of the gapped content, in document order, below elements: each `qti-gap` the module
- * owns, as a {@link Gap}. They are read from the content at its own level, so the model knows the
- * gaps it holds and the payload the gaps the redaction left shown. The structure
- * check holds a gap's `identifier` required, so a gap reads as one whenever the content holds it.
+ * Give the paths of the `qti-gap` elements redacted gapped content holds, below elements: the gaps
+ * the redaction left shown, a gap of a template inline it hid gone with the inline.
  *
- * @param nodes The gapped content, at either level.
- * @returns The gaps.
+ * @param nodes The gapped content, as the redaction left it.
+ * @returns The paths, in document order.
  */
-const gapsIn = (nodes: readonly BodyNode[]): readonly Gap[] =>
-  nodes.flatMap((node): readonly Gap[] => {
+const gapPathsIn = (nodes: Nodes<RedactedLevel>): readonly string[] =>
+  nodes.flatMap((node): readonly string[] => {
     if (node.kind !== "element") {
       return [];
     }
 
-    if (node.tag !== "qti-gap") {
-      return gapsIn(node.children);
-    }
-
-    return Option.toArray(
-      Option.map(bodyAttributeOf(node.attributes, "identifier"), (identifier) => ({
-        identifier,
-        matchGroup: matchGroupOf(bodyAttributeOf(node.attributes, "match-group")),
-        path: node.path,
-        required: Option.contains(
-          Option.flatMap(bodyAttributeOf(node.attributes, "required"), xsBooleanOf),
-          true,
-        ),
-      })),
-    );
+    return node.tag === gapTag ? [node.path] : gapPathsIn(node.children);
   });
+
+/**
+ * Give the gaps of a redacted Gap Match the page is shown, in document order, each as the server
+ * shell reads it: those of the model's whose element the redacted gapped content holds.
+ *
+ * @param interaction The Gap Match, as the redaction left it.
+ * @returns The gaps.
+ */
+const shownGaps = (interaction: GapMatchInteraction<RedactedLevel>): readonly GapElement[] => {
+  const shown = new Set(gapPathsIn(interaction.gapped));
+
+  return interaction.gaps
+    .filter((gap) => shown.has(gap.path))
+    .map((gap) => ({ ...gap, matchGroup: listedIn(gap.matchGroup) }));
+};
 
 /**
  * Give the choices in the order a page presents them: document order, or with `shuffle`
@@ -310,18 +320,6 @@ export const presented = <L extends Level>(
   interaction.shuffle
     ? presentedOrder(seed, [interaction.response], interaction.choices, () => false)
     : interaction.choices;
-
-/**
- * Collect the `qti-gap` elements of an interaction's source, at any depth.
- *
- * @param read The reader kit.
- * @param parent The element to search below.
- * @returns Each `qti-gap`, in document order.
- */
-const gapElementsIn = (read: ReaderKit, parent: SourceElement): readonly SourceElement[] =>
-  read
-    .elementsOf(parent)
-    .flatMap((child) => (read.isQti(child, "qti-gap") ? [child] : gapElementsIn(read, child)));
 
 /**
  * Tell whether a child of the interaction is one the Gap Match reads on its own and not as gapped
@@ -369,6 +367,37 @@ const readChoice = (read: ReaderKit, choice: SourceElement): GapMatchChoice => {
 };
 
 /**
+ * Give the reading of a `qti-gap` the body walk lets through as the module's own element: its
+ * `identifier` read as an identifier attribute, which `GapDType` requires, its `match-group` as a
+ * choice's is, and its `required` as an `xs:boolean`, false when absent as the XSD defaults it,
+ * each handed to `found` once as its {@link Gap}, so nothing reads the element's attributes again;
+ * the element keeps the attributes no gap holds. A `template-identifier` the gap carries is
+ * recorded as a mark: plate shows no gap by a template value.
+ *
+ * @param read The reader kit.
+ * @param found Takes each gap, in the order the walk reads them, which is document order.
+ * @returns The reading.
+ */
+const gapRead =
+  (read: ReaderKit, found: (gap: Gap) => void): OwnRead =>
+  (source, gap) => {
+    markTemplate(read, source);
+    found({
+      identifier: read.identifierAttribute(source, "identifier"),
+      matchGroup: matchGroupOf(read.valueOf(source, "match-group")),
+      path: gap.path,
+      required: read.xsBoolean(source, "required", false),
+    });
+
+    return {
+      ...gap,
+      attributes: gap.attributes.filter(
+        ({ name }) => name !== "identifier" && name !== "match-group" && name !== "required",
+      ),
+    };
+  };
+
+/**
  * Tell whether a child of the interaction is XML white space between its elements, which is no
  * gapped content.
  *
@@ -403,10 +432,6 @@ const parse = (source: SourceElement, context: ModuleParseContext<Bound>): Parse
     read.mark(source, "data-choices-container-width");
   }
 
-  for (const gap of gapElementsIn(read, source)) {
-    markTemplate(read, gap);
-  }
-
   const maxAssociations = read.countAttribute(source, "max-associations");
   const minAssociations = read.countAttribute(source, "min-associations");
   const shuffle = read.xsBoolean(source, "shuffle", false);
@@ -419,9 +444,10 @@ const parse = (source: SourceElement, context: ModuleParseContext<Bound>): Parse
     }
   }
 
+  const gaps: Gap[] = [];
   const gapped = read.nodes(source, {
     children: source.children.filter((child) => !isReadByName(read, child) && !isBlank(child)),
-    own: ["qti-gap"],
+    own: new Map([[gapTag, gapRead(read, (gap) => gaps.push(gap))]]),
   });
 
   return {
@@ -431,6 +457,7 @@ const parse = (source: SourceElement, context: ModuleParseContext<Bound>): Parse
     choices,
     class: read.valueOf(source, "class"),
     gapped,
+    gaps,
     kind: "gap-match",
     maxAssociations: Option.getOrElse(maxAssociations, () => 1n),
     messages: {
@@ -511,10 +538,7 @@ export const gapMatchModule: InteractionModule<"gap-match", GapMatchByLevel, Gap
       cardinality: interaction.cardinality,
       identifier: interaction.response,
     },
-    gaps: gapsIn(interaction.gapped).map((gap) => ({
-      ...gap,
-      matchGroup: listedIn(gap.matchGroup),
-    })),
+    gaps: shownGaps(interaction),
     maxAssociations: limitOf(interaction.maxAssociations),
     pairs: pairsOf(kit.shown(interaction.response)),
     prompt: interaction.prompt,

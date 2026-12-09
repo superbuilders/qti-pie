@@ -18,6 +18,7 @@ import type {
   BoundDeclaration,
   ModuleInteraction,
   ModuleKind,
+  OwnedElements,
   ParseContext,
   Parsed,
   ReaderKit,
@@ -57,6 +58,7 @@ import type { ModuleReader } from "#plate/model/interactions.ts";
 import { layoutOf } from "#plate/model/print-format.ts";
 import type {
   BodyAttribute,
+  BodyElement,
   BodyNode,
   FeedbackContent,
   FeedbackVisibility,
@@ -123,16 +125,10 @@ const inCandidateView = (child: SourceChild): boolean =>
   child.kind !== "element" || !isQti(child, "qti-rubric-block") || candidateSees(child);
 
 /**
- * The `qti-*` elements a module owns inside the content the walk reads for it, by local name: the
- * walk reads each as an element in place of the notice it gives any other `qti-*` element. Empty
- * for the item body and for the content of a module that owns none.
+ * No owned element: what every walk but a module's reads under, the item body's and the content's
+ * of a module that owns none.
  */
-type Owned = ReadonlySet<string>;
-
-/**
- * No owned element: what every walk but a module's reads under.
- */
-export const noneOwned: Owned = new Set();
+export const noneOwned: OwnedElements = new Map();
 
 /**
  * Read children of a body element, the item body included, that the candidate's view holds
@@ -148,7 +144,7 @@ export const noneOwned: Owned = new Set();
 export const bodyNodes = (
   build: Build,
   parent: SourceElement,
-  own: Owned,
+  own: OwnedElements,
   children: readonly SourceChild[],
 ): readonly BodyNode[] => {
   const nodes: BodyNode[] = [];
@@ -254,7 +250,11 @@ const printedVariable = (build: Build, element: SourceElement): PrintedVariable 
  * @param own The `qti-*` elements the module reading this content owns.
  * @returns Its content.
  */
-const contentBodyOf = (build: Build, block: SourceElement, own: Owned): readonly BodyNode[] => {
+const contentBodyOf = (
+  build: Build,
+  block: SourceElement,
+  own: OwnedElements,
+): readonly BodyNode[] => {
   const parts: (readonly BodyNode[])[] = [];
   for (const part of elementsOf(block)) {
     if (isQti(part, "qti-content-body")) {
@@ -316,7 +316,7 @@ const templateContent = (
   build: Build,
   element: SourceElement,
   kind: TemplateContent["kind"],
-  own: Owned,
+  own: OwnedElements,
 ): TemplateContent => {
   markElement(build, element, true);
 
@@ -370,7 +370,7 @@ const feedbackContent = (
   build: Build,
   element: SourceElement,
   kind: FeedbackContent["kind"],
-  own: Owned,
+  own: OwnedElements,
 ): FeedbackContent => {
   markElement(build, element, true);
 
@@ -497,7 +497,7 @@ const readerKitOf = (build: Build): ReaderKit => ({
     markElement(build, marked, true);
   },
   nodes: (parent, options) =>
-    bodyNodes(build, parent, new Set(options.own), options.children ?? parent.children),
+    bodyNodes(build, parent, options.own ?? noneOwned, options.children ?? parent.children),
   templateVisibility: (element) =>
     Option.map(valueOf(element, "template-identifier"), (written) =>
       templateVisibilityOf(build, element, identifierOf(written)),
@@ -698,7 +698,11 @@ const contentNode = (build: Build, element: SourceElement): Option.Option<BodyNo
  * @param own The `qti-*` elements the module reading this content owns, passed to the children.
  * @returns Its body node.
  */
-const containerNode = (build: Build, element: SourceElement, own: Owned): Option.Option<BodyNode> =>
+const containerNode = (
+  build: Build,
+  element: SourceElement,
+  own: OwnedElements,
+): Option.Option<BodyNode> =>
   (inQti(element) ? containerFor(element.local) : Option.none()).pipe(
     Option.map((container) =>
       pipe(bodyNodes(build, element, own, element.children), (children) =>
@@ -855,20 +859,21 @@ const stimulusInteraction = (build: Build, child: SourceElement): Option.Option<
  * @param build The build.
  * @param parent The element that holds it.
  * @param child The child.
- * @param own The `qti-*` elements the module reading this content owns, each read as an element.
+ * @param own The `qti-*` elements the module reading this content owns, each read as an element
+ *   and then by the module's reading of it.
  * @returns Its body node: text as itself, an HTML element with its subtree, an interaction's model
  *   or, for one a module reads, what its `parse` gives (in a stimulus body, an interaction's
  *   notice: {@link stimulusInteraction}), a feedback block's or inline's with its content, for an
  *   element a body-placed content module reads what its `parse` gives, a module's container with
  *   its children ({@link containerNode}), a printed variable's, a template block's or inline's with
- *   its content, a module's own element as an element with its subtree, or a notice for anything
+ *   its content, a module's own element as its reading gives it, or a notice for anything
  *   else, its subtree dropped.
  */
 const bodyNode = (
   build: Build,
   parent: SourceElement,
   child: SourceChild,
-  own: Owned,
+  own: OwnedElements,
 ): BodyNode => {
   if (child.kind === "text") {
     return { kind: "text", text: child.text };
@@ -918,23 +923,25 @@ const bodyNode = (
     return templateContent(build, child, "template-inline", own);
   }
 
-  if (!inQti(child) || (child.local.startsWith("qti-") && !own.has(child.local))) {
+  const ownRead = Option.fromUndefinedOr(own.get(child.local));
+  if (!inQti(child) || (child.local.startsWith("qti-") && Option.isNone(ownRead))) {
     return notice(build, nameOf(child), pathOf(build, child));
   }
 
-  return (() => {
-    markElement(build, child, true);
+  markElement(build, child, true);
 
-    const children = bodyNodes(build, child, own, child.children);
+  const element: BodyElement = {
+    attributes: bodyAttributes(child),
+    catalog: catalogReference(child),
+    children: bodyNodes(build, child, own, child.children),
+    kind: "element",
+    path: pathOf(build, child),
+    stimulus: stimulusOf(child),
+    tag: child.local,
+  };
 
-    return {
-      attributes: bodyAttributes(child),
-      catalog: catalogReference(child),
-      children,
-      kind: "element",
-      path: pathOf(build, child),
-      stimulus: stimulusOf(child),
-      tag: child.local,
-    };
-  })();
+  return Option.match(ownRead, {
+    onNone: () => element,
+    onSome: (read) => read(child, element),
+  });
 };

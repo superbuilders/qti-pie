@@ -50,7 +50,9 @@ import type {
   ByLevel,
   InteractionModule,
   ModuleInteraction,
+  OwnRead,
   OwnRegion,
+  OwnedElements,
   ReaderKit,
 } from "#plate/interactions/contract.ts";
 import { collapsed } from "@qti-pie/crust/text.ts";
@@ -250,15 +252,17 @@ interface PortableCustomPayload {
 
 /**
  * The QTI children of the element this module owns inside the content it reads, which the body
- * walk would otherwise give a notice for; none of them sits inside the markup by the XSD, so the
- * list is the module's claim, not a transform.
+ * walk would otherwise give a notice for, each read as the walk reads an element; none of them
+ * sits inside the markup by the XSD, so the list is the module's claim, not a transform.
  */
-const ownedChildren = [
-  "qti-interaction-modules",
-  "qti-interaction-module",
-  "qti-template-variable",
-  "qti-context-variable",
-] as const;
+const ownedChildren: OwnedElements = new Map(
+  [
+    "qti-interaction-modules",
+    "qti-interaction-module",
+    "qti-template-variable",
+    "qti-context-variable",
+  ].map((name): readonly [string, OwnRead] => [name, (_element, node) => node]),
+);
 
 /**
  * Name a `data-*` attribute as HTML's `dataset` names it: the `data-` prefix removed, and each `-`
@@ -348,15 +352,14 @@ const markupOf = (read: ReaderKit, pci: SourceElement) => {
   read.markElement(found);
 
   const isTemplate = (child: SourceElement): boolean => read.isQti(child, "template");
-  const own = [...ownedChildren];
   const markup = read.nodes(found, {
     children: found.children.filter((child) => !(child.kind === "element" && isTemplate(child))),
-    own,
+    own: ownedChildren,
   });
   const inertTemplates: (readonly BodyNode[])[] = [];
   for (const template of read.elementsOf(found).filter(isTemplate)) {
     read.markElement(template);
-    inertTemplates.push(read.nodes(template, { own }));
+    inertTemplates.push(read.nodes(template, { own: ownedChildren }));
   }
 
   return { inertTemplates, markup };

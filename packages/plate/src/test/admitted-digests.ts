@@ -108,7 +108,11 @@
  * 12 admitted, their earlier digests kept; and again, their recordings named by digest: 13 judged,
  * 13 admitted. The read-aloud placement suite's item once rebased onto qti-pie fce41269 (its
  * Hotspot's picture saying what it shows, each part carded), collected alone, was admitted by one
- * run at those laws (lane LAND-SPOKEN): 1 judged, 1 admitted.
+ * run at those laws (lane LAND-SPOKEN): 1 judged, 1 admitted. The two synthetic items of plate's
+ * owned-elements suite (`#plate/interactions/owned-elements.test.ts`), a Hot Text whose hottext and
+ * a Gap Match whose gap write their identifier with a space on each side, collected alone, were
+ * admitted by one run at qti-pie 3e60f8cd01433bbcdec885e6ed1743fa65ed1b01's laws: 2 judged, 2
+ * admitted, both new to this set.
  *
  * @module
  */
@@ -5823,6 +5827,7 @@ export const admittedDocuments: ReadonlyMap<
   ["69ac694516cf7aa25929dfa619f77c234b80885fac245cf75dbe6c5ba820493f", []],
   ["69aebee1f6cf09177bfd458d9512df9f75094532d2b504d47c96ad8cab2df4c4", []],
   ["6a3e0e133316c326fcec14d1ee518844f0102c0a37fe3671c92b3b1105d348b1", []],
+  ["6a4e33f0cca98b6760f4d1b78cfbfbdfdbb7580b3990ba56c95231d39267440a", []],
   [
     "6a539f777e5999f18613410b8e4ac937d2521d714cbb3d7ed80f1e02a3431cb0",
     [
@@ -6603,6 +6608,7 @@ export const admittedDocuments: ReadonlyMap<
       [96, "", "data-reading-type"],
     ],
   ],
+  ["74f351022da26a3d068e992cf440752696fb3b0b711263e5ffffcad20d9a1c56", []],
   ["74f7607fd3a2c17887291b1ea1b5c22dcd2527be2e665d0dc8b6ed4b694cfcaa", []],
   ["7511ac9f7d261efa34a5e56a58055df93191b7376d0349a380293d2292f75ea3", []],
   ["751959266389b5cd41fcd823c4ebb3897ea26ed41bcea1ae69147292a1567d6e", []],
