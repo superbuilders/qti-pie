@@ -34,8 +34,8 @@ const scratchRoot = path.resolve(import.meta.dirname, "..", "work", "cli-corpus"
  * The corpus's packages when `QTI_PIE_CORPUS=1` and a lease is held, and none otherwise.
  *
  * Vitest declares a file's cases before any runs, so the corpus's names are listed while the file
- * is collected; a run without both settings never opens the tarball. Each `dir` is a corpus `.zip`
- * file.
+ * is collected; a run without both settings never opens the tarball. Each `dir` is the directory
+ * a corpus zip is unpacked into.
  */
 const corpus =
   hasLease && settings.corpusRequested
