@@ -74,12 +74,20 @@ const recordOf = (
  * Each way a step can stop an action's measurement.
  */
 const stops = {
-  overBudget: { bytes: 100, kind: "overBudget", name: "s1", source: "statement", step: 1 },
+  overBudget: {
+    bytes: 100,
+    kind: "overBudget",
+    name: "s1",
+    planning: "cold",
+    source: "statement",
+    step: 1,
+  },
   refused: {
     bytes: 100,
     detail: "ERROR: out of memory",
     kind: "refused",
     name: "s1",
+    planning: "cold",
     source: "judge",
     step: 1,
   },

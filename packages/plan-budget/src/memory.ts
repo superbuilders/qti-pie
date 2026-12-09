@@ -109,8 +109,8 @@ export const memoryVerdictOf = (record: MemoryRecord): MemoryVerdict => {
 };
 
 /**
- * What stopped an action at a step, as a reader is told it: the watchdog past the bar, or
- * PostgreSQL's refusal.
+ * What stopped an action at a step, as a reader is told it: its cold planning past the bar, the
+ * step's warm planning past it alone, or PostgreSQL's refusal of either.
  *
  * @param record - The action's record.
  * @param end - Its end, at a step.
@@ -122,10 +122,29 @@ export const stopDetailOf = (
 ): string => {
   switch (end.kind) {
     case "overBudget": {
-      return `cold planning passed ${String(record.budgetMs)} ms of CPU`;
+      return `${plannedAs(end.planning)} passed ${String(record.budgetMs)} ms of CPU`;
     }
     case "refused": {
-      return end.detail;
+      return `${plannedAs(end.planning)} was refused: ${end.detail}`;
+    }
+  }
+};
+
+/**
+ * The planning a stop names, as a reader is told it.
+ *
+ * @param planning - The step's cold or warm planning.
+ * @returns The action's cold planning, or the step's warm one.
+ */
+const plannedAs = (
+  planning: Exclude<ActionPlans["end"], { readonly kind: "complete" }>["planning"],
+): string => {
+  switch (planning) {
+    case "cold": {
+      return "the action's cold planning";
+    }
+    case "warm": {
+      return "the step's warm planning";
     }
   }
 };
@@ -167,7 +186,7 @@ const memoryLineOf = (record: MemoryRecord): string => {
   const stop =
     end.kind === "complete"
       ? ""
-      : ` ${end.kind === "overBudget" ? "OVER" : "REFUSED"} at step ${String(end.step)} (${end.source} ${end.name.slice(0, 24)}, ${String(end.bytes)} bytes)${end.kind === "refused" ? `: ${end.detail.slice(0, 160)}` : ""}`;
+      : ` ${end.kind === "overBudget" ? "OVER" : "REFUSED"} at step ${String(end.step)}, ${end.planning} (${end.source} ${end.name.slice(0, 24)}, ${String(end.bytes)} bytes)${end.kind === "refused" ? `: ${end.detail.slice(0, 160)}` : ""}`;
 
   return `${memoryVerdictOf(record) === "pass" ? "pass" : "FAIL"} ${record.action}: cold planner ${(sums.coldKb / kbPerMb).toFixed(1)} MB of ${(record.ceilingKb / kbPerMb).toFixed(1)} (peak ${(sums.peakKb / kbPerMb).toFixed(1)}), cold CPU ${sums.coldCpuMs.toFixed(1)} ms, cold ${sums.coldMs.toFixed(1)} ms, warm ${sums.warmMs.toFixed(1)} ms; ${String(record.statements)} statements, ${String(record.judges)} judge blocks${stop}`;
 };
@@ -184,10 +203,10 @@ export const memoryReasonOf = (record: MemoryRecord): string => {
 
   switch (end.kind) {
     case "overBudget": {
-      return `cold planning passed ${String(record.budgetMs)} ms of CPU at step ${String(end.step)} of ${String(record.statements)} statements and ${String(record.judges)} judge blocks, a ${end.source === "judge" ? `judge block (${end.name})` : `statement (${end.name})`} of ${end.bytes.toLocaleString("en-US")} bytes; ${(sums.coldKb / kbPerMb).toFixed(1)} MB of cold planner memory in the ${String(record.measured.plans.length)} steps before it`;
+      return `${plannedAs(end.planning)} passed ${String(record.budgetMs)} ms of CPU at step ${String(end.step)} of ${String(record.statements)} statements and ${String(record.judges)} judge blocks, a ${end.source === "judge" ? `judge block (${end.name})` : `statement (${end.name})`} of ${end.bytes.toLocaleString("en-US")} bytes; ${(sums.coldKb / kbPerMb).toFixed(1)} MB of cold planner memory in the ${String(record.measured.plans.length)} steps before it`;
     }
     case "refused": {
-      return `PostgreSQL refused to plan step ${String(end.step)}, a ${end.source} of ${end.bytes.toLocaleString("en-US")} bytes: ${end.detail.slice(0, 200)}`;
+      return `PostgreSQL refused the ${end.planning} planning of step ${String(end.step)}, a ${end.source} of ${end.bytes.toLocaleString("en-US")} bytes: ${end.detail.slice(0, 200)}`;
     }
     case "complete": {
       return `cold planner memory ${(sums.coldKb / kbPerMb).toFixed(1)} MB over the ${(record.ceilingKb / kbPerMb).toFixed(1)} MB ceiling (peak statement ${(sums.peakKb / kbPerMb).toFixed(1)} MB; cold CPU ${sums.coldCpuMs.toFixed(0)} ms) over ${String(record.statements)} statements and ${String(record.judges)} judge blocks`;

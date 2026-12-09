@@ -81,7 +81,7 @@ const stoppedAt = (
       return { kind };
     }
     case "overBudget": {
-      return { bytes: 10, kind, name: "stop", source: "judge", step };
+      return { bytes: 10, kind, name: "stop", planning: "cold", source: "judge", step };
     }
     case "refused": {
       return {
@@ -89,6 +89,7 @@ const stoppedAt = (
         detail: "ERROR:  syntax\n error",
         kind,
         name: "stop",
+        planning: "warm",
         source: "judge",
         step,
       };

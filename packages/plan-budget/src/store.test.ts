@@ -48,12 +48,20 @@ const planning = (usedKb: number) => ({
  */
 const ends = {
   complete: { kind: "complete" },
-  overBudget: { bytes: 900, kind: "overBudget", name: "s3", source: "statement", step: 2 },
+  overBudget: {
+    bytes: 900,
+    kind: "overBudget",
+    name: "s3",
+    planning: "cold",
+    source: "statement",
+    step: 2,
+  },
   refused: {
     bytes: 40,
     detail: 'ERROR: "quoted"\nsecond line',
     kind: "refused",
     name: "judge_x",
+    planning: "warm",
     source: "judge",
     step: 2,
   },
