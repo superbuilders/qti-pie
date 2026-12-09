@@ -77,7 +77,7 @@ const packageInserts = writtenFactsOf(
  * {@link packageInserts} and no delete, so a role that holds only INSERT on `Qti` (grizzle's
  * `insert` option) runs it, and a package's name is one revision forever. Each import applies it to
  * its own package's rows, `db.workload.insertWrite.once({ facts: { insert: rows.insert }, params:
- * {} })`, the rows `importRowsOf` builds (`#pantry/import/program.ts`).
+ * { package: name } })`, the rows `importRowsOf` builds (`#pantry/import/program.ts`).
  *
  * Every row is keyed by the package's name, which its caller gives it, and the paths and positions
  * in it, and every relation of `Qti` is closed. A package under a name no package holds is

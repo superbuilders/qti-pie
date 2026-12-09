@@ -384,27 +384,6 @@ export const keyedLomText = (text: TextTerm) => keyedAs(text, LomText, lomTextBy
 export const keyedLangText = (tag: TextTerm) => keyedAs(tag, LangText, langTextBytes);
 
 /**
- * The most UTF-8 bytes a URI value holds in the ledger's response keys (`UriValue` of the QTI
- * ledger). Pantry keys no URI as itself: an open attribute's namespace name is held by its SHA-256
- * (`OpenAttribute.uriDigest`, `#pantry/qti/attributes.ts`), of any length.
- *
- * @limitKind derived
- * @owner PostgreSQL 19's B-tree entry limit (BTMaxItemSize, 2,704 B at 8 kB blocks)
- * @unit UTF-8 bytes
- * @scope one URI response value in any key the ledger builds over it
- * @constraint RFC 3986 puts no bound on a URI; a longer response is refused where the ledger
- *   records it, a known deviation, dated 2026-11-22, until its digest re-key, after the
- *   singleton-migration wipe, one pantry, ledger and application migration with writer-supplied
- *   digests, with the identifier's: no real response value is measured near it
- * @derivation held at the bound it took when `OpenAttributeEntity`'s key `(package, path, start,
- *   uri, local, offset)` held a namespace name beside a name of {@link nameMaxBytes}, a path of
- *   {@link entryPathBytes} and a local name of at most 793 bytes, which the ledger's URI response
- *   keys fit
- * @from nameMaxBytes, entryPathBytes
- */
-export const uriBytes = 792;
-
-/**
  * The most UTF-8 bytes an element's namespace name holds where an open attribute's laws key it
  * (`OpenAttribute.elementNamespace`, `#pantry/qti/attributes.ts`): what one B-tree entry leaves it
  * beside the rest of the lookup its rules probe it by.
