@@ -33,7 +33,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter } from "effect";
 import type { Array as Arr } from "effect";
 import { alphaPciModules } from "#plate/alpha/pci-modules.ts";
-import type { CatalogInfoEntry, ReadAloudRefusal } from "#plate/alpha/read-aloud-recorded.ts";
+import type { ReadAloudRefusal } from "#plate/alpha/read-aloud-recorded.ts";
 import { readAloudRefusals, saidPartsIn } from "#plate/alpha/read-aloud-recorded.ts";
 import type { QuestionRoute, ServedQuestion } from "#plate/alpha/route.ts";
 import {
@@ -665,13 +665,14 @@ describe("a served question is routed as AlphaTest's player's question view draw
 });
 
 /**
- * A spoken card's catalog holding one recording.
+ * A spoken card's catalog holding one recording, in the one form the check reads as one: a media
+ * digest, `../media/<sha256>.webm`, typed `audio/webm` and read `computer-read-aloud`.
  *
  * @param id - The catalog's id.
  * @returns The catalog.
  */
 const catalogOf = (id: string): string =>
-  `<qti-catalog id="${id}"><qti-card support="spoken"><qti-card-entry xml:lang="en"><qti-file-href mime-type="audio/mpeg">https://example.test/audio/${id}.mp3</qti-file-href></qti-card-entry></qti-card></qti-catalog>`;
+  `<qti-catalog id="${id}"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">../media/${"ab".repeat(32)}.webm</qti-file-href></qti-card-entry></qti-card></qti-catalog>`;
 
 /**
  * A said card element of the read-aloud item, identified by its part and naming its part's
@@ -950,18 +951,23 @@ const narrations: Arr.NonEmptyReadonlyArray<Narration> = [
 ];
 
 /**
- * The passage's `catalogInfo`: both parts recorded, or neither.
+ * The passage carded, both parts recorded, or as written, neither: its title's card named by its
+ * heading and its content's by its `qti-stimulus-body`.
  *
- * @param recorded - Whether both are.
- * @returns The entries.
+ * @param passage - The passage as written, naming no catalog.
+ * @param recorded - Whether both parts are recorded.
+ * @returns The passage.
  */
-const passageCatalogs = (recorded: boolean): ReadonlyArray<CatalogInfoEntry> =>
+const passageCarded = (passage: string, recorded: boolean): string =>
   recorded
-    ? [
-        { content: "https://example.test/audio/title.mp3", id: "tts-audio-title" },
-        { content: "https://example.test/audio/content.mp3", id: "tts-audio-content" },
-      ]
-    : [];
+    ? passage
+        .replace("<qti-stimulus-body>", '<qti-stimulus-body data-catalog-idref="tts-content">')
+        .replace("<h1>", '<h1 data-catalog-idref="tts-title">')
+        .replace(
+          "</qti-assessment-stimulus>",
+          `<qti-catalog-info>${catalogOf("tts-title")}${catalogOf("tts-content")}</qti-catalog-info></qti-assessment-stimulus>`,
+        )
+    : passage;
 
 /**
  * The test of the one item `i`.
@@ -1123,7 +1129,7 @@ const refusalsOf = (
   readAloudRefusals(
     {
       items: new Map([["i", { host: { fluency, question }, xml: saidItem(recorded) }]]),
-      stimuli: new Map([["S", { catalogInfo: passageCatalogs(recorded), xml: passage }]]),
+      stimuli: new Map([["S", { xml: passageCarded(passage, recorded) }]]),
       test: saidTest,
     },
     ({ host }) => playedKinds(host.question, { fluency: host.fluency }),

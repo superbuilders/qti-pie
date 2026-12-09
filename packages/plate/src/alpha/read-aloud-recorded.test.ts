@@ -16,15 +16,21 @@
  *   whose only words are a label's.
  * - **Label attributes.** A hotspot's and an associable hotspot's `hotspot-label` and an End
  *   Attempt's `title`.
+ * - **Recordings.** A card's file is a recording only as `../media/<sha256>.webm`, typed `audio/webm`
+ *   and read `computer-read-aloud`: every near miss of the reference (an absolute URL, an uppercase
+ *   or 63-digit digest, `.mp3`, `./media/`, `media/`), of its type and of its reading type is
+ *   none.
  * - **Stem.** A stem said as text, a picture's `alt`, a formula's `alttext` or a prompt, silenced or
  *   not, naming `audio-stem` or not, its recording in each form, and AlphaTest's legacy resource.
  * - **Shown.** Feedback of every kind never demands a recording; a rubric block for the candidate
  *   demands one, and one for another view is neither said nor shown and refuses nothing, over
  *   Alpha's Writing essay with its scorer rubric (`fixtures/writing/essay.xml`, the form AlphaTest
  *   delivers).
- * - **Passage.** Every heading and paragraph said, silenced or absent, each part's recording in
- *   `catalogInfo`, the markup's catalog or its resource (with and without `-0`), in each form, a
- *   passage beside another, and every markup form the deployed reader reads apart.
+ * - **Passage.** Every heading and paragraph said, silenced or absent, its title's card on its first
+ *   heading and its content's on its `qti-stimulus-body`, each in every form, a passage beside
+ *   another, every legacy carrier (a `tts-audio` catalog's `qti-html-content`, a `qti-resource`,
+ *   with and without `-0`, a card of an absolute URL) refused, and every markup form the deployed
+ *   reader reads apart.
  * - **Forms.** Every form a recording or a card is written in that the player's reader reads apart,
  *   and every markup that makes a document ambiguous.
  * - **Documents.** An absent, ill-formed or bodiless document, a test reaching no item or a section
@@ -45,7 +51,6 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter } from "effect";
 import { shownItemBody } from "#plate/alpha/body-flow.ts";
 import type {
-  CatalogInfoEntry,
   SaidElement,
   PartKind,
   PlayedItem,
@@ -78,9 +83,22 @@ const pairs = <A, B>(
   first.flatMap((a) => second.map((b): readonly [A, B] => [a, b]));
 
 /**
- * The forms a recording is written in.
+ * The forms a spoken card's file is written in: the one recording, `../media/<sha256>.webm`, and
+ * every near miss of it, an absolute URL, other digests, other extensions and other paths among
+ * them.
  */
-const forms = ["http", "https", "relative", "javascript", "data"] as const;
+const forms = [
+  "digest",
+  "https",
+  "http",
+  "uppercase digest",
+  "63-digit digest",
+  "mp3",
+  "./media/",
+  "media/",
+  "javascript",
+  "data",
+] as const;
 
 /**
  * One of {@link forms}.
@@ -88,23 +106,33 @@ const forms = ["http", "https", "relative", "javascript", "data"] as const;
 type Form = (typeof forms)[number];
 
 /**
+ * A take's SHA-256, made up for the suite: 64 lowercase hex digits.
+ */
+const digest = "0123456789abcdef".repeat(4);
+
+/**
  * Each form's reference.
  */
 const referenceOf: Readonly<Record<Form, string>> = {
-  data: "data:audio/mpeg;base64,AAAA",
-  http: "http://example.test/audio/take.mp3",
-  https: "https://example.test/audio/take.mp3",
+  "./media/": `./media/${digest}.webm`,
+  "63-digit digest": `../media/${digest.slice(1)}.webm`,
+  data: "data:audio/webm;base64,AAAA",
+  digest: `../media/${digest}.webm`,
+  http: "http://example.test/audio/take.webm",
+  https: "https://example.test/audio/take.webm",
   javascript: "javascript:void(0)",
-  relative: "audio/take.mp3",
+  "media/": `media/${digest}.webm`,
+  mp3: `../media/${digest}.mp3`,
+  "uppercase digest": `../media/${digest.toUpperCase()}.webm`,
 };
 
 /**
- * Whether the deployed player plays a form: an absolute `http(s)` URL.
+ * Whether the deployed player plays a form: the media digest alone.
  *
  * @param form - The form.
  * @returns Whether it does.
  */
-const plays = (form: string): boolean => form === "http" || form === "https";
+const plays = (form: string): boolean => form === "digest";
 
 /**
  * The two tokens of QTI's shared vocabulary that keep the computer's voice off a part.
@@ -129,7 +157,7 @@ const silencesWith = (value: string): boolean =>
  * @returns The catalog.
  */
 const catalogOf = (id: string, reference: string): string =>
-  `<qti-catalog id="${id}"><qti-card support="spoken"><qti-card-entry xml:lang="en"><qti-file-href mime-type="audio/mpeg">${reference}</qti-file-href></qti-card-entry></qti-card></qti-catalog>`;
+  `<qti-catalog id="${id}"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">${reference}</qti-file-href></qti-card-entry></qti-card></qti-catalog>`;
 
 /**
  * The stem every case not about the stem says, named and recorded.
@@ -139,14 +167,14 @@ const recordedStem = '<p data-catalog-idref="audio-stem">Which one is red?</p>';
 /**
  * The stem's catalog, recorded.
  */
-const stemCatalog = catalogOf("audio-stem", referenceOf.https);
+const stemCatalog = catalogOf("audio-stem", referenceOf.digest);
 
 /**
  * A recorded simple choice, its catalog beside it.
  */
 const recordedChoice = Object.freeze({
   body: '<qti-choice-interaction response-identifier="R" max-choices="1"><qti-simple-choice identifier="K" data-catalog-idref="audio-K">A kite</qti-simple-choice></qti-choice-interaction>',
-  catalog: catalogOf("audio-K", referenceOf.https),
+  catalog: catalogOf("audio-K", referenceOf.digest),
 });
 
 /**
@@ -533,7 +561,7 @@ describe("a said stem or card is unplayable exactly when the host's player does 
             itemOf(
               "i",
               `${recordedStem}${places[place].wrap(card, "")}`,
-              `${stemCatalog}${catalogOf("audio-C", referenceOf.https)}`,
+              `${stemCatalog}${catalogOf("audio-C", referenceOf.digest)}`,
               "",
             ),
           ),
@@ -575,11 +603,10 @@ describe("a said passage part is unplayable when the host's player does not play
           [
             "S",
             {
-              catalogInfo: [
-                { content: referenceOf.https, id: "tts-audio-title" },
-                { content: referenceOf.https, id: "tts-audio-content" },
-              ],
-              xml: stimulusOf("S", "<h2>The Fox</h2><p>A fox ran home.</p>", "", ""),
+              xml: cardedStimulusOf("S", "<h2>The Fox</h2><p>A fox ran home.</p>", {
+                content: "digest",
+                title: "digest",
+              }),
             },
           ],
         ],
@@ -610,13 +637,12 @@ describe("a host whose player voices nothing in a test refuses every said part o
     it(`a test whose ${said} is said and recorded, the host playing nothing`, () => {
       const input =
         said === "a passage"
-          ? passagesInput([
-              [
-                "S",
-                stimulusOf("S", "<p>A fox ran home.</p>", "", ""),
-                [{ content: referenceOf.https, id: "tts-audio-content" }],
-              ],
-            ])
+          ? onePassage(
+              cardedStimulusOf("S", "<p>A fox ran home.</p>", {
+                content: "digest",
+                title: "absent",
+              }),
+            )
           : oneItem(
               itemOf(
                 "i",
@@ -651,11 +677,10 @@ const hostRecords: ReadonlyArray<{ readonly type: string; readonly fluency: bool
 describe("a passage the host's serve delivers with no recording is unplayable, as the host says", () => {
   for (const reference of [false, true].values()) {
     it(`a passage holding a PDF link, the host ${reference ? "delivering it as a reference document" : "playing it"}`, () => {
-      const passage = stimulusOf(
+      const passage = cardedStimulusOf(
         "S",
         '<p>Read the passage. Source: <a href="https://example.test/source.pdf">PDF</a></p>',
-        "",
-        "",
+        { content: "digest", title: "absent" },
       );
       const xml = itemOf(
         "i",
@@ -668,15 +693,7 @@ describe("a passage the host's serve delivers with no recording is unplayable, a
         readAloudRefusals(
           {
             items: new Map([["i", { host: { reference }, xml }]]),
-            stimuli: new Map([
-              [
-                "S",
-                {
-                  catalogInfo: [{ content: referenceOf.https, id: "tts-audio-content" }],
-                  xml: passage,
-                },
-              ],
-            ]),
+            stimuli: new Map([["S", { xml: passage }]]),
             test: testOf(["i"]),
           },
           ({ host }) =>
@@ -980,7 +997,7 @@ const labelRefusals = (
             : [
                 [
                   "part-unrecorded i audio-L",
-                  `${said} catalog "audio-L" holds no spoken card with an absolute http(s) recording`,
+                  `${said} catalog "audio-L" holds no spoken card whose file is ../media/<sha256>.webm, of type audio/webm, read computer-read-aloud`,
                 ],
               ];
 };
@@ -1008,7 +1025,7 @@ describe("a said label is unplayable exactly when the host's player does not pla
   )) {
     it(`${place}, the host playing ${[...kinds].join(", ") || "no kind"}`, () => {
       assert.deepStrictEqual(
-        readAloudRefusals(oneItem(labelItem(place, "text", "none", "https")), () => kinds).map(
+        readAloudRefusals(oneItem(labelItem(place, "text", "none", "digest")), () => kinds).map(
           keyOf,
         ),
         [
@@ -1031,12 +1048,12 @@ describe("a label inside a card is the card's words", () => {
             itemOf(
               "i",
               `${recordedStem}${places[place].wrap(cardIn(place, ' data-catalog-idref="audio-C"', spanLabel("A kite", "")), "")}`,
-              `${stemCatalog}${catalogOf("audio-C", referenceOf.https)}${recording === "no catalog" ? "" : catalogOf("audio-L", referenceOf[recording])}`,
+              `${stemCatalog}${catalogOf("audio-C", referenceOf.digest)}${recording === "no catalog" ? "" : catalogOf("audio-L", referenceOf[recording])}`,
               "",
             ),
           ),
         ),
-        cardRefusals(place, unsilenced, "https"),
+        cardRefusals(place, unsilenced, "digest"),
       );
     });
   }
@@ -1051,7 +1068,7 @@ describe("a label inside a label is its own part", () => {
             itemOf(
               "i",
               `${recordedStem}<div data-catalog-idref="audio-L">${words ? "<p>A red kite.</p>" : ""}<p data-catalog-idref="audio-M">A blue kite.</p></div>`,
-              `${stemCatalog}${outer ? catalogOf("audio-L", referenceOf.https) : ""}${inner ? catalogOf("audio-M", referenceOf.https) : ""}`,
+              `${stemCatalog}${outer ? catalogOf("audio-L", referenceOf.digest) : ""}${inner ? catalogOf("audio-M", referenceOf.digest) : ""}`,
               "",
             ),
           ),
@@ -1081,7 +1098,7 @@ describe("an interaction inside a label speaks in the stem", () => {
             itemOf(
               "i",
               `<div data-catalog-idref="audio-L">${words ? "<p>Read this.</p>" : ""}${interaction}</div>`,
-              `${recorded ? catalogOf("audio-L", referenceOf.https) : ""}${recordedChoice.catalog}`,
+              `${recorded ? catalogOf("audio-L", referenceOf.digest) : ""}${recordedChoice.catalog}`,
               "",
             ),
           ),
@@ -1104,7 +1121,7 @@ describe("an item whose only words are a label's and a card's has no said stem",
             itemOf(
               "i",
               `<p data-catalog-idref="audio-L">A red kite.</p>${recordedChoice.body}`,
-              `${recorded ? catalogOf("audio-L", referenceOf.https) : ""}${recordedChoice.catalog}`,
+              `${recorded ? catalogOf("audio-L", referenceOf.digest) : ""}${recordedChoice.catalog}`,
               "",
             ),
           ),
@@ -1416,7 +1433,7 @@ describe("a said label is unplayable where the player draws it no play control",
             itemOf(
               "i",
               hostBody(host, place),
-              `${stemCatalog}${recordedChoice.catalog}${catalogOf("audio-L", referenceOf.https)}`,
+              `${stemCatalog}${recordedChoice.catalog}${catalogOf("audio-L", referenceOf.digest)}`,
               "",
             ),
           ),
@@ -1443,7 +1460,7 @@ describe("saidPartsIn names each catalog of an item's body as readAloudRefusals 
           itemOf(
             "i",
             body,
-            `${stemCatalog}${recordedChoice.catalog}${catalogOf("audio-L", referenceOf.https)}`,
+            `${stemCatalog}${recordedChoice.catalog}${catalogOf("audio-L", referenceOf.digest)}`,
             "",
           ),
         ),
@@ -1534,7 +1551,7 @@ describe("a data- attribute on the gap match interaction refuses the gap label i
             itemOf(
               "i",
               `${recordedStem}<qti-gap-match-interaction response-identifier="R" max-associations="1" ${attribute}>${silencedGapText}<p><span data-catalog-idref="audio-L">A dog</span> <qti-gap identifier="G"/></p></qti-gap-match-interaction>`,
-              `${stemCatalog}${recorded ? catalogOf("audio-L", referenceOf.https) : ""}`,
+              `${stemCatalog}${recorded ? catalogOf("audio-L", referenceOf.digest) : ""}`,
               "",
             ),
           ),
@@ -1546,7 +1563,7 @@ describe("a data- attribute on the gap match interaction refuses the gap label i
             : [
                 [
                   "part-unrecorded i audio-L",
-                  'the span label is said, and catalog "audio-L" holds no spoken card with an absolute http(s) recording',
+                  'the span label is said, and catalog "audio-L" holds no spoken card whose file is ../media/<sha256>.webm, of type audio/webm, read computer-read-aloud',
                 ],
               ]
           : [
@@ -1582,7 +1599,7 @@ describe("a gap match's choices position and Alpha's open number line keep its g
             itemOf(
               "i",
               ends(attribute),
-              `${stemCatalog}${recorded ? `${catalogOf("audio-least", referenceOf.https)}${catalogOf("audio-greatest", referenceOf.https)}` : ""}`,
+              `${stemCatalog}${recorded ? `${catalogOf("audio-least", referenceOf.digest)}${catalogOf("audio-greatest", referenceOf.digest)}` : ""}`,
               "",
             ),
           ),
@@ -1602,7 +1619,7 @@ describe("a gap match's choices position and Alpha's open number line keep its g
                 : [
                     [
                       `part-unrecorded i ${catalog}`,
-                      `the span label is said, and catalog "${catalog}" holds no spoken card with an absolute http(s) recording`,
+                      `the span label is said, and catalog "${catalog}" holds no spoken card whose file is ../media/<sha256>.webm, of type audio/webm, read computer-read-aloud`,
                     ],
                   ],
         ),
@@ -1622,7 +1639,7 @@ describe("a gap match's content the player reads apart refuses every gap label",
             itemOf(
               "i",
               `${recordedStem}<qti-gap-match-interaction response-identifier="R" max-associations="1">${silencedGapText}<p>${gapContentMarkup[name] ?? ""}<span data-catalog-idref="audio-L">A dog</span> <qti-gap identifier="G"/></p></qti-gap-match-interaction>`,
-              `${stemCatalog}${recorded ? catalogOf("audio-L", referenceOf.https) : ""}`,
+              `${stemCatalog}${recorded ? catalogOf("audio-L", referenceOf.digest) : ""}`,
               "",
             ),
           ),
@@ -1637,7 +1654,7 @@ describe("a gap match's content the player reads apart refuses every gap label",
               : [
                   [
                     "part-unrecorded i audio-L",
-                    'the span label is said, and catalog "audio-L" holds no spoken card with an absolute http(s) recording',
+                    'the span label is said, and catalog "audio-L" holds no spoken card whose file is ../media/<sha256>.webm, of type audio/webm, read computer-read-aloud',
                   ],
                 ],
       );
@@ -1729,7 +1746,7 @@ describe("a body flow's inline, drawn as raw HTML from its first text entry's bl
             itemOf(
               "i",
               inlineBody(gapContentMarkup[name] ?? "", place, label),
-              `${stemCatalog}${recorded ? catalogOf("audio-L", referenceOf.https) : ""}`,
+              `${stemCatalog}${recorded ? catalogOf("audio-L", referenceOf.digest) : ""}`,
               "",
             ),
           ),
@@ -1744,7 +1761,7 @@ describe("a body flow's inline, drawn as raw HTML from its first text entry's bl
               : [
                   [
                     "part-unrecorded i audio-L",
-                    `the ${label} label is said, and catalog "audio-L" holds no spoken card with an absolute http(s) recording`,
+                    `the ${label} label is said, and catalog "audio-L" holds no spoken card whose file is ../media/<sha256>.webm, of type audio/webm, read computer-read-aloud`,
                   ],
                 ],
       );
@@ -2046,9 +2063,7 @@ const decodedPlaces: Readonly<Record<string, (text: string) => ReadAloudInput<nu
       ),
     ),
   "a passage": (text) =>
-    onePassage(stimulusOf("S", `<p>${text}</p>`, "", ""), [
-      { content: referenceOf.https, id: "tts-audio-content" },
-    ]),
+    onePassage(cardedStimulusOf("S", `<p>${text}</p>`, { content: "digest", title: "absent" })),
   "a prompt": (text) =>
     oneItem(
       itemOf(
@@ -2225,7 +2240,7 @@ describe("a test's read-aloud, each stem", () => {
           : catalogOf("audio-stem", referenceOf[recording]);
       const legacy =
         recording === "legacy resource"
-          ? `<qti-resource identifier="tts-audio-title-0" href="${referenceOf.https}"/>`
+          ? `<qti-resource identifier="tts-audio-title-0" href="${referenceOf.digest}"/>`
           : "";
 
       assert.deepStrictEqual(
@@ -2315,6 +2330,11 @@ describe("a rubric block for the candidate demands a recording, and one for anot
  * recorded stem, and the AI grader's rubric, a `qti-rubric-block` for `view="scorer"`, beside it.
  */
 const writingEssay = readFileSync(new URL("fixtures/writing/essay.xml", import.meta.url), "utf-8");
+
+/**
+ * The reference of the essay's stem's take.
+ */
+const essayStemReference = `../media/${"5e".repeat(32)}.webm`;
 
 /**
  * The essay's identifier.
@@ -2417,12 +2437,47 @@ describe("Alpha's Writing essay: its scorer rubric is neither said nor shown, an
     );
   });
 
-  it("refuses the essay whose prompt the candidate is shown has no recording", () => {
+  it("refuses the essay whose prompt the candidate is shown is recorded at an absolute URL", () => {
     assert.deepStrictEqual(
-      essayKeys(essayWith("https://example.test/audio/stem.mp3", "audio/stem.mp3")),
+      essayKeys(essayWith(essayStemReference, "https://example.test/audio/stem.webm")),
       [`stem-unrecorded ${essayIdentifier} stem`],
     );
   });
+});
+
+/**
+ * A stem's catalog of the digest recording, its entry and file typed as given.
+ *
+ * @param mimeType - Its file's `mime-type`, or none.
+ * @param readingType - Its entry's `data-reading-type`, or none.
+ * @returns The catalog.
+ */
+const typedStemCatalog = (mimeType: string | undefined, readingType: string | undefined): string =>
+  `<qti-catalog id="audio-stem"><qti-card support="spoken"><qti-card-entry${readingType === undefined ? "" : ` data-reading-type="${readingType}"`}><qti-file-href${mimeType === undefined ? "" : ` mime-type="${mimeType}"`}>${referenceOf.digest}</qti-file-href></qti-card-entry></qti-card></qti-catalog>`;
+
+describe("a card's file is a recording only as ../media/<sha256>.webm, audio/webm, read computer-read-aloud", () => {
+  for (const [mimeType, readingType] of pairs(
+    ["audio/webm", "audio/mpeg", "video/webm", undefined],
+    ["computer-read-aloud", "human-read-aloud", undefined],
+  )) {
+    it(`a stem's digest typed ${mimeType ?? "no type"}, read ${readingType ?? "no reading type"}`, () => {
+      assert.deepStrictEqual(
+        keysOf(
+          oneItem(
+            itemOf(
+              "i",
+              `${recordedStem}${recordedChoice.body}`,
+              `${typedStemCatalog(mimeType, readingType)}${recordedChoice.catalog}`,
+              "",
+            ),
+          ),
+        ),
+        mimeType === "audio/webm" && readingType === "computer-read-aloud"
+          ? []
+          : ["stem-unrecorded i stem"],
+      );
+    });
+  }
 });
 
 /**
@@ -2470,19 +2525,9 @@ const passageBody = (
 };
 
 /**
- * Where a passage's recordings are held.
+ * How a passage part's recording is written, or absent: its element names no catalog.
  */
-const passageSources = [
-  "catalogInfo",
-  "markup catalog",
-  "markup resource",
-  "markup resource -0",
-] as const;
-
-/**
- * How a passage part's recording is written, or absent.
- */
-const passageForms = ["http", "relative", "javascript", "absent"] as const;
+const passageForms = ["digest", "https", "media/", "absent"] as const;
 
 /**
  * One of {@link passageForms}.
@@ -2507,24 +2552,58 @@ const stimulusOf = (identifier: string, body: string, around: string, catalogs: 
   `<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="${identifier}" title="The Fox" xml:lang="en">${around}<qti-stimulus-body>${body}</qti-stimulus-body><qti-catalog-info>${catalogs}</qti-catalog-info></qti-assessment-stimulus>`;
 
 /**
- * AlphaTest's catalog of a passage part, its URL in `qti-html-content`.
+ * A passage body with its first heading naming the title's catalog, `tts-title`.
  *
- * @param part - The part.
- * @param reference - The URL as written.
- * @returns The catalog.
+ * @param body - The body's inside.
+ * @returns It, its first `h1`-`h6` tag naming the catalog.
  */
-const htmlCatalogOf = (part: string, reference: string): string =>
-  `<qti-catalog id="tts-audio-${part}"><qti-card><qti-html-content>${reference}</qti-html-content></qti-card></qti-catalog>`;
+const titleNamed = (body: string): string => {
+  const at = ["1", "2", "3", "4", "5", "6"]
+    .map((level) => body.indexOf(`<h${level}`))
+    .filter((index) => index >= 0)
+    .reduce((least, index) => Math.min(least, index), Number.POSITIVE_INFINITY);
+  return Number.isFinite(at)
+    ? `${body.slice(0, at + 3)} data-catalog-idref="tts-title"${body.slice(at + 3)}`
+    : body;
+};
+
+/**
+ * A passage carded as AlphaTest's passage reader plays it: its title's card named by its body's
+ * first heading, its content's by its `qti-stimulus-body`, each recorded in the form given, or its
+ * element naming no catalog where absent.
+ *
+ * @param identifier - Its identifier.
+ * @param body - Its body's inside.
+ * @param recordings - Each part's form.
+ * @returns The stimulus.
+ */
+const cardedStimulusOf = (
+  identifier: string,
+  body: string,
+  recordings: Readonly<Record<"title" | "content", PassageForm>>,
+): string => {
+  const catalog = (part: "title" | "content"): string => {
+    const form = recordings[part];
+    return form === "absent" ? "" : catalogOf(`tts-${part}`, referenceOf[form]);
+  };
+  const titled = recordings.title === "absent" ? body : titleNamed(body);
+  const opened =
+    recordings.content === "absent"
+      ? "<qti-stimulus-body>"
+      : '<qti-stimulus-body data-catalog-idref="tts-content">';
+  return stimulusOf(identifier, titled, "", `${catalog("title")}${catalog("content")}`).replace(
+    "<qti-stimulus-body>",
+    opened,
+  );
+};
 
 /**
  * A test of one recorded item reaching the passages.
  *
- * @param passages - Each passage's identifier, markup and `catalogInfo`.
+ * @param passages - Each passage's identifier and markup.
  * @returns The input.
  */
-const passagesInput = (
-  passages: ReadonlyArray<readonly [string, string, ReadonlyArray<CatalogInfoEntry>]>,
-): ReadAloudInput<null> =>
+const passagesInput = (passages: ReadonlyArray<readonly [string, string]>): ReadAloudInput<null> =>
   inputOf(
     testOf(["i"]),
     [
@@ -2543,74 +2622,27 @@ const passagesInput = (
         ),
       ],
     ],
-    passages.map(([identifier, xml, catalogInfo]) => [identifier, { catalogInfo, xml }]),
+    passages.map(([identifier, xml]) => [identifier, { xml }]),
   );
 
 /**
  * A test of one recorded item reaching one passage, `S`.
  *
  * @param xml - The passage.
- * @param catalogInfo - Its record's `catalogInfo`.
  * @returns The input.
  */
-const onePassage = (
-  xml: string,
-  catalogInfo: ReadonlyArray<CatalogInfoEntry>,
-): ReadAloudInput<null> => passagesInput([["S", xml, catalogInfo]]);
-
-/**
- * The passage of a case, `S`: its body, and each part's recording held where `source` says.
- *
- * @param identifier - Its identifier.
- * @param body - Its body's inside.
- * @param source - Where its recordings are held.
- * @param recordings - Each part's form.
- * @returns Its markup and `catalogInfo`.
- */
-const passageOf = (
-  identifier: string,
-  body: string,
-  source: (typeof passageSources)[number],
-  recordings: Readonly<Record<"title" | "content", PassageForm>>,
-): readonly [string, string, ReadonlyArray<CatalogInfoEntry>] => {
-  const held = passageParts.flatMap((part) => {
-    const form = recordings[part];
-    return form === "absent" ? [] : [{ part, reference: referenceOf[form] }];
-  });
-  const resource = source === "markup resource -0" ? "-0" : "";
-  return [
-    identifier,
-    stimulusOf(
-      identifier,
-      body,
-      source.startsWith("markup resource")
-        ? held
-            .map(
-              ({ part, reference }) =>
-                `<qti-resource identifier="tts-audio-${part}${resource}" href="${reference}"/>`,
-            )
-            .join("")
-        : "",
-      source === "markup catalog"
-        ? held.map(({ part, reference }) => htmlCatalogOf(part, reference)).join("")
-        : "",
-    ),
-    source === "catalogInfo"
-      ? held.map(({ part, reference }) => ({ content: reference, id: `tts-audio-${part}` }))
-      : [],
-  ];
-};
+const onePassage = (xml: string): ReadAloudInput<null> => passagesInput([["S", xml]]);
 
 describe("a test's read-aloud, each passage", () => {
-  for (const [[[[heading, following], source], title], content] of pairs(
-    pairs(pairs(pairs(headingStates, followingStates), passageSources), passageForms),
+  for (const [[[heading, following], title], content] of pairs(
+    pairs(pairs(headingStates, followingStates), passageForms),
     passageForms,
   )) {
-    it(`a heading ${heading}, then ${following}, recordings in ${source}, title ${title}, content ${content}`, () => {
+    it(`a heading ${heading}, then ${following}, title ${title}, content ${content}`, () => {
       const said = passageBody(heading, following);
 
       assert.deepStrictEqual(
-        keysOf(passagesInput([passageOf("S", said.body, source, { content, title })])),
+        keysOf(onePassage(cardedStimulusOf("S", said.body, { content, title }))),
         [
           ...(said.title && !plays(title) ? ["title-unrecorded S title"] : []),
           ...(said.content && !plays(content) ? ["content-unrecorded S content"] : []),
@@ -2631,11 +2663,11 @@ describe("a passage beside another is said in its content's take, its title's wo
       assert.deepStrictEqual(
         keysOf(
           passagesInput([
-            passageOf("S", said.body, "catalogInfo", { content, title: "absent" }),
-            passageOf("S2", "<p>A hen sat.</p>", "catalogInfo", {
-              content: "http",
-              title: "absent",
-            }),
+            ["S", cardedStimulusOf("S", said.body, { content, title: "absent" })],
+            [
+              "S2",
+              cardedStimulusOf("S2", "<p>A hen sat.</p>", { content: "digest", title: "absent" }),
+            ],
           ]),
         ),
         (said.title || said.content) && !plays(content) ? ["content-unrecorded S content"] : [],
@@ -2644,150 +2676,61 @@ describe("a passage beside another is said in its content's take, its title's wo
   }
 });
 
-describe("a passage's catalogInfo shadows its markup", () => {
-  for (const part of passageParts.values()) {
-    const other = part === "title" ? "content" : "title";
-    it(`a ${part} in catalogInfo leaves the ${other} in the markup unread`, () => {
-      assert.deepStrictEqual(
-        keysOf(
-          onePassage(
-            stimulusOf(
-              "S",
-              "<h2>The Fox</h2><p>A fox ran home.</p>",
-              "",
-              htmlCatalogOf(other, referenceOf.https),
-            ),
-            [{ content: referenceOf.https, id: `tts-audio-${part}` }],
-          ),
-        ),
-        [`${other}-unrecorded S ${other}`],
-      );
-    });
-  }
-});
+/**
+ * AlphaTest's legacy catalog of a passage part, its URL in `qti-html-content`: no recording, and
+ * still markup the deployed readers read apart, so held to the plain form.
+ *
+ * @param part - The part, or any id's rest.
+ * @param reference - The URL as written.
+ * @returns The catalog.
+ */
+const htmlCatalogOf = (part: string, reference: string): string =>
+  `<qti-catalog id="tts-audio-${part}"><qti-card><qti-html-content>${reference}</qti-html-content></qti-card></qti-catalog>`;
 
 /**
- * A passage title's carrier: the stimulus's resources and its title's catalog.
+ * AlphaTest's legacy passage carriers, each recording both parts with an absolute URL: none is a
+ * recording to the check, which reads QTI's spoken cards alone.
  */
-interface TitleCarrier {
-  /**
-   * The resources, before the body.
-   */
-  readonly around: string;
-  /**
-   * The title's catalog.
-   */
-  readonly catalog: string;
-}
-
-/**
- * A passage title's carriers written as the deployed reader reads them apart from the plain form,
- * each as the stimulus's resources and catalogs, its content's catalog first and recorded: none
- * is a recording the player plays.
- */
-const titleUnrecorded: Readonly<Record<string, TitleCarrier>> = {
-  "a character reference in qti-html-content": {
+const legacyCarriers: Readonly<
+  Record<string, { readonly around: string; readonly catalogs: string }>
+> = {
+  "a qti-html-content in a tts-audio catalog": {
     around: "",
-    catalog: htmlCatalogOf("title", `&#104;${referenceOf.https.slice(1)}`),
+    catalogs: passageParts.map((part) => htmlCatalogOf(part, referenceOf.https)).join(""),
   },
-  "a qti-html-content holding CDATA": {
-    around: "",
-    catalog: `<qti-catalog id="tts-audio-title"><qti-card><qti-html-content><![CDATA[${referenceOf.https}]]></qti-html-content></qti-card></qti-catalog>`,
+  "a qti-resource": {
+    around: passageParts
+      .map((part) => `<qti-resource identifier="tts-audio-${part}" href="${referenceOf.https}"/>`)
+      .join(""),
+    catalogs: "",
   },
-  "a qti-html-content holding markup": {
-    around: "",
-    catalog: `<qti-catalog id="tts-audio-title"><qti-card><qti-html-content><span>${referenceOf.https}</span></qti-html-content></qti-card></qti-catalog>`,
-  },
-  "a qti-html-content past its catalog's end": {
-    around: "",
-    catalog: `<qti-catalog id="tts-audio-title"></qti-catalog><qti-catalog id="other"><qti-card><qti-html-content>${referenceOf.https}</qti-html-content></qti-card></qti-catalog>`,
-  },
-  "an & in a qti-html-content URL": {
-    around: "",
-    catalog: htmlCatalogOf("title", `${referenceOf.https}?a=1&amp;b=2`),
-  },
-};
-
-/**
- * A passage title's carriers both readers read alike, as {@link titleUnrecorded} writes them: each
- * a recording the player plays.
- */
-const titleRecorded: Readonly<Record<string, TitleCarrier>> = {
-  "a blank qti-html-content before a resource": {
-    around: `<qti-resource identifier="tts-audio-title" href="${referenceOf.https}"/>`,
-    catalog: htmlCatalogOf("title", "  "),
-  },
-  "a comment inside its catalog": {
-    around: "",
-    catalog: `<qti-catalog id="tts-audio-title"><!-- take two --><qti-card><qti-html-content>${referenceOf.https}</qti-html-content></qti-card></qti-catalog>`,
-  },
-  "a plain qti-html-content": { around: "", catalog: htmlCatalogOf("title", referenceOf.https) },
   "a qti-resource with -0": {
-    around: `<qti-resource identifier="tts-audio-title-0" href="${referenceOf.https}"/>`,
-    catalog: "",
+    around: passageParts
+      .map((part) => `<qti-resource identifier="tts-audio-${part}-0" href="${referenceOf.https}"/>`)
+      .join(""),
+    catalogs: "",
   },
-  "a qti-resource with other attributes": {
-    around: `<qti-resource identifier="tts-audio-title" type="audio/mpeg" href="${referenceOf.https}"/>`,
-    catalog: "",
-  },
-  "an empty qti-html-content before a resource": {
-    around: `<qti-resource identifier="tts-audio-title" href="${referenceOf.https}"/>`,
-    catalog: `<qti-catalog id="tts-audio-title"><qti-card><qti-html-content></qti-html-content></qti-card></qti-catalog>`,
+  "a spoken card of an absolute URL on each part": {
+    around: "",
+    catalogs: "",
   },
 };
 
-/**
- * Every title carrier case, with whether the player plays it.
- */
-const titleCarriers: ReadonlyArray<readonly [string, TitleCarrier, boolean]> = Object.entries(
-  titleUnrecorded,
-)
-  .map(([name, carrier]): readonly [string, TitleCarrier, boolean] => [name, carrier, false])
-  .concat(
-    Object.entries(titleRecorded).map(
-      ([name, carrier]): readonly [string, TitleCarrier, boolean] => [name, carrier, true],
-    ),
-  );
+describe("a passage recorded only in a legacy carrier is unrecorded", () => {
+  for (const [name, { around, catalogs }] of Object.entries(legacyCarriers)) {
+    it(`a passage recorded in ${name}`, () => {
+      const xml =
+        catalogs === "" && around === ""
+          ? cardedStimulusOf("S", "<h2>The Fox</h2><p>A fox ran home.</p>", {
+              content: "https",
+              title: "https",
+            })
+          : stimulusOf("S", "<h2>The Fox</h2><p>A fox ran home.</p>", around, catalogs);
 
-describe("a passage's markup recording counts only as the deployed reader reads it", () => {
-  for (const [name, { around, catalog }, recorded] of titleCarriers) {
-    it(`a title in ${name} is ${recorded ? "recorded" : "unrecorded"}`, () => {
-      assert.deepStrictEqual(
-        keysOf(
-          onePassage(
-            stimulusOf(
-              "S",
-              "<h2>The Fox</h2><p>A fox ran home.</p>",
-              around,
-              `${htmlCatalogOf("content", referenceOf.https)}${catalog}`,
-            ),
-            [],
-          ),
-        ),
-        recorded ? [] : ["title-unrecorded S title"],
-      );
-    });
-  }
-});
-
-describe("a passage's catalogInfo URL is played as written", () => {
-  for (const [part, query] of pairs(passageParts, ["", "?a=1&b=2"])) {
-    it(`a ${part} URL${query === "" ? "" : " holding &"} is recorded`, () => {
-      assert.deepStrictEqual(
-        keysOf(
-          onePassage(stimulusOf("S", "<h2>The Fox</h2><p>A fox ran home.</p>", "", ""), [
-            {
-              content: `${referenceOf.https}${part === "title" ? query : ""}`,
-              id: "tts-audio-title",
-            },
-            {
-              content: `${referenceOf.https}${part === "content" ? query : ""}`,
-              id: "tts-audio-content",
-            },
-          ]),
-        ),
-        [],
-      );
+      assert.deepStrictEqual(keysOf(onePassage(xml)), [
+        "title-unrecorded S title",
+        "content-unrecorded S content",
+      ]);
     });
   }
 });
@@ -2823,17 +2766,26 @@ const catalogFormNames = [
 ] as const;
 
 /**
- * Each such form, as a catalog of the id holding an `https:` recording written in it.
+ * A spoken card's catalog of the id, its file written as given, its entry and file typed as the
+ * one recording form is.
+ *
+ * @param id - The catalog's id.
+ * @param file - The file's inside, as written.
+ * @param before - Markup written before the card, inside the catalog.
+ * @returns The catalog.
+ */
+const writtenCatalogOf = (id: string, file: string, before: string): string =>
+  `<qti-catalog id="${id}">${before}<qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud"><qti-file-href mime-type="audio/webm">${file}</qti-file-href></qti-card-entry></qti-card></qti-catalog>`;
+
+/**
+ * Each such form, as a catalog of the id holding the digest recording written in it.
  */
 const catalogForms: Readonly<Record<(typeof catalogFormNames)[number], (id: string) => string>> = {
-  CDATA: (id) =>
-    `<qti-catalog id="${id}"><qti-card support="spoken"><qti-card-entry><qti-file-href><![CDATA[${referenceOf.https}]]></qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
-  "a character reference": (id) =>
-    `<qti-catalog id="${id}"><qti-card support="spoken"><qti-card-entry><qti-file-href>&#104;${referenceOf.https.slice(1)}</qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
-  "a comment": (id) =>
-    `<qti-catalog id="${id}"><qti-card support="spoken"><qti-card-entry><qti-file-href>${referenceOf.https}<!-- take two --></qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
+  CDATA: (id) => writtenCatalogOf(id, `<![CDATA[${referenceOf.digest}]]>`, ""),
+  "a character reference": (id) => writtenCatalogOf(id, `&#46;${referenceOf.digest.slice(1)}`, ""),
+  "a comment": (id) => writtenCatalogOf(id, `${referenceOf.digest}<!-- take two -->`, ""),
   "a processing instruction or declaration": (id) =>
-    `<qti-catalog id="${id}"><?take two?><qti-card support="spoken"><qti-card-entry><qti-file-href>${referenceOf.https}</qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
+    writtenCatalogOf(id, referenceOf.digest, "<?take two?>"),
 };
 
 /**
@@ -3007,21 +2959,21 @@ const ambiguousItems: Readonly<Record<string, AmbiguousItem>> = {
   "a card value holding an attribute name": choicesOf(
     '<qti-simple-choice title=" identifier =" data-catalog-idref="audio-K" identifier="K">A kite</qti-simple-choice>',
   ),
-  "a catalog id on two catalogs": catalogsAnd(catalogOf("audio-stem", referenceOf.relative)),
+  "a catalog id on two catalogs": catalogsAnd(catalogOf("audio-stem", referenceOf["media/"])),
   "a catalog id written with a reference": catalogsAnd(
-    catalogOf("audio-&amp;x", referenceOf.https),
+    catalogOf("audio-&amp;x", referenceOf.digest),
   ),
   "a catalog of a prefixed card": catalogsAnd(
-    `<qti-catalog id="audio-x"><x:qti-card xmlns:x="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="spoken"><qti-card-entry><qti-file-href>${referenceOf.https}</qti-file-href></qti-card-entry></x:qti-card></qti-catalog>`,
+    `<qti-catalog id="audio-x"><x:qti-card xmlns:x="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="spoken"><qti-card-entry><qti-file-href>${referenceOf.digest}</qti-file-href></qti-card-entry></x:qti-card></qti-catalog>`,
   ),
   "a catalog value holding an attribute name": catalogsAnd(
-    `<qti-catalog data-note=" id=" id="audio-x"><qti-card support="spoken"><qti-card-entry><qti-file-href>${referenceOf.https}</qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
+    `<qti-catalog data-note=" id=" id="audio-x"><qti-card support="spoken"><qti-card-entry><qti-file-href>${referenceOf.digest}</qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
   ),
   "a catalog with a single-quoted id": catalogsAnd(
-    `<qti-catalog id='audio-x'><qti-card support="spoken"><qti-card-entry><qti-file-href>${referenceOf.https}</qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
+    `<qti-catalog id='audio-x'><qti-card support="spoken"><qti-card-entry><qti-file-href>${referenceOf.digest}</qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
   ),
   "a catalog with its id spaced around =": catalogsAnd(
-    `<qti-catalog id = "audio-x"><qti-card support="spoken"><qti-card-entry><qti-file-href>${referenceOf.https}</qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
+    `<qti-catalog id = "audio-x"><qti-card support="spoken"><qti-card-entry><qti-file-href>${referenceOf.digest}</qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
   ),
   "a catalog's attribute named in upper case": beyondChoice(
     '<p DATA-CATALOG-IDREF="audio-K">A kite</p>',
@@ -3253,19 +3205,19 @@ const ambiguousPassages: Readonly<
     around: "",
     body: "<p>A fox ran home.</p>",
     bodyTag: "<qti-stimulus-body>",
-    catalogs: `<qti-catalog data-take="2" id="tts-audio-title"><qti-card><qti-html-content>${referenceOf.https}</qti-html-content></qti-card></qti-catalog>`,
+    catalogs: `<qti-catalog data-take="2" id="tts-audio-title"><qti-card><qti-html-content>${referenceOf.digest}</qti-html-content></qti-card></qti-catalog>`,
   },
   "a catalog id on two catalogs": {
     around: "",
     body: "<p>A fox ran home.</p>",
     bodyTag: "<qti-stimulus-body>",
-    catalogs: `${htmlCatalogOf("content", referenceOf.https)}${htmlCatalogOf("content", referenceOf.https)}`,
+    catalogs: `${htmlCatalogOf("content", referenceOf.digest)}${htmlCatalogOf("content", referenceOf.digest)}`,
   },
   "a comment holding markup": {
     around: "",
     body: "<p>A fox ran home.</p>",
     bodyTag: "<qti-stimulus-body>",
-    catalogs: `${htmlCatalogOf("content", referenceOf.https)}<!-- <qti-html-content>gone</qti-html-content> -->`,
+    catalogs: `${htmlCatalogOf("content", referenceOf.digest)}<!-- <qti-html-content>gone</qti-html-content> -->`,
   },
   "a feedback block in its body": {
     around: "",
@@ -3274,7 +3226,7 @@ const ambiguousPassages: Readonly<
     catalogs: "",
   },
   "a prefixed qti-resource": {
-    around: `<x:qti-resource xmlns:x="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="tts-audio-content" href="${referenceOf.https}"/>`,
+    around: `<x:qti-resource xmlns:x="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="tts-audio-content" href="${referenceOf.digest}"/>`,
     body: "<p>A fox ran home.</p>",
     bodyTag: "<qti-stimulus-body>",
     catalogs: "",
@@ -3283,34 +3235,34 @@ const ambiguousPassages: Readonly<
     around: "",
     body: "<p>A fox ran home.</p>",
     bodyTag: "<qti-stimulus-body>",
-    catalogs: `<qti-catalog id="tts-audio-title"><qti-card><qti-html-content xml:lang="en">${referenceOf.https}</qti-html-content></qti-card></qti-catalog>`,
+    catalogs: `<qti-catalog id="tts-audio-title"><qti-card><qti-html-content xml:lang="en">${referenceOf.digest}</qti-html-content></qti-card></qti-catalog>`,
   },
   "a qti-resource href holding =": {
-    around: `<qti-resource identifier="tts-audio-content" href="${referenceOf.https}?v=1"/>`,
+    around: `<qti-resource identifier="tts-audio-content" href="${referenceOf.digest}?v=1"/>`,
     body: "<p>A fox ran home.</p>",
     bodyTag: "<qti-stimulus-body>",
     catalogs: "",
   },
   "a qti-resource named in another attribute first": {
-    around: `<qti-resource data-identifier="tts-audio-title" href="${referenceOf.https}"/><qti-resource identifier="tts-audio-title" href="${referenceOf.https}"/>`,
+    around: `<qti-resource data-identifier="tts-audio-title" href="${referenceOf.digest}"/><qti-resource identifier="tts-audio-title" href="${referenceOf.digest}"/>`,
     body: "<p>A fox ran home.</p>",
     bodyTag: "<qti-stimulus-body>",
     catalogs: "",
   },
   "a qti-resource naming its identifier twice": {
-    around: `<qti-resource data-identifier="x" identifier="tts-audio-title" href="${referenceOf.https}"/>`,
+    around: `<qti-resource data-identifier="x" identifier="tts-audio-title" href="${referenceOf.digest}"/>`,
     body: "<p>A fox ran home.</p>",
     bodyTag: "<qti-stimulus-body>",
     catalogs: "",
   },
   "a qti-resource with a > in a value": {
-    around: `<qti-resource title="a>b" identifier="tts-audio-content" href="${referenceOf.https}"/>`,
+    around: `<qti-resource title="a>b" identifier="tts-audio-content" href="${referenceOf.digest}"/>`,
     body: "<p>A fox ran home.</p>",
     bodyTag: "<qti-stimulus-body>",
     catalogs: "",
   },
   "a qti-resource with its href first": {
-    around: `<qti-resource href="${referenceOf.https}" identifier="tts-audio-title"/>`,
+    around: `<qti-resource href="${referenceOf.digest}" identifier="tts-audio-title"/>`,
     body: "<p>A fox ran home.</p>",
     bodyTag: "<qti-stimulus-body>",
     catalogs: "",
@@ -3331,7 +3283,7 @@ const ambiguousPassages: Readonly<
     around: "",
     body: "<p>A fox ran home.</p>",
     bodyTag: "<qti-stimulus-body>",
-    catalogs: `<qti-catalog id='tts-audio-content'><qti-card><qti-html-content>${referenceOf.https}</qti-html-content></qti-card></qti-catalog>`,
+    catalogs: `<qti-catalog id='tts-audio-content'><qti-card><qti-html-content>${referenceOf.digest}</qti-html-content></qti-card></qti-catalog>`,
   },
   "a span whose title holds markup": {
     around: "",
@@ -3346,7 +3298,7 @@ const ambiguousPassages: Readonly<
     catalogs: "",
   },
   "an & in a qti-resource href": {
-    around: `<qti-resource identifier="tts-audio-title" href="${referenceOf.https}?a=1&amp;b=2"/>`,
+    around: `<qti-resource identifier="tts-audio-title" href="${referenceOf.digest}?a=1&amp;b=2"/>`,
     body: "<p>A fox ran home.</p>",
     bodyTag: "<qti-stimulus-body>",
     catalogs: "",
@@ -3398,7 +3350,6 @@ describe("a document not in plain form is refused whole", () => {
         keysOf(
           onePassage(
             stimulusOf("S", body, around, catalogs).replace("<qti-stimulus-body>", bodyTag),
-            [],
           ),
         ),
         ["form-ambiguous S"],
@@ -3491,16 +3442,15 @@ const prettyPrinted: Readonly<Record<string, ReadAloudInput<null>>> = {
       "",
     ),
   ),
-  "a passage's root and paragraph": passagesInput([
-    [
-      "S",
-      stimulusOf("S", '<p\n  class="lede">A fox ran home.</p>', "", "").replace(
-        '<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="S"',
-        '<qti-assessment-stimulus\n  xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"\n  identifier="S"',
-      ),
-      [{ content: referenceOf.https, id: "tts-audio-content" }],
-    ],
-  ]),
+  "a passage's root and paragraph": onePassage(
+    cardedStimulusOf("S", '<p\n  class="lede">A fox ran home.</p>', {
+      content: "digest",
+      title: "absent",
+    }).replace(
+      '<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="S"',
+      '<qti-assessment-stimulus\n  xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"\n  identifier="S"',
+    ),
+  ),
   "a picture in the stem": oneItem(
     itemOf(
       "i",
@@ -3542,8 +3492,10 @@ const prettyPrinted: Readonly<Record<string, ReadAloudInput<null>>> = {
       [
         "S",
         {
-          catalogInfo: [{ content: referenceOf.https, id: "tts-audio-content" }],
-          xml: stimulusOf("S", "<p>A fox ran home.</p>", "", ""),
+          xml: cardedStimulusOf("S", "<p>A fox ran home.</p>", {
+            content: "digest",
+            title: "absent",
+          }),
         },
       ],
     ],
@@ -3603,7 +3555,7 @@ const absent = {
     refusal: "item-absent gone qti-assessment-item-ref",
   },
   stimulus: {
-    input: { ...onePassage("", []), stimuli: new Map() },
+    input: { ...onePassage(""), stimuli: new Map() },
     refusal: "stimulus-absent S qti-assessment-stimulus-ref",
   },
 } as const;
@@ -3648,7 +3600,7 @@ const illDocuments: Readonly<
   Record<(typeof illDocumentNames)[number], (ill: string) => ReadAloudInput<null>>
 > = {
   item: (ill) => oneItem(itemOf("i", ill, "", "")),
-  stimulus: (ill) => onePassage(stimulusOf("S", ill, "", ""), []),
+  stimulus: (ill) => onePassage(stimulusOf("S", ill, "", "")),
   test: (ill) => inputOf(testOf([]).replace("</qti-test-part>", `${ill}</qti-test-part>`), [], []),
 };
 
@@ -3680,7 +3632,6 @@ const vacant: Readonly<
   "a passage without a body": {
     input: onePassage(
       '<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="S" title="The Fox"/>',
-      [],
     ),
     refusal: "stimulus-unreadable S markup",
   },
@@ -3804,10 +3755,7 @@ const hostileKinds = [
  */
 const hostileInput = (kind: (typeof hostileKinds)[number], size: number): ReadAloudInput<null> => {
   const passage = (around: string, catalogs: string, body: string): ReadAloudInput<null> =>
-    onePassage(
-      stimulusOf("S", `<h2>The Fox</h2>${body}<p>A fox ran home.</p>`, around, catalogs),
-      [],
-    );
+    onePassage(stimulusOf("S", `<h2>The Fox</h2>${body}<p>A fox ran home.</p>`, around, catalogs));
   const item = (body: string, catalogs: string): ReadAloudInput<null> =>
     oneItem(itemOf("i", `${recordedStem}${body}`, `${stemCatalog}${catalogs}`, ""));
   if (kind === "a resource naming its identifier again and again") {
@@ -3819,7 +3767,7 @@ const hostileInput = (kind: (typeof hostileKinds)[number], size: number): ReadAl
   }
   if (kind === "resources") {
     return passage(
-      grown(size, (n) => `<qti-resource identifier="r${String(n)}" href="${referenceOf.https}"/>`),
+      grown(size, (n) => `<qti-resource identifier="r${String(n)}" href="${referenceOf.digest}"/>`),
       "",
       "",
     );
@@ -3834,12 +3782,12 @@ const hostileInput = (kind: (typeof hostileKinds)[number], size: number): ReadAl
   if (kind === "catalogs") {
     return passage(
       "",
-      grown(size, (n) => htmlCatalogOf(`other-${String(n)}`, referenceOf.https)),
+      grown(size, (n) => htmlCatalogOf(`other-${String(n)}`, referenceOf.digest)),
       "",
     );
   }
   if (kind === "cards on one long catalog") {
-    const long = catalogOf("audio-C", referenceOf.https).replace(
+    const long = catalogOf("audio-C", referenceOf.digest).replace(
       '<qti-catalog id="audio-C"',
       `<qti-catalog id="audio-C" data-note="${"a".repeat(size / 2)}"`,
     );
@@ -3858,7 +3806,7 @@ const hostileInput = (kind: (typeof hostileKinds)[number], size: number): ReadAl
     return item(
       `<qti-choice-interaction response-identifier="R" max-choices="1">${cards}</qti-choice-interaction>`,
       Array.from({ length: count }, (_, n) =>
-        catalogOf(`audio-C${String(n)}`, referenceOf.https),
+        catalogOf(`audio-C${String(n)}`, referenceOf.digest),
       ).join(""),
     );
   }
@@ -3887,7 +3835,7 @@ const hostileInput = (kind: (typeof hostileKinds)[number], size: number): ReadAl
           `<div class="qti-well"><p data-catalog-idref="audio-L${String(n % 50)}">A dog <span data-catalog-idref="audio-M">runs</span>.</p></div>`,
       ),
       Array.from({ length: 50 }, (_, n) =>
-        catalogOf(`audio-L${String(n)}`, referenceOf.https),
+        catalogOf(`audio-L${String(n)}`, referenceOf.digest),
       ).join(""),
     );
   }
@@ -3904,7 +3852,7 @@ const hostileInput = (kind: (typeof hostileKinds)[number], size: number): ReadAl
         (n) =>
           `<div><!-- a remark --><span data-catalog-idref="audio-L">Dogs</span>: <qti-text-entry-interaction response-identifier="R${String(n)}"/></div>`,
       ),
-      catalogOf("audio-L", referenceOf.https),
+      catalogOf("audio-L", referenceOf.digest),
     );
   }
   if (kind === "match sets") {
@@ -3929,8 +3877,10 @@ const hostileInput = (kind: (typeof hostileKinds)[number], size: number): ReadAl
     ids.map((id): readonly [string, StimulusRecord] => [
       `S${id}`,
       {
-        catalogInfo: [{ content: referenceOf.https, id: "tts-audio-content" }],
-        xml: stimulusOf(`S${id}`, "<p>A fox ran home.</p>", "", ""),
+        xml: cardedStimulusOf(`S${id}`, "<p>A fox ran home.</p>", {
+          content: "digest",
+          title: "absent",
+        }),
       },
     ]),
   );

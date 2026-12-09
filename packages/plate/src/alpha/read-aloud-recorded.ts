@@ -15,10 +15,13 @@
  * a document it read nothing from.
  *
  * **Recorded means what the deployed player plays.** A catalog's recording is the first
- * `qti-file-href` of its `qti-card support="spoken"` that is an absolute `http:` or `https:` URL,
- * the file the deployed reader takes too (spoken-cards.ts, its spoken card reader): a relative,
- * `javascript:` or `data:` file before it is passed over by both. `data-reading-type` and
- * `mime-type` are not read.
+ * `qti-file-href` of its `qti-card support="spoken"` that names a media digest, the one form
+ * AlphaTest's card reader plays ({@link recordingOf}): the reference `../media/<sha256>.webm`, 64
+ * lowercase hex digits, its `mime-type` `audio/webm` and its `qti-card-entry`'s
+ * `data-reading-type` `computer-read-aloud`, which the reader maps to the media key
+ * `media/<sha256>` it serves. Any other file is no recording: an absolute URL, another spelling of
+ * the path, another type. Every document this check gates is published carded so; it reads no
+ * legacy carrier.
  *
  * **What is demanded.** Only the body the candidate is shown while answering is read: an item's
  * `qti-item-body` and a passage's `qti-stimulus-body`, without feedback and without a rubric block
@@ -104,19 +107,15 @@
  *   review of the player's renderers found; no player file here states it). These labelled elements
  *   are their own parts, never said labels.
  * - **Passage** (`title-unrecorded`, `content-unrecorded`, `part-unplayable`). Its title is its first
- *   `h1`-`h6` when that is said, its content every other said part. The recordings are read as the
- *   deployed reader reads them: first the record's `catalogInfo`, whose ids name the part
- *   (`tts-audio-title`, `tts-audio-content`) and whose content is not empty; only when it names
- *   neither part, the markup's, for each part the first `<qti-html-content>` after the first
- *   `<qti-catalog id="tts-audio-…">` that holds text alone, else the `href` of the first
- *   `qti-resource` naming the part's identifier (with or without `-0`). A markup URL must hold no
- *   `&`, as the deployed reader plays it undecoded, and must stand inside the catalog it was found
- *   after. Where an item reaches two or more passages, counted by its stimulus references as the
- *   serve counts them (qti.service.ts, its stimulus references; the player's
- *   MultipleChoiceStandard.tsx, its passage tabs), the player plays only each passage's content,
- *   and the voicing pipeline folds the title's words into that content take, so a said title
- *   demands the content recording, not a title recording of its own. The check cannot hear a take:
- *   it holds that a recording is there.
+ *   `h1`-`h6` when that is said, its content every other said part. The title's recording is the
+ *   spoken card that heading names by `data-catalog-idref`, and the content's the card the
+ *   `qti-stimulus-body` itself names, one take of every other said part, each read as an item's
+ *   card is: the form AlphaTest's passage reader plays. Where an item reaches two or more passages,
+ *   counted by its stimulus references as the serve counts them (qti.service.ts, its stimulus
+ *   references; the player's MultipleChoiceStandard.tsx, its passage tabs), the player plays only
+ *   each passage's content, and the voicing pipeline folds the title's words into that content
+ *   take, so a said title demands the content recording, not a title recording of its own. The
+ *   check cannot hear a take: it holds that a recording is there.
  *
  * **What is not demanded.** Feedback of every kind, a modal feedback included, is shown after an
  * answer; a test's and a test part's rubric blocks are not shown by AlphaTest's player; a hottext
@@ -131,15 +130,13 @@
  * metadata, and whether its test, as a whole, is a fluency test) is in it, opaque to the check,
  * which hands it to `played` with the item's markup.
  *
- * **AlphaTest's own carriers, not QTI's.** The `tts-audio-title` and `tts-audio-content` catalog
- * ids, a URL in `qti-html-content`, a stimulus's `qti-resource`, and the record's `catalogInfo` are
- * AlphaTest's deployed player's carriers, not QTI's spoken cards (LAW 55). The check reads them
- * because that player plays them; it writes none, and requires none for QTI. Until the
- * content-addressed migration, the passage carriers `tts-audio-title` and `tts-audio-content` are
- * the form the voicing pipeline writes, so the check reads them as recordings (CONTRACT 65). The QC
- * dialect law refuses the same carriers as content: the derivation of what a passage says reads the
- * XML without them, while this activation check reads them as recordings. The content-addressed
- * migration replaces both.
+ * **QTI's spoken cards alone.** Every recording, an item's or a passage's, is a QTI spoken card
+ * named by `data-catalog-idref`. AlphaTest's legacy carriers (the `tts-audio-title` and
+ * `tts-audio-content` catalogs, a URL in `qti-html-content`, a stimulus's `qti-resource`, the
+ * record's `catalogInfo`, an absolute URL on a card) are no recording to this check: it gates only
+ * content being published, all of it carded with digests, and live legacy content is replaced whole
+ * by the bulk republish, never gated again. The form rules below still hold the markup the deployed
+ * readers read apart.
  *
  * **One reader, and only the forms both read alike.** Every document is read by body-flow's reader
  * ({@link markupPieces}, {@link documentPieces}, {@link cardRecordings}), never a second one. The
@@ -225,6 +222,7 @@ import type {
   CardRecording,
   MarkupPieces,
   Piece,
+  SpokenFile,
   TagPiece,
   UnreadPassage,
 } from "#plate/alpha/body-flow.ts";
@@ -300,31 +298,13 @@ export interface ReadAloudRefusal {
 }
 
 /**
- * One entry of a stimulus record's `catalogInfo`, as AlphaTest stores it.
- */
-export interface CatalogInfoEntry {
-  /**
-   * The catalog's id, such as `tts-audio-title`.
-   */
-  readonly id: string;
-  /**
-   * What it holds: for a recording's catalog, the recording's URL.
-   */
-  readonly content: string;
-}
-
-/**
  * A stimulus as AlphaTest holds it.
  */
 export interface StimulusRecord {
   /**
-   * The `qti-assessment-stimulus` XML.
+   * The `qti-assessment-stimulus` XML, its recordings on its own spoken cards.
    */
   readonly xml: string;
-  /**
-   * The record's `catalogInfo`, read before the markup's catalogs.
-   */
-  readonly catalogInfo: ReadonlyArray<CatalogInfoEntry>;
 }
 
 /**
@@ -426,18 +406,47 @@ const holdsText = regex("[^\t\n\r ]");
 const headingName = regex("^h[1-6]$");
 
 /**
- * A reference the deployed player plays: an absolute `http:` or `https:` URL.
+ * A recording as AlphaTest addresses it: the SHA-256 of its WebM take's bytes, lowercase hex, the
+ * key `media/<sha256>` AlphaTest serves it under.
  */
-const playable = regex("^https?://\\S", "i");
+export interface MediaDigest {
+  /**
+   * The take's SHA-256, 64 lowercase hex digits.
+   */
+  readonly sha256: string;
+}
 
 /**
- * The recording a reference is, or `undefined` where the deployed player plays none.
+ * The one reference a spoken card's file names a recording by: `../media/<sha256>.webm`, the
+ * digest 64 lowercase hex digits, anchored at both ends.
+ */
+const digestReference = regex("^\\.\\./media/([0-9a-f]{64})\\.webm$");
+
+/**
+ * The recording a spoken card's file names, or `undefined` where it names none the deployed reader
+ * plays. The one form, and the one place it is parsed: the reference `../media/<sha256>.webm`
+ * ({@link digestReference}), its `qti-file-href`'s `mime-type` `audio/webm` and its
+ * `qti-card-entry`'s `data-reading-type` `computer-read-aloud`, as AlphaTest's card reader takes
+ * exactly that file and maps its digest to the media key it serves. Nothing else is a recording: no
+ * absolute URL, no other spelling of the path, no other type.
  *
- * @param reference - The reference.
+ * @param file - The file as written.
  * @returns The recording, or `undefined`.
  */
-const recordingOf = (reference: string): URL | undefined =>
-  playable.test(reference) ? (URL.parse(reference) ?? undefined) : undefined;
+const recordingOf = (file: SpokenFile): MediaDigest | undefined => {
+  const sha256 = digestReference.exec(file.reference)?.[1];
+  return sha256 !== undefined &&
+    file.mimeType === "audio/webm" &&
+    file.readingType === "computer-read-aloud"
+    ? { sha256 }
+    : undefined;
+};
+
+/**
+ * Words for the one form a recording takes ({@link recordingOf}).
+ */
+const recordingForm =
+  "spoken card whose file is ../media/<sha256>.webm, of type audio/webm, read computer-read-aloud";
 
 /**
  * Whether a piece is a start or an empty-element tag.
@@ -715,10 +724,10 @@ const doubleQuotedTag = regex(
 /**
  * The elements whose start tag the deployed reader matches as exactly `<name>`, no attribute and no
  * white space (qti.service.ts, its match set, prompt and match item readers; read-aloud.ts, its
- * passage reader; the player's passage cleaner, tts-helpers.ts, for the stimulus body).
+ * passage reader). A `qti-stimulus-body` is held to `<qti-stimulus-body>` or, naming its content's
+ * catalog, `<qti-stimulus-body data-catalog-idref="…">` ({@link tagOffence}).
  */
 const bareStarts: ReadonlySet<string> = new Set([
-  "qti-stimulus-body",
   "qti-simple-match-set",
   "qti-prompt",
   "qti-html-content",
@@ -967,6 +976,16 @@ function tagOffence(tag: TagPiece): string | undefined {
     [...tag.attributes.values()].some((value) => value.includes("/") || value.includes(">"))
   ) {
     return `a ${tag.local} with a / or > in a value, which the deployed serve would read as its tag's end`;
+  }
+  if (tag.local === "qti-stimulus-body") {
+    const catalog = tag.writtenAttributes.get("data-catalog-idref");
+    return tag.kind === "start" &&
+      (tag.written === "<qti-stimulus-body>" ||
+        (tag.attributes.size === 1 &&
+          catalog !== undefined &&
+          tag.written === `<qti-stimulus-body data-catalog-idref="${catalog}">`))
+      ? undefined
+      : 'a qti-stimulus-body start tag not written <qti-stimulus-body> or <qti-stimulus-body data-catalog-idref="…">';
   }
   if (bareStarts.has(tag.local)) {
     return tag.kind === "start" && tag.written === `<${tag.name}>`
@@ -2709,7 +2728,7 @@ const noPassageParts: PassagePlays = Object.freeze({ content: false, title: fals
 const catalogJudge = (
   work: Work,
   xml: string,
-  recordings: Readonly<Record<string, CardRecording>>,
+  recordings: Readonly<Record<string, CardRecording<MediaDigest>>>,
 ): ((catalog: string) => string | undefined) => {
   const judged = new Map<string, string | undefined>();
   return (catalog) => {
@@ -2720,7 +2739,7 @@ const catalogJudge = (
     const form = found === undefined ? undefined : formOf(work, xml.slice(found.from, found.to));
     const why =
       found === undefined
-        ? `catalog "${catalog}" holds no spoken card with an absolute http(s) recording`
+        ? `catalog "${catalog}" holds no ${recordingForm}`
         : form === undefined
           ? undefined
           : `catalog "${catalog}" is ${unreadForm(form)}`;
@@ -2905,202 +2924,6 @@ const passageParts = ["title", "content"] as const;
 type PassagePart = (typeof passageParts)[number];
 
 /**
- * A passage part's carrier as the deployed reader reads it: none, the reference it holds, or a
- * reason it holds none the player plays.
- */
-type Carrier =
-  | { readonly kind: "none" }
-  | { readonly kind: "reference"; readonly reference: string }
-  | { readonly kind: "refused"; readonly why: string };
-
-/**
- * No carrier.
- */
-const noCarrier: Carrier = Object.freeze({ kind: "none" });
-
-/**
- * Whether a tag as written opens the catalog of a passage part as the deployed reader finds one:
- * `<qti-catalog`, white space, then `id="tts-audio-<part>"` as its first attribute.
- *
- * @param work - The check's work.
- * @param written - The tag as written.
- * @param part - The part.
- * @returns Whether it does.
- */
-const opensPartCatalog = (work: Work, written: string, part: PassagePart): boolean => {
-  const name = "<qti-catalog";
-  if (!written.startsWith(name)) {
-    return false;
-  }
-  const rest = written.slice(name.length);
-  const attributes = rest.trimStart();
-  count(work, rest.length);
-  return attributes !== rest && attributes.startsWith(`id="tts-audio-${part}"`);
-};
-
-/**
- * A markup URL as a carrier: refused where it holds an `&`, which the deployed reader plays
- * undecoded.
- *
- * @param work - The check's work.
- * @param reference - The URL as written.
- * @returns The carrier.
- */
-const markupCarrier = (work: Work, reference: string): Carrier => {
-  count(work, reference.length);
-
-  return reference.includes("&")
-    ? { kind: "refused", why: "its URL holds an &, which the player plays undecoded" }
-    : { kind: "reference", reference };
-};
-
-/**
- * A passage part's `qti-html-content` carrier, as the deployed reader finds one: after the first
- * tag that opens the part's catalog ({@link opensPartCatalog}), the first `<qti-html-content>`
- * written so, holding one run of text and closed by `</qti-html-content>` at once, its text
- * trimmed, as written. It is refused where it stands outside that catalog, the reader having passed
- * the catalog's end.
- *
- * @param work - The check's work.
- * @param pieces - The passage's pieces.
- * @param part - The part.
- * @returns The carrier.
- */
-function htmlCarrier(work: Work, pieces: ReadonlyArray<Piece>, part: PassagePart): Carrier {
-  let opened = false;
-  let inside = false;
-  for (const [index, piece] of pieces.entries()) {
-    count(work, 1);
-    if (piece.kind === "text") {
-      continue;
-    }
-    if (!opened) {
-      opened = opens(piece) && opensPartCatalog(work, piece.written, part);
-      inside = opened && piece.kind === "start";
-      continue;
-    }
-    if (piece.local === "qti-catalog") {
-      inside = false;
-    }
-    const text = pieces[index + 1];
-    const close = pieces[index + 2];
-    count(work, piece.written.length);
-    if (
-      piece.written === "<qti-html-content>" &&
-      text?.kind === "text" &&
-      !text.written.startsWith("<") &&
-      close?.kind === "end" &&
-      close.written === "</qti-html-content>"
-    ) {
-      return inside
-        ? markupCarrier(work, text.written.trim())
-        : {
-            kind: "refused",
-            why: `the player reads its qti-html-content past the end of its tts-audio-${part} catalog`,
-          };
-    }
-  }
-  return noCarrier;
-}
-
-/**
- * A passage part's `qti-resource` carrier, as the deployed reader finds one: the first tag written
- * as `<qti-resource…` holding `identifier="tts-audio-<part>"` (or `-0`) and an `href="`. Its `href`
- * is taken only where the tag's own `identifier` is the part's and it writes one `identifier="` and
- * one `href="`, in that order, the `href` not empty; any other such tag is refused, the deployed
- * reader's choice in it not being certain.
- *
- * @param work - The check's work.
- * @param pieces - The passage's pieces.
- * @param part - The part.
- * @returns The carrier.
- */
-function resourceCarrier(work: Work, pieces: ReadonlyArray<Piece>, part: PassagePart): Carrier {
-  const named = [`identifier="tts-audio-${part}"`, `identifier="tts-audio-${part}-0"`];
-  for (const piece of pieces) {
-    count(work, 1);
-    if (!opens(piece) || !piece.written.startsWith("<qti-resource")) {
-      continue;
-    }
-    const written = piece.written;
-    count(work, written.length * 4);
-    if (!named.some((name) => written.includes(name)) || !written.includes('href="')) {
-      continue;
-    }
-    const identifierAt = written.indexOf('identifier="');
-    const hrefAt = written.indexOf('href="');
-    const valueAt = hrefAt + 'href="'.length;
-    const valueEnd = written.indexOf('"', valueAt);
-    const own = piece.attributes.get("identifier") ?? "";
-    const single =
-      (own === `tts-audio-${part}` || own === `tts-audio-${part}-0`) &&
-      identifierAt === written.lastIndexOf('identifier="') &&
-      hrefAt === written.lastIndexOf('href="') &&
-      identifierAt < hrefAt &&
-      valueEnd > valueAt;
-    return single
-      ? markupCarrier(work, written.slice(valueAt, valueEnd))
-      : { kind: "refused", why: "its qti-resource is written so the player may read another href" };
-  }
-  return noCarrier;
-}
-
-/**
- * A passage's carrier for each part, read as the deployed reader reads them: the record's
- * `catalogInfo` first, the markup only when it holds neither part, its `qti-html-content` before
- * its resource.
- *
- * @param work - The check's work.
- * @param pieces - The passage's pieces.
- * @param catalogInfo - Its record's `catalogInfo`.
- * @returns Each part's carrier.
- */
-function passageCarriers(
-  work: Work,
-  pieces: ReadonlyArray<Piece>,
-  catalogInfo: ReadonlyArray<CatalogInfoEntry>,
-): ReadonlyMap<PassagePart, Carrier> {
-  const fromInfo = new Map<PassagePart, Carrier>();
-  for (const held of catalogInfo) {
-    count(work, 1 + held.id.length);
-    const part = passageParts.find((name) => held.id === `tts-audio-${name}`);
-    if (part !== undefined && held.content !== "") {
-      fromInfo.set(part, { kind: "reference", reference: held.content });
-    }
-  }
-  if (fromInfo.size > 0) {
-    return fromInfo;
-  }
-  return new Map(
-    passageParts.map((part): readonly [PassagePart, Carrier] => {
-      const catalog = htmlCarrier(work, pieces, part);
-      return [
-        part,
-        catalog.kind === "refused" || (catalog.kind === "reference" && catalog.reference !== "")
-          ? catalog
-          : resourceCarrier(work, pieces, part),
-      ];
-    }),
-  );
-}
-
-/**
- * Why a passage part's carrier is no recording the player plays, or `undefined` where it is one.
- *
- * @param part - The part.
- * @param carrier - Its carrier.
- * @returns Why, or `undefined`.
- */
-const carrierUnrecorded = (part: PassagePart, carrier: Carrier): string | undefined =>
-  carrier.kind === "none"
-    ? `it carries no tts-audio-${part} recording`
-    : carrier.kind === "refused"
-      ? `its tts-audio-${part} recording is refused: ${carrier.why}`
-      : recordingOf(carrier.reference) === undefined
-        ? `its tts-audio-${part} recording is no absolute http(s) URL`
-        : undefined;
-
-/**
  * The part a passage's title is in a walk of its body; its content is the body's own, 0.
  */
 const titleOwner = 1;
@@ -3108,7 +2931,10 @@ const titleOwner = 1;
 /**
  * A passage's refusals: refused whole when unreadable or ambiguous, else its title and its content,
  * each said without a recording the player plays; beside another passage, its title is said in its
- * content's take.
+ * content's take. The title's recording is the spoken card its element, the body's first `h1`-`h6`,
+ * names by `data-catalog-idref`; the content's is the card the `qti-stimulus-body` itself names,
+ * one take of every other said part, the one form AlphaTest's passage reader plays. Each card is
+ * read as an item's is ({@link recordingOf}, {@link catalogJudge}).
  *
  * @param work - The check's work.
  * @param identifier - The stimulus's identifier.
@@ -3138,15 +2964,15 @@ function passageRefusals(
   if (read.shown === undefined) {
     return [whole("stimulus-unreadable", "stimulus", identifier, "it has no qti-stimulus-body")];
   }
-  let titled = false;
+  let title: TagPiece | undefined;
   const said = saidParts(
     work,
     read.shown,
     (tag, enclosing) => {
-      if (titled || !headingName.test(tag.local)) {
+      if (title !== undefined || !headingName.test(tag.local)) {
         return enclosing;
       }
-      titled = true;
+      title = tag;
       return titleOwner;
     },
     () => false,
@@ -3154,7 +2980,22 @@ function passageRefusals(
   if (said === undefined) {
     return [whole("stimulus-unreadable", "stimulus", identifier, notXml)];
   }
-  const carriers = passageCarriers(work, read.pieces, stimulus.catalogInfo);
+  const body = read.pieces.find(
+    (piece): piece is TagPiece => opens(piece) && piece.local === "qti-stimulus-body",
+  );
+  const named: Readonly<Record<PassagePart, string | undefined>> = {
+    content: body?.attributes.get("data-catalog-idref"),
+    title: title?.attributes.get("data-catalog-idref"),
+  };
+  const asked = new Set<string>();
+  for (const catalog of Object.values(named)) {
+    if (catalog !== undefined && catalog !== "") {
+      asked.add(catalog);
+    }
+  }
+  const reading = cardRecordings(stimulus.xml, asked, recordingOf);
+  count(work, reading.work);
+  const judge = catalogJudge(work, stimulus.xml, reading.recordings);
   const demanded = (part: PassagePart): boolean =>
     part === "title"
       ? !beside && said.has(titleOwner)
@@ -3174,7 +3015,13 @@ function passageRefusals(
         },
       ];
     }
-    const why = carrierUnrecorded(part, carriers.get(part) ?? noCarrier);
+    const catalog = named[part];
+    const why =
+      catalog === undefined || catalog === ""
+        ? part === "title"
+          ? "its heading names no catalog"
+          : "its qti-stimulus-body names no catalog"
+        : judge(catalog);
     return why === undefined
       ? []
       : [

@@ -1106,7 +1106,7 @@ describe("Alpha's body flow", () => {
                   cardRecordings(
                     markup,
                     new Set([stemCatalog, "x"]),
-                    (reference) => URL.parse(reference) ?? undefined,
+                    (file) => URL.parse(file.reference) ?? undefined,
                   );
                 };
 

@@ -742,14 +742,34 @@ const resolvedAt = (work: Work, reference: string, base: URL): URL | undefined =
 };
 
 /**
+ * One file of a spoken card as written: its reference (its text and CDATA up to the next tag,
+ * decoded and trimmed), the `mime-type` of its `qti-file-href` and the `data-reading-type` of the
+ * `qti-card-entry` it stands in, each `undefined` where not written.
+ */
+export interface SpokenFile {
+  /**
+   * The reference, decoded and trimmed.
+   */
+  readonly reference: string;
+  /**
+   * Its `qti-file-href`'s `mime-type`.
+   */
+  readonly mimeType: string | undefined;
+  /**
+   * Its `qti-card-entry`'s `data-reading-type`.
+   */
+  readonly readingType: string | undefined;
+}
+
+/**
  * A catalog's recording and where the markup it was read from stands: from the start of its
  * `qti-catalog` start tag to the start of the tag that ends its file.
  */
-export interface CardRecording {
+export interface CardRecording<R = URL> {
   /**
    * The recording.
    */
-  readonly recording: URL;
+  readonly recording: R;
   /**
    * Where the catalog's start tag starts.
    */
@@ -764,21 +784,24 @@ export interface CardRecording {
  * The recording of each catalog asked for among an item's tokens ({@link spokenCards}): the first
  * file of its spoken card that `read` reads as one, with where the markup it was read from stands.
  */
-function spokenOf(
+function spokenOf<R>(
   work: Work,
   rawXml: string,
   tokens: Tokens,
   ids: ReadonlySet<string>,
-  read: (work: Work, reference: string) => URL | undefined,
-): Record<string, CardRecording> {
-  const found: Record<string, CardRecording> = {};
+  read: (work: Work, file: SpokenFile) => R | undefined,
+): Record<string, CardRecording<R>> {
+  const found: Record<string, CardRecording<R>> = {};
   if (ids.size === 0) {
     return found;
   }
   let catalog: string | undefined;
   let catalogFrom = 0;
   let spoken = false;
-  let file: { readonly from: number; readonly text: string } | undefined;
+  let readingType: string | undefined;
+  let file:
+    | { readonly from: number; readonly text: string; readonly mimeType: string | undefined }
+    | undefined;
   for (let i = 0; i < tokens.count; i += 1) {
     step(work);
     const kind = tokens.kinds[i];
@@ -789,6 +812,7 @@ function spokenOf(
       if (!isTag(kind) && text !== undefined) {
         file = {
           from: end,
+          mimeType: file.mimeType,
           text:
             file.text +
             text +
@@ -798,7 +822,14 @@ function spokenOf(
         };
         continue;
       }
-      const url = text === undefined ? undefined : read(work, trimOf(work, file.text + text));
+      const url =
+        text === undefined
+          ? undefined
+          : read(work, {
+              mimeType: file.mimeType,
+              readingType,
+              reference: trimOf(work, file.text + text),
+            });
       file = undefined;
       if (catalog !== undefined && url !== undefined) {
         Object.defineProperty(found, catalog, {
@@ -824,8 +855,12 @@ function spokenOf(
         kind !== endTag &&
         catalog !== undefined &&
         attributeOf(work, rawXml, tokens, i, "support") === "spoken";
+      readingType = undefined;
+    } else if (nameIs(rawXml, tokens, i, "qti-card-entry")) {
+      readingType =
+        kind === endTag ? undefined : attributeOf(work, rawXml, tokens, i, "data-reading-type");
     } else if (nameIs(rawXml, tokens, i, "qti-file-href") && kind === startTag && spoken) {
-      file = { from: end, text: "" };
+      file = { from: end, mimeType: attributeOf(work, rawXml, tokens, i, "mime-type"), text: "" };
     }
   }
   return found;
@@ -874,19 +909,19 @@ const spokenCardsOf = (
 ): Record<string, URL> =>
   recordingsOf(
     work,
-    spokenOf(work, rawXml, tokensIn(work, rawXml), ids, (counted, reference) =>
-      resolvedAt(counted, reference, base),
+    spokenOf(work, rawXml, tokensIn(work, rawXml), ids, (counted, file) =>
+      resolvedAt(counted, file.reference, base),
     ),
   );
 
 /**
  * Each catalog's recording as {@link cardRecordings} reads it, with the work the read did.
  */
-export interface CardReading {
+export interface CardReading<R> {
   /**
    * Each catalog asked for that holds one, to its recording, as own keys.
    */
-  readonly recordings: Readonly<Record<string, CardRecording>>;
+  readonly recordings: Readonly<Record<string, CardRecording<R>>>;
   /**
    * The work the read did, as {@link readWork} counts it.
    */
@@ -896,21 +931,20 @@ export interface CardReading {
 /**
  * The recording each `<qti-catalog id>` asked for holds on its spoken card, read as
  * {@link spokenCards} reads one, but each file taken only where `accept` makes it a recording (a
- * host's own narrowing, such as a player that plays only an absolute `http(s)` URL): the first file
- * of each catalog's spoken card that `accept` takes, given its text and CDATA up to the next tag,
- * decoded and trimmed, with where the markup it was read from stands, so a host can hold that
- * markup to a form of its own.
+ * host's own narrowing, such as the recordings a player plays): the first file of each catalog's
+ * spoken card that `accept` takes, given the file as written ({@link SpokenFile}), with where the
+ * markup it was read from stands, so a host can hold that markup to a form of its own.
  *
  * @param rawXml - The document.
  * @param ids - The catalogs asked for.
  * @param accept - The recording a file names, or `undefined` where it names none.
  * @returns Each catalog's recording, and the read's work.
  */
-export const cardRecordings = (
+export const cardRecordings = <R>(
   rawXml: string,
   ids: ReadonlySet<string>,
-  accept: (reference: string) => URL | undefined,
-): CardReading => {
+  accept: (file: SpokenFile) => R | undefined,
+): CardReading<R> => {
   const work = meter();
   const recordings = acceptedOf(work, rawXml, ids, accept);
 
@@ -920,16 +954,16 @@ export const cardRecordings = (
 /**
  * {@link cardRecordings}' recordings, counting its work.
  */
-const acceptedOf = (
+const acceptedOf = <R>(
   work: Work,
   rawXml: string,
   ids: ReadonlySet<string>,
-  accept: (reference: string) => URL | undefined,
-): Record<string, CardRecording> =>
-  spokenOf(work, rawXml, tokensIn(work, rawXml), ids, (counted, reference) => {
-    scanned(counted, reference.length);
+  accept: (file: SpokenFile) => R | undefined,
+): Record<string, CardRecording<R>> =>
+  spokenOf(work, rawXml, tokensIn(work, rawXml), ids, (counted, file) => {
+    scanned(counted, file.reference.length);
 
-    return accept(reference);
+    return accept(file);
   });
 
 /**
@@ -1727,8 +1761,8 @@ function flowOf(work: Work, rawXml: string, base: URL): BodyFlow | undefined {
   }
   const spoken = recordingsOf(
     work,
-    spokenOf(work, rawXml, tokens, named, (counted, reference) =>
-      resolvedAt(counted, reference, base),
+    spokenOf(work, rawXml, tokens, named, (counted, file) =>
+      resolvedAt(counted, file.reference, base),
     ),
   );
   return {
@@ -1869,7 +1903,7 @@ export const readWork = (rawXml: string, ids: ReadonlySet<string>, base: URL): n
   namedOf(work, rawXml);
   spokenCardsOf(work, rawXml, ids, base);
   piecesOf(work, rawXml, itemBodyName);
-  acceptedOf(work, rawXml, ids, (reference) => URL.parse(reference) ?? undefined);
+  acceptedOf(work, rawXml, ids, (file) => URL.parse(file.reference) ?? undefined);
 
   return work.done;
 };
