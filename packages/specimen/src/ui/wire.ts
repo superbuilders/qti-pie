@@ -5,8 +5,8 @@
  * an RSC renderer calls them, and whose client components, the islands, take props that are data
  * alone, as plate's types hold them to. So the wire holds host elements, fragments, Suspense
  * boundaries and islands by the name their module and export give them (`#specimen/ui/clients.ts`),
- * and JSON's values with `undefined`, big integers, maps, sets and plain objects beside them, each
- * tagged by its `kind`.
+ * and JSON's values with `undefined`, big integers, the numbers JSON's text cannot hold (NaN, the
+ * infinities and minus zero), maps, sets and plain objects beside them, each tagged by its `kind`.
  *
  * Test support for plate's UI suite under `src/ui/`. It loads in Node and in the browser alike: it
  * imports only React's element API and `effect`.
@@ -61,9 +61,33 @@ export type Wire =
   | null
   | readonly Wire[]
   | { readonly digits: string; readonly kind: "bigint" }
+  | { readonly kind: "float"; readonly text: FloatText }
   | { readonly entries: readonly (readonly [Wire, Wire])[]; readonly kind: "map" }
   | { readonly kind: "set"; readonly values: readonly Wire[] }
   | { readonly kind: "undefined" };
+
+/**
+ * A number JSON's text cannot hold, by the text the wire writes it as: `JSON.stringify` writes NaN
+ * and either infinity as `null` and minus zero as `0`, which the page would read as other values
+ * than the server rendered.
+ */
+const floatTexts = ["NaN", "Infinity", "-Infinity", "-0"] as const;
+
+/**
+ * The text of a number JSON's text cannot hold ({@link floatTexts}).
+ */
+type FloatText = (typeof floatTexts)[number];
+
+/**
+ * Give the text a number JSON's text cannot hold is wired as, none for a number it holds.
+ *
+ * @param value The number.
+ * @returns Its text, or none.
+ */
+const floatTextOf = (value: number): Option.Option<FloatText> =>
+  Option.liftPredicate(Object.is(value, -0) ? "-0" : String(value), (text): text is FloatText =>
+    floatTexts.some((each) => each === text),
+  );
 
 /**
  * A wired plain object's schema, its fields' values each read by `wire`.
@@ -86,6 +110,7 @@ export const WireSchema: Schema.Codec<Wire> = Schema.Union([
   Schema.Array(Schema.suspend((): Schema.Codec<Wire> => WireSchema)),
   wiredObjectOf(Schema.suspend((): Schema.Codec<Wire> => WireSchema)),
   Schema.Struct({ digits: Schema.String, kind: Schema.Literal("bigint") }),
+  Schema.Struct({ kind: Schema.Literal("float"), text: Schema.Literals(floatTexts) }),
   Schema.Struct({
     entries: Schema.Array(
       Schema.Tuple([
@@ -321,12 +346,14 @@ export const toWire = (
     return { kind: "undefined" };
   }
 
-  if (
-    value === null ||
-    Predicate.isString(value) ||
-    Predicate.isBoolean(value) ||
-    Predicate.isNumber(value)
-  ) {
+  if (Predicate.isNumber(value)) {
+    return Option.match(floatTextOf(value), {
+      onNone: () => value,
+      onSome: (text) => ({ kind: "float", text }),
+    });
+  }
+
+  if (value === null || Predicate.isString(value) || Predicate.isBoolean(value)) {
     return value;
   }
 
@@ -416,6 +443,7 @@ export const wireNodes = (wire: Wire): readonly Wire[] => {
 
   switch (wire.kind) {
     case "bigint":
+    case "float":
     case "undefined": {
       return [wire];
     }
@@ -500,6 +528,9 @@ const fromWire = (wire: Wire, clients: ReadonlyMap<string, unknown>): unknown =>
     }
     case "bigint": {
       return BigInt(wire.digits);
+    }
+    case "float": {
+      return Number(wire.text);
     }
     case "map": {
       return new Map(
