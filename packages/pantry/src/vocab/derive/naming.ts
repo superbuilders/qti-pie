@@ -14,6 +14,7 @@
  * A type is named as the QTI 3.0.1 XSDs name it.
  */
 import { Option } from "effect";
+import { nameKey } from "#pantry/vocab/inventory/types.ts";
 import { asiNamespace, cpNamespace, vocabularyNamespaces } from "#pantry/vocab/namespaces.ts";
 
 /**
@@ -138,7 +139,7 @@ const typedHandles: readonly TypedHandle[] = [
  * @returns The key no other decision shares.
  */
 const keyOf = (namespace: string, element: string, type: string): string =>
-  `{${namespace}}${element} ${type}`;
+  `${nameKey({ local: element, namespace })} ${type}`;
 
 /**
  * The decisions by namespace, element and type.
@@ -154,7 +155,7 @@ const decisions: ReadonlyMap<string, string> = new Map(
  * The elements a decision names, by namespace and local name.
  */
 const decidedElements: ReadonlySet<string> = new Set(
-  typedHandles.map(({ element, namespace }) => `{${namespace}}${element}`),
+  typedHandles.map(({ element, namespace }) => nameKey({ local: element, namespace })),
 );
 
 /**
@@ -179,4 +180,4 @@ export const decidedHandleOf = (
  * @returns Whether {@link typedHandles} names it.
  */
 export const isDecided = (namespace: string, element: string): boolean =>
-  decidedElements.has(`{${namespace}}${element}`);
+  decidedElements.has(nameKey({ local: element, namespace }));

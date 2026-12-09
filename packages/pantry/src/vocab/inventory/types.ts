@@ -308,6 +308,15 @@ export interface ExpandedName {
 }
 
 /**
+ * The key of an expanded name, James Clark's notation: two names share it exactly when their
+ * namespaces and local names are equal, since `}` occurs in no NCName.
+ *
+ * @param name - The name.
+ * @returns `{namespace}local`.
+ */
+export const nameKey = ({ local, namespace }: ExpandedName): string => `{${namespace}}${local}`;
+
+/**
  * The named types validly derived from a type (XML Schema 1.0
  * Part 1, §3.4.6 and §3.14.6), the ones an `xsi:type` on an element of the type may name: the type
  * itself first, then every named type whose chain of bases reaches it, nearest first, then by

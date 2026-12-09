@@ -103,6 +103,7 @@ import type {
   ValueType,
   VocabularyRoster,
 } from "#pantry/vocab/inventory/types.ts";
+import { nameKey } from "#pantry/vocab/inventory/types.ts";
 import { vocabularyNamespaces, xlinkNamespace, xsNamespace } from "#pantry/vocab/namespaces.ts";
 
 /**
@@ -545,8 +546,8 @@ const governingReadingOf = (
     for (const [view, document] of documents) {
       for (const { type } of yield* declarationsIn(view, document.root)) {
         if (type._tag !== "anyType") {
-          for (const { local, namespace } of Option.toArray(type.named)) {
-            declared.add(`{${namespace}}${local}`);
+          for (const name of Option.toArray(type.named)) {
+            declared.add(nameKey(name));
           }
         }
       }
@@ -577,7 +578,7 @@ const governingReadingOf = (
 
         if (Option.isNone(view)) {
           return yield* refuse(
-            `the type {${name.namespace}}${name.local} derives from ${expanded} in a namespace no pinned schema is of`,
+            `the type ${nameKey(name)} derives from ${expanded} in a namespace no pinned schema is of`,
           );
         }
 
@@ -592,7 +593,7 @@ const governingReadingOf = (
           governors.set(owner, yield* complexReadingOf(world, view.value, owner, definition.value));
         } else if (Option.isNone(definition) && !view.value.schema.simpleTypes.has(name.local)) {
           return yield* refuse(
-            `the type {${name.namespace}}${name.local} derives from ${expanded}, but its schema declares no complex or simple type of that name`,
+            `the type ${nameKey(name)} derives from ${expanded}, but its schema declares no complex or simple type of that name`,
           );
         }
       }

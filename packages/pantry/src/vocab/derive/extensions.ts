@@ -39,6 +39,7 @@ import { commentOf, sourcesWriter } from "#pantry/vocab/derive/models.ts";
 import type { XsdReadingError } from "#pantry/vocab/derive/derive.ts";
 import { readPlaced } from "#pantry/vocab/derive/sources.ts";
 import type { Placed, SourcePath } from "#pantry/vocab/derive/sources.ts";
+import { nameKey } from "#pantry/vocab/inventory/types.ts";
 import { vocabularyNamespaces } from "#pantry/vocab/namespaces.ts";
 
 /**
@@ -222,7 +223,7 @@ export const coveredIn = (placed: Placed): Result.Result<readonly CoveredRule[],
         );
       }
 
-      const key = `{${namespace}}${local}`;
+      const key = nameKey({ local, namespace });
       if (!covered.has(key)) {
         covered.set(key, { line, local, namespace, vocabulary: vocabulary.value });
       }
