@@ -29,6 +29,7 @@
  */
 import { regex } from "arkregex";
 import { shownItemBody } from "#plate/alpha/body-flow.ts";
+import { choicesPositions } from "#plate/alpha/read-aloud-recorded.ts";
 import type { PartKind, ServedFragment } from "#plate/alpha/read-aloud-recorded.ts";
 
 /**
@@ -335,17 +336,6 @@ export const EDULASTIC_FRACTION_EDITOR = "urn:fdc:edulastic.com:2024:pci:fractio
 const alphaNamespace = "urn:fdc:alpha.school:";
 
 /**
- * The classes of QTI 3.0.1's shared vocabulary that place an Order's choices container beside its
- * targets (1.2.9.3).
- */
-const choicesPositions: ReadonlySet<string> = new Set([
-  "qti-choices-top",
-  "qti-choices-bottom",
-  "qti-choices-left",
-  "qti-choices-right",
-]);
-
-/**
  * The white space the player splits an Order's class at: JavaScript's `\s`, as it writes it.
  */
 const classSeparator = regex("\\s+");
@@ -525,21 +515,45 @@ const pciRoute = (attributes: unknown): QuestionRoute => {
 };
 
 /**
+ * How the player's question view titles a served question, read once for its route and its
+ * rebuild: untitled, shown as multiple choice and handed on as its prompt; or titled by its
+ * delivered type and handed on as the whole question in JSON, with whether the interactions that
+ * JSON names need a composite ({@link needsComposite}).
+ */
+type Titling =
+  | { readonly titled: false }
+  | { readonly titled: true; readonly delivered: string; readonly composite: boolean };
+
+/**
+ * Read how a served question is titled ({@link Titling}): the whole question is written as JSON
+ * once, and only for a titled one.
+ *
+ * @param question - The served question.
+ * @returns Its titling.
+ */
+const titlingOf = (question: ServedQuestion): Titling => {
+  const delivered = deliveredType(question);
+  return titleOfType(delivered) === MULTIPLE_CHOICE_TITLE
+    ? { titled: false }
+    : { composite: needsComposite(JSON.stringify(question)), delivered, titled: true };
+};
+
+/**
  * Name the renderer of a question shown under its type's title, the whole question its content.
  *
  * @param question - The served question.
- * @param delivered - Its delivered type.
+ * @param titling - Its titling: its delivered type and whether its content is a composite's.
  * @param fluency - Whether its test is a fluency test.
  * @returns The route.
  */
 const titledRoute = (
   question: ServedQuestion,
-  delivered: string,
+  { composite, delivered }: Extract<Titling, { readonly titled: true }>,
   fluency: boolean,
 ): QuestionRoute => {
   const body = question["qti-item-body"];
   const attributes = fieldOf(body, "attributes");
-  const composite = needsComposite(JSON.stringify(question));
+
   if (delivered === "slider") {
     return "slider";
   }
@@ -619,13 +633,22 @@ const titledRoute = (
 export const questionRoute = (
   question: ServedQuestion,
   options: { readonly fluency: boolean },
-): QuestionRoute => {
-  const delivered = deliveredType(question);
-  if (titleOfType(delivered) !== MULTIPLE_CHOICE_TITLE) {
-    return titledRoute(question, delivered, options.fluency);
+): QuestionRoute => routeOf(question, titlingOf(question), options.fluency);
+
+/**
+ * {@link questionRoute}, its titling read.
+ *
+ * @param question - The served question.
+ * @param titling - Its titling.
+ * @param fluency - Whether its test is a fluency test.
+ * @returns The route.
+ */
+const routeOf = (question: ServedQuestion, titling: Titling, fluency: boolean): QuestionRoute => {
+  if (titling.titled) {
+    return titledRoute(question, titling, fluency);
   }
   const prompt = fieldOf(question["qti-item-body"], "qti-prompt");
-  return options.fluency
+  return fluency
     ? "fluency"
     : typeof prompt === "string" && needsComposite(prompt)
       ? "composite"
@@ -875,12 +898,21 @@ const promptRoutes: ReadonlySet<QuestionRoute> = new Set<QuestionRoute>([
  * @param question - The served question.
  * @returns Whether it does.
  */
-export const rebuiltFromXml = (question: ServedQuestion): boolean => {
+export const rebuiltFromXml = (question: ServedQuestion): boolean =>
+  rebuiltOf(question, titlingOf(question));
+
+/**
+ * {@link rebuiltFromXml}, its titling read.
+ *
+ * @param question - The served question.
+ * @param titling - Its titling.
+ * @returns Whether the player rebuilds it.
+ */
+const rebuiltOf = (question: ServedQuestion, titling: Titling): boolean => {
   const rawXml = fieldOf(question, "rawXml");
   return (
-    titleOfType(deliveredType(question)) !== MULTIPLE_CHOICE_TITLE &&
-    (needsComposite(JSON.stringify(question)) ||
-      question["qti-assessment-item-type"] === "composite") &&
+    titling.titled &&
+    (titling.composite || question["qti-assessment-item-type"] === "composite") &&
     typeof rawXml === "string" &&
     (shownItemBody(rawXml)?.trim() ?? "") !== ""
   );
@@ -931,8 +963,9 @@ export const servedFragmentsOf = (
   const upload = fieldOf(body, "prompt-upload-interaction");
   const rawXml = fieldOf(question, "rawXml");
   const order = deliveredType(question) === "order";
-  const route = questionRoute(question, options);
-  const rebuilt = contentRoutes.has(route) && rebuiltFromXml(question);
+  const titling = titlingOf(question);
+  const route = routeOf(question, titling, options.fluency);
+  const rebuilt = contentRoutes.has(route) && rebuiltOf(question, titling);
   const prompted = text(prompt) && !rebuilt && (!promptRoutes.has(route) || prompt !== "");
   const gapTexts = fieldOf(body, "qti-gap-text");
   const choices = truthy(gapTexts) ? gapTexts : fieldOf(body, "qti-simple-choice");

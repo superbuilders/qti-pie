@@ -1893,6 +1893,18 @@ const hidingAttributes: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The classes of QTI 3.0.1's shared vocabulary that place an Order's choices container beside its
+ * targets (1.2.9.3): the player draws them ({@link drawnClasses}), and route.ts routes an Order
+ * whose class names one to its choices and targets board.
+ */
+export const choicesPositions: ReadonlySet<string> = new Set([
+  "qti-choices-top",
+  "qti-choices-bottom",
+  "qti-choices-left",
+  "qti-choices-right",
+]);
+
+/**
  * The classes of QTI 3.0.1's shared vocabulary (Standardized Shared Vocabulary and CSS Classes,
  * section 1: its general purpose classes, 1.1, and every interaction's, 1.2) that hide no content,
  * so a label carrying one, or standing in an element carrying one, keeps the play control the
@@ -2022,10 +2034,7 @@ const vocabularyDrawn: ReadonlyArray<string> = [
   "qti-height-lines-15",
   "qti-counter-up",
   "qti-counter-down",
-  "qti-choices-top",
-  "qti-choices-bottom",
-  "qti-choices-left",
-  "qti-choices-right",
+  ...choicesPositions,
   "qti-gap-placement",
   "qti-selections-light",
   "qti-selections-dark",
