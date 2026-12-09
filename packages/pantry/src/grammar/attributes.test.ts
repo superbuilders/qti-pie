@@ -45,6 +45,7 @@ import {
   baseTypes,
   generate,
   readDeclarations,
+  readingRefusals,
   readingUses,
   specReadings,
 } from "#pantry/grammar/attributes.ts";
@@ -1261,7 +1262,7 @@ describe("The spec readings", () => {
           forms: formsOf(typedValuePieces, 3),
           formsPerTarget: formCount(typedValuePieces.length, 3),
           oracle:
-            "reading `typed-value-whitespace` as amended: map-key, the two tables' default-value and an interpolation entry's target-value are string-typed and exact, so every string of characters is a value of them; the xs:double typed-value attributes it lists are read as XML Schema Part 2 §4.3.6 collapses xs:double, then by 1.0's lexical space (§3.2.5.1)",
+            "reading `typed-value-whitespace` as amended: the two tables' default-value and an interpolation entry's target-value are string-typed and exact, so every string of characters is a value of them; the xs:double typed-value attributes it lists are read as XML Schema Part 2 §4.3.6 collapses xs:double, then by 1.0's lexical space (§3.2.5.1)",
           reaches: ["accepted", "refused"],
           suite: "grammar/attributes/reading-7",
           targets: Arr.appendAll(doubles, strings),
@@ -2656,4 +2657,56 @@ describe("The Schematron's ARIA role rules", () => {
     "are what the composed grammar reads, from the ASI XSD's own text: no role on a source, and an h1's role the values the rule's test names, of those the XSD lists",
     () => ariaRolesFromTheText,
   );
+});
+
+describe("The spec readings' tables", () => {
+  /**
+   * The leaf's declarations of an attribute on the kinds a reading, refusal or use names: every
+   * kind's where it names none.
+   *
+   * @param name - The attribute.
+   * @param kinds - The kinds it names, none for every kind.
+   * @returns The leaf's declarations it reaches.
+   */
+  const reached = (name: string, kinds: Option.Option<readonly string[]>) =>
+    attributeDeclarations.filter(
+      (declared) =>
+        declared.name === name &&
+        Option.match(kinds, {
+          onNone: () => true,
+          onSome: (named) => named.includes(declared.kind),
+        }),
+    );
+
+  it("hold no entry that reads nothing: each reading alters a declaration the leaf states, and each refusal and use names one", () => {
+    /**
+     * Oracle: what an entry of `docs/spec-readings.md`'s readings is, a departure from the XSD
+     * (attributes.ts's `specReadings` doc: "the only places the grammar departs from the XSD's
+     * declarations"). A reading departs where it reaches a declaration of the leaf and either
+     * reads its whitespace other than as the XSD does or reads its definition as another one; a
+     * refusal takes away, and a use requires, an attribute the leaf declares on that kind, the
+     * use one the leaf leaves optional. Bound: every entry of the three tables.
+     */
+    const idle = [
+      ...specReadings.flatMap((reading) => {
+        const declarations = reached(reading.name, reading.kinds);
+        const alters = declarations.some(
+          ({ domain }) =>
+            reading.whiteSpace !== "xsd" || Option.isSome(exact(reading.read(domain), domain)),
+        );
+
+        return alters ? [] : [`${reading.reading}: ${reading.name}`];
+      }),
+      ...readingRefusals.flatMap(({ kind, name, reading }) =>
+        reached(name, Option.some([kind])).length > 0 ? [] : [`${reading}: ${kind}@${name}`],
+      ),
+      ...readingUses.flatMap(({ kind, name, reading }) =>
+        reached(name, Option.some([kind])).some(({ use }) => use !== "required")
+          ? []
+          : [`${reading}: ${kind}@${name}`],
+      ),
+    ];
+
+    assert.deepStrictEqual(idle, []);
+  });
 });
