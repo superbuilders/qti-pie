@@ -1,5 +1,3 @@
-import { regex } from "arkregex";
-import type { Gen } from "@bjornpagen/testing/gen";
 /**
  * The stage the six graphic kinds share (Hotspot, Graphic Associate, Graphic Gap Match, Graphic
  * Order, Select Point, Position Object): the picture an interaction's areas are drawn on, where
@@ -15,6 +13,8 @@ import type { Gen } from "@bjornpagen/testing/gen";
  *
  * @module
  */
+import { regex } from "arkregex";
+import type { Gen } from "@bjornpagen/testing/gen";
 import { Array as Arr, Option } from "effect";
 import { dimension } from "#specimen/dimension.ts";
 import type { Picker } from "#specimen/dimension.ts";

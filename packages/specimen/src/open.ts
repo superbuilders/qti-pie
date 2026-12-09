@@ -1,6 +1,3 @@
-import { acceptedItem, configure } from "@qti-pie/plate";
-import type { Accepted, Configuration, InvalidConfiguration, Verdict } from "@qti-pie/plate";
-import { admitted } from "@qti-pie/plate/test/admitted";
 /**
  * Opening a case's item as a host serving it would, `@qti-pie/specimen/open`: plate opens the
  * document as content the database admitted, through plate's one admission helper (`admitted`,
@@ -10,6 +7,9 @@ import { admitted } from "@qti-pie/plate/test/admitted";
  *
  * @module
  */
+import { acceptedItem, configure } from "@qti-pie/plate";
+import type { Accepted, Configuration, InvalidConfiguration, Verdict } from "@qti-pie/plate";
+import { admitted } from "@qti-pie/plate/test/admitted";
 import { Data, Effect, Option } from "effect";
 import type { Item } from "#specimen/write.ts";
 
