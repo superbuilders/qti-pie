@@ -40,8 +40,8 @@
  *
  * One package is published: four choice items, each correct at `A` and scored by `match_correct`,
  * an essay `e` whose `SCORE` is a `rubric-score` draw's, a settings file, a usage data document,
- * and eighteen tests ({@link tests}) of one linear, individual part `P` around an adaptive section
- * `S`, naming the scripted engine, each of a shape ({@link Shape}): ten `followed`, a static
+ * and nineteen tests ({@link tests}) of one linear, individual part `P` around an adaptive section
+ * `S`, naming the scripted engine, each of a shape ({@link Shape}): eleven `followed`, a static
  * section `T` of `s` after `S`; six `last`, `S` the test's last section; `merged.xml` `gated`, its
  * test outcome `GATE` its engine's; `pending.xml` `essayFirst`, `e` before `S`. Every test's `S`
  * pools `a`, `b` and `c` but `evaluated.xml`'s, which pools `a` and `e`, so its delivery is
@@ -55,7 +55,7 @@
  *
  * @module
  */
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -64,6 +64,9 @@ import { element, finite } from "@bjornpagen/testing/gen";
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
+import { featuresFrom } from "@qti-pie/afa-pnp/model.ts";
+import type { AccessForAllPnp } from "@qti-pie/afa-pnp/model.ts";
+import { writePnpDocument } from "@qti-pie/afa-pnp/write.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
@@ -184,6 +187,7 @@ const tests = [
   ["failed.xml", ["a", "b", "c"], "followed"],
   ["flow.xml", ["a", "b", "c"], "followed"],
   ["open.xml", ["a", "b", "c"], "followed"],
+  ["pnp.xml", ["a", "b", "c"], "followed"],
   ["race.xml", ["a", "b", "c"], "followed"],
   ["unavailable.xml", ["a", "b", "c"], "followed"],
   ["unknown.xml", ["a", "b", "c"], "followed"],
@@ -448,7 +452,11 @@ const sittingAs = (name: string, path: TestPath, engine: CatEngine) =>
     });
     assert.strictEqual(take._tag, "accepted", `${path}: taken`);
 
-    const calls = yield* gradedCallsWith(yield* packageRead, new Map([["scripted", engine]]));
+    const calls = yield* gradedCallsWith(
+      yield* packageRead,
+      new Map([["scripted", engine]]),
+      new Map(),
+    );
 
     return { calls, sitting: taken } as const;
   });
@@ -667,6 +675,21 @@ const openedAs = (identifier: string) =>
     },
     status: success,
   }) satisfies RawAnswer<CreateSessionOut>;
+
+/**
+ * A child's PNP: flashing content avoided, the glossary prohibited, every other feature unlisted.
+ */
+const profile: AccessForAllPnp = {
+  environment: Option.none(),
+  extensions: [],
+  features: featuresFrom((feature) =>
+    feature === "glossary-on-screen"
+      ? { _tag: "prohibited" }
+      : { _tag: "permitted", asOption: false, assigned: Option.none(), atInitialization: false },
+  ),
+  hazardAvoidance: ["flashing"],
+  setExtensions: { activateAsOption: [], activateAtInitialization: [], prohibit: [] },
+};
 
 /**
  * A `createSession` answer that fails.
@@ -1040,6 +1063,7 @@ describe("CAT 1.0's candidate sessions", () => {
             const calls = yield* gradedCallsWith(
               yield* packageRead,
               new Map([["scripted", scripted.engine]]),
+              new Map(),
             );
             const sitting = { child: `cat-sessions-${run}-open.xml`, stage: toSittingKey(1n) };
 
@@ -1087,6 +1111,78 @@ describe("CAT 1.0's candidate sessions", () => {
               ).map(({ seed }) => seed),
               [DECISION],
               "the sitting taken under the seed its read was",
+            );
+          }),
+      );
+      it.effect(
+        "sends the child's PNP as the Base64 of afa-pnp's text and keeps its SHA-256, and a child with none no PNP and no digest, neither demographics",
+        () =>
+          Effect.gen(function* pnp() {
+            yield* publish;
+            yield* registered("pnp.xml", "sec-16");
+            const scripted = scriptedEngine({
+              createSession: [openedAs("ses-pnp-1"), openedAs("ses-pnp-2")],
+            });
+            const { suite } = yield* SuiteLogin;
+            const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+            const held = { child: `cat-sessions-${run}-pnp-held`, stage: toSittingKey(1n) };
+            const none = { child: `cat-sessions-${run}-pnp-none`, stage: toSittingKey(1n) };
+            const takeOf = (taken: SittingCall) =>
+              db.workload.takeSitting.once({
+                facts: {},
+                params: { ...taken, package: testPackage, path: "pnp.xml", seed: DECISION },
+              });
+            assert.strictEqual((yield* takeOf(held))._tag, "accepted", "the PNP's holder's take");
+            assert.strictEqual((yield* takeOf(none))._tag, "accepted", "the other child's take");
+            const calls = yield* gradedCallsWith(
+              yield* packageRead,
+              new Map([["scripted", scripted.engine]]),
+              new Map([[held.child, profile]]),
+            );
+            const written = new TextEncoder().encode(
+              writePnpDocument({ _tag: "access-for-all-pnp", profile }),
+            );
+
+            const started = yield* calls.startCat(held);
+            assert.strictEqual(started._tag, "accepted", "the PNP's holder enters the section");
+            assert.deepStrictEqual(
+              scripted.calls.map(({ input, operation }) => ({ input, operation })),
+              [
+                {
+                  input: {
+                    section,
+                    sectionIdentifier: "sec-16",
+                    session: {
+                      personalNeedsAndPreferences: Buffer.from(written).toString("base64"),
+                    },
+                  },
+                  operation: "createSession",
+                },
+              ],
+              "the request carries the PNP as RFC 4648 Base64 of afa-pnp's canonical text, and no demographics (IM §7.1.15)",
+            );
+            assert.deepStrictEqual(
+              Arr.fromIterable(yield* db.workload.catPnpsOf.once({ facts: {}, params: held })).map(
+                ({ digest }) => digest.toHex(),
+              ),
+              [createHash("sha256").update(written).digest("hex")],
+              "CatSessionPnp holds the SHA-256 of the PNP's bytes sent",
+            );
+
+            const bare = yield* calls.startCat(none);
+            assert.strictEqual(bare._tag, "accepted", "the child with no PNP enters the section");
+            assert.deepStrictEqual(
+              scripted.calls[1],
+              {
+                input: { section, sectionIdentifier: "sec-16", session: {} },
+                operation: "createSession",
+              },
+              "the request of a child with no PNP carries no candidate data",
+            );
+            assert.deepStrictEqual(
+              Arr.fromIterable(yield* db.workload.catPnpsOf.once({ facts: {}, params: none })),
+              [],
+              "no CatSessionPnp row for a child with no PNP",
             );
           }),
       );
@@ -1223,6 +1319,7 @@ describe("CAT 1.0's candidate sessions", () => {
             const calls = yield* gradedCallsWith(
               yield* packageRead,
               new Map([["scripted", scripted.engine]]),
+              new Map(),
             );
             const sitting = { child: `cat-sessions-${run}-nothing.xml`, stage: toSittingKey(1n) };
 

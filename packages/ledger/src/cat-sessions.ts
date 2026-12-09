@@ -17,12 +17,12 @@
  * - **CatSessionRequest** `(child, stage, section) → at, n`: the claim of `createSession`, naming the
  *   registration `n` of the section it is sent on (`CatSectionRequest`), the one the step's read
  *   found usable when the candidate reached the section (`CatSectionUsable`).
- * - **CatSessionPnp**, **CatSessionDemographics** `(child, stage, section) → digest`: the SHA-256 of
- *   the `personalNeedsAndPreferences` and `demographics` sent, where the application gave one
- *   (reading `cat-pnp-demographics-prior`).
- * - **CatPriorData** `(child, stage, section, k) → key, value` and **CatPriorDataGlossary** `(…, k) →
- *   uri`: each prior data pair sent, `k` from 1, and its `glossaryURI` where it had one (IM
- *   §7.1.7).
+ * - **CatSessionPnp** `(child, stage, section) → digest`: the SHA-256 of the PNP document the request
+ *   sent as its `personalNeedsAndPreferences`, afa-pnp's canonical text in UTF-8 before its Base64,
+ *   where the application gave the child one; no demographics are sent (reading
+ *   `cat-pnp-demographics-prior`, Bjorn's decision D1).
+ * - **CatPriorData** `(child, stage, section, k) → key, value`: each prior data pair sent, `k` from
+ *   1, none with a `glossaryURI`, since the application provides none (IM §7.1.7).
  * - **CatSession** `(child, stage, section) → engine, identifier`: `createSession` succeeded: the
  *   engine's `sessionIdentifier`, as text (reading `cat-luid`), and the registration's engine.
  * - **CatStage** `(child, stage, section, s)`: stage `s` arrived, `s` = 0 `createSession`'s and `s` ≥
@@ -156,20 +156,9 @@ export const catSessionsOf = (
     "One candidate data digest",
     g.relation("CatSessionPnp", { ...session, digest: g.sha256 }, sessionKey),
   );
-  const CatSessionDemographics = named(
-    "One candidate data digest",
-    g.relation("CatSessionDemographics", { ...session, digest: g.sha256 }, sessionKey),
-  );
   const CatPriorData = named(
     "Prior data in turn",
     g.relation("CatPriorData", { ...session, k: g.natural, key: anyText, value: anyText }, [
-      ...sessionKey,
-      "k",
-    ]),
-  );
-  const CatPriorDataGlossary = named(
-    "Prior data in turn",
-    g.relation("CatPriorDataGlossary", { ...session, k: g.natural, uri: anyText }, [
       ...sessionKey,
       "k",
     ]),
@@ -410,11 +399,9 @@ export const catSessionsOf = (
     CatOutcomeValueField,
     CatOutcomeView,
     CatPriorData,
-    CatPriorDataGlossary,
     CatSession,
     CatSessionAbort,
     CatSessionCall,
-    CatSessionDemographics,
     CatSessionEnd,
     CatSessionIncident,
     CatSessionIncidentDescription,
@@ -468,13 +455,6 @@ export const catSessionsOf = (
     named(
       "Candidate data of its request",
       g.contained(
-        g.on(CatSessionDemographics, "child", "stage", "section"),
-        g.on(CatSessionRequest, "child", "stage", "section"),
-      ),
-    ),
-    named(
-      "Candidate data of its request",
-      g.contained(
         g.on(CatPriorData, "child", "stage", "section"),
         g.on(CatSessionRequest, "child", "stage", "section"),
       ),
@@ -493,13 +473,6 @@ export const catSessionsOf = (
           "section",
           g.pred("k"),
         ),
-        g.on(CatPriorData, "child", "stage", "section", "k"),
-      ),
-    ),
-    named(
-      "Prior data in turn",
-      g.contained(
-        g.on(CatPriorDataGlossary, "child", "stage", "section", "k"),
         g.on(CatPriorData, "child", "stage", "section", "k"),
       ),
     ),

@@ -65,7 +65,7 @@ export const ledgerLaws = {
     source: `${info}#DerivedCharacteristic_TimeLimits (Table 7.40, 'Parents: ... AssessmentTest, TestPart'): a part's applied limit, or its unlimited grant, is of a part of its sitting's test that states a max-time, its own or, in a test of one part, its test's (src/delivery.ts TimedSittingPart; src/sittings.ts PartBudget, PartUnlimited)`,
   },
   "Candidate data of its request": {
-    source: `${catIm} §5.3.1 (createSession's personalNeedsAndPreferences, demographics and priorData): the candidate data a session was created with is its request's, so every digest and prior data pair is of a CatSessionRequest (spec reading cat-pnp-demographics-prior; src/cat-sessions.ts)`,
+    source: `${catIm} §5.3.1 (createSession's personalNeedsAndPreferences and priorData; no demographics are sent, Bjorn's decision D1): the candidate data a session was created with is its request's, so every PNP digest and prior data pair is of a CatSessionRequest (spec reading cat-pnp-demographics-prior; src/cat-sessions.ts)`,
   },
   "Candidate session place": {
     source: `${info}#Main2p2 (§2.2.1: 'During each attempt the candidate interacts with the item through one or more candidate sessions'): a sitting's candidate sessions by their place k, a visit and its suspension one a place (src/sittings.ts TestVisit, TestSuspension)`,
@@ -340,7 +340,7 @@ export const ledgerLaws = {
       "AfA PNP 3.0 Table 5.6, AdditionalTestingTime: 'Only one of the available options can be selected': a sitting's part has one applied limit, or the unlimited grant, never both (src/sittings.ts PartBudget, PartUnlimited; src/delivery.ts BudgetTwice)",
   },
   "One candidate data digest": {
-    source: `${catIm} §5.3.1 (createSession: personalNeedsAndPreferences [0..1], demographics [0..1]): a session's PNP and demographics are sent once, at its creation, so each digest is one row a session, and none where the application gave none (spec reading cat-pnp-demographics-prior; src/cat-sessions.ts CatSessionPnp, CatSessionDemographics)`,
+    source: `${catIm} §5.3.1 (createSession: personalNeedsAndPreferences [0..1]): a session's PNP is sent once, at its creation, so its digest is one row a session, and none where the application gave the child none (spec reading cat-pnp-demographics-prior; src/cat-sessions.ts CatSessionPnp)`,
   },
   "One candidate session a section": {
     source: `${catIg} §3.3 ('when each candidate enters the adaptive section'): a candidate session is one sitting's passage through one adaptive section of its test, so a sitting holds at most one request and one session a section, each a row by (child, stage, section) (spec reading cat-session-scope; src/cat-sessions.ts CatSessionRequest, CatSession)`,
@@ -534,7 +534,7 @@ export const ledgerLaws = {
       "src/sittings.ts TestPresented: 'the item session entering the interacting state', an item session of the sitting",
   },
   "Prior data in turn": {
-    source: `${catIm} §7.1.7 (PriorData: key [1], value [1], glossaryURI [0..1]): a session's prior data pairs run gapless from k = 1 in the order sent, and a glossary URI is of a pair (spec reading cat-pnp-demographics-prior; src/cat-sessions.ts CatPriorData, CatPriorDataGlossary)`,
+    source: `${catIm} §7.1.7 (PriorData: key [1], value [1]): a session's prior data pairs run gapless from k = 1 in the order sent; none carries a glossaryURI, which the application provides none of (spec reading cat-pnp-demographics-prior; src/cat-sessions.ts CatPriorData)`,
   },
   "Processed attempt": {
     source:

@@ -155,9 +155,9 @@ type is text:
 - **`createSection`**: `sectionConfiguration` is the Base64 (RFC 4648 §4, padded, no line break) of the settings
   target's bytes, or of its canonical XML where pantry stores it as a document; `qtiUsagedata` that of the usage data
   document's canonical XML; `qtiMetadata` the metadata file's record; each digest the SHA-256 of the text sent.
-- **`createSession`**: the PNP, demographics and prior data exactly as the application's provider gave them (zero to
-  two prior pairs, each with and without a `glossaryURI`), each recorded by the digest of what was sent, and none where
-  none was given (reading `cat-pnp-demographics-prior`).
+- **`createSession`**: the child's PNP, the Base64 of afa-pnp's canonical text, and the prior data exactly as the
+  application gave them (zero to two prior pairs, none with a `glossaryURI`), the PNP recorded by the digest of what was
+  sent and each pair as sent, none where none was given, and never demographics (reading `cat-pnp-demographics-prior`).
 - **`submitResults`**: `sessionState` stage `s` − 1's, byte for byte, and none where it had none; the results set the
   maximal report (reading `cat-maximal-report`), exactly:
   - an `ItemResult` for each item closed in the session up to the claim, named by its ref's identifier, with

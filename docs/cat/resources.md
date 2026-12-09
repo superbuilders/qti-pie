@@ -61,15 +61,15 @@ admission: a test that breaks CAT is valid QTI 3.0.1, stored as written, and hel
 - **AdaptiveRefusal** `(package, path, section, cause)`: why the section's test is not delivered, by
   `AdaptiveRefusalCause`:
 
-  | Cause                    | The section                                                                     | Reading                |
-  | ------------------------ | ------------------------------------------------------------------------------- | ---------------------- |
-  | `nestedSection`          | holds a section, a section ref, or an include                                   | `cat-adaptive-section` |
-  | `notTopLevel`            | is not a child of its test part                                                 | `cat-adaptive-section` |
-  | `emptyPool`              | holds no item ref                                                               | `cat-adaptive-section` |
-  | `noSettings`             | has no `qti-adaptive-settings-ref`                                              | `cat-config-files`     |
-  | `configOutside`          | has a settings, usage data or metadata ref resolving outside the package        | `cat-config-files`     |
-  | `usagedataNotUsageData`  | has a usage data ref whose target is no document rooted at `ud:usageData`       | `cat-usagedata`        |
-  | `metadataNotQtiMetadata` | has a metadata ref whose target is neither form of one `QTIMetadata`            | `cat-metadata-file`    |
+  | Cause                    | The section                                                                                                  | Reading                |
+  | ------------------------ | ------------------------------------------------------------------------------------------------------------ | ---------------------- |
+  | `nestedSection`          | holds a section, a section ref, or an include                                                                | `cat-adaptive-section` |
+  | `notTopLevel`            | is not a child of its test part                                                                              | `cat-adaptive-section` |
+  | `emptyPool`              | holds no item ref                                                                                            | `cat-adaptive-section` |
+  | `noSettings`             | has no `qti-adaptive-settings-ref`                                                                           | `cat-config-files`     |
+  | `configOutside`          | has a settings, usage data or metadata ref resolving outside the package                                     | `cat-config-files`     |
+  | `usagedataNotUsageData`  | has a usage data ref whose target is no document rooted at `ud:usageData`                                    | `cat-usagedata`        |
+  | `metadataNotQtiMetadata` | has a metadata ref whose target is neither form of one `QTIMetadata`                                         | `cat-metadata-file`    |
   | `scoreUndeclared`        | has a pool item that declares no `SCORE` of cardinality single, base type float (its ref's `unscored` trait) | `cat-score-declared`   |
 
   `metadataNotQtiMetadata` reads a JSON file's content, which no SQL view parses: publication decides it in
@@ -191,11 +191,11 @@ A candidate session is one sitting's passage through one adaptive section of its
 
 - **CatSessionRequest** `(child, stage, section) → at, n`: the claim, written before `createSession` is sent, naming
   the registration `n` it is sent on.
-- **CatSessionPnp** `(child, stage, section) → digest` and **CatSessionDemographics** `(child, stage, section) →
-  digest`: the digests of the `personalNeedsAndPreferences` and `demographics` sent, where sent.
-- **CatPriorData** `(child, stage, section, k) → key, value` and **CatPriorDataGlossary** `(child, stage, section, k)
-  → uri`: each prior data pair sent, `k` from 1, and its `glossaryURI` where it had one (IM §7.1.7).
-  reading `cat-pnp-demographics-prior`.
+- **CatSessionPnp** `(child, stage, section) → digest`: the SHA-256 of the PNP sent as `personalNeedsAndPreferences`,
+  afa-pnp's canonical text in UTF-8 before its Base64, where the application gave the child one. No demographics are
+  sent, so none are kept (Bjorn's decision D1).
+- **CatPriorData** `(child, stage, section, k) → key, value`: each prior data pair sent, `k` from 1, none with a
+  `glossaryURI`, which the application provides none of (IM §7.1.7). Reading `cat-pnp-demographics-prior`.
 - **CatSession** `(child, stage, section) → at, engine, identifier`: `createSession` succeeded: the engine's
   `sessionIdentifier`, as text, with the registration's engine.
 - **CatStage** `(child, stage, section, s)`: stage `s` arrived: `s` = 0 is `createSession`'s, and `s` ≥ 1 the answer

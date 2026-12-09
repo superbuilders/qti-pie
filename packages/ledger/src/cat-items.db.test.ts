@@ -354,6 +354,7 @@ const sittingOf = (name: string, path: TestPath, engine: CatEngine) =>
     const calls = yield* gradedCallsWith(
       yield* packageRead(testPackage, testEntries),
       new Map([["scripted", engine]]),
+      new Map(),
     );
 
     return { calls, sitting: taken, take } as const;

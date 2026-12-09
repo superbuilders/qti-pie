@@ -7,12 +7,14 @@
  * call and its answer commit together or not at all. A remote engine is reached through an adapter
  * that implements the same seam (reading `cat-binding-out-of-scope`).
  *
- * Every class is its IM attributes at its IM multiplicities (IM §7.1), each primitive the
+ * Every class is its IM attributes at its IM multiplicities (IM §7.1), but for `Session`'s
+ * `demographics` and `KeyValuePair`'s `glossaryURI`, which qti-pie never sends (reading
+ * `cat-pnp-demographics-prior`), each primitive the
  * TypeScript value its XML Schema type reads as (reading `cat-primitive-types`): a `Boolean` a
  * boolean, a `NonNegativeInteger` and a `Double` a number, every text type a string (a `DateTime`
  * in `xs:dateTime`'s form), a vocabulary its terms. A `LUID` (IM §7.2.2) is a string: an engine's
  * own opaque identifier, compared exactly, or a QTI object's identifier (reading `cat-luid`);
- * Base64 text (`sectionConfiguration`, `qtiUsagedata`, a PNP, demographics) is RFC 4648's alphabet
+ * Base64 text (`sectionConfiguration`, `qtiUsagedata`, a PNP) is RFC 4648's alphabet
  * with padding and no line breaks (reading `cat-config-files`); a `sessionState` (IM §7.2.3) is
  * the engine's opaque state, returned verbatim (reading `cat-session-state`). What qti-pie
  * sends is typed so; what an engine answers is checked as data, whatever its type claims
@@ -297,21 +299,22 @@ export interface Section {
 }
 
 /**
- * `KeyValuePair` (IM §7.1.7): a prior data pair.
+ * `KeyValuePair` (IM §7.1.7): a prior data pair, sent with no `glossaryURI`, since the application
+ * provides none (reading `cat-pnp-demographics-prior`).
  */
 export interface KeyValuePair {
   readonly key: string;
   readonly value: string;
-  readonly glossaryURI?: string;
 }
 
 /**
- * `Session` (IM §7.1.15): the candidate data `createSession` carries, every attribute optional
- * (reading `cat-pnp-demographics-prior`).
+ * `Session` (IM §7.1.15): the candidate data `createSession` carries, every attribute optional:
+ * `personalNeedsAndPreferences` the Base64 of the child's PNP as afa-pnp writes it, where the
+ * application gives one, and the prior data it gives; no `demographics`, which qti-pie never sends
+ * (reading `cat-pnp-demographics-prior`, Bjorn's decision D1).
  */
 export interface Session {
   readonly personalNeedsAndPreferences?: string;
-  readonly demographics?: string;
   readonly priorData?: ReadonlyArray<KeyValuePair>;
 }
 

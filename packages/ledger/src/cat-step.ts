@@ -6,14 +6,15 @@
  * the write presents next, which the engine, not the candidate, decides.
  *
  * - **Entering a section** ({@link catStartStep}, or an answer to the last member before it): its
- *   request, on the registration usable now, with the prior data the application gives it, and
- *   `createSession`; a success is the session, its first stage, and the stage's first effective
- *   item presented and placed. With no usable registration the session ends `unavailable` and no
- *   engine is called; a failure or an invalid answer ends it `abandoned`, an `unknownobject`
- *   `section` (reading `cat-unknownobject`), each with its incident, and the candidate moves past
- *   the section (reading `cat-engine-failure`). The step writes no registration's row: the
- *   registration an `unknownobject` finds the engine holds no more is the application's to retire
- *   after the write (`#ledger/cat-reads.ts` catUnknownSectionsOf; ruling B8).
+ *   request, on the registration usable now, with the child's PNP and the prior data the
+ *   application gives it, and `createSession`; a success is the session, its first stage, and the
+ *   stage's first effective item presented and placed. With no usable registration the session ends
+ *   `unavailable` and no engine is called; a failure or an invalid answer ends it `abandoned`, an
+ *   `unknownobject` `section` (reading `cat-unknownobject`), each with its incident, and the
+ *   candidate moves past the section (reading `cat-engine-failure`). The step writes no
+ *   registration's row: the registration an `unknownobject` finds the engine holds no more is the
+ *   application's to retire after the write (`#ledger/cat-reads.ts` catUnknownSectionsOf; ruling
+ *   B8).
  * - **An answer in a section** ({@link catAnswerStep}): the stage's next effective item while the
  *   stage has presented fewer than its count (readings `cat-repeats`, `cat-stage-length`); after
  *   its last, the submission (reading `cat-flow`), every item it reports processed (a delivered
@@ -69,9 +70,12 @@ import { declaredAs, gradeSitting, processingSeed, startOf } from "@qti-pie/proc
 import type { AnswerGrade, CompiledTest, MemberRef } from "@qti-pie/processing";
 import { readValue } from "@qti-pie/processing/lexical.ts";
 import type { Value, ValueType } from "@qti-pie/processing/value.ts";
-import type * as g from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
+import type { AccessForAllPnp } from "@qti-pie/afa-pnp/model.ts";
+import { writePnpDocument } from "@qti-pie/afa-pnp/write.ts";
 import { Effect, Option, Schema } from "effect";
+import { Base64 } from "effect/encoding";
 import { CatEngineUnbound } from "#ledger/cat/registrations.ts";
 import type { CatIncidentKindTerm, CatSessionEndBy } from "#ledger/cat/rosters.ts";
 import { baseTypeTerms, CatEngines } from "#ledger/cat/seam.ts";
@@ -237,14 +241,33 @@ export interface SectionRef {
 
 /**
  * What a step reads beside its row, each a call of the application's: whether an engine returned
- * an identifier before (`#ledger/cat-reads.ts` catLuidOf), the compiled programs, and the
- * `Section` a registration sent (`#ledger/cat/registrations.ts` catSectionOf of its files).
+ * an identifier before (`#ledger/cat-reads.ts` catLuidOf), the child's PNP, one profile (AfA PNP
+ * IM §3.1), none where the application holds none for the child (reading
+ * `cat-pnp-demographics-prior`), the compiled programs, and the `Section` a registration sent
+ * (`#ledger/cat/registrations.ts` catSectionOf of its files).
  */
 export interface CatEnv<E, R> {
   readonly luidTaken: (engine: string, luid: string) => Effect.Effect<boolean, E, R>;
+  readonly pnpOf: (child: string) => Effect.Effect<Option.Option<AccessForAllPnp>, E, R>;
   readonly programs: Programs<E, R>;
   readonly sectionOf: (registration: SectionRef) => Effect.Effect<Section, E, R>;
 }
+
+/**
+ * A PNP as a `createSession` request carries it (IM §7.1.15.1, "Base64 encoded XML ... AfA PNP 3.0
+ * XML Binding"; reading `cat-pnp-demographics-prior`): afa-pnp's canonical text of the profile as
+ * an `access-for-all-pnp` document, in UTF-8, its Base64 in RFC 4648's alphabet with padding and
+ * no line breaks, and the SHA-256 of those UTF-8 bytes, which `CatSessionPnp` keeps.
+ *
+ * @param profile - The child's PNP.
+ * @returns The text sent and its digest.
+ */
+const sentPnpOf = (
+  profile: AccessForAllPnp,
+): { readonly digest: g.Sha256; readonly text: string } => {
+  const bytes = new TextEncoder().encode(writePnpDocument({ _tag: "access-for-all-pnp", profile }));
+  return { digest: g.Sha256.ofBytes(bytes), text: Base64.encode(bytes) };
+};
 
 /**
  * An answer's result, admitted.
@@ -371,7 +394,6 @@ const freshParams = (): StepParams => ({
   catCalls: [],
   catClosings: [],
   catContexts: [],
-  catDemographics: [],
   catEnds: [],
   catIncidentDescriptions: [],
   catIncidentInvalids: [],
@@ -395,7 +417,6 @@ const freshParams = (): StepParams => ({
   catPlaces: [],
   catPnps: [],
   catPriorData: [],
-  catPriorGlossaries: [],
   catRanks: [],
   catReported: [],
   catRequests: [],
@@ -841,10 +862,11 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
 
   /**
    * Enter a section: its session's request and `createSession` on its usable registration, with
-   * the prior data the application gives it renumbered from 1 in its order; a success presents its
-   * first stage's first effective item. No usable registration ends the session `unavailable`
-   * with no call; an `unknownobject` ends it `section`, a failure or an invalid answer
-   * `abandoned`, each moving past the section.
+   * the child's PNP where the application gives one, and the prior data the application gives the
+   * section renumbered from 1 in its order, no demographics (reading `cat-pnp-demographics-prior`);
+   * a success presents its first stage's first effective item. No usable registration ends the
+   * session `unavailable` with no call; an `unknownobject` ends it `section`, a failure or an
+   * invalid answer `abandoned`, each moving past the section.
    *
    * @param section - The section's place.
    * @returns The next member.
@@ -876,12 +898,21 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         });
       }
 
+      const pnp = Option.map(yield* env.pnpOf(rows.child), sentPnpOf);
+      if (Option.isSome(pnp)) {
+        params.catPnps.push({ digest: pnp.value.digest, section });
+      }
+
       const engine = yield* engineOf(registration.engine);
       const raw = engine.createSession({
         section: yield* env.sectionOf(registration),
         sectionIdentifier: registration.identifier,
-        session:
-          prior.length === 0 ? {} : { priorData: prior.map(({ key, value }) => ({ key, value })) },
+        session: {
+          ...(Option.isSome(pnp) ? { personalNeedsAndPreferences: pnp.value.text } : {}),
+          ...(prior.length === 0
+            ? {}
+            : { priorData: prior.map(({ key, value }) => ({ key, value })) }),
+        },
       });
       const draft = draftCreateSession(raw, {
         pool: new Set(poolOf(section).map(({ item }) => item)),

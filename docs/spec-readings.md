@@ -7734,14 +7734,19 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      `failed`, a failed creation starting nothing (IM §2.1), and the application registers the section anew, a new
      registration; a failed `getSection` or `endSection` leaves its registration as it was.
 
-360. [`cat-pnp-demographics-prior`] **The application supplies a candidate's PNP, demographics and prior data for a
-     session; qti-pie invents none and sends what it is given.** "The request optionally provides the CAT engine with
-     information related to the candidate" (IM §5.3.1). The PNP is "Base64 encoded XML ... AfA PNP 3.0 XML Binding"
-     (IM §7.1.15.1), which qti-pie writes from the application's preferences with `@qti-pie/afa-pnp`; demographics are
-     "Base64 encoding of the JSON ... OneRoster 1.1" (IM §7.1.15.2), which the application supplies as JSON and qti-pie
-     checks only as a JSON object; prior data is "proprietary data ... as a key/value pairs" (IM §7.1.15.3), each pair
-     with an optional `glossaryURI` (IM §7.1.7). The IG warns these narrow portability (IG §7.1); qti-pie sends them
-     only when the application supplies them, at `createSession`, and records what it sent.
+360. [`cat-pnp-demographics-prior`] **The application supplies a candidate's PNP and prior data for a session; qti-pie
+     invents none, sends what it is given, and never sends demographics.** "The request optionally provides the CAT
+     engine with information related to the candidate" (IM §5.3.1). The PNP is "Base64 encoded XML ... AfA PNP 3.0 XML
+     Binding" (IM §7.1.15.1): the application gives the child's profile, or none for a child it holds none for, and
+     qti-pie writes it as an `access-for-all-pnp` document with `@qti-pie/afa-pnp`'s canonical writer, sends the Base64
+     of its UTF-8 text (RFC 4648's alphabet, with padding and no line breaks), and keeps the SHA-256 of those bytes;
+     a child with none is sent no PNP, and nothing is kept. Demographics, "Base64 encoding of the JSON ... OneRoster
+     1.1" (IM §7.1.15.2), are never sent, by Bjorn's decision D1 of 2026-12-09: the attribute is optional, and an
+     engine learns of a candidate only what the accessibility profile states. Prior data is "proprietary data ... as a
+     key/value pairs" (IM §7.1.15.3), each pair the application gives a section's request sent as given; a pair's
+     `glossaryURI` (IM §7.1.7, [0..1]) is never sent, since the application provides no glossary. The IG warns these
+     narrow portability (IG §7.1); qti-pie sends them only when the application supplies them, at `createSession`, and
+     records what it sent.
 
 361. [`cat-extensions`] **No proprietary operation or data element is sent or read, and qti-pie states no profile.** The
      IM permits proprietary operations in an interface of their own (IM §9.1.1) and "Currently, data extensions are NOT

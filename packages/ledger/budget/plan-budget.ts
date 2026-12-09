@@ -377,10 +377,11 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
   /**
    * What an answer's CAT step reads beside its row, the programs: its tests have no adaptive
    * section, so its CAT read finds no row (`catInputs`, measured beside the answer's read) and no
-   * step asks for an identifier or a `Section`.
+   * step asks for an identifier, a PNP or a `Section`.
    */
   const catless = {
     luidTaken: () => Effect.die(new NoAdaptiveSection({ call: "luidTaken" })),
+    pnpOf: () => Effect.die(new NoAdaptiveSection({ call: "pnpOf" })),
     programs,
     sectionOf: () => Effect.die(new NoAdaptiveSection({ call: "sectionOf" })),
   } as const;

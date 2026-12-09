@@ -135,7 +135,9 @@ known only as they are presented ([qti-bridge.md](qti-bridge.md), "Membership, i
 
 ## The candidate data provider
 
-`createSession` may carry PNP, demographics and prior data (IM §7.1.15).
+`createSession` may carry PNP, demographics and prior data (IM §7.1.15). Decided: the application gives the child's PNP
+through the step's environment (`CatEnv.pnpOf`) and each section's prior data, with no glossary; demographics are never
+sent (Bjorn's decision D1, 2026-12-09).
 
 - **Options.** (a) A provider the application binds is asked at the section's entry; with none bound, the `Session` is
   empty. (b) The application supplies them with the take, and the sitting keeps them. (c) None is ever sent.

@@ -14,13 +14,14 @@
  * over the suite's login, the programs compiled from the documents the suite published as they are
  * stored (`storedProgramsOf`), the rows every application's grade compiles from. A CAT step sends
  * each section the `Section` its package's files make (`#ledger/cat/registrations.ts`
- * catSectionOf) and calls the engines the caller gives (`CatEngines`, `gradedCallsWith`), or none
- * (`gradedCalls`).
+ * catSectionOf), with the PNP the caller gives each child or none, and calls the engines the caller
+ * gives (`CatEngines`, `gradedCallsWith`), or none (`gradedCalls`).
  *
  * @module
  */
 import type { decisionSeedKey, SittingKeyValue } from "#ledger/keys.ts";
 import type * as g from "@bjornpagen/grizzle";
+import type { AccessForAllPnp } from "@qti-pie/afa-pnp/model.ts";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Array as Arr, Effect, Option, Schema } from "effect";
 import { catSectionOf, retireSection } from "#ledger/cat/registrations.ts";
@@ -195,16 +196,18 @@ export const saveAnchorOf = <E, R>(
 /**
  * The suite's graded calls over its login, each grading by the programs of the documents as they
  * are stored ({@link storedProgramsOf}), and each CAT step sending the `Section` the files `fileOf`
- * gives make and calling the engines given.
+ * gives make and the child's PNP `pnps` holds, and calling the engines given.
  *
  * @param fileOf - A file of the suite's package by its path, its bytes, or none.
  * @param engines - The engines a CAT step calls, by roster name.
+ * @param pnps - The PNP of each child that has one, by the child.
  * @returns `answer`, `answerAfter`, `answerEdited`, `answerStage`, `endPart`, `evaluate`,
  *   `openCat`, `present` and `startCat`.
  */
 const gradedCallsOver = (
   fileOf: (path: string) => Option.Option<Uint8Array>,
   engines: ReadonlyMap<string, CatEngine>,
+  pnps: ReadonlyMap<string, AccessForAllPnp>,
 ) =>
   Effect.gen(function* gradedCalls() {
     const login = yield* SuiteLogin;
@@ -256,7 +259,7 @@ const gradedCallsOver = (
 
     /**
      * What a CAT step reads beside its row: whether an engine returned an identifier before
-     * (`catLuid`), the programs, and each registration's `Section`.
+     * (`catLuid`), the child's PNP in `pnps`, the programs, and each registration's `Section`.
      */
     const env = {
       luidTaken: (engine: string, luid: string) =>
@@ -264,6 +267,7 @@ const gradedCallsOver = (
           db.workload.catLuid.once({ facts: {}, params: { engine, identifier: luid } }),
           (holders) => Arr.fromIterable(holders).length > 0,
         ),
+      pnpOf: (child: string) => Effect.succeed(Option.fromNullishOr(pnps.get(child))),
       programs,
       sectionOf,
     } satisfies CatEnv<unknown, unknown>;
@@ -662,20 +666,25 @@ const gradedCallsOver = (
 
 /**
  * The suite's graded calls over its login, each CAT step calling the engines given
- * ({@link gradedCallsOver}), with the `Section`s the suite's package's files make.
+ * ({@link gradedCallsOver}), with the `Section`s the suite's package's files make and the PNPs
+ * given.
  *
  * @param read - The suite's package, as the import read it.
  * @param engines - The engines a CAT step calls, by roster name.
+ * @param pnps - The PNP of each child that has one, by the child.
  * @returns `answer`, `answerAfter`, `answerEdited`, `answerStage`, `endPart`, `evaluate`,
  *   `openCat`, `present` and `startCat`.
  */
-export const gradedCallsWith = (read: QtiPackage, engines: ReadonlyMap<string, CatEngine>) =>
-  gradedCallsOver((path) => fileBytesOf(read, path), engines);
+export const gradedCallsWith = (
+  read: QtiPackage,
+  engines: ReadonlyMap<string, CatEngine>,
+  pnps: ReadonlyMap<string, AccessForAllPnp>,
+) => gradedCallsOver((path) => fileBytesOf(read, path), engines, pnps);
 
 /**
  * The suite's graded calls over its login, for a package with no adaptive section: no CAT step
- * calls an engine or sends a section ({@link gradedCallsOver}, no engines and no files):
+ * calls an engine or sends a section ({@link gradedCallsOver}, no engines, no files and no PNPs):
  * `answer`, `answerAfter`, `answerEdited`, `answerStage`, `endPart`, `evaluate`, `openCat`,
  * `present` and `startCat`.
  */
-export const gradedCalls = gradedCallsOver(() => Option.none(), new Map());
+export const gradedCalls = gradedCallsOver(() => Option.none(), new Map(), new Map());

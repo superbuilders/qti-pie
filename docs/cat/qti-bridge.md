@@ -62,8 +62,8 @@ test) instead does this:
 1. If the section has no usable registration now, it writes `CatSessionEnd` `unavailable`, and the candidate moves on
    past the section in the same write.
 2. Otherwise `createSession` is called in process, between the step's read and its write, on the usable registration,
-   with the candidate data the application's provider gives for the sitting (prior data; PNP and demographics where
-   it gives them: reading `cat-pnp-demographics-prior`).
+   with the candidate data the application gives for the sitting (the child's PNP where it holds one, and prior data;
+   never demographics: reading `cat-pnp-demographics-prior`).
 3. The write records the request (`CatSessionRequest`) with its answer ([engine-seam.md](engine-seam.md), "The writes
    of a call"): `CatSession` and stage 0, presenting the stage's first effective item; or, on failure, the session's
    end, the candidate moving on past the section ([engine-seam.md](engine-seam.md), "Outcomes"). An `unknownobject`

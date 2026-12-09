@@ -22,7 +22,11 @@ parameter and class names are the IM's (IM §5.2, §5.3, §6, §7); a class is i
 | `endSession`    | `sectionIdentifier: LUID`, `section: Section`, `sessionIdentifier: LUID`                       | none                                                                                                              | §5.3.2 |
 
 The multiplicities of out parameters are reading `cat-all-parameters`'s. `createSession` always carries a
-`Session`, every attribute of which is optional (IM §7.1.15): one with no candidate data is an empty `Session`.
+`Session`, every attribute of which is optional (IM §7.1.15): one with no candidate data is an empty `Session`. It
+carries the child's PNP (`personalNeedsAndPreferences`, the Base64 of afa-pnp's canonical text) where the application
+gives one, through the step's environment (`CatEnv.pnpOf`), and the prior data the application gives the section, each
+pair with no `glossaryURI`; it never carries `demographics`, by Bjorn's decision D1 (reading
+`cat-pnp-demographics-prior`).
 
 Every call after `createSection` also carries the `Section` its registration was created with, which the IM's
 operations do not: a pure engine keeps no registration of its own, so it reads the section's configuration, usage

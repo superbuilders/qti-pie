@@ -906,6 +906,23 @@ const catAbortsOf = g.query(ResultLevel).rule((r) => {
 });
 
 /**
+ * The PNP digests a sitting's session requests sent (`CatSessionPnp`), each by its section's place.
+ */
+const catPnpsOf = g.query(ResultLevel).rule((r) => {
+  const { CatSessionPnp } = ResultLevel.relations;
+  const { digest, section } = g.v(CatSessionPnp, "pnp");
+
+  return r
+    .match(CatSessionPnp, {
+      child: r.param("child", LearnerId),
+      digest,
+      section,
+      stage: r.param("stage", SittingKey),
+    })
+    .find({ digest, section });
+});
+
+/**
  * The child's sittings awaiting evaluation (`AwaitingEvaluation`), each by its stage: ended and not
  * final, the fact a screen reads.
  */
@@ -1188,6 +1205,7 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
         { now: readingKey },
       ),
       catOpenInputs: g.clocked(catOpenInputsOf(ResultLevel), { readAt: "micros" }),
+      catPnpsOf,
       ...catRegistrationReadsOf(ResultLevel),
       catRecord: catRegistrationRecordOf(ResultLevel),
       catSectionEnginesOf: catSectionEnginesOf(ResultLevel),

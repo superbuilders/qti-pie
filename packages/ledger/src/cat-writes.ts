@@ -118,10 +118,6 @@ export interface CatParams {
     readonly sourceId: string;
   })[];
   /**
-   * The digest of the `demographics` a request sent (`CatSessionDemographics`).
-   */
-  readonly catDemographics: readonly (OfSection & { readonly digest: g.Sha256 })[];
-  /**
    * A session's end, after `s` submissions (`CatSessionEnd`, its instant the call's).
    */
   readonly catEnds: readonly (OfSection & {
@@ -258,13 +254,6 @@ export interface CatParams {
     readonly value: string;
   })[];
   /**
-   * A prior data pair's glossary URI (`CatPriorDataGlossary`).
-   */
-  readonly catPriorGlossaries: readonly (OfSection & {
-    readonly k: bigint;
-    readonly uri: string;
-  })[];
-  /**
    * A member of a shuffling section placed, by its item's package and document (`ShuffleRank`).
    */
   readonly catRanks: readonly {
@@ -334,7 +323,6 @@ export const noCat: CatParams = {
   catCalls: [],
   catClosings: [],
   catContexts: [],
-  catDemographics: [],
   catEnds: [],
   catIncidentDescriptions: [],
   catIncidentInvalids: [],
@@ -358,7 +346,6 @@ export const noCat: CatParams = {
   catPlaces: [],
   catPnps: [],
   catPriorData: [],
-  catPriorGlossaries: [],
   catRanks: [],
   catReported: [],
   catRequests: [],
@@ -398,10 +385,8 @@ export const catClaims = [
   "CatOutcomeValueField",
   "CatOutcomeView",
   "CatPriorData",
-  "CatPriorDataGlossary",
   "CatSession",
   "CatSessionAbort",
-  "CatSessionDemographics",
   "CatSessionEnd",
   "CatSessionIncident",
   "CatSessionIncidentDescription",
@@ -502,7 +487,6 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
       section,
       sourceId: f.CatEngineContext.fields.sourceId,
     },
-    demographics: { digest: f.CatSessionDemographics.fields.digest, section },
     ends: { by: f.CatSessionEnd.fields.by, s, section },
     incidentDescriptions: { i, section, text: f.CatSessionIncidentDescription.fields.text },
     incidentInvalids: { i, rule: f.CatSessionIncidentInvalid.fields.rule, section },
@@ -584,11 +568,6 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
       key: f.CatPriorData.fields.key,
       section,
       value: f.CatPriorData.fields.value,
-    },
-    priorGlossaries: {
-      k: f.CatPriorDataGlossary.fields.k,
-      section,
-      uri: f.CatPriorDataGlossary.fields.uri,
     },
     ranks: {
       package: f.ShuffleRank.fields.package,
@@ -700,20 +679,6 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
       }),
     )
     .insert(
-      f.CatSessionDemographics,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const demographics = r.relation("catDemographics", headings.demographics);
-        const { child, stage } = g.v(sittings, "demographicsSitting");
-        const { digest, section: place } = g.v(demographics, "catDemographic");
-
-        return r
-          .match(sittings, { child, stage })
-          .match(demographics, { digest, section: place })
-          .find({ child, digest, section: place, stage });
-      }),
-    )
-    .insert(
       f.CatPriorData,
       g.query(delivery).rule((r) => {
         const sittings = r.relation("sittings", sittingHeading);
@@ -725,20 +690,6 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
           .match(sittings, { child, stage })
           .match(priorData, { k, key, section: place, value })
           .find({ child, k, key, section: place, stage, value });
-      }),
-    )
-    .insert(
-      f.CatPriorDataGlossary,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const glossaries = r.relation("catPriorGlossaries", headings.priorGlossaries);
-        const { child, stage } = g.v(sittings, "glossarySitting");
-        const { k, section: place, uri } = g.v(glossaries, "catGlossary");
-
-        return r
-          .match(sittings, { child, stage })
-          .match(glossaries, { k, section: place, uri })
-          .find({ child, k, section: place, stage, uri });
       }),
     )
     .insert(

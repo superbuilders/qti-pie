@@ -393,8 +393,8 @@ const readingEntries = {
   },
   "cat-pnp-demographics-prior": {
     owner:
-      "lane ADAPTIVE: the step sends the prior data the application gives a section's request (`catPriorDataOf`, `src/cat-reads.ts`) and records it (`CatPriorData`, `src/cat-sessions.ts`); `CatSessionPnp` and `CatSessionDemographics` stand, and nothing yet gives the step a candidate's PNP or demographics",
-    status: "P",
+      "the ledger's `catStartStep` and `catAnswerStep` (`src/cat-step.ts`): entering a section sends the child's PNP the application gives (`CatEnv.pnpOf`), the Base64 of afa-pnp's canonical text (`@qti-pie/afa-pnp/write.ts`), and records its SHA-256 (`CatSessionPnp`, `src/cat-sessions.ts`), none for a child with none; the prior data the application gives a section's request (`catPriorDataOf`, `src/cat-reads.ts`), recorded as `CatPriorData`, with no glossaryURI; no demographics, by Bjorn's decision D1; held by `src/cat-sessions.db.test.ts`",
+    status: "G",
   },
   "cat-pool-agreement": {
     owner:
