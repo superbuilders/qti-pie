@@ -1702,225 +1702,268 @@ export const sourcesWriter = (): SourcesWriter => {
  * @returns The module text, without a final line break, which `vp fmt` turns into the committed
  *   leaf.
  */
-export const renderModels = ({ derivations, models: rows }: ModelsLeaf): string => {
-  const seen = new Set<string>();
-  const recurring = new Set<string>();
-  const count = (particle: Particle): void => {
-    const key = JSON.stringify(particle);
+export const renderModels = ({
+  derivations,
+  models: rows,
+}: ModelsLeaf): Result.Result<string, XsdReadingError> =>
+  Result.gen(function* renderModelsBody() {
+    const used = new Set<HelperName>(["model"]);
+    const seen = new Set<string>();
+    const recurring = new Set<string>();
+    const count = (particle: Particle): void => {
+      const key = JSON.stringify(particle);
 
-    if (seen.has(key)) {
-      recurring.add(key);
-    }
-
-    seen.add(key);
-    if (particle._tag === "group") {
-      for (const inner of particle.particles) {
-        count(inner);
-      }
-    }
-  };
-
-  for (const { content } of rows) {
-    for (const particle of Option.toArray(contentParticle(content))) {
-      count(particle);
-    }
-  }
-
-  const writer = sourcesWriter();
-  const sourceExpression = writer.expression;
-  const occursUsed = new Map<string, Occurs>();
-  const hoisted = new Map<string, string>();
-  const taken = new Set<string>();
-  const constants: string[] = [];
-  const expression = (particle: Particle, owner: string): string => {
-    const key = JSON.stringify(particle);
-    const known = hoisted.get(key);
-
-    if (known !== undefined) {
-      return known;
-    }
-
-    const occurs = occursName(particle.occurs);
-
-    occursUsed.set(occurs, particle.occurs);
-
-    const source = sourceExpression(particle.source);
-    const written = Match.valueTags(particle, {
-      any: ({ namespace, processing }) =>
-        `wildcard(${occurs}, ${source}, ${JSON.stringify(namespace)}, ${JSON.stringify(processing)})`,
-      element: ({ kinds }) =>
-        `element(${[occurs, source, ...kinds.map((kind) => JSON.stringify(kind))].join(", ")})`,
-      group: ({ compositor, particles }) =>
-        `${compositor}(${[occurs, source, ...particles.map((inner) => expression(inner, owner))].join(", ")})`,
-    });
-
-    if (hoistable(particle) && recurring.has(key)) {
-      const stem = `${camelOf(owner)}Particle`;
-      let name = stem;
-
-      for (let suffix = 2; taken.has(name); suffix += 1) {
-        name = `${stem}${suffix}`;
+      if (seen.has(key)) {
+        recurring.add(key);
       }
 
-      taken.add(name);
-      hoisted.set(key, name);
-      for (const each of [
-        ...commentOf([[`A particle that recurs, first held by \`${owner}\`.`]]),
+      seen.add(key);
+      if (particle._tag === "group") {
+        for (const inner of particle.particles) {
+          count(inner);
+        }
+      }
+    };
+
+    for (const { content } of rows) {
+      for (const particle of Option.toArray(contentParticle(content))) {
+        count(particle);
+      }
+    }
+
+    const writer = sourcesWriter();
+    const sourceExpression = writer.expression;
+    const occursUsed = new Map<string, Occurs>();
+    const hoisted = new Map<string, string>();
+    const taken = new Set<string>();
+    const constants: string[] = [];
+    const expression = (particle: Particle, owner: string): string => {
+      const key = JSON.stringify(particle);
+      const known = hoisted.get(key);
+
+      if (known !== undefined) {
+        return known;
+      }
+
+      const occurs = occursName(particle.occurs);
+
+      occursUsed.set(occurs, particle.occurs);
+
+      const source = sourceExpression(particle.source);
+      const written = Match.valueTags(particle, {
+        any: ({ namespace, processing }) => {
+          used.add("wildcard");
+
+          return `wildcard(${occurs}, ${source}, ${JSON.stringify(namespace)}, ${JSON.stringify(processing)})`;
+        },
+        element: ({ kinds }) => {
+          used.add("element");
+
+          return `element(${[occurs, source, ...kinds.map((kind) => JSON.stringify(kind))].join(", ")})`;
+        },
+        group: ({ compositor, particles }) => {
+          used.add(compositor);
+
+          return `${compositor}(${[occurs, source, ...particles.map((inner) => expression(inner, owner))].join(", ")})`;
+        },
+      });
+
+      if (hoistable(particle) && recurring.has(key)) {
+        const stem = `${camelOf(owner)}Particle`;
+        let name = stem;
+
+        for (let suffix = 2; taken.has(name); suffix += 1) {
+          name = `${stem}${suffix}`;
+        }
+
+        taken.add(name);
+        hoisted.set(key, name);
+        for (const each of [
+          ...commentOf([[`A particle that recurs, first held by \`${owner}\`.`]]),
+          `const ${name} = ${written};`,
+          "",
+        ]) {
+          constants.push(each);
+        }
+
+        return name;
+      }
+
+      return written;
+    };
+    const contentExpression = (content: ContentType, owner: string): string =>
+      Match.valueTags(content, {
+        "element-only": ({ particle }) => {
+          used.add("elementOnly");
+
+          return `elementOnly(${expression(particle, owner)})`;
+        },
+        empty: () => {
+          used.add("empty");
+
+          return "empty";
+        },
+        mixed: ({ particle }) => {
+          used.add("mixed");
+
+          return `mixed(${expression(particle, owner)})`;
+        },
+        simple: () => {
+          used.add("simple");
+
+          return "simple";
+        },
+      });
+    const namespaceNames = new Map<string, string>();
+    const nameExpression = ({
+      local,
+      namespace,
+    }: ExpandedName): Result.Result<string, XsdReadingError> =>
+      Option.match(namespaceNameOf(namespace), {
+        onNone: () =>
+          refuse(
+            `the models leaf names a type in the namespace "${namespace}", which neither XML Schema, XML nor any vocabulary of src/vocab/namespaces.ts is in, so it has no constant to write the name with; add the namespace's vocabulary to vocabularyNamespaces`,
+          ),
+        onSome: (stem) => {
+          const written = `${stem}Namespace`;
+
+          namespaceNames.set(namespace, written);
+
+          return Result.succeed(`named(${written}, ${JSON.stringify(local)})`);
+        },
+      });
+    const body: string[] = [];
+
+    for (const { content, kind, source, type } of rows) {
+      const typeExpression = Option.isSome(type)
+        ? `Option.some(${yield* nameExpression(type.value)})`
+        : "anonymous";
+
+      body.push(
+        `  model(${JSON.stringify(kind)}, ${sourceExpression(source)}, ${typeExpression}, ${contentExpression(content, kind)}),`,
+      );
+    }
+
+    const derivationBody: string[] = [];
+
+    for (const { derived, type } of derivations) {
+      const names = [yield* nameExpression(type)];
+
+      for (const each of derived) {
+        names.push(yield* nameExpression(each));
+      }
+
+      derivationBody.push(`  derivation(${names.join(", ")}),`);
+    }
+
+    const occursLines = Arr.sort(
+      [...occursUsed],
+      Order.mapInput(Order.String, ([name]: readonly [string, Occurs]) => name),
+    ).flatMap(([name, { max, min }]) => {
+      const written = Option.match(max, {
+        onNone: () => {
+          used.add("unbounded");
+
+          return `unbounded(${min})`;
+        },
+        onSome: (bound) => {
+          used.add("bounded");
+
+          return `bounded(${min}, ${bound})`;
+        },
+      });
+
+      return [
+        ...commentOf([
+          [`The bounds ${min}..${Option.match(max, { onNone: () => "n", onSome: String })}.`],
+        ]),
         `const ${name} = ${written};`,
         "",
-      ]) {
-        constants.push(each);
-      }
-
-      return name;
-    }
-
-    return written;
-  };
-  const contentExpression = (content: ContentType, owner: string): string =>
-    Match.valueTags(content, {
-      "element-only": ({ particle }) => `elementOnly(${expression(particle, owner)})`,
-      empty: () => "empty",
-      mixed: ({ particle }) => `mixed(${expression(particle, owner)})`,
-      simple: () => "simple",
+      ];
     });
-  const namespaceNames = new Map<string, string>();
-  const nameExpression = ({ local, namespace }: ExpandedName): string => {
-    const written = `${Option.getOrThrowWith(
-      namespaceNameOf(namespace),
-      () =>
-        new Error(
-          `The models leaf names a type in the namespace "${namespace}", which neither XML Schema, XML nor any vocabulary of src/vocab/namespaces.ts is in, so it has no constant to write the name with. Add the namespace's vocabulary to vocabularyNamespaces.`,
-        ),
-    )}Namespace`;
-
-    namespaceNames.set(namespace, written);
-
-    return `named(${written}, ${JSON.stringify(local)})`;
-  };
-  const body = rows.map(
-    ({ content, kind, source, type }) =>
-      `  model(${JSON.stringify(kind)}, ${sourceExpression(source)}, ${Option.match(type, { onNone: () => "anonymous", onSome: (named) => `Option.some(${nameExpression(named)})` })}, ${contentExpression(content, kind)}),`,
-  );
-  const derivationBody = derivations.map(
-    ({ derived, type }) =>
-      `  derivation(${nameExpression(type)}, ${derived.map(nameExpression).join(", ")}),`,
-  );
-  const used = new Set<HelperName>(["model"]);
-  const note = (text: string): void => {
-    for (const name of helperNames) {
-      if (regex.as(`\\b${name}\\b`, "u").test(text)) {
-        used.add(name);
-      }
-    }
-  };
-
-  for (const line of [...constants, ...body]) {
-    note(line);
-  }
-
-  if (occursUsed.size > 0) {
-    used.add("bounded");
-  }
-
-  const occursLines = Arr.sort(
-    [...occursUsed],
-    Order.mapInput(Order.String, ([name]: readonly [string, Occurs]) => name),
-  ).flatMap(([name, { max, min }]) => {
-    const written = Option.match(max, {
-      onNone: () => `unbounded(${min})`,
-      onSome: (bound) => `bounded(${min}, ${bound})`,
-    });
-
-    note(written);
 
     return [
       ...commentOf([
-        [`The bounds ${min}..${Option.match(max, { onNone: () => "n", onSome: String })}.`],
+        [
+          `The content-model IR of every kind the pinned XSDs declare: ${rows.length} rows, one per kind.`,
+        ],
+        [
+          "Generated by `node src/vocab/derive/models.ts` and formatted with `vp fmt`; `src/vocab/derive/models.test.ts` checks that a re-run reproduces this file byte for byte. The reading rules are `src/vocab/inventory/types.ts`'s and the deriver's.",
+        ],
       ]),
-      `const ${name} = ${written};`,
+      'import { Option } from "effect";',
       "",
-    ];
+      "import type {",
+      ...Arr.sort(
+        Arr.dedupe([
+          "ExpandedName",
+          "Source",
+          "TypeDerivation",
+          ...helperNames.filter((name) => used.has(name)).flatMap((name) => helpers[name].imports),
+        ]),
+        Order.String,
+      ).map((name) => `  ${name},`),
+      '} from "#pantry/vocab/inventory/types.ts";',
+      'import type { SourcePath } from "#pantry/vocab/derive/sources.ts";',
+      "",
+      ...helperNames.flatMap((name) =>
+        used.has(name) && helpers[name].before ? [...helpers[name].lines, ""] : [],
+      ),
+      ...writer.preamble(),
+      ...commentOf([
+        ["A name in a namespace."],
+        [
+          "@param namespace - The namespace.",
+          "@param local - The local name.",
+          "@returns The name.",
+        ],
+      ]),
+      "const named = (namespace: string, local: string): ExpandedName => ({ local, namespace });",
+      "",
+      ...commentOf([["The declared type of an element whose type is written in place."]]),
+      "const anonymous: Option.Option<ExpandedName> = Option.none();",
+      "",
+      ...commentOf([
+        ["One type's derivations."],
+        [
+          "@param type - The type.",
+          "@param derived - The types validly derived from it, itself first.",
+          "@returns The row.",
+        ],
+      ]),
+      "const derivation = (",
+      "  type: ExpandedName,",
+      "  ...derived: readonly [ExpandedName, ...ExpandedName[]]",
+      "): TypeDerivation => ({ derived, type });",
+      "",
+      ...Arr.sort(
+        [...namespaceNames],
+        Order.mapInput(Order.String, ([, name]: readonly [string, string]) => name),
+      ).flatMap(([namespace, name]) => [
+        ...commentOf([[`The namespace ${namespace}.`]]),
+        `const ${name} = ${JSON.stringify(namespace)};`,
+        "",
+      ]),
+      ...occursLines,
+      ...helperNames.flatMap((name) =>
+        used.has(name) && !helpers[name].before ? [...helpers[name].lines, ""] : [],
+      ),
+      ...constants,
+      ...commentOf([["Every kind's content model, by kind."]]),
+      "export const contentModels: readonly ContentModel[] = [",
+      ...body,
+      "];",
+      "",
+      ...commentOf([
+        [
+          "Every named type's and built-in's derivations, by type name: the `xsi:type` values an element of the type admits (XML Schema 1.0 Part 1, §3.4.6, §3.14.6).",
+        ],
+      ]),
+      "export const typeDerivations: readonly TypeDerivation[] = [",
+      ...derivationBody,
+      "];",
+    ].join("\n");
   });
-
-  return [
-    ...commentOf([
-      [
-        `The content-model IR of every kind the pinned XSDs declare: ${rows.length} rows, one per kind.`,
-      ],
-      [
-        "Generated by `node src/vocab/derive/models.ts` and formatted with `vp fmt`; `src/vocab/derive/models.test.ts` checks that a re-run reproduces this file byte for byte. The reading rules are `src/vocab/inventory/types.ts`'s and the deriver's.",
-      ],
-    ]),
-    'import { Option } from "effect";',
-    "",
-    "import type {",
-    ...Arr.sort(
-      Arr.dedupe([
-        "ExpandedName",
-        "Source",
-        "TypeDerivation",
-        ...helperNames.filter((name) => used.has(name)).flatMap((name) => helpers[name].imports),
-      ]),
-      Order.String,
-    ).map((name) => `  ${name},`),
-    '} from "#pantry/vocab/inventory/types.ts";',
-    'import type { SourcePath } from "#pantry/vocab/derive/sources.ts";',
-    "",
-    ...helperNames.flatMap((name) =>
-      used.has(name) && helpers[name].before ? [...helpers[name].lines, ""] : [],
-    ),
-    ...writer.preamble(),
-    ...commentOf([
-      ["A name in a namespace."],
-      ["@param namespace - The namespace.", "@param local - The local name.", "@returns The name."],
-    ]),
-    "const named = (namespace: string, local: string): ExpandedName => ({ local, namespace });",
-    "",
-    ...commentOf([["The declared type of an element whose type is written in place."]]),
-    "const anonymous: Option.Option<ExpandedName> = Option.none();",
-    "",
-    ...commentOf([
-      ["One type's derivations."],
-      [
-        "@param type - The type.",
-        "@param derived - The types validly derived from it, itself first.",
-        "@returns The row.",
-      ],
-    ]),
-    "const derivation = (",
-    "  type: ExpandedName,",
-    "  ...derived: readonly [ExpandedName, ...ExpandedName[]]",
-    "): TypeDerivation => ({ derived, type });",
-    "",
-    ...Arr.sort(
-      [...namespaceNames],
-      Order.mapInput(Order.String, ([, name]: readonly [string, string]) => name),
-    ).flatMap(([namespace, name]) => [
-      ...commentOf([[`The namespace ${namespace}.`]]),
-      `const ${name} = ${JSON.stringify(namespace)};`,
-      "",
-    ]),
-    ...occursLines,
-    ...helperNames.flatMap((name) =>
-      used.has(name) && !helpers[name].before ? [...helpers[name].lines, ""] : [],
-    ),
-    ...constants,
-    ...commentOf([["Every kind's content model, by kind."]]),
-    "export const contentModels: readonly ContentModel[] = [",
-    ...body,
-    "];",
-    "",
-    ...commentOf([
-      [
-        "Every named type's and built-in's derivations, by type name: the `xsi:type` values an element of the type admits (XML Schema 1.0 Part 1, §3.4.6, §3.14.6).",
-      ],
-    ]),
-    "export const typeDerivations: readonly TypeDerivation[] = [",
-    ...derivationBody,
-    "];",
-  ].join("\n");
-};
 
 /**
  * The command line: it prints the models leaf to standard output.
@@ -1929,7 +1972,7 @@ const command = Command.make(
   "models",
   {},
   Effect.fn("vocab.deriveModelsCommand")(function* deriveModelsCommand() {
-    yield* Console.log(renderModels(yield* loadModels()));
+    yield* Console.log(yield* Effect.fromResult(renderModels(yield* loadModels())));
   }),
 ).pipe(
   Command.withDescription(
