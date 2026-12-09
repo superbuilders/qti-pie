@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { Array as Arr, Option } from "effect";
+import { Option } from "effect";
 import { formatPrinted, plainPrinting } from "#plate/redact/format.ts";
 import type { PrintOptions } from "#plate/redact/format.ts";
 import type { IntegerOrRef } from "#plate/model/integer-ref.ts";
@@ -23,6 +23,7 @@ import type {
 import type { RedactRecord, Showing } from "#plate/model/record.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { own, singlesIn } from "#plate/model/values.ts";
+import { bodyAttributeOf } from "#plate/model/attributes.ts";
 
 /**
  * The text of one printed variable or `param-variable` parameter, not yet formatted: given the most
@@ -275,8 +276,8 @@ const parameterOf = (
   node: BodyElement,
 ): Option.Option<TemplateDeclaration> =>
   node.tag === "param"
-    ? Arr.findFirst(node.attributes, (attribute) => attribute.name === "value").pipe(
-        Option.flatMap(({ value }) => Option.fromUndefinedOr(item.templates.get(value))),
+    ? bodyAttributeOf(node.attributes, "value").pipe(
+        Option.flatMap((value) => Option.fromUndefinedOr(item.templates.get(value))),
         Option.filter((declaration) => declaration.paramVariable),
       )
     : Option.none();
