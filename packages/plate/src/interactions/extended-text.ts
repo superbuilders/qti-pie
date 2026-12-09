@@ -9,14 +9,13 @@
  * less; a `multiple` or `ordered` one shows as many as its payload counts ({@link controlsOf}),
  * every one writing into the response's one value. An `xhtml` Extended Text's response is the XHTML
  * its island writes from the text typed (`#plate/interactions/xhtml-text.ts`), a `string` plate
- * never renders as markup. Any other binding is the notice naming
- * the one it breaks, and a `format` outside `plain`, `preformatted` and `xhtml` is the notice
- * `format="…"`.
+ * never renders as markup. Any other binding is the notice naming the one it breaks. The XSD lists
+ * `plain`, `preformatted` and `xhtml` as the `format`s, and the database refuses any other.
  *
  * @module
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Root_ExtendedTextInteraction
  */
-import { Option } from "effect";
+import { Option, Order } from "effect";
 import { controlCap, exceedsControlCap } from "#plate/control-cap.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import {
@@ -41,7 +40,7 @@ import {
   textFields,
 } from "#plate/interactions/text-entry.ts";
 import type { TextControlPayload, TextFields } from "#plate/interactions/text-entry.ts";
-import type { Level, ModelLevel, Nodes, RedactedLevel, Unsupported } from "#plate/model/item.ts";
+import type { Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
 import { typedText } from "#plate/model/typed-text.ts";
 
 /**
@@ -160,21 +159,13 @@ const defaultControls = 10n;
 
 /**
  * Give the larger of two counts.
- *
- * @param left One count.
- * @param right The other.
- * @returns The larger.
  */
-const larger = (left: bigint, right: bigint): bigint => (left > right ? left : right);
+const larger = Order.max(Order.BigInt);
 
 /**
  * Give the smaller of two counts.
- *
- * @param left One count.
- * @param right The other.
- * @returns The smaller.
  */
-const smaller = (left: bigint, right: bigint): bigint => (left < right ? left : right);
+const smaller = Order.min(Order.BigInt);
 
 /**
  * How many Controls an Extended Text renders, the boxes its island shows, and whether the cap's
@@ -244,30 +235,28 @@ const controlsOf = (interaction: ExtendedTextInteraction, members: number): Cont
  *
  * The body walk has bound it to a record or to a string, integer or float response of single,
  * multiple or ordered cardinality, and given the notice of a feature of the vocabulary's
- * `modelled.notices` it carries, such as `pattern-mask`. The interaction is the notice
- * `format="…"` for a `format` it does not render.
+ * `modelled.notices` it carries, such as `pattern-mask`. Its `format` is one the XSD lists,
+ * `plain` when absent.
  *
  * @param source The `qti-extended-text-interaction` element.
- * @param context What the body walk hands a module: the path, the notice, the kit and the
- *   declaration.
+ * @param context What the body walk hands a module: the path, the kit and the declaration.
  * @param context.bound The declaration it is bound to.
- * @param context.notice Replace the element by its notice.
  * @param context.path The element's path.
  * @param context.read The kit the element is read with.
- * @returns The Extended Text, its notice.
+ * @returns The Extended Text.
  */
 const parse = (
   source: SourceElement,
-  { bound, notice, path, read }: ModuleParseContext<Bound>,
-): Parsed<ExtendedTextInteraction> | Unsupported => {
+  { bound, path, read }: ModuleParseContext<Bound>,
+): Parsed<ExtendedTextInteraction> => {
   const { baseType, cardinality } = bound.cardinality === "record" ? recordText : bound;
-  const writtenFormat = Option.getOrElse(read.valueOf(source, "format"), () => "plain");
-  const format = formats.find((value) => value === writtenFormat);
-  if (format === undefined) {
-    return notice(`format="${writtenFormat}"`);
-  }
 
   read.markElement(source);
+
+  const format = Option.getOrElse(
+    read.enumerated(source, "format", formats),
+    () => "plain" as const,
+  );
 
   const fields = textFields(read, source, path, baseType);
   const expectedLines = read.countAttribute(source, "expected-lines");
@@ -286,7 +275,7 @@ const parse = (
     maxStrings,
     minStrings: Option.getOrElse(minStrings, () => 0n),
     prompt,
-  } satisfies Parsed<ExtendedTextInteraction>;
+  };
 };
 
 /**
