@@ -30,10 +30,16 @@ export const namespacesVersionOf = (xmlVersion: string): NamespacesVersion =>
  * The namespace bindings in scope at an element: the default namespace, which every scope has, the
  * empty name for none, and each prefix bound, from prefix to namespace name. A prefix with no
  * binding is absent.
+ *
+ * The prefixes are a map, never a plain object: a prefix is any NCName, `toString` and
+ * `constructor` among them, and an object would hand such a prefix the property it inherits, so an
+ * undeclared prefix would resolve where Namespaces in XML's constraint Prefix Declared refuses it.
+ *
+ * @see {@link https://www.w3.org/TR/2009/REC-xml-names-20091208/#nsc-NSDeclared | Namespaces in XML 1.0 (Third Edition), section 5, Namespace constraint: Prefix Declared}
  */
 export interface Scope {
   readonly defaultNamespace: string;
-  readonly prefixes: Readonly<Record<string, string>>;
+  readonly prefixes: ReadonlyMap<string, string>;
 }
 
 /**
@@ -48,7 +54,10 @@ export type UnresolvedAttribute = Pick<Attribute, "qname" | "references" | "valu
  */
 export const rootScope: Scope = {
   defaultNamespace: "",
-  prefixes: { xml: XML_NAMESPACE, xmlns: XMLNS_NAMESPACE },
+  prefixes: new Map([
+    ["xml", XML_NAMESPACE],
+    ["xmlns", XMLNS_NAMESPACE],
+  ]),
 };
 
 /**
@@ -134,13 +143,14 @@ const bound = (scope: Scope, prefix: string, name: string): Scope => {
     return { ...scope, defaultNamespace: name };
   }
 
-  return {
-    ...scope,
-    prefixes:
-      name === ""
-        ? Object.fromEntries(Object.entries(scope.prefixes).filter(([held]) => held !== prefix))
-        : { ...scope.prefixes, [prefix]: name },
-  };
+  const prefixes = new Map(scope.prefixes);
+  if (name === "") {
+    prefixes.delete(prefix);
+  } else {
+    prefixes.set(prefix, name);
+  }
+
+  return { ...scope, prefixes };
 };
 
 /**
@@ -194,7 +204,7 @@ const declared = (
 const namespaceOf = (name: QName, scope: Scope, unprefixed: string): Option.Option<string> =>
   name.prefix === ""
     ? Option.some(unprefixed)
-    : Option.fromUndefinedOr(scope.prefixes[name.prefix]);
+    : Option.fromUndefinedOr(scope.prefixes.get(name.prefix));
 
 /**
  * Resolve an element's names and its attributes' names against the scope its parent gives it,

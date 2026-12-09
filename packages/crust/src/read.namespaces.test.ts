@@ -237,3 +237,43 @@ describe("readXml resolves every namespace as saxes does in its namespace mode",
       ),
   );
 });
+
+/**
+ * Every name a plain object or a function inherits a property under, written as a prefix: the own
+ * property names of `Object.prototype` and `Function.prototype`, and `__proto__`, which the suite's
+ * `--disable-proto=delete` removes from `Object.prototype` but a production runtime keeps. Each is
+ * an NCName, so each is a prefix a document may write.
+ */
+const inheritedNames = [
+  ...new Set([
+    ...Object.getOwnPropertyNames(Object.prototype),
+    ...Object.getOwnPropertyNames(Function.prototype),
+    "__proto__",
+  ]),
+].toSorted();
+
+describe("readXml holds every prefix to Namespaces in XML's constraint Prefix Declared", () => {
+  it.effect(
+    `refuses each of the ${inheritedNames.length} names an object inherits as an undeclared prefix, on an element and on an attribute, and binds it when it is declared`,
+    () =>
+      Effect.gen(function* inheritedPrefixes() {
+        const encoded = (text: string): Uint8Array => new TextEncoder().encode(text);
+        for (const name of inheritedNames) {
+          const element = yield* Effect.flip(readXml(encoded(`<${name}:a/>`)));
+          assert.strictEqual(element._tag, "WellFormednessError", `<${name}:a/>`);
+
+          const attribute = yield* Effect.flip(readXml(encoded(`<a ${name}:b="v"/>`)));
+          assert.strictEqual(attribute._tag, "WellFormednessError", `<a ${name}:b="v"/>`);
+
+          const declared = yield* readXml(
+            encoded(`<${name}:a xmlns:${name}="urn:p" ${name}:b="v"/>`),
+          );
+          assert.deepStrictEqual(
+            namesOf(declared.root),
+            [`${name}:a urn:p`, `@xmlns:${name} http://www.w3.org/2000/xmlns/`, `@${name}:b urn:p`],
+            `${name} declared`,
+          );
+        }
+      }),
+  );
+});
