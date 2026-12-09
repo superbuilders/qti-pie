@@ -996,5 +996,43 @@ describe("the spoken structure of powers, roots and scripts", () => {
       formulaText(mathOf(el("munderover", [token("mo", "\u22C3"), lower, n]))),
       "the union from i = 1 to n",
     );
+    assert.strictEqual(
+      formulaText(
+        mathOf(
+          el("munderover", [token("mo", "\u2211"), lower, n]),
+          token("mo", "="),
+          token("mi", "S"),
+        ),
+      ),
+      "the sum from i = 1 to n = S",
+    );
+    assert.strictEqual(
+      formulaText(mathOf(el("munderover", [token("mo", "\u2211"), lower, n]), el("mspace", []))),
+      "the sum from i = 1 to n",
+    );
+    assert.strictEqual(
+      formulaText(
+        mathOf(
+          el("munderover", [token("mo", "\u2211"), lower, n]),
+          token("mo", "("),
+          i,
+          token("mo", ")"),
+        ),
+      ),
+      "the sum from i = 1 to n of ( i )",
+    );
+  });
+
+  it("FN8: an exponent or an index that is an mrow of one child is read as that child: x to the mrow of n is x to the n-th power, and to the mrow of -3 to the negative three power", () => {
+    const x = token("mi", "x");
+
+    assert.strictEqual(
+      formulaText(mathOf(el("msup", [x, el("mrow", [token("mi", "n")])]))),
+      formulaText(mathOf(el("msup", [x, token("mi", "n")]))),
+    );
+    assert.strictEqual(
+      formulaText(mathOf(el("msup", [x, el("mrow", [token("mn", "-3")])]))),
+      "x to the negative three power",
+    );
   });
 });

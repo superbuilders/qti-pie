@@ -265,8 +265,9 @@ const holdsPower = (operand: MathChild<unknown>): boolean =>
       )));
 
 /**
- * Read an exponent or an index as its words decide (`Order` in `#plate/content/script-names.ts`):
- * a whole number ({@link wholeOf}); a negative one, an `mn` of "-3" or an `mrow` of a minus `mo`
+ * Read an exponent or an index as its words decide (`Order` in `#plate/content/script-names.ts`),
+ * an `mrow` of one child as that child, as {@link wholeOf} and {@link sayAlone} read one: a whole
+ * number ({@link wholeOf}); a negative one, an `mn` of "-3" or an `mrow` of a minus `mo`
  * and a whole number; a single letter, an `mi`; one that is or holds a power by its own words, as
  * an exponent; anything else by its own words.
  *
@@ -275,6 +276,15 @@ const holdsPower = (operand: MathChild<unknown>): boolean =>
  * @returns Its order.
  */
 const orderOf = (operand: MathChild<unknown>, read: Reader): Order => {
+  const [lone, ...others] =
+    operand.kind === "element" && operand.local === "mrow"
+      ? operand.children.filter((each) => !blank(each))
+      : [];
+
+  if (lone !== undefined && others.length === 0) {
+    return orderOf(lone, read);
+  }
+
   const whole = wholeOf(operand);
 
   if (whole !== undefined) {
@@ -559,14 +569,40 @@ const tokensOf = (children: readonly MathChild<unknown>[], row: boolean): readon
     return tokensOf(child.children, rowElements.has(child.local));
   })();
   const operand =
-    row &&
-    child.kind === "element" &&
-    largeOperatorOf(child) !== undefined &&
-    rest.some((each) => each.kind === "element")
+    row && child.kind === "element" && largeOperatorOf(child) !== undefined && opensOperand(rest)
       ? [largeOperandWord]
       : [];
 
   return [...own, ...operand, ...tokensOf(rest, row)];
+};
+
+/**
+ * The elements after a large operator that say nothing of a term: a space, and an `annotation`, a
+ * formula's other encoding, which is never read.
+ */
+const unsaidElements: ReadonlySet<string> = new Set(["annotation", "mspace"]);
+
+/**
+ * The operators that open a term after a large operator: an opening bracket, as in "the sum from
+ * i = 1 to n of (i + 1)".
+ */
+const openingFences: ReadonlySet<string> = new Set(["(", "[", "{"]);
+
+/**
+ * Tell whether what follows a large operator with limits in its row opens its term, so it is said
+ * "of" before it, as ClearSpeak's large-operator rule says "of" before the operand it applies to:
+ * the first element said is no operator (`mo`) but an opening bracket. A relation, an operator or
+ * punctuation after it (∑ from i = 1 to n "= S"), a space or nothing is no term.
+ *
+ * @param rest The row's children after the operator.
+ * @returns Whether a term follows.
+ */
+const opensOperand = (rest: readonly MathChild<unknown>[]): boolean => {
+  const next = rest.find((each) => each.kind === "element" && !unsaidElements.has(each.local));
+
+  return (
+    next?.kind === "element" && (next.local !== "mo" || openingFences.has(tokenText(next, "mo")))
+  );
 };
 
 /**
@@ -797,12 +833,23 @@ export const holdsFormula = (nodes: readonly RedactedNode[]): boolean =>
  * and the rendered `math` carries no label of its own. None for content that shows no formula,
  * whose name a computation from content reads whole.
  *
+ * None too where that text is empty, a formula of spaces alone among it: an empty `aria-label`
+ * would name the part nothing in place of what a computation from its content reads, an image's
+ * `alt` beside the formula among it.
+ *
  * @param nodes The content.
  * @param locale The locale of plate's own text.
- * @returns The name, undefined where the content shows no formula.
+ * @returns The name, undefined where the content shows no formula or says nothing.
  */
-export const formulaName = (nodes: readonly RedactedNode[], locale: Locale): string | undefined =>
-  holdsFormula(nodes) ? shownText(nodes, locale) : undefined;
+export const formulaName = (nodes: readonly RedactedNode[], locale: Locale): string | undefined => {
+  if (!holdsFormula(nodes)) {
+    return undefined;
+  }
+
+  const name = shownText(nodes, locale);
+
+  return name === "" ? undefined : name;
+};
 
 /**
  * Name a chip or a target whose content shows no text, as UI SDK's announcements read a part's
