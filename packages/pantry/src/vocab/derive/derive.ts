@@ -298,20 +298,29 @@ export interface XsdSchema {
  * @param root - The `xs:schema` element.
  * @param local - The kind's construct, such as `complexType`.
  * @returns Each component of that kind under its name, or an {@link XsdReadingError} for one with
- *   no `name`.
+ *   no `name`, or for two of one name.
  */
 const componentsOf = (
   root: Element,
   local: string,
 ): Result.Result<ReadonlyMap<string, Element>, XsdReadingError> =>
-  Result.map(
-    Result.all(
-      xsChildren(root, local).map((component) =>
-        Result.map(requireAttribute(component, "name"), (name) => [name, component] as const),
-      ),
-    ),
-    (named) => new Map(named),
-  );
+  Result.gen(function* componentsOfBody() {
+    const components = new Map<string, Element>();
+
+    for (const component of xsChildren(root, local)) {
+      const name = yield* requireAttribute(component, "name");
+
+      if (components.has(name)) {
+        return yield* refuse(
+          `the document declares two top-level xs:${local} ${name}, which XML Schema forbids (Part 1, §3.15.3, sch-props-correct 2)`,
+        );
+      }
+
+      components.set(name, component);
+    }
+
+    return components;
+  });
 
 /**
  * One schema document's part of a schema: everything {@link XsdSchema} holds but the
@@ -412,6 +421,44 @@ const targetPrefixOf = (
 };
 
 /**
+ * Every element of XML Schema's namespace below a schema document's root, at any depth: the
+ * constructs whose attributes the reading reads. Foreign content, such as a documentation's
+ * XHTML, is not among them.
+ *
+ * @param node - The root, or an element below it.
+ * @returns The elements, in document order.
+ */
+const schemaElementsBelow = (node: Element): readonly Element[] =>
+  elementsOf(node).flatMap((child) =>
+    child.namespace === XS ? [child, ...schemaElementsBelow(child)] : [],
+  );
+
+/**
+ * Read an attribute form, `attributeFormDefault` or `form` on an `xs:attribute`, as
+ * {@link formReadings} reads the element forms.
+ *
+ * @param node - The `xs:schema` or the `xs:attribute`.
+ * @param name - The attribute.
+ * @returns Whether it says `qualified`, false when absent (both default to `unqualified`, XML
+ *   Schema 1.0 Part 1, §3.15.2 and §3.2.2), or an {@link XsdReadingError} for another value.
+ */
+const attributesQualified = (
+  node: Element,
+  name: "attributeFormDefault" | "form",
+): Result.Result<boolean, XsdReadingError> =>
+  Option.match(attributeOf(node, name), {
+    onNone: () => Result.succeed(false),
+    onSome: (value) =>
+      Option.match(Option.fromNullishOr(formReadings.get(value)), {
+        onNone: () =>
+          refuse(
+            `an ${node.qname} has ${name}="${value}", which is neither qualified nor unqualified`,
+          ),
+        onSome: (qualified) => Result.succeed(qualified),
+      }),
+  });
+
+/**
  * Index one schema document.
  *
  * @param document - A schema document as crust read it.
@@ -424,6 +471,22 @@ const indexDocument = (document: XmlDocument): Result.Result<DocumentIndex, XsdR
 
     if (!isXs(root, "schema")) {
       return yield* refuse(`the root element is ${root.qname}, not xs:schema`);
+    }
+
+    const inner = Arr.findFirst(schemaElementsBelow(root), (node) =>
+      node.attributes.some((attribute) => attribute.namespace === XMLNS),
+    );
+
+    if (Option.isSome(inner)) {
+      return yield* refuse(
+        `an ${inner.value.qname} below xs:schema declares a namespace (xmlns), which would bind the QNames written under it; the reading resolves every QName through xs:schema's declarations alone`,
+      );
+    }
+
+    if (yield* attributesQualified(root, "attributeFormDefault")) {
+      return yield* refuse(
+        'the xs:schema has attributeFormDefault="qualified", which puts its local attributes in its target namespace; the reading reads them in none',
+      );
     }
 
     const declared = root.attributes.flatMap((attribute) =>
@@ -814,6 +877,16 @@ const indexSchemas = (
       targetNamespace: first.targetNamespace,
       targetPrefix: first.targetPrefix,
     };
+
+    const clash = Arr.findFirst([...merged.complexTypes.keys()], (name) =>
+      merged.simpleTypes.has(name),
+    );
+
+    if (Option.isSome(clash)) {
+      return yield* refuse(
+        `the schema declares both a complex and a simple type ${clash.value}, which share one symbol space (XML Schema 1.0 Part 1, §2.5)`,
+      );
+    }
 
     yield* checkAcyclic(merged);
 
@@ -1276,8 +1349,9 @@ export const declaredType = (
  *
  * @param declaration - The `xs:attribute` element.
  * @param name - Its attribute's name, which a refusal names.
- * @returns The use and default, or an {@link XsdReadingError} for a `use` of `prohibited` or a
- *   required attribute with a default.
+ * @returns The use and default, or an {@link XsdReadingError} for a `use` of `prohibited`, a
+ *   required attribute with a default, or a `fixed` value, which no pinned XSD the reading reads
+ *   writes.
  */
 const useDefaultOf = (
   declaration: Element,
@@ -1285,6 +1359,12 @@ const useDefaultOf = (
 ): Result.Result<UseDefault, XsdReadingError> => {
   const use = Option.getOrElse(attributeOf(declaration, "use"), () => attributeUseDefault);
   const stated = attributeOf(declaration, "default");
+
+  if (Option.isSome(attributeOf(declaration, "fixed"))) {
+    return refuse(
+      `the attribute ${name} has a fixed value, a value constraint the reading does not hold`,
+    );
+  }
 
   if (use === "optional") {
     return Result.succeed({ default: stated, use });
@@ -1319,6 +1399,12 @@ const attributeRow = (
     const named = attributeOf(declaration, "name");
     const name = Option.isSome(named) ? named.value : yield* requireAttribute(declaration, "ref");
     const held = { declaration, name, useDefault: yield* useDefaultOf(declaration, name) };
+
+    if (yield* attributesQualified(declaration, "form")) {
+      return yield* refuse(
+        `the attribute ${name} has form="qualified", which puts it in its schema's target namespace; the reading reads a local attribute in none`,
+      );
+    }
 
     if (Option.isSome(named)) {
       return { _tag: "declared", ...held, ...(yield* declaredType(schema, declaration)) };
@@ -1660,11 +1746,10 @@ const completeWildcardOf = (
  *
  * A type with no derivation, and a restriction, hold their complete wildcard alone. An extension
  * holds the union of its complete wildcard and its base type's (XML Schema 1.0 Part 1, 3.10.6):
- * the base's when it states none, else `##any` when either is `##any`, and otherwise the complete
- * wildcard's own constraint, with its processing. Both wildcards of an extension are its schema's,
- * so two `##other`s exclude the same namespace and their union is `##other`; no pinned type
- * extends a `##local` wildcard, whose union with `##other` this reading leaves at the complete
- * wildcard's.
+ * the base's when it states none, else `##any` when either is `##any`, and otherwise their shared
+ * constraint, with the complete wildcard's processing. Both wildcards of an extension are its
+ * schema's, so two `##other`s exclude the same namespace and their union is `##other`; the union
+ * of `##local` and `##other` is no constraint the IR writes, and is refused.
  *
  * @param schema - The schema the type is in.
  * @param complexType - The `xs:complexType` element, named or anonymous.
@@ -1692,16 +1777,24 @@ export const attributeWildcardOf = (
     const inherited =
       base._tag === "complex" ? yield* attributeWildcardOf(schema, base.definition) : Option.none();
 
-    return Option.match(complete, {
-      onNone: () => inherited,
-      onSome: (own) =>
-        Option.some({
-          namespace: Option.exists(inherited, (wildcard) => wildcard.namespace === "##any")
-            ? "##any"
-            : own.namespace,
-          processing: own.processing,
-        }),
-    });
+    if (Option.isNone(complete) || Option.isNone(inherited)) {
+      return Option.orElse(complete, () => inherited);
+    }
+
+    const own = complete.value;
+    const theirs = inherited.value.namespace;
+
+    if (own.namespace === "##any" || theirs === "##any") {
+      return Option.some({ namespace: "##any", processing: own.processing });
+    }
+
+    if (own.namespace !== theirs) {
+      return yield* refuse(
+        `an extension's attribute wildcard ${own.namespace} over its base's ${theirs}, whose union (XML Schema 1.0 Part 1, §3.10.6) no namespace constraint the IR holds writes`,
+      );
+    }
+
+    return Option.some(own);
   });
 
 /**
@@ -1903,22 +1996,27 @@ const countOf = (particle: Element, value: string): Result.Result<number, XsdRea
  */
 export const occursOf = (particle: Element): Result.Result<Occurs, XsdReadingError> =>
   Result.gen(function* occursOfBody() {
-    const min = attributeOf(particle, "minOccurs");
-    const max = attributeOf(particle, "maxOccurs");
-
-    return {
-      max: yield* Option.match(max, {
+    const occurs: Occurs = {
+      max: yield* Option.match(attributeOf(particle, "maxOccurs"), {
         onNone: () => Result.succeed(Option.some(occursDefault)),
         onSome: (value) =>
-          value === "unbounded"
+          value.trim() === "unbounded"
             ? Result.succeed(Option.none())
             : Result.map(countOf(particle, value), Option.some),
       }),
-      min: yield* Option.match(min, {
+      min: yield* Option.match(attributeOf(particle, "minOccurs"), {
         onNone: () => Result.succeed(occursDefault),
         onSome: (value) => countOf(particle, value),
       }),
     };
+
+    if (Option.exists(occurs.max, (max) => occurs.min > max)) {
+      return yield* refuse(
+        `an ${particle.qname} has minOccurs ${occurs.min} past its maxOccurs, which XML Schema forbids (Part 1, §3.9.6, p-props-correct 2.1)`,
+      );
+    }
+
+    return occurs;
   });
 
 /**
@@ -1951,6 +2049,43 @@ export const isAbstract = (declaration: Element): Result.Result<boolean, XsdRead
     booleanAttributeOf(declaration, "abstract"),
     Option.getOrElse(() => abstractDefault),
   );
+
+/**
+ * `nillable`'s XSD default (XML Schema 1.0 Part 1, §3.3.2, `nillable = boolean : false`).
+ */
+const nillableDefault = false;
+
+/**
+ * Refuse an element declaration that states what changes its elements' validity and the reading
+ * does not hold: `nillable="true"`, under which `xsi:nil` may empty an element whatever its content
+ * model, and a `fixed` value, a value constraint on its text (Part 1, §3.3.2). No pinned XSD writes
+ * either; a `default` is read past, since it only supplies a value an empty element is assessed
+ * with.
+ *
+ * Public, and stable while the vocabularies are derived: the content-model IR reads every element
+ * declaration through it.
+ *
+ * @param declaration - The `xs:element` element.
+ * @returns Nothing, or an {@link XsdReadingError} for a nillable or fixed declaration.
+ */
+export const plainDeclaration = (declaration: Element): Result.Result<void, XsdReadingError> =>
+  Result.gen(function* plainDeclarationBody() {
+    const name = Option.getOrElse(attributeOf(declaration, "name"), () => declaration.qname);
+
+    if (
+      Option.getOrElse(yield* booleanAttributeOf(declaration, "nillable"), () => nillableDefault)
+    ) {
+      return yield* refuse(
+        `the element ${name} is nillable, so xsi:nil may empty it whatever its content model, which the reading does not hold`,
+      );
+    }
+
+    if (Option.isSome(attributeOf(declaration, "fixed"))) {
+      return yield* refuse(
+        `the element ${name} has a fixed value, a value constraint the reading does not hold`,
+      );
+    }
+  });
 
 /**
  * The particles a compositor or a group definition holds, in order.
