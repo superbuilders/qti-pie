@@ -85,7 +85,6 @@ import { slotsDrawnIn, slotsOf } from "#plate/content/math-slots.ts";
 import type { SlotStep, SlotTree } from "#plate/content/math-slots.ts";
 import { hottextTag } from "#plate/interactions/hottext.ts";
 import { containerFor, readerFor } from "#plate/model/interactions.ts";
-import { classifyUrl } from "#plate/model/url.ts";
 import { trimmed } from "@qti-pie/crust/text.ts";
 import {
   choiceKey,
@@ -110,6 +109,8 @@ import {
   unmarkedOf,
 } from "#plate/speech/read.ts";
 import type { ReadDocument } from "#plate/speech/read.ts";
+import { recordingOf, spokenCardsOf } from "#plate/speech/spoken.ts";
+import type { Recording } from "#plate/speech/spoken.ts";
 import { writtenTag } from "#plate/ui/item/html.ts";
 import { positionOf, standingBelow } from "#plate/ui/item/reach.ts";
 import type { Standing } from "#plate/ui/item/reach.ts";
@@ -164,30 +165,6 @@ export interface WalkedPart {
 }
 
 /**
- * One of a recorded card's files: its href as written, a package path, and its `mime-type`, an
- * audio type.
- */
-export interface CardFile {
-  readonly href: string;
-  readonly mimeType: string;
-}
-
-/**
- * A prerecorded reading of a portion of the content: the files of the one `qti-card-entry` of a
- * catalog's `spoken` card (implementation guide 5.2.8.3, "Spoken (prerecorded or catalog
- * pronunciation)": "The intended audience for the prerecorded sound files is the reading-type
- * computer-read-aloud candidates, so the files are stored within a qti-card-entry ... The intent of
- * the storage of the audio files is to present the audio as an alternative to the written text
- * provided in the default content"), each a format of the one recording ("use the mime-type
- * attribute to differentiate between the file types, where the delivery system determines which
- * file type is most appropriate", section 3.7.10), and the catalog's id.
- */
-export interface Recording {
-  readonly catalog: string;
-  readonly files: readonly [CardFile, ...CardFile[]];
-}
-
-/**
  * A said part a computer voices: its text is read (`read`, `#plate/speech/read.ts`) into the
  * script a recording the host keeps says, so the English and Sayable laws judge it.
  */
@@ -197,8 +174,8 @@ export interface VoicedPart extends WalkedPart {
 
 /**
  * A said part its author recorded: the whole said content of an element that references a catalog
- * whose `spoken` card holds a recording ({@link Recording}), played from the card's files, so no
- * computer voices its text and no law of a computer's reading judges it.
+ * whose `spoken` card holds a recording (`Recording` in `#plate/speech/spoken.ts`), played from the
+ * card's files, so no computer voices its text and no law of a computer's reading judges it.
  */
 export interface RecordedPart extends Omit<WalkedPart, "document" | "spoken"> {
   readonly reading: "recorded";
@@ -273,9 +250,10 @@ export type SaidPart = RecordedPart | VoicedPart;
  *   would say its words among the figure's and hide its own part. A figure with either finding is
  *   not read whole ({@link figureFindings}): its parts are gathered as any element's, and the
  *   finding refuses it;
- * - `portion`: an element that references a catalog holding a recording ({@link Recording}) does not
- *   say exactly one part: it stands inside a part said whole or in a run of other words, or holds
- *   more than one part, so its recording is not the reading of one control's part;
+ * - `portion`: an element that references a catalog holding a recording (`Recording` in
+ *   `#plate/speech/spoken.ts`) does not say exactly one part: it stands inside a part said whole or
+ *   in a run of other words, or holds more than one part, so its recording is not the reading of
+ *   one control's part;
  * - `twice`: such an element stands inside another, so two recordings stand for one part.
  */
 export interface Finding {
@@ -663,7 +641,8 @@ interface Gathered {
   readonly optioned: Set<SourceElement>;
   /**
    * The recording of each catalog of the document that holds one, by the catalog's id
-   * ({@link recordedOf}): an element that references one is a part of its own, read by it.
+   * (`spokenCardsOf` in `#plate/speech/spoken.ts`): an element that references one is a part of its
+   * own, read by it.
    */
   readonly recordings: ReadonlyMap<string, Recording>;
   /**
@@ -2120,148 +2099,6 @@ const isWholePortion = (element: SourceElement, name: string, gathered: Gathered
   ((name === "figure" && referencesCatalog(element)) ||
     (recordingOf(element, gathered) !== undefined && !ownsPart(element))) &&
   element.children.some((child) => !inRun(child));
-
-/**
- * The `support` of a catalog card for the spoken support (implementation guide 5.2.8.3).
- */
-const spokenSupport = "spoken";
-
-/**
- * The reading type a recording is for: the Access for All PNP's `computer-read-aloud`, the reading
- * type read-aloud presents (spec reading `read-aloud-controls`).
- */
-const recordedReadingType = "computer-read-aloud";
-
-/**
- * Give an element's element children, none where it holds text other than white space or an
- * entity reference: the content of a card or a card entry that holds only elements.
- *
- * @param element The element.
- * @returns Its element children, none where it holds any other content.
- */
-const elementsOnly = (element: SourceElement): readonly SourceElement[] | undefined => {
-  const elements: SourceElement[] = [];
-  for (const child of element.children) {
-    if (child.kind === "element") {
-      elements.push(child);
-    } else if (child.kind === "entity" || collapsed(child.text) !== "") {
-      return undefined;
-    }
-  }
-
-  return elements;
-};
-
-/**
- * Give the files of a recorded `spoken` card, none where the card is no recording: a `qti-card` of
- * `support` `spoken` holding one `qti-card-entry`, its `data-reading-type`
- * `computer-read-aloud` (implementation guide 5.2.8.3: "the files are stored within a
- * qti-card-entry, and a custom attribute is used to specify that the sound files are only for the
- * reading-type computer-read-aloud candidates"), which holds one or more `qti-file-href`, each a
- * file of the package (a package path, never a remote URL a page would fetch) of an `audio/` media
- * type, and nothing else. A spoken card of any other content, text for a speech engine
- * (`qti-html-content`) among it, is no recording.
- *
- * @param card The `qti-card`.
- * @returns Its files, none where it is no recording.
- */
-const cardFilesOf = (card: SourceElement): Recording["files"] | undefined => {
-  if (qtiName(card) !== "qti-card" || attributeOf(card, "support")?.trim() !== spokenSupport) {
-    return undefined;
-  }
-
-  const [entry, ...others] = elementsOnly(card) ?? [];
-  if (
-    entry === undefined ||
-    others.length > 0 ||
-    qtiName(entry) !== "qti-card-entry" ||
-    attributeOf(entry, "data-reading-type")?.trim() !== recordedReadingType
-  ) {
-    return undefined;
-  }
-
-  const files = (elementsOnly(entry) ?? []).map((file): CardFile | undefined => {
-    const href = collapsed(
-      file.children.map((child) => (child.kind === "text" ? child.text : "")).join(""),
-    );
-    const mimeType = attributeOf(file, "mime-type")?.trim() ?? "";
-
-    return qtiName(file) === "qti-file-href" &&
-      file.children.every((child) => child.kind === "text") &&
-      mimeType.startsWith("audio/") &&
-      classifyUrl("resource", href).kind === "package"
-      ? { href, mimeType }
-      : undefined;
-  });
-  const [first, ...rest] = files;
-  if (first === undefined || files.some((file) => file === undefined)) {
-    return undefined;
-  }
-
-  return [first, ...rest.filter((file): file is CardFile => file !== undefined)];
-};
-
-/**
- * A document's recorded cards ({@link recordedOf}): the recording of each catalog that holds one,
- * by the catalog's id, and each recorded card and its entry, which the dialect law admits.
- */
-export interface Recorded {
-  readonly cards: ReadonlySet<SourceElement>;
-  readonly recordings: ReadonlyMap<string, Recording>;
-}
-
-/**
- * Find a document's recorded cards: each `qti-catalog` whose one `spoken` card is a recording
- * ({@link cardFilesOf}) holds that recording, by its `id`. A catalog with two `spoken` cards holds
- * none, since nothing says which is played; its cards are no recording.
- *
- * @param document The document's source.
- * @returns Its recorded cards.
- */
-export const recordedOf = (document: SourceDocument): Recorded => {
-  const cards = new Set<SourceElement>();
-  const recordings = new Map<string, Recording>();
-  for (const { element } of walk(document)) {
-    const id = attributeOf(element, "id")?.trim() ?? "";
-    if (qtiName(element) !== "qti-catalog" || id === "" || recordings.has(id)) {
-      continue;
-    }
-
-    const spoken = element.children.filter(
-      (child): child is SourceElement =>
-        child.kind === "element" &&
-        qtiName(child) === "qti-card" &&
-        attributeOf(child, "support")?.trim().toLowerCase() === spokenSupport,
-    );
-    const [card] = spoken;
-    const files = spoken.length === 1 && card !== undefined ? cardFilesOf(card) : undefined;
-    if (card !== undefined && files !== undefined) {
-      recordings.set(id, { catalog: id, files });
-      cards.add(card);
-      for (const entry of card.children) {
-        if (entry.kind === "element") {
-          cards.add(entry);
-        }
-      }
-    }
-  }
-
-  return { cards, recordings };
-};
-
-/**
- * Give the recording an element's catalog holds, none where it references none or its catalog
- * holds none.
- *
- * @param element The element.
- * @param gathered The walk's state, which holds the document's recordings.
- * @returns The recording.
- */
-const recordingOf = (
-  element: SourceElement,
-  gathered: Pick<Gathered, "recordings">,
-): Recording | undefined =>
-  gathered.recordings.get(attributeOf(element, catalogReference)?.trim() ?? "");
 
 /**
  * Find what keeps a figure that references a catalog from being read whole, in document order,
@@ -4886,7 +4723,7 @@ const ratiosWritten = (ratios: boolean, text: string): string => {
  * @returns Its said parts and findings.
  */
 export const saidOf = (document: SourceDocument): Said => {
-  const { recordings } = recordedOf(document);
+  const { recordings } = spokenCardsOf(document);
   const bare = walkOf(document, false, recordings);
   const walked = bare.stated
     ? keptOf(bare.parts, walkOf(document, true, recordings).parts)
@@ -5088,7 +4925,8 @@ const keptOf = (
  *
  * @param document The document's source.
  * @param marks Whether each alias said is marked ({@link statedTextOf}).
- * @param recordings The recording of each catalog that holds one, by its id ({@link recordedOf}).
+ * @param recordings The recording of each catalog that holds one, by its id (`spokenCardsOf` in
+ *   `#plate/speech/spoken.ts`).
  * @returns Its said parts, the findings of its markup, and whether it says an alias.
  */
 const walkOf = (

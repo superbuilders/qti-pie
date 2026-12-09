@@ -44,10 +44,10 @@
  *   sign `read` turns into words, or a character it refuses, makes no alias).
  * - **Recorded** (`recorded`): an element that references a catalog holding a recording, a `spoken`
  *   card whose one `qti-card-entry` is for the `computer-read-aloud` reading type and holds the
- *   package's audio files (implementation guide 5.2.8.3; `recordedOf` in `#plate/speech/said.ts`),
- *   says exactly one part, its whole said content, which no part said whole holds and no run of
- *   other words shares, and stands inside no other such element: its recording is the reading of
- *   that one part, played by its control.
+ *   package's audio files (implementation guide 5.2.8.3; `spokenCardsOf` in
+ *   `#plate/speech/spoken.ts`), says exactly one part, its whole said content, which no part said
+ *   whole holds and no run of other words shares, and stands inside no other such element: its
+ *   recording is the reading of that one part, played by its control.
  * - **No legacy dialect** (`dialect`): none of the markup an earlier read-aloud wrote: an element of
  *   the SSML namespace, a `data-ssml` of any other operation (a break, an emphasis, a prosody, a
  *   say-as, a phoneme: the voice's delivery is one setting of the product, never content), a
@@ -67,7 +67,8 @@ import { regex } from "arkregex";
 import type { SourceDocument, SourceElement } from "#plate/document/source.ts";
 import { ssmlNamespace, walk } from "#plate/document/source.ts";
 import { read } from "#plate/speech/read.ts";
-import { aliasOf, isWords, recordedOf, saidOf, voicedOf } from "#plate/speech/said.ts";
+import { aliasOf, isWords, saidOf, voicedOf } from "#plate/speech/said.ts";
+import { spokenCardsOf } from "#plate/speech/spoken.ts";
 import type { VoicedPart } from "#plate/speech/said.ts";
 
 /**
@@ -187,8 +188,8 @@ const kindRefusals = (element: SourceElement, path: string): readonly Refusal[] 
 
 /**
  * The refusals of the dialect and value laws on one element: what it writes, read off its own
- * attributes and name. A recorded `spoken` card and its entry (`recordedOf` in
- * `#plate/speech/said.ts`) are no dialect: the card is the recording of the portion that
+ * attributes and name. A recorded `spoken` card and its entry (`spokenCardsOf` in
+ * `#plate/speech/spoken.ts`) are no dialect: the card is the recording of the portion that
  * references its catalog.
  *
  * @param element The element.
@@ -306,7 +307,7 @@ const partRefusals = (part: VoicedPart): readonly Refusal[] => {
  */
 export const qcOf = (document: SourceDocument): readonly Refusal[] => {
   const refusals: Refusal[] = [];
-  const { cards } = recordedOf(document);
+  const { cards } = spokenCardsOf(document);
   for (const { element, path } of walk(document)) {
     for (const refusal of [
       ...elementRefusals(element, path, cards),

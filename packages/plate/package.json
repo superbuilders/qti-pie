@@ -43,6 +43,7 @@
     "./speech/qc": "./src/speech/qc.ts",
     "./speech/read": "./src/speech/read.ts",
     "./speech/said": "./src/speech/said.ts",
+    "./speech/spoken": "./src/speech/spoken.ts",
     "./speech/voiced": "./src/speech/voiced.ts",
     "./speech/xml": "./src/speech/xml.ts",
     "./ui": "./src/ui/index.ts",
