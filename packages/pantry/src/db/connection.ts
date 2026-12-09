@@ -194,6 +194,13 @@ export type PasswordCommandError =
   | PasswordCommandTimedOut;
 
 /**
+ * The longest database name a lane leases, which is its installation's role prefix: the longest in
+ * use, edullm_keydigest_pantry. A config's `rolePrefixBytes` states it (grizzle.config.ts), and
+ * grizzle refuses a longer prefix at connect.
+ */
+export const leaseNameBytes = 23;
+
+/**
  * A database name scripts/db.sh accepts, which is also its installation's role prefix: a lowercase
  * letter, then at most 62 lowercase letters, digits or underscores, with no `__` and not starting
  * with `pg_`, the rule at the top of that script.
@@ -210,19 +217,17 @@ export type PasswordCommandError =
  * @see https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-IDENTIFIERS
  * @see https://www.postgresql.org/docs/current/sql-createrole.html
  */
-/**
- * The longest database name a lane leases, which is its installation's role prefix: the longest in
- * use, edullm_keydigest_pantry. A config's `rolePrefixBytes` states it (grizzle.config.ts), and
- * grizzle refuses a longer prefix at connect.
- */
-export const leaseNameBytes = 23;
-
 export const DatabaseName = Schema.String.check(
   Schema.isPattern(regex("^(?!pg_)(?!.*__)[a-z][a-z0-9_]{0,62}$", "u"), {
     message:
       "Use a lowercase letter, then at most 62 lowercase letters, digits or underscores, with no __ and not starting with pg_, so that scripts/db.sh creates the database this connection names and grizzle accepts the name as the installation's role prefix",
   }),
-);
+).pipe(Schema.brand("DatabaseName"));
+
+/**
+ * A name {@link DatabaseName} has judged.
+ */
+export type DatabaseName = typeof DatabaseName.Type;
 
 /**
  * The database a connection names, `QTI_PIE_PG_DATABASE`, which is also its installation's role
@@ -478,9 +483,12 @@ const primedPassword = Effect.fnUntraced(function* primedPassword(
  * this module builds reads it, so a layer, a command line run in the test's process and a session
  * the test opens all reach the file's database with no builder of their own.
  */
-export const FileDatabase = Context.Reference<Option.Option<string>>("pantry/db/FileDatabase", {
-  defaultValue: () => Option.none(),
-});
+export const FileDatabase = Context.Reference<Option.Option<DatabaseName>>(
+  "pantry/db/FileDatabase",
+  {
+    defaultValue: () => Option.none(),
+  },
+);
 
 /**
  * Read the server's CA and build from the settings the connection every connection to the server
@@ -508,7 +516,7 @@ export const FileDatabase = Context.Reference<Option.Option<string>>("pantry/db/
  */
 const connectionAt = (settings: {
   readonly ca: string;
-  readonly database: string;
+  readonly database: DatabaseName;
   readonly host: string;
   readonly port: number;
 }): Effect.Effect<
