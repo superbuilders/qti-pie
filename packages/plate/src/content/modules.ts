@@ -58,7 +58,7 @@ const itemModules = {
 /**
  * The body-placed modules as each declares itself.
  */
-export type BodyModules = typeof bodyModules;
+type BodyModules = typeof bodyModules;
 
 /**
  * The item-placed modules as each declares itself.

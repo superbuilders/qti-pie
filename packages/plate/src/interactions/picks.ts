@@ -76,7 +76,7 @@ export const pressedOf = (
  * The UI SDK group a picks group is, whose `data-slot` a review writes on its group as the island's
  * own group carries it: a radio group for one pick, else a checkbox group.
  */
-export type GroupSlot = "checkbox-group" | "radio-group";
+type GroupSlot = "checkbox-group" | "radio-group";
 
 /**
  * Give the UI SDK group a picks group is.

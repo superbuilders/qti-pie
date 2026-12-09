@@ -582,7 +582,7 @@ export interface ChoiceVisibility {
  *
  * @template I The module's model node.
  */
-export interface RegionShownBy<I> extends ChoiceVisibility {
+interface RegionShownBy<I> extends ChoiceVisibility {
   /**
    * Give the model node with the region's choice decided: kept with no template visibility of its
    * own when the values show it, gone when they hide or withhold it, as the redaction leaves a
@@ -721,7 +721,7 @@ export const contentRegion = <I, N>(
  *
  * @template C The choice.
  */
-export interface ChoicesShownBy<C> {
+interface ChoicesShownBy<C> {
   /**
    * Give a choice with no template visibility of its own, as the redaction keeps a choice the
    * values show.

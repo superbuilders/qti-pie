@@ -270,7 +270,7 @@ export interface SlotTree<N, M, T> {
  * @template N The tree's node.
  * @template T What the reader keeps of a box or a gap.
  */
-export interface SlotRun<N, T> {
+interface SlotRun<N, T> {
   readonly drawn: ReadonlyMap<string, T>;
   readonly gapped: readonly (readonly N[])[];
   readonly unsettled: ReadonlySet<string>;

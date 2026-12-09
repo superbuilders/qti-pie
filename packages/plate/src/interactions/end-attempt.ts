@@ -63,7 +63,7 @@ const binding = bindingOf({ baseTypes: ["boolean"], cardinalities: ["single"] })
 /**
  * An End Attempt as the model holds it: the fields every module's node shares, and its own.
  */
-export interface EndAttemptInteraction extends ModuleInteraction<"end-attempt"> {
+interface EndAttemptInteraction extends ModuleInteraction<"end-attempt"> {
   /**
    * The author's `class`, as written, none when absent.
    */

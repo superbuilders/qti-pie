@@ -141,7 +141,7 @@ interface Drawing {
  * the formula's box (its left, its top, its width and its height), so an element over the formula
  * of the formula's size places an interaction there in the page's own pixels, whatever the font.
  */
-export interface PlacedSlot {
+interface PlacedSlot {
   readonly height: string;
   readonly id: string;
   readonly width: string;
