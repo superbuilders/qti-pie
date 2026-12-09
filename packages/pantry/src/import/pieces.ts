@@ -204,19 +204,29 @@ export interface SrcsetCandidatePieces {
 }
 
 /**
- * The language of a `srcset`'s lead and trail: whitespace and commas.
+ * The language of a `srcset`'s lead and trail: ASCII whitespace and commas.
  */
-const gapForm = regex("^[\t\n\r ,]*$", "u");
+const gapForm = regex("^[\t\n\f\r ,]*$", "u");
 
 /**
- * The language of an image candidate's URL: non-whitespace, starting and ending with no comma.
+ * The language of an image candidate's URL: no ASCII whitespace, starting and ending with no comma.
  */
-const urlForm = regex("^[^\t\n\r ,](?:[^\t\n\r ]*[^\t\n\r ,])?$", "u");
+const urlForm = regex("^[^\t\n\f\r ,](?:[^\t\n\f\r ]*[^\t\n\f\r ,])?$", "u");
 
 /**
- * The language of an image candidate's descriptors: empty, or whitespace and any text after it.
+ * The language of an image candidate's descriptors: empty, or ASCII whitespace and any text after
+ * it.
  */
-const descriptorForm = regex("^(?:[\t\n\r ].*)?$", "su");
+const descriptorForm = regex("^(?:[\t\n\f\r ].*)?$", "su");
+
+/**
+ * HTML's ASCII whitespace, what "parse a srcset attribute" skips and splits at: tab, line feed,
+ * form feed, carriage return and space (HTML Standard, "ASCII whitespace"). It is XML's whitespace
+ * and the form feed, which an XML 1.1 document's attribute value can hold as `&#xC;` (XML 1.1,
+ * production 2, `Char`, with `RestrictedChar` written as a reference), and which attribute-value
+ * normalization keeps, so a `srcset` of an XML 1.1 document reads as HTML reads it.
+ */
+const srcsetSpaces: ReadonlySet<string> = new Set(["\t", "\n", "\f", "\r", " "]);
 
 /**
  * State that a piece of a `srcset` is whitespace and commas, `SrcsetGap`'s language.
@@ -278,14 +288,14 @@ export interface SrcsetSplit {
 }
 
 /**
- * Whether a character of a `srcset` is whitespace: one of {@link spaceCharacters}, XML's, which an
- * attribute value holds as HTML's ASCII whitespace (a form feed is no XML character).
+ * Whether a character of a `srcset` is whitespace: one of {@link srcsetSpaces}, HTML's ASCII
+ * whitespace.
  *
  * @param character - The character, none past the text's end.
  * @returns Whether it is whitespace.
  */
 const isSpaceAt = (character: string | undefined): boolean =>
-  character !== undefined && spaceCharacters.has(character);
+  character !== undefined && srcsetSpaces.has(character);
 
 /**
  * Split a `srcset` into its image candidates as HTML's "parse a srcset attribute" algorithm reads

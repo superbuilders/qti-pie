@@ -204,7 +204,7 @@ export const externalHrefPattern = g.Text.pattern("^(?:[A-Za-z][A-Za-z0-9+.\\-]*
  * What a `srcset` holds before an image candidate's URL and after its last one: whitespace and
  * commas (HTML, "parse a srcset attribute", which skips both).
  */
-export const SrcsetGap = g.law(entryOf("E1 derived"), g.str.regex("^[\\t\\n\\r ,]*$"));
+export const SrcsetGap = g.law(entryOf("E1 derived"), g.str.regex("^[\\t\\n\\f\\r ,]*$"));
 
 /**
  * The pattern of an image candidate's URL as a `srcset` writes it: a run of non-whitespace
@@ -212,7 +212,7 @@ export const SrcsetGap = g.law(entryOf("E1 derived"), g.str.regex("^[\\t\\n\\r ,
  * collected up to whitespace, its trailing commas given back), of any length, since QTI bounds no
  * URL and a key holds only a resolved path.
  */
-export const srcsetUrlPattern = "^[^\\t\\n\\r ,](?:[^\\t\\n\\r ]*[^\\t\\n\\r ,])?$";
+export const srcsetUrlPattern = "^[^\\t\\n\\f\\r ,](?:[^\\t\\n\\f\\r ]*[^\\t\\n\\f\\r ,])?$";
 
 /**
  * An image candidate's URL, {@link srcsetUrlPattern}'s text.
@@ -235,7 +235,7 @@ export const SrcsetCandidateUrl = g.law(
  * comma, the one that ended the candidate before it (HTML, "parse a srcset attribute": a
  * candidate's descriptors end at a comma, and a URL's trailing commas end it).
  */
-const srcsetSeparator = g.Text.pattern("^[\\t\\n\\r ]*,[\\t\\n\\r ,]*$");
+const srcsetSeparator = g.Text.pattern("^[\\t\\n\\f\\r ]*,[\\t\\n\\f\\r ,]*$");
 
 /**
  * An image candidate's descriptors as written: empty, or whitespace and the rest of the candidate
@@ -243,7 +243,7 @@ const srcsetSeparator = g.Text.pattern("^[\\t\\n\\r ]*,[\\t\\n\\r ,]*$");
  */
 export const SrcsetDescriptor = g.law(
   entryOf("E1 derived"),
-  g.str.regex("^(?:[\\t\\n\\r ].*)?$", "su"),
+  g.str.regex("^(?:[\\t\\n\\f\\r ].*)?$", "su"),
 );
 
 /**
