@@ -35,7 +35,7 @@ import type { qtiRoundtrip } from "#pantry/qti-roundtrip.ts";
  *   `EX_CONFIG`), 2 for a command line its parser refuses, and 1 for any other failure: a code
  *   each kind names, no bound.
  */
-export const kindExitCode: Readonly<Record<Kind, number>> = {
+export const kindExitCode = {
   "cli-bad-argument": 2,
   "cli-path-missing": 2,
   "cli-usage": 2,
@@ -47,7 +47,13 @@ export const kindExitCode: Readonly<Record<Kind, number>> = {
   "not-found": 1,
   "roundtrip-differs": 1,
   "target-not-empty": 1,
-};
+} as const satisfies Readonly<Record<Kind, number>>;
+
+/**
+ * Every code a run ends the process with: each kind's ({@link kindExitCode}), and 0 for success
+ * and 130 for an interrupt, which have no kind.
+ */
+export type ExitCode = (typeof kindExitCode)[Kind] | 0 | 130;
 
 /**
  * What to do next after a failure of each kind, when the failure has no remedy of its own. Every
