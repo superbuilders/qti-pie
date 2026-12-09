@@ -19,6 +19,8 @@ import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect } from "effect";
 import { withReplies } from "#ledger/grading/completion.ts";
 import type { Reply } from "#ledger/grading/completion.ts";
+import { cellOf } from "#ledger/evaluation-programs.ts";
+import type { RubricReply } from "#ledger/evaluation-programs.ts";
 import { latestReplies } from "#ledger/grading/sitting-input.ts";
 import type { PendingRows } from "#ledger/grading/sitting-input.ts";
 
@@ -32,16 +34,27 @@ const attemptOf = (recorded: readonly Reply[]): PendingRows => ({
   demands: [],
   duration: 0n,
   ends: [],
-  evaluations: recorded.map(({ operator, score }, place) => ({
+  evaluations: recorded.map(({ operator, reply }, place) => ({
     evaluated: BigInt(place + 1),
     operator,
-    score,
+    reply: cellOf(reply),
   })),
-  feedbacks: recorded.flatMap(({ feedback, operator }, place) =>
-    feedback === "" ? [] : [{ evaluated: BigInt(place + 1), feedback, operator }],
+  feedbacks: recorded.flatMap(({ operator, reply }, place) =>
+    reply.feedback === ""
+      ? []
+      : [{ evaluated: BigInt(place + 1), feedback: reply.feedback, operator }],
   ),
   inputDigest: new Uint8Array(32),
-  maximums: [],
+  levels: recorded.flatMap(({ operator, reply }, place) =>
+    reply.kind === "levels"
+      ? reply.levels.map(({ criterion, level }) => ({
+          criterion,
+          evaluated: BigInt(place + 1),
+          level: BigInt(level),
+          operator,
+        }))
+      : [],
+  ),
   multiple: [],
   ordered: [],
   package: "pkg",
@@ -64,25 +77,40 @@ const attemptOf = (recorded: readonly Reply[]): PendingRows => ({
 });
 
 /**
- * Its three replies, one an operator.
+ * A levels reply of two criteria.
+ *
+ * @param feedback - Its feedback.
+ * @param ideas - The ideas level.
+ * @param conventions - The conventions level.
+ * @returns The reply.
+ */
+const levels = (feedback: string, ideas: number, conventions: number): RubricReply => ({
+  feedback,
+  kind: "levels",
+  levels: [
+    { criterion: "conventions", level: conventions },
+    { criterion: "ideas", level: ideas },
+  ],
+});
+
+/**
+ * Its three replies, one an operator: two levels replies and a zero-check.
  */
 const replies: readonly Reply[] = [
   {
     at: 10n,
-    feedback: "Named with its direction.",
     operator: 3n,
     package: "pkg",
     path: "items/essay.xml",
-    score: 1,
+    reply: levels("Named with its direction.", 2, 1),
   },
-  { at: 10n, feedback: "", operator: 7n, package: "pkg", path: "items/essay.xml", score: 0.5 },
+  { at: 10n, operator: 7n, package: "pkg", path: "items/essay.xml", reply: levels("", 1, 0) },
   {
     at: 10n,
-    feedback: "No force named.",
     operator: 9n,
     package: "pkg",
     path: "items/essay.xml",
-    score: 0,
+    reply: { check: "copied", feedback: "The passage typed back.", kind: "zero-check" },
   },
 ];
 
@@ -93,32 +121,29 @@ const replies: readonly Reply[] = [
 const strangers: readonly Reply[] = [
   {
     at: 11n,
-    feedback: "Another attempt.",
     operator: 3n,
     package: "pkg",
     path: "items/essay.xml",
-    score: 0.25,
+    reply: levels("Another attempt.", 0, 0),
   },
   {
     at: 10n,
-    feedback: "Another item.",
     operator: 3n,
     package: "pkg",
     path: "items/other.xml",
-    score: 0.75,
+    reply: levels("Another item.", 1, 1),
   },
   {
     at: 10n,
-    feedback: "Another package's item at the same document.",
     operator: 3n,
     package: "other",
     path: "items/essay.xml",
-    score: 0.75,
+    reply: levels("Another package's item at the same document.", 1, 1),
   },
 ];
 
 /**
- * A recorded reply delivered again with another score and feedback, which the evaluator's write
+ * A recorded reply delivered again with other levels and feedback, which the evaluator's write
  * records nothing of: its operator has a reply already (`#ledger/evaluation-programs.ts`, "a
  * redelivered reply finds nothing").
  *
@@ -127,14 +152,13 @@ const strangers: readonly Reply[] = [
  */
 const redelivered = (reply: Reply): Reply => ({
   ...reply,
-  feedback: "Redelivered.",
-  score: reply.score + 1,
+  reply: levels("Redelivered.", 0, 0),
 });
 
 /**
  * A reply as a grade reads it.
  */
-const readOf = ({ feedback, operator, score }: Reply) => ({ feedback, operator, score });
+const readOf = ({ operator, reply }: Reply) => ({ operator, reply });
 
 /**
  * The situations a split reaches: how many of the replies it records, none, every one or some.

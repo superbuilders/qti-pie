@@ -38,7 +38,26 @@ export type {
   TypeSpec,
 } from "#processing/operator.ts";
 
-export { alphaDefinitionPrefix, inlineOperator, recordedOperator } from "#processing/operator.ts";
+export type { CriterionLevel, GraderCheck } from "#processing/operator.ts";
+
+export {
+  alphaDefinitionPrefix,
+  asked,
+  graderChecks,
+  inlineOperator,
+  recordedOperator,
+} from "#processing/operator.ts";
+
+export type { Cap, Combine, Criterion, Role, Rubric, Rubrics } from "#processing/rubric.ts";
+
+export {
+  maximumOf,
+  noRubrics,
+  rubricKey,
+  rubricMisfit,
+  rubricsOf,
+  scoreOf,
+} from "#processing/rubric.ts";
 
 export type { Definition } from "#processing/registry.ts";
 

@@ -6,6 +6,7 @@
  * `values.ts:170-187`: `Number()` over each operand, NaN NULL). The items are synthetic look-alikes
  * of the store's class (a mapped string response, its feedback picked by a numeric comparison).
  */
+import { noRubrics } from "#processing/rubric.ts";
 import { exhaust, drawn, explore } from "@bjornpagen/testing/explore";
 import { noCoverage, requiredInSpace } from "@bjornpagen/testing/features";
 import { boolean, element, int } from "@bjornpagen/testing/gen";
@@ -285,7 +286,11 @@ describe("the dated fallback string-number-comparison", () => {
   );
 
   it("compiles on TimeBack's path an item the core refuses for comparing a string", () => {
-    const core = compileItem(rootOf(mappedItem(greater, "")), { sha256: "5".repeat(64) });
+    const core = compileItem(
+      rootOf(mappedItem(greater, "")),
+      { sha256: "5".repeat(64) },
+      noRubrics,
+    );
     assert.isFalse(core.ok);
     assert.strictEqual(core.refusal.code, "operand-type");
     assert.isTrue(
@@ -407,7 +412,7 @@ describe("the dated fallback string-number-comparison", () => {
       `<qti-gt><qti-custom-operator definition="${timeBackNumberDefinition}"><qti-variable identifier="RESPONSE"/></qti-custom-operator><qti-base-value base-type="float">5</qti-base-value></qti-gt>`,
       "",
     );
-    const core = compileItem(rootOf(written), { sha256: "5".repeat(64) });
+    const core = compileItem(rootOf(written), { sha256: "5".repeat(64) }, noRubrics);
     assert.strictEqual(core.ok ? undefined : core.refusal.code, "unknown-operator");
     assert.strictEqual(graded(timeBack(written), "6"), "0 high");
   });

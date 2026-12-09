@@ -36,6 +36,7 @@ import {
   compileTest,
   declaredAs,
   gradeAnswer,
+  noRubrics,
   processingSeed,
   takeItem,
 } from "@qti-pie/processing";
@@ -233,7 +234,7 @@ const postsOrder = (held: Case): boolean =>
  */
 const gradedAsStated = (held: Case, c: SearchCase<Feature>): Effect.Effect<void> =>
   Effect.sync(() => {
-    const compiled = compileItem(rootOf(held.item.xml), { sha256: "2".repeat(64) });
+    const compiled = compileItem(rootOf(held.item.xml), { sha256: "2".repeat(64) }, noRubrics);
     const item = compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
     const seed = processingSeed("specimen", "specimen", item.identifier);
     const taken = takeItem(item, seed, new Map(), new Map());

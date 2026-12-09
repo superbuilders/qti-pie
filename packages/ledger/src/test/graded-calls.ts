@@ -30,7 +30,9 @@ import type { CatEngine } from "#ledger/cat/seam.ts";
 import { catEndPart, catOpen, catStart } from "#ledger/cat-step.ts";
 import type { CatEnv, ChildPnp, SectionRef } from "#ledger/cat-step.ts";
 import { answerItem, answerStageItem } from "#ledger/grading/answer.ts";
-import type { DeclineReason, ReplyScoreValue } from "#ledger/evaluations.ts";
+import type { DeclineReason } from "#ledger/evaluations.ts";
+import { evaluationRowsOf } from "#ledger/evaluation-programs.ts";
+import type { RubricReply } from "#ledger/evaluation-programs.ts";
 import { completeSitting } from "#ledger/grading/completion.ts";
 import type { CatAnswerParams, Posted } from "#ledger/grading/answer.ts";
 import { programCache, scannedInputOf } from "#ledger/grading/programs.ts";
@@ -79,7 +81,9 @@ interface Application {
 }
 
 /**
- * An evaluator's call's rows: its replies, each reply's feedback, and its declines.
+ * An evaluator's call as a case states it: its replies, each to an application, with the grader
+ * version whose prompt it sent, the SHA-256 of its request and the grader's reply, and its
+ * declines.
  */
 export interface EvaluationRows {
   readonly declines: readonly (Application & {
@@ -87,12 +91,12 @@ export interface EvaluationRows {
     readonly reason: (typeof DeclineReason.handles)[number];
     readonly request: g.Sha256;
   })[];
-  readonly feedbacks: readonly (Application & { readonly feedback: string })[];
-  readonly replies: readonly (Application & {
+  readonly replies: readonly {
+    readonly application: Application;
     readonly grader: string;
+    readonly reply: RubricReply;
     readonly request: g.Sha256;
-    readonly score: ReplyScoreValue;
-  })[];
+  }[];
 }
 
 /**
@@ -144,7 +148,7 @@ export const storedInputOf = (db: RunnerDb, key: DocumentKey) =>
       ),
       {
         onNone: () => Effect.die(new UnpublishedDocument({ path: key.path })),
-        onSome: ({ document }) => scannedInputOf(key, document),
+        onSome: ({ document, rubrics }) => scannedInputOf(key, document, rubrics),
       },
     ),
   );
@@ -630,23 +634,20 @@ const gradedCallsOver = (
           write: (params) =>
             db.workload.evaluationGraded.once({
               facts: {},
-              params: { ...call, ...rows, ...params },
+              params: {
+                ...call,
+                ...evaluationRowsOf(rows.replies),
+                declines: rows.declines,
+                ...params,
+              },
             }),
         },
-        rows.replies.map(({ at, operator, package: pkg, path, score }) => ({
-          at,
-          feedback:
-            rows.feedbacks.find(
-              (each) =>
-                each.at === at &&
-                each.operator === operator &&
-                each.package === pkg &&
-                each.path === path,
-            )?.feedback ?? "",
-          operator,
-          package: pkg,
-          path,
-          score,
+        rows.replies.map(({ application, reply }) => ({
+          at: application.at,
+          operator: application.operator,
+          package: application.package,
+          path: application.path,
+          reply,
         })),
         rows.declines.map(({ at, operator, package: pkg, path }) => ({
           at,

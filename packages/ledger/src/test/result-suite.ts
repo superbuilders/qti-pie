@@ -26,6 +26,7 @@ import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { ConfigProvider, Context, Effect, FileSystem, Layer, Schema } from "effect";
 import { resultMigrations, resultSettingsOf } from "#ledger/test/result-database.ts";
 import { publishInputOf } from "#ledger/publication.ts";
+import type { PublishedRubric } from "#ledger/rubrics.ts";
 import { ResultPublisher, ResultSuite } from "#ledger/test/result-level.ts";
 
 /**
@@ -200,17 +201,19 @@ export const onPublisherSession = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
  * bytes, so none is stored.
  *
  * @param pkg - The package, as `readPackage` read it under its name.
+ * @param rubrics - The rubric versions its items apply.
  * @returns What the publish did: `accepted`, or `unchanged` where the package is stored already.
  */
 export const publishedOf = Effect.fn("result-suite.publish")(function* publishedOf(
   pkg: QtiPackage,
+  rubrics: readonly PublishedRubric[],
 ) {
   const { publisher } = yield* SuiteLogin;
 
   return yield* onPublisherSession(
     Effect.gen(function* publishOnce() {
       const db = yield* gRuntime.Db.open(publisher.roles.publisher, {});
-      const { input } = yield* publishInputOf(pkg, db.workload);
+      const { input } = yield* publishInputOf(pkg, db.workload, rubrics);
 
       return yield* db.workload.publish.once(input);
     }),

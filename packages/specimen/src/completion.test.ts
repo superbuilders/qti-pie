@@ -13,6 +13,7 @@ import { readXml } from "@qti-pie/crust/read.ts";
 import {
   compileItem,
   itemCompletion,
+  noRubrics,
   requirementsOf,
   responseCompletion,
 } from "@qti-pie/processing";
@@ -66,7 +67,7 @@ const textsOf = (value: Value | undefined): readonly string[] => {
  */
 const completionOf = (held: Case): Completion | undefined => {
   const root = numbered(Effect.runSync(readXml(new TextEncoder().encode(held.item.xml))).root);
-  const compiled = compileItem(root, { sha256: "2".repeat(64) });
+  const compiled = compileItem(root, { sha256: "2".repeat(64) }, noRubrics);
   const item = compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
   const [first, ...rest] = requirementsOf(item.interactions).map((requirement) =>
     responseCompletion(requirement, textsOf(held.response.posted[requirement.response])),

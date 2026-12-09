@@ -4,6 +4,7 @@
  * admits is refused `unenterable-key`, so it is stored and never served; the same item with a key
  * the interaction admits compiles. Each case is written by hand from the section that rules it.
  */
+import { noRubrics } from "#processing/rubric.ts";
 import { assert, describe, it } from "@effect/vitest";
 import { compileItemWith } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
@@ -270,6 +271,7 @@ describe("an item's key", () => {
           ]),
           { sha256: "4".repeat(64) },
           operatorTable,
+          noRubrics,
         );
 
         return [name, compiled.ok ? undefined : compiled.refusal.code];
@@ -344,6 +346,7 @@ const scoredBy = (
     ]),
     { sha256: "6".repeat(64) },
     operatorTable,
+    noRubrics,
   );
 
   return compiled.ok ? undefined : compiled.refusal.code;

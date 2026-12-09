@@ -1,16 +1,14 @@
 import * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Option, pipe } from "effect";
-import { named } from "#ledger/laws.ts";
 import {
   baseTypes,
   operandBases,
   operandCardinalities,
   operandForms,
   profileReasons,
-  rubricView,
 } from "#ledger/registry/contract.ts";
 import type { GraderVersion, Roster } from "#ledger/registry/contract.ts";
-import type { QtiSpeech } from "#ledger/speech.ts";
+import type { RubricsLevel } from "#ledger/rubrics.ts";
 
 /**
  * Any text: a closed relation's text, matched against a QTI value as the value is written.
@@ -40,8 +38,8 @@ export const promptDigestOf = (version: Pick<GraderVersion, "criteria" | "instru
 /**
  * The elements a registered operand's form is written as: a literal a `qti-base-value`, a
  * `qti-multiple` or `qti-ordered` of base values, or a `qti-null` where the item states none (ASI
- * §2.11.1.4: its value "is treated as if it is of any desired base-type"); a rubric a
- * `qti-base-value` naming it; a default a `qti-default`; an essay a `qti-variable`. `any` writes
+ * §2.11.1.4: its value "is treated as if it is of any desired base-type"); a default a
+ * `qti-default`; an essay a `qti-variable`. `any` writes
  * any expression and is no row.
  */
 const formKinds = [
@@ -49,7 +47,6 @@ const formKinds = [
   { form: "literal", kind: "qti-null" },
   { form: "literal", kind: "qti-multiple" },
   { form: "literal", kind: "qti-ordered" },
-  { form: "rubric", kind: "qti-base-value" },
   { form: "default", kind: "qti-default" },
   { form: "essay", kind: "qti-variable" },
 ] as const;
@@ -63,13 +60,13 @@ const formKinds = [
  *   `#registry/contract.ts`) as closed relations, the constants every view reads: each operator's
  *   class, definition, value source, arity and result; its operands by name, rank, type and form;
  *   its record fields; the machine graders at their versions, the one roster of who a machine
- *   score's machine is, and each recorded class's grader in force; the rubric uses; why an element
- *   is outside the profile; and the CAT 1.0 engines the deployment calls, with the hrefs that name
- *   each (`CatEngine`, `CatEngineHref`, `CatEngineRef`).
+ *   score's machine is, and each recorded class's grader in force; why an element is outside the
+ *   profile; and the CAT 1.0 engines the deployment calls, with the hrefs that name each
+ *   (`CatEngine`, `CatEngineHref`, `CatEngineRef`).
  * - **`Registry`** (`registry`): views over pantry's content, refusing nothing, `BoundOperator`,
- *   `RecordedApplication`, `RubricApplication` and `ApplicationDefault` stored (grizzle stores
- *   each, its definition unit-local in the sealed Package unit, written at the COMMIT of the write
- *   that founds the package):
+ *   `RecordedApplication` and `ApplicationDefault` stored (grizzle stores each, its definition
+ *   unit-local in the sealed Package unit, written at the COMMIT of the write that founds the
+ *   package):
  *
  *   - `OutsideProfile`: each element that puts its document outside this deployment's profile, with
  *     why, which the grader's gradable relation reads, so an item is served for credit only within
@@ -78,9 +75,6 @@ const formKinds = [
  *     dispatches on;
  *   - `RecordedApplication`: each application of a recorded class in an item, which a ledger fact
  *     names;
- *   - `RubricGrader`: each item's `rubric-score` grader, by its rubric block, with the grader version
- *     in force;
- *   - `RubricApplication`: each `rubric-score` application of an item, with the rubric group it scores;
  *   - `ApplicationResponse`: each recorded application's `essay` operand, by the response it names;
  *   - `ApplicationDefault` and `ApplicationLiteral`: each bound operator's `default` operands, by the
  *     outcome each names, and its `literal` operands, by their text, each by the operator's place and
@@ -98,14 +92,15 @@ const formKinds = [
  * student path. That replaces the earlier choice between refusing such an operator at admission and
  * evaluating it as NULL, both of which treated valid QTI as invalid or scored it silently.
  *
- * @param qti - The QTI levels the registry is built over: pantry's, with read-aloud's said
- *   sentences and recordings beside them (`QtiSpeech`, `#ledger/speech.ts`), as the installation
- *   composes them.
- * @param roster - The deployment's roster: its operators, grader versions, rubric uses and CAT
- *   engines.
+ * @param qti - The levels the registry is built over: pantry's, with read-aloud's said sentences
+ *   and recordings beside them (`QtiSpeech`, `#ledger/speech.ts`) and the rubric versions above
+ *   those (`Rubrics`, `#ledger/rubrics.ts`), as the installation composes them.
+ * @param roster - The deployment's roster: its operators, grader versions and CAT engines. The
+ *   rubric versions an application grades against are content, published beside its package (the
+ *   ledger's `RubricVersion`), never the roster's.
  * @returns The two levels, the roster's below the registry's.
  */
-export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
+export const registryOf = (qti: RubricsLevel, roster: Roster) => {
   const {
     AdaptiveSection,
     Attribute,
@@ -114,7 +109,6 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
     Cardinality,
     DeclarationName,
     Expression,
-    IdValue,
     Literal,
     Node,
     NodeKind,
@@ -194,11 +188,6 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
    * string is).
    */
   const FieldAbsence = g.closed.ordered("FieldAbsence", ["never", "null"]);
-
-  /**
-   * The `use` a rubric operand's block may have.
-   */
-  const RubricUse = g.closed.ordered("RubricUse", roster.rubricUses);
 
   /**
    * The machine graders at their versions, in roster order: a later version appends, and a class's
@@ -424,21 +413,8 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
   );
 
   /**
-   * Each rubric use as `use` writes it.
-   */
-  const RubricUseText = g.closed.relation(
-    "RubricUseText",
-    { lexical: anyText, use: g.closedId(RubricUse) },
-    ["use"],
-    pipe(
-      roster.rubricUses,
-      Arr.map((use) => ({ lexical: use, use })),
-    ),
-  );
-
-  /**
-   * Each machine grader at its version: the recorded class it implements, its vendor's endpoint,
-   * model and parameters, and its prompt's digest.
+   * Each machine grader at its version: the recorded class it implements, its vendor's endpoint
+   * and parameters, and its prompt's digest.
    */
   const Grader = g.closed.relation(
     "Grader",
@@ -447,7 +423,6 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
       effort: anyText,
       endpoint: anyText,
       maxOutputTokens: g.natural,
-      model: anyText,
       prompt: sha256Hex,
       vendor: anyText,
       version: g.closedId(GraderVersion),
@@ -460,7 +435,6 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
         effort: version.effort,
         endpoint: version.endpoint,
         maxOutputTokens: BigInt(version.maxOutputTokens),
-        model: version.model,
         prompt: promptDigestOf(version),
         vendor: version.vendor,
         version: version.version,
@@ -543,7 +517,6 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
       SlotBase,
       SlotCardinality,
       FieldAbsence,
-      RubricUse,
       GraderVersion,
       ProfileReason,
       CustomOperator,
@@ -552,7 +525,6 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
       OperatorResultOperand,
       OperatorOperand,
       OperatorField,
-      RubricUseText,
       Grader,
       InForceGrader,
       FitBase,
@@ -798,36 +770,11 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
   });
 
   /**
-   * Each `rubric` operand that names, by its `id`, a `qti-rubric-block` of its document whose
-   * `view` is `scorer` and whose `use` is a registered rubric use: the operand's operator and rank,
-   * the block's place, its id and its use. The block is the element that carries the ID the operand
-   * names, read through pantry's one statement of an ID's value (`IdValue`, an `xs:ID` by its
-   * SHA-256), its own attribute where it is the ID's owner.
-   */
-  const rubricOperands = g.query(RegistryRoster).rule((r) => {
-    const { operand, operator, package: pkg, path, rank } = g.v(fittedOperands, "fitted");
-    const { text } = g.v(Literal, "literal");
-    const { start: owner } = g.v(IdValue, "id");
-    const { value: useText } = g.v(Attribute, "use");
-    const { use } = g.v(RubricUseText, "registered");
-
-    return r
-      .match(fittedOperands, { form: "rubric", operand, operator, package: pkg, path, rank })
-      .match(Literal, { package: pkg, path, start: operand, text })
-      .match(IdValue, { idDigest: g.Crypto.sha256(text), owner, package: pkg, path, start: owner })
-      .match(Node, { kind: "qti-rubric-block", package: pkg, path, start: owner })
-      .match(Attribute, { name: "view", package: pkg, path, start: owner, value: rubricView })
-      .match(Attribute, { name: "use", package: pkg, path, start: owner, value: useText })
-      .match(RubricUseText, { lexical: useText, use })
-      .find({ block: owner, operator, package: pkg, path, rank, rubric: text, use });
-  });
-
-  /**
    * The operand slots of one form that no operand of its form fills, each by its operator's place.
    */
   const unfilled = (
-    form: "essay" | "default" | "rubric",
-    filled: typeof essayOperands | typeof defaultOperands | typeof rubricOperands,
+    form: "essay" | "default",
+    filled: typeof essayOperands | typeof defaultOperands,
     reason: (typeof profileReasons)[number],
   ) =>
     g.query(RegistryRoster).rule((r) => {
@@ -863,9 +810,8 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
    *   type the slot's, or `unknown` or `any`, or any where the slot's is `any`; its cardinality the
    *   slot's, or `unknown`, or any where the slot's is `any`), or written otherwise than the slot's
    *   form.
-   * - `essayOperand`, `defaultOperand`, `rubricOperand`: an operand of that form that names no
-   *   response an extended-text interaction of its item binds, no outcome declaration, or no scorer
-   *   rubric block of a registered use.
+   * - `essayOperand`, `defaultOperand`: an operand of that form that names no response an
+   *   extended-text interaction of its item binds, or no outcome declaration.
    * - `literalOperand`: a literal operand written as a `qti-multiple` or `qti-ordered` with a member
    *   that is no `qti-base-value`, so the operand is no fact of the content.
    * - `recordedPlacement`: a recorded class outside response processing, where no attempt's response
@@ -977,23 +923,6 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
           .find({ package: pkg, path, reason, start });
       })
       .rule((r) => {
-        const {
-          package: pkg,
-          path,
-          reason,
-          start,
-        } = g.v(unfilled("rubric", rubricOperands, "rubricOperand"), "rubric");
-
-        return r
-          .match(unfilled("rubric", rubricOperands, "rubricOperand"), {
-            package: pkg,
-            path,
-            reason,
-            start,
-          })
-          .find({ package: pkg, path, reason, start });
-      })
-      .rule((r) => {
         const { operand, operator, package: pkg, path } = g.v(fittedOperands, "fitted");
         const { kind, start: member } = g.v(Node, "member");
 
@@ -1047,50 +976,6 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
           start,
         })
         .find({ class: operatorClass, package: pkg, path, start });
-    }),
-  );
-
-  /**
-   * The `rubric-score` grader each item configures, by its natural key, its document and the `id`
-   * of the scorer rubric block its applications name (primer's `content_free_response_graders`,
-   * keyed by content, never by a minted id): the block's place and use, and the grader version in
-   * force, with its model and the SHA-256 of its prompt. The rest of a request is the item's own
-   * content (its interaction's prompt, its stimuli, its MAXSCORE) and the attempt's response, so
-   * nothing here is stored: a grader version appended to the roster is in force for every item at
-   * once, and each fact names the grader version that produced it.
-   */
-  const RubricGrader = g.derived(
-    "RubricGrader",
-    g.query(RegistryRoster).rule((r) => {
-      const { block, operator, package: pkg, path, rubric, use } = g.v(rubricOperands, "rubric");
-      const { class: operatorClass } = g.v(boundOperators, "bound");
-      const { version } = g.v(InForceGrader, "inForce");
-      const { model, prompt } = g.v(Grader, "registered");
-
-      return r
-        .match(rubricOperands, { block, operator, package: pkg, path, rubric, use })
-        .match(boundOperators, { class: operatorClass, package: pkg, path, start: operator })
-        .match(InForceGrader, { class: operatorClass, version })
-        .match(Grader, { model, prompt, version })
-        .find({ block, grader: version, model, package: pkg, path, prompt, rubric, use });
-    }),
-  );
-
-  /**
-   * Each `rubric-score` application of an item, by its package, its item's document and the
-   * operator's place there, with the rubric group it scores: the `id` of the scorer rubric block
-   * its rubric operand names ({@link rubricOperands}, never restated). An item's applications that
-   * name one rubric are one group, the group a person's value answers (the ledger's
-   * `HumanOperatorValue`) when every application of it declined.
-   */
-  const RubricApplication = g.derived(
-    "RubricApplication",
-    g.query(RegistryRoster).rule((r) => {
-      const { operator, package: pkg, path, rubric } = g.v(rubricOperands, "rubric");
-
-      return r
-        .match(rubricOperands, { operator, package: pkg, path, rubric })
-        .find({ package: pkg, path, rubric, start: operator });
     }),
   );
 
@@ -1212,15 +1097,13 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
       OutsideProfile,
       BoundOperator,
       RecordedApplication,
-      RubricGrader,
-      RubricApplication,
       ApplicationResponse,
       ApplicationDefault,
       ApplicationLiteral,
       CatSectionEngine,
       UnrosteredEngine,
     ],
-    [named("Rubric grader key", g.key(g.on(RubricGrader, "package", "path", "rubric")))],
+    [],
   );
 
   return { Registry, RegistryRoster };

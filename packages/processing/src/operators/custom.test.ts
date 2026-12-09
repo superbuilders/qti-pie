@@ -1,5 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
-import { alphaDefinitionPrefix, inlineOperator, recordedOperator } from "#processing/operator.ts";
+import {
+  alphaDefinitionPrefix,
+  asked,
+  inlineOperator,
+  recordedOperator,
+} from "#processing/operator.ts";
 import { customOperators } from "#processing/operators/custom.ts";
 import { valuesOperators } from "#processing/operators/values.ts";
 import {
@@ -48,13 +53,14 @@ const scored = recordedOperator({
   essay: { at: 0, kind: "operand" },
   handoff: false,
   key: { definition: `${alphaDefinitionPrefix}test-score`, kind: "uri" },
-  maximum: 1,
   operands: [
     { form: "expression", name: "essay", type: { base: "string", cardinality: "single" } },
     { form: "expression", name: "maximum", type: { base: "float", cardinality: "single" } },
   ],
   reply: floatReply,
   result: { base: "float", cardinality: "single" },
+  rubric: undefined,
+  settle: () => asked,
 });
 
 /**
@@ -65,10 +71,11 @@ const graded = recordedOperator({
   essay: { kind: "none" },
   handoff: false,
   key: { definition: "urn:test:graded", kind: "uri" },
-  maximum: undefined,
   operands: [],
   reply: floatReply,
   result: { base: "float", cardinality: "single" },
+  rubric: undefined,
+  settle: () => asked,
 });
 
 const context = testContext({
@@ -179,11 +186,11 @@ describe("the custom-operator family", () => {
     );
     assert.deepStrictEqual(pending.recorder.demands, [
       {
-        maximum: single("float", 4),
         operands: [textValue("string", "ab"), single("float", 4)],
         operator: `${alphaDefinitionPrefix}test-score`,
         place: 0,
         result: { base: "float", cardinality: "single" },
+        rubric: undefined,
         site: {
           definition: `${alphaDefinitionPrefix}test-score`,
           outcome: undefined,

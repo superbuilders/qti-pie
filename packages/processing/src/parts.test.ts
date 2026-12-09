@@ -40,6 +40,7 @@
  * walk takes a step a piece it reads or set it runs (round 8): one look beside 50 outcomes set from
  * literals, 50 runs and a look chained through them.
  */
+import { noRubrics } from "#processing/rubric.ts";
 import { drawn, explore } from "@bjornpagen/testing/explore";
 import { required } from "@bjornpagen/testing/features";
 import { element, int } from "@bjornpagen/testing/gen";
@@ -53,7 +54,7 @@ import { compileItemOver } from "#processing/compile/document.ts";
 import { containerOfSingles } from "#processing/compile/declarations.ts";
 import type { Credit } from "#processing/credit.ts";
 import { readSingle } from "#processing/lexical.ts";
-import { recordedOperator } from "#processing/operator.ts";
+import { asked, recordedOperator } from "#processing/operator.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import { ownReadsOf } from "#processing/own-reads.ts";
 import { partsOf } from "#processing/parts.ts";
@@ -935,10 +936,11 @@ const recordedItem = (
     essay: { kind: "none" },
     handoff: false,
     key: { definition, kind: "uri" },
-    maximum: undefined,
     operands: [],
     reply: floatReply,
     result: { base: "float", cardinality: "single" },
+    rubric: undefined,
+    settle: () => asked,
   });
   const checked = compileItemOver(
     rootOf(
@@ -955,6 +957,7 @@ const recordedItem = (
     { sha256 },
     operatorTable,
     customOperatorIn([...registered, operator]),
+    noRubrics,
   );
 
   return checked.ok ? checked.value : assert.fail(checked.refusal.detail);
@@ -1064,10 +1067,11 @@ describe("a done attempt's parts are unjudged, never wrong for want of a judge",
       essay: { kind: "none" },
       handoff: false,
       key: { definition: "urn:test:parts-essay", kind: "uri" },
-      maximum: undefined,
       operands: [],
       reply: floatReply,
       result: { base: "float", cardinality: "single" },
+      rubric: undefined,
+      settle: () => asked,
     });
     const root = rootOf(
       `<qti-assessment-item xmlns="${ns}" identifier="parts" title="parts" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body><qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-custom-operator definition="urn:test:parts-essay"/></qti-set-outcome-value></qti-response-processing></qti-assessment-item>`,
@@ -1077,6 +1081,7 @@ describe("a done attempt's parts are unjudged, never wrong for want of a judge",
       { sha256: "3".repeat(64) },
       operatorTable,
       customOperatorIn([...registered, essay]),
+      noRubrics,
     );
     const item = checked.ok ? checked.value : assert.fail(checked.refusal.detail);
     const responses = new Map([["RESPONSE", textValue("string", "An essay.")]]);

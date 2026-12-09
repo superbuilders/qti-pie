@@ -30,6 +30,7 @@
  * @module
  */
 import { invariant } from "#processing/invariant.ts";
+import type { Rubric } from "#processing/rubric.ts";
 import type { Demand } from "#processing/run.ts";
 import { nullOf, sameValueType, valueTypeOf } from "#processing/value.ts";
 import type {
@@ -229,19 +230,49 @@ export type EssayOperand =
   | { readonly kind: "none" };
 
 /**
- * A grader's reply to a recorded operator's demand as its host records it: the score it gave and
- * the feedback it wrote, empty where it wrote none.
+ * The zero-checks a grader replies, beside those its operator computes with no request
+ * (`rubric-score`'s blank and repeat): the student refused the task or did not try it
+ * (`refusal`), typed the passage back beyond a short quotation used as evidence (`copied`), or
+ * edited a sentence other than the one the question gives (`wrong-sentence`). Each scores 0; a
+ * later check appends.
  */
-export interface RecordedReply {
-  readonly feedback: string;
-  readonly score: number;
+export const graderChecks = ["refusal", "copied", "wrong-sentence"] as const;
+
+/**
+ * A zero-check a grader replies.
+ */
+export type GraderCheck = (typeof graderChecks)[number];
+
+/**
+ * One criterion's level in a grader's reply: the criterion's identifier and the level it judged.
+ */
+export interface CriterionLevel {
+  readonly criterion: string;
+  readonly level: number;
 }
 
 /**
- * Why a reply is a decline, each a fact of the reply its host can report: a score that is no finite
- * number, or one outside the range its operator takes.
+ * A grader's reply to a recorded operator's demand as its host records it, with the feedback it
+ * wrote, empty where it wrote none: a score (an outside grader's); a level for each criterion it
+ * judged (`rubric-score`'s); or a zero-check it found failed, which scores 0 (`rubric-score`'s).
+ * Which kinds an operator takes is its reply rule's: any other is a decline.
  */
-export type DeclineReason = "not-finite" | "out-of-range";
+export type RecordedReply =
+  | { readonly feedback: string; readonly kind: "score"; readonly score: number }
+  | {
+      readonly feedback: string;
+      readonly kind: "levels";
+      readonly levels: readonly CriterionLevel[];
+    }
+  | { readonly check: GraderCheck; readonly feedback: string; readonly kind: "zero-check" };
+
+/**
+ * Why a reply is a decline, each a fact of the reply its host can report: a score that is no finite
+ * number, or one outside the range its operator takes (a criterion's level among them); levels
+ * that are not its application's criteria, each once (`criteria`); or a reply of a kind its
+ * operator does not take (`kind`).
+ */
+export type DeclineReason = "criteria" | "kind" | "not-finite" | "out-of-range";
 
 /**
  * What a grader's reply is to a recorded operator: the value its place takes, which the run reads;
@@ -250,6 +281,34 @@ export type DeclineReason = "not-finite" | "out-of-range";
 export type RecordedAnswer =
   | { readonly kind: "decline"; readonly reason: DeclineReason }
   | { readonly kind: "reply"; readonly value: Value };
+
+/**
+ * What a recorded operator's operands settle alone: the value its place takes, with no request, or
+ * that only its grader can answer.
+ */
+export type Settled =
+  | { readonly kind: "ask" }
+  | { readonly kind: "settled"; readonly value: Value };
+
+/**
+ * A recorded operator's settling rule, given each operand's value, a literal's as written, and the
+ * rubric version its call is compiled against, where it grades against one.
+ */
+export type Settle = (operands: readonly Value[], rubric: Rubric | undefined) => Settled;
+
+/**
+ * The positions of a recorded operator's literal operands that name a rubric version: its family's
+ * and its version's.
+ */
+export interface RubricOperands {
+  readonly family: number;
+  readonly version: number;
+}
+
+/**
+ * What an operator whose every answer is its grader's settles: nothing.
+ */
+export const asked: Settled = { kind: "ask" };
 
 /**
  * A recorded operator's reply rule: a grader's reply to one of its demands as the value its place
@@ -282,12 +341,6 @@ export interface RecordedOperator<
    */
   readonly handoff: boolean;
   readonly key: Key;
-  /**
-   * The position of the operand whose value is the most the answer may score, which a demand
-   * carries, or `undefined` for an operator whose operands state none (an external grader's,
-   * written with no operands: the item's own SCORE declaration bounds its score).
-   */
-  readonly maximum: number | undefined;
   readonly operands: Operands;
   /**
    * A grader's reply as the value its place takes, or the decline it is: one home for the
@@ -295,6 +348,20 @@ export interface RecordedOperator<
    */
   readonly reply: ReplyRule;
   readonly result: R;
+  /**
+   * The positions of the literals naming the rubric version it grades against (`rubric-score`'s
+   * family and version), which the compile resolves and refuses where it holds none, or
+   * `undefined` for an operator that grades against none (an outside grader's: the item's own SCORE
+   * declaration bounds its score).
+   */
+  readonly rubric: RubricOperands | undefined;
+  /**
+   * The value its place takes from its operands alone, with no request, before the NULL law reads
+   * them (`rubric-score`'s zero-checks it computes: a blank essay, NULL among them, or the given
+   * sentence typed back), or {@link asked} where only its grader can answer. Given each operand's
+   * value, a literal's as written.
+   */
+  readonly settle: Settle;
 }
 
 /**
@@ -345,7 +412,6 @@ export interface RecordedEntry<Key extends OperatorKey = OperatorKey> {
   readonly handoff: boolean;
   readonly key: Key;
   readonly kind: "recorded";
-  readonly maximum: number | undefined;
   /**
    * What its messages call it ({@link keyName}).
    */
@@ -356,6 +422,14 @@ export interface RecordedEntry<Key extends OperatorKey = OperatorKey> {
    */
   readonly reply: ReplyRule;
   readonly result: RecordedResult;
+  /**
+   * The positions of the literals naming the rubric version it grades against, if any.
+   */
+  readonly rubric: RubricOperands | undefined;
+  /**
+   * The value its place takes from its operands alone, or {@link asked} where its grader answers.
+   */
+  readonly settle: Settle;
 }
 
 /**
@@ -564,9 +638,10 @@ export const recordedOperator = <
   handoff: operator.handoff,
   key: operator.key,
   kind: "recorded",
-  maximum: operator.maximum,
   name: keyName(operator.key),
   operands: operator.operands,
   reply: operator.reply,
   result: operator.result,
+  rubric: operator.rubric,
+  settle: operator.settle,
 });

@@ -37,6 +37,7 @@ import { operatorTable } from "#processing/operators/table.ts";
 import type { CompiledItem, CompiledTest } from "#processing/program.ts";
 import { takeWith } from "#processing/session.ts";
 import type { Failed, Take } from "#processing/session.ts";
+import type { Rubrics } from "#processing/rubric.ts";
 import type { Seed } from "#processing/stream.ts";
 import type { Value } from "#processing/value.ts";
 import type { XmlElement } from "#processing/xml.ts";
@@ -46,10 +47,15 @@ import type { XmlElement } from "#processing/xml.ts";
  *
  * @param root - The item's `qti-assessment-item`.
  * @param digest - The stored document's digest.
+ * @param rubrics - The rubric versions its `rubric-score` calls may name: those its publication
+ *   carries, `noRubrics` for content that applies none.
  * @returns The compiled item, or the first refusal.
  */
-export const compileItem = (root: XmlElement, digest: Digest): Checked<CompiledItem> =>
-  compileItemWith(root, digest, operatorTable);
+export const compileItem = (
+  root: XmlElement,
+  digest: Digest,
+  rubrics: Rubrics,
+): Checked<CompiledItem> => compileItemWith(root, digest, operatorTable, rubrics);
 
 /**
  * Compile a stored test, against its items' compiled programs.

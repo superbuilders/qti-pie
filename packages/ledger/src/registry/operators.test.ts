@@ -2,9 +2,8 @@
  * The ledger's roster of custom operators against `@qti-pie/processing`'s registry, the one place
  * each operator's meaning lives: every class the ledger registers is an operator processing lists
  * by the same definition URI, with the same value source (inline or recorded), the same operands by
- * name in order, each a literal exactly where processing's is (a `literal` operand, or a `rubric`
- * one, a `qti-base-value` naming its block), and the same result type, so the contract
- * `OutsideProfile` judges content by and the grade that runs it cannot drift apart.
+ * name in order, each a literal exactly where processing's is, and the same result type, so the
+ * contract `OutsideProfile` judges content by and the grade that runs it cannot drift apart.
  *
  * @module
  */
@@ -22,7 +21,7 @@ describe("the ledger's operator roster", () => {
       assert.strictEqual(entry.kind, operator.source, `${operator.class}: its value source`);
       assert.deepStrictEqual(
         entry.operands.map(({ form, name }) => [name, form === "literal"]),
-        operator.operands.map(({ form, name }) => [name, form === "literal" || form === "rubric"]),
+        operator.operands.map(({ form, name }) => [name, form === "literal"]),
         `${operator.class}: its operands by name, and which are literals`,
       );
       const result = entry.result;

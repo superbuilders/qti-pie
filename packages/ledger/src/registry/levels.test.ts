@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
-import { QtiSpeech } from "#ledger/speech.ts";
+import { Rubrics } from "#ledger/rubrics.ts";
 import { registryOf } from "#ledger/registry/levels.ts";
 import { customOperators } from "#ledger/registry/operators.ts";
 
@@ -26,7 +26,6 @@ const alphaTest = {
   instructions:
     "You are a grading assistant. Provide detailed feedback and assign a score from 0 to {{maximum}}. Always respond with valid JSON containing 'feedback' and 'score' fields.",
   maxOutputTokens: 128_000,
-  model: "openai/gpt-6-astra",
   vendor: "vercel-ai-gateway",
   version: "rubric-score-1",
 } as const;
@@ -38,11 +37,10 @@ const metisDigest = "073e20fb8d88fa6f92d076daf15016a6c86c7acaa4a3cb39f2e4bebe519
 
 describe("the grader roster", () => {
   it("stores each grader version's prompt digest computed from its instructions and criteria", () => {
-    const { RegistryRoster } = registryOf(QtiSpeech, {
+    const { RegistryRoster } = registryOf(Rubrics, {
       catEngines: [],
       graders: [alphaTest, { ...alphaTest, criteria: "{{rubric}}", version: "rubric-score-2" }],
       operators: customOperators,
-      rubricUses: ["ext:criteria"],
     });
     const digestOf = (instructions: string, criteria: string) =>
       createHash("sha256")
@@ -84,11 +82,10 @@ describe("the operator roster", () => {
           Effect.try({
             catch: (error) => error,
             try: () =>
-              registryOf(QtiSpeech, {
+              registryOf(Rubrics, {
                 catEngines: [],
                 graders: [],
                 operators: [first, { ...second, definition: first.definition }],
-                rubricUses: [],
               }),
           }),
         );
@@ -96,12 +93,7 @@ describe("the operator roster", () => {
 
         assert.strictEqual(refused.reason.at.label, "closed.relation DefinitionClass rows 0 and 1");
         assert.doesNotThrow(() =>
-          registryOf(QtiSpeech, {
-            catEngines: [],
-            graders: [],
-            operators: [first, second],
-            rubricUses: [],
-          }),
+          registryOf(Rubrics, { catEngines: [], graders: [], operators: [first, second] }),
         );
       }),
   );

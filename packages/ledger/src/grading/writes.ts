@@ -61,7 +61,7 @@ import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
  */
 export const gradeWrites = {
   ApplicationDemand: "insert",
-  ApplicationMaximum: "insert",
+  ApplicationRubric: "insert",
   AttemptCredit: "insert",
   AttemptMark: "insert",
   AttemptUnscored: "insert",
@@ -139,11 +139,12 @@ export const gradesOf = (delivery: DeliveryLevel) => {
     package: f.ApplicationDemand.fields.package,
     path: f.ApplicationDemand.fields.path,
   } as const;
-  const maximumHeading = {
-    maximum: f.ApplicationMaximum.fields.maximum,
-    operator: f.ApplicationMaximum.fields.operator,
-    package: f.ApplicationMaximum.fields.package,
-    path: f.ApplicationMaximum.fields.path,
+  const rubricHeading = {
+    family: f.ApplicationRubric.fields.family,
+    operator: f.ApplicationRubric.fields.operator,
+    package: f.ApplicationRubric.fields.package,
+    path: f.ApplicationRubric.fields.path,
+    version: f.ApplicationRubric.fields.version,
   } as const;
   const { package: packageField, path: pathField } = f.ResponseSnapshot.fields;
   const { variable } = f.SnapshotSingle.fields;
@@ -417,20 +418,20 @@ export const gradesOf = (delivery: DeliveryLevel) => {
       }),
     )
     .insert(
-      f.ApplicationMaximum,
+      f.ApplicationRubric,
       g.query(delivery).rule((r) => {
         const attempt = ungradedAttempt.bind({
           reads: r.relation("reads", readHeading),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const maximums = r.relation("maximums", maximumHeading);
-        const { at, child, stage, package: pkg, path } = g.v(attempt, "boundedAttempt");
-        const { maximum, operator } = g.v(maximums, "maximum");
+        const rubrics = r.relation("rubrics", rubricHeading);
+        const { at, child, stage, package: pkg, path } = g.v(attempt, "rubricAttempt");
+        const { family, operator, version } = g.v(rubrics, "rubric");
 
         return r
           .match(attempt, { at, child, package: pkg, path, stage })
-          .match(maximums, { maximum, operator, package: pkg, path })
-          .find({ at, child, maximum, operator, package: pkg, path, stage });
+          .match(rubrics, { family, operator, package: pkg, path, version })
+          .find({ at, child, family, operator, package: pkg, path, stage, version });
       }),
     )
     .insert(

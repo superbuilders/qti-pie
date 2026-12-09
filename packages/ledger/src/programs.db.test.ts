@@ -275,20 +275,27 @@ describe("one program of a document, published and graded", () => {
                 (name, c) =>
                   Effect.gen(function* holdFixture() {
                     const listed = yield* packageOf(name);
-                    const published = yield* publishedOf(listed);
+                    const published = yield* publishedOf(listed, []);
                     assert.include(["accepted", "unchanged"], published._tag, `${name}: published`);
 
                     for (const document of listed.documents) {
                       const kind = document.tree.root.kind;
 
-                      if (kind === "qti-assessment-item" || kind === "qti-assessment-test") {
-                        c.note(kind === "qti-assessment-item" ? "item" : "test");
-                        assert.deepStrictEqual(
-                          yield* storedInputOf(db, { package: name, path: document.path }),
-                          yield* treeInputOf(document.tree),
-                          `${name} ${document.path}: the grade's compile reads the root and digest the publication's compiled`,
-                        );
+                      if (kind !== "qti-assessment-item" && kind !== "qti-assessment-test") {
+                        continue;
                       }
+
+                      c.note(kind === "qti-assessment-item" ? "item" : "test");
+                      const { bytes, digest, root, rubrics } = yield* storedInputOf(db, {
+                        package: name,
+                        path: document.path,
+                      });
+                      assert.strictEqual(rubrics.size, 0, `${name}: carries no rubric version`);
+                      assert.deepStrictEqual(
+                        { bytes, digest, root },
+                        yield* treeInputOf(document.tree),
+                        `${name} ${document.path}: the grade's compile reads the root and digest the publication's compiled`,
+                      );
                     }
                   }).pipe(Effect.orDie),
               ),

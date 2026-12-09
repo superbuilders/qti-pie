@@ -42,6 +42,8 @@ import type {
 import type { CustomOperator, OperatorNames } from "#processing/operator.ts";
 import type { Demand, OperatorSite } from "#processing/run.ts";
 import { customOperatorOf } from "#processing/registry.ts";
+import { noRubrics } from "#processing/rubric.ts";
+import type { Rubrics } from "#processing/rubric.ts";
 import { publishedTemplates } from "#processing/templates.generated.ts";
 import { optionalName } from "#processing/operators/attributes.ts";
 import { documentMatchers } from "#processing/operators/strings.ts";
@@ -532,8 +534,8 @@ const partialMaximumOf = (
  *   `declared-maximum`). A MAXSCORE computed, or set to different constants on different paths,
  *   states none: an item that needs it is refused, any other takes no maximum from it.
  * - A writing item, one with an Extended Text interaction, is scored outside the rules of its
- *   response processing (an essay's verdict is an input, D8), so the law does not judge it; its
- *   maximum is its declared maximum, where it declares one (GC-PARTIAL's PARTIAL-1).
+ *   response processing (an essay's verdict is an input, D8), so the rest of the law does not judge
+ *   it. Its maximum is its declared maximum, where it declares one (GC-PARTIAL's PARTIAL-1).
  * - An item that scores a response declares its response processing (§5.113,
  *   `qti-response-processing`: "the process by which the values of response variables are used to
  *   assign values to outcome variables"): rules written inline or a published template. Without one
@@ -836,11 +838,11 @@ const handoffOf = (
     return entry?.kind === "recorded" && entry.handoff && entry.result !== "target"
       ? [
           {
-            maximum: undefined,
             operands: [],
             operator: entry.name,
             place: element.start,
             result: entry.result,
+            rubric: undefined,
             site: site(element),
           } satisfies Demand,
         ]
@@ -912,6 +914,7 @@ export type CustomOperatorOf = (names: OperatorNames) => CustomOperator | undefi
  * @param digest - The stored document's digest.
  * @param table - The standard operators.
  * @param customOperator - The custom operator each element's names name.
+ * @param rubrics - The rubric versions its rubric-graded operators may name.
  * @returns The compiled item, or the first refusal. Its entry checks the item's choice identifiers
  *   first (QTI 3.0.1's {@link repeatedChoice}).
  */
@@ -920,6 +923,7 @@ export const compileItemOver = <K extends ExpressionKind>(
   digest: Digest,
   table: OperatorTable<K>,
   customOperator: CustomOperatorOf,
+  rubrics: Rubrics,
 ): Checked<CompiledItem> => {
   if (root.namespace !== qtiNamespace || root.local !== "qti-assessment-item") {
     return refused("element", 0, "compile a qti-assessment-item");
@@ -1003,6 +1007,7 @@ export const compileItemOver = <K extends ExpressionKind>(
           }
         : undefined;
     },
+    rubrics,
     site,
     variable: (identifier) => {
       const declaration = declared.get(identifier);
@@ -1064,12 +1069,15 @@ export const compileItemOver = <K extends ExpressionKind>(
  * @param root - The item's `qti-assessment-item`.
  * @param digest - The stored document's digest.
  * @param table - The standard operators.
+ * @param rubrics - The rubric versions its rubric-graded operators may name: those its
+ *   publication carries.
  * @returns The compiled item, or the first refusal.
  */
 export const compileItemWith = <K extends ExpressionKind>(
   root: XmlElement,
   digest: Digest,
   table: OperatorTable<K>,
+  rubrics: Rubrics,
 ): Checked<CompiledItem> => {
   const repeated = repeatedChoice(root);
 
@@ -1077,7 +1085,7 @@ export const compileItemWith = <K extends ExpressionKind>(
     return { ok: false, refusal: repeated };
   }
 
-  const compiled = compileItemOver(root, digest, table, customOperatorOf);
+  const compiled = compileItemOver(root, digest, table, customOperatorOf, rubrics);
 
   const enterable = compiled.ok ? enterableKey(compiled.value) : compiled;
 
@@ -1264,6 +1272,7 @@ export const compileTestWith = <K extends ExpressionKind>(
     essay: () => false,
     matcher: documentMatchers(),
     response: () => noResponse,
+    rubrics: noRubrics,
     site: () => noSite,
     variable: (identifier) => {
       const declaration = declared.get(identifier);

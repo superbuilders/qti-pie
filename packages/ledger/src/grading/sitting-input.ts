@@ -34,10 +34,12 @@ import type {
   Fed,
   ItemSession,
   Prior,
+  RecordedReply,
   SittingInput,
   Submitted,
   Take,
 } from "@qti-pie/processing";
+import type { GraderReplyValue } from "#ledger/evaluations.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
 import type { Value, ValueType } from "@qti-pie/processing/value.ts";
 import { Effect, Option, Schema } from "effect";
@@ -150,17 +152,18 @@ export interface PendingRows extends ValueRows, SubmissionRows {
   readonly evaluations: readonly {
     readonly evaluated: bigint;
     readonly operator: bigint;
-    readonly score: number;
+    readonly reply: GraderReplyValue;
+  }[];
+  readonly levels: readonly {
+    readonly criterion: string;
+    readonly evaluated: bigint;
+    readonly level: bigint;
+    readonly operator: bigint;
   }[];
   readonly declines: readonly { readonly operator: bigint }[];
   readonly feedbacks: readonly {
     readonly evaluated: bigint;
     readonly feedback: string;
-    readonly operator: bigint;
-  }[];
-  readonly maximums: readonly {
-    readonly definition: string;
-    readonly maximum: number;
     readonly operator: bigint;
   }[];
   readonly package: string;
@@ -275,7 +278,8 @@ const atItem = <T extends ItemOf>(rows: readonly T[], item: ItemOf) =>
 
 /**
  * A pending attempt's replies as its grade reads them: each operator's latest (its greatest
- * `evaluated`), with the feedback recorded with it (empty for none), in operator order.
+ * `evaluated`), as processing's `RecordedReply` (a levels reply with its levels, or a zero-check),
+ * with the feedback recorded with it (empty for none), in operator order.
  *
  * @param pending - The attempt's rows.
  * @returns Each operator's reply.
@@ -291,25 +295,35 @@ export const latestReplies = (pending: PendingRows) => {
 
   return [...latest.values()]
     .toSorted((left, right) => (left.operator < right.operator ? -1 : 1))
-    .map(({ evaluated, operator, score }) => ({
-      feedback:
+    .map(({ evaluated, operator, reply }) => {
+      const feedback =
         pending.feedbacks.find((each) => each.operator === operator && each.evaluated === evaluated)
-          ?.feedback ?? "",
-      operator,
-      score,
-    }));
+          ?.feedback ?? "";
+      const recorded: RecordedReply =
+        reply.tag === "zero-check"
+          ? { check: reply.check, feedback, kind: "zero-check" }
+          : {
+              feedback,
+              kind: "levels",
+              levels: pending.levels
+                .filter((each) => each.operator === operator && each.evaluated === evaluated)
+                .map(({ criterion, level }) => ({ criterion, level: Number(level) })),
+            };
+
+      return { operator, reply: recorded };
+    });
 };
 
 /**
  * A pending attempt's recorded answers in, by its operators' places: each place its grade demands
  * (`demands`, processing's own, by the operator's name the demand carries) with its latest reply
  * ({@link latestReplies}), as that operator records a reply to the demand (`@qti-pie/processing`
- * recordedReply, which bounds a rubric score by the demand's maximum and holds an outside grader to
- * its own scale); and each place a decline was recorded of and no reply, `declined`: every draw
- * of it declined, so no reply is left to wait for. A place with neither stays absent, its demand
- * open. A reply the operator itself declines (a score not
- * finite or outside its bound) is no input; the laws refuse such a reply at its write
- * (`ReplyScore`, "Reply within maximum"), so a recorded one never does.
+ * recordedReply, which holds a rubric reply to its demand's rubric version and an outside grader
+ * to its own scale); and each place a decline was recorded of and no reply, `declined`: every
+ * try of it declined, so no reply is left to wait for. A place with neither stays absent, its
+ * demand open. A reply the operator itself declines (a criterion missing, unknown or twice, a level
+ * outside its range) is no input; the laws refuse such a reply at its write ("Every criterion
+ * judged", "Level of a criterion", "Level within its top"), so a recorded one never does.
  *
  * @param pending - The attempt's rows.
  * @param demands - What its grade demands with no answer in.
@@ -324,12 +338,12 @@ const answersOf = (
     answers.set(Number(operator), { kind: "declined" });
   }
 
-  for (const { feedback, operator, score } of latestReplies(pending)) {
+  for (const { operator, reply } of latestReplies(pending)) {
     answers.delete(Number(operator));
 
     const demand = demands.find(({ place }) => BigInt(place) === operator);
     if (demand !== undefined) {
-      const answer = recordedReply(demand, { feedback, score });
+      const answer = recordedReply(demand, reply);
       switch (answer.kind) {
         case "reply": {
           answers.set(Number(operator), { kind: "answered", value: answer.value });

@@ -1,3 +1,4 @@
+import { noRubrics } from "#processing/rubric.ts";
 import { assert, describe, it } from "@effect/vitest";
 import {
   compileItemWith,
@@ -129,6 +130,7 @@ const processed = (attributes: Readonly<Record<string, string>>) =>
     item([...declarations, element("qti-response-processing", attributes, [])]),
     digest,
     operatorTable,
+    noRubrics,
   );
 
 /**
@@ -151,6 +153,7 @@ const conditionCode = (parts: readonly XmlElement[]): string => {
     ]),
     digest,
     table,
+    noRubrics,
   );
 
   return compiled.ok ? "ok" : compiled.refusal.code;
@@ -158,7 +161,7 @@ const conditionCode = (parts: readonly XmlElement[]): string => {
 
 describe("the document compiler", () => {
   it("reads declarations with QTI's defaults: a mapping's bounds, an entry's case sensitivity, a table's boundaries, an empty string NULL", () => {
-    const compiled = compileItemWith(item(declarations), digest, table);
+    const compiled = compileItemWith(item(declarations), digest, table, noRubrics);
     assert.isTrue(compiled.ok, compiled.ok ? "" : compiled.refusal.detail);
 
     const { declarations: declared } = compiled.value;
@@ -229,7 +232,7 @@ describe("the document compiler", () => {
       ]),
     ]);
 
-    const compiled = compileItemWith(item([...declarations, processing]), digest, table);
+    const compiled = compileItemWith(item([...declarations, processing]), digest, table, noRubrics);
     assert.isTrue(compiled.ok, compiled.ok ? "" : compiled.refusal.detail);
 
     const rules = compiled.value.responseProcessing;
@@ -253,6 +256,7 @@ describe("the document compiler", () => {
       ]),
       digest,
       table,
+      noRubrics,
     );
     assert.strictEqual(set.ok ? undefined : set.refusal.code, "unknown-identifier");
 
@@ -265,6 +269,7 @@ describe("the document compiler", () => {
       ]),
       digest,
       table,
+      noRubrics,
     );
     assert.strictEqual(lookup.ok ? undefined : lookup.refusal.code, "unknown-identifier");
 
@@ -282,6 +287,7 @@ describe("the document compiler", () => {
       ]),
       digest,
       table,
+      noRubrics,
     );
     assert.strictEqual(nested.ok ? undefined : nested.refusal.code, "element");
   });
@@ -330,7 +336,7 @@ describe("the document compiler", () => {
   });
 
   it("resolves a test's prefixed references to its items' variables, a numbered occurrence and a weight among them (reading `numbered-reference`, §7.47.2)", () => {
-    const q1 = compileItemWith(item(declarations), digest, table);
+    const q1 = compileItemWith(item(declarations), digest, table, noRubrics);
 
     const compiledItem: CompiledItem = q1.ok ? q1.value : assert.fail(q1.refusal.detail);
 
@@ -395,7 +401,7 @@ describe("the document compiler", () => {
   });
 
   it("reads a weight's value as an xs:double, INF and -INF its infinities (XML Schema 1.0 part 2 §3.2.5.1, QTI 3.0.1 §7.47.2)", () => {
-    const q1 = compileItemWith(item(declarations), digest, table);
+    const q1 = compileItemWith(item(declarations), digest, table, noRubrics);
     const compiledItem: CompiledItem = q1.ok ? q1.value : assert.fail(q1.refusal.detail);
     const written = [
       ["HALF", "0.5"],
@@ -486,6 +492,7 @@ const pointItem = (imageAttributes: Readonly<Record<string, string>>) =>
     ]),
     digest,
     table,
+    noRubrics,
   );
 
 describe("an area mapping's areas", () => {
@@ -537,7 +544,7 @@ const ref = (identifier: string, children: readonly XmlElement[]): XmlElement =>
  * @returns Each item ref's `validate`, by identifier.
  */
 const validatesOf = (mode: string, partValidate: string): ReadonlyMap<string, boolean> => {
-  const compiledItem = compileItemWith(item(declarations), digest, table);
+  const compiledItem = compileItemWith(item(declarations), digest, table, noRubrics);
   const q = compiledItem.ok ? compiledItem.value : assert.fail("compiled");
   const compiled = compileTestWith(
     element("qti-assessment-test", { identifier: "t" }, [

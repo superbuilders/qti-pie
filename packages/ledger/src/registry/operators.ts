@@ -130,10 +130,13 @@ const normalForm = <const C extends string>(operatorClass: C) =>
  * - `phrase-distance` (text, phrases: multiple string literal, words: multiple string literal) →
  *   integer: how far a typed phrase is from the nearest accepted phrase, the question's words read
  *   by its noun typo;
- * - `rubric-score` (response, rubric, maximum, draw) → record {score float, feedback string}: the AI
- *   grader's reply to one request; NULL iff the response is NULL (no request is made) or the model
- *   declined. Its value is recorded, a ledger fact the registered evaluator writes once per
- *   application and attempt;
+ * - `rubric-score` (response, family: identifier literal, version: integer literal, given: string
+ *   literal, draw: integer literal) → record {score float, zero-check identifier, feedback string,
+ *   and an integer level a criterion of its rubric version}: the AI grader's judgment of the
+ *   response against the rubric version its family and version name, published beside the package
+ *   (the ledger's `RubricVersion`, which names its model); a blank essay or the given sentence
+ *   typed back is a zero-check processing settles with no request. Its value is recorded, a ledger
+ *   fact the registered evaluator writes once per application and attempt;
  * - `markup-text` (text) → string: a typed rich-text response's text, its tags deleted and five
  *   references decoded;
  * - `when-present` (probe: any, value: any) → value's type: `value` where `probe` is not NULL, else
@@ -210,14 +213,16 @@ export const customOperators = [
     definition: definitionOf("rubric-score"),
     operands: [
       { baseType: "string", cardinality: "single", form: "essay", name: "response" },
-      { baseType: "identifier", cardinality: "single", form: "rubric", name: "rubric" },
-      { baseType: "float", cardinality: "single", form: "default", name: "maximum" },
+      { baseType: "identifier", cardinality: "single", form: "literal", name: "family" },
+      { baseType: "integer", cardinality: "single", form: "literal", name: "version" },
+      stringLiteral("given"),
       { baseType: "integer", cardinality: "single", form: "literal", name: "draw" },
     ],
     result: {
       cardinality: "record",
       fields: [
         { absent: "never", baseType: "float", field: "score" },
+        { absent: "null", baseType: "identifier", field: "zero-check" },
         { absent: "null", baseType: "string", field: "feedback" },
       ],
     },

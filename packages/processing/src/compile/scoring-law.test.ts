@@ -11,7 +11,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { compileItem, gradeAnswer } from "#processing/entries.ts";
 import type { ItemSession } from "#processing/grade.ts";
-import { alphaDefinitionPrefix, recordedOperator } from "#processing/operator.ts";
+import { alphaDefinitionPrefix, asked, recordedOperator } from "#processing/operator.ts";
 import type { CustomOperator } from "#processing/operator.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import { processingSeed } from "#processing/stream.ts";
@@ -19,6 +19,7 @@ import { everyMember } from "#processing/test/exhausted.ts";
 import { element, floatReply, text } from "#processing/test/run.ts";
 import { textValue } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
+import { noRubrics } from "#processing/rubric.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
 /**
@@ -97,6 +98,7 @@ const itemOf = (children: readonly XmlElement[], body: readonly XmlElement[]) =>
       element("qti-item-body", {}, body),
     ]),
     { sha256: "7".repeat(64) },
+    noRubrics,
   );
 
 /**
@@ -177,10 +179,11 @@ const wholeItemScore = recordedOperator({
   essay: { kind: "none" },
   handoff: false,
   key: { definition: `${alphaDefinitionPrefix}test-whole`, kind: "uri" },
-  maximum: undefined,
   operands: [],
   reply: floatReply,
   result: { base: "float", cardinality: "single" },
+  rubric: undefined,
+  settle: () => asked,
 });
 
 /**
@@ -190,12 +193,13 @@ const partScore = recordedOperator({
   essay: { at: 0, kind: "operand" },
   handoff: false,
   key: { definition: `${alphaDefinitionPrefix}test-part`, kind: "uri" },
-  maximum: undefined,
   operands: [
     { form: "expression", name: "essay", type: { base: "string", cardinality: "single" } },
   ],
   reply: floatReply,
   result: { base: "float", cardinality: "single" },
+  rubric: undefined,
+  settle: () => asked,
 });
 
 const testOperators: ReadonlyMap<string, CustomOperator> = new Map(
@@ -257,6 +261,7 @@ const twoPartsOver = (processing: XmlElement): string => {
     { sha256: "7".repeat(64) },
     operatorTable,
     ({ definition }) => (definition === undefined ? undefined : testOperators.get(definition)),
+    noRubrics,
   );
 
   return compiled.ok ? "ok" : compiled.refusal.code;

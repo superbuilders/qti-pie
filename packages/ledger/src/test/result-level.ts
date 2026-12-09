@@ -97,6 +97,7 @@ import { attemptRowsOf } from "#ledger/attempt-rows.ts";
 import { partClockOf } from "#ledger/part-clock.ts";
 import { savedRowsOf } from "#ledger/saved-rows.ts";
 import { QtiSpeech, speechWrites } from "#ledger/speech.ts";
+import { Rubrics, rubricRowsOf } from "#ledger/rubrics.ts";
 import { takenHeading } from "#ledger/sitting-queries.ts";
 import { itemRowsOf, testRowsOf } from "#ledger/served-reads.ts";
 
@@ -111,16 +112,9 @@ export const grader = {
   endpoint: "https://grader.invalid/v1",
   instructions: "Score from 0 to {{maximum}}.",
   maxOutputTokens: 1,
-  model: "grader",
   vendor: "grader",
   version: "rubric-score-1",
 } as const satisfies GraderVersion;
-
-/**
- * The rubric use the composition registers, the one an item's scorer rubric block names for
- * `rubric-score`.
- */
-export const rubricUse = "ext:criteria";
 
 /**
  * The CAT 1.0 engines the composition rosters: two scripted engines
@@ -136,24 +130,22 @@ export const catEngines = [
 ] as const satisfies Roster["catEngines"];
 
 /**
- * The delivery level over a registry with {@link grader}, {@link rubricUse} and
- * {@link catEngines}.
+ * The delivery level over a registry with {@link grader} and {@link catEngines}.
  */
 export const ResultLevel = deliveryOf(
   ledgerOf(
-    registryOf(QtiSpeech, {
+    registryOf(Rubrics, {
       catEngines,
       graders: [grader],
       operators: customOperators,
-      rubricUses: [rubricUse],
     }).Registry,
   ),
 );
 
 const {
   ApplicationDraw,
-  ApplicationMaximum,
   ApplicationOperands,
+  ApplicationRubric,
   AttemptCredit,
   AwaitingEvaluation,
   DeliveredTest,
@@ -170,7 +162,6 @@ const {
   PresentTime,
   ProcessedAttempt,
   ResponseSnapshot,
-  RubricGrader,
   SettledSitting,
   SittingFinal,
   SnapshotMultiple,
@@ -331,7 +322,9 @@ const operandsOf = g.query(ResultLevel).rule((r) => {
     identifier,
     stage,
     response,
-    rubric,
+    family,
+    version: rubricVersion,
+    model,
     grader: version,
   } = g.v(ApplicationOperands, "operands");
 
@@ -339,65 +332,59 @@ const operandsOf = g.query(ResultLevel).rule((r) => {
     .match(ApplicationOperands, {
       at,
       child: r.param("child", LearnerId),
+      family,
       grader: version,
       identifier,
+      model,
       operator,
       package: pkg,
       path,
       response,
-      rubric,
       stage,
+      version: rubricVersion,
     })
     .find({
       at,
+      family,
       grader: version,
       identifier,
+      model,
       operator,
       package: pkg,
       path,
       response,
-      rubric,
       stage,
+      version: rubricVersion,
     });
 });
 
 /**
- * A package's `rubric-score` graders, each by its item's document and rubric group (the registry's
- * `RubricGrader`): one a group, however many applications name it and however many assemblies
- * place its document.
+ * The rubric version each of the child's demanded applications grades against, as the grade
+ * stored it (`ApplicationRubric`).
  */
-const gradersOf = g.query(ResultLevel).rule((r) => {
-  const { path, rubric, block, use, grader: version } = g.v(RubricGrader, "grader");
+const applicationRubricsOf = g.query(ResultLevel).rule((r) => {
+  const {
+    package: pkg,
+    path,
+    stage,
+    at,
+    operator,
+    family,
+    version,
+  } = g.v(ApplicationRubric, "rubric");
 
   return r
-    .match(RubricGrader, {
-      block,
-      grader: version,
-      package: r.param("package", PackageName),
-      path,
-      rubric,
-      use,
-    })
-    .find({ block, grader: version, path, rubric, use });
-});
-
-/**
- * The child's recorded applications' maxima.
- */
-const maximaOf = g.query(ResultLevel).rule((r) => {
-  const { package: pkg, path, stage, at, operator, maximum } = g.v(ApplicationMaximum, "maximum");
-
-  return r
-    .match(ApplicationMaximum, {
+    .match(ApplicationRubric, {
       at,
       child: r.param("child", LearnerId),
-      maximum,
+      family,
       operator,
       package: pkg,
       path,
       stage,
+      version,
     })
-    .find({ at, maximum, operator, package: pkg, path, stage });
+    .find({ at, family, operator, package: pkg, path, stage, version });
 });
 
 /**
@@ -971,7 +958,8 @@ const storedDocumentOf = g
   .rule((r) =>
     r.find({ package: r.param("package", PackageName), path: r.param("path", EntryPath) }),
   )
-  .attach("document", (found) => documentScanOf(found), "array");
+  .attach("document", (found) => documentScanOf(found), "array")
+  .attach("rubrics", (found) => rubricRowsOf(found), "array");
 
 /**
  * The documents of the call's package read-aloud accepted, by their path (`SaidDocument`,
@@ -1176,6 +1164,7 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
         { now: readingKey },
       ),
       answerInputs,
+      applicationRubricsOf,
       applicationsOf,
       attemptsOf,
       awaitingEvaluationsOf,
@@ -1222,11 +1211,9 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       evaluationGraded: evaluationGradedOf(ResultLevel).bind({ sittings: namedSitting }),
       evaluationInputs: evaluationInputsOf(ResultLevel),
       finalsOf,
-      gradersOf,
       itemAnswerGraded: itemAnswerGradedOf(ResultLevel).bind({ sittings: namedSitting }),
       itemAnswerInputs,
       lastPresencesOf,
-      maximaOf,
       moveEnding,
       moveInputs,
       onScreenRunOutsOf,

@@ -1006,7 +1006,7 @@ const publishCase = Effect.fn("module-held.publish")(function* publishCase(
   }
 
   const outcome = yield* Effect.result(
-    publishedOf(yield* readPackage(PackageLocation.Directory({ path: dir }), name)),
+    publishedOf(yield* readPackage(PackageLocation.Directory({ path: dir }), name), []),
   );
 
   if (Result.isSuccess(outcome)) {

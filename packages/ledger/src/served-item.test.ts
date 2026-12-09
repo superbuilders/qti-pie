@@ -28,6 +28,7 @@
  *
  * @module
  */
+import { noRubrics } from "@qti-pie/processing";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { boolean, int } from "@bjornpagen/testing/gen";
@@ -493,7 +494,7 @@ describe("what an item session shows is derived from its control and its state",
 const compiled = Effect.gen(function* compiled() {
   const bytes = new TextEncoder().encode(drawn);
   const document = yield* readXml(bytes);
-  const checked = compileItem(numbered(document.root), digestOf(bytes));
+  const checked = compileItem(numbered(document.root), digestOf(bytes), noRubrics);
 
   return checked.ok ? checked.value : assert.fail(`the item compiles: ${checked.refusal.detail}`);
 });

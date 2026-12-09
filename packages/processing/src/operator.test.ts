@@ -1,5 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
-import { alphaDefinitionPrefix, inlineOperator, recordedOperator } from "#processing/operator.ts";
+import {
+  alphaDefinitionPrefix,
+  asked,
+  inlineOperator,
+  recordedOperator,
+} from "#processing/operator.ts";
 import type { BoundOperator, InlineEntry, OperatorKey } from "#processing/operator.ts";
 import { registered } from "#processing/registry.ts";
 import { recordReply } from "#processing/test/run.ts";
@@ -150,7 +155,6 @@ describe("custom operators", () => {
       essay: { at: 0, kind: "operand" },
       handoff: false,
       key: { definition: `${alphaDefinitionPrefix}test-rubric`, kind: "uri" },
-      maximum: 1,
       operands: [
         { form: "expression", name: "essay", type: { base: "string", cardinality: "single" } },
         { form: "expression", name: "maximum", type: { base: "float", cardinality: "single" } },
@@ -166,6 +170,8 @@ describe("custom operators", () => {
       ],
       reply: recordReply,
       result: { cardinality: "record" },
+      rubric: undefined,
+      settle: () => asked,
     });
     assert.isTrue(rubric.admits([undefined, undefined, single("integer", 2n)]));
     assert.isFalse(rubric.admits([undefined, undefined, single("integer", 0n)]));

@@ -86,15 +86,18 @@ import {
   compileItem,
   compileTest,
   joinSizes,
+  rubricsOf,
   templateDefaultSizesOf,
   testValueSizesOf,
   valueSizesOf,
 } from "@qti-pie/processing";
-import type { CompiledItem, CompiledTest, ValueSize } from "@qti-pie/processing";
+import type { CompiledItem, CompiledTest, Rubrics, ValueSize } from "@qti-pie/processing";
 import { Effect, Option, Result, Schema } from "effect";
 import { treeInputOf } from "#ledger/grading/programs.ts";
 import { compiledOutcomeOf } from "#ledger/ledger.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
+import { publishedRubricRowsOf, rubricWrites } from "#ledger/rubrics.ts";
+import type { PublishedRubric } from "#ledger/rubrics.ts";
 import { saidSentenceRowsOf, spokenRoots } from "#ledger/speech.ts";
 import type { SpeechRefused } from "#ledger/speech.ts";
 
@@ -109,6 +112,7 @@ const publicationWrites = {
   RecordedItemRef: "insert",
   SaidDocument: "insert",
   SaidSentence: "insert",
+  ...rubricWrites,
 } as const;
 
 /**
@@ -159,12 +163,14 @@ const writtenInputOf = (pkg: string, listed: ListedDocument) =>
   );
 
 /**
- * The compile's verdict on every item and test of a package, by its path: each item compiled, then
- * each test against the items its refs name.
+ * The compile's verdict on every item and test of a package, by its path: each item compiled
+ * against the rubric versions its publication carries, then each test against the items its refs
+ * name.
  *
  * @param pkg - The package's name, which a document the export cannot write is named by.
  * @param documents - The package's documents, as the import read them.
  * @param itemRefs - Every item ref's item document, as the import resolved it.
+ * @param rubrics - The rubric versions the publication carries.
  * @returns Each item's and test's path with its verdict, and the programs of the items and tests
  *   that compiled, each item's by its path; {@link DocumentUnwritten} for a document the export
  *   cannot write.
@@ -173,6 +179,7 @@ export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf
   pkg: string,
   documents: readonly ListedDocument[],
   itemRefs: Iterable<ItemRefTarget>,
+  rubrics: Rubrics,
 ) {
   const compiled = new Map<string, CompiledItem>();
   const verdicts: {
@@ -182,7 +189,7 @@ export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf
 
   for (const listed of documents.filter(({ tree }) => tree.root.kind === "qti-assessment-item")) {
     const { digest, root } = yield* writtenInputOf(pkg, listed);
-    const checked = compileItem(root, digest);
+    const checked = compileItem(root, digest, rubrics);
 
     if (checked.ok) {
       compiled.set(listed.path, checked.value);
@@ -446,20 +453,28 @@ export const foreignRecordedOf = <
  *
  * @param pkg - The package, as `readPackage` read it under its name.
  * @param reads - The publisher's reads of other packages, `db.workload` of its `PublisherApp`.
+ * @param rubrics - The rubric versions its items apply, each whole, as the host's rubric source
+ *   publishes them (C6's form-kit export): every version an item's `rubric-score` names, whether or
+ *   not an earlier package published it, so its items compile against them and its use of each is
+ *   held to the version stored.
  * @returns `input`, what `db.workload.publish.once` takes, the media files to store first, and the
  *   read-aloud refusals, which hold only plate's (`SpeechRefused`); {@link DocumentUnwritten} where
- *   the export cannot write a document, which publishes nothing; or `PrintedTextTooLarge` or
+ *   the export cannot write a document, and `RubricMisfit` (`#ledger/rubrics.ts`) where a version's
+ *   parts do not fit, each of which publishes nothing; or `PrintedTextTooLarge` or
  *   `RubricPrintedTextTooLarge` naming the first document refused.
  */
 export const publishInputOf = Effect.fn("publication.input")(function* publishInputOf(
   pkg: QtiPackage,
   reads: ForeignReads,
+  rubrics: readonly PublishedRubric[],
 ) {
   const rows = yield* importRowsOf(pkg);
+  const rubricRows = yield* publishedRubricRowsOf(rows.package, rubrics);
   const { items, tests, verdicts } = yield* verdictsOf(
     rows.package,
     pkg.documents,
     rows.insert.ItemRefDocument,
+    rubricsOf(rubrics),
   );
   yield* printedTextOf(rows.package, pkg.documents, items, tests);
   const said = yield* saidOfPackage(rows.package, pkg.documents);
@@ -469,15 +484,18 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
   const recorded = yield* foreignRecordedOf(rows.insert.PackageItemRef, (itemPackage) =>
     reads.recordedItemsOf.once({ facts: {}, params: { package: itemPackage } }),
   );
+  const { RubricUse, ...versions } = rubricRows;
 
   return {
     input: {
       facts: {
         insert: {
           ...rows.insert,
+          ...versions,
           CompileVerdict: verdicts,
           ItemRefTrait: traits,
           RecordedItemRef: recorded,
+          RubricUse: RubricUse.map(({ digest, family, version }) => ({ digest, family, version })),
           SaidDocument: said.documents,
           SaidSentence: said.rows,
         },
@@ -526,6 +544,14 @@ export const publisherOf = (delivery: DeliveryLevel) => {
       ...g.wholeEntriesOf(Qti),
       CompileVerdict: delivery.relations.CompileVerdict,
       RecordedItemRef: delivery.relations.RecordedItemRef,
+      RubricAllAny: delivery.relations.RubricAllAny,
+      RubricCap: delivery.relations.RubricCap,
+      RubricCriterion: delivery.relations.RubricCriterion,
+      RubricKOfN: delivery.relations.RubricKOfN,
+      RubricRole: delivery.relations.RubricRole,
+      RubricUse: delivery.relations.RubricUse,
+      RubricVersion: delivery.relations.RubricVersion,
+      RubricWeight: delivery.relations.RubricWeight,
       SaidDocument: delivery.relations.SaidDocument,
       SaidSentence: delivery.relations.SaidSentence,
     },
@@ -551,9 +577,20 @@ export const publisherOf = (delivery: DeliveryLevel) => {
   const publish = g.ChangeSet.union(
     insertWrite,
     g.ChangeSet.sequence(
-      g.ChangeSet.empty(Publisher).insertAllComputed(
-        { CompileVerdict: [], SaidDocument: [], SaidSentence: [] },
-        { package: written },
+      g.ChangeSet.union(
+        g.ChangeSet.empty(Publisher).insertAllComputed(
+          { CompileVerdict: [], RubricUse: [], SaidDocument: [], SaidSentence: [] },
+          { package: written },
+        ),
+        g.ChangeSet.empty(Publisher).insertAll({
+          RubricAllAny: [],
+          RubricCap: [],
+          RubricCriterion: [],
+          RubricKOfN: [],
+          RubricRole: [],
+          RubricVersion: [],
+          RubricWeight: [],
+        }),
       ),
       g.ChangeSet.empty(Publisher)
         .insert(

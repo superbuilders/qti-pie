@@ -23,6 +23,8 @@
  *
  * @module
  */
+import { cellOf } from "#ledger/evaluation-programs.ts";
+import type { RubricReply } from "#ledger/evaluation-programs.ts";
 import type { SittingKeyValue } from "#ledger/keys.ts";
 import { gradeAnswer, gradePart, gradeSitting, processingSeed, proofOf } from "@qti-pie/processing";
 import type {
@@ -96,16 +98,17 @@ export interface CompletionRows extends Pick<
 }
 
 /**
- * A reply the call records: its attempt by its item document and instant, its operator's place, its
- * score and its feedback (empty for none).
+ * A reply the call records: its attempt by its item document and instant, its operator's place, and
+ * the grader's reply as processing reads it (`RecordedReply`: a levels reply with its levels, or a
+ * zero-check, each with its feedback, empty for none), as its rows record it
+ * (`#ledger/evaluation-programs.ts` evaluationRowsOf).
  */
 export interface Reply {
   readonly at: bigint;
-  readonly feedback: string;
   readonly operator: bigint;
   readonly package: string;
   readonly path: string;
-  readonly score: number;
+  readonly reply: RubricReply;
 }
 
 /**
@@ -195,12 +198,29 @@ export const withReplies = (
     declines: [...pending.declines, ...ownOf(declines).map(({ operator }) => ({ operator }))],
     evaluations: [
       ...pending.evaluations,
-      ...own.map(({ operator, score }) => ({ evaluated: later, operator, score })),
+      ...own.map(({ operator, reply }) => ({
+        evaluated: later,
+        operator,
+        reply: cellOf(reply),
+      })),
     ],
     feedbacks: [
       ...pending.feedbacks,
-      ...own.flatMap(({ feedback, operator }) =>
-        feedback === "" ? [] : [{ evaluated: later, feedback, operator }],
+      ...own.flatMap(({ operator, reply }) =>
+        reply.feedback === "" ? [] : [{ evaluated: later, feedback: reply.feedback, operator }],
+      ),
+    ],
+    levels: [
+      ...pending.levels,
+      ...own.flatMap(({ operator, reply }) =>
+        reply.kind === "levels"
+          ? reply.levels.map(({ criterion, level }) => ({
+              criterion,
+              evaluated: later,
+              level: BigInt(level),
+              operator,
+            }))
+          : [],
       ),
     ],
   };

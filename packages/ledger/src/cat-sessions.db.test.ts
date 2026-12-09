@@ -88,10 +88,10 @@ import type {
 } from "#ledger/cat/seam.ts";
 import { datestampOf } from "#ledger/cat-report.ts";
 import { noFinish } from "#ledger/cat-step.ts";
-import { toReplyScore } from "#ledger/evaluations.ts";
 import type { Posted } from "#ledger/grading/answer.ts";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { operatorTagPrefix } from "#ledger/registry/operators.ts";
+import type { PublishedRubric } from "#ledger/rubrics.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
 import {
   catStateOf,
@@ -103,7 +103,7 @@ import type { Script } from "#ledger/test/cat-registrations.ts";
 import { gradedCallsWith } from "#ledger/test/graded-calls.ts";
 import type { SittingCall } from "#ledger/test/graded-calls.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
-import { grader, rubricUse } from "#ledger/test/result-level.ts";
+import { grader } from "#ledger/test/result-level.ts";
 import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
@@ -153,8 +153,22 @@ const itemOf = (identifier: string): string =>
   ].join("");
 
 /**
+ * The rubric version the essay is graded against, published beside the package: one criterion,
+ * `ideas`, of top level 1, so the essay's most is 1.
+ */
+const essayRubric: PublishedRubric = {
+  caps: [],
+  combine: { kind: "weighted", weights: new Map([["ideas", 1]]) },
+  criteria: [{ criterion: "ideas", top: 1 }],
+  family: "cat-force",
+  model: "openai/gpt-4-0314",
+  version: 1n,
+};
+
+/**
  * An item whose response processing awaits an evaluation: an extended-text response whose `SCORE`
- * is one `rubric-score` draw's, an application of a recorded class (`RecordedApplication`).
+ * is one `rubric-score` draw's against {@link essayRubric}, an application of a recorded class
+ * (`RecordedApplication`).
  *
  * @param identifier - The item's identifier.
  * @returns Its text.
@@ -163,15 +177,13 @@ const essayOf = (identifier: string): string =>
   [
     `<qti-assessment-item xmlns="${asi}" identifier="${identifier}" title="${identifier}" adaptive="false" time-dependent="false">`,
     '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>',
-    '<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>',
-    '<qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>1</qti-value></qti-default-value></qti-outcome-declaration>',
+    '<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>',
     '<qti-outcome-declaration identifier="DRAW" cardinality="record" view="author"/>',
     "<qti-item-body>",
-    `<qti-rubric-block use="${rubricUse}" view="scorer" id="RUBRIC"><qti-content-body><p>Award 1 for a force named.</p></qti-content-body></qti-rubric-block>`,
     '<qti-extended-text-interaction response-identifier="RESPONSE"/>',
     "</qti-item-body>",
     "<qti-response-processing>",
-    `<qti-set-outcome-value identifier="DRAW"><qti-custom-operator class="rubric-score" definition="${operatorTagPrefix}rubric-score"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="identifier">RUBRIC</qti-base-value><qti-default identifier="MAXSCORE"/><qti-base-value base-type="integer">1</qti-base-value></qti-custom-operator></qti-set-outcome-value>`,
+    `<qti-set-outcome-value identifier="DRAW"><qti-custom-operator class="rubric-score" definition="${operatorTagPrefix}rubric-score"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="identifier">${essayRubric.family}</qti-base-value><qti-base-value base-type="integer">1</qti-base-value><qti-null/><qti-base-value base-type="integer">1</qti-base-value></qti-custom-operator></qti-set-outcome-value>`,
     '<qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="score"><qti-variable identifier="DRAW"/></qti-field-value></qti-set-outcome-value>',
     "</qti-response-processing>",
     "</qti-assessment-item>",
@@ -356,7 +368,7 @@ const packageRead = Effect.scoped(
  * and unchanged after.
  */
 const publish = Effect.gen(function* publishPackage() {
-  const outcome = yield* publishedOf(yield* packageRead);
+  const outcome = yield* publishedOf(yield* packageRead, [essayRubric]);
   assert.include(["accepted", "unchanged"], outcome._tag, `${testPackage}: published`);
 });
 
@@ -2211,18 +2223,23 @@ describe("CAT 1.0's candidate sessions", () => {
             assert.isDefined(application, "e's draw pending");
             const evaluated = yield* calls.evaluate(sitting, {
               declines: [],
-              feedbacks: [],
               replies: [
                 {
-                  at: application.at,
-                  child: sitting.child,
+                  application: {
+                    at: application.at,
+                    child: sitting.child,
+                    operator: application.operator,
+                    package: testPackage,
+                    path: "e.xml",
+                    stage: sitting.stage,
+                  },
                   grader: grader.version,
-                  operator: application.operator,
-                  package: testPackage,
-                  path: "e.xml",
+                  reply: {
+                    feedback: "",
+                    kind: "levels",
+                    levels: [{ criterion: "ideas", level: 1 }],
+                  },
                   request: g.Sha256.ofBytes(new TextEncoder().encode(sitting.child)),
-                  score: toReplyScore(1),
-                  stage: sitting.stage,
                 },
               ],
             });

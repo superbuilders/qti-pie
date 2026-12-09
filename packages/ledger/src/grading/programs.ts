@@ -18,7 +18,10 @@ import { acceptedItem, openAdmitted } from "@qti-pie/plate";
 import type { Accepted } from "@qti-pie/plate";
 import { compileItem, compileTest } from "@qti-pie/processing";
 import type { CompiledItem, CompiledTest, Digest, XmlElement } from "@qti-pie/processing";
+import type { Rubrics } from "@qti-pie/processing";
 import { Array as Arr, Effect, Option, Schema } from "effect";
+import { rubricsFromRows } from "#ledger/rubrics.ts";
+import type { RubricRows } from "#ledger/rubrics.ts";
 
 /**
  * A published document by its key.
@@ -39,10 +42,18 @@ export type DocumentRows = Parameters<typeof documentXml>[1];
  * the export writes it as, which plate opens it from, and their SHA-256, which its program's proof
  * names.
  */
-export interface ProgramInput {
+export interface DocumentTree {
   readonly bytes: Uint8Array;
   readonly digest: Digest;
   readonly root: XmlElement;
+}
+
+/**
+ * A document as a grade compiles it: its tree and the rubric versions its package's publication
+ * carried, which its `rubric-score` calls resolve against.
+ */
+export interface ProgramInput extends DocumentTree {
+  readonly rubrics: Rubrics;
 }
 
 /**
@@ -74,15 +85,19 @@ export const digestOf = (bytes: Uint8Array): Digest => ({
 });
 
 /**
- * A stored document as the compiler reads it, from the rows its scan read.
+ * A stored document as the compiler reads it, from the rows its scan read, with the rubric
+ * versions its package's publication carried (`#ledger/rubrics.ts` rubricRowsOf).
  *
  * @param key - The document's key, which its scan was filtered by.
  * @param rows - Every row of its scan.
- * @returns Its root and digest. The rows are the database's own, so a read that fails is a defect.
+ * @param rubrics - Its package's rubric versions, as the read delivered them.
+ * @returns Its root, digest and rubric versions. The rows are the database's own, so a read that
+ *   fails is a defect.
  */
 export const scannedInputOf = (
   key: DocumentKey,
   rows: DocumentRows,
+  rubrics: RubricRows,
 ): Effect.Effect<ProgramInput> => {
   const scanned = Arr.fromIterable(rows);
 
@@ -90,6 +105,7 @@ export const scannedInputOf = (
     bytes,
     digest: digestOf(bytes),
     root: xmlElementOf(Arr.reduce(scanned, emptyScan(), addRow)),
+    rubrics: rubricsFromRows(rubrics),
   }));
 };
 
@@ -103,7 +119,7 @@ export const scannedInputOf = (
  */
 export const treeInputOf = (
   tree: QtiPackage["documents"][number]["tree"],
-): Effect.Effect<ProgramInput, EncodeError> =>
+): Effect.Effect<DocumentTree, EncodeError> =>
   Effect.map(treeXml(tree), (bytes) => ({
     bytes,
     digest: digestOf(bytes),
@@ -130,8 +146,8 @@ export const programCache = () => {
       const cached = items.get(cacheKeyOf(key));
 
       return cached === undefined
-        ? Effect.flatMap(inputOf(key), ({ digest, root }) => {
-            const checked = compileItem(root, digest);
+        ? Effect.flatMap(inputOf(key), ({ digest, root, rubrics }) => {
+            const checked = compileItem(root, digest, rubrics);
 
             if (!checked.ok) {
               return Effect.die(new ProgramRefused({ ...key, reason: checked.refusal.code }));

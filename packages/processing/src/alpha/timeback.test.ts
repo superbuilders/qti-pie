@@ -6,6 +6,7 @@
  * score contract of 2026-11-29 where it supersedes it. No grader URL of a live service appears
  * here: the outside graders are a synthetic instance of the family, in a test table.
  */
+import { noRubrics } from "#processing/rubric.ts";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage, requiredInSpace } from "@bjornpagen/testing/features";
 import { boolean, constant, element, oneOf } from "@bjornpagen/testing/gen";
@@ -125,6 +126,7 @@ const timeBack = (xml: string): CompiledItem => {
     { sha256: "3".repeat(64) },
     operatorTable,
     lookup,
+    noRubrics,
   );
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);
@@ -428,11 +430,11 @@ describe("com.alpha-1edtech.ExternalApiScore", () => {
     assert.deepStrictEqual(
       { ...demand, place: 0 },
       {
-        maximum: undefined,
         operands: [],
         operator: "test-grade-legacy",
         place: 0,
         result: { base: "float", cardinality: "single" },
+        rubric: undefined,
         site: { definition: graderUrl, outcome: "SCORE", response: "RESPONSE" },
       },
     );
@@ -622,11 +624,11 @@ const [firstArm, ...otherArms]: readonly Arm[] = [
 
 describe("the reply decoders", () => {
   const floatDemand: Demand = {
-    maximum: undefined,
     operands: [],
     operator: "test",
     place: 7,
     result: { base: "float", cardinality: "single" },
+    rubric: undefined,
     site: { definition: graderUrl, outcome: "API", response: "RESPONSE" },
   };
   const recordDemand: Demand = { ...floatDemand, result: { cardinality: "record" } };

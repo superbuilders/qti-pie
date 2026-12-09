@@ -16,6 +16,7 @@
  *
  * @module
  */
+import { noRubrics } from "@qti-pie/processing";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
@@ -102,6 +103,7 @@ const programs = programCache().over(({ path }: DocumentKey) => {
     bytes,
     digest: digestOf(bytes),
     root: numbered(document.root),
+    rubrics: noRubrics,
   }));
 });
 

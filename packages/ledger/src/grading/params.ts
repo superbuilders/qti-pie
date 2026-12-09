@@ -48,7 +48,11 @@ export interface GradeParams {
   }>[];
   readonly demands: readonly AtItem<{ readonly operator: bigint }>[];
   readonly gradedFirst: readonly AtItem<object>[];
-  readonly maximums: readonly AtItem<{ readonly maximum: number; readonly operator: bigint }>[];
+  readonly rubrics: readonly AtItem<{
+    readonly family: string;
+    readonly operator: bigint;
+    readonly version: bigint;
+  }>[];
   readonly gradedOn: readonly AtItem<{ readonly prior: bigint }>[];
   readonly marks: readonly AtItem<{
     readonly copies: bigint;
@@ -202,15 +206,6 @@ export const gradeParamsOf = Effect.fnUntraced(function* gradeParamsOf(
         : [],
     ),
     marks: marks.flat(),
-    maximums: attempts.flatMap((attempt) =>
-      attempt.result.kind === "pending"
-        ? attempt.result.demands.flatMap(({ maximum, place }) =>
-            maximum?.kind === "single" && (maximum.base === "float" || maximum.base === "integer")
-              ? [{ maximum: Number(maximum.value), operator: BigInt(place), ...itemOf(attempt) }]
-              : [],
-          )
-        : [],
-    ),
     outcomeFields: withItem((rows) => rows.fields),
     outcomeMultiples: withItem((rows) => rows.multiples),
     outcomeOrdereds: withItem((rows) => rows.ordereds),
@@ -222,6 +217,22 @@ export const gradeParamsOf = Effect.fnUntraced(function* gradeParamsOf(
       ...itemOf(attempt),
       readAt: attempt.readAt,
     })),
+    rubrics: attempts.flatMap((attempt) =>
+      attempt.result.kind === "pending"
+        ? attempt.result.demands.flatMap(({ place, rubric }) =>
+            rubric === undefined
+              ? []
+              : [
+                  {
+                    family: rubric.family,
+                    operator: BigInt(place),
+                    version: rubric.version,
+                    ...itemOf(attempt),
+                  },
+                ],
+          )
+        : [],
+    ),
     unscored: done.flatMap(({ item, result }) => (result.kind === "unscored" ? [item] : [])),
   } satisfies GradeParams;
 });
@@ -240,12 +251,12 @@ export const bothGrades = (first: GradeParams, second: GradeParams): GradeParams
   gradedFirst: [...first.gradedFirst, ...second.gradedFirst],
   gradedOn: [...first.gradedOn, ...second.gradedOn],
   marks: [...first.marks, ...second.marks],
-  maximums: [...first.maximums, ...second.maximums],
   outcomeFields: [...first.outcomeFields, ...second.outcomeFields],
   outcomeMultiples: [...first.outcomeMultiples, ...second.outcomeMultiples],
   outcomeOrdereds: [...first.outcomeOrdereds, ...second.outcomeOrdereds],
   outcomeSingles: [...first.outcomeSingles, ...second.outcomeSingles],
   processed: [...first.processed, ...second.processed],
   reads: [...first.reads, ...second.reads],
+  rubrics: [...first.rubrics, ...second.rubrics],
   unscored: [...first.unscored, ...second.unscored],
 });

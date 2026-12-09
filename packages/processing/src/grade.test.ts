@@ -1,3 +1,4 @@
+import { noRubrics } from "#processing/rubric.ts";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { validatingMember } from "#processing/test/members.ts";
 import { noCoverage } from "@bjornpagen/testing/features";
@@ -20,7 +21,11 @@ import {
   templateDefaultsWith,
 } from "#processing/grade.ts";
 import type { ClosingMember, ItemSession, SittingInput, Submitted } from "#processing/grade.ts";
-import { alphaDefinitionPrefix, recordedOperator } from "#processing/operator.ts";
+import {
+  alphaDefinitionPrefix,
+  asked as askedAlways,
+  recordedOperator,
+} from "#processing/operator.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { takeWith } from "#processing/session.ts";
@@ -148,6 +153,7 @@ const itemWith = (
     ]),
     digest,
     table,
+    noRubrics,
   );
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
@@ -299,6 +305,7 @@ describe("response processing", () => {
       ]),
       digest,
       table,
+      noRubrics,
     );
     assert.strictEqual(mistyped.ok ? undefined : mistyped.refusal.code, "set-type");
 
@@ -751,13 +758,14 @@ const essayScore = recordedOperator({
   essay: { at: 0, kind: "operand" },
   handoff: false,
   key: { definition: essayScoreUri, kind: "uri" },
-  maximum: 1,
   operands: [
     { form: "expression", name: "essay", type: { base: "string", cardinality: "single" } },
     { form: "expression", name: "maximum", type: { base: "float", cardinality: "single" } },
   ],
   reply: floatReply,
   result: { base: "float", cardinality: "single" },
+  rubric: undefined,
+  settle: () => askedAlways,
 });
 
 /**
@@ -814,6 +822,7 @@ const essayItem = (): CompiledItem => {
     digest,
     table,
     ({ definition }) => (definition === essayScoreUri ? essayScore : undefined),
+    noRubrics,
   );
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
@@ -937,16 +946,23 @@ describe("a sitting with a pending member", () => {
 });
 
 /**
- * An essay item of three draws: its `SCORE` the best replied draw's, `qti-max` over `qti-multiple`
- * (which drops a NULL member), as the converter writes an essay graded over its replies.
+ * An essay item of three draws out of 1, SCORE's `normal-maximum`: its `SCORE` the best replied
+ * draw's, `qti-max` over `qti-multiple` (which drops a NULL member), as the converter writes an
+ * essay graded over its replies; where `present` is true, set only where the essay is present, so
+ * a NULL essay keeps SCORE's default, 0.
  *
+ * @param present - Whether SCORE is set only where the essay is present.
  * @returns The compiled item.
  */
-const threeDrawItem = (): CompiledItem => {
+const threeDrawItem = (present: boolean): CompiledItem => {
   const draw = element("qti-custom-operator", { definition: essayScoreUri }, [
     variable("ESSAY"),
     literal("float", "1"),
   ]);
+  const scored = setOutcome(
+    "SCORE",
+    element("qti-max", {}, [element("qti-multiple", {}, [draw, draw, draw])]),
+  );
   const compiled = compileItemOver(
     element("qti-assessment-item", { adaptive: "false", identifier: "q1" }, [
       element(
@@ -956,22 +972,27 @@ const threeDrawItem = (): CompiledItem => {
       ),
       element(
         "qti-outcome-declaration",
-        { "base-type": "float", cardinality: "single", identifier: "SCORE" },
+        { "base-type": "float", cardinality: "single", identifier: "SCORE", "normal-maximum": "1" },
         [],
       ),
       element("qti-item-body", {}, [
         element("qti-extended-text-interaction", { "response-identifier": "ESSAY" }, []),
       ]),
       element("qti-response-processing", {}, [
-        setOutcome(
-          "SCORE",
-          element("qti-max", {}, [element("qti-multiple", {}, [draw, draw, draw])]),
-        ),
+        present
+          ? element("qti-response-condition", {}, [
+              element("qti-response-if", {}, [
+                element("qti-not", {}, [element("qti-is-null", {}, [variable("ESSAY")])]),
+                scored,
+              ]),
+            ])
+          : scored,
       ]),
     ]),
     digest,
     table,
     ({ definition }) => (definition === essayScoreUri ? essayScore : undefined),
+    noRubrics,
   );
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
@@ -1000,7 +1021,7 @@ describe("an attempt whose draws decline", () => {
   it.effect(
     "waits while any draw is open, is unscored (every outcome NULL, completed) where every draw declined, and else scores its best reply, a declined draw NULL",
     (ctx) => {
-      const item = threeDrawItem();
+      const item = threeDrawItem(false);
       const essay: Submitted = {
         kind: "posted",
         values: new Map([["ESSAY", textValue("string", "An essay.")]]),
@@ -1075,9 +1096,9 @@ describe("an attempt whose draws decline", () => {
     },
   );
 
-  it("asks nothing of an empty essay: a NULL operand makes no demand, so its attempt is done, not pending and not unscored, and scores what its document's rule gives (here NULL, as nothing guards it)", () => {
+  it("asks nothing of an empty essay: a NULL operand makes no demand, so its attempt is done, not pending and not unscored, and scores what its document's rule gives (here SCORE's default, 0, as its rule asks only of a present essay)", () => {
     const graded = gradeAnswerWith(table, {
-      answered: { item: threeDrawItem(), kind: "item" },
+      answered: { item: threeDrawItem(true), kind: "item" },
       context: new Map(),
       evaluations: new Map(),
       readAt: { microseconds: 2_000_000n },
@@ -1091,14 +1112,11 @@ describe("an attempt whose draws decline", () => {
       return assert.fail("done");
     }
 
-    assert.deepStrictEqual(
-      graded.result.outcomes.get("SCORE"),
-      nullOf({ base: "float", cardinality: "single" }),
-    );
+    assert.deepStrictEqual(graded.result.outcomes.get("SCORE"), single("float", 0));
   });
 
   it("finalizes a sitting whose pending member's every draw declined: done, the member unscored, the test's outcomes as its outcome processing reads the NULL, and the completion matching its pending grade", () => {
-    const item = threeDrawItem();
+    const item = threeDrawItem(false);
     const compiled = compileTestWith(
       element("qti-assessment-test", { identifier: "t" }, [
         outcome("TOTAL", "float", "single"),
@@ -1298,6 +1316,7 @@ const requiredItem = (): CompiledItem => {
     ]),
     digest,
     table,
+    noRubrics,
   );
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
@@ -1429,7 +1448,12 @@ describe("a sitting's admission", () => {
         ),
         element(
           "qti-outcome-declaration",
-          { "base-type": "float", cardinality: "single", identifier: "SCORE" },
+          {
+            "base-type": "float",
+            cardinality: "single",
+            identifier: "SCORE",
+            "normal-maximum": "1",
+          },
           [],
         ),
         element("qti-item-body", {}, [
@@ -1455,6 +1479,7 @@ describe("a sitting's admission", () => {
       digest,
       table,
       ({ definition }) => (definition === essayScoreUri ? essayScore : undefined),
+      noRubrics,
     );
     const item = compiledItem.ok ? compiledItem.value : assert.fail(compiledItem.refusal.detail);
     const compiled = compileTestWith(
@@ -1824,6 +1849,7 @@ const hinted = (countAttempt: string): CompiledItem => {
     ]),
     digest,
     table,
+    noRubrics,
   );
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);

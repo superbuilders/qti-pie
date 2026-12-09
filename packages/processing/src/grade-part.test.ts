@@ -1,3 +1,4 @@
+import { noRubrics } from "#processing/rubric.ts";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { compileItemWith, compileTestWith } from "#processing/compile/document.ts";
@@ -52,6 +53,7 @@ const matchItem = (): CompiledItem => {
     ]),
     digest,
     table,
+    noRubrics,
   );
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);

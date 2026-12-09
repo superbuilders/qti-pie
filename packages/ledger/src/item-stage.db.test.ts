@@ -161,6 +161,7 @@ const published = Effect.scoped(
     yield* fs.writeFileString(`${dir}/${ITEM}`, itemXml);
     const outcome = yield* publishedOf(
       yield* readPackage(PackageLocation.Directory({ path: dir }), name),
+      [],
     );
     assert.include(["accepted", "unchanged"], outcome._tag, `${name}: published`);
   }),
@@ -377,13 +378,13 @@ describe("an item stage's answer, graded", () => {
                         gradedFirst: [],
                         gradedOn: [],
                         marks: [],
-                        maximums: [],
                         outcomeFields: [],
                         outcomeMultiples: [],
                         outcomeOrdereds: [],
                         outcomeSingles: [],
                         processed: [],
                         reads: [],
+                        rubrics: [],
                         unscored: [],
                       },
                     }),

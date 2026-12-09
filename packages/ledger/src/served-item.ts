@@ -85,6 +85,7 @@ import { nullOf, textValue } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { Effect, Option, Schema } from "effect";
 import { scannedInputOf } from "#ledger/grading/programs.ts";
+import type { RubricRows } from "#ledger/rubrics.ts";
 import type { DocumentRows } from "#ledger/grading/programs.ts";
 import { declaredOf } from "#ledger/grading/sitting-input.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
@@ -403,6 +404,11 @@ export interface DocumentRead {
  */
 export interface ItemRows extends DocumentRead {
   readonly identifier: string;
+  /**
+   * The rubric versions its package's publication carried (`#ledger/rubrics.ts` rubricRowsOf),
+   * which its `rubric-score` calls compile against.
+   */
+  readonly rubrics: RubricRows;
   readonly stimuli: readonly DocumentRead[];
 }
 
@@ -945,8 +951,8 @@ const begunOf = (item: CompiledItem, take: Take): ItemRecord => ({
  * @returns Its program; a refusal dies as {@link ItemNotCompiled}.
  */
 const compiledOf = (rows: ItemRows) =>
-  Effect.flatMap(scannedInputOf(rows, rows.document), ({ digest, root }) => {
-    const checked = compileItem(root, digest);
+  Effect.flatMap(scannedInputOf(rows, rows.document, rows.rubrics), ({ digest, root, rubrics }) => {
+    const checked = compileItem(root, digest, rubrics);
 
     return checked.ok
       ? Effect.succeed(checked.value)

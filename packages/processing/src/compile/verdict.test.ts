@@ -1,3 +1,4 @@
+import { noRubrics } from "#processing/rubric.ts";
 import { assert, describe, it } from "@effect/vitest";
 import {
   compileItemOver,
@@ -146,6 +147,7 @@ const templated = (
     ]),
     digest,
     operatorTable,
+    noRubrics,
   );
 
 /**
@@ -191,6 +193,7 @@ describe("the compile verdict", () => {
             ]),
             digest,
             operatorTable,
+            noRubrics,
           );
           if (!published) {
             assert.strictEqual(compiled.ok ? undefined : compiled.refusal.code, "unknown-template");
@@ -246,6 +249,7 @@ describe("the compile verdict", () => {
       digest,
       operatorTable,
       customOperatorIn([holds]),
+      noRubrics,
     );
     assert.strictEqual(compiled.ok ? undefined : compiled.refusal.code, "set-type");
   });

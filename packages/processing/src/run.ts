@@ -7,6 +7,7 @@
  * @module
  */
 import type { Digest } from "#processing/graded.ts";
+import type { Rubric } from "#processing/rubric.ts";
 import type { Expression, ItemFilter, LiteralOr, VariableRef } from "#processing/ir.ts";
 import { toFloat } from "#processing/numbers.ts";
 import { single } from "#processing/value.ts";
@@ -72,10 +73,11 @@ export interface OperatorSite {
  */
 export interface Demand {
   /**
-   * The most the answer may score: the value of the operator's maximum operand, or `undefined`
-   * for an operator whose operands state none (the item's SCORE declaration bounds it).
+   * The rubric version the answer judges against (`rubric-score`'s), which its reply rule holds a
+   * reply to, or `undefined` for an operator that grades against none (the item's SCORE
+   * declaration bounds its answer).
    */
-  readonly maximum: Value | undefined;
+  readonly rubric: Rubric | undefined;
   /**
    * The operator's name: its `definition` URI, or the generic name of an entry keyed by the URI's
    * SHA-256 or by its class, never an endpoint's URI.

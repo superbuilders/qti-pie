@@ -205,7 +205,7 @@ const published = Effect.fn("speech-served.publish")(function* published() {
 
   const pkg = yield* readPackage(PackageLocation.Directory({ path: dir }), name);
   const { refused: readAloudRefused } = yield* saidOfPackage(pkg.name, pkg.documents);
-  const outcome = yield* publishedOf(pkg);
+  const outcome = yield* publishedOf(pkg, []);
   assert.strictEqual(outcome._tag, "accepted", `${name}: published`);
 
   return readAloudRefused;

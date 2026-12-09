@@ -19,6 +19,7 @@
  *
  * @module
  */
+import { noRubrics } from "#processing/rubric.ts";
 import { timeBackNumberOperator } from "#processing/alpha/operators/timeback-number.ts";
 import { repeatedChoiceInInteraction } from "#processing/alpha/timeback/choice-scope.ts";
 import { handoffRefusal } from "#processing/alpha/timeback/class-keyed-operators.ts";
@@ -126,7 +127,7 @@ export const compileTimeBackItem = (
   const repeated = repeatedChoiceInInteraction(tree);
 
   return repeated === undefined
-    ? compileItemOver(tree, digest, operatorTable, timeBackOperator)
+    ? compileItemOver(tree, digest, operatorTable, timeBackOperator, noRubrics)
     : { ok: false, refusal: repeated };
 };
 

@@ -1,3 +1,4 @@
+import { noRubrics } from "#processing/rubric.ts";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
 import { boolean } from "@bjornpagen/testing/gen";
@@ -90,6 +91,7 @@ const itemOf = (declarations: readonly XmlElement[], body: readonly XmlElement[]
     ]),
     { sha256: "2".repeat(64) },
     table,
+    noRubrics,
   );
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
@@ -113,6 +115,7 @@ const refusalOf = (
     ]),
     { sha256: "2".repeat(64) },
     table,
+    noRubrics,
   );
 
   return compiled.ok ? undefined : compiled.refusal.code;
@@ -906,6 +909,7 @@ const scoredRefusalOf = (declaration: XmlElement, body: XmlElement): string | un
     ]),
     { sha256: "2".repeat(64) },
     table,
+    noRubrics,
   );
 
   return compiled.ok ? undefined : compiled.refusal.code;

@@ -16,6 +16,7 @@ import { Effect, Exit, Option } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
 import {
   compileItem,
+  noRubrics,
   declaredAs,
   orDeclared,
   processingSeed,
@@ -111,7 +112,11 @@ export const takenRecord = (bytes: Uint8Array): Option.Option<ItemRecord> => {
     return Option.none();
   }
 
-  const compiled = compileItem(numbered(read.value.root), { sha256: documentDigest(bytes) });
+  const compiled = compileItem(
+    numbered(read.value.root),
+    { sha256: documentDigest(bytes) },
+    noRubrics,
+  );
   if (!compiled.ok) {
     return Option.none();
   }

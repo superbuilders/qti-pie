@@ -156,6 +156,7 @@ const publishedOf = Effect.fn("read-aloud-host.publish")(function* publishedOf(
   const { input, readAloudRefused } = yield* publishInputOf(
     yield* readPackage(PackageLocation.Directory({ path: dir }), StoredName.make(pkg)),
     db.workload,
+    [],
   );
   const outcome = yield* Effect.result(db.workload.publish.once(input));
 

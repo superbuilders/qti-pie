@@ -47,6 +47,10 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts SavedOn, SavedFirst: a save's admission names the save and the attempt its admission read, itself an attempt of the session",
   },
+  "Arm of its version": {
+    source:
+      "src/rubrics.ts: each arm's parts are of a version of that arm, and a version of an arm with one row its arm's has that row, so a version is of exactly one arm (C6's answers, Q2)",
+  },
   "Attempt of an item's mode": {
     source:
       "src/ledger.ts: every processed attempt is of an item whose mode its package states, pantry's ItemMode, one row a published item document, adaptive or not; so Delivery's CompletedSession reads ItemMode at a key its own row names, and grizzle stores it in the learner's unit (its schema docs, 'Derived tables': a sealed unit's content read by reference)",
@@ -70,6 +74,9 @@ export const ledgerLaws = {
   "Candidate session place": {
     source: `${info}#Main2p2 (§2.2.1: 'During each attempt the candidate interacts with the item through one or more candidate sessions'): a sitting's candidate sessions by their place k, a visit and its suspension one a place (src/sittings.ts TestVisit, TestSuspension)`,
   },
+  "Cap between criteria": {
+    source: "src/rubrics.ts RubricCap: a cap's capped and by criteria are criteria of its version",
+  },
   "Clock on screen": {
     source:
       "src/sittings.ts PartClock, PartStretch: each clock is of a part its sitting entered (ClockReach, whose every row is of a started part, src/delivery.ts PartStart), each stretch is its window's cut to the part, the stretches' windows run from the part's anchor to the latest, and no window credits the part outside them, so the clock is OnScreenTime up to its limit and its run-out OnScreenRunOut (src/delivery.ts ClockReach, StretchReach, FirstWindow, ClockLatest, ClockNext, UnclockedOpen, UnclockedEnded)",
@@ -86,6 +93,9 @@ export const ledgerLaws = {
   },
   "Credit of a processed attempt": {
     source: "src/ledger.ts AttemptCredit: a credit is of a processed attempt",
+  },
+  "Criterion in its version": {
+    source: "src/rubrics.ts RubricCriterion: each criterion is of a published rubric version",
   },
   "Decision seed": {
     source:
@@ -167,6 +177,10 @@ export const ledgerLaws = {
   },
   "Evaluation of a demand": {
     source: `${info}#Main2p11 (§2.11.3: 'Operators never effect the values of itemVariables directly'): an operator's recorded value answers the demand of the attempt whose response processing reached it (src/ledger.ts OperatorEvaluation, ApplicationDemand)`,
+  },
+  "Every criterion judged": {
+    source:
+      "src/operands.ts LevelDue: a levels reply judges every criterion of its application's rubric version",
   },
   "Every moment the registration's": {
     source:
@@ -274,6 +288,18 @@ export const ledgerLaws = {
   "Least first": {
     source: `${info}#Enumerated_BaseTypeEnum (§8.14, BaseTypeEnum: 'pair' - 'The association is undirected so (A,B) and (B,A) are equivalent'): 'pair its two identifiers in code-point order, least and greatest, so the two orders of one pair are one value' (src/scalars.ts QtiValue)`,
   },
+  "Level of a criterion": {
+    source:
+      "src/operands.ts LevelBound: a level a reply judged is of a criterion of its application's rubric version",
+  },
+  "Level within its top": {
+    source:
+      "src/operands.ts LevelBound: a level a reply judged is at most its criterion's top ('anything out of range is refused at the door', the rubric design of 2026-12-09)",
+  },
+  "Levels of a levels reply": {
+    source:
+      "src/ledger.ts OperatorLevel: levels are of an evaluation whose reply is a levels reply, never a zero-check's",
+  },
   "Linear in order": {
     source: `${info}#DataCharacteristic_TestPart.Attr_navigation-mode (Table 5.159.4: 'A testPart in linear mode restricts the candidate to attempt each item in turn'): in a linear part every member before a presented member was presented, so presentations run in member order from the first, a skip being a presentation submitted with no response (Table 7.19.6); member order is the sitting's (src/sittings.ts MemberPlace): TestMember's place, but among a shuffling section's members their sitting's ranks (§5.98.1, ShuffleRank), sound while a delivered test holds no qti-selection, qti-pre-condition or qti-branch-rule and shuffles only sections of item refs none of which is fixed (src/delivery.ts undeliveredKinds; §5.159.7, §5.23, §5.98) (src/test-laws.ts LinearPreceding: each presented member's predecessor presented where both are of one linear part, which is every member of its part before it in turn)`,
   },
@@ -282,10 +308,6 @@ export const ledgerLaws = {
   },
   "Marks of a processed attempt": {
     source: "src/ledger.ts AttemptMark: a mark is of a processed attempt",
-  },
-  "Maximum of a demand": {
-    source:
-      "src/ledger.ts ApplicationMaximum: 'the maximum of an application the attempt's run demanded', a fact of the run, beside its demand",
   },
   "Members placed": {
     source: `${info}#Data_Ordering (§5.98: 'If no ordering rule is given, assume that the elements are to be ordered in the order in which they are defined'; §5.98.1): every member of a sitting has its place in the sitting's order once it is owed one, and a place is of an owed member or a presented pool item: the take places the members before the test's first adaptive section, the write that presents a pool item places it, and the write that ends an adaptive section's candidate session, or its part, places the members after it up to the next adaptive section (spec reading cat-selected-presented; src/sittings.ts MemberPlace; src/test-laws.ts OwedMember, PlacedStatic)`,
@@ -332,6 +354,10 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts SavedOn, SavedFirst: what a save's admission read, one a save, by the save's key",
   },
+  "One arm a version": {
+    source:
+      "src/rubrics.ts RubricAllAny, RubricKOfN: an all-of-any-of version's points and a k-of-n version's k, one a version",
+  },
   "One attempt": {
     source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5; the overview: 'By definition the candidate can take one and only one attempt at each item'), and a non-adaptive item's max-attempts, 1 by default (${info}#DerivedCharacteristic_ItemSessionControl.Attr_max-attempts, Table 7.19.1: 'A value of 0 indicates no limit'): at most one attempt per member's item session, but a member whose item ref, in an individual part, sets max-attempts 0 (src/test-laws.ts, src/member-controls.ts)`,
   },
@@ -345,6 +371,10 @@ export const ledgerLaws = {
   "One candidate session a section": {
     source: `${catIg} §3.3 ('when each candidate enters the adaptive section'): a candidate session is one sitting's passage through one adaptive section of its test, so a sitting holds at most one request and one session a section, each a row by (child, stage, section) (spec reading cat-session-scope; src/cat-sessions.ts CatSessionRequest, CatSession)`,
   },
+  "One cap a pair": {
+    source:
+      "src/rubrics.ts RubricCap: at most one cap between a capped criterion and the criterion it is capped by (C6's answers, Q3)",
+  },
   "One context value": {
     source:
       "src/ledger.ts SessionContext: the value the delivery engine bound for one of a sitting's test context declarations, 'written once by the application that binds it', one a declaration",
@@ -355,6 +385,12 @@ export const ledgerLaws = {
   "One credit an attempt": {
     source:
       "src/ledger.ts AttemptCredit: a processed attempt's credit as its TypeScript grade computed it (D5), one an attempt",
+  },
+  "One criterion a name": {
+    source: "src/rubrics.ts RubricCriterion: each criterion of a rubric version once, by its name",
+  },
+  "One criterion a rank": {
+    source: "src/rubrics.ts RubricCriterion: a rubric version's criteria in rank order, one a rank",
   },
   "One decline a request": {
     source:
@@ -374,13 +410,13 @@ export const ledgerLaws = {
   "One latest engine value": {
     source: `${catIg} §4.3.2 (test outcome processing 'may refer to the outcome variables reported by the CAT engine'): each variable an engine's report fed, of the test or of an item, has one latest feed, which every processing run starts it at, itself a feed of it, and no feed of it came after that one, by section, submission and the outcome's place in its answer (spec reading cat-engine-value-in-force; src/cat-sessions.ts CatTestOutcomeLatest, CatItemOutcomeLatest; src/cat-session-laws.ts CatTestFeed, CatItemFeed, FeedBesideLatest)`,
   },
+  "One level a criterion": {
+    source:
+      "src/ledger.ts OperatorLevel: a levels reply's level of each criterion, one a criterion of its evaluation",
+  },
   "One mark a value": {
     source:
       "src/ledger.ts AttemptMark: each value of a response at its place, one mark by the value's identity (D5)",
-  },
-  "One maximum a demand": {
-    source:
-      "src/ledger.ts ApplicationMaximum: one maximum per demanded application and attempt, its key the demand's",
   },
   "One member a place": {
     source:
@@ -423,6 +459,18 @@ export const ledgerLaws = {
     source:
       "src/speech.ts SpeechRecording: 'the recording a said sentence's key plays, the SHA-256 of the recording file's bytes', one a key, which a re-voice moves to its new file under the key's own unit (SpeechKey)",
   },
+  "One role a criterion": {
+    source:
+      "src/rubrics.ts RubricRole: an all-of-any-of version's role of a criterion, one a criterion",
+  },
+  "One rubric a demand": {
+    source:
+      "src/ledger.ts ApplicationRubric: the rubric version a demanded application grades against, one a demand",
+  },
+  "One rubric version": {
+    source:
+      "src/rubrics.ts RubricVersion: one version of a rubric family by its natural key (family, version), never changed: a new pairing is a new version (the rubric design of 2026-12-09)",
+  },
   "One save an attempt": {
     source:
       "src/ledger.ts SubmittedSave: 'The save an attempt submitted', one an attempt, by the attempt's key",
@@ -441,6 +489,9 @@ export const ledgerLaws = {
   "One test session a sitting": {
     source: `${info}#Main2p8 (§2.8: a test session is 'a group of assessment-items with an associated set of rules'): 'A stage that delivers a test holds one TestSession' (src/sittings.ts)`,
   },
+  "One use a version": {
+    source: "src/rubrics.ts RubricUse: each rubric version a package's publication carries, once",
+  },
   "One value a field": {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'record' - 'a set of independent values each identified by its own identifier'): a record's field holds one cell, one a field (src/ledger.ts SnapshotRecord, StartRecord, TestOutcomeRecord)`,
   },
@@ -454,6 +505,10 @@ export const ledgerLaws = {
   "One verdict an unscored attempt": {
     source:
       "src/ledger.ts AttemptUnscored: an attempt processing's grade found unscored (every recorded place it reached declined), one an attempt",
+  },
+  "One weight a criterion": {
+    source:
+      "src/rubrics.ts RubricWeight: a weighted version's weight of a criterion, one a criterion",
   },
   "Ordered gapless": {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'ordered' - '[A,B,C] is equivalent to a similar one with value [C,B,A] whereas these two values would be considered distinct for containers with cardinality ordered'): 'an ordered's values at their places from 0, gapless' (src/ledger.ts)`,
@@ -579,14 +634,6 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts OperatorFeedback: a replied evaluation's 'feedback, where the reply's is no empty string, which is QTI's NULL', of an evaluation whose outcome is the replied arm",
   },
-  "Reply score": {
-    source:
-      "src/evaluations.ts ReplyScore: a replied evaluation's `score`, 'a finite float of zero or more', the contract of an evaluation's reply",
-  },
-  "Reply within maximum": {
-    source:
-      "src/operands.ts ReplyBound: a machine's reply is at most its application's maximum at the attempt",
-  },
   "Reported attempt processed": {
     source: `${catIg} §2.4 ('The results sent to the CAT engine include the values set in the Step 2 processing'), §4.3.1: every reported attempt is a ProcessedAttempt of its item at its instant (a skip's DefaultSubmission among them), committed at or before its submission's claim, of a submission of the session, its item a pool item of the session's section (spec readings cat-processed-before-submit, cat-skipped-item; src/cat-sessions.ts CatSubmissionAttempt; src/cat-session-laws.ts)`,
   },
@@ -596,12 +643,26 @@ export const ledgerLaws = {
   "Response in time": {
     source: `${info}#DerivedCharacteristic_TimeLimits.Attr_allow-late-submission (Table 7.40.3: 'The allow-late-submission attribute regulates whether a candidate's response that is beyond the max-time should still be accepted', 'Default = "false".'): a response the candidate gave to a member of a timed part whose time limits allow no late submission, each part's own, arrived, by the database's stamp, by the instant the part's time ran out and the in-flight grace past it (src/delivery.ts TimedResponse, PartRunOut; src/ledger.ts LatePart)`,
   },
+  "Role of a criterion": {
+    source: "src/rubrics.ts RubricRole: a role is of a criterion of its version",
+  },
   "Rolled below its budget": {
     source: `${info}#DerivedCharacteristic_TimeLimits.Attr_max-time (Table 7.40.2, 'This is the maximum duration, in seconds, allocated to the test'): a timed part's clock closes a stretch only below the part's applied limit, its banked time below it, so its run-out lies in its current stretch and reads in one probe (src/delivery.ts BankedBudget, PartRunOut)`,
   },
-  "Rubric grader key": {
+  "Rubric of a demand": {
+    source: "src/ledger.ts ApplicationRubric: a fact of the run, beside its demand",
+  },
+  "Rubric of its package": {
     source:
-      "src/registry/levels.ts RubricGrader: 'The `rubric-score` grader each item configures, by its natural key, its document and the `id` of the scorer rubric block its applications name': one grader a rubric group, however many applications name it and however many assemblies place its document",
+      "src/ledger.ts ApplicationRubric: the rubric version an application grades against is one its package's publication carried (RubricUse)",
+  },
+  "Rubric published": {
+    source:
+      "src/ledger.ts ApplicationRubric: the rubric version an application grades against is a published version, read as the sealed content it is",
+  },
+  "Rubric version from 1": {
+    source:
+      "src/rubrics.ts RubricVersion: a family's versions are numbered from 1 (C6's answers, Q1)",
   },
   "Run after the end": {
     source: `${info}#DataCharacteristic_OutcomeProcessing (§5.102: 'The values of the test's outcome variables are always reset to their defaults prior to carrying out the instructions'): a test's outcome processing runs once its sitting has ended (src/part-ends.ts SittingEnd), the value its run after every submission would leave while a delivered test holds no test feedback, qti-pre-condition or qti-branch-rule that reads one mid-test (docs/spec-readings.md outcome-once-at-sitting-end)`,
@@ -764,6 +825,14 @@ export const ledgerLaws = {
   "Usage data and metadata as referenced": {
     source: `${catIm} §7.1.14.1-2 [0..1]; ${catIg} §2.2, §4.1: a registration's request carries a usage data digest exactly where its section has an AdaptiveRef of role usagedata, and a metadata digest exactly where it has one of role metadata (spec reading cat-usagedata; spec reading cat-metadata-file; src/cat/registrations.ts CatSectionRequestUsagedata, CatSectionRequestMetadata)`,
   },
+  "Use of a package": {
+    source: "src/rubrics.ts RubricUse: a use is of a published package",
+  },
+  "Use of its version": {
+    source:
+      "src/rubrics.ts RubricUse: a package's use of a version carries the version's digest, so a version published again with other content is refused",
+  },
+
   "Value digest": {
     source:
       "src/ledger.ts imaged: a multiple's member is keyed by `image`, the SHA-256 of its cell's identity (`QtiValue.digest`: its tag and each field's image, a float by its IEEE 754 bits with every NaN one, a text by its length-prefixed UTF-8), which PostgreSQL generates from the value, so a value too wide for a B-tree entry is keyed by its 32 bytes and two members are one exactly where the cell's equality holds them one",
@@ -777,6 +846,9 @@ export const ledgerLaws = {
   },
   "Visits between suspensions": {
     source: `${info}#Main2p2 (§2.2.1: 'At the end of a candidate session the item may be placed into the suspended state ready for the next candidate session'): each later candidate session follows a suspension of the one before it (src/sittings.ts TestVisit)`,
+  },
+  "Weight of a criterion": {
+    source: "src/rubrics.ts RubricWeight: a weight is of a criterion of its version",
   },
   "Window in its session": {
     source: `${info}#Main2p2 (§2.2.2.2: a session's duration excludes 'any time the session was in the suspended state'): a presence window lies in one candidate session, by its place k, its first sign at or after the session's start, which it records (a containment into the session's visit and a row check), and its session's last window ends at or before its suspension (src/delivery.ts WindowSuspension), so no window spans one`,

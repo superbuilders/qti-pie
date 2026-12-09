@@ -1,3 +1,4 @@
+import { noRubrics } from "#processing/rubric.ts";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
 import { element as oneOf } from "@bjornpagen/testing/gen";
@@ -39,6 +40,7 @@ const itemOf = (cardinality: string, base: string, body: readonly XmlElement[]):
     ]),
     { sha256: "2".repeat(64) },
     operatorTable,
+    noRubrics,
   );
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);

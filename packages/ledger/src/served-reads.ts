@@ -18,6 +18,7 @@ import { documentScanOf } from "@qti-pie/pantry/export/scan.ts";
 import type { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
 import { QtiMedia } from "@qti-pie/pantry/qti/media.ts";
 import { QtiSpeech } from "#ledger/speech.ts";
+import { Rubrics, rubricRowsOf } from "#ledger/rubrics.ts";
 
 const {
   Attribute,
@@ -139,7 +140,8 @@ export const stimuliOf = (item: DocumentInput) =>
 /**
  * Read an item document as opening it reads it, its `ItemRows`: its package and path, its item's
  * QTI `identifier`, the root element's, the files it names that the application serves and
- * withholds, its recorded sentences, its rows, and the stimuli its refs name, each with its own. An
+ * withholds, its recorded sentences, its rows, the rubric versions its package's publication
+ * carried (`#ledger/rubrics.ts` rubricRowsOf), and the stimuli its refs name, each with its own. An
  * application attaches it under its own read of the item it serves, so the item's content is part
  * of that read's one statement.
  *
@@ -148,7 +150,7 @@ export const stimuliOf = (item: DocumentInput) =>
  */
 export const itemRowsOf = (item: DocumentInput) =>
   g
-    .query(QtiSpeech)
+    .query(Rubrics)
     .rule((r) => {
       const { package: pkg, path, value: identifier } = g.v(ObjectIdentifier, "identifier");
 
@@ -161,6 +163,7 @@ export const itemRowsOf = (item: DocumentInput) =>
     .attach("withheld", (found) => withheldOf(found), "array")
     .attach("said", (found) => saidOf(found), "array")
     .attach("document", (found) => documentScanOf(found), "array")
+    .attach("rubrics", (found) => rubricRowsOf(found), "array")
     .attach("stimuli", (found) => stimuliOf(found), "array");
 
 /**

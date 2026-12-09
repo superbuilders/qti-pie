@@ -1,15 +1,19 @@
 /**
  * The writes that record what a recorded application of an attempt took (`rubric-score`'s), as a
  * builder over the delivery level (`#ledger/delivery.ts`), which an application binds over its own
- * role (edullm's evaluator login, metis's den step): `record` { replies, feedbacks, declines }, the
- * registered `rubric-score` evaluator's facts (a worker's step that sends a request and decodes the
- * reply, spec/custom-operators.md §9 #7), three relation parameters of any number of rows, each row
- * one application of an attempt:
+ * role (edullm's evaluator login, metis's den step): `record` { replies, levels, feedbacks,
+ * declines }, the registered `rubric-score` evaluator's facts (a worker's step that sends a request
+ * and decodes the reply, spec/custom-operators.md §9 #7), four relation parameters of any number of
+ * rows, each row one application of an attempt:
  *
- * - `replies` { child, package, path, stage, at, operator, grader, request, score }: a replied
- *   evaluation and its `score` (`OperatorEvaluation`, whose score's contract, "Reply score", holds
- *   it at least 0 and finite; a reply past the maximum is the worker's decoding's decline, never
- *   clamped);
+ * - `replies` { child, package, path, stage, at, operator, grader, request, reply }: a replied
+ *   evaluation and its reply (`OperatorEvaluation`, its `reply` a `GraderReply`: a levels reply, or
+ *   the zero-check the grader found failed; a reply that names a criterion its version lacks,
+ *   misses one, or judges one past its top is the worker's decoding's decline, never clamped, and
+ *   the Delivery level's laws refuse it at the write);
+ * - `levels` { child, package, path, stage, at, operator, criterion, level }: each criterion's level
+ *   of a levels reply the call records (`OperatorLevel`), one a criterion of the application's
+ *   rubric version;
  * - `feedbacks` { child, package, path, stage, at, operator, feedback }: the model's feedback of a
  *   reply the call records, one row per reply that has one; an empty feedback is QTI's NULL and has
  *   no row;
@@ -29,19 +33,75 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
+import type { RecordedReply } from "@qti-pie/processing";
+import type { GraderReplyValue } from "#ledger/evaluations.ts";
 import { LearnerId } from "#ledger/keys.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 
 /**
  * The relations the evaluator's write records, by name and by the mode a role writes each by: each
- * application's reply, a reply's feedback and each decline (`record`), each closed, so a role's
- * insert list names it.
+ * application's reply, a levels reply's levels, a reply's feedback and each decline (`record`),
+ * each closed, so a role's insert list names it.
  */
 export const evaluationWrites = {
   OperatorDecline: "insert",
   OperatorEvaluation: "insert",
   OperatorFeedback: "insert",
+  OperatorLevel: "insert",
 } as const;
+
+/**
+ * A grader's reply to a `rubric-score` demand, processing's `RecordedReply` of the two kinds it
+ * takes: a level for each criterion, or a zero-check.
+ */
+export type RubricReply = Exclude<RecordedReply, { readonly kind: "score" }>;
+
+/**
+ * A reply as its evaluation's cell holds it: its kind, and a zero-check's check.
+ *
+ * @param reply - The reply.
+ * @returns Its cell's value.
+ */
+export const cellOf = (reply: RubricReply): GraderReplyValue =>
+  reply.kind === "levels" ? { tag: "levels" } : { check: reply.check, tag: "zero-check" };
+
+/**
+ * The rows `record` takes of an evaluator's replies, each reply's application, the grader version
+ * whose prompt it sent and the SHA-256 of its request: each reply's evaluation, a levels reply's
+ * levels, and each reply's feedback where it wrote any, so a reply's rows are written whole or
+ * not at all.
+ *
+ * @param replies - The replies, each with its application as `record`'s headings name one: the
+ *   attempt's key, its instant, and the operator's place.
+ * @returns The rows, by `record`'s parameter.
+ */
+export const evaluationRowsOf = <const A extends object>(
+  replies: readonly {
+    readonly application: A;
+    readonly grader: string;
+    readonly reply: RubricReply;
+    readonly request: g.Sha256;
+  }[],
+) => ({
+  feedbacks: replies.flatMap(({ application, reply }) =>
+    reply.feedback === "" ? [] : [{ ...application, feedback: reply.feedback }],
+  ),
+  levels: replies.flatMap(({ application, reply }) =>
+    reply.kind === "levels"
+      ? reply.levels.map(({ criterion, level }) => ({
+          ...application,
+          criterion,
+          level: BigInt(level),
+        }))
+      : [],
+  ),
+  replies: replies.map(({ application, grader, reply, request }) => ({
+    ...application,
+    grader,
+    reply: cellOf(reply),
+    request,
+  })),
+});
 
 /**
  * The evaluator's write over a delivery level, `record`.
@@ -67,8 +127,13 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
   const replyHeading = {
     ...application,
     grader: f.OperatorEvaluation.fields.grader,
+    reply: f.OperatorEvaluation.fields.reply,
     request: f.OperatorEvaluation.fields.request,
-    score: f.OperatorEvaluation.fields.score,
+  } as const;
+  const levelHeading = {
+    ...application,
+    criterion: f.OperatorLevel.fields.criterion,
+    level: f.OperatorLevel.fields.level,
   } as const;
   const feedbackHeading = {
     ...application,
@@ -95,7 +160,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
       package: pkg,
       path,
       request,
-      score,
+      reply,
       stage,
     } = g.v(replies, "reply");
     const { at } = g.v(f.PendingApplication, "pendingReply");
@@ -109,8 +174,8 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
         operator,
         package: pkg,
         path,
+        reply,
         request,
-        score,
         stage,
       })
       .match(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
@@ -124,8 +189,8 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
         operator,
         package: pkg,
         path,
+        reply,
         request,
-        score,
         stage,
       });
   });
@@ -192,8 +257,8 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
           operator,
           package: pkg,
           path,
+          reply,
           request,
-          score,
           stage,
         } = g.v(replied, "repliedEvaluation");
 
@@ -206,8 +271,8 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
             operator,
             package: pkg,
             path,
+            reply,
             request,
-            score,
             stage,
           })
           .find({
@@ -218,10 +283,42 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
             operator,
             package: pkg,
             path,
+            reply,
             request,
-            score,
             stage,
           });
+      }),
+    )
+    .insert(
+      f.OperatorLevel,
+      g.query(delivery).rule((r) => {
+        const levels = r.relation("levels", levelHeading);
+        const {
+          at: named,
+          child,
+          criterion,
+          level,
+          operator,
+          package: pkg,
+          path,
+          stage,
+        } = g.v(levels, "level");
+        const { at } = g.v(f.PendingApplication, "pendingLevel");
+
+        return r
+          .match(levels, {
+            at: named,
+            child,
+            criterion,
+            level,
+            operator,
+            package: pkg,
+            path,
+            stage,
+          })
+          .match(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
+          .where(r.eq(g.Type.base(at), named))
+          .find({ at, child, criterion, level, operator, package: pkg, path, stage });
       }),
     )
     .insert(

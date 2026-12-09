@@ -14,6 +14,7 @@
  *   processing or the declarations leaves every outcome as it was (G42; each operator reads its
  *   named attributes, `#processing/operators/attributes.ts`).
  */
+import { noRubrics } from "#processing/rubric.ts";
 import { assert, describe, it } from "@effect/vitest";
 import { alphaDefinitionPrefix } from "#processing/operator.ts";
 import { compileItem, gradeAnswer } from "#processing/entries.ts";
@@ -114,7 +115,7 @@ const itemOf = (base: BaseType, processing: XmlElement): XmlElement =>
  * @returns SCORE.
  */
 const scoreOf = (root: XmlElement, answer: Value): Value => {
-  const compiled = compileItem(root, digest);
+  const compiled = compileItem(root, digest, noRubrics);
   const item = compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
   const graded = gradeAnswer({
     answered: { item, kind: "item" },

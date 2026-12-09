@@ -8,6 +8,7 @@
  * however many parts it is cut into (2, 3, 4, 6 or 8), and whichever count the key names. The items
  * are synthetic, written from the module's own contract alone.
  */
+import { noRubrics } from "#processing/rubric.ts";
 import { validatingMember } from "#processing/test/members.ts";
 import { assert, describe, it } from "@effect/vitest";
 import { compileItem, gradeAnswer } from "#processing/entries.ts";
@@ -129,7 +130,11 @@ describe("a shade-parts item", () => {
           suite: "processing/alpha/shade-parts-graded",
         },
         (shaded) => {
-          const compiled = compileItem(itemOf(shaded), Object.freeze({ sha256: "5".repeat(64) }));
+          const compiled = compileItem(
+            itemOf(shaded),
+            Object.freeze({ sha256: "5".repeat(64) }),
+            noRubrics,
+          );
           const item = compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
           const scoreOf = (shadedCount: number): Value | undefined => {
             const graded = gradeAnswer({

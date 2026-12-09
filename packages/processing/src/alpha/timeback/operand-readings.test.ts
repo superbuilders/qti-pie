@@ -6,6 +6,7 @@
  * answers by lane EDGE-4), or better where the author's own key says so (`match-operand-run`). The
  * items are synthetic look-alikes of the store's shapes, no stored item's text.
  */
+import { noRubrics } from "#processing/rubric.ts";
 import { assert, describe, it } from "@effect/vitest";
 import { compileTimeBackItem, timeBackResponses } from "#processing/alpha/timeback.ts";
 import { timeBackTree } from "#processing/alpha/timeback/stored-tree.ts";
@@ -125,7 +126,7 @@ const branch = (kind: string, text: string, score: string): string =>
  * @returns The compiled item.
  */
 const timeBack = (xml: string): CompiledItem => {
-  const core = compileItem(rootOf(xml), { sha256: "5".repeat(64) });
+  const core = compileItem(rootOf(xml), { sha256: "5".repeat(64) }, noRubrics);
   assert.isFalse(core.ok, "the core refuses it");
 
   const compiled = compileTimeBackItem(xml, rootOf, { sha256: "5".repeat(64) }, noGraderHost);

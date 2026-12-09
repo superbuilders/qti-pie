@@ -6,7 +6,13 @@ import { catRegistrationsOf } from "#ledger/cat/registrations.ts";
 import { catRosters } from "#ledger/cat/rosters.ts";
 import { CatView, catSessionsOf } from "#ledger/cat-sessions.ts";
 import { CreditKind } from "#ledger/credit.ts";
-import { DeclineReason, Feedback, ReplyScore } from "#ledger/evaluations.ts";
+import {
+  DeclineReason,
+  Feedback,
+  GraderCheck,
+  GraderReply,
+  ReplyKind,
+} from "#ledger/evaluations.ts";
 import { DecisionSeed, LearnerId, SittingKey } from "#ledger/keys.ts";
 import { named } from "#ledger/laws.ts";
 import { keyedDigest, orderingRank } from "#ledger/ordering.ts";
@@ -230,10 +236,10 @@ export const SnapshotKind = g.closed.ordered("SnapshotKind", ["attempt", "save"]
  *   could not evaluate, its value not yet recorded (the registry's `RecordedApplication`), by the
  *   attempt's key and the operator's place in the item's document (`start`): a fact of the grader's
  *   run, which only the grade write stores, so an application is requested exactly when the
- *   processing reaches it with a response (`rubric-score`'s contract: "NULL iff the response is
- *   NULL (no request is made)"), and never where a branch the processing takes passes it by, such
- *   as an essay its own rule finds empty. An operator that only an earlier operator's value lets
- *   the processing reach is demanded by the run after that value is recorded.
+ *   processing reaches it with a response its operator cannot settle alone (`rubric-score` settles
+ *   a blank essay and the given sentence typed back with no request), and never where a branch the
+ *   processing takes passes it by. An operator that only an earlier operator's value lets the
+ *   processing reach is demanded by the run after that value is recorded.
  * - **OperatorEvaluation**: the value a recorded custom operator took in an attempt (the registry's
  *   `RecordedApplication`, `#registry/levels.ts`), a fact the registered evaluator records once per
  *   application and attempt, which every grade of the attempt reads, so every invocation of
@@ -244,21 +250,23 @@ export const SnapshotKind = g.closed.ordered("SnapshotKind", ["attempt", "save"]
  *   per application and attempt; the operator's class, the grader version that produced it (the
  *   registry's `Grader`, of that class), `request`, the SHA-256 of the exact request body it sent,
  *   32 raw bytes (grizzle's `sha256`), which pins the model, its parameters, the prompt with its
- *   rubric, passage and question, the response and the maximum, and the model's reply, its `score`,
- *   `rubric-score`'s, a finite float of zero or more (`#ledger/evaluations.ts` ReplyScore). It
- *   answers a demand: a demanded application with no reply is pending (QTI 3.0.1 RR Table 2.7.7,
- *   `pendingResponseProcessing`), derived and never stored, and a completion's grade reads the
- *   reply as the operator's value.
+ *   rubric version's criteria, passage and question, and the response, and the grader's reply
+ *   (`GraderReply`, `#ledger/evaluations.ts`): a levels reply, its levels `OperatorLevel`'s rows,
+ *   or a zero-check it found failed, with which. It answers a demand: a demanded application with
+ *   no reply is pending (QTI 3.0.1 RR Table 2.7.7, `pendingResponseProcessing`), derived and never
+ *   stored, and a completion's grade reads the reply as the operator's value, scored by the rubric
+ *   version's arithmetic in `@qti-pie/processing`.
+ * - **OperatorLevel**: each criterion's level a levels reply judged, one a criterion of the
+ *   application's rubric version, within its top.
  * - **OperatorDecline**: a declined evaluation, with its reason, one a request: never a grade's
  *   input, so its application stays pending and the evaluator asks again (2026-11-26: an
  *   all-declined essay stays Pending).
  * - **OperatorFeedback**: a replied evaluation's `feedback`, where the reply's is no empty string,
  *   which is QTI's NULL: a row of its own, since a value that may be missing is never an arm's
  *   field.
- * - **ApplicationMaximum**: the maximum of each application the grade demanded, its `maximum` operand
- *   as the grader evaluated it, the default in force: a fact of the grade, which only its write
- *   stores, so the default in force has one implementation, the grader's, and the law that bounds a
- *   reply reads no content. No row is NULL.
+ * - **ApplicationRubric**: the rubric version each application the grade demanded grades against, as
+ *   the compile resolved its literals: a fact of the grade, which only its write stores, a
+ *   reference to a version its package's publication carried (`RubricUse`).
  *
  * Every value is one cell, `value: QtiValue` (`#ledger/scalars.ts`), grizzle's typed sum over
  * pantry's `BaseType` roster: its tag is its base type, and its arm its columns as PostgreSQL
@@ -307,6 +315,8 @@ export const ledgerOf = (qti: RegistryLevel) => {
     OperatorClass,
     Package,
     RecordedApplication,
+    RubricUse,
+    RubricVersion,
     TypedDeclarationName,
   } = qti.relations;
   const { ItemMode, LateSubmission, MaxTime, TestPart, TestRoot } = qti.relations;
@@ -1239,7 +1249,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
   );
   const OperatorEvaluation = named(
     "Evaluation instant",
-    g.relation(
+    g.relation.generated(
       "OperatorEvaluation",
       {
         ...snapshotFields,
@@ -1247,10 +1257,30 @@ export const ledgerOf = (qti: RegistryLevel) => {
         evaluated: g.instant,
         grader: g.closedId(GraderVersion),
         operator: g.natural,
+        reply: GraderReply,
         request: g.sha256,
-        score: ReplyScore,
       },
       evaluationKey,
+      (e) => ({ kind: g.generated(g.closedId(ReplyKind), GraderReply.tag(e.reply)) }),
+    ),
+  );
+  /**
+   * Each criterion's level a levels reply judged (`rubric-score`'s), by its evaluation and the
+   * criterion: one a criterion of the application's rubric version, within its top (the Delivery
+   * level's "Level within its top" and "Every criterion judged").
+   */
+  const OperatorLevel = named(
+    "One level a criterion",
+    g.relation(
+      "OperatorLevel",
+      {
+        ...snapshotFields,
+        criterion: QtiIdentifier,
+        evaluated: g.instant,
+        level: g.natural,
+        operator: g.natural,
+      },
+      [...evaluationKey, "criterion"],
     ),
   );
   /**
@@ -1285,16 +1315,17 @@ export const ledgerOf = (qti: RegistryLevel) => {
   );
 
   /**
-   * The maximum of an application the attempt's run demanded: its `maximum` operand, a
-   * `qti-default`, as the grader evaluated it when it reached the application, the default in force
-   * (the session's template-set default, else the declared one); no row is NULL. What the
-   * evaluator's request carries and a reply is bounded by.
+   * The rubric version an application the attempt's run demanded grades against (`rubric-score`'s
+   * family and version, as the compile resolved them): a fact of the run, which only the grade
+   * write stores, beside its demand, a reference to a version its package's publication carried
+   * (`RubricUse`), never a copy, so the request's criteria and model and the bound on each level
+   * are that version's. An application of an operator that grades against none has no row.
    */
-  const ApplicationMaximum = named(
-    "One maximum a demand",
+  const ApplicationRubric = named(
+    "One rubric a demand",
     g.relation(
-      "ApplicationMaximum",
-      { ...snapshotFields, maximum: QtiFloat, operator: g.natural },
+      "ApplicationRubric",
+      { ...snapshotFields, family: QtiIdentifier, operator: g.natural, version: g.natural },
       demandKey,
     ),
   );
@@ -1412,10 +1443,14 @@ export const ledgerOf = (qti: RegistryLevel) => {
       TestOutcomeRecord,
       DeclineReason,
       ApplicationDemand,
+      GraderCheck,
+      ReplyKind,
+      GraderReply,
       OperatorEvaluation,
+      OperatorLevel,
       OperatorFeedback,
       OperatorDecline,
-      ApplicationMaximum,
+      ApplicationRubric,
       sittings.tables.TestSession,
       sittings.tables.TestMoment,
       sittings.tables.TestVisit,
@@ -1848,10 +1883,40 @@ export const ledgerOf = (qti: RegistryLevel) => {
         ),
       ),
       named(
-        "Maximum of a demand",
+        "Rubric of a demand",
         g.contained(
-          g.on(ApplicationMaximum, "child", "stage", "package", "path", "at", "operator"),
+          g.on(ApplicationRubric, "child", "stage", "package", "path", "at", "operator"),
           g.on(ApplicationDemand, "child", "stage", "package", "path", "at", "operator"),
+        ),
+      ),
+      named(
+        "Rubric published",
+        g.contained(
+          g.on(ApplicationRubric, "family", "version"),
+          g.on(RubricVersion, "family", "version"),
+        ),
+      ),
+      named(
+        "Rubric of its package",
+        g.contained(
+          g.on(ApplicationRubric, "package", "family", "version"),
+          g.on(RubricUse, "package", "family", "version"),
+        ),
+      ),
+      named(
+        "Levels of a levels reply",
+        g.contained(
+          g.on(OperatorLevel, "child", "stage", "package", "path", "at", "operator", "evaluated"),
+          g.on(
+            g.select(OperatorEvaluation, (e) => e.eq(e.kind, "levels")),
+            "child",
+            "stage",
+            "package",
+            "path",
+            "at",
+            "operator",
+            "evaluated",
+          ),
         ),
       ),
       named(

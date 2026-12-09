@@ -8,7 +8,8 @@
  *
  * An inline operator's expression operands are evaluated in document order and handed to its bound
  * function (NULL law in `#processing/operator.ts`). A recorded operator's operands are evaluated in
- * document order; a NULL one gives NULL and asks for nothing (an empty essay makes no request);
+ * document order; the value its operands settle alone, with no request, where its entry settles one
+ * (`rubric-score`'s blank essay, NULL among them); else a NULL one gives NULL and asks for nothing;
  * else its answer is the run's recorded value at the operator's place, and where none is in the run
  * records a demand, carrying where the operator stands, and the operator gives NULL meanwhile (D7,
  * D8).
@@ -23,6 +24,8 @@ import { nameAttribute, optionalName } from "#processing/operators/attributes.ts
 import { anyOperands, checked, refused, takes, typed } from "#processing/operators/operator.ts";
 import type { Checked, CompileContext, OperatorTable } from "#processing/operators/operator.ts";
 import type { EssayOperand, OperandSpec, RecordedEntry, TypeSpec } from "#processing/operator.ts";
+import { rubricKey, rubricMisfit } from "#processing/rubric.ts";
+import type { Rubric } from "#processing/rubric.ts";
 import { baseTypes, nullOf } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
 import { attributeOf, qtiChildren, textOf } from "#processing/xml.ts";
@@ -118,6 +121,54 @@ const essayRefusal = (
 };
 
 /**
+ * The rubric version a recorded operator's literals name, resolved against the document's
+ * (`CompileContext.rubrics`): none for an entry that grades against none; the version, where the
+ * compile holds it and its parts fit (`#processing/rubric.ts` rubricMisfit); else why not.
+ *
+ * @param entry - The operator's entry.
+ * @param written - Its operands as written, which its entry admits.
+ * @param context - The document's context.
+ * @returns The version, none, or the refusal's detail.
+ */
+const rubricOf = (
+  entry: RecordedEntry,
+  written: readonly (Value | undefined)[],
+  context: CompileContext,
+):
+  | { readonly detail: string; readonly kind: "refused" }
+  | { readonly kind: "resolved"; readonly value: Rubric | undefined } => {
+  if (entry.rubric === undefined) {
+    return { kind: "resolved", value: undefined };
+  }
+
+  const family = written[entry.rubric.family];
+  const version = written[entry.rubric.version];
+  invariant(
+    family?.kind === "single" &&
+      family.base === "identifier" &&
+      version?.kind === "single" &&
+      version.base === "integer",
+    "an admitted rubric-graded call names its rubric version by an identifier and an integer",
+  );
+  const rubric = context.rubrics.get(rubricKey(family.value, version.value));
+  if (rubric === undefined) {
+    return {
+      detail: `publish the rubric version ${family.value} ${String(version.value)} that ${entry.name} names, beside the package`,
+      kind: "refused",
+    };
+  }
+
+  const misfit = rubricMisfit(rubric);
+
+  return misfit === undefined
+    ? { kind: "resolved", value: rubric }
+    : {
+        detail: `fit the rubric version ${family.value} ${String(version.value)} together: ${misfit}`,
+        kind: "refused",
+      };
+};
+
+/**
  * A recorded operator's call: where it stands, and its answer's type, the outcome's its parent sets
  * where its entry's is `target` (a single float or a record; the document is refused where its
  * parent sets no such outcome).
@@ -149,6 +200,11 @@ const recordedCall = (
     return refused("operand-type", place, essay);
   }
 
+  const rubric = rubricOf(entry, written, context);
+  if (rubric.kind === "refused") {
+    return refused("unknown-identifier", place, rubric.detail);
+  }
+
   const site = context.site(element);
   const target = site.outcome === undefined ? undefined : context.variable(site.outcome)?.type;
   const fits =
@@ -156,11 +212,15 @@ const recordedCall = (
     (target.cardinality === "record" ||
       (target.cardinality === "single" && target.base === "float"));
   if (entry.result !== "target") {
-    return checked({ call: { entry, kind: "recorded", result: entry.result, site, written } });
+    return checked({
+      call: { entry, kind: "recorded", result: entry.result, rubric: rubric.value, site, written },
+    });
   }
 
   return fits
-    ? checked({ call: { entry, kind: "recorded", result: target, site, written } })
+    ? checked({
+        call: { entry, kind: "recorded", result: target, rubric: rubric.value, site, written },
+      })
     : refused(
         "set-type",
         place,
@@ -183,8 +243,13 @@ export const customOperators: OperatorTable<"custom-operator"> = {
         return call.bound.evaluate(values);
       }
 
-      const { entry, result, site, written } = call;
+      const { entry, result, rubric, site, written } = call;
       const values = operands.map((operand, index) => written[index] ?? run.evaluate(operand));
+      const settled = entry.settle(values, rubric);
+      if (settled.kind === "settled") {
+        return settled.value;
+      }
+
       if (values.some((value, index) => written[index] === undefined && value.kind === "null")) {
         return nullOf(result);
       }
@@ -200,17 +265,12 @@ export const customOperators: OperatorTable<"custom-operator"> = {
         return nullOf(result);
       }
 
-      const maximum = entry.maximum === undefined ? undefined : values[entry.maximum];
-      invariant(
-        entry.maximum === undefined || maximum !== undefined,
-        "a recorded operator's maximum is one of its operands",
-      );
       run.demand({
-        maximum,
         operands: values,
         operator: entry.name,
         place,
         result,
+        rubric,
         site,
       });
 

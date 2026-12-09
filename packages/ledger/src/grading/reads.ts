@@ -547,10 +547,9 @@ const priorOf = (delivery: DeliveryLevel) => {
  * (`submission`, in the head, {@link submissionOf}, a save's values attached as `savedSingle` and
  * its kin), its own
  * values (an answer's responses as graded), the attempts `numAttempts` counted before it (`count`)
- * and the replies recorded of its applications (`evaluations`), each with its instant, the
- * feedback recorded with each (`feedbacks`), the operators a decline was recorded of (`declines`),
- * and each application's maximum its grade stored with its operator's `definition`, as its
- * document stores it (`maximums`).
+ * and the replies recorded of its applications (`evaluations`), each with its instant, the levels
+ * a levels reply judged (`levels`), the feedback recorded with each (`feedbacks`), and the
+ * operators a decline was recorded of (`declines`).
  *
  * @param delivery - The Delivery level.
  * @returns The attachment, an `"array"` one.
@@ -558,14 +557,13 @@ const priorOf = (delivery: DeliveryLevel) => {
 const pendingRowsOf = (delivery: DeliveryLevel) => {
   const {
     ApplicationDemand,
-    ApplicationMaximum,
-    Attribute,
     CountedAttempt,
     EndPending,
     GradedRead,
     OperatorDecline,
     OperatorEvaluation,
     OperatorFeedback,
+    OperatorLevel,
     PartEnd,
     ProcessedAttempt,
     ResponseSnapshot,
@@ -794,7 +792,7 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
         "evaluations",
         (pending) =>
           g.query(delivery).rule((r) => {
-            const { evaluated, operator, score } = g.v(OperatorEvaluation, "pendingReply");
+            const { evaluated, operator, reply } = g.v(OperatorEvaluation, "pendingReply");
 
             return r
               .match(OperatorEvaluation, {
@@ -804,10 +802,32 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
                 operator,
                 package: pending.package,
                 path: pending.path,
-                score,
+                reply,
                 stage: pending.stage,
               })
-              .find({ evaluated, operator, score });
+              .find({ evaluated, operator, reply });
+          }),
+        "array",
+      )
+      .attach(
+        "levels",
+        (pending) =>
+          g.query(delivery).rule((r) => {
+            const { criterion, evaluated, level, operator } = g.v(OperatorLevel, "pendingLevel");
+
+            return r
+              .match(OperatorLevel, {
+                at: pending.at,
+                child: pending.child,
+                criterion,
+                evaluated,
+                level,
+                operator,
+                package: pending.package,
+                path: pending.path,
+                stage: pending.stage,
+              })
+              .find({ criterion, evaluated, level, operator });
           }),
         "array",
       )
@@ -848,35 +868,6 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
                 stage: pending.stage,
               })
               .find({ evaluated, feedback, operator });
-          }),
-        "array",
-      )
-      .attach(
-        "maximums",
-        (pending) =>
-          g.query(delivery).rule((r) => {
-            const { maximum, operator } = g.v(ApplicationMaximum, "pendingMaximum");
-            const { value: definition } = g.v(Attribute, "pendingDefinition");
-
-            return r
-              .match(ApplicationMaximum, {
-                at: pending.at,
-                child: pending.child,
-                maximum,
-                operator,
-                package: pending.package,
-                path: pending.path,
-                stage: pending.stage,
-              })
-              .match(Attribute, {
-                kind: "qti-custom-operator",
-                name: "definition",
-                package: pending.package,
-                path: pending.path,
-                start: operator,
-                value: definition,
-              })
-              .find({ definition, maximum, operator });
           }),
         "array",
       );

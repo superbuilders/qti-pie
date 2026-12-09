@@ -2,13 +2,14 @@ import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as g from "@bjornpagen/grizzle";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { element, int, map, oneOf } from "@bjornpagen/testing/gen";
+import { element, map, oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
-import { QtiSpeech } from "#ledger/speech.ts";
+import { Rubrics } from "#ledger/rubrics.ts";
 import { Duration, Effect, Formatter, Result } from "effect";
-import { toReplyScore } from "#ledger/evaluations.ts";
+import { GraderCheck } from "#ledger/evaluations.ts";
+import type { GraderReplyValue } from "#ledger/evaluations.ts";
 import { toSittingKey } from "#ledger/keys.ts";
 import { ledgerOf } from "#ledger/ledger.ts";
 import type { GraderVersion } from "#ledger/registry/contract.ts";
@@ -26,7 +27,6 @@ const grader: GraderVersion = {
   endpoint: "https://grader.invalid/v1",
   instructions: "Score from 0 to {{maximum}}.",
   maxOutputTokens: 1,
-  model: "grader",
   vendor: "grader",
   version: "rubric-score-1",
 };
@@ -35,11 +35,10 @@ const grader: GraderVersion = {
  * The ledger over a registry of the general-purpose operators and that one grader version.
  */
 const Ledger = ledgerOf(
-  registryOf(QtiSpeech, {
+  registryOf(Rubrics, {
     catEngines: [],
     graders: [grader],
     operators: customOperators,
-    rubricUses: ["ext:criteria"],
   }).Registry,
 );
 
@@ -85,39 +84,32 @@ const holds = (
     : assert.fail(`${what}: the host evaluates it`);
 
 /**
- * A case: an evaluation of a class by the grader version, or a reply of a score.
+ * A case: an evaluation of a class by the grader version, or a reply of a kind.
  */
 type Row =
   | Readonly<{ kind: "evaluation"; class: (typeof customOperators)[number]["class"] }>
-  | Readonly<{ kind: "reply"; score: number }>;
+  | Readonly<{ kind: "reply"; reply: GraderReplyValue }>;
 
 /**
- * A double by its top thirteen bits, its sign, its exponent and its mantissa's first bit, the rest
- * zero: so every exponent of both signs, among them the zeros and subnormals (exponent 0) and the
- * infinities and a NaN (exponent 2047), each with and without its mantissa's first bit.
- *
- * @param top - The thirteen bits, from 0 to 8191.
- * @returns The double.
+ * Every reply a cell holds: a levels reply, and each zero-check a grader replies.
  */
-const doubleOf = (top: number): number => {
-  const view = new DataView(new ArrayBuffer(8));
-  view.setUint16(0, top * 8);
-
-  return view.getFloat64(0);
-};
+const replies: readonly [GraderReplyValue, ...GraderReplyValue[]] = [
+  { tag: "levels" },
+  ...GraderCheck.handles.map((check): GraderReplyValue => ({ check, tag: "zero-check" })),
+];
 
 /**
- * Every case: each class beside the grader version, and each double by its top thirteen bits.
+ * Every case: each class beside the grader version, and each reply.
  */
 const rows: Gen<Row> = oneOf([
   map(element(customOperators), (operator): Row => ({ class: operator.class, kind: "evaluation" })),
-  map(int(0, 8191), (top): Row => ({ kind: "reply", score: doubleOf(top) })),
+  map(element(replies), (reply): Row => ({ kind: "reply", reply })),
 ]);
 
 /**
- * What a case reaches: a check held, and one broken.
+ * What a case reaches: a check held, and one broken; a reply of each kind admitted.
  */
-type Situation = "grader agrees" | "grader disagrees" | "score held" | "score refused";
+type Situation = "grader agrees" | "grader disagrees" | "levels admitted" | "zero-check admitted";
 
 /**
  * Hold a case's row to its check.
@@ -135,8 +127,8 @@ const holdRow = (row: Row, note: (situation: Situation) => void) => {
         ...application,
         class: row.class,
         grader: grader.version,
+        reply: { tag: "levels" },
         request: emptyDigest,
-        score: toReplyScore(1),
       }),
     );
     assert.strictEqual(
@@ -163,40 +155,39 @@ const holdRow = (row: Row, note: (situation: Situation) => void) => {
     return;
   }
 
-  const expected = Number.isFinite(row.score) && row.score >= 0;
-  note(expected ? "score held" : "score refused");
+  note(row.reply.tag === "levels" ? "levels admitted" : "zero-check admitted");
 
   const reply = evaluator.admit(OperatorEvaluation, {
     ...application,
     class: grader.class,
     grader: grader.version,
+    reply: row.reply,
     request: emptyDigest,
-    score: toReplyScore(row.score),
   });
-  assert.strictEqual(Result.isSuccess(reply), expected, `a reply's score ${String(row.score)}`);
+  assert.isTrue(Result.isSuccess(reply), `a reply ${JSON.stringify(row.reply)}`);
 };
 
 describe("an operator's ledger fact", () => {
   it.effect(
-    "names a grader version of its own class, a reply's and a decline's alike, and a reply's score of zero or more that is finite",
+    "names a grader version of its own class, a reply's and a decline's alike, and holds a reply of each kind, a levels reply or a grader's zero-check",
     (ctx) =>
       searched(
         ctx,
         exhaust(
           {
-            box: "every registered class beside a grader version of rubric-score; every double by its sign, exponent and first mantissa bit",
+            box: "every registered class beside a grader version of rubric-score; every reply a cell holds",
             caseHang: Duration.minutes(1),
             coverage: requiredInSpace<Situation>([
               "grader agrees",
               "grader disagrees",
-              "score held",
-              "score refused",
+              "levels admitted",
+              "zero-check admitted",
             ]),
             generator: rows,
             literal: (row) => Formatter.format(row),
             oracle: {
               kind: "specification",
-              name: "the grader version's class and IEEE 754, by hand",
+              name: "the grader version's class, and the reply's tagged union (the rubric design of 2026-12-09), by hand",
             },
             suite: "ledger/operator-facts",
           },

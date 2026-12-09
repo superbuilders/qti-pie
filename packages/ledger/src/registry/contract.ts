@@ -3,7 +3,7 @@
  * QTI 3.0.1 specification itself and through its own extension points, which `registryOf`
  * (`#registry/levels.ts`) installs as the `RegistryRoster` level's constants. It loads no schema. A
  * deployment composes its roster from the generic operators (`#registry/operators.ts`) and its own
- * graders and rubric uses.
+ * graders.
  *
  * - **Custom operators** (`qti-custom-operator`, QTI 3.0.1 ASI §5.37: "The custom operator provides
  *   an extension mechanism for defining operations not currently supported by this specification").
@@ -76,11 +76,9 @@ export type OperandCardinality = (typeof operandCardinalities)[number];
  *   where the item states none, so the operand is a fact of the content;
  * - `default`: a `qti-default` naming an outcome declaration of the item;
  * - `essay`: a `qti-variable` naming the response variable an extended-text interaction of the item
- *   binds;
- * - `rubric`: a `qti-base-value` naming, by its `id`, a `qti-rubric-block` of the same document whose
- *   `view` is `scorer` ({@link rubricView}) and whose `use` is one of the roster's rubric uses.
+ *   binds.
  */
-export const operandForms = ["any", "literal", "default", "essay", "rubric"] as const;
+export const operandForms = ["any", "literal", "default", "essay"] as const;
 
 export type OperandForm = (typeof operandForms)[number];
 
@@ -134,18 +132,19 @@ export interface CustomOperator {
 
 /**
  * A machine grader at a version, the one roster of who a machine score's machine is: the recorded
- * class it implements, the vendor's endpoint, model and parameters, and the text of the prompt it
- * sends, its `instructions` and its `criteria`, whose digest `registryOf` computes
- * (`#registry/levels.ts` promptDigestOf), never a caller: a changed prompt is a new version,
- * appended. Every ledger fact names the grader version that produced it, and a class's last grader
- * version is the one in force.
+ * class it implements, the vendor's endpoint and parameters, and the text of the prompt it sends,
+ * its `instructions` and its `criteria`, whose digest `registryOf` computes (`#registry/levels.ts`
+ * promptDigestOf), never a caller: a changed prompt is a new version, appended. Every ledger fact
+ * names the grader version that produced it, and a class's last grader version is the one in
+ * force. The model it asks is no part of it: the rubric version an application grades against
+ * names it (the ledger's `RubricVersion`, published beside the package), so the model an essay is
+ * graded by is pinned with the rubric it is graded against.
  */
 export interface GraderVersion {
   readonly version: string;
   readonly class: string;
   readonly vendor: string;
   readonly endpoint: string;
-  readonly model: string;
   readonly effort: string;
   readonly maxOutputTokens: number;
   readonly instructions: string;
@@ -167,27 +166,20 @@ export interface CatEngineEntry {
 
 /**
  * A deployment's roster, each list in roster order (a later entry appends, since codes are
- * history): its operators; its grader versions and the `use`s a rubric operand's block may have,
- * each of QTI's extension vocabulary (XSD `UseExtensionStringDType`, ASI §10.1.6); and its CAT 1.0
- * engines, each with the hrefs that name it ({@link CatEngineEntry}), an engine's hrefs in its
- * entry's order. Each may be empty: an empty roster is an empty domain, which no reference meets
- * and no read returns (grizzle REDFIX), so a deployment of no engine registers no adaptive section
- * and takes no test that holds one. The primitives' vocabulary is processing's own
- * (`@qti-pie/processing`, its alpha vocabulary), which grades in TypeScript, so no seed table is
- * the registry's.
+ * history): its operators and its grader versions; and its CAT 1.0 engines, each with the hrefs
+ * that name it ({@link CatEngineEntry}), an engine's hrefs in its entry's order. Each may be empty:
+ * an empty roster is an empty domain, which no reference meets and no read returns (grizzle
+ * REDFIX), so a deployment of no engine registers no adaptive section and takes no test that holds
+ * one. The primitives' vocabulary is processing's own (`@qti-pie/processing`, its alpha
+ * vocabulary), which grades in TypeScript, so no seed table is the registry's; the rubric versions
+ * an application grades against are content, published beside the package that applies them (the
+ * ledger's `RubricVersion`).
  */
 export interface Roster {
   readonly operators: readonly CustomOperator[];
   readonly graders: readonly GraderVersion[];
-  readonly rubricUses: readonly string[];
   readonly catEngines: readonly CatEngineEntry[];
 }
-
-/**
- * The `view` of a rubric block a `rubric` operand names: QTI's scorer (ASI §4.7, View), the one
- * view whose blocks the candidate's page never holds.
- */
-export const rubricView = "scorer";
 
 /**
  * Why an element puts its document outside the deployment's profile (`OutsideProfile` of
@@ -202,7 +194,6 @@ export const profileReasons = [
   "operandType",
   "essayOperand",
   "defaultOperand",
-  "rubricOperand",
   "literalOperand",
   "recordedPlacement",
 ] as const;

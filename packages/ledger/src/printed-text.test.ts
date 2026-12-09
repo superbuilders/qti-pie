@@ -25,7 +25,14 @@ import type { Redacted } from "@qti-pie/plate";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
-import { compileItem, compileTest, gradeSitting, noFed, takeItem } from "@qti-pie/processing";
+import {
+  compileItem,
+  compileTest,
+  gradeSitting,
+  noFed,
+  noRubrics,
+  takeItem,
+} from "@qti-pie/processing";
 import { numbered } from "@qti-pie/processing/testing.ts";
 import { Effect, FileSystem, Option, Result } from "effect";
 import { digestOf } from "#ledger/grading/programs.ts";
@@ -125,7 +132,7 @@ const deliveredOf = (xml: string) =>
   Effect.gen(function* delivered() {
     const bytes = new TextEncoder().encode(xml);
     const document = yield* readXml(bytes);
-    const checked = compileItem(numbered(document.root), digestOf(bytes));
+    const checked = compileItem(numbered(document.root), digestOf(bytes), noRubrics);
     assert.isTrue(checked.ok, "the item compiles");
 
     const take = takeItem(checked.value, { key: "00" }, new Map(), new Map());
@@ -178,7 +185,9 @@ const unread: ForeignReads = {
  */
 const gateOf = (xml: string, testXml: Option.Option<string>) =>
   Effect.scoped(
-    Effect.flatMap(packageOf("printed-text", xml, testXml), (pkg) => publishInputOf(pkg, unread)),
+    Effect.flatMap(packageOf("printed-text", xml, testXml), (pkg) =>
+      publishInputOf(pkg, unread, []),
+    ),
   ).pipe(
     Effect.map(() => Option.none<{ readonly limit: string; readonly size: number }>()),
     Effect.catchTags({
@@ -262,7 +271,7 @@ const rubricTextOf = (testXml: string) =>
   Effect.gen(function* rubricText() {
     const itemBytes = new TextEncoder().encode(itemXmlOf(1, 0));
     const itemDocument = yield* readXml(itemBytes);
-    const item = compileItem(numbered(itemDocument.root), digestOf(itemBytes));
+    const item = compileItem(numbered(itemDocument.root), digestOf(itemBytes), noRubrics);
     assert.isTrue(item.ok, "the item compiles");
 
     const bytes = new TextEncoder().encode(testXml);

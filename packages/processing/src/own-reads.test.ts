@@ -5,6 +5,7 @@
  * value is alike to its key over walks that give the value they are given (edu-maintenance #3519,
  * rounds 5, 7 and 8).
  */
+import { noRubrics } from "#processing/rubric.ts";
 import { assert, describe, it } from "@effect/vitest";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { steppedOver } from "#processing/engine.ts";
@@ -17,7 +18,7 @@ import type {
   VariableRef,
 } from "#processing/ir.ts";
 import { readSingle } from "#processing/lexical.ts";
-import { inlineOperator, recordedOperator } from "#processing/operator.ts";
+import { asked, inlineOperator, recordedOperator } from "#processing/operator.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import { alikeIn, ownReadsOf, sameToEveryReader } from "#processing/own-reads.ts";
 import type { OwnReads, Step, Walker } from "#processing/own-reads.ts";
@@ -87,10 +88,11 @@ const graded = recordedOperator({
   essay: { kind: "none" },
   handoff: false,
   key: { definition: "urn:test:own-reads-graded", kind: "uri" },
-  maximum: undefined,
   operands: [{ form: "expression", name: "text", type: { base: "string", cardinality: "single" } }],
   reply: floatReply,
   result: { base: "float", cardinality: "single" },
+  rubric: undefined,
+  settle: () => asked,
 });
 
 /**
@@ -129,6 +131,7 @@ const itemOf = (responses: readonly string[], processing: string): CompiledItem 
     { sha256: "5".repeat(64) },
     operatorTable,
     customOperatorIn([...registered, graded, length]),
+    noRubrics,
   );
 
   return checked.ok

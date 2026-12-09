@@ -507,6 +507,7 @@ const publishedItemOf = (pkg: StoredName, entries: readonly string[]) =>
 
       const published = yield* publishedOf(
         yield* readPackage(PackageLocation.Directory({ path: dir }), pkg),
+        [],
       );
       const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
 

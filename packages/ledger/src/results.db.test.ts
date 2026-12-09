@@ -124,9 +124,7 @@ import {
   Result,
   Schema,
 } from "effect";
-import { toReplyScore } from "#ledger/evaluations.ts";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
-import { operatorTagPrefix } from "#ledger/registry/operators.ts";
 import {
   openServedItem,
   openTestRubrics,
@@ -163,7 +161,8 @@ import {
 import type { ResultFile } from "#ledger/test/result-suite.ts";
 import { callTuplesOf, clockGuardsOf, scannedRowsOf } from "#ledger/test/scanned-rows.ts";
 import type { Reads } from "#ledger/test/scanned-rows.ts";
-import { grader, ResultLevel, rubricUse } from "#ledger/test/result-level.ts";
+import { grader, ResultLevel } from "#ledger/test/result-level.ts";
+import type { PublishedRubric } from "#ledger/rubrics.ts";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import { Digest as DigestService } from "effect/crypto";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
@@ -341,36 +340,33 @@ const ESSAY_ENDED_TEST = "essay-ended.xml";
 const ESSAY_ITEM = "essay";
 
 /**
- * The essay's MAXSCORE default, every draw's `maximum` operand.
+ * The essay's rubric version: ideas, top 2, weight 1, its maximum 2, graded by a model since
+ * retired, which a version still names in published history.
+ */
+const essayRubric: PublishedRubric = {
+  caps: [],
+  combine: { kind: "weighted", weights: new Map([["ideas", 1]]) },
+  criteria: [{ criterion: "ideas", top: 2 }],
+  family: "force",
+  model: "openai/gpt-4-0314",
+  version: 1n,
+};
+
+/**
+ * The most the essay scores: its rubric version's maximum.
  */
 const essayMaximum = 2;
 
-/**
- * The essay's rubric group: the `id` of its scorer rubric block, which both draws name.
- */
-const RUBRIC = "RUBRIC";
-
-/**
- * `rubric-score`'s definition, the registered class every draw applies.
- */
 const rubricScore = "tag:superbuilders.school,2026:qti/custom-operator/rubric-score";
 
 /**
- * A draw of the essay: its `DRAW_n` record set to `rubric-score` over the response, the rubric
- * group, MAXSCORE's default and the draw's number.
- *
- * @param n - The draw's number.
- */
-const draw = (n: number) =>
-  `<qti-set-outcome-value identifier="DRAW_${String(n)}"><qti-custom-operator class="rubric-score" definition="${rubricScore}"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="identifier">${RUBRIC}</qti-base-value><qti-default identifier="MAXSCORE"/><qti-base-value base-type="integer">${String(n)}</qti-base-value></qti-custom-operator></qti-set-outcome-value>`;
-
-/**
- * The AI-graded essay: an extended-text response its own rule scores 0 where it is blank, else the
- * greater of two `rubric-score` draws, SCORE against MAXSCORE 2.
+ * The AI-graded essay: an extended-text response graded once by `rubric-score` against its rubric
+ * version, into GRADE, SCORE its score against its normal-maximum, the rubric's 2. A blank essay is
+ * the operator's own zero-check, scored 0 with no request.
  */
 const essayXml = `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="${asi}" identifier="${ESSAY_ITEM}" title="${ESSAY_ITEM}" adaptive="false" time-dependent="false" xml:lang="en">
-<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>${String(essayMaximum)}</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="DRAW_1" cardinality="record" view="author"/><qti-outcome-declaration identifier="DRAW_2" cardinality="record" view="author"/><qti-item-body><qti-rubric-block use="${rubricUse}" view="scorer" id="${RUBRIC}"><qti-content-body><p>Award 2 for a force named with its direction.</p></qti-content-body></qti-rubric-block><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-is-null><qti-custom-operator class="normalize-space" definition="${operatorTagPrefix}normalize-space"><qti-custom-operator class="markup-text" definition="${operatorTagPrefix}markup-text"><qti-variable identifier="RESPONSE"/></qti-custom-operator></qti-custom-operator></qti-is-null><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else>${draw(1)}${draw(2)}<qti-set-outcome-value identifier="SCORE"><qti-max><qti-multiple><qti-field-value field-identifier="score"><qti-variable identifier="DRAW_1"/></qti-field-value><qti-field-value field-identifier="score"><qti-variable identifier="DRAW_2"/></qti-field-value></qti-multiple></qti-max></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing>
+<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="${String(essayMaximum)}"/><qti-outcome-declaration identifier="GRADE" cardinality="record" view="author"/><qti-item-body><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body><qti-response-processing><qti-set-outcome-value identifier="GRADE"><qti-custom-operator class="rubric-score" definition="${rubricScore}"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="identifier">${essayRubric.family}</qti-base-value><qti-base-value base-type="integer">1</qti-base-value><qti-null/><qti-base-value base-type="integer">1</qti-base-value></qti-custom-operator></qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="score"><qti-variable identifier="GRADE"/></qti-field-value></qti-set-outcome-value></qti-response-processing>
 </qti-assessment-item>`;
 
 /**
@@ -1237,7 +1233,7 @@ const suiteRead = Effect.scoped(
  * The one package's {@link documents}, published through the publisher's login (`publishedOf`).
  */
 const published = Effect.gen(function* publish() {
-  const outcome = yield* publishedOf(yield* suiteRead);
+  const outcome = yield* publishedOf(yield* suiteRead, [essayRubric]);
   assert.include(["accepted", "unchanged"], outcome._tag, `${PACKAGE}: published`);
 });
 
@@ -1367,11 +1363,12 @@ const stringsOf = <R extends Readonly<{ value: QtiSingle }>>(rows: Iterable<R>) 
   );
 
 /**
- * An evaluator's call of an essay case, on one of its two draws: a reply of a score, or a decline.
+ * One evaluator's call of the essay's grading: a levels reply, a grader's zero-check, or a decline.
  */
 type EssayEvaluation =
-  | Readonly<{ draw: 1 | 2; kind: "reply"; score: number }>
-  | Readonly<{ draw: 1 | 2; kind: "decline" }>;
+  | Readonly<{ kind: "levels"; level: number }>
+  | Readonly<{ check: "copied" | "refusal" | "wrong-sentence"; kind: "zero-check" }>
+  | Readonly<{ kind: "decline" }>;
 
 /**
  * An essay case: a fresh child's sitting of an essay test, the essay graded where `mode` says (its
@@ -1386,67 +1383,47 @@ type EssayCase = Readonly<{
 }>;
 
 /**
- * The responses an essay case gives, from the values the item's rule branches on: blank ones, which
- * its `is-null(normalize-space(markup-text(RESPONSE)))` finds empty (whitespace alone, and markup
- * holding only whitespace), and ones with text, which reach both draws.
+ * The blank responses an essay case gives: whitespace alone, and markup holding only whitespace,
+ * each the operator's own zero-check, which asks the grader nothing.
  */
-const essayResponses = ["  ", "<p> </p>", "A push.", "A push to the left."] as const;
+const blankResponses = ["  ", "<p> </p>"] as const;
 
 /**
- * The scores a reply gives a draw: from none to MAXSCORE, each inside rubric-score's contract
- * ("`score` is in [0, maximum]").
+ * Every response an essay case gives: the blank ones and two with text.
  */
-const essayScores = [0, 0.5, 1, essayMaximum] as const;
+const essayResponses = [...blankResponses, "A push.", "A push to the left."] as const;
 
 /**
- * One evaluation of one of the essay's draws: a reply of a score, or a decline.
+ * The zero-checks a grader replies.
+ */
+const graderChecks = ["copied", "refusal", "wrong-sentence"] as const;
+
+/**
+ * One evaluation of the essay's grading: a level of its one criterion, from 0 to its top, a
+ * grader's zero-check, or a decline.
  */
 const essayEvaluation: Gen<EssayEvaluation> = (source) => {
-  const which = source.draw(boolean) ? 2 : 1;
-
-  return source.draw(int(0, 3)) === 0
-    ? { draw: which, kind: "decline" }
-    : { draw: which, kind: "reply", score: source.draw(element(essayScores)) };
-};
-
-/**
- * Whether an essay's response is blank as its rule reads it: nothing but whitespace once its
- * markup's tags are read out, a scanner over its characters.
- *
- * @param response - The response.
- */
-const blankEssay = (response: string) => {
-  let inTag = false;
-  for (const character of response) {
-    if (character === "<") {
-      inTag = true;
-    } else if (character === ">") {
-      inTag = false;
-    } else if (!inTag && character.trim() !== "") {
-      return false;
-    }
+  const which = source.draw(int(0, 4));
+  if (which === 0) {
+    return { kind: "decline" };
   }
 
-  return true;
+  return which === 1
+    ? { check: source.draw(element(graderChecks)), kind: "zero-check" }
+    : { kind: "levels", level: source.draw(int(0, essayMaximum)) };
 };
 
 /**
- * Every essay case: answered or ended, on any of {@link essayResponses}; a blank one, which
- * demands no draw, takes no evaluation, and any other up to four evaluator's calls of its draws,
- * none after both are replied, since the grade is then complete.
+ * Every essay case: answered or ended, on any of {@link essayResponses}, with up to three
+ * evaluator's calls of its grading (a blank essay asks none).
  */
 const essaySpace: Gen<EssayCase> = (source) => {
   const mode = source.draw(boolean) ? "submit" : "answer";
   const response = source.draw(element(essayResponses));
+  const calls = Arr.contains(blankResponses, response) ? 0 : source.draw(int(0, 3));
   const evaluations: EssayEvaluation[] = [];
-  const replied = new Set<1 | 2>();
-  const calls = blankEssay(response) ? 0 : source.draw(int(0, 4));
-  while (evaluations.length < calls && replied.size < 2) {
-    const evaluation = source.draw(essayEvaluation);
-    evaluations.push(evaluation);
-    if (evaluation.kind === "reply") {
-      replied.add(evaluation.draw);
-    }
+  while (evaluations.length < calls) {
+    evaluations.push(source.draw(essayEvaluation));
   }
 
   return {
@@ -1458,12 +1435,12 @@ const essaySpace: Gen<EssayCase> = (source) => {
 };
 
 /**
- * What the essay table holds once a case's calls stand: the draws still pending, by number; the
+ * What the essay table holds once a case's calls stand: whether its grading is still pending; the
  * attempt's status; its SCORE and credit kind where it is processed; and whether its sitting is
  * final, an ended one's alone.
  */
 type EssayExpected = Readonly<{
-  pending: readonly (1 | 2)[];
+  pending: boolean;
   status: "final" | "pendingResponseProcessing";
   score: Option.Option<number>;
   credit: Option.Option<"full" | "none" | "partial">;
@@ -1471,8 +1448,8 @@ type EssayExpected = Readonly<{
 }>;
 
 /**
- * The credit kind of a SCORE against MAXSCORE 2 (the owner's rule: none at or below 0, full at or
- * past the maximum, partial between).
+ * The credit kind of a SCORE against the rubric's maximum 2 (the owner's rule: none at or below 0,
+ * full at or past the maximum, partial between).
  *
  * @param score - SCORE.
  */
@@ -1485,67 +1462,48 @@ const essayCreditOf = (score: number): "full" | "none" | "partial" => {
 };
 
 /**
- * The essay table, the ruling's (metis main, 2026-11-28; `#ledger/grading/unscored.test.ts`): a
- * draw is open until a reply or a decline is recorded of it, a reply its answer and a draw declined
- * and never replied every draw of it declined. While a draw is open the attempt waits, each draw
- * with no reply pending (`PendingApplication`: a declined draw still reads pending while its
- * attempt waits); once none is open it is final, its SCORE the best reply, or, every draw
- * declined, unscored: no SCORE and no credit, never a default 0. A reply or a decline after that
- * changes nothing: the completion graded it, and a processed attempt is never graded again; and a
- * draw's first reply stands, the evaluator's write recording a reply or a decline only of a draw
- * still pending (`#ledger/evaluation-programs.ts`: "a redelivered reply finds nothing").
+ * The essay table, the ruling's (metis main, 2026-11-28; `#ledger/grading/unscored.test.ts`) over
+ * one grading a response (the rubric design of 2026-12-09: one try): a blank essay is the
+ * operator's zero-check, final at SCORE 0 with no request; else its grading is open until a reply
+ * or a decline is recorded of it, and the attempt waits; the first one recorded decides it, a
+ * levels reply SCORE its level times its weight (1), a grader's zero-check SCORE 0, a decline
+ * unscored: no SCORE and no credit, never a default 0. A call after that changes nothing: the
+ * completion graded it, and a processed attempt is never graded again.
  *
  * @param c - The case.
  */
 const essayExpectedOf = (c: EssayCase): EssayExpected => {
-  if (blankEssay(c.response)) {
+  const final = c.mode === "submit";
+  if (Arr.contains(blankResponses, c.response)) {
     return {
       credit: Option.some("none"),
-      final: c.mode === "submit",
-      pending: [],
+      final,
+      pending: false,
       score: Option.some(0),
       status: "final",
     };
   }
 
-  const replied = new Map<1 | 2, number>();
-  const declined = new Set<1 | 2>();
-  const openNow = () => ([1, 2] as const).filter((n) => !replied.has(n) && !declined.has(n));
-  for (const evaluation of c.evaluations) {
-    if (openNow().length === 0) {
-      break;
-    }
-
-    if (replied.has(evaluation.draw)) {
-      continue;
-    }
-
-    if (evaluation.kind === "reply") {
-      replied.set(evaluation.draw, evaluation.score);
-    } else {
-      declined.add(evaluation.draw);
-    }
-  }
-  const open = openNow();
-  if (open.length > 0) {
+  const [first] = c.evaluations;
+  if (first === undefined) {
     return {
       credit: Option.none(),
       final: false,
-      pending: ([1, 2] as const).filter((n) => !replied.has(n)),
+      pending: true,
       score: Option.none(),
       status: "pendingResponseProcessing",
     };
   }
 
   const score =
-    replied.size > 0
-      ? Option.some(Arr.reduce([...replied.values()], 0, (best, each) => Math.max(best, each)))
-      : Option.none();
+    first.kind === "decline"
+      ? Option.none()
+      : Option.some(first.kind === "levels" ? first.level : 0);
 
   return {
     credit: score.pipe(Option.map((value) => essayCreditOf(value))),
-    final: c.mode === "submit",
-    pending: [],
+    final,
+    pending: false,
     score,
     status: "final",
   };
@@ -1555,11 +1513,11 @@ const essayExpectedOf = (c: EssayCase): EssayExpected => {
  * The situations the essay space must reach.
  */
 const essaySituations = [
-  "a blank essay scored with no draw",
-  "an essay waiting on its draws",
-  "a reply completing the grade",
-  "a decline leaving its draw pending",
-  "every draw declined, unscored and final",
+  "a blank essay scored with no request",
+  "an essay waiting on its grading",
+  "a levels reply completing the grade",
+  "a grader's zero-check scoring 0",
+  "a decline, unscored and final",
   "an ended sitting final once nothing waits",
 ] as const;
 
@@ -1638,55 +1596,79 @@ const holdEssay = (c: EssayCase, child: string, note: (situation: EssaySituation
         ),
     );
     const demanded = yield* pendingNow;
-    const operatorOf = new Map(demanded.map((row, k) => [k + 1, row] as const));
     const operands = Arr.sort(
       Arr.fromIterable(yield* db.workload.operandsOf.once({ facts: {}, params: { child } })),
       Order.mapInput(Order.BigInt, (row: Readonly<{ operator: bigint }>) => row.operator),
     );
     assert.deepStrictEqual(
-      operands.map((row) => [row.operator, row.at, row.response]),
-      demanded.map((row) => [row.operator, row.at, c.response]),
-      `${c.name}: each demanded draw's request carries the essay as the child gave it, answered or saved and submitted by the end`,
+      operands.map((row) => [
+        row.operator,
+        row.at,
+        row.response,
+        row.family,
+        row.version,
+        row.model,
+      ]),
+      demanded.map((row) => [
+        row.operator,
+        row.at,
+        c.response,
+        essayRubric.family,
+        essayRubric.version,
+        essayRubric.model,
+      ]),
+      `${c.name}: the demanded grading's request carries the essay as the child gave it, answered or saved and submitted by the end, its rubric version, and that version's model`,
     );
+    assert.isAtMost(demanded.length, 1, `${c.name}: one grading a response`);
     if (demanded.length > 0) {
-      note("an essay waiting on its draws");
+      note("an essay waiting on its grading");
     }
 
     for (const [k, evaluation] of c.evaluations.entries()) {
-      const application = Option.getOrThrow(Option.fromNullishOr(operatorOf.get(evaluation.draw)));
+      const application = Option.getOrThrow(Arr.head(demanded));
       const row = {
         at: application.at,
         child,
-        grader: grader.version,
         operator: application.operator,
         package: PACKAGE,
         path: ESSAY,
-        request: g.Sha256.ofBytes(new TextEncoder().encode(`${child} ${String(k)}`)),
         stage: sitting.stage,
       };
+      const request = g.Sha256.ofBytes(new TextEncoder().encode(`${child} ${String(k)}`));
       const evaluated = yield* calls.evaluate(
         sitting,
-        evaluation.kind === "reply"
+        evaluation.kind === "decline"
           ? {
-              declines: [],
-              feedbacks: [],
-              replies: [{ ...row, score: toReplyScore(evaluation.score) }],
+              declines: [{ ...row, grader: grader.version, reason: "refused", request }],
+              replies: [],
             }
-          : { declines: [{ ...row, reason: "refused" }], feedbacks: [], replies: [] },
+          : {
+              declines: [],
+              replies: [
+                {
+                  application: row,
+                  grader: grader.version,
+                  reply:
+                    evaluation.kind === "levels"
+                      ? {
+                          feedback: "Named with its direction.",
+                          kind: "levels",
+                          levels: [{ criterion: "ideas", level: evaluation.level }],
+                        }
+                      : { check: evaluation.check, feedback: "", kind: "zero-check" },
+                  request,
+                },
+              ],
+            },
       );
       assert.include(
         ["accepted", "unchanged"],
         evaluated._tag,
         `${c.name}: evaluation ${String(k + 1)}, the evaluator's call`,
       );
-      if (evaluation.kind === "decline" && expected.status === "pendingResponseProcessing") {
-        note("a decline leaving its draw pending");
-      }
     }
 
-    const pendingDraws = (yield* pendingNow).map((row) =>
-      demanded.findIndex((each) => each.operator === row.operator) === 0 ? 1 : 2,
-    );
+    const pendingNowRows = yield* pendingNow;
     const statuses = Arr.fromIterable(
       yield* db.workload.statusesOf.once({ facts: {}, params: { child } }),
     ).filter((row) => row.path === ESSAY);
@@ -1710,7 +1692,7 @@ const holdEssay = (c: EssayCase, child: string, note: (situation: EssaySituation
       {
         credit: Arr.head(credits),
         final: finals.some((row) => row.stage === sitting.stage),
-        pending: pendingDraws,
+        pending: pendingNowRows.length > 0,
         score: Arr.head(scores),
         status: statuses.map((row) => row.status),
       },
@@ -1723,16 +1705,21 @@ const holdEssay = (c: EssayCase, child: string, note: (situation: EssaySituation
       },
       `${c.name}: what waits, the attempt's status, its SCORE and credit, and whether the sitting is final`,
     );
-    if (demanded.length === 0) {
-      note("a blank essay scored with no draw");
+    if (demanded.length === 0 && Arr.contains(blankResponses, c.response)) {
+      note("a blank essay scored with no request");
     }
 
-    if (Option.isSome(expected.score) && demanded.length > 0) {
-      note("a reply completing the grade");
+    const [first] = c.evaluations;
+    if (first?.kind === "levels") {
+      note("a levels reply completing the grade");
     }
 
-    if (Option.isNone(expected.score) && expected.status === "final") {
-      note("every draw declined, unscored and final");
+    if (first?.kind === "zero-check") {
+      note("a grader's zero-check scoring 0");
+    }
+
+    if (first?.kind === "decline") {
+      note("a decline, unscored and final");
     }
 
     if (expected.final) {
@@ -10134,7 +10121,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
     "waiting, grading in the write after which nothing waits, operands, status, values and credit under a composition with rubric-score's grader",
     (it) => {
       it.effect(
-        "grades an AI-graded essay pending on its draws, completes it with their replies, a declined draw pending while another is open, every draw declined unscored and final",
+        "grades an AI-graded essay against its rubric version: a blank one 0 with no request, else pending on its one grading, completed by a levels reply or a grader's zero-check, unscored and final where it declined",
         (ctx) =>
           Effect.gen(function* holdEveryEssay() {
             yield* Effect.scoped(published);

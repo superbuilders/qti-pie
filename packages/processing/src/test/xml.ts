@@ -16,6 +16,8 @@ import type { CompiledItem } from "#processing/program.ts";
 import type { Evaluation } from "#processing/run.ts";
 import { takeWith } from "#processing/session.ts";
 import type { Failed } from "#processing/session.ts";
+import { noRubrics } from "#processing/rubric.ts";
+import type { Rubrics } from "#processing/rubric.ts";
 import { processingSeed } from "#processing/stream.ts";
 import { numbered } from "#processing/test/numbered.ts";
 import type { Value } from "#processing/value.ts";
@@ -36,8 +38,17 @@ export const rootOf = (xml: string): XmlElement =>
  * @param xml - The item's text.
  * @returns The compiled item, or its refusal.
  */
-export const compiledFrom = (xml: string): Checked<CompiledItem> =>
-  compileItemWith(rootOf(xml), { sha256: "2".repeat(64) }, operatorTable);
+export const compiledFrom = (xml: string): Checked<CompiledItem> => compiledAgainst(xml, noRubrics);
+
+/**
+ * An item's text compiled against the registry and the rubric versions given.
+ *
+ * @param xml - The item's text.
+ * @param rubrics - The rubric versions its rubric-score calls may name.
+ * @returns The compiled item, or its refusal.
+ */
+export const compiledAgainst = (xml: string, rubrics: Rubrics): Checked<CompiledItem> =>
+  compileItemWith(rootOf(xml), { sha256: "2".repeat(64) }, operatorTable, rubrics);
 
 /**
  * Grade one answer to an item as a stateless service does: a fresh session, its take run, the

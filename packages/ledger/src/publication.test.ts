@@ -91,7 +91,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
         Effect.scoped(
           Effect.gen(function* unwritten() {
             const pkg = yield* unwritable;
-            const failed = yield* Effect.flip(publishInputOf(pkg, unread));
+            const failed = yield* Effect.flip(publishInputOf(pkg, unread, []));
             const input =
               failed._tag === "DocumentUnwritten"
                 ? failed

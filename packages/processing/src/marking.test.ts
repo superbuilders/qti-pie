@@ -8,6 +8,7 @@
  * bitmask while SCORE compares it with its correct response, the marks are SCORE's (reading
  * `score-read-mappings`).
  */
+import { noRubrics } from "#processing/rubric.ts";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
@@ -102,7 +103,7 @@ const present = element("qti-response-processing", {}, [
  * @returns The credit kind and the marks.
  */
 const gradedValue = (root: XmlElement, answer: Value) => {
-  const compiled = compileItem(root, { sha256: "5".repeat(64) });
+  const compiled = compileItem(root, { sha256: "5".repeat(64) }, noRubrics);
   const item = compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
   const grade = gradeAnswer({
     answered: { item, kind: "item" },

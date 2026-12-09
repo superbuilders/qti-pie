@@ -24,6 +24,7 @@ import { UploaderApp } from "@qti-pie/pantry/qti/logins.ts";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import { Array as Arr, ConfigProvider, Effect, FileSystem, Option, Result, Schema } from "effect";
 import { publishInputOf } from "#ledger/publication.ts";
+import type { PublishedRubric } from "#ledger/rubrics.ts";
 import {
   resultDatabaseOf,
   resultMigrations,
@@ -172,7 +173,7 @@ describe("the publisher's login, the one door", () => {
               const { publisher } = yield* SuiteLogin;
               const pkg = `${name}-door`;
               const db = yield* gRuntime.Db.open(publisher.roles.publisher, {});
-              const { input } = yield* publishInputOf(yield* readOf(pkg), db.workload);
+              const { input } = yield* publishInputOf(yield* readOf(pkg), db.workload, []);
 
               assert.deepStrictEqual(yield* storedVerdictsOf(pkg), [], `${pkg}: no verdict before`);
 
@@ -187,6 +188,69 @@ describe("the publisher's login, the one door", () => {
               const again = yield* db.workload.publish.once(input);
               assert.strictEqual(again._tag, "unchanged", `${pkg}: the same package again`);
               assert.deepStrictEqual(yield* storedVerdictsOf(pkg), [ITEM], `${pkg}: still one`);
+            }),
+          ),
+        ),
+    );
+
+    it.effect(
+      "publishes a rubric version beside the package that carries it, a retired model among any, again unchanged beside another package, and refuses it carried again with other content",
+      () =>
+        Effect.scoped(
+          onPublisherSession(
+            Effect.gen(function* publishRubric() {
+              const { publisher } = yield* SuiteLogin;
+              const db = yield* gRuntime.Db.open(publisher.roles.publisher, {});
+              const family = `f${randomBytes(4).toString("hex")}`;
+              const rubric: PublishedRubric = {
+                caps: [],
+                combine: { kind: "weighted", weights: new Map([["ideas", 1]]) },
+                criteria: [{ criterion: "ideas", top: 2 }],
+                family,
+                model: "openai/gpt-4-0314",
+                version: 1n,
+              };
+              const publishedWith = (pkg: string, rubrics: readonly PublishedRubric[]) =>
+                Effect.flatMap(
+                  Effect.flatMap(readOf(pkg), (read) => publishInputOf(read, db.workload, rubrics)),
+                  ({ input }) => Effect.result(db.workload.publish.once(input)),
+                );
+
+              const first = yield* publishedWith(`${name}-rubric-a`, [rubric]);
+              assert.isTrue(
+                Result.isSuccess(first) && first.success._tag === "accepted",
+                "the first package carrying the version, its model retired, is published",
+              );
+              const [table] = yield* asOwner<{ table: string }>(
+                "SELECT format('%I.%I', n.nspname, c.relname) AS table FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'p') AND c.relname = $1",
+                ["rubric_version"],
+              );
+              const stored = yield* asOwner<{ model: string }>(
+                `SELECT model FROM ${Option.getOrThrow(Option.fromUndefinedOr(table)).table} WHERE family = $1`,
+                [family],
+              );
+              assert.deepStrictEqual(stored, [{ model: rubric.model }], "the version, its model");
+
+              const second = yield* publishedWith(`${name}-rubric-b`, [rubric]);
+              assert.isTrue(
+                Result.isSuccess(second) && second.success._tag === "accepted",
+                "a second package carrying the same version is published, the version unchanged",
+              );
+
+              const other = yield* publishedWith(`${name}-rubric-c`, [
+                { ...rubric, criteria: [{ criterion: "ideas", top: 3 }] },
+              ]);
+              assert.isTrue(Result.isFailure(other), "the version carried with other content");
+              const why = JSON.stringify(
+                Result.isFailure(other) ? other.failure : {},
+                (_, value: unknown) => (typeof value === "bigint" ? String(value) : value),
+              );
+              assert.isTrue(
+                ["One rubric version", "One criterion a name", "Use of its version"].some((law) =>
+                  why.includes(`"name":"${law}"`),
+                ),
+                `refused under a key of the version's rows or its use's digest: ${why}`,
+              );
             }),
           ),
         ),

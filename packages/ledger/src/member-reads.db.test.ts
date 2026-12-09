@@ -95,6 +95,7 @@ const publish = Effect.scoped(
 
     const published = yield* publishedOf(
       yield* readPackage(PackageLocation.Directory({ path: dir }), StoredName.make(choicePackage)),
+      [],
     );
 
     assert.include(["accepted", "unchanged"], published._tag, "the package is published");

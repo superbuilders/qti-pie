@@ -6,6 +6,7 @@
  * (no live grader URL, no stored item), each expectation the old service's (beyond-qti-2 0f3d7b96,
  * `external-api-score.ts`, `context.ts`'s `scoredBy`, `process.ts`'s `summarize`).
  */
+import { noRubrics } from "#processing/rubric.ts";
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
@@ -114,7 +115,13 @@ type Compiled =
  * @returns The compiled item, or the refusal's code.
  */
 const compiled = (xml: string, tree: (xml: string) => XmlElement): Compiled => {
-  const item = compileItemOver(tree(xml), { sha256: "5".repeat(64) }, operatorTable, lookup);
+  const item = compileItemOver(
+    tree(xml),
+    { sha256: "5".repeat(64) },
+    operatorTable,
+    lookup,
+    noRubrics,
+  );
 
   return item.ok
     ? { item: item.value, kind: "compiled" }

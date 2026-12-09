@@ -9,6 +9,7 @@
  *
  * @module
  */
+import { noRubrics } from "@qti-pie/processing";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { boolean, finite, subset } from "@bjornpagen/testing/gen";
@@ -48,7 +49,7 @@ const source = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtia
 const compiled = Effect.gen(function* compiled() {
   const bytes = new TextEncoder().encode(source);
   const document = yield* readXml(bytes);
-  const checked = compileItem(numbered(document.root), digestOf(bytes));
+  const checked = compileItem(numbered(document.root), digestOf(bytes), noRubrics);
   if (!checked.ok) {
     return assert.fail(`the item compiles: ${checked.refusal.code}`);
   }

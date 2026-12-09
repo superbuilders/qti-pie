@@ -58,6 +58,7 @@
  *
  * @module
  */
+import { noRubrics } from "@qti-pie/processing";
 import { readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -369,7 +370,11 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
       Arr.findFirst(listed.documents, (each) => each.path === document),
       {
         onNone: () => Effect.die(new UnlistedDocument({ path: document })),
-        onSome: (each) => Effect.orDie(treeInputOf(each.tree)),
+        onSome: (each) =>
+          Effect.map(Effect.orDie(treeInputOf(each.tree)), (tree) => ({
+            ...tree,
+            rubrics: noRubrics,
+          })),
       },
     ),
   );
@@ -773,7 +778,7 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
         (db) =>
           acceptedOrHeld(
             "publish",
-            Effect.flatMap(publishInputOf(listed, db.workload), ({ input }) =>
+            Effect.flatMap(publishInputOf(listed, db.workload, []), ({ input }) =>
               db.workload.publish.once(input),
             ),
           ),

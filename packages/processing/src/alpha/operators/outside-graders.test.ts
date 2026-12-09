@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import { regex } from "arkregex";
-import { alphaDefinitionPrefix, recordedOperator } from "#processing/operator.ts";
+import { alphaDefinitionPrefix, asked, recordedOperator } from "#processing/operator.ts";
 import type { RecordedReply } from "#processing/operator.ts";
 import { customOperators } from "#processing/operators/custom.ts";
 import {
@@ -14,7 +14,9 @@ import {
   registered,
 } from "#processing/registry.ts";
 import { BrokenContractError } from "#processing/invariant.ts";
+import { rubricReply } from "#processing/alpha/operators/rubric-score.ts";
 import type { Demand } from "#processing/run.ts";
+import { essayRubric } from "#processing/test/rubric-item.ts";
 import {
   element,
   floatReply,
@@ -40,10 +42,11 @@ const grader = recordedOperator({
   essay: { kind: "none" },
   handoff: false,
   key: { digest: definitionDigest(graderUri), kind: "sha256", name: "test-essay-grader" },
-  maximum: undefined,
   operands: [],
   reply: floatReply,
   result: { base: "float", cardinality: "single" },
+  rubric: undefined,
+  settle: () => asked,
 });
 
 /**
@@ -53,10 +56,11 @@ const byUri = recordedOperator({
   essay: { kind: "none" },
   handoff: false,
   key: { definition: "urn:test:essay", kind: "uri" },
-  maximum: undefined,
   operands: [],
   reply: recordReply,
   result: { cardinality: "record" },
+  rubric: undefined,
+  settle: () => asked,
 });
 
 const table = [grader, byUri] as const;
@@ -126,11 +130,11 @@ describe("an operator keyed by the SHA-256 of its definition", () => {
     );
     assert.deepStrictEqual(pending.recorder.demands, [
       {
-        maximum: undefined,
         operands: [],
         operator: "test-essay-grader",
         place: 0,
         result: { base: "float", cardinality: "single" },
+        rubric: undefined,
         site: { definition: graderUri, outcome: undefined, response: undefined },
       },
     ]);
@@ -220,11 +224,11 @@ describe("the registry's external essay graders", () => {
  * @returns The demand.
  */
 const demandOf = (operator: string, result: ValueType): Demand => ({
-  maximum: undefined,
   operands: [],
   operator,
   place: 0,
   result,
+  rubric: undefined,
   site: { definition: undefined, outcome: "SCORE", response: undefined },
 });
 
@@ -240,19 +244,26 @@ describe("a grader's reply to a demand", () => {
       recordedReply(demandOf(operator, result), given);
 
     assert.deepStrictEqual(
-      reply("alpha-essay-submit", floatResult, { feedback: "ok", score: 0.75 }),
+      reply("alpha-essay-submit", floatResult, { feedback: "ok", kind: "score", score: 0.75 }),
       { kind: "reply", value: single("float", 0.75) },
     );
-    assert.deepStrictEqual(reply("alpha-essay-submit", floatResult, { feedback: "", score: 7 }), {
-      kind: "reply",
-      value: single("float", 1),
-    });
     assert.deepStrictEqual(
-      reply("alpha-essay-ai-grading", floatResult, { feedback: "", score: -1 }),
+      reply("alpha-essay-submit", floatResult, { feedback: "", kind: "score", score: 7 }),
+      {
+        kind: "reply",
+        value: single("float", 1),
+      },
+    );
+    assert.deepStrictEqual(
+      reply("alpha-essay-ai-grading", floatResult, { feedback: "", kind: "score", score: -1 }),
       { kind: "reply", value: single("float", 0) },
     );
     assert.deepStrictEqual(
-      reply("alpha-essay-ap-grade", recordResult, { feedback: "Strong.", score: 0.5 }),
+      reply("alpha-essay-ap-grade", recordResult, {
+        feedback: "Strong.",
+        kind: "score",
+        score: 0.5,
+      }),
       {
         kind: "reply",
         value: {
@@ -266,52 +277,79 @@ describe("a grader's reply to a demand", () => {
       },
     );
     assert.deepStrictEqual(
-      reply("alpha-essay-cs-autograde", recordResult, { feedback: "", score: Number.NaN }),
+      reply("alpha-essay-cs-autograde", recordResult, {
+        feedback: "",
+        kind: "score",
+        score: Number.NaN,
+      }),
       { kind: "reply", value: recordOf([{ name: "SCORE", value: single("float", 0) }]) },
     );
     assert.deepStrictEqual(
-      reply("com.alpha-1edtech.FRQGraderScore", floatResult, { feedback: "", score: 70 }),
+      reply("com.alpha-1edtech.FRQGraderScore", floatResult, {
+        feedback: "",
+        kind: "score",
+        score: 70,
+      }),
       { kind: "reply", value: single("float", 70) },
     );
   });
 
   it("takes a target-typed grader's answer type from its demand: a float where its outcome is one, a record where it is", () => {
     const name = "timeback-grade-legacy-da093733b40c";
-    assert.deepStrictEqual(recordedReply(demandOf(name, floatResult), { feedback: "", score: 1 }), {
-      kind: "reply",
-      value: single("float", 1),
-    });
     assert.deepStrictEqual(
-      recordedReply(demandOf(name, recordResult), { feedback: "", score: 1 }),
+      recordedReply(demandOf(name, floatResult), { feedback: "", kind: "score", score: 1 }),
+      {
+        kind: "reply",
+        value: single("float", 1),
+      },
+    );
+    assert.deepStrictEqual(
+      recordedReply(demandOf(name, recordResult), { feedback: "", kind: "score", score: 1 }),
       { kind: "reply", value: recordOf([{ name: "SCORE", value: single("float", 1) }]) },
     );
   });
 
-  it("is rubric-score's rule for a rubric-score demand: in range a record of its score, out of its maximum operand a decline", () => {
-    const rubric = (score: number) =>
+  it("is rubric-score's rule for a rubric-score demand: a level for each of its rubric's criteria a record of their score, a level past its top a decline", () => {
+    const rubric = (ideas: number) =>
       recordedReply(
         {
           ...demandOf(`${alphaDefinitionPrefix}rubric-score`, recordResult),
-          maximum: single("float", 4),
+          rubric: essayRubric,
         },
-        { feedback: "", score },
+        {
+          feedback: "",
+          kind: "levels",
+          levels: [
+            { criterion: "ideas", level: ideas },
+            { criterion: "conventions", level: 1 },
+          ],
+        },
       );
 
-    assert.deepStrictEqual(rubric(3), {
-      kind: "reply",
-      value: { fields: [{ name: "score", value: single("float", 3) }], kind: "record" },
-    });
-    assert.deepStrictEqual(rubric(5), { kind: "decline", reason: "out-of-range" });
+    assert.deepStrictEqual(
+      rubric(1),
+      rubricReply(essayRubric, {
+        feedback: "",
+        kind: "levels",
+        levels: [
+          { criterion: "ideas", level: 1 },
+          { criterion: "conventions", level: 1 },
+        ],
+      }),
+    );
+    assert.strictEqual(rubric(1).kind, "reply");
+    assert.deepStrictEqual(rubric(3), { kind: "decline", reason: "out-of-range" });
     assert.deepStrictEqual(rubric(Number.NaN), { kind: "decline", reason: "not-finite" });
   });
 
   it("finds no rule by an endpoint's URI or a name the registry lists no recorded operator under, a broken contract", () => {
     assert.throws(() => {
-      recordedReply(demandOf(graderUri, floatResult), { feedback: "", score: 1 });
+      recordedReply(demandOf(graderUri, floatResult), { feedback: "", kind: "score", score: 1 });
     }, BrokenContractError);
     assert.throws(() => {
       recordedReply(demandOf(`${alphaDefinitionPrefix}markup-text`, floatResult), {
         feedback: "",
+        kind: "score",
         score: 1,
       });
     }, BrokenContractError);
@@ -326,10 +364,11 @@ describe("a grader's reply to a demand", () => {
         kind: "sha256",
         name: "test-essay-grader",
       },
-      maximum: undefined,
       operands: [],
       reply: () => ({ kind: "decline", reason: "not-finite" }),
       result: { base: "float", cardinality: "single" },
+      rubric: undefined,
+      settle: () => asked,
     });
     assert.throws(() => {
       recordedReplyIn([grader, twin]);
@@ -337,6 +376,7 @@ describe("a grader's reply to a demand", () => {
     assert.deepStrictEqual(
       recordedReplyIn(table)(demandOf("test-essay-grader", floatResult), {
         feedback: "",
+        kind: "score",
         score: 2,
       }),
       { kind: "reply", value: single("float", 2) },

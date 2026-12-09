@@ -1,3 +1,4 @@
+import { noRubrics } from "#processing/rubric.ts";
 import { assert, describe, it } from "@effect/vitest";
 import { compileItem, gradeAnswer } from "#processing/entries.ts";
 import type { ItemSession } from "#processing/grade.ts";
@@ -29,6 +30,7 @@ const compiled = compileItem(
     ),
   ]),
   Object.freeze({ sha256: "2".repeat(64) }),
+  noRubrics,
 );
 
 const item: CompiledItem = compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);

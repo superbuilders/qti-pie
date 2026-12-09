@@ -21,6 +21,7 @@
  *
  * @module
  */
+import type { Rubrics } from "#processing/rubric.ts";
 import type {
   AnyOperands,
   Area,
@@ -157,6 +158,11 @@ export interface CompileContext {
    * The response a `qti-map-response`'s or a `qti-map-response-point`'s `identifier` names.
    */
   readonly response: (identifier: string) => DeclaredResponse | undefined;
+  /**
+   * The rubric versions a rubric-graded operator's literals may name, by key
+   * (`#processing/rubric.ts`): an item's are those its publication carries; a test applies none.
+   */
+  readonly rubrics: Rubrics;
   /**
    * The variable an `identifier` names: in an item its own variable or built-in; in a test its own,
    * or an item's through its item ref (`ITEMREF.VAR`, `ITEMREF.N.VAR`).

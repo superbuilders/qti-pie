@@ -8,6 +8,7 @@
  * attempt. The old service's 0.7 / 70 threshold survives only where it wrote it into the rules: the
  * Correct or Incorrect a record answer carries where the grader wrote no feedback.
  */
+import { noRubrics } from "#processing/rubric.ts";
 import { assert, describe, it } from "@effect/vitest";
 import { externalApiReply, frqGraderReply } from "#processing/alpha/operators/grader-replies.ts";
 import type { GraderReply } from "#processing/alpha/operators/grader-replies.ts";
@@ -144,6 +145,7 @@ const timeBack = (xml: string): CompiledItem => {
     { sha256: "5".repeat(64) },
     operatorTable,
     lookup,
+    noRubrics,
   );
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);

@@ -13,7 +13,7 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { readXml } from "@qti-pie/crust/read.ts";
-import { gradeAnswer } from "@qti-pie/processing";
+import { gradeAnswer, noRubrics } from "@qti-pie/processing";
 import { numbered } from "@qti-pie/processing/testing.ts";
 import { container, isText } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
@@ -83,6 +83,7 @@ const programs = programCache().over(({ path }: DocumentKey) => {
     bytes,
     digest: digestOf(bytes),
     root: numbered(document.root),
+    rubrics: noRubrics,
   }));
 });
 

@@ -1,21 +1,23 @@
 /**
- * An essay whose every draw declined is terminal, unscored: no points, never a default 0, and its
- * completion finalizes with it; a draw still open waits; a mix of replies and declines scores from
- * the replies (metis main's ruling, 2026-11-28). The ledger states each place's fact from its rows
- * (`#ledger/grading/sitting-input.ts` pendingMemberOf: a reply answered, a place declined and never
- * replied declined, neither absent) and processing decides the result; the ledger stores
- * `AttemptUnscored` from that verdict alone (`#ledger/grading/params.ts` gradeParamsOf).
+ * An essay whose grading declined is terminal, unscored: no points, never a default 0, and its
+ * completion finalizes with it; a grading still open waits; a reply scores by its rubric version
+ * (metis main's ruling, 2026-11-28; the rubric design of 2026-12-09). The ledger states each
+ * place's fact from its rows (`#ledger/grading/sitting-input.ts` pendingMemberOf: a reply answered,
+ * a place declined and never replied declined, neither absent) and processing decides the result;
+ * the ledger stores `AttemptUnscored` from that verdict alone (`#ledger/grading/params.ts`
+ * gradeParamsOf).
  *
- * The oracle is the ruling's table, apart from the code, over an essay of two `rubric-score` draws
- * scored as the best: both declined → unscored, processed and stored unscored, no credit; one
- * replied and one declined → done, SCORE the reply's; one declined and one open → pending. A mutant
- * ledger that reads no decline leaves the all-declined essay pending forever, and is killed.
+ * The oracle is the ruling's table, apart from the code, over an essay of one `rubric-score` call
+ * against a rubric version of one criterion (ideas, top 2, weight 1): declined → unscored,
+ * processed and stored unscored, no credit; a levels reply → done, SCORE its level times its
+ * weight; a grader's zero-check → done, SCORE 0; neither → pending. A mutant ledger that reads no
+ * decline leaves the declined essay pending forever, and is killed.
  *
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
 import { readXml } from "@qti-pie/crust/read.ts";
-import { gradeAnswer, processingSeed } from "@qti-pie/processing";
+import { gradeAnswer, processingSeed, rubricsOf } from "@qti-pie/processing";
 import type { CompiledItem, CompiledTest, ItemResult } from "@qti-pie/processing";
 import { numbered } from "@qti-pie/processing/testing.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
@@ -34,19 +36,23 @@ import { rowsOf } from "#ledger/value-cells.ts";
 class Unheld extends Schema.TaggedError<Unheld>()("Unheld", { path: Schema.String }) {}
 
 /**
- * A draw of the essay: its `DRAW_n` record set to `rubric-score` over the response.
- *
- * @param n - The draw's number.
- * @returns Its rule.
+ * The rubric version the essay is graded against: ideas, top 2, weight 1, its maximum 2.
  */
-const draw = (n: number) =>
-  `<qti-set-outcome-value identifier="DRAW_${String(n)}"><qti-custom-operator class="rubric-score" definition="${operatorTagPrefix}rubric-score"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="identifier">RUBRIC</qti-base-value><qti-default identifier="MAXSCORE"/><qti-base-value base-type="integer">${String(n)}</qti-base-value></qti-custom-operator></qti-set-outcome-value>`;
+const rubrics = rubricsOf([
+  {
+    caps: [],
+    combine: { kind: "weighted", weights: new Map([["ideas", 1]]) },
+    criteria: [{ criterion: "ideas", top: 2 }],
+    family: "essay",
+    version: 1n,
+  },
+]);
 
 /**
- * The essay: two draws, SCORE the best of them, against MAXSCORE 2.
+ * The essay: one call into GRADE, SCORE its score, against its normal-maximum, the rubric's 2.
  */
 const itemSource = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="essay" title="Essay" adaptive="false" time-dependent="false">
-<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>2</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="DRAW_1" cardinality="record" view="author"/><qti-outcome-declaration identifier="DRAW_2" cardinality="record" view="author"/><qti-item-body><qti-rubric-block use="ext:criteria" view="scorer" id="RUBRIC"><qti-content-body><p>Award 2 for a force named with its direction.</p></qti-content-body></qti-rubric-block><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body><qti-response-processing>${draw(1)}${draw(2)}<qti-set-outcome-value identifier="SCORE"><qti-max><qti-multiple><qti-field-value field-identifier="score"><qti-variable identifier="DRAW_1"/></qti-field-value><qti-field-value field-identifier="score"><qti-variable identifier="DRAW_2"/></qti-field-value></qti-multiple></qti-max></qti-set-outcome-value></qti-response-processing>
+<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="2"/><qti-outcome-declaration identifier="GRADE" cardinality="record" view="author"/><qti-item-body><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body><qti-response-processing><qti-set-outcome-value identifier="GRADE"><qti-custom-operator class="rubric-score" definition="${operatorTagPrefix}rubric-score"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="identifier">essay</qti-base-value><qti-base-value base-type="integer">1</qti-base-value><qti-null/><qti-base-value base-type="integer">1</qti-base-value></qti-custom-operator></qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="score"><qti-variable identifier="GRADE"/></qti-field-value></qti-set-outcome-value></qti-response-processing>
 </qti-assessment-item>`;
 
 /**
@@ -78,11 +84,12 @@ const programs = programCache().over(({ path }: DocumentKey) => {
     bytes,
     digest: digestOf(bytes),
     root: numbered(document.root),
+    rubrics,
   }));
 });
 
 /**
- * The essay's attempt as the completion read gives it, with no reply, decline or maximum yet.
+ * The essay's attempt as the completion read gives it, with no reply or decline yet.
  */
 const attemptRows = Effect.map(
   rowsOf(new Map([["RESPONSE", textValue("string", "Gravity pulls it down.")]])),
@@ -96,7 +103,7 @@ const attemptRows = Effect.map(
     evaluations: [],
     feedbacks: [],
     inputDigest: new Uint8Array(32),
-    maximums: [],
+    levels: [],
     multiple: cells.multiples,
     ordered: cells.ordereds,
     package: "package",
@@ -178,87 +185,92 @@ const verdictOf = (result: ItemResult | { readonly kind: "refused" }) => {
   };
 };
 
-describe("an essay every draw of which declined", () => {
-  it.effect("is unscored and final; a mix scores from its replies; an open draw waits", () =>
-    Effect.gen(function* holds() {
-      const item = yield* programs.item({ package: "package", path: "essay.xml" });
-      const test = yield* programs.test(
-        { package: "package", path: "test.xml" },
-        new Map([["essay", item]]),
-      );
-      const base = yield* attemptRows;
-      const waiting = yield* gradedOf(item, test, base);
-      const demands =
-        waiting.result.kind === "pending" ? waiting.result.demands : assert.fail("the essay waits");
-      const [first, second] = demands.map(({ operator, place }) => ({
-        definition: operator,
-        maximum: 2,
-        operator: BigInt(place),
-      }));
-      if (first === undefined || second === undefined) {
-        return assert.fail("two draws demanded");
-      }
+describe("an essay whose grading declined", () => {
+  it.effect(
+    "is unscored and final; a reply scores by its rubric version; an open grading waits",
+    () =>
+      Effect.gen(function* holds() {
+        const item = yield* programs.item({ package: "package", path: "essay.xml" });
+        const test = yield* programs.test(
+          { package: "package", path: "test.xml" },
+          new Map([["essay", item]]),
+        );
+        const base = yield* attemptRows;
+        const waiting = yield* gradedOf(item, test, base);
+        const [demand, ...more] =
+          waiting.result.kind === "pending"
+            ? waiting.result.demands
+            : assert.fail("the essay waits");
+        if (demand === undefined || more.length > 0) {
+          return assert.fail("one grading demanded");
+        }
 
-      const rows = (over: Partial<PendingRows>): PendingRows => ({
-        ...base,
-        maximums: [first, second],
-        ...over,
-      });
+        const operator = BigInt(demand.place);
+        const rows = (over: Partial<PendingRows>): PendingRows => ({ ...base, ...over });
 
-      const unscored = yield* gradedOf(
-        item,
-        test,
-        rows({ declines: declined(first.operator, second.operator) }),
-      );
-      assert.deepStrictEqual(
-        verdictOf(unscored.result),
-        { kind: "unscored" },
-        "every draw declined",
-      );
+        const unscored = yield* gradedOf(item, test, rows({ declines: declined(operator) }));
+        assert.deepStrictEqual(verdictOf(unscored.result), { kind: "unscored" }, "declined");
 
-      const result =
-        unscored.result.kind === "refused" ? assert.fail("the essay is admitted") : unscored.result;
-      const stored = yield* gradeParamsOf([
-        {
-          duration: 0n,
-          identifier: "essay",
-          inputDigest: yield* gradeDigestOf({ sha256: "0".repeat(64) }),
-          package: "package",
-          path: "essay.xml",
-          prior: { kind: "none" },
-          readAt: 10n,
-          result,
-        },
-      ]);
-      assert.deepStrictEqual(
-        { credits: stored.credits, processed: stored.processed, unscored: stored.unscored },
-        {
-          credits: [],
-          processed: [{ completionStatus: "completed", package: "package", path: "essay.xml" }],
-          unscored: [{ package: "package", path: "essay.xml" }],
-        },
-        "stored processed and unscored, with no credit",
-      );
+        const result =
+          unscored.result.kind === "refused"
+            ? assert.fail("the essay is admitted")
+            : unscored.result;
+        const stored = yield* gradeParamsOf([
+          {
+            duration: 0n,
+            identifier: "essay",
+            inputDigest: yield* gradeDigestOf({ sha256: "0".repeat(64) }),
+            package: "package",
+            path: "essay.xml",
+            prior: { kind: "none" },
+            readAt: 10n,
+            result,
+          },
+        ]);
+        assert.deepStrictEqual(
+          { credits: stored.credits, processed: stored.processed, unscored: stored.unscored },
+          {
+            credits: [],
+            processed: [{ completionStatus: "completed", package: "package", path: "essay.xml" }],
+            unscored: [{ package: "package", path: "essay.xml" }],
+          },
+          "stored processed and unscored, with no credit",
+        );
 
-      const mixed = yield* gradedOf(
-        item,
-        test,
-        rows({
-          declines: declined(second.operator),
-          evaluations: [{ evaluated: 1n, operator: first.operator, score: 1.5 }],
-        }),
-      );
-      assert.deepStrictEqual(verdictOf(mixed.result), { kind: "done", score: 1.5 }, "a mix");
+        const replied = yield* gradedOf(
+          item,
+          test,
+          rows({
+            evaluations: [{ evaluated: 1n, operator, reply: { tag: "levels" } }],
+            levels: [{ criterion: "ideas", evaluated: 1n, level: 1n, operator }],
+          }),
+        );
+        assert.deepStrictEqual(verdictOf(replied.result), { kind: "done", score: 1 }, "a reply");
 
-      const open = yield* gradedOf(item, test, rows({ declines: declined(first.operator) }));
-      assert.deepStrictEqual(verdictOf(open.result), { kind: "pending" }, "an open draw");
+        const checked = yield* gradedOf(
+          item,
+          test,
+          rows({
+            evaluations: [
+              { evaluated: 1n, operator, reply: { check: "copied", tag: "zero-check" } },
+            ],
+          }),
+        );
+        assert.deepStrictEqual(
+          verdictOf(checked.result),
+          { kind: "done", score: 0 },
+          "a zero-check",
+        );
 
-      const mutant = yield* gradedOf(item, test, rows({ declines: [] }));
-      assert.notDeepEqual(
-        verdictOf(mutant.result),
-        verdictOf(unscored.result),
-        "the mutant that reads no decline leaves it pending, and is killed",
-      );
-    }),
+        const open = yield* gradedOf(item, test, rows({}));
+        assert.deepStrictEqual(verdictOf(open.result), { kind: "pending" }, "an open grading");
+
+        const mutant = yield* gradedOf(item, test, rows({ declines: [] }));
+        assert.notDeepEqual(
+          verdictOf(mutant.result),
+          verdictOf(unscored.result),
+          "the mutant that reads no decline leaves it pending, and is killed",
+        );
+      }),
   );
 });

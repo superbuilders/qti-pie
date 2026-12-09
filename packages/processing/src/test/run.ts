@@ -5,6 +5,7 @@
  *
  * @module
  */
+import { noRubrics } from "#processing/rubric.ts";
 import type {
   AttributesOf,
   Expression,
@@ -41,10 +42,10 @@ import type { XmlElement, XmlNode } from "#processing/xml.ts";
  * @param reply - The reply.
  * @returns The score.
  */
-export const floatReply: ReplyRule = (_demand, { score }) => ({
-  kind: "reply",
-  value: single("float", score),
-});
+export const floatReply: ReplyRule = (_demand, reply) =>
+  reply.kind === "score"
+    ? { kind: "reply", value: single("float", reply.score) }
+    : { kind: "decline", reason: "kind" };
 
 /**
  * A tests' recorded operator's reply rule where its answer is a record: a record of the reply's
@@ -54,10 +55,10 @@ export const floatReply: ReplyRule = (_demand, { score }) => ({
  * @param reply - The reply.
  * @returns The record.
  */
-export const recordReply: ReplyRule = (_demand, { score }) => ({
-  kind: "reply",
-  value: recordOf([{ name: "SCORE", value: single("float", score) }]),
-});
+export const recordReply: ReplyRule = (_demand, reply) =>
+  reply.kind === "score"
+    ? { kind: "reply", value: recordOf([{ name: "SCORE", value: single("float", reply.score) }]) }
+    : { kind: "decline", reason: "kind" };
 
 /**
  * A variable a test states: its value, and its correct response and default where it has them.
@@ -281,6 +282,7 @@ export const testContext = (stated: {
       ? undefined
       : { ...response, variable: { identifier, role: "response", scope: "own", type } };
   },
+  rubrics: noRubrics,
   site: (written) => ({
     definition: written.attributes.find((attribute) => attribute.local === "definition")?.value,
     outcome: undefined,

@@ -268,9 +268,9 @@ const packageRead = (name: string, entries: ReadonlyMap<string, Uint8Array>) =>
  * the first time and unchanged after.
  */
 const publish = Effect.gen(function* publishPackages() {
-  const items = yield* publishedOf(yield* packageRead(itemPackage, itemEntries));
+  const items = yield* publishedOf(yield* packageRead(itemPackage, itemEntries), []);
   assert.include(["accepted", "unchanged"], items._tag, `${itemPackage}: published`);
-  const refs = yield* publishedOf(yield* packageRead(testPackage, testEntries));
+  const refs = yield* publishedOf(yield* packageRead(testPackage, testEntries), []);
   assert.include(
     ["accepted", "unchanged"],
     refs._tag,

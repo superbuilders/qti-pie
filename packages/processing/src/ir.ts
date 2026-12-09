@@ -12,6 +12,7 @@
  *
  * @module
  */
+import type { Rubric } from "#processing/rubric.ts";
 import type { Matcher } from "@bjornpagen/grizzle-text/regex/match";
 import type { BoundOperator, InlineEntry, RecordedEntry } from "#processing/operator.ts";
 import type { OperatorSite } from "#processing/run.ts";
@@ -367,6 +368,11 @@ export type CustomCall =
        * Its answer's type, resolved where the entry's is `target`.
        */
       readonly result: ValueType;
+      /**
+       * The rubric version its literals name, resolved when the document is compiled, where its
+       * entry grades against one.
+       */
+      readonly rubric: Rubric | undefined;
       /**
        * Where it stands, which its demand carries.
        */

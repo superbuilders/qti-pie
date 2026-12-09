@@ -28,7 +28,7 @@
  */
 import { censusOperators } from "#processing/alpha/operators/outside-graders.census.ts";
 import { invariant } from "#processing/invariant.ts";
-import { recordedOperator } from "#processing/operator.ts";
+import { asked, recordedOperator } from "#processing/operator.ts";
 import type { RecordedEntry, RecordedResult, ReplyRule } from "#processing/operator.ts";
 import type { Demand } from "#processing/run.ts";
 import { recordOf, single, textValue } from "#processing/value.ts";
@@ -709,19 +709,19 @@ export const graderValue = (demand: Demand, score: number, feedback: string | un
 };
 
 /**
- * Every outside grader's reply rule: a recorded reply as the value {@link graderValue} gives its
- * score and feedback, never a decline. An outside grader never leaves an attempt unscored: a score
+ * Every outside grader's reply rule: a recorded score as the value {@link graderValue} gives it
+ * and its feedback, never a decline. An outside grader never leaves an attempt unscored: a score
  * outside its scale is held to it, and one that is no number reads as 0, as the old service read
- * it.
+ * it. An outside grader replies a score alone, so a reply of another kind is no reply of its.
  *
  * @param demand - The operator's demand.
  * @param reply - The grader's recorded reply.
  * @returns The value its place takes.
  */
-const graderReply: ReplyRule = (demand, { feedback, score }) => ({
-  kind: "reply",
-  value: graderValue(demand, score, feedback),
-});
+const graderReply: ReplyRule = (demand, reply) =>
+  reply.kind === "score"
+    ? { kind: "reply", value: graderValue(demand, reply.score, reply.feedback) }
+    : { kind: "decline", reason: "kind" };
 
 /**
  * An instance of the family: an outside grader keyed by the SHA-256 of its URL, under a generic
@@ -741,10 +741,11 @@ export const outsideGrader = (
     essay: { kind: "none" },
     handoff: false,
     key: { digest, kind: "sha256", name },
-    maximum: undefined,
     operands: [],
     reply: graderReply,
     result,
+    rubric: undefined,
+    settle: () => asked,
   });
 
 /**
@@ -777,10 +778,11 @@ export const frqGraderScoreOperator = recordedOperator({
   essay: { kind: "none" },
   handoff: false,
   key: { class: frqGraderScoreClass, kind: "class" },
-  maximum: undefined,
   operands: [],
   reply: graderReply,
   result: floatScore,
+  rubric: undefined,
+  settle: () => asked,
 });
 
 /**
@@ -790,8 +792,9 @@ export const asyncScoreOperator = recordedOperator({
   essay: { kind: "none" },
   handoff: true,
   key: { class: asyncScoreClass, kind: "class" },
-  maximum: undefined,
   operands: [],
   reply: graderReply,
   result: floatScore,
+  rubric: undefined,
+  settle: () => asked,
 });
