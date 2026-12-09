@@ -171,6 +171,7 @@ import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
 import type {
   Bound,
   Box,
+  Action,
   Gesture,
   Given,
   Hosted,
@@ -184,6 +185,7 @@ import type {
   Way,
   Zone,
 } from "#specimen/alpha/counter-tray.ts";
+import type { PciStatus } from "#specimen/alpha/pci-host.ts";
 import { reviewedAppliedStyles } from "#specimen/ui/frame-watch.ts";
 import { boxHolds } from "#specimen/test/box.ts";
 
@@ -252,10 +254,9 @@ const nameOf = (way: Way): string => `${way.by} ${way.kind}`;
  * that makes it.
  */
 interface Gestured {
+  readonly action: Action;
   readonly from: Zone;
-  readonly gesture: Gesture;
   readonly played: Played;
-  readonly way: Way;
 }
 
 /**
@@ -1064,7 +1065,7 @@ const staysWhereLetGo = (trays: Trays, played: Played, by: "mouse" | "touch") =>
         const where = `${played.item.id}: CT19, a counter moved by taps by ${by}`;
         const tray = yield* running(trays, played, integer(2));
 
-        yield* Effect.orDie(tray.act("move", "tray", { by, kind: "taps" }));
+        yield* Effect.orDie(tray.act({ by, gesture: "move", kind: "taps" }, "tray"));
 
         const look = yield* Effect.orDie(tray.look);
 
@@ -1354,7 +1355,7 @@ const movedTo = (
   Effect.gen(function* moved() {
     const where = `${played.item.id} by ${nameOf(way)}, ${from === "tray" ? "placed" : "taken back"} to ${String(expected)}`;
 
-    yield* Effect.orDie(tray.act("move", from, way));
+    yield* Effect.orDie(tray.act({ ...way, gesture: "move" }, from));
 
     const posted = yield* Effect.orDie(tray.posted);
     const look = yield* Effect.orDie(tray.look);
@@ -1446,7 +1447,7 @@ const completedStill = (tray: Running, by: "mouse" | "touch") =>
  * @param status The status the host shows it in.
  * @returns The check.
  */
-const notInteracting = (trays: Trays, played: Played, status: string) =>
+const notInteracting = (trays: Trays, played: Played, status: PciStatus) =>
   Effect.forEach(
     [
       { bound: integer(2), left: 2 },
@@ -1807,18 +1808,17 @@ const sizedLook =
  * CT4 on `open-mat` bound to two counters: a gesture from the tray that moves nothing leaves the
  * tray as it was bound and fires no change.
  *
- * @param gesture The gesture.
- * @param way How the child makes it.
+ * @param action What the child does.
  * @returns The check.
  */
-const stillAfter = (gesture: Gesture, way: Way): Check =>
+const stillAfter = (action: Action): Check =>
   onOpenMat((trays, openMat) =>
     Effect.scoped(
       Effect.gen(function* still() {
         const tray = yield* running(trays, openMat, integer(2));
 
-        yield* Effect.orDie(tray.act(gesture, "tray", way));
-        yield* stillAt(tray, 2, gesture);
+        yield* Effect.orDie(tray.act(action, "tray"));
+        yield* stillAt(tray, 2, action.gesture);
       }),
     ),
   );
@@ -2004,12 +2004,12 @@ const checks = {
    * CT4: a mouse drag of a tray counter let go over the tray changes no count and fires no change
    * ({@link stillAfter}).
    */
-  stillBack: stillAfter("back", mouseDrag),
+  stillBack: stillAfter({ ...mouseDrag, gesture: "back" }),
   /**
    * CT4: a tray counter chosen by a mouse tap and let go by a tap on the tray, its own zone, moves
    * nothing ({@link stillAfter}).
    */
-  stillRelease: stillAfter("release", mouseTaps),
+  stillRelease: stillAfter({ ...mouseTaps, gesture: "release" }),
   /**
    * CT11: a picture a pixel under a touch target is refused.
    */
@@ -2311,10 +2311,12 @@ layer(TraysLayer)("the counter tray", (it) => {
           const way = source.draw(element(ways));
 
           return {
+            action:
+              way.kind === "drag"
+                ? { ...way, gesture: source.draw(word(dragGestures)) }
+                : { ...way, gesture: source.draw(word(tapGestures)) },
             from: source.draw(word(zones)),
-            gesture: source.draw(word(way.kind === "drag" ? dragGestures : tapGestures)),
             played: source.draw(element([first, ...rest])),
-            way,
           };
         };
 
@@ -2329,23 +2331,23 @@ layer(TraysLayer)("the counter tray", (it) => {
               concurrency: trayCount,
               coverage: noCoverage,
               generator: gestured,
-              literal: ({ from, gesture, played: each, way }) =>
-                `${each.item.id}: ${gesture} from the ${from} by ${nameOf(way)}`,
+              literal: ({ action, from, played: each }) =>
+                `${each.item.id}: ${action.gesture} from the ${from} by ${nameOf(action)}`,
               oracle: {
                 kind: "specification",
                 name: "CT1 and CT4 as the suite transcribes the kindergarten forms: a drag let go over its own zone and a tap on the chosen counter's own zone move nothing; a move, a tap on another counter of its zone and then the other zone, and a tap on a counter of the other zone each take one counter across; the mat then holds that many, the tray the rest of the supply, the module fires one change for a move and none for no move, and the page holds the count, the bound 2 where nothing moved",
               },
               suite: "alpha/counter-tray-gestures",
             },
-            ({ from, gesture, played: each, way }) =>
+            ({ action, from, played: each }) =>
               Effect.scoped(
                 Effect.gen(function* madeGesture() {
-                  const where = `${each.item.id}: ${gesture} from the ${from} by ${nameOf(way)}`;
-                  const moved = gestureMoves(gesture);
+                  const where = `${each.item.id}: ${action.gesture} from the ${from} by ${nameOf(action)}`;
+                  const moved = gestureMoves(action.gesture);
                   const expected = matAfter(2, from, moved);
                   const tray = yield* running(trays, each, integer(2));
 
-                  yield* Effect.orDie(tray.act(gesture, from, way));
+                  yield* Effect.orDie(tray.act(action, from));
 
                   const posted = yield* Effect.orDie(tray.posted);
                   const look = yield* Effect.orDie(tray.look);
@@ -2392,7 +2394,9 @@ layer(TraysLayer)("the counter tray", (it) => {
                 assert.strictEqual(look.mat, left, `${where}: the counters on the mat`);
                 assert.strictEqual(look.tray, each.supply - left, `${where}: the tray`);
 
-                yield* Effect.orDie(tray.act("move", "tray", { by: "mouse", kind: "taps" }));
+                yield* Effect.orDie(
+                  tray.act({ by: "mouse", gesture: "move", kind: "taps" }, "tray"),
+                );
                 assert.deepStrictEqual(
                   yield* Effect.orDie(tray.posted),
                   Option.some(integer(left + 1)),

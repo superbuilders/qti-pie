@@ -6,13 +6,13 @@
  * @module
  */
 import { dictionary } from "@bjornpagen/testing/dictionary";
-import type { Gesture, Spot, Zone } from "#specimen/alpha/counter-tray.ts";
+import { dragGestureNames, tapGestureNames, zoneNames } from "#specimen/alpha/counter-tray.ts";
+import type { Spot } from "#specimen/alpha/counter-tray.ts";
 
 /**
- * The tray's two zones, where a counter stands: the tray its supply starts in and the mat it is
- * counted on (CT1).
+ * The tray's two zones, from their one roster (`zoneNames`) (CT1).
  */
-export const zones = dictionary<Zone>(["tray", "mat"]);
+export const zones = dictionary(zoneNames);
 
 /**
  * The inputs a child drags a counter with, a mouse and a finger: the keyboard only taps (CT1).
@@ -20,17 +20,14 @@ export const zones = dictionary<Zone>(["tray", "mat"]);
 export const dragInputs = dictionary<"mouse" | "touch">(["mouse", "touch"]);
 
 /**
- * The gestures a drag makes, as the harness's {@link Gesture} names them: a counter let go over the
- * other zone (`move`), or over the zone it came from (`back`).
+ * The gestures a drag makes, from their one roster (`dragGestureNames`).
  */
-export const dragGestures = dictionary<Gesture>(["move", "back"]);
+export const dragGestures = dictionary(dragGestureNames);
 
 /**
- * The gestures taps make, a counter tapped and then: the other zone (`move`); a counter of the
- * other zone (`onto`); its own zone (`release`); or another counter of its zone and then the other
- * zone (`switch`).
+ * The gestures taps make, from their one roster (`tapGestureNames`).
  */
-export const tapGestures = dictionary<Gesture>(["move", "onto", "release", "switch"]);
+export const tapGestures = dictionary(tapGestureNames);
 
 /**
  * A place the rules name for a drag to be let go, from the zone its counter comes from: beside the
