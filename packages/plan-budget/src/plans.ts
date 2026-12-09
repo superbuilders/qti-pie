@@ -26,8 +26,15 @@
 import { performance } from "node:perf_hooks";
 import { Effect, Schema } from "effect";
 import type pg from "pg";
-import { cancelPast, cpuMsBetween, scheduledOf } from "#plan-budget/backend.ts";
-import type { Scheduled } from "#plan-budget/backend.ts";
+import {
+  besideWatchdog,
+  cancelled,
+  cpuMsBetween,
+  pastLimit,
+  scheduledOf,
+} from "#plan-budget/backend.ts";
+import type { WatchFailed } from "#plan-budget/backend.ts";
+import { rowsOf } from "#plan-budget/rows.ts";
 import {
   actionsOf,
   captureBodiesQuery,
@@ -54,11 +61,6 @@ import type { StoreFailed } from "#plan-budget/store.ts";
  * @recorded 2026-11-23
  */
 const watchEveryMs = 2;
-
-/**
- * PostgreSQL's SQLSTATE for a statement cancelled on request: the watchdog's pg_cancel_backend.
- */
-const queryCanceled = "57014";
 
 /**
  * One planning, as its EXPLAIN reports it and its backend's scheduler counted it.
@@ -147,31 +149,63 @@ export const ActionPlans = Schema.Struct({
 export type ActionPlans = typeof ActionPlans.Type;
 
 /**
- * A connection's refusal outside a plan request: the connection itself, BEGIN, a run step, or the
- * watchdog's cancel.
+ * What repairs a measurement that failed outside its plan requests.
+ */
+const measureRepair =
+  "The scratch installation's cluster must stay up and stand as plan-budget install left it: install it again where it does not, then measure again.";
+
+/**
+ * A measurement's failure outside its plan requests: the connection itself, its backend's pid,
+ * BEGIN, a run step, the installation's catalog, or a plan request's answer, which PostgreSQL
+ * writes in one form.
  */
 export class MeasureFailed extends Schema.TaggedError<MeasureFailed>()("MeasureFailed", {
   action: Schema.String,
   at: Schema.String,
-  cause: Schema.Unknown,
+  detail: Schema.String,
 }) {
   /**
-   * The action and what failed.
+   * The action, what failed, and the repair.
    */
   override get message(): string {
-    return `Measuring ${this.action} failed at ${this.at}: ${String(this.cause)}`;
+    return `Measuring ${this.action} failed at ${this.at}: ${this.detail}. ${measureRepair}`;
   }
 }
 
 /**
- * One EXPLAIN (GENERIC_PLAN, SUMMARY, MEMORY, FORMAT JSON) answer's one cell, as PostgreSQL writes
- * it.
+ * One EXPLAIN (GENERIC_PLAN, SUMMARY, MEMORY, FORMAT JSON) answer as PostgreSQL writes it: one row,
+ * whose one cell holds the one plan, read for the planning's time and memory and the plan's total
+ * cost.
  */
-interface GenericAnswer {
-  readonly "Planning Time": number;
-  readonly Planning: { readonly "Memory Used": number; readonly "Memory Allocated": number };
-  readonly Plan: { readonly "Total Cost": number };
-}
+const GenericAnswer = Schema.Tuple([
+  Schema.Struct({
+    "QUERY PLAN": Schema.Tuple([
+      Schema.Struct({
+        Plan: Schema.Struct({ "Total Cost": Schema.Number }),
+        Planning: Schema.Struct({
+          "Memory Allocated": Schema.Number,
+          "Memory Used": Schema.Number,
+        }),
+        "Planning Time": Schema.Number,
+      }),
+    ]),
+  }),
+]);
+
+/**
+ * The answer of `SELECT pg_backend_pid() AS pid`: one row, the session's backend.
+ */
+const BackendPid = Schema.Tuple([Schema.Struct({ pid: Schema.Number })]);
+
+/**
+ * The installed judge functions' bodies, by name (`judgeBodiesQuery`).
+ */
+const JudgeBodies = Schema.Array(Schema.Struct({ body: Schema.String, name: Schema.String }));
+
+/**
+ * The installed capture functions' bodies (`captureBodiesQuery`).
+ */
+const CaptureBodies = Schema.Array(Schema.Struct({ body: Schema.String }));
 
 /**
  * The connections a measurement makes: a fresh client of the scratch database for each action, and
@@ -183,6 +217,20 @@ export interface Connections {
 }
 
 /**
+ * A plan request's end: planned; stopped by the watchdog past its CPU, the request cancelled; or
+ * refused by PostgreSQL, saying why.
+ */
+type Requested =
+  | { readonly kind: "planned"; readonly planning: Planning }
+  | { readonly kind: "overBudget" }
+  | { readonly kind: "refused"; readonly detail: string };
+
+/**
+ * A plan request the watchdog stopped.
+ */
+const overBudget = { kind: "overBudget" } as const satisfies Requested;
+
+/**
  * The request that plans a statement generically and reports the planning.
  *
  * @param sql - The statement.
@@ -192,24 +240,18 @@ const explainOf = (sql: string): string =>
   `EXPLAIN (GENERIC_PLAN, SUMMARY, MEMORY, FORMAT JSON) ${sql}`;
 
 /**
- * Whether an error is PostgreSQL's cancellation on request.
- *
- * @param cause - The driver's error.
- * @returns True for 57014.
- */
-const isCanceled = (cause: unknown): cause is { readonly code: string } =>
-  typeof cause === "object" && cause !== null && "code" in cause && cause.code === queryCanceled;
-
-/**
  * One planning request on the action's backend, watched: the watchdog cancels it once the backend
- * has run `limitMs` on a CPU since the request was sent.
+ * has run `limitMs` on a CPU since the request was sent, and the request ends over the budget,
+ * whatever it then answered.
  *
  * @param connections - The measurement's connections.
  * @param client - The action's client.
  * @param pid - Its backend.
  * @param sql - The statement.
  * @param limitMs - The CPU the request may reach.
- * @returns The planning, or the driver's refusal (a cancellation among them).
+ * @param failed - The measurement's failure at a point of the request.
+ * @returns How the request ended; an answer of another form than PostgreSQL's fails as
+ *   {@link MeasureFailed}.
  */
 const planOnce = (
   connections: Connections,
@@ -217,35 +259,57 @@ const planOnce = (
   pid: number,
   sql: string,
   limitMs: number,
-): Effect.Effect<Planning, { readonly cause: unknown }> =>
+  failed: (at: string) => (detail: string) => MeasureFailed,
+): Effect.Effect<Requested, MeasureFailed | WatchFailed> =>
   Effect.gen(function* planOnceAt() {
-    const before: Scheduled = scheduledOf(pid);
-    let cancelled = false;
-    const watch = setInterval(() => {
-      if (!cancelled && cancelPast(connections.watcher, pid, before, limitMs) !== undefined) {
-        cancelled = true;
-      }
-    }, watchEveryMs);
-    const answered = yield* Effect.tryPromise({
-      catch: (cause) => ({ cause }),
-      try: () => client.query<{ readonly "QUERY PLAN": readonly GenericAnswer[] }>(explainOf(sql)),
+    const before = yield* scheduledOf(pid);
+    const answered = Effect.tryPromise({
+      catch: String,
+      try: () => client.query(explainOf(sql)),
     }).pipe(
-      Effect.ensuring(
-        Effect.sync(() => {
-          clearInterval(watch);
-        }),
-      ),
-    );
-    const after = scheduledOf(pid);
-    const answer = yield* Effect.orDie(Effect.fromNullishOr(answered.rows[0]?.["QUERY PLAN"][0]));
+      Effect.matchEffect({
+        onFailure: (detail) => Effect.succeed<Requested>({ detail, kind: "refused" }),
+        onSuccess: ({ rows }) =>
+          Effect.gen(function* plannedAt() {
+            const [
+              {
+                "QUERY PLAN": [answer],
+              },
+            ] = yield* Effect.mapError(Schema.decodeUnknownEffect(GenericAnswer)(rows), (error) =>
+              failed("EXPLAIN's answer")(error.message),
+            );
+            const after = yield* scheduledOf(pid);
 
-    return {
-      allocatedKb: answer.Planning["Memory Allocated"],
-      cost: answer.Plan["Total Cost"],
-      cpuMs: cpuMsBetween(before, after),
-      ms: answer["Planning Time"],
-      usedKb: answer.Planning["Memory Used"],
-    };
+            return {
+              kind: "planned",
+              planning: {
+                allocatedKb: answer.Planning["Memory Allocated"],
+                cost: answer.Plan["Total Cost"],
+                cpuMs: cpuMsBetween(before, after),
+                ms: answer["Planning Time"],
+                usedKb: answer.Planning["Memory Used"],
+              },
+            } satisfies Requested;
+          }),
+      }),
+    );
+    const { outcome, watch } = yield* besideWatchdog(
+      answered,
+      pastLimit(pid, before, limitMs, watchEveryMs),
+      () => cancelled(connections.watcher, pid),
+    );
+
+    switch (watch.kind) {
+      case "failed": {
+        return yield* Effect.fail(watch.failure);
+      }
+      case "stopped": {
+        return overBudget;
+      }
+      case "watching": {
+        return yield* Effect.fromResult(outcome);
+      }
+    }
   });
 
 /**
@@ -257,19 +321,22 @@ const planOnce = (
  * @param served - The action.
  * @param budgetMs - The bar, in milliseconds of the backend's CPU.
  * @returns Its plans and how it ended; a failure outside a plan request fails as
- *   {@link MeasureFailed}.
+ *   {@link MeasureFailed}, a watch's as {@link WatchFailed}.
  */
 export const measurePlans = (
   connections: Connections,
   served: ServedAction,
   budgetMs: number,
-): Effect.Effect<ActionPlans, MeasureFailed> =>
-  Effect.acquireUseRelease(
+): Effect.Effect<ActionPlans, MeasureFailed | WatchFailed> => {
+  const failed = (at: string) => (detail: string) =>
+    new MeasureFailed({ action: served.action, at, detail });
+
+  return Effect.acquireUseRelease(
     Effect.gen(function* connectAt() {
       const client = connections.fresh();
 
       yield* Effect.tryPromise({
-        catch: (cause) => new MeasureFailed({ action: served.action, at: "connect", cause }),
+        catch: (cause) => failed("connect")(String(cause)),
         try: () => client.connect(),
       });
 
@@ -277,58 +344,76 @@ export const measurePlans = (
     }),
     (client) =>
       Effect.gen(function* measureAt() {
-        const fail = (at: string) => (cause: unknown) =>
-          new MeasureFailed({ action: served.action, at, cause });
-        const { pid } = yield* Effect.tryPromise({
-          catch: fail("pg_backend_pid"),
-          try: () => client.query<{ readonly pid: number }>("SELECT pg_backend_pid() AS pid"),
-        }).pipe(Effect.flatMap(({ rows }) => Effect.orDie(Effect.fromNullishOr(rows[0]))));
+        const [{ pid }] = yield* rowsOf(
+          client,
+          "SELECT pg_backend_pid() AS pid",
+          [],
+          BackendPid,
+          failed("pg_backend_pid"),
+        );
         const started = performance.now();
 
-        yield* Effect.tryPromise({ catch: fail("BEGIN"), try: () => client.query("BEGIN") });
+        yield* Effect.tryPromise({
+          catch: (cause) => failed("BEGIN")(String(cause)),
+          try: () => client.query("BEGIN"),
+        });
 
         const plans: PlannedStep[] = [];
         let coldCpuMs = 0;
 
         for (const [at, step] of served.steps.entries()) {
-          if (step.kind === "run") {
-            yield* Effect.tryPromise({
-              catch: fail(`run step ${String(at)}`),
-              try: () => client.query(step.sql),
-            });
-          } else {
-            const planned = yield* Effect.result(
-              Effect.all([
-                planOnce(connections, client, pid, step.sql, budgetMs - coldCpuMs),
-                planOnce(connections, client, pid, step.sql, budgetMs),
-              ]),
-            );
+          const stoppedBy = (ended: Exclude<Requested, { readonly kind: "planned" }>) => {
+            const stopped = { bytes: step.bytes, name: step.name, source: step.source, step: at };
 
-            if (planned._tag === "Failure") {
-              const { cause } = planned.failure;
-
-              const stopped = { bytes: step.bytes, name: step.name, source: step.source, step: at };
-
-              return {
-                end: isCanceled(cause)
+            return {
+              end:
+                ended.kind === "overBudget"
                   ? { ...stopped, kind: "overBudget" }
-                  : { ...stopped, detail: String(cause), kind: "refused" },
-                plans,
-                wallMs: performance.now() - started,
-              } satisfies ActionPlans;
+                  : { ...stopped, detail: ended.detail, kind: "refused" },
+              plans,
+              wallMs: performance.now() - started,
+            } satisfies ActionPlans;
+          };
+
+          switch (step.kind) {
+            case "run": {
+              yield* Effect.tryPromise({
+                catch: (cause) => failed(`run step ${String(at)}`)(String(cause)),
+                try: () => client.query(step.sql),
+              });
+              break;
             }
+            case "plan": {
+              const cold = yield* planOnce(
+                connections,
+                client,
+                pid,
+                step.sql,
+                budgetMs - coldCpuMs,
+                failed,
+              );
 
-            const [cold, warm] = planned.success;
+              if (cold.kind !== "planned") {
+                return stoppedBy(cold);
+              }
 
-            coldCpuMs += cold.cpuMs;
-            plans.push({
-              bytes: step.bytes,
-              cold,
-              name: step.name,
-              source: step.source,
-              step: at,
-              warm,
-            });
+              const warm = yield* planOnce(connections, client, pid, step.sql, budgetMs, failed);
+
+              if (warm.kind !== "planned") {
+                return stoppedBy(warm);
+              }
+
+              coldCpuMs += cold.planning.cpuMs;
+              plans.push({
+                bytes: step.bytes,
+                cold: cold.planning,
+                name: step.name,
+                source: step.source,
+                step: at,
+                warm: warm.planning,
+              });
+              break;
+            }
           }
         }
 
@@ -344,6 +429,7 @@ export const measurePlans = (
         Effect.promise(() => client.end()),
       ),
   );
+};
 
 /**
  * Every served program of an installation: each program of each role of each named login its
@@ -362,24 +448,31 @@ export const installedActions = (
   logins: readonly string[],
 ): Effect.Effect<readonly ServedAction[], MeasureFailed | ServedUnreadable | StoreFailed> =>
   Effect.gen(function* installedActionsOf() {
-    const bodies = yield* Effect.tryPromise({
-      catch: (cause) =>
-        new MeasureFailed({ action: "the installation's judge functions", at: "pg_proc", cause }),
-      try: () =>
-        connections.watcher.query<{ readonly name: string; readonly body: string }>(
-          judgeBodiesQuery,
-        ),
-    });
-    const judges = bodies.rows.flatMap(({ body, name }) => judgeBlocksOf(name, body));
-    const captures = yield* Effect.tryPromise({
-      catch: (cause) =>
-        new MeasureFailed({ action: "the installation's capture functions", at: "pg_proc", cause }),
-      try: () => connections.watcher.query<{ readonly body: string }>(captureBodiesQuery),
-    });
-    const deltaTables = new Map(captures.rows.flatMap(({ body }) => [...deltaTablesOf(body)]));
+    const bodies = yield* rowsOf(
+      connections.watcher,
+      judgeBodiesQuery,
+      [],
+      JudgeBodies,
+      (detail) =>
+        new MeasureFailed({ action: "the installation's judge functions", at: "pg_proc", detail }),
+    );
+    const judges = bodies.flatMap(({ body, name }) => judgeBlocksOf(name, body));
+    const captures = yield* rowsOf(
+      connections.watcher,
+      captureBodiesQuery,
+      [],
+      CaptureBodies,
+      (detail) =>
+        new MeasureFailed({
+          action: "the installation's capture functions",
+          at: "pg_proc",
+          detail,
+        }),
+    );
+    const deltaTables = new Map(captures.flatMap(({ body }) => [...deltaTablesOf(body)]));
 
     yield* Effect.logInfo(
-      `${String(judges.length)} judge blocks in ${String(bodies.rows.length)} judge functions`,
+      `${String(judges.length)} judge blocks in ${String(bodies.length)} judge functions`,
     );
 
     const actions = yield* Effect.forEach(logins, (login) =>

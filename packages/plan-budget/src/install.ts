@@ -23,21 +23,27 @@ import path from "node:path";
 import { Effect, Schema } from "effect";
 import { Client } from "pg";
 import { createDatabaseStatements } from "#plan-budget/database.ts";
+import { rowsOf } from "#plan-budget/rows.ts";
 
 /**
  * A step of the installation failed: a statement of the superuser's, or the migration.
  */
 export class InstallFailed extends Schema.TaggedError<InstallFailed>()("InstallFailed", {
-  cause: Schema.Unknown,
+  detail: Schema.String,
   step: Schema.String,
 }) {
   /**
-   * The step and its cause.
+   * The step, what failed, and the repair.
    */
   override get message(): string {
-    return `Installing the scratch database failed at ${this.step}: ${String(this.cause)}`;
+    return `Installing the scratch database failed at ${this.step}: ${this.detail}. The cluster must be the test's own, reached over its socket as a superuser, preloading pg_stat_statements: fix the one that is not, then install again.`;
   }
 }
+
+/**
+ * The names a catalog query answers, one row each.
+ */
+const Names = Schema.Array(Schema.Struct({ name: Schema.String }));
 
 /**
  * An extension the superuser makes before an installation's migration, in its schema.
@@ -89,18 +95,23 @@ export interface Installation {
 }
 
 /**
- * One statement as the superuser.
+ * A session of the superuser's on one of the cluster's databases, for `use`, ended after it.
  *
  * @param install - The installation.
  * @param database - The database it runs in.
  * @param step - What it is, for a failure.
- * @param sql - The statement.
- * @returns Its rows.
+ * @param use - What runs on the session.
+ * @returns What `use` answers.
  */
-const asSuperuser = (install: Installation, database: string, step: string, sql: string) =>
+const asSuperuser = <A>(
+  install: Installation,
+  database: string,
+  step: string,
+  use: (client: Client) => Effect.Effect<A, InstallFailed>,
+): Effect.Effect<A, InstallFailed> =>
   Effect.acquireUseRelease(
     Effect.tryPromise({
-      catch: (cause) => new InstallFailed({ cause, step: `${step}: connect` }),
+      catch: (cause) => new InstallFailed({ detail: String(cause), step: `${step}: connect` }),
       try: async () => {
         const client = new Client({
           database,
@@ -114,17 +125,73 @@ const asSuperuser = (install: Installation, database: string, step: string, sql:
         return client;
       },
     }),
-    (client) =>
-      Effect.tryPromise({
-        catch: (cause) => new InstallFailed({ cause, step }),
-        try: async () => {
-          const answered = await client.query<{ readonly name: string }>(sql);
-
-          return answered.rows;
-        },
-      }),
+    use,
     (client) => Effect.promise(() => client.end()),
   );
+
+/**
+ * Statements run as the superuser, their answers unread.
+ *
+ * @param install - The installation.
+ * @param database - The database they run in.
+ * @param step - What they are, for a failure.
+ * @param sql - The statements.
+ * @returns Completes once they ran.
+ */
+const runAsSuperuser = (
+  install: Installation,
+  database: string,
+  step: string,
+  sql: string,
+): Effect.Effect<void, InstallFailed> =>
+  asSuperuser(install, database, step, (client) =>
+    Effect.asVoid(
+      Effect.tryPromise({
+        catch: (cause) => new InstallFailed({ detail: String(cause), step }),
+        try: () => client.query(sql),
+      }),
+    ),
+  );
+
+/**
+ * The names a catalog query answers as the superuser, on the cluster's `postgres` database.
+ *
+ * @param install - The installation.
+ * @param step - What the query is, for a failure.
+ * @param sql - The query, whose rows are each a `name`.
+ * @returns The names, in its order.
+ */
+const namesAsSuperuser = (
+  install: Installation,
+  step: string,
+  sql: string,
+): Effect.Effect<readonly string[], InstallFailed> =>
+  asSuperuser(install, "postgres", step, (client) =>
+    Effect.map(
+      rowsOf(client, sql, [], Names, (detail) => new InstallFailed({ detail, step })),
+      (rows) => rows.map(({ name }) => name),
+    ),
+  );
+
+/**
+ * A secret written into the installation's secrets folder, readable by its owner alone.
+ *
+ * @param install - The installation.
+ * @param file - The secret's file, within the folder.
+ * @param secret - The secret.
+ * @returns Completes once it is written.
+ */
+const secretWritten = (
+  install: Installation,
+  file: string,
+  secret: string,
+): Effect.Effect<void, InstallFailed> =>
+  Effect.try({
+    catch: (cause) => new InstallFailed({ detail: String(cause), step: `secret ${file}` }),
+    try: () => {
+      writeFileSync(path.join(install.secrets, file), secret, { mode: 0o600 });
+    },
+  });
 
 /**
  * A quoted identifier.
@@ -146,36 +213,38 @@ export const installFresh = (install: Installation) =>
     const owner = `${install.database}_owner`;
     const password = randomBytes(24).toString("hex");
 
-    mkdirSync(install.secrets, { mode: 0o700, recursive: true });
-    yield* asSuperuser(
+    yield* Effect.try({
+      catch: (cause) => new InstallFailed({ detail: String(cause), step: "secrets folder" }),
+      try: () => mkdirSync(install.secrets, { mode: 0o700, recursive: true }),
+    });
+    yield* runAsSuperuser(
       install,
       "postgres",
       "pg_stat_statements",
       "CREATE EXTENSION IF NOT EXISTS pg_stat_statements; SELECT pg_stat_statements_info()",
     );
-    yield* asSuperuser(
+    yield* runAsSuperuser(
       install,
       "postgres",
       "drop database",
       `DROP DATABASE IF EXISTS ${quoted(install.database)} WITH (FORCE)`,
     );
 
-    const left = yield* asSuperuser(
+    const left = yield* namesAsSuperuser(
       install,
-      "postgres",
       "roles left",
       `SELECT rolname AS name FROM pg_roles WHERE starts_with(rolname, '${install.database}_') ORDER BY rolname = '${owner}', rolname`,
     );
 
     yield* Effect.forEach(
       left,
-      ({ name }) =>
-        asSuperuser(install, "postgres", "drop role", `DROP ROLE IF EXISTS ${quoted(name)}`),
+      (name) =>
+        runAsSuperuser(install, "postgres", "drop role", `DROP ROLE IF EXISTS ${quoted(name)}`),
       {
         discard: true,
       },
     );
-    yield* asSuperuser(
+    yield* runAsSuperuser(
       install,
       "postgres",
       "owner",
@@ -186,14 +255,14 @@ export const installFresh = (install: Installation) =>
         owner: quoted(owner),
         template: "template0",
       }),
-      (statement) => asSuperuser(install, "postgres", "database", statement),
+      (statement) => runAsSuperuser(install, "postgres", "database", statement),
       { discard: true },
     );
-    writeFileSync(path.join(install.secrets, "owner.password"), password, { mode: 0o600 });
+    yield* secretWritten(install, "owner.password", password);
     yield* Effect.forEach(
       install.extensions,
       ({ name, schema }) =>
-        asSuperuser(
+        runAsSuperuser(
           install,
           install.database,
           `extension ${name}`,
@@ -202,7 +271,7 @@ export const installFresh = (install: Installation) =>
       { discard: true },
     );
     yield* Effect.try({
-      catch: (cause) => new InstallFailed({ cause, step: "grizzle migrate" }),
+      catch: (cause) => new InstallFailed({ detail: String(cause), step: "grizzle migrate" }),
       try: () =>
         execFileSync(
           process.execPath,
@@ -236,24 +305,23 @@ export const installFresh = (install: Installation) =>
         ),
     });
 
-    const logins = yield* asSuperuser(
+    const logins = yield* namesAsSuperuser(
       install,
-      "postgres",
       "logins",
       `SELECT rolname AS name FROM pg_roles WHERE rolcanlogin AND starts_with(rolname, '${install.database}__')`,
     );
 
     yield* Effect.forEach(
       logins,
-      ({ name }) =>
+      (name) =>
         Effect.gen(function* loginOf() {
-          yield* asSuperuser(
+          yield* runAsSuperuser(
             install,
             "postgres",
             "login password",
             `ALTER ROLE ${quoted(name)} PASSWORD '${password}'`,
           );
-          writeFileSync(path.join(install.secrets, `${name}.password`), password, { mode: 0o600 });
+          yield* secretWritten(install, `${name}.password`, password);
         }),
       { discard: true },
     );

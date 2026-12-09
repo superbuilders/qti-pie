@@ -28,17 +28,31 @@
  * @module
  */
 import { performance } from "node:perf_hooks";
-import type { Cause } from "effect";
-import { Context, Effect, Exit, Layer, Option, Schema } from "effect";
+import {
+  Array as Arr,
+  Context,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Record as Rec,
+  Ref,
+  Result,
+  Schema,
+} from "effect";
 import type pg from "pg";
 import {
-  cancelPast,
+  besideWatchdog,
+  cancelled,
   cpuMsBetween,
   loadNow,
+  pastLimit,
   queuedMsBetween,
   scheduledOf,
+  watching,
 } from "#plan-budget/backend.ts";
-import type { Scheduled } from "#plan-budget/backend.ts";
+import type { Scheduled, Watch, WatchFailed } from "#plan-budget/backend.ts";
+import { rowsOf } from "#plan-budget/rows.ts";
 
 /**
  * How often the wait sampler reads the action's backend's wait event.
@@ -61,7 +75,7 @@ const sampleEveryMs = 1;
  * @limitKind provisional
  * @owner the second check's call watchdog (#plan-budget/actions.ts)
  * @unit milliseconds
- * @scope each call of a measured action's preparation and warming, while it runs
+ * @scope each call of a measured action's preparation and warming, and its own calls together, while they run
  * @guards a call that runs minutes past its bar, which the measurement would otherwise wait out
  * @measure the overshoot of stopped calls past the bar (their CPU at the stop less the bar), kept a small share of it
  * @origin set with the watchdog, 2026-11-24, as the planning watchdog's period, with no evidence
@@ -167,21 +181,32 @@ export class StudentCallFailed extends Schema.TaggedError<StudentCallFailed>()(
 }
 
 /**
- * A measurement's failure outside the action's calls: the server's statistics or its process could
- * not be read.
+ * What repairs a measurement that failed, by what failed.
+ */
+const actionMeasureRepairs = {
+  call: "Every call a declaration makes must succeed on the child its preparation readied: fix the declaration or the composition's programs, then measure again.",
+  server:
+    "The statistics session must be a superuser's on the scratch cluster, which preloads pg_stat_statements, and the action's pool must hold one session: fix the one that does not, then measure again.",
+} as const;
+
+/**
+ * A measurement's failure outside its watchdogs' stops: a call of the action's preparation, warming
+ * or own that failed otherwise (`call`), a write not accepted with its effect among them; or the
+ * server's statistics or the login's backends, which could not be read as one (`server`).
  */
 export class ActionMeasureFailed extends Schema.TaggedError<ActionMeasureFailed>()(
   "ActionMeasureFailed",
   {
     action: Schema.String,
-    cause: Schema.Unknown,
+    detail: Schema.String,
+    rule: Schema.Literals(["call", "server"]),
   },
 ) {
   /**
-   * The action and the cause.
+   * The action, what failed, and the repair.
    */
   override get message(): string {
-    return `Measuring the student action ${this.action} failed: ${String(this.cause)}`;
+    return `Measuring the student action ${this.action} failed (${this.rule}): ${this.detail}. ${actionMeasureRepairs[this.rule]}`;
   }
 }
 
@@ -202,14 +227,39 @@ export interface ActionsSubject<R, E> {
 }
 
 /**
+ * Pg_stat_statements' sums over a database's top-level statements: one row, as an aggregate with
+ * no grouping always answers, its counts numeric, which the driver hands over as text.
+ */
+const StatementSums = Schema.Tuple([
+  Schema.Struct({
+    calls: Schema.FiniteFromString,
+    exec: Schema.Number,
+    pages: Schema.FiniteFromString,
+    plan: Schema.Number,
+  }),
+]);
+
+/**
  * Pg_stat_statements' sums over a database's top-level statements.
  */
-interface StatementSums {
-  readonly calls: number;
-  readonly pages: number;
-  readonly planMs: number;
-  readonly execMs: number;
-}
+type StatementSums = (typeof StatementSums.Type)[0];
+
+/**
+ * The login role's client backends (pg_stat_activity): each one's pid, its state, and the type of
+ * the event it waits on, none where it waits on none.
+ */
+const Backends = Schema.Array(
+  Schema.Struct({
+    pid: Schema.Number,
+    state: Schema.OptionFromNullOr(Schema.String),
+    wait: Schema.OptionFromNullOr(Schema.String),
+  }),
+);
+
+/**
+ * One of the login role's client backends.
+ */
+type Backend = (typeof Backends.Type)[number];
 
 /**
  * A student action measured at one population: every call of its preparation, its warming and its
@@ -311,62 +361,246 @@ export const stoppedRecordOf = (
 });
 
 /**
- * The sums now: one row, as an aggregate with no grouping always answers.
+ * The sums now.
  *
  * @param statistics - The statistics session.
  * @param database - The installation's database.
+ * @param failed - The measurement's failure.
  * @returns The sums.
  */
-const sumsOf = (statistics: pg.Client, database: string) =>
-  Effect.promise(() =>
-    statistics.query<{
-      readonly calls: string;
-      readonly pages: string;
-      readonly plan: number;
-      readonly exec: number;
-    }>(
+const sumsOf = (
+  statistics: pg.Client,
+  database: string,
+  failed: (detail: string) => ActionMeasureFailed,
+): Effect.Effect<StatementSums, ActionMeasureFailed> =>
+  Effect.map(
+    rowsOf(
+      statistics,
       `SELECT coalesce(sum(calls), 0) AS calls,
               coalesce(sum(shared_blks_hit + shared_blks_read + local_blks_hit + local_blks_read), 0) AS pages,
               coalesce(sum(total_plan_time), 0)::float8 AS plan, coalesce(sum(total_exec_time), 0)::float8 AS exec
          FROM pg_stat_statements WHERE toplevel AND dbid = (SELECT oid FROM pg_database WHERE datname = $1)`,
       [database],
+      StatementSums,
+      failed,
     ),
-  ).pipe(
-    Effect.flatMap(({ rows }) => Effect.orDie(Effect.fromNullishOr(rows[0]))),
-    Effect.map((row): StatementSums => ({
-      calls: Number(row.calls),
-      execMs: row.exec,
-      pages: Number(row.pages),
-      planMs: row.plan,
-    })),
+    ([sums]) => sums,
   );
 
 /**
  * The login role's client backends now but the run's preparation's (`except`): the measurement's
- * one, if it has connected.
+ * one, once it has connected.
  *
- * @param statistics - The statistics session.
- * @param role - The login's PostgreSQL role.
+ * @param subject - What it measures in.
  * @param except - The preparation's backends, which the measurement never times.
- * @returns Each backend's state and wait event.
+ * @param failed - The measurement's failure.
+ * @returns Each backend's pid, state and wait event.
  */
-const backendOf = async (statistics: pg.Client, role: string, except: ReadonlySet<number>) => {
-  const answered = await statistics.query<{
-    readonly pid: number;
-    readonly state: string | null;
-    readonly wait: string | null;
-  }>(
-    "SELECT pid, state, wait_event_type AS wait FROM pg_stat_activity WHERE usename = $1 AND backend_type = 'client backend'",
-    [role],
+const backendsOf = <R, E>(
+  subject: ActionsSubject<R, E>,
+  except: ReadonlySet<number>,
+  failed: (detail: string) => ActionMeasureFailed,
+): Effect.Effect<readonly Backend[], ActionMeasureFailed> =>
+  Effect.map(
+    rowsOf(
+      subject.statistics,
+      "SELECT pid, state, wait_event_type AS wait FROM pg_stat_activity WHERE usename = $1 AND backend_type = 'client backend'",
+      [subject.loginRole],
+      Backends,
+      failed,
+    ),
+    (backends) => backends.filter(({ pid }) => !except.has(pid)),
   );
-
-  return answered.rows.filter(({ pid }) => !except.has(pid));
-};
 
 /**
  * No backend set apart: the preparation's own lookups, which run before the measurement connects.
  */
 const noBackends: ReadonlySet<number> = new Set();
+
+/**
+ * A backend's scheduler counts at its fork: a backend first found after its watched work began is
+ * watched from its fork, so the connection's own start is the work's.
+ */
+const forked = { cpuNs: 0, queuedNs: 0 } as const satisfies Scheduled;
+
+/**
+ * Where a watch of the login's work began: the backend present then, and its counts then.
+ */
+interface WatchStart {
+  readonly pid: number;
+  readonly since: Scheduled;
+}
+
+/**
+ * The stop a watchdog made.
+ */
+interface StopAt {
+  readonly during: StoppedPart;
+  readonly call: string;
+  readonly cpuMs: number;
+}
+
+/**
+ * Where a watchdog stopped the login's work: its backend, and the CPU the backend had run.
+ */
+interface Stopped {
+  readonly cpuMs: number;
+  readonly pid: number;
+}
+
+/**
+ * A part's watch as it stands, over all its calls: the first stop or failure of a call's watch
+ * stands for the part.
+ */
+type PartWatch = Watch<StopAt, ActionMeasureFailed | WatchFailed>;
+
+/**
+ * A part's watch with a call's watch ended into it, where the part's has none yet: the first stop
+ * or failure stands.
+ *
+ * @param watch - The part's watch.
+ * @param ended - The call's.
+ * @returns Completes once it is kept.
+ */
+const endWatch = (watch: Ref.Ref<PartWatch>, ended: PartWatch): Effect.Effect<void> =>
+  Ref.update(watch, (now) => (now.kind === "watching" ? ended : now));
+
+/**
+ * The login's backend present now but `except`, and its counts now: none where the work has not
+ * connected one yet.
+ *
+ * @param subject - What it measures in.
+ * @param except - The backends set apart.
+ * @param failed - The measurement's failure.
+ * @returns Where the watch begins.
+ */
+const watchStartOf = <R, E>(
+  subject: ActionsSubject<R, E>,
+  except: ReadonlySet<number>,
+  failed: (detail: string) => ActionMeasureFailed,
+): Effect.Effect<Option.Option<WatchStart>, ActionMeasureFailed | WatchFailed> =>
+  Effect.flatMap(backendsOf(subject, except, failed), (backends) =>
+    Option.match(Arr.head(backends), {
+      onNone: () => Effect.succeed(Option.none()),
+      onSome: ({ pid }) => Effect.map(scheduledOf(pid), (since) => Option.some({ pid, since })),
+    }),
+  );
+
+/**
+ * A watchdog over the login's work from where its watch began: it answers the backend once it is
+ * past `limitMs` of CPU (`pastLimit`). Where no backend was present at the start, it polls for the
+ * first to appear, every `watchEveryMs`, and holds it from its fork.
+ *
+ * @param subject - What it measures in.
+ * @param except - The backends set apart.
+ * @param start - Where the watch began.
+ * @param limitMs - The CPU the work may reach.
+ * @param failed - The measurement's failure.
+ * @returns The backend, and the CPU it had run once past the limit.
+ */
+const watchdogFrom = <R, E>(
+  subject: ActionsSubject<R, E>,
+  except: ReadonlySet<number>,
+  start: Option.Option<WatchStart>,
+  limitMs: number,
+  failed: (detail: string) => ActionMeasureFailed,
+): Effect.Effect<Stopped, ActionMeasureFailed | WatchFailed> =>
+  Effect.flatMap(
+    Option.match(start, {
+      onNone: () =>
+        Effect.map(
+          Effect.repeat(
+            Effect.delay(
+              Effect.map(backendsOf(subject, except, failed), Arr.head),
+              Duration.millis(watchEveryMs),
+            ),
+            { until: (found): found is Option.Some<Backend> => Option.isSome(found) },
+          ),
+          ({ value }) => ({ pid: value.pid, since: forked }),
+        ),
+      onSome: (present) => Effect.succeed(present),
+    }),
+    ({ pid, since }) =>
+      Effect.map(pastLimit(pid, since, limitMs, watchEveryMs), (cpuMs) => ({ cpuMs, pid })),
+  );
+
+/**
+ * A watcher that holds each call it runs to `limitMs` of its backend's CPU from the call's start
+ * (from the backend's fork where the call is the one that connects it), checked every
+ * `watchEveryMs` and cancelled past it; the stop, or the watch's own failure, is kept in `watch`,
+ * and the cancelled call fails as it fails.
+ *
+ * @param subject - What it measures in.
+ * @param limitMs - The call bar.
+ * @param during - The part of the measurement its calls are.
+ * @param except - The backends set apart.
+ * @param watch - The part's watch, where each call's is kept.
+ * @param failed - The measurement's failure.
+ * @returns The watcher.
+ */
+const callWatcherOf =
+  <R, E>(
+    subject: ActionsSubject<R, E>,
+    limitMs: number,
+    during: "prepare" | "warm",
+    except: ReadonlySet<number>,
+    watch: Ref.Ref<PartWatch>,
+    failed: (detail: string) => ActionMeasureFailed,
+  ): CallWatcher =>
+  (call, effect) =>
+    Effect.matchEffect(watchStartOf(subject, except, failed), {
+      onFailure: (failure) => Effect.andThen(endWatch(watch, { failure, kind: "failed" }), effect),
+      onSuccess: (start) =>
+        Effect.flatMap(
+          besideWatchdog(effect, watchdogFrom(subject, except, start, limitMs, failed), ({ pid }) =>
+            cancelled(subject.statistics, pid),
+          ),
+          ({ outcome, watch: called }) =>
+            Effect.andThen(
+              endWatch(
+                watch,
+                called.kind === "stopped"
+                  ? { kind: "stopped", stop: { call, cpuMs: called.stop.cpuMs, during } }
+                  : called,
+              ),
+              Effect.fromResult(outcome),
+            ),
+        ),
+    });
+
+/**
+ * The wait sampler of an action's calls: every `sampleEveryMs`, each of the login's backends but
+ * `except` that runs a statement or waits is one sample, of the type of event it waits on, `CPU`
+ * where it waits on none. It runs until the action ends it.
+ *
+ * @param subject - What it measures in.
+ * @param except - The backends set apart.
+ * @param observed - Where the samples are kept, in order.
+ * @param failed - The measurement's failure.
+ * @returns Never completes; fails where the backends cannot be read.
+ */
+const sampler = <R, E>(
+  subject: ActionsSubject<R, E>,
+  except: ReadonlySet<number>,
+  observed: Ref.Ref<readonly string[]>,
+  failed: (detail: string) => ActionMeasureFailed,
+): Effect.Effect<never, ActionMeasureFailed> =>
+  Effect.forever(
+    Effect.delay(
+      Effect.flatMap(backendsOf(subject, except, failed), (backends) =>
+        Ref.update(observed, (samples) => [
+          ...samples,
+          ...backends.flatMap(({ state, wait }) =>
+            Option.match(wait, {
+              onNone: () => (Option.contains(state, "active") ? ["CPU"] : []),
+              onSome: (type) => [type],
+            }),
+          ),
+        ]),
+      ),
+      Duration.millis(sampleEveryMs),
+    ),
+  );
 
 /**
  * A part of a measurement as it ended: its value, or the record of the stop that ended it.
@@ -376,79 +610,33 @@ type Part<A> =
   | { readonly kind: "stopped"; readonly record: StoppedRecord };
 
 /**
- * The stop a watchdog made, where it made one.
+ * How the action's own calls ended: done, or stopped by their watchdog in a call.
  */
-export interface StopAt {
-  readonly during: StoppedPart;
-  readonly call: string;
-  readonly cpuMs: number;
-}
+type ActEnd = { readonly kind: "done" } | { readonly call: string; readonly kind: "stopped" };
 
 /**
- * A watcher that holds each call it runs to `limitMs` of its backend's CPU from the call's start
- * (from the backend's fork where the call is the one that connects it), checked every
- * `watchEveryMs` and cancelled past it; the stop is handed to `stopped`, and the cancelled call
- * fails as it fails.
+ * The only one of `backends`: the action's pool of one holds one.
  *
  * @param subject - What it measures in.
- * @param limitMs - The call bar.
- * @param during - The part of the measurement its calls are.
- * @param stopped - Takes the stop.
- * @returns The watcher.
+ * @param backends - The login's backends but the preparation's.
+ * @param failed - The measurement's failure.
+ * @returns The one; refused where there are none or several.
  */
-const watcherOf =
-  <R, E>(
-    subject: ActionsSubject<R, E>,
-    limitMs: number,
-    during: "prepare" | "warm",
-    except: ReadonlySet<number>,
-    stopped: (stop: StopAt) => void,
-  ): CallWatcher =>
-  (call, effect) =>
-    Effect.gen(function* watchedCall() {
-      const [present] = yield* Effect.promise(() =>
-        backendOf(subject.statistics, subject.loginRole, except),
-      );
-      const never: Scheduled = { cpuNs: 0, queuedNs: 0 };
-      const since = present === undefined ? never : scheduledOf(present.pid);
-      let pid = present?.pid;
-      let finding = false;
-      let done = false;
-      const watch = setInterval(() => {
-        if (done) {
-          return;
-        }
+const onlyBackend = <R, E>(
+  subject: ActionsSubject<R, E>,
+  backends: readonly Backend[],
+  failed: (detail: string) => ActionMeasureFailed,
+): Effect.Effect<Backend, ActionMeasureFailed> => {
+  const held = failed(
+    `the login role ${subject.loginRole} holds ${String(backends.length)} backends besides the preparation's, where the action's pool of one holds one`,
+  );
 
-        if (pid === undefined) {
-          if (!finding) {
-            finding = true;
-            void (async () => {
-              const rows = await backendOf(subject.statistics, subject.loginRole, except);
-
-              finding = false;
-              pid = rows[0]?.pid;
-            })();
-          }
-
-          return;
-        }
-
-        const ran = cancelPast(subject.statistics, pid, since, limitMs);
-
-        if (ran !== undefined) {
-          done = true;
-          stopped({ call, cpuMs: ran, during });
-        }
-      }, watchEveryMs);
-
-      return yield* effect.pipe(
-        Effect.ensuring(
-          Effect.sync(() => {
-            clearInterval(watch);
-          }),
-        ),
-      );
-    });
+  return Arr.match(backends, {
+    onEmpty: () => Effect.fail(held),
+    onNonEmpty: ([backend, ...others]) =>
+      Arr.isReadonlyArrayEmpty(others) ? Effect.succeed(backend) : Effect.fail(held),
+  });
+};
 
 /**
  * One student action measured at one population (see the module's header): the child readied on a
@@ -466,7 +654,8 @@ const watcherOf =
  * @param preparation - The run's preparation connection, long-lived, as a warm server's: setup is
  *   not what is measured, so a preparation call is a warm one, and one over the call bar there is
  *   pathological.
- * @returns The action's record.
+ * @returns The action's record; a watch that could not read the machine fails as
+ *   {@link WatchFailed}.
  */
 export const measureAction = <R, E>(
   subject: ActionsSubject<R, E>,
@@ -475,179 +664,179 @@ export const measureAction = <R, E>(
   child: string,
   callBarMs: number,
   preparation: Context.Context<R>,
-): Effect.Effect<ActionRecord, ActionMeasureFailed | E> =>
+): Effect.Effect<ActionRecord, ActionMeasureFailed | E | WatchFailed> =>
   Effect.gen(function* measureActionAt() {
-    let stop: StopAt | undefined;
-    const stopped = (at: StopAt) => {
-      stop = at;
-    };
-    const stoppedRecord = (at: StopAt): StoppedRecord =>
-      stoppedRecordOf({ action: action.name, child, size }, at, loadNow());
+    const measured = { action: action.name, child, size };
+    const failed = (detail: string) =>
+      new ActionMeasureFailed({ action: action.name, detail, rule: "server" });
+    const callFailed = (failure: StudentCallFailed) =>
+      new ActionMeasureFailed({ action: action.name, detail: failure.message, rule: "call" });
     /**
-     * A part's failure as the measurement's: its stop's record where its watchdog stopped it,
-     * else the failure.
+     * A part of the preparation or the warming, each call watched: its value, or the record of
+     * the stop that ended it.
      */
-    const stoppedOr = <A, X>(cause: Cause.Cause<X>): Effect.Effect<Part<A>, X> =>
-      stop === undefined
-        ? Effect.failCause(cause)
-        : Effect.succeed({ kind: "stopped", record: stoppedRecord(stop) });
-    /**
-     * A part's outcome: its value, or the stop that ended it.
-     */
-    const orStopped = <A, X>(part: Effect.Effect<A, X>): Effect.Effect<Part<A>, X> =>
-      Effect.exit(part).pipe(
-        Effect.flatMap((exit): Effect.Effect<Part<A>, X> =>
-          Exit.isSuccess(exit)
-            ? Effect.succeed({ kind: "done", value: exit.value })
-            : stoppedOr<A, X>(exit.cause),
-        ),
-      );
-    const prepared = yield* orStopped(
-      Effect.provide(
-        Effect.provideService(
-          action.prepare(child),
-          CallWatch,
-          watcherOf(subject, callBarMs, "prepare", noBackends, stopped),
-        ),
-        preparation,
-      ),
-    );
+    const partOf = <A>(
+      part: Effect.Effect<A, StudentCallFailed, R>,
+      during: "prepare" | "warm",
+      except: ReadonlySet<number>,
+      context: Context.Context<R>,
+    ): Effect.Effect<Part<A>, ActionMeasureFailed | WatchFailed> =>
+      Effect.gen(function* partAt() {
+        const watch = yield* Ref.make<PartWatch>(watching);
+        const outcome = yield* Effect.result(
+          Effect.provide(
+            Effect.provideService(
+              part,
+              CallWatch,
+              callWatcherOf(subject, callBarMs, during, except, watch, failed),
+            ),
+            context,
+          ),
+        );
+        const watched = yield* Ref.get(watch);
+
+        switch (watched.kind) {
+          case "failed": {
+            return yield* Effect.fail(watched.failure);
+          }
+          case "stopped": {
+            return {
+              kind: "stopped",
+              record: stoppedRecordOf(measured, watched.stop, yield* loadNow),
+            } satisfies Part<A>;
+          }
+          case "watching": {
+            return yield* Result.match(outcome, {
+              onFailure: (failure) => Effect.fail(callFailed(failure)),
+              onSuccess: (value) => Effect.succeed({ kind: "done", value } satisfies Part<A>),
+            });
+          }
+        }
+      });
+    const prepared = yield* partOf(action.prepare(child), "prepare", noBackends, preparation);
 
     if (prepared.kind === "stopped") {
       return prepared.record;
     }
 
     const preparing = new Set(
-      (yield* Effect.promise(() =>
-        backendOf(subject.statistics, subject.loginRole, noBackends),
-      )).map(({ pid }) => pid),
+      Arr.map(yield* backendsOf(subject, noBackends, failed), ({ pid }) => pid),
     );
-
     const readied = prepared.value;
 
     return yield* Effect.scoped(
       Effect.gen(function* measuredAt() {
         const context = yield* Layer.build(subject.layer());
-        const warming = yield* orStopped(
-          Option.match(readied.warmedBy, {
-            onNone: () => Effect.succeed([]),
-            onSome: (warmer) =>
-              Effect.andThen(
-                Effect.provide(
-                  Effect.provideService(
-                    warmer,
-                    CallWatch,
-                    watcherOf(subject, callBarMs, "warm", preparing, stopped),
-                  ),
-                  context,
-                ),
-                Effect.promise(() => backendOf(subject.statistics, subject.loginRole, preparing)),
-              ),
-          }),
-        );
+        /**
+         * The warming, each call watched, then where the action's watch begins: the backend the
+         * warming connected, read once it ended.
+         */
+        const warmedBy = (
+          warmer: Effect.Effect<void, StudentCallFailed, R>,
+        ): Effect.Effect<Part<Option.Option<WatchStart>>, ActionMeasureFailed | WatchFailed> =>
+          Effect.gen(function* warmedAt() {
+            const part = yield* partOf(warmer, "warm", preparing, context);
+
+            switch (part.kind) {
+              case "stopped": {
+                return part;
+              }
+              case "done": {
+                return { kind: "done", value: yield* watchStartOf(subject, preparing, failed) };
+              }
+            }
+          });
+        const warming = yield* Option.match(readied.warmedBy, {
+          onNone: () =>
+            Effect.succeed<Part<Option.Option<WatchStart>>>({ kind: "done", value: Option.none() }),
+          onSome: warmedBy,
+        });
 
         if (warming.kind === "stopped") {
           return warming.record;
         }
 
-        const warmed = warming.value;
-        const from =
-          warmed[0] === undefined ? { cpuNs: 0, queuedNs: 0 } : scheduledOf(warmed[0].pid);
-        const before = yield* sumsOf(subject.statistics, subject.database);
-        const waits = new Map<string, number>();
-        let samples = 0;
-        let sampling = false;
-        let actStopMs: number | undefined;
-        const sampler = setInterval(() => {
-          if (sampling) {
-            return;
-          }
-
-          sampling = true;
-          void backendOf(subject.statistics, subject.loginRole, preparing).then((rows) => {
-            sampling = false;
-
-            for (const { pid, state, wait } of rows) {
-              if (state === "active" || wait !== null) {
-                samples += 1;
-                waits.set(wait ?? "CPU", (waits.get(wait ?? "CPU") ?? 0) + 1);
-              }
-
-              actStopMs ??= cancelPast(subject.statistics, pid, from, action.barMs);
-            }
-
-            return rows.length;
-          });
-        }, sampleEveryMs);
+        const start = warming.value;
+        const from = Option.match(start, { onNone: () => forked, onSome: ({ since }) => since });
+        const before = yield* sumsOf(subject.statistics, subject.database, failed);
+        const observed = yield* Ref.make<readonly string[]>([]);
         const started = performance.now();
-        const acted = yield* Effect.provide(readied.act, context).pipe(
-          Effect.map(() => ({ kind: "done" as const })),
-          Effect.catch((error) =>
-            actStopMs === undefined
-              ? Effect.fail(error)
-              : Effect.succeed({
-                  call: error instanceof StudentCallFailed ? error.call : action.name,
-                  kind: "stopped" as const,
-                }),
+        const { outcome: acted, watch: watched } = yield* besideWatchdog(
+          Effect.provide(readied.act, context),
+          Effect.raceFirst(
+            watchdogFrom(subject, preparing, start, action.barMs, failed),
+            sampler(subject, preparing, observed, failed),
           ),
-          Effect.ensuring(
-            Effect.sync(() => {
-              clearInterval(sampler);
-            }),
-          ),
+          ({ pid }) => cancelled(subject.statistics, pid),
         );
-
         const wallMs = performance.now() - started;
-        const backends = yield* Effect.promise(() =>
-          backendOf(subject.statistics, subject.loginRole, preparing),
+        const end: ActEnd = yield* ((): Effect.Effect<
+          ActEnd,
+          ActionMeasureFailed | WatchFailed
+        > => {
+          switch (watched.kind) {
+            case "failed": {
+              return Effect.fail(watched.failure);
+            }
+            case "stopped": {
+              return Effect.succeed({
+                call: Result.match(acted, {
+                  onFailure: ({ call }) => call,
+                  onSuccess: () => action.name,
+                }),
+                kind: "stopped",
+              });
+            }
+            case "watching": {
+              return Result.match(acted, {
+                onFailure: (failure) => Effect.fail(callFailed(failure)),
+                onSuccess: () => Effect.succeed({ kind: "done" }),
+              });
+            }
+          }
+        })();
+        const backend = yield* onlyBackend(
+          subject,
+          yield* backendsOf(subject, preparing, failed),
+          failed,
         );
-        const [backend] = backends;
-
-        if (backend === undefined || backends.length > 1) {
-          return yield* Effect.fail(
-            new ActionMeasureFailed({
-              action: action.name,
-              cause: `the login role ${subject.loginRole} holds ${String(backends.length)} backends besides the preparation's, where the action's pool of one holds one`,
-            }),
-          );
-        }
-
-        const scheduled = scheduledOf(backend.pid);
+        const scheduled = yield* scheduledOf(backend.pid);
         const cpuMs = cpuMsBetween(from, scheduled);
 
-        if (acted.kind === "stopped") {
-          return stoppedRecordOf(
-            { action: action.name, child, size },
-            { call: acted.call, cpuMs, during: "act" },
-            loadNow(),
-          );
+        switch (end.kind) {
+          case "stopped": {
+            return stoppedRecordOf(
+              measured,
+              { call: end.call, cpuMs, during: "act" },
+              yield* loadNow,
+            );
+          }
+          case "done": {
+            const after = yield* sumsOf(subject.statistics, subject.database, failed);
+            const samples = yield* Ref.get(observed);
+
+            return {
+              action: action.name,
+              child,
+              cpuMs,
+              execMs: after.exec - before.exec,
+              kind: "measured",
+              load: yield* loadNow,
+              pages: after.pages - before.pages,
+              pid: backend.pid,
+              planMs: after.plan - before.plan,
+              queuedMs: queuedMsBetween(from, scheduled),
+              samples: samples.length,
+              size,
+              statements: after.calls - before.calls,
+              waits: Rec.map(
+                Arr.groupBy(samples, (type) => type),
+                (same) => same.length,
+              ),
+              wallMs,
+            } satisfies ActionRecord;
+          }
         }
-
-        const after = yield* sumsOf(subject.statistics, subject.database);
-
-        return {
-          action: action.name,
-          child,
-          cpuMs,
-          execMs: after.execMs - before.execMs,
-          kind: "measured",
-          load: loadNow(),
-          pages: after.pages - before.pages,
-          pid: backend.pid,
-          planMs: after.planMs - before.planMs,
-          queuedMs: queuedMsBetween(from, scheduled),
-          samples,
-          size,
-          statements: after.calls - before.calls,
-          waits: Object.fromEntries(waits),
-          wallMs,
-        } satisfies ActionRecord;
       }),
     );
-  }).pipe(
-    Effect.mapError((failure) =>
-      failure instanceof StudentCallFailed
-        ? new ActionMeasureFailed({ action: action.name, cause: failure.message })
-        : failure,
-    ),
-  );
+  });
