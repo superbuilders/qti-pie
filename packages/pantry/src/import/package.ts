@@ -11,9 +11,9 @@
  * written by the uploader login's `insertWrite` member, the one ChangeSet step
  * (`#pantry/qti/logins.ts`) that `grizzle generate` compiled into the login's served file, applied
  * once to those rows. The caller passes its own `Db`'s workload, of any login whose workload serves
- * `insertWrite` (grizzle's `MemberHandle`): `UploaderApp`'s over `Qti` and `MediaUploaderApp`'s
- * over `QtiMedia` alike. This module is a convenience over that one apply, made once: it names a
- * refusal's QTI rules, and every other failure is the call's own typed `CallError`.
+ * `insertWrite` (grizzle's `MemberHandle`), `UploaderApp`'s over `Qti` or an application's own.
+ * This module is a convenience over that one apply, made once: it names a refusal's QTI rules, and
+ * every other failure is the call's own typed `CallError`.
  *
  * The write only inserts, and every row is keyed by the package's name, so a package under a new
  * name is inserted whole, the same package again under its name is grizzle's `unchanged`, and
@@ -109,10 +109,9 @@ export interface Imported {
  * made once: a transient refusal, which changed nothing, fails the import with grizzle's
  * `transient` `CallError`, and a commit with no answer fails it with `commitUnknown`; importing the
  * package again is the caller's, and answers `unchanged` where that commit landed, since the write
- * only inserts. Its member is grizzle's `MemberHandle` of the program the login serves, so the
- * handle of either uploader login is one, `UploaderApp`'s over `Qti` and `MediaUploaderApp`'s over
- * `QtiMedia`. The media files' bytes are put once per digest, as many at once as the machine has
- * CPUs: the store is content-addressed, so two files of one digest are one put.
+ * only inserts. Its member is grizzle's `MemberHandle` of the program the login serves. The media
+ * files' bytes are put once per digest, as many at once as the machine has CPUs: the store is
+ * content-addressed, so two files of one digest are one put.
  *
  * @param workload - The uploader `Db`'s workload: its `insertWrite` member.
  * @param pkg - The package, as `readPackage` read it under its name.
