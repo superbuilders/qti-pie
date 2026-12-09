@@ -12,7 +12,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
 import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { Cause, Effect, Exit, Option, PlatformError } from "effect";
+import { Cause, Config, ConfigProvider, Effect, Exit, Option, PlatformError } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import {
   describeFailure,
@@ -93,6 +93,22 @@ describe("describeFailure and exitCodeOf", () => {
     assert.strictEqual(describeFailure(unmade).kind, "config");
     assert.strictEqual(exitCodeOf(Exit.fail(unmade)), 78);
   });
+
+  it.effect(
+    "a missing HOME is config, and its help sends the person to the setting the message names",
+    () =>
+      Effect.gen(function* missingHome() {
+        const failure = yield* Effect.flip(
+          Config.String("HOME").parse(ConfigProvider.fromUnknown({})),
+        );
+        const { help, kind } = describeFailure(failure);
+
+        assert.strictEqual(kind, "config");
+        assert.include(failure.message, "HOME");
+        assert.include(help, "the setting or the file the message names");
+        assert.include(help, "HOME");
+      }),
+  );
 
   it("a bare kind property is not a kind: only an error's tag names one", () => {
     assert.deepStrictEqual(describeFailure({ kind: "config" }), {
