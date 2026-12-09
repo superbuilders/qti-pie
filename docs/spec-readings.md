@@ -24,21 +24,12 @@ already cites. A new reading takes a slug no reading bears and stands at the end
    only what a package cannot represent or accepting only what it cannot check, for the cause it names.
 
    Limits that refuse valid content:
-   - **Key-text bound** (`key-text-bound`): a text a query reads by a pattern is at most 268,435,454 UTF-8 bytes
-     (`matchedText`, `matchedTextBytes`, grizzle's `regexTextMaxBytes`, the longest text PostgreSQL's regex engine
-     reads): an element's string value (`Node.stringValue`, which every `qti-value`, `qti-base-value`, LOM string and
-     text reference copies), a mastery value and a normal bound; a map key and a lookup table's value past it are no
-     form "Typed attribute value" can read, and refused there where their declaration has a base type. An `aria-valuemin` or `aria-valuemax` of an element that
-     writes both, where it is an `xs:decimal`, is at most 16,384 bytes (`parsedDecimalBytes`, grizzle's
-     `decimalTextMaxBytes`, what `Text.parseDecimal` reads), past which a decimal may name a value PostgreSQL's
-     numeric does not hold. A text a key holds is at most what the widest key it stands in leaves it, one bound per
-     kind of text (reading `key-text-length`, amended 2026-11-21; `src/qti/limits.ts`): a package's name 255 bytes, an entry's path
-     790, a QTI identifier 503, an `xs:ID` and a whitespace list's token 795, a namespace name 792, an XML name (a
-     prefix, an open attribute's local name) 793, a LOM key text and a reading's number 777, a base value's text 1,501,
-     a `data-ssml` member's name 1,592 and an attribute's lexical form an overlay copies into a key 1,601 (an
-     interaction's attribute, an `m:cn`'s `type` or `base`, a rounding's `figures`, collapsed or not). An href, a
-     target that names no entry and a `srcset` value meet no bound, and the served AlphaTest item whose string correct
-     response is 433 bytes is admitted.
+   - **Key-text bound** (`key-text-bound`): a text a key holds is at most what the widest key it stands in leaves it,
+     a text a query reads by a pattern at most what PostgreSQL's regex engine reads, and a decimal a query parses at
+     most what the parse reads, one bound per kind of text, each in reading `key-text-length`'s one table
+     (`packages/pantry/src/qti/limits.ts`). A longer one is valid QTI the store cannot hold. An href, a target that
+     names no entry and a `srcset` value meet no bound, and the served AlphaTest item whose string correct response is
+     433 bytes is admitted.
    - **Element depth** (`element-depth`): at most 256 elements are open at once, the bound `@qti-pie/crust`'s reader
      keeps for pantry and plate alike (`defaultElementDepth`, as in `xmllint`). XML and QTI set no depth; the bound
      protects the recursive walks over a read tree, and nesting that deep is outlandish and absent from the official
@@ -124,7 +115,11 @@ already cites. A new reading takes a slug no reading bears and stands at the end
    - A `’` that closes a quote around a `q`, since it is as often an apostrophe (reading `quotation-around-q`).
    - A language tag's validity and a MIME type's registration, since IANA's registries are dated datasets that no
      pinned source holds (readings `language-tags` and `mime-type`).
-   - A `data-ssml` stored without the importer, since no pattern grizzle admits fits its language (reading `attribute-sets`).
+   - A `data-ssml` whose rows a ChangeSet written without the importer states, since the database judges the rows
+     and no grizzle term derives them from the attribute's text (reading `data-ssml-judgement`).
+   - A QName value's prefix, an `xsi:type`'s, an SSML `role`'s and an `xs:QName` element text's, which the codec
+     resolves against the bindings in scope and no law over the stored rows does, since the rows hold each element's
+     own declarations and no walk of its ancestors' (reading `prefix-binding`).
 
    Limits that change no verdict, only the laws a refused package is found to break, and at most the rule it is named
    by:
@@ -204,9 +199,9 @@ already cites. A new reading takes a slug no reading bears and stands at the end
 
    Limits on what the engine computes:
    - **Computation bound** (`computation-bound`): a run that computes an integer of more than 1,000,000 bits or a
-     container of more than 1,000,000 values aborts as a defect (`ComputationBoundDefect`; `integerBitBound` and
-     `containerSizeBound`, `#plate/engine/numbers.ts`), so one processing run's memory and time stay bounded and the
-     attempt stays ungraded; no value, NULL included, stands for its result. No integer or container as written is
+     container of more than 1,000,000 values fails, `computation-bound` (`integerBitBound` and `containerMemberBound`,
+     `#processing/run.ts`), so one processing run's memory and time stay bounded and the attempt stays ungraded (reading
+     `failed-run-typed`); no value, NULL included, stands for its result. No integer or container as written is
      held to it (reading `engine-size-limit`). No corpus item computes near either bound; lifted by a processing budget in time and
      memory that the host gives per run.
 
@@ -324,21 +319,11 @@ already cites. A new reading takes a slug no reading bears and stands at the end
 
    The importer's checks of some of the rules above stop short of the law oracle's in these cases, each a known limit
    (reading `no-advisory-reading`), with its cause. Where the two differ the database may judge a document otherwise than the oracle does:
-   - a `cn` the database does not judge (`rowsOf`, `src/import/overlays/mathml-cn.ts`): one with a part that holds an
-     element or an entity reference, or a `base` outside 2 to 36, has no `MathCn` row, so its parts' digits are not
-     judged, while its part count is, by the view `CnCount` (`src/qti/overlay-queries/expression.ts`), as the
-     oracle's "MathML cn form" counts it (`src/test/oracle.ts`); under a `base` outside 2 to 36 its `double` and
-     `hexdouble` parts are not read, which the oracle reads in any base. A `cn` of any other `type` is text in both;
-   - formerly, a `cn`'s `type` or `base` past the 428-byte key-text bound, which no row copies now: the database
-     reads both where the tree states them, and `MathCn`'s lexical forms are held to the attributes by their SHA-256s,
-     as the XSD bounds neither attribute's length (Amended 2026-11-20: pantry's `keyText` is gone; findings row 24;
-     Amended 2026-11-24: `CnAttribute` is gone);
-   - rows the host states that no statement refutes: a `MathCn` row's empty `typeLexical` or `baseLexical` says the
-     attribute is unwritten and nothing refutes it where the node writes one, only a written lexical being proved
-     (`cnLaws`, `src/qti/mathml-cn.ts`). A statement over the tree's rows that states each row's existence would lift
-     them (Amended 2026-12-01: the `MathRank` rows are gone, below, and so are the `MathAlignScope` rows, whose
-     existence, written `dir` and inherited direction the host stated: the database walks each cell itself,
-     `AlignWalk` in `src/qti/overlay-queries/mathml-align.ts`);
+   - a `cn` whose parts the database counts but does not read (`#pantry/qti/overlay-queries/mathml-cn.ts`): one whose
+     content holds an element other than `m:sep` or an entity reference, so that its content is no number's, or whose
+     `base` is outside 2 to 36, has its part count judged (`CnCount`), as the oracle's "MathML cn form" counts it
+     (`src/test/oracle.ts`), and no part's digits; under a `base` outside 2 to 36 its `double` and `hexdouble` parts are
+     not read, which the oracle reads in any base. A `cn` of any other `type` is text in both;
    - a cell's alignment where the database and the oracle read the tree differently
      (the database's walk, `src/qti/overlay-queries/mathml-align.ts`,
      `contentOfCell` and `placeOfGroup` in `src/test/oracle.ts`): an empty `m:mtd` nested in a cell is a cell of its
@@ -527,7 +512,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
     `data-*` attribute has a name in this form, an attribute in no namespace stored under no other class on an element
     that is not foreign does not begin `data-`, and a `data-` name an element's type declares as its own attribute
     (`data-catalog-idref`, `data-ssml` and the other seven of the ASI XSD) is that attribute there and never a `data-*`
-    attribute. The name's length is bounded only by the storage limit reading R15-g states.
+    attribute. The name's length is bounded only by the storage limits reading `key-text-length` tabulates.
 14. [`text-entry-idrefs`] **A text-entry interaction's `response-identifier` and `string-identifier` are `xs:IDREF`s, as the XSD types them.**
     The XSD, and the information model's attribute table for this interaction, type both as `xs:IDREF`
     (UniqueIdentifierRef). A response declaration's `identifier` is `UniqueIdentifierDType`, a restriction of `xs:ID`
@@ -633,7 +618,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
     a section's parts is `minOccurs="0"` (`AssessmentSectionDType`). Both are normative. The sentence "A Section must
     contain at least one other Section or Item" stands in section 2.8, Tests, Testparts and Sections, inside section
     2, Key Data Model Features, which the information model marks "This Section is NOT NORMATIVE"
-    (`info301.txt` lines 4599 and 5344, the 3.0.1 model's text in `~/.cache/qti-pie/qti301/`). So it states no
+    (the 3.0.1 information model's text). So it states no
     requirement, as reading `response-processing-resource-type` reads the implementation guide's informative text, and a section that holds nothing is
     valid under reading `nothing-valid-refused`. No law counts a section's parts. This binds pantry and plate alike. This is not a case of
     documents in conflict: the normative sources agree. (2026-11-04; amended 2026-11-06 by RV seat VD (`7858a46c`), on
@@ -774,9 +759,8 @@ against it. A reading that is not an information-model-over-XSD case says which 
     `1000000000000000000000000000001`. A package never refuses an integer for its size, never rounds one to a float and
     never stores one as an infinity, and it compares and computes integer results exactly. A value a key holds is the
     one exception, as a text rather than an integer: a `qti-value`'s or `qti-base-value`'s folded text and a `map-key`
-    are each a `matchedText`, which a query reads by a pattern, and so are held to reading `key-text-length`'s key-text bound,
-    `matchedTextBytes` (268,435,454 UTF-8 bytes), a key holding each by its image (Amended 2026-11-20: pantry's
-    `keyText` and its 428-byte bound are gone). This reading is about values. A count attribute such as `max-choices` is not a value of the integer base type: a shared reading of its own
+    are each a `matchedText`, which a query reads by a pattern, and so are held to its bound in reading
+    `key-text-length`'s table. This reading is about values. A count attribute such as `max-choices` is not a value of the integer base type: a shared reading of its own
     holds counts to the signed 64-bit range, read exactly, and refuses a count beyond it with its rule and location. An
     attribute the XSD types `xs:int`, such as `base`, keeps `xs:int`'s range. Where QTI's types make a result a float,
     an integer operand becomes the nearest float, and an integer beyond the largest finite float becomes the largest
@@ -872,13 +856,14 @@ against it. A reading that is not an information-model-over-XSD case says which 
     processing can implement these templates instead. The implementation guide's examples address them under
     `https://www.imsglobal.org/question/qti_v3p0/rptemplates/`. A `template` URI names a built-in template when, with
     its whitespace collapsed (the XSD types it `xs:anyURI`, whose whitespace facet is `collapse`: XML Schema Part 2,
-    section 4.3.6), it is one of those two prefixes followed by the template's name, with or without `.xml`. plate
-    holds each template's rules, taken from its published file, and never fetches the URI. Any other `template` URI
-    names no built-in template: the item is accepted and its response processing is marked unsupported, so its outcomes
-    keep their defaults. This binds plate, which runs response processing. pantry runs none: it records which published
-    template a `template` URI names, and it already names the same six under the same two prefixes, so the two agree.
-    The ledger grades through `@qti-pie/processing`, which holds each template's rules compiled in from its published
-    file (`packages/processing/templates/`), so no package of templates is published and no law waits for one.
+    section 4.3.6), it is one of those two prefixes followed by the template's name, with or without `.xml`.
+    `@qti-pie/processing` holds each template's rules compiled in from its published file
+    (`packages/processing/templates/`), and never fetches the URI, so no package of templates is published and no law
+    waits for one. Any other `template` URI names no built-in template, and a response processing that writes no rule
+    of its own under one is refused, `unknown-template`, so no item is graded with its outcomes left at their defaults
+    (`#processing/compile/document.ts`). This binds `@qti-pie/processing`, which runs response processing. pantry runs
+    none: it records which published template a `template` URI names, and it names the same six under the same two
+    prefixes, so the two agree.
     This is not a case of documents in conflict: the information model names the templates, and the guide's examples
     use a second spelling of their address. (The renderer's phase-3 default, delivery spec section 5.1, applied in
     plate; 2026-11-04.)
@@ -895,9 +880,11 @@ against it. A reading that is not an information-model-over-XSD case says which 
     document order, the first that holds a point maps it, and each area is mapped at most once. Each distinct point
     that falls in no area adds `default-value` once, as `qti-map-response` counts a repeated value once (section
     2.11.1.5). The sum is then held to `lower-bound` and `upper-bound` (a container's sum alone, by reading `mapping-bounds`), and a
-    NULL response maps to 0 before the bounds apply. This binds plate, which scores; pantry scores nothing. This is not
-    a case of documents in conflict: the information model is silent on these points, and no other document speaks to
-    them. (The renderer's phase-3 default, delivery spec section 5.1, applied in plate; 2026-11-04.)
+    NULL response maps to 0 before the bounds apply (`mappedPointsOf`, `#processing/operators/mapping.ts`). This binds
+    `@qti-pie/processing`, which scores; pantry scores nothing. This is not a case of documents in conflict: the
+    information model is silent on these points, and no other document speaks to them. (The renderer's phase-3 default,
+    delivery spec section 5.1, applied in plate; 2026-11-04; bound to `@qti-pie/processing` 2026-12-08, plate's engine
+    being deleted.)
 53. [`max-strings-zero`] **`max-strings="0"` places no limit on the number of strings.** For an extended-text interaction bound to a
     container, the information model says a delivery engine "must use the value of this attribute to control the
     maximum number of separate strings accepted from the candidate" (section 5.48.6), and gives `0` no meaning. The
@@ -1019,7 +1006,9 @@ against it. A reading that is not an information-model-over-XSD case says which 
     pattern outside the language under "Pattern language" (`PatternText` of `src/qti/overlay-queries/interaction.ts`,
     grizzle's `Xml.isPattern`), and the law oracle reads it with grizzle-text's own grammar (`xsdPattern`). A pattern
     match's `pattern` is a `StringOrVariableRef`: one that names a variable in braces, an NCName between `{` and `}`,
-    is a reference, judged by the variable it names, and no pattern. plate reads every pattern by the same grammar,
+    is a reference, judged by the variable it names, and no pattern, where a declared variable bears that name; where
+    none does, it is a string value, stored as written and judged by no grammar (reading `braced-pattern-string`).
+    plate reads every pattern by the same grammar,
     so it never meets one outside it in stored content. (2026-11-05; restated 2026-11-21 by PANTRY-CONFORM for
     SV-PATTERN-03: a pattern outside the language was kept with a notice, which admitted invalid QTI.)
 59. [`area-coords-fit`] **An area's `coords` that do not fit its shape are read as the HTML Standard's image-map processing reads an
@@ -1083,9 +1072,9 @@ against it. A reading that is not an information-model-over-XSD case says which 
       LangString's string; a copied kind gets no TextDomain law from it. The fold's running text rides the tree's
       predecessor and last axes, so it is a column of their keys,
       and grizzle refuses at compile a key whose B-tree entry can pass PostgreSQL's `BTMaxItemSize`
-      (`UnrepresentableKey`). So the running text and `stringValue` are `matchedText` (`src/qti/limits.ts`), held by
-      their image in a key and bounded to reading `key-text-length`'s key-text bound, `matchedTextBytes` (268,435,454 UTF-8 bytes,
-      the regex engine's), and a folded value past the bound is refused by its type on the fold's text, by name: a
+      (`UnrepresentableKey`). So the running text and `stringValue` are `matchedText`, bounded as reading
+      `key-text-length`'s table bounds one (the regex engine's bytes), and a folded value past the bound is refused by
+      its type on the fold's text, by name: a
       stated limit of the representation, not this reading's law. The corpus (28 packages, 353
       documents) holds 3,095 simple-content elements; the 227 under a checked domain are at most 92 code points; of the
       copied kinds, `qti-base-value` is at most 102 (1,208 elements), `lom:entry` 86 (59), `qti-value` 45 (898) and
@@ -1177,10 +1166,21 @@ against it. A reading that is not an information-model-over-XSD case says which 
     ruling of 2026-11-05 that the spec wins. Amended 2026-11-07 by RV seat PG (`0ed523e1`), on the law oracle's LOM
     records: the record the rule reads named, as the schema reads it; no verdict moved.)
 
-63. [`item-session-control-resolution`] **Withdrawn.** It resolved a test's item session control attribute by attribute, from an item ref through its
-    sections to its test part, which plate read for delivery. The placement cutover deleted that engine (plate,
-    2026-11-17) and pantry stores no test (reading `tests-stored-as-defined`); a stage states its own delivery settings instead (the
-    placement mandate, ruling 9), so no package this repository admits holds what it read.
+63. [`item-session-control-resolution`] **A test member's item session is delivered under each setting of the nearest
+    scope that writes it: its item ref's own `qti-item-session-control`, then each section that holds it, innermost
+    first, then its test part; QTI's default holds where none writes it.** The information model says "a setting at
+    qti-test-part level affects all items in that part unless the setting is overridden at the qti-assessment-section
+    level or ultimately at the individual qti-assessment-item-ref. The defaults for an qti-Item-session-control are used
+    only in the absence of any applicable constraint" (section 7.19, ItemSessionControl). It resolves each setting
+    apart: a section that writes `show-feedback` alone leaves `max-attempts` to the scope above it. So pantry stores
+    each setting a control writes by its scope, a boolean by its value in `xs:boolean`'s lexical space (reading
+    `boolean-lexical`), and `max-attempts` as the `xs:int` it writes (`SessionControl` and `MaxAttempts`,
+    `#pantry/qti/overlay-queries/tests.ts`), and the ledger takes, for each member of a delivered test, the setting of
+    the nearest scope that writes it, else QTI's default: `max-attempts` 1 for a non-adaptive item and `show-feedback`
+    and `show-solution` false (Tables 7.19.1, 7.19.2 and 7.19.4; `#ledger/member-controls.ts`), which a served item and
+    the delivery's laws read. This binds pantry, which stores the settings, and the ledger, which resolves them. This is
+    not a case of documents in conflict. (Re-enacted 2026-12-08: withdrawn 2026-11-17 when plate's test-delivery engine
+    was deleted and pantry stored no test, a premise reading `tests-stored-as-defined` reversed on 2026-11-20.)
 64. [`test-time-limits`] **Withdrawn.** It read how a test's `min-time` and `max-time` relate. The placement cutover deleted plate's
     test-delivery engine (plate, 2026-11-17) and pantry stores no test (reading `tests-stored-as-defined`); a stage states its own time limit
     instead (the placement mandate, ruling 9), so no package this repository admits holds what it read.
@@ -1199,9 +1199,9 @@ against it. A reading that is not an information-model-over-XSD case says which 
     the one reader of a rubric block an item body's is read by (`#plate/content/rubric.ts`), redacted by the item's walk
     and written by the item's renderer under the same root attributes; the document's catalogs are one set, every
     candidate block's `qti-catalog-info` and, in an item, the root's and each body block's, since catalog ids are unique
-    in a document (implementation guide section 3.7.10.2), so a part's block may name a card the test's block holds; its
-    spoken cards are played by read-aloud as an item body's are, its controls named by the page's one namer (reading
-    `read-aloud-controls`), and its content said (`saidOf`) as an item body's is; a test and a test part write no
+    in a document (implementation guide section 3.7.10.2), so a part's block may name a card the test's block holds; a
+    catalog's `spoken` card is never presented, as in an item body (reading `read-aloud-controls`), the block's
+    read-aloud controls are named by the page's one namer, and its content is said (`saidOf`) as an item body's is; a test and a test part write no
     `xml:lang` admission admits, so a block's language is its own; and a printed variable, in the content or the block's
     own last child, prints the test outcome the host hands as the test session holds it. plate does not show section
     rubric yet: a section's block is read by no page, an accepted test marks each section block for the candidate
@@ -1243,21 +1243,16 @@ against it. A reading that is not an information-model-over-XSD case says which 
     model gives an item's `duration` as "a single float that records the accumulated time (in seconds)" (section
     2.2.2.2, Response Variable). The Results Reporting XSD types `value` as `xs:normalizedString` (`ValueDType`), so it
     cannot tell the two forms apart: one of 1EdTech's results examples writes its durations as ISO 8601 strings and
-    still validates. Results Reporting's own basic example writes `100` (section 5.3.8.1). This binds plate, which
-    writes results reports; pantry neither writes nor reads one. This is not a case of documents in conflict: both
-    specifications define the value as seconds, and an example the XSD cannot check is not followed. (The operator's
-    ruling, accepting the renderer's default; applied in plate by its phase-4 delivery spec, section 4.9; 2026-11-04.)
-69. [`results-extensions`] **A results report carries no extension content outside outcome information.** Results Reporting names one permitted
-    extension point, the OutcomeInformation class, says any proprietary extension is non-conformant (QTI Results
-    Reporting 3.0, section 4.1, Extending the Data Model), and says an exporting system "MUST NOT create an instance
-    that contains any proprietary properties" (section 6.3, System Export Conformance), while an importing system
-    identifies such an instance as invalid (section 6.2, System Import Conformance). Its XSD also ends every response
-    variable with a strict wildcard for elements of other namespaces (`ResponseVariableDType`, through `grpStrict.any`),
-    the same wildcard that `outcomeInformation` holds. That wildcard is not a permitted extension point, so content
-    there is a proprietary extension. plate writes no extension content at all, in `outcomeInformation` or in a response
-    variable. This binds plate, which writes results reports; pantry neither writes nor reads one. This follows the
-    specification's text, which names one extension point, and sets aside the wider XSD. (The operator's ruling,
-    accepting the renderer's default; applied in plate by its phase-4 delivery spec, section 4.9; 2026-11-04.)
+    still validates. Results Reporting's own basic example writes `100` (section 5.3.8.1). No package of this
+    repository writes a results report today; this binds the value's text wherever one is written in Results
+    Reporting's form, as CAT reading `cat-value-forms` writes a value (`docs/cat/readings.md`), and plate's own reading
+    of a duration's text (`#plate/model/item.test.ts` holds it); pantry neither writes nor reads a report. This is not
+    a case of documents in conflict: both specifications define the value as seconds, and an example the XSD cannot
+    check is not followed. (The operator's ruling, accepting the renderer's default; applied in plate by its phase-4
+    delivery spec, section 4.9; 2026-11-04. Rebound 2026-12-08, plate's results reports being deleted.)
+69. [`results-extensions`] **Withdrawn.** It read what extension content plate's results reports carried. The placement cutover deleted
+    plate's results reports with its test-delivery engine (plate, 2026-11-17), and no package this repository admits
+    writes a results report, so none holds what it read.
 70. [`skipping-responses`] **Withdrawn.** It read which responses count toward skipping under a test part's `allow-skipping="false"`, which
     plate delivered. The placement cutover deleted that engine (plate, 2026-11-17) and pantry stores no test (reading
     `tests-stored-as-defined`), so no package this repository admits holds what it read.
@@ -1749,10 +1744,10 @@ against it. A reading that is not an information-model-over-XSD case says which 
     namespace (`foo="x"`, or `patternMask` for `pattern-mask`), one in another namespace (`f:x`), and an `xml:`
     attribute the element does not declare (`xml:id`, `xml:space`) are refused there, though the XSD's `##any` `lax`
     attribute wildcard admits them. The information model and the normative binding agree, and both outrank the XSD's
-    wildcard. Three things are no extension and are not refused: XML Schema's `xsi:` attributes, which "need not be
+    wildcard. Two things are no extension and are not refused: XML Schema's `xsi:` attributes, which "need not be
     declared to be allowed in instances, but must not be declared" (XML Schema Part 1, section 3.2.7) and which reading
-    `xsi-attributes` governs; namespace declarations, which are not attributes; and `aria-keyshortcuts` on the empty element families,
-    which reading `aria-keyshorts` admits. The lists' text is read by its intent, not copied: they test the name as written, so they
+    `xsi-attributes` governs; and namespace declarations, which are not attributes. `aria-keyshortcuts` on the empty
+    element families is an undeclared attribute like any other and is refused there (reading `aria-keyshorts`). The lists' text is read by its intent, not copied: they test the name as written, so they
     are applied to expanded names, and they test only as many attribute positions as each list has names, so here every
     attribute is checked. On an element the lists do not cover, the XSD's wildcards admit what they admit. One
     covered element's class states a second extension characteristic: `qti-custom-interaction`'s `extension`, a
@@ -1839,14 +1834,11 @@ against it. A reading that is not an information-model-over-XSD case says which 
     libxml2 2.15.2's `xmllint` accepts each of these, since it reads the name types by XML 1.0 Fifth Edition's
     `NameStartChar` and `NameChar`, so the lexical oracle records that departure (`fifthEditionNames`,
     `src/test/lexical-harness.ts`), as 0b107afeb re-derived the records on 2.15.2; libxml2 2.9.13 gave this reading's
-    verdict. The production states no length, so a name of any length is valid. A name a key holds is of any length,
-    a key holding it by its image, and no read orders by a name or a prefix (an element's attributes and namespace
-    declarations are sets, which the model orders on the host), so an open attribute's local name and namespace name
-    and every prefix are of any length. A foreign element's namespace name and local name are each held to
-    `foreignNameBytes`, 134,217,726 bytes, half of what the regex engine reads of the expanded name a query matches
-    them as: a stated limit of the representation, not of `xs:NCName` (Amended 2026-11-20: pantry's `keyText` and its
-    428-byte bound are gone; amended again 2026-11-21: the 1,290-byte local-name, 1,291-byte namespace-name and
-    2,588-byte prefix bounds of the ordered reads' indexes are gone with those orders, `src/qti/limits.ts`). Every type
+    verdict. The production states no length, so a name of any length is valid. A name is bounded only where a key
+    or a query holds it, as reading `key-text-length`'s table states (a foreign element's namespace name and local
+    name, `foreignNameBytes`, among them): a stated limit of the representation, not of `xs:NCName`. No read orders by
+    a name or a prefix (an element's attributes and namespace declarations are sets, which the model orders on the
+    host). Every type
     derived from `xs:NCName` reads it so: `xs:ID`, `xs:IDREF`, `xs:ENTITY` and QTI's identifier types, and the bare
     variable reference that names a declaration, and every name an XML Schema 1.0 regular expression's `\i` and `\c`
     judge: a `pattern-mask`'s (reading `pattern-mask-escapes`, as amended) and a value pattern the schema states over QTI's identifier
@@ -2134,7 +2126,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
 
      An `xml:base` is left out too, as a base and not a reference: xml.xsd says it "provides a URI to be used as the
      base for interpreting any relative URIs in the scope of the element on which it appears; its value is inherited"
-     (`~/.cache/qti-pie/qti3/xsd/w3/xml.xsd`, lines 118 to 122), and the information model's `base` is "An optional URI
+     (the W3C's `xml.xsd`, which QTI's XSDs import), and the information model's `base` is "An optional URI
      used to change the base for resolving relative URI for the scope of this object" (section 5.15.6). So it names no
      file of its own: each `xml:base` is resolved against the base above it, the innermost in scope having "the highest
      precedence" (RFC 3986, section 5.1), and every reference in its scope, the element's own attributes included,
@@ -2193,8 +2185,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
      choice" still reaches every class the information model calls a choice, the strictest reading its text bears.)
 105. [`usage-statistic-value`] **A usage statistic's value is typed by the base type it names, and untyped where it names none.** The usage data
      binding (QTI 3.0 Usage Data Information Model and XSD Binding 1.0, section 2.6.5, the Value class,
-     https://www.imsglobal.org/sites/default/files/spec/qti/v3/ud-bind/index.html; line 2620 of the page in
-     `~/.cache/qti-pie/qti3/ud-bind.html`) describes `ud:value` as "A class that can represent a single value of any
+     https://www.imsglobal.org/sites/default/files/spec/qti/v3/ud-bind/index.html) describes `ud:value` as "A class that can represent a single value of any
      baseType", an `xs:normalizedString` with an optional `baseType` of BaseTypeEnum (section 2.7.1), whose terms give
      each base type the values the information model gives it (section 8.13). Its `baseType` row adds "This attribute is
      only used for specifying the base-type of a value that forms part of a record" (line 2694), and its
@@ -2902,46 +2893,48 @@ against it. A reading that is not an information-model-over-XSD case says which 
      codes, and `%q`, `2f%` and `%` are still refused under `attribute-lexical`; reading `format-d-conversion` adds `d` to the listed
      codes.
 
-133. [`key-text-length`] **A key holds a text of any length by its image; a text a query matches is at most what the regex engine reads,
-     and a decimal a query parses what the parse reads.** No QTI specification bounds the length of an identifier, an
-     ID, an IDREF, an `xml:lang`, a title, an href, a map key or a value's lexical form (readings `integer-unbounded` and `ncname-characters` state that
-     the productions state no length). PostgreSQL refuses a B-tree entry above `BTMaxItemSize`, 2,704 bytes at
-     `BLCKSZ` 8192 (`nbtree.h`), so grizzle installs a key, a containment's target and a family's axes whose entry a
-     text could outgrow over the text's image, the 32 bytes of its SHA-256, and a lookup, a rule's probe and a seek over
-     the texts it fixes by equality over their md5 (grizzle LIMITS5 and LIMITS6, 353b47169), and no key bounds a text
-     in the store: such a field is `anyText`, a package's name and an entry's path among them (no index orders by a
-     path: `src/export/scan.ts` `entriesOf` reads a package's entries as a set, and the export orders them by code point
-     on the host). The bounds that remain are each a stated
-     limit of the representation: `matchedText`, at most `matchedTextBytes`, 268,435,454 bytes (`src/qti/limits.ts`, grizzle's
-     `regexTextMaxBytes`, the longest text PostgreSQL's regex engine reads), a text a query reads by `Text.matches`:
-     an element's string value (`Node.stringValue`), a mastery value, a normal bound and an interaction attribute's
-     value, and, under "Typed attribute value", a map key and a lookup table's value; `parsedDecimalBytes`,
-     16,384 bytes (grizzle's `decimalTextMaxBytes`), an `xs:decimal` ARIA bound of an element that writes both, which
-     "Aria value range" parses by `Text.parseDecimal` under its own byte guard and "Key text bound" refuses past it,
-     since a longer decimal may name a value numeric does not hold; and `foreignNameBytes`, 134,217,726 bytes, a
-     foreign element's namespace name and local name each, half of the regex engine's bytes, since a query matches the
-     two as one expanded name (`OpenElementName.expanded`). No prefix and no open attribute's name is bounded: no read
-     orders by one (`src/export/scan.ts`), and the model orders them on the host.
-     No field's type is bounded by a parse: an identifier an interaction reads (`InteractionAttribute`) is a
-     `matchedText`, so a `response-identifier` or a choice's `identifier` meets the regex engine's bound alone
-     (SV-LIMIT-02). The law oracle names exactly those (`src/test/oracle.ts` `keyTexts`: the schema's copies into a
-     `matchedText` field, `src/test/key-copies.ts`, the importer's own writes, `heldAttributes`, and the ARIA bounds),
-     and `src/test/keys.oracle.test.ts` holds its verdict to the import's rows at 433 bytes, past a B-tree entry and at
-     64 KiB. The served AlphaTest item whose string correct response is 433 bytes (one of 82,352, measured 2026-11-20
-     on production Silver) is admitted. (Restated 2026-11-20 by PANTRY-CONFORM on LIMITS6; earlier versions bounded
-     every key text at 428 bytes and a package's name and an entry's path at 425, and LIMITS6's first consumer patch every
-     interaction attribute at 16,384.) (Amended 2026-11-21, superseding the images: grizzle hashes no key behind its
-     author's back (REPRKEY, format train A) and refuses a key whose entry a text could make outgrow `BTMaxItemSize`, so
-     each kind of text a key holds has one byte bound, what the widest key it stands in leaves it beside a package's name
-     and the bounds before it, by grizzle's `keyTextBytes` (`src/qti/limits.ts`, each a `derived` limit naming its
-     binding key): a package's name 255 bytes (`nameMaxBytes`, Linux's `NAME_MAX`, since every producer writes a package
-     as a directory of its name), an entry's path 790, a QTI identifier 503, an `xs:ID` and a whitespace list's token 795,
-     a namespace name 792, an XML name 793, a LOM key text and a reading's number 777 (`LomKeyText` in
-     `src/qti/lom.ts`), a base value's text 1,501, a `data-ssml` member's name 1,592 and an attribute's lexical form an
-     overlay copies into a key 1,601. A longer one is valid QTI the store cannot hold, refused at import under
-     `key-text-bound`. The texts no bound fits, an attribute's value in the keys over a selection of it and the folded
-     running texts of the string value and the whitespace lists, take an explicit SHA-256 digest key instead, which
-     waits on grizzle's digest keys. No md5 remains.)
+133. [`key-text-length`] **Each text a key holds has one byte bound, what the widest key it stands in leaves it; a text a query matches is
+     at most what the regex engine reads, and a decimal a query parses what the parse reads; this reading is the one
+     table of those bounds.** No QTI specification bounds the length of an identifier, an ID, an IDREF, an `xml:lang`,
+     a title, an href, a map key or a value's lexical form (readings `integer-unbounded` and `ncname-characters` state
+     that the productions state no length). PostgreSQL refuses a B-tree entry above `BTMaxItemSize`, 2,704 bytes at
+     `BLCKSZ` 8192 (`nbtree.h`), and grizzle hashes no key behind its author's back: it refuses at compile a key whose
+     entry a text could make outgrow `BTMaxItemSize` (`UnrepresentableKey`), so each kind of text a key holds is
+     bounded by what the widest key it stands in leaves it beside the key's other columns, by grizzle's `keyTextBytes`.
+     Each bound is a stated limit of the representation (reading `nothing-valid-refused`, the key-text bound), stated
+     once in `packages/pantry/src/qti/limits.ts`, where each names its owner and derivation, and a longer text is
+     refused at import under `key-text-bound`. In UTF-8 bytes:
+     - a package's name, 255 (`nameMaxBytes`, Linux's `NAME_MAX`, since every producer writes a package as a
+       directory of its name; reading `package-name`);
+     - an entry's path, 790 (`entryPathBytes`);
+     - a QTI identifier, or an item variable's name, 503 (`identifierBytes`);
+     - a LOM text, 804 (`lomTextBytes`);
+     - a language tag, 1,607 (`langTextBytes`);
+     - a pattern, 1,607 (`patternTextBytes`);
+     - a URI response value, in the ledger's keys, 792 (`uriBytes`);
+     - an element's namespace name, in the keys over an open attribute, 1,604 (`namespaceNameBytes`);
+     - a `qti-base-value`'s text, 1,501 (`literalTextBytes`);
+     - a published response processing template's URI, the longest of the spellings that name one (`templateUriBytes`,
+       reading `built-in-templates`);
+     - a text a query reads by a pattern (`matchedText`), 268,435,454 (`matchedTextBytes`, grizzle's
+       `regexTextMaxBytes`, the longest text PostgreSQL's regex engine reads): an element's string value
+       (`Node.stringValue`, which every `qti-value`, `qti-base-value`, LOM string and text reference copies), a mastery
+       value, a normal bound and an interaction attribute's value, and, under "Typed attribute value", a map key and a
+       lookup table's value, which past it are no form that law can read;
+     - a foreign element's namespace name and local name, each 134,217,726 (`foreignNameBytes`), half of what the regex
+       engine reads less the `}` between them, since a query matches the two as one expanded name
+       (`OpenElementName.expanded`);
+     - a decimal a query parses (`Text.parseNumeric`), grizzle's `numericTextMaxBytes` (`parsedNumericBytes`), within
+       which every decimal text names a value PostgreSQL's numeric holds: an `xs:decimal` ARIA bound of an element
+       that writes both, which "Aria value range" parses under its own guard, so a longer decimal, which may name a
+       value numeric does not hold, is refused.
+
+     These are every bound `limits.ts` states; a key over an unbounded text would be refused at compile, so no other
+     text is bounded, and no read orders by a prefix or an open attribute's name (the model orders them on the host). Every other reading
+     that names a text's bound cites this table. The served AlphaTest item whose string correct response is 433 bytes
+     (one of 82,352, measured 2026-11-20 on production Silver) is admitted. (Restated 2026-11-20 by PANTRY-CONFORM on
+     LIMITS6, 2026-11-21 under REPRKEY, which ended the keys that held a text by its image, and 2026-12-08 as the one
+     table, each bound checked against `packages/pantry/src/qti/limits.ts`.)
 
 134. [`languages-by-records`] **An item's or a test's languages are listed by its records' general categories, compared as language tags.** The
      QTI 3.0 Metadata binding says "There must be one value for each of the languages referred to by the language
@@ -3041,127 +3034,6 @@ against it. A reading that is not an information-model-over-XSD case says which 
      This is not a case of documents in conflict. (The operator's ruling of 2026-11-11, under the QTI-identity cutover,
      superseding Bjorn's ruling of 2026-11-06, from RV seat AO, that attribute and namespace-declaration order was kept
      as written and exported in that order.)
-
-**R6-hexdouble** (a proposal for the operator; numbered at integration). A MathML `cn` of type `hexdouble` holds
-exactly 16 hexadecimal digits, in either case, kept as written. The definition of the type is the 64-bit pattern of a
-double, so 16 digits is what it means; the Recommendation's 8-digit example `7F800000` (the single-precision infinity
-pattern) is an error in an informative example, and a shorter or longer string is refused. The definition's "0-9, A-F"
-names the digit values and does not ban a spelling, hex case carries no meaning and the MathML schema puts no pattern
-on `cn` text, so `a-f` is admitted and the source spelling is kept (section 4.2.1.2, Strict uses of `cn`, of MathML 3).
-This binds pantry and plate alike. (The operator's ruling 346e70e2; 2026-11-06.)
-
-**R6-head-qualifiers** (a proposal for the operator; numbered at integration). `degree`, `momentabout` and `logbase`
-stand only beside an operator whose §4.4 syntax table lists them (`degree` beside `root` and `moment`, and, to refuse
-none of the Recommendation's own examples, `diff` and `partialdiff`; `momentabout` beside `moment`; `logbase` beside
-`log`); beside any head that is no built-in operator (`apply`, `ci`, `csymbol`, `fn`, `semantics`, `lambda`) nothing is
-judged; `BvarQ` and `DomainQ` are the RelaxNG's on every `apply`. This binds pantry and plate alike.
-
-**Element attributes follow the Schematron's per-element lists.** On an element the Schematron's extension-attribute
-lists cover, an attribute its XSD does not declare is a `data-` attribute or the document is refused, as readings `schematron-intent` and `extension-attribute-lists` state: the Schematron is normative. Where the XSD's attribute wildcard admits an attribute the lists do not,
-readings `normal-maximum-positive` and `rubric-view-list` take the stricter normative source. This binds pantry and plate alike. (Label R15-j; proposed in
-phase 15, 2026-11-06, for the operator; decision 327.)
-
-**A braced `pattern` that names no declared variable is a string value, stored as written.** The information model
-says of `StringOrVariableRef` that "if a string attribute appears to be a reference to a template or outcome variable
-but there is no variable with the given name it should be treated simply as string value" (section 2.7.2, line 5322 of
-`~/.cache/qti-pie/qti301/info301.txt`; section 9.3.4 says it again, line 86871). A `qti-pattern-match`'s
-`pattern` is the one attribute of that type, so a `pattern` written `{name}` where no variable of that name is declared
-is a string value, not a reference: pantry stores it as written and does not check it as a regular expression (reading
-`pattern-mask-braces`'s brace rule is not applied to a value treated as a string), and what delivery matches against it is plate's. A name
-that matches a declared variable of the wrong kind or base type, one that is no template or outcome variable of base
-type string and single cardinality, is still refused (`reference-type`), as a name that resolves more than one way in a test is.
-This binds pantry and plate alike. (Label R15-k; proposed in phase 15, 2026-11-06, for the operator; decision 331.)
-
-**A template element or a choice names a template variable of base type identifier, of single or multiple
-cardinality.** The information model says of the template identifier of a template block (section 5.145.1), a template
-inline (section 5.155.1), their rubric forms (sections 5.122.1 and 5.124.1) and the two hotspots (sections 5.67.2 and
-5.7.2): "The identifier of a template variable that must have a base-type of identifier and be of either single or
-multiple cardinality"; and of the other seven choices (sections 5.132.3, 5.131.3, 5.73.3, 5.65.2, 5.55.2, 5.56.2 and
-5.58.2) the same rule, written "be either single of multiple cardinality". Pantry therefore refuses a template
-identifier that names a template variable of another base type or of record or ordered cardinality, under "Template
-variable type", beside "Template reference", which refuses a name that is no template variable. The type binds whatever
-`show-hide` says or defaults to. A portable custom interaction's `qti-template-variable` (section 7.38.1: "the
-identifier of a template variable defined in the item whose value should be passed to the PCI module on
-initialization") states no type and may name any template variable, and a test's template default (section 5.152.1) is
-"Template default type"'s. This is stated, and is not a case of documents in conflict. This binds pantry and plate
-alike. (Label R15-l; proposed in phase 15, 2026-11-07, for the operator; decision 383; the law `Template variable
-type`.)
-
-R9-a. **The catalog sentences of the information model hold as written.** A catalog holds one card per support ("Use
-only one card for any particular named support in a catalog", section 5.26.1); a card holds at most one entry with
-`default` true ("Only one of the CardEntry instances can have a default designation", section 5.27.2); and a
-`data-catalog-idref` names a `qti-catalog` of its own document (section 5.28.1, "The unique identifier used to locate
-the catalog from a data-catalog-idref"; section 5.15.9, "The associated 'catalog' MUST be supplied in the same
-'assessmentItem' definition"). The XSD states none of them. `support` is compared by its value, the form normalized
-in the class of the union member that holds it (XML Schema Part 2 §4.3.6): an `ext:` name's `SupportExtStringDType`
-(`replace`) admits no whitespace for its class to change, and a listed support is an `xs:string` (`preserve`), so the
-value is the form as written, and a padded support is no support the list names, which AL1 refuses alone. `default`
-designates where its collapsed value is `true` or `1`. This is not a case of documents in conflict; it has the same
-shape as reading `binding-and-count-sentences`. (A proposal for the operator; numbered at integration.)
-
-R9-b. **Card files and resource icons are file references.** Reading `file-references`'s census reads attributes; section 6.6
-(CardSelection: "these files MUST be contained in the corresponding QTI content package") and section 5.80.4
-(`qti-resource-icon`: "This file MUST be contained within the correponding QTI content package") name two element-text
-references. A `qti-file-href` of a card or card entry, and a `qti-resource-icon`, are read as reading `href-resolution` reads an href
-and join the census. So does the ItemFileInfo `qti-file-href` of a calculator or digital material: section 5.80.3 calls
-it "the URI for the associated content file", typed `FileHrefDType`, `<xs:restriction base="xs:anyURI" />`
-(xsd:24100-24102), and section 5.80 "the container for information about an external file". The information model does
-not require that file to be in the package, so an address outside it is stored unresolved, as reading `absolute-hrefs` stores an
-external href, and never refused. A path that resolves in the package names a file the package must hold, as IMS
-Content Packaging 1.2's InterchangePackage (d) holds every reference that resolves there. Leaving it out of the census
-made pantry's package-media install refuse every such file, valid QTI that QTI 3.0 Conformance §3 lets an application
-"ignore or remove" but never refuse. This amends reading `file-references` or stands beside it, as the operator prefers. (A proposal
-for the operator; numbered at integration.)
-
-R9-c. **R26 counts the metadata binding's elements, and catalog content is not among them.** The binding's section
-2.7.1.3 names "the associated assessmentItem, test or object bank and its 'bodyElements'". A catalog is dormant
-alternative content outside the body (section 5.28: "A container of content or resource references that is outside the
-content body node"), so the `xml:lang` of a `qti-card`, a `qti-card-entry`, a `qti-html-content` and everything they
-hold is not counted. This is decision 85's reading, restated on the new model. (A proposal for the operator; numbered
-at integration.)
-
-R10-a. **A PCI names its module by `module`, by `qti-interaction-modules`, or by both.** The information model's
-section 5.106.2 (`module`) says "If this characteristic is provided the qti-interaction-modules child
-attribute is not required, if omitted then the modules child element is mandatory." The XSD makes both optional; this
-follows the information model. (A proposal for the operator; numbered at integration.) Pantry admits all three forms;
-the delivery serves an item's PCI only in the third, its `module` named and listed by `id` with a location the item's
-media is served from, and refuses the publish of any other under the ledger's law "Module held" (edullm-bd's ruling,
-2026-11-25, lane MODULE-HELD).
-
-R10-b. **Withdrawn.** It read where a `qti-custom-interaction` may not stand. One stands wherever the 3.0.1 XSD admits
-one.
-
-**R7-a** (a proposal for the operator; numbered at integration). **A `data-ssml` value, on an element that declares the
-attribute, is one JSON object that Data-SSML 1.0's normative JSON Schema admits, judged as written; the importer checks
-it, and the database stores it as text and does not re-prove its form.** QTI's information model types `data-ssml` as a
-String, "the container for the equivalent JSON value that is to be passed to the SSML processor" (section 5.20.10), and
-its implementation guide names the 1EdTech Data-SSML document as the definition of that JSON. That document's JSON
-Schema (section 3.4) is normative, and validation is required (section 3.1's MUST over section 1.3's SHOULD). So the
-value is one JSON text (RFC 8259) holding one object (the schema's root, over the prose's "one or more JSON objects")
-whose members are among `break`, `phoneme`, `prosody`, `say-as` and `sub`, each an object holding only the properties
-the
-schema lists for it (`strength` and `time`; `ph`, `alphabet` and `type`; `rate`; `interpret-as`; `alias`), each property
-a string, with `ph`, `interpret-as` and `alias` present, and `strength`, `alphabet`, `type` and `interpret-as` one of
-the
-schema's values. `time` and `rate` are any normalized string (OAS3, Appendix C and the information model's `RateUnion`,
-over OAS2 and the prose's percentage), so no tab, line feed or carriage return in their decoded value. Names and values
-are compared after JSON's escapes are decoded, so `"break"` is `break`. A name written twice in one object is
-accepted, since RFC 8259 section 4 says only that names "SHOULD be unique", and each of its values is judged. On an
-element that does not declare `data-ssml`, it is a custom `data-*` attribute (readings `data-attribute-name` and `extension-attribute-lists`). The value is kept as
-written, with no length bound.
-
-Where the check lives: pantry's importer parses the value as JSON and judges it against the schema's tables
-(`src/vocab/data-ssml.ts`), and refuses a package that holds a value the schema does not admit under
-`attribute-lexical`, the rule of a value its domain refuses. The law oracle judges the same value with a reader of
-its own (`src/test/oracle-laws/data-ssml.ts`), written from the schema apart from the importer's, which the purity guard
-keeps it from reading, so the two judges are independent. The attribute's value domain in the database stays
-`xs:string`. Writing the language as the domain's pattern was tried and did not fit grizzle's pattern bound of that
-time (`docs/grizzle-findings.md`, the row for the pattern size), and dropping any JSON spelling of a name or value to
-make it fit would refuse valid content, which decision 321 forbids. So a ChangeSet written without the importer could
-store a `data-ssml` the schema refuses: that is this reading's stated limit, the same shape as the `xsi:type` and SSML
-`role` values the codec checks and no law over the stored rows holds. This binds pantry and plate alike as to what is
-valid; where it is checked is pantry's. (Decision 351; 2026-11-06. Amended 2026-11-07 by the Mind on audit b61b8f14's
-C2: the oracle's own reader.)
 
 138. [`entry-path-backslash`] **An entry path that holds a backslash or begins with a drive prefix is refused under `href-path`, in a zip and in
      a directory alike.** The ZIP format's file name field says "The path stored MUST NOT contain a drive or device
@@ -3443,8 +3315,9 @@ C2: the oracle's own reader.)
      oracle's, which judged a read in the item. This binds pantry and plate alike. This is not a case of documents in
      conflict: the normative sources agree. The earlier rule was upstream's, so the change is recorded in PR #46's
      decisions. (Decided 2026-11-07 by the coordinator, under Bjorn's standing ruling of 2026-11-05, from seat FIX-A1.)
-151. [`item-lang-outside-domain`] **An item's `xml:lang` outside its value domain states no language, so `lom-title` judges the record's title
-     without one, beside AL1.** QTI 3.0 Metadata says "The title must have a value that matches the value of the
+151. [`item-lang-outside-domain`] **An item's `xml:lang` outside its value domain is refused by AL1; an empty one states no language, so
+     `lom-title` judges the record's title without one, and any other is the language `lom-title` reads, so it may name
+     a breach beside AL1.** QTI 3.0 Metadata says "The title must have a value that matches the value of the
      title attribute of the associated item, test or object bank. The language used to interpret the title is taken
      from the language attribute of the associated item, test or object bank" (section 2.7.1.2). Reading `identity-from-lom` reads a
      root that states no `xml:lang` as admitting a string in any language. An item's `xml:lang` is a BCP 47 tag and
@@ -3465,8 +3338,10 @@ C2: the oracle's own reader.)
      as a language only where it states one: `LangValue`'s value is not empty (`src/qti/names.ts`), which on every
      form AL1 admits is the tag test, since AL1 refuses every other form where it is written, so no pattern restates
      it. The law oracle reads the attribute through its own AL1 reading (`typedValueOf`). (Amended 2026-11-19 by
-     RF-PANTRY, the readings clerk, with C18 group (iv) v3, which deleted `languageTagPattern`; the ruling is
-     unchanged.) It reads `lom-title` alone: `document-lang`'s reading of
+     RF-PANTRY, the readings clerk, with C18 group (iv) v3, which deleted `languageTagPattern`: a non-empty form AL1
+     refuses, such as `en_GB`, is now compared as written, so `lom-title` may name a breach beside AL1, where this
+     reading first read it as stating no language; the verdict, a refusal under AL1, is unchanged. The headline restated
+     2026-12-08 to that mechanism.) It reads `lom-title` alone: `document-lang`'s reading of
      the same attribute is reading `languages-by-records`'s. This binds pantry and plate alike. This is not a case of documents in
      conflict. (Decided 2026-11-07 by the coordinator, under Bjorn's standing ruling of 2026-11-05, from seat
      FIX-LOMLANG.)
@@ -3520,21 +3395,21 @@ C2: the oracle's own reader.)
      conflict. (Decided 2026-11-07 by the coordinator, under Bjorn's standing ruling of 2026-11-05, from seat
      FIX-B12.)
 154. [`float-map-keys`] **A float mapping's map keys are compared by the doubles reading `bounded-double` maps them to, and every key in the float
-     domain has one: `1e400`, `2e400` and `INF` repeat, as do `0`, `-0` and `1e-400`, and two `NaN`s.** Reading `map-key-repeats`
+     domain has one: `1e400`, `2e400` and `INF` name one value, as do `0`, `-0` and `1e-400`, and two `NaN`s, so each
+     group is a repeat, which reading `map-key-repeats` admits.** Reading `map-key-repeats`
      makes a mapping's keys distinct as values of its base type, a float's as the double it names, and reading `bounded-double`
      settles that double: XML Schema 1.1's doubleLexicalMap (Part 2 §3.3.5.2), the decimal of any digits and any
      exponent rounded once to the nearest double, ties to even, an infinity of its sign at or past the overflow
      threshold and a zero of its sign at or below half the least subnormal. A key is in the float domain when it is in
      `xs:double`'s lexical space as XML Schema 1.0 writes it (reading `anyuri-lexical`'s edition, so `+INF` is no key of a float
-     mapping and is refused under `attribute-lexical`), and every such key has its value, at the database
-     (`MapKeyFloat`, which PostgreSQL generates by grizzle's `Compute.parseDouble`, `src/qti/mapping.ts`) and in the
-     law oracle. Two keys repeat where their values are "pairwise equal or identical", as XML Schema 1.1 compares the
+     mapping and is refused under `attribute-lexical`), and every such key has its value, at the database ("Typed
+     attribute value") and in the law oracle. Two keys repeat where their values are "pairwise equal or identical", as XML Schema 1.1 compares the
      values of an identity constraint's keys (Part 1 §3.11.4, Identity-constraint Satisfied): "0 = −0 (although they
      are not identical) and NaN ≠ NaN (although NaN is of course identical to itself)", so "0 and −0 are thus
      equivalent for purposes of enumerations, identity constraints, and minimum and maximum values" (Part 2
      §3.3.5.1). So `0` and `-0` repeat, as reading `bounded-double` reads them, and two `NaN` keys repeat, as their one spelling
-     already does by its text; a mapping may hold one `NaN` key. Refusing both is also the stricter reading, since a
-     mapping is a function of its source value. This sets aside reading `double-overflow` where it read `1e400` as the largest
+     already does by its text. A repeat is admitted, and a response that several entries match takes the first listed
+     (reading `map-key-repeats`, which sets aside this reading's first refusal of a repeated key). This sets aside reading `double-overflow` where it read `1e400` as the largest
      finite double, and the limit it recorded for pantry, under which a key outside grizzle's former bounded form of
      `double precision` (15 significant digits on each side of the point, an exponent of at most 293, zero runs of at
      most 255) had no typed value and was distinct by its text alone, so a mapping keyed `1e400` and `2e400` was
@@ -3565,8 +3440,9 @@ C2: the oracle's own reader.)
      of their XML entries. This binds pantry and plate alike. This is not a case of documents in conflict. (Decided
      2026-11-07 by the coordinator, under Bjorn's standing ruling of 2026-11-05, from seat FIX-ITEMREF.)
 
-156. [`id-is-ncname`] **An ID-typed attribute or text is one of its document's IDs only where its value is an NCName. Any other value is
-     no ID: it binds nothing, no IDREF and no cell's `headers` token names it, and its value domain alone refuses it.**
+156. [`id-is-ncname`] **An ID-typed attribute or text whose value is no NCName is refused by its value domain (AL1); every ID-typed form,
+     whatever it is, has its `DocumentId` row, and an IDREF or a cell's `headers` token names the ID whose value it
+     equals.**
      `xs:ID` restricts `xs:NCName`, whose lexical space it keeps (XML Schema Part 2, §3.3.8), as does the
      `IdentifierDType` a context declaration's `identifier` holds (reading `identifier-names-one-variable`), and a form outside a type's lexical
      space denotes no value of it (§2.3). So `""`, a form of whitespace alone, `1a`, `a b` or `٠a`, written as an
@@ -3584,8 +3460,10 @@ C2: the oracle's own reader.)
      token that names no ID at all. The verdict is the specification's either way: XML Schema judges the ID/IDREF
      table (cvc-id) over ID values, and a form outside `xs:NCName`'s lexical space denotes none (§2.3), so it is
      refused for its datatype alone. (Amended 2026-11-19 by RF-PANTRY, the readings clerk, with C18 group (iv) v2,
-     which removed the copy where the form names something, `namingPattern` and the importer's `isNcName`; the
-     ruling is unchanged.) This sets aside the importer's reading of every ID-typed form as an ID, under
+     which removed the copy where the form names something, `namingPattern` and the importer's `isNcName`: an IDREF
+     written to a form outside `xs:NCName` now names an ID of that form, where this reading first bound none; the
+     verdict, a refusal under AL1 where either is written, is unchanged. The headline restated 2026-12-08 to that
+     mechanism.) This sets aside the importer's reading of every ID-typed form as an ID, under
      which an empty identifier, or one with whitespace inside, had a `DocumentId` row that "E1 derived" refused beside
      its value domain, and `1a` was an ID an IDREF of `1a` resolved to; and the law oracle's reading of a `th`'s
      `id` as a header whatever its form, under which `headers="1a"` named `<th id="1a">`. This binds pantry and plate
@@ -3600,7 +3478,7 @@ C2: the oracle's own reader.)
      cardinality and base type (§4.5.2 and §4.5.3, and §5.34, §5.115 and §5.151 alike), its default value and correct
      response (§5.41, §5.35), its mapping and area mapping (§5.88, §5.5) and its lookup tables (§4.5.13). The laws over
      them read the declaration's type and its children, never its name: Declaration base type, Value cardinality,
-     Typed value, Mastery range, MappableBaseType, AreaMapping base type, Map key, Typed attribute value, Lookup table
+     Typed value, Mastery range, MappableBaseType, AreaMapping base type, Typed attribute value, Lookup table
      cardinality and Key text bound. So each judges a declaration whose identifier is unwritten or names nothing as it
      judges any other, which is also the stricter reading. Only the laws over a name do not read it: Declaration key
      (reading `identifier-names-one-variable`), Declaration not reserved (reading `completion-status-name`), Reserved type, and every reference's and binding's
@@ -3627,14 +3505,13 @@ C2: the oracle's own reader.)
      like such a `base-type`, lies outside its value domain and denotes no cardinality or base type (XML Schema Part 2,
      §2.3). The information model states the rest of a declaration apart from both (§4.5, §5.34, §5.115, §5.151), and
      each law over it reads one attribute or neither: Declaration key, Declaration not reserved, Mastery range, Record
-     field key and Map key read neither; Typed attribute value, a reserved name's base type and MappableBaseType's and
+     field key read neither; Typed attribute value, a reserved name's base type and MappableBaseType's and
      AreaMapping base type's halves over a base type read the base type alone; Lookup table cardinality, a record's
      mapping or area mapping, a typed name's cardinality and Value cardinality read the cardinality alone, but for Value
      cardinality's rule that a value writes a `field-identifier` and a `base-type` both or neither, which reads
      neither; and Declaration base type and Typed value read both. So each judges a declaration where the attributes it
-     reads spell something, and nowhere else, which is also the stricter reading: a declaration of `cardinality="many"`
-     with a mapping that repeats a key breaks Map key beside its value domain, and one of `base-type="bogus"` whose
-     single correct response holds two values breaks Value cardinality. A base type that spells nothing types nothing,
+     reads spell something, and nowhere else, which is also the stricter reading: a declaration of `base-type="bogus"`
+     whose single correct response holds two values breaks Value cardinality beside its value domain. A base type that spells nothing types nothing,
      as an unwritten one does, so a value is read in no base type and a reference to the declaration resolves and is
      judged by its cardinality alone; Declaration base type reads the attribute as written, so a variable of another
      cardinality than record that writes a `base-type` spelling nothing is its value domain's alone. A cardinality that
@@ -3809,7 +3686,7 @@ C2: the oracle's own reader.)
      7.22.1); this reading records that it binds a prefixed name as it binds an unprefixed one. A dotted map response of
      a mapped response, a dotted correct of a response, and a name read through an LTI link (reading `mapping-and-default-names`) are accepted.
      Between the two packages the stricter normative reading wins. This binds pantry and plate alike, as plate's
-     readings `slider-step`, `response-limits` and `version-default` hold. This is not a case of documents in conflict. (Decided 2026-11-07 by the Mind,
+     readings `slider-step` and `response-limits` hold. This is not a case of documents in conflict. (Decided 2026-11-07 by the Mind,
      decisions 429 and 430 (1), on operator mails b4df4b29 and 526fbbd9.) In pantry each prefixed reading through an
      item ref that names an item document, split (reading `dotted-reference`) or numbered (reading `numbered-reference`), is held to its item variable's
      table: a map response's reading to a `qti-mapping`, a map response point's to a `qti-area-mapping` ("Mapped
@@ -4018,8 +3895,9 @@ C2: the oracle's own reader.)
      implemented exactly, and the QTI database refuses no valid QTI, conformance §3 and §4.4, which lifts reading `tests-stored-as-defined`'s
      refusal of tests.)
 
-174. [`lang-outside-tag`] **An `xml:lang` that is no language tag once collapsed states no language, so `document-lang` asks no record to
-     list it, and its value domain alone refuses it.** QTI 3.0 Metadata asks for "one value for each of the languages
+174. [`lang-outside-tag`] **An `xml:lang` that is no language tag once collapsed is refused by its value domain (AL1); an empty one asks
+     no record to list a language, and any other form is the language `document-lang` asks the records to list, so it
+     may name a breach beside AL1.** QTI 3.0 Metadata asks for "one value for each of the languages
      referred to by the language attributes on the associated assessmentItem, test or object bank and its
      'bodyElements'" (section 2.7.1.3, normative by its section 1.2). An `xml:lang` refers to a language by a language
      identifier as BCP 47 defines it (XML 1.0, section 2.12), read by its value, its form collapsed (reading `languages-by-records`). A
@@ -4033,9 +3911,11 @@ C2: the oracle's own reader.)
      `src/test/oracle.ts`) asked each record for `en_gb` beside AL1, a value no tag has, and the last sentence of
      reading `item-lang-outside-domain`, which left `document-lang` to reading `languages-by-records`. A form states a language where `LangValue`'s value is not
      empty (`src/qti/names.ts`), which on every form AL1 admits is the tag test, since AL1 refuses every other form
-     where it is written and no such form reaches a rule over a query; R26's witnesses are of those forms only, and no
+     where it is written and no such form reaches a rule over a query; the witnesses of "Document lang" are of those forms only, and no
      pattern or importer test restates it. (Amended 2026-11-19 by RF-PANTRY, the readings clerk, with C18 group (iv)
-     v3, which deleted `statedLanguagePattern`; the ruling is unchanged.) This binds pantry and
+     v3, which deleted `statedLanguagePattern`: a non-empty form AL1 refuses is now listed as written, so
+     `document-lang` may name a breach beside AL1, where this reading first asked no record for it; the verdict, a
+     refusal under AL1, is unchanged. The headline restated 2026-12-08 to that mechanism.) This binds pantry and
      plate alike. This is not a case of documents in conflict. (Proposed in PR #55, 2026-11-08, for the operator; from
      seat SWEEP-DELETELANG, under Bjorn's standing ruling of 2026-11-05.)
 175. [`unresolved-reference-kind`] **A reference that names no declaration holds no declaration row, and stands as no declaration kind: a test's
@@ -4096,9 +3976,8 @@ C2: the oracle's own reader.)
      2026-11-18 by the content cutover, decision S3: no node, attribute or site copies its document's type; no verdict
      moved.)
 177. [`data-ssml-judgement`] **The database judges a closed `data-ssml` against Data-SSML 1.0, over the rows the importer reads the value into;
-     the importer judges nothing of it.** Reading R7-a states what a `data-ssml` value must be (one JSON object that
-     Data-SSML 1.0's normative JSON Schema admits, section 3.4) and has the importer check it, with the database holding
-     the text unchecked. This keeps R7-a's content and moves its check into the database, as Bjorn's ruling that the
+     the importer judges nothing of it.** Reading `data-ssml-value` states what a `data-ssml` value must be (one JSON
+     object that Data-SSML 1.0's normative JSON Schema admits, section 3.4). This moves its check into the database, as Bjorn's ruling that the
      database checks everything requires (no host judge of what a law can state). The rows a value holds are not a law
      grizzle can state, since grizzle has no JSON type and no term that splits a text into rows, so the importer reads
      the value once, before any row exists, as it reads a document's XML: one JSON object of objects of
@@ -4111,10 +3990,11 @@ C2: the oracle's own reader.)
      feed
      and carriage return, each a check (`Data_SSML`) over the schema's table (`dataSsmlMembers`); and each required
      property (`ph`, `interpret-as`, `alias`) written, a rule over a query (`RequiredSsmlProperty`,
-     `src/qti/queries.ts`). So a ChangeSet written without the importer is held to the same law, and R7-a's stated limit
-     goes. R7-a's "no length bound" stands: each member's and property's name and value is compared by the database,
-     and is of any length (`anyText`, `src/qti/data-ssml.ts`), a key holding it by its image (Amended 2026-11-20: the
-     key-text bound this reading once gave them went with pantry's `keyText`). The value as written is still the document's attribute, exported as written. The
+     `src/qti/queries.ts`). The database judges the rows, and nothing proves them the attribute's own: no grizzle term
+     derives rows from a text, so a ChangeSet written without the importer may pair a `data-ssml` the schema refuses
+     with rows it admits. That is this reading's stated limit, which reading `nothing-valid-refused` lists. Each text a
+     law compares is of its type's bound in a key (reading `key-text-length`). The value as written is still the
+     document's attribute, exported as written. The
      law oracle judges the same values with its own reader as before (`src/test/oracle-laws/data-ssml.ts`), now as the
      law "Data SSML" over a document's rows, not a refusal before any row. This binds pantry and plate alike as to what
      is valid. This is not a case of documents in conflict. (Proposed in PR #55, 2026-11-09, for the operator; Bjorn's
@@ -4131,7 +4011,8 @@ C2: the oracle's own reader.)
      packages are aggregated. No QTI or IMS Content Packaging text makes the identifier unique across packages, and
      1EdTech's examples share four (`simple` and `svg`, `CASE` and `externalMetadata`, and two other groups). So the
      store does not key a package by it: a package is stored under a name its importer's caller gives it (`PackageName`,
-     an NCName of at most 425 bytes, `src/qti/limits.ts`), the key `Package` and every row of the package hold. An
+     an NCName of at most the bound reading `key-text-length` gives a package's name), the key `Package` and every row of
+     the package hold. An
      import under a name no package holds stores the package; the same package under its name is no change; another
      package under a stored name is refused on the keys the two share, so a name is one revision for as long as it
      stands. No import touches a package because its manifest shares an identifier. The manifest's `identifier` is data,
@@ -4159,7 +4040,8 @@ C2: the oracle's own reader.)
      model says of a circle's `coords`: "When the radius value is a percentage value, user agents should calculate the
      final radius value based on the associated object's width and height. The radius should be the smaller value of
      the two" (7.9, Coords; 8.29, ShapeEnum). Plate reads the "should" as binding wherever it draws or hit-tests an area
-     (`#plate/ui/graphic/geometry.ts`); scoring reads no percentage. Where an author gives only one of an image's width
+     (`#plate/graphic/geometry.ts`), and scoring resolves a percentage against the image's size as reading
+     `area-percent-resolved` reads it. Where an author gives only one of an image's width
      and height, the other comes from the image's natural aspect, as a browser draws it. This is not a case of
      documents in conflict. (Decided 2026-11-14, ruling R6.)
 
@@ -4195,7 +4077,7 @@ C2: the oracle's own reader.)
      whatever `validateResponses` says (`#plate/interactions/associate.ts`,
      `#plate/interactions/graphic-associate.ts`), and count `match-max` and `match-min` over the distinct pairs of two
      different choices alone. The board of boxes both islands stand on refuses either before the child's response
-     changes, and announces it (`selfPair`, `pairMade`, `#plate/ui/placement/machine.ts`). This binds plate alone:
+     changes, and announces it (`selfPair`, `pairMade`, `#plate/placement/machine.ts`). This binds plate alone:
      pantry stores no response. This is not a case of documents in conflict. (Decided 2026-11-14 with the Milestone 2
      plan's Associate row, adopting the upstream planner's defaults for ei-04, as issue #205 asked.)
 
@@ -4237,7 +4119,7 @@ C2: the oracle's own reader.)
      taken from the smallest tap region's inscribed diameter `d` in authored pixels: what each area keeps of its shape
      on the image once the areas listed before it take the points they share, since the first listed holds a shared
      point (5.67) and an overlap counts toward neither target (WCAG 2.2, 2.5.8's note on targets) (`tapDiameterOf`,
-     `#plate/ui/graphic/geometry.ts`; `#plate/ui/graphic/scale.ts`). The stage renders at the larger of `W·44/d` and the
+     `#plate/graphic/geometry.ts`; `#plate/graphic/scale.ts`). The stage renders at the larger of `W·44/d` and the
      smallest of `W`, the container's width and `B·W/H`, `W` and `H` the authored width and height and `B` the host's
      height budget for the picture (`--plate-stage-block-size`, the screen's height in base). So every area is at least
      44 px across, 2.5.5's size, without leaning on 2.5.8's exception for an equivalent control; the picture is
@@ -4497,16 +4379,19 @@ C2: the oracle's own reader.)
      declared", beside the URLs of `CC2_match_basic` and `CC2_match`; under MAP RESPONSE, "Both variables must have been
      declared and RESPONSE must have an associated mapping", beside the URL of `CC2_map_response` (section 2.5.1,
      Response Processing Templates, which also says "a template file can be parsed directly while processing the
-     assessmentItem that refers to it"). Section 2 is not normative, but these are the sentences plate already holds the
-     three canonical templates to, and a template's rules run as the item's. So an item that names a `CC2_*` template is
-     held to its canonical template's needs and to what its own published rules read, the outcomes they set and read
-     included. Plate held only the three canonical templates to their needs and let any `CC2_*` template pass, so a
-     `CC2_map_response` item whose `RESPONSE` holds no mapping was accepted while the same item under `map_response` was
-     refused. This changes acceptance: such a `CC2_*` item is refused. In the corpus, the 10 `ccPackage` items that name
+     assessmentItem that refers to it"). Section 2 is not normative, so its needs decide nothing (reading
+     `template-declares-variables`, which supersedes this reading's first statement of them): a template's rules run as
+     the item's, so an item that names a `CC2_*` template is held, as one that names a canonical template is, to what
+     its own published rules read and set, the variables they read and set declared and a `RESPONSE` that
+     `qti-map-response` maps holding a mapping, and to nothing more: no template needs a correct response, and
+     `map_response_point` needs no area mapping. Plate once held only the three canonical templates to §2.5.1's needs
+     and let any `CC2_*` template pass, so a `CC2_map_response` item whose `RESPONSE` holds no mapping was accepted while
+     the same item under `map_response` was refused; such an item is refused under either. In the corpus, the 10 `ccPackage` items that name
      a `CC2_*` template each declare `RESPONSE` with its correct response or mapping, `SCORE`, `MAXSCORE` and the
-     `FEEDBACK` outcomes, so no verdict moves. This binds plate, which runs response processing; pantry records the
-     template it names and runs none. This is not a case of documents in conflict. (Decided 2026-11-15 by lane
-     R0-VALIDATE under Bjorn's standing ruling that the specification wins, survey row RQ-l, VR#5.)
+     `FEEDBACK` outcomes, so no verdict moves. This binds pantry and plate alike, as reading
+     `template-declares-variables` does. This is not a case of documents in conflict. (Decided 2026-11-15 by lane
+     R0-VALIDATE under Bjorn's standing ruling that the specification wins, survey row RQ-l, VR#5; reconciled 2026-12-08
+     with reading `template-declares-variables`, DECISIONS 56 and 60.)
 
 199. [`weight-identifier-placement`] **A `qti-variable` that writes `weight-identifier` stands only in a test's outcome processing.** The information
      model says of `weight-identifier`: "An optional weighting to be applied to the value of the variable. Weights are
@@ -4668,11 +4553,11 @@ C2: the oracle's own reader.)
      response processing using an endAttemptInteraction then the associated response variable is set to 'true'. If
      response processing is invoked in any other way, either through a different endAttemptInteraction or through the
      default method for the delivery engine, then the associated response variable is set to 'false'" (5.45). So plate
-     reads `count-attempt` as `xs:boolean`, true when absent (`#plate/interactions/end-attempt.ts`); the End Attempt
-     module's `countsAttempt` answers false only when `count-attempt` is false and the submission set its response to
-     the button's `true`, and `runAttempt` keeps `numAttempts` when any module answers false (`countsAttempt` in
-     `#plate/model/interactions.ts`, `#plate/engine/attempt.ts`). It moves no verdict and no score: plate already reads
-     so. This binds plate alone: pantry stores `count-attempt` as written and runs no attempt. This is not a case of
+     reads `count-attempt` as `xs:boolean`, true when absent (`#plate/interactions/end-attempt.ts`), and
+     `@qti-pie/processing` counts an attempt unless an End Attempt written `false` set its response to the button's
+     `true`, keeping `numAttempts` where it was (`countsAttempt`, `#processing/session.ts`). It moves no verdict and no
+     score. This binds plate, which reads the attribute, and `@qti-pie/processing`, which counts the attempt: pantry
+     stores `count-attempt` as written and runs no attempt. This is not a case of
      documents in conflict. (Decided 2026-11-15 by lane R2-MODEL; neither the information model nor the XSD gives a
      default, so an absent attribute takes the general rule of 2.2.2.2.) Amended 2026-12-08 by lane FX-LEDGER (Neon
      round 3, ledger-core a5a): since one press sets every other End Attempt's response false, no submission holds two
@@ -4732,11 +4617,11 @@ C2: the oracle's own reader.)
      `upper-bound` clamp the sum a `multiple` or `ordered` response maps to, its NULL's 0 included, and a `single`
      response's value is its entry's `mapped-value`, or the `default-value`, as written. A NULL single response, which
      maps no value, gives 0, as before, and is not clamped. This narrows reading `area-mapping`'s "The sum is then held to
-     `lower-bound` and `upper-bound`" to a container's sum. Plate maps so (`mapResponse` and `mapResponsePoint` clamp
-     through `clamped` only a container's sum, in `#plate/engine/expressions/references.ts`). This changes scores: a
-     single response whose entry's value, or the `default-value`, falls outside the bounds kept its clamped value until
-     now. No corpus item is affected. This binds plate, which scores; pantry stores the bounds as written and scores
-     nothing. This is not a case of documents in conflict. (Decided 2026-11-15 by lane R3-ENGINE, survey rows RQ-d and
+     `lower-bound` and `upper-bound`" to a container's sum. `@qti-pie/processing` maps so (`mappedResponseOf` and
+     `mappedPointsOf` hold only a container's sum to the bounds, through `bounded`, in `#processing/operators/mapping.ts`).
+     This changed scores when plate's deleted engine adopted it: a single response whose entry's value, or the
+     `default-value`, falls outside the bounds had kept its clamped value. No corpus item is affected. This binds
+     `@qti-pie/processing`, which scores; pantry stores the bounds as written and scores nothing. This is not a case of documents in conflict. (Decided 2026-11-15 by lane R3-ENGINE, survey rows RQ-d and
      EX#20, R4 gap 8.)
 
      A mapping need not write its bounds, and the scoring law reads an absent one as no bound, then holds the values the
@@ -4789,11 +4674,11 @@ C2: the oracle's own reader.)
      (Table 8.21, MathOperatorNameEnum; section 2.11.3.39). The integer base type holds no infinity: "The set of integer
      values is the same as the set of values defined by the integer primitiveType" (Table 8.13, BaseTypeEnum), and
      reading `integer-unbounded` never stores an integer as an infinity. So the two sentences cannot both hold: a result of base type
-     integer cannot be INF. Plate keeps the base type, which every rule that reads the result is typed by, and gives
-     NULL, the one value of the integer base type that is no number, as the same sentences give for NaN ("If the
-     sub-expression is NaN, then the result is NULL"). Plate computes so (`evaluateRound` and `evaluateTruncate` in
-     `#plate/engine/expressions/rounding.ts`, `integralOf` in `#plate/engine/expressions/functions.ts`). It moves no
-     verdict and no score: plate already computes so. This binds plate, which scores; pantry runs no processing. This is
+     integer cannot be INF. `@qti-pie/processing` keeps the base type, which every rule that reads the result is typed
+     by, and gives NULL, the one value of the integer base type that is no number, as the same sentences give for NaN
+     ("If the sub-expression is NaN, then the result is NULL"). It computes so (`roundOf` and `truncateOf` in
+     `#processing/operators/arithmetic.ts`, `integral` in `#processing/operators/functions.ts`). It moves no verdict and
+     no score. This binds `@qti-pie/processing`, which scores; pantry runs no processing. This is
      a case of documents in conflict, within the information model: the operator's result type against its result for an
      infinity, and the base type's value set decides. (Decided 2026-11-15 by lane R3-ENGINE, survey rows RQ-e and
      EX#19.)
@@ -4845,7 +4730,7 @@ C2: the oracle's own reader.)
      - A float under an integer conversion converts its exact value truncated toward zero, as C converts a `double` to
        an integer type (ISO 9899 section 6.3.1.4), so `%i` of 1e23 prints `99999999999999991611392`.
 
-     Plate prints so (`formatPrinted` in `#plate/engine/format.ts`: `exactDecimal` gives a double's exact value,
+     Plate prints so (`formatPrinted` in `#plate/redact/format.ts`: `exactDecimal` gives a double's exact value,
      `rounded` rounds it ties to even, and `powerFormed` rewrites an exponent). This moves no verdict and no score: it
      changes only text a page shows. Before it, plate rounded the shortest decimal halves away from zero, so `%.2f` of
      2.675 printed `2.68`, padded past the shortest decimal with zeros, and applied `power-form` only with no `format`.
@@ -4862,26 +4747,27 @@ C2: the oracle's own reader.)
      "Controls whether or not the lower bound is included in the comparison" (section 5.46.3), `include-upper-bound` the
      upper (section 5.46.4). For `x ≥ 0` the written range is `[x − x·t0/100, x + x·t1/100]`. For `x < 0` its first end
      is the greater, so read as written `t0` would bound the range above and `t1` below, against the first sentence's
-     "t0 and t1, that define the lower and upper bounds". Plate keeps the first sentence for every `x`: with x = −100,
+     "t0 and t1, that define the lower and upper bounds". `@qti-pie/processing` keeps the first sentence for every `x`: with x = −100,
      t0 = 10 and t1 = 20 the range is [−110, −80], where the written ends as a range would give [−120, −90]. The two
      agree when `t0` equals `t1`, as when one value is written. `include-lower-bound` closes the end `t0` gives, and
-     `include-upper-bound` the end `t1` gives. Plate compares so (`floatBound` and `boundOrder` in
-     `#plate/engine/expressions/comparison.ts`). It moves no verdict and no score: plate already compares so. This binds
-     plate, which scores; pantry stores the tolerance as written. This is a case of documents in conflict, within the
+     `include-upper-bound` the end `t1` gives. `@qti-pie/processing` compares so (`withinTolerance` in
+     `#processing/operators/comparison.ts`). It moves no verdict and no score. This binds `@qti-pie/processing`, which
+     scores; pantry stores the tolerance as written. This is a case of documents in conflict, within the
      information model: the formula for a negative `x` against the sentence that gives `t0` the lower bound and `t1` the
      upper, and the sentence decides. (Decided 2026-11-15 by lane R3-ENGINE, survey rows RQ-g and EX#21.)
 
 211. [`engine-size-limit`] **A stated limit of the engine: a run that computes an integer of more than 1,000,000 bits, or a container of
-     more than 1,000,000 values, aborts as a defect, and the attempt it scores stays ungraded.** Reading `integer-unbounded` says "An
+     more than 1,000,000 values, fails, and the attempt it scores stays ungraded.** Reading `integer-unbounded` says "An
      integer has no largest or smallest value" and that a package "compares and computes integer results exactly",
      and reading `nothing-valid-refused` admits only stated limits. The
      information model bounds neither an integer nor a container. An item's processing can still ask for an integer or a
      container no host can hold: a rule that squares an outcome, run rule after rule, doubles its size each time, and a
-     `qti-repeat` whose `number-repeats` is 2147483647 asks for 2^31 passes. So plate states this limit, which reading `nothing-valid-refused`
-     lists: the **computation bound** (`computation-bound`). A run that computes an integer past 1,000,000 bits
-     (`integerBitBound`) or a container past 1,000,000 values (`containerSizeBound`, both in
-     `#plate/engine/numbers.ts`), or a drawing `qti-repeat` of more than 1,000,000 passes, aborts: the engine throws
-     `ComputationBoundDefect`, so the attempt it scores stays ungraded. It never gives NULL there. NULL is a QTI value,
+     `qti-repeat` whose `number-repeats` is 2147483647 asks for 2^31 passes. So `@qti-pie/processing` states this limit,
+     which reading `nothing-valid-refused` lists: the **computation bound** (`computation-bound`). A run that computes an
+     integer past 1,000,000 bits (`integerBitBound`) or a container past 1,000,000 values (`containerMemberBound`, both
+     in `#processing/run.ts`), or a drawing `qti-repeat` of more than 1,000,000 passes, fails with the failure
+     `computation-bound`, a `Failed` result and never a thrown error (reading `failed-run-typed`), so the attempt it
+     scores stays ungraded. It never gives NULL there. NULL is a QTI value,
      which a condition reads as false and a sum as nothing, so it would score the attempt as if the candidate had
      answered so, where QTI's integer is unbounded (Table A1.3, "Integer - the integer data-type (this is derived from
      the "decimal" data-type i.e. no decimal places)"). Its cause is the cost of scoring: an integer
@@ -4891,8 +4777,10 @@ C2: the oracle's own reader.)
      below the bound. What would lift it is a processing budget in time and memory, given per run by the host, in place
      of the two sizes. No corpus item computes near either bound. It moves no verdict and no score. (Restated
      2026-11-20 under Bjorn's ruling "we follow the spec. mandate the spec compliant fix", SV-BOUND-01: the run aborts
-     where it gave NULL.) This binds plate, which scores; pantry runs no processing. This is not a case of documents in
-     conflict: the information model sets no bound, and this states one the engine needs. (Decided 2026-11-15 by lane
+     where it gave NULL. Bound to `@qti-pie/processing` 2026-12-08, plate's engine being deleted: the run fails as a
+     typed result where the engine threw.) This binds `@qti-pie/processing`, which scores; pantry runs no processing.
+     This is not a case of documents in conflict: the information model sets no bound, and this states one the engine
+     needs. (Decided 2026-11-15 by lane
      R3-ENGINE, survey rows RQ-h and EX#22.)
 
 212. [`container-operands`] **A container built over a `qti-field-value` or a `qti-custom-operator` holds its operands' values, and one whose
@@ -4905,15 +4793,15 @@ C2: the oracle's own reader.)
      evaluating to NULL are ignored." (section 2.11.3.42). A `qti-field-value` gives "the value of the field with the
      specified field-identifier" (section 2.11.3.5), of the field's base type, which only the run knows. So the
      container holds the field's value: `qti-multiple` over a `qti-field-value` that gives `"hello"` is `{"hello"}`, not
-     NULL. A `qti-custom-operator`, which plate does not run, gives NULL and is ignored, so `qti-multiple` over it and
-     `A` is `{A}`. When the non-NULL values differ in base type at run time, which the static check cannot see through
+     NULL. A `qti-custom-operator` that gives NULL is ignored, so `qti-multiple` over one that gives NULL and `A` is
+     `{A}`. When the non-NULL values differ in base type at run time, which the static check cannot see through
      an untyped operand, the sub-expressions break "they must all be of the same base-type", and the container is NULL,
      as every kind gives NULL for an operand of a type its rule refuses (an operand that is not a single integer or
      float of `qti-math-operator`, for one). A rule that sets the container into an outcome then judges its base type
-     against the outcome's, as a rule setting a `qti-field-value` does (`OutcomeMismatchError`). Plate builds so
-     (`containerOf` and `evaluateRepeat` in `#plate/engine/expressions/containers.ts`). This changes outcomes: such a
-     container was NULL. No corpus item builds a container over either kind. This binds plate, which scores; pantry runs
-     no processing. This is not a case of documents in conflict. (Decided 2026-11-15 by lane R3-ENGINE, survey rows G12,
+     against the outcome's, as a rule setting a `qti-field-value` does. `@qti-pie/processing` builds so (`containerOf`,
+     `builtOf` and `repeatOf` in `#processing/operators/containers.ts`). This changed outcomes when plate's deleted engine
+     adopted it: such a container was NULL. No corpus item builds a container over either kind. This binds
+     `@qti-pie/processing`, which scores; pantry runs no processing. This is not a case of documents in conflict. (Decided 2026-11-15 by lane R3-ENGINE, survey rows G12,
      RQ-j and EX#8.)
 
 213. [`completion-status-values`] **A `qti-set-outcome-value` of the built-in `completionStatus` to anything but `completed`, `incomplete`,
@@ -4921,17 +4809,14 @@ C2: the oracle's own reader.)
      Engines must maintain the value of the built-in outcome variable completionStatus, a single identifier ... There
      are four permitted values: 'completed' ... 'incomplete' ... 'not_attempted' ... 'unknown' ... Any one of these
      values may be set during response processing." (section 2.2.2.3). A value outside the four is no value of the
-     variable, as a value of another base type is none of a declared outcome's. Plate fails a set of a value of another
-     type with `OutcomeMismatchError` rather than store it or keep the old value, so it fails a set of
-     `completionStatus` to another identifier, or to NULL, the same way, naming the four values as what it expected.
-     Storing it would report a status QTI does not have; keeping the old value would hide the item's error. A value a
-     rule computes, such as a `qti-variable` of an identifier response, and a literal outside the four alike fail so,
-     and the validator refuses such a literal before any run, as `value-type` at the `qti-base-value`
-     (`completionLiteral`, check `completion-status`, `#plate/validate/rules.ts`; survey row G15's validator half). A
-     `qti-lookup-outcome-value` of `completionStatus` is refused (reading `lookup-outcome-table`). Plate sets so (`setOutcome` in
-     `#plate/engine/evaluate.ts`). This changes acceptance and outcomes only for an item that sets `completionStatus`
-     outside the four: the validator refuses such a literal, and a run that computes such a value fails where it stored
-     the value. Every corpus set of `completionStatus` is a literal of the four. This binds plate, which scores. Pantry
+     variable, as a value of another base type is none of a declared outcome's. So a set of `completionStatus` to
+     another identifier, or to NULL, fails the run, `completion-status`, naming the value, rather than store it or keep
+     the old value. Storing it would report a status QTI does not have; keeping the old value would hide the item's
+     error. A value a rule computes, such as a `qti-variable` of an identifier response, and a literal outside the four
+     alike fail so. A `qti-lookup-outcome-value` of `completionStatus` is refused (reading `lookup-outcome-table`).
+     `@qti-pie/processing` sets so (`assigned` in `#processing/engine.ts`). This changes outcomes only for an item that
+     sets `completionStatus` outside the four: a run that computes such a value fails where it stored the value. Every
+     corpus set of `completionStatus` is a literal of the four. This binds `@qti-pie/processing`, which scores. Pantry
      checks no `completionStatus` value, a literal included: the information model states the four values only in
      section 2.2.2.3, and of section 2 it says "This Section is NOT NORMATIVE"; no normative section enumerates them,
      and section 4.5.1, which is normative, says only that "The identifiers of the built-in session variables are
@@ -4973,63 +4858,63 @@ C2: the oracle's own reader.)
      typed. This binds `@qti-pie/processing`. This is not a case of documents in conflict. (Decided 2026-11-15 by lane
      R3-ENGINE for plate's engine; restored for the grading package 2026-11-26 by lane QP-PROC-CORE, D11.)
 
-216. [`null-results`] **Where the information model gives a read or an operator no value, plate's engine gives NULL, and it settles these
+216. [`null-results`] **Where the information model gives a read or an operator no value, `@qti-pie/processing` gives NULL, and it settles these
      open points so.** The information model says "An item variable may have no value at all, in which case it is said
      to have the special value NULL" (section 2.2.2), and gives most operators NULL for an operand they cannot use.
-     Plate reads the points below the same way, each the value the run can give:
+     `@qti-pie/processing` reads the points below the same way, each the value the run can give:
 
      1. **A test reads an item variable that holds no value as NULL of its declared type.** Through an item ref, a
         template variable of an item not yet presented, or whose template processing does not run, reads NULL of its
         declaration's type, one of base type `file` included, since the value model holds every base type; a record
         outcome or template variable, which the record never holds and whose record type has no base type, reads NULL
-        too, as `qti-null`'s NULL is read; a context variable reads its declared default, else NULL (`readingOf`,
-        `nullReading` and `absentReading` in `#plate/engine/scope.ts`).
+        too, as `qti-null`'s NULL is read; a context variable reads its declared default, else NULL (a reference's
+        resolved type, `VariableRef` in `#processing/ir.ts`).
      2. **A numbered read of an occurrence that does not exist is NULL.** Through an item ref a selection with
         replacement can repeat (reading `numbered-reference`), `ITEMREF.N.VAR` with `N` other than 1 names an occurrence the session does
-        not hold, since plate marks selection with replacement, and reads NULL of the variable's type, the NULL record
-        of a record response (`prefixedVariable` in `#plate/engine/scope.ts`).
+        not hold, and reads NULL of the variable's type, the NULL record of a record response (an item reference's
+        `occurrence`, `#processing/ir.ts`, read in `#processing/engine.ts`).
      3. **A `qti-template-default` reads the test's `duration` as NULL of a single duration.** A template default alters
         a template variable's default "based on an expression evaluated at test-level" (section 5.6.14,
-        AssessmentItemRef `qti-template-default`), and plate evaluates it before the item's first attempt, when the
-        scope holds no time (`durationOf` in `#plate/engine/scope.ts`).
+        AssessmentItemRef `qti-template-default`), and it is evaluated before the item's first attempt, when the scope
+        holds no time (the template defaults of `#processing/grade.ts`).
      4. **One shared category is enough to include an item, and one to exclude it.** "only variables from items with a
         matching category are included" and "only variables from items with no matching category are included" (sections
         7.39.2 and 7.39.3, and the same words for each `qti-number-*` and `qti-outcome-*` filter): an item ref whose
         `category` list shares one name with `include-category` matches it, and one that shares one with
-        `exclude-category` is dropped (`sharesCategory` and `keptItems` in `#plate/engine/scope.ts`).
+        `exclude-category` is dropped (`keeps` in `#processing/operators/test-level.ts`).
      5. **`qti-number-correct` and `qti-number-incorrect` judge no item that declares no response.** "Only items for
         which all declared response variables have correct responses defined are considered" (sections 2.11.2.1 and
         2.11.2.2). An item that declares none has no response to judge correct or incorrect, so it is not considered,
         rather than counted correct by an empty "all"; an item whose record response declares no correct response is not
-        considered either (`judged` in `#plate/engine/expressions/test.ts`).
+        considered either (`judged` in `#processing/operators/test-level.ts`).
      6. **`qti-outcome-minimum` and `qti-outcome-maximum` read a name that names no outcome as declaring no bound.** A
         name that names a response, a template variable or an item-session built-in through an item ref names nothing
         with a `normal-minimum` or `normal-maximum`, so the minimum ignores the item ("Items with no declared minimum
         are ignored") and the maximum is NULL ("If any of the items within the given subset have no declared maximum the
-        result is NULL", sections 2.11.2.6 and 2.11.2.7; `declaredBound` in `#plate/engine/expressions/test.ts`).
+        result is NULL", sections 2.11.2.6 and 2.11.2.7; `outcomeBoundsOf` in `#processing/operators/test-level.ts`).
      7. **Template processing's constraints share one budget of 100 restarts per run.** "The maximum number of times
         that the operations preceding the qti-template-constraint can be expected to be performed is assumed to be 100;
         implementations may permit more iterations, but there must be a finite maximum number of iterations", and when
         it is reached "any default values provided for the variables during declaration are used. Processing then
         continues with the next qti-template-rule after the qti-template-constraint" (section 5.150,
-        TemplateConstraint). Plate counts the restarts of one run of template processing together, whichever constraint
-        fails, so a run takes at most 101 passes (`restartBudget` in `#plate/engine/template.ts`).
+        TemplateConstraint). The restarts of one run of template processing count together, whichever constraint
+        fails, so a run takes at most 101 passes (`restartBudget` in `#processing/engine.ts`).
      8. **`qti-random-integer` and `qti-random-float` give NULL, drawing nothing, for a range that holds no value.** The
         integer kind "Selects a random integer from the specified range [min,max] satisfying min + step * n for some
         integer n" (section 6.9.38): with `max` below `min`, or a `step` of 0 or below, no integer satisfies it. The
         float kind's range holds no float when `max` is below `min` or a bound is NaN or infinite. An attribute that
         names a variable holding NULL gives NULL too, and an integer bound past reading `engine-size-limit`'s computation bound
-        aborts the run, after those NULLs (`integerDraw` and `floatDraw` in
-        `#plate/engine/expressions/references.ts`). Each NULL is settled before the
+        fails the run, after those NULLs (`randomIntegerOf` and `randomFloatOf` in `#processing/operators/random.ts`). Each NULL is settled
+        before the
         first draw, so the stream is left where it was.
      9. **A duration comparison compares the seconds as the doubles they are.** The information model says "Given that
         duration values are obtained by truncation rather than rounding it makes sense to test only less-than or
         greater-than-equal inequalities" (section 2.11.3.21): the truncation is the measuring system's, which reports a
         duration to its own resolution, so `qti-duration-lt` and `qti-duration-gte` compare the reported values exactly,
-        89.95 shorter than 90 (`comparingDurations` in `#plate/engine/expressions/comparison.ts`).
+        89.95 shorter than 90 (`durationOrderOf` in `#processing/operators/comparison.ts`).
      10. **`qti-field-value` of a NULL record, or of an operand that is not a record, is NULL**, as "If there is no
          field with that identifier then the result of the operator is NULL" (section 2.11.3.5) gives for a record with
-         no such field (`evaluateFieldValue` in `#plate/engine/expressions/containers.ts`).
+         no such field (`fieldValueOf` in `#processing/operators/containers.ts`).
 
      The information model itself settles two points the engine's comments once marked as drafts: an item ref's
      undefined weight is 1.0 ("If no matching definition is found the weight is assumed to be 1.0", section 7.47.2,
@@ -5037,59 +4922,49 @@ C2: the oracle's own reader.)
      test context (and hence only in outcomes processing) and only when the item identifier prefixing technique ... is
      being used", section 7.47.2).
 
-     It moves no verdict and no score: plate already reads so. This binds plate, which delivers and scores; pantry runs
-     no processing. This is not a case of documents in conflict: the information model is silent on each point, and this
-     fills each by the value the run can give. (Decided 2026-11-15 by lane R3-ENGINE, survey row EC I1, the engine's
-     "G-R1", "G-R2", "G-R3" and "G-R4" marks.)
+     It moves no verdict and no score. This binds `@qti-pie/processing`, which scores; pantry runs no processing. This
+     is not a case of documents in conflict: the information model is silent on each point, and this fills each by the
+     value the run can give. (Decided 2026-11-15 by lane R3-ENGINE, survey row EC I1, the engine's "G-R1", "G-R2",
+     "G-R3" and "G-R4" marks; bound to `@qti-pie/processing` 2026-12-08, plate's engine being deleted.)
 
-217. [`include-before-judgement`] **A package performs each include that stands for an Include, against its own documents, before the including
-     document is judged; a fragment the package does not hold gives its include's fallback, or refuses; a document
-     opened alone performs none.** The information model says "The instance of include is treated as if it was actually
-     an instance of the root element of the fragment referred to by the 'href' chracteristic of the 'Include' class" and
-     "Fragments are packaged as separate resources and can be transported independently" (section 2.12, Items and Test
-     Fragments). So `openPackage` replaces each `xi:include` that stands for an Include (reading `include-as-information-model`) and whose href
-     names a document of the package (reading `include-target`) by its fragment's root, recursively through the fragment's own
-     includes, with each relative file reference of the fragment (reading `file-references`) of the `uri` or `srcset` form rewritten
-     so it resolves from where it now stands, while a PCI's package- and module-form references, which resolve from the
-     package root (reading `pci-module-locations`), are kept as written, and judges, delivers and scores the merged document, as reading
-     `fragment-placement` judges a fragment in place. XInclude says "Resources that are unavailable for any reason (for example the
-     resource doesn't exist, connection difficulties or security restrictions prevent it from being fetched, the URI
-     scheme isn't a fetchable one, the resource is in an unsupported encoding, or the resource is determined through
-     implementation-specific mechanisms not to be XML) result in a resource error" (section 4.2), "When a resource error
-     is encountered, the xi:include element is replaced with the contents of the xi:fallback element. If the xi:fallback
-     element is empty, the xi:include element is removed from the result. If the xi:fallback element is missing, a
-     resource error results in a fatal error" (section 3.2), and "XInclude processors must perform fallback behavior in
-     the event of a resource error" (section 4.4; XInclude 1.0 Second Edition, W3C Recommendation, 15 November 2006).
-     Plate fetches nothing from outside the package, so an include whose href is external, or names no document the
-     package holds and lists, meets a resource error: it is replaced by its fallback's children, and without a fallback
-     the package is refused, `package-path-outside` or `package-file-missing` with `check: "include"` at the include. A
-     fragment on the chain of documents from the including one down to the include is `inclusion-cycle` (reading `inclusion-cycles`).
-     Two stated limits of plate's, no rule of QTI, bound the work: a chain of includes deeper than 8 is refused
-     `assembly-limit` with `bound: "depth"`, and each include performed counts one placement and its fragment's bytes
-     toward the assembly limit section refs are held to (2,048 placements, 4 MiB). An include of another form (an
-     `xpointer`, a `parse` other than `xml`) is kept as written and refused `attribute-type` (reading `inclusion-cycles`), and one
-     inside wildcard content is no Include (reading `include-as-information-model`) and is kept as written, so a document still holding an include
-     stays `unchecked` (E23). `open` judges one document with no package to resolve an include against, so a document
-     holding one stays `unchecked`. This departs from pantry in one place, a recorded limit of one side, so it is not a
-     case of documents in conflict: pantry admits an external include and stores it unfetched (reading `include-target`), where
-     plate, which delivers the fragment, refuses one without a fallback. Pantry admits an unresolvable include that
-     holds a fallback, as plate does, and places nothing for it, naming it `UnplacedInclude`'s `fallback` (reading
-     `include-target`), where plate takes the fallback, as XInclude does. No corpus package holds an include, so no corpus verdict
-     moves. This binds plate. (Proposed by lane
-     E2-SESSION from upstream #215, under ruling R7, "decided by the spec", 2026-11-15.)
+217. [`include-before-judgement`] **No package performs an include: pantry places each one against the package's documents, and a document
+     that holds one is delivered by none, plate leaving it unchecked and the delivery opening an item document
+     alone.** The information model says "The instance of include is treated as if it was actually an instance of the
+     root element of the fragment referred to by the 'href' chracteristic of the 'Include' class" and "Fragments are
+     packaged as separate resources and can be transported independently" (section 2.12, Items and Test Fragments).
+     So an include that stands for an Include (reading `include-as-information-model`) means its fragment's root in its
+     place, and pantry places each against the documents of its package (reading `include-target`), naming one it
+     cannot place `UnplacedInclude`, a fallback's included, as XInclude reads a resource error ("When a resource error
+     is encountered, the xi:include element is replaced with the contents of the xi:fallback element", section 3.2;
+     XInclude 1.0 Second Edition, W3C Recommendation, 15 November 2006). Neither plate nor the delivery merges a
+     fragment into the document that includes it: plate's verdict leaves a document holding an XInclude `include`
+     unchecked, reason `xinclude`, so no host redacts, scores or renders it (`#plate/validate/verdict.ts`), and the
+     delivery opens an item document alone, performing no include, so no module of a fragment's portable custom
+     interaction is ever loaded (`#ledger/module-held.ts`). It moves no verdict of pantry's. What would lift it is a
+     delivery that serves the merged document pantry's placement states. This binds plate and the delivery; pantry
+     places as reading `include-target` reads. This is not a case of documents in conflict. (Proposed by lane
+     E2-SESSION from upstream #215, under ruling R7, "decided by the spec", 2026-11-15; restated 2026-12-08, plate's
+     `openPackage`, which performed the includes, being deleted.)
 
 218. [`max-time-end`] **Withdrawn.** It read how plate's test session ended a scope whose `max-time` had run out. The placement cutover
      deleted that engine (plate, 2026-11-17) and pantry stores no test (reading `tests-stored-as-defined`); a stage states its own time limit
      instead (the placement mandate, ruling 9), so no package this repository admits holds what it read.
 
-219. [`negative-max-attempts`] **Withdrawn.** It read a negative `max-attempts` in a test's item session control, which plate delivered. The
-     placement cutover deleted that engine (plate, 2026-11-17) and pantry stores no test (reading `tests-stored-as-defined`); a stage states
-     its own attempt limit instead (the placement mandate, ruling 9), so no package this repository admits holds what it
-     read.
+219. [`negative-max-attempts`] **A negative `max-attempts` sets no limit, as 0 does; pantry stores it as written, and
+     the delivery delivers no test whose control writes one.** The information model says of `max-attempts` "A value of
+     0 indicates no limit. If it is unspecified it is treated as 1 for non-adaptive items" (Table 7.19.1), and the XSD
+     types it `xs:int`, so a negative value is valid. Read as a count, a negative limit admits no attempt and leaves an
+     item no candidate can answer, which no sentence asks for; the information model's own counts read a value that
+     bounds nothing as no restriction (reading `max-strings-zero`). So a negative `max-attempts` limits nothing. pantry
+     stores it as written (`MaxAttempts`, `#pantry/qti/overlay-queries/tests.ts`), and the ledger delivers a test only
+     where every control's `max-attempts` is 1, or 0 on an individual ref's own control (`#ledger/delivery.ts`), so a
+     negative one never reaches a candidate. This binds pantry and the ledger. This is not a case of documents in conflict. (Re-enacted 2026-12-08:
+     withdrawn 2026-11-17 when plate's test-delivery engine was deleted and pantry stored no test, a premise reading
+     `tests-stored-as-defined` reversed on 2026-11-20.)
 
 220. [`adaptive-attempts`] **An adaptive item in an individual part takes attempts until its processing completes it, whatever `max-attempts`
-     says, and a results report gives its last outcomes; its `numAttempts` and session status count the same in a report
-     and in a test's outcome processing.** The information model says of `max-attempts` "For adaptive items, the value
+     says, and its results are its last attempt's outcomes; its `numAttempts` counts the same in its results and in a
+     test's outcome processing.** The information model says of `max-attempts` "For adaptive items, the value
      of max-attempts is ignored as the number of attempts is limited by the value of the completion-status built-in
      outcome variable" (section 7.19.1), of response processing "For an Adaptive Item the values of the outcome
      variables are not reset to their defaults. A Delivery Engine that supports Adaptive Items must allow the candidate
@@ -5105,35 +4980,36 @@ C2: the oracle's own reader.)
      the next attempt at once: the item's `numAttempts` is one past its processed attempts and its session
      `pendingSubmission`. Once its processing sets `completed`, its `numAttempts` is the processed count and its session
      `final`, whatever `max-attempts` its item ref resolves. In a simultaneous part it takes the one attempt the mode
-     allows (reading `adaptive-simultaneous`), so its session is `final` once the part's submission processes it. A report gives an adaptive
-     item's outcomes as its last attempt left them, and a non-adaptive item's first attempt's only where no attempt
-     limit applies, `max-attempts` 0 in an individual part. A test's outcome processing reads the item's `numAttempts`
-     through the test scope by the same count (`takesNoFurtherAttempt` and `attemptsStarted` in
-     `#plate/engine/scope.ts`), so the report and the processing agree. It moves no verdict. It changes what plate
-     reports and what a test's processing reads for an adaptive item in an individual part: before, both counted its
-     attempts against `max-attempts`, so one processed attempt closed it under the default of 1, and under
-     `max-attempts` 0 a report gave its first outcomes. Of 1EdTech's examples, `BPIGtest.xml` and its packaged copy
-     place six adaptive items in individual parts under no `max-attempts`, and no example test's processing reads
-     `numAttempts`. This binds plate, which writes results reports and runs a test's processing; pantry neither writes a
-     report nor runs processing. This is not a case of documents in conflict. (Decided 2026-11-16 by lane R3-RESULTS,
-     from a probe of `fixtures/m5/items/adaptive.xml` in a test.)
+     allows (reading `adaptive-simultaneous`), so its session is `final` once the part's submission processes it. Its
+     results give an adaptive item's outcomes as its last attempt left them, and a non-adaptive item's first attempt's
+     only where no attempt limit applies, `max-attempts` 0 in an individual part. The ledger counts the attempts once
+     for both (`CountedAttempt` and `CompletedSession`, `#ledger/session-attempts.ts`, which a served item's control
+     reads, `#ledger/session-control.ts`), and `@qti-pie/processing` starts an adaptive item's attempt from its last
+     processed attempt's outcomes (`#processing/session.ts`), so its results and a test's processing agree. It moves no
+     verdict. Of 1EdTech's examples, `BPIGtest.xml` and its packaged copy place six adaptive items in individual parts
+     under no `max-attempts`, and no example test's processing reads `numAttempts`. A delivered test refers to no
+     adaptive item (`#ledger/delivery.ts`), so today this binds an adaptive item delivered alone, in an item stage. This
+     binds the ledger, which counts the attempts and states their results (`#ledger/results.ts`), and
+     `@qti-pie/processing`, which runs the processing; pantry runs none. This is not a case of documents in conflict.
+     (Decided 2026-11-16 by lane R3-RESULTS, from a probe of `fixtures/m5/items/adaptive.xml` in a test; bound to the
+     ledger and `@qti-pie/processing` 2026-12-08, plate's results reports being deleted.)
 
 221. [`standalone-item-session-control`] **Withdrawn.** It read the item session control plate's results report gave an item delivered alone, which no test
      governs. The placement cutover deleted plate's results reports with its test-delivery engine (plate, 2026-11-17),
      and a stage states its own delivery settings instead (the placement mandate, ruling 9), so no package this
      repository admits holds what it read.
 
-222. [`results-file-value`] **A results report writes a file value as its file name.** Results Reporting says "A file value is any sequence of
-     octets (bytes) qualified by a content-type and an optional filename given to the file (for example, by the
-     candidate when uploading it as part of an interaction)" (QTI Results Reporting 3.0, section 2.7.3, BaseTypeEnum),
-     and its XSD types a value as `xs:normalizedString` (`ValueDType`), so a report's `value` holds text and no octets.
-     Plate holds a file value as its name, size and media type and never its bytes (`FileValue` in
-     `#plate/model/values.ts`): the host keeps the bytes. So plate writes a file value as its name, through `format`,
-     the one of the three a reader of the report can find the file by, and writes no size or media type. A URI the host
-     serves the file at would need a value the record does not hold. It moves no verdict and no score: plate already
-     writes so. This binds plate, which writes results reports; pantry neither writes nor reads one. This is not a case
-     of documents in conflict. (Decided 2026-11-16 by lane R3-RESULTS, settling the proposed reading
-     `#plate/results/values.ts` stated.)
+222. [`results-file-value`] **A file value written as Results Reporting's text is its file name.** Results Reporting says "A file value is any
+     sequence of octets (bytes) qualified by a content-type and an optional filename given to the file (for example,
+     by the candidate when uploading it as part of an interaction)" (QTI Results Reporting 3.0, section 2.7.3,
+     BaseTypeEnum), and its XSD types a value as `xs:normalizedString` (`ValueDType`), so a report's `value` holds text
+     and no octets. A file value's bytes are the host's, so its text is its name, the one of its name, size and media
+     type a reader can find the file by, with no size or media type. A URI the host serves the file at would need a
+     value no package holds. No file value reaches a delivered item's results today: a delivered item declares no file
+     (`DeliveredBaseType`, `#plate/model/values.ts`). This binds the value's text wherever one is written in Results
+     Reporting's form, as CAT reading `cat-value-forms` writes a value (`docs/cat/readings.md`); pantry neither writes
+     nor reads a report. This is not a case of documents in conflict. (Decided 2026-11-16 by lane R3-RESULTS; rebound
+     2026-12-08, plate's results reports being deleted.)
 
 223. [`entry-path-names`] **A package's file is named by its entry path as written: a path rooted at `/` or holding a `..` segment names no
      entry inside the package and is refused, and a `.` segment is a character of the name, never removed.** The ZIP
@@ -5273,8 +5149,8 @@ C2: the oracle's own reader.)
      (`feedbackRunOf`, `#plate/ui/item/content.tsx`), each block's content and visibility as the item has them, and the
      modal feedback shown after the body is one more. Neither QTI document gives a verdict: the words "That's right.",
      "Part of it is right." and "Not quite." are plate's own, like a notice's, from the credit the host hands the review
-     (`Graded.credit`, `#plate/ui/item/context.ts`), the attempt's own `SCORE` against its own `MAXSCORE` (`credit`,
-     `#plate/credit.ts`; 4.5), and stand at the head of the panel that holds the body's first feedback block at a flow
+     (`Graded.credit`, `#plate/ui/item/context.ts`), the attempt's own `SCORE` against its maximum (`creditOf`,
+     `#processing/credit.ts`; 4.5), and stand at the head of the panel that holds the body's first feedback block at a flow
      position, else after the body, alone where the page shows no feedback (`verdictOf`, `#plate/ui/item/feedback.tsx`).
      A verdict says how the attempt did, so a host hands a credit only where it shows the review's feedback, which
      `show-feedback` decides ("If it is 'false' then feedback is not shown", 7.19.2); an item that declares no
@@ -5496,8 +5372,8 @@ C2: the oracle's own reader.)
      value written at an end of its range compares by its double: `x = 0.123`, `t = 0.123` and `y = 0.246` is inside,
      since y's double is exactly the sum of the others', while `x = 1.0`, `t = 0.1` and `y = 1.1` is outside, since
      the exact sum of the doubles of 1.0 and 0.1 lies below the double of 1.1; an author who means that answer to be
-     right states a tolerance that holds it. This binds plate and the SQL grader (p3's `bound_order`); pantry stores the
-     tolerance as written. (Restated 2026-11-20 by lane GRADING-SQL on the lead's ruling, reversing register
+     right states a tolerance that holds it. This binds `@qti-pie/processing` (`withinTolerance`,
+     `#processing/operators/comparison.ts`); pantry stores the tolerance as written. (Restated 2026-11-20 by lane GRADING-SQL on the lead's ruling, reversing register
      J-EQUAL-01's shortest-decimal reading: Bjorn's bar keeps the grader literal QTI on binary64 values, a quirk
      cleaned into QTI's own semantics and never reinterpreted in decimal.)
 
@@ -5569,12 +5445,10 @@ C2: the oracle's own reader.)
      encodes it (plate's textarea writes `p` and `br`, a WYSIWYG editor writes others), so a mask matched against markup
      would judge one entry differently by editor, and a mask that counts words would count tags as words. So
      `<p>one</p><p>two</p>` is matched as `one`, a blank line and `two`, and `<p>hel<b>lo</b></p>` as `hello`. A
-     `plain` or `preformatted` Extended Text is matched as typed (reading `pattern-mask-numeric`). The QTI database states the text once,
-     `p3.xhtml_text` in the ledger's machine (`machine/admission.sql`, its block list `p3.xhtml_blocks`, held to plate's
-     `blockElements` by the ledger's xhtml-blocks test), and its admission matches the mask against it;
-     plate's `textOfXhtml` (`src/interactions/xhtml-text.ts`), which its island's box shows and its hint judges, reads
-     the same text. A numeric reference to U+0000 or to a surrogate, which neither an XML value nor PostgreSQL's text
-     can hold, stands as written in the database's text. This binds the QTI database's admission and plate; pantry
+     `plain` or `preformatted` Extended Text is matched as typed (reading `pattern-mask-numeric`). `@qti-pie/processing`'s
+     admission of an answer reads the text (`textOfXhtml`, `#processing/xhtml.ts`) and matches the mask against it
+     (`#processing/admission.ts`); plate's `textOfXhtml` (`#plate/interactions/xhtml-text.ts`), which its island's box
+     shows and its hint judges, reads the same text. This binds `@qti-pie/processing`'s admission and plate; pantry
      stores `pattern-mask` as written. This changes no verdict: no item of the 1EdTech corpus or of AlphaTest's content
      holds a `pattern-mask` on an `xhtml` Extended Text. This is not a case of documents in conflict: the information
      model leaves the matched text open. (Decided 2026-11-22 by lane WORDCAP on the coordinator's ruling, for parity
@@ -5679,9 +5553,9 @@ C2: the oracle's own reader.)
      as reading `boolean-lexical` reads a boolean through its primitive's type, `+7`, `007` and `+007` are the integer 7 in a
      `qti-value`, a `qti-base-value`, a `map-key`, a default and a correct response alike, trimmed in element text and
      collapsed in an attribute (reading `typed-value-whitespace`), at any size (reading `integer-unbounded`); `7.0`, `1e3`, `0x7`, a fullwidth `７`, `7 7`, `+`
-     and `-` are no integer. plate's `parseLexical` (`integerLexical`, `src/model/values.ts`), pantry's integer domain
-     (`integerPattern`, `src/grammar/domains.ts`) and the ledger's walks (`integerText`, `src/walks.ts`) read it so, and
-     the QTI database's `p3.xml_single` reads only text pantry admitted.
+     and `-` are no integer. plate's attribute reader (`#plate/model/attributes.ts`), pantry's integer domain
+     (`integerPattern`, `#pantry/grammar/domains.ts`) and `@qti-pie/processing`'s lexical reader (`readInteger`,
+     `#processing/lexical.ts`) read it so.
 
      A response variable's value is a value of its base type, an integer for an integer response, never text, and QTI
      3.0.1 states no form in which a candidate's client hands one to a delivery engine: the one binding for exchanging a
@@ -6373,7 +6247,7 @@ C2: the oracle's own reader.)
      it; two offered choices stay refused. A refused answer is never NULL-bound either: a NULL scores full marks
      under a rule that negates a match (e.g. `not(and(match(R_HOUR, 12), match(R_MIN, 40)))`), so `timeBackResponses`
      returns a refusal that carries no values, and no host can grade it: the host replies score 0, incorrect, full marks
-     `fullMarksOf(item)`. A blank or unposted response is NULL in both services, so such a rule credits it in both: a
+     the item's maximum (`maximum`, `#processing/program.ts`). A blank or unposted response is NULL in both services, so such a rule credits it in both: a
      content defect of the item (DEV-RULINGS deviation 14), not a binding.
 
 ## The scoring law's reach
@@ -6465,7 +6339,8 @@ C2: the oracle's own reader.)
      7.19.6), and a response variable "attempted it and chosen not to provide a response" is NULL (section 5.115).
      A skip is the item's one attempt (`numAttempts` 1), at a move on and at a part's end alike: the end of a linear
      part submits the member on screen, answered or not, from its latest save or at its declared defaults
-     (`packages/ledger/src/finish.ts`, the close rule; `closingOf`, `packages/ledger/src/sitting-queries.ts`), so the
+     (the close rule, `closingOf`, `packages/ledger/src/sitting-queries.ts`, closed and graded in the end's write,
+     `closeOf`, `packages/ledger/src/grading/writes.ts`), so the
      last item of a part and of the test count their attempt as every other item does. A pause within an item does not
      close it: an item session in the suspended state "may have values for the response variables that have yet to be
      submitted for response processing" (section 4.6). This binds the ledger and every delivery over it. This is not
@@ -6659,8 +6534,8 @@ C2: the oracle's own reader.)
      none from it and is not refused. Any other MAXSCORE (an integer, a container, a default of 0, below 0 or
      infinite and no set, or a stated constant not above 0) declares no maximum. An item that declares both and
      disagrees is graded on `normal-maximum`, never refused (Bjorn's decision (b), edullm-bd): the fifteen such
-     items found, each SCORE's `normal-maximum` 1 against MAXSCORE 2 or 3, are listed in
-     `~/.cache/qti-pie/sitwrite-work/maxscore-15.txt` for a content review after the cutover, and no live item is
+     items found, each SCORE's `normal-maximum` 1 against MAXSCORE 2 or 3, are held for a content review after the
+     cutover, and no live item is
      refused for it. qti-pie requires an item whose credit can be partial to declare a maximum above 0 (Bjorn's
      ruling of 2026-11-28: credit is declarative, the grader infers, defaults and patches none), and bounds every
      mapping SCORE reads within it (readings `mapping-bounds` and `score-read-mappings`); a writing item, or one
@@ -6668,7 +6543,7 @@ C2: the oracle's own reader.)
      one positive constant its rules award, which a `normal-maximum` it declares must equal and a MAXSCORE it
      declares does not move, so such an item whose MAXSCORE differs from its award is neither refused nor graded
      out of MAXSCORE. The law's maximum is the item's maximum (`CompiledItem.maximum`) and its full marks
-     (`fullMarksOf`, `src/summary.ts`). This binds the processing package's compiler; pantry, which scores nothing,
+     (`summaryOf`, `#processing/summary.ts`). This binds the processing package's compiler; pantry, which scores nothing,
      still holds MAXSCORE to a float by reading `score-rules`. This is not a case of documents in conflict. (Stated
      2026-12-01 by lane QP-SITTING-WRITE, edullm-bd, on Bjorn's reading of OutcomeDeclaration and his decision (b);
      a MAXSCORE set by response processing read, on CAPTAIN's AlphaTest-grader backtest, 2,802 requests refused for
@@ -7076,3 +6951,107 @@ C2: the oracle's own reader.)
      media and stimuli resolved in the item's own package; the identity a reader joins on is `(itemPackage, itemPath)`.
      This binds pantry's importer, schema and export, and every reader of a test's members. This is not a case of
      documents in conflict. (Stated 2026-12-08 by lane QTI-PIE-PKGREF, for SERVE's cross-package test members.)
+
+## Readings numbered from earlier proposals
+
+These stood as unnumbered proposals between readings `attribute-sets` and `entry-path-backslash`, each ruled by its
+decision, and were numbered under their own slugs on 2026-12-08; the code that cites them cites those slugs.
+
+301. [`mathml-hexdouble`] **A MathML `cn` of type `hexdouble` holds exactly 16 hexadecimal digits, in either case, kept
+     as written.** The definition of the type is the 64-bit pattern of a double, so 16 digits is what it means; the
+     Recommendation's 8-digit example `7F800000` (the single-precision infinity pattern) is an error in an informative
+     example, and a shorter or longer string is refused. The definition's "0-9, A-F" names the digit values and does not
+     ban a spelling, hex case carries no meaning and the MathML schema puts no pattern on `cn` text, so `a-f` is
+     admitted and the source spelling is kept (section 4.2.1.2, Strict uses of `cn`, of MathML 3). This binds pantry and
+     plate alike. (The operator's ruling 346e70e2; 2026-11-06.)
+
+302. [`mathml-head-qualifiers`] **`degree`, `momentabout` and `logbase` stand only beside an operator whose MathML 3
+     syntax table lists them.** `degree`, `momentabout` and `logbase` stand only beside an operator whose §4.4 syntax
+     table lists them (`degree` beside `root` and `moment`, and, to refuse none of the Recommendation's own examples,
+     `diff` and `partialdiff`; `momentabout` beside `moment`; `logbase` beside `log`); beside any head that is no
+     built-in operator (`apply`, `ci`, `csymbol`, `fn`, `semantics`, `lambda`) nothing is judged; `BvarQ` and `DomainQ`
+     are the RelaxNG's on every `apply`. This binds pantry and plate alike.
+
+303. [`braced-pattern-string`] **A braced `pattern` that names no declared variable is a string value, stored as
+     written.** The information model says of `StringOrVariableRef` that "if a string attribute appears to be a
+     reference to a template or outcome variable but there is no variable with the given name it should be treated
+     simply as string value" (section 2.7.2; section 9.3.4 says it again). A `qti-pattern-match`'s `pattern` is the one
+     attribute of that type, so a `pattern` written `{name}` where no variable of that name is declared is a string
+     value, not a reference: pantry stores it as written and does not check it as a regular expression (reading
+     `pattern-mask-braces`'s brace rule is not applied to a value treated as a string), and what delivery matches
+     against it is plate's. A name that matches a declared variable of the wrong kind or base type, one that is no
+     template or outcome variable of base type string and single cardinality, is still refused (`reference-type`), as a name that
+     resolves more than one way in a test is. This binds pantry and plate alike. (Decision 331, 2026-11-06.)
+
+304. [`template-identifier-type`] **A template element or a choice names a template variable of base type identifier, of
+     single or multiple cardinality.** The information model says of the template identifier of a template block
+     (section 5.145.1), a template inline (section 5.155.1), their rubric forms (sections 5.122.1 and 5.124.1) and the
+     two hotspots (sections 5.67.2 and 5.7.2): "The identifier of a template variable that must have a base-type of
+     identifier and be of either single or multiple cardinality"; and of the other seven choices (sections 5.132.3,
+     5.131.3, 5.73.3, 5.65.2, 5.55.2, 5.56.2 and 5.58.2) the same rule, written "be either single of multiple
+     cardinality". Pantry therefore refuses a template identifier that names a template variable of another base type or
+     of record or ordered cardinality, under "Template variable type", beside "Template reference", which refuses a name
+     that is no template variable. The type binds whatever `show-hide` says or defaults to. A portable custom
+     interaction's `qti-template-variable` (section 7.38.1: "the identifier of a template variable defined in the item
+     whose value should be passed to the PCI module on initialization") states no type and may name any template
+     variable, and a test's template default (section 5.152.1) is "Template default type"'s. This is stated, and is not
+     a case of documents in conflict. This binds pantry and plate alike. (Decision 383, 2026-11-07; the law `Template
+     variable type`.)
+
+305. [`catalog-sentences`] **The catalog sentences of the information model hold as written.** A catalog holds one card
+     per support ("Use only one card for any particular named support in a catalog", section 5.26.1); a card holds at
+     most one entry with `default` true ("Only one of the CardEntry instances can have a default designation", section
+     5.27.2); and a `data-catalog-idref` names a `qti-catalog` of its own document (section 5.28.1, "The unique
+     identifier used to locate the catalog from a data-catalog-idref"; section 5.15.9, "The associated 'catalog' MUST be
+     supplied in the same 'assessmentItem' definition"). The XSD states none of them. `support` is compared by its
+     value, the form normalized in the class of the union member that holds it (XML Schema Part 2 §4.3.6): an `ext:`
+     name's `SupportExtStringDType` (`replace`) admits no whitespace for its class to change, and a listed support is an
+     `xs:string` (`preserve`), so the value is the form as written, and a padded support is no support the list names,
+     which AL1 refuses alone. `default` designates where its collapsed value is `true` or `1`. This is not a case of
+     documents in conflict; it has the same shape as reading `binding-and-count-sentences`.
+
+306. [`card-file-references`] **Card files and resource icons are file references.** Reading `file-references`'s census
+     reads attributes; section 6.6 (CardSelection: "these files MUST be contained in the corresponding QTI content
+     package") and section 5.80.4 (`qti-resource-icon`: "This file MUST be contained within the correponding QTI content
+     package") name two element-text references. A `qti-file-href` of a card or card entry, and a `qti-resource-icon`,
+     are read as reading `href-resolution` reads an href and join the census. So does the ItemFileInfo `qti-file-href`
+     of a calculator or digital material: section 5.80.3 calls it "the URI for the associated content file", typed
+     `FileHrefDType`, `<xs:restriction base="xs:anyURI" />` (xsd:24100-24102), and section 5.80 "the container for
+     information about an external file". The information model does not require that file to be in the package, so an
+     address outside it is stored unresolved, as reading `absolute-hrefs` stores an external href, and never refused. A
+     path that resolves in the package names a file the package must hold, as IMS Content Packaging 1.2's
+     InterchangePackage (d) holds every reference that resolves there. Leaving it out of the census made pantry's
+     package-media install refuse every such file, valid QTI that QTI 3.0 Conformance §3 lets an application "ignore or
+     remove" but never refuse. This stands beside reading `file-references`.
+
+307. [`catalog-lang-uncounted`] **The law "Document lang" counts the metadata binding's elements, and catalog content is
+     not among them.** The binding's section 2.7.1.3 names "the associated assessmentItem, test or object bank and its
+     'bodyElements'". A catalog is dormant alternative content outside the body (section 5.28: "A container of content
+     or resource references that is outside the content body node"), so the `xml:lang` of a `qti-card`, a
+     `qti-card-entry`, a `qti-html-content` and everything they hold is not counted. This is decision 85's reading,
+     restated on the new model.
+
+308. [`pci-module-naming`] **A PCI names its module by `module`, by `qti-interaction-modules`, or by both.** The
+     information model's section 5.106.2 (`module`) says "If this characteristic is provided the qti-interaction-modules
+     child attribute is not required, if omitted then the modules child element is mandatory." The XSD makes both
+     optional; this follows the information model. Pantry admits all three forms; the delivery serves an item's PCI only
+     in the third, its `module` named and listed by `id` with a location the item's media is served from, and refuses
+     the publish of any other under the ledger's law "Module held" (edullm-bd's ruling, 2026-11-25, lane MODULE-HELD).
+
+309. [`data-ssml-value`] **A `data-ssml` value, on an element that declares the attribute, is one JSON object that
+     Data-SSML 1.0's normative JSON Schema admits, judged as written.** QTI's information model types `data-ssml` as a
+     String, "the container for the equivalent JSON value that is to be passed to the SSML processor" (section 5.20.10),
+     and its implementation guide names the 1EdTech Data-SSML document as the definition of that JSON. That document's
+     JSON Schema (section 3.4) is normative, and validation is required (section 3.1's MUST over section 1.3's SHOULD).
+     So the value is one JSON text (RFC 8259) holding one object (the schema's root, over the prose's "one or more JSON
+     objects") whose members are among `break`, `phoneme`, `prosody`, `say-as` and `sub`, each an object holding only
+     the properties the schema lists for it (`strength` and `time`; `ph`, `alphabet` and `type`; `rate`; `interpret-as`;
+     `alias`), each property a string, with `ph`, `interpret-as` and `alias` present, and `strength`, `alphabet`, `type`
+     and `interpret-as` one of the schema's values. `time` and `rate` are any normalized string (OAS3, Appendix C and
+     the information model's `RateUnion`, over OAS2 and the prose's percentage), so no tab, line feed or carriage return
+     in their decoded value. Names and values are compared after JSON's escapes are decoded, so `"break"` is `break`. A
+     name written twice in one object is accepted, since RFC 8259 section 4 says only that names "SHOULD be unique", and
+     each of its values is judged. On an element that does not declare `data-ssml`, it is a custom `data-*` attribute
+     (readings `data-attribute-name` and `extension-attribute-lists`). The value is judged as written. Where it is
+     judged is reading `data-ssml-judgement`'s. This binds pantry and plate alike as to what is valid. (Decision 351;
+     2026-11-06.)

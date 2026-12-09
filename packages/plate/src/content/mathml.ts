@@ -22,7 +22,7 @@
  * - It neither rewrites nor styles `menclose`: MathML 3 defines no equivalent for it, so MathML Core
  *   renders it as an `mrow`.
  * - It keeps a `cn` of type `hexdouble` as written, its 16 hexadecimal digits in either case (reading
- *   R6-hexdouble in `docs/spec-readings.md`).
+ *   reading `mathml-hexdouble` in `docs/spec-readings.md`).
  * - It substitutes a `math-variable` template variable into an `mi` or `ci` only, as the information
  *   model's section 2.3.3 asks: each that names one the values hold becomes an `mn` or a `cn`
  *   holding its value (reading `math-variable`, {@link substituted}). Every other element is given

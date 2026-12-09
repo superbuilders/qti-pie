@@ -57,10 +57,10 @@
  * `Reference_type` (`reference-type`); `Outcome_only` (`outcome-only`); `Template_reads`
  * (`template-reads`); `Mapped_response` (`mapped-response`); `Variable_declared`
  * (`variable-declared`, over an item's names, a braced `pattern` that names none a string value,
- * reading R15-k); `Literal_lexical` (attribute-lexical); and `E1_derived`, every code the host
- * writes proved from what it is derived from, among them each expression's result type. The old
- * guards P31 (every operand edge has its operand row) and P32 (a copy agrees with its source) hold
- * by construction: the operand rows' existence and every copy are containments.
+ * reading `braced-pattern-string`); `Literal_lexical` (attribute-lexical); and `E1_derived`, every
+ * code the host writes proved from what it is derived from, among them each expression's result
+ * type. The old guards P31 (every operand edge has its operand row) and P32 (a copy agrees with
+ * its source) hold by construction: the operand rows' existence and every copy are containments.
  */
 import * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Option } from "effect";

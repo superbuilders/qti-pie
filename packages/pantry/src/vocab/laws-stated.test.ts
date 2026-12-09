@@ -21,8 +21,9 @@ import { namedLaws, statedLaws } from "#pantry/test/law-namer.ts";
  * that holds it carries it without a statement of its own. Each is judged by the oracle and by the
  * database tier.
  *
- * Importer-held laws (a data-ssml attribute's, reading R7-a) and the stated limits are not here:
- * every one is a row of the table that a module names or the importer writes, so it is stated.
+ * Importer-held laws (a data-ssml attribute's, reading `data-ssml-value`) and the stated limits are
+ * not here: every one is a row of the table that a module names or the importer writes, so it is
+ * stated.
  */
 const structurallyStated = {
   "AL4 open names":

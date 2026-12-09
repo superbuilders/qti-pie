@@ -937,8 +937,8 @@ const collapsedValueOf = (view: View, node: bigint, name: string): Option.Option
   Option.map(valueOf(view, node, name), collapsed);
 
 /**
- * The qualifiers whose place R6-head-qualifiers ties to an operator: `degree`, `momentabout` and
- * `logbase`, the qualifier kinds of {@link mathHeadQualifiers}.
+ * The qualifiers whose place reading `mathml-head-qualifiers` ties to an operator: `degree`,
+ * `momentabout` and `logbase`, the qualifier kinds of {@link mathHeadQualifiers}.
  */
 const headQualifierKinds: ReadonlySet<string> = new Set(
   mathHeadQualifiers.map(({ qualifier }) => qualifier),
@@ -4212,7 +4212,7 @@ const forbiddenResourceTypes: OverlayLaw = (node, { laws, view }) => {
 };
 
 /**
- * R10-a: a portable custom interaction names its module by `module`, by a
+ * Reading `pci-module-naming`: a portable custom interaction names its module by `module`, by a
  * `qti-interaction-modules` child, or by both; one with neither names none.
  */
 const customInteractionModule: OverlayLaw = (node, overlay) =>
@@ -4391,10 +4391,10 @@ const writtenPattern: OverlayLaw = (node, overlay) =>
   });
 
 /**
- * O4's undeclared references: an item's bare reference that names no variable the item declares
- * and no built-in of its root breaks Variable declared. Reading R15-k: a braced reference, a
- * string attribute's, that names no variable is a string value (information model §9.3.4), so
- * nothing is undeclared.
+ * O4's undeclared references: an item's bare reference that names no variable the item declares and
+ * no built-in of its root breaks Variable declared. Reading `braced-pattern-string`: a braced
+ * reference, a string attribute's, that names no variable is a string value (information model
+ * §9.3.4), so nothing is undeclared.
  */
 const undeclaredVariables: OverlayLaw = (node, overlay) =>
   overlay.isItem
@@ -4775,10 +4775,10 @@ const overlayBreaches = (
             Option.isSome(valueOf(view, start, "label")),
         );
   /**
-   * Reading R9-a: "Use only one card for any particular named support in a catalog" (§5.26.1), a
-   * support compared by its value, and "Only one of the CardEntry instances can have a default
-   * designation" (§5.27.2), an entry designating where its collapsed `default` is true or 1. A
-   * support's value is the form as written: XML Schema Part 2 §4.3.6 normalizes a union's form in
+   * Reading `catalog-sentences`: "Use only one card for any particular named support in a catalog"
+   * (§5.26.1), a support compared by its value, and "Only one of the CardEntry instances can have a
+   * default designation" (§5.27.2), an entry designating where its collapsed `default` is true or 1.
+   * A support's value is the form as written: XML Schema Part 2 §4.3.6 normalizes a union's form in
    * the class of the member that holds it, an `ext:` name's `SupportExtStringDType` (`replace`),
    * whose pattern admits no whitespace for the class to change, or a listed support's `xs:string`
    * (`preserve`), and a form neither holds, which AL1 refuses, is no other support's value.
@@ -4806,11 +4806,12 @@ const overlayBreaches = (
     ({ parent }) => parent,
   );
   /**
-   * Reading R9-a and 117: a `data-catalog-idref` names a `qti-catalog` of its assembly (§5.28.1,
-   * §5.15.9): its document with every fragment spliced in, and every document its assembly places
-   * whole, as "Idref target" resolves a token. Each IDREF token is judged, as "Idref target" judges
-   * it; an ID of any other element does not serve. Only an attribute with an IDREF token is read,
-   * as "Idref target" reads it: one the schema does not check, or an empty one, names nothing.
+   * Reading `catalog-sentences` and 117: a `data-catalog-idref` names a `qti-catalog` of its
+   * assembly (§5.28.1, §5.15.9): its document with every fragment spliced in, and every document
+   * its assembly places whole, as "Idref target" resolves a token. Each IDREF token is judged, as
+   * "Idref target" judges it; an ID of any other element does not serve. Only an attribute with an
+   * IDREF token is read, as "Idref target" reads it: one the schema does not check, or an empty
+   * one, names nothing.
    */
   const catalogIds = new Set([
     ...[...ids].flatMap(([id, held]) =>
@@ -5411,13 +5412,14 @@ const rootedResolutionOf = (
 /**
  * Evaluate R6 and the reference half of the stated limit over each listed document (readings
  * `href-resolution` and `file-references`): every attribute of the grammar's reference census, and
- * the string value of every element of its text census (`textReferenceKinds`, spec reading R9-b),
- * is resolved with the `xml:base` values in scope ({@link resolvedAt}), a `srcset`'s each image
- * candidate's URL ({@link oracleSrcsetOf}); one the representation reads no name from breaks "Href
- * form"; and each that resolves in the package names an entry ("File exists", IMS Content Packaging
- * 1.2, InterchangePackage (d)), and a stimulus ref's a stimulus. Each path a reference resolves to
- * in the package is held in a key as an entry's path is, of at most `entryPathBytes`, a stated
- * limit of the representation ("Key text bound", the field that holds it).
+ * the string value of every element of its text census (`textReferenceKinds`, spec reading
+ * `card-file-references`), is resolved with the `xml:base` values in scope ({@link resolvedAt}), a
+ * `srcset`'s each image candidate's URL ({@link oracleSrcsetOf}); one the representation reads no
+ * name from breaks "Href form"; and each that resolves in the package names an entry ("File
+ * exists", IMS Content Packaging 1.2, InterchangePackage (d)), and a stimulus ref's a stimulus.
+ * Each path a reference resolves to in the package is held in a key as an entry's path is, of at
+ * most `entryPathBytes`, a stated limit of the representation ("Key text bound", the field that
+ * holds it).
  *
  * A `srcset` names a file by each image candidate's URL (spec reading `href-resolution`).
  *
@@ -6092,7 +6094,8 @@ const mergedDocumentsOf = (
 
 /**
  * Whether an element is a `qti-catalog-info` or sits under one: catalog content is outside the
- * content body (information model §5.28), so R26 does not count its `xml:lang` (reading R9-c).
+ * content body (information model §5.28), so R26 does not count its `xml:lang` (reading
+ * `catalog-lang-uncounted`).
  *
  * @param view - The document.
  * @param id - The element's `start`.

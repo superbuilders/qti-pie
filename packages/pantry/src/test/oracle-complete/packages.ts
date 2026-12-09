@@ -132,11 +132,11 @@ export const packageMutations = {
     ],
   ),
   /**
-   * Card support (reading R9-a): the two cards of the item's catalog given one support, compared by
-   * its value, the form as written (no union member of `support` has whitespace its class
-   * changes): a listed support, an `ext:` name, a listed support padded on both cards, or a form
-   * outside the domain on both. Each of the last two is AL1's too, whose rule ranks behind
-   * card-support, so the database names the twin by card-support.
+   * Card support (reading `catalog-sentences`): the two cards of the item's catalog given one
+   * support, compared by its value, the form as written (no union member of `support` has
+   * whitespace its class changes): a listed support, an `ext:` name, a listed support padded on
+   * both cards, or a form outside the domain on both. Each of the last two is AL1's too, whose rule
+   * ranks behind card-support, so the database names the twin by card-support.
    */
   "Card support": {
     law: "Card support",
@@ -781,10 +781,10 @@ export const packageMutations = {
     over: "package",
   },
   /**
-   * Value domain, a card's support (reading R9-a), a mutation of its own beside the law's, so
-   * the law's draws stay as they are under any fixed seed: the card's support outside its domain,
-   * the other card's support padded, whose value is the form as written and so no other support's,
-   * which "Card support" leaves to AL1, or a support the list does not name.
+   * Value domain, a card's support (reading `catalog-sentences`), a mutation of its own beside the
+   * law's, so the law's draws stay as they are under any fixed seed: the card's support outside its
+   * domain, the other card's support padded, whose value is the form as written and so no other
+   * support's, which "Card support" leaves to AL1, or a support the list does not name.
    */
   "value domain, a card's support": {
     law: "value domain",

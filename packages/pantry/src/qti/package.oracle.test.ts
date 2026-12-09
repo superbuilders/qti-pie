@@ -643,7 +643,7 @@ layer(TestLayer, { excludeTestServices: true })("qti/package.ts, text references
         assert.include(
           material.missing,
           "choice.xml images/absent.png",
-          '§5.80.3: a digital material\'s file is "the URI for the associated content file", which spec reading R9-b reads as an href, and IMS Content Packaging 1.2, InterchangePackage (d), has a path that resolves in the package name a file it holds',
+          '§5.80.3: a digital material\'s file is "the URI for the associated content file", which spec reading `card-file-references` reads as an href, and IMS Content Packaging 1.2, InterchangePackage (d), has a path that resolves in the package name a file it holds',
         );
         assert.deepStrictEqual(
           based,

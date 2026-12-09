@@ -675,7 +675,7 @@ const fileOfConfiguration = (
 /**
  * Whether a PCI names its module in neither form: it writes no `module` and lists no module, so it
  * breaks "PCI module source" (information model §5.106.2: "if omitted then the modules child
- * element is mandatory", R10-a).
+ * element is mandatory", reading `pci-module-naming`).
  *
  * @param pci The PCI.
  * @returns Whether it names none.

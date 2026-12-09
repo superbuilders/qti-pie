@@ -857,7 +857,8 @@ const OutsideFeedback = g.derived(
  * - **"N8 nearest":** a choice's interaction is its node's nearest; a hottext's nearest interaction
  *   has its {@link Interaction} of that kind, and a hottext whose nearest stands in another
  *   document names its document's context.
- * - **"PCI module source"** (R10-a): a portable custom interaction names its module in some form.
+ * - **"PCI module source"** (reading `pci-module-naming`): a portable custom interaction names its
+ *   module in some form.
  * - **"Pattern language"** (information model §5.162.5, §5.48.4 and §5.104.1): every `pattern-mask`
  *   and every literal `qti-pattern-match` `pattern` is a regular expression of XML Schema 1.0 Part
  *   2's Appendix F, `{` and `}` metacharacters (reading `pattern-mask-braces`), judged by grizzle's

@@ -33,7 +33,8 @@
  *   part, which only an interaction that writes one has, and AL3 refuses one that writes none.
  * - {@link PciModuleForm}: each form in which a portable custom interaction names its module, its
  *   `module` attribute and its `qti-interaction-modules` child, counted by
- *   `Interaction.moduleForms` so that "PCI module source" asks for at least one (§5.106.2, R10-a).
+ *   `Interaction.moduleForms` so that "PCI module source" asks for at least one (§5.106.2, reading
+ *   `pci-module-naming`).
  * - `BoundVariable` (`#pantry/qti/overlay-queries/bindings.ts`): each attribute by which an item's
  *   interaction binds a response variable, its `response-identifier` and its `string-identifier`
  *   (§5.48.2, §5.162.3: "binding the interaction to a second response variable (of base-type
@@ -462,8 +463,8 @@ export const PciModuleSource = g.closed.ordered("PciModuleSource", ["attribute",
  * One form in which a portable custom interaction names its module, keyed by the interaction's
  * place and its {@link PciModuleSource} `source` (information model §5.106.2: "If this
  * characteristic is provided the qti-interaction-modules child attribute is not required, if
- * omitted then the modules child element is mandatory", R10-a). A form a PCI does not write has no
- * row; "PCI module source" counts the rows.
+ * omitted then the modules child element is mandatory", reading `pci-module-naming`). A form a PCI
+ * does not write has no row; "PCI module source" counts the rows.
  *
  * Its rows are copies of the tree, both ways: an attribute form of each `module` attribute of a
  * portable custom interaction, an element form of each `qti-interaction-modules` child of one.
@@ -1271,9 +1272,9 @@ export const feedbackCardinalities = ["single", "multiple"] as const;
  *   reference", "Context variable reference"). A name that is no built-in's of that root names a
  *   declaration of a kind `ContentReference` allows for its kind and attribute, whatever its
  *   cardinality spells (spec reading `binding-by-name`), and "Feedback outcome type" (reading
- *   `feedback-and-printed-variable-names`) and "Template variable type" (reading R15-l, decision 432)
- *   read that declaration's cardinality and base type, each a rule over a query
- *   (`#pantry/qti/overlay-queries/reference.ts`).
+ *   `feedback-and-printed-variable-names`) and "Template variable type" (reading
+ *   `template-identifier-type`, decision 432) read that declaration's cardinality and base type,
+ *   each a rule over a query (`#pantry/qti/overlay-queries/reference.ts`).
  */
 export const interactionLawsByName = {
   ...pipe(

@@ -501,12 +501,12 @@ export interface HeadQualifier {
 }
 
 /**
- * The head-specific qualifiers of Content MathML, one row per head and qualifier
- * (R6-head-qualifiers; MathML 3 §4.3.3, "Qualifiers", and each operator's syntax table in §4.4):
- * `degree` beside `root` (§4.4.2.11), `moment` (§4.4.8.6), `diff` (§4.4.4.2) and `partialdiff`
- * (§4.4.4.3); `momentabout` beside `moment`; `logbase` beside `log` (§4.4.7.7). The qualifiers
- * every binding application shares, `bvar` and the limits, are {@link mathQualifiers}; these three
- * belong to a head, and any other operator that holds one is wrong.
+ * The head-specific qualifiers of Content MathML, one row per head and qualifier (reading
+ * `mathml-head-qualifiers`; MathML 3 §4.3.3, "Qualifiers", and each operator's syntax table in
+ * §4.4): `degree` beside `root` (§4.4.2.11), `moment` (§4.4.8.6), `diff` (§4.4.4.2) and
+ * `partialdiff` (§4.4.4.3); `momentabout` beside `moment`; `logbase` beside `log` (§4.4.7.7). The
+ * qualifiers every binding application shares, `bvar` and the limits, are {@link mathQualifiers};
+ * these three belong to a head, and any other operator that holds one is wrong.
  */
 export const mathHeadQualifiers: readonly HeadQualifier[] = [
   { head: "m:root", qualifier: "m:degree", section: "4.4.2.11" },
@@ -585,7 +585,7 @@ const unqualifiedOperators: readonly string[] = [
 ].map((name) => `m:${name}`);
 
 /**
- * The operator kinds the head-qualifier law judges (R6-head-qualifiers): every key of
+ * The operator kinds the head-qualifier law judges (reading `mathml-head-qualifiers`): every key of
  * {@link mathArities}, every head of {@link mathHeadQualifiers}, and the n-ary and quantifier
  * operators that take no head qualifier. A `degree`, `momentabout` or `logbase` beside one of them
  * is a qualifier its operator does not list.
@@ -687,9 +687,9 @@ const cnFormRows: Arr.NonEmptyReadonlyArray<readonly [string, Arr.NonEmptyReadon
   ];
 
 /**
- * What a `cn`'s `type` implies for its content (MathML 3 §4.2.1; R6-hexdouble): the form of each
- * part, in order, the parts being separated by `m:sep`. Every other `type`, `constant` among them,
- * is text and is not listed.
+ * What a `cn`'s `type` implies for its content (MathML 3 §4.2.1; reading `mathml-hexdouble`): the
+ * form of each part, in order, the parts being separated by `m:sep`. Every other `type`, `constant`
+ * among them, is text and is not listed.
  */
 export const cnForms: ReadonlyMap<string, readonly CnForm[]> = new Map<string, readonly CnForm[]>(
   cnFormRows,
@@ -745,7 +745,7 @@ const doublePattern = "[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([Ee][+-]?[0-9]+)?|[+-
 
 /**
  * The pattern of a form over a part's collapsed text, in XML Schema's regular expressions (which
- * anchor themselves), by the digits of a base (R6-hexdouble; MathML 3 §4.2.1).
+ * anchor themselves), by the digits of a base (reading `mathml-hexdouble`; MathML 3 §4.2.1).
  *
  * An integer is an optional `-` or `+` and one or more digits. A real is that sign, then digits
  * with at most one point, one side of which may be empty. A double is the `xs:double` lexical space

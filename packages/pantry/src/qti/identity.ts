@@ -60,9 +60,9 @@
  *   form that no row stores, and every category that describes the item lists it
  *   (`DescribedAssembledLang`). The binding counts "the associated assessmentItem ... and its
  *   'bodyElements'", and a catalog is "outside the content body node" (information model §5.28), so
- *   R26 counts no `xml:lang` under a `qti-catalog-info` (reading R9-c): each `xml:lang`'s element
- *   has its catalog scope, walked up the tree as an SSML attribute's fragment is, and R26 reads
- *   only the forms whose scope is their document.
+ *   R26 counts no `xml:lang` under a `qti-catalog-info` (reading `catalog-lang-uncounted`): each
+ *   `xml:lang`'s element has its catalog scope, walked up the tree as an SSML attribute's fragment
+ *   is, and R26 reads only the forms whose scope is their document.
  * - **Reading `ssml-document-is-fragment`** (rule `ssml-fragment`): SSML's "document" is each `speak`
  *   fragment. A `speak`'s `startmark` and `endmark` name a `mark` its fragment defines exactly once
  *   (law "SSML trim mark", SSML 1.1 §3.1.1.1), and a `lookup`'s `ref` a `lexicon` of its fragment

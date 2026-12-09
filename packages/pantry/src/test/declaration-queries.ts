@@ -387,7 +387,7 @@ const bracedReferences: ReadonlySet<string> = new Set(
 /**
  * State "Variable declared" over a query: an item's unresolved reference under any placement, its
  * own document's, a fragment's or a located template's, is braced by its element's kind and its
- * attribute, a string value (reading R15-k); the kind is its node's, as the view
+ * attribute, a string value (reading `braced-pattern-string`); the kind is its node's, as the view
  * `PlacedVariableRefNode` reads it.
  *
  * @param index - The index.

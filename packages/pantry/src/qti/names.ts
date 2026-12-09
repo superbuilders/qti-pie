@@ -724,9 +724,9 @@ const ssmlScope = g
 
 /**
  * The walk up from each element that carries an `xml:lang` to its catalog scope (spec reading
- * R9-c: a catalog is outside the content body, so the language of its cards, entries and HTML
- * content is not the item's), as {@link ssmlWalk} walks to a fragment: up while the element reached
- * is no `qti-catalog-info` and has a parent element.
+ * reading `catalog-lang-uncounted`: a catalog is outside the content body, so the language of its
+ * cards, entries and HTML content is not the item's), as {@link ssmlWalk} walks to a fragment: up
+ * while the element reached is no `qti-catalog-info` and has a parent element.
  */
 const catalogWalk = g.query(QtiBase).recursive("CatalogWalk", {
   base: [
@@ -993,7 +993,7 @@ export const LocatedTemplate = g.derived(
 );
 
 /**
- * Each `qti-catalog` that carries an ID, by its element's place (spec reading R9-a,
+ * Each `qti-catalog` that carries an ID, by its element's place (spec reading `catalog-sentences`,
  * `#pantry/qti/catalog.ts`): its `id`, the attribute's `value` (an `xs:ID` collapsed), the ID's
  * value as {@link IdValue} holds it, and `idDigest`, that value's SHA-256, by which "DocumentId key"
  * keys a document's catalogs and "Catalog reference" resolves a token among them
