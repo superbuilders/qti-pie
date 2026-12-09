@@ -817,7 +817,10 @@ const readToken = (reading: Reading, token: Token): boolean => {
 
 /**
  * Read plate's XHTML back into lines: the inverse of {@link xhtmlOfLines} on every document it
- * writes; none for a value it did not write.
+ * writes; none for a value it did not write. A value is plate's writing exactly where its lines
+ * are some, at least one as every editor holds, and {@link xhtmlOfLines} writes them back to the
+ * same text: the round trip is the definition, so a bare `&`, an empty list, two lists of one kind
+ * side by side or a nesting plate does not write is none, whatever the token reader took.
  *
  * @param xhtml The XHTML.
  * @returns The lines.
@@ -834,7 +837,12 @@ const writtenLines = (xhtml: string): Option.Option<readonly Line[]> =>
     };
     const read = tokens.every((token) => readToken(reading, token));
 
-    return read && reading.ends.length === 0 ? Option.some(reading.lines) : Option.none();
+    return read &&
+      reading.ends.length === 0 &&
+      reading.lines.length > 0 &&
+      xhtmlOfLines(reading.lines) === xhtml
+      ? Option.some(reading.lines)
+      : Option.none();
   });
 
 /**
