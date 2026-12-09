@@ -9,8 +9,6 @@
  *
  * @module
  */
-import type { Null, Single } from "@qti-pie/processing/value.ts";
-import type { LexicalRead } from "@qti-pie/processing/lexical.ts";
 import type { Option } from "effect";
 import type { SourceAttribute, SourceElement } from "#plate/document/source.ts";
 import {
@@ -18,15 +16,12 @@ import {
   childrenNamed,
   coordsOf,
   countAttribute,
-  doubleAttribute,
   elementsOf,
   enumerated,
   floatAttribute,
-  floatOf,
   identifierAttribute,
   identifierOf,
   inadmissible,
-  integerOf,
   inQti,
   isQti,
   listed,
@@ -36,10 +31,8 @@ import {
   requiredChild,
   requiredValue,
   textOf,
-  typed,
   valueOf,
   xsBoolean,
-  xsBooleanOf,
   xsInt,
 } from "#plate/model/attributes.ts";
 import type { ModelWalk } from "#plate/model/attributes.ts";
@@ -57,7 +50,7 @@ export type Bound<F> = F extends (walk: ModelWalk, ...rest: infer R) => infer O
 /**
  * The attribute readers a module's `parse` reads its element with, each named and typed as
  * `#plate/model/attributes.ts` names and types it, the ones that take the model walk bound to the
- * build's. The generic readers (`enumerated`, `listed`, `typed`) keep their type parameters, which
+ * build's. The generic readers (`enumerated`, `listed`) keep their type parameters, which
  * {@link Bound} cannot carry.
  */
 export interface AttributeReaders {
@@ -65,7 +58,6 @@ export interface AttributeReaders {
   readonly childrenNamed: typeof childrenNamed;
   readonly coordsOf: Bound<typeof coordsOf>;
   readonly countAttribute: Bound<typeof countAttribute>;
-  readonly doubleAttribute: typeof doubleAttribute;
   readonly elementsOf: typeof elementsOf;
   /**
    * Read an attribute whose XSD type is a string enumeration, none when the element does not carry
@@ -82,11 +74,9 @@ export interface AttributeReaders {
     allowed: readonly T[],
   ) => Option.Option<T>;
   readonly floatAttribute: Bound<typeof floatAttribute>;
-  readonly floatOf: typeof floatOf;
   readonly identifierAttribute: Bound<typeof identifierAttribute>;
   readonly identifierOf: typeof identifierOf;
   readonly inadmissible: Bound<typeof inadmissible>;
-  readonly integerOf: typeof integerOf;
   readonly inQti: typeof inQti;
   readonly isQti: typeof isQti;
   /**
@@ -111,17 +101,8 @@ export interface AttributeReaders {
   readonly requiredChild: Bound<typeof requiredChild>;
   readonly requiredValue: Bound<typeof requiredValue>;
   readonly textOf: typeof textOf;
-  /**
-   * Read a lexical read of the admitted document's text, as `typed` does.
-   *
-   * @param path The path of the element or attribute that holds the value.
-   * @param read The read.
-   * @returns The value read; a refused read throws `InadmissibleDocument`.
-   */
-  readonly typed: (path: string, read: LexicalRead) => Null | Single;
   readonly valueOf: typeof valueOf;
   readonly xsBoolean: Bound<typeof xsBoolean>;
-  readonly xsBooleanOf: typeof xsBooleanOf;
   readonly xsInt: Bound<typeof xsInt>;
 }
 
@@ -136,16 +117,13 @@ export const readersOf = (walk: ModelWalk): AttributeReaders => ({
   childrenNamed,
   coordsOf: (element) => coordsOf(walk, element),
   countAttribute: (element, name) => countAttribute(walk, element, name),
-  doubleAttribute,
   elementsOf,
   enumerated: (element, name, allowed) => enumerated(walk, element, name, allowed),
   floatAttribute: (element, name) => floatAttribute(walk, element, name),
-  floatOf,
   identifierAttribute: (element, name) => identifierAttribute(walk, element, name),
   identifierOf,
   inQti,
   inadmissible: (fault, path, detail) => inadmissible(walk, fault, path, detail),
-  integerOf,
   isQti,
   listed: (element, name, attribute, allowed) => listed(walk, element, name, attribute, allowed),
   nameOf,
@@ -154,9 +132,7 @@ export const readersOf = (walk: ModelWalk): AttributeReaders => ({
   requiredChild: (element, local) => requiredChild(walk, element, local),
   requiredValue: (element, name) => requiredValue(walk, element, name),
   textOf,
-  typed: (path, read) => typed(walk, path, read),
   valueOf,
   xsBoolean: (element, name, absent) => xsBoolean(walk, element, name, absent),
-  xsBooleanOf,
   xsInt: (element, name) => xsInt(walk, element, name),
 });

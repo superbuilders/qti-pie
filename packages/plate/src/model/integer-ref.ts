@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { readValue } from "@qti-pie/processing/lexical.ts";
+import { readInteger } from "@qti-pie/processing/lexical.ts";
 import { trimXmlSpace } from "#plate/model/xml-space.ts";
 
 /**
@@ -35,9 +35,9 @@ export type IntegerOrRef =
  */
 export const integerOrRefOf = (written: string): IntegerOrRef => {
   const lexical = trimXmlSpace(written);
-  const read = readValue("integer", lexical);
+  const literal = readInteger(lexical);
 
-  return read.kind === "read" && read.value.kind === "single" && read.value.base === "integer"
-    ? { _tag: "literal", value: read.value.value }
-    : { _tag: "ref", identifier: lexical };
+  return literal === undefined
+    ? { _tag: "ref", identifier: lexical }
+    : { _tag: "literal", value: literal };
 };

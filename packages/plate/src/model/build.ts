@@ -15,7 +15,6 @@ import {
   childrenNamed,
   elementsOf,
   identifierOf,
-  integerOf,
   inQti,
   pathOf,
   valueOf,
@@ -25,7 +24,8 @@ import type { ModelWalk } from "#plate/model/attributes.ts";
 import type { ItemContentBuild } from "#plate/model/body.ts";
 import type { RecordDeclaration, UnsupportedFeature } from "#plate/model/item.ts";
 import { compile } from "#plate/model/regex.ts";
-import { readValue } from "@qti-pie/processing/lexical.ts";
+import { readInteger } from "@qti-pie/processing/lexical.ts";
+import { trimXmlSpace } from "#plate/model/xml-space.ts";
 import { modelled } from "#plate/vocabulary.ts";
 import type { Condition, FeatureRule } from "#plate/vocabulary.ts";
 
@@ -133,36 +133,35 @@ export const record = (build: Build, entry: UnsupportedFeature): void => {
  * @returns Whether the element carries the feature.
  */
 export const holds = (condition: Condition, element: SourceElement): boolean => {
-  if (condition.kind === "element") {
-    return true;
+  switch (condition.kind) {
+    case "element": {
+      return true;
+    }
+    case "attribute": {
+      return Option.isSome(attributeOf(element, condition.name));
+    }
+    case "attribute-value": {
+      return Option.getOrUndefined(valueOf(element, condition.name)) === condition.value;
+    }
+    case "untyped": {
+      return (
+        Option.isNone(attributeOf(element, "base-type")) &&
+        Option.getOrUndefined(valueOf(element, "cardinality")) !== "record"
+      );
+    }
+    case "refused-pattern": {
+      return Option.exists(valueOf(element, condition.name), (pattern) =>
+        Option.isNone(compile(pattern)),
+      );
+    }
+    case "integer-above": {
+      return Option.exists(valueOf(element, condition.name), (written) => {
+        const read = readInteger(trimXmlSpace(written));
+
+        return read !== undefined && read > condition.limit;
+      });
+    }
   }
-
-  if (condition.kind === "attribute") {
-    return Option.isSome(attributeOf(element, condition.name));
-  }
-
-  if (condition.kind === "attribute-value") {
-    return Option.getOrUndefined(valueOf(element, condition.name)) === condition.value;
-  }
-
-  if (condition.kind === "untyped") {
-    return (
-      Option.isNone(attributeOf(element, "base-type")) &&
-      Option.getOrUndefined(valueOf(element, "cardinality")) !== "record"
-    );
-  }
-
-  if (condition.kind === "refused-pattern") {
-    return Option.exists(valueOf(element, condition.name), (pattern) =>
-      Option.isNone(compile(pattern)),
-    );
-  }
-
-  return Option.exists(valueOf(element, condition.name), (written) => {
-    const read = readValue("integer", written);
-
-    return read.kind === "read" && integerOf(read.value) > condition.limit;
-  });
 };
 
 /**

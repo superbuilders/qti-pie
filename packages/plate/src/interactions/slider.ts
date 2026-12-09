@@ -32,14 +32,12 @@
  */
 import { regex } from "arkregex";
 import { Option } from "effect";
-import { attributePath } from "#plate/document/source.ts";
 import { boundIn, noReferencingChoices, promptRegion } from "#plate/interactions/contract.ts";
 import type {
   ByLevel,
   InteractionModule,
   ModuleInteraction,
   Parsed,
-  ReaderKit,
 } from "#plate/interactions/contract.ts";
 import type { Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
@@ -255,11 +253,6 @@ const startOf = (candidates: readonly string[]): Option.Option<string> =>
   ).pipe(Option.map((found) => String(Number(found))));
 
 /**
- * Throw an attribute's defect at its path in the document, for the readers that take one.
- */
-type Refuse = Parameters<ReaderKit["doubleAttribute"]>[2];
-
-/**
  * The Slider module.
  */
 export const sliderModule: InteractionModule<"slider", SliderByLevel, SliderPayload> = {
@@ -285,10 +278,8 @@ export const sliderModule: InteractionModule<"slider", SliderByLevel, SliderPayl
    */
   parse: (source, { bound: declaration, notice, path, read }) => {
     const { baseType } = boundIn(binding, declaration);
-    const refuse: Refuse = (attribute, rule, detail) =>
-      read.inadmissible(rule, attributePath(path, attribute), detail);
     const bound = (name: "lower-bound" | "upper-bound") =>
-      Option.getOrElse(read.doubleAttribute(source, name, refuse), () =>
+      Option.getOrElse(read.floatAttribute(source, name), () =>
         read.inadmissible("missing-attribute", path, {
           attribute: name,
           element: read.nameOf(source),
@@ -296,7 +287,7 @@ export const sliderModule: InteractionModule<"slider", SliderByLevel, SliderPayl
       );
     const lowerBound = bound("lower-bound");
     const upperBound = bound("upper-bound");
-    const step = read.doubleAttribute(source, "step", refuse);
+    const step = read.floatAttribute(source, "step");
     const unbounded = (
       [
         ["lower-bound", Option.some(lowerBound)],

@@ -17,26 +17,11 @@ import { Array as Arr, Data, Option } from "effect";
 import { attributePath, qtiNamespace, xmlNamespace } from "#plate/document/source.ts";
 import type { SourceAttribute, SourceDocument, SourceElement } from "#plate/document/source.ts";
 import type { BodyAttribute } from "#plate/model/item.ts";
-import { readValue } from "@qti-pie/processing/lexical.ts";
+import { readDouble, readInteger } from "@qti-pie/processing/lexical.ts";
 import type { Null, Single } from "@qti-pie/processing/value.ts";
 import type { LexicalRead } from "@qti-pie/processing/lexical.ts";
 import { trimXmlSpace } from "#plate/model/xml-space.ts";
 import { xsBooleanValueOf } from "#plate/xs-boolean.ts";
-
-/**
- * Throw the defect of an attribute of the document being read outside admission's contract, at
- * that attribute's path ({@link inadmissible}).
- *
- * @param attribute The attribute at fault.
- * @param fault What is wrong with it.
- * @param detail The facts the defect's message names.
- * @returns Never: it throws.
- */
-export type AttributeFault = (
-  attribute: SourceAttribute,
-  fault: string,
-  detail: Readonly<Record<string, string>>,
-) => never;
 
 /**
  * What the item model's build reads a document through: the document, and every element's path, so
@@ -150,8 +135,7 @@ export const textOf = (element: SourceElement): string =>
  * A broken invariant of a model build's own walk or parse, a defect of this module that no input
  * can cause.
  *
- * It cannot occur: every element a build reads is in its walk, and a value {@link readValue}
- * gave for `float` or `integer` holds that base type. It is thrown, never returned.
+ * It cannot occur: every element a build reads is in its walk. It is thrown, never returned.
  */
 class BuildDefect extends Data.TaggedError("BuildDefect")<{
   readonly detail: string;
@@ -243,33 +227,53 @@ export const typed = (build: ModelWalk, path: string, read: LexicalRead): Null |
       });
 
 /**
- * Read the number a float value holds.
+ * Read an admitted document's float text into its number, as `readValue` in
+ * `@qti-pie/processing/lexical.ts` reads a float: its outer XML whitespace gone (reading
+ * `typed-value-whitespace`), then `xs:double`'s lexical map, so a decimal beyond the largest finite
+ * double is an infinity of its sign (reading `bounded-double`).
  *
- * @param single A value that {@link readValue} gave for `float`.
- * @returns Its number.
- * @throws {BuildDefect} When the value is not a float, which {@link readValue} never gives.
+ * @param build The build.
+ * @param path The path of the element or attribute that holds the text.
+ * @param written The text as written.
+ * @returns The number.
+ * @throws {InadmissibleDocument} When the text is outside `xs:double`'s lexical space.
  */
-export const floatOf = (single: Null | Single): number => {
-  if (single.kind === "single" && single.base === "float") {
-    return single.value;
-  }
+export const floatOf = (build: ModelWalk, path: string, written: string): number => {
+  const read = readDouble(trimXmlSpace(written));
 
-  throw new BuildDefect({ detail: `A ${single.kind} value holds no float.` });
+  return (
+    read ??
+    inadmissible(build, "value-type", path, {
+      baseType: "float",
+      lexical: written,
+      reason: "outside-lexical-space",
+    })
+  );
 };
 
 /**
- * Read the exact integer an integer value holds.
+ * Read an admitted document's integer text into its exact integer, as `readValue` in
+ * `@qti-pie/processing/lexical.ts` reads an integer: its outer XML whitespace gone (reading
+ * `typed-value-whitespace`), then `xs:integer`'s lexical space at any size (readings
+ * `integer-lexical`, `integer-unbounded`).
  *
- * @param single A value that {@link readValue} gave for `integer`.
- * @returns Its integer.
- * @throws {BuildDefect} When the value is not an integer, which {@link readValue} never gives.
+ * @param build The build.
+ * @param path The path of the element or attribute that holds the text.
+ * @param written The text as written.
+ * @returns The integer.
+ * @throws {InadmissibleDocument} When the text is outside `xs:integer`'s lexical space.
  */
-export const integerOf = (single: Null | Single): bigint => {
-  if (single.kind === "single" && single.base === "integer") {
-    return single.value;
-  }
+const integerOf = (build: ModelWalk, path: string, written: string): bigint => {
+  const read = readInteger(trimXmlSpace(written));
 
-  throw new BuildDefect({ detail: `A ${single.kind} value holds no integer.` });
+  return (
+    read ??
+    inadmissible(build, "value-type", path, {
+      baseType: "integer",
+      lexical: written,
+      reason: "outside-lexical-space",
+    })
+  );
 };
 
 /**
@@ -446,13 +450,7 @@ const xsIntegerOf = (
   name: string,
 ): Option.Option<bigint> =>
   Option.map(attributeOf(element, name), (attribute) =>
-    integerOf(
-      typed(
-        build,
-        attributePath(pathOf(build, element), attribute),
-        readValue("integer", attribute.value),
-      ),
-    ),
+    integerOf(build, attributePath(pathOf(build, element), attribute), attribute.value),
   );
 
 /**
@@ -538,10 +536,12 @@ export const xsBoolean = (
   });
 
 /**
- * Read an `xs:double` typed-value attribute, a mapping's or an area mapping's `default-value`,
- * `lower-bound` or `upper-bound`, as the XSD reads it: its outer whitespace goes, since
- * `xs:double`'s whitespace facet is `collapse` and a double holds no inner whitespace (XML Schema
- * Part 2 §4.3.6), then it reads as a QTI float.
+ * Read an `xs:double` attribute, such as a mapping's `default-value`, an outcome declaration's
+ * `normal-maximum` or a slider's `step`, as the XSD reads it, through {@link floatOf}: its outer
+ * whitespace goes, since `xs:double`'s whitespace facet is `collapse` and a double holds no inner
+ * whitespace (XML Schema Part 2 §4.3.6), then the literal reads as its IEEE double, rounded to
+ * nearest by XML Schema 1.1's doubleLexicalMap (Part 2 §3.3.5.2), so one beyond the largest finite
+ * double is an infinity of its sign.
  *
  * @param build The build.
  * @param element The element.
@@ -554,13 +554,7 @@ export const floatAttribute = (
   name: string,
 ): Option.Option<number> =>
   Option.map(attributeOf(element, name), (attribute) =>
-    floatOf(
-      typed(
-        build,
-        attributePath(pathOf(build, element), attribute),
-        readValue("float", attribute.value),
-      ),
-    ),
+    floatOf(build, attributePath(pathOf(build, element), attribute), attribute.value),
   );
 
 /**
@@ -594,39 +588,11 @@ export const coordsOf = (
       });
     }
 
-    const single = typed(build, path, readValue("float", digits));
-    coords.push([floatOf(single), written.endsWith("%")]);
+    coords.push([floatOf(build, path, digits), written.endsWith("%")]);
   }
 
   return coords;
 };
-
-/**
- * Read an `xs:double` attribute as the XSD reads it, by reading `typed-value-whitespace` and
- * reading `bounded-double`: outer whitespace goes, then the literal reads as its IEEE double,
- * rounded to nearest by XML Schema 1.1's doubleLexicalMap (Part 2 §3.3.5.2), so one beyond the
- * largest finite double is an infinity of its sign.
- *
- * @param element The element.
- * @param name The attribute's name.
- * @param refuse The reader's defect of an attribute.
- * @returns The number, none when absent.
- */
-export const doubleAttribute = (
-  element: SourceElement,
-  name: string,
-  refuse: AttributeFault,
-): Option.Option<number> =>
-  Option.map(attributeOf(element, name), (attribute) => {
-    const lexical = trimXmlSpace(attribute.value);
-    const read = readValue("float", lexical);
-
-    return floatOf(
-      read.kind === "read"
-        ? read.value
-        : refuse(attribute, "value-type", { baseType: "xs:double", lexical }),
-    );
-  });
 
 /**
  * Read one attribute of a body element, as the model or the redacted body holds its attributes

@@ -24,7 +24,6 @@ import {
   childrenNamed,
   collapseXmlSpace,
   coordsOf,
-  doubleAttribute,
   enumerated,
   floatAttribute,
   floatOf,
@@ -39,7 +38,7 @@ import {
   xmlWhitespaceRun,
   xsBoolean,
 } from "#plate/model/attributes.ts";
-import type { AttributeFault, ModelWalk } from "#plate/model/attributes.ts";
+import type { ModelWalk } from "#plate/model/attributes.ts";
 import type { Build } from "#plate/model/build.ts";
 import type {
   AreaMapEntry,
@@ -231,7 +230,7 @@ const mappingOf = (build: Build, mapping: SourceElement, baseType: DeliveredBase
             attributePath(path, key),
             readValue(baseType, typedLexicalOf(baseType, key.value)),
           ),
-          value: floatOf(typed(build, attributePath(path, value), readValue("float", value.value))),
+          value: floatOf(build, attributePath(path, value), value.value),
         };
       })(),
     );
@@ -267,7 +266,7 @@ const areaEntryOf = (build: Build, entry: SourceElement) => {
   return {
     entry: {
       coords: coords.map(([number]) => number),
-      mappedValue: floatOf(typed(build, path, readValue("float", value.value))),
+      mappedValue: floatOf(build, path, value.value),
       shape,
     } satisfies AreaMapEntry,
     percent: coords.some(([, percent]) => percent),
@@ -444,13 +443,13 @@ export const responseDeclaration = (
  * Read an outcome declaration's `view`, an XSD list of {@link outcomeViews}: its tokens are the
  * runs between XML whitespace.
  *
+ * @param build The build.
  * @param declaration The declaration.
- * @param refuse The reader's defect of an attribute.
  * @returns The views in the order written, none when absent.
  */
 const viewAttribute = (
+  build: ModelWalk,
   declaration: SourceElement,
-  refuse: AttributeFault,
 ): Option.Option<readonly OutcomeView[]> =>
   Option.map(attributeOf(declaration, "view"), (attribute) => {
     const views: OutcomeView[] = [];
@@ -460,10 +459,12 @@ const viewAttribute = (
           Arr.findFirst(outcomeViews, (view) => view === token),
           {
             onNone: () =>
-              refuse(attribute, "attribute-type", {
-                attribute: "view",
-                value: attribute.value,
-              }),
+              inadmissible(
+                build,
+                "attribute-type",
+                attributePath(pathOf(build, declaration), attribute),
+                { attribute: "view", value: attribute.value },
+              ),
             onSome: (view) => view,
           },
         ),
@@ -477,15 +478,15 @@ const viewAttribute = (
  * Read the six attributes of a `qti-outcome-declaration` that Results Reporting mirrors on an
  * `outcomeVariable`, each as the XSD types it.
  *
+ * @param build The build.
  * @param declaration The declaration.
- * @param refuse The reader's defect of an attribute, at that attribute's path in its document.
  * @returns The six, each none when absent.
  */
-const outcomeReporting = (declaration: SourceElement, refuse: AttributeFault): OutcomeReporting => {
-  const view = viewAttribute(declaration, refuse);
-  const normalMaximum = doubleAttribute(declaration, "normal-maximum", refuse);
-  const normalMinimum = doubleAttribute(declaration, "normal-minimum", refuse);
-  const masteryValue = doubleAttribute(declaration, "mastery-value", refuse);
+const outcomeReporting = (build: ModelWalk, declaration: SourceElement): OutcomeReporting => {
+  const view = viewAttribute(build, declaration);
+  const normalMaximum = floatAttribute(build, declaration, "normal-maximum");
+  const normalMinimum = floatAttribute(build, declaration, "normal-minimum");
+  const masteryValue = floatAttribute(build, declaration, "mastery-value");
 
   return {
     interpretation: valueOf(declaration, "interpretation"),
@@ -514,9 +515,7 @@ export const outcomeDeclaration = (
     return Option.none();
   }
 
-  const reporting = outcomeReporting(declaration, (attribute, rule, detail) =>
-    inadmissible(build, rule, attributePath(pathOf(build, declaration), attribute), detail),
-  );
+  const reporting = outcomeReporting(build, declaration);
   const defaultValue = optionalValue(build, declaration, "qti-default-value", read.value);
   const externalScored = enumerated(build, declaration, "external-scored", externalScorings);
 

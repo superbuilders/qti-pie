@@ -31,8 +31,15 @@ import type { Typed } from "#plate/held.ts";
 import { compileLanguage, languageOf, matches, prefixesOf } from "#plate/model/regex.ts";
 import type { Language, Matcher } from "#plate/model/regex.ts";
 import { nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
-import { readValue, writeValue } from "@qti-pie/processing/lexical.ts";
-import type { Null, RecordField, RecordValue, Single, Value } from "@qti-pie/processing/value.ts";
+import { readDouble, writeValue } from "@qti-pie/processing/lexical.ts";
+import type {
+  Null,
+  RecordField,
+  RecordValue,
+  Single,
+  SingleOf,
+  Value,
+} from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
 import { fromSingles, isXmlText } from "#plate/model/values.ts";
 import { trimXmlSpace } from "#plate/model/xml-space.ts";
@@ -199,19 +206,14 @@ const readInteger = (text: string, base: number): Option.Option<bigint> => {
 const notANumber = (): UnreadReason => "number";
 
 /**
- * Read a number's lexical form as the value model reads one.
+ * Read a float's lexical form as the value model reads one, `xs:double`'s lexical map, so a decimal
+ * beyond the largest finite double is an infinity of its sign (reading `bounded-double`).
  *
- * @param baseType `integer` or `float`.
- * @param lexical The number's lexical form.
- * @returns The single, or none when the text is no value of the base type.
+ * @param lexical The float's lexical form, its outer XML whitespace gone.
+ * @returns The float, none when the text is outside `xs:double`'s lexical space.
  */
-const numberOf = (baseType: "float" | "integer", lexical: string): Option.Option<Writable> => {
-  const read = readValue(baseType, lexical);
-
-  return read.kind === "read" && read.value.kind === "single" && read.value.base !== "file"
-    ? Option.some(read.value)
-    : Option.none();
-};
+const floatOf = (lexical: string): Option.Option<SingleOf<"float">> =>
+  Option.map(Option.fromUndefinedOr(readDouble(lexical)), (value) => single("float", value));
 
 /**
  * Read one box's text as a value of its base type.
@@ -221,11 +223,9 @@ const numberOf = (baseType: "float" | "integer", lexical: string): Option.Option
  * reads it: empty text is no answer, a number sheds its outer XML white space first, so blank text
  * is no answer too, and so is a string of XML white space alone under `blankIsEmpty`. A string has
  * CRLF and a lone CR turned into LF, as a textarea's value has, so a value holds LF line breaks
- * only. An integer is read exactly in `base`, then its decimal digits take the value model's one
- * path, so a typed integer is the value the same digits are in content. A float is the value
- * model's reading of the text, and is unread when it is not finite: `INF`, `-INF`, `NaN`, and a
- * decimal beyond the largest double, which reads as an infinity of its sign (reading
- * `bounded-double`).
+ * only. An integer is read exactly in `base`. A float is the value model's reading of the text
+ * ({@link floatOf}), and is unread when it is not finite: `INF`, `-INF`, `NaN`, and a decimal
+ * beyond the largest double, which reads as an infinity of its sign (reading `bounded-double`).
  *
  * @param text The box's text, as typed.
  * @param reading How the box's text is read.
@@ -252,19 +252,12 @@ export const readTyped = (
     return Result.succeed(value.kind === "null" ? Option.none() : Option.some(value));
   }
 
-  const decimal =
+  const number: Option.Option<Writable> =
     baseType === "integer"
-      ? Option.map(readInteger(lexical, reading.base), String)
-      : Option.some(lexical);
+      ? Option.map(readInteger(lexical, reading.base), (value) => single("integer", value))
+      : Option.filter(floatOf(lexical), (float) => Number.isFinite(float.value));
 
-  return Result.fromOption(decimal, notANumber).pipe(
-    Result.flatMap((number) => Result.fromOption(numberOf(baseType, number), notANumber)),
-    Result.filterOrFail(
-      (number) => number.base !== "float" || Number.isFinite(number.value),
-      notANumber,
-    ),
-    Result.map(Option.some),
-  );
+  return Result.map(Result.fromOption(number, notANumber), Option.some);
 };
 
 /**
@@ -329,8 +322,10 @@ const numberFields = (text: string): readonly RecordField[] => {
   const first = digits.search(nonZeroDigit);
   const significant = first === -1 ? Math.max(fraction.length, 1) : digits.length - first;
   const isInteger = Option.isNone(written) && fraction === "" && whole !== "";
-  const integer = isInteger ? numberOf("integer", sign + whole) : Option.none<Writable>();
-  const float = numberOf("float", trimmed);
+  const integer = isInteger
+    ? Option.map(readInteger(sign + whole, 10), (value) => single("integer", value))
+    : Option.none();
+  const float = floatOf(trimmed);
 
   return [
     ...Option.toArray(float.pipe(Option.map((value) => ({ name: "floatValue", value })))),
