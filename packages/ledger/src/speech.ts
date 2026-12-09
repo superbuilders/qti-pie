@@ -130,8 +130,13 @@ export const keyDigestOf = (key: SpeechKey): Effect.Effect<g.Sha256> => {
  * bytes as the export writes them, the bytes the delivery opens it from. A document plate's
  * read-aloud refuses has no rows, and fails as {@link SpeechRefused}, which the publication hands
  * the host beside the publish's input (`readAloudRefused`, `#ledger/publication.ts`
- * publishInputOf) and does not refuse the package on. Bytes the reader cannot read are no document
- * pantry admitted, a defect.
+ * publishInputOf) and does not refuse the package on. The reader's failure dies: the bytes are
+ * pantry's export of a tree crust read, which crust reads back as it wrote them (pantry's round
+ * trips hold it), and the path is a pantry entry path, every one of which is a plate
+ * `PackagePath` (no empty, `.` or `..` segment), so neither a `ReaderRefusal`, a
+ * `WellFormednessError` nor a `LocationNotInPackage` is a refusal of a document pantry admitted:
+ * each is a defect of crust, pantry's writer or plate's reader, and refusing the package for it
+ * would hide that.
  *
  * @param pkg The package's name, which a refusal names.
  * @param path The document's path in it.

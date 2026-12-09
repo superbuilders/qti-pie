@@ -360,7 +360,7 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
       Arr.findFirst(listed.documents, (each) => each.path === document),
       {
         onNone: () => Effect.die(new UnlistedDocument({ path: document })),
-        onSome: (each) => treeInputOf(each.tree),
+        onSome: (each) => Effect.orDie(treeInputOf(each.tree)),
       },
     ),
   );
