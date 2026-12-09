@@ -89,15 +89,15 @@ export const feedbackIn = (
  * @param source The document.
  * @returns The outcome values, by outcome.
  */
-const feedbackOutcomes = (source: SourceDocument): Readonly<Record<string, Value>> => {
-  const outcomes: Record<string, Value> = {};
+const feedbackOutcomes = (source: SourceDocument): ReadonlyMap<string, Value> => {
+  const outcomes = new Map<string, Value>();
 
   for (const { element } of feedbackIn(source)) {
     const outcome = attributeOf(element, "outcome-identifier");
     const named = attributeOf(element, "identifier");
 
-    if (outcome !== undefined && named !== undefined && !Object.hasOwn(outcomes, outcome)) {
-      outcomes[outcome] = identifier(named);
+    if (outcome !== undefined && named !== undefined && !outcomes.has(outcome)) {
+      outcomes.set(outcome, identifier(named));
     }
   }
 
@@ -112,11 +112,9 @@ const feedbackOutcomes = (source: SourceDocument): Readonly<Record<string, Value
  * @param outcomes The outcome values.
  * @returns Whether it shows.
  */
-const feedbackShows = (
-  element: SourceElement,
-  outcomes: Readonly<Record<string, Value>>,
-): boolean => {
-  const value = outcomes[attributeOf(element, "outcome-identifier") ?? ""];
+const feedbackShows = (element: SourceElement, outcomes: ReadonlyMap<string, Value>): boolean => {
+  const outcome = attributeOf(element, "outcome-identifier");
+  const value = outcome === undefined ? undefined : outcomes.get(outcome);
   const named = attributeOf(element, "identifier");
   const matches =
     value !== undefined &&
@@ -137,7 +135,7 @@ const feedbackShows = (
  */
 const unshownIn = (
   source: SourceDocument,
-  feedback: Option.Option<Readonly<Record<string, Value>>>,
+  feedback: Option.Option<ReadonlyMap<string, Value>>,
 ): readonly string[] =>
   [...walk(source)].flatMap(({ element, path: at }) => {
     const templated =
@@ -153,7 +151,8 @@ const unshownIn = (
   });
 
 /**
- * The paths of every part of redacted body nodes plate shows as its notice, at any depth.
+ * The paths of every part of redacted nodes, a body's or a modal feedback's content, plate shows as
+ * its notice, at any depth.
  *
  * @param nodes The nodes.
  * @returns The paths.
@@ -259,12 +258,16 @@ export const pagesOf = (
 
   return [false, true].map((shows): Page => {
     const showing: Showing = shows
-      ? { record: recordOf({ attempt: "submitted", outcomes }), showFeedback: true }
+      ? {
+          record: recordOf({ attempt: "submitted", outcomes: Object.fromEntries(outcomes) }),
+          showFeedback: true,
+        }
       : feedbackHidden;
     const redacted = Result.getOrThrow(redact(accepted, shownToCandidate, showing));
     const unshown = [
       ...unshownIn(source, shows ? Option.some(outcomes) : Option.none()),
       ...noticedIn(redacted.body),
+      ...redacted.modalFeedback.flatMap((feedback) => noticedIn(feedback.content)),
     ];
     const plan = planOf(
       [...referencesIn(redacted.body), ...redacted.modalFeedback.flatMap(modalReferences)],
