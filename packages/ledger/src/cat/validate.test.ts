@@ -1,0 +1,2364 @@
+/**
+ * An engine's answer checked whole (`#ledger/cat/validate.ts`) and a stage's arithmetic
+ * (`#ledger/cat/stage.ts`), against this file's own statement of docs/cat/engine-seam.md's
+ * "Validation" and "Outcomes" and of CAT readings `cat-status`, `cat-luid`, `cat-primitive-types`,
+ * `cat-value-forms`, `cat-repeats`, `cat-stage-length` and `cat-session-end`, written from the IM
+ * and the IG apart from the code (docs/cat/properties.md, "Schema oracle", "Status oracle", "Stage
+ * oracle"):
+ *
+ * - Every status pair of `imsx_codeMajor` and `imsx_severity`, in and outside their vocabularies,
+ *   with no code minor, each alone, two in either order, one outside the vocabulary and one with no
+ *   field, is the outcome IM App. B Table B1.1 and the seam's outcomes make of it, its status kept
+ *   as given, and a status that is no success is read alone, its out parameters unread;
+ * - An answer breaking one rule alone is invalid under that rule, one breaking two under the earlier
+ *   in the rules' order, and a valid one is given back as its clean copy, every attribute the IM
+ *   defines and nothing else;
+ * - LUIDs, QTI identifiers, `String256`s and values at the edges of their types land on the right
+ *   side of their rules;
+ * - A `DateTime` is read as `xs:dateTime` (XML Schema 1.1), checked against JavaScript's proleptic
+ *   Gregorian calendar over a grid of dates, times and timezones;
+ * - A stage's effective items and count, and `submitResults`' verdict on it, over every stage of up
+ *   to three listings of a pool of three, every set of items presented and every `stageLength`.
+ *
+ * The database half (what a check's verdict writes) is the registration's and the session's
+ * properties'.
+ *
+ * @module
+ */
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { element } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
+import { assert, describe, it } from "@effect/vitest";
+import { Array as Arr, Duration, Effect, Formatter } from "effect";
+
+import { readValue } from "@qti-pie/processing/lexical.ts";
+
+import { baseTypeTerms } from "#ledger/cat/seam.ts";
+import type { BaseTypeTerm } from "#ledger/cat/seam.ts";
+import { effectiveStage, isSessionEnd, stageCount } from "#ledger/cat/stage.ts";
+import {
+  checkCreateSection,
+  checkCreateSession,
+  checkEndSection,
+  checkEndSession,
+  checkGetSection,
+  checkSubmitResults,
+  compareDatestamps,
+  readDateTime,
+  returnedLuid,
+} from "#ledger/cat/validate.ts";
+import type { Checked } from "#ledger/cat/validate.ts";
+
+/**
+ * How long one case may run: a case checks one answer, which takes microseconds.
+ */
+const caseHang = Duration.seconds(30);
+
+/**
+ * The rules in the order engine-seam.md's "Validation" table states them, the first broken being
+ * the one an incident records: this file's own copy of the order.
+ */
+const ruleOrder = [
+  "statusTerm",
+  "statusPair",
+  "outMissing",
+  "luidForm",
+  "luidReused",
+  "itemSetForm",
+  "sectionForm",
+  "stageMissing",
+  "stageItemForm",
+  "stageOutsidePool",
+  "stageLength",
+  "stageNothingNew",
+  "stateForm",
+  "stateAtEnd",
+  "resultForm",
+  "resultItemOutsidePool",
+  "resultItemNotStaged",
+  "resultDatestampTie",
+  "resultNameTwice",
+  "valueForm",
+] as const;
+
+type Rule = (typeof ruleOrder)[number];
+
+/**
+ * The six operations.
+ */
+const operations = [
+  "createSection",
+  "getSection",
+  "endSection",
+  "createSession",
+  "submitResults",
+  "endSession",
+] as const;
+
+type Operation = (typeof operations)[number];
+
+/**
+ * A raw answer's object, as a script writes it.
+ */
+type Raw = Readonly<Record<string, unknown>>;
+
+/**
+ * The section's pool, the items its session has presented, and those its stages have named.
+ */
+const pool: ReadonlySet<string> = new Set(["a", "b", "c", "d"]);
+const presented: ReadonlySet<string> = new Set(["a"]);
+const staged: ReadonlySet<string> = new Set(["a", "b"]);
+
+/**
+ * An identifier the engine returned before.
+ */
+const taken = "taken";
+
+/**
+ * Whether the engine returned an identifier before.
+ *
+ * @param luid - The identifier.
+ * @returns Whether it is `taken`.
+ */
+const luidTaken = (luid: string): boolean => luid === taken;
+
+/**
+ * Each operation's check, over this file's pool, presentations and stages.
+ */
+const checks: { readonly [O in Operation]: (raw: unknown) => Checked<unknown> } = {
+  createSection: (raw) => checkCreateSection(raw, { luidTaken }),
+  createSession: (raw) => checkCreateSession(raw, { luidTaken, pool }),
+  endSection: checkEndSection,
+  endSession: checkEndSession,
+  getSection: checkGetSection,
+  submitResults: (raw) => checkSubmitResults(raw, { pool, presented, staged }),
+};
+
+/**
+ * A slot's value that leaves its attribute out.
+ */
+const absent = Symbol("absent");
+
+/**
+ * An object of a script, its attributes valued `absent` left out.
+ *
+ * @param entries - The attributes.
+ * @returns The object.
+ */
+const present = (entries: Raw): Raw =>
+  Object.fromEntries(Object.entries(entries).filter(([, value]) => value !== absent));
+
+/**
+ * A status as a script writes it, with a field IM §7.1.22 does not define.
+ */
+const okStatus: Raw = { codeMajor: "success", severity: "status", vendor: 1 };
+
+/**
+ * One way an answer departs from its operation's valid answer: the slots it writes, and the rule
+ * it breaks, or the status outcome it makes (`failure`, `warning`).
+ */
+interface Plant {
+  readonly name: string;
+  readonly rule: Rule | "failure" | "warning";
+  readonly slots: Raw;
+}
+
+/**
+ * An operation's valid answer, by slots, and the ways to break it.
+ */
+interface Script {
+  readonly defaults: Raw;
+  readonly build: (slots: Raw) => Raw;
+  readonly clean: unknown;
+  readonly plants: ReadonlyArray<Plant>;
+}
+
+/**
+ * The status plants every operation has: a code major outside its vocabulary, a forbidden pair, a
+ * failure, and a success with a warning.
+ */
+const statusPlants: ReadonlyArray<Plant> = [
+  {
+    name: "a code major outside its vocabulary",
+    rule: "statusTerm",
+    slots: { status: { codeMajor: "ok", severity: "status" } },
+  },
+  {
+    name: "success with severity error",
+    rule: "statusPair",
+    slots: { status: { codeMajor: "success", severity: "error" } },
+  },
+  {
+    name: "a failure",
+    rule: "failure",
+    slots: { status: { codeMajor: "failure", severity: "error" } },
+  },
+  {
+    name: "a success with a warning",
+    rule: "warning",
+    slots: { status: { codeMajor: "success", severity: "warning" } },
+  },
+];
+
+/**
+ * A plant of one slot.
+ *
+ * @param rule - The rule it breaks.
+ * @param name - What it does.
+ * @param slots - The slots it writes.
+ * @returns The plant.
+ */
+const plant = (rule: Rule, name: string, slots: Raw): Plant => ({ name, rule, slots });
+
+/**
+ * The status and the out parameters of an answer, `out` built from its parts unless a slot
+ * replaces it.
+ *
+ * @param slots - The answer's slots.
+ * @param out - The out parameters built from the slots.
+ * @returns The answer.
+ */
+const answerOf = (slots: Raw, out: Raw): Raw =>
+  present({ out: slots["out"] === built ? out : slots["out"], status: slots["status"] });
+
+/**
+ * The `out` slot's default: built from the other slots.
+ */
+const built = Symbol("built");
+
+/**
+ * An ending operation's script: no out parameter, whatever it holds ignored.
+ */
+const endScript: Script = {
+  build: (slots) => answerOf(slots, { vendor: 1 }),
+  clean: {},
+  defaults: { out: built, status: okStatus },
+  plants: statusPlants,
+};
+
+/**
+ * A text of a number of UTF-8 bytes, of one character repeated and ASCII to make up the rest.
+ *
+ * @param character - The character.
+ * @param bytes - The bytes the text holds.
+ * @returns The text.
+ */
+const textOfBytes = (character: string, bytes: number): string => {
+  const width = new TextEncoder().encode(character).length;
+
+  return character.repeat(Math.floor(bytes / width)) + "a".repeat(bytes % width);
+};
+
+const createSectionScript: Script = {
+  build: (slots) =>
+    answerOf(slots, present({ sectionIdentifier: slots["sectionIdentifier"], vendor: 1 })),
+  clean: { sectionIdentifier: "S-1" },
+  defaults: { out: built, sectionIdentifier: "S-1", status: okStatus },
+  plants: [
+    ...statusPlants,
+    plant("outMissing", "no out parameters", { out: absent }),
+    plant("outMissing", "no sectionIdentifier", { sectionIdentifier: absent }),
+    plant("outMissing", "a null sectionIdentifier", { sectionIdentifier: null }),
+    plant("luidForm", "an empty sectionIdentifier", { sectionIdentifier: "" }),
+    plant("luidForm", "a sectionIdentifier of 504 bytes", {
+      sectionIdentifier: textOfBytes("é", 504),
+    }),
+    plant("luidForm", "a numeric sectionIdentifier", { sectionIdentifier: 7 }),
+    plant("luidReused", "a sectionIdentifier returned before", { sectionIdentifier: taken }),
+  ],
+};
+
+const metadata: Raw = {
+  interactionType: ["choiceInteraction"],
+  toolName: "t",
+  vendor: true,
+};
+
+const getSectionScript: Script = {
+  build: (slots) =>
+    answerOf(slots, present({ items: slots["items"], section: slots["section"], vendor: 1 })),
+  clean: {
+    items: { itemIdentifiers: ["a", "b", "c", "d"] },
+    section: {
+      qtiMetadata: { interactionType: ["choiceInteraction"], toolName: "t" },
+      qtiUsagedata: "dXM=",
+      sectionConfiguration: "Zm9v",
+    },
+  },
+  defaults: {
+    items: { itemIdentifiers: ["a", "b", "c", "d"], vendor: 1 },
+    out: built,
+    section: {
+      qtiMetadata: metadata,
+      qtiUsagedata: "dXM=",
+      sectionConfiguration: "Zm9v",
+      vendor: 1,
+    },
+    status: okStatus,
+  },
+  plants: [
+    ...statusPlants,
+    plant("outMissing", "no out parameters", { out: absent }),
+    plant("outMissing", "no items", { items: absent }),
+    plant("outMissing", "a null section", { section: null }),
+    plant("itemSetForm", "an empty item set", { items: { itemIdentifiers: [] } }),
+    plant("itemSetForm", "an item twice", { items: { itemIdentifiers: ["a", "a"] } }),
+    plant("itemSetForm", "an item that is no QTI identifier", {
+      items: { itemIdentifiers: ["1a"] },
+    }),
+    plant("itemSetForm", "an item set that is a string", { items: "a" }),
+    plant("sectionForm", "no sectionConfiguration", { section: { qtiUsagedata: "dXM=" } }),
+    plant("sectionForm", "a toolName of 257 code points", {
+      section: { qtiMetadata: { toolName: "😀".repeat(257) }, sectionConfiguration: "Zm9v" },
+    }),
+    plant("sectionForm", "an interaction type outside its vocabulary", {
+      section: { qtiMetadata: { interactionType: ["sliderWidget"] }, sectionConfiguration: "Zm9v" },
+    }),
+    plant("sectionForm", "an itemTemplate that is no boolean", {
+      section: { qtiMetadata: { itemTemplate: "yes" }, sectionConfiguration: "Zm9v" },
+    }),
+    plant("sectionForm", "a configuration holding U+0000", {
+      section: { sectionConfiguration: "\u0000" },
+    }),
+  ],
+};
+
+const createSessionScript: Script = {
+  build: (slots) =>
+    answerOf(
+      slots,
+      present({
+        nextItems: slots["nextItems"],
+        sessionIdentifier: slots["sessionIdentifier"],
+        sessionState: slots["sessionState"],
+        vendor: 1,
+      }),
+    ),
+  clean: {
+    nextItems: { itemIdentifiers: ["b", "a"], stageLength: 1 },
+    sessionIdentifier: "s-1",
+    sessionState: "st",
+  },
+  defaults: {
+    nextItems: { itemIdentifiers: ["b", "a"], stageLength: 1, vendor: 1 },
+    out: built,
+    sessionIdentifier: "s-1",
+    sessionState: "st",
+    status: okStatus,
+  },
+  plants: [
+    ...statusPlants,
+    plant("outMissing", "no out parameters", { out: absent }),
+    plant("outMissing", "no sessionIdentifier", { sessionIdentifier: absent }),
+    plant("outMissing", "no nextItems", { nextItems: absent }),
+    plant("outMissing", "a null nextItems", { nextItems: null }),
+    plant("luidForm", "an empty sessionIdentifier", { sessionIdentifier: "" }),
+    plant("luidReused", "a sessionIdentifier returned before", { sessionIdentifier: taken }),
+    plant("stageMissing", "a stage of no item", { nextItems: { itemIdentifiers: [] } }),
+    plant("stageMissing", "an empty nextItems", { nextItems: {} }),
+    plant("stageMissing", "the IG's end form", {
+      nextItems: { itemIdentifiers: null, stageLength: null },
+    }),
+    plant("stageMissing", "a stage of no item and a positive stageLength", {
+      nextItems: { itemIdentifiers: [], stageLength: 2 },
+    }),
+    plant("stageItemForm", "a stage item that is no QTI identifier", {
+      nextItems: { itemIdentifiers: ["a", "1x"] },
+    }),
+    plant("stageItemForm", "a stage that is a string", { nextItems: { itemIdentifiers: "a" } }),
+    plant("stageItemForm", "a nextItems that is a number", { nextItems: 7 }),
+    plant("stageItemForm", "an item outside the pool and one no identifier", {
+      nextItems: { itemIdentifiers: ["z", "1x"] },
+    }),
+    plant("stageOutsidePool", "a stage item outside the pool", {
+      nextItems: { itemIdentifiers: ["a", "z"] },
+    }),
+    plant("stageOutsidePool", "an item outside the pool and a stageLength past the list", {
+      nextItems: { itemIdentifiers: ["z"], stageLength: 2 },
+    }),
+    plant("stageLength", "a stageLength past the list", {
+      nextItems: { itemIdentifiers: ["a"], stageLength: 2 },
+    }),
+    plant("stageLength", "a negative stageLength", {
+      nextItems: { itemIdentifiers: ["a"], stageLength: -1 },
+    }),
+    plant("stageLength", "a fractional stageLength", {
+      nextItems: { itemIdentifiers: ["a"], stageLength: 1.5 },
+    }),
+    plant("stateForm", "a state holding a line feed", { sessionState: "a\nb" }),
+    plant("stateForm", "a state that is a number", { sessionState: 5 }),
+  ],
+};
+
+const testResult: Raw = {
+  datestamp: "2026-12-08T10:00:00Z",
+  identifier: "T",
+  outcomeVariables: [
+    {
+      baseType: "float",
+      cardinality: "single",
+      identifier: "THETA",
+      value: [{ value: "0.5", vendor: 1 }],
+      vendor: 1,
+    },
+  ],
+  vendor: 1,
+};
+
+const itemA: Raw = {
+  datestamp: "2026-12-08T10:00:00Z",
+  identifier: "a",
+  outcomeVariables: [
+    { baseType: "float", cardinality: "single", identifier: "SE", value: [{ value: "0.3" }] },
+  ],
+  responseVariables: [
+    {
+      baseType: "identifier",
+      candidateResponse: { value: [{ value: "c1" }, { value: "c2" }] },
+      cardinality: "multiple",
+      choiceSequence: ["c1 c2"],
+      identifier: "RESPONSE",
+    },
+  ],
+  sequenceIndex: 1,
+  sessionStatus: "final",
+};
+
+const itemB: Raw = {
+  datestamp: "2026-12-08T10:00:00.5Z",
+  identifier: "b",
+  outcomeVariables: [
+    {
+      cardinality: "record",
+      identifier: "OUT",
+      value: [{ baseType: "integer", fieldIdentifier: "x", value: "1" }],
+    },
+  ],
+  sessionStatus: "final",
+  templateVariables: [
+    { baseType: "integer", cardinality: "single", identifier: "T1", value: [{ value: "3" }] },
+  ],
+};
+
+const itemC: Raw = {
+  datestamp: "2026-12-08T10:00:01Z",
+  identifier: "c",
+  sessionStatus: "final",
+};
+
+const context: Raw = {
+  sessionIdentifiers: [{ identifier: "x y", sourceID: "p", vendor: 1 }],
+  sourcedId: "src",
+};
+
+/**
+ * An `ItemResult` of an item, closed at an instant, with no variable.
+ *
+ * @param identifier - The item.
+ * @param datestamp - The instant.
+ * @returns The result.
+ */
+const bareResult = (identifier: string, datestamp: string): Raw => ({
+  datestamp,
+  identifier,
+  sessionStatus: "final",
+});
+
+/**
+ * An item's result with one outcome variable replaced.
+ *
+ * @param item - The result.
+ * @param variable - The outcome variable.
+ * @returns The result holding it alone among its outcomes.
+ */
+const withOutcome = (item: Raw, variable: Raw): Raw => ({ ...item, outcomeVariables: [variable] });
+
+const submitResultsScript: Script = {
+  build: (slots) => {
+    const items = [
+      slots["itemA"],
+      slots["itemB"],
+      itemC,
+      slots["extraZ"],
+      slots["extraD"],
+      slots["tieA"],
+    ].filter((item) => item !== absent);
+    const assessmentResult =
+      slots["result"] === built
+        ? present({
+            context: slots["context"],
+            itemResult: items,
+            testResult: slots["test"],
+            vendor: 1,
+          })
+        : slots["result"];
+
+    return answerOf(
+      slots,
+      present({
+        assessmentResult,
+        nextItems: slots["nextItems"],
+        sessionState: slots["sessionState"],
+      }),
+    );
+  },
+  clean: {
+    assessmentResult: {
+      context: { sessionIdentifiers: [{ identifier: "x y", sourceID: "p" }], sourcedId: "src" },
+      itemResult: [
+        {
+          datestamp: "2026-12-08T10:00:00Z",
+          identifier: "a",
+          outcomeVariables: [
+            {
+              baseType: "float",
+              cardinality: "single",
+              identifier: "SE",
+              value: [{ value: "0.3" }],
+            },
+          ],
+          responseVariables: [
+            {
+              baseType: "identifier",
+              candidateResponse: { value: [{ value: "c1" }, { value: "c2" }] },
+              cardinality: "multiple",
+              choiceSequence: ["c1 c2"],
+              identifier: "RESPONSE",
+            },
+          ],
+          sequenceIndex: 1,
+          sessionStatus: "final",
+        },
+        itemB,
+        itemC,
+      ],
+      testResult: {
+        datestamp: "2026-12-08T10:00:00Z",
+        identifier: "T",
+        outcomeVariables: [
+          {
+            baseType: "float",
+            cardinality: "single",
+            identifier: "THETA",
+            value: [{ value: "0.5" }],
+          },
+        ],
+      },
+    },
+    nextItems: { itemIdentifiers: ["b", "c"], stageLength: 2 },
+    sessionState: "st2",
+  },
+  defaults: {
+    context,
+    extraD: absent,
+    extraZ: absent,
+    itemA,
+    itemB,
+    nextItems: { itemIdentifiers: ["b", "c"], stageLength: 2 },
+    out: built,
+    result: built,
+    sessionState: "st2",
+    status: okStatus,
+    test: testResult,
+    tieA: absent,
+  },
+  plants: [
+    ...statusPlants,
+    plant("outMissing", "out parameters that are a number", { out: 5 }),
+    plant("stageItemForm", "a nextItems that is a number", { nextItems: 7 }),
+    plant("stageItemForm", "an empty stage identifier", {
+      nextItems: { itemIdentifiers: ["b", ""] },
+    }),
+    plant("stageItemForm", "a stage that is a string", { nextItems: { itemIdentifiers: "b" } }),
+    plant("stageOutsidePool", "a stage item outside the pool", {
+      nextItems: { itemIdentifiers: ["b", "z"] },
+    }),
+    plant("stageLength", "a stageLength past the list", {
+      nextItems: { itemIdentifiers: ["b"], stageLength: 2 },
+    }),
+    plant("stageLength", "a stageLength that is a string", {
+      nextItems: { itemIdentifiers: ["b"], stageLength: "1" },
+    }),
+    plant("stageLength", "an end with a positive stageLength", {
+      nextItems: { itemIdentifiers: [], stageLength: 1 },
+    }),
+    plant("stageNothingNew", "a stage of a presented item", {
+      nextItems: { itemIdentifiers: ["a"] },
+    }),
+    plant("stageNothingNew", "a stage of a presented item twice", {
+      nextItems: { itemIdentifiers: ["a", "a"], stageLength: 1 },
+    }),
+    plant("stateForm", "a state holding a tab", { sessionState: "a\tb" }),
+    plant("stateForm", "a state that is a number", { sessionState: 5 }),
+    plant("stateAtEnd", "a state with no nextItems", { nextItems: absent }),
+    plant("stateAtEnd", "a state with a null nextItems", { nextItems: null }),
+    plant("stateAtEnd", "a state with an empty nextItems", { nextItems: {} }),
+    plant("stateAtEnd", "a state with the IG's end form", {
+      nextItems: { itemIdentifiers: null, stageLength: 0 },
+    }),
+    plant("resultForm", "a result that is a number", { result: 5 }),
+    plant("resultForm", "a test result with no datestamp", {
+      test: { identifier: "T" },
+    }),
+    plant("resultForm", "a test result dated with no time", {
+      test: { datestamp: "2026-12-08", identifier: "T" },
+    }),
+    plant("resultForm", "a session status outside its vocabulary", {
+      itemA: { ...itemA, sessionStatus: "done" },
+    }),
+    plant("resultForm", "a negative sequence index", { itemA: { ...itemA, sequenceIndex: -1 } }),
+    plant("resultForm", "a value holding a tab", {
+      itemA: withOutcome(itemA, {
+        baseType: "string",
+        cardinality: "single",
+        identifier: "S",
+        value: [{ value: "a\tb" }],
+      }),
+    }),
+    plant("resultForm", "a view outside its vocabulary", {
+      itemA: withOutcome(itemA, { cardinality: "single", identifier: "S", view: ["student"] }),
+    }),
+    plant("resultForm", "a normalMaximum of 0", {
+      itemB: withOutcome(itemB, {
+        baseType: "float",
+        cardinality: "single",
+        identifier: "S",
+        normalMaximum: 0,
+      }),
+    }),
+    plant("resultForm", "a response variable with no candidateResponse", {
+      itemB: {
+        ...itemB,
+        responseVariables: [{ baseType: "integer", cardinality: "single", identifier: "R" }],
+      },
+    }),
+    plant("resultForm", "a candidate comment that is a number", {
+      itemB: { ...itemB, candidateComment: 5 },
+    }),
+    plant("resultForm", "a session identifier with no sourceID", {
+      context: { sessionIdentifiers: [{ identifier: "x" }] },
+    }),
+    plant("resultForm", "an empty sourcedId", { context: { sourcedId: "" } }),
+    plant("resultItemOutsidePool", "a result of an item outside the pool", {
+      extraZ: bareResult("z", "2026-12-08T10:00:02Z"),
+    }),
+    plant("resultItemNotStaged", "a pool item's result no stage named, beside a test result", {
+      extraD: bareResult("d", "2026-12-08T10:00:03Z"),
+    }),
+    plant("resultDatestampTie", "two results of an item at one instant, in two zones", {
+      tieA: bareResult("a", "2026-12-08T04:00:00-06:00"),
+    }),
+    plant("resultDatestampTie", "two results of an item at one instant, a fraction of zeros", {
+      tieA: bareResult("a", "2026-12-08T10:00:00.000Z"),
+    }),
+    plant("resultNameTwice", "an outcome and a template variable of one name", {
+      itemB: {
+        ...itemB,
+        templateVariables: [
+          {
+            baseType: "integer",
+            cardinality: "single",
+            identifier: "OUT",
+            value: [{ value: "3" }],
+          },
+        ],
+      },
+    }),
+    plant("resultNameTwice", "a test outcome twice", {
+      test: {
+        ...testResult,
+        outcomeVariables: [
+          { baseType: "float", cardinality: "single", identifier: "THETA" },
+          { baseType: "integer", cardinality: "single", identifier: "THETA" },
+        ],
+      },
+    }),
+    plant("valueForm", "a float outside its lexical space", {
+      itemA: withOutcome(itemA, {
+        baseType: "float",
+        cardinality: "single",
+        identifier: "S",
+        value: [{ value: "x" }],
+      }),
+    }),
+    plant("valueForm", "a single of two values", {
+      itemA: withOutcome(itemA, {
+        baseType: "integer",
+        cardinality: "single",
+        identifier: "S",
+        value: [{ value: "1" }, { value: "2" }],
+      }),
+    }),
+    plant("valueForm", "a non-record variable with no base type", {
+      itemA: withOutcome(itemA, {
+        cardinality: "multiple",
+        identifier: "S",
+        value: [{ value: "1" }],
+      }),
+    }),
+    plant("valueForm", "a record value with no field identifier", {
+      itemB: withOutcome(itemB, {
+        cardinality: "record",
+        identifier: "OUT",
+        value: [{ baseType: "integer", value: "1" }],
+      }),
+    }),
+    plant("valueForm", "a record variable with a base type", {
+      itemB: withOutcome(itemB, {
+        baseType: "integer",
+        cardinality: "record",
+        identifier: "OUT",
+        value: [{ baseType: "integer", fieldIdentifier: "x", value: "1" }],
+      }),
+    }),
+    plant("valueForm", "a non-record value with a field identifier", {
+      itemB: withOutcome(itemB, {
+        baseType: "integer",
+        cardinality: "ordered",
+        identifier: "OUT",
+        value: [{ fieldIdentifier: "x", value: "1" }],
+      }),
+    }),
+    plant("valueForm", "a test outcome outside its lexical space", {
+      test: {
+        ...testResult,
+        outcomeVariables: [
+          {
+            baseType: "float",
+            cardinality: "single",
+            identifier: "THETA",
+            value: [{ value: "1e" }],
+          },
+        ],
+      },
+    }),
+  ],
+};
+
+const scripts: { readonly [O in Operation]: Script } = {
+  createSection: createSectionScript,
+  createSession: createSessionScript,
+  endSection: endScript,
+  endSession: endScript,
+  getSection: getSectionScript,
+  submitResults: submitResultsScript,
+};
+
+/**
+ * A case of the schema oracle: an operation's valid answer with at most two plants of distinct
+ * slots.
+ */
+interface SchemaCase {
+  readonly operation: Operation;
+  readonly plants: ReadonlyArray<Plant>;
+}
+
+/**
+ * Whether two plants write distinct slots.
+ *
+ * @param a - One plant.
+ * @param b - The other.
+ * @returns Whether they compose.
+ */
+const disjoint = (a: Plant, b: Plant): boolean =>
+  Object.keys(a.slots).every((slot) => !Object.hasOwn(b.slots, slot));
+
+/**
+ * A non-empty list of cases, for `element`.
+ *
+ * @param cases - The cases.
+ * @returns The same cases.
+ */
+const nonEmpty = <A>(cases: ReadonlyArray<A>): Arr.NonEmptyReadonlyArray<A> =>
+  Arr.isReadonlyArrayNonEmpty(cases) ? cases : assert.fail("a space of no case");
+
+const schemaCases: Gen<SchemaCase> = element(
+  nonEmpty(
+    operations.flatMap((operation): ReadonlyArray<SchemaCase> => {
+      const { plants } = scripts[operation];
+
+      return [
+        { operation, plants: [] },
+        ...plants.map((one) => ({ operation, plants: [one] })),
+        ...plants.flatMap((one, k) =>
+          plants
+            .slice(k + 1)
+            .filter((other) => disjoint(one, other))
+            .map((other) => ({ operation, plants: [one, other] })),
+        ),
+      ];
+    }),
+  ),
+);
+
+/**
+ * What the oracle derives of a case: invalid under a rule, a failure, or a success (with a
+ * warning) giving back the clean copy.
+ */
+type Expected =
+  | { readonly kind: "invalid"; readonly rule: Rule }
+  | { readonly kind: "failure" }
+  | { readonly kind: "success" | "warning" };
+
+/**
+ * The oracle's verdict on a case: a status rule first, then a failure's status read alone, then
+ * the earliest rule its plants break.
+ *
+ * @param plants - The case's plants.
+ * @returns The verdict.
+ */
+const expectedOf = (plants: ReadonlyArray<Plant>): Expected => {
+  const rules = plants.flatMap((one) =>
+    one.rule === "failure" || one.rule === "warning" ? [] : [one.rule],
+  );
+  const first = ruleOrder.find((rule) => rules.includes(rule));
+  if (first === "statusTerm" || first === "statusPair") {
+    return { kind: "invalid", rule: first };
+  }
+
+  if (plants.some((one) => one.rule === "failure")) {
+    return { kind: "failure" };
+  }
+
+  if (first !== undefined) {
+    return { kind: "invalid", rule: first };
+  }
+
+  return { kind: plants.some((one) => one.rule === "warning") ? "warning" : "success" };
+};
+
+/**
+ * The verdict a check gave, in the oracle's terms.
+ *
+ * @param checked - The check's answer.
+ * @returns Its verdict.
+ */
+const verdictOf = (checked: Checked<unknown>): Expected => {
+  switch (checked.outcome) {
+    case "invalid": {
+      return { kind: "invalid", rule: checked.rule };
+    }
+    case "failure":
+    case "unknownobject": {
+      return { kind: "failure" };
+    }
+    case "success":
+    case "warning": {
+      return { kind: checked.outcome };
+    }
+  }
+};
+
+/**
+ * A verdict's situation, the rule an invalid answer broke or its outcome.
+ *
+ * @param expected - The verdict.
+ * @returns Its situation.
+ */
+const situationOf = (expected: Expected): Rule | "failure" | "success" | "warning" =>
+  expected.kind === "invalid" ? expected.rule : expected.kind;
+
+describe("an engine's answer, checked whole", () => {
+  it.effect(
+    "is invalid under the one rule it breaks, under the earlier of two, read by its status alone where it is no success, and otherwise given back clean",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "every operation's valid answer, with every plant of this file alone and every two plants of distinct slots",
+            caseHang,
+            coverage: requiredInSpace<Rule | "failure" | "success" | "warning">([
+              ...ruleOrder,
+              "failure",
+              "success",
+              "warning",
+            ]),
+            generator: schemaCases,
+            literal: (value) =>
+              `${value.operation}: ${value.plants.map((one) => one.name).join(" + ") || "valid"}`,
+            oracle: {
+              kind: "specification",
+              name: "docs/cat/engine-seam.md's Validation table, its order and its Outcomes, by hand (ruleOrder, expectedOf)",
+            },
+            suite: "ledger/cat/validate/schema",
+          },
+          ({ operation, plants }, c) =>
+            Effect.sync(() => {
+              const script = scripts[operation];
+              const slots: Raw = Object.fromEntries([
+                ...Object.entries(script.defaults),
+                ...plants.flatMap((one) => Object.entries(one.slots)),
+              ]);
+              const raw = script.build(slots);
+              const checked = checks[operation](raw);
+              const expected = expectedOf(plants);
+              const named = `${operation} ${Formatter.format(raw)}`;
+
+              c.note(situationOf(expected));
+              assert.deepStrictEqual(verdictOf(checked), expected, named);
+              if (checked.outcome === "success" || checked.outcome === "warning") {
+                assert.deepStrictEqual(checked.out, script.clean, `${named}: the clean copy`);
+              }
+            }),
+        ),
+      ),
+  );
+});
+
+/**
+ * The code majors a status may hold: the IM's four and one outside the vocabulary.
+ */
+const codeMajors = ["success", "processing", "failure", "unsupported", "pending"] as const;
+
+/**
+ * The severities: the IM's three and one outside the vocabulary.
+ */
+const severities = ["status", "warning", "error", "fatal"] as const;
+
+/**
+ * The seven `CodeMinor` terms (IM §7.3.9).
+ */
+const minorTerms = [
+  "fullsuccess",
+  "forbidden",
+  "internal_server_error",
+  "invaliddata",
+  "server_busy",
+  "unauthorisedrequest",
+  "unknownobject",
+] as const;
+
+/**
+ * A status's code minor: none, its fields' values, or one with no field.
+ */
+type Minors =
+  | { readonly kind: "none" }
+  | { readonly kind: "empty" }
+  | { readonly kind: "fields"; readonly values: ReadonlyArray<string> };
+
+const minors: ReadonlyArray<Minors> = [
+  { kind: "none" },
+  ...minorTerms.map((term): Minors => ({ kind: "fields", values: [term] })),
+  ...minorTerms.flatMap((one) =>
+    minorTerms
+      .filter((other) => other !== one)
+      .map((other): Minors => ({ kind: "fields", values: [one, other] })),
+  ),
+  { kind: "fields", values: ["retry_later"] },
+  { kind: "empty" },
+];
+
+/**
+ * A case of the status oracle.
+ */
+interface StatusCase {
+  readonly operation: Operation;
+  readonly codeMajor: string;
+  readonly severity: string;
+  readonly minors: Minors;
+  readonly description: boolean;
+  readonly brokenOut: boolean;
+}
+
+const statusCases: Gen<StatusCase> = element(
+  nonEmpty(
+    operations.flatMap((operation) =>
+      codeMajors.flatMap((codeMajor) =>
+        severities.flatMap((severity) =>
+          minors.flatMap((minor) =>
+            [false, true].flatMap((description) =>
+              [false, true].map((brokenOut): StatusCase => ({
+                brokenOut,
+                codeMajor,
+                description,
+                minors: minor,
+                operation,
+                severity,
+              })),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+/**
+ * Each operation's out parameters breaking one rule, and the rule: an ending operation's are
+ * ignored whatever they hold.
+ */
+const brokenOuts: { readonly [O in Operation]: { readonly out: Raw; readonly rule?: Rule } } = {
+  createSection: { out: { sectionIdentifier: "" }, rule: "luidForm" },
+  createSession: {
+    out: { nextItems: { itemIdentifiers: ["a"] }, sessionIdentifier: taken },
+    rule: "luidReused",
+  },
+  endSection: { out: { sectionIdentifier: "" } },
+  endSession: { out: { nextItems: 7 } },
+  getSection: {
+    out: { items: { itemIdentifiers: [] }, section: { sectionConfiguration: "Zm9v" } },
+    rule: "itemSetForm",
+  },
+  submitResults: { out: { nextItems: { itemIdentifiers: ["z"] } }, rule: "stageOutsidePool" },
+};
+
+/**
+ * The status oracle's own statement of a status (IM §7.1.20–22, §7.3.8–10; App. B Table B1.1;
+ * engine-seam.md's "Outcomes"): a term outside a vocabulary, or a code minor of no field, is
+ * `statusTerm`; `processing`, `success`/`error`, `failure`/`warning`, `unsupported`/`warning` are
+ * `statusPair`; `success`/`status` a success, `success`/`warning` a success with a warning; a
+ * `failure` or `unsupported` is `unknownobject` where a code minor field is `unknownobject`, else a
+ * failure.
+ *
+ * @param status - The case.
+ * @returns The outcome, or the status rule broken.
+ */
+const statusVerdictOf = (
+  status: StatusCase,
+): Exclude<StatusSituation, "out read" | "out unread"> => {
+  const values = status.minors.kind === "fields" ? status.minors.values : [];
+  const inVocabulary =
+    ["success", "processing", "failure", "unsupported"].includes(status.codeMajor) &&
+    ["status", "warning", "error"].includes(status.severity) &&
+    status.minors.kind !== "empty" &&
+    values.every((value) => minorTerms.some((term) => term === value));
+  if (!inVocabulary) {
+    return "statusTerm";
+  }
+
+  const pair = `${status.codeMajor}/${status.severity}`;
+  if (
+    status.codeMajor === "processing" ||
+    ["success/error", "failure/warning", "unsupported/warning"].includes(pair)
+  ) {
+    return "statusPair";
+  }
+
+  if (status.codeMajor === "success") {
+    return status.severity === "status" ? "success" : "warning";
+  }
+
+  return values.includes("unknownobject") ? "unknownobject" : "failure";
+};
+
+/**
+ * What a status case reaches: its outcome or status rule, and whether its out parameters were
+ * read.
+ */
+type StatusSituation =
+  | "failure"
+  | "out read"
+  | "out unread"
+  | "statusPair"
+  | "statusTerm"
+  | "success"
+  | "unknownobject"
+  | "warning";
+
+/**
+ * A status case's `imsx_StatusInfo` as a script writes it, and its clean copy.
+ *
+ * @param status - The case.
+ * @returns The written status and the one a valid answer gives back.
+ */
+const statusOf = (status: StatusCase): { readonly raw: Raw; readonly clean: Raw } => {
+  const description = status.description ? { description: "why" } : {};
+  const fields =
+    status.minors.kind === "fields"
+      ? status.minors.values.map((value) => ({ name: "TargetEndSystem", value }))
+      : [];
+  const codeMinor =
+    status.minors.kind === "none"
+      ? {}
+      : { codeMinor: { fields: fields.map((field) => ({ ...field, vendor: 1 })), vendor: 1 } };
+  const cleanMinor = status.minors.kind === "none" ? {} : { codeMinor: { fields } };
+
+  return {
+    clean: {
+      codeMajor: status.codeMajor,
+      severity: status.severity,
+      ...description,
+      ...cleanMinor,
+    },
+    raw: {
+      codeMajor: status.codeMajor,
+      severity: status.severity,
+      vendor: 1,
+      ...description,
+      ...codeMinor,
+    },
+  };
+};
+
+describe("an engine's status", () => {
+  it.effect(
+    "is the outcome IM App. B and the seam's Outcomes make of it, kept as given, and a status that is no success is read alone",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "every operation, every code major and severity of the IM's and one outside each vocabulary, no code minor, each of the seven alone, two in either order, one outside the vocabulary and one of no field, a description or none, and out parameters valid or breaking a rule",
+            caseHang,
+            coverage: requiredInSpace<StatusSituation>([
+              "statusTerm",
+              "statusPair",
+              "success",
+              "warning",
+              "failure",
+              "unknownobject",
+              "out read",
+              "out unread",
+            ]),
+            generator: statusCases,
+            literal: (value) => Formatter.format(value),
+            oracle: {
+              kind: "specification",
+              name: "IM §7.1.20–22, §7.3.8–10, App. B Table B1.1 and engine-seam.md's Outcomes, by hand (statusVerdictOf)",
+            },
+            suite: "ledger/cat/validate/status",
+          },
+          (status, c) =>
+            Effect.sync(() => {
+              const script = scripts[status.operation];
+              const { clean, raw } = statusOf(status);
+              const broken = brokenOuts[status.operation];
+              const answer = status.brokenOut
+                ? { out: broken.out, status: raw }
+                : script.build({ ...script.defaults, status: raw });
+              const checked = checks[status.operation](answer);
+              const verdict = statusVerdictOf(status);
+              const named = Formatter.format(answer);
+
+              c.note(verdict === "success" || verdict === "warning" ? "out read" : "out unread");
+              c.note(verdict);
+              switch (verdict) {
+                case "success":
+                case "warning": {
+                  if (status.brokenOut && broken.rule !== undefined) {
+                    assert.deepStrictEqual<unknown>(
+                      checked,
+                      { outcome: "invalid", rule: broken.rule, status: clean },
+                      named,
+                    );
+
+                    return;
+                  }
+
+                  assert.deepStrictEqual<unknown>(
+                    checked,
+                    {
+                      out: status.brokenOut ? {} : script.clean,
+                      outcome: verdict,
+                      status: clean,
+                    },
+                    named,
+                  );
+
+                  return;
+                }
+                case "failure":
+                case "unknownobject": {
+                  assert.deepStrictEqual<unknown>(
+                    checked,
+                    { outcome: verdict, status: clean },
+                    named,
+                  );
+
+                  return;
+                }
+                case "statusPair": {
+                  assert.deepStrictEqual<unknown>(
+                    checked,
+                    { outcome: "invalid", rule: verdict, status: clean },
+                    named,
+                  );
+
+                  return;
+                }
+                case "statusTerm": {
+                  assert.deepStrictEqual<unknown>(
+                    checked,
+                    { outcome: "invalid", rule: verdict },
+                    named,
+                  );
+                }
+              }
+            }),
+        ),
+      ),
+  );
+});
+
+/**
+ * `createSection`'s answer returning an identifier.
+ *
+ * @param sectionIdentifier - The identifier.
+ * @returns The answer.
+ */
+const sectionAnswer = (sectionIdentifier: string): Raw => ({
+  out: { sectionIdentifier },
+  status: okStatus,
+});
+
+/**
+ * `getSection`'s answer returning an item set of one item and a section's metadata.
+ *
+ * @param item - The item.
+ * @param toolName - The metadata's `toolName`.
+ * @returns The answer.
+ */
+const itemsAnswer = (item: string, toolName: string): Raw => ({
+  out: {
+    items: { itemIdentifiers: [item] },
+    section: { qtiMetadata: { toolName }, sectionConfiguration: "Zm9v" },
+  },
+  status: okStatus,
+});
+
+/**
+ * `submitResults`' answer ending the session and reporting one outcome of the test, and a
+ * context's session identifier.
+ *
+ * @param variable - The outcome variable.
+ * @param sessionIdentifier - The context's session identifier.
+ * @returns The answer.
+ */
+const resultAnswer = (variable: Raw, sessionIdentifier: string): Raw => ({
+  out: {
+    assessmentResult: {
+      context: { sessionIdentifiers: [{ identifier: sessionIdentifier, sourceID: "p" }] },
+      testResult: { ...testResult, outcomeVariables: [variable] },
+    },
+  },
+  status: okStatus,
+});
+
+/**
+ * Where a LUID is returned: `createSection`'s `sectionIdentifier`, `createSession`'s
+ * `sessionIdentifier`, a result context's session identifier.
+ */
+const luidPlaces = ["sectionIdentifier", "sessionIdentifier", "context"] as const;
+
+type LuidPlace = (typeof luidPlaces)[number];
+
+/**
+ * The rule a LUID outside its form breaks where it is returned.
+ */
+const luidRules: { readonly [P in LuidPlace]: "luidForm" | "resultForm" } = {
+  context: "resultForm",
+  sectionIdentifier: "luidForm",
+  sessionIdentifier: "luidForm",
+};
+
+/**
+ * A LUID's case: a run of one character to a number of UTF-8 bytes, a character after it that
+ * the type branches on, and where it is returned.
+ */
+interface LuidCase {
+  readonly character: string;
+  readonly bytes: number;
+  readonly after: string;
+  readonly place: LuidPlace;
+}
+
+/**
+ * A character of each UTF-8 width.
+ */
+const widths = ["a", "é", "€", "😀"] as const;
+
+/**
+ * What a LUID's last character may be: none, U+0000 and a lone surrogate (no XML `Char`), a line
+ * feed and a space (XML `Char`s a LUID, a `String`, holds).
+ */
+const lastCharacters = ["", "\u0000", "\uD800", "\n", " "] as const;
+
+const luidCases: Gen<LuidCase> = element(
+  nonEmpty(
+    widths.flatMap((character) =>
+      [0, 1, 503, 504].flatMap((bytes) =>
+        lastCharacters.flatMap((after) =>
+          luidPlaces.map((place): LuidCase => ({ after, bytes, character, place })),
+        ),
+      ),
+    ),
+  ),
+);
+
+/**
+ * Whether a text is a run of XML `Char`s (XML 1.0 §2.2): the oracle's own statement, by UTF-16
+ * code unit, a surrogate being a `Char` only in a pair.
+ *
+ * @param text - The text.
+ * @returns Whether every character is a `Char`.
+ */
+const allXmlChars = (text: string): boolean =>
+  Array.from({ length: text.length }, (_, k) => k).every((k) => {
+    const unit = text.charCodeAt(k);
+    const high = unit >= 0xd8_00 && unit <= 0xdb_ff;
+    const low = unit >= 0xdc_00 && unit <= 0xdf_ff;
+    const next = text.charCodeAt(k + 1);
+    const previous = text.charCodeAt(k - 1);
+    if (high) {
+      return next >= 0xdc_00 && next <= 0xdf_ff;
+    }
+
+    if (low) {
+      return previous >= 0xd8_00 && previous <= 0xdb_ff;
+    }
+
+    return (
+      unit === 0x09 ||
+      unit === 0x0a ||
+      unit === 0x0d ||
+      (unit >= 0x20 && unit <= 0xd7_ff) ||
+      (unit >= 0xe0_00 && unit <= 0xff_fd)
+    );
+  });
+
+/**
+ * A LUID case's answer.
+ *
+ * @param place - Where the LUID is returned.
+ * @param luid - The LUID.
+ * @returns The answer and its operation.
+ */
+const luidAnswerOf = (
+  place: LuidPlace,
+  luid: string,
+): { readonly operation: Operation; readonly answer: Raw } => {
+  switch (place) {
+    case "sectionIdentifier": {
+      return { answer: sectionAnswer(luid), operation: "createSection" };
+    }
+    case "sessionIdentifier": {
+      return {
+        answer: createSessionScript.build({
+          ...createSessionScript.defaults,
+          sessionIdentifier: luid,
+        }),
+        operation: "createSession",
+      };
+    }
+    case "context": {
+      return {
+        answer: resultAnswer({ cardinality: "single", identifier: "V" }, luid),
+        operation: "submitResults",
+      };
+    }
+  }
+};
+
+/**
+ * An identifier's case: its first character, the rest, and a run of `a` making it up to a number
+ * of UTF-8 bytes or none.
+ */
+interface IdentifierCase {
+  readonly first: string;
+  readonly rest: string;
+  readonly bytes: number | undefined;
+  readonly place: "item" | "variable";
+}
+
+/**
+ * The first characters an NCName branches on (XML Schema 1.0 Part 2's `NCName`, XML Namespaces 1.0
+ * (1999) §2 over XML 1.0 Second Edition's Appendix B `Letter`): a letter, a letter past ASCII and
+ * `_` start one; a character past the Basic Multilingual Plane is no Appendix B `Letter` and starts
+ * none, though XML 1.0 Fifth Edition's `NameStartChar` admits it; a digit, `-` and `.` are name
+ * characters that start none; `:` is no NCName's.
+ */
+const firstCharacters = ["a", "é", "_", "😀", "1", "-", ".", ":"] as const;
+
+/**
+ * The first characters that start an NCName: the oracle's own reading of Appendix B's `Letter` and
+ * `_`.
+ */
+const startCharacters: ReadonlySet<string> = new Set(["a", "é", "_"]);
+
+/**
+ * What follows an identifier's first character: nothing, name characters, a colon, a space.
+ */
+const restOfIdentifier = ["", "-1.y", ":z", " z"] as const;
+
+const identifierCases: Gen<IdentifierCase> = element(
+  nonEmpty(
+    firstCharacters.flatMap((first) =>
+      restOfIdentifier.flatMap((rest) =>
+        [undefined, 503, 504].flatMap((bytes) =>
+          (["item", "variable"] as const).map((place): IdentifierCase => ({
+            bytes,
+            first,
+            place,
+            rest,
+          })),
+        ),
+      ),
+    ),
+  ),
+);
+
+/**
+ * An identifier case's text.
+ *
+ * @param identifier - The case.
+ * @returns Its text.
+ */
+const identifierText = (identifier: IdentifierCase): string => {
+  const text = identifier.first + identifier.rest;
+  const written = new TextEncoder().encode(text).length;
+
+  return identifier.bytes === undefined
+    ? text
+    : text + "a".repeat(Math.max(identifier.bytes - written, 0));
+};
+
+/**
+ * A `String256`'s case: a run of one character, a number of code points long.
+ */
+interface ToolNameCase {
+  readonly character: string;
+  readonly points: number;
+}
+
+const toolNameCases: Gen<ToolNameCase> = element(
+  nonEmpty(
+    widths.flatMap((character) =>
+      [0, 1, 256, 257].map((points): ToolNameCase => ({ character, points })),
+    ),
+  ),
+);
+
+/**
+ * The texts a value's lexical reading branches on: signs, leading zeros, fractions, exponents, the
+ * special doubles, booleans' four forms, one, two and three tokens, durations' ISO form, empty and
+ * space-only texts, and whitespace around a form.
+ */
+const valueTexts = [
+  "-12",
+  "+007",
+  "1.5",
+  ".5",
+  "1e3",
+  "1e",
+  "-INF",
+  "inf",
+  "NaN",
+  "true",
+  "0",
+  "yes",
+  "3 -4",
+  "3",
+  "3.5 4",
+  "a b",
+  "a b c",
+  "a",
+  "PT1S",
+  "",
+  " ",
+  " 7 ",
+  "https://example.com/a",
+] as const;
+
+/**
+ * A value's case: its base type and its text.
+ */
+interface ValueCase {
+  readonly baseType: BaseTypeTerm;
+  readonly text: string;
+}
+
+const valueCases: Gen<ValueCase> = element(
+  nonEmpty(
+    baseTypeTerms.flatMap((baseType) => valueTexts.map((text): ValueCase => ({ baseType, text }))),
+  ),
+);
+
+/**
+ * Whether a value's text is in its base type's lexical space, as CAT reading `cat-value-forms`
+ * defines it: a `string`'s and a `file`'s any text, every other base type's as qti-pie's one
+ * lexical reader reads it.
+ *
+ * @param value - The case.
+ * @returns Whether the value is in its form.
+ */
+const inForm = (value: ValueCase): boolean =>
+  value.baseType === "string" ||
+  value.baseType === "file" ||
+  readValue(value.baseType, value.text).kind === "read";
+
+/**
+ * The characters a `NormalizedString` branches on: none, a letter, a space, a tab, a line feed, a
+ * carriage return, U+0000, U+FFFE, a character past the Basic Multilingual Plane.
+ */
+const stateCharacters = ["", "a", " ", "\t", "\n", "\r", "\u0000", "￾", "😀"] as const;
+
+describe("a value at the edge of its type", () => {
+  it.effect(
+    "a LUID is valid from 1 to 503 UTF-8 bytes of XML characters, wherever it is returned",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "runs of 1-, 2-, 3- and 4-byte characters to 0, 1, 503 and 504 bytes, each followed by nothing, U+0000, a lone surrogate, a line feed or a space, returned as a section's, a session's and a context's identifier",
+            caseHang,
+            coverage: requiredInSpace<"valid" | "luidForm" | "resultForm">([
+              "valid",
+              "luidForm",
+              "resultForm",
+            ]),
+            generator: luidCases,
+            literal: (value) => Formatter.format(value),
+            oracle: {
+              kind: "specification",
+              name: "CAT reading `cat-luid` (a non-empty String of at most 503 UTF-8 bytes) and XML 1.0 §2.2's Char, by hand (allXmlChars)",
+            },
+            suite: "ledger/cat/validate/luid",
+          },
+          (value, c) =>
+            Effect.sync(() => {
+              const luid = textOfBytes(value.character, value.bytes) + value.after;
+              const { answer, operation } = luidAnswerOf(value.place, luid);
+              const valid =
+                luid.length > 0 &&
+                allXmlChars(luid) &&
+                new TextEncoder().encode(luid).length <= 503;
+              const expected = valid ? "valid" : luidRules[value.place];
+              const checked = checks[operation](answer);
+
+              c.note(expected === "valid" ? "valid" : luidRules[value.place]);
+              assert.strictEqual(
+                checked.outcome === "invalid" ? checked.rule : "valid",
+                expected,
+                Formatter.format(answer),
+              );
+            }),
+        ),
+      ),
+  );
+
+  it.effect("a QTI identifier is an NCName of at most 503 UTF-8 bytes", (ctx) =>
+    searched(
+      ctx,
+      exhaust(
+        {
+          box: "a first character of each kind an NCName branches on, followed by nothing, name characters, a colon or a space, as written or made up to 503 or 504 bytes, as an item of a section's set and as an outcome variable's name",
+          caseHang,
+          coverage: requiredInSpace<"valid" | "itemSetForm" | "resultForm">([
+            "valid",
+            "itemSetForm",
+            "resultForm",
+          ]),
+          generator: identifierCases,
+          literal: (value) => Formatter.format(value),
+          oracle: {
+            kind: "specification",
+            name: "XML Schema 1.0's NCName over XML 1.0 Second Edition's Letter and CAT reading `cat-luid`'s 503 bytes, by hand (startCharacters)",
+          },
+          suite: "ledger/cat/validate/identifier",
+        },
+        (value, c) =>
+          Effect.sync(() => {
+            const identifier = identifierText(value);
+            const valid =
+              startCharacters.has(value.first) &&
+              (value.rest === "" || value.rest === "-1.y") &&
+              new TextEncoder().encode(identifier).length <= 503;
+            const answer =
+              value.place === "item"
+                ? itemsAnswer(identifier, "t")
+                : resultAnswer({ cardinality: "single", identifier }, "x");
+            const checked = checks[value.place === "item" ? "getSection" : "submitResults"](answer);
+            const expected = valid
+              ? "valid"
+              : value.place === "item"
+                ? "itemSetForm"
+                : "resultForm";
+
+            c.note(expected);
+            assert.strictEqual(
+              checked.outcome === "invalid" ? checked.rule : "valid",
+              expected,
+              identifier,
+            );
+          }),
+      ),
+    ),
+  );
+
+  it.effect("a String256 holds at most 256 code points", (ctx) =>
+    searched(
+      ctx,
+      exhaust(
+        {
+          box: "a toolName of 0, 1, 256 and 257 code points of 1-, 2-, 3- and 4-byte characters",
+          caseHang,
+          coverage: requiredInSpace<"valid" | "sectionForm">(["valid", "sectionForm"]),
+          generator: toolNameCases,
+          literal: (value) => Formatter.format(value),
+          oracle: {
+            kind: "specification",
+            name: "IM §7.2.4's String256 and CAT reading `cat-primitive-types`, by hand",
+          },
+          suite: "ledger/cat/validate/string256",
+        },
+        (value, c) =>
+          Effect.sync(() => {
+            const checked = checkGetSection(itemsAnswer("a", value.character.repeat(value.points)));
+            const expected = value.points <= 256 ? "valid" : "sectionForm";
+
+            c.note(expected);
+            assert.strictEqual(
+              checked.outcome === "invalid" ? checked.rule : "valid",
+              expected,
+              Formatter.format(value),
+            );
+          }),
+      ),
+    ),
+  );
+
+  it.effect("a value is in its base type's lexical space", (ctx) =>
+    searched(
+      ctx,
+      exhaust(
+        {
+          box: "every base type of the IM's roster, each with every text its lexical reading branches on",
+          caseHang,
+          coverage: requiredInSpace<"valid" | "valueForm">(["valid", "valueForm"]),
+          generator: valueCases,
+          literal: (value) => Formatter.format(value),
+          oracle: {
+            kind: "specification",
+            name: "CAT reading `cat-value-forms`: a string's and a file's any text, every other base type's as processing's one lexical reader reads it (inForm)",
+          },
+          suite: "ledger/cat/validate/value-form",
+        },
+        (value, c) =>
+          Effect.sync(() => {
+            const checked = checkSubmitResults(
+              resultAnswer(
+                {
+                  baseType: value.baseType,
+                  cardinality: "single",
+                  identifier: "V",
+                  value: [{ value: value.text }],
+                },
+                "x",
+              ),
+              { pool, presented, staged },
+            );
+            const expected = inForm(value) ? "valid" : "valueForm";
+
+            c.note(expected);
+            assert.strictEqual(
+              checked.outcome === "invalid" ? checked.rule : "valid",
+              expected,
+              Formatter.format(value),
+            );
+          }),
+      ),
+    ),
+  );
+
+  it.effect("a session state is a NormalizedString", (ctx) =>
+    searched(
+      ctx,
+      exhaust(
+        {
+          box: "a state of each character a NormalizedString branches on, alone and between two letters",
+          caseHang,
+          coverage: requiredInSpace<"valid" | "stateForm">(["valid", "stateForm"]),
+          generator: element(
+            nonEmpty(stateCharacters.flatMap((character) => [character, `x${character}y`])),
+          ),
+          literal: (value) => JSON.stringify(value),
+          oracle: {
+            kind: "specification",
+            name: "IM §7.2.3, xs:normalizedString: XML Chars, none a carriage return, line feed or tab, by hand",
+          },
+          suite: "ledger/cat/validate/state",
+        },
+        (state, c) =>
+          Effect.sync(() => {
+            const checked = checks.createSession(
+              createSessionScript.build({ ...createSessionScript.defaults, sessionState: state }),
+            );
+            const expected =
+              allXmlChars(state) && !["\t", "\n", "\r"].some((white) => state.includes(white))
+                ? "valid"
+                : "stateForm";
+
+            c.note(expected);
+            assert.strictEqual(
+              checked.outcome === "invalid" ? checked.rule : "valid",
+              expected,
+              JSON.stringify(state),
+            );
+          }),
+      ),
+    ),
+  );
+
+  it.effect("a returned LUID is looked up as the answer holds it, where it is of its form", (ctx) =>
+    searched(
+      ctx,
+      exhaust(
+        {
+          box: "a section's identifier of 0, 1 and 504 bytes, looked up under each of the two keys, and out parameters that are no object",
+          caseHang,
+          coverage: requiredInSpace<"found" | "none">(["found", "none"]),
+          generator: element(
+            nonEmpty(
+              [0, 1, 504].flatMap((bytes) =>
+                (["sectionIdentifier", "sessionIdentifier"] as const).flatMap((key) =>
+                  [true, false].map((object) => ({ bytes, key, object })),
+                ),
+              ),
+            ),
+          ),
+          literal: (value) => Formatter.format(value),
+          oracle: { kind: "specification", name: "CAT reading `cat-luid`, by hand" },
+          suite: "ledger/cat/validate/returned-luid",
+        },
+        (value, c) =>
+          Effect.sync(() => {
+            const luid = "a".repeat(value.bytes);
+            const answer = value.object ? sectionAnswer(luid) : { out: luid, status: okStatus };
+            const expected =
+              value.object && value.key === "sectionIdentifier" && value.bytes === 1
+                ? luid
+                : undefined;
+
+            c.note(expected === undefined ? "none" : "found");
+            assert.strictEqual(returnedLuid(answer, value.key), expected, Formatter.format(value));
+          }),
+      ),
+    ),
+  );
+});
+
+/**
+ * Two digits.
+ *
+ * @param n - A number below 100.
+ * @returns Its two digits.
+ */
+const pad2 = (n: number): string => String(n).padStart(2, "0");
+
+/**
+ * A year of four digits or more, a `-` before a year before 0000.
+ *
+ * @param year - The year.
+ * @returns Its digits as `xs:dateTime` writes them.
+ */
+const yearText = (year: number): string =>
+  year < 0 ? `-${String(-year).padStart(4, "0")}` : String(year).padStart(4, "0");
+
+/**
+ * A case of the date grid: a date and time of day and a timezone.
+ */
+interface DateCase {
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+  readonly hour: number;
+  readonly minuteSecond: number;
+  readonly zone: string;
+}
+
+const zones = ["", "Z", "+14:00", "-14:00", "+05:30", "-00:00"] as const;
+
+const dateCases: Gen<DateCase> = element(
+  nonEmpty(
+    [-1, 0, 1, 99, 100, 1582, 1600, 1900, 1969, 1970, 2000, 2024, 2100, 9999, 12_026].flatMap(
+      (year) =>
+        Arr.range(1, 12).flatMap((month) =>
+          [1, 28, 29, 30, 31].flatMap((day) =>
+            [0, 23, 24].flatMap((hour) =>
+              [0, 59].flatMap((minuteSecond) =>
+                zones.map((zone): DateCase => ({ day, hour, minuteSecond, month, year, zone })),
+              ),
+            ),
+          ),
+        ),
+    ),
+  ),
+);
+
+/**
+ * The offset of a timezone of the grid, in minutes east of UTC.
+ *
+ * @param zone - The timezone.
+ * @returns Its offset.
+ */
+const offsetOf = (zone: string): number => {
+  if (zone === "" || zone === "Z" || zone === "-00:00") {
+    return 0;
+  }
+
+  const sign = zone.startsWith("-") ? -1 : 1;
+
+  return sign * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(4, 6)));
+};
+
+/**
+ * JavaScript's reading of a grid case, its second implementation: the proleptic Gregorian calendar
+ * of ECMAScript's time values (astronomical years, 0 the year before 1), a day that rolls over
+ * being no date, and 24:00:00 the next day's start.
+ *
+ * @param date - The case.
+ * @returns Whole seconds since the epoch, or `undefined` where the case names no instant.
+ */
+const instantByDate = (date: DateCase): bigint | undefined => {
+  const midnight = new Date(0);
+  midnight.setUTCFullYear(date.year, date.month - 1, date.day);
+  if (
+    midnight.getUTCFullYear() !== date.year ||
+    midnight.getUTCMonth() !== date.month - 1 ||
+    midnight.getUTCDate() !== date.day ||
+    (date.hour === 24 && date.minuteSecond !== 0)
+  ) {
+    return undefined;
+  }
+
+  const seconds =
+    midnight.getTime() / 1000 +
+    date.hour * 3600 +
+    date.minuteSecond * 61 -
+    offsetOf(date.zone) * 60;
+
+  return BigInt(seconds);
+};
+
+/**
+ * The forms of a `DateTime`'s parts, each with whether XML Schema 1.1's `xs:dateTime` admits it
+ * (§3.3.7.2): a year of four digits or more with no leading zero past four, a `-` before a year
+ * before 0000 and no `+`; a month and a day of two digits; `T` alone between date and time; a time
+ * of two-digit hours, minutes and seconds, a fraction of one digit or more, 24:00:00 with no
+ * fraction but zeros; a timezone `Z` or `±hh:mm` within ±14:00, or none.
+ */
+const yearForms: Readonly<Record<string, boolean>> = {
+  "+2026": false,
+  "-0001": true,
+  "0000": true,
+  "02026": false,
+  "12026": true,
+  "2026": true,
+  "226": false,
+};
+
+const monthDayForms: Readonly<Record<string, boolean>> = {
+  "00-08": false,
+  "1-08": false,
+  "12-08": true,
+  "12-8": false,
+  "13-08": false,
+};
+
+const separatorForms: Readonly<Record<string, boolean>> = {
+  " ": false,
+  T: true,
+  t: false,
+};
+
+const timeForms: Readonly<Record<string, boolean>> = {
+  "10:00": false,
+  "10:00:00": true,
+  "10:00:00.": false,
+  "10:00:00.250": true,
+  "10:00:60": false,
+  "10:60:00": false,
+  "1:00:00": false,
+  "24:00:00": true,
+  "24:00:00.000": true,
+  "24:00:00.1": false,
+};
+
+const zoneForms: Readonly<Record<string, boolean>> = {
+  "": true,
+  "+0500": false,
+  "+05:30 ": false,
+  "+14:00": true,
+  "+14:01": false,
+  "+15:00": false,
+  "-00:00": true,
+  Z: true,
+  "Z ": false,
+  z: false,
+};
+
+/**
+ * A `DateTime` of one form of each part.
+ */
+interface FormCase {
+  readonly year: string;
+  readonly monthDay: string;
+  readonly separator: string;
+  readonly time: string;
+  readonly zone: string;
+}
+
+const formCases: Gen<FormCase> = element(
+  nonEmpty(
+    Object.keys(yearForms).flatMap((year) =>
+      Object.keys(monthDayForms).flatMap((monthDay) =>
+        Object.keys(separatorForms).flatMap((separator) =>
+          Object.keys(timeForms).flatMap((time) =>
+            Object.keys(zoneForms).map((zone): FormCase => ({
+              monthDay,
+              separator,
+              time,
+              year,
+              zone,
+            })),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+/**
+ * The hundredths of a second a fraction's digits name.
+ */
+const fractionHundredths: Readonly<Record<string, number>> = {
+  "": 0,
+  ".0": 0,
+  ".09": 9,
+  ".1": 10,
+  ".10": 10,
+  ".5": 50,
+};
+
+/**
+ * A datestamp of 2026-12-08 at 10:00:00 or 10:00:01 and a fraction, in UTC or an hour east, or
+ * no datestamp.
+ */
+type Stamp =
+  | { readonly kind: "none" }
+  | {
+      readonly kind: "stamp";
+      readonly second: number;
+      readonly fraction: string;
+      readonly east: boolean;
+    };
+
+const stamps: ReadonlyArray<Stamp> = [
+  { kind: "none" },
+  ...[0, 1].flatMap((second) =>
+    Object.keys(fractionHundredths).flatMap((fraction) =>
+      [false, true].map((east): Stamp => ({ east, fraction, kind: "stamp", second })),
+    ),
+  ),
+];
+
+/**
+ * A stamp's text.
+ *
+ * @param stamp - The stamp.
+ * @returns Its text.
+ */
+const stampText = (stamp: Stamp): string =>
+  stamp.kind === "none"
+    ? "2026-12-08"
+    : `2026-12-08T10:00:0${String(stamp.second)}${stamp.fraction}${stamp.east ? "+01:00" : "Z"}`;
+
+/**
+ * A stamp's instant in hundredths of a second after 2026-12-08T10:00:00Z.
+ *
+ * @param stamp - A stamp.
+ * @returns Its hundredths.
+ */
+const hundredthsOf = (stamp: {
+  readonly second: number;
+  readonly fraction: string;
+  readonly east: boolean;
+}): number =>
+  (stamp.second - (stamp.east ? 3600 : 0)) * 100 + (fractionHundredths[stamp.fraction] ?? 0);
+
+/**
+ * The oracle's order of two stamps: no datestamp before every datestamp, datestamps by instant.
+ *
+ * @param a - The first.
+ * @param b - The second.
+ * @returns -1, 0 or 1.
+ */
+const stampOrder = (a: Stamp, b: Stamp): number => {
+  if (a.kind === "none" || b.kind === "none") {
+    return (a.kind === "none" ? 0 : 1) - (b.kind === "none" ? 0 : 1);
+  }
+
+  return Math.sign(hundredthsOf(a) - hundredthsOf(b));
+};
+
+describe("a DateTime", () => {
+  it.effect("is read as xs:dateTime, the instant JavaScript's calendar names", (ctx) =>
+    searched(
+      ctx,
+      exhaust(
+        {
+          box: "years -1, 0, 1, 99, 100, 1582, 1600, 1900, 1969, 1970, 2000, 2024, 2100, 9999 and 12026, every month, days 1, 28, 29, 30 and 31, hours 0, 23 and 24, minutes and seconds 0 or 59, and no timezone, Z, ±14:00, +05:30 and -00:00",
+          caseHang,
+          coverage: requiredInSpace<"an instant" | "no date" | "the day's end">([
+            "an instant",
+            "no date",
+            "the day's end",
+          ]),
+          generator: dateCases,
+          literal: (value) => Formatter.format(value),
+          oracle: {
+            kind: "second-implementation",
+            name: "ECMAScript's Date, its proleptic Gregorian calendar of astronomical years (instantByDate)",
+          },
+          suite: "ledger/cat/validate/date-time",
+        },
+        (date, c) =>
+          Effect.sync(() => {
+            const text = `${yearText(date.year)}-${pad2(date.month)}-${pad2(date.day)}T${pad2(date.hour)}:${pad2(date.minuteSecond)}:${pad2(date.minuteSecond)}${date.zone}`;
+            const expected = instantByDate(date);
+            const read = readDateTime(text);
+
+            c.note(
+              expected === undefined
+                ? "no date"
+                : date.hour === 24
+                  ? "the day's end"
+                  : "an instant",
+            );
+            assert.deepStrictEqual(
+              read,
+              expected === undefined ? undefined : { fraction: "", seconds: expected },
+              text,
+            );
+          }),
+      ),
+    ),
+  );
+
+  it.effect(
+    "is refused outside xs:dateTime's lexical space, its fraction kept without trailing zeros",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "every combination of the forms of a year, a month and day, a separator, a time and a timezone this file lists",
+            caseHang,
+            coverage: requiredInSpace<"admitted" | "refused">(["admitted", "refused"]),
+            generator: formCases,
+            literal: (value) => Formatter.format(value),
+            oracle: {
+              kind: "specification",
+              name: "XML Schema 1.1 §3.3.7.2, xs:dateTime's lexical space, by hand (yearForms … zoneForms)",
+            },
+            suite: "ledger/cat/validate/date-time-form",
+          },
+          (value, c) =>
+            Effect.sync(() => {
+              const text = `${value.year}-${value.monthDay}${value.separator}${value.time}${value.zone}`;
+              const admitted =
+                (yearForms[value.year] ?? false) &&
+                (monthDayForms[value.monthDay] ?? false) &&
+                (separatorForms[value.separator] ?? false) &&
+                (timeForms[value.time] ?? false) &&
+                (zoneForms[value.zone] ?? false);
+              const read = readDateTime(text);
+
+              c.note(admitted ? "admitted" : "refused");
+              assert.strictEqual(read !== undefined, admitted, text);
+              if (read !== undefined) {
+                assert.strictEqual(read.fraction, value.time.endsWith(".250") ? "25" : "", text);
+              }
+            }),
+        ),
+      ),
+  );
+
+  it.effect("orders datestamps by instant, a text that is none before every one", (ctx) =>
+    searched(
+      ctx,
+      exhaust(
+        {
+          box: "every pair of no datestamp and datestamps of two seconds, six fractions (trailing zeros among them) and two timezones",
+          caseHang,
+          coverage: requiredInSpace<"earlier" | "same" | "later">(["earlier", "same", "later"]),
+          generator: element(nonEmpty(stamps.flatMap((a) => stamps.map((b) => ({ a, b }))))),
+          literal: (value) => Formatter.format(value),
+          oracle: {
+            kind: "specification",
+            name: "XML Schema 1.1's dateTime order and CAT reading `cat-engine-outcomes`, by hand (stampOrder)",
+          },
+          suite: "ledger/cat/validate/datestamp-order",
+        },
+        ({ a, b }, c) =>
+          Effect.sync(() => {
+            const expected = stampOrder(a, b);
+
+            c.note(expected < 0 ? "earlier" : expected > 0 ? "later" : "same");
+            assert.strictEqual(
+              compareDatestamps(stampText(a), stampText(b)),
+              expected,
+              `${stampText(a)} against ${stampText(b)}`,
+            );
+          }),
+      ),
+    ),
+  );
+});
+
+/**
+ * A case of the stage oracle: a stage's listings over the pool `a`, `b`, `c`, the items presented,
+ * and its `stageLength`.
+ */
+interface StageCase {
+  readonly listed: ReadonlyArray<string>;
+  readonly presented: ReadonlyArray<string>;
+  readonly stageLength: number | undefined;
+}
+
+const stageItems = ["a", "b", "c"] as const;
+
+/**
+ * What a stage case reaches.
+ */
+type StageSituation =
+  | "a presented item dropped"
+  | "a prefix"
+  | "a repeat dropped"
+  | "stageLength"
+  | "stageNothingNew"
+  | "whole stage";
+
+/**
+ * Every sequence of a length over the pool.
+ *
+ * @param length - The length.
+ * @returns The sequences.
+ */
+const sequencesOf = (length: number): ReadonlyArray<ReadonlyArray<string>> =>
+  length === 0
+    ? [[]]
+    : sequencesOf(length - 1).flatMap((rest) => stageItems.map((item) => [item, ...rest]));
+
+const stageCases: Gen<StageCase> = element(
+  nonEmpty(
+    [1, 2, 3].flatMap((length) =>
+      sequencesOf(length).flatMap((listed) =>
+        Arr.range(0, 7).flatMap((mask) =>
+          [undefined, ...Array.from({ length: length + 2 }, (_, k) => k)].map(
+            (stageLength): StageCase => ({
+              listed,
+              presented: stageItems.filter((_, k) => Math.floor(mask / 2 ** k) % 2 === 1),
+              stageLength,
+            }),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+/**
+ * A `submitResults` answer that ends its session: its out parameters, whether its stage has a
+ * positive `stageLength`, and its state.
+ */
+interface EndCase {
+  readonly out: unknown;
+  readonly positiveLength: boolean;
+  readonly state: unknown;
+}
+
+/**
+ * The values an optional attribute branches on: absent, null, and others.
+ *
+ * @param others - The values beside absent and null.
+ * @returns Them, absent and null first.
+ */
+const optional = (others: ReadonlyArray<unknown>): ReadonlyArray<unknown> => [
+  absent,
+  null,
+  ...others,
+];
+
+const endCases: Gen<EndCase> = element(
+  nonEmpty([
+    ...optional([]).map((out): EndCase => ({ out, positiveLength: false, state: absent })),
+    ...optional([{}]).flatMap((nextItems) =>
+      optional(["", "x"]).map((state): EndCase => ({
+        out: present({ nextItems, sessionState: state }),
+        positiveLength: false,
+        state,
+      })),
+    ),
+    ...optional([[]]).flatMap((itemIdentifiers) =>
+      optional([0, 1]).flatMap((stageLength) =>
+        optional(["", "x"]).map((state): EndCase => ({
+          out: present({
+            nextItems: present({ itemIdentifiers, stageLength }),
+            sessionState: state,
+          }),
+          positiveLength: stageLength === 1,
+          state,
+        })),
+      ),
+    ),
+  ]),
+);
+
+describe("a stage", () => {
+  it.effect(
+    "presents its effective items, its count of them, and is refused where it is past its list or has nothing new",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "every stage of one to three listings of a pool of three, every set of the pool presented, and a stageLength absent or 0 to the list's length plus one",
+            caseHang,
+            coverage: requiredInSpace<StageSituation>([
+              "whole stage",
+              "a prefix",
+              "a repeat dropped",
+              "a presented item dropped",
+              "stageLength",
+              "stageNothingNew",
+            ]),
+            generator: stageCases,
+            literal: (value) => Formatter.format(value),
+            oracle: {
+              kind: "specification",
+              name: "CAT readings `cat-repeats`, `cat-stage-length` and `cat-session-end` and IG §4.2, by hand",
+            },
+            suite: "ledger/cat/stage/arithmetic",
+          },
+          (stage, c) =>
+            Effect.sync(() => {
+              const done = new Set(stage.presented);
+              const effective = stage.listed.filter(
+                (item, k) => !done.has(item) && stage.listed.indexOf(item) === k,
+              );
+              const count =
+                stage.stageLength !== undefined && stage.stageLength >= 1
+                  ? Math.min(stage.stageLength, effective.length)
+                  : effective.length;
+              const nextItems = {
+                itemIdentifiers: stage.listed,
+                ...(stage.stageLength === undefined ? {} : { stageLength: stage.stageLength }),
+              };
+              const checked = checkSubmitResults(
+                { out: { nextItems }, status: okStatus },
+                { pool: new Set(stageItems), presented: done, staged: done },
+              );
+              const named = Formatter.format(stage);
+              const rule =
+                stage.stageLength !== undefined && stage.stageLength > stage.listed.length
+                  ? "stageLength"
+                  : effective.length === 0
+                    ? "stageNothingNew"
+                    : undefined;
+
+              if (rule !== undefined) {
+                c.note(rule);
+                assert.deepStrictEqual<unknown>(
+                  checked,
+                  {
+                    outcome: "invalid",
+                    rule,
+                    status: { codeMajor: "success", severity: "status" },
+                  },
+                  named,
+                );
+
+                return;
+              }
+
+              c.note(count < effective.length ? "a prefix" : "whole stage");
+              if (new Set(stage.listed).size < stage.listed.length) {
+                c.note("a repeat dropped");
+              }
+
+              if (stage.listed.some((item) => done.has(item))) {
+                c.note("a presented item dropped");
+              }
+
+              assert.deepStrictEqual(effectiveStage(stage.listed, done), effective, named);
+              assert.strictEqual(stageCount(effective.length, stage.stageLength), count, named);
+              assert.deepStrictEqual(
+                checked,
+                {
+                  out: { nextItems },
+                  outcome: "success",
+                  status: { codeMajor: "success", severity: "status" },
+                },
+                named,
+              );
+              assert.isFalse(isSessionEnd(nextItems), named);
+            }),
+        ),
+      ),
+  );
+
+  it.effect(
+    "ends the session in each of the IG's end forms, its state dropped where empty, refused where its stageLength is positive or its state is not empty",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "no out parameters or null ones; else a nextItems absent, null, empty, or with item identifiers absent, null or empty and a stageLength absent, null, 0 or 1, beside a session state absent, null, empty or not",
+            caseHang,
+            coverage: requiredInSpace<"an end" | "stageLength" | "stateAtEnd">([
+              "an end",
+              "stageLength",
+              "stateAtEnd",
+            ]),
+            generator: endCases,
+            literal: (value) => Formatter.format(value),
+            oracle: {
+              kind: "specification",
+              name: "IG §4.2's session-end forms and CAT reading `cat-session-end`, by hand",
+            },
+            suite: "ledger/cat/stage/end",
+          },
+          (end, c) =>
+            Effect.sync(() => {
+              const checked = checkSubmitResults(
+                end.out === absent ? { status: okStatus } : { out: end.out, status: okStatus },
+                { pool, presented, staged },
+              );
+              const expected = end.positiveLength
+                ? "stageLength"
+                : end.state === "x"
+                  ? "stateAtEnd"
+                  : "an end";
+              const status = { codeMajor: "success", severity: "status" };
+
+              c.note(expected);
+              if (expected !== "an end") {
+                assert.deepStrictEqual<unknown>(
+                  checked,
+                  { outcome: "invalid", rule: expected, status },
+                  Formatter.format(end),
+                );
+
+                return;
+              }
+
+              assert.deepStrictEqual<unknown>(
+                checked,
+                { out: {}, outcome: "success", status },
+                Formatter.format(end),
+              );
+              assert.isTrue(
+                checked.outcome === "success" && isSessionEnd(checked.out.nextItems),
+                Formatter.format(end),
+              );
+            }),
+        ),
+      ),
+  );
+});

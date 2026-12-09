@@ -1,0 +1,107 @@
+/**
+ * CAT 1.0's rosters in the ledger (docs/cat/resources.md, "ledger: rosters"): closed relations,
+ * each term spelled as its source spells it. `View`, `BaseType` and `Cardinality` are pantry's, the
+ * IM's vocabularies being QTI's (IM §7.3.1, §7.3.2, §7.3.7).
+ *
+ * @module
+ */
+import * as g from "@bjornpagen/grizzle";
+
+import {
+  catInvalidRuleTerms,
+  catOperationTerms,
+  codeMajorTerms,
+  codeMinorTerms,
+  severityTerms,
+} from "#ledger/cat/seam.ts";
+
+/**
+ * The six operations between qti-pie and an engine (IM §5.2, §5.3), in the IM's order.
+ */
+export const CatOperation = g.closed.ordered("CatOperation", catOperationTerms);
+
+/**
+ * What an incident records (CAT reading `cat-status`): `warning`, a success with severity
+ * `warning`; `failure`, the engine's `failure` or `unsupported` status; `invalid`, an answer that
+ * breaks CAT (docs/cat/engine-seam.md, "Validation"). The engine answers in process, so every call
+ * has an answer: there is no transport incident.
+ */
+export const CatIncidentKind = g.closed.ordered("CatIncidentKind", [
+  "warning",
+  "failure",
+  "invalid",
+]);
+
+/**
+ * `imsx_CodeMajorEnum` (IM §7.3.8).
+ */
+export const CodeMajor = g.closed.ordered("CodeMajor", codeMajorTerms);
+
+/**
+ * `imsx_SeverityEnum` (IM §7.3.10).
+ */
+export const Severity = g.closed.ordered("Severity", severityTerms);
+
+/**
+ * `imsx_CodeMinorValueEnum` (IM §7.3.9), the attribute's seven terms (CAT reading `cat-status`).
+ */
+export const CodeMinor = g.closed.ordered("CodeMinor", codeMinorTerms);
+
+/**
+ * The rules an engine's answer may break, in the order qti-pie checks them, the first broken being
+ * the one an incident records (docs/cat/engine-seam.md, "Validation"; `#ledger/cat/validate.ts`).
+ */
+export const CatInvalidRule = g.closed.ordered("CatInvalidRule", catInvalidRuleTerms);
+
+/**
+ * How a registration ended: `retired`, the application's `endSection` succeeded; `unknown`, the
+ * engine answered `unknownobject` (CAT reading `cat-unknownobject`); `failed`, `createSection` left
+ * no usable section, a failure or an invalid answer (CAT reading `cat-engine-failure`).
+ */
+export const CatSectionEndBy = g.closed.ordered("CatSectionEndBy", [
+  "retired",
+  "unknown",
+  "failed",
+]);
+
+/**
+ * How a candidate session ended (docs/cat/resources.md, "ledger: rosters"): `engine`, a
+ * `submitResults` answer staged nothing (CAT reading `cat-session-end`); `platform`, its part ended
+ * (CAT reading `cat-part-end`); `abandoned`, the failure policy (CAT reading `cat-engine-failure`);
+ * `lost`, `unknownobject` to its `submitResults`; `section`, its registration ended while it lived
+ * (IM §5.2.3); `unavailable`, no usable registration when the candidate reached the section.
+ */
+export const CatSessionEndBy = g.closed.ordered("CatSessionEndBy", [
+  "engine",
+  "platform",
+  "abandoned",
+  "lost",
+  "section",
+  "unavailable",
+]);
+
+/**
+ * Why a kept engine outcome sets nothing (CAT reading `cat-engine-outcomes`, CAT reading
+ * `cat-outcome-merge`).
+ */
+export const CatOutcomeIgnoreCause = g.closed.ordered("CatOutcomeIgnoreCause", [
+  "notMember",
+  "collision",
+  "typeMismatch",
+  "otherEngine",
+]);
+
+/**
+ * Every CAT roster, as the ledger's level lists them.
+ */
+export const catRosters = [
+  CatOperation,
+  CatIncidentKind,
+  CodeMajor,
+  Severity,
+  CodeMinor,
+  CatInvalidRule,
+  CatSectionEndBy,
+  CatSessionEndBy,
+  CatOutcomeIgnoreCause,
+] as const;
