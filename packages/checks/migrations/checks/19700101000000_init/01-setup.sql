@@ -2,21 +2,21 @@ CREATE SCHEMA "check_pulls";
 
 CREATE SCHEMA "checks";
 
--- closed cells: 5 rows in 70 cells, content 1b49e215eac1a3be69cd919f8b4f54556dfeb1e93655dfe12a1c9bd903aa7ef0
-CREATE FUNCTION "checks"."__constant_lsatdepoob"() RETURNS bigint[] LANGUAGE sql IMMUTABLE PARALLEL SAFE RETURN '{-1,0,1,14,15,28,29,42,43,56,57}'::bigint[];
-
-REVOKE ALL ON FUNCTION "checks"."__constant_lsatdepoob"() FROM PUBLIC;
-
--- closed cells: 14 rows in 70 cells, content 2cdf2596441e525d83b1fc7c74b8872c913ee148d7a60ff332e4eccf38bec22e
-CREATE FUNCTION "checks"."__constant_pead3fiji3"() RETURNS bigint[] LANGUAGE sql IMMUTABLE PARALLEL SAFE RETURN '{-1,7,8,8,9,9,10,10,11,11,12,17,18,28,29,43,44,44,45,60,61,61,62,62,63,68,69,69,70}'::bigint[];
-
-REVOKE ALL ON FUNCTION "checks"."__constant_pead3fiji3"() FROM PUBLIC;
-
-CREATE FUNCTION "checks"."__constant_6nmxnxxdrw"() RETURNS bit varying
+CREATE FUNCTION "checks"."__constant_xsjpdb6j3h"() RETURNS bit varying
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
-RETURN X'000001F000001000000080000000600000000E0C0000'::bit varying;
+RETURN X'000000F800000800000040000000B000000007060000'::bit varying;
 
-REVOKE ALL ON FUNCTION "checks"."__constant_6nmxnxxdrw"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION "checks"."__constant_xsjpdb6j3h"() FROM PUBLIC;
+
+-- closed cells: 15 rows in 75 cells, content 9a85b60ad86930d7de8371c52a0347df4b1a8832e03f2be70fcde2084c7372b8
+CREATE FUNCTION "checks"."__constant_jkeig6pe6u"() RETURNS bigint[] LANGUAGE sql IMMUTABLE PARALLEL SAFE RETURN '{-1,8,9,9,10,10,11,11,12,12,13,19,20,31,32,45,46,47,48,48,49,65,66,66,67,67,68,73,74,74,75}'::bigint[];
+
+REVOKE ALL ON FUNCTION "checks"."__constant_jkeig6pe6u"() FROM PUBLIC;
+
+-- closed cells: 5 rows in 75 cells, content c427fae09b7804097d31fb93b1e70b8257e07cf67f56230c04504aa3309c9488
+CREATE FUNCTION "checks"."__constant_gstvxrlpel"() RETURNS bigint[] LANGUAGE sql IMMUTABLE PARALLEL SAFE RETURN '{-1,0,1,15,16,30,31,45,46,60,61}'::bigint[];
+
+REVOKE ALL ON FUNCTION "checks"."__constant_gstvxrlpel"() FROM PUBLIC;
 
 CREATE FUNCTION "checks"."__text_digest_2x5x4iwe4m"("text" "pg_catalog"."text") RETURNS "pg_catalog"."bytea"
 LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
@@ -30,11 +30,11 @@ RETURN '{"gate-allow-review","gate-part-modes","record-no-custom-keys","record-r
 
 REVOKE ALL ON FUNCTION "checks"."__check_names_ketpnmcchy"() FROM PUBLIC;
 
-CREATE FUNCTION "checks"."__code_names_xq3p5dlm2j"() RETURNS "pg_catalog"."name"[]
+CREATE FUNCTION "checks"."__code_names_5ccfqxygq2"() RETURNS "pg_catalog"."name"[]
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
-RETURN '{"custom-key-present","document-unreadable","metadata-not-object","modes-not-normal","modes-outside-subset","navigation-mode-missing","not-an-assessment-test","part-without-items","review-denied","review-not-boolean","review-scope-disagrees","section-ref-unresolved","submission-mode-missing","test-part-missing"}'::"pg_catalog"."name"[];
+RETURN '{"custom-key-holds-nul","custom-key-present","document-unreadable","metadata-not-object","modes-not-normal","modes-outside-subset","navigation-mode-missing","not-an-assessment-test","part-without-items","review-denied","review-not-boolean","review-scope-disagrees","section-ref-unresolved","submission-mode-missing","test-part-missing"}'::"pg_catalog"."name"[];
 
-REVOKE ALL ON FUNCTION "checks"."__code_names_xq3p5dlm2j"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION "checks"."__code_names_5ccfqxygq2"() FROM PUBLIC;
 
 CREATE FUNCTION "checks"."__gate_grade_names_aptvx24adr"() RETURNS "pg_catalog"."name"[]
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
@@ -60,11 +60,11 @@ RETURN X'F8'::bit varying;
 
 REVOKE ALL ON FUNCTION "checks"."__check_live_5s3pjckw3u"() FROM PUBLIC;
 
-CREATE FUNCTION "checks"."__code_live_hixyerazhk"() RETURNS bit varying
+CREATE FUNCTION "checks"."__code_live_f6yp6dx7tr"() RETURNS bit varying
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
-RETURN X'FFFC'::bit varying;
+RETURN X'FFFE'::bit varying;
 
-REVOKE ALL ON FUNCTION "checks"."__code_live_hixyerazhk"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION "checks"."__code_live_f6yp6dx7tr"() FROM PUBLIC;
 
 CREATE FUNCTION "checks"."__gate_grade_live_ecget4gpxy"() RETURNS bit varying
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
@@ -147,17 +147,17 @@ REVOKE ALL ON TABLE "checks"."__drift_proofs" FROM PUBLIC;
 
 CREATE DOMAIN "checks"."check" AS smallint CONSTRAINT "check" CHECK (VALUE IS NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("checks"."__check_live_5s3pjckw3u"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
-CREATE DOMAIN "checks"."code" AS smallint CONSTRAINT "check" CHECK (VALUE IS NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 16 THEN "pg_catalog"."get_bit"("checks"."__code_live_hixyerazhk"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
+CREATE DOMAIN "checks"."code" AS smallint CONSTRAINT "check" CHECK (VALUE IS NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 16 THEN "pg_catalog"."get_bit"("checks"."__code_live_f6yp6dx7tr"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
-CREATE FUNCTION "checks"."__row_krajr6bahw"("p1" "checks"."check", "p2" "checks"."code") RETURNS boolean
+CREATE FUNCTION "checks"."__row_mz2kenomjq"("p1" "checks"."check", "p2" "checks"."code") RETURNS boolean
 LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
 AS $$
 BEGIN
-  RETURN "pg_catalog"."width_bucket"($1::"checks"."check" * 14::bigint + $2::"checks"."code", "checks"."__constant_pead3fiji3"()) % 2 = 0;
+  RETURN "pg_catalog"."width_bucket"($1::"checks"."check" * 15::bigint + $2::"checks"."code", "checks"."__constant_jkeig6pe6u"()) % 2 = 0;
 END
 $$;
 
-REVOKE ALL ON FUNCTION "checks"."__row_krajr6bahw"("checks"."check", "checks"."code") FROM PUBLIC;
+REVOKE ALL ON FUNCTION "checks"."__row_mz2kenomjq"("checks"."check", "checks"."code") FROM PUBLIC;
 
 CREATE DOMAIN "checks"."gate_grade" AS smallint CONSTRAINT "check" CHECK (VALUE IS NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 16 THEN "pg_catalog"."get_bit"("checks"."__gate_grade_live_ecget4gpxy"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
@@ -205,6 +205,14 @@ CREATE TYPE "checks"."__delta_news_pull_test_cdatvpe2i2" AS ("digest" "pg_catalo
 
 REVOKE ALL ON TYPE "checks"."__delta_news_pull_test_cdatvpe2i2" FROM PUBLIC;
 
+CREATE TYPE "checks"."__delta_news_ran_ikgk7i2d2d" AS ("check" smallint, "digest" "pg_catalog"."bytea", "__count" smallint);
+
+REVOKE ALL ON TYPE "checks"."__delta_news_ran_ikgk7i2d2d" FROM PUBLIC;
+
+CREATE TYPE "checks"."__delta_news_refusal_zxawwqnl7j" AS ("check" smallint, "code" smallint, "digest" "pg_catalog"."bytea", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "why" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
+
+REVOKE ALL ON TYPE "checks"."__delta_news_refusal_zxawwqnl7j" FROM PUBLIC;
+
 CREATE TYPE "checks"."__delta_olds_refusal_tally_osfdmtyw7x" AS ("n" bigint, "source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8");
 
 REVOKE ALL ON TYPE "checks"."__delta_olds_refusal_tally_osfdmtyw7x" FROM PUBLIC;
@@ -212,6 +220,26 @@ REVOKE ALL ON TYPE "checks"."__delta_olds_refusal_tally_osfdmtyw7x" FROM PUBLIC;
 CREATE TYPE "checks"."__delta_news_refused_record_6xtg3j6ysk" AS ("digest" "pg_catalog"."bytea", "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "line" bigint, "reason" smallint, "source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
 REVOKE ALL ON TYPE "checks"."__delta_news_refused_record_6xtg3j6ysk" FROM PUBLIC;
+
+CREATE TYPE "checks"."__delta_news_subject_2whsr2dyb3" AS ("digest" "pg_catalog"."bytea", "gated" bigint, "ran" bigint, "refusals" bigint, "registry" "pg_catalog"."bytea", "test" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
+
+REVOKE ALL ON TYPE "checks"."__delta_news_subject_2whsr2dyb3" FROM PUBLIC;
+
+CREATE TYPE "checks"."__delta_news_subject_gate_qb7bhcmvcs" AS ("digest" "pg_catalog"."bytea", "grade" smallint, "__count" smallint);
+
+REVOKE ALL ON TYPE "checks"."__delta_news_subject_gate_qb7bhcmvcs" FROM PUBLIC;
+
+CREATE TYPE "checks"."__delta_olds_subject_gate_tally_6mepjvfwn7" AS ("digest" "pg_catalog"."bytea", "n" bigint);
+
+REVOKE ALL ON TYPE "checks"."__delta_olds_subject_gate_tally_6mepjvfwn7" FROM PUBLIC;
+
+CREATE TYPE "checks"."__delta_olds_subject_ran_tally_7blw3kge63" AS ("digest" "pg_catalog"."bytea", "n" bigint);
+
+REVOKE ALL ON TYPE "checks"."__delta_olds_subject_ran_tally_7blw3kge63" FROM PUBLIC;
+
+CREATE TYPE "checks"."__delta_olds_subject_refusal_tally_4zsqjserkp" AS ("digest" "pg_catalog"."bytea", "n" bigint);
+
+REVOKE ALL ON TYPE "checks"."__delta_olds_subject_refusal_tally_4zsqjserkp" FROM PUBLIC;
 
 CREATE TYPE "checks"."__delta_olds_test_tally_mr2mxmpfxm" AS ("n" bigint, "source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8");
 
@@ -290,17 +318,17 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION "checks"."__seal_session"() FROM PUBLIC;
 
-COMMENT ON FUNCTION "checks"."__constant_lsatdepoob"() IS 'closed constant 1b49e215eac1a3be69cd919f8b4f54556dfeb1e93655dfe12a1c9bd903aa7ef0';
+COMMENT ON FUNCTION "checks"."__constant_xsjpdb6j3h"() IS 'closed constant 80eec971d4abf97badc1b9d376edd67f58c9b23e88c8094c33048ed23c8fb3fc';
 
-COMMENT ON FUNCTION "checks"."__constant_pead3fiji3"() IS 'closed constant 2cdf2596441e525d83b1fc7c74b8872c913ee148d7a60ff332e4eccf38bec22e';
+COMMENT ON FUNCTION "checks"."__constant_jkeig6pe6u"() IS 'closed constant 9a85b60ad86930d7de8371c52a0347df4b1a8832e03f2be70fcde2084c7372b8';
 
-COMMENT ON FUNCTION "checks"."__constant_6nmxnxxdrw"() IS 'closed constant a585ba40d56d3b447f49507daa57edab3b56b97843ade4ef985abd2e1ee71853';
+COMMENT ON FUNCTION "checks"."__constant_gstvxrlpel"() IS 'closed constant c427fae09b7804097d31fb93b1e70b8257e07cf67f56230c04504aa3309c9488';
 
 COMMENT ON FUNCTION "checks"."__text_digest_2x5x4iwe4m"("pg_catalog"."text") IS 'library function textDigest (da364432aaff69eb9ff03bb55dd710826331c1394522123ddfb92b1e3d7c5ba7)';
 
 COMMENT ON FUNCTION "checks"."__check_names_ketpnmcchy"() IS 'names of roster Check (a684384818c45f4b1f563d748be0e18776480e090776087d231376dbd8803859)';
 
-COMMENT ON FUNCTION "checks"."__code_names_xq3p5dlm2j"() IS 'names of roster Code (a4f39720e120db76e62d4e9782ef44bf6d2fb08b751f94d218be48627d977548)';
+COMMENT ON FUNCTION "checks"."__code_names_5ccfqxygq2"() IS 'names of roster Code (288835428534f9b205289ebaf21db355d6a958a9878d2f796cf9b0aa586ab1a6)';
 
 COMMENT ON FUNCTION "checks"."__gate_grade_names_aptvx24adr"() IS 'names of roster GateGrade (a2a23c80d7e9b996182d4b2c999db187b9e94e1eac64d4fc747601b62d3ee002)';
 
@@ -310,7 +338,7 @@ COMMENT ON FUNCTION "checks"."__record_refusal_names_ktliqvm2le"() IS 'names of 
 
 COMMENT ON FUNCTION "checks"."__check_live_5s3pjckw3u"() IS 'live codes of roster Check (591ae590686ec68aa03e699030fe62fdeae06b893d263428aab7d66397d0f1fe)';
 
-COMMENT ON FUNCTION "checks"."__code_live_hixyerazhk"() IS 'live codes of roster Code (984c80a55441b00bda8b39e9a1809f2edd74837fc5a2c01260ec9c8f7220c9c8)';
+COMMENT ON FUNCTION "checks"."__code_live_f6yp6dx7tr"() IS 'live codes of roster Code (6b5bb153c8aebfd5bd214cd8f923329f17400ff07cdbedb61fdc8c3f209600c6)';
 
 COMMENT ON FUNCTION "checks"."__gate_grade_live_ecget4gpxy"() IS 'live codes of roster GateGrade (9eded03305dc3b71a9ff087d6c7dc83f77fd3ee7f4793a489bbb0b1704a87f51)';
 
@@ -320,7 +348,7 @@ COMMENT ON FUNCTION "checks"."__record_refusal_live_anmys5y4zp"() IS 'live codes
 
 COMMENT ON FUNCTION "checks"."__row_4kaaiqgyvv"("pg_catalog"."text") IS 'row function ebd85bd6685341a45296d0e1bf0313159d9a696ae8ac78a12b363a711e3aaf0b';
 
-COMMENT ON FUNCTION "checks"."__row_krajr6bahw"("checks"."check", "checks"."code") IS 'row function 72a065b3de825ebed1cf9986f2edc0ad4c7e584ae3f69f176ceb9e2a9234afc0';
+COMMENT ON FUNCTION "checks"."__row_mz2kenomjq"("checks"."check", "checks"."code") IS 'row function e6df92bb73ef0f83b84cd19a8d1691324293ac8e88f9473c3a947f3c8e08ca3f';
 
 COMMENT ON FUNCTION "checks"."__row_2qrg5vvd6w"("pg_catalog"."text") IS 'row function 0dd0159b7686e563bb841d49811456b9abf29d1d2d54abc516c563308e61f15d';
 
@@ -344,8 +372,22 @@ COMMENT ON TYPE "checks"."__delta_news_pull_done_tak4ahdomq" IS 'delta of news o
 
 COMMENT ON TYPE "checks"."__delta_news_pull_test_cdatvpe2i2" IS 'delta of news of PullTest';
 
+COMMENT ON TYPE "checks"."__delta_news_ran_ikgk7i2d2d" IS 'delta of news of Ran';
+
+COMMENT ON TYPE "checks"."__delta_news_refusal_zxawwqnl7j" IS 'delta of news of Refusal';
+
 COMMENT ON TYPE "checks"."__delta_olds_refusal_tally_osfdmtyw7x" IS 'delta of olds of RefusalTally';
 
 COMMENT ON TYPE "checks"."__delta_news_refused_record_6xtg3j6ysk" IS 'delta of news of RefusedRecord';
+
+COMMENT ON TYPE "checks"."__delta_news_subject_2whsr2dyb3" IS 'delta of news of Subject';
+
+COMMENT ON TYPE "checks"."__delta_news_subject_gate_qb7bhcmvcs" IS 'delta of news of SubjectGate';
+
+COMMENT ON TYPE "checks"."__delta_olds_subject_gate_tally_6mepjvfwn7" IS 'delta of olds of SubjectGateTally';
+
+COMMENT ON TYPE "checks"."__delta_olds_subject_ran_tally_7blw3kge63" IS 'delta of olds of SubjectRanTally';
+
+COMMENT ON TYPE "checks"."__delta_olds_subject_refusal_tally_4zsqjserkp" IS 'delta of olds of SubjectRefusalTally';
 
 COMMENT ON TYPE "checks"."__delta_olds_test_tally_mr2mxmpfxm" IS 'delta of olds of TestTally';
