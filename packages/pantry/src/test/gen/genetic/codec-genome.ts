@@ -1136,13 +1136,7 @@ export const genomeOfTree = (document: XmlDocument): CodecGenome => {
   return {
     charset: "UTF-8",
     declaration: document.declaration.pipe(
-      Option.map(({ standalone }) => ({
-        encoding: Option.none(),
-        pad: 0,
-        standalone: standalone.pipe(
-          Option.filter((value): value is "no" | "yes" => value === "yes" || value === "no"),
-        ),
-      })),
+      Option.map(({ standalone }) => ({ encoding: Option.none(), pad: 0, standalone })),
     ),
     doctype: Option.none(),
     epilog: document.epilog.map(miscOf),
