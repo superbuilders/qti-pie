@@ -41,6 +41,7 @@
  */
 import { regex } from "arkregex";
 import { regexMaxRepeat } from "@bjornpagen/grizzle-text/regex/parse";
+import { nameChar, nameStart, xmlChar } from "@bjornpagen/grizzle-text/regex/xml";
 import { collapsed, replaced } from "@bjornpagen/grizzle-text/text";
 import { Array as Arr, Option, Result, Schema } from "effect";
 import type { Domain, Facet, FacetName, Primitive } from "#pantry/vocab/inventory/types.ts";
@@ -291,20 +292,6 @@ const asciiRuns = (points: readonly number[]): readonly CodeRange[] =>
 const ascii = (spec: string): CodeSet => setOf(asciiRuns(Array.from(spec, codePointOf)));
 
 /**
- * XML 1.0's `Char`: every character a document may hold. Every set a pattern reads is within it, so
- * a complement never admits a character no attribute value can carry.
- *
- * @see {@link https://www.w3.org/TR/xml/#NT-Char | XML 1.0, Char}
- */
-const xmlChar: CodeSet = [
-  [0x9, 0xa],
-  [0xd, 0xd],
-  [0x20, 0xd7_ff],
-  [0xe0_00, 0xff_fd],
-  [0x1_00_00, 0x10_ff_ff],
-];
-
-/**
  * XML's four whitespace characters: space, tab, line feed and carriage return (XML 1.0, `S`).
  */
 const whitespace: CodeSet = [
@@ -325,384 +312,6 @@ const breaks: CodeSet = [
  * The space character.
  */
 const spacePoint = 0x20;
-
-/**
- * XML 1.0 (Second Edition)'s `BaseChar` (Appendix B, production 85), as the specification lists it.
- */
-export const baseChar: readonly CodeRange[] = [
-  [0x41, 0x5a],
-  [0x61, 0x7a],
-  [0xc0, 0xd6],
-  [0xd8, 0xf6],
-  [0xf8, 0xff],
-  [0x1_00, 0x1_31],
-  [0x1_34, 0x1_3e],
-  [0x1_41, 0x1_48],
-  [0x1_4a, 0x1_7e],
-  [0x1_80, 0x1_c3],
-  [0x1_cd, 0x1_f0],
-  [0x1_f4, 0x1_f5],
-  [0x1_fa, 0x2_17],
-  [0x2_50, 0x2_a8],
-  [0x2_bb, 0x2_c1],
-  [0x3_86, 0x3_86],
-  [0x3_88, 0x3_8a],
-  [0x3_8c, 0x3_8c],
-  [0x3_8e, 0x3_a1],
-  [0x3_a3, 0x3_ce],
-  [0x3_d0, 0x3_d6],
-  [0x3_da, 0x3_da],
-  [0x3_dc, 0x3_dc],
-  [0x3_de, 0x3_de],
-  [0x3_e0, 0x3_e0],
-  [0x3_e2, 0x3_f3],
-  [0x4_01, 0x4_0c],
-  [0x4_0e, 0x4_4f],
-  [0x4_51, 0x4_5c],
-  [0x4_5e, 0x4_81],
-  [0x4_90, 0x4_c4],
-  [0x4_c7, 0x4_c8],
-  [0x4_cb, 0x4_cc],
-  [0x4_d0, 0x4_eb],
-  [0x4_ee, 0x4_f5],
-  [0x4_f8, 0x4_f9],
-  [0x5_31, 0x5_56],
-  [0x5_59, 0x5_59],
-  [0x5_61, 0x5_86],
-  [0x5_d0, 0x5_ea],
-  [0x5_f0, 0x5_f2],
-  [0x6_21, 0x6_3a],
-  [0x6_41, 0x6_4a],
-  [0x6_71, 0x6_b7],
-  [0x6_ba, 0x6_be],
-  [0x6_c0, 0x6_ce],
-  [0x6_d0, 0x6_d3],
-  [0x6_d5, 0x6_d5],
-  [0x6_e5, 0x6_e6],
-  [0x9_05, 0x9_39],
-  [0x9_3d, 0x9_3d],
-  [0x9_58, 0x9_61],
-  [0x9_85, 0x9_8c],
-  [0x9_8f, 0x9_90],
-  [0x9_93, 0x9_a8],
-  [0x9_aa, 0x9_b0],
-  [0x9_b2, 0x9_b2],
-  [0x9_b6, 0x9_b9],
-  [0x9_dc, 0x9_dd],
-  [0x9_df, 0x9_e1],
-  [0x9_f0, 0x9_f1],
-  [0xa_05, 0xa_0a],
-  [0xa_0f, 0xa_10],
-  [0xa_13, 0xa_28],
-  [0xa_2a, 0xa_30],
-  [0xa_32, 0xa_33],
-  [0xa_35, 0xa_36],
-  [0xa_38, 0xa_39],
-  [0xa_59, 0xa_5c],
-  [0xa_5e, 0xa_5e],
-  [0xa_72, 0xa_74],
-  [0xa_85, 0xa_8b],
-  [0xa_8d, 0xa_8d],
-  [0xa_8f, 0xa_91],
-  [0xa_93, 0xa_a8],
-  [0xa_aa, 0xa_b0],
-  [0xa_b2, 0xa_b3],
-  [0xa_b5, 0xa_b9],
-  [0xa_bd, 0xa_bd],
-  [0xa_e0, 0xa_e0],
-  [0xb_05, 0xb_0c],
-  [0xb_0f, 0xb_10],
-  [0xb_13, 0xb_28],
-  [0xb_2a, 0xb_30],
-  [0xb_32, 0xb_33],
-  [0xb_36, 0xb_39],
-  [0xb_3d, 0xb_3d],
-  [0xb_5c, 0xb_5d],
-  [0xb_5f, 0xb_61],
-  [0xb_85, 0xb_8a],
-  [0xb_8e, 0xb_90],
-  [0xb_92, 0xb_95],
-  [0xb_99, 0xb_9a],
-  [0xb_9c, 0xb_9c],
-  [0xb_9e, 0xb_9f],
-  [0xb_a3, 0xb_a4],
-  [0xb_a8, 0xb_aa],
-  [0xb_ae, 0xb_b5],
-  [0xb_b7, 0xb_b9],
-  [0xc_05, 0xc_0c],
-  [0xc_0e, 0xc_10],
-  [0xc_12, 0xc_28],
-  [0xc_2a, 0xc_33],
-  [0xc_35, 0xc_39],
-  [0xc_60, 0xc_61],
-  [0xc_85, 0xc_8c],
-  [0xc_8e, 0xc_90],
-  [0xc_92, 0xc_a8],
-  [0xc_aa, 0xc_b3],
-  [0xc_b5, 0xc_b9],
-  [0xc_de, 0xc_de],
-  [0xc_e0, 0xc_e1],
-  [0xd_05, 0xd_0c],
-  [0xd_0e, 0xd_10],
-  [0xd_12, 0xd_28],
-  [0xd_2a, 0xd_39],
-  [0xd_60, 0xd_61],
-  [0xe_01, 0xe_2e],
-  [0xe_30, 0xe_30],
-  [0xe_32, 0xe_33],
-  [0xe_40, 0xe_45],
-  [0xe_81, 0xe_82],
-  [0xe_84, 0xe_84],
-  [0xe_87, 0xe_88],
-  [0xe_8a, 0xe_8a],
-  [0xe_8d, 0xe_8d],
-  [0xe_94, 0xe_97],
-  [0xe_99, 0xe_9f],
-  [0xe_a1, 0xe_a3],
-  [0xe_a5, 0xe_a5],
-  [0xe_a7, 0xe_a7],
-  [0xe_aa, 0xe_ab],
-  [0xe_ad, 0xe_ae],
-  [0xe_b0, 0xe_b0],
-  [0xe_b2, 0xe_b3],
-  [0xe_bd, 0xe_bd],
-  [0xe_c0, 0xe_c4],
-  [0xf_40, 0xf_47],
-  [0xf_49, 0xf_69],
-  [0x10_a0, 0x10_c5],
-  [0x10_d0, 0x10_f6],
-  [0x11_00, 0x11_00],
-  [0x11_02, 0x11_03],
-  [0x11_05, 0x11_07],
-  [0x11_09, 0x11_09],
-  [0x11_0b, 0x11_0c],
-  [0x11_0e, 0x11_12],
-  [0x11_3c, 0x11_3c],
-  [0x11_3e, 0x11_3e],
-  [0x11_40, 0x11_40],
-  [0x11_4c, 0x11_4c],
-  [0x11_4e, 0x11_4e],
-  [0x11_50, 0x11_50],
-  [0x11_54, 0x11_55],
-  [0x11_59, 0x11_59],
-  [0x11_5f, 0x11_61],
-  [0x11_63, 0x11_63],
-  [0x11_65, 0x11_65],
-  [0x11_67, 0x11_67],
-  [0x11_69, 0x11_69],
-  [0x11_6d, 0x11_6e],
-  [0x11_72, 0x11_73],
-  [0x11_75, 0x11_75],
-  [0x11_9e, 0x11_9e],
-  [0x11_a8, 0x11_a8],
-  [0x11_ab, 0x11_ab],
-  [0x11_ae, 0x11_af],
-  [0x11_b7, 0x11_b8],
-  [0x11_ba, 0x11_ba],
-  [0x11_bc, 0x11_c2],
-  [0x11_eb, 0x11_eb],
-  [0x11_f0, 0x11_f0],
-  [0x11_f9, 0x11_f9],
-  [0x1e_00, 0x1e_9b],
-  [0x1e_a0, 0x1e_f9],
-  [0x1f_00, 0x1f_15],
-  [0x1f_18, 0x1f_1d],
-  [0x1f_20, 0x1f_45],
-  [0x1f_48, 0x1f_4d],
-  [0x1f_50, 0x1f_57],
-  [0x1f_59, 0x1f_59],
-  [0x1f_5b, 0x1f_5b],
-  [0x1f_5d, 0x1f_5d],
-  [0x1f_5f, 0x1f_7d],
-  [0x1f_80, 0x1f_b4],
-  [0x1f_b6, 0x1f_bc],
-  [0x1f_be, 0x1f_be],
-  [0x1f_c2, 0x1f_c4],
-  [0x1f_c6, 0x1f_cc],
-  [0x1f_d0, 0x1f_d3],
-  [0x1f_d6, 0x1f_db],
-  [0x1f_e0, 0x1f_ec],
-  [0x1f_f2, 0x1f_f4],
-  [0x1f_f6, 0x1f_fc],
-  [0x21_26, 0x21_26],
-  [0x21_2a, 0x21_2b],
-  [0x21_2e, 0x21_2e],
-  [0x21_80, 0x21_82],
-  [0x30_41, 0x30_94],
-  [0x30_a1, 0x30_fa],
-  [0x31_05, 0x31_2c],
-  [0xac_00, 0xd7_a3],
-];
-
-/**
- * XML 1.0 (Second Edition)'s `Ideographic` (production 86).
- */
-export const ideographic: readonly CodeRange[] = [
-  [0x4e_00, 0x9f_a5],
-  [0x30_07, 0x30_07],
-  [0x30_21, 0x30_29],
-];
-
-/**
- * XML 1.0 (Second Edition)'s `CombiningChar` (production 87).
- */
-export const combiningChar: readonly CodeRange[] = [
-  [0x3_00, 0x3_45],
-  [0x3_60, 0x3_61],
-  [0x4_83, 0x4_86],
-  [0x5_91, 0x5_a1],
-  [0x5_a3, 0x5_b9],
-  [0x5_bb, 0x5_bd],
-  [0x5_bf, 0x5_bf],
-  [0x5_c1, 0x5_c2],
-  [0x5_c4, 0x5_c4],
-  [0x6_4b, 0x6_52],
-  [0x6_70, 0x6_70],
-  [0x6_d6, 0x6_dc],
-  [0x6_dd, 0x6_df],
-  [0x6_e0, 0x6_e4],
-  [0x6_e7, 0x6_e8],
-  [0x6_ea, 0x6_ed],
-  [0x9_01, 0x9_03],
-  [0x9_3c, 0x9_3c],
-  [0x9_3e, 0x9_4c],
-  [0x9_4d, 0x9_4d],
-  [0x9_51, 0x9_54],
-  [0x9_62, 0x9_63],
-  [0x9_81, 0x9_83],
-  [0x9_bc, 0x9_bc],
-  [0x9_be, 0x9_be],
-  [0x9_bf, 0x9_bf],
-  [0x9_c0, 0x9_c4],
-  [0x9_c7, 0x9_c8],
-  [0x9_cb, 0x9_cd],
-  [0x9_d7, 0x9_d7],
-  [0x9_e2, 0x9_e3],
-  [0xa_02, 0xa_02],
-  [0xa_3c, 0xa_3c],
-  [0xa_3e, 0xa_3e],
-  [0xa_3f, 0xa_3f],
-  [0xa_40, 0xa_42],
-  [0xa_47, 0xa_48],
-  [0xa_4b, 0xa_4d],
-  [0xa_70, 0xa_71],
-  [0xa_81, 0xa_83],
-  [0xa_bc, 0xa_bc],
-  [0xa_be, 0xa_c5],
-  [0xa_c7, 0xa_c9],
-  [0xa_cb, 0xa_cd],
-  [0xb_01, 0xb_03],
-  [0xb_3c, 0xb_3c],
-  [0xb_3e, 0xb_43],
-  [0xb_47, 0xb_48],
-  [0xb_4b, 0xb_4d],
-  [0xb_56, 0xb_57],
-  [0xb_82, 0xb_83],
-  [0xb_be, 0xb_c2],
-  [0xb_c6, 0xb_c8],
-  [0xb_ca, 0xb_cd],
-  [0xb_d7, 0xb_d7],
-  [0xc_01, 0xc_03],
-  [0xc_3e, 0xc_44],
-  [0xc_46, 0xc_48],
-  [0xc_4a, 0xc_4d],
-  [0xc_55, 0xc_56],
-  [0xc_82, 0xc_83],
-  [0xc_be, 0xc_c4],
-  [0xc_c6, 0xc_c8],
-  [0xc_ca, 0xc_cd],
-  [0xc_d5, 0xc_d6],
-  [0xd_02, 0xd_03],
-  [0xd_3e, 0xd_43],
-  [0xd_46, 0xd_48],
-  [0xd_4a, 0xd_4d],
-  [0xd_57, 0xd_57],
-  [0xe_31, 0xe_31],
-  [0xe_34, 0xe_3a],
-  [0xe_47, 0xe_4e],
-  [0xe_b1, 0xe_b1],
-  [0xe_b4, 0xe_b9],
-  [0xe_bb, 0xe_bc],
-  [0xe_c8, 0xe_cd],
-  [0xf_18, 0xf_19],
-  [0xf_35, 0xf_35],
-  [0xf_37, 0xf_37],
-  [0xf_39, 0xf_39],
-  [0xf_3e, 0xf_3e],
-  [0xf_3f, 0xf_3f],
-  [0xf_71, 0xf_84],
-  [0xf_86, 0xf_8b],
-  [0xf_90, 0xf_95],
-  [0xf_97, 0xf_97],
-  [0xf_99, 0xf_ad],
-  [0xf_b1, 0xf_b7],
-  [0xf_b9, 0xf_b9],
-  [0x20_d0, 0x20_dc],
-  [0x20_e1, 0x20_e1],
-  [0x30_2a, 0x30_2f],
-  [0x30_99, 0x30_99],
-  [0x30_9a, 0x30_9a],
-];
-
-/**
- * XML 1.0 (Second Edition)'s `Digit` (production 88).
- */
-export const xmlDigit: readonly CodeRange[] = [
-  [0x30, 0x39],
-  [0x6_60, 0x6_69],
-  [0x6_f0, 0x6_f9],
-  [0x9_66, 0x9_6f],
-  [0x9_e6, 0x9_ef],
-  [0xa_66, 0xa_6f],
-  [0xa_e6, 0xa_ef],
-  [0xb_66, 0xb_6f],
-  [0xb_e7, 0xb_ef],
-  [0xc_66, 0xc_6f],
-  [0xc_e6, 0xc_ef],
-  [0xd_66, 0xd_6f],
-  [0xe_50, 0xe_59],
-  [0xe_d0, 0xe_d9],
-  [0xf_20, 0xf_29],
-];
-
-/**
- * XML 1.0 (Second Edition)'s `Extender` (production 89).
- */
-export const extender: readonly CodeRange[] = [
-  [0xb7, 0xb7],
-  [0x2_d0, 0x2_d0],
-  [0x2_d1, 0x2_d1],
-  [0x3_87, 0x3_87],
-  [0x6_40, 0x6_40],
-  [0xe_46, 0xe_46],
-  [0xe_c6, 0xe_c6],
-  [0x30_05, 0x30_05],
-  [0x30_31, 0x30_35],
-  [0x30_9d, 0x30_9e],
-  [0x30_fc, 0x30_fe],
-];
-
-/**
- * XSD's `\i`, `Letter`, `_` and `:`, and the tables {@link nameChar} reads. XML Schema 1.0 defines
- * `\i` as the characters XML 1.0's `Letter`, `_` and `:` match, and `\c` as those its `NameChar`
- * matches (Part 2, F.1.1), citing XML 1.0 (Second Edition), whose `Letter` is `BaseChar |
- * Ideographic` (Appendix B). They are stated here as that edition lists them; the Fifth Edition's
- * wider `NameStartChar` ranges, which an element's own name is read under, are not XSD's, and
- * `xmllint` refuses an `xs:NCName` value outside these tables. `domains.test.ts` reads each table
- * from the cached specification.
- *
- * @see {@link https://www.w3.org/TR/2000/REC-xml-20001006#CharClasses | XML 1.0 (Second Edition), Appendix B}
- */
-const nameStart: CodeSet = setOf([...baseChar, ...ideographic, [0x3a, 0x3a], [0x5f, 0x5f]]);
-
-/**
- * XSD's `\c`: XML 1.0 (Second Edition)'s `NameChar`, `Letter | Digit | '.' | '-' | '_' | ':' |
- * CombiningChar | Extender` (production 4).
- */
-const nameChar: CodeSet = union([
-  nameStart,
-  setOf([...xmlDigit, ...combiningChar, ...extender, [0x2d, 0x2e]]),
-]);
 
 /**
  * The Unicode blocks XSD's `\p{Is…}` escapes name that the pinned XSDs use, by XSD's block name:
@@ -960,6 +569,13 @@ const singleEscapes: ReadonlyMap<string, number> = new Map([
  * The sets of the lower-case multi-character escapes the pinned XSDs use, `\c`, `\i` and `\s`,
  * each read when an escape names it. `\d` and `\w` read Unicode's general categories, which no
  * pinned pattern names, so they are refused as any unlisted escape is.
+ *
+ * `\c` and `\i` are grizzle-text's `nameChar` and `nameStart`, XML 1.0 (Second Edition)'s tables
+ * as XML Schema 1.0 cites them (Part 2, F.1.1); the Fifth Edition's wider `NameStartChar` ranges,
+ * which an element's own name is read under, are not XSD's, and `xmllint` refuses an `xs:NCName`
+ * value outside these tables.
+ *
+ * @see {@link https://www.w3.org/TR/2000/REC-xml-20001006#CharClasses | XML 1.0 (Second Edition), Appendix B}
  */
 const multiEscapes: ReadonlyMap<string, () => CodeSet> = new Map<string, () => CodeSet>([
   ["c", () => nameChar],
@@ -1971,25 +1587,19 @@ export const referenceIdentities = ["IDREF", "IDREFS"] as const satisfies readon
 export type Qualified = "QName" | "QNames";
 
 /**
- * Collapse a text, as XML Schema's `collapse` whitespace class does and `Text.collapse` does: each
- * run of tabs, line feeds, carriage returns and spaces one space, and none at either end (XSD 1.1
- * Part 2, §4.3.6). No other character is whitespace to it: a no-break space, an ideographic space
- * or a byte order mark stays, where `String.prototype.trim` would drop it. It is grizzle-text's
- * `collapsed`, the one implementation, which crust re-exports and the grammar reads from
- * grizzle-text itself, a text library the pure layers may load (`#pantry/grammar/purity.test.ts`);
- * the grammar's normalizers, the XDM model's shredding and every other reader take it.
+ * How each whitespace class normalizes a text (XSD 1.1 Part 2, §4.3.6), as `Text` does in the
+ * generated `Attribute.value`: `collapse`, each run of tabs, line feeds, carriage returns and
+ * spaces one space and none at either end, a no-break space, an ideographic space or a byte order
+ * mark kept; `replace`, each tab, line feed and carriage return a space
+ * (`Text.replaceWhitespace`); and `preserve`, the text as written. The first two are
+ * grizzle-text's `collapsed` and `replaced`, the one implementation, which crust re-exports and the
+ * grammar reads from grizzle-text itself, a text library the pure layers may load
+ * (`#pantry/grammar/purity.test.ts`).
  *
  * @see {@link https://www.w3.org/TR/xmlschema11-2/#rf-whiteSpace | XSD 1.1 Part 2, whiteSpace}
  */
-export const collapse = collapsed;
-
-/**
- * How each whitespace class normalizes a text (XSD 1.1 Part 2, §4.3.6), as `Text` does in the
- * generated `Attribute.value`: `collapse` ({@link collapse}); `replace`, each tab, line feed and
- * carriage return a space (`Text.replaceWhitespace`); and `preserve`, the text as written.
- */
 const normalizers: Readonly<Record<WhiteSpaceClass, (text: string) => string>> = {
-  collapse,
+  collapse: collapsed,
   preserve: (text) => text,
   replace: replaced,
 };
@@ -2044,10 +1654,10 @@ export const qNamePartsOf = (
 
 /**
  * The prefixes a value of a QName domain names that no binding in scope declares: of each QName
- * the value holds, once its whitespace is collapsed ({@link collapse}; a list's items split at its
- * spaces), the prefix where it has one and `bound` refuses it. A token that is no QName names none:
- * the domain's pattern refuses it. An unprefixed QName always has a value, in the default namespace
- * or in none.
+ * the value holds, once its whitespace is collapsed (grizzle-text's `collapsed`; a list's items
+ * split at its spaces), the prefix where it has one and `bound` refuses it. A token that is no
+ * QName names none: the domain's pattern refuses it. An unprefixed QName always has a value, in the
+ * default namespace or in none.
  *
  * @param qualified - How the domain's values name namespaces.
  * @param value - The value as written.
@@ -2060,7 +1670,7 @@ export const unboundPrefixesOf = (
   value: string,
   bound: (prefix: string) => boolean,
 ): readonly string[] => {
-  const text = collapse(value);
+  const text = collapsed(value);
   const names = qualified === "QName" ? [text] : text.split(" ");
 
   return [

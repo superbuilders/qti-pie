@@ -12,9 +12,6 @@
  *   `OracleUnavailable`, which says how to supply one.
  * - **Integer intervals.** `bigint` comparison, over every interval of a small box, exhausted.
  * - **`xs:date`.** A naive calendar: the Gregorian month lengths and leap rule.
- * - **The name tables.** XML 1.0 (Second Edition)'s Appendix B, read from the spec cache
- *   (`xmlSecondEdition`). The test is never skipped: a machine without it fails as
- *   `SpecFileMissing`, which says how to fetch it.
  * - **The shared syntax.** PostgreSQL's and JavaScript's regular expression grammars, turned into a
  *   checker of the subset both read.
  */

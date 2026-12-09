@@ -17,7 +17,7 @@
  */
 import type * as g from "@bjornpagen/grizzle";
 import { Option } from "effect";
-import { collapse } from "#pantry/grammar/domains.ts";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import { attributeRows, grammar, TextDomain, ValueIdentity } from "#pantry/grammar/install.ts";
 import { keyTextOf, textDigestOf } from "#pantry/import/key-text.ts";
 import { attributeValueOf } from "#pantry/import/names.ts";
@@ -395,7 +395,7 @@ const textIdValuesOf = (
 
   const stringValueOf = stringValueAt(rows);
 
-  return texts.map((row) => ({ ...row, id: collapse(stringValueOf(row.start)) }));
+  return texts.map((row) => ({ ...row, id: collapsed(stringValueOf(row.start)) }));
 };
 
 /**

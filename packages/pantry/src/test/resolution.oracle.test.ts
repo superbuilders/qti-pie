@@ -23,8 +23,9 @@ import { keep, swarm, swarmChoice } from "@bjornpagen/testing/swarm";
 import type { Swarm } from "@bjornpagen/testing/swarm";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Equal, Formatter } from "effect";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import { baseIn, documentBase, hrefTextOf, resolveIn } from "#pantry/import/overlays/package.ts";
-import { collapse, normalizedIn } from "#pantry/grammar/domains.ts";
+import { normalizedIn } from "#pantry/grammar/domains.ts";
 import type { WhiteSpaceClass } from "#pantry/grammar/domains.ts";
 import type { HrefResolution } from "#pantry/import/overlays/package.ts";
 import { oracleValueOf, resolve } from "#pantry/test/resolution.ts";
@@ -51,7 +52,7 @@ interface HrefCase {
 const importerOf = (input: HrefCase): HrefResolution => {
   let base = documentBase(input.document);
   for (const written of input.bases) {
-    base = baseIn(hrefTextOf(collapse(written)), base);
+    base = baseIn(hrefTextOf(collapsed(written)), base);
   }
 
   return resolveIn(hrefTextOf(normalizedIn(input.lexical, input.whiteSpace)), base);

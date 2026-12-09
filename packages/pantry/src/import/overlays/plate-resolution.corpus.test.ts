@@ -48,7 +48,7 @@ import {
   resolveIn,
 } from "#pantry/import/overlays/package.ts";
 import { valueReadingOf } from "#pantry/import/names.ts";
-import { collapse, normalizedIn } from "#pantry/grammar/domains.ts";
+import { normalizedIn } from "#pantry/grammar/domains.ts";
 import type { WhiteSpaceClass } from "#pantry/grammar/domains.ts";
 import type { HrefResolution } from "#pantry/import/overlays/package.ts";
 import { asiLeftOut } from "#pantry/grammar/references.ts";
@@ -57,6 +57,7 @@ import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { materializeCorpus } from "#pantry/test/fixtures.ts";
 import { settings } from "#pantry/test/settings.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
 
@@ -290,7 +291,7 @@ const importerOf = (reference: Reference): HrefResolution => {
 
   let base = documentBase(reference.document);
   for (const written of reference.bases) {
-    base = baseIn(hrefTextOf(collapse(written)), base);
+    base = baseIn(hrefTextOf(collapsed(written)), base);
   }
 
   return resolveIn(hrefTextOf(normalizedIn(reference.lexical, reference.whiteSpace)), base);
@@ -332,7 +333,9 @@ const compare = (resolver: Resolver, reference: Reference): Compared => {
     reference.document,
     reference.element,
     reference.attribute,
-    reference.form === "module" ? scriptLocationOf(collapse(reference.lexical)) : reference.lexical,
+    reference.form === "module"
+      ? scriptLocationOf(collapsed(reference.lexical))
+      : reference.lexical,
   );
   const words = `plate names ${JSON.stringify(files)} where the importer resolves ${JSON.stringify(importer)}`;
   if (reference.bases.length > 0) {
