@@ -10,9 +10,16 @@
  * number, refused wherever it stands. A slug in backticks (escaped inside a template literal) after
  * `spec reading`, `(reading` or the plural, and each slug the plural's list joins by commas, `and`
  * or `or`, is one the register holds; the word alone before one slug is also the verb ("a relation
- * reading `value`"), held only to cite no number. pantry's census holds the register's own shape
- * (`packages/pantry/src/test/alignment.test.ts`): each reading named once, by a slug no other
- * bears.
+ * reading `value`"), held only to cite no number. A legacy label there (`R`, then a digit, as
+ * `R15-k`) is refused as a number is, and a formal citation names no reading the register holds
+ * withdrawn (its headline **Withdrawn.**).
+ *
+ * The register is held to its own form: every entry past its section's first reading is a reading
+ * its slug names, so no rule stands under a label the citations cannot name, and every path it
+ * names in backticks, from the root (`packages/...`) or through a package's alias
+ * (`#<package>/...`), is one the tree holds. pantry's census holds the rest of the register's
+ * shape (`packages/pantry/src/test/alignment.test.ts`): each reading named once, by a slug no
+ * other bears.
  *
  * @module
  */
@@ -147,10 +154,11 @@ const tickedAt = (text: Text, from: number): Ticked | undefined => {
 };
 
 /**
- * One citation: whether a digit follows its word, whether its form is a citation's alone, and the
- * slugs it names in order.
+ * One citation: whether a digit follows its word, whether a legacy label (`R`, then a digit, as
+ * `R15-k`) does, whether its form is a citation's alone, and the slugs it names in order.
  */
 interface Citation {
+  readonly byLabel: boolean;
   readonly byNumber: boolean;
   readonly formal: boolean;
   readonly slugs: readonly string[];
@@ -223,6 +231,7 @@ const citationAt = (text: Text, at: number): Citation | undefined => {
   const before = pastGapBackwards(text, word);
 
   return {
+    byLabel: next > end && text.charAt(next) === "R" && digit(text.charAt(next + 1)),
     byNumber: next > end && digit(text.charAt(next)),
     formal:
       plural ||
@@ -269,15 +278,35 @@ const citationsIn = (text: Text): readonly Located[] => {
 };
 
 /**
- * The slugs the register's readings bear: each line `N. [`slug`] **`, read line by line in one
- * forward walk.
+ * What the register's own lines say of its readings: the slugs they bear, the ones whose headline
+ * is **Withdrawn.**, and the lines, from 1, that start an entry no slug names.
+ *
+ * A reading is a line `N. [`slug`] **`, its headline the bold text there; a withdrawn one's is
+ * `**Withdrawn.**`, and no citation may name it. An entry is a paragraph that starts at a line's
+ * first column after a blank line, past its section's first reading: each is a reading, or a `## `
+ * heading that opens the next section. A section's introduction, before its first reading, is
+ * prose; a reading's further paragraphs are indented beneath it.
+ */
+interface Register {
+  readonly slugs: ReadonlySet<string>;
+  readonly unslugged: readonly number[];
+  readonly withdrawn: ReadonlySet<string>;
+}
+
+/**
+ * Read the register line by line, in one forward walk.
  *
  * @param register - The register's text.
- * @returns The slugs.
+ * @returns What its lines say ({@link Register}).
  */
-const slugsOf = (register: Text): ReadonlySet<string> => {
+const registerOf = (register: Text): Register => {
   const slugs = new Set<string>();
-  for (let start = 0; start !== -1;) {
+  const withdrawn = new Set<string>();
+  const unslugged: number[] = [];
+  let blankBefore = false;
+  let inReadings = false;
+  for (let start = 0, line = 1; start !== -1; line += 1) {
+    const first = register.charAt(start);
     let digits = 0;
     while (digit(register.charAt(start + digits))) {
       digits += 1;
@@ -287,15 +316,127 @@ const slugsOf = (register: Text): ReadonlySet<string> => {
       digits > 0 && register.startsWith(". [", start + digits)
         ? tickedAt(register, start + digits + 3)
         : undefined;
-    if (named !== undefined && register.startsWith("] **", named.end)) {
+    const reading = named !== undefined && register.startsWith("] **", named.end);
+    if (reading) {
       slugs.add(named.slug);
+      if (register.startsWith("Withdrawn.**", named.end + 4)) {
+        withdrawn.add(named.slug);
+      }
+
+      inReadings = true;
+    } else if (register.startsWith("## ", start)) {
+      inReadings = false;
+    } else if (blankBefore && inReadings && first !== " " && first !== "\n" && first !== "") {
+      unslugged.push(line);
     }
 
+    blankBefore = first === "\n";
     const lineEnd = register.indexOf("\n", start);
     start = lineEnd === -1 ? -1 : lineEnd + 1;
   }
 
-  return slugs;
+  return { slugs, unslugged, withdrawn };
+};
+
+/**
+ * Whether a character may stand in a package's name: a lowercase ASCII letter or a hyphen.
+ *
+ * @param character - The character, empty past either end.
+ * @returns Whether it may.
+ */
+const nameCharacter = (character: string): boolean =>
+  (character >= "a" && character <= "z") || character === "-";
+
+/**
+ * A repository path the register names, and the line, from 1, it stands on.
+ */
+interface Named {
+  readonly line: number;
+  readonly path: string;
+}
+
+/**
+ * Every path the register names in backticks, in order, with its line: one written from the
+ * repository's root (`packages/...`), and one through a package's own alias (`#<package>/...`),
+ * which every package of this repository maps to its `src/` folder, read as that path. One forward
+ * walk: a search for each backtick and one for each line break before it, each passing each
+ * character once, and each path's characters read once to its closing backtick.
+ *
+ * @param register - The register's text.
+ * @returns The paths with their lines.
+ */
+const pathsIn = (register: Text): readonly Named[] => {
+  const found: Named[] = [];
+  let line = 1;
+  let lineEnd = register.indexOf("\n", 0);
+  for (let at = register.indexOf("`", 0); at !== -1;) {
+    while (lineEnd !== -1 && lineEnd < at) {
+      line += 1;
+      lineEnd = register.indexOf("\n", lineEnd + 1);
+    }
+
+    const open = at + 1;
+    let end = open;
+    let name = open;
+    if (register.charAt(open) === "#") {
+      name = open + 1;
+      while (nameCharacter(register.charAt(name))) {
+        name += 1;
+      }
+
+      end = name > open + 1 && register.charAt(name) === "/" ? name + 1 : open;
+    } else if (register.startsWith("packages/", open)) {
+      end = open + 9;
+    }
+
+    if (end > open) {
+      for (
+        let next = register.charAt(end);
+        next !== "`" && next !== "" && next !== "\n" && next !== " ";
+      ) {
+        end += 1;
+        next = register.charAt(end);
+      }
+
+      if (register.charAt(end) === "`") {
+        found.push({
+          line,
+          path:
+            register.charAt(open) === "#"
+              ? `packages/${register.slice(open + 1, name)}/src/${register.slice(name + 1, end)}`
+              : register.slice(open, end),
+        });
+      }
+    }
+
+    at = register.indexOf("`", end > open ? end + 1 : open);
+  }
+
+  return found;
+};
+
+/**
+ * The paths a repository's tree holds: each path `git ls-files -z --stage` lists, of any mode, less
+ * the ones the working tree deleted, and each folder above one, written with its closing `/`.
+ *
+ * @param staged - The listing: entries `mode object stage<TAB>path`, each ended by NUL.
+ * @param deleted - The deleted paths, each ended by NUL.
+ * @returns The paths and folders.
+ */
+const treeOf = (staged: string, deleted: string): ReadonlySet<string> => {
+  const gone = new Set(deleted.split("\0"));
+  const held = new Set<string>();
+  for (const entry of staged.split("\0")) {
+    const file = entry.slice(entry.indexOf("\t") + 1);
+    if (entry.includes("\t") && !gone.has(file)) {
+      held.add(file);
+      for (let slash = file.indexOf("/"); slash !== -1; slash = file.indexOf("/", slash + 1)) {
+        held.add(file.slice(0, slash + 1));
+      }
+    }
+  }
+
+  return held;
 };
 
 /**
@@ -504,43 +645,61 @@ const placeOf = (file: string, line: number): string => `${file}:${String(line)}
  */
 interface Breaches {
   readonly dangling: readonly string[];
+  readonly dead: readonly string[];
+  readonly labelled: readonly string[];
   readonly numbered: readonly string[];
   readonly slugs: ReadonlySet<string>;
+  readonly unslugged: readonly string[];
+  readonly withdrawn: readonly string[];
 }
 
 /**
  * The law over a repository: every regular file its index lists ({@link regularFilesOf}) read once
- * as text ({@link TextAt}), and each citation found in it
- * ({@link citationsIn}); the ones that name a number, and each slug a formal citation names that
- * the repository's `docs/spec-readings.md` does not hold, each where it stands.
+ * as text ({@link TextAt}), and each citation found in it ({@link citationsIn}); the ones that name
+ * a number or a legacy label, each slug a formal citation names that the repository's
+ * `docs/spec-readings.md` does not hold or holds withdrawn, each where it stands; and of the
+ * register itself ({@link registerOf}, {@link pathsIn}), each entry no slug names and each path it
+ * names that the tree does not hold ({@link treeOf}).
  *
  * @param repository - The repository's root.
  * @param textAt - How it reads the repository's files.
  * @returns What it finds.
  */
 const breachesOf = (repository: string, textAt: TextAt): Breaches => {
-  const files = regularFilesOf(
-    git(repository, ["ls-files", "-z", "--stage"]),
-    git(repository, ["ls-files", "-z", "--deleted"]),
-  ).flatMap((file): readonly (readonly [string, Text])[] => {
-    const text = textAt(file);
+  const staged = git(repository, ["ls-files", "-z", "--stage"]);
+  const deleted = git(repository, ["ls-files", "-z", "--deleted"]);
+  const files = regularFilesOf(staged, deleted).flatMap(
+    (file): readonly (readonly [string, Text])[] => {
+      const text = textAt(file);
 
-    return text === undefined ? [] : [[file, text]];
-  });
-  const register = files.find(([file]) => file === "docs/spec-readings.md")?.[1];
-  const slugs = register === undefined ? new Set<string>() : slugsOf(register);
+      return text === undefined ? [] : [[file, text]];
+    },
+  );
+  const registerFile = "docs/spec-readings.md";
+  const register = files.find(([file]) => file === registerFile)?.[1];
+  const { slugs, unslugged, withdrawn } =
+    register === undefined
+      ? { slugs: new Set<string>(), unslugged: [], withdrawn: new Set<string>() }
+      : registerOf(register);
+  const tree = treeOf(staged, deleted);
   const cited = files.flatMap(([file, text]) =>
     citationsIn(text).map(({ citation, line }) => ({ citation, where: placeOf(file, line) })),
   );
+  const formally = (held: (slug: string) => boolean): readonly string[] =>
+    cited.flatMap(({ citation, where }) =>
+      citation.formal ? citation.slugs.filter(held).map((slug) => `${where} ${slug}`) : [],
+    );
 
   return {
-    dangling: cited.flatMap(({ citation, where }) =>
-      citation.formal
-        ? citation.slugs.filter((slug) => !slugs.has(slug)).map((slug) => `${where} ${slug}`)
-        : [],
-    ),
+    dangling: formally((slug) => !slugs.has(slug)),
+    dead: (register === undefined ? [] : pathsIn(register))
+      .filter(({ path: named }) => !tree.has(named))
+      .map(({ line, path: named }) => `${placeOf(registerFile, line)} ${named}`),
+    labelled: cited.filter(({ citation }) => citation.byLabel).map(({ where }) => where),
     numbered: cited.filter(({ citation }) => citation.byNumber).map(({ where }) => where),
     slugs,
+    unslugged: unslugged.map((line) => placeOf(registerFile, line)),
+    withdrawn: formally((slug) => withdrawn.has(slug)),
   };
 };
 
@@ -576,27 +735,29 @@ const shapeOf = (text: string): Shape => {
 /**
  * The most characters the law's searches touch in a text. The walk's two searches pass each
  * character once each, plus what a found tail's search and the next overlap (5 a tail, as `eading`
- * cannot overlap itself): twice the length and 5 a tail. The register's slugs are read in one more
- * search for its line breaks, which passes each character once.
+ * cannot overlap itself): twice the length and 5 a tail. The register is read in three more
+ * searches, each passing each character once: its lines' for their breaks ({@link registerOf}),
+ * and its paths' for their backticks and for the line breaks before them ({@link pathsIn}).
  *
  * @param text - The text.
  * @param shape - Its tails and lines ({@link shapeOf}).
  * @param register - Whether it is the register.
  * @returns The bound.
  * @limitKind derived
- * @owner the walk ({@link citationsIn}) and the register's reading ({@link slugsOf})
+ * @owner the walk ({@link citationsIn}) and the register's readings ({@link registerOf},
+ *   {@link pathsIn})
  * @unit characters
  * @scope each text the law reads
- * @derivation from the code's own searches, as above: 2 a character and 5 a tail, and 1 a
+ * @derivation from the code's own searches, as above: 2 a character and 5 a tail, and 3 a
  *   character more for the register
  */
 const searchesBound = (text: string, shape: Shape, register: boolean): number =>
-  2 * text.length + 5 * shape.tails + (register ? text.length : 0);
+  2 * text.length + 5 * shape.tails + (register ? 3 * text.length : 0);
 
 /**
  * The most characters the law reads in a text besides its searches. Around a tail the walk reads
  * its citation's word, the gaps beside it and the slugs it names; a character there costs at most
- * 11 reads, and each tail at most 33 besides. Each count is the most the code can read there.
+ * 11 reads, and each tail at most 35 besides. Each count is the most the code can read there.
  *
  * A character: a line break in a gap 11 (its own read, the blanks' stop, 2, and a comment leader's
  * tries, `//` 2, `--` 2, `#` 1 and `*` 1, with the star's closing check, 2); a blank 4 (2 in the
@@ -607,14 +768,18 @@ const searchesBound = (text: string, shape: Shape, register: boolean): number =>
  * No other character is read but by the tail it stands in, whose reads are its own.
  *
  * A tail: its word's four checks, the gap's stop 1, the first slug's backticks and stops 8, the
- * look back's stop 2 and the digit's check 1, 16; then a singular word's place before it and
+ * look back's stop 2, the digit's check 1 and the label's 2 (an `R`, then a digit), 18; then a
+ * singular word's place before it and
  * `spec`, 5, or a plural one's first look at its list, 17 (the separator 1, the gap's stop 1, the
  * conjunction's tries 6, the next gap's stop 1 and a slug that fails after its opening backtick 8:
  * the backtick's two checks 3, the slug's stop 2 and the closing checks 3, its characters charged
- * as a slug's), as a plural word is formal without either: at most 33.
+ * as a slug's), as a plural word is formal without either: at most 35.
  *
- * The register's slug lines cost 3 a character (its digits' and slug's checks) and 16 a line (the
- * digits' stop 1, `. [` 3, the backticks and stops 8 and `] **` 4).
+ * The register's lines cost 3 a character (its digits' and slug's checks) and 32 a line (its first
+ * character 1, the digits' stop 1, `. [` 3, the backticks and stops 8, `] **` 4, `Withdrawn.**`
+ * 12 and `## ` 3). Its paths cost 13 a backtick (the character after it 1, `packages/` 9 or an
+ * alias's stop and slash 2, the path's first and last checks 2 and its form's 1) and 2 a character
+ * of a path (its check and its slice), and no character is both: at most 13 a character.
  *
  * It is the worst case of any text, so it holds the law to reads linear in each text: work that
  * grows with a line or a file breaks it, while a fixed amount more at each tail stays under it.
@@ -626,14 +791,15 @@ const searchesBound = (text: string, shape: Shape, register: boolean): number =>
  * @param register - Whether it is the register.
  * @returns The bound.
  * @limitKind derived
- * @owner the walk ({@link citationsIn}) and the register's reading ({@link slugsOf})
+ * @owner the walk ({@link citationsIn}) and the register's readings ({@link registerOf},
+ *   {@link pathsIn})
  * @unit characters
  * @scope each text the law reads
- * @derivation from the code's own reads, itemized above: 11 a character and 33 a tail, and 3 a
- *   character and 16 a line more for the register
+ * @derivation from the code's own reads, itemized above: 11 a character and 35 a tail, and 16 a
+ *   character and 32 a line more for the register
  */
 const readsBound = (text: string, shape: Shape, register: boolean): number =>
-  11 * text.length + 33 * shape.tails + (register ? 3 * text.length + 16 * shape.lines : 0);
+  11 * text.length + 35 * shape.tails + (register ? 16 * text.length + 32 * shape.lines : 0);
 
 /**
  * Where each citation of a text stands, as the law reports it.
@@ -652,13 +818,36 @@ const reportOf = (file: string, text: string): readonly string[] =>
 describe("reading citations", () => {
   it("cite each reading by a slug the register holds, and none by a number, reading each regular file once in one forward walk", () => {
     const reading = readingOf(root);
-    const { dangling, numbered, slugs } = breachesOf(root, reading.textAt);
+    const { dangling, dead, labelled, numbered, slugs, unslugged, withdrawn } = breachesOf(
+      root,
+      reading.textAt,
+    );
     assert.isAbove(slugs.size, 0, "docs/spec-readings.md names its readings by slug");
     assert.deepStrictEqual(numbered, [], "a reading is cited by its slug, never by a number");
+    assert.deepStrictEqual(
+      labelled,
+      [],
+      "a reading is cited by its slug, never by a legacy label such as R15-k",
+    );
     assert.deepStrictEqual(
       dangling,
       [],
       "every slug a citation's own form names is one docs/spec-readings.md holds",
+    );
+    assert.deepStrictEqual(
+      withdrawn,
+      [],
+      "no citation's own form names a reading docs/spec-readings.md holds withdrawn",
+    );
+    assert.deepStrictEqual(
+      unslugged,
+      [],
+      "every entry of docs/spec-readings.md past its section's first reading is a reading its slug names",
+    );
+    assert.deepStrictEqual(
+      dead,
+      [],
+      "every path docs/spec-readings.md names is one the tree holds",
     );
 
     const regular = git(root, ["ls-files", "-z", "--format=%(objectmode) %(path)"])
@@ -738,8 +927,34 @@ describe("reading citations", () => {
     };
     write(
       "docs/spec-readings.md",
-      "1. [`kept`] **Kept.**\n2. [`two-words`] **Two words.**\n- [`near`] **Near.**\n3. [`almost`] Almost.\n. [`no-number`] **No number.**\n",
+      [
+        "1. [`kept`] **Kept.**",
+        "2. [`two-words`] **Two words.**",
+        "- [`near`] **Near.**",
+        "3. [`almost`] Almost.",
+        ". [`no-number`] **No number.**",
+        "",
+        "## Withdrawn and unslugged",
+        "",
+        "Prose before the section's first reading.",
+        "",
+        "4. [`gone-away`] **Withdrawn.** It read `packages/real/src/a.ts`, `#real/a.ts`, `packages/real/`.",
+        "   Its paths: `#real/missing.ts`, `packages/none.ts`, `#FFF`, `#real`, `packages/real/src/a.ts::x`.",
+        "",
+        "R9-a. **A label.**",
+        "",
+        "**Bold alone.**",
+        "   An indented line.",
+        "",
+        "   An indented paragraph.",
+        "",
+        "## Next",
+        "",
+        "Prose before the next section's first reading.",
+        "",
+      ].join("\n"),
     );
+    write("packages/real/src/a.ts", "export {};\n");
     write("docs/start.md", `spec r${tail} \`start-gone\`\n`);
     write("forms.sql", `-- (r${tail}\n-- 7)\n`);
     write("run.sh", `#!/bin/sh\n# spec r${tail} 4\n`);
@@ -764,6 +979,8 @@ describe("reading citations", () => {
         `// (r${tail}s \`near\` and \`almost\`)`,
         `// (r${tail} \`no-number\`)`,
         `// (r${tail} \`Kept\`)`,
+        `// (r${tail} \`gone-away\`)`,
+        `// spec r${tail} R15-k, and a relation r${tail} R2`,
         "",
       ].join("\n"),
     );
@@ -789,6 +1006,7 @@ describe("reading citations", () => {
         "120000 link.sh",
         "100644 odd.ts",
         "100644 packages/processing/src/alpha/timeback-codemod.js",
+        "100644 packages/real/src/a.ts",
         "100755 run.sh",
         "",
       ],
@@ -796,7 +1014,10 @@ describe("reading citations", () => {
     );
 
     const reading = readingOf(repository);
-    const { dangling, numbered } = breachesOf(repository, reading.textAt);
+    const { dangling, dead, labelled, numbered, unslugged, withdrawn } = breachesOf(
+      repository,
+      reading.textAt,
+    );
     assert.deepStrictEqual(
       reading.files,
       [
@@ -807,6 +1028,7 @@ describe("reading citations", () => {
         "forms.sql",
         "forms.ts",
         "odd.ts",
+        "packages/real/src/a.ts",
         "run.sh",
       ],
       "the regular files of the index the working tree holds, the vendored file aside",
@@ -830,6 +1052,30 @@ describe("reading citations", () => {
         "odd.ts:2 gone",
       ],
       "dangling slugs: after `spec` at a text's start, a plural list's later one, after `Spec`, escaped, two the register's near-miss lines name, and in the text that writes U+FFFD",
+    );
+    assert.deepStrictEqual(
+      labelled,
+      ["forms.ts:14", "forms.ts:14"],
+      "label citations: in a citation's own form and in the verb's",
+    );
+    assert.deepStrictEqual(
+      withdrawn,
+      ["forms.ts:13 gone-away"],
+      "a citation of a reading whose headline is **Withdrawn.**",
+    );
+    assert.deepStrictEqual(
+      unslugged,
+      ["docs/spec-readings.md:14", "docs/spec-readings.md:16"],
+      "entries past a section's first reading that no slug names; a section's prose before it, and indented paragraphs, are none",
+    );
+    assert.deepStrictEqual(
+      dead,
+      [
+        "docs/spec-readings.md:12 packages/real/src/missing.ts",
+        "docs/spec-readings.md:12 packages/none.ts",
+        "docs/spec-readings.md:12 packages/real/src/a.ts::x",
+      ],
+      "paths the tree does not hold, by the root or a package's alias; a file and a folder it holds, and a `#` span that names no package, are none",
     );
     assert.isFalse(
       existsSync(path.join(repository, ".git", "hooks")),
