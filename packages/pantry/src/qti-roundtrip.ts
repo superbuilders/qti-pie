@@ -22,7 +22,7 @@ import { asProgram, runMain } from "#pantry/cli/run.ts";
 import { uploaderDb } from "#pantry/db/layer.ts";
 import { byPath, compareSource, renderReport } from "#pantry/export/compare.ts";
 import type { Report } from "#pantry/export/compare.ts";
-import { exportPackage } from "#pantry/export/package.ts";
+import { exportEntries, writePackage } from "#pantry/export/package.ts";
 import { importPackage } from "#pantry/import/package.ts";
 import { previewPackage } from "#pantry/import/preview.ts";
 import { readPackage } from "#pantry/import/read.ts";
@@ -121,9 +121,10 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
     Effect.gen(function* roundtripOnPool() {
       const db = yield* uploaderDb;
       const imported = yield* importPackage(db.workload, pkg);
+      const entries = yield* exportEntries(imported.package);
       const compared = yield* replaceWith(target, (staged) =>
-        Effect.flatMap(exportPackage(imported.package, staged), (entries) =>
-          compareSource(pkg.files, byPath(entries)),
+        Effect.flatMap(writePackage(entries, staged), (written) =>
+          compareSource(pkg.files, byPath(written)),
         ),
       );
 

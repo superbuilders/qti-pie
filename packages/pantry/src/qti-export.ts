@@ -12,7 +12,7 @@ import { requireName, withAuthorApp } from "#pantry/cli/engine.ts";
 import { ExportData, exportDefinition, reportExported } from "#pantry/cli/export.ts";
 import { emitSuccess, OutputModeOfRun } from "#pantry/cli/output.ts";
 import { asProgram, runMain } from "#pantry/cli/run.ts";
-import { exportEntries, exportPackage } from "#pantry/export/package.ts";
+import { exportEntries, writePackage } from "#pantry/export/package.ts";
 
 /**
  * Write the package named `name` to `dir`, or under `--dry-run` list what it would write
@@ -60,9 +60,8 @@ const handleExport = Effect.fn("cli.export")(function* exportHandler({
     return;
   }
 
-  const written = yield* replaceWith(target, (staged) =>
-    withAuthorApp(exportPackage(named, staged)),
-  );
+  const entries = yield* withAuthorApp(exportEntries(named));
+  const written = yield* replaceWith(target, (staged) => writePackage(entries, staged));
 
   yield* reportExported(mode, { entries: written, package: named, target: target.path });
 });

@@ -447,6 +447,26 @@ describe.skipIf(!hasLease)("cli/export.db.test.ts, on the lease", () => {
       }),
     );
 
+    it.effect(
+      "an export of a name no package has, onto a target under folders that do not exist, creates none of them",
+      () =>
+        Effect.gen(function* absentPackageCreatesNothing() {
+          const fs = yield* FileSystem.FileSystem;
+          const folder = yield* fresh("absent-parents");
+          const target = path.join(folder, "new", "deep", "target");
+
+          const { exit } = yield* captureCli(qtiExport, [target, absentIdentifier], Option.none());
+          const failure = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined;
+
+          assert.strictEqual(describeFailure(failure).kind, "not-found");
+          assert.deepStrictEqual(
+            yield* fs.readDirectory(folder),
+            [],
+            "the export failed before it wrote, so it made no folder for what it would have written",
+          );
+        }),
+    );
+
     it.effect("--json export --dry-run of a name no package has prints one error object", () =>
       Effect.gen(function* absentPackageJson() {
         const folder = yield* fresh("absent-json");

@@ -22,7 +22,7 @@ const INSPECT_CONCURRENCY = availableParallelism();
 /**
  * Where a package's files are on disk: a `Directory` that holds them, or a `Zip`, one `.zip` file
  * that holds them as a zip archive. The reader reads a package by its kind ({@link readEntries}),
- * and the export writes one by its kind (`exportPackage` of `#pantry/export/package.ts`), so past
+ * and the export writes one by its kind (`writePackage` of `#pantry/export/package.ts`), so past
  * the place a path enters ({@link locatePackage}, or a command's own flag) no suffix and no `stat`
  * decides a package's form.
  */
