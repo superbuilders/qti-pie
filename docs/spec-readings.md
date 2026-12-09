@@ -6805,8 +6805,17 @@ C2: the oracle's own reader.)
      `qti-printed-variable` in a test, which stands only in a rubric block or test feedback there, stays refused: it
      reads a test outcome during the test, and the ledger runs outcome processing once, at the sitting's end, exact only
      while nothing reads a test outcome before it (reading `outcome-once-at-sitting-end`), so the served rubric's
-     outcome values are none and no block prints one. This binds the ledger. This is not a case of documents in
-     conflict. (Stated 2026-12-01 by lane ISEE-PARTS, car 2, under ISEE-BUILD's ruling of that day.)
+     outcome values are none and no block prints one. An item body's rubric block is read by the same view: the
+     information model's item `view` is the same "The views in which the rubric block's content are to be shown"
+     (section 5.120.2), and the guide says "in a testing session, a candidate would not have any content in the
+     qti-rubric-block where the view="scorer"" (section 3.7.5, Rubric Blocks). So a block whose `view` does not name the
+     candidate, an AI grader's rubric (`view="scorer"`) among them, is neither shown nor said to the candidate: plate's
+     model, redaction and said parts hold none (`candidateSees`, `#plate/content/rubric.ts`), Alpha's body flow cuts it
+     from the shown body (`shownItemBody`, `#plate/alpha/body-flow.ts`), and Alpha's read-aloud check
+     (`#plate/alpha/read-aloud-recorded.ts`) demands no recording of it and refuses no item for it, every Alpha
+     Writing essay with its scorer rubric among them. This binds the ledger, and plate. This is not a case of
+     documents in conflict. (Stated 2026-12-01 by lane ISEE-PARTS, car 2, under ISEE-BUILD's ruling of that day; the
+     item body's block, 2026-12-09, lane RUBRIC-HIDDEN.)
 
 292. [`part-time-on-screen`] **A test part's time is its time on screen: the sitting's presence, cut to the part's span,
      from the part's start, each window counted from its first sign to its last.** The information model says "For

@@ -21,14 +21,20 @@
  * `mime-type` are not read.
  *
  * **What is demanded.** Only the body the candidate is shown while answering is read: an item's
- * `qti-item-body` and a passage's `qti-stimulus-body`, without feedback (an item holding a rubric
- * block whose `view` does not name the candidate is refused, below). A part is said when it holds
- * non-whitespace text, an `img` with a non-empty `alt`, a `math` with a non-empty `alttext` or an
- * element with a non-empty `data-latex` (whose formula the voicing pipeline says in words), once
- * every subtree whose `data-qti-suppress-tts` list names `computer-read-aloud` or `all` is dropped;
- * a card element (a `qti-simple-choice`, `qti-inline-choice`, `qti-gap-text` or
- * `qti-simple-associable-choice`) is silenced only by its own mark, as the player reads only the
- * choice's own tag.
+ * `qti-item-body` and a passage's `qti-stimulus-body`, without feedback and without a rubric block
+ * whose `view` does not name the candidate, which no candidate is shown ("a candidate would not
+ * have any content in the qti-rubric-block where the view="scorer"", implementation guide 3.7.5; "a
+ * delivery system should only display rubric blocks to users who have role listed in the view
+ * attribute", 4.6.1), read as plate's model and redaction read it (body-flow's shown body,
+ * `namesCandidate`). Such a block, an Alpha Writing essay's AI grader rubric (`view="scorer"`)
+ * among them, is neither said nor shown, so it demands nothing and refuses its item for nothing;
+ * the deployed serve drops it from the body it delivers too (AlphaTest's shown item body; reading
+ * `test-rubric-on-entry`). A part is said when it holds non-whitespace text, an `img` with a
+ * non-empty `alt`, a `math` with a non-empty `alttext` or an element with a non-empty `data-latex`
+ * (whose formula the voicing pipeline says in words), once every subtree whose
+ * `data-qti-suppress-tts` list names `computer-read-aloud` or `all` is dropped; a card element (a
+ * `qti-simple-choice`, `qti-inline-choice`, `qti-gap-text` or `qti-simple-associable-choice`) is
+ * silenced only by its own mark, as the player reads only the choice's own tag.
  *
  * - **Which parts the player plays** (`part-unplayable`). Which kinds of said part the host's player
  *   plays a recording for in an item is the host's knowledge, not this check's: the host passes
@@ -170,29 +176,28 @@
  *   match, match or associate interaction), each stimulus referred to once, and no card identifier
  *   or catalog id repeated or written with a `&`; and, on a tag the matchers read attribute by
  *   attribute, no value holding an `=` (the matchers would take the text after it as an attribute).
- *   An item holding a rubric block whose `view` does not name the candidate is refused the same
- *   way, as the deployed serve may deliver the block to the candidate, and so is a passage holding
- *   any feedback element or rubric block, or text outside its `qti-stimulus-body` and catalog info,
- *   all of which the player shows with it. No element is named like one the deployed readers find
- *   by its name's start (a body, feedback, rubric or template element, a card element, the match
- *   set, the prompt, a catalog, an interaction); no attribute value holds a `<`, `>` or `"`,
- *   written so or as a reference, on any tag of a passage or a test, whose values the deployed
- *   serve writes back as HTML decoded, or on an item's `qti-item-body` tag, whose end it finds at
- *   the first `>`; no tag inside an item's body (the body's own tag held by the rule before) holds
- *   a `"` in a value, written so or as a reference, which the player, decoding what it is
- *   delivered, would read as the value's end, nor, there or in a passage or the test, a value still
- *   holding, once XML has decoded it, a reference the player decodes again (`&lt;`, `&gt;`, `&amp;`
- *   or `&quot;`, case aside, a `data-latex` formula's too); no feedback block or inline feedback
- *   stands inside a card element or a prompt, which the serve delivers as written; no feedback,
- *   rubric or template tag holds a `/` or `>` in a value (a `/` written as a reference too, on
- *   purpose, as the serve reads the decoded value); no HTML form control (`input`, `textarea`,
- *   `select`, `button`, `option`) stands in an item's body or a passage's; and in an item, every
- *   prompt, interaction, card element and match set stands inside its `qti-item-body`. An item
- *   carrying on any element, with a non-empty value, an attribute that is not QTI's whose text the
- *   player shows and no recording form carries ({@link shownAttributes}: a drop-down's placeholder,
- *   a match's column header, a histogram's axis labels, a graph's line and point names) is refused
- *   the same way, silenced or not. A document not in plain form is refused whole
- *   (`form-ambiguous`), the first place it leaves it named.
+ *   A passage holding any feedback element or rubric block, or text outside its `qti-stimulus-body`
+ *   and catalog info, all of which the player shows with it, is refused the same way. No element is
+ *   named like one the deployed readers find by its name's start (a body, feedback, rubric or
+ *   template element, a card element, the match set, the prompt, a catalog, an interaction); no
+ *   attribute value holds a `<`, `>` or `"`, written so or as a reference, on any tag of a passage
+ *   or a test, whose values the deployed serve writes back as HTML decoded, or on an item's
+ *   `qti-item-body` tag, whose end it finds at the first `>`; no tag inside an item's body (the
+ *   body's own tag held by the rule before) holds a `"` in a value, written so or as a reference,
+ *   which the player, decoding what it is delivered, would read as the value's end, nor, there or
+ *   in a passage or the test, a value still holding, once XML has decoded it, a reference the
+ *   player decodes again (`&lt;`, `&gt;`, `&amp;` or `&quot;`, case aside, a `data-latex` formula's
+ *   too); no feedback block or inline feedback stands inside a card element or a prompt, which the
+ *   serve delivers as written; no feedback, rubric or template tag holds a `/` or `>` in a value (a
+ *   `/` written as a reference too, on purpose, as the serve reads the decoded value); no HTML form
+ *   control (`input`, `textarea`, `select`, `button`, `option`) stands in an item's body or a
+ *   passage's; and in an item, every prompt, interaction, card element and match set stands inside
+ *   its `qti-item-body`. An item carrying on any element, with a non-empty value, an attribute that
+ *   is not QTI's whose text the player shows and no recording form carries
+ *   ({@link shownAttributes}: a drop-down's placeholder, a match's column header, a histogram's
+ *   axis labels, a graph's line and point names) is refused the same way, silenced or not. A
+ *   document not in plain form is refused whole (`form-ambiguous`), the first place it leaves it
+ *   named.
  * - A card's recording counts only where the markup it is read from (its tag, the tag naming the
  *   stem's catalog, and the catalog from its `qti-catalog` start tag to its file's end) is plain:
  *   unprefixed elements, every attribute `name="value"`, no CDATA, comment or instruction, and no
@@ -1279,34 +1284,6 @@ function withinBodies(
 }
 
 /**
- * The first rubric block of an item whose `view` does not name the candidate, as an offence, or
- * `undefined`: the deployed serve keeps rubric blocks in the body it delivers for some items
- * (composite-item-body.ts, its shown body, which drops only feedback), and the player shows
- * whatever it is delivered, so such a block's words may reach the candidate unsaid. Every such
- * item is refused whole, one rule for every item.
- *
- * @param work - The check's work.
- * @param pieces - The item's pieces.
- * @returns The offence, or `undefined`.
- */
-function hiddenRubric(work: Work, pieces: ReadonlyArray<Piece>): Offence | undefined {
-  for (const piece of pieces) {
-    count(work, 1);
-    if (
-      opens(piece) &&
-      piece.local === "qti-rubric-block" &&
-      !namesCandidate(piece.attributes.get("view") ?? "")
-    ) {
-      return {
-        at: piece.at,
-        why: `a rubric block for a view that is not the candidate's, which the player may show the candidate: ${quoted(piece.written)}`,
-      };
-    }
-  }
-  return undefined;
-}
-
-/**
  * The first place a passage shows the candidate more than its body as the check reads it, as an
  * offence, or `undefined`: the deployed serve delivers the whole stimulus and the player keeps the
  * inside of its body, dropping only its catalogs, so a feedback element or a rubric block in a
@@ -1376,6 +1353,38 @@ const shownAttributes = [
   "data-line-ids",
   "data-point-ids",
 ] as const;
+
+/**
+ * An item's pieces with every rubric block whose `view` does not name the candidate cut out, with
+ * all it holds, as plate's model and body-flow's shown body cut it (`namesCandidate`): no
+ * candidate is shown such a block, so nothing in it refuses the item. The document is
+ * well-formed, so each such block's end tag is the one that closes it; a block that writes no
+ * `view` is shown to no view, as body-flow reads it.
+ *
+ * @param work - The check's work.
+ * @param pieces - The item's pieces.
+ * @returns The pieces any candidate may be shown, in order.
+ */
+function candidatePieces(work: Work, pieces: ReadonlyArray<Piece>): ReadonlyArray<Piece> {
+  const kept: Array<Piece> = [];
+  let hidden = 0;
+  for (const piece of pieces) {
+    count(work, 1);
+    const rubric = piece.kind !== "text" && piece.local === "qti-rubric-block";
+    if (hidden > 0) {
+      hidden += rubric ? (piece.kind === "start" ? 1 : piece.kind === "end" ? -1 : 0) : 0;
+    } else if (
+      rubric &&
+      piece.kind !== "end" &&
+      !namesCandidate(piece.attributes.get("view") ?? "")
+    ) {
+      hidden = piece.kind === "start" ? 1 : 0;
+    } else {
+      kept.push(piece);
+    }
+  }
+  return kept;
+}
 
 /**
  * The first tag of an item carrying one of {@link shownAttributes} with a non-empty value, as an
@@ -2786,8 +2795,7 @@ function itemRead<H>(
   const stimuli = identifiersOf(work, read.pieces, "qti-assessment-stimulus-ref");
   const offence =
     plainForm(work, read.pieces, read.unread, "item") ??
-    hiddenRubric(work, read.pieces) ??
-    shownAttribute(work, read.pieces);
+    shownAttribute(work, candidatePieces(work, read.pieces));
   if (offence !== undefined) {
     return { passages, refusals: [ambiguousRefusal("item", identifier, offence)], stimuli };
   }

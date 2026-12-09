@@ -19,7 +19,9 @@
  * - **Stem.** A stem said as text, a picture's `alt`, a formula's `alttext` or a prompt, silenced or
  *   not, naming `audio-stem` or not, its recording in each form, and AlphaTest's legacy resource.
  * - **Shown.** Feedback of every kind never demands a recording; a rubric block for the candidate
- *   demands one, and one for another view refuses its item.
+ *   demands one, and one for another view is neither said nor shown and refuses nothing, over
+ *   Alpha's Writing essay with its scorer rubric (`fixtures/writing/essay.xml`, the form AlphaTest
+ *   delivers).
  * - **Passage.** Every heading and paragraph said, silenced or absent, each part's recording in
  *   `catalogInfo`, the markup's catalog or its resource (with and without `-0`), in each form, a
  *   passage beside another, and every markup form the deployed reader reads apart.
@@ -34,12 +36,14 @@
  *
  * @module
  */
+import { readFileSync } from "node:fs";
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter } from "effect";
+import { shownItemBody } from "#plate/alpha/body-flow.ts";
 import type {
   CatalogInfoEntry,
   SaidElement,
@@ -2284,7 +2288,7 @@ const viewLists: ReadonlyArray<ReadonlyArray<string>> = views.reduce<
   ReadonlyArray<ReadonlyArray<string>>
 >((lists, view) => lists.concat(lists.map((list) => [...list, view])), [[]]);
 
-describe("a rubric block for the candidate demands a recording, and one for another view refuses the item", () => {
+describe("a rubric block for the candidate demands a recording, and one for another view demands nothing", () => {
   for (const list of viewLists) {
     it(`a rubric block for ${list.length === 0 ? "no view" : list.join(" and ")}`, () => {
       const view = list.length === 0 ? "" : ` view="${list.join(" ")}"`;
@@ -2300,10 +2304,106 @@ describe("a rubric block for the candidate demands a recording, and one for anot
             ),
           ),
         ),
-        list.includes("candidate") ? ["stem-unrecorded i stem"] : ["form-ambiguous i"],
+        list.includes("candidate") ? ["stem-unrecorded i stem"] : [],
       );
     });
   }
+});
+
+/**
+ * Alpha's Writing essay, as AlphaTest delivers it: an extended text interaction whose prompt is the
+ * recorded stem, and the AI grader's rubric, a `qti-rubric-block` for `view="scorer"`, beside it.
+ */
+const writingEssay = readFileSync(new URL("fixtures/writing/essay.xml", import.meta.url), "utf-8");
+
+/**
+ * The essay's identifier.
+ */
+const essayIdentifier = "alpha-writing-essay";
+
+/**
+ * The essay's scorer rubric's opening words, which no candidate is shown.
+ */
+const rubricWords = "You are an experienced writing grader";
+
+/**
+ * The essay with `from` written as `to`, once.
+ *
+ * @param from - The markup to replace, which the essay holds once.
+ * @param to - Its replacement.
+ * @returns The changed essay.
+ */
+const essayWith = (from: string, to: string): string => {
+  assert.strictEqual(writingEssay.split(from).length, 2, `the essay holds ${from} once`);
+  return writingEssay.replace(from, to);
+};
+
+/**
+ * The refusals of a test of the essay alone, written as given.
+ *
+ * @param essay - The essay's markup.
+ * @returns Each refusal's key.
+ */
+const essayKeys = (essay: string): ReadonlyArray<string> =>
+  keysOf(inputOf(testOf([essayIdentifier]), [[essayIdentifier, essay]], []));
+
+/**
+ * The scorer rubric's start tag, as the essay writes it.
+ */
+const scorerRubric = '<qti-rubric-block use="ext:grading-prompt" view="scorer" id="AI_RUBRIC">';
+
+/**
+ * The essay with its rubric's text naming a catalog no card records, so the check refuses it
+ * wherever it says it, and its rubric's `view` written as given.
+ *
+ * @param view - The rubric's `view`.
+ * @returns The changed essay.
+ */
+const rubricLabelled = (view: string): string =>
+  essayWith(
+    `${scorerRubric}\n      <qti-content-body><pre>`,
+    `${scorerRubric.replace('view="scorer"', `view="${view}"`)}\n      <qti-content-body><pre data-catalog-idref="audio-rubric">`,
+  );
+
+describe("Alpha's Writing essay: its scorer rubric is neither said nor shown, and its own words still demand a recording (IG 3.7.5, 4.6.1)", () => {
+  it("admits the essay with its scorer rubric", () => {
+    assert.deepStrictEqual(essayKeys(writingEssay), []);
+  });
+
+  it("shows the candidate the essay's prompt and nothing of the rubric", () => {
+    const shown = shownItemBody(writingEssay) ?? "";
+
+    assert.include(shown, "combine these two sentences");
+    assert.notInclude(shown, rubricWords);
+    assert.notInclude(shown, "qti-rubric-block");
+  });
+
+  it("says nothing of the rubric, though its words name a catalog with no recording", () => {
+    assert.deepStrictEqual(essayKeys(rubricLabelled("scorer")), []);
+  });
+
+  it("says the same rubric once its view names the candidate, and refuses its label", () => {
+    assert.deepStrictEqual(
+      essayKeys(rubricLabelled("scorer candidate")).map((key) => key.split(" ")[0]),
+      ["part-unplayable"],
+    );
+  });
+
+  it("refuses no scorer rubric for an attribute whose text the player would show", () => {
+    assert.deepStrictEqual(
+      essayKeys(
+        essayWith("<qti-content-body><pre>", '<qti-content-body><pre data-prompt="Grade it.">'),
+      ),
+      [],
+    );
+  });
+
+  it("refuses the essay whose prompt the candidate is shown has no recording", () => {
+    assert.deepStrictEqual(
+      essayKeys(essayWith("https://example.test/audio/stem.mp3", "audio/stem.mp3")),
+      [`stem-unrecorded ${essayIdentifier} stem`],
+    );
+  });
 });
 
 /**
