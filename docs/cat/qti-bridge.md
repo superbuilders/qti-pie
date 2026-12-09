@@ -135,7 +135,8 @@ An adaptive section's selected items are the items it presents (reading `cat-sel
 ## Part ends
 
 A part's end (by the candidate, by time, by administration) is written as now, and closes every presented item
-(reading `part-end-closes`). For each candidate session open in the part (reading `cat-part-end`):
+(reading `part-end-closes`). For each candidate session open in the part at an end by the candidate or by time
+(`PartEndedBy` `candidate` or `time`; reading `cat-part-end`):
 
 - **No request outstanding, some closed item unreported**: the end's write claims a closing submission
   (`CatSubmission` with `CatSubmissionClosing`), or, where a closed item's processing still awaits an evaluation, the
@@ -147,6 +148,18 @@ A part's end (by the candidate, by time, by administration) is written as now, a
 - **A request outstanding**: the end's write records nothing of the session; the answer write, finding the part
   ended, keeps the answer's outcomes and context and no stage, and then proceeds as above: a closing submission where
   a closed item is unreported, else the session's end.
+
+At an administration's end (`PartEndedBy` `event`, an end of a sitting nobody finished, written before its part's time
+ran out), nothing more is reported (reading `cat-part-end`, as amended by the lead's ruling of 2026-12-09, for metis
+SERVE row 1b): the end's write claims no submission, and none is claimed once a closed item's processing completes; it
+records `CatSessionEnd` `withdrawn` after the submissions already made, owing an `endSession`, which is sent once, in
+the write that records its `CatSessionAbort` or its incident. A request outstanding at the end has its answer write
+keep the answer's outcomes and context and no stage, and end the session `withdrawn` (`engine` where the answer was
+the end). The item on screen is still closed and scored, as every item the end closes (reading `part-end-closes`); it
+and every earlier closed item the session had not reported keep their sessions and results, and the engine never sees
+them. The abort brings no outcome, and the engine's values already reported stay in force (reading
+`cat-engine-value-in-force`), so a withdrawn session leaves no engine verdict only where the engine reports its verdict
+at a session's end alone.
 
 A failure of any of these calls ends the session `abandoned` ([engine-seam.md](engine-seam.md)).
 

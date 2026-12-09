@@ -7405,14 +7405,38 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      engine's latest values (reading `cat-engine-value-in-force`). Not running it leaves a test's final outcomes one
      answer behind; that alternative is in [cat/open-questions.md](cat/open-questions.md).
 
-340. [`cat-part-end`] **When a part ends with a session open, every closed item not yet reported is reported in a
-     closing submission, no stage is taken after the end, and the session is aborted unless the engine ended it.** The
-     part's end closes its presented items (reading `part-end-closes`), and the IG's minimal session ends with a
-     submission whose answer is the end (IG §4.2). qti-pie makes a closing `submitResults` when any presented item's
-     closing attempt is unreported, once every such attempt is processed (reading `cat-processed-before-submit`), merges
-     its outcomes, records no stage from its answer (the part admits no presentation), and sends `endSession` unless
-     that answer was the end. A part that ends while a submission awaits its answer is the same: the answer's outcomes
-     are kept, its stage is not, and the session is aborted.
+340. [`cat-part-end`] **When a part ends with a session open, no stage is taken after the end and the session is
+     aborted unless the engine ended it; every closed item not yet reported is reported in a closing submission, unless
+     an administration ended the part, when nothing more is reported.** The part's end closes its presented items
+     (reading `part-end-closes`), and the IG's minimal session ends with a submission whose answer is the end
+     (IG §4.2). At an end by the candidate or by time (the ledger's `PartEndedBy` `candidate` or `time`), qti-pie makes
+     a closing `submitResults` when any presented item's closing attempt is unreported, once every such attempt is
+     processed (reading `cat-processed-before-submit`), merges its outcomes, records no stage from its answer (the part
+     admits no presentation), and sends `endSession` unless that answer was the end: the session ends `engine` or
+     `platform`. A part that ends while a submission awaits its answer is the same: the answer's outcomes are kept, its
+     stage is not, and the session is aborted. At an administration's end (`PartEndedBy` `event`: an end of a sitting
+     nobody finished, written before its part's time ran out), qti-pie claims no submission, then or once an item's
+     processing completes: the end's write ends the session `withdrawn` after the submissions already made (where a
+     submission awaits its answer, the answer write does, keeping the answer's outcomes and none of its stage), and
+     `endSession` is sent once, in the write that records its answer (reading `cat-not-idempotent`). CAT provides the
+     request for this, "so that an assessment platform or delivery engine can indicate to the CAT engine that a
+     candidate session should be aborted, exceptionally" (IG §3.5); it takes the session's identifiers and returns
+     nothing (IM §5.3.2), and terminating a session asks only that one be established (IM §2.4, CAT-04). The IG's
+     minimal session binds the engine to administer a stage (reading `cat-session-end`), not a platform to submit
+     before it aborts, and "all items selected for presentation should be reported" binds a report that is given
+     ("When a test result is given", IM §7.1.1.3). A submission could not leave out an item the end closed, since it
+     was presented (IG §4.3.1), and would send it as a skip, with no response variable and no `SCORE` (reading
+     `cat-skipped-item`), which "A common approach for CAT engines ... is to treat such items the same as items which
+     were incorrectly answered" (IG §4.3.1), nothing telling the engine that the end closed it, not the candidate; not
+     submitting is the only way the engine never scores it. QTI's side is unchanged: the end closes the item on screen
+     and its response processing scores it (reading `part-end-closes`), and it and every earlier closed item the
+     session had not reported keep their sessions and their results; only the engine never sees them. The abort brings
+     no outcome, and an engine's values already reported stay in force (reading `cat-engine-value-in-force`): a
+     withdrawn session leaves no engine verdict ("No result") only where the engine's policy reports its verdict at a
+     session's end alone (IM §5.3.3: the returned `assessmentResult` is "usually only at the end of the session"); a
+     verdict reported in an earlier answer stays. (Amended 2026-12-09 by the lead's ruling, for metis SERVE row 1b: an
+     administration's end claims no closing submission and ends the session `withdrawn`; the closing submission lane
+     CAT-CODE had stated as its default stands for ends by the candidate and by time.)
 
 341. [`cat-engine-time`] **Time spent waiting for the engine is the candidate's time in the part.** CAT is silent on
      time. The candidate is in the part while the engine answers, and QTI's time limits are of the candidate's time in a

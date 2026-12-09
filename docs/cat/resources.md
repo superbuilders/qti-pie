@@ -108,11 +108,12 @@ engine's name, and is no relation.
   `unknownobject`: it holds no such section), `failed` (`createSection` left no section: a failure, `unknownobject`
   among them, or an invalid answer).
 - **CatSessionEndBy**: `engine` (a `submitResults` answer staged nothing, reading `cat-session-end`), `platform`
-  (qti-pie ended it at its part's end, reading `cat-part-end`), `abandoned` (the failure policy ended it,
-  reading `cat-engine-failure`), `lost` (the engine answered `unknownobject` to its `submitResults`, reading
-  `cat-unknownobject`), `section` (its registration ended `retired` or `unknown` while it lived: "This request ends all
-  candidate sessions for the section", IM §5.2.3), `unavailable` (no usable registration when the candidate reached
-  the section: no session was requested).
+  (qti-pie ended it at its part's end by the candidate or by time, reading `cat-part-end`), `abandoned` (the failure
+  policy ended it, reading `cat-engine-failure`), `lost` (the engine answered `unknownobject` to its `submitResults`,
+  reading `cat-unknownobject`), `section` (its registration ended `retired` or `unknown` while it lived: "This request
+  ends all candidate sessions for the section", IM §5.2.3), `unavailable` (no usable registration when the candidate
+  reached the section: no session was requested), `withdrawn` (an administration ended its part, `PartEndedBy`
+  `event`, and qti-pie reported nothing more: reading `cat-part-end`, as amended by the lead's ruling of 2026-12-09).
 - **CatOutcomeIgnoreCause**: `notMember`, `collision`, `typeMismatch`, `otherEngine` (reading
   `cat-engine-outcomes`, reading `cat-outcome-merge`).
 - `View`, `BaseType` and `Cardinality` are pantry's rosters, the IM's vocabularies being QTI's (IM §7.3.1, §7.3.2,
@@ -190,7 +191,7 @@ A candidate session is one sitting's passage through one adaptive section of its
 - **CatSubmission** `(child, stage, section, s) → at`: the claim of the `s`-th `submitResults`, `s` from 1, written
   before it is sent.
 - **CatSubmissionClosing** `(child, stage, section, s)`: submission `s` is the closing submission of its part's end
-  (reading `cat-part-end`).
+  by the candidate or by time (reading `cat-part-end`); an administration's end claims none.
 - **CatSubmissionAttempt** `(child, stage, package, path) → section, s, at`: the submission that first reported the
   item `path`, and the instant of the attempt that closed it, a `ProcessedAttempt`'s (reading
   `cat-processed-before-submit`). One per item and sitting: an item is closed once and reported from then on
@@ -248,8 +249,8 @@ Derived:
   processing run starts the variable at, and which is its value in force unless a run since assigned it (reading
   `cat-engine-value-in-force`).
 - **CatAbortOwed** `(child, stage, section)`: an `endSession` qti-pie owes: the session has a `CatSession`, ended
-  `platform` or `abandoned`, and has neither a `CatSessionAbort` nor an `endSession` incident that settles it
-  ([engine-seam.md](engine-seam.md)).
+  `platform`, `abandoned` or `withdrawn`, and has neither a `CatSessionAbort` nor an `endSession` incident that
+  settles it ([engine-seam.md](engine-seam.md)).
 - **CatOutstanding** `(child, stage, section) → operation`: the session's request that awaits its answer: a
   `CatSessionRequest` with neither `CatSession` nor `CatSessionEnd`, or a `CatSubmission` with neither its
   `CatSubmissionAnswer` nor a `CatSessionEnd` after it. At most one (reading `cat-one-outstanding`).

@@ -167,10 +167,15 @@ is the session's adaptive section, "its registration" the one its `CatSessionReq
   maximal results report"); reading `cat-maximal-report`, reading `cat-builtins`, reading
   `cat-skipped-item`, reading `cat-datestamps`, reading `cat-value-forms`, reading `cat-primitive-types`
   and reading `cat-context-variables`. _Oracle:_ request oracle.
-- **"Closing at part end"** (program). A part ending with its session open and some closed pool item unreported claims
-  one `CatSubmissionClosing` in the first write at which no request of the session is outstanding and every closing
-  attempt it reports is a `ProcessedAttempt`, and no other submission follows it. _Source:_ IG §2.4, §4.2; reading
-  `cat-part-end`, reading `cat-processed-before-submit`. _Oracle:_ sequence oracle.
+- **"Closing at part end"** (program). A part ending by the candidate or by time (`PartEndedBy` `candidate` or `time`)
+  with its session open and some closed pool item unreported claims one `CatSubmissionClosing` in the first write at
+  which no request of the session is outstanding and every closing attempt it reports is a `ProcessedAttempt`, and no
+  other submission follows it. _Source:_ IG §2.4, §4.2; reading `cat-part-end`, reading
+  `cat-processed-before-submit`. _Oracle:_ sequence oracle.
+- **"Withdrawn at an administration's end"** (check). A `CatSessionEnd` by `withdrawn` is of a session whose part
+  ended by an administration (`PartEndedBy` `event`), at or after that end; and no `CatSubmissionClosing` is of a
+  session whose part ended so. _Source:_ IG §3.5 ("a candidate session should be aborted, exceptionally"); IM §5.3.2,
+  §2.4; reading `cat-part-end` (the lead's ruling, 2026-12-09, for metis SERVE row 1b). _Oracle:_ law oracle.
 - **"Session ended once"** (key, containment). `CatSessionEnd (child, stage, section)`; one `unavailable` has no
   `CatSessionRequest`, every other is of one; its `s` is the number of the session's submissions. _Source:_ IG §4.2;
   reading `cat-session-end`, reading `cat-engine-failure`. _Oracle:_ law oracle.
@@ -181,10 +186,12 @@ is the session's adaptive section, "its registration" the one its `CatSessionReq
   is after its `CatSessionEnd`. _Source:_ IG §4.2 ("the sessionIdentifier becomes invalid and no further requests
   should be made"); IM §5.3.2. _Oracle:_ law oracle.
 - **"Abort only what qti-pie ended"** (check). A `CatSessionAbort` is of a `CatSession` whose `CatSessionEnd` is by
-  `platform` or `abandoned`. _Source:_ IG §3.5, §4.2; reading `cat-end-operations`. _Oracle:_ law oracle.
+  `platform`, `abandoned` or `withdrawn`. _Source:_ IG §3.5, §4.2; reading `cat-end-operations`, reading
+  `cat-part-end`. _Oracle:_ law oracle.
 - **"Session ends with its part"** (program). Once a session's part has ended, the session has a `CatSessionEnd` as
-  soon as no request of it is outstanding and no closed item it has not reported awaits processing. _Source:_
-  reading `cat-part-end`, reading `cat-processed-before-submit`. _Oracle:_ sequence oracle.
+  soon as no request of it is outstanding and, at an end by the candidate or by time, no closed item it has not
+  reported awaits processing; at an administration's end the end's write ends it `withdrawn` where no request of it is
+  outstanding. _Source:_ reading `cat-part-end`, reading `cat-processed-before-submit`. _Oracle:_ sequence oracle.
 - **"Owed abort settled"** (program). Every `CatAbortOwed` is settled: `endSession` is sent, and sent again only
   while its outcome is unknown, until an answer settles it. _Source:_ IG §3.5; reading `cat-not-idempotent`,
   reading `cat-engine-failure`. _Oracle:_ crash oracle.

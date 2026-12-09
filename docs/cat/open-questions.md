@@ -158,3 +158,18 @@ places.
   of its part where its ref is, and the ref's document is its document. (b) It stays undelivered after section refs
   are.
 - **Default.** (a).
+
+## Reporting at an administration's end
+
+A part that ends with a session open closes the item on screen (reading `part-end-closes`). Reported in a closing
+submission, it travels as a skip, which engines commonly score as incorrect (IG §4.3.1); CAT lets a platform abort a
+session with no submission (IG §3.5, IM §5.3.2).
+
+- **Options.** (a) Every part's end with an item unreported claims a closing submission. (b) An administration's end
+  (`PartEndedBy` `event`) claims none and ends the session `withdrawn`, aborting it; ends by the candidate and by
+  time claim one.
+- **Default.** (a), as lane CAT-CODE first stated reading `cat-part-end`.
+- **Decided.** By the lead's ruling (2026-12-09, for metis SERVE row 1b, Bjorn away): (b). The engine never sees what
+  the end closed; its values already reported stay in force (reading `cat-engine-value-in-force`), so a withdrawn
+  session leaves no engine verdict only where the engine reports its verdict at a session's end alone
+  ([qti-bridge.md](qti-bridge.md), "Part ends"; [laws.md](laws.md), "Withdrawn at an administration's end").

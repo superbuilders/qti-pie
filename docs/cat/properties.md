@@ -114,6 +114,7 @@ admitted. The breaking writes, each drawn at every position its relation allows:
 | "End by engine at an answer"                 | an end by `engine` of no answer to its `s`, at another instant, or beside a stage of that answer                                                                                                          |
 | "Nothing after a session's end"              | a submission's claim, or a presentation of a pool item of the section, after its `CatSessionEnd`                                                                                                          |
 | "Abort only what qti-pie ended"              | a `CatSessionAbort` of no `CatSession`, of a session not ended, or of one ended `engine`, `lost` or `section`                                                                                             |
+| "Withdrawn at an administration's end"       | a `withdrawn` end of a session whose part ended by the candidate or by time, or before its part's end; a `CatSubmissionClosing` of a session whose part an administration ended                           |
 | "Incident of a session"                      | an incident of no request, or with `i` missing; a detail row of no incident                                                                                                                               |
 | "Every moment the sitting's"                 | a session row whose `at` is no `TestMoment` of its sitting                                                                                                                                                |
 | "Outcome of an answer"                       | an outcome of no answer, or with `o` missing; a detail or value of no outcome; a field of no value; a context row of no answer                                                                            |
@@ -169,7 +170,8 @@ type is text:
     `cat-primitive-types`).
 - **`getSection`**, **`endSection`**, **`endSession`**: the identifiers the engine handed out, as text.
 
-And every item presented in a session that ended `engine` or `platform` was reported by one of its submissions.
+And every item presented in a session that ended `engine` or `platform` was reported by one of its submissions;
+a session ended `withdrawn` sent nothing after its part's end.
 
 ### Status oracle
 
@@ -197,9 +199,11 @@ receives is one the machine allows at that point, and that every write leaves th
 - a retire, an `unknownobject` or a disagreeing verify landing between the take and the section's entry ends the
   session `unavailable` with no request; a retire or an `unknownobject` landing during the session ends it `section`
   at its next step with nothing sent, and a disagreeing verify leaves it as it was;
-- a part's end in every state of a session: no request outstanding with an item unreported (a closing submission),
-  nothing unreported (`platform`), a request outstanding (the answer write proceeds), an evaluation pending (the
-  processing write claims);
+- a part's end by the candidate and by time in every state of a session: no request outstanding with an item
+  unreported (a closing submission), nothing unreported (`platform`), a request outstanding (the answer write
+  proceeds), an evaluation pending (the processing write claims);
+- an administration's end in the same states: no submission is claimed, the processing write included, and the
+  session ends `withdrawn`, owing an `endSession` (reading `cat-part-end`);
 - two programs of one session, or of one registration, racing: the scripted engine's log shows no two calls of one
   session or registration outstanding at once (reading `cat-one-outstanding`).
 
@@ -261,7 +265,7 @@ Each operation's properties, beyond the laws: each row of the seam's "Outcomes" 
 | `getSection`    | Made in `createSection`'s write and by every verify. Agreement, exhaustive over pools of at most three items and reads of at most four identifiers (one outside the pool among them): `CatPoolAgreement` holds exactly where a read's items are the pool as a set, and the latest read decides `CatSectionUsable`; a repeated identifier is `itemSetForm`; `unknownobject` ends the registration `unknown` and its live sessions `section`; the `Section` returned is recorded by digest and compared with nothing (reading `cat-get-section-section`).                                                                              |
 | `endSection`    | Called only by retire; a success ends the registration `retired`; `unknownobject` ends it `unknown`; a failure or invalid answer leaves it live with its incident, and nothing is sent again until the application retires it anew; its sessions end `section` at their next step, sending nothing more.                                                                                                                                                                                                                                                                                                                             |
 | `createSession` | Called at the section's entry on its usable registration, never where none is usable (`unavailable`, no call); a success writes `CatSession` and stage 0 and presents the first effective item in the answer write; a failure, invalid, unknown or spent retry ends the session `abandoned`, sends no `endSession`, and moves the candidate on past the section; `unknownobject` ends the registration `unknown` and the session `section`.                                                                                                                                                                                          |
-| `submitResults` | Called by the write the stage oracle names, with the request oracle's report and state; a success merges the outcomes, runs the test's outcome processing, and records stage `s` or ends the session `engine`; a part ended during the call keeps the outcomes and no stage and ends the session `platform` unless the answer ended it; a failure, invalid, unknown or spent retry ends it `abandoned`, owing an `endSession`; `unknownobject` ends it `lost`.                                                                                                                                                                       |
+| `submitResults` | Called by the write the stage oracle names, with the request oracle's report and state; a success merges the outcomes, runs the test's outcome processing, and records stage `s` or ends the session `engine`; a part ended during the call keeps the outcomes and no stage and ends the session `platform` unless the answer ended it; never called once an administration has ended the part, the session ending `withdrawn`; a failure, invalid, unknown or spent retry ends it `abandoned`, owing an `endSession`; `unknownobject` ends it `lost`.                                                                               |
 | `endSession`    | Called only for a `CatAbortOwed`, never for a session ended `engine`, `lost`, `section` or `unavailable`; a success or an `unknownobject` writes `CatSessionAbort`; a failure or invalid answer settles it with an incident and is not sent again; an unknown one is sent again.                                                                                                                                                                                                                                                                                                                                                     |
 
 ## Coverage

@@ -130,7 +130,9 @@ answer as one of kind `invalid` naming its rule, and the outcome below follows.
 
 The `submitResults` row is the normal case; when the session's part has ended during the call, the success records
 the outcomes and the context, no stage and no state, and `CatSessionEnd` `platform` unless the answer was the end
-(reading `cat-part-end`). Every `abandoned`, `lost` and `section` end moves the candidate on past the section with
+(reading `cat-part-end`), `withdrawn` where an administration ended the part. An administration's end claims no
+submission: it ends the session `withdrawn`, owing an `endSession` (reading `cat-part-end`, as amended by the lead's
+ruling of 2026-12-09). Every `abandoned`, `lost` and `section` end moves the candidate on past the section with
 what was presented (reading `cat-engine-failure`, [qti-bridge.md](qti-bridge.md)).
 
 A registration ended `failed` or `unknown` is over: the application registers the section again, a new

@@ -66,10 +66,13 @@ export const CatSectionEndBy = g.closed.ordered("CatSectionEndBy", [
 
 /**
  * How a candidate session ended (docs/cat/resources.md, "ledger: rosters"): `engine`, a
- * `submitResults` answer staged nothing (reading `cat-session-end`); `platform`, its part ended
- * (reading `cat-part-end`); `abandoned`, the failure policy (reading `cat-engine-failure`);
- * `lost`, `unknownobject` to its `submitResults`; `section`, its registration ended while it lived
- * (IM §5.2.3); `unavailable`, no usable registration when the candidate reached the section.
+ * `submitResults` answer staged nothing (reading `cat-session-end`); `platform`, its part ended by
+ * the candidate or by time (reading `cat-part-end`); `abandoned`, the failure policy (reading
+ * `cat-engine-failure`); `lost`, `unknownobject` to its `submitResults`; `section`, its
+ * registration ended while it lived (IM §5.2.3); `unavailable`, no usable registration when the
+ * candidate reached the section; `withdrawn`, an administration ended its part, and nothing more
+ * was reported (reading `cat-part-end`, as amended 2026-12-09). A handle is appended, never
+ * inserted: an ordered roster's codes are its order.
  */
 export const CatSessionEndBy = g.closed.ordered("CatSessionEndBy", [
   "engine",
@@ -78,6 +81,7 @@ export const CatSessionEndBy = g.closed.ordered("CatSessionEndBy", [
   "lost",
   "section",
   "unavailable",
+  "withdrawn",
 ]);
 
 /**
