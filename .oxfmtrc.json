@@ -9,6 +9,8 @@
     "packages/pantry/src/grammar/production.generated.json",
     "packages/plate/fixtures/**",
     "packages/plate/src/alpha/pci-modules/*.js",
+    "packages/plate/src/alpha/modules.{js,d.ts}",
+    "packages/plate/src/test/modules.{js,d.ts}",
     "packages/processing/src/alpha/timeback-codemod.js"
   ],
   "jsdoc": {
