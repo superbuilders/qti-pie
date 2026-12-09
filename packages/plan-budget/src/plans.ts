@@ -35,7 +35,7 @@ import {
   judgeBlocksOf,
   judgeBodiesQuery,
 } from "#plan-budget/served.ts";
-import type { ActionStep, ServedAction } from "#plan-budget/served.ts";
+import type { ServedAction } from "#plan-budget/served.ts";
 
 /**
  * How often the watchdog reads a planning backend's CPU: the cancellation lands at most this late
@@ -62,62 +62,88 @@ const queryCanceled = "57014";
 /**
  * One planning, as its EXPLAIN reports it and its backend's scheduler counted it.
  */
-export interface Planning {
+const Planning = Schema.Struct({
   /**
-   * The planning's time as PostgreSQL reports it ("Planning Time"), wall time inside the backend.
+   * The planner's memory allocated ("Memory Allocated"), in kilobytes.
    */
-  readonly ms: number;
+  allocatedKb: Schema.Number,
+  /**
+   * The plan's estimated total cost.
+   */
+  cost: Schema.Number,
   /**
    * The backend's on-CPU milliseconds over the whole request: parse, analysis, planning and the
    * answer.
    */
-  readonly cpuMs: number;
+  cpuMs: Schema.Number,
+  /**
+   * The planning's time as PostgreSQL reports it ("Planning Time"), wall time inside the backend.
+   */
+  ms: Schema.Number,
   /**
    * The planner's memory used ("Memory Used"), in kilobytes.
    */
-  readonly usedKb: number;
-  /**
-   * The planner's memory allocated ("Memory Allocated"), in kilobytes.
-   */
-  readonly allocatedKb: number;
-  /**
-   * The plan's estimated total cost.
-   */
-  readonly cost: number;
-}
+  usedKb: Schema.Number,
+});
 
 /**
- * A planned step: its source, name and size, and its cold and warm plannings.
+ * One planning.
  */
-export interface PlannedStep {
-  readonly source: ActionStep["source"];
-  readonly name: string;
-  readonly bytes: number;
-  readonly cold: Planning;
-  readonly warm: Planning;
-}
+type Planning = typeof Planning.Type;
 
 /**
- * Where an action stopped: the step the watchdog cancelled, or one PostgreSQL refused to plan.
+ * Where a step comes from: a served statement, or a judge block a write arms.
  */
-export interface Stopped {
-  readonly kind: "overBudget" | "refused";
-  readonly step: number;
-  readonly source: ActionStep["source"];
-  readonly name: string;
-  readonly bytes: number;
-  readonly detail: string;
-}
+const StepSource = Schema.Literals(["judge", "statement"]);
 
 /**
- * One action's measurement: every step planned before it stopped, if it did.
+ * A step by its place in the action, its source, its name and its size in bytes.
  */
-export interface ActionPlans {
-  readonly action: string;
-  readonly plans: readonly PlannedStep[];
-  readonly stopped: Stopped | undefined;
-  readonly wallMs: number;
-}
+const stepFields = {
+  bytes: Schema.Number,
+  name: Schema.String,
+  source: StepSource,
+  step: Schema.Number,
+} as const;
+
+/**
+ * A planned step: its place, source, name and size, and its cold and warm plannings.
+ */
+const PlannedStep = Schema.Struct({ ...stepFields, cold: Planning, warm: Planning });
+
+/**
+ * A planned step.
+ */
+type PlannedStep = typeof PlannedStep.Type;
+
+/**
+ * How an action's measurement ended: every step planned or run; or stopped at a step, which the
+ * watchdog cancelled past the bar or PostgreSQL refused to plan, saying why.
+ */
+const PlansEnd = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("complete") }),
+  Schema.Struct({ ...stepFields, kind: Schema.Literal("overBudget") }),
+  Schema.Struct({ ...stepFields, detail: Schema.String, kind: Schema.Literal("refused") }),
+]);
+
+/**
+ * How an action's measurement ended.
+ */
+export type PlansEnd = typeof PlansEnd.Type;
+
+/**
+ * One action's measurement: every step planned before it ended, how it ended, and its wall time.
+ */
+export const ActionPlans = Schema.Struct({
+  end: PlansEnd,
+  plans: Schema.Array(PlannedStep),
+  wallMs: Schema.Number,
+});
+
+/**
+ * One action's measurement.
+ */
+export type ActionPlans = typeof ActionPlans.Type;
 
 /**
  * A connection's refusal outside a plan request: the connection itself, BEGIN, a run step, or the
@@ -229,7 +255,7 @@ const planOnce = (
  * @param connections - The measurement's connections.
  * @param served - The action.
  * @param budgetMs - The bar, in milliseconds of the backend's CPU.
- * @returns Its plans and where it stopped; a failure outside a plan request fails as
+ * @returns Its plans and how it ended; a failure outside a plan request fails as
  *   {@link MeasureFailed}.
  */
 export const measurePlans = (
@@ -280,19 +306,13 @@ export const measurePlans = (
             if (planned._tag === "Failure") {
               const { cause } = planned.failure;
 
+              const stopped = { bytes: step.bytes, name: step.name, source: step.source, step: at };
+
               return {
-                action: served.action,
+                end: isCanceled(cause)
+                  ? { ...stopped, kind: "overBudget" }
+                  : { ...stopped, detail: String(cause), kind: "refused" },
                 plans,
-                stopped: {
-                  bytes: step.bytes,
-                  detail: isCanceled(cause)
-                    ? `cold planning passed ${String(budgetMs)} ms of CPU`
-                    : String(cause),
-                  kind: isCanceled(cause) ? "overBudget" : "refused",
-                  name: step.name,
-                  source: step.source,
-                  step: at,
-                },
                 wallMs: performance.now() - started,
               } satisfies ActionPlans;
             }
@@ -300,14 +320,20 @@ export const measurePlans = (
             const [cold, warm] = planned.success;
 
             coldCpuMs += cold.cpuMs;
-            plans.push({ bytes: step.bytes, cold, name: step.name, source: step.source, warm });
+            plans.push({
+              bytes: step.bytes,
+              cold,
+              name: step.name,
+              source: step.source,
+              step: at,
+              warm,
+            });
           }
         }
 
         return {
-          action: served.action,
+          end: { kind: "complete" },
           plans,
-          stopped: undefined,
           wallMs: performance.now() - started,
         } satisfies ActionPlans;
       }),

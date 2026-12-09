@@ -5,14 +5,12 @@
  *
  * @module
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
-import { Array as Arr, Effect, Layer, Record as Rec, Schema } from "effect";
+import { existsSync } from "node:fs";
+import { Array as Arr, Effect, Layer, Option, Record as Rec, Schema } from "effect";
 import type pg from "pg";
-import { measureAction } from "#plan-budget/actions.ts";
+import { ActionRecord, measureAction } from "#plan-budget/actions.ts";
 import type {
   ActionMeasureFailed,
-  ActionRecord,
   ActionsSubject,
   StoppedPart,
   StudentAction,
@@ -20,6 +18,8 @@ import type {
 } from "#plan-budget/actions.ts";
 import { descentSlope, slopeOf } from "#plan-budget/growth.ts";
 import type { Grow, PopulationRefused } from "#plan-budget/population.ts";
+import { store, storedIn, storeLine } from "#plan-budget/store.ts";
+import type { StoreFailed } from "#plan-budget/store.ts";
 
 /**
  * An action's bar: its name and the milliseconds of database time it is held to.
@@ -82,34 +82,32 @@ export interface ActionsComposition<R, E> {
 }
 
 /**
- * The population's state between runs.
+ * The population's state between runs, kept once its seed is written: how many copies of the seed
+ * units it holds. No state kept is an installation with no seed.
  */
-const PopulationStateSchema = Schema.Struct({ copies: Schema.Number, seeded: Schema.Boolean });
+const Seeded = Schema.Struct({ copies: Schema.Number });
 
 /**
- * The population's state between runs.
+ * One action's verdict over every scale: a pass, every scale measured within its bar and its pages
+ * flat; or a fail, with its reasons. The slope is the pages' log-log slope over the scales whose
+ * first connection was measured, where two or more were.
  */
-type PopulationState = typeof PopulationStateSchema.Type;
-
-/**
- * A state file's text, decoded.
- */
-const populationStateOf = Schema.decodeUnknownSync(Schema.fromJsonString(PopulationStateSchema));
-
-/**
- * One action's verdict over every scale.
- */
-export interface ActionVerdict {
-  readonly action: string;
-  readonly barMs: number;
-  readonly verdict: "fail" | "pass";
-  readonly reasons: readonly string[];
-  /**
-   * The pages' log-log slope over the scales whose first connection was measured.
-   */
-  readonly slope: number;
-  readonly byScale: readonly ScaleVerdict[];
-}
+export type ActionVerdict =
+  | {
+      readonly kind: "pass";
+      readonly action: string;
+      readonly barMs: number;
+      readonly slope: Option.Option<number>;
+      readonly byScale: Arr.NonEmptyReadonlyArray<ScaleVerdict>;
+    }
+  | {
+      readonly kind: "fail";
+      readonly action: string;
+      readonly barMs: number;
+      readonly reasons: Arr.NonEmptyReadonlyArray<string>;
+      readonly slope: Option.Option<number>;
+      readonly byScale: readonly ScaleVerdict[];
+    };
 
 /**
  * One scale of an action's verdict, as its first fresh connection's measurement ended: measured,
@@ -152,10 +150,12 @@ const copyPrefix = "pbc";
  * The population's state as the last run left it.
  *
  * @param file - The state's file.
- * @returns The state; none written is an empty installation's.
+ * @returns The copies its seed holds, or none where no seed was written.
  */
-const stateOf = (file: string): PopulationState =>
-  existsSync(file) ? populationStateOf(readFileSync(file, "utf-8")) : { copies: 0, seeded: false };
+const stateOf = (file: string): Effect.Effect<Option.Option<number>, StoreFailed> =>
+  existsSync(file)
+    ? Effect.map(storedIn(Seeded, file), ({ copies }) => Option.some(copies))
+    : Effect.succeed(Option.none());
 
 /**
  * The copies a scale needs: enough copies of the seed units that the installation holds the scale's
@@ -169,27 +169,10 @@ const copiesAt = <R, E>(composition: ActionsComposition<R, E>, scale: number): n
   Math.max(0, Math.ceil((scale * composition.unitsAt1x) / composition.seedUnits) - 1);
 
 /**
- * One record, as a verdict reads it: the action and the population's size, and the action's CPU,
- * pages, wall time and waits there where it was measured, or the stop where it was stopped.
+ * One line of the second check's records: the composition, and one action's record at one
+ * population.
  */
-export type MeasuredAt =
-  | {
-      readonly kind: "measured";
-      readonly action: string;
-      readonly size: number;
-      readonly cpuMs: number;
-      readonly pages: number;
-      readonly wallMs: number;
-      readonly waits: Readonly<Record<string, number>>;
-    }
-  | {
-      readonly kind: "stopped";
-      readonly action: string;
-      readonly size: number;
-      readonly during: StoppedPart;
-      readonly call: string;
-      readonly cpuMs: number;
-    };
+export const RecordLine = Schema.Struct({ composition: Schema.String, record: ActionRecord });
 
 /**
  * The part of a measurement a stop was in, as a reason names it.
@@ -224,7 +207,7 @@ export const recordLine = (
   record: ActionRecord,
   bars: { readonly actionMs: number; readonly callMs: number },
 ): string => {
-  const at = `${composition} ${record.action} at ${record.scale}`;
+  const at = `${composition} ${record.action} at ${String(record.size)}x`;
 
   switch (record.kind) {
     case "measured": {
@@ -245,7 +228,7 @@ export const recordLine = (
  * @param runs - The scale's records, the first measured first.
  * @returns The scale's verdict.
  */
-const scaleVerdictOf = (runs: Arr.NonEmptyReadonlyArray<MeasuredAt>): ScaleVerdict => {
+const scaleVerdictOf = (runs: Arr.NonEmptyReadonlyArray<ActionRecord>): ScaleVerdict => {
   const first = Arr.headNonEmpty(runs);
 
   switch (first.kind) {
@@ -306,15 +289,16 @@ const scaleReasonsOf = (scale: ScaleVerdict, barMs: number): readonly string[] =
 
 /**
  * An action's verdict over the scales it was measured at, in order of scale (`scaleVerdictOf`);
- * over the scales measured, the pages' log-log slope; a reason for every scale whose first
- * connection is over its bar or was stopped (a stopped measurement is over its bar, its CPU the
- * watchdog's reading), and for a slope past the descents' bound.
+ * over the scales measured, where two or more were, the pages' log-log slope; a reason for every
+ * scale whose first connection is over its bar or was stopped (a stopped measurement is over its
+ * bar, its CPU the watchdog's reading), for a slope past the descents' bound, and for an action
+ * with no record at all, which no measurement passed.
  *
  * @param action - The action, by its name and bar.
  * @param records - Every record, of any action, each scale's in the order it was measured.
  * @returns The verdict.
  */
-export const verdictOf = (action: Bar, records: readonly MeasuredAt[]): ActionVerdict => {
+export const verdictOf = (action: Bar, records: readonly ActionRecord[]): ActionVerdict => {
   const byScale = Rec.values(
     Arr.groupBy(
       records.filter((record) => record.action === action.name),
@@ -326,24 +310,35 @@ export const verdictOf = (action: Bar, records: readonly MeasuredAt[]): ActionVe
   const paged = byScale.flatMap((scale) =>
     scale.kind === "measured" ? [{ pages: scale.pages, size: scale.scale }] : [],
   );
-  const slope = paged.length > 1 ? slopeOf(paged) : 0;
+  const slope = paged.length > 1 ? Option.some(slopeOf(paged)) : Option.none();
+
+  if (!Arr.isReadonlyArrayNonEmpty(byScale)) {
+    return {
+      action: action.name,
+      barMs: action.barMs,
+      byScale,
+      kind: "fail",
+      reasons: [`no record of ${action.name} in the records read`],
+      slope,
+    };
+  }
+
   const reasons = [
     ...byScale.flatMap((scale) => scaleReasonsOf(scale, action.barMs)),
-    ...(slope > descentSlope
-      ? [
-          `pages grow with the data: log-log slope ${slope.toFixed(2)} over ${paged.map(({ pages, size }) => `${String(pages)} at ${String(size)}x`).join(", ")}, past the descents' ${descentSlope.toFixed(2)}`,
-        ]
-      : []),
+    ...Option.match(
+      Option.filter(slope, (pages) => pages > descentSlope),
+      {
+        onNone: () => [],
+        onSome: (grows) => [
+          `pages grow with the data: log-log slope ${grows.toFixed(2)} over ${paged.map(({ pages, size }) => `${String(pages)} at ${String(size)}x`).join(", ")}, past the descents' ${descentSlope.toFixed(2)}`,
+        ],
+      },
+    ),
   ];
 
-  return {
-    action: action.name,
-    barMs: action.barMs,
-    byScale,
-    reasons,
-    slope,
-    verdict: reasons.length === 0 ? "pass" : "fail",
-  };
+  return Arr.isReadonlyArrayNonEmpty(reasons)
+    ? { action: action.name, barMs: action.barMs, byScale, kind: "fail", reasons, slope }
+    : { action: action.name, barMs: action.barMs, byScale, kind: "pass", slope };
 };
 
 /**
@@ -359,26 +354,20 @@ export const measureActions = <R, E>(
   out: string,
 ): Effect.Effect<
   readonly ActionVerdict[],
-  ActionMeasureFailed | E | PopulationRefused | StudentCallFailed
+  ActionMeasureFailed | E | PopulationRefused | StoreFailed | StudentCallFailed
 > =>
   Effect.scoped(
     Effect.gen(function* measureActionsOf() {
-      mkdirSync(path.dirname(composition.state), { recursive: true });
-
       /**
        * The run's one long-lived connection the seed and every action's preparation run on, as a
        * warm server's would: setup is not what is measured, and each timed call has a fresh
        * connection.
        */
       const preparation = yield* Layer.build(composition.subject.layer());
-
-      let state = stateOf(composition.state);
-
-      if (!state.seeded) {
+      const seedWritten = Effect.gen(function* seedWrittenOf() {
         yield* Effect.logInfo(
           `seeding ${String(composition.seedUnits)} units through the composition's programs`,
         );
-
         yield* Effect.provide(
           Effect.forEach(
             Array.from({ length: composition.seedUnits }, (_, n) => n),
@@ -387,27 +376,31 @@ export const measureActions = <R, E>(
           ),
           preparation,
         );
-        state = { copies: 0, seeded: true };
-        writeFileSync(composition.state, JSON.stringify(state));
-      }
+        yield* store(Seeded, composition.state, { copies: 0 });
 
-      const records: (ActionRecord & { readonly size: number })[] = [];
+        return 0;
+      });
+      let copies = yield* Option.match(yield* stateOf(composition.state), {
+        onNone: () => seedWritten,
+        onSome: (held) => Effect.succeed(held),
+      });
+      const records: ActionRecord[] = [];
 
       for (const scale of composition.scales) {
         const last = copiesAt(composition, scale);
 
-        if (last > state.copies) {
+        if (last > copies) {
           yield* Effect.logInfo(
-            `growing to ${String(scale)}x: copies ${String(state.copies + 1)} to ${String(last)}`,
+            `growing to ${String(scale)}x: copies ${String(copies + 1)} to ${String(last)}`,
           );
 
           yield* composition.grow(composition.admin, {
-            first: state.copies + 1,
+            first: copies + 1,
             last,
             prefix: copyPrefix,
           });
-          state = { copies: last, seeded: true };
-          writeFileSync(composition.state, JSON.stringify(state));
+          copies = last;
+          yield* store(Seeded, composition.state, { copies });
         }
 
         for (const [at, action] of composition.actions.entries()) {
@@ -418,17 +411,14 @@ export const measureActions = <R, E>(
             const record = yield* measureAction(
               composition.subject,
               action,
-              `${String(scale)}x`,
+              scale,
               child,
               composition.callBarMs,
               preparation,
             );
 
-            records.push({ ...record, size: scale });
-            appendFileSync(
-              out,
-              `${JSON.stringify({ composition: composition.composition, ...record, size: scale })}\n`,
-            );
+            records.push(record);
+            yield* storeLine(RecordLine, out, { composition: composition.composition, record });
             yield* Effect.logInfo(
               recordLine(composition.composition, record, {
                 actionMs: action.barMs,
@@ -444,9 +434,9 @@ export const measureActions = <R, E>(
         action: name,
         barMs,
         byScale: [],
+        kind: "fail",
         reasons: [`not built: ${reason}`],
-        slope: 0,
-        verdict: "fail",
+        slope: Option.none(),
       }));
 
       return [...measured, ...pending];

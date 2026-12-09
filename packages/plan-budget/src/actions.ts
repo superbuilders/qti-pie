@@ -74,7 +74,12 @@ const watchEveryMs = 2;
  * or the warming, past it too, so the action's own call was never reached; or the action's own
  * calls, past the action's bar, so the action never finished.
  */
-export type StoppedPart = "act" | "prepare" | "warm";
+const StoppedPart = Schema.Literals(["act", "prepare", "warm"]);
+
+/**
+ * The part of a measurement a watchdog stopped.
+ */
+export type StoppedPart = typeof StoppedPart.Type;
 
 /**
  * How a call a declaration makes is run: as it is outside a measurement (a seed, a publish); inside
@@ -207,81 +212,91 @@ interface StatementSums {
 }
 
 /**
- * One student action at one population, as its measurement ended: measured, every call completed,
- * or stopped by a watchdog, of which only the stop is known.
- */
-export type ActionRecord = MeasuredRecord | StoppedRecord;
-
-/**
  * A student action measured at one population: every call of its preparation, its warming and its
- * own completed.
+ * own completed. `size` is the population's, in multiples of 1x.
  */
-export interface MeasuredRecord {
-  readonly kind: "measured";
-  readonly action: string;
-  readonly scale: string;
-  readonly child: string;
+const MeasuredRecord = Schema.Struct({
+  action: Schema.String,
+  child: Schema.String,
   /**
    * The backend's on-CPU milliseconds over the action: from its fork to the action's end for a cold
    * action, from the warming call's end to the action's for a warm one. The verdict's database
    * time.
    */
-  readonly cpuMs: number;
-  /**
-   * The backend's milliseconds waiting on a run queue over the same span.
-   */
-  readonly queuedMs: number;
-  /**
-   * The client's milliseconds from the first call to the last call's answer.
-   */
-  readonly wallMs: number;
+  cpuMs: Schema.Number,
+  execMs: Schema.Number,
+  kind: Schema.Literal("measured"),
+  load: Schema.Number,
   /**
    * Pages the action's statements hit or read, shared and local.
    */
-  readonly pages: number;
-  readonly statements: number;
-  readonly planMs: number;
-  readonly execMs: number;
+  pages: Schema.Number,
+  pid: Schema.Number,
+  planMs: Schema.Number,
+  /**
+   * The backend's milliseconds waiting on a run queue over the same span.
+   */
+  queuedMs: Schema.Number,
+  samples: Schema.Number,
+  size: Schema.Number,
+  statements: Schema.Number,
   /**
    * The sampler's count of the backend's wait events while the action ran, by type.
    */
-  readonly waits: Readonly<Record<string, number>>;
-  readonly samples: number;
-  readonly load: number;
-  readonly pid: number;
-}
+  waits: Schema.Record(Schema.String, Schema.Number),
+  /**
+   * The client's milliseconds from the first call to the last call's answer.
+   */
+  wallMs: Schema.Number,
+});
 
 /**
  * A student action whose measurement a watchdog stopped, over its bar whatever else is true: the
  * part and the call stopped and the call's CPU at the stop, and nothing measured, for in the
  * preparation or the warming the action never ran, and in its own calls it never finished.
  */
-export interface StoppedRecord {
-  readonly kind: "stopped";
-  readonly action: string;
-  readonly scale: string;
-  readonly child: string;
-  readonly during: StoppedPart;
-  readonly call: string;
+const StoppedRecord = Schema.Struct({
+  action: Schema.String,
+  call: Schema.String,
+  child: Schema.String,
   /**
    * The stopped call's backend's on-CPU milliseconds at the stop: from the call's start (its
    * backend's fork where it connects it) in the preparation or the warming; over the action's own
    * calls, as a measured record's, in the action.
    */
-  readonly cpuMs: number;
-  readonly load: number;
-}
+  cpuMs: Schema.Number,
+  during: StoppedPart,
+  kind: Schema.Literal("stopped"),
+  load: Schema.Number,
+  size: Schema.Number,
+});
+
+/**
+ * A student action whose measurement a watchdog stopped.
+ */
+export type StoppedRecord = typeof StoppedRecord.Type;
+
+/**
+ * One student action at one population, as its measurement ended: measured, every call completed,
+ * or stopped by a watchdog, of which only the stop is known.
+ */
+export const ActionRecord = Schema.Union([MeasuredRecord, StoppedRecord]);
+
+/**
+ * One student action at one population, as its measurement ended.
+ */
+export type ActionRecord = typeof ActionRecord.Type;
 
 /**
  * The record of a stop: what is known of a stopped measurement, and nothing else.
  *
- * @param measured - The action, the population's label and the child.
+ * @param measured - The action, the population's size and the child.
  * @param stop - The stop.
  * @param load - The machine's load at the stop's record.
  * @returns The record.
  */
 export const stoppedRecordOf = (
-  measured: { readonly action: string; readonly scale: string; readonly child: string },
+  measured: { readonly action: string; readonly size: number; readonly child: string },
   stop: StopAt,
   load: number,
 ): StoppedRecord => ({
@@ -292,7 +307,7 @@ export const stoppedRecordOf = (
   during: stop.during,
   kind: "stopped",
   load,
-  scale: measured.scale,
+  size: measured.size,
 });
 
 /**
@@ -445,7 +460,7 @@ const watcherOf =
  *
  * @param subject - What it measures in.
  * @param action - The action.
- * @param scale - The population's label.
+ * @param size - The population's size, in multiples of 1x.
  * @param child - The fresh child, whom nothing before held.
  * @param callBarMs - The bar each call of the preparation and the warming is held to.
  * @param preparation - The run's preparation connection, long-lived, as a warm server's: setup is
@@ -456,7 +471,7 @@ const watcherOf =
 export const measureAction = <R, E>(
   subject: ActionsSubject<R, E>,
   action: StudentAction<R>,
-  scale: string,
+  size: number,
   child: string,
   callBarMs: number,
   preparation: Context.Context<R>,
@@ -467,7 +482,7 @@ export const measureAction = <R, E>(
       stop = at;
     };
     const stoppedRecord = (at: StopAt): StoppedRecord =>
-      stoppedRecordOf({ action: action.name, child, scale }, at, loadNow());
+      stoppedRecordOf({ action: action.name, child, size }, at, loadNow());
     /**
      * A part's failure as the measurement's: its stop's record where its watchdog stopped it,
      * else the failure.
@@ -602,7 +617,7 @@ export const measureAction = <R, E>(
 
         if (acted.kind === "stopped") {
           return stoppedRecordOf(
-            { action: action.name, child, scale },
+            { action: action.name, child, size },
             { call: acted.call, cpuMs, during: "act" },
             loadNow(),
           );
@@ -622,11 +637,11 @@ export const measureAction = <R, E>(
           planMs: after.planMs - before.planMs,
           queuedMs: queuedMsBetween(from, scheduled),
           samples,
-          scale,
+          size,
           statements: after.calls - before.calls,
           waits: Object.fromEntries(waits),
           wallMs,
-        } satisfies MeasuredRecord;
+        } satisfies ActionRecord;
       }),
     );
   }).pipe(
