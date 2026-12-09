@@ -21,7 +21,7 @@ import { flag } from "#plate/ui/attributes.ts";
 import { Badge } from "#plate/ui/graphic-order/badge.tsx";
 import { GraphicOrder } from "#plate/ui/graphic-order/graphic-order.tsx";
 import { graphicOrderKeys } from "#plate/ui/graphic-order/labels.ts";
-import { CornerPin, GraphicMark } from "#plate/ui/graphic/drawn.tsx";
+import { CornerPin, GraphicMark, drawingsOf } from "#plate/ui/graphic/drawn.tsx";
 import { StageFrame, reviewStageOf } from "#plate/ui/graphic/frame.tsx";
 import { paintedOf } from "#plate/graphic/geometry.ts";
 import { graphicKeys } from "#plate/ui/graphic/labels.ts";
@@ -220,20 +220,22 @@ export const review = (
             ))
           }
           naming={names}
-          pins={({ size }) =>
-            node.ordered.map((identifier, index) => {
-              const hotspot = hotspots.find((each) => each.identifier === identifier);
+          pins={({ size }) => {
+            const drawings = drawingsOf(hotspots, size);
+
+            return node.ordered.map((identifier, index) => {
+              const drawing = drawings.get(identifier);
               const slot = slots[index];
 
-              return hotspot === undefined ? null : (
-                <CornerPin key={identifier} area={hotspot} size={size}>
+              return drawing === undefined ? null : (
+                <CornerPin key={identifier} drawing={drawing} size={size}>
                   <Badge mark={slot === undefined ? undefined : givenMarkOf(slot)}>
                     {numeral(locale, index + 1)}
                   </Badge>
                 </CornerPin>
               );
-            })
-          }
+            });
+          }}
           stage={reviewStageOf(hotspots, node.size, "enhanced")}
         />
         {left.length === 0 ? null : (

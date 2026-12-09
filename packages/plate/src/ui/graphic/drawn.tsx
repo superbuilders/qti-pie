@@ -14,13 +14,12 @@
  * @module
  * @see https://www.w3.org/TR/WCAG22/#non-text-contrast
  */
-import { Option } from "effect";
 import type { ReactNode, SVGAttributes } from "react";
 import type { ArrowDirection } from "#plate/interactions/area.ts";
 import type { ImageSize } from "#plate/interactions/image-size.ts";
 import type { AnswerMark } from "#plate/ui/item/interactions/marks.ts";
 import { Pin } from "#plate/ui/graphic/frame.tsx";
-import { cornerOf, drawingOf, interiorOf } from "#plate/graphic/geometry.ts";
+import { cornerOf, interiorOf, paintedOf } from "#plate/graphic/geometry.ts";
 import type { Drawing, GraphicArea, ImagePoint } from "#plate/graphic/geometry.ts";
 
 /**
@@ -118,32 +117,39 @@ export const GraphicMark = (
 };
 
 /**
+ * Give the drawing of each area that holds a point, by its identifier, as `paintedOf` draws it:
+ * what a pin or a line on an area is drawn from, resolved once per render, so a part given a
+ * drawing holds an area that is there and holds a point.
+ *
+ * @param areas The areas, each with its identifier.
+ * @param size The image's size, the pixel space of the areas' coordinates.
+ * @returns The drawings, by identifier; none for an area that holds no point.
+ */
+export const drawingsOf = (
+  areas: readonly (GraphicArea & { readonly identifier: string })[],
+  size: ImageSize,
+): ReadonlyMap<string, Drawing> =>
+  new Map(paintedOf(areas, size).map(({ area, drawing }) => [area.identifier, drawing]));
+
+/**
  * Draw a line between two areas, from one's interior point to the other's (`interiorOf`), in the
  * image's pixels, `data-slot="plate-graphic-associate-line"`: two copies, a light one under an ink
  * one, so it shows against any picture. A Graphic Associate's island draws each pair's line with
- * it, and its review each box's.
+ * it, and its review each box's, for a pair whose two areas both hold a point.
  *
- * @param props.from One area, none where the pair names no area.
+ * @param props.from One area's drawing.
  * @param props.mark The review's mark on the pair, none while the child answers and where the
  *   review marks nothing.
- * @param props.size The image's size, the pixel space of the areas' coordinates.
- * @param props.to The other area, none where the pair names no area.
- * @returns The line, or nothing where either area is absent or holds no point.
+ * @param props.to The other area's drawing.
+ * @returns The line.
  */
 export const PairLine = (props: {
-  readonly from: GraphicArea | undefined;
+  readonly from: Drawing;
   readonly mark: AnswerMark | undefined;
-  readonly size: ImageSize;
-  readonly to: GraphicArea | undefined;
+  readonly to: Drawing;
 }) => {
-  const { from, mark, size, to } = props;
-  const fromDrawing = from === undefined ? Option.none() : drawingOf(from, size);
-  const toDrawing = to === undefined ? Option.none() : drawingOf(to, size);
-  if (Option.isNone(fromDrawing) || Option.isNone(toDrawing)) {
-    return null;
-  }
-
-  const [a, b] = [interiorOf(fromDrawing.value), interiorOf(toDrawing.value)];
+  const { from, mark, to } = props;
+  const [a, b] = [interiorOf(from), interiorOf(to)];
 
   return (
     <g aria-hidden="true" data-mark={mark} data-slot="plate-graphic-associate-line">
@@ -171,27 +177,24 @@ export const badgeRadius = 14;
  * area's middle holds, the picture's own label or part, and stays inside the area's box and the
  * image. One rule places every badge on an area.
  *
- * @param props.area The area.
  * @param props.children The badge, in CSS px round the origin, {@link badgeRadius} across its
  *   middle.
+ * @param props.drawing The area's drawing ({@link drawingsOf}).
  * @param props.size The image's size, the pixel space of the area's coordinates.
- * @returns The pinned badge, or none for an area that holds no point.
+ * @returns The pinned badge.
  */
 export const CornerPin = (props: {
-  readonly area: GraphicArea;
   readonly children: ReactNode;
+  readonly drawing: Drawing;
   readonly size: ImageSize;
 }) => {
-  const { area, children, size } = props;
+  const { children, drawing, size } = props;
 
-  return Option.match(drawingOf(area, size), {
-    onNone: () => null,
-    onSome: (drawing) => (
-      <Pin at={cornerOf(drawing)} size={size}>
-        <g transform={`translate(${String(-badgeRadius)} ${String(badgeRadius)})`}>{children}</g>
-      </Pin>
-    ),
-  });
+  return (
+    <Pin at={cornerOf(drawing)} size={size}>
+      <g transform={`translate(${String(-badgeRadius)} ${String(badgeRadius)})`}>{children}</g>
+    </Pin>
+  );
 };
 
 /**

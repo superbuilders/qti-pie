@@ -21,7 +21,7 @@ import type { Paired } from "#plate/payload.ts";
 import { flag } from "#plate/ui/attributes.ts";
 import { GraphicAssociate } from "#plate/ui/graphic-associate/graphic-associate.tsx";
 import { graphicAssociateKeys } from "#plate/ui/graphic-associate/labels.ts";
-import { GraphicMark, PairLine } from "#plate/ui/graphic/drawn.tsx";
+import { GraphicMark, PairLine, drawingsOf } from "#plate/ui/graphic/drawn.tsx";
 import { StageFrame, reviewStageOf } from "#plate/ui/graphic/frame.tsx";
 import { paintedOf } from "#plate/graphic/geometry.ts";
 import { graphicKeys } from "#plate/ui/graphic/labels.ts";
@@ -122,26 +122,29 @@ export const review = (
       <StageFrame
         image={context.content(node.image, { position: "flow" })}
         labels={labelsOf(graphicKeys, context.locale, {})}
-        marks={({ size }) => (
-          <>
-            {paintedOf(areas, size).map(({ area, drawing }) => (
-              <GraphicMark
-                key={area.identifier}
-                data-placed={flag(placed.has(area.identifier))}
-                drawing={drawing}
-              />
-            ))}
-            {boxes.map(({ mark, pair: [first, second] }, index) => (
-              <PairLine
-                key={index}
-                from={byIdentifier.get(first)}
-                mark={mark}
-                size={size}
-                to={byIdentifier.get(second)}
-              />
-            ))}
-          </>
-        )}
+        marks={({ size }) => {
+          const drawings = drawingsOf(areas, size);
+
+          return (
+            <>
+              {paintedOf(areas, size).map(({ area, drawing }) => (
+                <GraphicMark
+                  key={area.identifier}
+                  data-placed={flag(placed.has(area.identifier))}
+                  drawing={drawing}
+                />
+              ))}
+              {boxes.map(({ mark, pair: [first, second] }, index) => {
+                const from = drawings.get(first);
+                const to = drawings.get(second);
+
+                return from === undefined || to === undefined ? null : (
+                  <PairLine key={index} from={from} mark={mark} to={to} />
+                );
+              })}
+            </>
+          );
+        }}
         naming={names}
         stage={reviewStageOf(areas, node.size, "enhanced")}
       />

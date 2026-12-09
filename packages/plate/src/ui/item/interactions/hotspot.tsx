@@ -117,9 +117,9 @@ export const review = (
         }
         naming={groupNameOf(prompt, node, context)}
         pins={({ size }) =>
-          hotspots.map((hotspot) =>
-            picked.has(hotspot.identifier) ? (
-              <CornerPin key={hotspot.identifier} area={hotspot} size={size}>
+          paintedOf(hotspots, size).map(({ area, drawing }) =>
+            picked.has(area.identifier) ? (
+              <CornerPin key={area.identifier} drawing={drawing} size={size}>
                 <CheckBadge />
               </CornerPin>
             ) : null,

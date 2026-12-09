@@ -39,7 +39,7 @@ import { useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { flag } from "#plate/ui/attributes.ts";
 import type { Authored, NameAttributes } from "#plate/ui/attributes.ts";
-import { CornerPin, DrawnArea, GraphicMark } from "#plate/ui/graphic/drawn.tsx";
+import { CornerPin, DrawnArea, GraphicMark, drawingsOf } from "#plate/ui/graphic/drawn.tsx";
 import { Badge } from "#plate/ui/graphic-order/badge.tsx";
 import type { GraphicOrderLabels } from "#plate/ui/graphic-order/labels.ts";
 import { tapStep } from "#plate/ui/graphic-order/taps.ts";
@@ -144,26 +144,23 @@ export interface GraphicOrderProps extends Authored<NameAttributes> {
  *
  * Rendered inside the stage's pins, which it reads the image's size from.
  *
- * @param props.hotspots The hotspots, by identifier.
+ * @param props.hotspots The hotspots.
  * @param props.placements The positions' occupants.
  * @returns The badges.
  */
 const Badges = (props: {
-  readonly hotspots: ReadonlyMap<string, GraphicOrderArea>;
+  readonly hotspots: readonly GraphicOrderArea[];
   readonly placements: Sequence;
 }) => {
   const { hotspots, placements } = props;
   const { size } = useGraphicStage();
+  const drawings = drawingsOf(hotspots, size);
 
   return placements.map((identifier, index) => {
-    if (identifier === null) {
-      return null;
-    }
+    const drawing = identifier === null ? undefined : drawings.get(identifier);
 
-    const area = hotspots.get(identifier);
-
-    return area === undefined ? null : (
-      <CornerPin key={identifier} area={area} size={size}>
+    return identifier === null || drawing === undefined ? null : (
+      <CornerPin key={identifier} drawing={drawing} size={size}>
         <Badge mark={undefined}>{index + 1}</Badge>
       </CornerPin>
     );
@@ -293,7 +290,7 @@ export const GraphicOrder = (props: GraphicOrderProps) => {
     <>
       <GraphicStage
         labels={labels}
-        pins={<Badges hotspots={byIdentifier} placements={placements} />}
+        pins={<Badges hotspots={hotspots} placements={placements} />}
         naming={naming}
         onPress={press}
         size={size}

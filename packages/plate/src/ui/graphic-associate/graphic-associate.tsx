@@ -37,7 +37,7 @@ import { flag } from "#plate/ui/attributes.ts";
 import type { Authored, NameAttributes } from "#plate/ui/attributes.ts";
 import type { GraphicAssociateLabels } from "#plate/ui/graphic-associate/labels.ts";
 import { openHalf, tapStep } from "#plate/ui/graphic-associate/taps.ts";
-import { DrawnArea, GraphicMark, PairLine } from "#plate/ui/graphic/drawn.tsx";
+import { DrawnArea, GraphicMark, PairLine, drawingsOf } from "#plate/ui/graphic/drawn.tsx";
 import { GraphicStage, useGraphicStage } from "#plate/ui/graphic/stage.tsx";
 import type { StageArea, StagePress } from "#plate/ui/graphic/stage.tsx";
 import { fillLabel } from "#plate/ui/labels.ts";
@@ -136,26 +136,26 @@ export interface GraphicAssociateProps extends Authored<NameAttributes> {
  * It reads the stage's pixel space, never the page's layout, so a stage drawn while hidden draws
  * its lines once shown (#451), and each line has its own stroke, never one of its areas' states.
  *
- * @param props.areas The areas, by identifier.
+ * @param props.areas The areas.
  * @param props.boxes The boxes the list shows; only full ones are drawn.
  * @returns The lines, each a `plate-graphic-associate-line` group.
  */
 const PairLines = (props: {
-  readonly areas: ReadonlyMap<string, GraphicAssociateArea>;
+  readonly areas: readonly GraphicAssociateArea[];
   readonly boxes: Boxes;
 }) => {
   const { areas, boxes } = props;
   const { size } = useGraphicStage();
+  const drawings = drawingsOf(areas, size);
 
-  return boxes.map(([first, second]) => (
-    <PairLine
-      key={`${String(first)} ${String(second)}`}
-      from={first === null ? undefined : areas.get(first)}
-      mark={undefined}
-      size={size}
-      to={second === null ? undefined : areas.get(second)}
-    />
-  ));
+  return boxes.map(([first, second]) => {
+    const from = first === null ? undefined : drawings.get(first);
+    const to = second === null ? undefined : drawings.get(second);
+
+    return from === undefined || to === undefined ? null : (
+      <PairLine key={`${String(first)} ${String(second)}`} from={from} mark={undefined} to={to} />
+    );
+  });
 };
 
 /**
@@ -339,7 +339,7 @@ export const GraphicAssociate = (props: GraphicAssociateProps) => {
             <>
               <GraphicStage
                 labels={labels}
-                marks={<PairLines areas={areasBy} boxes={placements} />}
+                marks={<PairLines areas={areas} boxes={placements} />}
                 naming={naming}
                 onPress={(tap) => {
                   press(tap, held);

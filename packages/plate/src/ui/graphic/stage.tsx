@@ -750,6 +750,11 @@ export const GraphicStage = <A extends StageArea>(props: {
     >
       {({ scrolls, view: pointing }) => {
         const view = viewOf(pointing, targets);
+        const painted =
+          view === undefined || targets.kind === "scaled"
+            ? []
+            : paintedOf(targets.areas, view.size);
+        const selected = new Set(targets.kind === "areas" ? targets.selected : []);
 
         return (
           <>
@@ -758,27 +763,23 @@ export const GraphicStage = <A extends StageArea>(props: {
               {view === undefined ? null : (
                 <StageContext value={view}>
                   <parts.Overlay {...overlayAttributes(view.size)} aria-hidden="true">
-                    {targets.kind === "areas"
-                      ? paintedOf(targets.areas, view.size).map(({ area, drawing }) => (
-                          <Fragment key={area.identifier}>
-                            {targets.renderArea(area, drawing)}
-                          </Fragment>
-                        ))
-                      : null}
+                    {painted.map(({ area, drawing }) => (
+                      <Fragment key={area.identifier}>
+                        {targets.kind === "areas" ? targets.renderArea(area, drawing) : null}
+                      </Fragment>
+                    ))}
                     <g data-slot={marksSlot} pointerEvents="none">
                       {marks}
                     </g>
                   </parts.Overlay>
                   <svg {...pinsAttributes} aria-hidden="true" data-slot={pinsSlot}>
-                    {targets.kind === "areas"
-                      ? targets.areas.map((area) =>
-                          targets.selected.includes(area.identifier) ? (
-                            <CornerPin key={area.identifier} area={area} size={view.size}>
-                              <CheckBadge />
-                            </CornerPin>
-                          ) : null,
-                        )
-                      : null}
+                    {painted.map(({ area, drawing }) =>
+                      selected.has(area.identifier) ? (
+                        <CornerPin key={area.identifier} drawing={drawing} size={view.size}>
+                          <CheckBadge />
+                        </CornerPin>
+                      ) : null,
+                    )}
                     {pins}
                   </svg>
                 </StageContext>
