@@ -252,6 +252,11 @@ const clusterSettings = Config.all({
 });
 
 /**
+ * The server's settings as {@link clusterSettings} parses them.
+ */
+type ServerSettings = Config.Success<typeof clusterSettings>;
+
+/**
  * The migration identity, `QTI_PIE_PG_MIGRATION_ROLE`: the role that owns the database and so
  * every schema `grizzle migrate` installs, the lane's own owner role on the shared server.
  */
@@ -282,10 +287,11 @@ interface PasswordCommand {
 
 /**
  * The executable that gives each role its password, `QTI_PIE_PG_PASSWORD_COMMAND`, none where it is
- * unset or empty, as scripts/db.sh reads it, with the bound of one run of it,
- * `QTI_PIE_PG_PASSWORD_COMMAND_TIMEOUT`, 60 seconds ({@link passwordCommandTimeoutSeconds}) where
- * it is unset or empty. Where the command is set, it replaces both local sources: the migration
- * identity's `QTI_PIE_PG_MIGRATION_PASSWORD` and each login's password file.
+ * unset or empty, as scripts/db.sh reads it,
+ * with the bound of one run of it, `QTI_PIE_PG_PASSWORD_COMMAND_TIMEOUT`, 60 seconds
+ * ({@link passwordCommandTimeoutSeconds}) where it is unset or empty. Where the command is set, it
+ * replaces both local sources: the migration identity's `QTI_PIE_PG_MIGRATION_PASSWORD` and each
+ * login's password file.
  *
  * The bound is long enough for a sign-in the command runs to prompt and be answered by hand.
  * scripts/db.sh puts none on its own runs: it runs the command before it starts psql.
@@ -331,11 +337,32 @@ const loginPasswordsSetting: Config.Config<LoginPasswords> = passwordCommandSett
 );
 
 /**
- * The variable the migration identity's password is read from, which scripts/db.sh exports, from
- * the owner's password file `QTI_PIE_PG_MIGRATION_PASSWORD_FILE` names, for each grizzle command it
+ * Where the migration identity's password comes from: the password command, run for the role
+ * grizzle signs in as, or `QTI_PIE_PG_MIGRATION_PASSWORD`, which scripts/db.sh exports from the
+ * owner's password file `QTI_PIE_PG_MIGRATION_PASSWORD_FILE` names for each grizzle command it
  * runs.
  */
-const migrationPasswordSetting = "QTI_PIE_PG_MIGRATION_PASSWORD";
+type MigrationPasswords =
+  | { readonly _tag: "command"; readonly command: PasswordCommand }
+  | { readonly _tag: "variable"; readonly password: Redacted.Redacted };
+
+/**
+ * The migration identity's password source ({@link MigrationPasswords}), read from the password
+ * command's setting and, where it names none, `QTI_PIE_PG_MIGRATION_PASSWORD`, required then and
+ * refused unset or empty, naming it.
+ */
+const migrationPasswordsSetting: Config.Config<MigrationPasswords> = passwordCommandSetting.pipe(
+  Config.flatMap((command) =>
+    Option.match(command, {
+      onNone: () =>
+        Config.map(
+          Config.Redacted("QTI_PIE_PG_MIGRATION_PASSWORD"),
+          (password): MigrationPasswords => ({ _tag: "variable", password }),
+        ),
+      onSome: (named) => Config.succeed<MigrationPasswords>({ _tag: "command", command: named }),
+    }),
+  ),
+);
 
 /**
  * How long a password command that is being stopped has to exit after SIGTERM before its process
@@ -514,12 +541,9 @@ export const FileDatabase = Context.Reference<Option.Option<DatabaseName>>(
  * @returns The connection, without its password.
  * @see https://github.com/bjornpagen/grizzle/blob/dcde2643547fdff6b3ad79fb7661765c15c4099f/packages/grizzle/src/adapter/types/layer.ts#L62-L77
  */
-const connectionAt = (settings: {
-  readonly ca: string;
-  readonly database: DatabaseName;
-  readonly host: string;
-  readonly port: number;
-}): Effect.Effect<
+const connectionAt = (
+  settings: ServerSettings,
+): Effect.Effect<
   Omit<gRuntime.PasswordConnection, "password">,
   ClusterConfigError,
   FileSystem.FileSystem
@@ -585,7 +609,7 @@ const filePassword = (
  * @returns The connection.
  */
 const connectionWith = Effect.fnUntraced(function* connectionWith(
-  settings: Config.Success<typeof clusterSettings>,
+  settings: ServerSettings,
   passwords: LoginPasswords,
 ) {
   const fs = yield* FileSystem.FileSystem;
@@ -675,28 +699,24 @@ export type MigrationConnection = gRuntime.PasswordConnection & { readonly role:
  * database's installations connects by ({@link grizzleConnection}), and test support signs in by.
  * Its role is `QTI_PIE_PG_MIGRATION_ROLE`, the lane's owner role.
  *
- * Its password is read at each connection attempt, never when the connection is built: from the
- * password command where `QTI_PIE_PG_PASSWORD_COMMAND` names one, run for the role grizzle signs in
- * as, the migration role, else from `QTI_PIE_PG_MIGRATION_PASSWORD`. A missing password fails the
- * attempt with grizzle's `CredentialError`, whose cause is the command's failure
- * ({@link PasswordCommandError}) or Effect's `ConfigError` naming the variable.
+ * Its password is `QTI_PIE_PG_MIGRATION_PASSWORD`, read when the connection is built, or, where
+ * `QTI_PIE_PG_PASSWORD_COMMAND` names a command, a run of it for the role grizzle signs in as, the
+ * migration role, at each connection attempt, whose failure fails the attempt with grizzle's
+ * `CredentialError` ({@link PasswordCommandError} its cause).
  *
- * Building it fails with Effect's `ConfigError` for a missing or malformed setting, and with a
- * {@link ClusterConfigError} when the CA is unreadable.
+ * Building it fails with Effect's `ConfigError` for a missing or malformed setting, the migration
+ * password among them where no command is set, and with a {@link ClusterConfigError} when the CA is
+ * unreadable.
  */
 export const migrationConnection = Effect.gen(function* migrationConnection() {
   const settings = yield* clusterSettings;
-  const command = yield* passwordCommandSetting;
+  const passwords = yield* migrationPasswordsSetting;
   const role = yield* migrationRoleSetting;
   const connection = yield* connectionAt(settings);
   const password: gRuntime.ConnectionPassword = (signedInAs) =>
-    Option.match(command, {
-      onNone: () =>
-        Config.Redacted(migrationPasswordSetting).pipe(
-          Effect.mapError((cause) => new gRuntime.CredentialError({ cause })),
-        ),
-      onSome: (passwordCommand) => attemptPassword(passwordCommand, signedInAs),
-    });
+    passwords._tag === "variable"
+      ? Effect.succeed(passwords.password)
+      : attemptPassword(passwords.command, signedInAs);
   const result: MigrationConnection = { ...connection, password, role };
 
   return result;

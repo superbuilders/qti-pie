@@ -821,7 +821,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
   );
 
   it.effect(
-    "fail a connection attempt, never the build, with grizzle's CredentialError when its password is missing: the login's file present, blank, naming it, or absent, and the migration password set, empty or unset, exhausted",
+    "fail a login's connection attempt, never its build, with grizzle's CredentialError when its password file is blank, naming it, or absent, and refuse the migration identity's build, naming QTI_PIE_PG_MIGRATION_PASSWORD, where that password is empty or unset: every combination, exhausted",
     (ctx) =>
       Effect.gen(function* missingPasswords() {
         const scratch = yield* scratchFolders;
@@ -864,12 +864,11 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
 
                 const provider = ConfigProvider.layer(ConfigProvider.fromUnknown(environment));
                 const loginSide = yield* rootConnection.pipe(Effect.provide(provider));
-                const migrationSide = yield* migrationConnection.pipe(Effect.provide(provider));
-                const loginPassword = yield* passwordText(loginSide).pipe(
+                const migrationBuild = yield* migrationConnection.pipe(
                   Effect.result,
                   Effect.provide(provider),
                 );
-                const migrationRead = yield* passwordText(migrationSide).pipe(
+                const loginPassword = yield* passwordText(loginSide).pipe(
                   Effect.result,
                   Effect.provide(provider),
                 );
@@ -902,16 +901,17 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
                 }
 
                 if (migration === "set") {
-                  assert.deepStrictEqual(migrationRead, Result.succeed(migrationPassword));
+                  assert.isTrue(Result.isSuccess(migrationBuild), "the migration identity builds");
+
+                  if (Result.isSuccess(migrationBuild)) {
+                    assert.strictEqual(
+                      yield* passwordText(migrationBuild.success),
+                      migrationPassword,
+                    );
+                  }
                 } else {
                   c.note("migration refused");
-
-                  const failure = Result.isFailure(migrationRead)
-                    ? migrationRead.failure
-                    : undefined;
-
-                  assert.strictEqual(failure?._tag, "CredentialError");
-                  assert.include(String(failure?.cause), "QTI_PIE_PG_MIGRATION_PASSWORD");
+                  assertMalformed(migrationBuild, ["QTI_PIE_PG_MIGRATION_PASSWORD"]);
                 }
               }),
           ),
