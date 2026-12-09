@@ -14,9 +14,19 @@
 import type { Page } from "playwright-core";
 
 /**
- * The message of each error each watched page's documents threw, its frames' among them.
+ * What a watched page's documents threw, its frames' among them: each error's message, and how many
+ * of them a step that ended already judged, each planted for it, so no later step judges them
+ * again.
  */
-const thrownIn = new WeakMap<Page, string[]>();
+interface Thrown {
+  judged: number;
+  readonly messages: string[];
+}
+
+/**
+ * What each watched page's documents threw.
+ */
+const thrownIn = new WeakMap<Page, Thrown>();
 
 /**
  * Record each error a page's documents throw from now, its frames' among them, for {@link
@@ -26,11 +36,11 @@ const thrownIn = new WeakMap<Page, string[]>();
  * @returns The page.
  */
 export const watched = (page: Page): Page => {
-  const thrown: string[] = [];
+  const thrown: Thrown = { judged: 0, messages: [] };
 
   thrownIn.set(page, thrown);
   page.on("pageerror", (error) => {
-    thrown.push(error.message);
+    thrown.messages.push(error.message);
   });
 
   return page;
@@ -40,7 +50,11 @@ export const watched = (page: Page): Page => {
  * Run a step of a suite's on a page that waits on the page's frame, a wait for what it posts or an
  * action on what it draws, or fail, naming the step and the page, once a document of the page has
  * thrown an error that is none of `planted`, a suite's own errors that a life throws on purpose,
- * each matched by its message.
+ * each matched by its message. A step judges each error no step before it ended with, so an error
+ * planted for an earlier step, which that step let pass, fails no later one; once it ends, every
+ * error thrown so far is judged. The step a suite runs is awaited whatever wins: where the page's
+ * error ends the wait first, the step's own failure, as the page closes, is absorbed, never left
+ * a rejection nothing handles.
  *
  * @param page The page, {@link watched}.
  * @param step What the step waits for, as the failure names it (`the frame's registered`).
@@ -57,7 +71,7 @@ export const beforeError = async (
   const thrown = thrownIn.get(page);
   const silenced = Promise.withResolvers<never>();
   const heard = (): void => {
-    const unplanted = (thrown ?? []).filter(
+    const unplanted = (thrown?.messages.slice(thrown.judged) ?? []).filter(
       (message) => !planted.some((each) => message.includes(each)),
     );
 
@@ -74,9 +88,17 @@ export const beforeError = async (
 
   page.on("pageerror", heard);
   heard();
-  await Promise.race([run(), silenced.promise]).finally(() => {
+
+  const running = run();
+
+  running.catch((): null => null);
+  await Promise.race([running, silenced.promise]).finally(() => {
     page.off("pageerror", heard);
   });
+
+  if (thrown !== undefined) {
+    thrown.judged = thrown.messages.length;
+  }
 };
 
 /**
