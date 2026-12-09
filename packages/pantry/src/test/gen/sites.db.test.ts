@@ -21,11 +21,11 @@ import { Duration, Effect, Layer } from "effect";
 import { describe } from "vitest";
 import { UploaderAppLayer } from "#pantry/db/layer.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
+import type { Rule } from "#pantry/import/rules.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import {
-  outsideRulesOfBox,
   rulesOfBox,
   siteBox,
   siteLiteral,
@@ -42,7 +42,11 @@ import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
  * The rules a site's laws or an absent file refuse a package under: the include's target, the
  * href's reachability and the file's existence.
  */
-const siteRules: ReadonlySet<string> = new Set(["file-exists", "include-target", "reachability"]);
+const siteRules: ReadonlySet<string> = new Set<Rule>([
+  "file-exists",
+  "include-target",
+  "reachability",
+]);
 
 /**
  * A situation the box must reach: each site under each case.
@@ -65,8 +69,7 @@ const judged = (box: SiteBox, c: Case<Situation>) =>
       yield* readEntries(PackageLocation.Directory({ path: dir })),
     );
     const outcome = yield* Effect.result(importDir(dir, nameOf(dir)));
-    const byCases = rulesOfBox(box);
-    const outside = outsideRulesOfBox(box);
+    const byCases: ReadonlySet<string> = rulesOfBox(box);
     const oracled = new Set(
       verdict.kind === "refused" ? [...verdict.rules].filter((rule) => siteRules.has(rule)) : [],
     );
@@ -82,7 +85,7 @@ const judged = (box: SiteBox, c: Case<Situation>) =>
       byCases,
       `${literal}: the law oracle refuses it under {${verdict.kind === "refused" ? [...verdict.rules].join(", ") : ""}}, and its cases {${[...byCases].join(", ")}}`,
     );
-    if (byCases.size === 0 && outside.size === 0) {
+    if (byCases.size === 0) {
       assert.strictEqual(verdict.kind, "accepted", `${literal}: the law oracle`);
       assert.isTrue(outcome._tag === "Success", shown);
 
@@ -91,16 +94,14 @@ const judged = (box: SiteBox, c: Case<Situation>) =>
 
     assert.isDefined(refused, shown);
     assert.deepStrictEqual(
-      [...refused].filter((rule) => !byCases.has(rule) && !outside.has(rule)),
+      [...refused].filter((rule) => !byCases.has(rule)),
       [],
-      `${shown}: PostgreSQL names rules beyond its cases {${[...byCases].join(", ")}} and the outside rules {${[...outside].join(", ")}}`,
+      `${shown}: PostgreSQL names rules beyond its cases {${[...byCases].join(", ")}}`,
     );
-    if (outside.size === 0) {
-      assert.isTrue(
-        [...refused].some((rule) => byCases.has(rule)),
-        `${shown}: PostgreSQL refuses it under none of its cases {${[...byCases].join(", ")}}`,
-      );
-    }
+    assert.isTrue(
+      [...refused].some((rule) => byCases.has(rule)),
+      `${shown}: PostgreSQL refuses it under none of its cases {${[...byCases].join(", ")}}`,
+    );
   }).pipe(Effect.scoped);
 
 describe("test/gen/sites.db.test.ts, on the run's database", () => {
