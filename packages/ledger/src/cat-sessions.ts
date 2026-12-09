@@ -30,9 +30,12 @@
  *   as the engine sent it, `i` from 1, repeats kept (reading `cat-repeats`); **CatStageLength**
  *   `(…, s) → length` its `stageLength` where given; **CatSessionState** `(…, s) → state` the
  *   `sessionState` that came with it, verbatim (reading `cat-session-state`).
- * - **CatSubmission** `(child, stage, section, s) → at`: the claim of the `s`-th `submitResults`, `s`
- *   from 1; **CatSubmissionClosing** `(…, s)`: it is its part's end's closing submission (reading
- *   `cat-part-end`); **CatSubmissionAnswer** `(…, s)`: its answer was a success and valid.
+ * - **CatSubmission** `(child, stage, section, s) → at, takenAt`: the claim of the `s`-th
+ *   `submitResults`, `s` from 1, and the instant, in microseconds on the database's clock, its step
+ *   read the sitting, the datestamp of the `TestResult` it sent (reading `cat-datestamps`): the
+ *   claim's own `at` is stamped by its write, after the engine answered; **CatSubmissionClosing**
+ *   `(…, s)`: it is its part's end's closing submission (reading `cat-part-end`);
+ *   **CatSubmissionAnswer** `(…, s)`: its answer was a success and valid.
  * - **CatSubmissionAttempt** `(child, stage, package, path) → section, s, at`: the submission that
  *   first reported the pool item `path`, and the instant of the processed attempt that closed it
  *   (reading `cat-processed-before-submit`), one an item and sitting ("Reported once").
@@ -185,7 +188,7 @@ export const catSessionsOf = (
   );
   const CatSubmission = named(
     "Submissions in turn",
-    g.relation("CatSubmission", { ...staged, at: g.instant }, stagedKey),
+    g.relation("CatSubmission", { ...staged, at: g.instant, takenAt: g.natural }, stagedKey),
   );
   const CatSubmissionClosing = named(
     "Submissions in turn",

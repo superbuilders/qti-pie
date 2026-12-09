@@ -205,8 +205,10 @@ A candidate session is one sitting's passage through one adaptive section of its
 - **CatStageLength** `(child, stage, section, s) → length`: the stage's `stageLength`, where the answer gave one.
 - **CatSessionState** `(child, stage, section, s) → state`: the `sessionState` that came with stage `s`, verbatim
   (reading `cat-session-state`). Submission `s + 1` sends it.
-- **CatSubmission** `(child, stage, section, s) → at`: the claim of the `s`-th `submitResults`, `s` from 1, written
-  before it is sent.
+- **CatSubmission** `(child, stage, section, s) → at, takenAt`: the claim of the `s`-th `submitResults`, `s` from 1,
+  written with its answer, and `takenAt`, the instant in microseconds its step read the sitting, the datestamp of the
+  `TestResult` it sent (reading `cat-datestamps`), which no write can state of its own clock before the engine
+  answers.
 - **CatSubmissionClosing** `(child, stage, section, s)`: submission `s` is the closing submission of its part's end
   by the candidate or by time (reading `cat-part-end`); an administration's end claims none.
 - **CatSubmissionAttempt** `(child, stage, package, path) → section, s, at`: the submission that first reported the
@@ -214,7 +216,8 @@ A candidate session is one sitting's passage through one adaptive section of its
   `cat-processed-before-submit`). One per item and sitting: an item is closed once and reported from then on
   (reading `cat-flow`). What each submission sent is derived, never stored: the report of submission `s` is every item
   of the section whose `CatSubmissionAttempt.s` is at most `s`, each with its values as they stood at
-  `CatSubmission.at` (reading `cat-maximal-report`), and the state of stage `s − 1`.
+  `CatSubmission.at` and dated at the read its closing attempt was graded on (`GradedRead.readAt`), the test dated at
+  `CatSubmission.takenAt` (reading `cat-maximal-report`, reading `cat-datestamps`), and the state of stage `s − 1`.
 - **CatSubmissionAnswer** `(child, stage, section, s) → at`: the answer to submission `s` was a success (with or without
   a warning) and valid, recorded at `at`.
 - **CatOutcome** `(child, stage, section, s, o) → identifier, cardinality`: the `o`-th outcome variable the answer to

@@ -153,8 +153,9 @@ export interface KeptRows extends FedRows {
  * seed, its test's members, parts and shape, its parts ended, its places and ranks, its sections'
  * registrations, its candidate sessions' rows, each by its section's place, its item sessions'
  * latest attempts, its context values, its pending attempts and its start, the variables its
- * engines fed at their latest feeds, the prior data the application gives each section, and the
- * read's instant.
+ * engines fed at their latest feeds, the prior data the application gives each section, the
+ * instant of the read each item session's latest attempt was graded on (`graded`), and the read's
+ * instant.
  */
 export interface CatRows {
   readonly adaptive: readonly { readonly section: bigint }[];
@@ -164,6 +165,7 @@ export interface CatRows {
   readonly counts: SubmitRows["counts"];
   readonly durations: SubmitRows["durations"];
   readonly ends: readonly { readonly by: EndBy; readonly s: bigint; readonly section: bigint }[];
+  readonly graded: readonly (ItemOf & { readonly readAt: bigint })[];
   readonly incidents: readonly { readonly i: bigint; readonly section: bigint }[];
   readonly keptItems: readonly (KeptRows & ItemOf)[];
   readonly keptTest: readonly (KeptRows & { readonly engine: string })[];
@@ -1024,7 +1026,8 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
 
   /**
    * The item a submission reports of a presented pool item other than the one answered: its
-   * stored closing attempt, processed, with its values, attempts and presented time. Every one is
+   * stored closing attempt, processed, with its values, attempts and presented time, dated at the
+   * read its grade was computed from (`GradedRead`; reading `cat-datestamps`). Every one is
    * processed: a delivered pool item's processing awaits no evaluation ("Delivered shape", reading
    * `cat-processed-before-submit`).
    *
@@ -1043,18 +1046,23 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         return yield* broken(`${member.path}'s closing attempt awaits its processing`);
       }
 
+      const graded = rows.graded.find((each) => sameItem(each, member));
+      if (graded === undefined) {
+        return yield* broken(`${member.path}'s closing attempt was graded on no read`);
+      }
+
       const item = yield* env.programs.item({ package: member.package, path: member.path });
       const values = yield* valuesOf(declaredOf(item, ["response", "outcome"]), attempt);
       const micros = rows.durations.find((each) => sameItem(each, member))?.micros ?? 0n;
 
       return {
-        closedAt: attempt.at,
         completionStatus: attempt.processed.value.completionStatus,
         duration: Number(micros) / 1_000_000,
         identifier: member.item,
         item,
         numAttempts: rows.counts.find((each) => sameItem(each, member))?.count ?? 0n,
         place: at,
+        takenAt: graded.readAt,
         undeclared: [],
         values,
       } satisfies ReportedItem;
@@ -1635,9 +1643,9 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       }
 
       return testResultOf({
-        at: now,
         declarations,
         identifier: test.identifier,
+        takenAt: now,
         undeclared,
         values,
       });
@@ -1681,7 +1689,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
 
       const { closing } = claim;
       const s = at.s + 1n;
-      params.catSubmissions.push({ s, section });
+      params.catSubmissions.push({ s, section, takenAt: claim.now });
       if (closing) {
         params.catClosings.push({ s, section });
       }
@@ -1828,13 +1836,13 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
           }
 
           items.push({
-            closedAt: answered.readAt,
             completionStatus: completion.value,
             duration: Number(answered.duration) / 1_000_000,
             identifier: member.item,
             item,
             numAttempts: result.numAttempts,
             place: each.place,
+            takenAt: answered.readAt,
             undeclared: [],
             values: new Map([...answered.responses, ...result.outcomes]),
           });
@@ -1924,13 +1932,13 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
           }
 
           items.push({
-            closedAt: closed.readAt,
             completionStatus: completion.value,
             duration: Number(closed.duration) / 1_000_000,
             identifier: closed.identifier,
             item: closed.item,
             numAttempts: result.numAttempts,
             place: each.place,
+            takenAt: closed.readAt,
             undeclared: [],
             values: new Map([...closed.responses, ...result.outcomes]),
           });

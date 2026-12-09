@@ -161,14 +161,16 @@ type is text:
 - **`submitResults`**: `sessionState` stage `s` − 1's, byte for byte, and none where it had none; the results set the
   maximal report (reading `cat-maximal-report`), exactly:
   - an `ItemResult` for each item closed in the session up to the claim, named by its ref's identifier, with
-    `sequenceIndex` its `MemberPlace.place`, its datestamp the instant it closed (reading `cat-datestamps`), status
-    `final`, and its declared and built-in response, template and outcome variables at the claim, typed as their
-    declarations (reading `cat-builtins`), and the undeclared outcomes this session's engine set on it, at their
-    values in force; `choiceSequence` where its interaction shuffles, no `correctResponse`, no `candidateComment`, no
-    context variable (reading `cat-context-variables`); a skipped item's with no declared response variable and no
-    `SCORE` (reading `cat-skipped-item`);
-  - a `TestResult` with the test's identifier, the claim's instant, the test's declared outcomes at one run of its
-    outcome processing at the claim, and the undeclared outcomes this session's engine set, at their values in force;
+    `sequenceIndex` its `MemberPlace.place`, its datestamp the instant the step that closed it read the sitting, the
+    same at every submission (reading `cat-datestamps`), status `final`, and its declared and built-in response,
+    template and outcome variables at the claim, typed as their declarations (reading `cat-builtins`), and the
+    undeclared outcomes this session's engine set on it, at their values in force; `choiceSequence` where its
+    interaction shuffles, no `correctResponse`, no `candidateComment`, no context variable (reading
+    `cat-context-variables`); a skipped item's with no declared response variable and no `SCORE` (reading
+    `cat-skipped-item`);
+  - a `TestResult` with the test's identifier, the instant the claim's step read the sitting, the test's declared
+    outcomes at one run of its outcome processing at the claim, and the undeclared outcomes this session's engine
+    set, at their values in force;
   - nothing another engine owns, at either level (reading `cat-outcome-merge`), and no `Context`;
   - every value in its lexical form (reading `cat-value-forms`), every `DateTime` in UTC with six fractional
     digits, and every `NormalizedString` sent with no carriage return, line feed or tab (reading

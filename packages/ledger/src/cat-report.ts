@@ -7,16 +7,18 @@
  *
  * - `identifier` its item ref's identifier, the name its engine staged it by (reading
  *   `cat-item-identifiers`); `sequenceIndex` its place in the sitting (`MemberPlace`, reading
- *   `cat-sequence-index`); `datestamp` the instant of the attempt that closed it; `sessionStatus`
- *   `final`, since a submission waits on every item it reports being processed (reading
- *   `cat-processed-before-submit`).
+ *   `cat-sequence-index`); `datestamp` the instant of the read its closing attempt's grade was
+ *   computed from, the step's that closed it (`GradedRead`, reading `cat-datestamps`), the same at
+ *   every submission that reports it; `sessionStatus` `final`, since a submission waits on every
+ *   item it reports being processed (reading `cat-processed-before-submit`).
  * - `responseVariables`: each response its item declares, with the built-in `duration` and
  *   `numAttempts` (QTI 3.0.1 §2.2.2), its candidate response the value its closing attempt holds.
  * - `outcomeVariables`: each outcome its item declares, with the built-in `completionStatus`, its
  *   value the one its closing attempt's processing left, or its engine's latest where its engine
  *   fed it, with the views, interpretation, normal range and mastery value it declares; then each
  *   outcome its engine set that the item declares none of, as the engine gave it.
- * - The `TestResult`: the test's identifier, the submission's datestamp (below), and the outcomes it
+ * - The `TestResult`: the test's identifier, the instant the submission's step read the sitting,
+ *   which its claim stores (`CatSubmission.takenAt`, reading `cat-datestamps`), and the outcomes it
  *   declares that no other engine owns, at the values one run of its outcome processing at the
  *   claim gives (reading `cat-processing-order`), then each outcome the session's engine set that
  *   the test declares none of, as the engine gave it.
@@ -26,11 +28,8 @@
  * `choiceSequence`; and a value of base type `file` has no lexical form here, so a file variable
  * reports its declaration and no value.
  *
- * Two datestamps are the instant the step read the sitting: the item the claim's own write closes,
- * and the test's, since that write stamps the attempt and the claim only after the engine has
- * answered. Reading `cat-datestamps` dates them at the attempt and at the claim, a gap the census
- * records; so is a skip (a `DefaultSubmission`), reported as any closed item, its declared
- * responses and `SCORE` with it, which reading `cat-skipped-item` leaves out.
+ * A skip (a `DefaultSubmission`) is reported as any closed item, its declared responses and
+ * `SCORE` with it, which reading `cat-skipped-item` leaves out, a gap the census records.
  *
  * @module
  */
@@ -50,35 +49,37 @@ import type {
 } from "#ledger/cat/seam.ts";
 
 /**
- * An item a submission reports: its item ref's identifier, its place in the sitting, the instant
- * of the attempt that closed it, its item's program, and what its closing attempt holds: its
+ * An item a submission reports: its item ref's identifier, its place in the sitting, the instant,
+ * in microseconds on the database's clock, of the read its closing attempt's grade was computed
+ * from (`takenAt`, its datestamp), its item's program, and what its closing attempt holds: its
  * responses and outcomes (an outcome its engine fed at the engine's latest value, the value in
  * force, since no processing of the item runs after its close), its completion status, its
  * presented time in seconds and its attempts; and the outcomes its engine set on it that it
  * declares none of, as the engine gave them, at their values in force.
  */
 export interface ReportedItem {
-  readonly closedAt: bigint;
   readonly completionStatus: string;
   readonly duration: number;
   readonly identifier: string;
   readonly item: CompiledItem;
   readonly numAttempts: bigint;
   readonly place: bigint;
+  readonly takenAt: bigint;
   readonly undeclared: readonly OutcomeVariable[];
   readonly values: ReadonlyMap<string, Value>;
 }
 
 /**
- * The test a submission reports (reading `cat-maximal-report`): its identifier, the submission's
- * instant, the outcomes it declares that no other engine owns (reading `cat-outcome-merge`), at
- * the values one run of its outcome processing at the claim gives, and the outcomes the session's
- * engine set that it declares none of, as the engine gave them, at their values in force.
+ * The test a submission reports (reading `cat-maximal-report`): its identifier, the instant its
+ * submission's step read the sitting (`takenAt`, its datestamp, which the claim stores), the
+ * outcomes it declares that no other engine owns (reading `cat-outcome-merge`), at the values one
+ * run of its outcome processing at the claim gives, and the outcomes the session's engine set that
+ * it declares none of, as the engine gave them, at their values in force.
  */
 export interface ReportedTest {
-  readonly at: bigint;
   readonly declarations: readonly OutcomeDeclaration[];
   readonly identifier: string;
+  readonly takenAt: bigint;
   readonly undeclared: readonly OutcomeVariable[];
   readonly values: ReadonlyMap<string, Value>;
 }
@@ -261,7 +262,7 @@ const outcomesOf = (reported: ReportedItem): readonly OutcomeVariable[] => [
  * @returns Its result.
  */
 export const itemResultOf = (reported: ReportedItem): ItemResult => ({
-  datestamp: datestampOf(reported.closedAt),
+  datestamp: datestampOf(reported.takenAt),
   identifier: reported.identifier,
   outcomeVariables: outcomesOf(reported),
   responseVariables: responsesOf(reported),
@@ -277,7 +278,7 @@ export const itemResultOf = (reported: ReportedItem): ItemResult => ({
  * @returns Its result.
  */
 export const testResultOf = (reported: ReportedTest): TestResult => ({
-  datestamp: datestampOf(reported.at),
+  datestamp: datestampOf(reported.takenAt),
   identifier: reported.identifier,
   outcomeVariables: [
     ...reported.declarations.map((declaration) => declaredOutcomeOf(declaration, reported.values)),

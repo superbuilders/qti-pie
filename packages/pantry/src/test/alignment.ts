@@ -289,8 +289,8 @@ const readingEntries = {
   },
   "cat-datestamps": {
     owner:
-      "lane ADAPTIVE: a stored item's datestamp is its closing attempt's instant (`itemResultOf`, `src/cat-report.ts`), but the item a claim's own write closes, and the `TestResult`, carry the instant of the step's read (`src/cat-step.ts`), before the write stamps that attempt and the submission, its clock unknown before the engine is called",
-    status: "P",
+      "the ledger's `itemResultOf` and `testResultOf` (`src/cat-report.ts`) over the step's stored instants (`src/cat-step.ts`): an item dated at the read its closing attempt was graded on (`GradedRead.readAt`, the CAT read's `graded`, `src/cat-reads.ts`), the test at the instant its submission's step read the sitting, stored with the claim (`CatSubmission.takenAt`, `src/cat-sessions.ts`); held by `src/cat-sessions.db.test.ts`",
+    status: "G",
   },
   "cat-documents": {
     owner:

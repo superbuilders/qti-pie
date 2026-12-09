@@ -7543,12 +7543,21 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      requiring them of every presented item, and the item's other declared outcomes are sent at their values, as the
      maximal report requires. Its datestamp is the instant of the skip.
 
-347. [`cat-datestamps`] **An `ItemResult`'s datestamp is the instant its item closed; a `TestResult`'s is the
-     submission's.** "The date stamp of when this result was recorded" (IM §7.1.5.3, §7.1.18.2): an item's values are
-     those of its closing attempt as its processing left them, recorded at that attempt's instant (a skip's is the
-     skip's), and the test's at the submission, each written as reading `cat-primitive-types` writes a `DateTime`. An
-     engine's datestamps are required and checked (IM [1]) and order its own results (reading `cat-engine-outcomes`);
-     qti-pie keeps none.
+347. [`cat-datestamps`] **An `ItemResult`'s datestamp is the instant the step that closed its item read the sitting;
+     a `TestResult`'s is the instant its submission's step read it. Both are stored, so an item is dated the same at
+     every submission that reports it.** "The date stamp of when this result was recorded" (IM §7.1.5.3, §7.1.18.2). No
+     writer states the instant of its own write: a grizzle write stamps its clock itself, and the engine answers
+     between a step's read and its write, so no instant of that write is known when the report is made. The read's
+     instant is: an item's values are its closing attempt's as the grade computed from that read left them, so the
+     item's datestamp is that read's instant (`GradedRead.readAt`, a skip's the skip's, an item a part's end closes
+     the end's), and the test's, whose values are one run at the claim, is the instant the claim's step read the
+     sitting, stored with the claim (`CatSubmission.takenAt`). A maximal report sends every closed item again
+     (reading `cat-maximal-report`), and the engine orders an item's results by datestamp (reading
+     `cat-engine-outcomes`): a stored instant gives one item one datestamp across submissions `s` and `s` + 1, and
+     the report stays a function of the ledger's facts. Successive writes of a sitting read it in their order, so
+     items closed by successive writes are dated in that order, and the item a claim's own write closes shares the
+     claim's instant. Each is written as reading `cat-primitive-types` writes a `DateTime`. An engine's datestamps are
+     required and checked (IM [1]) and order its own results (reading `cat-engine-outcomes`); qti-pie keeps none.
 
 348. [`cat-value-forms`] **A value's text is its lexical form in its base type, as a QTI results report writes it.**
      `Value.value` is a `NormalizedString` (IM §7.1.19.3) in the base type's space (IM §7.3.1): `boolean`

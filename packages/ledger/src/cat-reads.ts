@@ -49,7 +49,10 @@
  *   sitting's context values; `pending`, each attempt whose processing waits, with what a rebuild
  *   of its grade reads; and `started`, the instant of the sitting's first visit, none before its
  *   start: with its seed, what a run of the test's outcome processing at a submission's claim reads
- *   (`#ledger/grading/reads.ts` endReadsOf, as an end's read; reading `cat-maximal-report`);
+ *   (`#ledger/grading/reads.ts` endReadsOf, as an end's read; reading `cat-maximal-report`); and
+ *   `graded`, each item session's latest attempt by its item with the instant of the read its grade
+ *   was computed from (`GradedRead`), the datestamp a report gives the item it closed (reading
+ *   `cat-datestamps`);
  * - `keptTest` and `keptItems`: each variable an engine fed, the test's (with the engine of the
  *   session that fed it, its owner) and its items' (by item document), at its latest feed
  *   (`CatTestOutcomeLatest`, `CatItemOutcomeLatest`): the outcome that fed it, with its name,
@@ -240,6 +243,29 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
         return r
           .match(f.CatSessionEnd, { by, child: sitting.child, s, section, stage: sitting.stage })
           .find({ by, s, section });
+      }),
+    graded: (sitting: CatSittingTerms) =>
+      g.query(delivery).rule((r) => {
+        const { at, package: pkg, path } = g.v(f.LatestAttempt, "catGraded");
+        const { readAt } = g.v(f.GradedRead, "catGradedRead");
+
+        return r
+          .match(f.LatestAttempt, {
+            at,
+            child: sitting.child,
+            package: pkg,
+            path,
+            stage: sitting.stage,
+          })
+          .match(f.GradedRead, {
+            at,
+            child: sitting.child,
+            package: pkg,
+            path,
+            readAt,
+            stage: sitting.stage,
+          })
+          .find({ package: pkg, path, readAt });
       }),
     incidents: (sitting: CatSittingTerms) =>
       g.query(delivery).rule((r) => {
@@ -582,11 +608,17 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
       }),
     submissions: (sitting: CatSittingTerms) =>
       g.query(delivery).rule((r) => {
-        const { s, section } = g.v(f.CatSubmission, "catSubmitted");
+        const { s, section, takenAt } = g.v(f.CatSubmission, "catSubmitted");
 
         return r
-          .match(f.CatSubmission, { child: sitting.child, s, section, stage: sitting.stage })
-          .find({ s, section });
+          .match(f.CatSubmission, {
+            child: sitting.child,
+            s,
+            section,
+            stage: sitting.stage,
+            takenAt,
+          })
+          .find({ s, section, takenAt });
       }),
     unlimited: (sitting: CatSittingTerms) =>
       g.query(delivery).rule((r) => {
@@ -685,6 +717,7 @@ export const catInputsOf = (delivery: DeliveryLevel) => {
     .attach("incidents", a.incidents, "array")
     .attach("priorData", a.priorData, "array")
     .attach("attempts", a.attempts, "array")
+    .attach("graded", a.graded, "array")
     .attach("counts", a.counts, "array")
     .attach("durations", a.durations, "array")
     .attach("keptTest", a.keptTest, "array")
@@ -744,6 +777,7 @@ export const catOpenInputsOf = (delivery: DeliveryLevel) => {
     .attach("incidents", a.incidents, "array")
     .attach("priorData", a.priorData, "array")
     .attach("attempts", a.attempts, "array")
+    .attach("graded", a.graded, "array")
     .attach("counts", a.counts, "array")
     .attach("durations", a.durations, "array")
     .attach("keptTest", a.keptTest, "array")

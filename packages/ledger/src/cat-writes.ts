@@ -23,7 +23,9 @@
  *   a registration's end"), so a call whose registration ended after its step's read is refused as
  *   stale, and its retry ends `section` (`#ledger/cat-step.ts`).
  * - A reported item's instant is its closing attempt's, stated from the stored attempt the submission
- *   reports (`LatestAttempt`, `ProcessedAttempt`), so a report names the attempt it read.
+ *   reports (`LatestAttempt`, `ProcessedAttempt`), so a report names the attempt it read; a
+ *   submission stores the instant its step read the sitting (`CatSubmission.takenAt`), its
+ *   `TestResult`'s datestamp (reading `cat-datestamps`).
  * - An answer's outcomes carry the merge's answer for each (`#ledger/cat-merge.ts`): the variables it
  *   feeds (`CatOutcomeFeeds`) or why it feeds none (`CatOutcomeIgnored`), and the last of them to
  *   feed each variable, put as its latest feed (`CatTestOutcomeLatest`, `CatItemOutcomeLatest`).
@@ -303,9 +305,10 @@ export interface CatParams {
    */
   readonly catStates: readonly (OfStage & { readonly state: string })[];
   /**
-   * A submission (`CatSubmission`, its instant the call's).
+   * A submission (`CatSubmission`, its instant the call's), with the instant its step read the
+   * sitting, its `TestResult`'s datestamp (reading `cat-datestamps`).
    */
-  readonly catSubmissions: readonly OfStage[];
+  readonly catSubmissions: readonly (OfStage & { readonly takenAt: bigint })[];
   /**
    * The last outcome of an answer to feed a variable of the test, the variable's latest feed
    * (`CatTestOutcomeLatest`, put).
@@ -596,7 +599,7 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
     stageLengths: { length: f.CatStageLength.fields.length, s, section },
     stages: { s, section },
     states: { s, section, state: f.CatSessionState.fields.state },
-    submissions: { s, section },
+    submissions: { s, section, takenAt: f.CatSubmission.fields.takenAt },
     testOutcomeLatest: { o, s, section, target: f.CatTestOutcomeLatest.fields.target },
   } as const;
 
@@ -779,8 +782,18 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
 
         return r
           .match(sittings, { child, stage })
-          .match(submissions, { s: submitted.s, section: submitted.section })
-          .find({ child, s: submitted.s, section: submitted.section, stage });
+          .match(submissions, {
+            s: submitted.s,
+            section: submitted.section,
+            takenAt: submitted.takenAt,
+          })
+          .find({
+            child,
+            s: submitted.s,
+            section: submitted.section,
+            stage,
+            takenAt: submitted.takenAt,
+          });
       }),
     )
     .insert(

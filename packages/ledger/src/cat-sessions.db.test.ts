@@ -51,7 +51,9 @@
  * Each call's rows are held to an oracle of its own, apart from the step: the script's answers and
  * the order of the calls state every stage, submission, report and place, written out by hand, and
  * `match_correct` states each item's `SCORE` (QTI 3.0.1 §5.113: 1 where the response matches the
- * correct response).
+ * correct response). Reading `cat-datestamps` states the datestamps: an item closed by a claim's
+ * own write is dated as that claim's test result, an item keeps its datestamp at every later
+ * submission, and each submission stores its test result's.
  *
  * @module
  */
@@ -82,6 +84,7 @@ import type {
   RawAnswer,
   Section,
 } from "#ledger/cat/seam.ts";
+import { datestampOf } from "#ledger/cat-report.ts";
 import { noFinish } from "#ledger/cat-step.ts";
 import { toReplyScore } from "#ledger/evaluations.ts";
 import type { Posted } from "#ledger/grading/answer.ts";
@@ -515,6 +518,30 @@ const catRowsOf = (sitting: SittingCall) =>
   });
 
 /**
+ * A sitting's submissions as the CAT read returns them, each with the instant it stores
+ * (`CatSubmission.takenAt`) written as a datestamp, in their order.
+ *
+ * @param sitting - The sitting.
+ * @returns The submissions.
+ */
+const submissionsOf = (sitting: SittingCall) =>
+  Effect.gen(function* submissions() {
+    const { suite } = yield* SuiteLogin;
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+    const [row] = Arr.fromIterable(
+      yield* db.workload.catInputs.once({
+        facts: {},
+        params: { catPriorDataOf: [], child: sitting.child, stage: sitting.stage },
+      }),
+    );
+    assert.isDefined(row, `${sitting.child}: its CAT read`);
+
+    return row.submissions
+      .map(({ s, takenAt }) => ({ s, takenAt: datestampOf(takenAt) }))
+      .toSorted((a, b) => Number(a.s - b.s));
+  });
+
+/**
  * A sitting's end as the oracle states it: who ended each of its parts (`PartEndedBy`), the
  * sections whose session's abort is recorded (`CatSessionAbort`), by their places, and whether its
  * test's outcome processing ran (`TestOutcomeRun`) and it is final (`SittingFinal`).
@@ -604,6 +631,35 @@ const reportOf = (input: unknown) =>
       sessionStatus: each.sessionStatus,
     })),
     sessionState: resultSet.sessionState ?? "",
+  }));
+
+/**
+ * What a `submitResults` call dates: each item result's identifier and datestamp, and the test
+ * result's datestamp.
+ */
+const Dated = Schema.Struct({
+  resultSet: Schema.Struct({
+    assessmentResult: Schema.Struct({
+      itemResult: Schema.Array(
+        Schema.Struct({ datestamp: Schema.String, identifier: Schema.String }),
+      ),
+      testResult: Schema.Struct({ datestamp: Schema.String }),
+    }),
+  }),
+});
+
+/**
+ * A `submitResults` call's datestamps: each item's, by its identifier, and the test's.
+ *
+ * @param input - The call's in parameters.
+ * @returns The datestamps.
+ */
+const datestampsOf = (input: unknown) =>
+  Effect.map(Schema.decodeUnknownEffect(Dated)(input), ({ resultSet }) => ({
+    items: new Map(
+      resultSet.assessmentResult.itemResult.map((each) => [each.identifier, each.datestamp]),
+    ),
+    test: resultSet.assessmentResult.testResult.datestamp,
   }));
 
 /**
@@ -916,6 +972,33 @@ describe("CAT 1.0's candidate sessions", () => {
                 sessionState: "st-1",
               },
               "submission 2 reports a and b, every pool item presented, with stage 1's state",
+            );
+            const dated = [
+              yield* datestampsOf(scripted.calls[1]?.input),
+              yield* datestampsOf(scripted.calls[2]?.input),
+            ] as const;
+            assert.strictEqual(
+              dated[0].items.get("a"),
+              dated[0].test,
+              "a, closed by submission 1's own write, is dated as its test result: the instant the step read the sitting (reading cat-datestamps)",
+            );
+            assert.strictEqual(
+              dated[1].items.get("a"),
+              dated[0].items.get("a"),
+              "a carries one datestamp across submissions 1 and 2, the instant its result was recorded (IM §7.1.5.3; reading cat-datestamps)",
+            );
+            assert.strictEqual(
+              dated[1].items.get("b"),
+              dated[1].test,
+              "b, closed by submission 2's own write, is dated as its test result",
+            );
+            assert.deepStrictEqual(
+              yield* submissionsOf(sitting),
+              [
+                { s: 1n, takenAt: dated[0].test },
+                { s: 2n, takenAt: dated[1].test },
+              ],
+              "each submission stores the instant its test result is dated at",
             );
             assert.deepStrictEqual(
               yield* catRowsOf(sitting),
