@@ -166,8 +166,8 @@ const inRealm = Effect.fn("crustRealm.run")(function* inRealm(
   );
   const sourceOf = (file: string) =>
     `${readFileSync(file, "utf-8")}${plant[file] === undefined ? "" : `\n${plant[file]}\n`}`;
-  const resolved = (specifier: string, from: string): string => {
-    const resolution = nodeResolve(specifier, from);
+  const resolved = (specifier: string, from: string, asked: "import" | "require"): string => {
+    const resolution = nodeResolve(specifier, from, asked);
 
     if (resolution.kind !== "module") {
       throw new RealmRefusal({ from, specifier });
@@ -179,7 +179,7 @@ const inRealm = Effect.fn("crustRealm.run")(function* inRealm(
   const requireFrom =
     (from: string) =>
     (specifier: string): unknown =>
-      loadCommonJs(resolved(specifier, from)).exports;
+      loadCommonJs(resolved(specifier, from, "require")).exports;
   const loadCommonJs = (file: string): { exports: unknown } => {
     const known = commonJs.get(file);
 
@@ -218,7 +218,7 @@ const inRealm = Effect.fn("crustRealm.run")(function* inRealm(
             {
               context,
               identifier: file,
-              importModuleDynamically: (specifier) => moduleOf(resolved(specifier, file)),
+              importModuleDynamically: (specifier) => moduleOf(resolved(specifier, file, "import")),
               initializeImportMeta: (meta) => {
                 meta.url = pathToFileURL(file).href;
               },
@@ -242,7 +242,9 @@ const inRealm = Effect.fn("crustRealm.run")(function* inRealm(
   const root = moduleOf(workload);
 
   yield* Effect.promise(() =>
-    root.link((specifier, referencing) => moduleOf(resolved(specifier, referencing.identifier))),
+    root.link((specifier, referencing) =>
+      moduleOf(resolved(specifier, referencing.identifier, "import")),
+    ),
   );
   yield* Effect.promise(() => root.evaluate());
 
