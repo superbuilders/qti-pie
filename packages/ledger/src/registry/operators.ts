@@ -131,12 +131,12 @@ const normalForm = <const C extends string>(operatorClass: C) =>
  *   integer: how far a typed phrase is from the nearest accepted phrase, the question's words read
  *   by its noun typo;
  * - `rubric-score` (response, family: identifier literal, version: integer literal, given: string
- *   literal, draw: integer literal) → record {score float, zero-check identifier, feedback string,
- *   and an integer level a criterion of its rubric version}: the AI grader's judgment of the
- *   response against the rubric version its family and version name, published beside the package
- *   (the ledger's `RubricVersion`, which names its model); a blank essay or the given sentence
- *   typed back is a zero-check processing settles with no request. Its value is recorded, a ledger
- *   fact the registered evaluator writes once per application and attempt;
+ *   literal) → record {score float, zero-check identifier, feedback string, and an integer level a
+ *   criterion of its rubric version}: the AI grader's judgment of the response against the rubric
+ *   version its family and version name, published beside the package (the ledger's
+ *   `RubricVersion`, which names its model); a blank essay or the given sentence typed back is a
+ *   zero-check processing settles with no request. Its value is recorded, a ledger fact the
+ *   registered evaluator writes once per application and attempt;
  * - `markup-text` (text) → string: a typed rich-text response's text, its tags deleted and five
  *   references decoded;
  * - `when-present` (probe: any, value: any) → value's type: `value` where `probe` is not NULL, else
@@ -216,7 +216,6 @@ export const customOperators = [
       { baseType: "identifier", cardinality: "single", form: "literal", name: "family" },
       { baseType: "integer", cardinality: "single", form: "literal", name: "version" },
       stringLiteral("given"),
-      { baseType: "integer", cardinality: "single", form: "literal", name: "draw" },
     ],
     result: {
       cardinality: "record",

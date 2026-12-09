@@ -207,7 +207,7 @@ const cases: readonly (readonly [
     levels(1, 1),
     { kind: "done", score: 3, zeroCheck: undefined },
   ],
-  ...(["refusal", "copied", "wrong-sentence"] as const).map(
+  ...(["refusal", "copied", "wrong-sentence", "off-prompt"] as const).map(
     (check) =>
       [
         `a copied passage, a refusal or a wrong sentence, judged by the grader: ${check}`,

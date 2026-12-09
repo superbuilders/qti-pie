@@ -50,7 +50,7 @@ export const essayRubrics: Rubrics = rubricsOf([essayRubric]);
  * @returns The call.
  */
 export const rubricCall = (response: string, given: string | undefined, version: string): string =>
-  `<qti-custom-operator class="rubric-score" definition="${alphaDefinitionPrefix}rubric-score"><qti-variable identifier="${response}"/><qti-base-value base-type="identifier">essay</qti-base-value><qti-base-value base-type="integer">${version}</qti-base-value>${given === undefined ? "<qti-null/>" : `<qti-base-value base-type="string">${given}</qti-base-value>`}<qti-base-value base-type="integer">1</qti-base-value></qti-custom-operator>`;
+  `<qti-custom-operator class="rubric-score" definition="${alphaDefinitionPrefix}rubric-score"><qti-variable identifier="${response}"/><qti-base-value base-type="identifier">essay</qti-base-value><qti-base-value base-type="integer">${version}</qti-base-value>${given === undefined ? "<qti-null/>" : `<qti-base-value base-type="string">${given}</qti-base-value>`}</qti-custom-operator>`;
 
 /**
  * The rules the law admits: the call into `GRADE`, SCORE its `score`, `FEEDBACK` its feedback.

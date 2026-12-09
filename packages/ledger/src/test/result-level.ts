@@ -143,7 +143,6 @@ export const ResultLevel = deliveryOf(
 );
 
 const {
-  ApplicationDraw,
   ApplicationOperands,
   ApplicationRubric,
   AttemptCredit,
@@ -156,7 +155,6 @@ const {
   MemberPlace,
   OnScreenRunOut,
   OnScreenTime,
-  Package,
   PendingApplication,
   Presence,
   PresentTime,
@@ -385,22 +383,6 @@ const applicationRubricsOf = g.query(ResultLevel).rule((r) => {
       version,
     })
     .find({ at, family, operator, package: pkg, path, stage, version });
-});
-
-/**
- * A package's recorded applications' draws.
- */
-const drawsOf = g.query(ResultLevel).rule((r) => {
-  const { path, operator, draw } = g.v(ApplicationDraw, "draw");
-
-  return r
-    .match(ApplicationDraw, {
-      draw,
-      operator,
-      package: r.param("package", Package.fields.package),
-      path,
-    })
-    .find({ draw, operator, path });
 });
 
 /**
@@ -1202,7 +1184,6 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       completionsOf,
       creditsOf,
       deliveredTestsOf,
-      drawsOf,
       durationsOf,
       endFacts,
       endInputs,

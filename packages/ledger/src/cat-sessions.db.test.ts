@@ -167,7 +167,7 @@ const essayRubric: PublishedRubric = {
 
 /**
  * An item whose response processing awaits an evaluation: an extended-text response whose `SCORE`
- * is one `rubric-score` draw's against {@link essayRubric}, an application of a recorded class
+ * is one `rubric-score` grade's against {@link essayRubric}, an application of a recorded class
  * (`RecordedApplication`).
  *
  * @param identifier - The item's identifier.
@@ -183,7 +183,7 @@ const essayOf = (identifier: string): string =>
     '<qti-extended-text-interaction response-identifier="RESPONSE"/>',
     "</qti-item-body>",
     "<qti-response-processing>",
-    `<qti-set-outcome-value identifier="DRAW"><qti-custom-operator class="rubric-score" definition="${operatorTagPrefix}rubric-score"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="identifier">${essayRubric.family}</qti-base-value><qti-base-value base-type="integer">1</qti-base-value><qti-null/><qti-base-value base-type="integer">1</qti-base-value></qti-custom-operator></qti-set-outcome-value>`,
+    `<qti-set-outcome-value identifier="DRAW"><qti-custom-operator class="rubric-score" definition="${operatorTagPrefix}rubric-score"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="identifier">${essayRubric.family}</qti-base-value><qti-base-value base-type="integer">1</qti-base-value><qti-null/></qti-custom-operator></qti-set-outcome-value>`,
     '<qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="score"><qti-variable identifier="DRAW"/></qti-field-value></qti-set-outcome-value>',
     "</qti-response-processing>",
     "</qti-assessment-item>",

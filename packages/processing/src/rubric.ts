@@ -129,8 +129,9 @@ const cyclic = (caps: readonly Cap[]): boolean => {
 };
 
 /**
- * The criteria caps name, in an order where every cap's `by` comes before its `capped`, or none
- * where they form a cycle (Kahn's algorithm).
+ * The criteria caps name, in an order where every cap's `by` comes before its `capped`, computed
+ * from the cap graph, never from the order the caps are declared in, or none where they form a
+ * cycle (Kahn's algorithm).
  *
  * @param caps - The caps.
  * @returns The order, or none.

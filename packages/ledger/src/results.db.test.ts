@@ -366,7 +366,7 @@ const rubricScore = "tag:superbuilders.school,2026:qti/custom-operator/rubric-sc
  */
 const essayXml = `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="${asi}" identifier="${ESSAY_ITEM}" title="${ESSAY_ITEM}" adaptive="false" time-dependent="false" xml:lang="en">
-<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="${String(essayMaximum)}"/><qti-outcome-declaration identifier="GRADE" cardinality="record" view="author"/><qti-item-body><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body><qti-response-processing><qti-set-outcome-value identifier="GRADE"><qti-custom-operator class="rubric-score" definition="${rubricScore}"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="identifier">${essayRubric.family}</qti-base-value><qti-base-value base-type="integer">1</qti-base-value><qti-null/><qti-base-value base-type="integer">1</qti-base-value></qti-custom-operator></qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="score"><qti-variable identifier="GRADE"/></qti-field-value></qti-set-outcome-value></qti-response-processing>
+<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="${String(essayMaximum)}"/><qti-outcome-declaration identifier="GRADE" cardinality="record" view="author"/><qti-item-body><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body><qti-response-processing><qti-set-outcome-value identifier="GRADE"><qti-custom-operator class="rubric-score" definition="${rubricScore}"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="identifier">${essayRubric.family}</qti-base-value><qti-base-value base-type="integer">1</qti-base-value><qti-null/></qti-custom-operator></qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="score"><qti-variable identifier="GRADE"/></qti-field-value></qti-set-outcome-value></qti-response-processing>
 </qti-assessment-item>`;
 
 /**
@@ -1367,7 +1367,7 @@ const stringsOf = <R extends Readonly<{ value: QtiSingle }>>(rows: Iterable<R>) 
  */
 type EssayEvaluation =
   | Readonly<{ kind: "levels"; level: number }>
-  | Readonly<{ check: "copied" | "refusal" | "wrong-sentence"; kind: "zero-check" }>
+  | Readonly<{ check: (typeof graderChecks)[number]; kind: "zero-check" }>
   | Readonly<{ kind: "decline" }>;
 
 /**
@@ -1396,7 +1396,7 @@ const essayResponses = [...blankResponses, "A push.", "A push to the left."] as 
 /**
  * The zero-checks a grader replies.
  */
-const graderChecks = ["copied", "refusal", "wrong-sentence"] as const;
+const graderChecks = ["copied", "off-prompt", "refusal", "wrong-sentence"] as const;
 
 /**
  * One evaluation of the essay's grading: a level of its one criterion, from 0 to its top, a

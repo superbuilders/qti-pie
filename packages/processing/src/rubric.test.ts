@@ -415,3 +415,112 @@ describe("a rubric version's arithmetic", () => {
     );
   });
 });
+
+describe("chained caps", () => {
+  it.effect(
+    "apply in the cap graph's order, whatever order they are declared in: a chain of three caps over four criteria, each by-level read after its own caps",
+    (ctx) => {
+      const chain: readonly Cap[] = [
+        { atMost: 0, by: "b", capped: "a", whenByAtMost: 0 },
+        { atMost: 0, by: "c", capped: "b", whenByAtMost: 0 },
+        { atMost: 1, by: "d", capped: "c", whenByAtMost: 0 },
+      ];
+      const orders: readonly (readonly number[])[] = [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+      ];
+      const [first, ...rest] = orders;
+
+      return everyMember(
+        ctx,
+        {
+          box: "the six declaration orders of a chain a ← b ← c ← d, every assignment of levels 0 to 2",
+          members: [first ?? assert.fail("an order"), ...rest],
+          oracle:
+            "C6's answers (Q3, a cap's meaning; caps in dependency order, a by-level read after its own caps), by brute force: the greatest assignment at or below the judged one that keeps every cap",
+          suite: "processing/rubric-cap-chain",
+        },
+        (order) => {
+          const rubric: Rubric = {
+            caps: order.map((index) => chain[index] ?? assert.fail("a cap")),
+            combine: {
+              kind: "weighted",
+              weights: new Map(["a", "b", "c", "d"].map((name) => [name, 1])),
+            },
+            criteria: [
+              { criterion: "a", top: 2 },
+              { criterion: "b", top: 2 },
+              { criterion: "c", top: 2 },
+              { criterion: "d", top: 2 },
+            ],
+            family: "chain",
+            version: 1n,
+          };
+          assert.isUndefined(rubricMisfit(rubric), "the chain fits");
+          for (const judged of assignments(rubric)) {
+            const kept = greatestKept(rubric, judged);
+            const capped = cappedLevels(rubric, judged);
+            for (const { criterion } of rubric.criteria) {
+              assert.strictEqual(
+                capped.get(criterion),
+                kept.get(criterion),
+                `order ${order.join("")}: ${criterion} of ${JSON.stringify([...judged])}`,
+              );
+            }
+          }
+        },
+      );
+    },
+  );
+});
+
+describe("conventions gated on content", () => {
+  it.effect(
+    "is a conditional cap: conventions at most 0 whenever content is at most 0, and otherwise as judged",
+    (ctx) => {
+      const rubric: Rubric = {
+        caps: [{ atMost: 0, by: "content", capped: "conventions", whenByAtMost: 0 }],
+        combine: {
+          kind: "weighted",
+          weights: new Map([
+            ["content", 2],
+            ["conventions", 1],
+          ]),
+        },
+        criteria: [
+          { criterion: "content", top: 2 },
+          { criterion: "conventions", top: 2 },
+        ],
+        family: "gated",
+        version: 1n,
+      };
+      const [first, ...rest] = [0, 1, 2].flatMap((content) =>
+        [0, 1, 2].map((conventions) => ({ content, conventions })),
+      );
+
+      return everyMember(
+        ctx,
+        {
+          box: "every assignment of content 0 to 2 and conventions 0 to 2",
+          members: [first ?? assert.fail("an assignment"), ...rest],
+          oracle:
+            "Andy's sweep of real responses (via alphatest): conventions earn nothing unless the content does, RubricCap(conventions, content, 0, 0)",
+          suite: "processing/rubric-gated-conventions",
+        },
+        ({ content, conventions }) => {
+          const judged = new Map([
+            ["content", content],
+            ["conventions", conventions],
+          ]);
+          const scored = content === 0 ? 0 : conventions;
+          assert.strictEqual(cappedLevels(rubric, judged).get("conventions"), scored);
+          assert.strictEqual(scoreOf(rubric, judged), 2 * content + scored);
+        },
+      );
+    },
+  );
+});

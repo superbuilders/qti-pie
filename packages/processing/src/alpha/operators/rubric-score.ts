@@ -1,5 +1,5 @@
 /**
- * `rubric-score(response, family, version, given, draw)` (composable-operators.md §2.4, the rubric
+ * `rubric-score(response, family, version, given)` (composable-operators.md §2.4, the rubric
  * design of 2026-12-09): an essay's judgment against a rubric version by the AI grader, the one
  * value no standard expression computes. The version, named by its `family` and `version`, is
  * resolved when the item is compiled (`#processing/rubric.ts`): its criteria, how their levels
@@ -46,7 +46,14 @@ import type { RecordField, Value } from "#processing/value.ts";
 /**
  * Every zero-check, settled here or judged by the grader, in the order a later one appends.
  */
-export const zeroChecks = ["blank", "repeat", "refusal", "copied", "wrong-sentence"] as const;
+export const zeroChecks = [
+  "blank",
+  "repeat",
+  "refusal",
+  "copied",
+  "wrong-sentence",
+  "off-prompt",
+] as const;
 
 /**
  * A zero-check.
@@ -94,19 +101,6 @@ const givenLiteral = (
     ? { kind: "given", text: value.value }
     : undefined;
 };
-
-/**
- * A draw operand: which of the essay's draws the application is, a non-negative integer; none for
- * NULL or any other value, which publication refuses. Held as it is until Bjorn rules on the pass
- * count.
- *
- * @param value - The literal as written.
- * @returns The draw, or none.
- */
-const drawLiteral = (value: Value): bigint | undefined =>
-  value.kind === "single" && value.base === "integer" && value.value >= 0n
-    ? value.value
-    : undefined;
 
 /**
  * A text as the zero-checks compare it: its markup's tags read out and its white space normalised.
@@ -230,7 +224,9 @@ export const rubricReply = (rubric: Rubric, reply: RecordedReply): RecordedAnswe
 /**
  * The `rubric-score` operator's registry entry: the essay, the rubric version it is graded against
  * (its family, an identifier, and its version, an integer, each a literal, operands 1 and 2), the
- * sentence the question gives (a string literal, or `qti-null`), and which draw it is (a literal).
+ * sentence the question gives (a string literal, or `qti-null`). Its grader is asked once: one
+ * reply grades the essay, and repeat-try variance is calibration's, at authoring, never the
+ * grade's.
  */
 export const rubricScoreOperator = recordedOperator({
   essay: { at: 0, kind: "operand" },
@@ -255,12 +251,6 @@ export const rubricScoreOperator = recordedOperator({
       name: "given",
       parse: (value: Value) => givenLiteral(value),
       type: { base: "string", cardinality: "single" },
-    },
-    {
-      form: "literal",
-      name: "draw",
-      parse: (value: Value) => drawLiteral(value),
-      type: { base: "integer", cardinality: "single" },
     },
   ],
   reply: (demand, reply) => {

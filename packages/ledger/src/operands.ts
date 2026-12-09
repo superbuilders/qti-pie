@@ -18,12 +18,10 @@
  * - **ApplicationGiven** `(package, path, operator) → given`: its `given` operand, the sentence the
  *   question gives, which the grader reads to judge a wrong sentence edited; a `qti-null` has no
  *   row.
- * - **ApplicationDraw** `(package, path, operator) → draw`: its `draw` operand, a literal of the
- *   content, its `qti-base-value`'s text as written, which pantry's value domain holds to the
- *   integer lexical space; a `qti-null` draw has no row, NULL.
  *
- * NULL is no row, as everywhere in the ledger (grizzle holds no NULL), so the given sentence and
- * the draw stand beside ApplicationOperands rather than in it.
+ * NULL is no row, as everywhere in the ledger (grizzle holds no NULL), so the given sentence stands
+ * beside ApplicationOperands rather than in it. The grader is asked once an application and
+ * attempt: one reply grades it.
  *
  * Laws: a levels reply (an `OperatorEvaluation` of the levels kind) judges each criterion of its
  * application's rubric version once (**Every criterion judged**, with the ledger's key of
@@ -202,26 +200,6 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
 
   const ApplicationOperands = g.derived("ApplicationOperands", applicationOperandsOf(ledger));
 
-  const ApplicationDraw = g.derived(
-    "ApplicationDraw",
-    g.query(ledger).rule((r) => {
-      const {
-        package: pkg,
-        path,
-        start: operator,
-        class: operatorClass,
-      } = g.v(RecordedApplication, "drawn");
-      const { rank } = g.v(OperatorOperand, "drawSlot");
-      const { text } = g.v(ApplicationLiteral, "drawLiteral");
-
-      return r
-        .match(RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
-        .match(OperatorOperand, { class: operatorClass, operand: "draw", rank })
-        .match(ApplicationLiteral, { operator, package: pkg, path, rank, text })
-        .find({ draw: text, operator, package: pkg, path });
-    }),
-  );
-
   const ApplicationGiven = g.derived(
     "ApplicationGiven",
     g.query(ledger).rule((r) => {
@@ -372,6 +350,6 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
         g.contained(g.on(LevelDue, ...evaluated), g.on(OperatorLevel, ...evaluated)),
       ),
     ],
-    relations: [ApplicationOperands, ApplicationGiven, ApplicationDraw, LevelBound, LevelDue],
+    relations: [ApplicationOperands, ApplicationGiven, LevelBound, LevelDue],
   } as const;
 };
