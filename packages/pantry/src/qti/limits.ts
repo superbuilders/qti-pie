@@ -129,7 +129,7 @@ const entryPathSource = `^${firstSegment}(?:/${laterSegment})*$`;
  * ({@link entryPathSource}): what the package reader admits as an entry's name ({@link
  * PackagePath}) and every resolved reference names its target by, of at most {@link entryPathBytes}
  * UTF-8 bytes, so every key holds it as itself. A row's path that breaks the form is refused, so no
- * stored path leaves the folder an export writes it under (`exportPackage` of
+ * stored path leaves the folder an export writes it under (`writePackage` of
  * `#pantry/export/package.ts` joins it to that folder). IMS Content Packaging puts no bound on an
  * entry's path, so a longer one is refused at import under "Key text bound": a known deviation from
  * the specification until the path's digest re-key ({@link entryPathBytes}), not a limit of QTI. No

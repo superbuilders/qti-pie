@@ -156,31 +156,33 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
 });
 
 /**
- * Write the package `name` names to `target`, by its kind: a `Directory` of the files it was
- * imported from, or a `Zip`, one zip file holding the same entries.
+ * Write a package's entries, as {@link exportEntries} read them, to `target`, by its kind: a
+ * `Directory` of the files, or a `Zip`, one zip file holding the same entries, written by
+ * `writeZip`. Every entry is read, assembled and encoded before this runs, so an export that cannot
+ * be made never reaches it, and nothing is written for it, no folder either: a caller reads the
+ * entries first, then writes them (`qti-export`, `qti-roundtrip`).
  *
- * The entries are those of {@link exportEntries}, all read, assembled and encoded before anything
- * is written, so an export that cannot be made writes nothing. A zip holds those entries at those
- * paths, written by `writeZip`, and the directory it is in is created when absent.
- *
- * @param name - The imported package's name.
- * @param target - The directory to write under, or the `.zip` file to write, created when absent.
- * @returns The entries it wrote, in the order it wrote them. Fails with the database's, the
- *   store's or the file system's error.
+ * @param entries - The entries, in the order {@link exportEntries} gives them.
+ * @param target - The directory to write under, or the `.zip` file to write, created with the
+ *   folders above it when absent.
+ * @returns The entries it wrote, in the order it wrote them. Fails with the file system's error.
  */
-export const exportPackage = Effect.fn("export.exportPackage")(function* exportPackage(
-  name: StoredName,
+export const writePackage = Effect.fn("export.writePackage")(function* writePackage(
+  entries: readonly ZipEntry[],
   target: PackageLocation,
 ): Effect.fn.Return<
   readonly ZipEntry[],
-  EntriesError | PlatformError.PlatformError,
-  AuthorLogin | gRuntime.DbLayer<AuthorRole> | MediaStore | FileSystem.FileSystem | Path.Path
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path
 > {
-  yield* Effect.annotateCurrentSpan({ form: target._tag, package: name, target: target.path });
+  yield* Effect.annotateCurrentSpan({
+    entries: entries.length,
+    form: target._tag,
+    target: target.path,
+  });
 
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const entries = yield* exportEntries(name);
 
   switch (target._tag) {
     case "Zip":

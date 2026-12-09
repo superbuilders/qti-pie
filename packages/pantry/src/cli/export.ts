@@ -82,7 +82,7 @@ export const reportExported = (
  *
  * The definition holds no handler: `qti-export` (`#pantry/qti-export.ts`) runs it on the engine,
  * and `qti` holds it only for its help and completions, so `qti` never loads the engine. Under
- * `--output json` it lists the entries `exportPackage` wrote, in the order it wrote them, each with
+ * `--output json` it lists the entries `writePackage` wrote, in the order it wrote them, each with
  * its size; text mode prints nothing.
  *
  * Under `--dry-run` nothing is written and the target is not touched: the entries the export would

@@ -26,7 +26,7 @@ import { Effect, FileSystem, Layer } from "effect";
 import { describe } from "vitest";
 import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { comparePackage } from "#pantry/export/compare.ts";
-import { exportPackage } from "#pantry/export/package.ts";
+import { exportEntries, writePackage } from "#pantry/export/package.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { entryPathBytes, namespaceNameBytes, utf8Length } from "#pantry/qti/limits.ts";
@@ -242,7 +242,10 @@ describe.skipIf(!hasLease)("qti/long-values.db.test.ts, on the lease", () => {
               imported.outcome,
               `${bytes} bytes: PostgreSQL holds every law of the schema over the package`,
             );
-            yield* exportPackage(imported.package, PackageLocation.Directory({ path: target }));
+            yield* writePackage(
+              yield* exportEntries(imported.package),
+              PackageLocation.Directory({ path: target }),
+            );
             assert.deepStrictEqual(
               (yield* comparePackage(
                 PackageLocation.Directory({ path: dir }),
@@ -271,7 +274,10 @@ describe.skipIf(!hasLease)("qti/long-values.db.test.ts, on the lease", () => {
             imported.outcome,
             `${atBound}: a path at the bound, 3 folders of 200 bytes and a file name, within the domain EntryPath declares (#pantry/qti/limits.ts)`,
           );
-          yield* exportPackage(imported.package, PackageLocation.Directory({ path: target }));
+          yield* writePackage(
+            yield* exportEntries(imported.package),
+            PackageLocation.Directory({ path: target }),
+          );
           assert.deepStrictEqual(
             (yield* comparePackage(
               PackageLocation.Directory({ path: dir }),
@@ -311,7 +317,10 @@ describe.skipIf(!hasLease)("qti/long-values.db.test.ts, on the lease", () => {
             imported.outcome,
             "every name at its bound: Namespaces in XML 1.0 §4 and XML 1.0 put no bound on a prefix or a name (reading `ncname-characters`), so a key holds each by its SHA-256 or holds none",
           );
-          yield* exportPackage(imported.package, PackageLocation.Directory({ path: target }));
+          yield* writePackage(
+            yield* exportEntries(imported.package),
+            PackageLocation.Directory({ path: target }),
+          );
           assert.deepStrictEqual(
             (yield* comparePackage(
               PackageLocation.Directory({ path: dir }),

@@ -10,7 +10,7 @@ import { classifyFailure } from "#pantry/cli/errors.ts";
 import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
 import { comparePackage } from "#pantry/export/compare.ts";
-import { exportPackage } from "#pantry/export/package.ts";
+import { exportEntries, writePackage } from "#pantry/export/package.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { qtiRoundtrip } from "#pantry/qti-roundtrip.ts";
@@ -153,9 +153,8 @@ const importerRun = Effect.fn("cli.corpus.importerRun")(function* importerRun(
 
   const report =
     direct._tag === "Success"
-      ? yield* exportPackage(
-          direct.success.package,
-          PackageLocation.Directory({ path: directTarget }),
+      ? yield* Effect.flatMap(exportEntries(direct.success.package), (entries) =>
+          writePackage(entries, PackageLocation.Directory({ path: directTarget })),
         ).pipe(
           Effect.andThen(
             comparePackage(
