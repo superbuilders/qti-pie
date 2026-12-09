@@ -67,6 +67,7 @@ import type { QueryResultRow } from "pg";
 import { resultDatabaseOf, resultSettingsOf } from "#ledger/test/result-database.ts";
 import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 
 /**
  * The file's copy of the result database (`#ledger/test/result-suite.ts` ResultFile).
@@ -504,7 +505,9 @@ const publishedItemOf = (pkg: StoredName, entries: readonly string[]) =>
         yield* fs.writeFileString(`${dir}/${entry}`, entry);
       }
 
-      const published = yield* publishedOf(yield* readPackage(dir, pkg));
+      const published = yield* publishedOf(
+        yield* readPackage(PackageLocation.Directory({ path: dir }), pkg),
+      );
       const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
 
       assert.include(["accepted", "unchanged"], published._tag, `${pkg}: published`);

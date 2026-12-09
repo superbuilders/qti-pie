@@ -21,6 +21,7 @@ import { fragmentType } from "#pantry/grammar/include.ts";
 import { importPackage } from "#pantry/import/package.ts";
 import { readPackage } from "#pantry/import/read.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * The QTI 3.0.1 ASI namespace, the namespace of every root an admission package lists.
@@ -233,7 +234,9 @@ export const writePackageOf = Effect.fn("admission.packageOf")(function* writePa
     yield* writeEntries(out, [first, ...documents], plain);
 
     const listed = new Set([first, ...documents, ...plain].map(({ file }) => file));
-    const read = yield* Effect.option(readPackage(out, StoredName.make("admission")));
+    const read = yield* Effect.option(
+      readPackage(PackageLocation.Directory({ path: out }), StoredName.make("admission")),
+    );
     const missing = Option.match(read, {
       onNone: (): readonly string[] => [],
       onSome: ({ referenced }): readonly string[] =>
@@ -290,7 +293,7 @@ const importOnce = Effect.fn("admission.importOnce")(function* importOnce(
   folder: string,
   name: StoredName,
 ) {
-  return yield* readPackage(folder, name).pipe(
+  return yield* readPackage(PackageLocation.Directory({ path: folder }), name).pipe(
     Effect.flatMap((pkg) => importPackage(workload, pkg)),
     Effect.as<typeof AdmissionVerdict.Type>({ _tag: "Admitted", name }),
     Effect.catchTag("ImportRefused", (refused) =>

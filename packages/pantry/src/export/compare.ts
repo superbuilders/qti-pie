@@ -12,7 +12,7 @@
 import { Array as Arr, Effect, Option } from "effect";
 import type { FileSystem, PlatformError } from "effect";
 import { readEntries } from "#pantry/package/read.ts";
-import type { PackageReadError } from "#pantry/package/read.ts";
+import type { PackageLocation, PackageReadError } from "#pantry/package/read.ts";
 import type { ZipEntry, ZipRefusal } from "#pantry/package/zip.ts";
 import { canonicalize } from "@qti-pie/crust/canonical.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
@@ -57,8 +57,8 @@ export const byPath = (entries: readonly ZipEntry[]): Entries =>
   new Map(entries.map(({ bytes, path }) => [path, bytes]));
 
 /**
- * What can stop a comparison of two package directories or zips: a directory that is not a package,
- * a zip the container rules refuse, or the file system.
+ * What can stop a comparison of two packages: a package with no manifest at its root or an entry
+ * outside it, a zip the container rules refuse, or the file system.
  */
 type CompareError = PackageReadError | ZipRefusal | PlatformError.PlatformError;
 
@@ -207,25 +207,25 @@ export const compareSource = Effect.fn("compare.compareSource")(function* compar
 });
 
 /**
- * Compare an export directory or zip with the package directory or zip it was made from.
+ * Compare an export with the package it was made from, each a directory or a zip.
  *
  * Both sides are read whole by `readEntries`, so a directory and a zip of the same files compare
  * alike, and the export's entries are compared with the source's by {@link compareSource}.
  *
- * @param sourceDir - The source package directory, or its `.zip` file.
- * @param exportDir - The export directory, or its `.zip` file.
+ * @param source - The source package.
+ * @param exported - The export.
  * @returns One outcome per path; or a `PackageReadError` when either side has no manifest at its
  *   root, a `ZipRefusal`, or the file system's error.
  */
 export const comparePackage = Effect.fn("compare.comparePackage")(function* comparePackage(
-  sourceDir: string,
-  exportDir: string,
+  source: PackageLocation,
+  exported: PackageLocation,
 ): Effect.fn.Return<Report, CompareError, FileSystem.FileSystem> {
-  yield* Effect.annotateCurrentSpan({ exportDir, sourceDir });
+  yield* Effect.annotateCurrentSpan({ exportDir: exported.path, sourceDir: source.path });
 
   return yield* compareSource(
-    byPath(yield* readEntries(sourceDir)),
-    byPath(yield* readEntries(exportDir)),
+    byPath(yield* readEntries(source)),
+    byPath(yield* readEntries(exported)),
   );
 });
 

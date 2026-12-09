@@ -57,6 +57,7 @@ import { Array as Arr, Duration, Effect, FileSystem, Formatter, Option, Result }
 import { openServedItem, pciFactsOf } from "#ledger/served-item.ts";
 import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 
 /**
  * This run's own token, in every package name it publishes under, so no run meets a package an
@@ -1004,7 +1005,9 @@ const publishCase = Effect.fn("module-held.publish")(function* publishCase(
     yield* fs.writeFileString(`${dir}/${file}`, text);
   }
 
-  const outcome = yield* Effect.result(publishedOf(yield* readPackage(dir, name)));
+  const outcome = yield* Effect.result(
+    publishedOf(yield* readPackage(PackageLocation.Directory({ path: dir }), name)),
+  );
 
   if (Result.isSuccess(outcome)) {
     assert.include(

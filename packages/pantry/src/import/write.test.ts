@@ -66,6 +66,7 @@ import { nameOf } from "#pantry/test/package-name.ts";
 import { rowSetOf } from "#pantry/test/row-sets.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
 
 const fixtures = inject("fixtures");
 
@@ -619,7 +620,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
       Effect.gen(function* corpusRoundTrip() {
         const packages = yield* acceptedPackages;
         for (const dir of Object.values(packages)) {
-          const program = yield* readProgram(dir, nameOf(dir));
+          const program = yield* readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir));
           for (const placed of program.documents) {
             const { listed } = placed;
             const root = [...program.inputs.Node.values()].find(({ path }) => path === listed.path);
@@ -648,7 +649,9 @@ layer(NodeServices.layer, { excludeTestServices: true })(
           const packages = yield* acceptedPackages;
           for (const dir of Object.values(packages)) {
             assert.deepStrictEqual(
-              unwrittenIn(yield* readProgram(dir, nameOf(dir))),
+              unwrittenIn(
+                yield* readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir)),
+              ),
               [],
               `${dir}: Addition<R> (README, "How a field is written"), read off each field's descriptor: every row of every input names only fields its caller writes, a sequence's members nested at its count fields, without their group, and only a tree's root naming its root fields`,
             );
@@ -891,7 +894,10 @@ layer(NodeServices.layer, { excludeTestServices: true })("nodeIdsOf", (suite) =>
     "places a package twice as one: nothing is drawn, every row named by QTI's own identity",
     () =>
       Effect.gen(function* placedTwice() {
-        const program = yield* readProgram(fixtures.simple, nameOf(fixtures.simple));
+        const program = yield* readProgram(
+          PackageLocation.Directory({ path: fixtures.simple }),
+          nameOf(fixtures.simple),
+        );
         const listed = program.documents.map(({ listed: held }) => held);
         const entries = [...program.inputs.Entry.values()].map(({ path }) => path);
         const first = nodeIdsOf(packageIdentifier, listed, entries);
@@ -921,7 +927,10 @@ layer(NodeServices.layer, { excludeTestServices: true })("nodeIdsOf", (suite) =>
     "reads a path listed twice as one document, and names a site's target there only where a resource lists it",
     () =>
       Effect.gen(function* relisted() {
-        const program = yield* readProgram(fixtures.simple, nameOf(fixtures.simple));
+        const program = yield* readProgram(
+          PackageLocation.Directory({ path: fixtures.simple }),
+          nameOf(fixtures.simple),
+        );
         const listed = program.documents.map(({ listed: held }) => held);
         const entries = [...program.inputs.Entry.values()].map(({ path }) => path);
         for (const again of listed) {

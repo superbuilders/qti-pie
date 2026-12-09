@@ -22,6 +22,7 @@ import { scanXml } from "#pantry/export/render.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import { MediaStore } from "#pantry/package/media.ts";
 import type { MediaMissing } from "#pantry/package/media.ts";
+import type { PackageLocation } from "#pantry/package/read.ts";
 import { writeZip } from "#pantry/package/zip.ts";
 import type { ZipEntry } from "#pantry/package/zip.ts";
 import type { StoredName } from "#pantry/qti/limits.ts";
@@ -118,12 +119,12 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
 });
 
 /**
- * Write the package `name` names to `target`: a directory of the files it was imported from,
- * or, when `target` ends `.zip`, one zip file holding the same entries.
+ * Write the package `name` names to `target`, by its kind: a `Directory` of the files it was
+ * imported from, or a `Zip`, one zip file holding the same entries.
  *
  * The entries are those of {@link exportEntries}, all read, assembled and encoded before anything
- * is written, so an export that cannot be made writes nothing. A zip target holds those entries at
- * those paths, written by `writeZip`, and its directory is created when absent.
+ * is written, so an export that cannot be made writes nothing. A zip holds those entries at those
+ * paths, written by `writeZip`, and the directory it is in is created when absent.
  *
  * @param name - The imported package's name.
  * @param target - The directory to write under, or the `.zip` file to write, created when absent.
@@ -132,31 +133,32 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
  */
 export const exportPackage = Effect.fn("export.exportPackage")(function* exportPackage(
   name: StoredName,
-  target: string,
+  target: PackageLocation,
 ): Effect.fn.Return<
   readonly ZipEntry[],
   EntriesError | PlatformError.PlatformError,
   AuthorLogin | gRuntime.DbLayer<AuthorRole> | MediaStore | FileSystem.FileSystem | Path.Path
 > {
-  yield* Effect.annotateCurrentSpan({ package: name, target });
+  yield* Effect.annotateCurrentSpan({ form: target._tag, package: name, target: target.path });
 
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const entries = yield* exportEntries(name);
 
-  if (target.endsWith(".zip")) {
-    yield* fs.makeDirectory(path.dirname(target), { recursive: true });
-    yield* fs.writeFile(target, writeZip(entries));
+  switch (target._tag) {
+    case "Zip":
+      yield* fs.makeDirectory(path.dirname(target.path), { recursive: true });
+      yield* fs.writeFile(target.path, writeZip(entries));
 
-    return entries;
+      return entries;
+    case "Directory":
+      for (const entry of entries) {
+        const file = path.join(target.path, entry.path);
+
+        yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+        yield* fs.writeFile(file, entry.bytes);
+      }
+
+      return entries;
   }
-
-  for (const entry of entries) {
-    const file = path.join(target, entry.path);
-
-    yield* fs.makeDirectory(path.dirname(file), { recursive: true });
-    yield* fs.writeFile(file, entry.bytes);
-  }
-
-  return entries;
 });

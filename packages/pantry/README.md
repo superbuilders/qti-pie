@@ -22,7 +22,8 @@ around them. There is no pantry runtime: the application opens its own connectio
 | `qti/media.ts` | `QtiMedia`, the package-media level to stack with `schema.extend`; its policy is `MediaType` rows |
 | `qti/media-policy.ts` | `mediaPolicy`, the player's media policy as data alone (each extension and its media type), importing nothing |
 | `qti/roles.ts`, `qti/logins.ts` | `Uploader` and `UploaderApp`, whose one program is `insertWrite`, the import's insert-only publish (a package is never changed or removed), and `uploaderWrites`; `Author` and `AuthorApp`, which read and write nothing |
-| `import/read.ts` | `readPackage(dir, name)`: one read under the name the package is stored by, bytes to documents, files by path and referenced paths |
+| `package/read.ts` | `locatePackage(path)`: a path parsed once into a `PackageLocation`, a `Directory` or a `Zip`, which the reader and the export take |
+| `import/read.ts` | `readPackage(location, name)`: one read under the name the package is stored by, bytes to documents, files by path and referenced paths |
 | `import/program.ts` | `importRowsOf`: the rows a read package is written as, for `insertWrite`, and its media files with their digests |
 | `import/package.ts` | `importPackage(db.workload, pkg)`: its media put in the `MediaStore`, then `importRowsOf` applied once through an uploader `Db`'s `insertWrite` |
 | `package/media.ts` | `MediaStore`, the content-addressed store media bytes live in, whose `put(bytes)` returns the digest it computes, and its folder and in-memory layers |
@@ -51,7 +52,8 @@ media file is its `Media` row, the SHA-256 of its bytes, which a content-address
 import through `insertWrite`, in its own transaction:
 
 ```ts
-const pkg = yield* readPackage(dir, yield* Schema.decodeUnknownEffect(StoredName)("g3-science"))
+const location = yield* locatePackage(dir)
+const pkg = yield* readPackage(location, yield* Schema.decodeUnknownEffect(StoredName)("g3-science"))
 const { insert, media } = yield* importRowsOf(pkg)
 yield* Effect.forEach(media, ({ bytes, digest }) => upload(digest, bytes))
 const db = yield* Db.open(UploaderServed.roles.uploader, {})

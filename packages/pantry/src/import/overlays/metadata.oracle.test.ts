@@ -19,7 +19,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Effect, Formatter, Option } from "effect";
 import { inject } from "vitest";
 import { grammar } from "#pantry/grammar/install.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import type { PackageFile } from "#pantry/package/read.ts";
 import { boxHolds } from "#pantry/test/box.ts";
 import { judge, lawsOf } from "#pantry/test/oracle.ts";
@@ -668,7 +668,9 @@ describe("the law oracle's reading `identity-from-lom`, the metaData fixture", (
             },
             (edit, c) =>
               Effect.gen(function* metaData() {
-                const files = yield* readEntries(fixtures.metaData);
+                const files = yield* readEntries(
+                  PackageLocation.Directory({ path: fixtures.metaData }),
+                );
                 const entry = Option.match(edit, {
                   onNone: () => publishedEntry,
                   onSome: ({ lead, trail, value }) => `${lead}${value}${trail}`,

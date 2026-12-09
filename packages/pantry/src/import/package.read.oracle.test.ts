@@ -9,7 +9,7 @@ import { Effect, Option, Result } from "effect";
 import type { PlatformError } from "effect";
 import { inject } from "vitest";
 import { readProgram } from "#pantry/import/program.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { materialize, materializePackage } from "#pantry/test/fixtures.ts";
 import { oracleCodecRule } from "#pantry/test/oracle-verdict.ts";
 import { packagingFixtures } from "#pantry/test/packaging.dictionary.ts";
@@ -43,8 +43,12 @@ const codecAgrees = Effect.fn("test.packageRead.codecAgrees")(function* codecAgr
   name: string,
   dir: string,
 ) {
-  const expected = yield* oracleCodecRule(yield* readEntries(dir));
-  const read = yield* Effect.result(readProgram(dir, nameOf(dir)));
+  const expected = yield* oracleCodecRule(
+    yield* readEntries(PackageLocation.Directory({ path: dir })),
+  );
+  const read = yield* Effect.result(
+    readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir)),
+  );
 
   assert.deepStrictEqual(
     Result.isFailure(read) ? Option.some(ruleOf(read.failure)) : Option.none(),

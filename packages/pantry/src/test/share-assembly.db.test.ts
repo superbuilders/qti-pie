@@ -14,7 +14,7 @@ import { Effect, Layer } from "effect";
 import { describe } from "vitest";
 import { UploaderAppLayer } from "#pantry/db/layer.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
@@ -37,7 +37,9 @@ describe.skipIf(!hasLease)("test/share-assembly.db.test.ts, on the lease", () =>
         () =>
           Effect.gen(function* oneCase() {
             const dir = yield* scopedPackage(entriesOf(drawn));
-            const verdict = yield* oracleVerdict(yield* readEntries(dir));
+            const verdict = yield* oracleVerdict(
+              yield* readEntries(PackageLocation.Directory({ path: dir })),
+            );
             const outcome = yield* Effect.result(importDir(dir, nameOf(dir)));
             const shown = `${drawn.name}: ${outcome._tag === "Failure" ? outcome.failure.message : "accepted"}`;
 

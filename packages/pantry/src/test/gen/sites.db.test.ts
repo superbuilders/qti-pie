@@ -22,7 +22,7 @@ import { describe } from "vitest";
 import { UploaderAppLayer } from "#pantry/db/layer.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import {
   outsideRulesOfBox,
@@ -62,7 +62,9 @@ const judged = (box: SiteBox, c: Case<Situation>) =>
   Effect.gen(function* judgedSites() {
     const literal = siteLiteral(box);
     const dir = yield* scopedPackage(sitePackage(box));
-    const verdict = yield* oracleVerdict(yield* readEntries(dir));
+    const verdict = yield* oracleVerdict(
+      yield* readEntries(PackageLocation.Directory({ path: dir })),
+    );
     const outcome = yield* Effect.result(importDir(dir, nameOf(dir)));
     const byCases = rulesOfBox(box);
     const outside = outsideRulesOfBox(box);

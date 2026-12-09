@@ -54,6 +54,7 @@ import { evaluatorOf, insideDomains } from "#pantry/test/row-evaluation.ts";
 import { boxHolds } from "#pantry/test/box.ts";
 import { scratchDirectory } from "#pantry/test/scratch.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * Grizzle's evaluator of the LOM level's rows.
@@ -853,7 +854,10 @@ layer(NodeServices.layer, { excludeTestServices: true })("the producers' manifes
         yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifest);
         yield* fs.writeFileString(`${dir}/pool.xml`, pool);
 
-        const program = yield* readProgram(dir, StoredName.make("lom-probe"));
+        const program = yield* readProgram(
+          PackageLocation.Directory({ path: dir }),
+          StoredName.make("lom-probe"),
+        );
         const nodes = previewRowsOf(program.inputs).Node.filter(
           (row) => row.path === "imsmanifest.xml",
         );

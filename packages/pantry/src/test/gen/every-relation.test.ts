@@ -12,7 +12,7 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect } from "effect";
 import { readProgram, rowCountsOf } from "#pantry/import/program.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import {
   everyRelationPackage,
@@ -73,7 +73,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("test/gen/every-relatio
 
               const entries = everyRelationPackage(members);
               const dir = yield* scopedPackage(entries);
-              const files = yield* readEntries(dir);
+              const files = yield* readEntries(PackageLocation.Directory({ path: dir }));
               const read = files.map(({ path }) => path);
 
               assert.strictEqual(new Set(read).size, read.length, "a path read twice");
@@ -84,7 +84,9 @@ layer(NodeServices.layer, { excludeTestServices: true })("test/gen/every-relatio
 
               assert.deepStrictEqual(yield* oracleVerdict(files), { kind: "accepted" });
 
-              const counts = rowCountsOf(yield* readProgram(dir, nameOf(dir)));
+              const counts = rowCountsOf(
+                yield* readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir)),
+              );
               const unwritten = g
                 .writableNamesOf(Qti)
                 .filter((name) => (counts.get(name) ?? 0) === 0);

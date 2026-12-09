@@ -10,7 +10,7 @@ import { Effect, Option, Result } from "effect";
 import { grammar } from "#pantry/grammar/install.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import type { PackageFile } from "#pantry/package/read.ts";
 import { judge, ruleOf } from "#pantry/test/oracle.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
@@ -61,14 +61,16 @@ export const oracleCodecRule = (
  * accepts, and refused under rules that meet the rules the oracle's breaches keep where it
  * refuses.
  *
- * @param dir - The package directory or `.zip` file.
+ * @param dir - The package directory.
  * @param label - Its name, for the assertion's message.
  * @returns The package's id when it was accepted, none when it was refused; fails the test when
  *   the verdicts disagree.
  */
 export const importAgreesWithOracle = (dir: string, label: string) =>
   Effect.gen(function* agreesWithOracle() {
-    const expected = yield* oracleVerdict(yield* readEntries(dir));
+    const expected = yield* oracleVerdict(
+      yield* readEntries(PackageLocation.Directory({ path: dir })),
+    );
     const outcome = yield* Effect.result(importDir(dir, nameOf(dir)));
 
     if (Result.isSuccess(outcome)) {

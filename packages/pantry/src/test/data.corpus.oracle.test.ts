@@ -3,7 +3,7 @@ import { regex } from "arkregex";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, layer } from "@effect/vitest";
 import { Effect } from "effect";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { materializeCorpus, zipMembers } from "#pantry/test/fixtures.ts";
 import { judge } from "#pantry/test/oracle.ts";
 import type { Breach, Judgment } from "#pantry/test/oracle.ts";
@@ -91,7 +91,7 @@ const concernsData = (breach: Breach): boolean => {
  * @returns The judgment.
  */
 const judged = Effect.fn("data.corpus.judged")(function* judged(dir: string) {
-  const files = yield* readEntries(dir);
+  const files = yield* readEntries(PackageLocation.Directory({ path: dir }));
 
   return yield* judge(files, grammar, laws);
 });

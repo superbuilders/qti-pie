@@ -41,6 +41,7 @@ import { gradedCalls, storedProgramsOf } from "#ledger/test/graded-calls.ts";
 import { ResultLevel } from "#ledger/test/result-level.ts";
 import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 
 /**
  * The file's copy of the result database (`#ledger/test/result-suite.ts` ResultFile).
@@ -158,7 +159,9 @@ const published = Effect.scoped(
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${name}-` });
     yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifestXml);
     yield* fs.writeFileString(`${dir}/${ITEM}`, itemXml);
-    const outcome = yield* publishedOf(yield* readPackage(dir, name));
+    const outcome = yield* publishedOf(
+      yield* readPackage(PackageLocation.Directory({ path: dir }), name),
+    );
     assert.include(["accepted", "unchanged"], outcome._tag, `${name}: published`);
   }),
 );

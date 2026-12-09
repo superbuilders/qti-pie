@@ -19,7 +19,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect } from "effect";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { everyRelationPackage } from "#pantry/test/gen/every-relation.ts";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
 import {
@@ -109,7 +109,7 @@ export const kindNamer = (grammar: ComposedGrammar): ((element: Element) => stri
 const fixtureEntries = Effect.fnUntraced(function* fixtureEntries(
   name: (typeof packagingFixtures)[number],
 ) {
-  const files = yield* readEntries(yield* materialize(name));
+  const files = yield* readEntries(PackageLocation.Directory({ path: yield* materialize(name) }));
 
   return new Map(files.map(({ bytes, path }) => [path, bytes]));
 });

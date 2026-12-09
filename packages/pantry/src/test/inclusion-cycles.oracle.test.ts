@@ -22,7 +22,7 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, FileSystem, Formatter, Option } from "effect";
 import { readProgram } from "#pantry/import/program.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import type { PackageFile } from "#pantry/package/read.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import { cyclePackageOf, cycles, includerCounts, tails } from "#pantry/test/inclusion-cycles.ts";
@@ -90,7 +90,7 @@ const rowsOfCase = (files: readonly PackageFile[]) =>
         yield* fs.writeFile(`${dir}/${file.path}`, file.bytes);
       }
 
-      const program = yield* readProgram(dir, nameOf(dir));
+      const program = yield* readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir));
       const rows = previewRowsOf(program.inputs);
       const { broken } = judgeRows(rows, hostLaws);
       const placed = new Set(rows.Instance.map(({ document }) => document));
@@ -115,7 +115,9 @@ layer(NodeServices.layer, { excludeTestServices: true })(
       "breaks Inclusion cycle alone, and no key, exactly where the fragments include a document on their chain, whether or not an item places it",
       (ctx) =>
         Effect.gen(function* cycleBox() {
-          const base = yield* readEntries(yield* materialize("rtest01"));
+          const base = yield* readEntries(
+            PackageLocation.Directory({ path: yield* materialize("rtest01") }),
+          );
 
           return yield* searched(
             ctx,

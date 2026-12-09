@@ -100,6 +100,7 @@ import { toBrowserReading } from "#ledger/sittings.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
 import { ResultPublisher, ResultSuite } from "#ledger/test/result-level.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 
 const { values } = parseArgs({
   options: {
@@ -240,14 +241,16 @@ class UnlistedDocument extends Schema.TaggedError<UnlistedDocument>()("UnlistedD
  * one program is `#ledger/programs.db.test.ts`'s to hold.
  */
 const programs = programCache().over(({ path: document }) =>
-  Effect.flatMap(Effect.orDie(readPackage(packageDir, choiceName)), (listed) =>
-    Option.match(
-      Arr.findFirst(listed.documents, (each) => each.path === document),
-      {
-        onNone: () => Effect.die(new UnlistedDocument({ path: document })),
-        onSome: (each) => treeInputOf(each.tree),
-      },
-    ),
+  Effect.flatMap(
+    Effect.orDie(readPackage(PackageLocation.Directory({ path: packageDir }), choiceName)),
+    (listed) =>
+      Option.match(
+        Arr.findFirst(listed.documents, (each) => each.path === document),
+        {
+          onNone: () => Effect.die(new UnlistedDocument({ path: document })),
+          onSome: (each) => treeInputOf(each.tree),
+        },
+      ),
   ).pipe(Effect.provide(NodeServices.layer)),
 );
 
@@ -630,7 +633,9 @@ const drilled = (child: string) =>
  */
 const publish = Effect.scoped(
   Effect.gen(function* publishPackage() {
-    const { input } = yield* publishInputOf(yield* readPackage(packageDir, choiceName));
+    const { input } = yield* publishInputOf(
+      yield* readPackage(PackageLocation.Directory({ path: packageDir }), choiceName),
+    );
     const connection = yield* installationConnection;
     const context = yield* Layer.build(
       gRuntime.DbLayer.make({ ...connection, login: publisher, pool: { max: 1 } }),

@@ -33,12 +33,11 @@ const handleImport = Effect.fn("cli.import")(function* importHandler({
 }) {
   const mode = yield* outputMode;
 
-  yield* requirePackage(dir);
-
+  const location = yield* requirePackage(dir);
   const named = yield* requireName(name);
 
   if (dryRun) {
-    const { relations, rows } = yield* previewPackage(dir, named);
+    const { relations, rows } = yield* previewPackage(location, named);
 
     yield* emitSuccess(mode, {
       command: "import",
@@ -55,7 +54,7 @@ const handleImport = Effect.fn("cli.import")(function* importHandler({
     Effect.gen(function* importOnPool() {
       const db = yield* uploaderDb;
 
-      return yield* importPackage(db.workload, yield* readPackage(dir, named));
+      return yield* importPackage(db.workload, yield* readPackage(location, named));
     }),
   );
 

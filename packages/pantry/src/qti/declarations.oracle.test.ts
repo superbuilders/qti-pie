@@ -24,7 +24,7 @@ import {
   ValueDomainOf,
 } from "#pantry/grammar/install.ts";
 import { readProgram } from "#pantry/import/program.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import {
   contextVariable,
   itemSessionVariables,
@@ -532,13 +532,19 @@ describe("qti/declarations.ts, Declaration not reserved", () => {
           yield* Effect.scoped(
             Effect.gen(function* oneCase() {
               const dir = yield* scopedPackage(declaringPackage(drawn.identifier));
-              const judgment = yield* judgeOracle(yield* readEntries(dir), grammar, oracleLaws);
+              const judgment = yield* judgeOracle(
+                yield* readEntries(PackageLocation.Directory({ path: dir })),
+                grammar,
+                oracleLaws,
+              );
               assert.strictEqual(judgment._tag, "Judged", JSON.stringify(drawn));
 
               const oracle = new Set<string>(
                 judgment._tag === "Judged" ? judgment.breaches.map(({ law }) => law) : [],
               );
-              const rows = previewRowsOf((yield* readProgram(dir, nameOf(dir))).inputs);
+              const rows = previewRowsOf(
+                (yield* readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir))).inputs,
+              );
               /**
                * The host judges the stored laws, and the declaration overlays' rules over a query,
                * "Declaration not reserved" among them, are the database's alone, restated here.

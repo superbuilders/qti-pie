@@ -53,7 +53,7 @@ import type { WhiteSpaceClass } from "#pantry/grammar/domains.ts";
 import type { HrefResolution } from "#pantry/import/overlays/package.ts";
 import { asiLeftOut } from "#pantry/grammar/references.ts";
 import type { ReferenceForm } from "#pantry/grammar/references.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { materializeCorpus } from "#pantry/test/fixtures.ts";
 import { settings } from "#pantry/test/settings.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
@@ -244,7 +244,7 @@ const corpus: Effect.Effect<Corpus> = Effect.runSync(
       const references: Reference[] = [];
       const uncensused = new Set<string>();
       for (const { dir, name } of packages) {
-        for (const file of yield* readEntries(dir)) {
+        for (const file of yield* readEntries(PackageLocation.Directory({ path: dir }))) {
           const read = file.path.endsWith(".xml")
             ? yield* Effect.option(readXml(file.bytes))
             : Option.none();

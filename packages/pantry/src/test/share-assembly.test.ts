@@ -21,7 +21,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Array as Arr, Effect, Formatter, Option } from "effect";
 import { readProgram } from "#pantry/import/program.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { cases, entriesOf } from "#pantry/test/share-cases.ts";
@@ -45,8 +45,13 @@ layer(NodeServices.layer, { excludeTestServices: true })("an assembled document'
             Effect.scoped(
               Effect.gen(function* oneCase() {
                 const dir = yield* scopedPackage(entriesOf(drawn));
-                const verdict = yield* oracleVerdict(yield* readEntries(dir));
-                const program = yield* readProgram(dir, nameOf(dir));
+                const verdict = yield* oracleVerdict(
+                  yield* readEntries(PackageLocation.Directory({ path: dir })),
+                );
+                const program = yield* readProgram(
+                  PackageLocation.Directory({ path: dir }),
+                  nameOf(dir),
+                );
                 const { broken } = judge(previewRowsOf(program.inputs), laws);
                 const [first, ...rest] = broken.map(({ law }) => law);
                 const rule =

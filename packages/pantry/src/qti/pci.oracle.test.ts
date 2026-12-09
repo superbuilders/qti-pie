@@ -7,7 +7,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect } from "effect";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { materialize, pciNegativeNames, pciVerdicts } from "#pantry/test/fixtures.ts";
 import { oracleVerdict } from "#pantry/test/oracle-verdict.ts";
 
@@ -18,7 +18,9 @@ layer(NodeServices.layer, { excludeTestServices: true })("qti/pci.oracle.test.ts
       Effect.gen(function* negatives() {
         for (const name of pciNegativeNames) {
           const allowed = pciVerdicts.find(([row]) => row === name)?.[1] ?? [];
-          const verdict = yield* oracleVerdict(yield* readEntries(yield* materialize(name)));
+          const verdict = yield* oracleVerdict(
+            yield* readEntries(PackageLocation.Directory({ path: yield* materialize(name) })),
+          );
           const rules = verdict.kind === "refused" ? [...verdict.rules] : [];
 
           assert.strictEqual(verdict.kind, "refused", `${name}: the oracle accepts it`);

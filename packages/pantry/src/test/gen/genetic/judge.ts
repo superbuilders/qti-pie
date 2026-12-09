@@ -63,6 +63,7 @@ import type { Breach, LawName, Judgment as OracleJudgment, Laws } from "#pantry/
 import { ImportRefused } from "#pantry/import/rules.ts";
 import { refusedOf } from "#pantry/test/law-namer.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * One way the import and the oracle disagree on a package:
@@ -1023,7 +1024,9 @@ export const judgeOne = Effect.fnUntraced(function* judgeOne(
   const dir = `${bench.directory}/c${String(index)}`;
   yield* writePackage(entries, dir);
 
-  const read = yield* Effect.exit(readProgram(dir, nameOf(dir)));
+  const read = yield* Effect.exit(
+    readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir)),
+  );
   yield* fs.remove(dir, { recursive: true });
 
   const side = importSideOf(read);

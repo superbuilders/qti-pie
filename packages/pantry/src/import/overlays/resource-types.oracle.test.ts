@@ -21,7 +21,7 @@ import { Array as Arr, Effect, Formatter, Option, Result } from "effect";
 import { composed } from "#pantry/grammar/compose.ts";
 import { resourceTypesOf, typedPathsOf } from "#pantry/import/overlays/package.ts";
 import { readProgram } from "#pantry/import/program.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { materializeSpec, specOf } from "#pantry/test/fixtures.ts";
 import { hostVerdictOf } from "#pantry/test/gen/genetic/host-laws.ts";
 import { judge, lawsOf, verdictOf } from "#pantry/test/oracle.ts";
@@ -54,8 +54,15 @@ layer(NodeServices.layer, { excludeTestServices: true })(
               edits: [...simple.edits, ...edits],
               name: `resource-types-${label.replaceAll(regex("[^\\da-z]+", "giu"), "-")}`,
             });
-            const judgment = yield* judge(yield* readEntries(dir), grammar, laws);
-            const { documents, inputs } = yield* readProgram(dir, nameOf(dir));
+            const judgment = yield* judge(
+              yield* readEntries(PackageLocation.Directory({ path: dir })),
+              grammar,
+              laws,
+            );
+            const { documents, inputs } = yield* readProgram(
+              PackageLocation.Directory({ path: dir }),
+              nameOf(dir),
+            );
             const host = hostVerdictOf(inputs);
 
             assert.deepStrictEqual(verdictOf(judgment), verdict, Formatter.format(judgment));

@@ -50,6 +50,7 @@ import { gradedCalls } from "#ledger/test/graded-calls.ts";
 import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 import { scannedRowsOf as rowsScannedOf } from "#ledger/test/scanned-rows.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 
 /**
  * The file's copy of the result database (`#ledger/test/result-suite.ts` ResultFile).
@@ -92,7 +93,9 @@ const publish = Effect.scoped(
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${choicePackage}-` });
     writeChoicePackage(dir);
 
-    const published = yield* publishedOf(yield* readPackage(dir, StoredName.make(choicePackage)));
+    const published = yield* publishedOf(
+      yield* readPackage(PackageLocation.Directory({ path: dir }), StoredName.make(choicePackage)),
+    );
 
     assert.include(["accepted", "unchanged"], published._tag, "the package is published");
   }),

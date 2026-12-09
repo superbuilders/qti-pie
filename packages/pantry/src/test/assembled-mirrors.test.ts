@@ -20,7 +20,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Formatter } from "effect";
 import { readProgram } from "#pantry/import/program.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import { everyRelationPackage, scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { previewRowsOf, judge, judgedLaws } from "#pantry/test/host-judge.ts";
@@ -86,8 +86,10 @@ layer(NodeServices.layer, { excludeTestServices: true })(
         const dir = yield* scopedPackage(
           everyRelationPackage({ choices: 2, hotspots: 1, hottexts: 1 }),
         );
-        const verdict = yield* oracleVerdict(yield* readEntries(dir));
-        const program = yield* readProgram(dir, nameOf(dir));
+        const verdict = yield* oracleVerdict(
+          yield* readEntries(PackageLocation.Directory({ path: dir })),
+        );
+        const program = yield* readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir));
         const rows = previewRowsOf(program.inputs);
         const laws = judgedLaws(Qti);
         const judgment = judge(rows, laws);

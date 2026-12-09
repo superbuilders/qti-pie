@@ -35,6 +35,7 @@ import { importDir } from "#pantry/test/import-dir.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { hasLease } from "#pantry/test/settings.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * The UTF-8 bytes of each case's correct response: 433, the served item's; one past what a lone
@@ -241,11 +242,12 @@ describe.skipIf(!hasLease)("qti/long-values.db.test.ts, on the lease", () => {
               imported.outcome,
               `${bytes} bytes: PostgreSQL holds every law of the schema over the package`,
             );
-            yield* exportPackage(imported.package, target);
+            yield* exportPackage(imported.package, PackageLocation.Directory({ path: target }));
             assert.deepStrictEqual(
-              (yield* comparePackage(dir, target)).filter(
-                ({ outcome }) => outcome.kind === "differs",
-              ),
+              (yield* comparePackage(
+                PackageLocation.Directory({ path: dir }),
+                PackageLocation.Directory({ path: target }),
+              )).filter(({ outcome }) => outcome.kind === "differs"),
               [],
               `${bytes} bytes: the export differs from its source, by the exporter's comparison of the source with an export of the package read back from the database`,
             );
@@ -269,11 +271,12 @@ describe.skipIf(!hasLease)("qti/long-values.db.test.ts, on the lease", () => {
             imported.outcome,
             `${atBound}: a path at the bound, 3 folders of 200 bytes and a file name, within the domain EntryPath declares (#pantry/qti/limits.ts)`,
           );
-          yield* exportPackage(imported.package, target);
+          yield* exportPackage(imported.package, PackageLocation.Directory({ path: target }));
           assert.deepStrictEqual(
-            (yield* comparePackage(dir, target)).filter(
-              ({ outcome }) => outcome.kind === "differs",
-            ),
+            (yield* comparePackage(
+              PackageLocation.Directory({ path: dir }),
+              PackageLocation.Directory({ path: target }),
+            )).filter(({ outcome }) => outcome.kind === "differs"),
             [],
             "the export differs from its source",
           );
@@ -308,11 +311,12 @@ describe.skipIf(!hasLease)("qti/long-values.db.test.ts, on the lease", () => {
             imported.outcome,
             "every name at its bound: Namespaces in XML 1.0 §4 and XML 1.0 put no bound on a prefix or a name (reading `ncname-characters`), so a key holds each by its SHA-256 or holds none",
           );
-          yield* exportPackage(imported.package, target);
+          yield* exportPackage(imported.package, PackageLocation.Directory({ path: target }));
           assert.deepStrictEqual(
-            (yield* comparePackage(dir, target)).filter(
-              ({ outcome }) => outcome.kind === "differs",
-            ),
+            (yield* comparePackage(
+              PackageLocation.Directory({ path: dir }),
+              PackageLocation.Directory({ path: target }),
+            )).filter(({ outcome }) => outcome.kind === "differs"),
             [],
             "the export differs from its source",
           );

@@ -1,5 +1,8 @@
 import { Config, Effect, FileSystem, Option, Path, Schema } from "effect";
+import type { PlatformError } from "effect";
 import { Flag } from "effect/cli";
+import { locatePackage } from "#pantry/package/read.ts";
+import type { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * The path the person named is not there, or is neither a directory nor a `.zip` file.
@@ -16,26 +19,23 @@ export class NotADirectory extends Schema.TaggedError<NotADirectory>()("NotADire
 }
 
 /**
- * Refuse a path that is not there, or is neither a directory nor a `.zip` file, before anything
- * opens the database.
+ * Parse the path the person named for a package into its `PackageLocation`, refusing one that is
+ * not there, or is neither a directory nor a `.zip` file, before anything opens the database.
  *
  * @param source - The path the person named.
- * @returns Nothing; fails with {@link NotADirectory} for a path that is not there or is of another
- *   type, and with the `PlatformError` of any other failure to read it, such as one the person may
- *   not read.
+ * @returns Its location; fails with {@link NotADirectory} for a path that is not there or is of
+ *   another type, and with the `PlatformError` of any other failure to read it, such as one the
+ *   person may not read.
  */
 export const requirePackage = Effect.fn("cli.requirePackage")(function* requirePackage(
   source: string,
-) {
-  const fs = yield* FileSystem.FileSystem;
-
-  yield* fs.stat(source).pipe(
-    Effect.catchReason("PlatformError", "NotFound", () => new NotADirectory({ path: source })),
-    Effect.filterOrFail(
-      (info) => info.type === "Directory" || (info.type === "File" && source.endsWith(".zip")),
-      () => new NotADirectory({ path: source }),
-    ),
-    Effect.asVoid,
+): Effect.fn.Return<
+  PackageLocation,
+  NotADirectory | PlatformError.PlatformError,
+  FileSystem.FileSystem
+> {
+  return yield* locatePackage(source).pipe(
+    Effect.catchTag("NoPackageAt", ({ path }) => new NotADirectory({ path })),
   );
 });
 
@@ -233,8 +233,7 @@ export const requireReplaceable = Effect.fn("cli.requireReplaceable")(function* 
  *
  * The target is resolved to an absolute path first. `write` runs on `<staging>/<name>`, where the
  * staging folder is made fresh beside the target (random name, owner-only), so nothing a
- * process left at a guessable name is ever followed, and the name keeps a trailing `.zip` last
- * because the export decides zip or folder by the suffix. When `write` succeeds, the old target is
+ * process left at a guessable name is ever followed. When `write` succeeds, the old target is
  * removed (a symlink as a link, never what it points to) and the written item is renamed onto its
  * place. The staging folder is removed on every exit, so a failure of `write`, a defect or an
  * interruption before the swap leaves the old target as it was. The swap, the removal and the

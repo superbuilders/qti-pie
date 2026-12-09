@@ -5,7 +5,7 @@ import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, layer } from "@effect/vitest";
 import { Console, Effect, Order } from "effect";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import type { PackageReadError } from "#pantry/package/read.ts";
 import { examplesTarball, materializeCorpus } from "#pantry/test/fixtures.ts";
 import { explain, judge, ruleOf, verdictOf } from "#pantry/test/oracle.ts";
@@ -146,7 +146,7 @@ const predict = Effect.fn("prewitness.predict")(function* predict(
     readonly name: string;
   },
 ) {
-  const judgment = yield* readEntries(entry.dir).pipe(
+  const judgment = yield* readEntries(PackageLocation.Directory({ path: entry.dir })).pipe(
     Effect.flatMap((files) => judge(files, grammar, laws)),
     Effect.catchTags({
       PackageReadError: (failure) =>

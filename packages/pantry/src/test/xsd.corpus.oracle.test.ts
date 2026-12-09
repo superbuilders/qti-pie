@@ -31,7 +31,7 @@ import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import { composed } from "#pantry/grammar/compose.ts";
 import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { materializeCorpus } from "#pantry/test/fixtures.ts";
 import { lawsOf } from "#pantry/test/oracle.ts";
 import { fileScratchDirectory } from "#pantry/test/scratch.ts";
@@ -187,7 +187,7 @@ const corpusDocuments = Effect.fn("xsd.corpusDocuments")(function* corpusDocumen
   const documents: CorpusDocument[] = [];
 
   for (const entry of corpus) {
-    const files = yield* readEntries(entry.dir);
+    const files = yield* readEntries(PackageLocation.Directory({ path: entry.dir }));
 
     for (const file of files.filter(({ path: at }) => at.toLowerCase().endsWith(".xml"))) {
       const written = `${outputRoot}/files/${entry.member}/${file.path}`;

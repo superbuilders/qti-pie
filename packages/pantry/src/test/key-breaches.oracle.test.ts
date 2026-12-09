@@ -12,7 +12,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Result } from "effect";
 import { readProgram } from "#pantry/import/program.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { materialize } from "#pantry/test/fixtures.ts";
 import { evaluatedKeys, keyBreachesOf } from "#pantry/test/key-breaches.ts";
 import { packagingFixtures } from "#pantry/test/packaging.dictionary.ts";
@@ -44,8 +44,14 @@ layer(NodeServices.layer, { excludeTestServices: true })(
       const read = new Set<string>();
       for (const name of packagingFixtures) {
         const dir = yield* materialize(name);
-        const judgment = yield* judge(yield* readEntries(dir), grammar, laws);
-        const program = yield* Effect.result(readProgram(dir, nameOf(dir)));
+        const judgment = yield* judge(
+          yield* readEntries(PackageLocation.Directory({ path: dir })),
+          grammar,
+          laws,
+        );
+        const program = yield* Effect.result(
+          readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir)),
+        );
         if (Result.isFailure(program)) {
           assert.strictEqual(judgment._tag, "CodecRefusal", `${name}: the reader refused it`);
           continue;
