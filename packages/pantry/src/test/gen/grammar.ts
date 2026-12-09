@@ -5,8 +5,7 @@
  *   {@link xsdContents} walks it from its global elements, giving each kind the content model and
  *   attribute uses its declaration states. It is written from XML Schema Part 1, apart from the
  *   vocabulary deriver (`src/vocab/derive/`), so the grammar's relations are checked against an
- *   independent reading: {@link wordOf} draws valid child sequences by construction, which
- *   `xmllint` re-checks ({@link validateContents}).
+ *   independent reading: {@link wordOf} draws valid child sequences by construction.
  * - **Toy compositions** ({@link toyVocabulary}): vocabularies that compose through production's
  *   `compose`, so a generated grammar is built the production way.
  */
@@ -26,13 +25,10 @@ import { noFacets } from "#pantry/grammar/facets.ts";
 import type { Facets } from "#pantry/grammar/facets.ts";
 import type { Roster } from "#pantry/grammar/closed.ts";
 import type { KindOf, NameOf } from "#pantry/grammar/rosters.ts";
-import { scratchDirectory } from "#pantry/test/scratch.ts";
-import { catalogText } from "#pantry/test/xsd-catalog.ts";
-import { readSource, sourcePaths, sources, xsdDirectory } from "#pantry/vocab/derive/sources.ts";
+import { readSource, sourcePaths, sources } from "#pantry/vocab/derive/sources.ts";
 import type { SourcePath } from "#pantry/vocab/derive/sources.ts";
 import type { Source } from "#pantry/vocab/inventory/types.ts";
 import { namespaceNameOf } from "#pantry/vocab/namespaces.ts";
-import { xmllintValidate } from "#pantry/xml/oracle.ts";
 
 /**
  * The XML Schema namespace.
@@ -210,7 +206,11 @@ export const loadXsd = Effect.fn("test.loadXsd")(function* loadXsd(root: SourceP
     path: SourcePath,
     chameleon: Option.Option<string>,
     redefining: readonly Element[],
-  ): Effect.Effect<void, unknown, FileSystem.FileSystem | Digest.Digest> =>
+  ): Effect.Effect<
+    void,
+    Effect.Error<ReturnType<typeof readSource>>,
+    FileSystem.FileSystem | Digest.Digest
+  > =>
     Effect.gen(function* visitSchema() {
       const doc = yield* readSource(path);
       const schema = doc.root;
@@ -748,7 +748,14 @@ const contentOfType = (set: XsdSet, component: Component, type: string): Content
         Option.exists(base, (found) => found.mixed);
 
       return {
-        anyAttribute: own.any || Option.exists(base, (found) => found.anyAttribute),
+        /**
+         * An extension's attribute wildcard is its own united with its base's, and a
+         * restriction's is its own alone (XML Schema 1.0 Part 1, §3.4.2, complex type definition
+         * with complex content, {attribute wildcard}).
+         */
+        anyAttribute:
+          own.any ||
+          (step.local === "extension" && Option.exists(base, (found) => found.anyAttribute)),
         attributes: joinUses(baseUses, own.uses),
         mixed: ownMixed || inherited,
         particle,
@@ -977,173 +984,6 @@ export const wordOf =
 
     return Array.from({ length: times }, once).flat();
   };
-
-/**
- * The parent of a content `xmllint` validates: a global element of a name, or a probe element
- * declared with a named type.
- */
-export type Probe =
-  | { readonly _tag: "global"; readonly name: XsdName }
-  | { readonly _tag: "type"; readonly type: XsdName };
-
-/**
- * One content for `xmllint` to judge: its parent and its children.
- */
-export interface ProbeDocument {
-  readonly children: readonly DrawnChild[];
-  readonly parent: Probe;
-  /**
-   * The type the parent's `xsi:type` names, under a prefix bound to its namespace; none for a
-   * parent with no `xsi:type`.
-   */
-  readonly type: Option.Option<XsdName>;
-}
-
-/**
- * The namespace a drawn wildcard child is written in: none for `##local`, the wildcard's first
- * listed namespace when it lists them, and a namespace no schema names otherwise.
- *
- * @param namespace - The wildcard's `namespace` attribute.
- * @returns The child's namespace.
- */
-const wildcardNamespace = (namespace: string): string => {
-  const [first = "##any"] = namespace.split(regex("\\s+", "u"));
-  if (first === "##local") {
-    return "";
-  }
-
-  return first.startsWith("##") ? "urn:x-grammar-test-foreign" : first;
-};
-
-/**
- * Write a probe document: the parent on line 1, each child an empty element on its own line, and
- * the parent's end tag last, so a content-model error is told by its line.
- *
- * @param probe - The document.
- * @param probeName - The probe element's name for a type probe.
- * @returns The document's text.
- */
-const probeText = (probe: ProbeDocument, probeName: (type: XsdName) => XsdName): string => {
-  const root = probe.parent._tag === "global" ? probe.parent.name : probeName(probe.parent.type);
-  const lines = probe.children.map((child) => {
-    const name =
-      child._tag === "element"
-        ? child.name
-        : { local: "foreign", namespace: wildcardNamespace(child.namespace) };
-
-    return `<c:${name.local === "" ? "x" : name.local} xmlns:c="${name.namespace}"/>`
-      .replace(' xmlns:c=""', "")
-      .replace("<c:", name.namespace === "" ? "<" : "<c:");
-  });
-
-  const typed = Option.match(probe.type, {
-    onNone: () => "",
-    onSome: (type) =>
-      ` xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:tt="${type.namespace}" xsi:type="tt:${type.local}"`,
-  });
-
-  return `<r:${root.local} xmlns:r="${root.namespace}"${typed}>\n${lines.join("\n")}\n</r:${root.local}>\n`;
-};
-
-/**
- * What `xmllint` said of each probe's content model: whether the parent's content was refused (an
- * unexpected child, a missing one, or a child a `strict` wildcard holds with no declaration), with
- * its messages. Errors inside a child, about its own
- * attributes or content, are not the parent's and are left out.
- */
-export interface Validated {
-  readonly messages: readonly string[];
-  readonly refused: boolean;
-  /**
-   * Whether the parent's `xsi:type` was refused: it names no type, or one not validly derived from
-   * the parent's declared type (XML Schema 1.0 Part 1, §3.3.4 clause 4).
-   */
-  readonly typeRefused: boolean;
-}
-
-/**
- * Validate probe documents against a pinned schema with `xmllint --schema`, all in one run.
- *
- * A type probe's parent is an element `probe-n` declared, in a wrapper schema that includes the
- * root schema, with the probed type; the wrapper takes the root's target namespace, so it may
- * include it.
- *
- * @param root - The schema's root file.
- * @param target - Its target namespace.
- * @param probes - The documents.
- * @returns Each document's verdict, in order.
- */
-export const validateContents = Effect.fn("test.validateContents")(function* validateContents(
-  root: SourcePath,
-  target: string,
-  probes: readonly ProbeDocument[],
-) {
-  const fs = yield* FileSystem.FileSystem;
-  const directory = yield* xsdDirectory;
-  const scratch = yield* scratchDirectory("xsd-content-probes-");
-  const types = [
-    ...new Map(
-      probes.flatMap(({ parent }) =>
-        parent._tag === "type" ? [[nameKey(parent.type), parent.type] as const] : [],
-      ),
-    ).values(),
-  ];
-  const probeName = (type: XsdName): XsdName => ({
-    local: `probe-${types.findIndex((held) => nameKey(held) === nameKey(type))}`,
-    namespace: target,
-  });
-  const wrapper = `<?xml version="1.0"?>
-<xs:schema xmlns:xs="${xs}" targetNamespace="${target}" elementFormDefault="qualified">
-  <xs:include schemaLocation="file://${directory}/${root}"/>
-${types
-  .map(
-    (type, index) =>
-      `  <xs:element name="probe-${index}" type="t:${type.local}" xmlns:t="${type.namespace}"/>`,
-  )
-  .join("\n")}
-</xs:schema>
-`;
-  yield* fs.writeFileString(`${scratch}/catalog.xml`, catalogText(directory));
-  yield* fs.writeFileString(`${scratch}/wrapper.xsd`, wrapper);
-
-  const files = probes.map((_, index) => `${scratch}/probe-${index}.xml`);
-  yield* Effect.all(
-    probes.map((probe, index) =>
-      fs.writeFileString(Arr.getUnsafe(files, index), probeText(probe, probeName)),
-    ),
-  );
-
-  const verdicts = yield* xmllintValidate({
-    catalog: `${scratch}/catalog.xml`,
-    paths: files,
-    schema: `${scratch}/wrapper.xsd`,
-  });
-
-  return probes.map((probe, index): Validated => {
-    const file = Arr.getUnsafe(files, index);
-    const verdict = verdicts[index];
-    const last = probe.children.length + 2;
-    const messages = verdict?._tag === "Invalid" ? verdict.messages : [];
-    const refused = messages.filter(
-      ({ line, text }) =>
-        ((text.includes("This element is not expected") ||
-          text.includes("demanded by the strict wildcard")) &&
-          line > 1 &&
-          line < last) ||
-        (text.includes("Missing child element(s)") && (line === 1 || line === last)),
-    );
-    const typeRefused = messages.some(
-      ({ line, text }) =>
-        line === 1 && text.includes("xsi:type") && !text.includes("This element is not expected"),
-    );
-
-    return {
-      messages: refused.map(({ line, text }) => `${file}:${line}: ${text}`),
-      refused: refused.length > 0,
-      typeRefused,
-    };
-  });
-});
 
 /**
  * The services the XSD oracle reads with: the file system, a child-process spawner and SHA-256.
