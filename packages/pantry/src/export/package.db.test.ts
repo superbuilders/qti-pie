@@ -18,7 +18,6 @@ import { memoryMediaStore } from "#pantry/package/media.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
-import { hasLease } from "#pantry/test/settings.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
 /**
@@ -57,7 +56,7 @@ const orderedPackage: ReadonlyMap<string, Uint8Array> = new Map([
   ...media.map(({ name }, at) => [name, new Uint8Array([at])] as const),
 ]);
 
-describe.skipIf(!hasLease)("export/package.db.test.ts, on the lease", () => {
+describe("export/package.db.test.ts, on the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("export_order")),

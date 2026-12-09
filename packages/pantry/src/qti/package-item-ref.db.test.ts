@@ -1,6 +1,6 @@
 /**
- * An item ref that names an item of another package (spec reading `package-item-ref`), on the
- * lease, with PostgreSQL as the judge: its `PackageItemRef` (`#pantry/qti/package.ts`), the laws
+ * An item ref that names an item of another package (spec reading `package-item-ref`), in the
+ * run's database, with PostgreSQL as the judge: its `PackageItemRef` (`#pantry/qti/package.ts`), the laws
  * that hold it, and the export of the test that holds it.
  *
  * A pool package of two items and a stimulus is imported, then a test package whose section names
@@ -26,10 +26,11 @@ import { describe } from "vitest";
 import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { primedConnection } from "#pantry/db/connection.ts";
 import { comparePackage } from "#pantry/export/compare.ts";
-import { exportPackage } from "#pantry/export/package.ts";
+import { exportEntries, writePackage } from "#pantry/export/package.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
-import { PackageName } from "#pantry/qti/limits.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
+import { PackageName, StoredName } from "#pantry/qti/limits.ts";
 import { Node } from "#pantry/qti/node.ts";
 import { PackageItemRef } from "#pantry/qti/package.ts";
 import { Author } from "#pantry/qti/roles.ts";
@@ -37,7 +38,6 @@ import { Qti } from "#pantry/qti/schema.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { asi, manifestOf } from "#pantry/test/probe.ts";
-import { hasLease } from "#pantry/test/settings.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
 /**
@@ -112,7 +112,7 @@ const testEntriesOf = (refs: readonly ItemRef[]): ReadonlyMap<string, Uint8Array
 /**
  * The pool's name in the accepted case.
  */
-const pool = "pkgref_pool";
+const pool = StoredName.make("pkgref_pool");
 
 /**
  * The accepted test's item refs into the pool, after its own item's: `i` in lower case as written,
@@ -239,7 +239,7 @@ interface Refusal {
 const refusalOf = (refused: unknown): Refusal =>
   refused instanceof ImportRefused && refused.origin._tag === "Database"
     ? {
-        laws: refused.origin.laws.flatMap(({ name }) => (name === undefined ? [] : [name])),
+        laws: refused.origin.laws.flatMap((law) => (law._tag === "Named" ? [law.name] : [])),
         message: refused.message,
         rules: refused.rules,
       }
@@ -298,7 +298,7 @@ const refusals = [
   },
 ] as const;
 
-describe.skipIf(!hasLease)("qti/package-item-ref.db.test.ts, on the lease", () => {
+describe("qti/package-item-ref.db.test.ts, on the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("item_refs")),
@@ -313,7 +313,7 @@ describe.skipIf(!hasLease)("qti/package-item-ref.db.test.ts, on the lease", () =
           const dir = yield* scopedPackage(
             testEntriesOf(poolRefs.map(({ href, identifier }) => ({ href, identifier }))),
           );
-          const early = refusalOf(yield* Effect.flip(importDir(dir, "pkgref_test")));
+          const early = refusalOf(yield* Effect.flip(importDir(dir, StoredName.make("pkgref_test"))));
 
           assert.deepStrictEqual(
             early.laws,
@@ -325,7 +325,7 @@ describe.skipIf(!hasLease)("qti/package-item-ref.db.test.ts, on the lease", () =
           const published = yield* importDir(yield* scopedPackage(poolEntries), pool);
           assert.strictEqual(published.outcome, "accepted", "the pool");
 
-          const imported = yield* importDir(dir, "pkgref_test");
+          const imported = yield* importDir(dir, StoredName.make("pkgref_test"));
           assert.strictEqual(imported.outcome, "accepted", "the test, its pool published");
 
           const held = yield* Effect.provide(itemRefsOf("pkgref_test"), ItemRefReaderLayer);
@@ -344,16 +344,22 @@ describe.skipIf(!hasLease)("qti/package-item-ref.db.test.ts, on the lease", () =
           );
 
           const target = yield* fs.makeTempDirectoryScoped();
-          yield* exportPackage(imported.package, target);
+          yield* writePackage(
+            yield* exportEntries(imported.package),
+            PackageLocation.Directory({ path: target }),
+          );
           assert.deepStrictEqual(
-            (yield* comparePackage(dir, target)).filter(
+            (yield* comparePackage(
+              PackageLocation.Directory({ path: dir }),
+              PackageLocation.Directory({ path: target }),
+            )).filter(
               ({ outcome }) => outcome.kind === "differs",
             ),
             [],
             "the export differs from its source, by the exporter's comparison of the source with an export of the package read back from the database: each href is written as it was read",
           );
 
-          const again = yield* importDir(target, "pkgref_again");
+          const again = yield* importDir(target, StoredName.make("pkgref_again"));
           assert.strictEqual(again.outcome, "accepted", "the export, imported again");
           assert.deepStrictEqual(
             yield* Effect.provide(itemRefsOf("pkgref_again"), ItemRefReaderLayer),
@@ -366,12 +372,12 @@ describe.skipIf(!hasLease)("qti/package-item-ref.db.test.ts, on the lease", () =
     for (const { label, law, name, ref, rule } of refusals) {
       it.effect(`refuses an item ref to ${label} under ${law} alone`, () =>
         Effect.gen(function* refused() {
-          const held = `${name}_pool`;
+          const held = StoredName.make(`${name}_pool`);
           const published = yield* importDir(yield* scopedPackage(poolEntries), held);
           assert.strictEqual(published.outcome, "accepted", `${label}: the pool`);
 
           const refusal = refusalOf(
-            yield* Effect.flip(importDir(yield* scopedPackage(testEntriesOf([ref(held)])), name)),
+            yield* Effect.flip(importDir(yield* scopedPackage(testEntriesOf([ref(held)])), StoredName.make(name))),
           );
 
           assert.deepStrictEqual(refusal.laws, [law], `${label}: ${refusal.message}`);

@@ -249,7 +249,7 @@ const attributeSchemaSets = {
  * @param schema - The attribute-only schema.
  * @returns Whether a set the element's documents are assessed against imports it.
  */
-const holdsGlobals = (host: NamespaceOfKind, schema: keyof typeof attributeSchemaSets): boolean => {
+export const holdsGlobals = (host: NamespaceOfKind, schema: keyof typeof attributeSchemaSets): boolean => {
   const imports: readonly string[] = attributeSchemaSets[schema];
 
   return Object.entries(schemaSets).some(

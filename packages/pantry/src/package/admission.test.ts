@@ -1,5 +1,5 @@
 /**
- * The package `writePackageOf` writes around documents (`admission.ts`), read back by pantry's
+ * The package `writePackageOf` writes around documents (`#pantry/package/admission.ts`), read back by pantry's
  * reader.
  *
  * Oracle: XML 1.0's well-formedness and IMS Content Packaging 1.1's manifest, read by pantry's own
@@ -11,7 +11,9 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import { readPackage } from "#pantry/import/read.ts";
-import { writePackageOf } from "#pantry/test/admission.ts";
+import { writePackageOf } from "#pantry/package/admission.ts";
+import { PackageLocation } from "#pantry/package/read.ts";
+import { StoredName } from "#pantry/qti/limits.ts";
 import { item } from "#pantry/test/probe.ts";
 import { scratchDirectory } from "#pantry/test/scratch.ts";
 
@@ -27,7 +29,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("writePackageOf", (it) 
             { at, bytes: new TextEncoder().encode(item), folder: Option.none() },
             { at: "notes.txt", bytes: new TextEncoder().encode("notes\n"), folder: Option.none() },
           ]);
-          const read = yield* readPackage(out, "admission");
+          const read = yield* readPackage(PackageLocation.Directory({ path: out }), StoredName.make("admission"));
 
           assert.deepStrictEqual(
             read.documents.map(({ path }) => path),

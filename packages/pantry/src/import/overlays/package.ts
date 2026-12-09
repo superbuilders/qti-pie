@@ -25,7 +25,7 @@
 import { regex } from "arkregex";
 import type * as g from "@bjornpagen/grizzle";
 import { resolveWithin } from "@bjornpagen/grizzle-text/uri";
-import { Option, Result } from "effect";
+import { Option, Result, Schema } from "effect";
 import { normalizedIn } from "#pantry/grammar/domains.ts";
 import type { WhiteSpaceClass } from "#pantry/grammar/domains.ts";
 import { documentTypes, ResourceType } from "#pantry/grammar/install.ts";
@@ -59,7 +59,7 @@ import type {
   TextReference,
   TextReferencePath,
 } from "#pantry/qti/package.ts";
-import { isPackageName } from "#pantry/qti/limits.ts";
+import { StoredName } from "#pantry/qti/limits.ts";
 import { manifestPath } from "#pantry/vocab/terms/package.ts";
 import { itemRefKind } from "#pantry/vocab/terms/tests.ts";
 
@@ -801,7 +801,7 @@ export type PackageItemResolution =
  * Its query and fragment name nothing, as any item ref's do.
  *
  * A name that meets a {@link Limit} as written or decoded is unresolved under it; one that decodes
- * to no `PackageName` ({@link isPackageName}), or a path that is empty, starts with `/`, has a
+ * to no `PackageName` ({@link StoredName}), or a path that is empty, starts with `/`, has a
  * scheme, climbs above the package's root or resolves to the root itself (`.`), names no item of a
  * package, under `package`.
  *
@@ -828,7 +828,7 @@ export const packageItemRefOf = (value: string): Option.Option<PackageItemResolu
     return Option.some({ limit: name.failure, scope: "unresolved" });
   }
 
-  if (!isPackageName(name.success)) {
+  if (!Schema.is(StoredName)(name.success)) {
     return Option.some({ limit: "package", scope: "unresolved" });
   }
 

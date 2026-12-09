@@ -212,7 +212,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
      * written.
      */
     const unplacedTail = Effect.gen(function* unplacedTail() {
-      const base = yield* readEntries(yield* materialize("rtest01"));
+      const base = yield* readEntries(PackageLocation.Directory({ path: yield* materialize("rtest01") }));
       const tail = "rtest01/rtest01-tail.xml";
       const files = cyclePackageOf(base, { cycle: "pair", includers: 0, tail: true }).map((file) =>
         file.path === tail
@@ -248,7 +248,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
      * breaks the fragment's binding's uniqueness.
      */
     const unreadBeside = Effect.gen(function* unreadBeside() {
-      const base = yield* readEntries(yield* materialize("rtest01"));
+      const base = yield* readEntries(PackageLocation.Directory({ path: yield* materialize("rtest01") }));
       const placed = '<xi:include href="rtest01-fragment.xml" parse="xml"/>';
       const seconds = {
         text: '<xi:include href="rtest01-fragment.xml" parse="text"/>',
