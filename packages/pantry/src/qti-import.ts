@@ -20,8 +20,9 @@ import { locatePackage } from "#pantry/package/read.ts";
 
 /**
  * Import the package in `dir` under `name`, or under `--dry-run` read and check it and print how
- * much it holds ({@link importDefinition} says what each does). The importer runs inside the
- * uploader login's pool (`withUploaderApp`).
+ * much it holds ({@link importDefinition} says what each does). The package is read first, before
+ * any setting of the database is read, so a package the reader refuses is refused as itself; the
+ * importer then runs inside the uploader login's pool (`withUploaderApp`).
  */
 const handleImport = Effect.fn("cli.import")(function* importHandler({
   dir,
@@ -51,11 +52,12 @@ const handleImport = Effect.fn("cli.import")(function* importHandler({
     return;
   }
 
+  const pkg = yield* readPackage(location, named);
   const stored = yield* withUploaderApp(
     Effect.gen(function* importOnPool() {
       const db = yield* uploaderDb;
 
-      return yield* importPackage(db.workload, yield* readPackage(location, named));
+      return yield* importPackage(db.workload, pkg);
     }),
   );
 
