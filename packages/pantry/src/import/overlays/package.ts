@@ -543,9 +543,9 @@ export const entryPathOf = (resolution: HrefResolution): Option.Option<string> =
 
 /**
  * The path an href is compared by, an item ref's or a site's (`#pantry/import/overlays/tests.ts`
- * `ResolvedHref`), and a resource's (`resourcePathsOf`): the entry path it resolves to in the
- * package, and otherwise its path piece as read, so two external hrefs are compared as written
- * (reading `href-resolution`), as `ResourceHrefOutside`'s and `FileOutside`'s `target` are.
+ * `ResolvedHref`): the entry path it resolves to in the package, and otherwise its path piece as
+ * read, so two external hrefs are compared as written (reading `href-resolution`), as
+ * `ResourceHrefOutside`'s and `FileOutside`'s `target` are.
  *
  * @param resolution - Its resolution.
  * @param value - Its value ({@link valueAt}).
@@ -708,28 +708,6 @@ export const namedDocuments = (
       documentTyped.has(type) ? [[keyTextOf(target, type), { path: target, type }] as const] : [],
     ),
   );
-
-/**
- * Read the path each resource's `href` is compared by, as its `ResourceHref` row holds it: for the
- * builders of other overlays that read the document a resource names (its LOM record's object,
- * reading `identity-from-lom`).
- *
- * @param manifest - The manifest flattened.
- * @returns Each `cp:resource`'s path, by its position, for every resource that writes an `href`.
- */
-export const resourcePathsOf = (manifest: FlatDocument): ReadonlyMap<bigint, string> => {
-  const resolve = hrefResolverOf(manifest, manifestPath);
-
-  return new Map(
-    manifest.rows.nodes.flatMap((node) =>
-      node.kind === "cp:resource"
-        ? Option.toArray(valueAt(manifest, node, "href")).map(
-            (href) => [node.start, comparedPathOf(resolve(node.start, href), href)] as const,
-          )
-        : [],
-    ),
-  );
-};
 
 /**
  * The reference census: how an attribute of a name on an element of a kind names its files, its
