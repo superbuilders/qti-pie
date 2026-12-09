@@ -15,7 +15,9 @@ import { regex } from "arkregex";
 const zeroWidth = regex("[\\u200B\\uFEFF\\u200C\\u200D]", "g");
 
 /**
- * A run of ECMAScript white space, the no-break space among it.
+ * A run of ECMAScript white space (`\s`), the no-break space among it: the old service's class,
+ * kept for parity with it, where the SQL ports read `#processing/alpha/text.ts`'s `whiteSpace`
+ * (which leaves out U+FEFF, here deleted first as zero-width).
  */
 const whiteRun = regex("[\\s\\u00A0]+", "g");
 
