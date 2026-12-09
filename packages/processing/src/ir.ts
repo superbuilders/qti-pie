@@ -390,6 +390,23 @@ export interface ItemFilter {
 }
 
 /**
+ * What a `qti-test-variables` gathers of each kept item's single, non-NULL value, as its
+ * `base-type` and `weight-identifier` are written (§2.11.2.8, §7.39.5, reading
+ * `weighted-test-variables`); a weight is read only where no base type, or float, is written.
+ *
+ * - `numbers`: no base type and no weight: each integer or float, integers kept where every one is.
+ * - `of-base`: a base type and no weight: each value of it.
+ * - `weighted-numbers`: a weight and no base type: each integer or float, as a float times its item's
+ *   weight.
+ * - `weighted-floats`: a weight and base type float: each float, times its item's weight.
+ */
+export type Gathered =
+  | { readonly kind: "numbers" }
+  | { readonly kind: "of-base"; readonly base: BaseType }
+  | { readonly kind: "weighted-floats"; readonly weight: string }
+  | { readonly kind: "weighted-numbers"; readonly weight: string };
+
+/**
  * The attributes of each kind, read and resolved by its operator.
  */
 export interface AttributesOf {
@@ -490,13 +507,9 @@ export interface AttributesOf {
   readonly subtract: object;
   readonly sum: object;
   readonly "test-variables": {
-    /**
-     * The base type matched: the written one, or integer and float alike where none is written.
-     */
-    readonly base: BaseType | undefined;
     readonly filter: ItemFilter;
+    readonly gathered: Gathered;
     readonly variable: string;
-    readonly weight: string | undefined;
   };
   readonly truncate: object;
   readonly variable: { readonly variable: VariableRef };

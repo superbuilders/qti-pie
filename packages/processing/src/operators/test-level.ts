@@ -11,7 +11,7 @@
  *
  * @module
  */
-import type { ItemFilter, StaticType } from "#processing/ir.ts";
+import type { Gathered, ItemFilter, StaticType } from "#processing/ir.ts";
 import { toFloat } from "#processing/numbers.ts";
 import { nullAt } from "#processing/operators/arithmetic.ts";
 import { listAttribute, nameAttribute, optionalName } from "#processing/operators/attributes.ts";
@@ -128,11 +128,10 @@ export const countOf = (kind: CountKind, members: readonly MemberState[]): Value
  * A member's weight of a name: its item ref's weight of that identifier, 1.0 where it has none.
  *
  * @param member - The item session.
- * @param weight - The weight's identifier, or none.
- * @returns The weight; `undefined` where no weight is named.
+ * @param weight - The weight's identifier.
+ * @returns The weight.
  */
-const weightOf = (member: MemberState, weight: string | undefined): number | undefined =>
-  weight === undefined ? undefined : (member.weights.get(weight) ?? 1);
+const weightOf = (member: MemberState, weight: string): number => member.weights.get(weight) ?? 1;
 
 /**
  * The value of `qti-outcome-minimum` or `qti-outcome-maximum`: each kept item's declared bound of
@@ -168,8 +167,7 @@ const outcomeBoundsOf = (
       continue;
     }
 
-    const factor = weightOf(member, weight);
-    bounds.push(factor === undefined ? bound : bound * factor);
+    bounds.push(weight === undefined ? bound : bound * weightOf(member, weight));
   }
 
   return container("multiple", "float", bounds);
@@ -190,37 +188,51 @@ const numberValue = (value: Single): number => {
 };
 
 /**
- * The value of `qti-test-variables`: each kept item's single, non-NULL value of the named variable,
- * of the written base type or, where none is written, integer or float, as a multiple (section
- * 2.11.2.8). Weighted, or where a value or the written base is float, each number is a float, times
- * its item's weight where one is named (section 7.47.2, reading `weighted-test-variables`);
- * unweighted integers alone stay integers.
+ * Whether a single is what a gathering takes: an integer or a float where it takes numbers, a
+ * float where it takes floats, a value of its base type where it takes one.
  *
- * @param base - The written base type, or none.
+ * @param gathered - What is gathered.
+ * @param value - The single.
+ * @returns Whether it is taken.
+ */
+const takes = (gathered: Gathered, value: Single): boolean => {
+  switch (gathered.kind) {
+    case "numbers":
+    case "weighted-numbers": {
+      return value.base === "integer" || value.base === "float";
+    }
+    case "of-base": {
+      return value.base === gathered.base;
+    }
+    case "weighted-floats": {
+      return value.base === "float";
+    }
+  }
+};
+
+/**
+ * The value of `qti-test-variables`: each kept item's single, non-NULL value of the named variable
+ * that its gathering takes, as a multiple (section 2.11.2.8); each a float times its item's weight
+ * where a weight is named (section 7.47.2, reading `weighted-test-variables`), and where no base
+ * type is written, the integers kept only where every value is one.
+ *
+ * @param gathered - What is gathered.
  * @param variable - The variable's identifier.
- * @param weight - The weight's identifier, or none.
  * @param members - The kept item sessions.
  * @param none - The NULL of the operator's static type, where no item gives a value.
  * @returns The multiple.
  */
 const testVariablesOf = (
-  base: BaseType | undefined,
+  gathered: Gathered,
   variable: string,
-  weight: string | undefined,
   members: readonly MemberState[],
   none: Null,
 ): Value => {
-  const kept: { readonly factor: number | undefined; readonly value: Single }[] = [];
+  const kept: { readonly member: MemberState; readonly value: Single }[] = [];
   for (const member of members) {
     const value = memberVariableOf(member, variable);
-    if (value?.kind !== "single") {
-      continue;
-    }
-
-    const matched =
-      base === undefined ? value.base === "integer" || value.base === "float" : value.base === base;
-    if (matched) {
-      kept.push({ factor: weightOf(member, weight), value });
+    if (value?.kind === "single" && takes(gathered, value)) {
+      kept.push({ member, value });
     }
   }
 
@@ -228,27 +240,37 @@ const testVariablesOf = (
     return none;
   }
 
-  if (base !== undefined && base !== "integer" && base !== "float") {
-    return ofBase(base).container(
-      "multiple",
-      kept.flatMap(({ value }) => membersOf(base, value) ?? []),
-    );
+  switch (gathered.kind) {
+    case "numbers": {
+      const integers = kept.flatMap(({ value }) => (value.base === "integer" ? [value.value] : []));
+
+      return integers.length === kept.length
+        ? container("multiple", "integer", integers)
+        : container(
+            "multiple",
+            "float",
+            kept.map(({ value }) => numberValue(value)),
+          );
+    }
+    case "of-base": {
+      const { base } = gathered;
+
+      return ofBase(base).container(
+        "multiple",
+        kept.flatMap(({ value }) => membersOf(base, value) ?? []),
+      );
+    }
+    case "weighted-floats":
+    case "weighted-numbers": {
+      const { weight } = gathered;
+
+      return container(
+        "multiple",
+        "float",
+        kept.map(({ member, value }) => numberValue(value) * weightOf(member, weight)),
+      );
+    }
   }
-
-  const integers = kept.flatMap(({ value }) => (value.base === "integer" ? [value.value] : []));
-  if (weight === undefined && base !== "float" && integers.length === kept.length) {
-    return container("multiple", "integer", integers);
-  }
-
-  return container(
-    "multiple",
-    "float",
-    kept.map(({ factor, value }) => {
-      const float = numberValue(value);
-
-      return factor === undefined ? float : float * factor;
-    }),
-  );
 };
 
 /**
@@ -343,6 +365,29 @@ const boundAttributes = (
 };
 
 /**
+ * What a `qti-test-variables` gathers, by its written base type and weight.
+ *
+ * @param base - The base type written, or none.
+ * @param weight - The weight's identifier written, or none.
+ * @returns What it gathers; `undefined` for a weight beside a base type other than float, which
+ *   section 7.39.5 does not weigh.
+ */
+const gatheredOf = (
+  base: BaseType | undefined,
+  weight: string | undefined,
+): Gathered | undefined => {
+  if (weight === undefined) {
+    return base === undefined ? { kind: "numbers" } : { base, kind: "of-base" };
+  }
+
+  if (base === undefined) {
+    return { kind: "weighted-numbers", weight };
+  }
+
+  return base === "float" ? { kind: "weighted-floats", weight } : undefined;
+};
+
+/**
  * The single integer static type.
  */
 const integerType: StaticType = typed({ base: "integer", cardinality: "single" });
@@ -393,13 +438,7 @@ export const testLevelOperators: OperatorTable<
   "test-variables": {
     arity: noOperand,
     evaluate: (node, run) =>
-      testVariablesOf(
-        node.base,
-        node.variable,
-        node.weight,
-        run.members(node.filter),
-        nullAt(node.type),
-      ),
+      testVariablesOf(node.gathered, node.variable, run.members(node.filter), nullAt(node.type)),
     read: (element, context, place) => {
       const refusal = outsideTest(context, place);
       if (refusal !== undefined) {
@@ -417,24 +456,29 @@ export const testLevelOperators: OperatorTable<
         return refused("attribute", place, `write base-type as one of ${baseTypes.join(", ")}`);
       }
 
-      const weight = optionalName(element, "weight-identifier");
+      const gathered = gatheredOf(base, optionalName(element, "weight-identifier"));
 
-      return weight !== undefined && base !== undefined && base !== "float"
+      return gathered === undefined
         ? refused(
             "attribute",
             place,
             "weight only a test-variables of base-type float or none (section 7.39.5, reading `weighted-test-variables`)",
           )
-        : checked({ base, filter: filterOf(element), variable: variable.value, weight });
+        : checked({ filter: filterOf(element), gathered, variable: variable.value });
     },
-    typing: (_operands, { base, weight }) => {
-      if (weight !== undefined || base === "float") {
-        return checked(floatsType);
+    typing: (_operands, { gathered }) => {
+      switch (gathered.kind) {
+        case "numbers": {
+          return checked(dynamicOf("test-variables"));
+        }
+        case "of-base": {
+          return checked(typed({ base: gathered.base, cardinality: "multiple" }));
+        }
+        case "weighted-floats":
+        case "weighted-numbers": {
+          return checked(floatsType);
+        }
       }
-
-      return checked(
-        base === undefined ? dynamicOf("test-variables") : typed({ base, cardinality: "multiple" }),
-      );
     },
   },
 };

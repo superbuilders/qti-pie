@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { Expression, ItemFilter, StaticType } from "#processing/ir.ts";
+import type { Expression, Gathered, ItemFilter, StaticType } from "#processing/ir.ts";
 import { testLevelOperators } from "#processing/operators/test-level.ts";
 import type { MemberOutcome, MemberResponse, MemberState } from "#processing/run.ts";
 import { element, nodeOf, testContext, testRun } from "#processing/test/run.ts";
@@ -197,27 +197,16 @@ const integers: readonly MemberState[] = [
  * A `qti-test-variables`'s value over SCORE.
  *
  * @param members - The sessions.
- * @param attributes - Its written base type and weight.
+ * @param gathered - What it gathers, as its base type and weight are written.
  * @returns Its value.
  */
-const variables = (
-  members: readonly MemberState[],
-  attributes: {
-    readonly base: "float" | "identifier" | "none";
-    readonly weight: "none" | "W";
-  },
-): Value =>
+const variables = (members: readonly MemberState[], gathered: Gathered): Value =>
   over(
     members,
     nodeOf(
       "test-variables",
       [],
-      {
-        base: attributes.base === "none" ? undefined : attributes.base,
-        filter,
-        variable: "SCORE",
-        weight: attributes.weight === "none" ? undefined : attributes.weight,
-      },
+      { filter, gathered, variable: "SCORE" },
       { cause: "test-variables", kind: "dynamic" },
     ),
   );
@@ -264,21 +253,18 @@ describe("the outcome bounds (§2.11.2.6, §2.11.2.7)", () => {
 describe("test-variables (§2.11.2.8, reading `weighted-test-variables`)", () => {
   it("keeps each item's single non-NULL value, integers as integers where none is a float and none is weighted", () => {
     assert.deepStrictEqual(
-      variables(integers, { base: "none", weight: "none" }),
+      variables(integers, { kind: "numbers" }),
       container("multiple", "integer", [2n, 3n]),
     );
     assert.deepStrictEqual(
-      variables([...integers, scored(single("float", 0.5), new Map())], {
-        base: "none",
-        weight: "none",
-      }),
+      variables([...integers, scored(single("float", 0.5), new Map())], { kind: "numbers" }),
       container("multiple", "float", [2, 3, 0.5]),
     );
   });
 
   it("weights every number as a float, 1.0 where an item has no such weight (section 7.47.2)", () => {
     assert.deepStrictEqual(
-      variables(integers, { base: "none", weight: "W" }),
+      variables(integers, { kind: "weighted-numbers", weight: "W" }),
       container("multiple", "float", [1, 3]),
     );
   });
@@ -287,7 +273,7 @@ describe("test-variables (§2.11.2.8, reading `weighted-test-variables`)", () =>
     const mixed = [scored(identifier("A"), new Map()), scored(single("integer", 1n), new Map())];
 
     assert.deepStrictEqual(
-      variables(mixed, { base: "identifier", weight: "none" }),
+      variables(mixed, { base: "identifier", kind: "of-base" }),
       container("multiple", "identifier", [text("A")]),
     );
   });
