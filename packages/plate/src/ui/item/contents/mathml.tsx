@@ -34,13 +34,19 @@ import type { Key, ReactNode } from "react";
 import type { MathAttribute, MathChild, MathElement } from "#plate/content/mathml.ts";
 import { elementAttributes } from "#plate/content/mathml-attributes.ts";
 import type { ContentPayload } from "#plate/content/modules.ts";
+import type { SlotSize } from "#plate/content/math-slots.ts";
 import { mathmlNamespace } from "#plate/document/source.ts";
 import type { Instance } from "#plate/instance.ts";
 import { addressUrl, classifyUrl, missingPathOf, urlContextOf } from "#plate/model/url.ts";
 import type { KeptUrl, UrlContext } from "#plate/model/url.ts";
 import type { ContentWalk } from "#plate/ui/item/content.tsx";
-import { draw, slotMark } from "#plate/content/math-drawing.ts";
-import type { Drawn, DrawnElement } from "#plate/content/math-drawing.ts";
+import { draw } from "#plate/content/math-drawing.ts";
+import type {
+  Drawn,
+  DrawnElement,
+  FormulaChild,
+  FormulaElement,
+} from "#plate/content/math-drawing.ts";
 import type { Addressing } from "#plate/ui/item/html.ts";
 import { authoredId, authoredIdrefs } from "#plate/ui/item/ids.ts";
 import type { RedactedNode } from "#plate/model/item.ts";
@@ -188,42 +194,46 @@ const propsOf = (
  * (`Walk.slots` in `#plate/ui/item/content.tsx`).
  *
  * @param element The element.
- * @param slots The ids the walk's slots hold.
- * @returns The id it names, none where it is no such slot.
+ * @param slots The sizes of the slots the walk holds, by the id each names.
+ * @returns The slot, none where it is no such slot.
  */
 const slotOf = (
   element: MathElement<RedactedNode>,
-  slots: ReadonlySet<string>,
-): Option.Option<string> =>
-  Option.filter(
-    Option.fromUndefinedOr(element.attributes.find(({ name }) => name === "xref")?.value),
-    (id) => element.local === "mspace" && slots.has(id),
+  slots: ReadonlyMap<string, SlotSize>,
+): Option.Option<FormulaChild> =>
+  Option.flatMap(
+    Option.filter(
+      Option.fromUndefinedOr(element.attributes.find(({ name }) => name === "xref")?.value),
+      () => element.local === "mspace",
+    ),
+    (id) =>
+      Option.map(Option.fromUndefinedOr(slots.get(id)), (size) => ({ id, kind: "slot", size })),
   );
 
 /**
  * Write one child of a MathML tree as MathJax draws it, as {@link formulaOf} writes the tree: an
- * `annotation-xml` with its attributes and no content, an element as the tree's, a text as it is.
+ * `annotation-xml` with its attributes and no content, a slot's `mspace` as its slot, an element as
+ * the tree's, a text as it is.
  *
  * @param child The child.
  * @param addressing The instance, the item's location and the assets.
- * @param slots The ids of the interactions the walk draws in this formula's slots.
+ * @param slots The sizes of the slots the walk draws interactions in, by the id each names.
  * @returns The child, as the drawing reads it.
  */
 const formulaChildOf = (
   child: MathChild<RedactedNode>,
   addressing: Addressing,
-  slots: ReadonlySet<string>,
-): MathChild<never> => {
+  slots: ReadonlyMap<string, SlotSize>,
+): FormulaChild => {
   switch (child.kind) {
     case "annotation-xml": {
       return {
         attributes: writtenAttributes(child.kind, child.attributes, addressing),
-        content: [],
         kind: "annotation-xml",
       };
     }
     case "element": {
-      return formulaOf(child, addressing, slots);
+      return Option.getOrElse(slotOf(child, slots), () => formulaOf(child, addressing, slots));
     }
     case "text": {
       return child;
@@ -238,28 +248,22 @@ const formulaChildOf = (
  * `mathbackground`, drawing its colour, border and background as the drawing's SVG attributes, as
  * AlphaTest's player drew a coloured digit or `\fcolorbox`'s frame; the page itself carries no
  * author style, so the MathML beside the drawing is written without it. A slot's `mspace`
- * ({@link slotOf}) is handed to MathJax with nothing but its mark ({@link slotMark}), which the
- * drawing sizes and places.
+ * ({@link slotOf}) is handed to the drawing as its slot, which the drawing sizes and places.
  *
  * @param element The tree: a `math` element's payload, or an element below it.
  * @param addressing The instance, the item's location and the assets.
- * @param slots The ids of the interactions the walk draws in this formula's slots.
+ * @param slots The sizes of the slots the walk draws interactions in, by the id each names.
  * @returns The tree, as the drawing reads it.
  */
 const formulaOf = (
   element: MathElement<RedactedNode>,
   addressing: Addressing,
-  slots: ReadonlySet<string>,
-): MathElement<never> => ({
-  attributes: slotOf(element, slots).pipe(
-    Option.match({
-      onNone: () => [
-        ...writtenAttributes(element.local, element.attributes, addressing),
-        ...element.attributes.filter(({ name }) => name === "style"),
-      ],
-      onSome: (id) => [{ name: slotMark, value: id }],
-    }),
-  ),
+  slots: ReadonlyMap<string, SlotSize>,
+): FormulaElement => ({
+  attributes: [
+    ...writtenAttributes(element.local, element.attributes, addressing),
+    ...element.attributes.filter(({ name }) => name === "style"),
+  ],
   children: element.children.map((child) => formulaChildOf(child, addressing, slots)),
   kind: "element",
   local: element.local,
@@ -392,8 +396,11 @@ const written = (
 export const content = (node: MathContent, walk: ContentWalk): ReactNode => {
   const { addressing, slots } = walk.walk;
   const formula = draw(
-    formulaOf(node.payload, addressing, new Set(slots.keys())),
-    new Map([...slots].map(([id, slotted]) => [id, slotted.size])),
+    formulaOf(
+      node.payload,
+      addressing,
+      new Map([...slots].map(([id, slotted]) => [id, slotted.size])),
+    ),
   );
 
   return createElement(

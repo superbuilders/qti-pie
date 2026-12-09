@@ -25,12 +25,14 @@
  * percentage widths write (a `min-width`, a margin), none of which the converted AlphaTest corpus
  * holds.
  *
- * What MathJax is handed (`formula`): the MathML plate writes, `id`, `xref` and `href` left out,
- * since the drawing is hidden from assistive technology and holds no id or link of the page's; and
- * no `annotation-xml` content, which MathJax never draws. An element carrying QTI's shared
- * vocabulary class `qti-bordered` (a solid border) is drawn inside a box, as MathJax draws TeX's
- * `\boxed`, an `menclose` of notation `box`: MathJax draws no class, and AlphaTest's converted
- * `\boxed{?}` carries the class in place of the `menclose` MathML Core cannot draw.
+ * What MathJax is handed (`formula`): the MathML plate writes, `id`, `xref` and `href` left out of
+ * every element and `annotation-xml`, since the drawing is hidden from assistive technology and
+ * holds no id or link of the page's; no `annotation-xml` content, which MathJax never draws; and
+ * each slot the walk draws an interaction in as a node of its own ({@link FormulaSlot}). An element
+ * carrying QTI's shared vocabulary class `qti-bordered` (a solid border) is drawn inside a box, as
+ * MathJax draws TeX's `\boxed`, an `menclose` of notation `box`: MathJax draws no class, and
+ * AlphaTest's converted `\boxed{?}` carries the class in place of the `menclose` MathML Core cannot
+ * draw.
  *
  * @module
  * @see https://docs.mathjax.org/en/v3.2-latest/output/svg.html
@@ -46,7 +48,7 @@ import { HTMLDocument } from "mathjax-full/js/handlers/html/HTMLDocument.js";
 import { HTMLMathItem } from "mathjax-full/js/handlers/html/HTMLMathItem.js";
 import { MathML } from "mathjax-full/js/input/mathml.js";
 import { SVG } from "mathjax-full/js/output/svg.js";
-import type { MathAttribute, MathChild, MathElement } from "#plate/content/mathml.ts";
+import type { MathAttribute, MathText } from "#plate/content/mathml.ts";
 import type { SlotSize } from "#plate/content/math-slots.ts";
 
 /**
@@ -98,6 +100,43 @@ interface DrawnText {
  * A node of a drawing.
  */
 export type Drawn = DrawnElement | DrawnText;
+
+/**
+ * A slot of a formula, in place of the `mspace` that names an interaction or a gap the walk draws
+ * there: the `id` it names and its size, which MathJax lays the formula out around. A slot is its
+ * own node, so the tree MathJax is handed marks it by the drawing's own means, which no attribute
+ * of the author's can name.
+ */
+export interface FormulaSlot {
+  readonly id: string;
+  readonly kind: "slot";
+  readonly size: SlotSize;
+}
+
+/**
+ * An `annotation-xml` of a formula as MathJax is handed it: its attributes, and no content, which
+ * MathJax never draws.
+ */
+export interface FormulaAnnotation {
+  readonly attributes: readonly MathAttribute[];
+  readonly kind: "annotation-xml";
+}
+
+/**
+ * A child of a formula's element: text, an element, a slot or an `annotation-xml`.
+ */
+export type FormulaChild = FormulaAnnotation | FormulaElement | FormulaSlot | MathText;
+
+/**
+ * An element of a formula as plate draws it: its local name, the attributes plate writes on it
+ * and its `style`, and its children.
+ */
+export interface FormulaElement {
+  readonly attributes: readonly MathAttribute[];
+  readonly children: readonly FormulaChild[];
+  readonly kind: "element";
+  readonly local: string;
+}
 
 /**
  * A formula as MathJax drew it: its `svg` and where its baseline falls.
@@ -514,10 +553,10 @@ const attributeText = ({ name, value }: MathAttribute): string =>
 
 /**
  * The attribute the formula handed to MathJax marks a slot's `mspace` with, by the `id` the slot
- * names: plate's own, which MathJax copies onto the group it draws for the `mspace`, so the slot is
- * found in its output.
+ * names: the drawing's own, written only for a {@link FormulaSlot}, which MathJax copies onto the
+ * group it draws for the `mspace`, so the slot is found in its output.
  */
-export const slotMark = "data-plate-slot";
+const slotMark = "data-plate-slot";
 
 /**
  * The attributes MathJax is not handed: an `id` and an `xref`, which name ids of the page's that
@@ -539,20 +578,38 @@ const bordered = (attributes: readonly MathAttribute[]): boolean =>
   );
 
 /**
+ * Write the attributes of an element MathJax is handed: each but those it is not handed
+ * ({@link undrawnAttributes}).
+ *
+ * @param attributes The element's attributes.
+ * @returns Them, as MathML.
+ */
+const drawnAttributeText = (attributes: readonly MathAttribute[]): string =>
+  attributes
+    .filter(({ name }) => !undrawnAttributes.has(name))
+    .map(attributeText)
+    .join("");
+
+/**
  * Write one child of a MathML element as MathJax is handed it, as {@link elementText} writes the
- * element: text escaped, an element in turn, an `annotation-xml` with no content.
+ * element: text escaped, an element in turn, an `annotation-xml` with its drawn attributes and no
+ * content, and a slot as an `mspace` as wide, high and deep as its size, marked by the `id` it
+ * names ({@link slotMark}), an ordinary atom as AlphaTest's `\cssId` group around its box was, so
+ * the operators beside it keep TeX's spaces.
  *
  * @param child The child.
- * @param sizes Each slot's size, by the `id` it names.
  * @returns Its MathML.
  */
-const childText = (child: MathChild<unknown>, sizes: ReadonlyMap<string, SlotSize>): string => {
+const childText = (child: FormulaChild): string => {
   switch (child.kind) {
     case "annotation-xml": {
-      return `<annotation-xml${child.attributes.map(attributeText).join("")}></annotation-xml>`;
+      return `<annotation-xml${drawnAttributeText(child.attributes)}></annotation-xml>`;
     }
     case "element": {
-      return elementText(child, sizes);
+      return elementText(child);
+    }
+    case "slot": {
+      return `<mrow data-mjx-texclass="ORD"><mspace width="${fixedText(child.size.width)}em" height="${fixedText(child.size.height)}em" depth="${fixedText(child.size.depth)}em" ${slotMark}="${escapedText(child.id).replaceAll('"', "&quot;")}"></mspace></mrow>`;
     }
     case "text": {
       return escapedText(child.text);
@@ -561,44 +618,54 @@ const childText = (child: MathChild<unknown>, sizes: ReadonlyMap<string, SlotSiz
 };
 
 /**
+ * Write MathML inside the box MathJax draws for `qti-bordered`: an `menclose` of notation `box`, an
+ * ordinary atom as TeX's `\boxed` is (MathJax's own `data-mjx-texclass`, which its MathML input
+ * reads), so the operators beside it keep TeX's spaces.
+ *
+ * @param inner The MathML boxed.
+ * @returns The box holding it.
+ */
+const boxedText = (inner: string): string =>
+  `<mrow data-mjx-texclass="ORD"><menclose notation="box">${inner}</menclose></mrow>`;
+
+/**
  * Write a MathML element as MathJax is handed it: its attributes but those it is not handed
- * ({@link undrawnAttributes}); its children, text escaped, each element in turn and an
- * `annotation-xml` with no content; inside an `menclose` of notation `box` when it carries
- * `qti-bordered` ({@link bordered}), an ordinary atom as TeX's `\boxed` is (MathJax's own
- * `data-mjx-texclass`, which its MathML input reads), so the operators beside it keep TeX's spaces.
- * The tree holds no `maction`, only its selected child (`selectedOf` in
- * `#plate/content/mathml.ts`), so no action MathJax's SVG output would wire to a DOM is drawn. A
- * slot's `mspace` ({@link slotMark}) is as wide, high and deep as its size, an
- * ordinary atom as AlphaTest's `\cssId` group around its box was, so the operators beside it keep
- * TeX's spaces.
+ * ({@link undrawnAttributes}); its children ({@link childText}); inside a box when it carries
+ * `qti-bordered` ({@link bordered}, {@link boxedText}), the `math` element's children boxed inside
+ * it, since `math` is MathJax's root and holds its `display`. The tree holds no `maction`, only its
+ * selected child (`selectedOf` in `#plate/content/mathml.ts`), so no action MathJax's SVG output
+ * would wire to a DOM is drawn.
  *
  * @param element The element.
- * @param sizes Each slot's size, by the `id` it names.
  * @returns Its MathML.
  */
-const elementText = (
-  element: MathElement<unknown>,
-  sizes: ReadonlyMap<string, SlotSize>,
-): string => {
-  const slot = element.attributes.find(({ name }) => name === slotMark)?.value;
-  const size = slot === undefined ? undefined : sizes.get(slot);
+const elementText = (element: FormulaElement): string => {
+  const children = element.children.map(childText).join("");
+  const boxed = bordered(element.attributes);
 
-  if (element.local === "mspace" && slot !== undefined && size !== undefined) {
-    return `<mrow data-mjx-texclass="ORD"><mspace width="${fixedText(size.width)}em" height="${fixedText(size.height)}em" depth="${fixedText(size.depth)}em" ${slotMark}="${escapedText(slot).replaceAll('"', "&quot;")}"></mspace></mrow>`;
+  if (element.local === "math") {
+    return `<math xmlns="${mathmlNamespace}"${drawnAttributeText(element.attributes)}>${boxed ? boxedText(children) : children}</math>`;
   }
 
-  const attributes = element.attributes
-    .filter(({ name }) => !undrawnAttributes.has(name))
-    .map(attributeText)
-    .join("");
-  const namespace = element.local === "math" ? ` xmlns="${mathmlNamespace}"` : "";
-  const children = element.children.map((child) => childText(child, sizes));
-  const written = `<${element.local}${namespace}${attributes}>${children.join("")}</${element.local}>`;
+  const written = `<${element.local}${drawnAttributeText(element.attributes)}>${children}</${element.local}>`;
 
-  return bordered(element.attributes)
-    ? `<mrow data-mjx-texclass="ORD"><menclose notation="box">${written}</menclose></mrow>`
-    : written;
+  return boxed ? boxedText(written) : written;
 };
+
+/**
+ * Give each slot of a formula's size, by the `id` it names, at any depth.
+ *
+ * @param element The formula, or an element of it.
+ * @returns The sizes.
+ */
+const slotSizesOf = (element: FormulaElement): readonly (readonly [string, SlotSize])[] =>
+  element.children.flatMap((child): readonly (readonly [string, SlotSize])[] => {
+    if (child.kind === "element") {
+      return slotSizesOf(child);
+    }
+
+    return child.kind === "slot" ? [[child.id, child.size]] : [];
+  });
 
 /**
  * MathJax's MathML input, as its defaults read MathML.
@@ -663,16 +730,12 @@ const exOf = (text: string): number => Number(text.replace(regex("ex$", "u"), ""
  * Typeset a formula: MathJax reads its MathML and draws it. Its suite reads MathJax's own output
  * through it, to hold the drawing to it.
  *
- * @param formula The `math` element, as plate writes it.
- * @param sizes Each slot's size, by the `id` it names; empty for a formula with no slot.
+ * @param formula The `math` element, as plate writes it, each slot its own node.
  * @returns MathJax's container: an `mjx-container` holding the `svg`.
  */
-export const typeset = (
-  formula: MathElement<unknown>,
-  sizes: ReadonlyMap<string, SlotSize>,
-): LiteElement => {
+export const typeset = (formula: FormulaElement): LiteElement => {
   const item = new HTMLMathItem<LiteElement, LiteText, LiteDocument>(
-    elementText(formula, sizes),
+    elementText(formula),
     input,
     false,
   );
@@ -832,16 +895,13 @@ const placedSlots = (
  * `height` and `vertical-align` MathJax writes on the `svg`, so the server shell places it on the
  * baseline as MathJax would.
  *
- * @param formula The `math` element, as plate writes it, each slot's `mspace` marked
- *   ({@link slotMark}).
- * @param sizes Each slot's size, by the `id` it names.
+ * @param formula The `math` element, as plate writes it, each slot its own node
+ *   ({@link FormulaSlot}).
  * @returns The drawing.
  */
-export const draw = (
-  formula: MathElement<unknown>,
-  sizes: ReadonlyMap<string, SlotSize>,
-): Drawing => {
-  const container = typeset(formula, sizes);
+export const draw = (formula: FormulaElement): Drawing => {
+  const sizes = new Map(slotSizesOf(formula));
+  const container = typeset(formula);
   const svg = adaptor.firstChild(container);
 
   if (!(svg instanceof LiteElement)) {

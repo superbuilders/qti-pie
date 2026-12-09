@@ -14,7 +14,16 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Option } from "effect";
-import { boxTarget, inlineChoiceSlot, slotsDrawnIn } from "#plate/content/math-slots.ts";
+import { liteAdaptor } from "mathjax-full/js/adaptors/liteAdaptor.js";
+import { typeset } from "#plate/content/math-drawing.ts";
+import type { FormulaChild, FormulaElement } from "#plate/content/math-drawing.ts";
+import {
+  boxTarget,
+  gapSlot,
+  inlineChoiceSlot,
+  slotsDrawnIn,
+  slotsOf,
+} from "#plate/content/math-slots.ts";
 import type { InlineChoiceInteraction } from "#plate/interactions/inline-choice.ts";
 import type { RedactedLevel, RedactedNode } from "#plate/model/item.ts";
 import type { SlotStep, SlotTree } from "#plate/content/math-slots.ts";
@@ -261,5 +270,69 @@ describe("an Inline Choice's slot in a formula", () => {
     ]);
 
     assert.strictEqual(width, slotWidthOf([[{ kind: "text", text: "12345" }]]));
+  });
+});
+
+/**
+ * Construct an element of a formula.
+ *
+ * @param local Its local name.
+ * @param children Its children.
+ * @returns The element.
+ */
+const element = (local: string, children: readonly FormulaChild[]): FormulaElement => ({
+  attributes: [],
+  children,
+  kind: "element",
+  local,
+});
+
+/**
+ * A formula holding one table, its one cell holding `content`, its row labeled or not.
+ *
+ * @param labeled Whether the row is an `mlabeledtr`, its label `(1)`.
+ * @param content The cell's content.
+ * @returns The formula.
+ */
+const tableFormula = (labeled: boolean, content: FormulaChild): FormulaElement =>
+  element("math", [
+    element("mtable", [
+      labeled
+        ? element("mlabeledtr", [
+            element("mtd", [element("mtext", [{ kind: "text", text: "(1)" }])]),
+            element("mtd", [content]),
+          ])
+        : element("mtr", [element("mtd", [content])]),
+    ]),
+  ]);
+
+/**
+ * The formula's elements as the slot rule reads them, an `mspace` writing `xref="e1"`.
+ */
+const formulaView = {
+  children: (node: FormulaChild): readonly FormulaChild[] =>
+    node.kind === "element" ? node.children : [],
+  local: (node: FormulaChild): string => (node.kind === "element" ? node.local : node.kind),
+  xref: (node: FormulaChild): string | undefined =>
+    node.kind === "element" && node.local === "mspace" ? "e1" : undefined,
+} as const;
+
+describe("a slot in a table with a labeled row", () => {
+  it("is no slot, since MathJax lays the table out in viewports of the page's width, and a slot in an unlabeled table is one", () => {
+    /**
+     * MathJax 3.2.2's SVG output draws a labeled table at the top of a formula in a nested `svg`
+     * of its own (`SVGmtable.topTable`), whose place in the formula depends on the width the page
+     * gives it, so a box there has no place fixed beforehand; an unlabeled table is drawn in the
+     * formula's own coordinates.
+     */
+    const adaptor = liteAdaptor();
+    const slot: FormulaChild = { id: "e1", kind: "slot", size: gapSlot };
+    const nested = (labeled: boolean): boolean =>
+      adaptor.outerHTML(typeset(tableFormula(labeled, slot))).includes("data-table");
+    const space = element("mspace", []);
+
+    assert.deepStrictEqual([nested(true), nested(false)], [true, false]);
+    assert.deepStrictEqual(slotsOf<FormulaChild>(tableFormula(true, space), formulaView), []);
+    assert.deepStrictEqual(slotsOf<FormulaChild>(tableFormula(false, space), formulaView), ["e1"]);
   });
 });

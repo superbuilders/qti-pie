@@ -223,8 +223,25 @@ export interface MathView<M> {
 }
 
 /**
+ * Tell whether an element is a table with a labeled row, which holds no slot: MathJax 3.2.2's SVG
+ * output lays such a table at the top of a formula out in nested `svg` viewports of its own
+ * (`SVGmtable.topTable`, `svg[data-table]` and `svg[data-labels]`), sized to the width the page
+ * gives the formula, so a box inside it has no place a drawing fixes beforehand. No reader counts
+ * a slot there, and the interaction it names stays where it stands.
+ *
+ * @template M The formula's element.
+ * @param element The element.
+ * @param view How the formula's elements are read.
+ * @returns Whether it is an `mtable` holding an `mlabeledtr`.
+ */
+const labeledTable = <M>(element: M, view: MathView<M>): boolean =>
+  view.local(element) === "mtable" &&
+  view.children(element).some((row) => view.local(row) === "mlabeledtr");
+
+/**
  * Give the `id`s a formula's slots name, one for each slot, in document order: every `mspace`
- * below it that writes an `xref`, at any depth.
+ * below it that writes an `xref`, at any depth, but inside a table with a labeled row
+ * ({@link labeledTable}).
  *
  * @template M The formula's element.
  * @param formula The formula's `math` element.
@@ -233,6 +250,10 @@ export interface MathView<M> {
  */
 export const slotsOf = <M>(formula: M, view: MathView<M>): readonly string[] =>
   view.children(formula).flatMap((child) => {
+    if (labeledTable(child, view)) {
+      return [];
+    }
+
     const xref = view.xref(child);
 
     return [

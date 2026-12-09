@@ -30,22 +30,11 @@ import { assert, describe, it } from "@effect/vitest";
 import { Option } from "effect";
 import type { LiteElement } from "mathjax-full/js/adaptors/lite/Element.js";
 import { liteAdaptor } from "mathjax-full/js/adaptors/liteAdaptor.js";
-import { draw, drawnAttributes, slotMark, typeset } from "#plate/content/math-drawing.ts";
-import type { Drawn } from "#plate/content/math-drawing.ts";
+import { draw, drawnAttributes, typeset } from "#plate/content/math-drawing.ts";
+import type { Drawn, FormulaChild, FormulaElement } from "#plate/content/math-drawing.ts";
 import { gapSlot, inlineChoiceSlot, textEntrySlot } from "#plate/content/math-slots.ts";
 import type { SlotSize } from "#plate/content/math-slots.ts";
-import type { MathAttribute, MathChild, MathNode } from "#plate/content/mathml.ts";
-import type { RedactedLevel, RedactedNode } from "#plate/model/item.ts";
-
-/**
- * A formula of the suite: the `math` element's tree, as the redacted body holds it.
- */
-type Formula = MathNode<RedactedLevel>;
-
-/**
- * A child of a formula's tree.
- */
-type Child = MathChild<RedactedNode>;
+import type { MathAttribute } from "#plate/content/mathml.ts";
 
 /**
  * A formula as plate draws it, with its slots' sizes.
@@ -55,7 +44,7 @@ type Drawing = ReturnType<typeof draw>;
 /**
  * A drawing of a formula: plate's draw.
  */
-type Drawer = (formula: Formula, sizes: ReadonlyMap<string, SlotSize>) => Drawing;
+type Drawer = (formula: FormulaElement) => Drawing;
 
 /**
  * The adaptor the suite reads MathJax's output, and the drawing written back as SVG, through.
@@ -131,8 +120,8 @@ const none: Attributes = [];
 const el = (
   local: string,
   attributes: Attributes,
-  children: readonly Child[],
-): Extract<Child, { readonly kind: "element" }> => ({
+  children: readonly FormulaChild[],
+): FormulaElement => ({
   attributes: attributes.map(([name, value]) => ({ name, value })),
   children,
   kind: "element",
@@ -145,7 +134,7 @@ const el = (
  * @param text The text.
  * @returns The text node.
  */
-const tx = (text: string): Child => ({ kind: "text", text });
+const tx = (text: string): FormulaChild => ({ kind: "text", text });
 
 /**
  * QTI's shared vocabulary class for a solid border, as an attribute.
@@ -159,8 +148,8 @@ const borderedClass: Attributes = [["class", "qti-bordered"]];
  * @param chance The source of choices.
  * @returns The token.
  */
-const token = (chance: Chance): Child =>
-  chance.pick<() => Child>([
+const token = (chance: Chance): FormulaChild =>
+  chance.pick<() => FormulaChild>([
     () =>
       el("mi", chance.pick([none, [["mathvariant", "normal"]], [["mathvariant", "bold"]]]), [
         tx(chance.pick(["x", "y", "n", "θ", "π", "sin", "A"])),
@@ -188,7 +177,7 @@ const token = (chance: Chance): Child =>
  * @param cell Draw a cell's content.
  * @returns The table.
  */
-const table = (chance: Chance, cell: () => Child): Child => {
+const table = (chance: Chance, cell: () => FormulaChild): FormulaChild => {
   const columns = 1 + chance.below(3);
 
   return el(
@@ -227,15 +216,15 @@ const table = (chance: Chance, cell: () => Child): Child => {
  * @param depth How many more levels it may nest.
  * @returns The element.
  */
-const part = (chance: Chance, depth: number): Child => {
+const part = (chance: Chance, depth: number): FormulaChild => {
   if (depth === 0 || chance.below(4) === 0) {
     return token(chance);
   }
 
-  const inner = (): Child => part(chance, depth - 1);
-  const row = (): readonly Child[] => Array.from({ length: 1 + chance.below(3) }, inner);
+  const inner = (): FormulaChild => part(chance, depth - 1);
+  const row = (): readonly FormulaChild[] => Array.from({ length: 1 + chance.below(3) }, inner);
 
-  return chance.pick<() => Child>([
+  return chance.pick<() => FormulaChild>([
     () => el("mrow", chance.pick([none, none, borderedClass]), row()),
     () =>
       el("mfrac", chance.pick<Attributes>([none, [["linethickness", "0"]]]), [inner(), inner()]),
@@ -273,7 +262,7 @@ const part = (chance: Chance, depth: number): Child => {
  * @param seed The seed.
  * @returns The formula.
  */
-const drawnFormula = (seed: number): Formula => {
+const drawnFormula = (seed: number): FormulaElement => {
   const chance = chanceOf(seed);
   const body = el(
     "mrow",
@@ -304,7 +293,7 @@ const drawnFormula = (seed: number): Formula => {
  * @param children The children.
  * @returns The formula.
  */
-const mathOf = (children: readonly Child[]): Formula => ({
+const mathOf = (children: readonly FormulaChild[]): FormulaElement => ({
   attributes: [],
   children,
   kind: "element",
@@ -314,9 +303,10 @@ const mathOf = (children: readonly Child[]): Formula => ({
 /**
  * The formulas of the AlphaTest corpus's commonest kinds: a fraction beside a boxed blank, as the
  * converter writes `\boxed{?}`; digits lined up right in a table under a bar, as it writes a
- * column sum's `menclose` bottom; and a degree sign beside a cent sign, which MathJax's fonts lack.
+ * column sum's `menclose` bottom; a degree sign beside a cent sign, which MathJax's fonts lack; and
+ * a display formula whose `math` itself carries `qti-bordered`, boxed inside it.
  */
-const corpusFormulas: readonly Formula[] = [
+const corpusFormulas: readonly FormulaElement[] = [
   mathOf([
     el("semantics", none, [
       el("mrow", none, [
@@ -376,16 +366,37 @@ const corpusFormulas: readonly Formula[] = [
       el("mtext", none, [tx("¢")]),
     ]),
   ]),
+  {
+    attributes: [
+      { name: "class", value: "qti-bordered" },
+      { name: "display", value: "block" },
+    ],
+    children: [el("mn", none, [tx("5")])],
+    kind: "element",
+    local: "math",
+  },
 ];
+
+/**
+ * The size of a formula's slot by its place: a Text Entry's, an Inline Choice's or a gap's in turn.
+ *
+ * @param index The slot's place among the formula's.
+ * @returns The size.
+ */
+const sizeAt = (index: number): SlotSize =>
+  [textEntrySlot(Option.some(BigInt(index % 9))), inlineChoiceSlot(index * 3), gapSlot][
+    index % 3
+  ] ?? gapSlot;
 
 /**
  * Draw a formula holding slots, each where a seeded choice puts it: after an equals sign, in a
  * fraction's numerator or its denominator, under a radical, or as a power's base.
  *
  * @param seed The seed.
- * @returns The formula, each slot's `mspace` marked by the id it names.
+ * @returns The formula, each slot naming its id, sized as a Text Entry's, an Inline Choice's or a
+ *   gap's by its place ({@link sizeAt}).
  */
-const slottedFormula = (seed: number): Formula => {
+const slottedFormula = (seed: number): FormulaElement => {
   const chance = chanceOf(seed);
   const ids = Array.from(
     { length: 1 + chance.below(3) },
@@ -396,8 +407,8 @@ const slottedFormula = (seed: number): Formula => {
     el(
       "mrow",
       none,
-      ids.map((id) => {
-        const slot = el("mspace", [[slotMark, id]], []);
+      ids.map((id, index) => {
+        const slot: FormulaChild = { id, kind: "slot", size: sizeAt(index) };
 
         return chance.pick([
           () => el("mrow", none, [el("mn", none, [tx("3")]), el("mo", none, [tx("=")]), slot]),
@@ -415,7 +426,7 @@ const slottedFormula = (seed: number): Formula => {
  * The formulas each property is checked on: the corpus's kinds, 300 drawn ones and 60 holding
  * slots.
  */
-const formulas: readonly Formula[] = [
+const formulas: readonly FormulaElement[] = [
   ...corpusFormulas,
   ...Array.from({ length: 300 }, (_, index) => drawnFormula(index + 1)),
   ...Array.from({ length: 60 }, (_, index) => slottedFormula(index + 1)),
@@ -526,14 +537,13 @@ const restyled = (element: LiteElement): ReadonlySet<string> =>
 type Verdict = readonly string[];
 
 /**
- * A formula, its slots' sizes, its drawing by a drawer, the drawing written back as SVG, and
- * MathJax's own `svg` of it.
+ * A formula, its drawing by a drawer, the drawing written back as SVG, and MathJax's own `svg` of
+ * it.
  */
 interface Case {
   readonly drawer: Drawer;
   readonly drawing: Drawing;
-  readonly formula: Formula;
-  readonly sizes: ReadonlyMap<string, SlotSize>;
+  readonly formula: FormulaElement;
   readonly svg: ReturnType<typeof adaptor.firstChild>;
   readonly written: LiteElement;
 }
@@ -541,23 +551,22 @@ interface Case {
 /**
  * MathJax's own `svg` of each formula, typeset once for every drawer that draws it.
  */
-const mathjaxSvgs = new WeakMap<Formula, ReturnType<typeof adaptor.firstChild>>();
+const mathjaxSvgs = new WeakMap<FormulaElement, ReturnType<typeof adaptor.firstChild>>();
 
 /**
  * Draw a formula through a drawer, beside MathJax's own `svg` of it.
  *
  * @param drawer The drawer.
  * @param formula The formula.
- * @param sizes Its slots' sizes.
  * @returns The case.
  */
-const caseOf = (drawer: Drawer, formula: Formula, sizes: ReadonlyMap<string, SlotSize>): Case => {
-  const drawing = drawer(formula, sizes);
-  const svg = mathjaxSvgs.get(formula) ?? adaptor.firstChild(typeset(formula, sizes));
+const caseOf = (drawer: Drawer, formula: FormulaElement): Case => {
+  const drawing = drawer(formula);
+  const svg = mathjaxSvgs.get(formula) ?? adaptor.firstChild(typeset(formula));
 
   mathjaxSvgs.set(formula, svg);
 
-  return { drawer, drawing, formula, sizes, svg, written: svgOf(drawing.drawing) };
+  return { drawer, drawing, formula, svg, written: svgOf(drawing.drawing) };
 };
 
 /**
@@ -639,19 +648,26 @@ const baseline = ({ drawing, svg }: Case): Verdict => {
 };
 
 /**
+ * Remove `qti-bordered` from an element's attributes.
+ *
+ * @param attributes The attributes.
+ * @returns The attributes, the class gone.
+ */
+const unborderedAttributes = (attributes: readonly MathAttribute[]): readonly MathAttribute[] =>
+  attributes.filter(({ name, value }) => !(name === "class" && value === "qti-bordered"));
+
+/**
  * Remove `qti-bordered` from every element of a tree.
  *
  * @param children The children.
  * @returns The children, the class gone.
  */
-const unbordered = (children: readonly Child[]): readonly Child[] =>
+const unbordered = (children: readonly FormulaChild[]): readonly FormulaChild[] =>
   children.map((child) =>
     child.kind === "element"
       ? {
           ...child,
-          attributes: child.attributes.filter(
-            ({ name, value }: MathAttribute) => !(name === "class" && value === "qti-bordered"),
-          ),
+          attributes: unborderedAttributes(child.attributes),
           children: unbordered(child.children),
         }
       : child,
@@ -664,7 +680,7 @@ const unbordered = (children: readonly Child[]): readonly Child[] =>
  * @param element The element.
  * @returns The children it draws.
  */
-const drawnChildren = (element: Extract<Child, { readonly kind: "element" }>): readonly Child[] => {
+const drawnChildren = (element: FormulaElement): readonly FormulaChild[] => {
   if (element.local === "mphantom") {
     return [];
   }
@@ -678,9 +694,7 @@ const drawnChildren = (element: Extract<Child, { readonly kind: "element" }>): r
  * @param children The children.
  * @returns The elements drawn.
  */
-const drawnElements = (
-  children: readonly Child[],
-): readonly Extract<Child, { readonly kind: "element" }>[] =>
+const drawnElements = (children: readonly FormulaChild[]): readonly FormulaElement[] =>
   children.flatMap((child) =>
     child.kind === "element" ? [child, ...drawnElements(drawnChildren(child))] : [],
   );
@@ -691,7 +705,7 @@ const drawnElements = (
  * @param children The children.
  * @returns How many carry it.
  */
-const borderedCount = (children: readonly Child[]): number =>
+const borderedCount = (children: readonly FormulaChild[]): number =>
   drawnElements(children).filter((element) =>
     element.attributes.some(({ name, value }) => name === "class" && value === "qti-bordered"),
   ).length;
@@ -703,7 +717,7 @@ const borderedCount = (children: readonly Child[]): number =>
  * @param element An element of the formula.
  * @returns The colour, none when its style states none.
  */
-const styledColour = (element: Extract<Child, { readonly kind: "element" }>): readonly string[] =>
+const styledColour = (element: FormulaElement): readonly string[] =>
   (element.attributes.find(({ name }) => name === "style")?.value ?? "")
     .split(";")
     .flatMap((declaration) => {
@@ -748,13 +762,19 @@ const rects = (written: LiteElement): number =>
  * @param check The formula and its drawing.
  * @returns What broke.
  */
-const bordered = ({ drawer, formula, sizes, written }: Case): Verdict => {
-  const count = borderedCount(formula.children);
+const bordered = ({ drawer, formula, written }: Case): Verdict => {
+  const count = borderedCount([formula]);
   if (count === 0) {
     return [];
   }
 
-  const bare = svgOf(drawer({ ...formula, children: unbordered(formula.children) }, sizes).drawing);
+  const bare = svgOf(
+    drawer({
+      ...formula,
+      attributes: unborderedAttributes(formula.attributes),
+      children: unbordered(formula.children),
+    }).drawing,
+  );
 
   return rects(written) - rects(bare) === count
     ? []
@@ -767,8 +787,8 @@ const bordered = ({ drawer, formula, sizes, written }: Case): Verdict => {
  * @param check The formula and its drawing.
  * @returns What broke.
  */
-const settled = ({ drawer, drawing, formula, sizes }: Case): Verdict =>
-  isDeepStrictEqual(drawer(formula, sizes), drawing) ? [] : ["a second drawing differs"];
+const settled = ({ drawer, drawing, formula }: Case): Verdict =>
+  isDeepStrictEqual(drawer(formula), drawing) ? [] : ["a second drawing differs"];
 
 /**
  * Give the ids the slots of a formula name, in document order.
@@ -776,15 +796,13 @@ const settled = ({ drawer, drawing, formula, sizes }: Case): Verdict =>
  * @param children The formula's children.
  * @returns The ids.
  */
-const slotIds = (children: readonly Child[]): readonly string[] =>
-  children.flatMap((child) => {
-    if (child.kind !== "element") {
-      return [];
+const slotIds = (children: readonly FormulaChild[]): readonly string[] =>
+  children.flatMap((child): readonly string[] => {
+    if (child.kind === "element") {
+      return slotIds(child.children);
     }
 
-    const id = child.attributes.find(({ name }) => name === slotMark)?.value;
-
-    return [...(id === undefined ? [] : [id]), ...slotIds(child.children)];
+    return child.kind === "slot" ? [child.id] : [];
   });
 
 /**
@@ -836,26 +854,6 @@ const properties: ReadonlyMap<string, (check: Case) => Verdict> = new Map([
 ]);
 
 /**
- * The sizes of a formula's slots, by the id each names: a Text Entry's, an Inline Choice's or a
- * gap's, by the id's place.
- *
- * @param formula The formula.
- * @returns The sizes.
- */
-const sizesOf = (formula: Formula): ReadonlyMap<string, SlotSize> =>
-  new Map(
-    slotIds(formula.children).map((id, index) => {
-      const sizes = [
-        textEntrySlot(Option.some(BigInt(index % 9))),
-        inlineChoiceSlot(index * 3),
-        gapSlot,
-      ] as const;
-
-      return [id, sizes[index % sizes.length] ?? gapSlot] as const;
-    }),
-  );
-
-/**
  * Check properties on the formulas through a drawer, each until it first breaks.
  *
  * @param drawer The drawer.
@@ -872,7 +870,7 @@ const broken = (drawer: Drawer, names: readonly string[]): ReadonlyMap<string, s
       break;
     }
 
-    const check = caseOf(drawer, formula, sizesOf(formula));
+    const check = caseOf(drawer, formula);
 
     for (const name of open) {
       const verdict = properties.get(name)?.(check) ?? [];
