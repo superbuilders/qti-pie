@@ -33,6 +33,7 @@
 import { Array as Arr, Option } from "effect";
 import type { Types } from "effect";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
+import type { Standalone, XmlDeclaration, XmlVersion } from "@qti-pie/crust/tree.ts";
 import type { ForeignKind, NonElementKind, openClasses } from "#pantry/grammar/kinds.ts";
 import type { OpenName } from "#pantry/vocab/open.ts";
 import { xlinkNamespace, xsiNamespace } from "#pantry/vocab/namespaces.ts";
@@ -119,33 +120,6 @@ export const handleNameOf = (handle: string): ExpandedName & { readonly prefix: 
   );
 
 /**
- * A `VersionNum` of an XML declaration, as written: `1.` and its digits, the type the `XmlDecl`
- * relation's `version` column reads as (`#pantry/qti/chardata.ts` XmlVersion, `^1\.[0-9]+$`).
- *
- * @see {@link https://www.w3.org/TR/xml/#NT-VersionNum | XML 1.0, VersionNum}
- */
-export type XmlVersion = `1.${string}`;
-
-/**
- * The value an XML declaration's `standalone` pseudo-attribute is written with.
- *
- * @see {@link https://www.w3.org/TR/xml/#sec-rmd | XML 1.0, Standalone Document Declaration}
- */
-export type Standalone = "yes" | "no";
-
-/**
- * An XML declaration: the version it declares, and the `encoding` and `standalone` it writes, each
- * as written. Neither can be written without the declaration, so they are its fields.
- *
- * @see {@link https://www.w3.org/TR/xml/#NT-XMLDecl | XML 1.0, XMLDecl}
- */
-export interface XdmDeclaration {
-  readonly encoding: Option.Option<string>;
-  readonly standalone: Option.Option<Standalone>;
-  readonly version: XmlVersion;
-}
-
-/**
  * A document node: the XML declaration and the charsets as its fields, and its children by their
  * place in XML's `document` production.
  *
@@ -165,9 +139,9 @@ export interface XdmDocument<V extends XdmVocabulary> {
    */
   readonly charset: string;
   /**
-   * The XML declaration, none when the document writes none.
+   * The XML declaration as crust's reader parsed it, none when the document writes none.
    */
-  readonly declaration: Option.Option<XdmDeclaration>;
+  readonly declaration: Option.Option<XmlDeclaration>;
   /**
    * The comments and processing instructions after the root element.
    */
@@ -710,7 +684,7 @@ const pushChildren = <V extends XdmVocabulary>(
  * @returns The rows, each list empty where the document writes no such part.
  */
 const declarationRowsOf = (
-  declaration: Option.Option<XdmDeclaration>,
+  declaration: Option.Option<XmlDeclaration>,
 ): Pick<FlatRows<XdmVocabulary>, "encodingDecls" | "sdDecls" | "xmlDecls"> => ({
   encodingDecls: declaration.pipe(
     Option.flatMap(({ encoding }) => encoding),

@@ -2231,10 +2231,6 @@ export const judgeDocument = Effect.fn("test.judgeDocument")(function* judgeDocu
   const tree = yield* Effect.result(shred(read.success, shredGrammarOf(input.grammar)));
   if (Result.isFailure(tree)) {
     const { failure } = tree;
-    if (failure._tag === "XmlVersionRefused") {
-      return stop("codec", "xml-version", failure.message, "well-formed");
-    }
-
     const cls = ((): LawClass => {
       if (failure.kind === "attribute") {
         /**

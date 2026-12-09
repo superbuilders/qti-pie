@@ -52,6 +52,7 @@
  * and declarations.
  */
 import { Array as Arr, Option, Order, Record, Result, Schema } from "effect";
+import type { XmlDeclaration } from "@qti-pie/crust/tree.ts";
 import { isForeignKind } from "#pantry/grammar/kinds.ts";
 import { flatten } from "#pantry/model/xdm.ts";
 import type { OpenName } from "#pantry/vocab/open.ts";
@@ -73,7 +74,6 @@ import type {
   XdmCharacter,
   XdmChild,
   XdmClosedElement,
-  XdmDeclaration,
   XdmDocument,
   XdmElement,
   XdmMisc,
@@ -904,7 +904,7 @@ const placeInDocument = <V extends XdmVocabulary>(
  */
 const declarationOf = (
   rows: Pick<FlatRows<XdmVocabulary>, "encodingDecls" | "sdDecls" | "xmlDecls">,
-): Option.Option<XdmDeclaration> =>
+): Option.Option<XmlDeclaration> =>
   Option.map(Arr.head(rows.xmlDecls), ({ version }) => ({
     encoding: Option.map(Arr.head(rows.encodingDecls), ({ encoding }) => encoding),
     standalone: Option.map(Arr.head(rows.sdDecls), ({ standalone }) => standalone),

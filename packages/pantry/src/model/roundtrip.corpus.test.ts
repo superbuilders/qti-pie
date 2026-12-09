@@ -19,7 +19,7 @@
  *   from passing unless it is one of them.
  *
  * Anything else fails with its causes. An entry crust does not read, or one that shred refuses at
- * the codec (`xml-version`, `unmodeled-vocabulary`), is not shredded and is only counted. The run
+ * the codec (`unmodeled-vocabulary`), is not shredded and is only counted. The run
  * is gated on `QTI_PIE_CORPUS=1` and opens no database. It logs one line per entry and the counts,
  * which vitest shows for a passing run under `--disableConsoleIntercept`; a failing run's assertion
  * lists every failed entry with its causes.
@@ -505,11 +505,7 @@ type Outcome =
       readonly oracle: Exclude<OracleVerdict, { readonly _tag: "differs" }>;
     }
   | { readonly _tag: "failed"; readonly causes: readonly string[] }
-  | {
-      readonly _tag: "refused";
-      readonly message: string;
-      readonly rule: "unmodeled-vocabulary" | "xml-version";
-    }
+  | { readonly _tag: "refused"; readonly message: string }
   | { readonly _tag: "unread"; readonly message: string };
 
 /**
@@ -679,11 +675,7 @@ const entryOutcome = Effect.fnUntraced(function* entryOutcome(
 
   const tree = yield* Effect.result(shred(doc.success, grammar));
   if (Result.isFailure(tree)) {
-    return {
-      _tag: "refused",
-      message: tree.failure.message,
-      rule: tree.failure._tag === "XmlVersionRefused" ? "xml-version" : "unmodeled-vocabulary",
-    };
+    return { _tag: "refused", message: tree.failure.message };
   }
 
   const shredded = {
@@ -741,7 +733,7 @@ const outcomeLine = (outcome: Outcome): string => {
       return `failed: ${outcome.causes.join("; ")}`;
     }
     case "refused": {
-      return `refused ${outcome.rule}: ${outcome.message}`;
+      return `refused unmodeled-vocabulary: ${outcome.message}`;
     }
     case "unread": {
       return `unread: ${outcome.message}`;
@@ -776,14 +768,11 @@ const summaryOf = (reports: readonly Report[]): readonly string[] => {
     outcome._tag === "canonical-equal" ? [outcome] : [],
   );
   const verdicts = [...new Set(equal.map(({ oracle }) => oracleLine(oracle)))].toSorted();
-  const refusedBy = (rule: Extract<Outcome, { _tag: "refused" }>["rule"]): number =>
-    outcomes.filter((outcome) => outcome._tag === "refused" && outcome.rule === rule).length;
 
   return [
     `xml entries: ${outcomes.length}`,
     `not read: ${tagged("unread")}`,
-    `refused xml-version: ${refusedBy("xml-version")}`,
-    `refused unmodeled-vocabulary: ${refusedBy("unmodeled-vocabulary")}`,
+    `refused unmodeled-vocabulary: ${tagged("refused")}`,
     `shredded: ${tagged("byte-identical") + equal.length + tagged("failed")}`,
     `  byte-identical: ${tagged("byte-identical")}`,
     `  canonical-equal only: ${equal.length}`,

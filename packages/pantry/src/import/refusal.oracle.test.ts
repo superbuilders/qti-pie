@@ -26,7 +26,7 @@ import { Qti } from "#pantry/qti/schema.ts";
 import { entryOf, lawTable, precedence } from "#pantry/vocab/laws.ts";
 import { beginsWith, mergedAxes } from "#pantry/test/merged-axes.ts";
 import type { Axis } from "#pantry/test/merged-axes.ts";
-import { UnmodeledVocabulary, unmodeledReasons, XmlVersionRefused } from "#pantry/model/shred.ts";
+import { UnmodeledVocabulary, unmodeledReasons } from "#pantry/model/shred.ts";
 import { PackageReadError } from "#pantry/package/read.ts";
 import { PackageTooLarge, ZipRefusal } from "#pantry/package/zip.ts";
 import {
@@ -1285,8 +1285,7 @@ type ReadRefusalTag = ReadError["_tag"];
 /**
  * Draw an error of the read-refusals box: shred's UnmodeledVocabulary of an element or an
  * attribute under each of its reasons, a PackageReadError and a ZipRefusal under each rule its
- * schema names, crust's ReaderRefusal under each of its rules, a WellFormednessError and an
- * XmlVersionRefused.
+ * schema names, crust's ReaderRefusal under each of its rules, and a WellFormednessError.
  */
 const readRefusals: Gen<ReadError> = oneOf<ReadError>([
   (source) =>
@@ -1316,23 +1315,22 @@ const readRefusals: Gen<ReadError> = oneOf<ReadError>([
       rule: source.draw(word(readerRules)),
     }),
   constant(new WellFormednessError({ column: 1, line: 1, message: "m" })),
-  constant(new XmlVersionRefused({ found: "2.0" })),
 ]);
 
 /**
  * How many errors {@link readRefusals} draws: an UnmodeledVocabulary of each of 2 kinds under each
  * reason, a PackageReadError under each of its 2 rules, a ZipRefusal under each of its 3, a
- * PackageTooLarge, a ReaderRefusal under each of crust's rules, and 1 each of the other two.
+ * PackageTooLarge, a ReaderRefusal under each of crust's rules, and 1 WellFormednessError.
  */
-const READ_REFUSALS = 2 * unmodeledReasons.length + 2 + 3 + 1 + readerRules.length + 1 + 1;
+const READ_REFUSALS = 2 * unmodeledReasons.length + 2 + 3 + 1 + readerRules.length + 1;
 
 /**
  * The rule the read gives an error the reader, the container or the codec raised:
  * shred's UnmodeledVocabulary attribute-admission for an attribute its element admits under no
  * name or open class (reason `unadmitted`, AL1's rule) and unmodeled-vocabulary for every other
  * name it cannot represent; a PackageReadError manifest-root for a missing manifest and href-path
- * for an entry outside the package; a ZipRefusal its own rule; a ReaderRefusal reader-refusal; a
- * WellFormednessError well-formedness; and an XmlVersionRefused xml-version.
+ * for an entry outside the package; a ZipRefusal its own rule; a ReaderRefusal reader-refusal; and
+ * a WellFormednessError well-formedness.
  *
  * @param error - The error.
  * @returns Its rule.
@@ -1356,9 +1354,6 @@ const ruleStated = (error: ReadError): Rule => {
     }
     case "WellFormednessError": {
       return "well-formedness";
-    }
-    case "XmlVersionRefused": {
-      return "xml-version";
     }
   }
 };
@@ -1384,8 +1379,7 @@ const refusalOfRead = (error: ReadError): ImportRefused => {
     }
     case "ReaderRefusal":
     case "UnmodeledVocabulary":
-    case "WellFormednessError":
-    case "XmlVersionRefused": {
+    case "WellFormednessError": {
       return codecRefusalOf(error, boxDocument);
     }
   }
@@ -1409,8 +1403,7 @@ const entryStated = (error: ReadError): string => {
     }
     case "ReaderRefusal":
     case "UnmodeledVocabulary":
-    case "WellFormednessError":
-    case "XmlVersionRefused": {
+    case "WellFormednessError": {
       return boxDocument;
     }
   }
@@ -1426,7 +1419,7 @@ describe("the refusals made before the database", () => {
           ctx,
           exhaust(
             {
-              box: "shred's UnmodeledVocabulary of an element and of an attribute under every reason, PackageReadError, ZipRefusal and ReaderRefusal under every rule each names, a WellFormednessError and an XmlVersionRefused",
+              box: "shred's UnmodeledVocabulary of an element and of an attribute under every reason, PackageReadError, ZipRefusal and ReaderRefusal under every rule each names, and a WellFormednessError",
               caseHang: Duration.seconds(10),
               coverage: requiredInSpace<ReadRefusalTag>([
                 "PackageReadError",
@@ -1434,14 +1427,13 @@ describe("the refusals made before the database", () => {
                 "ReaderRefusal",
                 "UnmodeledVocabulary",
                 "WellFormednessError",
-                "XmlVersionRefused",
                 "ZipRefusal",
               ]),
               generator: readRefusals,
               literal: Formatter.format,
               oracle: {
                 kind: "specification",
-                name: "the read's stated reading: an unadmitted attribute attribute-admission (AL1's rule) and every other name shred cannot represent unmodeled-vocabulary; a missing manifest manifest-root and an entry outside the package href-path; a ZipRefusal its own rule; a ReaderRefusal reader-refusal, a WellFormednessError well-formedness and an XML version xml-version",
+                name: "the read's stated reading: an unadmitted attribute attribute-admission (AL1's rule) and every other name shred cannot represent unmodeled-vocabulary; a missing manifest manifest-root and an entry outside the package href-path; a ZipRefusal its own rule; a ReaderRefusal reader-refusal and a WellFormednessError well-formedness",
               },
               suite: "import/refusal/read-refusals",
             },
