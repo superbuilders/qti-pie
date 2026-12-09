@@ -55,6 +55,16 @@ export type ResultFile =
   | "speech_served";
 
 /**
+ * The files that measure a call's tuples or rows, each call on a session of its own.
+ */
+export type MeasuredFile = "clock_budget" | "windows_turn";
+
+/**
+ * The files whose calls share one session of the file's database layer.
+ */
+type SharedFile = Exclude<ResultFile, MeasuredFile>;
+
+/**
  * The suite's login and the publisher's, compiled from the run's snapshot, and the file's
  * connection, which every role of them signs in by, which its file compiled for a moved clock
  * connects with too (`#ledger/test/result-clock.ts`).
@@ -78,16 +88,16 @@ export class SuiteLogin extends Context.Service<SuiteLogin, Logins>()(
 export const onePool = { max: 1 } as const;
 
 /**
- * A file's services: its served logins, the suite's database layer on its own copy of the run's
- * result database, and Node's platform. The settings name the result database in place of the
- * run's, so the copy is taken of it and its connections keep its role prefix.
+ * A file's served logins, the suite's and the publisher's, and its connection on its own copy of
+ * the run's result database, with Node's platform. The settings name the result database in place
+ * of the run's, so the copy is taken of it and its connections keep its role prefix.
  *
  * @param file - The file, which names its copy.
  * @returns The layer, which drops the copy when it is released.
  */
-export const suiteLayerOf = (file: ResultFile) =>
+const loginLayerOf = (file: ResultFile) =>
   Layer.unwrap(
-    Effect.gen(function* suiteLayer() {
+    Effect.gen(function* suiteLogin() {
       const fs = yield* FileSystem.FileSystem;
       const snapshot = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(
         yield* fs.readFileString(`${resultMigrations}/qti/snapshot.json`),
@@ -106,14 +116,38 @@ export const suiteLayerOf = (file: ResultFile) =>
         ),
       );
 
-      return Layer.mergeAll(
-        Layer.succeed(SuiteLogin, { connection, publisher, suite }),
-        gRuntime.DbLayer.make({ ...connection, login: suite, pool: onePool }).pipe(
-          Layer.provide(gRuntime.LiveSource.layer({ ...connection, login: suite })),
-        ),
-      );
+      return Layer.succeed(SuiteLogin, { connection, publisher, suite });
     }),
   ).pipe(Layer.provideMerge(NodeServices.layer));
+
+/**
+ * A file's services: its served logins, the suite's database layer on its own copy of the run's
+ * result database, one session, and Node's platform ({@link loginLayerOf}).
+ *
+ * @param file - The file, which names its copy.
+ * @returns The layer, which drops the copy when it is released.
+ */
+export const suiteLayerOf = (file: SharedFile) =>
+  Layer.unwrap(
+    Effect.gen(function* sharedDb() {
+      const { connection, suite } = yield* SuiteLogin;
+
+      return gRuntime.DbLayer.make({ ...connection, login: suite, pool: onePool }).pipe(
+        Layer.provide(gRuntime.LiveSource.layer({ ...connection, login: suite })),
+      );
+    }),
+  ).pipe(Layer.provideMerge(loginLayerOf(file)));
+
+/**
+ * A measured file's services: its served login and its copy, and no database layer of the file's,
+ * so every call it makes runs on a session of its own (`onSuiteSession`,
+ * `#ledger/test/result-clock.ts` onOwnSession) and a call on a shared one is a missing `Db` service
+ * when it compiles, never a stray session the measurer finds at run time.
+ *
+ * @param file - The file, which names its copy.
+ * @returns The layer, which drops the copy when it is released.
+ */
+export const measuredLayerOf = (file: MeasuredFile) => loginLayerOf(file);
 
 /**
  * `effect` on a session of the suite's login of its own: a database layer built for it alone,

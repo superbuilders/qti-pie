@@ -153,6 +153,7 @@ import {
   onOwnSession,
 } from "#ledger/test/result-clock.ts";
 import {
+  measuredLayerOf,
   onSuiteSession,
   publishedOf,
   SuiteLogin,
@@ -11088,7 +11089,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
 });
 
 describe("the part clock's budget, on a copy of the result database no long-lived session holds", () => {
-  layer(movedSuiteLayer.pipe(Layer.provideMerge(suiteLayerOf("clock_budget"))), {
+  layer(movedSuiteLayer.pipe(Layer.provideMerge(measuredLayerOf("clock_budget"))), {
     excludeTestServices: true,
   })("every call on a session of its own, so the measurer is the copy's one backend", (it) => {
     it.effect(
@@ -11117,7 +11118,7 @@ describe("the part clock's budget, on a copy of the result database no long-live
 });
 
 describe("a sign's reads of the windows' key, on a copy of the result database of its own", () => {
-  layer(movedSuiteLayer.pipe(Layer.provideMerge(suiteLayerOf("windows_turn"))), {
+  layer(movedSuiteLayer.pipe(Layer.provideMerge(measuredLayerOf("windows_turn"))), {
     excludeTestServices: true,
   })("every call on a session of its own, so the measurer is the copy's one backend", (it) => {
     it.effect(
