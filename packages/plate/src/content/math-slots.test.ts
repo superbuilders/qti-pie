@@ -14,6 +14,7 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Option } from "effect";
+import { LiteElement } from "mathjax-full/js/adaptors/lite/Element.js";
 import { liteAdaptor } from "mathjax-full/js/adaptors/liteAdaptor.js";
 import { typeset } from "#plate/content/math-drawing.ts";
 import type { FormulaChild, FormulaElement } from "#plate/content/math-drawing.ts";
@@ -288,23 +289,41 @@ const element = (local: string, children: readonly FormulaChild[]): FormulaEleme
 });
 
 /**
- * A formula holding one table, its one cell holding `content`, its row labeled or not.
+ * How a table of {@link tableOf} is written: plain, with a labeled row, or `width="100%"`.
+ */
+type TableForm = "labeled" | "plain" | "wide";
+
+/**
+ * A table of one cell holding `content`.
  *
- * @param labeled Whether the row is an `mlabeledtr`, its label `(1)`.
+ * @param form How the table is written: its row an `mlabeledtr` labeled `(1)`, or its `width`
+ *   `100%`, or neither.
+ * @param content The cell's content.
+ * @returns The table.
+ */
+const tableOf = (form: TableForm, content: FormulaChild): FormulaElement => ({
+  attributes: form === "wide" ? [{ name: "width", value: "100%" }] : [],
+  children: [
+    form === "labeled"
+      ? element("mlabeledtr", [
+          element("mtd", [element("mtext", [{ kind: "text", text: "(1)" }])]),
+          element("mtd", [content]),
+        ])
+      : element("mtr", [element("mtd", [content])]),
+  ],
+  kind: "element",
+  local: "mtable",
+});
+
+/**
+ * A formula holding one table ({@link tableOf}) and nothing else.
+ *
+ * @param form How the table is written.
  * @param content The cell's content.
  * @returns The formula.
  */
-const tableFormula = (labeled: boolean, content: FormulaChild): FormulaElement =>
-  element("math", [
-    element("mtable", [
-      labeled
-        ? element("mlabeledtr", [
-            element("mtd", [element("mtext", [{ kind: "text", text: "(1)" }])]),
-            element("mtd", [content]),
-          ])
-        : element("mtr", [element("mtd", [content])]),
-    ]),
-  ]);
+const tableFormula = (form: TableForm, content: FormulaChild): FormulaElement =>
+  element("math", [tableOf(form, content)]);
 
 /**
  * The formula's elements as the slot rule reads them, an `mspace` writing `xref="e1"`.
@@ -317,22 +336,38 @@ const formulaView = {
     node.kind === "element" && node.local === "mspace" ? "e1" : undefined,
 } as const;
 
-describe("a slot in a table with a labeled row", () => {
-  it("is no slot, since MathJax lays the table out in viewports of the page's width, and a slot in an unlabeled table is one", () => {
+describe("a slot in a formula holding a table", () => {
+  it("is no slot in a labeled table, since MathJax lays its formula out at the page's width, and is one in a plain table or a table of a percentage width", () => {
     /**
-     * MathJax 3.2.2's SVG output draws a labeled table at the top of a formula in a nested `svg`
-     * of its own (`SVGmtable.topTable`), whose place in the formula depends on the width the page
-     * gives it, so a box there has no place fixed beforehand; an unlabeled table is drawn in the
-     * formula's own coordinates.
+     * MathJax 3.2.2's SVG output writes the `svg` of a formula holding a labeled table at a
+     * percentage width with no `viewBox` (`SVG.createRoot`), and draws the table in nested `svg`
+     * viewports (`SVGmtable.topTable`), so where a box there falls depends on the width the page
+     * gives the formula; a plain table, and one of a percentage width, which MathJax resolves
+     * against the width it typesets in, are drawn in the formula's own coordinates.
      */
     const adaptor = liteAdaptor();
     const slot: FormulaChild = { id: "e1", kind: "slot", size: gapSlot };
-    const nested = (labeled: boolean): boolean =>
-      adaptor.outerHTML(typeset(tableFormula(labeled, slot))).includes("data-table");
+    const widened = (form: TableForm): boolean => {
+      const svg = adaptor.firstChild(typeset(tableFormula(form, slot)));
+
+      return svg instanceof LiteElement && !adaptor.hasAttribute(svg, "viewBox");
+    };
     const space = element("mspace", []);
 
-    assert.deepStrictEqual([nested(true), nested(false)], [true, false]);
-    assert.deepStrictEqual(slotsOf<FormulaChild>(tableFormula(true, space), formulaView), []);
-    assert.deepStrictEqual(slotsOf<FormulaChild>(tableFormula(false, space), formulaView), ["e1"]);
+    assert.deepStrictEqual(
+      [widened("labeled"), widened("wide"), widened("plain")],
+      [true, false, false],
+    );
+    assert.deepStrictEqual(slotsOf<FormulaChild>(tableFormula("labeled", space), formulaView), []);
+    const beside = (cell: FormulaChild): FormulaElement =>
+      element("math", [cell, tableOf("labeled", element("mn", [{ kind: "text", text: "1" }]))]);
+    const besideSvg = adaptor.firstChild(typeset(beside(slot)));
+
+    assert.isTrue(besideSvg instanceof LiteElement && !adaptor.hasAttribute(besideSvg, "viewBox"));
+    assert.deepStrictEqual(slotsOf<FormulaChild>(beside(space), formulaView), []);
+    assert.deepStrictEqual(slotsOf<FormulaChild>(tableFormula("wide", space), formulaView), ["e1"]);
+    assert.deepStrictEqual(slotsOf<FormulaChild>(tableFormula("plain", space), formulaView), [
+      "e1",
+    ]);
   });
 });

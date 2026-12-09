@@ -52,21 +52,27 @@ import type { MathAttribute, MathText } from "#plate/content/mathml.ts";
 import type { SlotSize } from "#plate/content/math-slots.ts";
 
 /**
- * MathJax's SVG output gave a formula's container something other than its `svg`, which the
- * drawing reads: MathJax broke its contract, which no item
- * can cause, so the page dies loudly rather than show a formula with nothing drawn.
+ * MathJax's SVG output broke the contract the drawing reads it by: its container held no `svg`, or
+ * the `svg` wrote a length, a `viewBox` or a `transform` in no form MathJax 3.2.2 writes, or a
+ * slot stood in a viewport of its own. No item can cause it (the slot rule keeps every slot out of
+ * a formula MathJax widens, `slotsOf` in `#plate/content/math-slots.ts`), so the page dies loudly
+ * rather than show a formula drawn at a length or a place nobody computed.
  */
 export class UndrawnFormula extends Data.TaggedError("UndrawnFormula")<{
   /**
-   * What the container held first, as MathJax's adaptor names a node's kind (`#text`).
+   * What MathJax wrote, as written, or the kind of node it gave (`#text`).
    */
   readonly found: string;
+  /**
+   * What the drawing read: `the container's svg`, `the svg's height`, a slot's `transform`.
+   */
+  readonly part: string;
 }> {
   /**
-   * What MathJax gave where its `svg` belongs.
+   * What MathJax gave where the drawing read.
    */
   override get message(): string {
-    return `MathJax's SVG output gave a formula's container ${JSON.stringify(this.found)} where its svg belongs, so the server shell drew none of it.`;
+    return `MathJax's SVG output gave ${this.part} as ${JSON.stringify(this.found)}, which is no form MathJax 3.2.2 writes, so the server shell drew none of the formula.`;
   }
 }
 
@@ -719,12 +725,71 @@ const metrics = {
 } as const;
 
 /**
- * Read a length MathJax's output writes in `ex` (`1.692ex`, `-0.186ex`).
- *
- * @param text The length, with its unit.
- * @returns The number of `ex`.
+ * A length as MathJax's SVG output writes one (`SVG.ex`): a number of `ex` to three decimals, or
+ * `0` with no unit.
  */
-const exOf = (text: string): number => Number(text.replace(regex("ex$", "u"), ""));
+const exLength = regex("^(?<ex>-?[0-9]+(?:\\.[0-9]+)?)ex$|^0$", "u");
+
+/**
+ * Read a length MathJax's output writes in `ex` (`1.692ex`, `-0.186ex`, `0`).
+ *
+ * @param text The length as written, none where MathJax wrote none.
+ * @param part What the length is, for the defect.
+ * @returns The number of `ex`.
+ * @throws {UndrawnFormula} Where MathJax wrote no such length.
+ */
+const exOf = (text: string | undefined, part: string): number => {
+  const match = exLength.exec(text ?? "");
+  if (match === null) {
+    throw new UndrawnFormula({ found: text ?? "nothing", part });
+  }
+
+  return Number(match.groups.ex ?? "0");
+};
+
+/**
+ * Read an attribute MathJax's output always writes on an element.
+ *
+ * @param element The element.
+ * @param name The attribute's name.
+ * @param part What the attribute is, for the defect.
+ * @returns Its value.
+ * @throws {UndrawnFormula} Where the element carries none.
+ */
+const writtenAttributeOf = (element: LiteElement, name: string, part: string): string => {
+  const value = attributeOf(element, name);
+  if (value === undefined) {
+    throw new UndrawnFormula({ found: "nothing", part });
+  }
+
+  return value;
+};
+
+/**
+ * A number as MathJax's output writes one in a `viewBox` or a `transform`.
+ */
+const writtenNumber = regex("^-?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:e[-+]?[0-9]+)?$", "u");
+
+/**
+ * Read the numbers of a `viewBox` or a `transform`'s arguments, separated by XML white space or
+ * commas, as SVG's grammar separates them and MathJax writes them.
+ *
+ * @param text The numbers as written.
+ * @param part What they are, for the defect.
+ * @returns The numbers.
+ * @throws {UndrawnFormula} Where one is no number.
+ */
+const numbersOf = (text: string, part: string): readonly number[] =>
+  text
+    .split(regex("[\\t\\n\\r ,]+", "u"))
+    .filter((each) => each !== "")
+    .map((each) => {
+      if (!writtenNumber.test(each)) {
+        throw new UndrawnFormula({ found: text, part });
+      }
+
+      return Number(each);
+    });
 
 /**
  * Typeset a formula: MathJax reads its MathML and draws it. Its suite reads MathJax's own output
@@ -779,41 +844,80 @@ const composed = (outer: Matrix, inner: Matrix): Matrix => {
 };
 
 /**
- * Read an SVG `transform` as MathJax's output writes one: `translate(x,y)`, `scale(s)`,
- * `scale(x,y)` and `matrix(a b c d e f)`, in turn.
+ * One function of a `transform` as MathJax's output writes it, at the start of what remains of the
+ * `transform`, after any white space.
+ */
+const transformFunction = regex("^[\\t\\n\\r ]*(?<name>[a-zA-Z]+)\\((?<args>[^)]*)\\)", "u");
+
+/**
+ * Nothing but XML white space.
+ */
+const blankText = regex("^[\\t\\n\\r ]*$", "u");
+
+/**
+ * Read one function of an SVG `transform` into the transform it applies: `translate(x)` and
+ * `translate(x,y)`, `scale(s)` and `scale(x,y)`, and `matrix(a b c d e f)`, the forms MathJax's
+ * output writes.
+ *
+ * @param name The function's name.
+ * @param args Its arguments.
+ * @param text The whole `transform`, for the defect.
+ * @returns The transform.
+ * @throws {UndrawnFormula} Where it is no such function.
+ */
+const functionMatrix = (name: string, args: readonly number[], text: string): Matrix => {
+  const [p = 0, q = p, r = 0, t = 0, u = 0, v = 0] = args;
+
+  if (name === "translate" && (args.length === 1 || args.length === 2)) {
+    return [1, 0, 0, 1, p, args.length === 2 ? q : 0];
+  }
+
+  if (name === "scale" && (args.length === 1 || args.length === 2)) {
+    return [p, 0, 0, q, 0, 0];
+  }
+
+  if (name === "matrix" && args.length === 6) {
+    return [p, q, r, t, u, v];
+  }
+
+  throw new UndrawnFormula({ found: text, part: "a transform" });
+};
+
+/**
+ * Read what remains of an SVG `transform` as MathJax's output writes one: functions in turn, each
+ * {@link functionMatrix} reads, the first applied outermost, separated by white space and nothing
+ * else.
+ *
+ * @param rest What remains of the `transform`.
+ * @param text The whole `transform`, for the defect.
+ * @returns The transform it applies.
+ * @throws {UndrawnFormula} Where it holds anything else.
+ */
+const transformFrom = (rest: string, text: string): Matrix => {
+  if (blankText.test(rest)) {
+    return identity;
+  }
+
+  const match = transformFunction.exec(rest);
+  if (match === null) {
+    throw new UndrawnFormula({ found: text, part: "a transform" });
+  }
+
+  return composed(
+    functionMatrix(match.groups.name, numbersOf(match.groups.args, "a transform"), text),
+    transformFrom(rest.slice(match[0].length), text),
+  );
+};
+
+/**
+ * Read an SVG `transform` as MathJax's output writes one ({@link transformFrom}).
  *
  * @param text The attribute's value, none where the element has none.
  * @returns The transform it applies.
+ * @throws {UndrawnFormula} Where it is in no form MathJax writes.
  */
-const transformOf = (text: string | undefined): Matrix => {
-  let matrix = identity;
-
-  for (const match of (text ?? "").matchAll(
-    regex("(?<name>translate|scale|matrix)\\((?<args>[^)]*)\\)", "gu"),
-  )) {
-    const name = match.groups?.["name"] ?? "";
-    const args = (match.groups?.["args"] ?? "")
-      .split(regex("[\\s,]+", "u"))
-      .filter((arg) => arg !== "")
-      .map(Number);
-
-    if (name === "matrix") {
-      const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = args;
-
-      matrix = composed(matrix, [a, b, c, d, e, f]);
-    } else if (name === "scale") {
-      const [x = 1, y = x] = args;
-
-      matrix = composed(matrix, [x, 0, 0, y, 0, 0]);
-    } else {
-      const [x = 0, y = 0] = args;
-
-      matrix = composed(matrix, [1, 0, 0, 1, x, y]);
-    }
-  }
-
-  return matrix;
-};
+const transformOf = (text: string | undefined): Matrix =>
+  text === undefined ? identity : transformFrom(text, text);
 
 /**
  * Find each slot's group in MathJax's output, at any depth, with the transform from it to the
@@ -832,9 +936,17 @@ const slotGroups = (
 
   return [
     ...(slot === undefined ? [] : [[slot, matrix] as const]),
-    ...adaptor
-      .childNodes(element)
-      .flatMap((child) => (child instanceof LiteElement ? slotGroups(child, matrix) : [])),
+    ...adaptor.childNodes(element).flatMap((child) => {
+      if (!(child instanceof LiteElement)) {
+        return [];
+      }
+
+      if (child.kind === "svg" && slotGroups(child, identity).length > 0) {
+        throw new UndrawnFormula({ found: "svg", part: "a slot's viewport" });
+      }
+
+      return slotGroups(child, matrix);
+    }),
   ];
 };
 
@@ -860,15 +972,27 @@ const placedSlots = (
   svg: LiteElement,
   sizes: ReadonlyMap<string, SlotSize>,
 ): readonly PlacedSlot[] => {
-  const [left = 0, top = 0, width = 1, height = 1] = (attributeOf(svg, "viewBox") ?? "")
-    .split(" ")
-    .map(Number);
+  const groups = slotGroups(svg, identity);
+  if (groups.length === 0) {
+    return [];
+  }
 
-  return slotGroups(svg, identity).flatMap(([id, [a, b, c, d, e, f]]) => {
+  const viewBox = writtenAttributeOf(svg, "viewBox", "the svg's viewBox");
+  const [left, top, width, height] = numbersOf(viewBox, "the svg's viewBox");
+  if (
+    left === undefined ||
+    top === undefined ||
+    width === undefined ||
+    height === undefined ||
+    !(width > 0 && height > 0)
+  ) {
+    throw new UndrawnFormula({ found: viewBox, part: "the svg's viewBox" });
+  }
+
+  return groups.map(([id, [a, b, c, d, e, f]]) => {
     const size = sizes.get(id);
-
     if (size === undefined) {
-      return [];
+      throw new UndrawnFormula({ found: id, part: "a slot's mark" });
     }
 
     const corner = (x: number, y: number): readonly [number, number] => [
@@ -878,15 +1002,13 @@ const placedSlots = (
     const [x1, y1] = corner(0, size.height * 1000);
     const [x2, y2] = corner(size.width * 1000, -size.depth * 1000);
 
-    return [
-      {
-        height: percentText(Math.abs(y2 - y1), height),
-        id,
-        width: percentText(Math.abs(x2 - x1), width),
-        x: percentText(Math.min(x1, x2) - left, width),
-        y: percentText(Math.min(y1, y2) - top, height),
-      },
-    ];
+    return {
+      height: percentText(Math.abs(y2 - y1), height),
+      id,
+      width: percentText(Math.abs(x2 - x1), width),
+      x: percentText(Math.min(x1, x2) - left, width),
+      y: percentText(Math.min(y1, y2) - top, height),
+    };
   });
 };
 
@@ -898,18 +1020,23 @@ const placedSlots = (
  * @param formula The `math` element, as plate writes it, each slot its own node
  *   ({@link FormulaSlot}).
  * @returns The drawing.
+ * @throws {UndrawnFormula} Where MathJax's output breaks the form the drawing reads it by: a
+ *   defect, which plate throws while rendering so the nearest error boundary shows it.
  */
 export const draw = (formula: FormulaElement): Drawing => {
   const sizes = new Map(slotSizesOf(formula));
   const container = typeset(formula);
-  const svg = adaptor.firstChild(container);
+  const svg: unknown = adaptor.firstChild(container);
 
-  if (!(svg instanceof LiteElement)) {
-    throw new UndrawnFormula({ found: adaptor.kind(svg) });
+  if (!(svg instanceof LiteElement) || svg.kind !== "svg") {
+    throw new UndrawnFormula({
+      found: svg instanceof LiteElement ? svg.kind : "a node that is no element",
+      part: "the container's svg",
+    });
   }
 
-  const total = exOf(attributeOf(svg, "height") ?? "");
-  const depth = -exOf(adaptor.getStyle(svg, "vertical-align"));
+  const total = exOf(attributeOf(svg, "height"), "the svg's height");
+  const depth = -exOf(adaptor.getStyle(svg, "vertical-align"), "the svg's vertical-align");
 
   return {
     depth: exText(depth),
@@ -918,6 +1045,6 @@ export const draw = (formula: FormulaElement): Drawing => {
     height: exText(total - depth),
     slots: placedSlots(svg, sizes),
     total: exText(total),
-    width: attributeOf(svg, "width") ?? "",
+    width: writtenAttributeOf(svg, "width", "the svg's width"),
   };
 };

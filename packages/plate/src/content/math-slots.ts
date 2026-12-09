@@ -211,8 +211,7 @@ export const boxTarget = (
 
 /**
  * A formula's elements as the slot rule reads them: each element's children that are elements
- * (none inside an `annotation-xml`, whose content is body content), its local name, and the
- * `xref` it writes.
+ * (none inside an `annotation-xml`), its local name, and the `xref` it writes.
  *
  * @template M The formula's element.
  */
@@ -223,25 +222,58 @@ export interface MathView<M> {
 }
 
 /**
- * Tell whether an element is a table with a labeled row, which holds no slot: MathJax 3.2.2's SVG
- * output lays such a table at the top of a formula out in nested `svg` viewports of its own
- * (`SVGmtable.topTable`, `svg[data-table]` and `svg[data-labels]`), sized to the width the page
- * gives the formula, so a box inside it has no place a drawing fixes beforehand. No reader counts
- * a slot there, and the interaction it names stays where it stands.
+ * Tell whether an element is a table MathJax 3.2.2 widens to its container: one with a labeled row
+ * (`CommonMtable.getPercentageWidth`, a full width). Its width passes up through the rows above
+ * it, and MathJax's SVG output writes such a formula's `svg` at a percentage width with no
+ * `viewBox` (`SVG.createRoot`), the table at the top of the formula in nested viewports of its own
+ * (`SVGmtable.topTable`), so where a box inside the formula falls depends on the width the page
+ * gives it. A table of a percentage `width` is not one: MathJax resolves it against the container
+ * width it typesets in, so its formula keeps its `viewBox`.
  *
  * @template M The formula's element.
  * @param element The element.
  * @param view How the formula's elements are read.
- * @returns Whether it is an `mtable` holding an `mlabeledtr`.
+ * @returns Whether it is such a table.
  */
-const labeledTable = <M>(element: M, view: MathView<M>): boolean =>
+const widenedTable = <M>(element: M, view: MathView<M>): boolean =>
   view.local(element) === "mtable" &&
   view.children(element).some((row) => view.local(row) === "mlabeledtr");
 
 /**
+ * Tell whether an element is or holds a table MathJax widens to its container
+ * ({@link widenedTable}), at any depth.
+ *
+ * @template M The formula's element.
+ * @param element The element.
+ * @param view How the formula's elements are read.
+ * @returns Whether it does.
+ */
+const holdsWidened = <M>(element: M, view: MathView<M>): boolean =>
+  widenedTable(element, view) || view.children(element).some((child) => holdsWidened(child, view));
+
+/**
+ * Give the `id`s the `mspace`s below an element name, at any depth, in document order.
+ *
+ * @template M The formula's element.
+ * @param element The element.
+ * @param view How its elements are read.
+ * @returns The ids.
+ */
+const spacesBelow = <M>(element: M, view: MathView<M>): readonly string[] =>
+  view.children(element).flatMap((child) => {
+    const xref = view.xref(child);
+
+    return [
+      ...(view.local(child) === "mspace" && xref !== undefined ? [xref] : []),
+      ...spacesBelow(child, view),
+    ];
+  });
+
+/**
  * Give the `id`s a formula's slots name, one for each slot, in document order: every `mspace`
- * below it that writes an `xref`, at any depth, but inside a table with a labeled row
- * ({@link labeledTable}).
+ * below it that writes an `xref`, at any depth; none in a formula that holds a table MathJax widens
+ * to its container ({@link holdsWidened}), whose boxes have no place a drawing fixes beforehand,
+ * so the interactions they name stay where they stand.
  *
  * @template M The formula's element.
  * @param formula The formula's `math` element.
@@ -249,18 +281,7 @@ const labeledTable = <M>(element: M, view: MathView<M>): boolean =>
  * @returns The ids, one for each slot.
  */
 export const slotsOf = <M>(formula: M, view: MathView<M>): readonly string[] =>
-  view.children(formula).flatMap((child) => {
-    if (labeledTable(child, view)) {
-      return [];
-    }
-
-    const xref = view.xref(child);
-
-    return [
-      ...(view.local(child) === "mspace" && xref !== undefined ? [xref] : []),
-      ...slotsOf(child, view),
-    ];
-  });
+  holdsWidened(formula, view) ? [] : spacesBelow(formula, view);
 
 /**
  * What one node of a tree is to the slot rule, as its reader's {@link SlotTree} tells it; the rule
