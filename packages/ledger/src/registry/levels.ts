@@ -1,5 +1,5 @@
 import * as g from "@bjornpagen/grizzle";
-import { Array as Arr, pipe } from "effect";
+import { Array as Arr, Option, pipe } from "effect";
 import { named } from "#ledger/laws.ts";
 import {
   baseTypes,
@@ -16,6 +16,26 @@ import type { QtiSpeech } from "#ledger/speech.ts";
  * Any text: a closed relation's text, matched against a QTI value as the value is written.
  */
 const anyText = g.str.regex("^.*$", "su");
+
+/**
+ * A SHA-256 digest as lowercase hexadecimal, a grader's prompt digest.
+ */
+const sha256Hex = g.str.regex("^[0-9a-f]{64}$", "u");
+
+/**
+ * The digest of a grader version's prompt: the SHA-256 of the UTF-8 text of the JSON array of its
+ * instructions and its criteria, `[instructions, criteria]`, the two texts it sends, computed here
+ * from them so no roster states a digest its text does not have.
+ *
+ * @param version - The grader version.
+ * @returns The digest, as lowercase hexadecimal.
+ */
+export const promptDigestOf = (version: Pick<GraderVersion, "criteria" | "instructions">): string =>
+  g.Sha256.toHex(
+    g.Sha256.ofBytes(
+      new TextEncoder().encode(JSON.stringify([version.instructions, version.criteria])),
+    ),
+  );
 
 /**
  * The elements a registered operand's form is written as: a literal a `qti-base-value`, a
@@ -222,6 +242,31 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
   );
 
   /**
+   * The one class each definition URI binds, keyed by the definition, which a closed id names by
+   * the first class the roster registers under it (a URI is no roster handle: it may pass 63
+   * bytes): "A URI that identifies the definition of the custom operator in the global namespace"
+   * (ASI Table 5.37.2) identifies one operator, so a roster that registers two classes under one
+   * URI gives two rows of one key with different classes, which grizzle refuses as the schema is
+   * built, and `qti-custom-operator`'s definition never binds two classes.
+   */
+  const DefinitionClass = g.closed.relation(
+    "DefinitionClass",
+    { class: g.closedId(OperatorClass), definition: g.closedId(OperatorClass) },
+    ["definition"],
+    pipe(
+      roster.operators,
+      Arr.map((operator) => ({
+        class: operator.class,
+        definition: pipe(
+          roster.operators,
+          Arr.findFirst((first) => first.definition === operator.definition),
+          Option.match({ onNone: () => operator.class, onSome: (first) => first.class }),
+        ),
+      })),
+    ),
+  );
+
+  /**
    * Each result that is a single value or a container of a base type: its cardinality and its base
    * type.
    */
@@ -349,7 +394,7 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
       endpoint: anyText,
       maxOutputTokens: g.natural,
       model: anyText,
-      prompt: anyText,
+      prompt: sha256Hex,
       vendor: anyText,
       version: g.closedId(GraderVersion),
     },
@@ -362,7 +407,7 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
         endpoint: version.endpoint,
         maxOutputTokens: BigInt(version.maxOutputTokens),
         model: version.model,
-        prompt: version.prompt,
+        prompt: promptDigestOf(version),
         vendor: version.vendor,
         version: version.version,
       })),
@@ -448,6 +493,7 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
       GraderVersion,
       ProfileReason,
       CustomOperator,
+      DefinitionClass,
       OperatorResultValue,
       OperatorResultOperand,
       OperatorOperand,
