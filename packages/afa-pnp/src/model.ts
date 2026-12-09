@@ -620,9 +620,16 @@ export const TextAppearance = Schema.Struct({
 export type TextAppearance = typeof TextAppearance.Type;
 
 /**
- * The CalculatorTypeEnum terms (IM §9.6), in the XSD's order.
+ * The CalculatorTypeEnum terms (IM §9.6), in the XSD's order: the `calculator-type` values of
+ * `calculator-on-screen`, which a PNP may extend with `ext:`, and the closed enumeration of a QTI
+ * companion calculator's `qti-calculator-type` (CalculatorDType).
  */
 export const calculatorTypes = ["basic", "standard", "scientific", "graphing"] as const;
+
+/**
+ * A calculator type, one of {@link calculatorTypes}.
+ */
+export type CalculatorType = (typeof calculatorTypes)[number];
 
 /**
  * Calculator (IM §7.1): the calculator type, a term or an extension, [0..1] (IM §7.1.1).

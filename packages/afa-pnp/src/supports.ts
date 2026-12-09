@@ -44,6 +44,7 @@ import {
   XsdFloat,
   assigns,
   brailleTypes,
+  calculatorTypes,
   controlFlexibilities,
   deliveryModes,
   genericFontFaces,
@@ -51,6 +52,7 @@ import {
   hazards,
   linkIndications,
   mathTypes,
+  readingTypes,
   restrictionTypes,
   typingEchoes,
 } from "#afa-pnp/model.ts";
@@ -198,12 +200,6 @@ export const toolPreferences = [
 export type ToolPreference = (typeof toolPreferences)[number];
 
 /**
- * The spoken support's reading types: a screen reader the candidate brings, or the
- * delivery system reading content aloud.
- */
-const readingTypes = ["computer-read-aloud", "screen-reader"] as const;
-
-/**
  * The feature elements an AfA PNP 3.0 profile may hold, by the schema's local names, the three
  * sets excluded: the names a profile assigns and a set names.
  */
@@ -255,18 +251,6 @@ export const pnpFeatures = [
  * `spell-checker`).
  */
 export type PnpFeature = (typeof pnpFeatures)[number];
-
-/**
- * The calculator types: the `calculator-type` values of `calculator-on-screen`, which a PNP may
- * extend with `ext:`, and the closed enumeration of a companion calculator's `qti-calculator-type`
- * (CalculatorDType).
- */
-export const calculatorTypes = ["basic", "graphing", "scientific", "standard"] as const;
-
-/**
- * A calculator type, one of {@link calculatorTypes}.
- */
-export type CalculatorType = (typeof calculatorTypes)[number];
 
 /**
  * The features whose `xml:lang` {@link PnpSupports.languages} keeps: `language-of-interface`'s

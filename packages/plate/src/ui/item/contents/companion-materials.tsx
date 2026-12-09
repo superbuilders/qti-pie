@@ -39,7 +39,7 @@ import { message } from "#plate/messages.ts";
 import type { Locale, MessageKey } from "#plate/messages.ts";
 import { addressUrl, classifyUrl, missingPathOf } from "#plate/model/url.ts";
 import type { Unaddressed, UrlContext } from "#plate/model/url.ts";
-import type { CalculatorType } from "@qti-pie/afa-pnp/supports.ts";
+import type { CalculatorType } from "@qti-pie/afa-pnp/model.ts";
 import type { Addressing } from "#plate/ui/item/html.ts";
 
 /**

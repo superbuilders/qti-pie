@@ -26,8 +26,8 @@ import { qtiNamespace } from "#plate/document/source.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import type { ReaderKit } from "#plate/interactions/contract.ts";
 import { trimmed } from "@qti-pie/crust/text.ts";
-import { calculatorTypes } from "@qti-pie/afa-pnp/supports.ts";
-import type { CalculatorType } from "@qti-pie/afa-pnp/supports.ts";
+import { calculatorTypes } from "@qti-pie/afa-pnp/model.ts";
+import type { CalculatorType } from "@qti-pie/afa-pnp/model.ts";
 
 /**
  * The QTI element Companion Materials is read from.
