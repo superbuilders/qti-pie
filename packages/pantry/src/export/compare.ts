@@ -16,20 +16,7 @@ import type { PackageLocation, PackageReadError } from "#pantry/package/read.ts"
 import type { PackageTooLarge, ZipEntry, ZipRefusal } from "#pantry/package/zip.ts";
 import { canonicalize } from "@qti-pie/crust/canonical.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
-
-/**
- * What comparing one path found.
- *
- * `byte-identical` is an entry whose bytes the export wrote back exactly, and `canonical-equal` an
- * XML entry whose bytes differ but whose canonical forms agree. `differs` says where in `at`:
- * `missing` for an entry the export lacks, `extra` for one only the export writes, otherwise `byte
- * <offset>` and, for an XML entry, `, line <n>` with both canonical lines, `ends` for a side whose
- * form has no line `<n>`.
- */
-export type Outcome =
-  | { kind: "canonical-equal" }
-  | { kind: "byte-identical" }
-  | { kind: "differs"; at: string };
+import type { CanonicalLine, Difference, Outcome } from "#pantry/export/outcome.ts";
 
 /**
  * The comparison of an export with its source: one outcome per path of the source, in the order
@@ -83,36 +70,37 @@ const firstDifference = (left: Uint8Array, right: Uint8Array): Option.Option<num
 };
 
 /**
- * Quote a form's line for {@link describeCanonical}, or say the form ends before it, which an empty
- * line does not: `""` is a line that holds nothing.
- *
- * @param lines - The form's lines.
- * @param at - The line's index.
- * @returns The line as JSON, or `ends` when the form has no such line.
- */
-const lineAt = (lines: readonly string[], at: number): string =>
-  Option.match(Arr.get(lines, at), {
-    onNone: () => "ends",
-    onSome: (text) => JSON.stringify(text),
-  });
-
-/**
- * Describe where two canonical forms first differ: the byte offset and the first differing line of
- * each, or `ends` for a form that has no such line.
+ * Locate where two canonical forms first differ: the byte offset, and the first line of each that
+ * differs, or `Ended` for a form with no such line.
  *
  * @param source - The source's canonical form.
  * @param exported - The export's canonical form.
  * @param offset - The first differing byte offset.
- * @returns The `at` text.
+ * @returns The difference.
  */
-const describeCanonical = (source: Uint8Array, exported: Uint8Array, offset: number): string => {
+const canonicalDifference = (
+  source: Uint8Array,
+  exported: Uint8Array,
+  offset: number,
+): Difference => {
   const decoder = new TextDecoder();
   const left = decoder.decode(source).split("\n");
   const right = decoder.decode(exported).split("\n");
   const line = left.findIndex((text, index) => text !== right[index]);
   const at = line === -1 ? left.length : line;
+  const lineOf = (lines: readonly string[]): typeof CanonicalLine.Type =>
+    Option.match(Arr.get(lines, at), {
+      onNone: () => ({ _tag: "Ended" }),
+      onSome: (text) => ({ _tag: "Line", text }),
+    });
 
-  return `byte ${String(offset)}, line ${String(at + 1)}: source ${lineAt(left, at)}, export ${lineAt(right, at)}`;
+  return {
+    _tag: "canonical",
+    export: lineOf(right),
+    line: at + 1,
+    offset,
+    source: lineOf(left),
+  };
 };
 
 /**
@@ -139,8 +127,9 @@ const canonicalOf = (bytes: Uint8Array) =>
  *
  * @param source - The bytes the import read.
  * @param exported - The bytes the export wrote.
- * @returns `byte-identical` for equal bytes; otherwise `canonical-equal` or a canonical `differs`
- *   when both are XML documents, and a byte `differs` when either is not.
+ * @returns `byte-identical` for equal bytes; otherwise `canonical-equal` or a `canonical` difference
+ *   when both are XML documents, `export-not-well-formed` when only the source is one, and a
+ *   `bytes` difference when the source is none.
  */
 const compareEntry = Effect.fnUntraced(function* compareEntry(
   source: Uint8Array,
@@ -151,17 +140,25 @@ const compareEntry = Effect.fnUntraced(function* compareEntry(
     return { kind: "byte-identical" };
   }
 
-  const forms = Option.all([yield* canonicalOf(source), yield* canonicalOf(exported)]);
-  if (Option.isNone(forms)) {
-    return { at: `byte ${String(offset.value)}`, kind: "differs" };
+  const sourceForm = yield* canonicalOf(source);
+  if (Option.isNone(sourceForm)) {
+    return { difference: { _tag: "bytes", offset: offset.value }, kind: "differs" };
   }
 
-  const [left, right] = forms.value;
+  const exportForm = yield* canonicalOf(exported);
+  if (Option.isNone(exportForm)) {
+    return {
+      difference: { _tag: "export-not-well-formed", offset: offset.value },
+      kind: "differs",
+    };
+  }
+
+  const [left, right] = [sourceForm.value, exportForm.value];
 
   return Option.match(firstDifference(left, right), {
     onNone: (): Outcome => ({ kind: "canonical-equal" }),
     onSome: (canonical): Outcome => ({
-      at: describeCanonical(left, right, canonical),
+      difference: canonicalDifference(left, right, canonical),
       kind: "differs",
     }),
   });
@@ -170,9 +167,9 @@ const compareEntry = Effect.fnUntraced(function* compareEntry(
 /**
  * Compare an export with the source package it was made from.
  *
- * Each path of the source is looked up in the export: a path the export lacks differs at
- * `missing`, and any other is compared by {@link compareEntry}. Then each path only the export
- * writes differs at `extra`, so the report is one outcome per path.
+ * Each path of the source is looked up in the export: a path the export lacks is `missing`, and
+ * any other is compared by {@link compareEntry}. Then each path only the export writes is `extra`,
+ * so the report is one outcome per path.
  *
  * @param source - The entries the import read, by path.
  * @param exported - The entries the export wrote, in the order it wrote them.
@@ -187,14 +184,14 @@ export const compareSource = Effect.fn("compare.compareSource")(function* compar
     const counterpart = exported.get(path);
     const outcome: Outcome =
       counterpart === undefined
-        ? { at: "missing", kind: "differs" }
+        ? { difference: { _tag: "missing" }, kind: "differs" }
         : yield* compareEntry(bytes, counterpart);
     report.push({ outcome, path });
   }
 
   for (const path of exported.keys()) {
     if (!source.has(path)) {
-      report.push({ outcome: { at: "extra", kind: "differs" }, path });
+      report.push({ outcome: { difference: { _tag: "extra" }, kind: "differs" }, path });
     }
   }
 
@@ -230,6 +227,29 @@ export const comparePackage = Effect.fn("compare.comparePackage")(function* comp
 });
 
 /**
+ * Say where an entry differs, the one place a {@link Difference} is put in words.
+ *
+ * @param difference - The difference.
+ * @returns The words after `differs at `.
+ */
+const whereOf = (difference: Difference): string => {
+  const lineText = (line: typeof CanonicalLine.Type): string =>
+    line._tag === "Line" ? JSON.stringify(line.text) : "ends";
+
+  switch (difference._tag) {
+    case "missing":
+    case "extra":
+      return difference._tag;
+    case "bytes":
+      return `byte ${String(difference.offset)}`;
+    case "export-not-well-formed":
+      return `byte ${String(difference.offset)}: the export is not well-formed XML`;
+    case "canonical":
+      return `byte ${String(difference.offset)}, line ${String(difference.line)}: source ${lineText(difference.source)}, export ${lineText(difference.export)}`;
+  }
+};
+
+/**
  * Render a report as text: a line `<path>: <kind>[ at <where>]` for each path, then `all equal`
  * or `<n> differ`.
  *
@@ -238,9 +258,10 @@ export const comparePackage = Effect.fn("compare.comparePackage")(function* comp
  */
 export const renderReport = (report: Report): string => {
   const lines = report.map(({ outcome, path }) =>
-    outcome.kind === "differs" ? `${path}: differs at ${outcome.at}` : `${path}: ${outcome.kind}`,
+    outcome.kind === "differs"
+      ? `${path}: differs at ${whereOf(outcome.difference)}`
+      : `${path}: ${outcome.kind}`,
   );
   const differing = report.filter(({ outcome }) => outcome.kind === "differs").length;
-
   return [...lines, differing === 0 ? "all equal" : `${String(differing)} differ`].join("\n");
 };

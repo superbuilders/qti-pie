@@ -1,29 +1,12 @@
 import { Schema } from "effect";
 import { Argument, Command } from "effect/cli";
 import { dryRunFlag, TargetAction, yesFlag, zipFlag } from "#pantry/cli/args.ts";
-import type { Outcome } from "#pantry/export/compare.ts";
-
-/**
- * How one entry of the export compares with the package: equal as canonical XML, equal byte for
- * byte, or different, with `at` saying where. The first two are equal: an export writes each
- * element's namespace declarations and attributes in Canonical XML's order, so an entry that wrote
- * them in another order comes back `canonical-equal`, the same document.
- *
- * It is held to the exporter's `Outcome` both ways: its `satisfies` refuses an arm `Outcome` lacks
- * and an arm missing a field its arm of `Outcome` holds, and the handler's report, `Outcome`s, is
- * unassignable to {@link RoundtripData} while an arm of `Outcome` has none here or an arm here
- * needs a field its arm of `Outcome` lacks.
- */
-const RoundtripOutcome = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("canonical-equal") }),
-  Schema.Struct({ kind: Schema.Literal("byte-identical") }),
-  Schema.Struct({ at: Schema.String, kind: Schema.Literal("differs") }),
-]) satisfies Schema.Codec<Outcome>;
+import { Outcome } from "#pantry/export/outcome.ts";
 
 /**
  * One entry of the comparison: its path and its outcome.
  */
-export const RoundtripEntry = Schema.Struct({ outcome: RoundtripOutcome, path: Schema.String });
+export const RoundtripEntry = Schema.Struct({ outcome: Outcome, path: Schema.String });
 
 /**
  * What `roundtrip` prints under `--output jsonl` after its entries: everything but them, the
