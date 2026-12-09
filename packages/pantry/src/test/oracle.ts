@@ -5317,8 +5317,18 @@ const merges = (
  * @returns Whether it is.
  */
 const unreadInclude = (view: View, start: bigint): boolean =>
-  Option.isSome(valueOf(view, start, "xpointer")) ||
-  Option.exists(valueOf(view, start, "parse"), (parse) => collapsed(parse) === "text");
+  unreadBy(valueOf(view, start, "xpointer"), valueOf(view, start, "parse"));
+
+/**
+ * Whether an include of these attributes is one no processor of the oracle's reads
+ * ({@link unreadInclude}): it writes an `xpointer`, or a `parse` of `text`, collapsed.
+ *
+ * @param xpointer - The include's `xpointer`, where it writes one.
+ * @param parse - Its `parse`, where it writes one.
+ * @returns Whether it is.
+ */
+const unreadBy = (xpointer: Option.Option<string>, parse: Option.Option<string>): boolean =>
+  Option.isSome(xpointer) || Option.exists(parse, (written) => collapsed(written) === "text");
 
 /**
  * Find the inclusion cycles among a package's documents (reading `inclusion-cycles`): each chain of
@@ -5978,9 +5988,10 @@ const closedValueOf = (
 
 /**
  * Splice a document's includes in place (reading `fragment-placement`, XInclude's result infoset):
- * each include the information model reads outside a section whose target is listed and whose root
- * the include may stand for is replaced by its target's root element, its own includes spliced in
- * turn, unless the target is already on the chain, which "Inclusion cycle" refuses.
+ * each include the information model reads outside a section, that a processor reads (writing no
+ * `xpointer` and no `parse` of `text`, {@link unreadBy}), whose target is listed and whose root the
+ * include may stand for is replaced by its target's root element, its own includes spliced in turn,
+ * unless the target is already on the chain, which "Inclusion cycle" refuses.
  *
  * @param grammar - The composed grammar.
  * @param byPath - The listed documents by path.
@@ -6005,7 +6016,11 @@ const splicedElement = <E extends XdmClosedElement<Composed>>(
         : child;
     }
 
-    if (child.kind === "xi:include" && splices(grammar, parent)) {
+    if (
+      child.kind === "xi:include" &&
+      splices(grammar, parent) &&
+      !unreadBy(closedValueOf(child, "xpointer"), closedValueOf(child, "parse"))
+    ) {
       const href = closedValueOf(child, "href");
       const resolution = href.pipe(
         Option.map((value) =>
@@ -7108,12 +7123,40 @@ const locatedTemplateBreaches = (
   );
 
 /**
+ * The documents a root places: each a splice reaches, transitively, from a document no splice
+ * targets. A document only a cycle of splices reaches, which no root places, is left out, so it is
+ * judged as a root itself and not lost to a placement that never happens.
+ *
+ * @param documents - The documents the manifest lists.
+ * @param edges - Each splice, as its including document's path and its target's.
+ * @returns The paths of the documents some root places.
+ */
+const placedFromRoots = (
+  documents: readonly Listed[],
+  edges: readonly (readonly [string, string])[],
+): ReadonlySet<string> => {
+  const targets = new Set(edges.map(([, target]) => target));
+  const placed = new Set<string>();
+  const pending = documents.map(({ path }) => path).filter((path) => !targets.has(path));
+  for (let from = pending.pop(); from !== undefined; from = pending.pop()) {
+    for (const [splicing, target] of edges) {
+      if (splicing === from && !placed.has(target)) {
+        placed.add(target);
+        pending.push(target);
+      }
+    }
+  }
+
+  return placed;
+};
+
+/**
  * Judge every listed document's own laws in place (reading `fragment-placement`): a document an
- * include splices into another is judged inside each document that splices it, and not alone; every
- * other document is judged with its includes spliced, as XInclude's result infoset reads it, so its
- * included fragments' content stands where it is included, binding its item's responses and
- * counting among its IDs. A fold's refusals are breaches beside the rest of the document's ({@link
- * foldedOf}).
+ * include splices into another a root places ({@link placedFromRoots}) is judged inside each
+ * document that splices it, and not alone; every other document is judged with its includes
+ * spliced, as XInclude's result infoset reads it, so its included fragments' content stands where
+ * it is included, binding its item's responses and counting among its IDs. A fold's refusals are
+ * breaches beside the rest of the document's ({@link foldedOf}).
  *
  * Breaches inside spliced content are reported against the including document, at their path in
  * its merged tree.
@@ -7136,8 +7179,13 @@ const inPlaceBreaches = (
   const typed = typedReadingOf(laws);
   const sites = sitesOf(documents, grammar);
   const byPath = new Map(documents.map((listed) => [listed.path, listed] as const).toReversed());
-  const placed = new Set(
-    sites.flatMap((site) => Option.toArray(splicedTarget(grammar, site)).map(({ path }) => path)),
+  const placed = placedFromRoots(
+    documents,
+    sites.flatMap((site) =>
+      Option.toArray(splicedTarget(grammar, site)).map(
+        ({ path }) => [site.document.path, path] as const,
+      ),
+    ),
   );
   const splicing = new Set(
     sites.flatMap((site) =>
