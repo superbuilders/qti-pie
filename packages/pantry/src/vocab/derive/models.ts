@@ -61,6 +61,7 @@ import {
   isAbstract,
   isCompositor,
   isXs,
+  listAttributeOf,
   loadSchemaSet,
   mixedOf,
   occursOf,
@@ -70,6 +71,7 @@ import {
   requireComponent,
   resolve,
   wildcardOf,
+  xsChildren,
 } from "#pantry/vocab/derive/derive.ts";
 import type { SchemaSet, XsdReadingError, XsdSchema } from "#pantry/vocab/derive/derive.ts";
 import { decidedHandleOf, isDecided } from "#pantry/vocab/derive/naming.ts";
@@ -763,6 +765,101 @@ const holdsWildcard = (content: ContentType): boolean => {
 };
 
 /**
+ * The built-in types of list variety (XML Schema 1.0 Part 2, §3.3): every other built-in is
+ * atomic, and none is a union.
+ */
+const builtinLists: ReadonlySet<string> = new Set(["ENTITIES", "IDREFS", "NMTOKENS"]);
+
+/**
+ * The variety of a simple type: `atomic`, `list` or `union` (XML Schema 1.0 Part 2, §4.1.1),
+ * a restriction's its base's, read through anonymous bases.
+ *
+ * @param world - The schemas.
+ * @param view - The schema the definition is in.
+ * @param definition - The `xs:simpleType`, named or anonymous.
+ * @returns Its variety, or an {@link XsdReadingError} for a base no schema declares.
+ */
+const varietyOf = (
+  world: World,
+  view: SchemaView,
+  definition: Element,
+): Result.Result<"atomic" | "list" | "union", XsdReadingError> =>
+  Result.gen(function* varietyOfBody() {
+    if (Option.isSome(firstXs(definition, "list"))) {
+      return "list";
+    }
+
+    if (Option.isSome(firstXs(definition, "union"))) {
+      return "union";
+    }
+
+    const restriction = yield* Option.match(firstXs(definition, "restriction"), {
+      onNone: () => refuse(`an ${definition.qname} is no list, union or restriction`),
+      onSome: (held) => Result.succeed(held),
+    });
+    const base = attributeOf(restriction, "base");
+
+    if (Option.isSome(base)) {
+      return yield* namedVarietyOf(world, yield* resolve(view.schema, base.value));
+    }
+
+    return yield* Option.match(firstXs(restriction, "simpleType"), {
+      onNone: () => refuse("a simple type's restriction names no base"),
+      onSome: (inline) => varietyOf(world, view, inline),
+    });
+  });
+
+/**
+ * The variety of a named simple type, a built-in or one a schema of the world declares.
+ *
+ * @param world - The schemas.
+ * @param name - The type's name.
+ * @returns Its variety, or an {@link XsdReadingError} for a type no schema declares.
+ */
+const namedVarietyOf = (
+  world: World,
+  name: ExpandedName,
+): Result.Result<"atomic" | "list" | "union", XsdReadingError> => {
+  if (name.namespace === xsNamespace) {
+    return Result.succeed(builtinLists.has(name.local) ? "list" : "atomic");
+  }
+
+  return Option.match(
+    Option.flatMap(Option.fromNullishOr(world.get(name.namespace)), (view) =>
+      Option.map(
+        Option.fromNullishOr(view.schema.simpleTypes.get(name.local)),
+        (definition) => [view, definition] as const,
+      ),
+    ),
+    {
+      onNone: () => refuse(`the simple type ${nameKey(name)} is declared by no schema`),
+      onSome: ([view, definition]) => varietyOf(world, view, definition),
+    },
+  );
+};
+
+/**
+ * Refuse an element type that is a union. A union's member types, and every type derived from
+ * one, are validly derived from it (XML Schema 1.0 Part 1, §3.14.6, Type Derivation OK (Simple),
+ * clause 2.2.4), so an `xsi:type` on an element of the union may name them, but
+ * {@link derivationsOf} links each type to its one base alone, so the union's derivations would
+ * miss them. No pinned XSD declares an element with a union type, so the reading refuses one
+ * rather than reads it short.
+ *
+ * @param world - The schemas.
+ * @param name - The element's declared simple type.
+ * @returns Nothing, or an {@link XsdReadingError} for a union.
+ */
+const notUnion = (world: World, name: ExpandedName): Result.Result<void, XsdReadingError> =>
+  Result.flatMap(namedVarietyOf(world, name), (variety) =>
+    variety === "union"
+      ? refuse(
+          `an element is declared with the union type ${nameKey(name)}, whose member types' derivations the type derivations do not list`,
+        )
+      : Result.void,
+  );
+
+/**
  * Read the content models: one per kind the schemas declare.
  *
  * A wildcard's namespace test is the target namespace of the schema document it is written in
@@ -792,7 +889,11 @@ export const modelsOf = (
         const content: ContentType = yield* Match.valueTags(type, {
           anyType: () => Result.succeed(anyTypeContent),
           complex: ({ definition }) => contentTypeOf(world, view, definition),
-          simple: () => Result.succeed<ContentType>({ _tag: "simple" }),
+          simple: ({ named }) =>
+            Result.map(
+              Result.all(Option.toArray(named).map((name) => notUnion(world, name))),
+              (): ContentType => ({ _tag: "simple" }),
+            ),
         });
 
         if (holdsWildcard(content) && namespace !== view.schema.targetNamespace) {
@@ -898,50 +999,32 @@ const anySimpleTypeName: ExpandedName = { local: "anySimpleType", namespace: xsN
 const baseOf = (
   view: SchemaView,
   definition: Element,
-): Result.Result<
-  { readonly base: ExpandedName; readonly method: DerivationMethod },
-  XsdReadingError
-> =>
+): Result.Result<ExpandedName, XsdReadingError> =>
   Result.gen(function* baseOfBody() {
     if (isXs(definition, "complexType")) {
       const step = yield* derivationOf(definition);
 
-      if (Option.isNone(step)) {
-        return { base: anyTypeName, method: "restriction" } as const;
-      }
-
-      const { local, namespace } = yield* resolve(
-        view.schema,
-        yield* requireAttribute(step.value, "base"),
-      );
-
-      return {
-        base: { local, namespace },
-        method: isXs(step.value, "extension") ? "extension" : "restriction",
-      } as const;
+      return Option.isNone(step)
+        ? anyTypeName
+        : yield* resolve(view.schema, yield* requireAttribute(step.value, "base"));
     }
 
     const restriction = firstXs(definition, "restriction");
 
     if (Option.isNone(restriction)) {
-      return {
-        base: anySimpleTypeName,
-        method: Option.isSome(firstXs(definition, "list")) ? "list" : "union",
-      } as const;
+      return anySimpleTypeName;
     }
 
     const base = attributeOf(restriction.value, "base");
 
     if (Option.isSome(base)) {
-      const { local, namespace } = yield* resolve(view.schema, base.value);
-
-      return { base: { local, namespace }, method: "restriction" } as const;
+      return yield* resolve(view.schema, base.value);
     }
 
     const inline = firstXs(restriction.value, "simpleType");
 
     return Option.isSome(inline)
-      ? { base: (yield* baseOf(view, inline.value)).base, method: "restriction" as const }
+      ? yield* baseOf(view, inline.value)
       : yield* refuse("a simple type's restriction names no base");
   });
 
@@ -1002,6 +1085,101 @@ const finalsIn = (
 };
 
 /**
+ * One derivation a schema document writes: the base it names and the method.
+ */
+interface WrittenDerivation {
+  readonly base: ExpandedName;
+  readonly method: DerivationMethod;
+}
+
+/**
+ * Every derivation from a named base a schema document writes, at any depth, by a named or an
+ * anonymous type: each complex type's step from its base, and each simple type's restriction from
+ * its base, its list from its item type and its union from each member type. A type's `{final}`
+ * forbids each of these (XML Schema 1.0 Part 1, §3.4.6 and §3.14.6, clause 1 of Derivation Valid
+ * (Restriction, Simple) and Schema Component Constraints cos-st-restricts and cos-list-of-atomic).
+ *
+ * @param view - The schema the document is of.
+ * @param document - The document.
+ * @returns The derivations, or an {@link XsdReadingError} for a base no prefix resolves.
+ */
+const derivationsWritten = (
+  view: SchemaView,
+  document: XmlDocument,
+): Result.Result<readonly WrittenDerivation[], XsdReadingError> =>
+  Result.gen(function* derivationsWrittenBody() {
+    const written: WrittenDerivation[] = [];
+    const add = (lexical: string, method: DerivationMethod) =>
+      Result.map(resolve(view.schema, lexical), (base) => {
+        written.push({ base, method });
+      });
+
+    for (const node of inDocumentOrder(document.root)) {
+      if (isXs(node, "complexType")) {
+        for (const step of Option.toArray(yield* derivationOf(node))) {
+          yield* add(
+            yield* requireAttribute(step, "base"),
+            isXs(step, "extension") ? "extension" : "restriction",
+          );
+        }
+      }
+
+      if (isXs(node, "simpleType")) {
+        for (const variety of elementsOf(node)) {
+          if (isXs(variety, "restriction")) {
+            for (const base of Option.toArray(attributeOf(variety, "base"))) {
+              yield* add(base, "restriction");
+            }
+          }
+
+          if (isXs(variety, "list")) {
+            for (const item of Option.toArray(attributeOf(variety, "itemType"))) {
+              yield* add(item, "list");
+            }
+          }
+
+          if (isXs(variety, "union")) {
+            for (const member of listAttributeOf(variety, "memberTypes")) {
+              yield* add(member, "union");
+            }
+          }
+        }
+      }
+    }
+
+    return written;
+  });
+
+/**
+ * Refuse a list or a union whose anonymous item or member type its document's `finalDefault`
+ * forbids to be one: an anonymous simple type's `{final}` is its document's `finalDefault`
+ * (XML Schema 1.0 Part 1, §3.14.2), since it writes no `final` of its own.
+ *
+ * @param document - A schema document.
+ * @returns Nothing, or an {@link XsdReadingError} for such a list or union.
+ */
+const anonymousFinalsHeld = (document: XmlDocument): Result.Result<void, XsdReadingError> => {
+  const forbidden = Option.match(attributeOf(document.root, "finalDefault"), {
+    onNone: () => new Set<string>(),
+    onSome: finalOf,
+  });
+  const breaking = Arr.findFirst(inDocumentOrder(document.root), (node) =>
+    (["list", "union"] as const).some(
+      (method) =>
+        isXs(node, method) && forbidden.has(method) && xsChildren(node, "simpleType").length > 0,
+    ),
+  );
+
+  return Option.match(breaking, {
+    onNone: () => Result.void,
+    onSome: (node) =>
+      refuse(
+        `an ${node.qname} takes an anonymous simple type, which its document's finalDefault forbids it`,
+      ),
+  });
+};
+
+/**
  * One type in XML Schema's type hierarchy, as {@link derivationsOf} links it: its name and
  * {@link nameKey}, its base's name, `None` for `xs:anyType`, and the types derived from it in one
  * step.
@@ -1047,6 +1225,17 @@ export const derivationsOf = (
 
     const finals = finalsIn(documents);
 
+    for (const [view, document] of documents) {
+      yield* anonymousFinalsHeld(document);
+      for (const { base, method } of yield* derivationsWritten(view, document)) {
+        if (finals.has(forbiddenKey(base, method))) {
+          return yield* refuse(
+            `a type of ${view.schema.targetNamespace === noNamespace ? "no namespace" : view.schema.targetNamespace} derives by ${method} from ${nameKey(base)}, whose final forbids it`,
+          );
+        }
+      }
+    }
+
     const bases = new Map<string, readonly [ExpandedName, Option.Option<ExpandedName>]>();
 
     for (const [local, base] of builtinBases) {
@@ -1068,13 +1257,7 @@ export const derivationsOf = (
         }
 
         const name = { local, namespace: view.schema.targetNamespace };
-        const { base, method } = yield* baseOf(view, definition);
-
-        if (finals.has(forbiddenKey(base, method))) {
-          return yield* refuse(
-            `the type ${nameKey(name)} derives by ${method} from ${nameKey(base)}, whose final forbids it`,
-          );
-        }
+        const base = yield* baseOf(view, definition);
 
         bases.set(nameKey(name), [name, Option.some(base)]);
       }

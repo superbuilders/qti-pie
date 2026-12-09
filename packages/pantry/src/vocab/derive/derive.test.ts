@@ -10,7 +10,7 @@ import { readXml } from "@qti-pie/crust/read.ts";
 import type { XmlDocument } from "@qti-pie/crust/tree.ts";
 import { indexSchema } from "#pantry/vocab/derive/derive.ts";
 import type { XsdReadingError, XsdSchema } from "#pantry/vocab/derive/derive.ts";
-import { derivationsOf } from "#pantry/vocab/derive/models.ts";
+import { derivationsOf, modelsOf } from "#pantry/vocab/derive/models.ts";
 import type { SchemaView } from "#pantry/vocab/derive/models.ts";
 import { asiNamespace, mathmlNamespace } from "#pantry/vocab/namespaces.ts";
 
@@ -225,5 +225,119 @@ describe("derivationsOf refuses bases circular across schemas (XML Schema 1.0 Pa
           assertRefused(derivationsOf(read.success.world, read.success.documents), "circular");
         }
       }),
+  );
+});
+
+/**
+ * Read one schema document of the ASI namespace and judge its type derivations.
+ *
+ * @param body - The schema's components.
+ * @param attributes - More attributes of `xs:schema`, each with a leading space, or none.
+ * @returns The derivations, or the reading's refusal.
+ */
+const derivationsIn = (body: string, attributes: string) =>
+  Effect.map(worldOf([schemaText(body, attributes)]), (read) =>
+    Result.flatMap(read, ({ documents, world }) => derivationsOf(world, documents)),
+  );
+
+describe("derivationsOf refuses a derivation a final forbids (XML Schema 1.0 Part 1, §3.14.6)", () => {
+  it.effect("a list of an item type whose final is list", () =>
+    Effect.gen(function* finalList() {
+      assertRefused(
+        yield* derivationsIn(
+          `<xs:simpleType name="S" final="list"><xs:restriction base="xs:int"/></xs:simpleType><xs:simpleType name="L"><xs:list itemType="t:S"/></xs:simpleType>`,
+          "",
+        ),
+        "list",
+        "final",
+      );
+    }),
+  );
+
+  it.effect("a union of a member type whose final is union", () =>
+    Effect.gen(function* finalUnion() {
+      assertRefused(
+        yield* derivationsIn(
+          `<xs:simpleType name="S" final="union"><xs:restriction base="xs:int"/></xs:simpleType><xs:simpleType name="U"><xs:union memberTypes="xs:string t:S"/></xs:simpleType>`,
+          "",
+        ),
+        "union",
+        "final",
+      );
+    }),
+  );
+
+  it.effect("an anonymous restriction of a type whose final is restriction", () =>
+    Effect.gen(function* finalAnonymous() {
+      assertRefused(
+        yield* derivationsIn(
+          `<xs:simpleType name="S" final="restriction"><xs:restriction base="xs:int"/></xs:simpleType><xs:attribute name="a"><xs:simpleType><xs:restriction base="t:S"/></xs:simpleType></xs:attribute>`,
+          "",
+        ),
+        "restriction",
+        "final",
+      );
+    }),
+  );
+
+  it.effect(
+    "a list of an anonymous item type, whose final is the finalDefault list (§3.14.2)",
+    () =>
+      Effect.gen(function* finalDefaultList() {
+        assertRefused(
+          yield* derivationsIn(
+            `<xs:simpleType name="L"><xs:list><xs:simpleType><xs:restriction base="xs:int"/></xs:simpleType></xs:list></xs:simpleType>`,
+            ` finalDefault="list"`,
+          ),
+          "finalDefault",
+        );
+      }),
+  );
+
+  it.effect("a list of an item type whose final forbids only extension is read", () =>
+    Effect.gen(function* finalOther() {
+      const result = yield* derivationsIn(
+        `<xs:simpleType name="S" final="extension"><xs:restriction base="xs:int"/></xs:simpleType><xs:simpleType name="L"><xs:list itemType="t:S"/></xs:simpleType>`,
+        "",
+      );
+
+      assert.isTrue(Result.isSuccess(result), "a final of extension forbids no list");
+    }),
+  );
+});
+
+describe("modelsOf refuses an element of a union type (XML Schema 1.0 Part 1, §3.14.6, clause 2.2.4)", () => {
+  it.effect("whose members an xsi:type may name, but the derivations do not list", () =>
+    Effect.gen(function* unionElement() {
+      const read = yield* worldOf([
+        schemaText(
+          `<xs:simpleType name="U"><xs:union memberTypes="xs:int xs:string"/></xs:simpleType><xs:simpleType name="R"><xs:restriction base="t:U"/></xs:simpleType><xs:element name="x" type="t:R"/>`,
+          "",
+        ),
+      ]);
+
+      assertRefused(
+        Result.flatMap(read, ({ documents, world }) => modelsOf(world, documents)),
+        "union",
+      );
+    }),
+  );
+
+  it.effect("an element of a list type is read", () =>
+    Effect.gen(function* listElement() {
+      const read = yield* worldOf([
+        schemaText(
+          `<xs:simpleType name="L"><xs:list itemType="xs:int"/></xs:simpleType><xs:element name="x" type="t:L"/><xs:element name="y" type="xs:NMTOKENS"/>`,
+          "",
+        ),
+      ]);
+
+      assert.isTrue(
+        Result.isSuccess(
+          Result.flatMap(read, ({ documents, world }) => modelsOf(world, documents)),
+        ),
+        "a list type has no member types",
+      );
+    }),
   );
 });
