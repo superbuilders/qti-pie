@@ -38,6 +38,7 @@ import type { Brand } from "effect";
 import { elementAttributes } from "#plate/content/mathml-attributes.ts";
 import { resolveIn, withoutQuery } from "#plate/document/href.ts";
 import { mathmlNamespace, qtiNamespace } from "#plate/document/source.ts";
+import { isAsciiWhitespace } from "#plate/model/whitespace.ts";
 import { collapsed, replaced } from "@qti-pie/crust/text.ts";
 import type { SourceAttribute, SourceElement } from "#plate/document/source.ts";
 
@@ -575,19 +576,6 @@ const fragmentOf = (value: string): Option.Option<string> =>
   URL.canParse(value)
     ? Option.none()
     : Option.map(Option.fromNullOr(URL.parse(value, opaqueBase)), (url) => url.hash.slice(1));
-
-/**
- * Report whether a character is ASCII whitespace, as the HTML `srcset` parser splits on it.
- *
- * @param character One character of the attribute value, or `""` past its end.
- * @returns Whether it is a tab, line feed, form feed, carriage return or space.
- */
-const isAsciiWhitespace = (character: string): boolean =>
-  character === " " ||
-  character === "\t" ||
-  character === "\n" ||
-  character === "\f" ||
-  character === "\r";
 
 /**
  * One image candidate as the `srcset` parser splits it, before its URL is classified.
