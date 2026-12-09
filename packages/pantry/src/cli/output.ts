@@ -204,6 +204,29 @@ export const modeOfEnvironment = Effect.gen(function* resolveEnvironmentMode() {
 }).pipe(Effect.catchTag("ConfigError", () => Effect.succeedNone));
 
 /**
+ * Every kind a failure of this program has, the `kind` its error object prints; the exit code of
+ * each is `kindExitCode`'s in `#pantry/cli/errors.ts`.
+ */
+export const Kind = Schema.Literals([
+  "cli-bad-argument",
+  "cli-path-missing",
+  "cli-usage",
+  "config",
+  "database",
+  "import-refused",
+  "internal",
+  "io",
+  "not-found",
+  "roundtrip-differs",
+  "target-not-empty",
+]);
+
+/**
+ * A kind a failure has, one {@link Kind} lists.
+ */
+export type Kind = typeof Kind.Type;
+
+/**
  * What a failure prints under `json` and `jsonl`: one line on standard error, in the shape of the
  * success envelope's `schema_version`, `command` and `ok`, with `error` true and the failure's
  * kind, message, next step and exit code.
@@ -232,7 +255,7 @@ export const ErrorObject = Schema.Struct({
   exit_code: Schema.Int,
   failure: Schema.optionalKey(Schema.String),
   help: Schema.String,
-  kind: Schema.String,
+  kind: Kind,
   laws: Schema.optionalKey(Schema.Array(RefusedLaw)),
   message: Schema.String,
   ok: Schema.Literal(false),

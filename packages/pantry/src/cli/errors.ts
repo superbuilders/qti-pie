@@ -9,6 +9,7 @@ import type { Effect } from "effect";
 import { CliError } from "effect/cli";
 import { BadName, TargetNotEmpty, TargetProtected } from "#pantry/cli/args.ts";
 import { ConflictingOutputModes } from "#pantry/cli/output.ts";
+import type { Kind } from "#pantry/cli/output.ts";
 import { ConflictingVerbosity } from "#pantry/cli/verbosity.ts";
 import type { OverlayConflict } from "#pantry/import/overlays/index.ts";
 import type { importPackage } from "#pantry/import/package.ts";
@@ -16,7 +17,8 @@ import { NoPackageAt } from "#pantry/package/read.ts";
 import { RefusalOrigin } from "#pantry/package/refusal-origin.ts";
 
 /**
- * Every kind a failure of this program has.
+ * The exit code each kind ({@link Kind}) ends the process with. Interrupts exit 130 and success 0;
+ * neither has a kind.
  *
  * - Exit 1, refused or the work failed: `import-refused`, `roundtrip-differs`, `target-not-empty`,
  *   `database`, `not-found`.
@@ -24,23 +26,6 @@ import { RefusalOrigin } from "#pantry/package/refusal-origin.ts";
  * - Exit 70, a defect in qti: `internal`.
  * - Exit 74, reading the package or writing the output failed: `io`.
  * - Exit 78, the local set-up is missing or unreadable: `config`.
- */
-export type Kind =
-  | "cli-bad-argument"
-  | "cli-path-missing"
-  | "cli-usage"
-  | "config"
-  | "database"
-  | "import-refused"
-  | "internal"
-  | "io"
-  | "not-found"
-  | "roundtrip-differs"
-  | "target-not-empty";
-
-/**
- * The exit code each kind ends the process with. Interrupts exit 130 and success 0; neither has a
- * kind.
  *
  * @formatConstant The exit statuses of BSD's `sysexits.h` (70 `EX_SOFTWARE`, 74 `EX_IOERR`, 78
  *   `EX_CONFIG`), 2 for a command line its parser refuses, and 1 for any other failure: a code
@@ -174,14 +159,14 @@ const isCallErrorKind = (tag: string): tag is gRuntime.CallErrorKind =>
  * module that defines it, so the program starts without loading grizzle, the layer or the engine:
  * grizzle's public errors are `database` ({@link grizzleKinds}); the layer's two
  * (`db/connection.ts`'s and `db/served.ts`'s) and Effect's `ConfigError`, which a missing or
- * malformed setting raises, are `config`, the set-up missing or unreadable; a refused import whose
- * fields do not read as one, an absent package and the file system's failure have a kind each.
+ * malformed setting raises, are `config`, the set-up missing or unreadable; an absent package and
+ * the file system's failure have a kind each. A refused import is not among them: every
+ * `ImportRefused` reads as one, with its rules ({@link classifyFailure}).
  */
 const kindByTag = {
   ...grizzleKinds,
   ClusterConfigError: "config",
   ConfigError: "config",
-  ImportRefused: "import-refused",
   PackageNotFound: "not-found",
   PlatformError: "io",
 } as const satisfies Readonly<Record<string, Kind>>;
@@ -234,13 +219,14 @@ const isMediaTag = (tag: string): tag is MediaTag => Object.hasOwn(mediaFailures
 type TagOf<E> = Extract<E, { readonly _tag: string }>["_tag"];
 
 /**
- * Every other way the import ends (`#pantry/import/package.ts`): the defect it dies with, two
- * builders that disagree on a row. It is a defect of qti, never of the package; the codec refusing
- * a value the builders wrote is grizzle's `input` call error, `internal` by its kind.
+ * Every other way the import ends (`#pantry/import/package.ts`), besides a refusal
+ * ({@link ImportRefusedFields}), a kinded tag, a media failure and a call error: the defect it dies
+ * with, two builders that disagree on a row. It is a defect of qti, never of the package; the codec
+ * refusing a value the builders wrote is grizzle's `input` call error, `internal` by its kind.
  */
 export type ImportDefectTag = Exclude<
   TagOf<Effect.Error<ReturnType<typeof importPackage>> | OverlayConflict>,
-  KindedTag | MediaTag | gRuntime.CallErrorKind
+  KindedTag | MediaTag | (typeof ImportRefusedFields.Type)["_tag"] | gRuntime.CallErrorKind
 >;
 
 /**

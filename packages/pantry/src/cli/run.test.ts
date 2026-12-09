@@ -21,7 +21,7 @@ import {
   kindHelp,
   RoundtripDiffers,
 } from "#pantry/cli/errors.ts";
-import type { Kind } from "#pantry/cli/errors.ts";
+import type { Kind } from "#pantry/cli/output.ts";
 import { exitCodeOf } from "#pantry/cli/run.ts";
 import { qti } from "#pantry/cli.ts";
 import { NoPackageAt } from "#pantry/package/read.ts";
