@@ -21,6 +21,8 @@
  */
 import { regex } from "arkregex";
 import { Array as Arr } from "effect";
+import { nameMaxBytes, utf8Length } from "#pantry/qti/limits.ts";
+import { fifthEditionNcNameForm } from "#pantry/test/oracle-laws/typed.ts";
 
 /**
  * The whitespace class an href's attribute type reads its value under (XML Schema Part 2, §4.3.6).
@@ -28,18 +30,35 @@ import { Array as Arr } from "effect";
 export type OracleWhiteSpace = "collapse" | "preserve" | "replace";
 
 /**
- * The stated limits an href meets (reading `href-resolution`), named as the importer's are.
+ * The stated limits an href meets (readings `href-resolution` and `package-item-ref`), named as the
+ * importer's are.
  */
-type OracleLimit = "backslash" | "colon" | "control" | "octets" | "percent" | "separator";
+type OracleLimit =
+  | "backslash"
+  | "colon"
+  | "control"
+  | "octets"
+  | "package"
+  | "percent"
+  | "separator";
 
 /**
- * How an href resolves: in the package to a path, outside it, to its own document, or under a
- * limit.
+ * How an href resolves as a reference in its package: in the package to a path, outside it, to its
+ * own document, or under a limit.
  */
-export type OracleResolution =
+export type OracleHrefResolution =
   | { readonly path: string; readonly scope: "entry" }
   | { readonly scope: "document" | "external" }
   | { readonly limit: OracleLimit; readonly scope: "unresolved" };
+
+/**
+ * How an href resolves: as {@link OracleHrefResolution}, or, an item ref's `href` of the scheme
+ * `qti-package:`, to another package's item (spec reading `package-item-ref`,
+ * {@link resolveItemRef}).
+ */
+export type OracleResolution =
+  | OracleHrefResolution
+  | { readonly itemPackage: string; readonly itemPath: string; readonly scope: "package" };
 
 /**
  * The XML whitespace characters (XML 1.0, production S).
@@ -486,7 +505,7 @@ export const resolve = (input: {
   readonly bases: readonly string[];
   readonly document: string;
   readonly value: string;
-}): OracleResolution => {
+}): OracleHrefResolution => {
   const size = input.value.length + input.bases.reduce((sum, base) => sum + base.length, 0);
   const root = `/${"\\/".repeat(size + 1)}\\package/`;
   let base: OracleBase = {
@@ -536,7 +555,7 @@ export const resolveAttribute = (input: {
   readonly document: string;
   readonly lexical: string;
   readonly whiteSpace: OracleWhiteSpace;
-}): OracleResolution =>
+}): OracleHrefResolution =>
   resolve({
     bases: input.bases,
     document: input.document,
@@ -606,3 +625,103 @@ export const oracleSrcsetOf = (lexical: string): OracleSrcset => {
  */
 export const comparedPath = (resolution: OracleResolution, value: string): string =>
   resolution.scope === "entry" ? resolution.path : (regex("^[^?#]*", "su").exec(value)?.[0] ?? "");
+
+/**
+ * What an item ref's `href` of the scheme `qti-package:` names (spec reading `package-item-ref`):
+ * an item document of another package, by that package's name and the document's path from its
+ * root, or nothing, under a limit.
+ */
+export type OraclePackageItem = Extract<
+  OracleResolution,
+  { readonly scope: "package" | "unresolved" }
+>;
+
+/**
+ * The scheme an item ref's `href` names another package's item by, with its colon, in lower case.
+ */
+const packageScheme = "qti-package:";
+
+/**
+ * Write a text's ASCII capital letters in lower case, and every other character as it is: RFC 3986
+ * reads a scheme's letters without regard to case (§3.1), and a scheme holds only ASCII.
+ *
+ * @param text - The text.
+ * @returns It, its ASCII letters in lower case.
+ */
+const asciiLowerOf = (text: string): string =>
+  Arr.fromIterable(text)
+    .map((c) => (c >= "A" && c <= "Z" ? String.fromCodePoint((c.codePointAt(0) ?? 0) + 32) : c))
+    .join("");
+
+/**
+ * Read an item ref's `href` as the name of another package's item (spec reading
+ * `package-item-ref`), apart from the importer's reading: where its scheme, read without regard to
+ * case, is `qti-package`, what follows the colon up to the first `?` or `#` is the package's name,
+ * one segment, then a `/`, then the item document's path from that package's root.
+ *
+ * - No `/` after the name names no item (`package`).
+ * - The name is one segment, percent-decoded as UTF-8 ({@link decodedOf}): a `%` that starts no
+ *   percent-encoding (`percent`), octets that spell no UTF-8 (`octets`), or a decoded `/` or U+0000
+ *   (`separator`) leave it unread; a name that is no NCName by XML 1.0 Fifth Edition's characters
+ *   ({@link fifthEditionNcNameForm}) of at most `nameMaxBytes` UTF-8 bytes names no package
+ *   (`package`).
+ * - The path is resolved as a reference against the package's root, the root's own document being its
+ *   manifest ({@link resolve}): one under a limit is under it, and one that is empty, absolute,
+ *   outside the root or the root itself names no item (`package`).
+ *
+ * @param value - The href, read by its whitespace class.
+ * @returns What it names, `undefined` where its scheme is another or it has none.
+ */
+export const oraclePackageItemOf = (value: string): OraclePackageItem | undefined => {
+  if (asciiLowerOf(value.slice(0, packageScheme.length)) !== packageScheme) {
+    return undefined;
+  }
+
+  const path = regex("^[^?#]*", "su").exec(value.slice(packageScheme.length))?.[0] ?? "";
+  const slash = path.indexOf("/");
+  if (slash === -1) {
+    return { limit: "package", scope: "unresolved" };
+  }
+
+  const written = Arr.fromIterable(path.slice(0, slash));
+  if (
+    written.some(
+      (c, at) => c === "%" && !(isHex(written[at + 1] ?? "") && isHex(written[at + 2] ?? "")),
+    )
+  ) {
+    return { limit: "percent", scope: "unresolved" };
+  }
+
+  const decoded = decodedOf(written.join(""));
+  if ("limit" in decoded) {
+    return { limit: decoded.limit, scope: "unresolved" };
+  }
+
+  if (!fifthEditionNcNameForm.test(decoded.name) || utf8Length(decoded.name) > nameMaxBytes) {
+    return { limit: "package", scope: "unresolved" };
+  }
+
+  const item = resolve({ bases: [], document: "imsmanifest.xml", value: path.slice(slash + 1) });
+  if (item.scope === "entry" && item.path !== "") {
+    return { itemPackage: decoded.name, itemPath: item.path, scope: "package" };
+  }
+
+  return item.scope === "unresolved" ? item : { limit: "package", scope: "unresolved" };
+};
+
+/**
+ * Resolve an item ref's `href` (readings `href-resolution` and `package-item-ref`): one of the
+ * scheme `qti-package:` as the name of another package's item ({@link oraclePackageItemOf}), and
+ * any other as any href ({@link resolve}).
+ *
+ * @param input - What the href is read with.
+ * @param input.document - The document's path in its package.
+ * @param input.bases - The `xml:base` values in scope, outermost first, as written.
+ * @param input.value - The href, read by its whitespace class.
+ * @returns Its resolution.
+ */
+export const resolveItemRef = (input: {
+  readonly bases: readonly string[];
+  readonly document: string;
+  readonly value: string;
+}): OracleResolution => oraclePackageItemOf(input.value) ?? resolve(input);

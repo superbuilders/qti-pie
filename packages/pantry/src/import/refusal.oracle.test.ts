@@ -393,6 +393,7 @@ const tiers: readonly (readonly Rule[])[] = [
     "weight-key",
     "stimulus-ref-key",
     "item-ref-target",
+    "package-item-ref-target",
     "item-ref-identifier",
     "prefixed-ref",
     "section-ref-target",
@@ -1039,8 +1040,13 @@ const precedencePairs: readonly (readonly [Rule, Rule, string])[] = [
   ],
   [
     "item-ref-target",
+    "package-item-ref-target",
+    "B2 and B3 before reading `package-item-ref`: an item ref's item in its own package before one in another package",
+  ],
+  [
+    "package-item-ref-target",
     "item-ref-identifier",
-    "B2 and B3 before QTI §4.1.1: an item ref names its item before its identifier is held to that item's (reading `tests-stored-as-defined`)",
+    "B2, B3 and reading `package-item-ref` before QTI §4.1.1: an item ref names its item, in whichever package, before its identifier is held to that item's (reading `tests-stored-as-defined`)",
   ],
   [
     "item-ref-identifier",

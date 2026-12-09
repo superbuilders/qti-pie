@@ -415,7 +415,8 @@ export const fixed: Arr.NonEmptyReadonlyArray<Known> = [
      * item ref's href is held to its ItemRefHref, and its ItemRefHref to its targets, which the
      * database now derives (the query ItemRefTarget). Its class, an item ref href the rows leave
      * unheld, is the href's containment in ItemRefHref, which reads the href's Reference since an
-     * href outside the package names no path (SV-LAW-02, `internalItemRefHrefs`).
+     * href outside the package names no path (SV-LAW-02, `internalItemRefHrefs`), nor one naming
+     * another package's item (reading `package-item-ref`).
      */
     signature: {
       kind: "import-only-law",
@@ -441,6 +442,12 @@ export const fixed: Arr.NonEmptyReadonlyArray<Known> = [
                 left: { field: "scope", kind: "field" },
                 op: "ne",
                 right: { kind: "literal", value: "external" },
+              },
+              {
+                kind: "compare",
+                left: { field: "scope", kind: "field" },
+                op: "ne",
+                right: { kind: "literal", value: "package" },
               },
             ],
           },

@@ -85,7 +85,7 @@ import {
   tokenTextDigest,
 } from "#pantry/qti/token-list.ts";
 import { manifestPath } from "#pantry/vocab/terms/package.ts";
-import { includeKind } from "#pantry/vocab/terms/tests.ts";
+import { includeKind, itemRefKind } from "#pantry/vocab/terms/tests.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 
@@ -118,9 +118,11 @@ export const Package = g.law(
  * it holds that package alone, exclusively; a call that reads a package it does not write holds it
  * shared; and calls of different packages never meet. A package's rows are one index range of each
  * relation, and every law over them stays inside one package (spec reading `include-target`: an
- * include that resolves outside the package is stored as written and never fetched). It is sealed
- * at founding: a package's rows are inserted by the one transaction that founds it and never
- * written after, so grizzle stores every derived relation over a package's content. Its seal is the
+ * include that resolves outside the package is stored as written and never fetched), but the laws
+ * over a {@link PackageItemRef}, which read its item in the package it names (spec reading
+ * `package-item-ref`). It is sealed at founding: a package's rows are inserted by the one
+ * transaction that founds it and never written after, so grizzle stores every derived relation over
+ * a package's content, and a package another one names stands as it was published. Its seal is the
  * law "Package sealed", which {@link packageLawsByName} states with the module's other laws.
  */
 export const PackageUnit = g.law(
@@ -201,6 +203,15 @@ const HrefParams = g.law(entryOf("E1 derived"), g.str.regex(hrefParamsPattern, "
 export const externalHrefPattern = g.Text.pattern("^(?:[A-Za-z][A-Za-z0-9+.\\-]*:|/)");
 
 /**
+ * The scheme of an item ref's `href` that names an item of another package (spec reading
+ * `package-item-ref`), `qti-package:`, in any case, since a scheme is case-insensitive (RFC 3986,
+ * §3.1). The pattern reads the start of the href alone; the importer reads the rest.
+ *
+ * @see {@link https://www.rfc-editor.org/rfc/rfc3986#section-3.1 | RFC 3986, §3.1}
+ */
+export const packageHrefPattern = g.Text.pattern("^[Qq][Tt][Ii]-[Pp][Aa][Cc][Kk][Aa][Gg][Ee]:");
+
+/**
  * What a `srcset` holds before an image candidate's URL and after its last one: whitespace and
  * commas (HTML, "parse a srcset attribute", which skips both).
  */
@@ -261,14 +272,24 @@ export const SrcsetDescriptor = g.law(
  *   reference, a query alone and a fragment alone have (RFC 3986, §4.4, a same-document reference,
  *   whose dereference "should not result in a new retrieval action");
  * - `unresolved`: a path this representation reads no name from, refused under the stated limit "Href
- *   form" (`#pantry/import/overlays/package.ts` `Limit`).
+ *   form" (`#pantry/import/overlays/package.ts` `Limit`);
+ * - `package`: an item ref's `href` of the scheme `qti-package:` that names an item document of
+ *   another package by its name and its path there (spec reading `package-item-ref`), its
+ *   {@link PackageItemRef}. Only a {@link Reference} holds it: no other href names a package.
  */
 export const HrefScope = g.closed.ordered("HrefScope", [
   "entry",
   "external",
   "document",
   "unresolved",
+  "package",
 ]);
+
+/**
+ * An href's scope where no package is named: every scope but `package`, which only an item ref's
+ * `href` reaches (spec reading `package-item-ref`).
+ */
+const packagelessScope = g.closedId(HrefScope, { except: ["package"] });
 
 /**
  * The form of a path the importer resolved in the package (RFC 3986, §5.2.4, after which no dot
@@ -293,7 +314,7 @@ export const ResourceHref = g.law(
   entryOf("Manifest overlay"),
   g.relation(
     "ResourceHref",
-    { package: PackageName, path: EntryPath, scope: g.closedId(HrefScope), start: natural },
+    { package: PackageName, path: EntryPath, scope: packagelessScope, start: natural },
     ["package", "path", "start"],
   ),
 );
@@ -379,7 +400,7 @@ export const File = g.law(
   entryOf("Manifest overlay"),
   g.relation(
     "File",
-    { package: PackageName, path: EntryPath, scope: g.closedId(HrefScope), start: natural },
+    { package: PackageName, path: EntryPath, scope: packagelessScope, start: natural },
     ["package", "path", "start"],
   ),
 );
@@ -432,9 +453,12 @@ export const FileOutside = g.law(
  * it; only a target resolved in the package, its {@link ReferencePath}'s `EntryPath`, is bounded.
  *
  * Its {@link HrefScope} is the importer's resolution of its value (readings `href-resolution` and
- * `file-references`): a reference in the package has its {@link ReferencePath}, and no other
- * reference has one. `E1_derived` holds what the written form decides: a target with a scheme or a
- * leading `/` is external, and only an empty target names its own document.
+ * `file-references`): a reference in the package has its {@link ReferencePath}, an item ref's
+ * `href` that names another package's item its {@link PackageItemRef} (reading
+ * `package-item-ref`), and no other reference has either. `E1_derived` holds what the written form
+ * decides: a target with a scheme or a leading `/` is external, but an item ref's `href` of the
+ * scheme `qti-package:`, which names a package or is unresolved, and only an empty target names its
+ * own document.
  */
 export const Reference = g.law(
   entryOf("Reference overlay"),
@@ -482,6 +506,37 @@ export const ReferencePath = g.law(
 );
 
 /**
+ * An item ref of a test or a section document that names an item document of another package
+ * (spec reading `package-item-ref`), keyed by the item ref's element, `(package, path, start)`: its
+ * `href`, of the scheme `qti-package:`, read as the package's name, `itemPackage`, and the item
+ * document's path there, `itemPath` (the importer's `packageItemRefOf`,
+ * `#pantry/import/overlays/package.ts`). The pair is the item's identity, `(package, path)` as an
+ * item's is in its own package (SV-KEY-01), which a reader of the test joins on: the item is
+ * served from its own package, its media and stimuli resolved there.
+ *
+ * The `href` as written is its {@link Reference}'s, of the scope `package`, the two mirrored at the
+ * element's place ("Reference overlay"). "Package item ref target" holds the pair to an item
+ * document of a package published before the test, or in the same transaction, never the test's
+ * own (`#pantry/qti/tests.ts`), and "Item ref identifier" the item ref's identifier to the item's
+ * (`#pantry/qti/queries.ts`). A package is sealed at founding ({@link PackageUnit}), so the item a
+ * row names stands as it was published for as long as the test does.
+ */
+export const PackageItemRef = g.law(
+  entryOf("Reference overlay"),
+  g.relation(
+    "PackageItemRef",
+    {
+      itemPackage: PackageName,
+      itemPath: EntryPath,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "path", "start"],
+  ),
+);
+
+/**
  * An element's text as a reference to a file, keyed by its element: every element of a kind of
  * `textReferenceKinds` (spec reading R9-b), its kind copied from `Node`, and the split of its
  * string value, `Node.stringValue`, which no row copies (C18). `E1_derived` holds the string value
@@ -504,7 +559,7 @@ export const TextReference = g.law(
       package: PackageName,
       params: HrefParams,
       path: EntryPath,
-      scope: g.closedId(HrefScope),
+      scope: packagelessScope,
       start: natural,
       target: anyText,
       trail: Space,
@@ -598,7 +653,7 @@ export const SrcsetCandidate = g.law(
       path: EntryPath,
       piecesAfter: tokenFields.piecesAfter,
       piecesWas: tokenFields.piecesWas,
-      scope: g.closedId(HrefScope),
+      scope: packagelessScope,
       start: natural,
       url: SrcsetCandidateUrl,
     },
@@ -732,6 +787,16 @@ const entryCandidates = g.select(SrcsetCandidate, (c) => c.eq(c.scope, "entry"))
 const entryReferences = g.select(Reference, (r) => r.eq(r.scope, "entry"));
 
 /**
+ * The `href` references that name an item of another package (spec reading `package-item-ref`),
+ * one per element, `name` fixed, so `Reference`'s key keys them by the element's place: each has
+ * its {@link PackageItemRef}, and every {@link PackageItemRef} is one's. `E1_derived` makes each an
+ * item ref's.
+ */
+const packageReferences = g.select(Reference, (r) =>
+  r.and([r.eq(r.scope, "package"), r.eq(r.name, "href")]),
+);
+
+/**
  * The elements of the text census (`textReferenceKinds`, spec reading R9-b): each a
  * {@link TextReference}'s copy (C18). `Node`'s own key keys it, so the copy's reverse probe reads
  * that key, and no index holds the string value.
@@ -809,10 +874,12 @@ export const hrefPaths = g.select(ReferencePath, (p) => p.eq(p.name, "href"));
  *   has its {@link ResourceDocument}, its `Document`'s copy, and its document type is its resource
  *   type's (`ResourceDocumentType`), so the manifest alone has none; a path resolved in the package
  *   holds no dot segment ({@link resolvedPathPattern}); a reference is its written pieces, external
- *   where its target has a scheme or a leading `/`, and its own document's only where its target is
- *   empty, its pieces in order its attribute's lexical form or its element's string value (a rule
- *   over each join, `ReferenceLexical` and `TextReferenceStringValue` of
- *   `#pantry/qti/queries.ts`).
+ *   where its target has a scheme or a leading `/`, but an item ref's `href` of the scheme
+ *   `qti-package:` ({@link packageHrefPattern}), which names another package's item or is
+ *   unresolved, and only such an `href` names a package (reading `package-item-ref`), and its own
+ *   document's only where its target is empty, its pieces in order its attribute's lexical form or
+ *   its element's string value (a rule over each join, `ReferenceLexical` and
+ *   `TextReferenceStringValue` of `#pantry/qti/queries.ts`).
  * - **`href-form` ("Href form"), a stated limit:** no href, and no image candidate's URL of a
  *   `srcset`, is one the importer reads no name from (`unresolved`).
  * - **`include-href` ("Include fragment identifier"):** an `xi:include`'s href carries no fragment
@@ -821,9 +888,11 @@ export const hrefPaths = g.select(ReferencePath, (p) => p.eq(p.name, "href"));
  *   `include-target`). Its query is admitted and names no other file (reading `href-resolution`).
  * - **the references:** every attribute of the reference census (`ReferenceAttribute`, spec reading
  *   `file-references`) of the form `uri` is one {@link Reference}, at its attribute both ways; each
- *   resolved in the package has its {@link ReferencePath} and no other has one. Every `srcset` is
- *   one {@link Srcset}, the two mirrored at the element's place, its image candidates its ordered
- *   family, whose pieces concatenate to its form (a rule over the query `SrcsetForm`,
+ *   resolved in the package has its {@link ReferencePath} and no other has one, and each that names
+ *   another package's item its {@link PackageItemRef} and no other has one, whose item "Package
+ *   item ref target" judges (`#pantry/qti/tests.ts`). Every `srcset` is one {@link Srcset}, the two
+ *   mirrored at the element's place, its image candidates its ordered family, whose pieces
+ *   concatenate to its form (a rule over the query `SrcsetForm`,
  *   `#pantry/qti/overlay-queries/package.ts`), and each candidate resolved in the package has its
  *   {@link CandidatePath}. Every element of the text census (`textReferenceKinds`, spec reading
  *   R9-b) is one {@link TextReference}, at its node both ways, with its {@link TextReferencePath}
@@ -859,13 +928,26 @@ export const packageLawsByName = {
     ),
     g.check("E1_derived", ResourceHrefPath, (h) => g.Text.matches(h.target, resolvedPathPattern)),
     g.check("E1_derived", FilePath, (f) => g.Text.matches(f.target, resolvedPathPattern)),
-    g.check("E1_derived", Reference, (r) =>
-      r.and([
+    g.check("E1_derived", Reference, (r) => {
+      const packageForm = r.and([
+        r.eq(r.kind, itemRefKind),
+        r.eq(r.name, "href"),
+        g.Text.matches(r.target, packageHrefPattern),
+      ]);
+
+      return r.and([
         g.Text.matches(r.target, hrefPathPattern),
-        r.or([r.not(g.Text.matches(r.target, externalHrefPattern)), r.eq(r.scope, "external")]),
+        r.or([
+          r.and([packageForm, r.in(r.scope, ["package", "unresolved"])]),
+          r.and([
+            r.not(packageForm),
+            r.ne(r.scope, "package"),
+            r.or([r.not(g.Text.matches(r.target, externalHrefPattern)), r.eq(r.scope, "external")]),
+          ]),
+        ]),
         r.or([r.ne(r.scope, "document"), r.eq(r.target, "")]),
-      ]),
-    ),
+      ]);
+    }),
     g.check("E1_derived", ReferencePath, (p) => g.Text.matches(p.target, resolvedPathPattern)),
     g.check("E1_derived", TextReference, (r) =>
       r.and([
@@ -999,6 +1081,10 @@ export const packageLawsByName = {
       g.on(ReferencePath, "package", "path", "start", "name", "kind"),
       g.on(entryReferences, "package", "path", "start", "name", "kind"),
     ),
+    g.mirrors(
+      g.on(PackageItemRef, "package", "path", "start"),
+      g.on(packageReferences, "package", "path", "start"),
+    ),
     g.contained(
       g.on(textReferenceNodes, "package", "path", "start", "kind"),
       g.on(TextReference, "package", "path", "start", "kind"),
@@ -1049,8 +1135,8 @@ export const packageLaws = Object.values(packageLawsByName).flat();
 /**
  * `package.ts`'s relations: the package, its entries and their kinds, its media's digests, the
  * manifest's resources' identifiers and the resolutions of its resources' and files' hrefs, and
- * each document's references with the entries they resolve to, each href's outcome read under the
- * `HrefScope` roster.
+ * each document's references with the entries they resolve to, or the other package's item an item
+ * ref names, each href's outcome read under the `HrefScope` roster.
  */
 export const packageRelations = [
   CandidatePath,
@@ -1062,6 +1148,7 @@ export const packageRelations = [
   HrefScope,
   Media,
   Package,
+  PackageItemRef,
   Reference,
   ReferencePath,
   ResourceDocument,

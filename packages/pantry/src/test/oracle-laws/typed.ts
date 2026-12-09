@@ -37,6 +37,14 @@ const ncStart =
 const ncChar = `\\-.0-9\\u{B7}\\u{300}-\\u{36F}\\u{203F}-\\u{2040}${ncStart}`;
 
 /**
+ * An NCName by XML 1.0 Fifth Edition's characters, the language a package's name is stored in
+ * (`PackageName` of `#pantry/qti/limits.ts`), restated from XML 1.0 rather than read from the
+ * value domains, which take XML Schema's Second Edition characters ({@link ncNameForm}): `pool€`
+ * is a package's name and no `xs:NCName`.
+ */
+export const fifthEditionNcNameForm = regex.as(`^[${ncStart}][${ncChar}]*$`, "u");
+
+/**
  * The patterns of the base types no value domain states.
  */
 const ownPatterns: ReadonlyMap<string, string> = new Map([

@@ -12,10 +12,12 @@
  *   variables writes no `base-type` but float (§7.39.5, reading `weighted-test-variables`);
  *   `Stimulus ref key`, no two stimulus refs of one item share an identifier (§7.6.2).
  * - **The items an item ref names** ({@link itemRefTargetsOf}, {@link itemRefLawsOf}): `Item ref
- *   target`, its href names an item or an LTI link of the package (B2, B3); `Item ref identifier`,
- *   a named item ref's identifier is its item's (QTI §4.1.1); `Variable mapping source` and
- *   `Variable mapping target`, a mapping maps an outcome its item declares onto a name no other
- *   variable of the item holds, no session variable and no other mapping's target (§7.48, readings
+ *   target`, its href names an item or an LTI link of the package (B2, B3); `Package item ref
+ *   target`, one that names another package's item names one the database holds, which a package
+ *   judged alone never does (spec reading `package-item-ref`); `Item ref identifier`, a named item
+ *   ref's identifier is its item's (QTI §4.1.1); `Variable mapping source` and `Variable mapping
+ *   target`, a mapping maps an outcome its item declares onto a name no other variable of the item
+ *   holds, no session variable and no other mapping's target (§7.48, readings
  *   `variable-mapping-target` and `mapping-and-default-names`); `Template default target`, a
  *   template default's item ref, where its href names a path of the package, names an item that
  *   declares its template (§5.152.1, readings `template-default` and `mapping-and-default-names`;
@@ -53,7 +55,7 @@ import type {
 import {
   breachAt,
   elementsOf,
-  resolvedAt,
+  itemRefResolvedAt,
   typedValueOf,
   valueOf,
 } from "#pantry/test/oracle-view.ts";
@@ -66,6 +68,7 @@ export const testLaws = [
   "Structure identifier",
   "Stimulus ref key",
   "Item ref target",
+  "Package item ref target",
   "Item ref identifier",
   "Test name key",
   "Selection bound",
@@ -257,7 +260,10 @@ const stimulusRefKeyOf = (listed: ListedRows): readonly Breach[] => {
  * Judge what each item ref of a listed document names, whether or not it writes an identifier: its
  * href, where it writes one inside the package, names an item or an LTI link of the package (B2,
  * B3), and one that writes none names nothing, which AL3 alone refuses (spec reading
- * `item-ref-without-href`).
+ * `item-ref-without-href`). An href that names another package's item (spec reading
+ * `package-item-ref`) names one of a package the database holds, published before this one, never
+ * this one's own: the oracle judges a package alone, before any other is published, so every such
+ * href breaks "Package item ref target".
  *
  * @param input - The package.
  * @param listed - The document.
@@ -266,8 +272,8 @@ const stimulusRefKeyOf = (listed: ListedRows): readonly Breach[] => {
 const itemRefTargetsOf = (input: PackageRows, listed: ListedRows): readonly Breach[] =>
   listed.rows.members
     .filter(({ kind }) => kind === testKinds.itemRef)
-    .flatMap((node): readonly Breach[] =>
-      Option.match(itemRefTargetOf(input, listed, node), {
+    .flatMap((node): readonly Breach[] => [
+      ...Option.match(itemRefTargetOf(input, listed, node), {
         onNone: () => [],
         /**
          * The href names an LTI link, or an item document the package holds: an item resource's
@@ -278,7 +284,19 @@ const itemRefTargetsOf = (input: PackageRows, listed: ListedRows): readonly Brea
             ? []
             : [breachAt(listed.rows, node, "Item ref target", { path })],
       }),
-    );
+      ...Option.toArray(valueOf(listed.rows, node.start, "href")).flatMap((lexical) => {
+        const { resolution } = itemRefResolvedAt(listed.rows, node.start, lexical);
+
+        return resolution.scope === "package"
+          ? [
+              breachAt(listed.rows, node, "Package item ref target", {
+                item: resolution.itemPath,
+                package: resolution.itemPackage,
+              }),
+            ]
+          : [];
+      }),
+    ]);
 
 /**
  * The names an item document declares, each with the kinds of the declarations that declare it
@@ -306,7 +324,7 @@ export const declaredNamesOf = (
 
 /**
  * Whether an item ref's href names a path of the package (`ItemRefHref`): it writes one, and it
- * does not resolve outside the package.
+ * neither resolves outside the package nor names another package's item.
  *
  * @param rows - The document.
  * @param ref - The item ref.
@@ -314,10 +332,11 @@ export const declaredNamesOf = (
  */
 const packaged = (rows: View, ref: Row): boolean =>
   ref.kind === testKinds.itemRef &&
-  Option.exists(
-    valueOf(rows, ref.start, "href"),
-    (lexical) => resolvedAt(rows, ref.start, lexical, "collapse").resolution.scope !== "external",
-  );
+  Option.exists(valueOf(rows, ref.start, "href"), (lexical) => {
+    const { scope } = itemRefResolvedAt(rows, ref.start, lexical).resolution;
+
+    return scope !== "external" && scope !== "package";
+  });
 
 /**
  * One child of an item ref that names a variable of its item: its node, its item ref and the

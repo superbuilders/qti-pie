@@ -48,6 +48,7 @@ import type {
   FileOutside,
   FilePath,
   Package,
+  PackageItemRef,
   Reference,
   ReferencePath,
   ResourceHref,
@@ -58,7 +59,9 @@ import type {
   TextReference,
   TextReferencePath,
 } from "#pantry/qti/package.ts";
+import { isPackageName } from "#pantry/qti/limits.ts";
 import { manifestPath } from "#pantry/vocab/terms/package.ts";
+import { itemRefKind } from "#pantry/vocab/terms/tests.ts";
 
 /**
  * Where a manifest stands, as this builder reads it beside the manifest's view: its package's name,
@@ -193,11 +196,23 @@ export const hrefTextOf = (value: string): string =>
  * - `colon`: a `:` in the first segment of a path with no scheme (`1:a.png`). RFC 3986, §4.2, makes
  *   it no relative reference ("would be mistaken for a scheme name"), and the URL Standard reads it
  *   as a path.
+ * - `package`: an item ref's `href` of the scheme `qti-package:` (spec reading `package-item-ref`)
+ *   that names no item of a package this representation can name: no `/` after the package's name,
+ *   a name that decodes to no `PackageName` (an NCName, `#pantry/qti/limits.ts`), or a path after
+ *   it that is empty, starts with `/`, has a scheme or climbs above that package's root
+ *   ({@link packageItemRefOf}).
  *
  * A `srcset` meets these limits by each image candidate's URL, which the importer resolves as one
  * href (`srcsetCandidatesOf` of `#pantry/import/pieces.ts`).
  */
-export type Limit = "backslash" | "colon" | "control" | "octets" | "percent" | "separator";
+export type Limit =
+  | "backslash"
+  | "colon"
+  | "control"
+  | "octets"
+  | "package"
+  | "percent"
+  | "separator";
 
 /**
  * How an href resolves, the `HrefScope` its row holds (`#pantry/qti/package.ts`): in the
@@ -759,6 +774,84 @@ export const resolveFromRoot = (form: "module" | "package", value: string): Href
 };
 
 /**
+ * The scheme of an item ref's `href` that names an item of another package (spec reading
+ * `package-item-ref`), its ASCII letters in either case: "schemes are case-insensitive" (RFC 3986,
+ * §3.1), and a scheme is ASCII alone, so no Unicode case folding reads one (the Kelvin sign is no
+ * `k`). It is `packageHrefPattern` of `#pantry/qti/package.ts`, which the database reads a
+ * `Reference`'s target by.
+ */
+const packageScheme = regex("^[Qq][Tt][Ii]-[Pp][Aa][Cc][Kk][Aa][Gg][Ee]:", "u");
+
+/**
+ * What an item ref's `href` of the scheme `qti-package:` names (spec reading `package-item-ref`):
+ * an item document of another package, by that package's name and the document's path there, its
+ * `PackageItemRef` (`#pantry/qti/package.ts`); or nothing this representation reads, under a
+ * {@link Limit}, refused under "Href form".
+ */
+export type PackageItemResolution =
+  | { readonly itemPackage: string; readonly itemPath: string; readonly scope: "package" }
+  | { readonly limit: Limit; readonly scope: "unresolved" };
+
+/**
+ * Read an item ref's `href` as the name of another package's item (spec reading
+ * `package-item-ref`), where it has the scheme `qti-package:`: its path piece ({@link hrefPathOf})
+ * after the scheme is the package's name as one segment, percent-encoded as any segment is (RFC
+ * 3986, §2.1), then a `/`, then the item document's path from that package's root, resolved as a
+ * `package` value is ({@link resolveFromRoot}): its dot segments removed and each segment decoded.
+ * Its query and fragment name nothing, as any item ref's do.
+ *
+ * A name that meets a {@link Limit} as written or decoded is unresolved under it; one that decodes
+ * to no `PackageName` ({@link isPackageName}), or a path that is empty, starts with `/`, has a
+ * scheme, climbs above the package's root or resolves to the root itself (`.`), names no item of a
+ * package, under `package`.
+ *
+ * @param value - The text the href resolves from ({@link hrefTextOf}).
+ * @returns What it names, none where it is of no scheme or another one.
+ */
+export const packageItemRefOf = (value: string): Option.Option<PackageItemResolution> => {
+  const scheme = packageScheme.exec(value);
+  if (scheme === null) {
+    return Option.none();
+  }
+
+  const rest = hrefPathOf(value).slice(scheme[0].length);
+  const slash = rest.indexOf("/");
+  if (slash === -1) {
+    return Option.some({ limit: "package", scope: "unresolved" });
+  }
+
+  const segment = rest.slice(0, slash);
+  const name = strayPercent.test(segment)
+    ? Result.fail<Limit>("percent")
+    : decodedSegmentOf(segment);
+  if (Result.isFailure(name)) {
+    return Option.some({ limit: name.failure, scope: "unresolved" });
+  }
+
+  if (!isPackageName(name.success)) {
+    return Option.some({ limit: "package", scope: "unresolved" });
+  }
+
+  const item = resolveIn(rest.slice(slash + 1), packageRoot);
+  switch (item.scope) {
+    case "entry": {
+      return Option.some(
+        item.path === ""
+          ? { limit: "package", scope: "unresolved" }
+          : { itemPackage: name.success, itemPath: item.path, scope: "package" },
+      );
+    }
+    case "unresolved": {
+      return Option.some(item);
+    }
+    case "document":
+    case "external": {
+      return Option.some({ limit: "package", scope: "unresolved" });
+    }
+  }
+};
+
+/**
  * Read the class a census attribute's value is normalized in, the one `Attribute.value` reads
  * (`valueReadingOf` of `#pantry/import/names.ts`).
  *
@@ -815,12 +908,13 @@ type SrcsetRow = g.Addition<typeof Srcset> & {
 
 /**
  * A document's reference rows, one keyed set per relation, keyed as {@link PackageRows} are: each
- * reference and each resolved reference by the JSON array of its key's values; each `srcset` with
- * its image candidates nested, and each candidate resolved in the package by its element's place
- * and its index.
+ * reference and each resolved reference by the JSON array of its key's values; each item ref that
+ * names another package's item by its element's place; each `srcset` with its image candidates
+ * nested, and each candidate resolved in the package by its element's place and its index.
  */
 export interface ReferenceRows {
   readonly CandidatePath: ReadonlyMap<string, g.Addition<typeof CandidatePath>>;
+  readonly PackageItemRef: ReadonlyMap<string, g.Addition<typeof PackageItemRef>>;
   readonly Reference: ReadonlyMap<string, g.Addition<typeof Reference>>;
   readonly ReferencePath: ReadonlyMap<string, g.Addition<typeof ReferencePath>>;
   readonly Srcset: ReadonlyMap<string, SrcsetRow>;
@@ -838,14 +932,17 @@ const textWhiteSpaces: ReadonlyMap<string, WhiteSpaceClass> = new Map(
 /**
  * Build a document's reference rows (`#pantry/qti/package.ts`): each attribute of the census with
  * its written split and its `HrefScope`, and each that resolves in the package with the
- * entry path it names, its `ReferencePath`; and each element of the text census
- * (`textReferenceKinds`, spec reading R9-b) with its string value split and resolved the same way,
- * its `TextReference` and `TextReferencePath`.
+ * entry path it names, its `ReferencePath`, or, an item ref's `href` that names another package's
+ * item, that package's name and the item's path, its `PackageItemRef`; and each element of the
+ * text census (`textReferenceKinds`, spec reading R9-b) with its string value split and resolved
+ * the same way, its `TextReference` and `TextReferencePath`.
  *
  * Every value of the form `uri` resolves as one href ({@link resolveIn}), read in the class its
  * `value` is normalized in ({@link censusClassOf}, the class of the host's `attributeValueOf` of
- * `#pantry/import/names.ts`), and one of the form `package` or `module` the same way against the
- * package's root, a `module` value to its path with `.js` appended ({@link resolveFromRoot}). A
+ * `#pantry/import/names.ts`), but an item ref's `href` of the scheme `qti-package:`, read as the
+ * name of another package's item ({@link packageItemRefOf}, spec reading `package-item-ref`); and
+ * one of the form `package` or `module` the same way against the package's root, a `module` value
+ * to its path with `.js` appended ({@link resolveFromRoot}). A
  * `srcset` is its image candidates (HTML, "parse a srcset attribute", `srcsetCandidatesOf`), each
  * candidate's URL resolved as an href is, its `SrcsetCandidate` nested under its `Srcset` and,
  * where it resolves in the package, its `CandidatePath` (spec reading `href-resolution`).
@@ -866,6 +963,7 @@ export const referenceRowsOf = (
   const nodes = new Map(rows.nodes.map((node) => [node.start, node] as const));
   const references = new Map<string, g.Addition<typeof Reference>>();
   const paths = new Map<string, g.Addition<typeof ReferencePath>>();
+  const packageItemRefs = new Map<string, g.Addition<typeof PackageItemRef>>();
   const textReferences = new Map<string, g.Addition<typeof TextReference>>();
   const textPaths = new Map<string, g.Addition<typeof TextReferencePath>>();
   const srcsets = new Map<string, SrcsetRow>();
@@ -936,10 +1034,15 @@ export const referenceRowsOf = (
     }
 
     const value = normalizedIn(lexical, censusClassOf(element, attribute, lexical));
-    const resolution =
+    const named =
+      element.kind === itemRefKind && attribute === "href"
+        ? packageItemRefOf(hrefTextOf(value))
+        : Option.none();
+    const resolution = Option.getOrElse(named, (): HrefResolution | PackageItemResolution =>
       form === "module" || form === "package"
         ? resolveFromRoot(form, hrefTextOf(value))
-        : resolve(start, value);
+        : resolve(start, value),
+    );
     const key = keyTextOf(ids.package, ids.path, start, attribute);
     references.set(key, {
       ...at,
@@ -958,10 +1061,20 @@ export const referenceRowsOf = (
         target: resolution.path,
       });
     }
+
+    if (resolution.scope === "package") {
+      packageItemRefs.set(keyTextOf(ids.package, ids.path, start), {
+        ...at,
+        itemPackage: resolution.itemPackage,
+        itemPath: resolution.itemPath,
+        start,
+      });
+    }
   }
 
   return {
     CandidatePath: candidatePaths,
+    PackageItemRef: packageItemRefs,
     Reference: references,
     ReferencePath: paths,
     Srcset: srcsets,

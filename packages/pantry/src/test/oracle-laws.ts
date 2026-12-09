@@ -245,7 +245,7 @@ export const hostlessLaws = {
   "Package sealed":
     "it holds of the transactions that write a package's rows, never of the rows: the one import that founds a package writes all of them in its one ChangeSet, so no package's text can break it, and only a second write of a founded package's rows, which no import makes, is refused",
   "Reference overlay":
-    "its rows (DocumentDirectory, XmlBase, Reference, ReferencePath) are each document's directory and each reference's split, which the importer writes and resolves from the tree (CP 1.2 (b) and (d), reading `href-resolution`); the host writes no such row, and the laws a package can break over its references are the oracle's Href form, File exists and Stimulus ref target",
+    "its rows (DocumentDirectory, XmlBase, Reference, ReferencePath, PackageItemRef) are each document's directory and each reference's split, which the importer writes and resolves from the tree (CP 1.2 (b) and (d), readings `href-resolution` and `package-item-ref`); the host writes no such row, and the laws a package can break over its references are the oracle's Href form, File exists, Stimulus ref target and Package item ref target",
   "Test overlay":
     "its rows (AssembledDocument, TestFlag, Named, Section, SectionMember, SectionSelection, SectionOrdering, Site, BranchRule) are copies the importer writes of each test element's node and attributes, collapsed (plan §1.7 O7, C15, C18); the host writes no such row, and a package's text can make no copy disagree with what it copies",
 } as const satisfies Readonly<Record<string, string>>;
