@@ -30,7 +30,6 @@ export { Rubric } from "#plate/ui/rubric/rubric.tsx";
 
 export {
   RubricAssetMissing,
-  RubricMissing,
   RubricOutputTooLarge,
   RubricReadAloudRefused,
 } from "#plate/ui/rubric/errors.ts";

@@ -4,11 +4,12 @@
  *
  * - RR1, what the candidate is shown: a structure's `<Rubric>` writes exactly the blocks the
  *   structure holds whose `view` names the candidate, each its own words, its `use` as `data-use`
- *   where it writes one; a structure that shows the candidate none is refused (`RubricMissing`);
- *   and the root carries the candidate's keyword emphasis, as an item's does. "Test content rubric
- *   block content (including parts and sections) must be presented to the candidate (as indicated
- *   by the rubric block's "view" attribute) when they initially enter the structure they are
- *   defined in" (implementation guide §4.6.1).
+ *   where it writes one; a structure that shows the candidate none is listed among no accepted
+ *   test's rubrics, so no host can ask `<Rubric>` for it; and the root carries the candidate's
+ *   keyword emphasis, as an item's does. "Test content rubric block content (including parts and
+ *   sections) must be presented to the candidate (as indicated by the rubric block's "view"
+ *   attribute) when they initially enter the structure they are defined in" (implementation guide
+ *   §4.6.1).
  * - RR2, the test's catalogs: a block's content that names a catalog shows its card under the
  *   supports the candidate has, wherever in the test's document the card is held, a part's block
  *   naming the test block's glossary card among them: "catalog ids within assessment content files
@@ -53,7 +54,6 @@ import {
   Item,
   Rubric,
   RubricAssetMissing,
-  RubricMissing,
   RubricOutputTooLarge,
   RubricReadAloudRefused,
   pageNamer,
@@ -149,7 +149,28 @@ const openTest = (location: string, xml: string) =>
   );
 
 /**
- * Render a structure's rubric as a host's server renders it: its HTML, or what it refused.
+ * Find the rubric of a structure among an accepted test's own, as a host hands `<Rubric>` one.
+ *
+ * @param test The accepted test.
+ * @param structure The structure.
+ * @returns Its rubric, none where the test lists none of it.
+ */
+const rubricOf = (test: AcceptedTest, structure: TestStructure) =>
+  test.test.rubrics.find((each) =>
+    structure.kind === "test"
+      ? each.structure.kind === "test"
+      : each.structure.kind === "test-part" && each.structure.identifier === structure.identifier,
+  );
+
+/**
+ * What {@link rendered} gives for a structure the accepted test lists no rubric of: the host has
+ * no rubric to hand `<Rubric>`.
+ */
+const listedNone = "the accepted test lists no rubric of the structure";
+
+/**
+ * Render a structure's rubric as a host's server renders it, the one of the accepted test's
+ * `test.rubrics` whose structure it is: its HTML, what it refused, or {@link listedNone}.
  *
  * @param shown The test, the structure, the configuration, the supports, the outcomes and the
  *   page's namer.
@@ -162,24 +183,30 @@ const rendered = (shown: {
   readonly structure: TestStructure;
   readonly supports: Supports;
   readonly test: AcceptedTest;
-}): Effect.Effect<string, unknown> =>
-  Effect.try({
-    catch: (refusal) => refusal,
-    try: () =>
-      renderToStaticMarkup(
-        createElement(Rubric, {
-          configuration: shown.configuration,
-          instance: Result.getOrThrow(
-            parseInstance(shown.structure.kind === "test" ? "test" : shown.structure.identifier),
+}): Effect.Effect<string, unknown> => {
+  const { structure } = shown;
+  const rubric = rubricOf(shown.test, structure);
+
+  return rubric === undefined
+    ? Effect.fail(listedNone)
+    : Effect.try({
+        catch: (refusal) => refusal,
+        try: () =>
+          renderToStaticMarkup(
+            createElement(Rubric, {
+              configuration: shown.configuration,
+              instance: Result.getOrThrow(
+                parseInstance(structure.kind === "test" ? "test" : structure.identifier),
+              ),
+              namer: shown.namer,
+              outcomes: shown.outcomes,
+              rubric,
+              supports: shown.supports,
+              test: shown.test,
+            }),
           ),
-          namer: shown.namer,
-          outcomes: shown.outcomes,
-          structure: shown.structure,
-          supports: shown.supports,
-          test: shown.test,
-        }),
-      ),
-  });
+      });
+};
 
 /**
  * Parse a rendered page.
@@ -343,7 +370,7 @@ const PAGED = 2 * 2 * 2 + 2 * 3;
 
 describe("<Rubric>", () => {
   it.effect(
-    `RR1: writes exactly a structure's candidate blocks, each with its use where it writes one, under the candidate's keyword emphasis, and refuses a structure with none: ${String(SHOWN)} renders`,
+    `RR1: writes exactly a structure's candidate blocks, each with its use where it writes one, under the candidate's keyword emphasis, and lists no rubric of a structure with none: ${String(SHOWN)} renders`,
     (ctx) =>
       Effect.gen(function* shown() {
         const configuration = yield* configure({ seed: previewSeed("") });
@@ -425,9 +452,7 @@ describe("<Rubric>", () => {
 
                 if (expected.length === 0) {
                   c.note("refused");
-                  assert.isTrue(
-                    Result.isFailure(result) && result.failure instanceof RubricMissing,
-                  );
+                  assert.isTrue(Result.isFailure(result) && result.failure === listedNone);
 
                   return;
                 }
@@ -635,10 +660,13 @@ describe("<Rubric>", () => {
                         key: part,
                         namer,
                         outcomes: {},
-                        structure:
-                          part === "test"
-                            ? { kind: "test" }
-                            : { identifier: part, kind: "test-part" },
+                        rubric:
+                          rubricOf(
+                            test,
+                            part === "test"
+                              ? { kind: "test" }
+                              : { identifier: part, kind: "test-part" },
+                          ) ?? assert.fail(`the test lists no rubric of ${part}`),
                         supports,
                         test,
                       }),

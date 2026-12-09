@@ -3,48 +3,13 @@
  * before it renders any of the rubric: the host's nearest error boundary shows it, and no page
  * holds part of a rubric. Each is a tagged error whose message names the cause and the repair, and
  * none names the test's content beyond its identifier and location. A broken instance token is
- * the host's to refuse, where `parseInstance` reads it.
+ * the host's to refuse, where `parseInstance` reads it, and a structure that shows the candidate
+ * no rubric cannot be asked for: `<Rubric>` takes one of the accepted test's own rubrics.
  *
  * @module
  */
 import { Data } from "effect";
-import type { TestStructure } from "#plate/model/item.ts";
 import type { Refusal } from "#plate/speech/qc.ts";
-
-/**
- * Name a structure of a test as a message does.
- *
- * @param structure The structure.
- * @returns Its words.
- */
-const structureText = (structure: TestStructure): string =>
-  structure.kind === "test"
-    ? "the test itself"
-    : `its part ${JSON.stringify(structure.identifier)}`;
-
-/**
- * A structure the host named holds no rubric block whose `view` names the candidate, or is no part
- * of the test: a developer error, since the accepted test lists every structure that holds one
- * (`AcceptedTest`'s `test.rubrics`), so the host renders `<Rubric>` only for one of those.
- */
-export class RubricMissing extends Data.TaggedError("RubricMissing")<{
-  /**
-   * The test's location, its path from the package root as the host named it.
-   */
-  readonly document: string;
-  readonly structure: TestStructure;
-  /**
-   * The test's identifier.
-   */
-  readonly test: string;
-}> {
-  /**
-   * The test, the structure, and the repair.
-   */
-  override get message(): string {
-    return `Test ${JSON.stringify(this.test)} at ${JSON.stringify(this.document)} holds no rubric block for the candidate in ${structureText(this.structure)}, so <Rubric> rendered nothing. Render <Rubric> only for a structure the accepted test's test.rubrics lists.`;
-  }
-}
 
 /**
  * A package URL in a rubric the page shows names a file the configuration's `assets` gives no

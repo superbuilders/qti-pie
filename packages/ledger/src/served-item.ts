@@ -863,14 +863,14 @@ export const openTestRubrics = Effect.fn("qti.test.rubrics.open")(function* open
   }).pipe(Effect.orDie);
   const supports = supportsOf(settings.readAloud);
 
-  return yield* Effect.forEach(test.test.rubrics, ({ structure }, place) =>
+  return yield* Effect.forEach(test.test.rubrics, (rubric, place) =>
     Effect.map(
       Effect.fromResult(parseInstance(`rubric.${String(place)}`)),
       (instance): ServedRubric => ({
         configuration,
         instance,
         outcomes: {},
-        structure,
+        rubric,
         supports,
         test,
       }),

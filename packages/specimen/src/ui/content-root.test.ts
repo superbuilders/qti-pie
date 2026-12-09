@@ -185,7 +185,9 @@ const pageOf = Effect.fnUntraced(function* pageOf(drawn: Rooted) {
       instance: Result.getOrThrow(parseInstance("rubric")),
       namer,
       outcomes: {},
-      structure: { kind: "test" },
+      rubric:
+        test.test.rubrics.find((each) => each.structure.kind === "test") ??
+        assert.fail("the test lists no rubric of its own"),
       supports,
       test,
     }),

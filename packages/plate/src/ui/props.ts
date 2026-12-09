@@ -17,7 +17,7 @@
 import type { Configuration } from "#plate/configuration.ts";
 import type { Instance } from "#plate/instance.ts";
 import type { Namer } from "#plate/read-aloud/naming.ts";
-import type { TestStructure } from "#plate/model/item.ts";
+import type { StructureRubric } from "#plate/model/item.ts";
 import type { RedactRecord, Showing } from "#plate/model/record.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import type { HostFacts } from "#plate/pci/host.ts";
@@ -147,9 +147,9 @@ export interface PageProps {
 }
 
 /**
- * What `<Rubric>` takes beside the page's {@link PageProps}: the test, the structure whose rubric
- * it shows, and what it is written under. Every field is the host's, the database's or plate's own,
- * and none is item data.
+ * What `<Rubric>` takes beside the page's {@link PageProps}: the test, the rubric of the structure
+ * it shows, and what it is written under. Every field is the host's, the database's or plate's
+ * own, and none is item data.
  */
 export interface RubricProps {
   /**
@@ -174,10 +174,11 @@ export interface RubricProps {
    */
   readonly outcomes: RedactRecord["outcomes"];
   /**
-   * The structure whose rubric is shown: the test, or one of its parts by `identifier`. It must be
-   * one the accepted test's `test.rubrics` lists, else `RubricMissing`.
+   * The rubric shown: one of the accepted test's `test.rubrics`, the test's own or one of its
+   * parts', each a structure that shows the candidate a block, so no structure that shows none can
+   * be asked for.
    */
-  readonly structure: TestStructure;
+  readonly rubric: StructureRubric;
   /**
    * The accessibility supports the host enabled for the candidate, as `<Item>`'s: the catalog
    * supports keep the cards the rubric's content names, the `computer-read-aloud` reading type

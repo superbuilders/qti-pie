@@ -10827,11 +10827,11 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
              * @param rubrics - The served rubrics.
              */
             const shapeOf = (rubrics: readonly ServedRubric[]) =>
-              rubrics.map(({ instance, outcomes, structure, test }) => ({
+              rubrics.map(({ instance, outcomes, rubric, test }) => ({
                 instance,
                 outcomes,
                 path: test.document,
-                structure,
+                structure: rubric.structure,
               }));
 
             const rubric = yield* servedOf(RUBRIC_TEST, true);

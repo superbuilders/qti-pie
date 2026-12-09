@@ -46,7 +46,6 @@ import { defaultView } from "#plate/content/contract.ts";
 import { copyItemContent, itemContentNodes } from "#plate/content/modules.ts";
 import { scopedId } from "#plate/instance.ts";
 import { message } from "#plate/messages.ts";
-import type { StructureRubric, TestStructure } from "#plate/model/item.ts";
 import { planOf } from "#plate/read-aloud/placement.ts";
 import { referencesIn } from "#plate/read-aloud/references.ts";
 import { redactTestRubric } from "#plate/redact/walk.ts";
@@ -69,22 +68,9 @@ import { addressOf } from "#plate/speech/spoken.ts";
 import { missingRecording, speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
 import {
   RubricAssetMissing,
-  RubricReadAloudRefused,
-  RubricMissing,
   RubricOutputTooLarge,
+  RubricReadAloudRefused,
 } from "#plate/ui/rubric/errors.ts";
-
-/**
- * Report whether a structure's rubric is the one a host names.
- *
- * @param rubric The structure's rubric.
- * @param structure The structure the host names.
- * @returns Whether they are the same structure.
- */
-const isStructure = (rubric: StructureRubric, structure: TestStructure): boolean =>
-  structure.kind === "test"
-    ? rubric.structure.kind === "test"
-    : rubric.structure.kind === "test-part" && rubric.structure.identifier === structure.identifier;
 
 /**
  * The defect of a rubric walk that meets a part only an item's body holds: a test rubric holds no
@@ -107,17 +93,16 @@ const noItemPart = (detail: string): never => {
  *     instance={part} // Result.getOrThrow(parseInstance("sitting-42.part-1")), read once by the host
  *     namer={namer}
  *     outcomes={testOutcomes}
- *     structure={{ identifier: "P1", kind: "test-part" }}
+ *     rubric={shown} // the one of accepted.test.rubrics whose structure the candidate enters
  *     supports={supports}
  *     test={accepted}
  *   />;
  *
- * @param props The accepted test, the structure, the configuration, the instance, the test's
+ * @param props The accepted test, the rubric shown, the configuration, the instance, the test's
  *   outcome values and the candidate's supports ({@link RubricProps}), with `namer`, the page's one
  *   namer of its read-aloud controls, which the host hands every `<Item>` and `<Rubric>` the page
  *   shows (`pageNamer`, reading `read-aloud-controls`).
  * @returns The rubric's root.
- * @throws {RubricMissing} When the test lists no candidate rubric for the structure.
  * @throws {RubricOutputTooLarge} When a printed variable of the rubric printed nothing, since its
  *   text passed its bound.
  * @throws {RubricAssetMissing} When a package URL in the rubric, its kept cards among it, names a
@@ -126,14 +111,8 @@ const noItemPart = (detail: string): never => {
  *   test's rubric: it fails closed, never silent.
  */
 export const Rubric = (props: RubricProps & PageProps): ReactNode => {
-  const { configuration, instance, structure } = props;
+  const { configuration, instance, rubric } = props;
   const { test } = props.test;
-  const rubric = test.rubrics.find((each) => isStructure(each, structure));
-
-  if (rubric === undefined) {
-    throw new RubricMissing({ document: test.document, structure, test: test.identifier });
-  }
-
   const supports = props.supports ?? noSupports;
   const redacted = Result.getOrElse(
     redactTestRubric(props.test, rubric, { supports, view: defaultView }, props.outcomes),
@@ -227,7 +206,7 @@ export const Rubric = (props: RubricProps & PageProps): ReactNode => {
         keywordEmphasis: supports.display.keywordEmphasis,
         lang: Option.none(),
       })}
-      data-structure={structure.kind}
+      data-structure={rubric.structure.kind}
       id={scopedId(instance, "rubric")}
     >
       <ReadAloudItem
