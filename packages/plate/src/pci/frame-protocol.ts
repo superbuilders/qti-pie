@@ -13,9 +13,9 @@
  * and the source check are the whole of the trust.
  *
  * What a PCI gives the host is opaque to it by the PCI contract: its `state` is whatever the PCI
- * wants back, and its response and change values are the Appendix C JSON binding, which issue
- * pci-05 reads with `fromPciJson`. Those fields are `unknown` here on purpose, and travel as the
- * structured clone `postMessage` makes of them.
+ * wants back, and its response and change values are the Appendix C JSON binding, which the page
+ * reads against the response's declaration with `fromPciJson` (`#plate/pci/json.ts`). Those fields
+ * are `unknown` here on purpose, and travel as the structured clone `postMessage` makes of them.
  *
  * @module
  */
@@ -69,7 +69,7 @@ export interface PciFrameBoot {
  * The frame's first word: the boot ran, read its nonce from its URL's fragment and waits for the
  * page's `load`.
  */
-export interface FrameBooted {
+interface FrameBooted {
   readonly kind: "booted";
   readonly nonce: string;
 }
@@ -79,7 +79,7 @@ export interface FrameBooted {
  * with the bridge, in registration order. The page chooses among them (`factoryFor`, issue
  * pci-01) and answers with {@link PageInstantiate}.
  */
-export interface FrameRegistered {
+interface FrameRegistered {
   readonly kind: "registered";
   readonly nonce: string;
   readonly typeIdentifiers: readonly string[];
@@ -88,7 +88,7 @@ export interface FrameRegistered {
 /**
  * The PCI called `onready`: it is rendered into its `dom`, with the state it reported.
  */
-export interface FrameReady {
+interface FrameReady {
   readonly kind: "ready";
   readonly nonce: string;
   readonly state: unknown;
@@ -99,7 +99,7 @@ export interface FrameReady {
  * when it carries one, else the PCI's `getResponse()`; `valid` is the detail's, or `undefined`
  * when it carries none.
  */
-export interface FrameChanged {
+interface FrameChanged {
   readonly kind: "changed";
   readonly nonce: string;
   readonly responseIdentifier: string;
@@ -111,7 +111,7 @@ export interface FrameChanged {
  * The PCI called `ondone`, with the response, the state and the status it gave (`undefined` when
  * it gave none).
  */
-export interface FrameDone {
+interface FrameDone {
   readonly kind: "done";
   readonly nonce: string;
   readonly response: unknown;
@@ -124,7 +124,7 @@ export interface FrameDone {
  * `oncompleted()` when the PCI has one, in that order, and these are the two values. The page
  * removes the frame when this arrives.
  */
-export interface FrameCompleted {
+interface FrameCompleted {
   readonly kind: "completed";
   readonly nonce: string;
   readonly response: unknown;
@@ -135,7 +135,7 @@ export interface FrameCompleted {
  * The frame's content changed height: the whole pixels its document's root element now takes,
  * which the page writes as the frame's `height` attribute.
  */
-export interface FrameHeight {
+interface FrameHeight {
   readonly kind: "height";
   readonly nonce: string;
   readonly pixels: number;
@@ -270,7 +270,7 @@ export interface UnpinnedFailure {
  * The frame cannot serve the PCI, and says why by its closed cause ({@link FrameFailure}); the
  * page says again that the PCI cannot run.
  */
-export interface FrameFailed {
+interface FrameFailed {
   readonly failure: FrameFailure;
   readonly kind: "failed";
   readonly nonce: string;
@@ -281,7 +281,7 @@ export interface FrameFailed {
  * (`presenceInputEvents` in `#plate/ui/presence/run.ts`), at most once per beacon period, so a
  * child working inside the PCI alone counts as present (`touch` of the beacon's).
  */
-export interface FrameTouched {
+interface FrameTouched {
   readonly kind: "touched";
   readonly nonce: string;
 }

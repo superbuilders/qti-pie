@@ -5,12 +5,12 @@
  * value of a declared base type and cardinality, or refuses it with a typed reason and the path at
  * fault.
  *
- * No caller yet: issue pci-04 (the frame host) writes `boundTo`, `templateVariables` and
- * `contextVariables` and reads `getResponse()` through it, and issue pci-05 (the server) reads and
- * writes the hidden input's JSON through it.
+ * The frame host's island is its caller: it writes the response's value as the PCI's `boundTo`
+ * through {@link toPciJson} (`#plate/ui/portable-custom/portable-custom.tsx`), and reads each
+ * change the frame relays through {@link fromPciJson} (`#plate/ui/portable-custom/host.ts`).
  *
- * The frame host's island and the server share it, and a page loads what an island imports, so it
- * value-imports from `effect` only `Option` and `Result`, never `Schema`, and no server module.
+ * A page loads what an island imports, so it value-imports from `effect` only `Option` and
+ * `Result`, never `Schema`, and no server module.
  * {@link fromPciJson} takes parsed JSON, never text, so it never calls `JSON.parse` on untrusted
  * input. It reads only the keys the binding names, along the declared path, so an object of any
  * size or depth below them, or one that refers to itself, costs nothing.
@@ -146,7 +146,7 @@ export type PciJson =
  * - `number-unsafe`: an integer or a point coordinate is not a safe integer (J6); write a whole
  *   number from -(2^53 - 1) to 2^53 - 1.
  */
-export type PciJsonRefusalReason =
+type PciJsonRefusalReason =
   | "base-type-mismatch"
   | "cardinality-mismatch"
   | "duration-calendar"
@@ -167,14 +167,14 @@ export interface PciJsonRefused {
 /**
  * The declaration of a record response, which has no base type of its own.
  */
-export interface PciJsonRecordDeclared {
+interface PciJsonRecordDeclared {
   readonly cardinality: "record";
 }
 
 /**
  * The declaration of a response that holds values of a modelled base type.
  */
-export interface PciJsonValueDeclared {
+interface PciJsonValueDeclared {
   readonly baseType: DeliveredBaseType;
   readonly cardinality: "single" | ContainerCardinality;
 }

@@ -296,12 +296,12 @@ const isCell = (tag: string): boolean => tag === "td" || tag === "th";
  * element (`feedbackBlockTag`), a rubric block's `plate-rubric` part and a modal feedback's
  * Feedback part.
  */
-export type BlockSeat = typeof feedbackBlockTag | "qti-modal-feedback" | "qti-rubric-block";
+type BlockSeat = typeof feedbackBlockTag | "qti-modal-feedback" | "qti-rubric-block";
 
 /**
  * The {@link BlockSeat}s, by tag.
  */
-export const blockSeats: ReadonlySet<string> = new Set<BlockSeat>([
+const blockSeats: ReadonlySet<string> = new Set<BlockSeat>([
   feedbackBlockTag,
   "qti-modal-feedback",
   "qti-rubric-block",
