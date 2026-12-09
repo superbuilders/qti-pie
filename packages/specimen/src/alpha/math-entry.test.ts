@@ -57,10 +57,11 @@ import { boundedShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Context, Duration, Effect, Layer, Queue, Result } from "effect";
 import type { Scope } from "effect";
-import type { MathfieldElement, VirtualKeyboardInterface, VirtualKeyboardLayout } from "mathlive";
+import type { VirtualKeyboardLayout } from "mathlive";
 import type { MathHostBaseType } from "#specimen/alpha/math-entry-host.ts";
 import { mathIslands } from "#specimen/alpha/math-entry-island.ts";
-import type { MathIsland, MathIslandFailure } from "#specimen/alpha/math-entry-island.ts";
+import type { MathIsland } from "#specimen/alpha/math-entry-island.ts";
+import type { HarnessFailure } from "#specimen/alpha/served.ts";
 import {
   mathEntryFields,
   namesOf,
@@ -70,12 +71,7 @@ import {
   typedAll,
   typedCharacters,
 } from "#specimen/alpha/math-entry.ts";
-import type {
-  MathEntryFailure,
-  MathEntryField,
-  MathEntryKey,
-  Setup,
-} from "#specimen/alpha/math-entry.ts";
+import type { MathEntryField, MathEntryKey, Setup, Typed } from "#specimen/alpha/math-entry.ts";
 
 /**
  * How many fields a rule drives at once: one per core, each in a page of its own.
@@ -168,38 +164,12 @@ const alphaTestLayout: VirtualKeyboardLayout = {
 };
 
 /**
- * Set a field up as AlphaTest's player did once the field stood in the page: each option in the
- * order `NumericEntry.tsx` assigns it (lines 1852–1877), then the keyboard's layout.
- *
- * @param field The field.
- * @param keyboard The page's keyboard.
- * @param settings The options.
- * @param layout The layout.
- */
-const alphaTestSetUp = (
-  field: MathfieldElement,
-  keyboard: VirtualKeyboardInterface,
-  settings: Setup["settings"],
-  layout: VirtualKeyboardLayout,
-): void => {
-  field.smartFence = settings.smartFence;
-  field.smartMode = settings.smartMode;
-  field.smartSuperscript = settings.smartSuperscript;
-  field.placeholderSymbol = settings.placeholderSymbol;
-  field.scriptDepth = settings.scriptDepth;
-  field.inlineShortcuts = settings.inlineShortcuts;
-  field.mathModeSpace = settings.mathModeSpace;
-  field.menuItems = settings.menuItems;
-  keyboard.layouts = [layout];
-};
-
-/**
  * AlphaTest's player's field, as written down here.
  */
 const alphaTestPlayer: Setup = {
   layout: alphaTestLayout,
   names: namesOf(alphaTestKeys),
-  setUp: alphaTestSetUp,
+  setUp: "alphatest",
   settings: alphaTestSettings,
 };
 
@@ -365,13 +335,11 @@ const literalOf = (keys: readonly MathEntryKey[]): string => JSON.stringify(keys
  * @param typed What typing the sequence gave.
  * @returns The LaTeX, or the failure's message.
  */
-const postedOf = (typed: Result.Result<string, MathEntryFailure> | undefined): string =>
-  typed === undefined
-    ? "not typed"
-    : Result.match(typed, {
-        onFailure: (failure) => `failed: ${failure.message}`,
-        onSuccess: (latex) => latex,
-      });
+const postedOf = (typed: Typed): string =>
+  Result.match(typed.latex, {
+    onFailure: (failure) => `failed: ${failure.message}`,
+    onSuccess: (latex) => latex,
+  });
 
 /**
  * The facts of ME4: a key sequence and the LaTeX plate's field posts for it.
@@ -412,10 +380,13 @@ const aloneAndFacts = (
       setup,
     ),
     (posted) =>
-      cases.flatMap(([keys, expected], at) => {
-        const got = postedOf(posted[at]);
+      posted.flatMap((typed, at) => {
+        const got = postedOf(typed);
+        const expected = cases[at]?.[1];
 
-        return got === expected ? [] : [`${literalOf(keys)}: ${got}, expected ${expected}`];
+        return got === expected
+          ? []
+          : [`${literalOf(typed.keys)}: ${got}, expected ${String(expected)}`];
       }),
   );
 };
@@ -431,35 +402,6 @@ const paritySequences: readonly (readonly MathEntryKey[])[] = [
   [{ typed: "p" }, { typed: "i" }],
   [{ typed: "x" }, { typed: "^" }, { typed: "2" }, { typed: "^" }, { typed: "3" }],
 ];
-
-/**
- * Plate's `setUpField` in a page whose `Math.random` draws one number from then on, as MathLive's
- * draw did for two keys whenever it named them alike: every assignment of `setUpField`'s, written
- * here, since a page runs a setup's function from its own source. ME5 opens pages of its own for
- * it, so no other rule's page draws so.
- *
- * @param field The field.
- * @param keyboard The page's keyboard.
- * @param settings The options.
- * @param layout The layout.
- */
-const drawingAlike = (
-  field: MathfieldElement,
-  keyboard: VirtualKeyboardInterface,
-  settings: Setup["settings"],
-  layout: VirtualKeyboardLayout,
-): void => {
-  Math.random = () => 0.5;
-  field.smartFence = settings.smartFence;
-  field.smartMode = settings.smartMode;
-  field.smartSuperscript = settings.smartSuperscript;
-  field.placeholderSymbol = settings.placeholderSymbol;
-  field.scriptDepth = settings.scriptDepth;
-  field.inlineShortcuts = settings.inlineShortcuts;
-  field.mathModeSpace = settings.mathModeSpace;
-  field.menuItems = settings.menuItems;
-  keyboard.layouts = [layout];
-};
 
 /**
  * The fields the rules drive, one per core, each in a page of its own, held for the whole file and
@@ -663,7 +605,7 @@ layer(FieldsLayer)("plate's math entry", (it) => {
           const fields = yield* Effect.orDie(mathEntryFields(fieldCount));
           const disagreements = yield* aloneAndFacts(fields, {
             ...plateField,
-            setUp: drawingAlike,
+            setUp: "drawn-alike",
           });
 
           assert.deepStrictEqual(
@@ -768,7 +710,7 @@ const heldAfter = (baseType: MathHostBaseType, steps: readonly IslandStep[]): st
  * @param step The step.
  * @returns The step, done.
  */
-const stepOn = (island: MathIsland, step: IslandStep): Effect.Effect<void, MathIslandFailure> =>
+const stepOn = (island: MathIsland, step: IslandStep): Effect.Effect<void, HarnessFailure> =>
   "typed" in step ? island.typed(step.typed) : island.released(step.released);
 
 /**
@@ -779,7 +721,7 @@ class Islands extends Context.Service<
   {
     readonly open: (
       baseType: MathHostBaseType,
-    ) => Effect.Effect<MathIsland, MathIslandFailure, Scope.Scope>;
+    ) => Effect.Effect<MathIsland, HarnessFailure, Scope.Scope>;
   }
 >()("specimen/alpha/math-entry.test/Islands") {}
 

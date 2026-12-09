@@ -15,8 +15,8 @@
  * @module
  */
 import { createElement, useEffect, useState } from "react";
-import type { ElementType } from "react";
 import { createRoot } from "react-dom/client";
+import { MathEntry } from "@qti-pie/plate/alpha/math-entry/island";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import type { Held } from "@qti-pie/plate/ui/client";
 import type { MathfieldElement } from "mathlive";
@@ -39,15 +39,16 @@ interface MathHost {
    */
   readonly changes: string[];
   /**
-   * Give the field's LaTeX.
+   * Give the field's LaTeX, none where the page holds no field.
    */
-  readonly field: () => string;
+  readonly field: () => string | undefined;
   /**
    * Resolves once the field has fired `count` `input` events since it was made.
    */
   readonly inputs: (count: number) => Promise<void>;
   /**
-   * Resolves to the island's field once it stands in the page.
+   * Resolves to the island's field once it stands in the page and the host has mounted, its state's
+   * setter held, so a release or a restore that follows it reaches the host.
    */
   readonly made: Promise<Element>;
   /**
@@ -66,7 +67,8 @@ interface MathHost {
 declare global {
   interface Window {
     /**
-     * What the harness's page keeps, once {@link host} has run.
+     * What the harness's page keeps, once {@link host} has run; absent before, which the harness
+     * reads as a page that failed to load.
      */
     mathHost?: MathHost;
   }
@@ -125,25 +127,26 @@ interface Inputs {
 }
 
 /**
- * The host's setter of its state, once the host has mounted.
- */
-interface Setter {
-  set: (next: Held) => void;
-}
-
-/**
- * Render the page's host around the island, keeping {@link MathHost} on `window`.
+ * Render the page's host around plate's island, `MathEntry`, under its root (`#root`), keeping
+ * {@link MathHost} on `window`.
  *
- * @param island The island, `MathEntry`, from the module the page's document loaded.
  * @param baseType The response's base type.
+ * @throws {Error} Where the page holds no root, so the harness's page fails as it loads, and no
+ *   `window.mathHost` is kept.
  */
-export const host = (island: ElementType, baseType: MathHostBaseType): void => {
+export const host = (baseType: MathHostBaseType): void => {
+  const root = document.querySelector("#root");
+
+  if (root === null) {
+    throw new Error("The math entry island's page holds no #root to render its host in.");
+  }
+
   const held: Held[] = [];
   const changes: string[] = [];
   const commits = new Map<Held, () => void>();
   const inputs: Inputs = { count: 0, waits: new Map() };
-  const made = Promise.withResolvers<Element>();
-  const setter: Setter = { set: () => {} };
+  const appeared = Promise.withResolvers<Element>();
+  const mounted = Promise.withResolvers<(next: Held) => void>();
 
   /**
    * Set the host's state, resolving once the host has committed it.
@@ -157,7 +160,7 @@ export const host = (island: ElementType, baseType: MathHostBaseType): void => {
     commits.set(next, () => {
       commit.resolve(next);
     });
-    setter.set(next);
+    (await mounted.promise)(next);
     await commit.promise;
   };
 
@@ -185,7 +188,7 @@ export const host = (island: ElementType, baseType: MathHostBaseType): void => {
     const [state, setState] = useState(() => heldWith(baseType, ""));
 
     useEffect(() => {
-      setter.set = setState;
+      mounted.resolve(setState);
     }, []);
 
     useEffect(() => {
@@ -194,7 +197,7 @@ export const host = (island: ElementType, baseType: MathHostBaseType): void => {
     }, [state]);
 
     return answering(
-      createElement(island, {
+      createElement(MathEntry, {
         base: 10,
         baseType,
         naming: { "aria-label": "Answer" },
@@ -209,12 +212,6 @@ export const host = (island: ElementType, baseType: MathHostBaseType): void => {
     );
   };
 
-  const root = document.querySelector("#root");
-
-  if (root === null) {
-    return;
-  }
-
   new MutationObserver((_, observer) => {
     const field = root.querySelector("math-field");
 
@@ -227,12 +224,12 @@ export const host = (island: ElementType, baseType: MathHostBaseType): void => {
       inputs.count += 1;
       inputs.waits.get(inputs.count)?.();
     });
-    made.resolve(field);
+    appeared.resolve(field);
   }).observe(root, { childList: true, subtree: true });
 
   window.mathHost = {
     changes,
-    field: () => root.querySelector<MathfieldElement>("math-field")?.value ?? "",
+    field: () => root.querySelector<MathfieldElement>("math-field")?.value,
     inputs: async (count) => {
       if (inputs.count >= count) {
         return;
@@ -245,7 +242,7 @@ export const host = (island: ElementType, baseType: MathHostBaseType): void => {
       });
       await reached.promise;
     },
-    made: made.promise,
+    made: Promise.all([appeared.promise, mounted.promise]).then(([field]) => field),
     release: (count) => releasing(held.splice(0, count)),
     restore: (text) => committed(heldWith(baseType, text)),
   };

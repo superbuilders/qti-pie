@@ -21,44 +21,33 @@
  */
 import { regex } from "arkregex";
 import { realpathSync } from "node:fs";
-import { createServer } from "node:http";
-import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { inspect } from "node:util";
-import { Data, Effect, Schema } from "effect";
+import { Effect, Option } from "effect";
 import type { Scope } from "effect";
 import type { Page } from "playwright-core";
 import { focusDelay, timerFired } from "#specimen/alpha/math-entry.ts";
 import type { MathHostBaseType } from "#specimen/alpha/math-entry-host.ts";
+import { attemptFor, failureFor, loopbackServer, pageOf } from "#specimen/alpha/served.ts";
+import type { HarnessFailure } from "#specimen/alpha/served.ts";
 import { createViteServer } from "vitest/node";
 import { chromeFor } from "#specimen/ui/chrome.ts";
 
 /**
- * The island's page could not be served, Chrome could not start or be driven, or the page failed a
- * step.
+ * The harness's name, as its failures say it.
  */
-export class MathIslandFailure extends Data.TaggedError("MathIslandFailure")<{
-  readonly cause: unknown;
-  readonly step: string;
-}> {
-  /**
-   * The step that failed and its cause.
-   */
-  override get message(): string {
-    return `The math entry's island failed while it ${this.step}: ${inspect(this.cause, { depth: 3 })}`;
-  }
-}
+const harness = "math entry island";
 
 /**
- * Run a promise of Chrome's or the server's as an effect that fails with the step it was.
- *
- * @param step What the promise does, for the failure.
- * @param run The promise.
- * @returns The effect.
+ * Run a promise of Chrome's or the server's as a step of the harness.
  */
-const attempt = <A>(step: string, run: () => Promise<A>): Effect.Effect<A, MathIslandFailure> =>
-  Effect.tryPromise({ catch: (cause) => new MathIslandFailure({ cause, step }), try: run });
+const attempt = attemptFor(harness);
+
+/**
+ * The harness's failure of a step that found something wrong.
+ */
+const failed = failureFor(harness);
 
 /**
  * The address the Vite server serves a file of this machine at.
@@ -73,14 +62,6 @@ const servedAt = (file: string): string => `/@fs${realpathSync(file)}`;
  * The page's host module.
  */
 const hostModule = fileURLToPath(new URL("math-entry-host.ts", import.meta.url));
-
-/**
- * The island's module, plate's own, beside the module of plate's `./alpha/math-entry` entry.
- */
-const islandModule = path.join(
-  path.dirname(fileURLToPath(import.meta.resolve("@qti-pie/plate/alpha/math-entry"))),
-  "math-entry.tsx",
-);
 
 /**
  * Vite, serving the page's modules from this package for the scope, React bundled for the browser
@@ -135,8 +116,8 @@ const vite = Effect.acquireRelease(
 
 /**
  * The page's document for a response of a base type: an empty root, and a module script that
- * renders the harness's host around the island, both imported by their addresses on the Vite
- * server.
+ * renders the harness's host around plate's island, the host imported by its address on the Vite
+ * server, which imports the island from plate's `./alpha/math-entry/island` entry.
  *
  * @param baseType The response's base type.
  * @returns The document.
@@ -146,8 +127,7 @@ const documentOf = (baseType: MathHostBaseType): string => `<!doctype html>
 <body><div id="root"></div>
 <script type="module">
 import { host } from ${JSON.stringify(servedAt(hostModule))};
-import { MathEntry } from ${JSON.stringify(servedAt(islandModule))};
-host(MathEntry, ${JSON.stringify(baseType)});
+host(${JSON.stringify(baseType)});
 </script>
 </body></html>`;
 
@@ -158,59 +138,31 @@ host(MathEntry, ${JSON.stringify(baseType)});
 const digit = regex("^[0-9]$", "u");
 
 /**
- * The address a listening server took, as Node reports it for a TCP server.
- */
-const ListeningAddress = Schema.Struct({ port: Schema.Number });
-
-/**
- * The pages' server on a port of the loopback the system chose, closed with its scope: each page's
- * document at `/<base type>`, and every other address Vite's.
+ * The pages' server on a loopback port, closed with its scope: each page's document at `/<base
+ * type>`, and every other address Vite's.
  *
  * @param middlewares Vite's middlewares.
  * @returns The server's address.
  */
 const pageServer = (
   middlewares: (request: IncomingMessage, response: ServerResponse) => void,
-): Effect.Effect<string, MathIslandFailure, Scope.Scope> => {
-  const serve = (request: IncomingMessage, response: ServerResponse): void => {
+): Effect.Effect<string, HarnessFailure, Scope.Scope> =>
+  loopbackServer(harness, (request, response) => {
     if (request.url === "/integer" || request.url === "/string") {
-      response
-        .writeHead(200, { "content-type": "text/html; charset=utf-8" })
-        .end(documentOf(request.url === "/integer" ? "integer" : "string"));
+      const { body, headers } = pageOf(
+        documentOf(request.url === "/integer" ? "integer" : "string"),
+      );
+
+      response.writeHead(200, headers).end(body);
     } else {
       middlewares(request, response);
     }
-  };
-
-  return Effect.flatMap(
-    Effect.acquireRelease(
-      Effect.callback<Server>((resume) => {
-        const listening = createServer(serve);
-
-        listening.listen(0, "127.0.0.1", () => {
-          resume(Effect.succeed(listening));
-        });
-      }),
-      (listening) =>
-        Effect.callback<undefined>((resume) => {
-          listening.close(() => {
-            resume(Effect.undefined);
-          });
-          listening.closeAllConnections();
-        }),
-    ),
-    (listening) =>
-      Effect.mapError(
-        Schema.decodeUnknownEffect(ListeningAddress)(listening.address()),
-        (cause) => new MathIslandFailure({ cause, step: "read the pages' server's port" }),
-      ).pipe(Effect.map(({ port }) => `http://127.0.0.1:${String(port)}`)),
-  );
-};
+  });
 
 /**
  * Chrome, through the suites' one launcher (`#specimen/ui/chrome.ts`), its failures this harness's.
  */
-const launched = chromeFor((step, cause) => new MathIslandFailure({ cause, step }));
+const launched = chromeFor(failed);
 
 /**
  * Wait in the page until it has painted twice since now, so what a change rendered has been laid
@@ -246,20 +198,20 @@ export interface MathIsland {
    * Type `text`'s digits and lowercase letters into the field, a key each as a child presses it,
    * each landed: its `input` counted.
    */
-  readonly typed: (text: string) => Effect.Effect<void, MathIslandFailure>;
+  readonly typed: (text: string) => Effect.Effect<void, HarnessFailure>;
   /**
    * Let the host apply the `count` oldest changes it holds, or every one where it holds fewer, in
    * order, each committed.
    */
-  readonly released: (count: number) => Effect.Effect<void, MathIslandFailure>;
+  readonly released: (count: number) => Effect.Effect<void, HarnessFailure>;
   /**
    * Restore `text` as the response's value, replacing the host's state, committed.
    */
-  readonly restored: (text: string) => Effect.Effect<void, MathIslandFailure>;
+  readonly restored: (text: string) => Effect.Effect<void, HarnessFailure>;
   /**
    * What the field shows and what the host would post, once the page has painted twice.
    */
-  readonly shown: Effect.Effect<Shown, MathIslandFailure>;
+  readonly shown: Effect.Effect<Shown, HarnessFailure>;
 }
 
 /**
@@ -274,16 +226,47 @@ const islandIn = (
   page: Page,
   base: string,
   baseType: MathHostBaseType,
-): Effect.Effect<MathIsland, MathIslandFailure> =>
+): Effect.Effect<MathIsland, HarnessFailure> =>
   Effect.gen(function* island() {
     const pressed = { count: 0 };
 
     yield* attempt("opened the page", () => page.goto(`${base}/${baseType}`));
-    yield* attempt("waited for the field", () =>
+
+    const hosted = yield* attempt("waited for the field", () =>
       page.evaluate(async () => {
-        await window.mathHost?.made;
+        if (window.mathHost === undefined) {
+          return false;
+        }
+
+        await window.mathHost.made;
+
+        return true;
       }),
     );
+
+    if (!hosted) {
+      return yield* Effect.fail(
+        failed("waited for the field", "the page keeps no window.mathHost"),
+      );
+    }
+
+    /**
+     * Read what a step in the page found, failing where the page kept no host for it.
+     *
+     * @param step The step.
+     * @param found What it found: none where the page keeps no `window.mathHost`.
+     * @returns What it found.
+     */
+    const kept = <A>(
+      step: string,
+      found: Effect.Effect<A | null, HarnessFailure>,
+    ): Effect.Effect<A, HarnessFailure> =>
+      Effect.flatMap(found, (value) =>
+        value === null
+          ? Effect.fail(failed(step, "the page keeps no window.mathHost"))
+          : Effect.succeed(value),
+      );
+
     yield* attempt("focused the field", async () => {
       await page.click("math-field");
       await page.evaluate(timerFired, focusDelay);
@@ -291,37 +274,80 @@ const islandIn = (
 
     return {
       released: (count) =>
-        attempt(`released ${String(count)} of the host's changes`, () =>
-          page.evaluate(async (releasing) => {
-            await window.mathHost?.release(releasing);
-          }, count),
-        ),
-      restored: (text) =>
-        attempt(`restored ${text}`, () =>
-          page.evaluate(async (restoring) => {
-            await window.mathHost?.restore(restoring);
-          }, text),
-        ),
-      shown: attempt("read the field and the host's changes", async () => {
-        await page.evaluate(twoFrames);
+        kept(
+          `released ${String(count)} of the host's changes`,
+          attempt(`released ${String(count)} of the host's changes`, () =>
+            page.evaluate(async (releasing) => {
+              if (window.mathHost === undefined) {
+                return null;
+              }
 
-        return await page.evaluate((): Shown => ({
-          changes: [...(window.mathHost?.changes ?? [])],
-          field: window.mathHost?.field() ?? "",
-        }));
+              await window.mathHost.release(releasing);
+
+              return true;
+            }, count),
+          ),
+        ).pipe(Effect.asVoid),
+      restored: (text) =>
+        kept(
+          `restored ${text}`,
+          attempt(`restored ${text}`, () =>
+            page.evaluate(async (restoring) => {
+              if (window.mathHost === undefined) {
+                return null;
+              }
+
+              await window.mathHost.restore(restoring);
+
+              return true;
+            }, text),
+          ),
+        ).pipe(Effect.asVoid),
+      shown: Effect.gen(function* shown() {
+        yield* attempt("read the field and the host's changes", () => page.evaluate(twoFrames));
+
+        const read = yield* kept(
+          "read the field and the host's changes",
+          attempt("read the field and the host's changes", () =>
+            page.evaluate(() =>
+              window.mathHost === undefined
+                ? null
+                : { changes: [...window.mathHost.changes], field: window.mathHost.field() ?? null },
+            ),
+          ),
+        );
+
+        return yield* Option.match(Option.fromNullishOr(read.field), {
+          onNone: () =>
+            Effect.fail(failed("read the field and the host's changes", "the page holds no field")),
+          onSome: (field): Effect.Effect<Shown> => Effect.succeed({ changes: read.changes, field }),
+        });
       }),
       typed: (text) =>
         Effect.forEach(
           text.split(""),
           (character) =>
-            attempt(`typed ${character}`, async () => {
-              await page.keyboard.press(
-                digit.test(character) ? `Digit${character}` : `Key${character.toUpperCase()}`,
+            Effect.gen(function* typedOne() {
+              yield* attempt(`typed ${character}`, () =>
+                page.keyboard.press(
+                  digit.test(character) ? `Digit${character}` : `Key${character.toUpperCase()}`,
+                ),
               );
               pressed.count += 1;
-              await page.evaluate(async (count) => {
-                await window.mathHost?.inputs(count);
-              }, pressed.count);
+              yield* kept(
+                `typed ${character}`,
+                attempt(`typed ${character}`, () =>
+                  page.evaluate(async (count) => {
+                    if (window.mathHost === undefined) {
+                      return null;
+                    }
+
+                    await window.mathHost.inputs(count);
+
+                    return true;
+                  }, pressed.count),
+                ),
+              );
             }),
           { discard: true },
         ),
@@ -334,8 +360,8 @@ const islandIn = (
  * so the modules one page loads are in the cache of the next.
  */
 export const mathIslands: Effect.Effect<
-  (baseType: MathHostBaseType) => Effect.Effect<MathIsland, MathIslandFailure, Scope.Scope>,
-  MathIslandFailure,
+  (baseType: MathHostBaseType) => Effect.Effect<MathIsland, HarnessFailure, Scope.Scope>,
+  HarnessFailure,
   Scope.Scope
 > = Effect.gen(function* islands() {
   const server = yield* vite;

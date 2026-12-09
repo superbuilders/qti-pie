@@ -32,16 +32,12 @@
  *
  * @module
  */
-import { regex } from "arkregex";
-import { createServer } from "node:http";
-import type { IncomingMessage, Server, ServerResponse } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { inspect } from "node:util";
 import { array, element, map, weighted } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
-import { Array as Arr, Data, Effect, Option, Schema } from "effect";
+import { Array as Arr, Effect, Option, Schema } from "effect";
 import type { Result, Scope } from "effect";
 import type { Browser, Page } from "playwright-core";
 import { chromeFor } from "#specimen/ui/chrome.ts";
@@ -49,27 +45,34 @@ import {
   alphaTestLayout,
   alphaTestRows,
   alphaTestSettings,
-  countKeycaps,
   fieldSettings,
   keyboardKeys,
   keyboardLayout,
-  setUpElement,
-  setUpField,
 } from "@qti-pie/plate/alpha/math-entry";
 import type { FieldSettings } from "@qti-pie/plate/alpha/math-entry";
 import type { MathfieldElement, VirtualKeyboardLayout } from "mathlive";
+import type { SetUpName } from "#specimen/alpha/math-entry-setups.ts";
+import {
+  answeredFrom,
+  attemptFor,
+  browserModule,
+  failureFor,
+  loopbackServer,
+  pageOf,
+} from "#specimen/alpha/served.ts";
+import type { HarnessFailure, Served } from "#specimen/alpha/served.ts";
 
 /**
  * The names of a keyboard's keys, in the order the page shows them: each key's `latex`, or its
  * shortcut's `label`, its gaps left out, since MathLive draws a gap as no key.
  *
  * @param rows The keyboard's keys, row by row, by name.
- * @returns The names.
+ * @returns The names; a defect for a keyboard with no key, which no keyboard of a field's is.
  */
 const namesOf = (
   rows: readonly (readonly ({ readonly latex: string } | { readonly label: string })[])[],
-): readonly string[] =>
-  rows.flatMap((row) =>
+): Arr.NonEmptyReadonlyArray<string> => {
+  const names = rows.flatMap((row) =>
     row.flatMap((each) => {
       if ("latex" in each) {
         return [each.latex];
@@ -79,19 +82,19 @@ const namesOf = (
     }),
   );
 
+  if (!Arr.isReadonlyArrayNonEmpty(names)) {
+    throw new RangeError("A keyboard of a math entry field holds a key at least.");
+  }
+
+  return names;
+};
+
 /**
  * The keys of plate's virtual keyboard, each by its name: a key AlphaTest had by AlphaTest's
  * `latex` or shortcut `label`, whatever plate's inserts, and a key plate added by its own `latex`.
  * A key's name means the same key on plate's keyboard and AlphaTest's.
  */
-export const keycaps: Arr.NonEmptyReadonlyArray<string> = Arr.match(namesOf(keyboardKeys), {
-  /**
-   * Plate's keyboard holds every key of AlphaTest's, so it is never without keys.
-   */
-  onEmpty: () =>
-    Arr.map(Arr.flatten(alphaTestRows), (each) => ("latex" in each ? each.latex : each.label)),
-  onNonEmpty: (names) => names,
-});
+export const keycaps: Arr.NonEmptyReadonlyArray<string> = namesOf(keyboardKeys);
 
 /**
  * The shifted characters of a US keyboard's symbol keys, each by the `code` of its key.
@@ -144,7 +147,7 @@ const plainSymbols = [
  * the `code` of its key, after `Shift+` where the character is a shifted one. A letter's key is
  * `Key` and the letter, a digit's `Digit` and the digit.
  */
-const usKeys: ReadonlyMap<string, string> = new Map([
+const usKeys: ReadonlyMap<string, string> = new Map<string, string>([
   ...shiftedSymbols.map(([character, code]) => [character, `Shift+${code}`] as const),
   ...plainSymbols,
   ...Arr.makeBy(10, (digit) => [String(digit), `Digit${String(digit)}`] as const),
@@ -192,7 +195,7 @@ const MathEntryKeySchema = Schema.Union([
   Schema.Struct({ keycap: Schema.Literals(keycaps) }),
   Schema.Struct({ typed: Schema.Literals(typedCharacters) }),
   Schema.Struct({ pressed: Schema.Literals(pressedKeys) }),
-  Schema.Struct({ box: Schema.Number }),
+  Schema.Struct({ box: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)) }),
 ]);
 
 /**
@@ -223,11 +226,12 @@ export type Keyboard = (typeof keyboards)[number];
  */
 export interface Setup {
   readonly layout: VirtualKeyboardLayout;
-  readonly names: readonly string[];
+  readonly names: Arr.NonEmptyReadonlyArray<string>;
   /**
-   * The function that sets a field up, `setUpField`'s shape, whose own source runs in the page.
+   * The function that sets a field up, by its name among the page module's
+   * (`#specimen/alpha/math-entry-setups.ts`).
    */
-  readonly setUp: typeof setUpField;
+  readonly setUp: SetUpName;
   readonly settings: FieldSettings;
 }
 
@@ -238,13 +242,13 @@ const setups: Readonly<Record<Keyboard, Setup>> = {
   alphatest: {
     layout: alphaTestLayout,
     names: namesOf(alphaTestRows),
-    setUp: setUpField,
+    setUp: "plate",
     settings: alphaTestSettings,
   },
   plate: {
     layout: keyboardLayout,
     names: namesOf(keyboardKeys),
-    setUp: setUpField,
+    setUp: "plate",
     settings: fieldSettings,
   },
 };
@@ -285,41 +289,22 @@ const keyOf = (names: Arr.NonEmptyReadonlyArray<string>): Gen<MathEntryKey> =>
  * @returns The draw.
  */
 export const keySequenceOn = (keyboard: Keyboard): Gen<readonly MathEntryKey[]> =>
-  array(
-    keyOf(
-      Arr.match(setups[keyboard].names, {
-        onEmpty: () => keycaps,
-        onNonEmpty: (names) => names,
-      }),
-    ),
-    { max: 12, min: 0 },
-  );
+  array(keyOf(setups[keyboard].names), { max: 12, min: 0 });
 
 /**
- * The page could not be served, Chrome could not start or be driven, or the field did not take a
- * key.
+ * The harness's name, as its failures say it.
  */
-export class MathEntryFailure extends Data.TaggedError("MathEntryFailure")<{
-  readonly cause: unknown;
-  readonly step: string;
-}> {
-  /**
-   * The step that failed and its cause.
-   */
-  override get message(): string {
-    return `The math entry's field failed while it ${this.step}: ${inspect(this.cause, { depth: 3 })}`;
-  }
-}
+const harness = "math entry";
 
 /**
- * Run a promise of Chrome's or the server's as an effect that fails with the step it was.
- *
- * @param step What the promise does, for the failure.
- * @param run The promise.
- * @returns The effect.
+ * Run a promise of Chrome's or the server's as a step of the harness.
  */
-const attempt = <A>(step: string, run: () => Promise<A>): Effect.Effect<A, MathEntryFailure> =>
-  Effect.tryPromise({ catch: (cause) => new MathEntryFailure({ cause, step }), try: run });
+const attempt = attemptFor(harness);
+
+/**
+ * The harness's failure of a step that found something wrong.
+ */
+const failed = failureFor(harness);
 
 /**
  * MathLive's package folder, which the page serves its module and fonts from.
@@ -348,80 +333,29 @@ export interface Heard {
 }
 
 /**
- * What MathLive asks Polly to say, of which the page's stand-in reads nothing.
- */
-interface PollyRequest {
-  readonly OutputFormat: string;
-  readonly Text: string;
-}
-
-/**
- * How Polly answers a request: with no error, and the audio, or the speech marks, it made.
- */
-type PollyAnswer = (error: null, data: { readonly AudioStream: Uint8Array }) => void;
-
-/**
- * Count, in the page, what MathLive says and sounds, before MathLive loads, in place of saying or
- * sounding it: each call of `speechSynthesis.speak`; and each sound, an audio element played, an
- * audio context made, which MathLive makes to play its clicks, or a buffer of one started. The page
- * also holds a stand-in for Amazon's SDK, whose Polly answers every request at once with two bytes,
- * so a page that names Polly as its speech engine plays what MathLive asks it to say, as a host
- * that loads the SDK would. Its own source runs in the page.
- */
-const counted = (): void => {
-  const heard = { sounds: 0, speech: 0 };
-  const Context = window.AudioContext;
-
-  window.heard = heard;
-  window.speechSynthesis.speak = () => {
-    heard.speech += 1;
-  };
-  HTMLAudioElement.prototype.play = () => {
-    heard.sounds += 1;
-
-    return Promise.resolve();
-  };
-  AudioBufferSourceNode.prototype.start = () => {
-    heard.sounds += 1;
-  };
-  window.AudioContext = class extends Context {
-    constructor() {
-      super();
-      heard.sounds += 1;
-    }
-  };
-  const said = new TextEncoder().encode("{}");
-  const synthesizeSpeech = (_request: PollyRequest, answer: PollyAnswer): void => {
-    answer(null, { AudioStream: said });
-  };
-
-  window.AWS = {
-    Polly: class {
-      readonly synthesizeSpeech = synthesizeSpeech;
-    },
-  };
-};
-
-/**
- * The page: what MathLive says and sounds counted ({@link counted}), MathLive's module, its fonts
- * from its own sheet as Alpha's base sheet gives them, and MathLive set up for the page as Alpha
- * sets it up once a page (`#plate/alpha/math-entry/mathlive.ts`), by `setUpElement`'s own source:
- * loading neither fonts nor sounds itself, making no sound and saying nothing; and its
- * keyboard's keys given counted ids by `countKeycaps`'s own source. Every setup's field runs in
- * such a page, AlphaTest's player's among them: the ids MathLive draws at random gave two keys one
- * id about one keyboard in 300, a defect AlphaTest's player had and plate does not keep, so ME3
- * holds plate to AlphaTest's keys without it, and no draw decides a run.
+ * The page: MathLive's fonts from its own sheet as Alpha's base sheet gives them, and its module
+ * (`#specimen/alpha/math-entry-page.ts`), which counts what MathLive says and sounds, loads
+ * MathLive and sets it up for the page as Alpha sets it up once a page
+ * (`#plate/alpha/math-entry/mathlive.ts`), by plate's own `setUpElement` and `countKeycaps`:
+ * loading neither fonts nor sounds itself, making no sound and saying nothing, and its keyboard's
+ * keys given counted ids. Its import map gives the module plate's field module, this package's
+ * setups and MathLive where the server serves them. Every setup's field runs in such a page,
+ * AlphaTest's player's among them: the ids MathLive draws at random gave two keys one id about one
+ * keyboard in 300, a defect AlphaTest's player had and plate does not keep, so ME3 holds plate to
+ * AlphaTest's keys without it, and no draw decides a run.
  */
 const pageHtml = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>math entry</title>
 <link rel="stylesheet" href="/mathlive/mathlive-fonts.css">
-<script>(${String(counted)})();</script>
-<script type="module">
-import { MathfieldElement } from "/mathlive/mathlive.min.mjs";
-(${String(setUpElement)})(MathfieldElement);
-(${String(countKeycaps)})(window.mathVirtualKeyboard);
-window.fieldReady = customElements.whenDefined("math-field");
-</script></head><body></body></html>`;
+<script type="importmap">${JSON.stringify({
+  imports: {
+    "#specimen/alpha/math-entry-setups.ts": "/setups.js",
+    "@qti-pie/plate/alpha/math-entry": "/field.js",
+    mathlive: "/mathlive/mathlive.min.mjs",
+  },
+})}</script>
+<script type="module" src="/heard.js"></script>
+<script type="module" src="/page.js"></script></head><body></body></html>`;
 
 /**
  * The media type of each kind of file of MathLive's the page asks for.
@@ -433,78 +367,73 @@ const mediaTypes: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * Answer one request of the page: the page itself, or a file of MathLive's package that its module
- * and sheet name.
- *
- * @param request The request.
- * @param response Its response.
+ * Every file of MathLive's package the page may ask for, by its path below `/mathlive/`: its
+ * module, its sheets and its fonts.
  */
-const serve = (request: IncomingMessage, response: ServerResponse): void => {
-  const url = new URL(request.url ?? "/", "http://localhost");
-  const file = path.join(
-    mathliveFolder,
-    path.normalize(url.pathname.replace(regex("^/mathlive/", "u"), "")),
-  );
-  const served = Option.filter(
-    Option.fromNullishOr(mediaTypes.get(path.extname(file))),
-    () => url.pathname.startsWith("/mathlive/") && file.startsWith(`${mathliveFolder}${path.sep}`),
-  );
-
-  if (url.pathname === "/") {
-    response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(pageHtml);
-  } else {
-    void Effect.runPromise(
-      Option.match(served, {
-        onNone: () => Effect.sync(() => response.writeHead(404).end()),
-        onSome: (type) =>
-          Effect.match(
-            attempt("read a file of MathLive's", () => readFile(file)),
-            {
-              onFailure: () => response.writeHead(404).end(),
-              onSuccess: (bytes) => response.writeHead(200, { "content-type": type }).end(bytes),
-            },
-          ),
-      }),
+const mathliveFiles: Effect.Effect<ReadonlyMap<string, Served>, HarnessFailure> = Effect.gen(
+  function* mathliveFiles() {
+    const entries = yield* attempt("list MathLive's files", () =>
+      readdir(mathliveFolder, { recursive: true, withFileTypes: true }),
     );
-  }
-};
+
+    return new Map(
+      yield* Effect.forEach(
+        entries.flatMap((entry) => {
+          const type = mediaTypes.get(path.extname(entry.name));
+          const file = path.join(entry.parentPath, entry.name);
+
+          return entry.isFile() && type !== undefined ? [{ file, type }] : [];
+        }),
+        ({ file, type }) =>
+          Effect.map(
+            attempt(`read MathLive's ${file}`, () => readFile(file)),
+            (bytes) =>
+              [
+                `/mathlive/${path.relative(mathliveFolder, file).split(path.sep).join("/")}`,
+                { body: bytes, headers: { "content-type": type } },
+              ] as const,
+          ),
+      ),
+    );
+  },
+);
 
 /**
- * The address a listening server took, as Node reports it for a TCP server.
+ * The page's server on a loopback port, closed with its scope: the page, its module, the setups,
+ * plate's field module, and MathLive's files, each read before the server listens.
  */
-const ListeningAddress = Schema.Struct({ port: Schema.Number });
+const pageServer: Effect.Effect<string, HarnessFailure, Scope.Scope> = Effect.gen(
+  function* pageServer() {
+    const files = new Map<string, Served>([
+      ["/", pageOf(pageHtml)],
+      ["/heard.js", yield* browserModule(harness, new URL("math-entry-heard.ts", import.meta.url))],
+      ["/page.js", yield* browserModule(harness, new URL("math-entry-page.ts", import.meta.url))],
+      [
+        "/setups.js",
+        yield* browserModule(harness, new URL("math-entry-setups.ts", import.meta.url)),
+      ],
+      [
+        "/field.js",
+        yield* browserModule(
+          harness,
+          new URL(import.meta.resolve("@qti-pie/plate/alpha/math-entry")),
+        ),
+      ],
+      ...(yield* mathliveFiles),
+    ]);
+    const origin = yield* loopbackServer(
+      harness,
+      answeredFrom((pathname) => Option.fromUndefinedOr(files.get(pathname))),
+    );
 
-/**
- * The page's server on a port of the loopback the system chose, closed with its scope.
- */
-const pageServer: Effect.Effect<string, MathEntryFailure, Scope.Scope> = Effect.flatMap(
-  Effect.acquireRelease(
-    Effect.callback<Server>((resume) => {
-      const server = createServer(serve);
-
-      server.listen(0, "127.0.0.1", () => {
-        resume(Effect.succeed(server));
-      });
-    }),
-    (server) =>
-      Effect.callback<undefined>((resume) => {
-        server.close(() => {
-          resume(Effect.undefined);
-        });
-        server.closeAllConnections();
-      }),
-  ),
-  (server) =>
-    Effect.mapError(
-      Schema.decodeUnknownEffect(ListeningAddress)(server.address()),
-      (cause) => new MathEntryFailure({ cause, step: "read the page's server's port" }),
-    ).pipe(Effect.map(({ port }) => `http://127.0.0.1:${String(port)}/`)),
+    return `${origin}/`;
+  },
 );
 
 /**
  * Chrome, through the suites' one launcher (`#specimen/ui/chrome.ts`), its failures this harness's.
  */
-const launched = chromeFor((step, cause) => new MathEntryFailure({ cause, step }));
+const launched = chromeFor(failed);
 
 /**
  * The machine's Google Chrome, headless, closed with its scope.
@@ -569,24 +498,20 @@ export const timerFired = async (delay: number): Promise<void> => {
 
 /**
  * Put a fresh field in the page, the keyboard hidden and the last field gone, set up by the setup's
- * own function, from its source, as the island sets it up.
+ * function, as the island sets it up (`placeField` of `#specimen/alpha/math-entry-page.ts`).
  *
  * @param page The page.
  * @param setup The keyboard's setup.
  * @returns The field in the page.
  */
-const placedField = (page: Page, setup: Setup): Effect.Effect<void, MathEntryFailure> =>
+const placedField = (page: Page, setup: Setup): Effect.Effect<void, HarnessFailure> =>
   attempt("put a fresh field in the page", () =>
     page.evaluate(
-      `(async () => {
-          await window.fieldReady;
-          window.mathVirtualKeyboard.hide();
-          document.querySelector("math-field")?.remove();
-          const field = new window.MathfieldElement();
-          field.id = "field";
-          document.body.append(field);
-          (${String(setup.setUp)})(field, window.mathVirtualKeyboard, ${JSON.stringify(setup.settings)}, ${JSON.stringify(setup.layout)});
-        })()`,
+      async ({ layout, setUp, settings }) => {
+        await window.fieldReady;
+        window.placeField(setUp, settings, layout);
+      },
+      { layout: setup.layout, setUp: setup.setUp, settings: setup.settings },
     ),
   );
 
@@ -599,7 +524,7 @@ const placedField = (page: Page, setup: Setup): Effect.Effect<void, MathEntryFai
  * @param setup The keyboard's setup.
  * @returns The field, ready for its first key.
  */
-const freshField = (page: Page, setup: Setup): Effect.Effect<void, MathEntryFailure> =>
+const freshField = (page: Page, setup: Setup): Effect.Effect<void, HarnessFailure> =>
   Effect.andThen(
     placedField(page, setup),
     attempt("focused the field", async () => {
@@ -681,7 +606,7 @@ const aimAt = async ([at, frames]: readonly [number, number]): Promise<Aim> => {
  * @param page The page.
  * @returns The show.
  */
-const keyboardShown = (page: Page): Effect.Effect<void, MathEntryFailure> =>
+const keyboardShown = (page: Page): Effect.Effect<void, HarnessFailure> =>
   attempt("showed the virtual keyboard", async () => {
     const toggle = await page.evaluate(() => {
       const box = window.mathVirtualKeyboard.visible
@@ -715,22 +640,19 @@ const press = (
   page: Page,
   setup: Setup,
   pressedKey: MathEntryKey,
-): Effect.Effect<void, MathEntryFailure> => {
+): Effect.Effect<void, HarnessFailure> => {
   if ("keycap" in pressedKey) {
     const step = `pressed the keyboard's ${pressedKey.keycap}`;
     const at = setup.names.indexOf(pressedKey.keycap);
 
     return at === -1
-      ? Effect.fail(new MathEntryFailure({ cause: "the keyboard has no such key", step }))
+      ? Effect.fail(failed(step, "the keyboard has no such key"))
       : keyboardShown(page).pipe(
           Effect.andThen(attempt(step, () => page.evaluate(aimAt, [at, aimFrames] as const))),
           Effect.flatMap((aim) =>
             "missed" in aim
               ? Effect.fail(
-                  new MathEntryFailure({
-                    cause: `its centre showed ${aim.missed} for ${String(aimFrames)} frames`,
-                    step,
-                  }),
+                  failed(step, `its centre showed ${aim.missed} for ${String(aimFrames)} frames`),
                 )
               : attempt(step, () => page.mouse.click(aim.x, aim.y)),
           ),
@@ -768,7 +690,10 @@ const press = (
   if ("typed" in pressedKey) {
     const { typed } = pressedKey;
 
-    return attempt(`typed ${typed}`, () => page.keyboard.press(usKeys.get(typed) ?? typed));
+    return Option.match(Option.fromUndefinedOr(usKeys.get(typed)), {
+      onNone: () => Effect.fail(failed(`typed ${typed}`, "a US keyboard has no key for it")),
+      onSome: (key) => attempt(`typed ${typed}`, () => page.keyboard.press(key)),
+    });
   }
 
   return attempt(`pressed ${pressedKey.pressed}`, () => page.keyboard.press(pressedKey.pressed));
@@ -815,7 +740,7 @@ export interface MathEntryField {
     keys: readonly MathEntryKey[],
     setup: Setup,
     engine: SpeechEngine,
-  ) => Effect.Effect<Heard, MathEntryFailure>;
+  ) => Effect.Effect<Heard, HarnessFailure>;
   /**
    * Press keys in order on a fresh field, set up as `setup` gives, and give the LaTeX it holds once
    * the last has landed: its `value`, which the island posts as the response.
@@ -823,7 +748,7 @@ export interface MathEntryField {
   readonly typed: (
     keys: readonly MathEntryKey[],
     setup: Setup,
-  ) => Effect.Effect<string, MathEntryFailure>;
+  ) => Effect.Effect<string, HarnessFailure>;
 }
 
 /**
@@ -839,7 +764,7 @@ export interface MathEntryField {
 const fieldIn = (
   browser: Browser,
   url: string,
-): Effect.Effect<MathEntryField, MathEntryFailure, Scope.Scope> =>
+): Effect.Effect<MathEntryField, HarnessFailure, Scope.Scope> =>
   Effect.map(
     Effect.tap(launched.pageOf(browser, { reducedMotion: "reduce" }), (page) =>
       attempt("opened the page", () => page.goto(url)),
@@ -850,7 +775,7 @@ const fieldIn = (
           yield* attempt("named the page's speech engine", () =>
             page.evaluate(async (named) => {
               await window.fieldReady;
-              window.MathfieldElement.speechEngine = named;
+              window.speechEngineOf(named);
               window.heard.sounds = 0;
               window.heard.speech = 0;
             }, engine),
@@ -875,9 +800,14 @@ const fieldIn = (
           yield* Effect.forEach(keys, (each) => press(page, setup, each), { discard: true });
           yield* attempt("waited for the page to paint", () => page.evaluate(twoFrames));
 
-          return yield* attempt("read the field's value", () =>
-            page.evaluate(() => document.querySelector<MathfieldElement>("#field")?.value ?? ""),
+          const value = yield* attempt("read the field's value", () =>
+            page.evaluate(() => document.querySelector<MathfieldElement>("#field")?.value),
           );
+
+          return yield* Option.match(Option.fromUndefinedOr(value), {
+            onNone: () => Effect.fail(failed("read the field's value", "the page holds no field")),
+            onSome: Effect.succeed,
+          });
         }),
     }),
   );
@@ -886,15 +816,21 @@ const fieldIn = (
  * Open Chrome and the page's server, and give `count` fields, each in a page of its own, all closed
  * with the scope.
  *
- * @param count How many fields: one per sequence typed at once, and one at least, the first, where
- *   it is below one.
+ * @param count How many fields, a whole number from 1: one per sequence typed at once.
  * @returns The fields, each set up afresh as each sequence it types asks
- *   ({@link MathEntryField.typed}).
+ *   ({@link MathEntryField.typed}); a failure, opening nothing, for a count that is no whole number
+ *   from 1.
  */
 export const mathEntryFields = (
   count: number,
-): Effect.Effect<Arr.NonEmptyReadonlyArray<MathEntryField>, MathEntryFailure, Scope.Scope> =>
+): Effect.Effect<Arr.NonEmptyReadonlyArray<MathEntryField>, HarnessFailure, Scope.Scope> =>
   Effect.gen(function* fields() {
+    if (!Number.isInteger(count) || count < 1) {
+      return yield* Effect.fail(
+        failed(`open ${String(count)} fields`, "a count is a whole number from 1"),
+      );
+    }
+
     const url = yield* pageServer;
     const browser = yield* chrome;
 
@@ -909,20 +845,28 @@ export const mathEntryFields = (
   });
 
 /**
+ * A key sequence typed, with the LaTeX it left or why it could not be typed.
+ */
+export interface Typed {
+  readonly keys: readonly MathEntryKey[];
+  readonly latex: Result.Result<string, HarnessFailure>;
+}
+
+/**
  * Type many key sequences at once, each on a fresh field, the fields sharing the sequences out in
  * turn and each typing its share one after another.
  *
  * @param fields The fields, each in a page of its own ({@link mathEntryFields}).
  * @param sequences The key sequences.
  * @param setup What each field is set up with ({@link setupOf}).
- * @returns The LaTeX each sequence leaves, or why it could not be typed (a key the keyboard has
- *   not), in the sequences' order: one sequence's failure leaves the others typed.
+ * @returns Each sequence with the LaTeX it leaves, or why it could not be typed (a key the keyboard
+ *   has not), in the sequences' order: one sequence's failure leaves the others typed.
  */
 export const typedAll = (
   fields: Arr.NonEmptyReadonlyArray<MathEntryField>,
   sequences: readonly (readonly MathEntryKey[])[],
   setup: Setup,
-): Effect.Effect<readonly Result.Result<string, MathEntryFailure>[]> =>
+): Effect.Effect<readonly Typed[]> =>
   Effect.map(
     Effect.forEach(
       fields,
@@ -932,7 +876,10 @@ export const typedAll = (
             at % fields.length === share ? [[at, keys] as const] : [],
           ),
           ([at, keys]) =>
-            Effect.map(Effect.result(field.typed(keys, setup)), (latex) => [at, latex] as const),
+            Effect.map(
+              Effect.result(field.typed(keys, setup)),
+              (latex) => [at, { keys, latex }] as const,
+            ),
         ),
       { concurrency: "unbounded" },
     ),
@@ -940,27 +887,5 @@ export const typedAll = (
       shares
         .flat()
         .toSorted(([a], [b]) => a - b)
-        .map(([, latex]) => latex),
+        .map(([, typed]) => typed),
   );
-
-declare global {
-  interface Window {
-    /**
-     * Amazon's SDK, the page's stand-in for it ({@link counted}).
-     */
-    AWS: {
-      readonly Polly: new () => {
-        readonly synthesizeSpeech: (request: PollyRequest, answer: PollyAnswer) => void;
-      };
-    };
-    /**
-     * Resolves once MathLive has defined `math-field` in the page.
-     */
-    readonly fieldReady: Promise<unknown>;
-    /**
-     * What the page's field has said and sounded since the count was last set to nothing
-     * ({@link counted}).
-     */
-    heard: { sounds: number; speech: number };
-  }
-}
