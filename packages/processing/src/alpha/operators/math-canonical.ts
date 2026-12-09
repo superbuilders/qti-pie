@@ -451,22 +451,6 @@ const tokensOf = (text: string): readonly Token[] | undefined => {
 };
 
 /**
- * The kinds of node whose print is all a later rule reads.
- */
-type PrintedKind =
-  | "abs"
-  | "div"
-  | "fact"
-  | "fn"
-  | "name"
-  | "neg"
-  | "pct"
-  | "pow"
-  | "rel"
-  | "root"
-  | "tuple";
-
-/**
  * A canonical expression as G makes it: its kind and its print, and what a later rule reads of it.
  */
 type MathNode =
@@ -486,7 +470,14 @@ type MathNode =
       readonly whole: bigint | undefined;
     }
   | { readonly kind: "prod" | "sum"; readonly operands: readonly string[]; readonly ser: string }
-  | { readonly kind: PrintedKind; readonly ser: string };
+  | {
+      /**
+       * A node whose print is all a later rule reads: a name, function, power, root, absolute
+       * value, negation, percentage, factorial, division, relation or tuple.
+       */
+      readonly kind: "printed";
+      readonly ser: string;
+    };
 
 /**
  * A node read, and the place of the token after it.
@@ -497,13 +488,12 @@ interface Reading {
 }
 
 /**
- * A node of a kind whose print is all a later rule reads.
+ * A node whose print is all a later rule reads.
  *
- * @param kind - Its kind.
  * @param ser - Its print.
  * @returns The node.
  */
-const printed = (kind: PrintedKind, ser: string): MathNode => ({ kind, ser });
+const printed = (ser: string): MathNode => ({ kind: "printed", ser });
 
 /**
  * The magnitude of an integer.
@@ -629,20 +619,10 @@ const signed = (negative: boolean, e: MathNode, reduce: boolean): MathNode => {
     case "mixed": {
       return { ...e, neg: !e.neg, ser: mixedPrint(e.whole, e.p, e.q, !e.neg, reduce) };
     }
-    case "abs":
-    case "div":
-    case "fact":
-    case "fn":
-    case "name":
-    case "neg":
-    case "pct":
-    case "pow":
+    case "printed":
     case "prod":
-    case "rel":
-    case "root":
-    case "sum":
-    case "tuple": {
-      return printed("neg", `(- ${e.ser})`);
+    case "sum": {
+      return printed(`(- ${e.ser})`);
     }
   }
 };
@@ -886,7 +866,7 @@ class Reader {
       return { next: at + 1, node: numeral(Number(digit), BigInt(digit)) };
     }
 
-    return tk?.kind === "name" ? { next: at + 1, node: printed("name", tk.v) } : undefined;
+    return tk?.kind === "name" ? { next: at + 1, node: printed(tk.v) } : undefined;
   }
 
   /**
@@ -899,18 +879,18 @@ class Reader {
    */
   subscripted(name: string, after: number): Reading | undefined {
     if (!isOp(this.at(after), "_")) {
-      return { next: after, node: printed("name", name) };
+      return { next: after, node: printed(name) };
     }
 
     const sub = this.at(after + 1);
     if (sub?.kind === "num") {
       return digitFirst.test(sub.raw)
-        ? { next: after + 2, node: printed("name", `${name}_${head(sub.raw, 1)}`) }
+        ? { next: after + 2, node: printed(`${name}_${head(sub.raw, 1)}`) }
         : undefined;
     }
 
     if (sub?.kind === "name") {
-      return { next: after + 2, node: printed("name", `${name}_${sub.v}`) };
+      return { next: after + 2, node: printed(`${name}_${sub.v}`) };
     }
 
     if (!isOp(sub, "{")) {
@@ -925,7 +905,7 @@ class Reader {
     }
 
     return written !== "" && isOp(this.at(j), "}")
-      ? { next: j + 1, node: printed("name", `${name}_{${written}}`) }
+      ? { next: j + 1, node: printed(`${name}_{${written}}`) }
       : undefined;
   }
 
@@ -956,8 +936,8 @@ class Reader {
       next: argument.next,
       node:
         power === undefined
-          ? printed("fn", application)
-          : printed("pow", `(^ ${application} ${power.node.ser})`),
+          ? printed(application)
+          : printed(`(^ ${application} ${power.node.ser})`),
     };
   }
 
@@ -982,7 +962,7 @@ class Reader {
 
     const indexPrint = index === undefined ? "" : `${index.node.ser} `;
 
-    return { next: radicand.next, node: printed("root", `(√ ${indexPrint}${radicand.node.ser})`) };
+    return { next: radicand.next, node: printed(`(√ ${indexPrint}${radicand.node.ser})`) };
   }
 
   /**
@@ -997,7 +977,7 @@ class Reader {
     const inner = this.sumAt(after, absDepth + 1);
 
     return inner !== undefined && isOp(this.at(inner.next), "|")
-      ? { next: inner.next + 1, node: printed("abs", `(| ${inner.node.ser})`) }
+      ? { next: inner.next + 1, node: printed(`(| ${inner.node.ser})`) }
       : undefined;
   }
 
@@ -1070,7 +1050,7 @@ class Reader {
 
     return {
       next: j,
-      node: printed("pow", `(^ ${base.ser} ${inner}${last}${")".repeat(exponents.length)}`),
+      node: printed(`(^ ${base.ser} ${inner}${last}${")".repeat(exponents.length)}`),
     };
   }
 
@@ -1088,9 +1068,9 @@ class Reader {
     while (read !== undefined) {
       const tk = this.at(read.next);
       if (isOp(tk, "%")) {
-        read = { next: read.next + 1, node: printed("pct", `(% ${read.node.ser})`) };
+        read = { next: read.next + 1, node: printed(`(% ${read.node.ser})`) };
       } else if (isOp(tk, "!")) {
-        read = { next: read.next + 1, node: printed("fact", `(! ${read.node.ser})`) };
+        read = { next: read.next + 1, node: printed(`(! ${read.node.ser})`) };
       } else if (isOp(tk, "^")) {
         read = isPowered ? undefined : this.powered(read.node, read.next);
         isPowered = true;
@@ -1156,7 +1136,7 @@ class Reader {
       return { kind: "frac", p, q, ser: fractionPrint(p, q, this.#reduce) };
     }
 
-    return printed("div", `(÷ ${dividend.ser} ${divisor.ser})`);
+    return printed(`(÷ ${dividend.ser} ${divisor.ser})`);
   }
 
   /**
@@ -1286,7 +1266,7 @@ class Reader {
 
     return clause.relations.length === 0
       ? first
-      : { next: clause.next, node: printed("rel", clausePrint(clause.sides, clause.relations)) };
+      : { next: clause.next, node: printed(clausePrint(clause.sides, clause.relations)) };
   }
 
   /**
@@ -1334,7 +1314,7 @@ class Reader {
 
     return {
       next: next + 1,
-      node: printed("tuple", `(tuple ${kinds} ${members.map((m) => m.ser).join(" ")})`),
+      node: printed(`(tuple ${kinds} ${members.map((m) => m.ser).join(" ")})`),
     };
   }
 
