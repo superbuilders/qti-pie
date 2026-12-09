@@ -25,6 +25,7 @@ import type {
   ClosingMember,
   CompiledItem,
   CompiledTest,
+  Declaration,
   Demand,
   Evaluation,
   ItemSession,
@@ -159,12 +160,15 @@ export interface Programs<E, R> {
  * An item's declared variables of the roles a stored snapshot holds, by role.
  *
  * @param item - The item's program.
- * @param roles - The roles.
+ * @param roles - The roles, of the two a snapshot holds: its responses and its outcomes.
  * @returns Each variable with its declared type.
  */
-export const declaredOf = (item: CompiledItem, roles: readonly string[]) =>
+export const declaredOf = (
+  item: CompiledItem,
+  roles: readonly Extract<Declaration["role"], "outcome" | "response">[],
+) =>
   [...item.declarations.values()]
-    .filter((declaration) => roles.includes(declaration.role))
+    .filter((declaration) => roles.some((role) => role === declaration.role))
     .map((declaration) => ({ type: declaration.type, variable: declaration.identifier }));
 
 /**
