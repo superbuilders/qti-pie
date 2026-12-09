@@ -48,6 +48,7 @@ import { checkInstance, scopedId } from "#plate/instance.ts";
 import { message } from "#plate/messages.ts";
 import type { StructureRubric, TestStructure } from "#plate/model/item.ts";
 import type { Namer } from "#plate/read-aloud/naming.ts";
+import type { SpeechKey } from "#plate/speech/key.ts";
 import { planOf } from "#plate/read-aloud/placement.ts";
 import { referencesIn } from "#plate/read-aloud/references.ts";
 import { redactTestRubric } from "#plate/redact/walk.ts";
@@ -66,7 +67,7 @@ import type { Addressing } from "#plate/ui/item/html.ts";
 import type { RubricProps } from "#plate/ui/props.ts";
 import { contentRootOf } from "#plate/ui/attributes.ts";
 import { ReadAloudItem } from "#plate/ui/read-aloud/session.tsx";
-import { recordedOf, speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
+import { missingRecording, recordedOf, speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
 import {
   RubricAssetMissing,
   RubricMissing,
@@ -175,26 +176,37 @@ export const Rubric = (props: RubricProps & { readonly namer: Namer }): ReactNod
    * The rubric's read-aloud controls, as `<Item>`'s: a control for each said sentence of the
    * test's candidate rubric blocks, computed from the test's source when it was accepted (`said` of
    * `AcceptedTest`) and recorded (`recordedOf`), at the part of the shown blocks that shows it
-   * (`planOf` in `#plate/read-aloud/placement.ts`), playing the recording at the address the host
-   * gives its key (`HostFacts.speech`), where the candidate's supports read aloud by computer
-   * (`Supports.readAloud`); none otherwise, none for a sentence with no recording, and none for a
+   * (`planOf` in `#plate/read-aloud/placement.ts`), playing a voiced one's recording at the address
+   * the host gives its key (`HostFacts.speech`) and a recorded one's catalog card's files, where
+   * the candidate's supports read aloud by computer (`Supports.readAloud`); none otherwise, none
+   * for a voiced sentence with no recording, and none for a
    * test whose sentences the QC level refused. A test rubric shows no conditional content, so
    * nothing is shown in place. The walk makes each control as it writes the part it stands at, so
    * the page's namer names them in the order the page shows them.
    */
   const { said } = props.test;
-  const spoken: Holding =
-    Option.exists(supports.readAloud, (reading) => reading === "computer-read-aloud") &&
-    props.host?.speech !== undefined
-      ? {
-          plan: planOf(
-            referencesIn(redacted.body),
-            said.ok ? recordedOf(said.sentences, props.host.speech) : [],
-            new Set(),
-          ),
-          readAloud: speechReadAloud(props.host.speech, props.namer, configuration.locale),
-        }
-      : noSpoken;
+  const sentences = said.ok ? said.sentences : [];
+  const reads = Option.exists(supports.readAloud, (reading) => reading === "computer-read-aloud");
+  const unrecorded = reads ? missingRecording(sentences, addressing) : undefined;
+  if (unrecorded !== undefined) {
+    throw new RubricAssetMissing({
+      document: test.document,
+      path: unrecorded,
+      test: test.identifier,
+    });
+  }
+
+  const speech = props.host?.speech ?? new Map<SpeechKey, string>();
+  const spoken: Holding = reads
+    ? {
+        plan: planOf(
+          referencesIn(redacted.body),
+          recordedOf(sentences, speech, addressing),
+          new Set(),
+        ),
+        readAloud: speechReadAloud(speech, addressing, props.namer, configuration.locale),
+      }
+    : noSpoken;
   const outside: Walk = {
     addressing,
     credit: Option.none(),

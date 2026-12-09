@@ -101,6 +101,10 @@
  * (`#specimen/ui/read-aloud-placement.dictionary.ts`), collected alone, was admitted by one run at
  * qti-pie c184c61dac92fd55ca7c500612df9997bd9e7f1e's laws: 1 judged, 1 admitted, replacing its
  * earlier digest.
+ * The Elara item of plate's read-aloud fixtures
+ * (`fixtures/read-aloud/items/recorded-card.xml`, a recorded spoken card), collected alone, was
+ * admitted by one run at qti-pie 0676c5a03b5b92082eb301cc4be749f7d2dc9ddd's laws (lane
+ * QC-SPOKEN): 1 judged, 1 admitted.
  *
  * @module
  */
@@ -4149,6 +4153,7 @@ export const admittedDocuments: ReadonlyMap<
   ["4926d8758a779721efb45ee5734746771b2b2970d8f4e5afc70d7da49f275e15", []],
   ["4928404c4e34cac8e126b892edfecbf75b8b12d61c72f6034697619579df5620", []],
   ["492a831fd50c8239be926173d1742e76c39cd54bf98b284d7ddf17c0a0ce90cb", []],
+  ["492e2137abda2813f40a82715d5a590973bd3b226353dbc9ee381965fd762497", [[16,"","data-reading-type"]]],
   ["4959b894ce8c38a951edfe7765b0f5c326cc6980e67f9d97cfe57772e84daaf4", []],
   ["499e28aa66d0f304d47992bda3dc007b27b463d084ef873034aa90cb14fe944b", []],
   ["49a4189088828c5d05817707784a74c86e4ee9d0edfe9985955ad6f675bea6b1", []],

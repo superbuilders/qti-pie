@@ -276,13 +276,17 @@ const recordedText = ({ key, recording }: ItemRows["said"][number]): string =>
   `${key.toHex()} ${recording.toHex()}`;
 
 /**
- * Each key a document's accepted sentences say, once, in the order it first says it.
+ * Each key a document's accepted voiced sentences say, once, in the order it first says it.
  *
  * @param said The document's sentences, as plate accepted them.
  * @returns The keys, none for a document read-aloud refused.
  */
 const keysOf = (said: SessionItem["item"]["said"]): readonly SpeechKey[] =>
-  said.ok ? Arr.dedupe(said.sentences.map(({ key }) => key)) : [];
+  said.ok
+    ? Arr.dedupe(
+        said.sentences.flatMap((sentence) => (sentence.reading === "voiced" ? [sentence.key] : [])),
+      )
+    : [];
 
 describe("Speech served, on the run's result database", () => {
   layer(suiteLayerOf("speech_served"), { excludeTestServices: true })(

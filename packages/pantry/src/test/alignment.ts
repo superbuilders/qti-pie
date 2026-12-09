@@ -1314,12 +1314,17 @@ const readingEntries = {
   },
   "read-aloud-controls": {
     owner:
-      "plate's read-aloud control before a body element at a flow position and an interaction, after a prompt, inside a Gap Match sentence's label and a said element in a table cell, and beside each choice kind's choice, over an active `spoken` card's audio files, every control of the page in one voice (`#plate/ui/voice.ts`); pantry stores the catalog as written",
+      "plate's read-aloud control before a body element at a flow position and an interaction, after a prompt, inside a Gap Match sentence's label and a said element in a table cell, and beside each choice kind's choice, playing each said part's recording, a voiced part's at the host's address for its key and a recorded part's `spoken` card's files (`#plate/ui/read-aloud/speech.ts`), every control of the page in one voice (`#plate/ui/voice.ts`); pantry stores the catalog as written",
     status: "G",
   },
   "read-aloud-prose-shapes": {
     owner:
       "plate's read-aloud: `read`'s closed shapes for a numbered range (`RANGES`, `isDayRangeEnd`), a gloss's article (`isGlossArticle`), an abbreviation's gloss (`abbreviatedUnitOf`, `glossedOf`), a rate's label (`isRateLabel`), a year before \"in\" (`isYearBeforeIn`), a span of years (`yearSpanOf`), a state's code (`isStateAt`), a unit of place value (`isPlaceValueUnit`) and a text of marks alone (`#plate/speech/read.ts`); held by `#plate/speech/read.test.ts`",
+    status: "G",
+  },
+  "read-aloud-recorded-cards": {
+    owner:
+      "plate's read-aloud: `recordedOf` finds each catalog whose one `spoken` card is a recording, `saidOf` gives each part its reading, recorded or voiced (`readingsOf`, `#plate/speech/said.ts`), the QC level states the English and Sayable laws over voiced parts and the Recorded law over recorded ones (`#plate/speech/qc.ts`), and the page plays a recorded part's files (`#plate/ui/read-aloud/speech.ts`); held by `#plate/speech/speech.test.ts`; pantry stores the catalog as written",
     status: "G",
   },
   "record-number-fields": {

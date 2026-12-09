@@ -227,7 +227,11 @@ const saidAsNamed = (
   document: Synthetic,
   said: Accepted["said"],
 ): Effect.Effect<void, DrivingFailure> => {
-  const found = said.ok ? said.sentences.map((sentence) => String(sentence.script)).toSorted() : [];
+  const found = said.ok
+    ? said.sentences
+        .flatMap((sentence) => (sentence.reading === "voiced" ? [String(sentence.script)] : []))
+        .toSorted()
+    : [];
   const named = Object.values(document.said).toSorted();
 
   return said.ok && found.join("\n") === named.join("\n")

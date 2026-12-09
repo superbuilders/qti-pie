@@ -13,7 +13,7 @@ import { Schema } from "effect";
 import type { SourceDocument, SourceElement } from "#plate/document/source.ts";
 import type { UnsupportedFeature } from "#plate/model/item.ts";
 import { verseJoined } from "#plate/speech/said.ts";
-import type { SaidPart } from "#plate/speech/said.ts";
+import type { WalkedPart } from "#plate/speech/said.ts";
 import { attr, declaration, el, item, paragraph, text } from "#plate/test/source.ts";
 import { tables } from "#plate/validate/tables.ts";
 import { checkAdmitted, unsupportedFeatures } from "#plate/validate/verdict.ts";
@@ -153,7 +153,7 @@ export const poem = (
   count: number,
 ): {
   readonly root: SourceElement;
-  readonly parts: readonly Omit<SaidPart, "document">[];
+  readonly parts: readonly Omit<WalkedPart, "document">[];
 } => {
   const body = "qti-assessment-stimulus/qti-stimulus-body";
   const number = (n: number) =>

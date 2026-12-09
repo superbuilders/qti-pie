@@ -10,12 +10,21 @@
  * - 5.2.1.8: the stated reading is `data-ssml` `{"sub":{"alias":…}}`, its alias words;
  * - XML 1.0 2.12: `xml:lang` reaches all content of its element;
  * - The profile's dialect list (CONTRACT 24): catalog cards for speech, SSML elements, other
- *   `data-ssml` operations, `data-tts-*`, `data-audio-*`, `delivery-mode`, `tts-audio` ids.
+ *   `data-ssml` operations, `data-tts-*`, `data-audio-*`, `delivery-mode`, `tts-audio` ids;
+ * - 5.2.8.3: a catalog's `spoken` card whose `qti-card-entry` for `computer-read-aloud` holds audio
+ *   files is a prerecorded "alternative to the written text provided in the default content", and
+ *   Bjorn's ruling of 2026-12-09 (spec reading `read-aloud-recorded-cards`): a recorded card is
+ *   accepted, played as the part it reads, and only computer-voiced text is held to the English and
+ *   Sayable laws.
  *
- * Every item here is invented; none is any program's content.
+ * Every item here is invented but the Elara item of plate's fixtures
+ * (`fixtures/read-aloud/items/recorded-card.xml`), copied from AlphaTest's math mastery gate, whose
+ * stem is a recorded spoken card.
  *
  * @module
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { regex } from "arkregex";
@@ -29,10 +38,11 @@ import vectors from "#plate/speech/key.vectors.json" with { type: "json" };
 import { manifestRefusals, qcOf } from "#plate/speech/qc.ts";
 import type { Refusal } from "#plate/speech/qc.ts";
 import { read, STATED_CLOSE, STATED_OPEN, unmarkedOf } from "#plate/speech/read.ts";
-import { isPlaceholder, saidOf as saidOfAny, verseJoined } from "#plate/speech/said.ts";
+import { isPlaceholder, saidOf as saidOfAny, verseJoined, voicedOf } from "#plate/speech/said.ts";
 import { poem as poemOf } from "#plate/test/counted.ts";
 import { blockGrowth, blockGrowthLimit } from "#plate/test/growth.ts";
-import { saidSentences, speechRefusals, voiced } from "#plate/speech/voiced.ts";
+import { fixturesDirectory } from "#plate/test/scratch.ts";
+import { saidSentences, speechRefusals, voiced, voicedSentencesOf } from "#plate/speech/voiced.ts";
 
 /**
  * The root's `xml:lang` of an item in American English.
@@ -727,7 +737,7 @@ describe("qcOf", () => {
 
       assert.deepStrictEqual(qcOf(source), []);
       assert.deepStrictEqual(
-        saidOf(source).parts.map((part) => part.text),
+        voicedOf(saidOf(source)).map((part) => part.text),
         ["Read the question."],
       );
     }),
@@ -948,6 +958,340 @@ const sentenceHolders: readonly { readonly markup: (sentence: string) => string 
  */
 const probeSlotCounts: readonly number[] = [1, 2];
 
+/**
+ * A catalog whose `spoken` card is its author's recording, as QTI 3.0.1's implementation guide
+ * writes one (section 5.2.8.3, "Alternative Content for Spoken Content Using Pre-recorded Sound
+ * Files": a `qti-card support="spoken"` holding a `qti-card-entry
+ * data-reading-type="computer-read-aloud"` of `qti-file-href`s), its entry's content as given.
+ *
+ * @param id The catalog's id.
+ * @param entry The entry's content, its `qti-file-href`s.
+ * @returns The catalog.
+ */
+const recordedCatalog = (id: string, entry: string): string =>
+  `<qti-catalog id="${id}"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud">${entry}</qti-card-entry></qti-card></qti-catalog>`;
+
+/**
+ * A `qti-catalog-info` of catalogs.
+ *
+ * @param catalogs The catalogs.
+ * @returns The catalog info.
+ */
+const catalogInfo = (...catalogs: readonly string[]): string =>
+  `<qti-catalog-info>${catalogs.join("")}</qti-catalog-info>`;
+
+/**
+ * One `qti-file-href` of a WebM recording, by its package path.
+ *
+ * @param href The file's path.
+ * @returns The file.
+ */
+const webm = (href: string): string =>
+  `<qti-file-href mime-type="audio/webm">${href}</qti-file-href>`;
+
+/**
+ * A construct of a body that speaks through catalogs: its markup, the catalogs it references
+ * (each id its own, so two constructs placed together never share one), and the laws it breaks by
+ * QTI 3.0.1's implementation guide 5.2.8.3 (a `spoken` card whose `computer-read-aloud` entry holds
+ * audio files is a prerecorded alternative to the written text of the portion that references its
+ * catalog) and Bjorn's ruling of 2026-12-09 (reading `read-aloud-recorded-cards`).
+ */
+interface CardConstruct {
+  readonly catalogs: string;
+  readonly laws: readonly Refusal["law"][];
+  readonly markup: string;
+  readonly name: string;
+}
+
+/**
+ * The card constructs, each placed alone and with every other.
+ */
+const cardConstructs: readonly CardConstruct[] = [
+  {
+    catalogs: recordedCatalog("a1", webm("media/a1.webm")),
+    laws: [],
+    markup: '<p data-catalog-idref="a1">Pay ¤ now</p>',
+    name: "a recorded paragraph whose words no reading says, said by its recording",
+  },
+  {
+    catalogs: recordedCatalog("a2", webm("media/a2.webm")),
+    laws: [],
+    markup:
+      '<p data-catalog-idref="a2"><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math> is it.</p>',
+    name: "a recorded paragraph whose formula writes no alttext",
+  },
+  {
+    catalogs: recordedCatalog("a3", webm("media/a3.webm")),
+    laws: [],
+    markup: '<p data-catalog-idref="a3" xml:lang="fr">Lisez la question.</p>',
+    name: "a recorded paragraph in French",
+  },
+  {
+    catalogs: recordedCatalog("a4", webm("media/a4.webm")),
+    laws: [],
+    markup: '<p data-catalog-idref="a4"><img src="media/a.png" alt="image"/> Look.</p>',
+    name: "a recorded paragraph whose picture's alt is a placeholder",
+  },
+  {
+    catalogs: recordedCatalog(
+      "a5",
+      '<qti-file-href mime-type="audio/mpeg">media/a5.mp3</qti-file-href><qti-file-href mime-type="audio/ogg">media/a5.ogg</qti-file-href>',
+    ),
+    laws: [],
+    markup: '<p data-catalog-idref="a5">Read the question.</p>',
+    name: "one recording in two formats",
+  },
+  {
+    catalogs: "",
+    laws: ["sayable"],
+    markup: "<p>Pay ¤ now</p>",
+    name: "the same words with no card, voiced and refused",
+  },
+  {
+    catalogs: "",
+    laws: ["english"],
+    markup: '<p xml:lang="fr">Lisez la question.</p>',
+    name: "French with no card, voiced and refused",
+  },
+  {
+    catalogs:
+      '<qti-catalog id="d1"><qti-card support="spoken"><qti-html-content><p>Read.</p></qti-html-content></qti-card></qti-catalog>',
+    laws: ["dialect"],
+    markup: '<p data-catalog-idref="d1">Read the question.</p>',
+    name: "a spoken card of text for a speech engine",
+  },
+  {
+    catalogs: recordedCatalog("d2", "<qti-html-content><p>Read.</p></qti-html-content>"),
+    laws: ["dialect"],
+    markup: '<p data-catalog-idref="d2">Read the question.</p>',
+    name: "a computer-read-aloud entry of text",
+  },
+  {
+    catalogs: recordedCatalog("d3", webm("https://example.com/a.webm")),
+    laws: ["dialect"],
+    markup: '<p data-catalog-idref="d3">Read the question.</p>',
+    name: "a recording at a remote URL",
+  },
+  {
+    catalogs: recordedCatalog(
+      "d4",
+      '<qti-file-href mime-type="video/webm">media/d4.webm</qti-file-href>',
+    ),
+    laws: ["dialect"],
+    markup: '<p data-catalog-idref="d4">Read the question.</p>',
+    name: "a file of no audio type",
+  },
+  {
+    catalogs: `<qti-catalog id="d5"><qti-card support="spoken"><qti-card-entry data-reading-type="screen-reader">${webm("media/d5.webm")}</qti-card-entry></qti-card></qti-catalog>`,
+    laws: ["dialect"],
+    markup: '<p data-catalog-idref="d5">Read the question.</p>',
+    name: "an entry for the screen reader",
+  },
+  {
+    catalogs: `<qti-catalog id="d6"><qti-card support="spoken">${webm("media/d6.webm")}</qti-card></qti-catalog>`,
+    laws: ["dialect"],
+    markup: '<p data-catalog-idref="d6">Read the question.</p>',
+    name: "a file with no entry",
+  },
+  {
+    catalogs: `<qti-catalog id="d7"><qti-card support="Spoken"><qti-card-entry data-reading-type="computer-read-aloud">${webm("media/d7.webm")}</qti-card-entry></qti-card></qti-catalog>`,
+    laws: ["dialect"],
+    markup: '<p data-catalog-idref="d7">Read the question.</p>',
+    name: "a support written in another case",
+  },
+  {
+    catalogs: `<qti-catalog id="d8"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud">${webm("media/d8a.webm")}</qti-card-entry><qti-card-entry data-reading-type="computer-read-aloud">${webm("media/d8b.webm")}</qti-card-entry></qti-card></qti-catalog>`,
+    laws: ["dialect"],
+    markup: '<p data-catalog-idref="d8">Read the question.</p>',
+    name: "two entries for the computer's read-aloud",
+  },
+  {
+    catalogs: `<qti-catalog id="d9"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud">${webm("media/d9a.webm")}</qti-card-entry></qti-card><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud">${webm("media/d9b.webm")}</qti-card-entry></qti-card></qti-catalog>`,
+    laws: ["dialect"],
+    markup: '<p data-catalog-idref="d9">Read the question.</p>',
+    name: "two spoken cards in one catalog",
+  },
+  {
+    catalogs: recordedCatalog("r1", webm("media/r1.webm")),
+    laws: ["recorded"],
+    markup:
+      '<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">Pip <span data-catalog-idref="r1">ran</span></qti-simple-choice></qti-choice-interaction>',
+    name: "a recording inside a choice said whole",
+  },
+  {
+    catalogs: recordedCatalog("r2", webm("media/r2.webm")),
+    laws: ["recorded"],
+    markup: '<p>Pip <em><span data-catalog-idref="r2">ran</span> far</em>.</p>',
+    name: "a recording inside a run of other words",
+  },
+  {
+    catalogs:
+      recordedCatalog("r3", webm("media/r3.webm")) + recordedCatalog("r4", webm("media/r4.webm")),
+    laws: ["recorded"],
+    markup: '<p><span data-catalog-idref="r3"><span data-catalog-idref="r4">Pip</span></span></p>',
+    name: "a recording inside another",
+  },
+  {
+    catalogs: recordedCatalog("r5", webm("media/r5.webm")),
+    laws: ["recorded"],
+    markup:
+      '<p data-catalog-idref="r5">Pip lost <qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="A">a hat</qti-inline-choice><qti-inline-choice identifier="B">a cap</qti-inline-choice></qti-inline-choice-interaction>.</p>',
+    name: "a recording over a drop-down whose options are parts of their own",
+  },
+];
+
+/**
+ * The Elara item plate's fixtures copy from AlphaTest's math mastery gate (G1, form 01, item 02):
+ * its stem is a paragraph whose catalog's `spoken` card is the stem's recording.
+ */
+const elaraFixture = path.join(fixturesDirectory, "read-aloud", "items", "recorded-card.xml");
+
+/**
+ * The Elara item's markup as text.
+ */
+const elaraXml = readFileSync(elaraFixture, "utf8");
+
+/**
+ * The Elara item with no catalog: its stem's reference and its `qti-catalog-info` taken out, the
+ * same words left for the computer to voice.
+ */
+const elaraUncarded = elaraXml
+  .replace(' data-catalog-idref="audio-stem"', "")
+  .replace(regex("<qti-catalog-info>.*</qti-catalog-info>", "su"), "");
+
+describe("a recorded spoken card", () => {
+  it.effect(
+    "accepts the Elara item, its stem said by its card's recording, which no host records",
+    () =>
+      Effect.gen(function* recordedStem() {
+        const source = yield* sourceOf(elaraXml);
+        assert.deepStrictEqual(qcOf(source), []);
+
+        const [stem, ...others] = saidOf(source).parts;
+        assert.deepStrictEqual(others, []);
+        assert.isDefined(stem);
+        assert.strictEqual(stem.reading, "recorded");
+        assert.strictEqual(stem.path, "qti-assessment-item/qti-item-body/p");
+        assert.deepStrictEqual(stem.reading === "recorded" ? stem.recording : undefined, {
+          catalog: "audio-stem",
+          files: [
+            {
+              href: "../media/ea1b8e7fb7328f6715a19c064cf9742f92950daec24b0c65d622bec846a3284e.webm",
+              mimeType: "audio/webm",
+            },
+          ],
+        });
+        assert.isTrue(voiced(source, () => false).ok, "no host recording is asked for");
+        assert.deepStrictEqual(
+          speechRefusals(source, () => false),
+          [],
+        );
+      }),
+  );
+
+  it.effect("judges the same words without the card by the computer's laws", () =>
+    Effect.gen(function* uncarded() {
+      const source = yield* sourceOf(elaraUncarded);
+      assert.deepStrictEqual(qcOf(source), []);
+      assert.deepStrictEqual(
+        saidOf(source).parts.map((part) => part.reading),
+        ["voiced"],
+      );
+      const verdict = voiced(source, () => false);
+      assert.isTrue(!verdict.ok && verdict.missing.length === 1, "its script needs the host's");
+
+      const german = (xml: string) => xml.replace('xml:lang="en-US"', 'xml:lang="de"');
+      assertThat(lawsOf(qcOf(yield* sourceOf(german(elaraUncarded)))), setOf<string>(["english"]));
+      assert.deepStrictEqual(qcOf(yield* sourceOf(german(elaraXml))), []);
+    }),
+  );
+
+  it.effect(
+    `refuses exactly the laws each card construct breaks, beside a said stem, alone and in every pair of ${String(cardConstructs.length)}`,
+    () =>
+      Effect.gen(function* cardPairs() {
+        for (const [i, first] of cardConstructs.entries()) {
+          for (const second of cardConstructs.slice(i)) {
+            const source = yield* sourceOf(
+              itemOf(
+                `<p>Read the question.</p>${first.markup}${second.markup}`,
+                english,
+                catalogInfo(first.catalogs, first === second ? "" : second.catalogs),
+              ),
+            );
+
+            assertThat(
+              lawsOf(qcOf(source)),
+              setOf<string>([...new Set([...first.laws, ...second.laws])]),
+              `${first.name} + ${second.name}`,
+            );
+          }
+        }
+      }),
+  );
+
+  it.effect("reads exactly one part by each recording, its element's whole said content", () =>
+    Effect.gen(function* portions() {
+      const card = catalogInfo(
+        recordedCatalog("r", webm("media/r.webm")),
+        recordedCatalog("s", webm("media/s.webm")),
+      );
+      const readings = (source: SourceDocument) =>
+        saidOf(source).parts.map((part) => [part.path, part.reading, part.text] as const);
+
+      const label = yield* sourceOf(
+        itemOf(
+          '<p><span data-catalog-idref="r">least</span> and then <span data-catalog-idref="s">greatest</span></p>',
+          english,
+          card,
+        ),
+      );
+      assert.deepStrictEqual(qcOf(label), []);
+      assert.deepStrictEqual(readings(label), [
+        ["qti-assessment-item/qti-item-body/p/span[1]", "recorded", "least"],
+        ["qti-assessment-item/qti-item-body/p", "voiced", "and then"],
+        ["qti-assessment-item/qti-item-body/p/span[2]", "recorded", "greatest"],
+      ]);
+
+      const block = yield* sourceOf(
+        itemOf('<div data-catalog-idref="r"><p>Pip ran.</p><p>Kit hid.</p></div>', english, card),
+      );
+      assert.deepStrictEqual(qcOf(block), []);
+      assert.deepStrictEqual(readings(block), [
+        ["qti-assessment-item/qti-item-body/div", "recorded", "Pip ran. Kit hid."],
+      ]);
+
+      const choice = yield* sourceOf(
+        itemOf(
+          '<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A" data-catalog-idref="r">Pip</qti-simple-choice><qti-simple-choice identifier="B">Kit</qti-simple-choice></qti-choice-interaction>',
+          english,
+          card,
+        ),
+      );
+      assert.deepStrictEqual(qcOf(choice), []);
+      assert.deepStrictEqual(
+        saidOf(choice).parts.map((part) => [part.identifier, part.reading]),
+        [
+          ["A", "recorded"],
+          ["B", "voiced"],
+        ],
+      );
+
+      const silenced = yield* sourceOf(
+        itemOf(
+          '<p>Look.</p><p data-catalog-idref="r" data-qti-suppress-tts="computer-read-aloud">Pip</p>',
+          english,
+          card,
+        ),
+      );
+      assert.deepStrictEqual(qcOf(silenced), []);
+      assert.deepStrictEqual(readings(silenced), [
+        ["qti-assessment-item/qti-item-body/p[1]", "voiced", "Look."],
+      ]);
+    }),
+  );
+});
+
 describe("saidOf", () => {
   it.effect(
     "speaks a passage's paragraph numbers as a list's, written against their first words or set apart, and shows its text as written",
@@ -969,7 +1313,7 @@ describe("saidOf", () => {
         const said = yield* Effect.forEach(shapes, (shape) =>
           Effect.map(
             sourceOf(itemOf(numbers.map((n) => `<p>${shape(n)}</p>`).join(""), english, "")),
-            (source) => saidOf(source).parts.map((part) => [part.text, part.spoken]),
+            (source) => voicedOf(saidOf(source)).map((part) => [part.text, part.spoken]),
           ),
         );
 
@@ -987,7 +1331,7 @@ describe("saidOf", () => {
         const spoken = (texts: readonly string[]) =>
           Effect.map(
             sourceOf(itemOf(texts.map((text) => `<p>${text}</p>`).join(""), english, "")),
-            (source) => saidOf(source).parts.map((part) => part.spoken),
+            (source) => voicedOf(saidOf(source)).map((part) => part.spoken),
           );
 
         assert.deepStrictEqual(
@@ -1024,7 +1368,7 @@ describe("saidOf", () => {
         const lines = Array.from({ length: 12 }, (_, k) => 5 * (k + 1));
         const spoken = (body: string) =>
           Effect.map(sourceOf(itemOf(body, english, "")), (source) =>
-            saidOf(source).parts.map((part) => part.spoken),
+            voicedOf(saidOf(source)).map((part) => part.spoken),
           );
 
         assert.deepStrictEqual(
@@ -1058,7 +1402,7 @@ describe("saidOf", () => {
               ),
             ),
             (passage) =>
-              saidOf(passage).parts.map((part) => {
+              voicedOf(saidOf(passage)).map((part) => {
                 const reading = read(part.spoken, part.document);
 
                 return reading.ok ? reading.script : `refused ${reading.character}`;
@@ -1155,7 +1499,7 @@ describe("saidOf", () => {
               ),
             ),
             (passage) =>
-              saidOf(passage).parts.map((part) => {
+              voicedOf(saidOf(passage)).map((part) => {
                 const reading = read(part.spoken, part.document);
 
                 return reading.ok ? reading.script : `refused ${reading.character}`;
@@ -1249,7 +1593,7 @@ describe("saidOf", () => {
               ),
             ),
             (passage) =>
-              saidOf(passage).parts.map((part) => {
+              voicedOf(saidOf(passage)).map((part) => {
                 const reading = read(part.spoken, part.document);
 
                 return reading.ok ? reading.script : `refused ${reading.character}`;
@@ -1521,7 +1865,7 @@ describe("saidOf", () => {
               ),
             ),
             (passage) =>
-              saidOf(passage).parts.map((part) => {
+              voicedOf(saidOf(passage)).map((part) => {
                 const reading = read(part.spoken, part.document);
 
                 return reading.ok ? reading.script : `refused ${reading.character}`;
@@ -1614,7 +1958,7 @@ describe("saidOf", () => {
         const item = yield* sourceOf(itemOf("<p>The fox ran.</p><p>__</p>", english, ""));
 
         assert.deepStrictEqual(
-          [passage, item].map((source) => saidOf(source).parts.map((part) => part.text)),
+          [passage, item].map((source) => voicedOf(saidOf(source)).map((part) => part.text)),
           [
             ["The fox ran.", "The hen sat."],
             ["The fox ran.", "__"],
@@ -1654,7 +1998,7 @@ describe("saidOf", () => {
         ];
         const said = yield* Effect.forEach(bodies, (body) =>
           Effect.map(sourceOf(itemOf(body, english, "")), (source) =>
-            saidOf(source).parts.filter((part) => part.spoken !== part.text),
+            voicedOf(saidOf(source)).filter((part) => part.spoken !== part.text),
           ),
         );
 
@@ -1681,7 +2025,7 @@ describe("saidOf", () => {
             "",
           ),
         );
-        const said = saidOf(source).parts;
+        const said = voicedOf(saidOf(source));
 
         assert.deepStrictEqual(
           said.map((part) => [part.text, part.identifier ?? "", part.lang ?? ""]),
@@ -1721,7 +2065,7 @@ describe("saidOf", () => {
         );
 
         assert.deepStrictEqual(
-          saidOf(source).parts.map((part) => [part.text, part.identifier ?? ""]),
+          voicedOf(saidOf(source)).map((part) => [part.text, part.identifier ?? ""]),
           [
             ["Cats Dogs", "A"],
             ["one half", "B"],
@@ -1759,8 +2103,8 @@ describe("saidOf", () => {
                 itemOf(`<p>In △PQR, PQ = ${String(n)}${gap}QR = ${String(n + 1)}</p>`, english, ""),
               ),
               (source) =>
-                saidOf(source)
-                  .parts.map((part) => read(part.spoken, part.document))
+                voicedOf(saidOf(source))
+                  .map((part) => read(part.spoken, part.document))
                   .map((reading) => (reading.ok ? reading.script : "refused"))
                   .join(" | "),
             ),
@@ -1799,7 +2143,7 @@ describe("saidOf", () => {
         );
 
         assert.deepStrictEqual(
-          saidOf(source).parts.map((part) => part.text),
+          voicedOf(saidOf(source)).map((part) => part.text),
           [
             "One two.",
             "The area is 5² square feet.",
@@ -1836,7 +2180,7 @@ describe("saidOf", () => {
         );
 
         assert.deepStrictEqual(
-          saidOf(source).parts.map((part) => [part.text, part.path]),
+          voicedOf(saidOf(source)).map((part) => [part.text, part.path]),
           [
             ["Apple", "qti-assessment-item/qti-item-body/qti-choice-interaction/qti-simple-choice"],
             [
@@ -1866,7 +2210,7 @@ describe("saidOf", () => {
             (source) => ({
               name: `${String(count)} slot(s) in ${stand.name}`,
               slot: saidOf(source).findings.some((finding) => finding.kind === "slot"),
-              texts: saidOf(source).parts.map((part) => part.text),
+              texts: voicedOf(saidOf(source)).map((part) => part.text),
             }),
           ),
         );
@@ -1944,7 +2288,7 @@ describe("saidOf", () => {
                 "",
               ),
             ),
-            (source) => saidOf(source).parts.map((part) => part.text),
+            (source) => voicedOf(saidOf(source)).map((part) => part.text),
           ),
         );
         const body = yield* Effect.forEach(["", ' display="block"'], (display) =>
@@ -1956,7 +2300,7 @@ describe("saidOf", () => {
                 "",
               ),
             ),
-            (source) => saidOf(source).parts.map((part) => [part.path, part.text]),
+            (source) => voicedOf(saidOf(source)).map((part) => [part.path, part.text]),
           ),
         );
 
@@ -1998,9 +2342,9 @@ describe("saidOf", () => {
 
         assert.deepStrictEqual(
           {
-            hosts: saidOf(source).parts.map((part) => part.host !== ""),
+            hosts: voicedOf(saidOf(source)).map((part) => part.host !== ""),
             refusals: qcOf(source),
-            texts: saidOf(source).parts.map((part) => part.text),
+            texts: voicedOf(saidOf(source)).map((part) => part.text),
           },
           {
             hosts: [true, true, true, true, true],
@@ -2028,7 +2372,7 @@ describe("saidOf", () => {
       );
 
       assert.deepStrictEqual(
-        saidOf(source).parts.map((part) => part.text),
+        voicedOf(saidOf(source)).map((part) => part.text),
         ["See a red ball here."],
       );
     }),
@@ -2041,7 +2385,7 @@ describe("saidOf", () => {
       );
 
       assert.deepStrictEqual(
-        saidOf(source).parts.map((part) => part.path),
+        voicedOf(saidOf(source)).map((part) => part.path),
         ["qti-assessment-item/qti-item-body/p[1]", "qti-assessment-item/qti-item-body/p[2]"],
       );
     }),
@@ -2057,13 +2401,13 @@ describe("saidOf", () => {
             '<qti-item-body data-qti-suppress-tts="all">',
           ),
         );
-        assert.deepStrictEqual(saidOf(silencedBody).parts, []);
+        assert.deepStrictEqual(voicedOf(saidOf(silencedBody)), []);
         assertThat(lawsOf(qcOf(silencedBody)), setOf<string>(["silence"]));
 
         const silencedRoot = yield* sourceOf(
           itemOf("<p>Pay ¤ now</p>", ` data-qti-suppress-tts="computer-read-aloud"${english}`, ""),
         );
-        assert.deepStrictEqual(saidOf(silencedRoot).parts, []);
+        assert.deepStrictEqual(voicedOf(saidOf(silencedRoot)), []);
         assertThat(lawsOf(qcOf(silencedRoot)), setOf<string>(["silence"]));
 
         const passage = yield* Effect.orDie(
@@ -2077,7 +2421,7 @@ describe("saidOf", () => {
           ),
         );
         assert.deepStrictEqual(qcOf(passage), []);
-        assert.deepStrictEqual(saidOf(passage).parts, []);
+        assert.deepStrictEqual(voicedOf(saidOf(passage)), []);
 
         const media = yield* sourceOf(
           itemOf(
@@ -2109,7 +2453,7 @@ describe("saidOf", () => {
           ),
         );
         assert.deepStrictEqual(
-          saidOf(modal).parts.map((part) => part.text),
+          voicedOf(saidOf(modal)).map((part) => part.text),
           ["Read the question.", "Good work."],
         );
         const titled = yield* sourceOf(
@@ -2130,7 +2474,7 @@ describe("saidOf", () => {
       );
 
       assert.deepStrictEqual(
-        saidOf(source).parts.map((part) => [part.text, part.run, part.end]),
+        voicedOf(saidOf(source)).map((part) => [part.text, part.run, part.end]),
         [
           ["First words.", 0, 1],
           ["Middle.", 0, 1],
@@ -2163,7 +2507,7 @@ describe("saidOf", () => {
 
         assert.deepStrictEqual(
           {
-            parts: saidOf(source).parts.map((part) => [
+            parts: voicedOf(saidOf(source)).map((part) => [
               part.path,
               part.run,
               part.end,
@@ -2297,7 +2641,7 @@ describe("saidOf", () => {
         assert.deepStrictEqual(
           {
             findings: said.findings,
-            parts: said.parts.map((part) => [part.path, part.text, part.spoken]),
+            parts: voicedOf(said).map((part) => [part.path, part.text, part.spoken]),
             refusals: qcOf(source).map((refusal) => [refusal.law, refusal.path]),
           },
           {
@@ -2347,7 +2691,7 @@ describe("saidOf", () => {
         );
 
         assert.deepStrictEqual(
-          saidOf(source).parts.map((part) => [part.path, part.text]),
+          voicedOf(saidOf(source)).map((part) => [part.path, part.text]),
           [
             ["qti-assessment-item/qti-item-body/p[1]", "The river is the __ today."],
             [
@@ -2443,7 +2787,7 @@ describe("saidOf", () => {
         );
 
         assert.deepStrictEqual(
-          saidOf(source).parts.map((part) => [part.path, part.run, part.text]),
+          voicedOf(saidOf(source)).map((part) => [part.path, part.run, part.text]),
           [
             [
               "qti-assessment-item/qti-item-body/qti-hotspot-interaction/qti-prompt",
@@ -2717,8 +3061,8 @@ describe("voiced", () => {
         const said = saidSentences(source);
         assert.isTrue(said.ok);
 
-        const keys = said.sentences.map((sentence) => sentence.key);
-        for (const sentence of said.sentences) {
+        const keys = voicedSentencesOf(said.sentences).map((sentence) => sentence.key);
+        for (const sentence of voicedSentencesOf(said.sentences)) {
           const reading = read(sentence.spoken, sentence.document);
           assert.isTrue(reading.ok && speechKey(reading.script) === sentence.key);
         }
@@ -2782,8 +3126,8 @@ describe("speechFactsOf", () => {
         assert.isTrue(passage.ok);
         assert.isFalse(refused.ok);
 
-        const [question, again, choose] = item.sentences.map(({ key }) => key);
-        const [look, repeated] = passage.sentences.map(({ key }) => key);
+        const [question, again, choose] = voicedSentencesOf(item.sentences).map(({ key }) => key);
+        const [look, repeated] = voicedSentencesOf(passage.sentences).map(({ key }) => key);
         assert.isDefined(question);
         assert.isDefined(choose);
         assert.isDefined(look);
@@ -2838,7 +3182,7 @@ describe("a stated reading", () => {
           `<p>The ${statedSpan("x", "x")}'s value.</p>`,
         ];
         const said = yield* Effect.forEach(bodies, (body) =>
-          Effect.map(sourceOf(itemOf(body, english, "")), (source) => saidOf(source).parts),
+          Effect.map(sourceOf(itemOf(body, english, "")), (source) => voicedOf(saidOf(source))),
         );
 
         assert.deepStrictEqual(
@@ -2879,7 +3223,7 @@ describe("a stated reading", () => {
       Effect.gen(function* apart() {
         const readingsOf = (body: string) =>
           Effect.map(sourceOf(itemOf(`<p>${body}</p>`, english, "")), (source) =>
-            saidOf(source).parts.map((part) => {
+            voicedOf(saidOf(source)).map((part) => {
               const written = read(unmarkedOf(part.spoken), part.document);
               assert.isFalse(written.ok, part.spoken);
 
@@ -2956,12 +3300,12 @@ describe("a stated reading", () => {
         ];
         const said = yield* Effect.forEach(bodies, (body) =>
           Effect.map(sourceOf(itemOf(body, english, "")), (source) => {
-            const { findings, parts } = saidOf(source);
+            const walked = saidOf(source);
 
             return [
-              findings.filter((finding) => finding.kind === "alike").length,
+              walked.findings.filter((finding) => finding.kind === "alike").length,
               lawsOf(qcOf(source)),
-              parts.map((part) => {
+              voicedOf(walked).map((part) => {
                 const reading = read(part.spoken, part.document);
 
                 return reading.ok ? reading.script : `refused ${reading.character}`;
@@ -2992,7 +3336,7 @@ describe("a stated reading", () => {
         );
 
         assert.deepStrictEqual(
-          saidOf(source).parts.map((part) => part.spoken),
+          voicedOf(saidOf(source)).map((part) => part.spoken),
           ["The kite flew, however long lasted, passed and ended."],
         );
         assertThat(lawsOf(qcOf(source)), setOf<string>(["stated"]));

@@ -14,11 +14,11 @@ import type { SpeechKey } from "#plate/speech/key.ts";
 import type { Sentences } from "#plate/speech/voiced.ts";
 
 /**
- * Give the read-aloud's host facts for the documents of a page: each said sentence of every
- * document plate accepted, at the address `addressOf` gives its key, and no entry for a sentence
- * it gives none, nor for a document the QC level refused. A key said twice, in one document or in
- * an item and its passage, is asked once and holds one entry, in the order the documents first say
- * it.
+ * Give the read-aloud's host facts for the documents of a page: each voiced sentence of every
+ * document plate accepted (a recorded part plays its catalog's files, which no host records), at
+ * the address `addressOf` gives its key, and no entry for a sentence it gives none, nor for a
+ * document the QC level refused. A key said twice, in one document or in an item and its passage,
+ * is asked once and holds one entry, in the order the documents first say it.
  *
  * @param said Each document's said sentences, or its QC refusals, which give none.
  * @param addressOf The address of a sentence's recording, by its key, none where the host holds
@@ -30,7 +30,13 @@ export const speechFactsOf = (
   addressOf: (key: SpeechKey) => Option.Option<string>,
 ): ReadonlyMap<SpeechKey, string> => {
   const keys = new Set(
-    said.flatMap((sentences) => (sentences.ok ? sentences.sentences.map(({ key }) => key) : [])),
+    said.flatMap((sentences) =>
+      sentences.ok
+        ? sentences.sentences.flatMap((sentence) =>
+            sentence.reading === "voiced" ? [sentence.key] : [],
+          )
+        : [],
+    ),
   );
 
   return new Map(

@@ -197,14 +197,19 @@ export const locator = (sentence: Pick<SaidSentence, "path" | "run">): string =>
   `${sentence.path} ${String(sentence.run)}`;
 
 /**
- * The said parts of a source as sentences: each part `read` makes a script of, with that script
- * and its key; a part it refuses has no script, and no control.
+ * The said parts of a source as sentences: each recorded part as it is, and each voiced part `read`
+ * makes a script of, with that script and its key; a voiced part it refuses has no script, and no
+ * control.
  *
  * @param source The document.
  * @returns The sentences, in document order.
  */
 export const sentencesOf = (source: SourceDocument): readonly SaidSentence[] =>
   saidOf(source).parts.flatMap((part): readonly SaidSentence[] => {
+    if (part.reading === "recorded") {
+      return [part];
+    }
+
     const said = read(part.spoken, part.document);
 
     return said.ok ? [{ ...part, key: speechKey(said.script), script: said.script }] : [];

@@ -368,6 +368,7 @@ export const readingSlugs = [
   "cat-clerical",
   "response-domain",
   "literal-operands",
+  "read-aloud-recorded-cards",
 ] as const;
 
 /**

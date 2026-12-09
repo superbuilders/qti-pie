@@ -32,9 +32,11 @@
  * - RA9, named once: the suite's own render of a page (`render`, `#specimen/ui/rendered.ts`), which
  *   both walks the page's islands and writes its markup, names the controls as the page does, from
  *   1 in each part (spec reading `read-aloud-controls`), its walk counting none of the markup's.
- * - RA8, refused: the item as an earlier read-aloud wrote it, its parts naming `spoken` catalog
- *   cards, breaks the QC level's dialect law, so its page holds no control, nor any card's
- *   recording, under `computer-read-aloud` and the host's speech address.
+ * - RA8, recorded: an item whose parts name catalogs of one recorded `spoken` card each (QTI 3.0.1's
+ *   implementation guide 5.2.8.3: the audio "an alternative to the written text provided in the
+ *   default content"; Bjorn's ruling of 2026-12-09, spec reading `read-aloud-recorded-cards`) is
+ *   accepted, and under `computer-read-aloud` each part's control plays its own card's file at the
+ *   address `assets` gives it, with no host speech address, and no card is listed.
  * - RA9, unrecorded: a said part whose key the host's speech facts do not hold has no recording, so
  *   it has no control, and the page's namer counts the others alone: the first choice unrecorded,
  *   the second is choice 1 (WCAG 2.4.6 still holds: no two names alike, and none for a control that
@@ -153,8 +155,8 @@ const addressOf = (path: string): string =>
   `https://cdn.edullm.ai/sha256/${path.slice("media/".length, -".mp3".length)}`;
 
 /**
- * The item as an earlier read-aloud wrote it (RA8): each part names a catalog of one `spoken` card,
- * whose entry holds a pre-recorded reading, the dialect the QC level refuses.
+ * The item whose parts are recorded (RA8): each part names a catalog of one `spoken` card, whose
+ * `computer-read-aloud` entry holds the part's prerecorded reading.
  */
 const catalogXml = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="read_aloud" title="Read aloud" adaptive="false" time-dependent="false" xml:lang="en-US">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
@@ -536,18 +538,24 @@ describe("read-aloud", () => {
     }),
   );
 
-  it.effect("RA8: an item of spoken catalog cards, which the QC level refuses, reads nothing", () =>
-    Effect.gen(function* refused() {
-      const { document } = yield* page({
-        mode: "answering",
-        speech: true,
-        supports: Option.some(spokenAt("computer-read-aloud")),
-        xml: catalogXml,
-      });
+  it.effect(
+    "RA8: an item of recorded spoken cards plays each card's file at its part's control",
+    () =>
+      Effect.gen(function* recorded() {
+        const { document } = yield* page({
+          mode: "answering",
+          speech: false,
+          supports: Option.some(spokenAt("computer-read-aloud")),
+          xml: catalogXml,
+        });
 
-      assert.deepStrictEqual(controlsOf(document), []);
-      assert.strictEqual(document.querySelectorAll("audio").length, 0);
-      assert.strictEqual(document.querySelectorAll('[data-slot="plate-catalog"]').length, 0);
-    }),
+        assert.deepStrictEqual(
+          controlsOf(document).map(sourcesOf),
+          [recordings.stem, recordings.prompt, recordings.optionA, recordings.optionB].map(
+            (path) => [[addressOf(path), "audio/mpeg"]],
+          ),
+        );
+        assert.strictEqual(document.querySelectorAll('[data-slot="plate-catalog"]').length, 0);
+      }),
   );
 });

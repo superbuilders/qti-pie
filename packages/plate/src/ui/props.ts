@@ -56,13 +56,14 @@ interface ItemFields {
   /**
    * What the host knows and plate does not, which the interaction modules that need it read: a
    * Portable Custom Interaction's frame page and module routes (`pci`, `PciHostFacts`), without
-   * which a PCI is plate's Notice part, and the address of each recorded said sentence's recording
-   * of the item and its passages (`speech`). A render input, never item data: none reaches the page
-   * but what a module bakes into its own payload node and the recording each read-aloud control
-   * plays. None when absent, as most of plate's own callers render it (a catalog's, a glossary's, a
-   * seed's page): one path all the same, since a fact absent is a module's Notice part, and
-   * read-aloud's controls are drawn only where `speech` gives their recordings' addresses, as
-   * ledger's answering opening does from its read of the item.
+   * which a PCI is plate's Notice part, and the address of each recorded voiced sentence's
+   * recording of the item and its passages (`speech`). A render input, never item data: none
+   * reaches the page but what a module bakes into its own payload node and the recording each
+   * read-aloud control plays. None when absent, as most of plate's own callers render it (a
+   * catalog's, a glossary's, a seed's page): one path all the same, since a fact absent is a
+   * module's Notice part, and a voiced sentence's read-aloud control is drawn only where `speech`
+   * gives its recording's address, as ledger's answering opening does from its read of the item; a
+   * recorded part's plays its catalog card's files from `assets`.
    */
   readonly host?: HostFacts;
   /**
@@ -159,14 +160,14 @@ export interface RubricProps {
   /**
    * The accessibility supports the host enabled for the candidate, as `<Item>`'s: the catalog
    * supports keep the cards the rubric's content names, the `computer-read-aloud` reading type
-   * draws read-aloud's controls where `host` gives `speech`, and keyword emphasis emphasises its
-   * `qti-keyword-emphasis` text. None enabled when absent.
+   * draws read-aloud's controls, a voiced sentence's where `host` gives `speech`, and keyword
+   * emphasis emphasises its `qti-keyword-emphasis` text. None enabled when absent.
    */
   readonly supports?: Supports;
   /**
    * What the host knows and plate does not, as `<Item>`'s: the rubric reads `speech` alone, the
-   * address of each recorded said sentence's recording of the test's rubric blocks, without which
-   * it draws no read-aloud control.
+   * address of each recorded voiced sentence's recording of the test's rubric blocks, without which
+   * it draws no read-aloud control for a voiced sentence.
    */
   readonly host?: HostFacts;
   /**

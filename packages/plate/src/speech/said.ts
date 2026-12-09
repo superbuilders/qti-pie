@@ -62,6 +62,14 @@
  * any choice is. An End Attempt's title is said in its run alone: it stands in its line among its
  * words, so it is a word of the sentence it stands in, said with it.
  *
+ * **The readings.** A part is read one of two ways ({@link SaidPart}). A part that is the whole
+ * said content of an element that references a catalog whose `spoken` card holds its author's
+ * recording (implementation guide 5.2.8.3, "Spoken (prerecorded or catalog pronunciation)": "The
+ * intent of the storage of the audio files is to present the audio as an alternative to the written
+ * text provided in the default content") is played from that recording (`RecordedPart`); such an
+ * element is a part of its own, ending a run as a block does, and read whole where it holds a
+ * block. Every other part is voiced by the computer from its text (`VoicedPart`).
+ *
  * **Language.** Each part's language is its nearest `xml:lang`, the element's own or an
  * ancestor's (XML 1.0 section 2.12: "The intent declared with xml:lang is considered to apply to
  * all attributes and content of the element where it is specified, unless overridden").
@@ -72,11 +80,12 @@ import { regex } from "arkregex";
 import { Option, Result, Schema } from "effect";
 import { candidateSees } from "#plate/content/rubric.ts";
 import type { SourceChild, SourceDocument, SourceElement } from "#plate/document/source.ts";
-import { mathmlNamespace, qtiNamespace, xmlNamespace } from "#plate/document/source.ts";
+import { mathmlNamespace, qtiNamespace, walk, xmlNamespace } from "#plate/document/source.ts";
 import { slotsDrawnIn, slotsOf } from "#plate/content/math-slots.ts";
 import type { SlotStep, SlotTree } from "#plate/content/math-slots.ts";
 import { hottextTag } from "#plate/interactions/hottext.ts";
 import { containerFor, readerFor } from "#plate/model/interactions.ts";
+import { classifyUrl } from "#plate/model/url.ts";
 import { trimmed } from "@qti-pie/crust/text.ts";
 import {
   choiceKey,
@@ -106,7 +115,8 @@ import { positionOf, standingBelow } from "#plate/ui/item/reach.ts";
 import type { Standing } from "#plate/ui/item/reach.ts";
 
 /**
- * A part the page says: its element's path (the path `walk` gives, `#plate/document/source.ts`),
+ * A part the walk of a document finds ({@link saidOf}), before its reading is known: its element's
+ * path (the path `walk` gives, `#plate/document/source.ts`),
  * the run's place among its element's children where the part is a run (0 for a part that is its
  * element's whole content), its text as shown, the text a voice reads (`spoken`), and its language
  * as written, none where no `xml:lang` reaches it, and its element's `identifier` where the part
@@ -118,7 +128,7 @@ import type { Standing } from "#plate/ui/item/reach.ts";
  * `run`, `end` and `host`, its text theirs joined by spaces. `host` names the one place the page
  * stands the part's control.
  */
-export interface SaidPart {
+export interface WalkedPart {
   /**
    * The facts of the part's document `read` reads its text in (`documentOf`), worked out once from
    * all its parts' spoken texts, the same for every part of it.
@@ -152,6 +162,54 @@ export interface SaidPart {
   readonly spoken: string;
   readonly text: string;
 }
+
+/**
+ * One of a recorded card's files: its href as written, a package path, and its `mime-type`, an
+ * audio type.
+ */
+export interface CardFile {
+  readonly href: string;
+  readonly mimeType: string;
+}
+
+/**
+ * A prerecorded reading of a portion of the content: the files of the one `qti-card-entry` of a
+ * catalog's `spoken` card (implementation guide 5.2.8.3, "Spoken (prerecorded or catalog
+ * pronunciation)": "The intended audience for the prerecorded sound files is the reading-type
+ * computer-read-aloud candidates, so the files are stored within a qti-card-entry ... The intent of
+ * the storage of the audio files is to present the audio as an alternative to the written text
+ * provided in the default content"), each a format of the one recording ("use the mime-type
+ * attribute to differentiate between the file types, where the delivery system determines which
+ * file type is most appropriate", section 3.7.10), and the catalog's id.
+ */
+export interface Recording {
+  readonly catalog: string;
+  readonly files: readonly [CardFile, ...CardFile[]];
+}
+
+/**
+ * A said part a computer voices: its text is read (`read`, `#plate/speech/read.ts`) into the
+ * script a recording the host keeps says, so the English and Sayable laws judge it.
+ */
+export interface VoicedPart extends WalkedPart {
+  readonly reading: "voiced";
+}
+
+/**
+ * A said part its author recorded: the whole said content of an element that references a catalog
+ * whose `spoken` card holds a recording ({@link Recording}), played from the card's files, so no
+ * computer voices its text and no law of a computer's reading judges it.
+ */
+export interface RecordedPart extends Omit<WalkedPart, "document" | "spoken"> {
+  readonly reading: "recorded";
+  readonly recording: Recording;
+}
+
+/**
+ * A part the page says, by its reading: voiced by the computer from its text, or played from its
+ * author's recording. Its place (`path`, `run`, `end`, `host`) is the same either way.
+ */
+export type SaidPart = RecordedPart | VoicedPart;
 
 /**
  * Why a part cannot be said as written, each a fact the QC level refuses
@@ -214,7 +272,11 @@ export interface SaidPart {
  *   template's conditional content, a `details`) stands inside such a figure, whose one reading
  *   would say its words among the figure's and hide its own part. A figure with either finding is
  *   not read whole ({@link figureFindings}): its parts are gathered as any element's, and the
- *   finding refuses it.
+ *   finding refuses it;
+ * - `portion`: an element that references a catalog holding a recording ({@link Recording}) does not
+ *   say exactly one part: it stands inside a part said whole or in a run of other words, or holds
+ *   more than one part, so its recording is not the reading of one control's part;
+ * - `twice`: such an element stands inside another, so two recordings stand for one part.
  */
 export interface Finding {
   /**
@@ -240,6 +302,8 @@ export interface Finding {
     | "script"
     | "slot"
     | "host"
+    | "portion"
+    | "twice"
     | "whole";
   /**
    * The `xml:lang` an element inside a said part writes, for a `lang` finding.
@@ -249,12 +313,23 @@ export interface Finding {
 }
 
 /**
- * The parts a document says and what keeps any of them from being said.
+ * The parts a document says, each by its reading, in document order, and what keeps any of them
+ * from being said.
  */
 export interface Said {
   readonly findings: readonly Finding[];
   readonly parts: readonly SaidPart[];
 }
+
+/**
+ * Give the parts of what a document says that a computer voices, in document order: the ones the
+ * English and Sayable laws judge, and the ones a host records.
+ *
+ * @param said What the document says.
+ * @returns Its voiced parts.
+ */
+export const voicedOf = (said: Said): readonly VoicedPart[] =>
+  said.parts.filter((part): part is VoicedPart => part.reading === "voiced");
 
 /**
  * The elements whose whole content is one part, blocks and all: the prompt and every choice a
@@ -574,7 +649,7 @@ interface Gathered {
    * text as shown is not: a figure's blocks each closed as a sentence, its table's rows' cells
    * joined by commas ({@link gatherFigure}).
    */
-  readonly figures: Map<Omit<SaidPart, "document" | "spoken">, string>;
+  readonly figures: Map<Omit<WalkedPart, "document" | "spoken">, string>;
   /**
    * Whether each alias said is written between `STATED_OPEN` and `STATED_CLOSE`, where the page
    * sets its run apart ({@link statedApart}): the walk whose spoken texts `read` lifts its refusals
@@ -587,13 +662,18 @@ interface Gathered {
    */
   readonly optioned: Set<SourceElement>;
   /**
+   * The recording of each catalog of the document that holds one, by the catalog's id
+   * ({@link recordedOf}): an element that references one is a part of its own, read by it.
+   */
+  readonly recordings: ReadonlyMap<string, Recording>;
+  /**
    * The document's root, from which a part's host is found by its path ({@link hostOf}).
    */
   readonly root: SourceElement;
   /**
    * The parts found so far, their spoken text written once all are found ({@link saidOf}).
    */
-  readonly parts: Omit<SaidPart, "document" | "spoken">[];
+  readonly parts: Omit<WalkedPart, "document" | "spoken">[];
   readonly scripts: {
     readonly name: "sub" | "sup";
     readonly path: string;
@@ -1937,7 +2017,7 @@ const isRule = (text: string, path: string): boolean =>
  */
 const addPart = (
   gathered: Gathered,
-  part: Omit<SaidPart, "document" | "host" | "spoken">,
+  part: Omit<WalkedPart, "document" | "host" | "spoken">,
   lead: Option.Option<string>,
 ): void => {
   const text = collapsed(
@@ -2022,19 +2102,166 @@ const referencesCatalog = (element: SourceElement): boolean =>
   (attributeOf(element, catalogReference)?.trim() ?? "") !== "";
 
 /**
- * Whether an element is a figure its part reads whole ({@link gatherFigure}): a `figure` that
- * references a catalog and holds a block, a child that ends a run ({@link inRun}). A figure whose
+ * Whether an element is a portion its part reads whole ({@link gatherFigure}): an element that
+ * holds a block, a child that ends a run ({@link inRun}), and is a `figure` that references a
+ * catalog, or references a catalog that holds a recording ({@link recordingOf}), whose one
+ * recording is the alternative of its whole content (implementation guide 5.2.8.3), and is no part
+ * of its own ({@link ownsPart}: an interaction, a choice, a prompt keeps its own parts, the one
+ * the recording reads among them). One whose
  * children are all text and phrasing is one run, its whole content already, gathered as any
  * element's.
  *
  * @param element The element.
  * @param name Its local name in QTI's namespace.
+ * @param gathered The walk's state.
  * @returns Whether it is.
  */
-const isWholeFigure = (element: SourceElement, name: string): boolean =>
-  name === "figure" &&
-  referencesCatalog(element) &&
+const isWholePortion = (element: SourceElement, name: string, gathered: Gathered): boolean =>
+  ((name === "figure" && referencesCatalog(element)) ||
+    (recordingOf(element, gathered) !== undefined && !ownsPart(element))) &&
   element.children.some((child) => !inRun(child));
+
+/**
+ * The `support` of a catalog card for the spoken support (implementation guide 5.2.8.3).
+ */
+const spokenSupport = "spoken";
+
+/**
+ * The reading type a recording is for: the Access for All PNP's `computer-read-aloud`, the reading
+ * type read-aloud presents (spec reading `read-aloud-controls`).
+ */
+const recordedReadingType = "computer-read-aloud";
+
+/**
+ * Give an element's element children, none where it holds text other than white space or an
+ * entity reference: the content of a card or a card entry that holds only elements.
+ *
+ * @param element The element.
+ * @returns Its element children, none where it holds any other content.
+ */
+const elementsOnly = (element: SourceElement): readonly SourceElement[] | undefined => {
+  const elements: SourceElement[] = [];
+  for (const child of element.children) {
+    if (child.kind === "element") {
+      elements.push(child);
+    } else if (child.kind === "entity" || collapsed(child.text) !== "") {
+      return undefined;
+    }
+  }
+
+  return elements;
+};
+
+/**
+ * Give the files of a recorded `spoken` card, none where the card is no recording: a `qti-card` of
+ * `support` `spoken` holding one `qti-card-entry`, its `data-reading-type`
+ * `computer-read-aloud` (implementation guide 5.2.8.3: "the files are stored within a
+ * qti-card-entry, and a custom attribute is used to specify that the sound files are only for the
+ * reading-type computer-read-aloud candidates"), which holds one or more `qti-file-href`, each a
+ * file of the package (a package path, never a remote URL a page would fetch) of an `audio/` media
+ * type, and nothing else. A spoken card of any other content, text for a speech engine
+ * (`qti-html-content`) among it, is no recording.
+ *
+ * @param card The `qti-card`.
+ * @returns Its files, none where it is no recording.
+ */
+const cardFilesOf = (card: SourceElement): Recording["files"] | undefined => {
+  if (qtiName(card) !== "qti-card" || attributeOf(card, "support")?.trim() !== spokenSupport) {
+    return undefined;
+  }
+
+  const [entry, ...others] = elementsOnly(card) ?? [];
+  if (
+    entry === undefined ||
+    others.length > 0 ||
+    qtiName(entry) !== "qti-card-entry" ||
+    attributeOf(entry, "data-reading-type")?.trim() !== recordedReadingType
+  ) {
+    return undefined;
+  }
+
+  const files = (elementsOnly(entry) ?? []).map((file): CardFile | undefined => {
+    const href = collapsed(
+      file.children.map((child) => (child.kind === "text" ? child.text : "")).join(""),
+    );
+    const mimeType = attributeOf(file, "mime-type")?.trim() ?? "";
+
+    return qtiName(file) === "qti-file-href" &&
+      file.children.every((child) => child.kind === "text") &&
+      mimeType.startsWith("audio/") &&
+      classifyUrl("resource", href).kind === "package"
+      ? { href, mimeType }
+      : undefined;
+  });
+  const [first, ...rest] = files;
+  if (first === undefined || files.some((file) => file === undefined)) {
+    return undefined;
+  }
+
+  return [first, ...rest.filter((file): file is CardFile => file !== undefined)];
+};
+
+/**
+ * A document's recorded cards ({@link recordedOf}): the recording of each catalog that holds one,
+ * by the catalog's id, and each recorded card and its entry, which the dialect law admits.
+ */
+export interface Recorded {
+  readonly cards: ReadonlySet<SourceElement>;
+  readonly recordings: ReadonlyMap<string, Recording>;
+}
+
+/**
+ * Find a document's recorded cards: each `qti-catalog` whose one `spoken` card is a recording
+ * ({@link cardFilesOf}) holds that recording, by its `id`. A catalog with two `spoken` cards holds
+ * none, since nothing says which is played; its cards are no recording.
+ *
+ * @param document The document's source.
+ * @returns Its recorded cards.
+ */
+export const recordedOf = (document: SourceDocument): Recorded => {
+  const cards = new Set<SourceElement>();
+  const recordings = new Map<string, Recording>();
+  for (const { element } of walk(document)) {
+    const id = attributeOf(element, "id")?.trim() ?? "";
+    if (qtiName(element) !== "qti-catalog" || id === "" || recordings.has(id)) {
+      continue;
+    }
+
+    const spoken = element.children.filter(
+      (child): child is SourceElement =>
+        child.kind === "element" &&
+        qtiName(child) === "qti-card" &&
+        attributeOf(child, "support")?.trim().toLowerCase() === spokenSupport,
+    );
+    const [card] = spoken;
+    const files = spoken.length === 1 && card !== undefined ? cardFilesOf(card) : undefined;
+    if (card !== undefined && files !== undefined) {
+      recordings.set(id, { catalog: id, files });
+      cards.add(card);
+      for (const entry of card.children) {
+        if (entry.kind === "element") {
+          cards.add(entry);
+        }
+      }
+    }
+  }
+
+  return { cards, recordings };
+};
+
+/**
+ * Give the recording an element's catalog holds, none where it references none or its catalog
+ * holds none.
+ *
+ * @param element The element.
+ * @param gathered The walk's state, which holds the document's recordings.
+ * @returns The recording.
+ */
+const recordingOf = (
+  element: SourceElement,
+  gathered: Pick<Gathered, "recordings">,
+): Recording | undefined =>
+  gathered.recordings.get(attributeOf(element, catalogReference)?.trim() ?? "");
 
 /**
  * Find what keeps a figure that references a catalog from being read whole, in document order,
@@ -2061,11 +2288,12 @@ const figureFindings = (element: SourceElement, path: string): readonly Finding[
   });
 
 /**
- * Gather a figure that references a catalog and holds a block as one part, its whole content
- * ({@link isWholeFigure}): its runs and blocks read in order as one text, as a choice's whole
- * content is ({@link gatherWhole}), its host the figure's seat. Its text as shown sets each block
- * apart by spaces; the spoken text it starts from says each block as a sentence and each row of
- * its table as a list ({@link figureSpoken}).
+ * Gather a portion read whole as one part, its whole content ({@link isWholePortion}): a figure
+ * that references a catalog and holds a block, or an element that references a recording and holds
+ * one; its runs and blocks read in order as one text, as a choice's whole content is ({@link
+ * gatherWhole}), its host the figure's seat. Its text as shown sets each block apart by spaces; the
+ * spoken text it starts from says each block as a sentence and each row of its table as a list
+ * ({@link figureSpoken}).
  *
  * @param element The figure.
  * @param path Its path.
@@ -2184,7 +2412,9 @@ const figureSpoken = (marked: string): string =>
  * Gather the parts among an element's children: each run of text and phrasing children one part,
  * by the place of its first child, and each block child's parts. Where no seat at or above the
  * element holds a control ({@link seatAbove}), a body's or a content body's own children, each
- * formula is a block, its own part before which its control stands.
+ * formula is a block, its own part before which its control stands. A child that references a
+ * catalog holding a recording ({@link recordingOf}) ends a run as a block does: it is a part of its
+ * own, its words its recording's (`RecordedPart`), never a piece of a sentence the computer says.
  *
  * @param element The element.
  * @param path Its path.
@@ -2238,6 +2468,7 @@ const gatherWithin = (
     if (
       inRun(child) &&
       !(rooted && isFormula(child)) &&
+      !(child.kind === "element" && recordingOf(child, gathered) !== undefined) &&
       !(
         child.kind === "element" &&
         !inlineConditionals.has(qtiName(child) ?? "") &&
@@ -2476,7 +2707,7 @@ const gatherShown = (
     return;
   }
 
-  if (isWholeFigure(element, name)) {
+  if (isWholePortion(element, name, gathered)) {
     const findings = figureFindings(element, path);
     for (const finding of findings) {
       gathered.findings.push(finding);
@@ -3221,7 +3452,7 @@ const stepIndex = regex("\\[[0-9]+\\]$", "u");
  * @param part The part.
  * @returns Whether it is.
  */
-const isRunning = (part: Omit<SaidPart, "document" | "spoken">): boolean =>
+const isRunning = (part: Omit<WalkedPart, "document" | "spoken">): boolean =>
   part.path.split("/").every((step) => runningSteps.has(step.replace(stepIndex, "")));
 
 /**
@@ -3300,7 +3531,7 @@ const SHORT_OPENERS: ReadonlySet<string> = new Set(["In"]);
  * @returns The candidates' matches.
  */
 const candidateMatchesOf = (
-  part: Omit<SaidPart, "document" | "spoken">,
+  part: Omit<WalkedPart, "document" | "spoken">,
 ): readonly RegExpMatchArray[] => matchesOf(part, paragraphCandidate);
 
 /**
@@ -3309,7 +3540,7 @@ const candidateMatchesOf = (
  * @param part The part.
  * @returns The candidates' numbers.
  */
-const candidatesOf = (part: Omit<SaidPart, "document" | "spoken">): readonly number[] =>
+const candidatesOf = (part: Omit<WalkedPart, "document" | "spoken">): readonly number[] =>
   candidateMatchesOf(part).map((match) => Number(match.groups?.["number"]));
 
 /**
@@ -3319,7 +3550,7 @@ const candidatesOf = (part: Omit<SaidPart, "document" | "spoken">): readonly num
  * @param part The part.
  * @returns The candidates' numbers.
  */
-const looseOf = (part: Omit<SaidPart, "document" | "spoken">): readonly number[] =>
+const looseOf = (part: Omit<WalkedPart, "document" | "spoken">): readonly number[] =>
   matchesOf(part, looseCandidate).map((match) => Number(match.groups?.["number"]));
 
 /**
@@ -3331,7 +3562,7 @@ const looseOf = (part: Omit<SaidPart, "document" | "spoken">): readonly number[]
  * @returns The matches.
  */
 const matchesOf = (
-  part: Omit<SaidPart, "document" | "spoken">,
+  part: Omit<WalkedPart, "document" | "spoken">,
   pattern: typeof paragraphCandidate,
 ): readonly RegExpMatchArray[] =>
   isRunning(part)
@@ -3348,7 +3579,7 @@ const matchesOf = (
  * @param part The part.
  * @returns The candidates' numbers.
  */
-const spacedCandidatesOf = (part: Omit<SaidPart, "document" | "spoken">): readonly number[] =>
+const spacedCandidatesOf = (part: Omit<WalkedPart, "document" | "spoken">): readonly number[] =>
   candidateMatchesOf(part).flatMap((match) =>
     (match.groups?.["gap"] ?? "").length >= 2 ? [Number(match.groups?.["number"])] : [],
   );
@@ -3375,7 +3606,7 @@ const LINE_STEP = 5;
  * @returns The numbers.
  */
 const paragraphNumbersOf = (
-  parts: readonly Omit<SaidPart, "document" | "spoken">[],
+  parts: readonly Omit<WalkedPart, "document" | "spoken">[],
 ): ReadonlySet<number> => {
   const candidates = new Set(parts.flatMap(candidatesOf));
   const step = [...candidates].every((n) => n % LINE_STEP === 0) ? LINE_STEP : 1;
@@ -3457,7 +3688,7 @@ const runOnNumber = regex.as<string, { names: { number: string; gap: string } }>
  * @returns The line numbers.
  */
 const lineNumbersOf = (
-  parts: readonly Omit<SaidPart, "document" | "spoken">[],
+  parts: readonly Omit<WalkedPart, "document" | "spoken">[],
 ): ReadonlySet<number> => {
   const runOn = parts.flatMap((part, at) => {
     const found = isRunOnLine(parts, at) ? runOnNumber.exec(part.text) : null;
@@ -3499,7 +3730,7 @@ const sentenceEnd = regex("[.!?…][\"”’')\\]\uFFFF]*\\s*$", "u");
  * @returns Whether it may.
  */
 const isRunOnLine = (
-  parts: readonly Omit<SaidPart, "document" | "spoken">[],
+  parts: readonly Omit<WalkedPart, "document" | "spoken">[],
   at: number,
 ): boolean => {
   const [part, before] = [parts[at], parts[at - 1]];
@@ -3521,7 +3752,7 @@ const isRunOnLine = (
  * @returns The line numbers.
  */
 const poemNumbersOf = (
-  parts: readonly Omit<SaidPart, "document" | "spoken">[],
+  parts: readonly Omit<WalkedPart, "document" | "spoken">[],
   lines: ReadonlySet<number>,
 ): ReadonlySet<number> => {
   const candidates = lines.size === 0 ? [] : parts.flatMap(candidatesOf);
@@ -3545,7 +3776,7 @@ const poemNumbersOf = (
  * @returns The text.
  */
 const paragraphsWritten = (
-  part: Omit<SaidPart, "document" | "spoken">,
+  part: Omit<WalkedPart, "document" | "spoken">,
   numbers: ReadonlySet<number>,
 ): string =>
   isRunning(part)
@@ -3590,7 +3821,7 @@ const numberedLine = regex.as<string, { names: { number: string } }>(
  * @returns The line numbers.
  */
 const verseNumbersOf = (
-  parts: readonly Omit<SaidPart, "document" | "spoken">[],
+  parts: readonly Omit<WalkedPart, "document" | "spoken">[],
   numbers: ReadonlySet<number>,
   lines: ReadonlySet<number>,
 ): ReadonlySet<number> => {
@@ -3640,7 +3871,7 @@ const isStepped = (numbers: ReadonlySet<number>): boolean =>
  * @returns The text.
  */
 const unnumbered = (
-  part: Omit<SaidPart, "document" | "spoken">,
+  part: Omit<WalkedPart, "document" | "spoken">,
   verse: ReadonlySet<number>,
   text: string,
 ): string => {
@@ -3686,7 +3917,7 @@ interface Line {
  * @param part The part.
  * @returns The line.
  */
-const lineOf = (part: Omit<SaidPart, "document">): Line | undefined => {
+const lineOf = (part: Omit<WalkedPart, "document">): Line | undefined => {
   const step = part.run === 0 && passagePath.test(part.path) ? paragraphStep.exec(part.path) : null;
 
   return step === null || headingPath.test(step.groups.parent)
@@ -3969,8 +4200,8 @@ type Join = "run-on" | "stanza";
  */
 const joinOf = (
   breaksBetween: Breaks,
-  part: Omit<SaidPart, "document">,
-  next: Omit<SaidPart, "document"> | undefined,
+  part: Omit<WalkedPart, "document">,
+  next: Omit<WalkedPart, "document"> | undefined,
 ): Join | undefined => {
   const [line, after] = [lineOf(part), next === undefined ? undefined : lineOf(next)];
   if (
@@ -4160,7 +4391,7 @@ const opensSpeech = regex('^\\s*[“"‘]', "u");
  * @param part The line's part.
  * @returns Whether it does.
  */
-const standsApart = (part: Omit<SaidPart, "document">): boolean =>
+const standsApart = (part: Omit<WalkedPart, "document">): boolean =>
   labelLine.test(part.spoken) || listedLine.test(part.spoken) || isTitleLine(part.spoken);
 
 /**
@@ -4197,10 +4428,10 @@ const colonEnd = regex(":\\s*$", "u");
 export const verseJoined = (
   root: SourceElement,
   parts: readonly {
-    readonly part: Omit<SaidPart, "document">;
+    readonly part: Omit<WalkedPart, "document">;
     readonly number: number | undefined;
   }[],
-): readonly Omit<SaidPart, "document">[] => {
+): readonly Omit<WalkedPart, "document">[] => {
   const paragraphs = paragraphsOf(root);
   const breaksBetween = breaksOf(paragraphs);
   const joins = parts.map(({ part }, at) => joinOf(breaksBetween, part, parts[at + 1]?.part));
@@ -4215,7 +4446,7 @@ export const verseJoined = (
     }
   }
   const poems = new Map<string, { readonly from: number; readonly to: number } | undefined>();
-  const inPoem = (part: Omit<SaidPart, "document">): boolean => {
+  const inPoem = (part: Omit<WalkedPart, "document">): boolean => {
     const line = lineOf(part);
     const parent = line === undefined ? undefined : paragraphs(line.parent);
     if (line === undefined || parent === undefined) {
@@ -4231,7 +4462,7 @@ export const verseJoined = (
     return poem !== undefined && at >= poem.from && at <= poem.to;
   };
   const lettered = parts.some(({ part }) => letterA.test(part.spoken) || isKindedA(part.spoken));
-  const groups: Omit<SaidPart, "document">[][] = [];
+  const groups: Omit<WalkedPart, "document">[][] = [];
   for (const [at, { part }] of parts.entries()) {
     const previous = parts[at - 1]?.part;
     const group = groups.at(-1);
@@ -4313,7 +4544,7 @@ const heardOf = (text: string, document: ReadDocument): string | undefined => {
  * @param parts The document's parts, their spoken texts written.
  * @returns The interactions' paths.
  */
-const alikeChoices = (root: SourceElement, parts: readonly SaidPart[]): readonly string[] => {
+const alikeChoices = (root: SourceElement, parts: readonly WalkedPart[]): readonly string[] => {
   const choices = new Map<string, { interaction: string; written: string[] }>();
   for (const part of parts) {
     const choice = choicePath.exec(part.path);
@@ -4511,7 +4742,7 @@ const clockShaped = regex.as<string, { names: { left: string; right: string } }>
  * @param parts The document's parts.
  * @returns Whether they may.
  */
-const isRatioDocument = (parts: readonly Omit<SaidPart, "document" | "spoken">[]): boolean =>
+const isRatioDocument = (parts: readonly Omit<WalkedPart, "document" | "spoken">[]): boolean =>
   parts.some((part) => ratioAsked.test(part.text)) &&
   !parts.some((part) => clockWord.test(part.text));
 
@@ -4645,21 +4876,155 @@ const ratiosWritten = (ratios: boolean, text: string): string => {
  * said there, as `read` says it alone. Any other part keeps the unmarked walk's spoken text, read
  * as the page shows it. The findings of the markup and the facts of the document are the unmarked
  * walk's, which sees the text as the page shows it; which choices are heard alike is judged on the
- * parts said, each choice's writing without its marks ({@link isHeardAlike}).
+ * parts voiced, each choice's writing without its marks ({@link isHeardAlike}). Each part's reading
+ * is then given ({@link readingsOf}): a part that is the whole said content of an element that
+ * references a catalog holding a recording is played from it (`RecordedPart`), and no finding of
+ * how a computer reads words ({@link voiceOnly}) stands inside it; every other part is voiced
+ * (`VoicedPart`).
  *
  * @param document The document's source.
  * @returns Its said parts and findings.
  */
 export const saidOf = (document: SourceDocument): Said => {
-  const bare = walkOf(document, false);
-  const parts = bare.stated ? keptOf(bare.parts, walkOf(document, true).parts) : bare.parts;
+  const { recordings } = recordedOf(document);
+  const bare = walkOf(document, false, recordings);
+  const walked = bare.stated
+    ? keptOf(bare.parts, walkOf(document, true, recordings).parts)
+    : bare.parts;
+  const readings = readingsOf(document, walked, recordings);
+  const voiced = readings.parts.filter((part): part is VoicedPart => part.reading === "voiced");
+  const recorded = readings.parts.filter((part) => part.reading === "recorded");
+  const inRecorded = (path: string): boolean =>
+    recorded.some((part) => path === part.path || path.startsWith(`${part.path}/`));
 
   return {
     findings: [
-      ...bare.findings,
-      ...alikeChoices(document.root, parts).map((path) => ({ kind: "alike" as const, path })),
+      ...bare.findings.filter(
+        (finding) => !(voiceOnly.has(finding.kind) && inRecorded(finding.path)),
+      ),
+      ...readings.findings,
+      ...alikeChoices(document.root, voiced).map((path) => ({ kind: "alike" as const, path })),
     ],
-    parts,
+    parts: readings.parts,
+  };
+};
+
+/**
+ * The findings that judge only text a computer voices, the English and Sayable laws' facts of how
+ * a part's words are read: none stands inside a recorded part, whose words its recording says.
+ */
+const voiceOnly: ReadonlySet<Finding["kind"]> = new Set<Finding["kind"]>([
+  "embed",
+  "label",
+  "lang",
+  "math",
+  "object",
+  "option",
+  "placeholder",
+  "printed",
+  "script",
+  "slot",
+]);
+
+/**
+ * An element that references a catalog holding a recording, where the page shows it: the portion
+ * of the content its recording is the alternative of.
+ */
+interface Portion {
+  readonly element: SourceElement;
+  readonly path: string;
+  readonly recording: Recording;
+}
+
+/**
+ * Give each part its reading ({@link saidOf}): a part that is exactly the said content of a portion
+ * ({@link Portion}) is that portion's recording's (`RecordedPart`), the one part at or under the
+ * portion's element and inside no part beside it; every other part is voiced (`VoicedPart`). A
+ * portion that says more than one part, or stands inside a part said whole or a run of other
+ * words, is a `portion` finding, and one inside another that claims the same part a `twice`
+ * finding: its parts stay voiced, and the finding refuses the document. A portion silenced, or
+ * never shown, says nothing and is no finding.
+ *
+ * @param document The document's source.
+ * @param walked The walk's parts, in document order.
+ * @param recordings The recording of each catalog that holds one, by its id.
+ * @returns The parts, each with its reading, and the portions' findings.
+ */
+const readingsOf = (
+  document: SourceDocument,
+  walked: readonly WalkedPart[],
+  recordings: ReadonlyMap<string, Recording>,
+): { readonly findings: readonly Finding[]; readonly parts: readonly SaidPart[] } => {
+  const elements = new Map<string, SourceElement>();
+  const silenced = new Set<string>();
+  const portions: Portion[] = [];
+  for (const { element, path } of walk(document)) {
+    elements.set(path, element);
+    const parent = path.slice(0, Math.max(path.lastIndexOf("/"), 0));
+    if (silences(element) || silenced.has(parent)) {
+      silenced.add(path);
+      continue;
+    }
+
+    const recording = recordingOf(element, { recordings });
+    if (recording !== undefined) {
+      portions.push({ element, path, recording });
+    }
+  }
+
+  const holds = (part: WalkedPart, path: string): boolean => {
+    const element = elements.get(part.path);
+    if (element === undefined || !path.startsWith(`${part.path}/`)) {
+      return false;
+    }
+
+    const step = path.slice(part.path.length + 1).split("/")[0] ?? "";
+    const child = [...stepsOf(element)].find(([, name]) => name === step)?.[0];
+    const at = child === undefined ? -1 : element.children.indexOf(child);
+
+    return at >= part.run && at < part.end;
+  };
+  const findings: Finding[] = [];
+  const claimed = new Map<WalkedPart, Recording>();
+  const doubled = new Set<WalkedPart>();
+  for (const portion of portions) {
+    const under = walked.filter(
+      (part) => part.path === portion.path || part.path.startsWith(`${portion.path}/`),
+    );
+    const over = walked.filter((part) => holds(part, portion.path));
+    const [only] = under;
+    if (over.length > 0 || under.length > 1) {
+      findings.push({ kind: "portion", path: portion.path });
+    } else if (only !== undefined) {
+      if (claimed.has(only)) {
+        findings.push({ kind: "twice", path: portion.path });
+        doubled.add(only);
+      } else {
+        claimed.set(only, portion.recording);
+      }
+    }
+  }
+
+  return {
+    findings,
+    parts: walked.map((part): SaidPart => {
+      const recording = claimed.get(part);
+      if (recording === undefined || doubled.has(part)) {
+        return { ...part, reading: "voiced" };
+      }
+
+      return {
+        end: part.end,
+        host: part.host,
+        identifier: part.identifier,
+        lang: part.lang,
+        path: part.path,
+        reading: "recorded",
+        recording,
+        run: part.run,
+        text: part.text,
+      };
+    }),
   };
 };
 
@@ -4669,7 +5034,7 @@ export const saidOf = (document: SourceDocument): Said => {
  */
 interface Walked {
   readonly findings: readonly Finding[];
-  readonly parts: readonly SaidPart[];
+  readonly parts: readonly WalkedPart[];
   readonly stated: boolean;
 }
 
@@ -4683,7 +5048,7 @@ interface Walked {
  * @param other The marked walk's part in its place.
  * @returns Whether it keeps it.
  */
-const isKept = (part: SaidPart, other: SaidPart | undefined): other is SaidPart =>
+const isKept = (part: WalkedPart, other: WalkedPart | undefined): other is WalkedPart =>
   other !== undefined &&
   other.path === part.path &&
   other.run === part.run &&
@@ -4706,7 +5071,10 @@ const isKept = (part: SaidPart, other: SaidPart | undefined): other is SaidPart 
  * @param marked The marked walk's parts.
  * @returns The parts.
  */
-const keptOf = (bare: readonly SaidPart[], marked: readonly SaidPart[]): readonly SaidPart[] =>
+const keptOf = (
+  bare: readonly WalkedPart[],
+  marked: readonly WalkedPart[],
+): readonly WalkedPart[] =>
   bare.length === marked.length
     ? bare.map((part, at) => {
         const other = marked[at];
@@ -4720,9 +5088,14 @@ const keptOf = (bare: readonly SaidPart[], marked: readonly SaidPart[]): readonl
  *
  * @param document The document's source.
  * @param marks Whether each alias said is marked ({@link statedTextOf}).
+ * @param recordings The recording of each catalog that holds one, by its id ({@link recordedOf}).
  * @returns Its said parts, the findings of its markup, and whether it says an alias.
  */
-const walkOf = (document: SourceDocument, marks: boolean): Walked => {
+const walkOf = (
+  document: SourceDocument,
+  marks: boolean,
+  recordings: ReadonlyMap<string, Recording>,
+): Walked => {
   const { root } = document;
   const gathered: Gathered = {
     drawn: new Set(),
@@ -4731,6 +5104,7 @@ const walkOf = (document: SourceDocument, marks: boolean): Walked => {
     marks,
     optioned: new Set(),
     parts: [],
+    recordings,
     root,
     scripts: [],
     stated: new Set(),

@@ -5,8 +5,10 @@
  * ({@link SaidSentence}), and the recording each key plays ({@link SpeechRecording}).
  *
  * **The sentences are the content's.** A document's said sentences are plate's (`saidSentences`,
- * `@qti-pie/plate/speech/voiced`): each part of the document a read-aloud control reads, keyed by
- * the SHA-256 of its script (`@qti-pie/plate/speech/key`), fixed by the document alone. The
+ * `@qti-pie/plate/speech/voiced`): each part of the document a read-aloud control reads that the
+ * computer voices, keyed by the SHA-256 of its script (`@qti-pie/plate/speech/key`), fixed by the
+ * document alone. A part its author recorded, a catalog's recorded `spoken` card, plays the
+ * package's own file and has no row here. The
  * publication reads them from each document as the export writes it and writes them beside the
  * package's rows, in the one transaction that founds it (`#ledger/publication.ts`), so they sit in
  * the package's sealed unit like the rest of its content and are never computed again. A document
@@ -188,7 +190,7 @@ export const keyDigestOf = (key: SpeechKey): Effect.Effect<g.Sha256> => {
 /**
  * The {@link SaidSentence} rows of one document of a package, each without the package's name, which
  * the publishing ChangeSet's `package` parameter states (`#ledger/publication.ts`): each key of its
- * said sentences once, in the order the document first says it, read from the document's bytes as
+ * voiced sentences once, in the order the document first says it, read from the document's bytes as
  * the export writes them, the bytes the delivery opens it from. A document this returns rows for,
  * none among them, is one read-aloud accepts, a {@link SaidDocument} (`#ledger/publication.ts`
  * saidOfPackage). A document plate's read-aloud refuses has no rows, and fails as
@@ -222,7 +224,11 @@ export const saidSentenceRowsOf = Effect.fn("speech.saidSentenceRows")(function*
   }
 
   return yield* Effect.forEach(
-    [...new Set(said.sentences.map((sentence) => sentence.key))],
+    [
+      ...new Set(
+        said.sentences.flatMap((sentence) => (sentence.reading === "voiced" ? [sentence.key] : [])),
+      ),
+    ],
     (key) => Effect.map(keyDigestOf(key), (digest) => ({ key: digest, path })),
   );
 });

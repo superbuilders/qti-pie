@@ -5309,8 +5309,10 @@ against it. A reading that is not an information-model-over-XSD case says which 
      it. The said parts are cut so that each the page shows stands where a control can (plate's
      `#plate/read-aloud/placement.test.ts` holds it over every fixture item); a part the page does not show, a feedback
      the record hides, a template's content no template value shows, a part plate renders as its notice, has no
-     control. A catalog's `spoken` card is never presented or listed: read-aloud plays the said parts' own recordings,
-     and a recording heard apart from its text, or a link to it, presents nothing the candidate can follow. A review and a solution present no control: their page ships no island
+     control. A catalog's `spoken` card is never presented or listed apart from what it reads: read-aloud plays each
+     said part's recording at that part's control, a voiced part's the host keeps by its key and a recorded part's its
+     catalog's recorded `spoken` card's files (reading `read-aloud-recorded-cards`), and a recording heard apart from
+     its text, or a link to it, presents nothing the candidate can follow. A review and a solution present no control: their page ships no island
      but a Media's replay (plate's UI suite's J1). Each control plays its own part alone, and only at its own press: the
      guide stores a recording as the alternative to the written text of the part that references its catalog (section
      5.2.8.3; "A catalog is referenced from a specific portion of the content body", information model section 5.28) and
@@ -5354,7 +5356,10 @@ against it. A reading that is not an information-model-over-XSD case says which 
      stated unique within one `<Item>`. Amended 2026-11-30 by lane RA-QC, a hard cutover: the control is no longer a
      catalog's `spoken` card's, one per catalog at its first placed reference, but one per said part the page shows,
      playing the recording the host keeps by the part's key, under the `computer-read-aloud` reading type, with no
-     catalog support. Amended 2026-12-01 by lane ISEE-CLOCK on the rubric car's reviews: the namer is the host's, one
+     catalog support. Amended 2026-12-09 by lane QC-SPOKEN on Bjorn's ruling (reading `read-aloud-recorded-cards`),
+     overturning that cutover's refusal of recorded cards: a part whose catalog's `spoken` card holds its author's
+     recording plays that card's files at its own control, and the host's recording by key is a voiced part's alone.
+     Amended 2026-12-01 by lane ISEE-CLOCK on the rubric car's reviews: the namer is the host's, one
      per page, handed to every `<Item>` and `<Rubric>` the page shows, so a test's rubric beside an item shares its
      names with no control of the item. Amended 2026-12-04 by lane GEO-FORMS, Bjorn approving through the coordinator: a
      `figure` that references a catalog and holds a block is one said part, its whole content read as one unit with one
@@ -8027,3 +8032,42 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      2026-12-10 by lane EQUIV-CLASSES, on Gemini 4 Neon's verdicts, which the lane's brief adopts: statement C of the
      three for trigonometry, and a new parameterless arm, piecewise-affine sides and interval unions for absolute
      value.)
+
+## Read-aloud recordings
+
+367. [`read-aloud-recorded-cards`] **A said part whose element references a catalog whose one `spoken` card is its
+     author's recording is said by that recording, and only a part the computer voices is held to the English and
+     Sayable laws.** The implementation guide gives the prerecorded form: "The intended audience for the prerecorded
+     sound files is the reading-type computer-read-aloud candidates, so the files are stored within a qti-card-entry,
+     and a custom attribute is used to specify that the sound files are only for the reading-type
+     "computer-read-aloud" candidates. The intent of the storage of the audio files is to present the audio as an
+     alternative to the written text provided in the default content" (section 5.2.8.3, "Spoken (prerecorded or
+     catalog pronunciation)"), and "A catalog is referenced from a specific portion of the content body" (information
+     model section 5.28). Bjorn ruled on 2026-12-09: "I don't know why CutiePie is blocking our recorded Alara clips.
+     That doesn't sound right to me." (relayed by the alphatest session at about 15:30Z, the decision recorded as its
+     option (c): plate's `dialect` law accepts prerecorded `<qti-card support="spoken">` clips, the Elara recordings,
+     the English and Sayable laws kept for computer-voiced text). So a part's reading is one of two
+     (`SaidPart` in `#plate/speech/said.ts`): **recorded** (`RecordedPart`), where the part is the whole said content
+     of an element that references a catalog holding a recording, a `qti-card` of `support` `spoken`, the catalog's
+     only one, holding exactly one `qti-card-entry` of `data-reading-type` `computer-read-aloud` whose content is one
+     or more `qti-file-href`s, each a file of the package (a package path, never a remote URL) of an `audio/` media
+     type, formats of one recording ("use the mime-type attribute to differentiate between the file types, where the
+     delivery system determines which file type is most appropriate", section 3.7.10); or **voiced** (`VoicedPart`),
+     every other part, read by `read` into the script the host records by its key. Each law is stated over its arm:
+     the English, Sayable and Stated laws judge a voiced part's text and the findings of how a computer reads words
+     (a formula's `alttext`, a printed variable, a second text, a script, a language, a slot, an option, a picture's
+     alternative) are dropped inside a recorded part; the new Recorded law (`recorded`, `#plate/speech/qc.ts`) holds
+     that each element whose catalog holds a recording says exactly one part, its whole said content: such an element
+     ends a run as a block does and, holding a block and being no part of its own, is read whole as a referencing
+     `figure` is (reading `read-aloud-controls`), and one that stands inside a part said whole or a run of other words,
+     holds more than one part, or stands inside another such element (two recordings for one part) is refused, its
+     parts left voiced. A silenced element says nothing and is no refusal. The dialect law keeps refusing every other
+     card for speech, a `spoken` card holding text for a speech engine (`qti-html-content`), one for another reading
+     type, one naming a remote or a non-audio file, two in one catalog, and a `data-reading-type` anywhere else. The
+     publish law asks the host for a voiced sentence's recording alone; a recorded part's recording is the package's
+     own file, which the page plays at the address the configuration's `assets` gives it (`<Item>` refuses a page that
+     reads aloud and names a recorded file `assets` gives none, `AssetMissing`), one `source` for each format, its
+     control named and placed as every part's. This amends reading `read-aloud-controls`, whose 2026-11-30 cutover
+     (lane RA-QC) refused every catalog card for speech as dialect. This binds plate's read-aloud and ledger's said
+     sentences, which hold a voiced sentence's key alone. This is not a case of documents in conflict. (Stated
+     2026-12-09 by lane QC-SPOKEN, on Bjorn's ruling as relayed.)

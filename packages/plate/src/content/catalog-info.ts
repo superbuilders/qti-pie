@@ -36,10 +36,10 @@
  * 8. Presentation: the sources stop at each support's own row. The payload gives the server shell each
  *    kept catalog's active cards and how many body elements reference it, and the shell presents
  *    them: a `glossary-on-screen` card beside each body element that references its catalog, no
- *    `spoken` card at all (read-aloud plays the item's own said sentences, never a catalog's: spec
- *    reading `read-aloud-controls`), and every other card in a listing after the body. A body
- *    element's, a prompt's and a choice's references are the body's alike (spec reading
- *    `prompt-and-choice-catalogs`).
+ *    `spoken` card at all (read-aloud plays the item's own said sentences, a recorded `spoken`
+ *    card's files as the said part that references it: spec reading `read-aloud-controls`), and
+ *    every other card in a listing after the body. A body element's, a prompt's and a choice's
+ *    references are the body's alike (spec reading `prompt-and-choice-catalogs`).
  * 9. Dormant otherwise: a card of a support the host did not enable, an entry not chosen and a catalog
  *    no reference names are in neither the page nor the redacted copy, withheld through the
  *    redaction kit.
@@ -197,8 +197,9 @@ export const isGlossary = (card: CatalogCard): boolean =>
 /**
  * Give the kept cards the page lists after the body, in document order: every kept card but two
  * kinds. A `spoken` card is for spoken support, never drawn on the page: it is the content a
- * candidate would hear in place of the part that references its catalog, which plate never plays
- * (read-aloud plays the item's own said sentences, `#plate/ui/read-aloud/speech.ts`), so a
+ * candidate would hear in place of the part that references its catalog, which plate plays only as
+ * that part's control does (read-aloud plays the item's own said sentences, a recorded card's
+ * files among them, `#plate/ui/read-aloud/speech.ts`), so a
  * reader's script, such as a stem's "Add. … blank", never reaches the page as text (edullm-bd,
  * 2026-11-22). A glossary card of a catalog a term of the body references is presented beside that
  * term instead.

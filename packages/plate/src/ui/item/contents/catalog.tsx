@@ -14,9 +14,10 @@
  *   `aria-details`. Plate writes no `open` and moves no focus (3.2.1).
  * - **Spoken cards**: no `spoken` card is presented or drawn on the page, one that gives audio or one
  *   that holds only text for a speech engine (`listedCards` in `#plate/content/catalog-info.ts`):
- *   read-aloud plays the item's own said sentences, each from the recording the host keeps by its
- *   script's key (`#plate/ui/read-aloud/speech.ts`), never a catalog's, and a list of recordings or
- *   scripts apart from what they read presents nothing a candidate can follow.
+ *   read-aloud plays the item's own said sentences (`#plate/ui/read-aloud/speech.ts`), a voiced one
+ *   from the recording the host keeps by its script's key and a recorded one from its catalog's
+ *   recorded `spoken` card's files, each at its part's control, and a list of recordings or scripts
+ *   apart from what they read presents nothing a candidate can follow.
  * - **The listing**: every other kept card but a spoken one, and the glossary cards of a catalog no
  *   element of the body references (one referenced only from an interaction's own content, where a
  *   disclosure would sit inside a control), are listed after the body in `plate-catalog`, each card

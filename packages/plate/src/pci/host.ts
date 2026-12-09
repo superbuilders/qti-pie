@@ -54,13 +54,13 @@ export interface PciHostFacts {
  * another's. The record is a render input, never item data: it never reaches the redacted item or
  * its JSON, and the `Payload` holds none of it. `pci` is the frame host's
  * ({@link PciHostFacts}, issue pci-04); `speech` is read-aloud's, which the server shell reads
- * (`#plate/ui/item/item.tsx`): the address of each recorded said sentence's recording, by the
+ * (`#plate/ui/item/item.tsx`): the address of each recorded voiced sentence's recording, by the
  * sentence's key (`#plate/speech/key.ts`), the recording's own file at the address of its bytes'
  * digest, which the host's read of the page's documents gave it, so a control plays it there
  * (`#plate/ui/read-aloud/speech.ts`): for `<Item>`, the recordings of the item and of each of its
- * passages; for `<Rubric>`, those of the test's rubric blocks. A said sentence whose key the map
- * does not hold has no recording, and draws no control; a page whose host gives no `speech` draws
- * none at all.
+ * passages; for `<Rubric>`, those of the test's rubric blocks. A voiced sentence whose key the map
+ * does not hold has no recording, and draws no control, as none does on a page whose host gives no
+ * `speech`; a part its author recorded plays its catalog card's files, which `assets` addresses.
  */
 export interface HostFacts {
   readonly pci?: PciHostFacts;
