@@ -83,7 +83,14 @@ import type {
 } from "#pantry/grammar/expression.ts";
 import * as facets from "#pantry/grammar/facets.ts";
 import type { Facets } from "#pantry/grammar/facets.ts";
-import { characterKinds, foreignKinds, isForeignKind } from "#pantry/grammar/kinds.ts";
+import {
+  characterKinds,
+  foreignKinds,
+  isForeignKind,
+  openElementClasses,
+} from "#pantry/grammar/kinds.ts";
+import { installRowsOf } from "#pantry/grammar/install-rows.ts";
+import type { InstallRows } from "#pantry/grammar/install-rows.ts";
 import { generate as generateKinds, resolution } from "#pantry/grammar/rosters.ts";
 import type {
   KindOf,
@@ -653,6 +660,11 @@ export interface GrammarFacts<K extends string, N extends string> {
    */
   readonly include: IncludeGrammar<K>;
   /**
+   * The rows `install.ts` declares beyond the grammar's own, derived from it once
+   * (`#pantry/grammar/install-rows.ts`).
+   */
+  readonly installRows: InstallRows<K, N>;
+  /**
    * `KindByNameUnder`: parent → names, the expanded names of the element kinds a parent
    * that admits a foreign element admits, which no foreign element under it holds (C8).
    */
@@ -868,6 +880,13 @@ export const composeFacts = <const V extends readonly Vocabulary[]>(
     const expression = stated.map((facet) => facet.expression);
     const fitRosters = { baseTypes: baseTypeRoster, cardinalities, kinds: kinds.nodeKind };
 
+    const barredBy = yield* barredByOf({
+      admission,
+      attributes: kinds.attributeName,
+      facets: stated.map((facet) => facet.children),
+      kinds: kinds.nodeKind,
+      positions: installed.content.positions,
+    });
     return {
       ancestry: generateAncestry({
         facets: stated.map((facet) => facet.ancestry),
@@ -879,13 +898,7 @@ export const composeFacts = <const V extends readonly Vocabulary[]>(
         Option.toArray(given).map((value) => ({ kind, name, value })),
       ),
       attributes,
-      barredBy: yield* barredByOf({
-        admission,
-        attributes: kinds.attributeName,
-        facets: stated.map((facet) => facet.children),
-        kinds: kinds.nodeKind,
-        positions: installed.content.positions,
-      }),
+      barredBy,
       baseTypes: baseTypeRoster,
       bindingFit: bindingFit({ facets: expression, rosters: fitRosters }),
       content: installedFacts,
@@ -909,6 +922,17 @@ export const composeFacts = <const V extends readonly Vocabulary[]>(
         alternatives: includeAlternativesOf(list.flatMap((entry) => entry.models)),
         kinds: kinds.nodeKind,
       }),
+      installRows: installRowsOf(
+        {
+          attributeCounts,
+          attributes,
+          barredBy,
+          content: installed.content,
+          kinds: base,
+          xsi: xsiFacts,
+        },
+        openElementClasses,
+      ),
       kindByNameUnder: namesUnder({
         admissionIn: installed.content.admissionIn,
         families: installed.content.contentModelOf,

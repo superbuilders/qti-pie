@@ -12,7 +12,7 @@
  */
 import { Array as Arr } from "effect";
 import type { Option } from "effect";
-import { closed, idField, indexed, roster, valueField } from "#pantry/grammar/closed.ts";
+import { closed, idField, indexed, once, roster, valueField } from "#pantry/grammar/closed.ts";
 import type { IdField, Indexed, NonEmptyRoster, ValueField } from "#pantry/grammar/closed.ts";
 import { fixedKinds, foreignKinds, openClasses } from "#pantry/grammar/kinds.ts";
 import { spelledNamespace } from "#pantry/vocab/namespaces.ts";
@@ -301,18 +301,22 @@ export const resolution = <Kind extends string, Name extends string>(
    * Each expanded name's element kinds, by namespace and then local name, in code order. The kind
    * is `ElementName`'s key, a `NodeKind` handle, so a resolved kind is a `Kind` by its type.
    */
-  const candidates = new Map<string, Map<string, Kind[]>>();
-  for (const { kind, local, namespace } of kinds.elementName.rows) {
-    candidates
-      .getOrInsertComputed(namespace, () => new Map())
-      .getOrInsertComputed(local, () => [])
-      .push(kind);
-  }
+  const candidates = once(() => {
+    const byName = new Map<string, Map<string, Kind[]>>();
+    for (const { kind, local, namespace } of kinds.elementName.rows) {
+      byName
+        .getOrInsertComputed(namespace, () => new Map())
+        .getOrInsertComputed(local, () => [])
+        .push(kind);
+    }
+
+    return byName;
+  });
 
   return {
     ...kinds,
     resolve: (namespaceName: string, localName: string, parentKind: Kind) =>
-      Arr.findFirst(candidates.get(namespaceName)?.get(localName) ?? [], (kind) =>
+      Arr.findFirst(candidates().get(namespaceName)?.get(localName) ?? [], (kind) =>
         admits(parentKind, kind),
       ),
   };

@@ -26,6 +26,16 @@ export const foreignKinds = {
 } as const satisfies Readonly<Record<NamespaceClass, string>>;
 
 /**
+ * The element classes, the `NodeKind` handles of a foreign element by its namespace's class:
+ * `foreign-element`, `no-namespace-element` and `own-namespace-element`.
+ */
+export const openElementClasses = [
+  foreignKinds.other,
+  foreignKinds.absent,
+  foreignKinds.own,
+] as const;
+
+/**
  * The kind of a foreign element of some namespace class.
  */
 export type ForeignKind = (typeof foreignKinds)[NamespaceClass];

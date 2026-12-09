@@ -36,7 +36,7 @@
  *   underscores (`N1_sentinel` for "N1 sentinel"); no law name holds an underscore.
  */
 import * as g from "@bjornpagen/grizzle";
-import { nonElementKinds } from "#pantry/grammar/kinds.ts";
+import { nonElementKinds, openElementClasses } from "#pantry/grammar/kinds.ts";
 import {
   AdmissionIn,
   AnonymousType,
@@ -66,7 +66,6 @@ import {
   XsiType,
   interactionKinds,
   natural,
-  openElementClasses,
 } from "#pantry/grammar/install.ts";
 import { Language, RootLanguage } from "#pantry/qti/expression-types.ts";
 import { EntryPath, matchedText, PackageName } from "#pantry/qti/limits.ts";

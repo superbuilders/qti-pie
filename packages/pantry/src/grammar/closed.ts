@@ -302,6 +302,20 @@ export class OutsideCodeSpace extends Schema.TaggedError<OutsideCodeSpace>()("Ou
 }
 
 /**
+ * Read a value built on the first read and kept, for an index a reader may never consult: a
+ * process that loads a stored grammar to declare its relations reads few of its indexes, and
+ * building each at load would cost more than reading the data it indexes.
+ *
+ * @param build - Builds the value, once.
+ * @returns A read of the value, built on the first call.
+ */
+export const once = <A>(build: () => A): (() => A) => {
+  let built: { readonly value: A } | undefined;
+
+  return () => (built ??= { value: build() }).value;
+};
+
+/**
  * Construct a roster from its handles in code order. It checks no handle: grizzle refuses a roster
  * that lists a handle twice when it declares one (`closed(name, handles)`), and the tests over a
  * composition declare each of its rosters, one grizzle never sees among them, to read that refusal
@@ -315,12 +329,14 @@ export const roster = <const Handles extends readonly string[]>(
   name: string,
   handles: Handles,
 ): Roster<Handles[number], Handles> => {
-  const codes = new Map<Primitive, number>(handles.map((handle, code) => [handle, code]));
+  const codesOf = once(
+    () => new Map<Primitive, number>(handles.map((handle, code) => [handle, code])),
+  );
 
   return {
-    codeOf: (handle: Primitive) => Option.fromNullishOr(codes.get(handle)),
+    codeOf: (handle: Primitive) => Option.fromNullishOr(codesOf().get(handle)),
     handles,
-    has: (value: string): value is Handles[number] => codes.has(value),
+    has: (value: string): value is Handles[number] => codesOf().has(value),
     name,
   };
 };
@@ -464,15 +480,19 @@ const lookupOf = <Key extends readonly AnyKeyField[], Entry extends { readonly r
     );
   }
 
-  const byKey = new Map<number, Entry>();
-  for (const entry of entries) {
-    for (const at of Option.toArray(keyNumberOf(key, entry.row))) {
-      byKey.set(at, entry);
+  const index = once(() => {
+    const byKey = new Map<number, Entry>();
+    for (const entry of entries) {
+      for (const at of Option.toArray(keyNumberOf(key, entry.row))) {
+        byKey.set(at, entry);
+      }
     }
-  }
+
+    return byKey;
+  });
 
   return (at) =>
-    Option.flatMap(keyNumberOf(key, at), (number) => Option.fromNullishOr(byKey.get(number)));
+    Option.flatMap(keyNumberOf(key, at), (number) => Option.fromNullishOr(index().get(number)));
 };
 
 /**
@@ -503,8 +523,8 @@ export const closed = <
 });
 
 /**
- * Index a closed relation's rows by their keys, for a reader that looks rows up: built once, where
- * a serving path reads the relation by key ({@link lookupOf}).
+ * Index a closed relation's rows by their keys, for a reader that looks rows up: built once, on its
+ * first lookup, where a serving path reads the relation by key ({@link lookupOf}).
  *
  * @param relation - The relation.
  * @returns It, answering lookups.
@@ -550,7 +570,8 @@ export const sourced = <
 
 /**
  * Index a sourced relation's rows and their sources by their keys, for a reader that looks either
- * up: built once, where a serving path reads the relation by key ({@link lookupOf}).
+ * up: built once, on its first lookup, where a serving path reads the relation by key ({@link
+ * lookupOf}).
  *
  * @param relation - The relation.
  * @returns It, answering lookups and sources.

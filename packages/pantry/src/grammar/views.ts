@@ -1,7 +1,8 @@
 /**
  * The views a composition's host reads off its data (`GrammarFacts` of
  * `#pantry/grammar/compose.ts`): `Admission`, each family's sources and shared positions, name
- * resolution and the declared types, each index built once from the data's rows. A composition run
+ * resolution and the declared types, each index built once, on its first read, from the data's
+ * rows. A composition run
  * by `compose` and production's stored one (`#pantry/grammar/production.ts`) read their views
  * through {@link grammarOf} alike, so the two answer alike; and this module loads no generator and
  * no vocabulary, so a process that reads the stored composition loads none.
@@ -11,7 +12,7 @@
 import { Array as Arr, Option } from "effect";
 import type { Admission, AdmittedChild } from "#pantry/grammar/admission.ts";
 import type { AttributeGrammar, Use } from "#pantry/grammar/attributes.ts";
-import { tupleKey } from "#pantry/grammar/closed.ts";
+import { once, tupleKey } from "#pantry/grammar/closed.ts";
 import type { Roster } from "#pantry/grammar/closed.ts";
 import type { Grammar, GrammarFacts } from "#pantry/grammar/compose.ts";
 import type { ContentFacts, ContentGrammar } from "#pantry/grammar/content.ts";
@@ -30,18 +31,26 @@ import type { Source } from "#pantry/vocab/inventory/types.ts";
 export const contentViews = <K extends string>(
   content: ContentFacts<K>,
 ): { readonly admission: Admission; readonly content: ContentGrammar<K> } => {
-  const families = new Map(content.positionSources.map((family) => [family.parent, family]));
-  const sharedNumbers = new Map(
-    content.sharedNumbers.map(({ kind, model, numbers }) => [tupleKey([model, kind]), numbers]),
+  const families = once(
+    () => new Map(content.positionSources.map((family) => [family.parent, family])),
   );
-  const statedSources = new Map(
-    content.stated.map(({ child, parent, source }) => [tupleKey([parent, child]), source]),
+  const sharedNumbers = once(
+    () =>
+      new Map(
+        content.sharedNumbers.map(({ kind, model, numbers }) => [tupleKey([model, kind]), numbers]),
+      ),
+  );
+  const statedSources = once(
+    () =>
+      new Map(
+        content.stated.map(({ child, parent, source }) => [tupleKey([parent, child]), source]),
+      ),
   );
   const sourceOf = (key: {
     readonly parent: string;
     readonly position: string;
   }): Option.Option<Source> =>
-    Option.flatMap(Option.fromNullishOr(families.get(key.parent)), (family) => {
+    Option.flatMap(Option.fromNullishOr(families().get(key.parent)), (family) => {
       const number = Number(key.position);
 
       return number === 0
@@ -61,7 +70,7 @@ export const contentViews = <K extends string>(
       sourceOf: (key) =>
         Option.flatMap(lookup(key), ({ position: at }) =>
           Option.orElse(
-            Option.fromUndefinedOr(statedSources.get(tupleKey([key.parent, key.child]))),
+            Option.fromUndefinedOr(statedSources().get(tupleKey([key.parent, key.child]))),
             () => sourceOf({ parent: key.parent, position: at }),
           ),
         ),
@@ -71,7 +80,7 @@ export const contentViews = <K extends string>(
       sharedPositions: ({ kind, parent }) =>
         Option.match(content.sharedModelOf.lookup({ parent }), {
           onNone: () => [],
-          onSome: ({ model: shared }) => sharedNumbers.get(tupleKey([shared, kind])) ?? [],
+          onSome: ({ model: shared }) => sharedNumbers().get(tupleKey([shared, kind])) ?? [],
         }),
       sourceOf,
     },
@@ -85,9 +94,11 @@ export const contentViews = <K extends string>(
  * @returns The relations with {@link XsiTypes.declaredType}.
  */
 export const xsiViews = <K extends string>(facts: XsiFacts<K>): XsiTypes<K> => {
-  const declared = new Map(facts.declared.map(({ kind, type }) => [kind, type] as const));
+  const declared = once(
+    () => new Map(facts.declared.map(({ kind, type }) => [kind, type] as const)),
+  );
 
-  return { ...facts, declaredType: (kind) => Option.fromNullishOr(declared.get(kind)) };
+  return { ...facts, declaredType: (kind) => Option.fromNullishOr(declared().get(kind)) };
 };
 
 /**

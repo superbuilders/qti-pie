@@ -16,7 +16,7 @@ import {
 import { includeAlternativesOf } from "#pantry/grammar/include.ts";
 import * as install from "#pantry/grammar/install.ts";
 import { grammar } from "#pantry/grammar/production.ts";
-import { foreignKinds, nonElementKinds } from "#pantry/grammar/kinds.ts";
+import { foreignKinds, nonElementKinds, openElementClasses } from "#pantry/grammar/kinds.ts";
 import { valueDomainRoster } from "#pantry/grammar/value-domain-roster.ts";
 import { admittedOf, includeRowsOf, symbolRowsOf } from "#pantry/test/indexes.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
@@ -931,10 +931,7 @@ describe("the rosters", () => {
       new Set(grammar.kinds.interaction.rows.map(({ kind }) => kind)),
     );
     assert.lengthOf(install.interactionKinds, 22);
-    assert.deepStrictEqual(
-      new Set(install.openElementClasses),
-      new Set(Object.values(foreignKinds)),
-    );
+    assert.deepStrictEqual(new Set(openElementClasses), new Set(Object.values(foreignKinds)));
     assert.deepStrictEqual(
       new Set(install.documentTypes),
       new Set(grammar.package.rootOfType.rows.map(({ type }) => type)),
