@@ -216,16 +216,17 @@ const reviewedPartialMembers: readonly string[] = [
  * Each partial member (`partialMembers`) the island, the frame's boot or one of Alpha's modules may
  * reach, by the file that names it, each reviewed. A prototype's member is matched by its name
  * alone, so most are other members of the name (an array's `keys`, a list's `length`, a node's
- * `remove`): instance.ts's `length` is an array's, the breaches `isInstance` counts in a token. The
- * ones reached: `KeyboardEvent.repeat`, partial in Chrome before 137 on Linux and Windows (a key
- * pressed while another is held reads `false`), which a PCI and the frame's boot read only to drop
- * a held key's repeats; and `Window.devicePixelRatio`, partial in Safari before 26.4 (it does not
- * change when the page is zoomed), which the island and the frame read to round a height. A `get`
- * named in a module is a map's (`Map.prototype.get`, at the floor in every browser of it: Chrome
- * 38, Safari 8, Firefox 13), never the custom element registry's: count-placements reads the
- * counter or zone a press passes through from its map of the board's buttons, and the PCI island's
- * reader of a frame message reads its kind's reader from a map built of `Object.entries`, never a
- * font set's.
+ * `remove`): instance.ts's `length` is an array's, the breaches `isInstance` counts in a token.
+ * The ones reached: `KeyboardEvent.repeat`, partial in Chrome before 137 on Linux and
+ * Windows (a key pressed while another is held reads `false`), which a PCI and presence's filter
+ * of the child's input (`isChildInput`, the page's beacon's and the frame's boot's) read only to
+ * drop a held key's repeats; and `Window.devicePixelRatio`, partial in Safari before
+ * 26.4 (it does not change when the page is zoomed), which the island and the frame read to round a
+ * height. A `get` named in a module is a map's (`Map.prototype.get`, at the floor in every browser
+ * of it: Chrome 38, Safari 8, Firefox 13), never the custom element registry's: count-placements
+ * reads the counter or zone a press passes through from its map of the board's buttons, and the
+ * PCI island's reader of a frame message reads its kind's reader from a map built of
+ * `Object.entries`, never a font set's.
  */
 const reviewedPartialReach: readonly string[] = [
   "held.ts: CustomElementRegistry.get",
@@ -250,12 +251,12 @@ const reviewedPartialReach: readonly string[] = [
   "ui/portable-custom/host.ts: Window.devicePixelRatio",
   "ui/portable-custom/landing.ts: SourceBufferList.length",
   "ui/portable-custom/landing.ts: Window.devicePixelRatio",
-  "ui/presence/beacon.ts: SourceBuffer.abort",
+  "ui/presence/run.ts: KeyboardEvent.repeat",
+  "ui/presence/run.ts: SourceBuffer.abort",
   "ui/responses.tsx: CustomElementRegistry.get",
   "ui/responses.tsx: FontFaceSet.values",
   "ui/responses.tsx: SourceBufferList.length",
   "ui/portable-custom/frame-boot.ts: CustomElementRegistry.get",
-  "ui/portable-custom/frame-boot.ts: KeyboardEvent.repeat",
   "ui/portable-custom/frame-boot.ts: SourceBufferList.length",
   "ui/portable-custom/frame-boot.ts: WakeLockSentinel.type",
   "ui/portable-custom/frame-boot.ts: console.timeStamp",

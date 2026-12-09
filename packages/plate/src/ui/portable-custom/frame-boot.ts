@@ -97,7 +97,8 @@ import type {
   FrameDigest,
   PageMessage,
 } from "#plate/ui/portable-custom/protocol.ts";
-import type { presenceBeaconPeriodMillis } from "#plate/ui/presence/beacon.ts";
+import { isChildInput, presenceInputEvents } from "#plate/ui/presence/run.ts";
+import type { PresenceInputEvent, presenceBeaconPeriodMillis } from "#plate/ui/presence/run.ts";
 
 /**
  * Any function a PCI's code hands the loader or the bridge: an AMD factory, a `require` callback,
@@ -420,24 +421,6 @@ interface Fields {
 }
 
 /**
- * The name of each event of a device's own input the frame relays as the child's presence
- * ({@link bootFrame}'s `relayedEvents`): a closed union, so no event a document fires of itself,
- * `scroll`, `scrollend`, `pointerover`, `focus`, `transitionend` and the like, can be written into
- * the roster.
- */
-type DeviceInput =
-  | "beforeinput"
-  | "click"
-  | "keydown"
-  | "keyup"
-  | "pointerdown"
-  | "pointermove"
-  | "pointerup"
-  | "touchend"
-  | "touchstart"
-  | "wheel";
-
-/**
  * Run a Portable Custom Interaction's frame: install the AMD loader and the bridge, then load,
  * instantiate, relay and complete the PCI as the island asks (the module doc). It does nothing in
  * a frame whose URL names no nonce, since no message of its could be trusted. It takes only a
@@ -450,8 +433,18 @@ type DeviceInput =
  *
  * @param own The digest of the page the boot is written into (`FrameDigest` in
  *   `#plate/ui/portable-custom/protocol.ts`), which `framePage` writes as its argument.
+ * @param relayedEvents The window events the frame relays as `touched`, the child's input:
+ *   `presenceInputEvents` of `#plate/ui/presence/run.ts`, the page's beacon's one roster, which
+ *   {@link frameScriptOf} writes as the boot's argument.
+ * @param childInput Whether an input event is the child's own action: `isChildInput` of
+ *   `#plate/ui/presence/run.ts`, the beacon's one filter, whose source {@link frameScriptOf}
+ *   writes as the boot's argument.
  */
-export const bootFrame = (own: string): void => {
+export const bootFrame = (
+  own: string,
+  relayedEvents: readonly PresenceInputEvent[],
+  childInput: (event: Event) => boolean,
+): void => {
   const nonce = decodeURIComponent(location.hash.slice(1));
 
   if (nonce === "") {
@@ -490,35 +483,7 @@ export const bootFrame = (own: string): void => {
   const bridgeId = "qtiCustomInteractionContext";
   const commonJsNames = ["require", "exports", "module"] as const;
   /**
-   * The window events the frame relays as `touched`, each one the browser fires, trusted, only for
-   * the child's own action: a pointer's, a key's, a touch's and a wheel's; `click`, which a screen
-   * reader's double tap and switch access send with no pointer event; and `beforeinput`, which
-   * dictation, voice control, an IME's committed text and autofill send with no key event, and
-   * which a script's `execCommand` never fires. Nothing a document fires of itself is on it: no
-   * `scroll` or `resize`, which the frame's layout fires as trusted whatever moved it, the frame
-   * settling its own height among them (FN-RUN, 2026-11-30: an idle child was marked present so),
-   * and no `input`, which `execCommand` fires trusted with no `beforeinput` (RED, 2026-11-30).
-   *
-   * @see https://www.w3.org/TR/pointerevents3/#pointer-event-types
-   * @see https://www.w3.org/TR/uievents/#events-keyboard-types
-   * @see https://www.w3.org/TR/touch-events/#list-of-touchevent-types
-   * @see https://www.w3.org/TR/uievents/#events-wheelevents
-   * @see https://w3c.github.io/input-events/#event-type-beforeinput
-   */
-  const relayedEvents: readonly DeviceInput[] = [
-    "pointerdown",
-    "pointerup",
-    "pointermove",
-    "keydown",
-    "keyup",
-    "touchstart",
-    "touchend",
-    "wheel",
-    "click",
-    "beforeinput",
-  ];
-  /**
-   * The beacon's period (`presenceBeaconPeriodMillis` in `#plate/ui/presence/beacon.ts`), the
+   * The beacon's period (`presenceBeaconPeriodMillis` in `#plate/ui/presence/run.ts`), the
    * least time between two `touched` posts: the beacon reads the child's last input at each tick,
    * so one post a period is all it can hear. Its type is the beacon's constant's own.
    */
@@ -4307,10 +4272,9 @@ export const bootFrame = (own: string): void => {
   /**
    * Tell the island the child's input reached the frame, at most once per beacon period, by the
    * input event's own time, until the PCI has completed, after which the frame relays nothing and
-   * the island removes it. Only an event the browser fires for the user's own action counts
-   * (`isTrusted`): a PCI's script that calls `click()` or dispatches an event is no child. A key
-   * held down repeats its `keydown` (`repeat`) for as long as it is held, a book left on the
-   * keyboard as well as a finger, and a repeat is no new action, so it is not relayed.
+   * the island removes it. Only the child's own action counts, as `childInput` (the beacon's one
+   * filter) tells it: a PCI's script that calls `click()` or dispatches an event is no child, and
+   * nor is a held key's repeat.
    *
    * @param event One of the child's input events, at the frame's window.
    * @constraint A frame runs arbitrary PCI code, which the page beside it does not: an
@@ -4325,14 +4289,7 @@ export const bootFrame = (own: string): void => {
    * @see https://dom.spec.whatwg.org/#dom-event-istrusted
    */
   const touched = (event: Event): void => {
-    const repeated = "repeat" in event && event.repeat === true;
-
-    if (
-      !completed &&
-      event.isTrusted &&
-      !repeated &&
-      event.timeStamp - touchedAt >= touchPeriodMs
-    ) {
+    if (!completed && childInput(event) && event.timeStamp - touchedAt >= touchPeriodMs) {
       touchedAt = event.timeStamp;
       post({ kind: "touched", nonce });
     }
@@ -4357,17 +4314,18 @@ export const bootFrame = (own: string): void => {
 /**
  * Write the boot as a frame page writes it, the one way every host's page does: the function's
  * source text, run once in strict mode, as the PCI contract asks of the context a PCI's code runs
- * in, handed the page's digest. The text holds no `</script` and no `<!--`, which would end or bend
- * the script element: the boot's source has neither, and a digest is hexadecimal, as its type
- * holds: only `frameDigestOf` makes one. A page written
- * with `frameScriptOf("")` is the page with its own digest written empty, whose SHA-256 is the
- * page's digest (`frameDigestOf` in `#plate/ui/portable-custom/frame-page.ts`).
+ * in, handed the page's digest and presence's one roster and filter of the child's input
+ * (`#plate/ui/presence/run.ts`). The text holds no `</script` and no `<!--`, which would end or
+ * bend the script element: the boot's source has neither, and a digest is hexadecimal, as its type
+ * holds: only `frameDigestOf` makes one. A page written with `frameScriptOf("")` is the page with
+ * its own digest written empty, whose SHA-256 is the page's digest (`frameDigestOf` in
+ * `#plate/ui/portable-custom/frame-page.ts`).
  *
  * @param digest The page's digest, or the empty string for the page its digest is taken of.
  * @returns The script's text.
  */
 export const frameScriptOf = (digest: FrameDigest | ""): string =>
-  `"use strict";(${String(bootFrame)})(${JSON.stringify(digest)});`;
+  `"use strict";(${String(bootFrame)})(${JSON.stringify(digest)},${JSON.stringify(presenceInputEvents)},${String(isChildInput)});`;
 
 /**
  * Write a frame page's digest as the one rule writes it: the page's SHA-256 (of its HTML with its

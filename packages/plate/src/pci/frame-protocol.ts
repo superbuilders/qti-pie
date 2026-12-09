@@ -282,7 +282,7 @@ export interface FrameFailed {
 
 /**
  * The child's input reached the frame: one of the window events that are the child's input
- * (`presenceInputEvents` in `#plate/ui/presence/beacon.ts`), at most once per beacon period, so a
+ * (`presenceInputEvents` in `#plate/ui/presence/run.ts`), at most once per beacon period, so a
  * child working inside the PCI alone counts as present (`touch` of the beacon's).
  */
 export interface FrameTouched {

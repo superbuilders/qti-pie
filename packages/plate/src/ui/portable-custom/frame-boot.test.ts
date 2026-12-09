@@ -55,6 +55,11 @@ import { boxHolds } from "#plate/test/box.ts";
 import { unrunBlocks } from "#plate/test/coverage.ts";
 import { stubPromise } from "#plate/test/stub-promise.ts";
 import { bootFrame } from "#plate/ui/portable-custom/frame-boot.ts";
+import {
+  isChildInput,
+  presenceBeaconPeriodMillis,
+  presenceInputEvents,
+} from "#plate/ui/presence/run.ts";
 import { framePage } from "#plate/ui/portable-custom/frame-page.ts";
 import {
   lackedIn,
@@ -62,7 +67,6 @@ import {
   reachedMembers,
   removeLaterMembers,
 } from "#plate/test/browser-floor.ts";
-import { presenceBeaconPeriodMillis } from "#plate/ui/presence/beacon.ts";
 import type {
   FrameDigest,
   FrameNonce,
@@ -357,7 +361,7 @@ const routedFrame = (routes: readonly PciFrameRoute[], entry: string | null): Lo
   vi.stubGlobal("PointerEvent", RunPointerEvent);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "" }));
-  bootFrame(frameDigest);
+  bootFrame(frameDigest, presenceInputEvents, isChildInput);
 
   const loaded: PageLoad = {
     digest: frameDigest,
@@ -1450,7 +1454,7 @@ const booted = (
   vi.stubGlobal("requestAnimationFrame", (rendered: () => void) => {
     rendered();
   });
-  bootFrame(frameDigest);
+  bootFrame(frameDigest, presenceInputEvents, isChildInput);
 
   return {
     animations,
@@ -10670,13 +10674,13 @@ describe("the frame's boot, run", () => {
 
   it("names its page by its digest, the SHA-256 of the page's HTML as this build writes it, its own digest written empty, which the boot holds as its own", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const unsigned = page.html.replace(`(${JSON.stringify(page.digest)});`, () => '("");');
+    const unsigned = page.html.replace(`(${JSON.stringify(page.digest)},`, () => '("",');
     const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
 
     assert.include(
       page.html,
-      `(${JSON.stringify(page.digest)});`,
-      "the page writes it as the boot's argument",
+      `(${JSON.stringify(page.digest)},`,
+      "the page writes it as the boot's first argument",
     );
     assert.strictEqual(
       page.digest,

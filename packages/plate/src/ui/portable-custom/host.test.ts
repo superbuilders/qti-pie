@@ -29,7 +29,7 @@ import {
   presenceBeaconPeriodMillis,
   presenceIdleMillis,
   runPresenceBeacon,
-} from "#plate/ui/presence/beacon.ts";
+} from "#plate/ui/presence/run.ts";
 
 /**
  * A failure as a frame other than plate's might post it: a cause and fields of any name, or a free

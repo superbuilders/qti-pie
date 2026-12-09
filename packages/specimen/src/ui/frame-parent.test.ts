@@ -41,6 +41,7 @@ import { Effect } from "effect";
 import { Digest } from "effect/crypto";
 import type { Browser, Page } from "playwright-core";
 import {
+  isChildInput,
   presenceBeaconPeriodMillis,
   presenceIdleMillis,
   presenceInputEvents,
@@ -141,6 +142,7 @@ const ticks = [];
 window.tick = (by) => { window.virtual += by; for (const each of ticks) each(); };
 window.send = (message) => document.querySelector("iframe").contentWindow.postMessage(message, "*");
 const presenceInputEvents = ${JSON.stringify(presenceInputEvents)};
+const isChildInput = ${String(isChildInput)};
 const presenceIdleMillis = ${String(presenceIdleMillis)};
 const presenceBeaconPeriodMillis = ${String(presenceBeaconPeriodMillis)};
 const runPresenceBeacon = ${String(runPresenceBeacon)};

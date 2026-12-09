@@ -58,21 +58,19 @@ export { PciFailures, pciFailureText } from "#plate/ui/portable-custom/failures.
 
 export type { PciFailure, PciFailureCause } from "#plate/ui/portable-custom/failures.tsx";
 
+export { PresenceTouches, usePresenceBeacon } from "#plate/ui/presence/beacon.ts";
+
+export type { PresenceBeacon } from "#plate/ui/presence/beacon.ts";
+
 export {
-  PresenceTouches,
+  isChildInput,
   presenceBeaconPeriodMillis,
   presenceIdleMillis,
   presenceInputEvents,
   runPresenceBeacon,
-  usePresenceBeacon,
-} from "#plate/ui/presence/beacon.ts";
+} from "#plate/ui/presence/run.ts";
 
-export type {
-  PresenceBeacon,
-  PresenceInputEvent,
-  PresencePage,
-  RunningBeacon,
-} from "#plate/ui/presence/beacon.ts";
+export type { PresenceInputEvent, PresencePage, RunningBeacon } from "#plate/ui/presence/run.ts";
 
 export { Responses, useTyping } from "#plate/ui/responses.tsx";
 
