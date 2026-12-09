@@ -46,12 +46,8 @@ import { searched } from "@bjornpagen/testing/vitest";
 import type * as g from "@bjornpagen/grizzle";
 import { Duration, Effect, Option } from "effect";
 import { Qti } from "#pantry/qti/schema.ts";
-import {
-  BindingFit,
-  grammar,
-  interactionKinds,
-  RecordBindingFit,
-} from "#pantry/grammar/install.ts";
+import { BindingFit, interactionKinds, RecordBindingFit } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { anyTypeKinds } from "#pantry/qti/interactions.ts";

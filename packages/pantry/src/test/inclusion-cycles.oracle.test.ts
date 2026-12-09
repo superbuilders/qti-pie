@@ -33,7 +33,7 @@ import { keyBreachesOf } from "#pantry/test/key-breaches.ts";
 import { judge } from "#pantry/test/oracle.ts";
 import { scratchDirectory } from "#pantry/test/scratch.ts";
 import { lawNameOf } from "#pantry/import/refusal.ts";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { laws } from "#pantry/test/installed-laws.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 

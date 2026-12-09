@@ -17,7 +17,7 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Option, Schema } from "effect";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { Qti } from "#pantry/qti/schema.ts";

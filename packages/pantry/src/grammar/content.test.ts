@@ -20,7 +20,7 @@ import {
   Result,
 } from "effect";
 import { roster } from "#pantry/grammar/closed.ts";
-import { composed } from "#pantry/grammar/compose.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { contentOf } from "#pantry/grammar/content.ts";
 import type { ModelEdit } from "#pantry/grammar/content.ts";
 import { modelEdits, schemas } from "#pantry/grammar/content.dictionary.ts";
@@ -48,7 +48,6 @@ import { xsdCachePresent } from "#pantry/test/xsd-catalog.ts";
 /**
  * The composed grammar of production, failing the test that reads it when a generator refuses.
  */
-const grammar = Effect.fromResult(composed());
 
 /**
  * A pinned schema set and its contents under the composed grammar's resolution.
@@ -91,7 +90,7 @@ const readingOf = Effect.fn("test.readingOf")(function* readingOf(root: SourcePa
     return held;
   }
 
-  const { kinds } = yield* grammar;
+  const { kinds } = grammar;
   const { set } = yield* loadXsd(root);
   const reading: SchemaReading = { contents: xsdContents(set, resolverOf(kinds)).contents, set };
   yield* Ref.update(readings, (read) => new Map([...read, [root, reading]]));
@@ -408,7 +407,7 @@ layer(SchemaReadings.layer)("the pinned schema sets' content models", (suite) =>
            * over that alphabet, 3 where it holds at most 4 kinds. A kind with more than one content
            * is skipped, and the count reported.
            */
-          const composedGrammar = yield* grammar;
+          const composedGrammar = grammar;
           const { content, kinds } = composedGrammar;
           const admission = admittedOf(content.contentModelOf, content.admissionIn);
           const draw = yield* seededDraw;
@@ -533,7 +532,7 @@ layer(SchemaReadings.layer)("the pinned schema sets' content models", (suite) =>
            * information model §5.54.1), which the XSD's unbounded choice repeats, so Capped holds
            * it at one too.
            */
-          const composedGrammar = yield* grammar;
+          const composedGrammar = grammar;
           const { admission, content, kinds, operatorArity } = composedGrammar;
           const arities = new Set<string>(operatorArity.rows.map(({ kind }) => kind));
           const expected = new Set<string>();

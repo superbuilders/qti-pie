@@ -33,7 +33,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { regex } from "arkregex";
 import type { Regex } from "arkregex";
 import { Array as Arr, Duration, Effect, Formatter, Option, pipe, Predicate, Schema } from "effect";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { readProgram, rowCountsOf } from "#pantry/import/program.ts";
 import type { PackageInputs } from "#pantry/import/write.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";

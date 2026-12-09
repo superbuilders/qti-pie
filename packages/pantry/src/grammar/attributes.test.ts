@@ -66,7 +66,8 @@ import {
 import { boxHolds } from "#pantry/test/box.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
 import type { Roster } from "#pantry/grammar/closed.ts";
-import { composed, processCompiler } from "#pantry/grammar/compose.ts";
+import { processCompiler } from "#pantry/grammar/compose.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { patternFlags } from "#pantry/grammar/domains.ts";
 import { openClasses } from "#pantry/grammar/kinds.ts";
 import { loadXsd, XsdOracleLayer, xsdContents } from "#pantry/test/gen/grammar.ts";
@@ -1837,8 +1838,8 @@ describe("The spec readings", () => {
    * Schematron's extension rules cover, the `data-*` class alone, so a `role` there is no name it
    * admits.
    */
-  const sourceHasNoRole = Effect.gen(function* sourceHasNoRole() {
-    const { attributes } = yield* Effect.fromResult(composed());
+  const sourceHasNoRole = Effect.sync(() => {
+    const { attributes } = grammar;
     assert.deepStrictEqual(
       attributes.admission.lookup({ kind: "source", name: "role" }),
       Option.none(),
@@ -1983,8 +1984,8 @@ describe("The spec readings", () => {
    * leaf. Bound: every list of one to eight tokens over four samples (87,380), each kind with
    * a default shape, under its kind and every governor of it.
    */
-  const defaultAreaCoords = Effect.gen(function* defaultAreaCoords() {
-    const { attributes } = yield* Effect.fromResult(composed());
+  const defaultAreaCoords = Effect.sync(() => {
+    const { attributes } = grammar;
     const byHandle = new Map(attributes.domains.map((domain) => [domain.handle, domain]));
     const areaKinds = attributeDeclarations
       .filter(({ domain, name }) => name === "shape" && enumerationOf(domain).includes("default"))
@@ -2345,7 +2346,7 @@ describe("The XSD's attribute uses", () => {
     "are what the composed grammar admits on every kind the XSD reading reaches, with the XSD's use, the layer's names aside",
     () =>
       Effect.gen(function* attributeUsesAreTheXsds() {
-        const { attributes, kinds } = yield* Effect.fromResult(composed());
+        const { attributes, kinds } = grammar;
         const differences: string[] = [];
         let compared = 0;
         for (const root of xsdUseSchemas) {
@@ -2423,7 +2424,7 @@ describe("The XSD's attribute uses", () => {
     "give every kind the pinned schema sets type with simple content a text domain (A9), each kind of every set a document is assessed against",
     () =>
       Effect.gen(function* simpleContentIsText() {
-        const { attributes, kinds } = yield* Effect.fromResult(composed());
+        const { attributes, kinds } = grammar;
         const untexted: string[] = [];
         let simple = 0;
         for (const root of documentSchemas) {
@@ -2458,8 +2459,8 @@ describe("The document layer", () => {
   it.effect(
     "admits xml.xsd's four globals under their own domains on every kind whose lax or strict attribute wildcard admits the XML namespace, and under the open domain where it skips",
     () =>
-      Effect.gen(function* layerFollowsTheWildcards() {
-        const { attributes, kinds } = yield* Effect.fromResult(composed());
+      Effect.sync(() => {
+        const { attributes, kinds } = grammar;
         const byHandle = new Map(attributes.domains.map((domain) => [domain.handle, domain]));
         /**
          * Spec reading `extension-attribute-lists`: on an element the Schematron's extension rules
@@ -2605,7 +2606,7 @@ describe("The Schematron's ARIA role rules", () => {
   const ariaRolesFromTheText = Effect.gen(function* ariaRolesFromTheText() {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* xsdDirectory;
-    const { attributes } = yield* Effect.fromResult(composed());
+    const { attributes } = grammar;
     const byHandle = new Map(attributes.domains.map((domain) => [domain.handle, domain]));
     const rules = ariaRulesIn(yield* fs.readFileString(`${directory}/${ariaRuleSource}`));
     const heading = rules.get("h1") ?? "";

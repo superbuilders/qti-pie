@@ -15,12 +15,8 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter, Option, Result } from "effect";
 import { inject } from "vitest";
-import {
-  ChoiceBound,
-  ContentReference,
-  grammar,
-  interactionKinds,
-} from "#pantry/grammar/install.ts";
+import { ChoiceBound, ContentReference, interactionKinds } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { anyTypeKinds, cardinalityKinds, itemBuiltInNames } from "#pantry/qti/interactions.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";

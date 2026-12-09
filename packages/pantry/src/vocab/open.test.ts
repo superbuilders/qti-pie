@@ -5,7 +5,8 @@ import { int } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Formatter, Option, Result } from "effect";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
-import { composed, coveredBy, namespaceLaxKinds } from "#pantry/grammar/compose.ts";
+import { coveredBy, namespaceLaxKinds } from "#pantry/grammar/compose.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { foreignKinds, isForeignKind } from "#pantry/grammar/kinds.ts";
 import { constraintAdmits, foreignNamespace } from "#pantry/test/gen/vocab.ts";
 import { attributeWildcards } from "#pantry/vocab/inventory/attributes.ts";
@@ -186,7 +187,6 @@ describe("vocab/open.ts namespace classes against XML Schema 1.0, 3.10.4", () =>
     "admits a foreign element or an open attribute of a namespace exactly where a wildcard does",
     (ctx) =>
       Effect.gen(function* classes() {
-        const grammar = yield* Effect.fromResult(composed());
         const covered = coveredBy(grammar.kinds);
         /**
          * Q8's case 131: an ASI-namespace element, `{…imsqtiasi_v3p0}widget`, under a `##other`

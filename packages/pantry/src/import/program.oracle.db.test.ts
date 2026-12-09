@@ -27,9 +27,9 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { boolean } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Duration, Effect, Formatter, Layer, Option, Result } from "effect";
+import { Duration, Effect, Formatter, Layer, Option } from "effect";
 import { describe, inject } from "vitest";
-import { composed } from "#pantry/grammar/compose.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 
 import { boxHolds } from "#pantry/test/box.ts";
 import { importDir, importDirThrough } from "#pantry/test/import-dir.ts";
@@ -556,7 +556,6 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
           Effect.gen(function* labelCharacteristics() {
             yield* boxHolds(labelSites, LABEL_SITE_CASES);
 
-            const grammar = Result.getOrThrow(composed());
             const laws = lawsOf(grammar);
 
             return yield* exhaust(
@@ -694,7 +693,6 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
             ]),
             (dir) =>
               Effect.gen(function* oneLawBroken() {
-                const grammar = Result.getOrThrow(composed());
                 const judgment = yield* judge(
                   yield* readEntries(PackageLocation.Directory({ path: dir })),
                   grammar,
@@ -1086,8 +1084,6 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
           const dir = yield* materializeProcessing(name);
 
           if (Option.isNone(stated)) {
-            const grammar = Result.getOrThrow(composed());
-
             yield* holdsVerdict(
               name,
               dir,

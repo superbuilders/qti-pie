@@ -8,7 +8,7 @@ import { materializeCorpus, zipMembers } from "#pantry/test/fixtures.ts";
 import { judge } from "#pantry/test/oracle.ts";
 import type { Breach, Judgment } from "#pantry/test/oracle.ts";
 import { settings } from "#pantry/test/settings.ts";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { laws } from "#pantry/test/installed-laws.ts";
 
 /**

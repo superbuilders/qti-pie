@@ -27,7 +27,7 @@ import { array, boolean, element } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect } from "effect";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { boxHolds } from "#pantry/test/box.ts";
 import { declarationQueryLawsOf } from "#pantry/test/declaration-queries.ts";

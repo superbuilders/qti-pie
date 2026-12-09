@@ -6,6 +6,7 @@
     "**/migrations/**",
     "README.md",
     "packages/*/README.md",
+    "packages/pantry/src/grammar/production.generated.json",
     "packages/plate/fixtures/**",
     "packages/plate/src/alpha/pci-modules/*.js",
     "packages/processing/src/alpha/timeback-codemod.js"

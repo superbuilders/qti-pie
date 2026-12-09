@@ -2,13 +2,13 @@
  * The grammar's rosters and closed relations, declared to grizzle (fin.md §17; plan §1.2, and the
  * W5 amendment's C4, C7, C8, C17 and C24).
  *
- * Every row here is a generator's: {@link grammar} is `composed()`, run once when this module
- * loads, and each declaration states one of its relations as `closed.ordered(name, handles)` or
- * `closed.relation(name, fields, key, rows)`. grizzle packs each into a content-addressed constant
- * when a law or a generated field reads it, and installs nothing for one no statement reads. This
- * is the one module under `src/grammar/` that builds with grizzle (`purity.test.ts`; `domains.ts`
- * reads only its published `regexMaxRepeat`), so the generators stay pure and each schema module
- * imports its rosters and relations from here.
+ * Every row here is a generator's: `grammar` is production's composition, read from its stored data
+ * (`#pantry/grammar/production.ts`), and each declaration states one of its relations as
+ * `closed.ordered(name, handles)` or `closed.relation(name, fields, key, rows)`. grizzle packs each
+ * into a content-addressed constant when a law or a generated field reads it, and installs nothing
+ * for one no statement reads. This is the one module under `src/grammar/` that builds with grizzle
+ * (`purity.test.ts`; `domains.ts` reads only its published `regexMaxRepeat`), so the generators
+ * stay pure and each schema module imports its rosters and relations from here.
  *
  * The migration states each constant as one hex literal under its row count and digest, which
  * `grizzle check` decodes, the one form grizzle writes (README, "Closed relations"); a generator
@@ -57,16 +57,17 @@
  * - Lexical forms of coded enumerations (C17).
  */
 import * as g from "@bjornpagen/grizzle";
-import { Array as Arr, Option, pipe, Result } from "effect";
+import { Array as Arr, Option, pipe } from "effect";
 import { attributeCounts, openDomain } from "#pantry/grammar/attributes.ts";
 import type { AttributeCount } from "#pantry/grammar/attributes.ts";
 import { indexed, rowsAt, tupleKey } from "#pantry/grammar/closed.ts";
-import { composed, recordCardinality } from "#pantry/grammar/compose.ts";
+import { recordCardinality } from "#pantry/grammar/compose.ts";
 import type { ComposedGrammar, Kind } from "#pantry/grammar/compose.ts";
 import { cnForms, cnPartForms, cnPatternOf, cnTypes } from "#pantry/grammar/expression.ts";
 import { foreignKinds } from "#pantry/grammar/kinds.ts";
 import { toolLabelKindsOf } from "#pantry/grammar/labels.ts";
 import { patternLiteral } from "#pantry/grammar/names.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { typeDerivations } from "#pantry/vocab/inventory/models.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 
@@ -78,17 +79,6 @@ import { entryOf } from "#pantry/vocab/laws.ts";
  * so no row breaks it, and its law is the law of the values the import derives, "E1 derived".
  */
 export const natural = g.law(entryOf("E1 derived"), g.natural);
-
-/**
- * The composed grammar of production, every relation below read from it.
- *
- * It is computed once, when the module loads, so every process that imports a schema module pays
- * for it there, with this module's declarations: 6.7 s and 541 MB of resident memory on
- * 2026-11-06 at a load average of about 30, `composed()` 3.1 s of it (C24). A generator's refusal
- * is a defect of the vocabulary list, which no declaration can stand without, so it is thrown as
- * the refusal itself, whose message names the rows and the repair.
- */
-export const grammar: ComposedGrammar = Result.getOrThrowWith(composed(), (refusal) => refusal);
 
 /**
  * Take the handles of a roster the generators build from the vocabulary list's content as a

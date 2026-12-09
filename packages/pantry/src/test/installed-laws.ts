@@ -3,7 +3,7 @@
  * (`#pantry/grammar/install.ts`), built once at load: what every test that judges a package by the
  * grammar the importer reads judges it by.
  */
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { lawsOf } from "#pantry/test/oracle.ts";
 
 /**

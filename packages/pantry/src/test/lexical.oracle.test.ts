@@ -31,7 +31,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, beforeAll, describe, it as unit, layer } from "@effect/vitest";
 import { Console, Effect, FileSystem, Option } from "effect";
 import type { ValueDomain } from "#pantry/grammar/attributes.ts";
-import { composed } from "#pantry/grammar/compose.ts";
+import * as production from "#pantry/grammar/production.ts";
 import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
 import {
   accepts,
@@ -180,7 +180,7 @@ describe("lexical.oracle.test.ts, the domains against xmllint", () => {
           yield* requireRecordsLibxml2();
 
           const fs = yield* FileSystem.FileSystem;
-          const grammar = yield* Effect.fromResult(composed()).pipe(Effect.orDie);
+          const grammar = production.grammar;
           const outputRoot = yield* scratchDirectory("xsd-lexical-");
 
           const { declarations, probes, unprobed } = yield* probesOf(grammar);

@@ -16,13 +16,8 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect } from "effect";
 import { patternFlags } from "#pantry/grammar/domains.ts";
-import {
-  BaseType,
-  BuiltIn,
-  BuiltInVariable,
-  grammar,
-  ValueDomainOf,
-} from "#pantry/grammar/install.ts";
+import { BaseType, BuiltIn, BuiltInVariable, ValueDomainOf } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import {

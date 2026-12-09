@@ -5,12 +5,12 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { constant, element, oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Array as Arr, Duration, Effect, FileSystem, Formatter, Option, Result } from "effect";
+import { Array as Arr, Duration, Effect, FileSystem, Formatter, Option } from "effect";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import { admissionOf } from "#pantry/grammar/attributes.ts";
 import type { ValueDomain } from "#pantry/grammar/attributes.ts";
 import { roster } from "#pantry/grammar/closed.ts";
-import { composed } from "#pantry/grammar/compose.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { enumerationKept, patternFlags } from "#pantry/grammar/domains.ts";
 import {
   cp,
@@ -45,7 +45,6 @@ const relations = Effect.sync(() =>
  * The composed grammar, whose attribute grammar states which resource types a resource may name:
  * the value domain of `cp:resource`'s `type` (spec reading `manifest-profile`).
  */
-const grammar = Result.getOrThrow(composed());
 
 /**
  * The value domain `cp:resource`'s `type` is read under, its declared type governing.

@@ -25,11 +25,11 @@
 import { regex } from "arkregex";
 import path from "node:path";
 import { assert, beforeAll, describe, it as unit, layer } from "@effect/vitest";
-import { Console, Effect, FileSystem, Layer, Result } from "effect";
+import { Console, Effect, FileSystem, Layer } from "effect";
 import type { Option } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element } from "@qti-pie/crust/tree.ts";
-import { composed } from "#pantry/grammar/compose.ts";
+import * as production from "#pantry/grammar/production.ts";
 import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { materializeCorpus } from "#pantry/test/fixtures.ts";
@@ -217,7 +217,7 @@ describe.skipIf(!settings.corpusRequested)("xsd.corpus.oracle.test.ts, the corpu
           yield* requireRecordsLibxml2();
 
           const fs = yield* FileSystem.FileSystem;
-          const grammar = yield* Effect.fromResult(composed()).pipe(Effect.orDie);
+          const grammar = production.grammar;
           const laws = lawsOf(grammar);
 
           yield* fs.remove(outputRoot, { force: true, recursive: true });
@@ -463,7 +463,7 @@ const controlled = Effect.fn("test.controlled")(function* controlled(
   documents: Readonly<Record<string, string>>,
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const grammar = yield* Effect.fromResult(composed()).pipe(Effect.orDie);
+  const grammar = production.grammar;
   const laws = lawsOf(grammar);
   const directory = `${controlRoot}/${folder}`;
 
@@ -873,7 +873,7 @@ describe("xsd.corpus.oracle.test.ts, reading `nested-root-in-wildcard`'s class",
          * The verdict is read from xmllint's own report lines by the oracle's reader, so it has
          * whatever shape that reader gives a message.
          */
-        const grammar = Result.getOrThrow(composed());
+        const grammar = production.grammar;
         const item = "{http://www.imsglobal.org/xsd/imsqtiasi_v3p0}qti-assessment-item";
         const stimulus = "{http://www.imsglobal.org/xsd/imsqtiasi_v3p0}qti-assessment-stimulus";
         const file = "nested.xml";
@@ -935,7 +935,7 @@ describe("xsd.corpus.oracle.test.ts, reading `nested-root-in-wildcard`'s class",
          * element's, so the root's refusal stood unmatched, oracle-only, though xmllint had refused
          * it too.
          */
-        const grammar = Result.getOrThrow(composed());
+        const grammar = production.grammar;
         const item = "{http://www.imsglobal.org/xsd/imsqtiasi_v3p0}qti-assessment-item";
         const file = "shared.xml";
         const said = (line: number, text: string): string =>

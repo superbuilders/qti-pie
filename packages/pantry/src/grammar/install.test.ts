@@ -15,15 +15,11 @@ import {
 } from "#pantry/grammar/expression.ts";
 import { includeAlternativesOf } from "#pantry/grammar/include.ts";
 import * as install from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { foreignKinds, nonElementKinds } from "#pantry/grammar/kinds.ts";
 import { valueDomainRoster } from "#pantry/grammar/value-domain-roster.ts";
 import { admittedOf, includeRowsOf, symbolRowsOf } from "#pantry/test/indexes.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
-
-/**
- * The composed grammar, the generators' rows every declaration is compared with.
- */
-const { grammar } = install;
 
 /**
  * How long one exhaustive search here may take: each walks at most a few thousand cases of rows the
@@ -498,7 +494,10 @@ describe("the installed relations", () => {
               coverage: requiredInSpace<"restated">(["restated"]),
               generator: int(0, installed.length - 1),
               literal: Formatter.format,
-              oracle: { kind: "second-implementation", name: "composed()'s closed.ts relations" },
+              oracle: {
+                kind: "second-implementation",
+                name: "the stored composition's closed.ts relations",
+              },
               suite: "grammar/install/rows",
             },
             (index, c) =>

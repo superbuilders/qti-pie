@@ -144,18 +144,17 @@ export type AnonymousType<K extends string = string> = Sourced<
 type AnonymousTypeRow = SourcedRow<readonly [IdField<"kind", string>], readonly []>;
 
 /**
- * The `xsi:type` law's relations of a composition, `K` the `NodeKind` handles their kinds range
- * over.
+ * The `xsi:type` law's relations of a composition as data, `K` the `NodeKind` handles their kinds
+ * range over: what a stored composition holds (`#pantry/grammar/stored.ts`), which
+ * `xsiViews` of `#pantry/grammar/views.ts` reads.
  */
-export interface XsiTypes<K extends string = string> {
+export interface XsiFacts<K extends string = string> {
   readonly anonymousType: AnonymousType<K>;
   /**
-   * Find the type a kind declares: the governing type of its element without `xsi:type`.
-   *
-   * @param kind - The kind.
-   * @returns The declared type's handle, or none for an anonymous one or a kind no model declares.
+   * Each kind whose model declares a named type, with that type's handle, in model order: a kind
+   * no model declares, or declares of an anonymous type, has none.
    */
-  readonly declaredType: (kind: string) => Option.Option<string>;
+  readonly declared: readonly { readonly kind: string; readonly type: string }[];
   /**
    * The `TypeName` roster, the code space of every governing-type field and the types the pinned
    * schemas define: every named type of the pinned XSDs, built-ins included, each as
@@ -166,6 +165,19 @@ export interface XsiTypes<K extends string = string> {
    */
   readonly typeName: Roster<string>;
   readonly xsiType: XsiType<K>;
+}
+
+/**
+ * The `xsi:type` law's relations of a composition, and the host's view of the declared types.
+ */
+export interface XsiTypes<K extends string = string> extends XsiFacts<K> {
+  /**
+   * Find the type a kind declares: the governing type of its element without `xsi:type`.
+   *
+   * @param kind - The kind.
+   * @returns The declared type's handle, or none for an anonymous one or a kind no model declares.
+   */
+  readonly declaredType: (kind: string) => Option.Option<string>;
 }
 
 /**
@@ -229,7 +241,7 @@ export const xsiTypesOf = (input: {
   readonly derivations: readonly TypeDerivation[];
   readonly kinds: Roster<string>;
   readonly models: readonly (ContentModel & { readonly namespace: NamespaceOfKind })[];
-}): Result.Result<XsiTypes, UnderivedType> =>
+}): Result.Result<XsiFacts, UnderivedType> =>
   Result.gen(function* generateXsiTypes() {
     const { derivedFrom, names } = derivationIndexOf(input.derivations);
     const rows: XsiTypeRow[] = [];
@@ -268,10 +280,7 @@ export const xsiTypesOf = (input: {
         payload: [],
         rows: anonymous,
       }),
-      /**
-       * A kind no model declares, or declares of an anonymous type, has none.
-       */
-      declaredType: (kind) => Option.fromNullishOr(declared.get(kind)),
+      declared: [...declared].map(([kind, type]) => ({ kind, type })),
       typeName,
       xsiType: sourced({
         key: [idField("kind", input.kinds), idField("type", typeName)],

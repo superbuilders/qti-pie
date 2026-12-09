@@ -25,11 +25,11 @@ import { readXml } from "@qti-pie/crust/read.ts";
 import {
   documentTypes,
   GoverningOf,
-  grammar,
   interactionKinds,
   ReferenceAttribute,
   ResourceTypeLexical,
 } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
 import {
   namedDocuments,

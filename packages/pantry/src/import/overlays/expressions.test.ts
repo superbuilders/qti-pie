@@ -31,11 +31,11 @@ import {
   BuiltInVariable,
   CardinalityLexical,
   DeclarationKind,
-  grammar,
   OperatorArity,
   OperatorMax,
   VariableReference,
 } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { testRoots } from "#pantry/grammar/references.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
 import { placedRowsOf, placingPackageOf, rowsOf } from "#pantry/import/overlays/expressions.ts";

@@ -82,12 +82,13 @@ import { characterKinds, foreignKinds, isForeignKind } from "#pantry/grammar/kin
 import { generate as generateKinds, resolution } from "#pantry/grammar/rosters.ts";
 import type {
   KindOf,
+  KindRosters,
   Kinds,
   NameOf,
   Vocabulary as KindsVocabulary,
 } from "#pantry/grammar/rosters.ts";
 import { contentOf } from "#pantry/grammar/content.ts";
-import type { ContentError, ContentGrammar } from "#pantry/grammar/content.ts";
+import type { ContentError, ContentFacts, ContentGrammar } from "#pantry/grammar/content.ts";
 import { includeAlternativesOf, includeGrammar } from "#pantry/grammar/include.ts";
 import type { IncludeGrammar } from "#pantry/grammar/include.ts";
 import { heldRootsUnder, namesUnder, typesAvailable } from "#pantry/grammar/names.ts";
@@ -95,7 +96,8 @@ import type { HeldRootsUnder, NamesUnder, TypesAvailable } from "#pantry/grammar
 import { packageGrammar } from "#pantry/grammar/package.ts";
 import { references } from "#pantry/grammar/references.ts";
 import { expandedNameOf, xsiTypesOf } from "#pantry/grammar/xsi.ts";
-import type { UnderivedType, XsiTypes } from "#pantry/grammar/xsi.ts";
+import { contentViews, grammarOf, xsiViews } from "#pantry/grammar/views.ts";
+import type { UnderivedType, XsiFacts, XsiTypes } from "#pantry/grammar/xsi.ts";
 import type { References } from "#pantry/grammar/references.ts";
 import type { PackageGrammar } from "#pantry/grammar/package.ts";
 import {
@@ -608,7 +610,8 @@ const governedOf = (
 };
 
 /**
- * Every closed relation of a composition and the host's views of them.
+ * Every closed relation of a composition, as data: what a stored composition holds
+ * (`#pantry/grammar/stored.ts`), whose views {@link grammarOf} reads.
  *
  * `K` is the composition's `NodeKind` handles and `N` its `AttributeName` handles: every kind field
  * of a relation ranges over `K`, and every attribute-name field over `N`. A generator reads its
@@ -618,13 +621,7 @@ const governedOf = (
  * declares each relation (`closedRows` refuses a closed id outside its roster), so a production row
  * naming a kind its composition lacks fails `install.ts`'s load.
  */
-export interface Grammar<K extends string, N extends string> {
-  /**
-   * `Admission`: the admitted (parent, child) pairs, each with its content position
-   * (`ChildGrammar`), sourced to its particle, or its model at position 0, read through the content
-   * grammar's admission maps.
-   */
-  readonly admission: Admission;
+export interface GrammarFacts<K extends string, N extends string> {
   readonly ancestry: AncestrySets<K>;
   readonly attributes: AttributeGrammar<K, N>;
   /**
@@ -633,7 +630,7 @@ export interface Grammar<K extends string, N extends string> {
   readonly baseTypes: NonEmptyRoster<BaseTypeHandle>;
   readonly barredBy: BarredBy<K, N>;
   readonly bindingFit: BindingFit<K>;
-  readonly content: ContentGrammar<K>;
+  readonly content: ContentFacts<K>;
   /**
    * `HeldRootsUnder`: parent → names, the expanded names of spec reading
    * `nested-root-in-wildcard`'s roots a strictly held family's `strict` wildcards assess against
@@ -650,7 +647,7 @@ export interface Grammar<K extends string, N extends string> {
    * that admits a foreign element admits, which no foreign element under it holds (C8).
    */
   readonly kindByNameUnder: NamesUnder<K>;
-  readonly kinds: Kinds<K, N>;
+  readonly kinds: KindRosters<K, N>;
   /**
    * The last-slot rules the vocabularies state, for the law that reads them (`LastWhere`).
    */
@@ -685,6 +682,25 @@ export interface Grammar<K extends string, N extends string> {
    * The `xsi:type` law's relations: the `TypeName` roster and `XsiType` (spec reading
    * `xsi-attributes`).
    */
+  readonly xsi: XsiFacts<K>;
+}
+
+/**
+ * Every closed relation of a composition and the host's views of them, read off its
+ * {@link GrammarFacts} by {@link grammarOf}.
+ */
+export interface Grammar<K extends string, N extends string> extends Omit<
+  GrammarFacts<K, N>,
+  "content" | "kinds" | "xsi"
+> {
+  /**
+   * `Admission`: the admitted (parent, child) pairs, each with its content position
+   * (`ChildGrammar`), sourced to its particle, or its model at position 0, read through the content
+   * grammar's admission maps.
+   */
+  readonly admission: Admission;
+  readonly content: ContentGrammar<K>;
+  readonly kinds: Kinds<K, N>;
   readonly xsi: XsiTypes<K>;
 }
 
@@ -692,6 +708,11 @@ export interface Grammar<K extends string, N extends string> {
  * The grammar of production's composition.
  */
 export type ComposedGrammar = Grammar<Kind, Name>;
+
+/**
+ * The data of production's composition, as `#pantry/grammar/production.ts` stores it.
+ */
+export type ComposedFacts = GrammarFacts<Kind, Name>;
 
 /**
  * The ways a composition has no grammar: a generator's refusal of its rows.
@@ -725,18 +746,19 @@ const typeNamespaceOf = (type: string): NamespaceName =>
 export const processCompiler = domainCompilerOf(compile);
 
 /**
- * Run every generator over a vocabulary list.
+ * Run every generator over a vocabulary list, giving its grammar's data.
  *
- * Each call composes anew. Production's list is composed once per process, through
- * {@link composed}. Every composition reads its attributes' domains through
+ * Each call composes anew: production's list is composed by
+ * `#pantry/grammar/production.generate.ts`, which stores the data, and a process reads the stored
+ * data (`#pantry/grammar/production.ts`). Every composition reads its attributes' domains through
  * {@link processCompiler}, so a definition an earlier composition compiled is not compiled again.
  *
  * @param list - The vocabularies, in composition order.
- * @returns The grammar, or the first generator's refusal.
+ * @returns The grammar's data, or the first generator's refusal.
  */
-export const compose = <const V extends readonly Vocabulary[]>(
+export const composeFacts = <const V extends readonly Vocabulary[]>(
   list: V,
-): Result.Result<Grammar<KindOf<V>, NameOf<V>>, ComposeError> =>
+): Result.Result<GrammarFacts<KindOf<V>, NameOf<V>>, ComposeError> =>
   Result.gen(function* composeGrammar() {
     const stated = list.map((entry) => entry.facets);
     const base = generateKinds({
@@ -757,7 +779,7 @@ export const compose = <const V extends readonly Vocabulary[]>(
     const namespaceOf = (kind: string): NamespaceOfKind =>
       kindNamespaces.get(kind) ?? namespaceOfKind(base, kind);
     const stating = list.flatMap((entry) => entry.admission);
-    const installed = yield* contentOf({
+    const installedFacts = yield* contentOf({
       facets: stated.map((facet) => facet.content),
       foreignRoots: open.foreignRoots,
       globalKinds: (parent) => {
@@ -772,6 +794,7 @@ export const compose = <const V extends readonly Vocabulary[]>(
       namespaceOf,
       stated: stating,
     });
+    const installed = contentViews(installedFacts);
     /**
      * A parent admits a kind where its family's admission map holds the kind.
      */
@@ -782,13 +805,14 @@ export const compose = <const V extends readonly Vocabulary[]>(
     const declarations = list.flatMap((entry) => entry.declarations);
     const declared = new Set(declarations.map((row) => attributeKey(row)));
     const declaresId = new Set(declarations.filter(isIdType).map(({ kind }) => kind));
-    const xsi = yield* xsiTypesOf({
+    const xsiFacts = yield* xsiTypesOf({
       derivations: typeDerivations,
       kinds: kinds.nodeKind,
       models: list.flatMap(({ models, namespace }) =>
         models.map((model) => ({ ...model, namespace })),
       ),
     });
+    const xsi = xsiViews(xsiFacts);
     const governingTexts = governingTextsOf(list.map(({ namespace }) => namespace));
     const attributes = yield* generateAttributes(
       {
@@ -818,7 +842,6 @@ export const compose = <const V extends readonly Vocabulary[]>(
     const fitRosters = { baseTypes: baseTypeRoster, cardinalities, kinds: kinds.nodeKind };
 
     return {
-      admission,
       ancestry: generateAncestry({
         facets: stated.map((facet) => facet.ancestry),
         interactions: kinds.interaction.rows.map(({ kind }) => kind),
@@ -834,7 +857,7 @@ export const compose = <const V extends readonly Vocabulary[]>(
       }),
       baseTypes: baseTypeRoster,
       bindingFit: bindingFit({ facets: expression, rosters: fitRosters }),
-      content: installed.content,
+      content: installedFacts,
       heldRootsUnder: heldRootsUnder({
         classOf: (namespace, parent) => foreignKinds[namespaceClassOf(namespace, parent)],
         held: installed.content.strictlyHeld.rows,
@@ -861,7 +884,7 @@ export const compose = <const V extends readonly Vocabulary[]>(
         kinds: kinds.nodeKind,
         nameOf: (kind) => kinds.elementName.lookup({ kind }),
       }),
-      kinds,
+      kinds: base,
       lastWhere: stated.flatMap((facet) => facet.children.lastWhere),
       mappableBaseType: mappableBaseType(baseTypeRoster),
       mathOperators: mathOperators(kinds.nodeKind),
@@ -885,24 +908,18 @@ export const compose = <const V extends readonly Vocabulary[]>(
         vocabularies: namespaces,
       }),
       typedCardinalities: cardinalities,
-      xsi,
+      xsi: xsiFacts,
     };
   });
 
 /**
- * Production's grammar: {@link vocabularies} composed once, as this module loads, so every reader
- * of it shares the one composition.
- */
-const production = compose(vocabularies);
-
-/**
- * Read production's grammar, {@link vocabularies} composed once per process, as this module
- * loaded: every call returns that one result.
+ * Run every generator over a vocabulary list: its data ({@link composeFacts}) with their views
+ * ({@link grammarOf}).
  *
- * A composition takes seconds and production's list never changes, so every reader of the grammar
- * shares one: `install.ts` when it loads, and every test, whether or not its file loads
- * `install.ts` too. `compose(vocabularies)` composes it again.
- *
+ * @param list - The vocabularies, in composition order.
  * @returns The grammar, or the first generator's refusal.
  */
-export const composed = (): Result.Result<ComposedGrammar, ComposeError> => production;
+export const compose = <const V extends readonly Vocabulary[]>(
+  list: V,
+): Result.Result<Grammar<KindOf<V>, NameOf<V>>, ComposeError> =>
+  Result.map(composeFacts(list), grammarOf);

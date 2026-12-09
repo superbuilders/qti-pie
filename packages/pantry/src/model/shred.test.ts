@@ -4,9 +4,9 @@ import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { array, element, map } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Duration, Effect, Formatter, Result } from "effect";
+import { Duration, Effect, Formatter } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
-import { composed } from "#pantry/grammar/compose.ts";
+import { grammar as composed } from "#pantry/grammar/production.ts";
 import { shredGrammarOf } from "#pantry/model/composed.ts";
 import { shred } from "#pantry/model/shred.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
@@ -14,7 +14,7 @@ import { searchWidth } from "#pantry/test/settings.ts";
 /**
  * The composed grammar's shredding view.
  */
-const grammar = shredGrammarOf(Result.getOrThrow(composed()));
+const grammar = shredGrammarOf(composed);
 
 /**
  * Shred an item whose root carries an `xsi:type`, its prefix `t` bound to the item's namespace.

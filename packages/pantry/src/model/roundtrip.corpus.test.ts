@@ -33,7 +33,7 @@ import { Effect, FileSystem, Option, Result } from "effect";
 import { regex } from "arkregex";
 import type { PlatformError } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
-import { composed } from "#pantry/grammar/compose.ts";
+import * as production from "#pantry/grammar/production.ts";
 import { assemble } from "#pantry/model/assemble.ts";
 import { shredGrammarOf } from "#pantry/model/composed.ts";
 import { names as documentNames } from "#pantry/model/names.ts";
@@ -76,7 +76,7 @@ const scratchRoot = path.resolve(import.meta.dirname, "..", "..", "work", "round
  * The composed grammar as shred reads a document through it, and its names as unshred writes the
  * tree back under: the model's one projection of it (`#pantry/model/composed.ts`).
  */
-const composedGrammar = Effect.map(Effect.fromResult(composed()), (grammar) => ({
+const composedGrammar = Effect.map(Effect.succeed(production.grammar), (grammar) => ({
   grammar: shredGrammarOf(grammar),
   names: documentNames,
 }));
