@@ -606,7 +606,7 @@ describe("MathLive's browser build, as a host's server builds and its page load 
 
     assert.deepStrictEqual(refused, []);
     assert.deepStrictEqual(
-      files.filter((file) => scopeOf(file) !== ""),
+      files.filter((file) => !Option.contains(scopeOf(file), "")),
       [],
     );
     assert.includeMembers([...files], [mathEntryIsland, mathLiveModule, serverModule]);
@@ -650,11 +650,13 @@ describe("MathLive's browser build, as a host's server builds and its page load 
         targets.flatMap((target) => {
           const exported = valueExportsOf(target, modules.get(target) ?? "");
 
-          return names === undefined
-            ? [`${module} takes ${specifier} whole`]
-            : names
+          return Option.match(names, {
+            onNone: () => [`${module} takes ${specifier} whole`],
+            onSome: (taken) =>
+              taken
                 .filter((name) => !exported.includes(name))
-                .map((name) => `${target} lacks ${name}, which ${module} imports`);
+                .map((name) => `${target} lacks ${name}, which ${module} imports`),
+          });
         }),
       ),
     );
@@ -664,7 +666,7 @@ describe("MathLive's browser build, as a host's server builds and its page load 
 
     assert.includeDeepMembers(
       [...importsNaming(modules, mathLiveSpecifier)],
-      [{ module: mathEntryIsland, names: ["madeField"] }],
+      [{ module: mathEntryIsland, names: Option.some(["madeField"]) }],
     );
     assert.deepStrictEqual([missing, starred], [[], []]);
   });
