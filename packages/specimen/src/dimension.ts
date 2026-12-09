@@ -55,9 +55,14 @@ export const anyQuery: Query = query(new Map());
 
 /**
  * Draw one dimension of a record as a query holds it: a generator a kind's settings draw each of
- * their dimensions through, and only the ones their settings reach.
+ * their dimensions through, and only the ones their settings reach. `among` draws a dimension where
+ * only its first values give settings unlike each other: one of the first `count` it leaves at any,
+ * the one it fixes however far down the list.
  */
-export type Picker<M> = <N extends keyof M>(name: N) => Gen<M[N]>;
+export interface Picker<M> {
+  <N extends keyof M>(name: N): Gen<M[N]>;
+  readonly among: <N extends keyof M>(name: N, count: number) => Gen<M[N]>;
+}
 
 /**
  * Map a non-empty list, keeping it non-empty.
@@ -117,19 +122,21 @@ export const counted = (label: string, low: number, high: number): Dimension<num
 };
 
 /**
- * Draw a dimension's values that a query allows: the one it fixes, or any.
+ * Draw a dimension's values that a query allows: the one it fixes, or any of its first `count`.
  *
  * A fixed dimension is a decision with one value, which a tape does not record, so a case's token
  * is relative to the query it was drawn under. A minted query fixes only a name the dimension
- * holds; a name it does not hold leaves it at any.
+ * holds; a name it does not hold leaves it at any. A drawn value's decision is its place in the
+ * whole list, as {@link reached} reads it, since the values drawn from are the list's first.
  *
  * @param held The dimension.
  * @param fixed The name the query fixes it at, none when it leaves it at any.
+ * @param count How many of its first values a draw at any takes from, at least 1.
  * @returns The generator.
  */
-const draw = <V>(held: Dimension<V>, fixed: Option.Option<string>): Gen<V> => {
+const draw = <V>(held: Dimension<V>, fixed: Option.Option<string>, count: number): Gen<V> => {
   const allowed = Option.match(fixed, {
-    onNone: () => held.values,
+    onNone: () => held.values.slice(0, Math.max(1, count)),
     onSome: (name) => held.values.filter((value) => value.name === name),
   });
 
@@ -175,13 +182,20 @@ const keyOf = (owner: Owner, name: string): string => {
  * @param held The query.
  * @returns The picker.
  */
-export const picker =
-  <M>(owner: Owner, dimensions: DimensionsOf<M>, held: Query): Picker<M> =>
-  (name) => {
+export const picker = <M>(owner: Owner, dimensions: DimensionsOf<M>, held: Query): Picker<M> => {
+  const among = <N extends keyof M>(name: N, count: number): Gen<M[N]> => {
     const key = keyOf(owner, String(name));
 
-    return span(key, draw(dimensions[name], Option.fromNullishOr(held.get(key))));
+    return span(key, draw(dimensions[name], Option.fromNullishOr(held.get(key)), count));
   };
+
+  return Object.assign(
+    <N extends keyof M>(name: N) => among(name, dimensions[name].values.length),
+    {
+      among,
+    },
+  );
+};
 
 /**
  * One dimension as the lab lists it: its address key, whose it is, its label, and its values'
@@ -232,6 +246,36 @@ export type Unreadable =
     };
 
 /**
+ * A pair that names no listed dimension or value.
+ *
+ * @param allowed What its key admits.
+ * @param key Its key.
+ * @param text Its text.
+ * @returns The refusal.
+ */
+const unlisted = (allowed: readonly string[], key: string, text: string): Unreadable => ({
+  allowed,
+  key,
+  kind: "unlisted",
+  text,
+});
+
+/**
+ * A pair whose key an earlier pair gave.
+ *
+ * @param first The text the earlier pair gave.
+ * @param key Its key.
+ * @param text Its text.
+ * @returns The refusal.
+ */
+const repeated = (first: string, key: string, text: string): Unreadable => ({
+  first,
+  key,
+  kind: "repeated",
+  text,
+});
+
+/**
  * Read a query from an address's pairs: each pair fixes the dimension its key names at the value
  * its text names, and each key is given once.
  *
@@ -255,24 +299,26 @@ export const queryIn = (
               Arr.findFirst(dimensions, (listing) => listing.key === key),
               {
                 onNone: () =>
-                  Result.fail({
-                    allowed: dimensions.map((listing) => listing.key),
-                    key,
-                    kind: "unlisted",
-                    text,
-                  } as const),
+                  Result.fail(
+                    unlisted(
+                      dimensions.map((listing) => listing.key),
+                      key,
+                      text,
+                    ),
+                  ),
                 onSome: (listing) =>
                   listing.values.some((value) => value.name === text)
                     ? Result.succeed(new Map([...fixed, [key, text]]))
-                    : Result.fail({
-                        allowed: listing.values.map((value) => value.name),
-                        key,
-                        kind: "unlisted",
-                        text,
-                      } as const),
+                    : Result.fail(
+                        unlisted(
+                          listing.values.map((value) => value.name),
+                          key,
+                          text,
+                        ),
+                      ),
               },
             ),
-          onSome: (first) => Result.fail({ first, key, kind: "repeated", text } as const),
+          onSome: (first) => Result.fail(repeated(first, key, text)),
         }),
       ),
     ),

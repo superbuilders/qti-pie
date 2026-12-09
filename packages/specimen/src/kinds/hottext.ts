@@ -10,7 +10,15 @@ import { identifierValue, responding } from "#specimen/posted.ts";
 import { mapped } from "#specimen/credit.ts";
 import { counted, dimension } from "#specimen/dimension.ts";
 import { kind } from "#specimen/kind.ts";
-import { cardinalityOf, maxChoices, picks, right, rightCount } from "#specimen/picks.ts";
+import {
+  cardinalityOf,
+  limited,
+  maxChoices,
+  picks,
+  right,
+  rightCount,
+  shares,
+} from "#specimen/picks.ts";
 import type { Picks } from "#specimen/picks.ts";
 import { correctResponse, declaration, mapping } from "#specimen/response.ts";
 import { length, run } from "#specimen/words.ts";
@@ -52,8 +60,9 @@ interface HottextSettings {
   readonly length: Length;
   readonly look: (typeof look.values)[number]["value"];
   /**
-   * The limit messages the author writes, `data-min-selections-message` and
-   * `data-max-selections-message`: none for a single pick, which has no limit to break.
+   * The limit messages the author writes, `data-max-selections-message` where `max-choices` limits
+   * the picks and `data-min-selections-message` where `min-choices` is written: none where the
+   * picks have no limit to break (a single pick, or any number with no `min-choices`).
    */
   readonly messages: "none" | "written";
   /**
@@ -188,16 +197,21 @@ export const hottext = kind("hottext", {
     (pick) =>
     (source): HottextSettings => {
       const held = source.draw(pick("picks"));
+      const hottexts = source.draw(pick("hottexts"));
+      const least = source.draw(pick("least"));
 
       return {
-        hottexts: source.draw(pick("hottexts")),
-        least: source.draw(pick("least")),
+        hottexts,
+        least,
         length: source.draw(pick("text")),
         look: source.draw(pick("look")),
-        messages: held === "one" ? "none" : source.draw(pick("messages")),
+        messages: limited(held, least) ? source.draw(pick("messages")) : "none",
         nesting: source.draw(pick("nesting")),
         passage: source.draw(pick("passage")),
-        picks: held === "one" ? { kind: "one" } : { kind: held, right: source.draw(pick("right")) },
+        picks:
+          held === "one"
+            ? { kind: "one" }
+            : { kind: held, right: source.draw(pick.among("right", shares(held, hottexts))) },
       };
     },
   write: (settings: HottextSettings, context) => {
@@ -211,12 +225,14 @@ export const hottext = kind("hottext", {
         "qti-hottext-interaction",
         {
           class: settings.look === "plain" ? Option.none() : Option.some(classOf[settings.look]),
-          "data-max-selections-message": messages
-            ? Option.some(`Pick no more than ${String(most)}.`)
-            : Option.none(),
-          "data-min-selections-message": messages
-            ? Option.some("Pick at least one.")
-            : Option.none(),
+          "data-max-selections-message":
+            messages && most > 0
+              ? Option.some(`Pick no more than ${String(most)}.`)
+              : Option.none(),
+          "data-min-selections-message":
+            messages && settings.least === "one"
+              ? Option.some("Pick at least one.")
+              : Option.none(),
           "max-choices": most,
           "min-choices": settings.least === "one" ? Option.some(1) : Option.none(),
           "response-identifier": response,

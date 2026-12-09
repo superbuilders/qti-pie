@@ -19,7 +19,15 @@ import {
   stageOf,
 } from "#specimen/kinds/graphic.ts";
 import type { Stage } from "#specimen/kinds/graphic.ts";
-import { cardinalityOf, maxChoices, picks, right, rightCount } from "#specimen/picks.ts";
+import {
+  cardinalityOf,
+  limited,
+  maxChoices,
+  picks,
+  right,
+  rightCount,
+  shares,
+} from "#specimen/picks.ts";
 import type { Picks } from "#specimen/picks.ts";
 import { correctResponse, declaration, mapping } from "#specimen/response.ts";
 import { word } from "#specimen/words.ts";
@@ -49,8 +57,9 @@ interface HotspotSettings {
    */
   readonly look: "plain" | "unselected-hidden";
   /**
-   * The limit messages the author writes, `data-min-selections-message` and
-   * `data-max-selections-message`: none for a single pick, which has no limit to break.
+   * The limit messages the author writes, `data-max-selections-message` where `max-choices` limits
+   * the picks and `data-min-selections-message` where `min-choices` is written: none where the
+   * picks have no limit to break (a single pick, or any number with no `min-choices`).
    */
   readonly messages: "none" | "written";
   readonly picks: Picks;
@@ -141,13 +150,18 @@ export const hotspot = kind("hotspot", {
     (pick) =>
     (source): HotspotSettings => {
       const held = source.draw(pick("picks"));
+      const areas = source.draw(pick("areas"));
+      const least = source.draw(pick("least"));
 
       return {
-        areas: source.draw(pick("areas")),
-        least: source.draw(pick("least")),
+        areas,
+        least,
         look: source.draw(pick("look")),
-        messages: held === "one" ? "none" : source.draw(pick("messages")),
-        picks: held === "one" ? { kind: "one" } : { kind: held, right: source.draw(pick("right")) },
+        messages: limited(held, least) ? source.draw(pick("messages")) : "none",
+        picks:
+          held === "one"
+            ? { kind: "one" }
+            : { kind: held, right: source.draw(pick.among("right", shares(held, areas))) },
         rest: source.draw(pick("rest")),
         stage: source.draw(stageOf(pick)),
       };
@@ -173,12 +187,14 @@ export const hotspot = kind("hotspot", {
             settings.look === "unselected-hidden"
               ? Option.some("qti-unselected-hidden")
               : Option.none(),
-          "data-max-selections-message": messages
-            ? Option.some(`Pick no more than ${String(most)}.`)
-            : Option.none(),
-          "data-min-selections-message": messages
-            ? Option.some("Pick at least one place.")
-            : Option.none(),
+          "data-max-selections-message":
+            messages && most > 0
+              ? Option.some(`Pick no more than ${String(most)}.`)
+              : Option.none(),
+          "data-min-selections-message":
+            messages && settings.least === "one"
+              ? Option.some("Pick at least one place.")
+              : Option.none(),
           "max-choices": most,
           "min-choices": settings.least === "one" ? Option.some(1) : Option.none(),
           "response-identifier": response,
