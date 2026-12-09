@@ -27,7 +27,7 @@ import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { cases, entriesOf } from "#pantry/test/share-cases.ts";
-import { previewRowsOf, judge, judgedLaws } from "#pantry/test/host-judge.ts";
+import { brokenOver, judgedLaws, previewRowsOf } from "#pantry/test/host-judge.ts";
 import { oracleVerdict } from "#pantry/test/oracle-verdict.ts";
 import { lawNameOf, rulesOf } from "#pantry/import/refusal.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
@@ -54,7 +54,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("an assembled document'
                   PackageLocation.Directory({ path: dir }),
                   nameOf(dir),
                 );
-                const { broken } = judge(previewRowsOf(program.inputs), laws);
+                const broken = brokenOver(previewRowsOf(program.inputs), laws);
                 const [first, ...rest] = broken.map(({ law }) => law);
                 const rule =
                   first === undefined

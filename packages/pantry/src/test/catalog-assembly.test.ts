@@ -30,7 +30,7 @@ import { Qti } from "#pantry/qti/schema.ts";
 import { boxHolds } from "#pantry/test/box.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
-import { judge, judgedLaws, previewRowsOf } from "#pantry/test/host-judge.ts";
+import { brokenOver, judgedLaws, previewRowsOf } from "#pantry/test/host-judge.ts";
 import type { HeldRow } from "#pantry/test/host-judge.ts";
 import { oracleVerdict } from "#pantry/test/oracle-verdict.ts";
 import { asi, manifestOf } from "#pantry/test/probe.ts";
@@ -340,7 +340,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                       nameOf(dir),
                     );
                     const rows = previewRowsOf(program.inputs);
-                    const { broken } = judge(rows, laws);
+                    const broken = brokenOver(rows, laws);
                     const [first, ...rest] = broken.map(({ law }) => law);
                     const unresolved = unresolvedReference(rows) ? "idref-target" : "accepted";
                     const rule =

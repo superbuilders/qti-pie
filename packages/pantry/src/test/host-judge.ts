@@ -999,6 +999,30 @@ export const judge = (rows: g.PreviewRows<typeof Qti>, laws: readonly JudgedLaw[
 };
 
 /**
+ * The laws rows break, every law judged: the {@link judge}ment's broken laws, where the host judged
+ * every law it was given. A caller that compares the broken laws with another judge's verdict reads
+ * them through this, so a law the host could not judge, which breaks nothing in the judgment, fails
+ * the case instead of reading as held.
+ *
+ * @param rows - The rows the import's write stores ({@link previewRowsOf}).
+ * @param laws - The laws ({@link judgedLaws}).
+ * @returns The broken laws; the case fails where any law was skipped, naming each with why.
+ */
+export const brokenOver = (
+  rows: g.PreviewRows<typeof Qti>,
+  laws: readonly JudgedLaw[],
+): readonly Broken[] => {
+  const { broken, skipped } = judge(rows, laws);
+  assert.deepStrictEqual(
+    skipped.map(({ law, unjudged }) => `${Formatter.format(law)}: ${unjudged.join("; ")}`),
+    [],
+    "a law the host cannot judge over the package's rows",
+  );
+
+  return broken;
+};
+
+/**
  * A containment the schema states, read from the statement grizzle keeps for it: its law, each
  * side's relation and fields, a `pred` term's field among them, and whether each side selects a
  * row, as grizzle's evaluator finds its selection of the row.
