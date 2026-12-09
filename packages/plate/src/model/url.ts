@@ -24,17 +24,17 @@
  * `items/q1.xml` names the file `items/media/a.png`, and `../images/a.png` names `images/a.png`
  * ({@link assetReferenceOf}). A PCI's module location is the one exception: it is a path from the
  * package root, whatever the item's directory ({@link baseLocationOf}). A path that climbs above
- * the package root names no file of the package (reading `href-resolution`), so `checkAdmitted`
- * drops it. Its address comes from `assets` alone, never from the page's base: a file with no
- * address has no URL plate writes, so `<Item>` refuses the item rather than write the path relative
- * to the page.
+ * the package root names no file of the package (reading `href-resolution`), and neither does one
+ * that reaches a directory (`images/`, `./`), so `checkAdmitted` drops both, and every package path
+ * a kept value holds names a file ({@link classifyUrlAt}). Its address comes from `assets` alone,
+ * never from the page's base: a file with no address has no URL plate writes, so `<Item>` refuses
+ * the item rather than write the path relative to the page.
  *
  * @module
  * @see https://url.spec.whatwg.org/#concept-basic-url-parser
  */
 import { regex } from "arkregex";
-import { Array as Arr, Option, Result } from "effect";
-import type { Brand } from "effect";
+import { Array as Arr, Brand, Option, Result } from "effect";
 import { elementAttributes } from "#plate/content/mathml-attributes.ts";
 import { resolveIn, withoutQuery } from "#plate/document/href.ts";
 import { mathmlNamespace, qtiNamespace } from "#plate/document/source.ts";
@@ -286,14 +286,22 @@ const schemeFeaturePrefix = "url-scheme:";
 const schemeFeature = (scheme: string): string => `${schemeFeaturePrefix}${scheme}`;
 
 /**
- * A kept URL relative to the item's directory.
+ * What a kept package path is relative to: the item's directory (`item`), or the package root for
+ * a PCI's module location (`root`, {@link baseLocationOf}). The classification carries it, so a
+ * path is addressed against the one base its context gives it, whoever addresses it.
+ */
+type PackageBase = "item" | "root";
+
+/**
+ * A kept URL relative to the item's directory, or to the package root for a PCI's module location.
  */
 interface PackageUrl {
+  readonly base: PackageBase;
   readonly kind: "package";
   /**
-   * The parsed path relative to the item's directory, with its query and fragment, percent-encoded
-   * as the parser writes it: one `../` for each directory it climbs above the item's, then its path
-   * below the directory it reaches (`images/a%20b.png`, `../images/a.png`). It is a relative
+   * The parsed path relative to its base's directory, with its query and fragment, percent-encoded
+   * as the parser writes it: one `../` for each directory it climbs above that directory, then its
+   * path below the directory it reaches (`images/a%20b.png`, `../images/a.png`). It is a relative
    * reference that resolves to the same place against any directory: when a path that climbs none
    * would read as a scheme, a host, an absolute path or a fragment (`javascript:x`, `//evil.com/x`,
    * `#q1`), it starts with `./`, and the item's directory itself is `./`, never the empty value
@@ -478,15 +486,16 @@ const relativePathOf = (value: string): Option.Option<RelativePath> => {
  * Construct the package classification of a relative path, in the form that reads back as the
  * same path.
  *
+ * @param base What the path is relative to.
  * @param relative The relative path.
  * @param relative.below What follows the directory it reaches.
- * @param relative.climbs The directories it climbs above the item's.
+ * @param relative.climbs The directories it climbs above its base's.
  * @returns One `../` for each directory it climbs, then what follows; a path that climbs none with
  *   `./` before it when the bare path would read otherwise or is empty.
  */
-const packageUrl = ({ below, climbs }: RelativePath): PackageUrl => {
+const packageUrl = (base: PackageBase, { below, climbs }: RelativePath): PackageUrl => {
   if (climbs > 0) {
-    return { kind: "package", path: `${"../".repeat(climbs)}${below}` };
+    return { base, kind: "package", path: `${"../".repeat(climbs)}${below}` };
   }
 
   const reread = URL.parse(below, packageBase);
@@ -496,7 +505,7 @@ const packageUrl = ({ below, climbs }: RelativePath): PackageUrl => {
     reread?.origin === packageOrigin &&
     locationOf(reread) === `${packageRoot}${below}`;
 
-  return { kind: "package", path: plain ? below : `./${below}` };
+  return { base, kind: "package", path: plain ? below : `./${below}` };
 };
 
 /**
@@ -529,9 +538,10 @@ const isBlank = (value: string): boolean => {
  * its fallback content.
  *
  * @param value The attribute value as written.
+ * @param base What a package path it keeps is relative to.
  * @returns The classification.
  */
-const classifyLinked = (value: string): DroppedUrl | PackageUrl | RemoteUrl => {
+const classifyLinked = (value: string, base: PackageBase): DroppedUrl | PackageUrl | RemoteUrl => {
   const url = isBlank(value) ? null : URL.parse(value, packageBase);
   if (url === null) {
     return dropped(invalidUrlFeature);
@@ -547,7 +557,7 @@ const classifyLinked = (value: string): DroppedUrl | PackageUrl | RemoteUrl => {
 
   return Option.match(relativePathOf(value), {
     onNone: () => dropped(outsidePackageFeature),
-    onSome: packageUrl,
+    onSome: (relative) => packageUrl(base, relative),
   });
 };
 
@@ -557,10 +567,11 @@ const classifyLinked = (value: string): DroppedUrl | PackageUrl | RemoteUrl => {
  * fetches no file from outside the package, whose files alone the host vets and addresses.
  *
  * @param value The attribute value as written.
+ * @param base What a package path it keeps is relative to.
  * @returns The classification.
  */
-const classifyFetched = (value: string): DroppedUrl | PackageUrl => {
-  const url = classifyLinked(value);
+const classifyFetched = (value: string, base: PackageBase): DroppedUrl | PackageUrl => {
+  const url = classifyLinked(value, base);
 
   return url.kind === "remote" ? dropped(outsidePackageFeature) : url;
 };
@@ -815,8 +826,27 @@ interface AssetReference {
    */
   readonly params: string;
   /**
-   * The file's path from the package root: the directory of the item's location, then the URL's
-   * segments, each percent-decoded. It is a {@link PackagePath} whenever the location is one.
+   * The file's path from the package root: the directory of its base's location, then the URL's
+   * segments, each percent-decoded.
+   */
+  readonly path: PackagePath;
+}
+
+/**
+ * Why a kept package path names no file of the package, from its base's location: the feature key
+ * it is dropped with, and the path it reaches, as {@link addressUrl} reports it missing.
+ */
+interface Unresolved {
+  /**
+   * {@link outsidePackageFeature} for a path that climbs above the package root, which RFC 3986
+   * would clamp there; {@link invalidUrlFeature} for one that reaches a directory or the empty
+   * path (`./`, `images/`, `?a=1` and `./#x`, the base's own directory), which names no file
+   * (reading `href-resolution`, "which no entry is").
+   */
+  readonly feature: string;
+  /**
+   * The path it reaches: its base's directory then the path as written for a climb, else the
+   * resolved path.
    */
   readonly path: string;
 }
@@ -825,7 +855,7 @@ interface AssetReference {
  * A document at the package root, where the package's manifest is: a relative path resolved
  * against it names a file from the package root.
  */
-export const packageRootDocument = "imsmanifest.xml";
+export const packageRootDocument = Brand.nominal<PackagePath>()("imsmanifest.xml");
 
 /**
  * Give the location a URL attribute's package paths resolve against: the item's own, and the
@@ -841,39 +871,50 @@ export const packageRootDocument = "imsmanifest.xml";
  * the package root.
  *
  * @param location The item's location, its path from the package root.
- * @param context The attribute's context, from {@link urlContextOf}.
+ * @param base What the package path is relative to, as its classification carries it.
  * @returns The location its package paths resolve against.
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl#pci-amd-module-resolution-file-format
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_InteractionModules.Attr_primary-configuration
  */
-const baseLocationOf = (location: string, context: UrlContext): string =>
-  context === "package" ? packageRootDocument : location;
+const baseLocationOf = (location: PackagePath, base: PackageBase): PackagePath =>
+  base === "root" ? packageRootDocument : location;
 
 /**
- * Resolve a kept package URL against the item's location, as RFC 3986 section 5.2 merges a
+ * Resolve a kept package URL against its base's location ({@link baseLocationOf}), the item's or
+ * the package root's, as RFC 3986 section 5.2 merges a
  * relative path with its base's directory and removes its dot segments: the item's directory,
  * then the URL's segments, each percent-decoded to the name the package holds, as
  * `#plate/document/href.ts` names a package's documents (`resolveIn`, whose `decodeSegment` leaves
  * a segment with a malformed escape as written).
  *
  * `media/a%20b.png` in `items/q1.xml` names `items/media/a b.png`, `../images/a.png` names
- * `images/a.png`, and a leading `./` names the directory itself. A path whose `..` climbs above the
- * package root names no file of it, where RFC 3986 would drop the extra `..` (reading
- * `href-resolution`). The location's own segments are taken as written.
+ * `images/a.png`, and a leading `./` names the directory itself, which is no file. A path whose
+ * `..` climbs above the package root names no file of it, where RFC 3986 would drop the extra `..`
+ * (reading `href-resolution`). The location's own segments are taken as written.
  *
  * @param location The item's location, its path from the package root.
  * @param url The kept package path.
- * @returns The file it names and its query and fragment, or none when it climbs above the package
- *   root.
+ * @returns The file it names and its query and fragment, or why it names none ({@link Unresolved}).
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-5.2
  */
-const assetReferenceOf = (location: string, url: PackageUrl): Option.Option<AssetReference> => {
+const assetReferenceOf = (
+  location: PackagePath,
+  url: PackageUrl,
+): Result.Result<AssetReference, Unresolved> => {
   const at = url.path.search(regex("[?#]", "u"));
+  const base = baseLocationOf(location, url.base);
 
-  return Option.map(resolveIn(location, url.path), (path) => ({
-    params: at === -1 ? "" : url.path.slice(at),
-    path,
-  }));
+  return Option.match(resolveIn(base, url.path), {
+    onNone: () =>
+      Result.fail({
+        feature: outsidePackageFeature,
+        path: [...base.split("/").slice(0, -1), withoutQuery(url.path)].join("/"),
+      }),
+    onSome: (path) =>
+      isPackagePath(path)
+        ? Result.succeed({ params: at === -1 ? "" : url.path.slice(at), path })
+        : Result.fail({ feature: invalidUrlFeature, path }),
+  });
 };
 
 /**
@@ -926,12 +967,13 @@ export const formatUrl = (url: KeptUrl): string => {
  * @param assets What the host gives each file, by its path from the package root ({@link Asset}).
  * @returns The attribute value, or why a package path it names has none ({@link Unaddressed}): the
  *   first file `assets` holds no entry for, or else, where every file it names is withheld, the
- *   first of them. A package path that climbs above the package root, which `checkAdmitted` drops,
- *   is missing, with the item's directory and then the path as written (`items/../../a.png`).
+ *   first of them. A package path that names no file, which `checkAdmitted` drops, is missing: one
+ *   that climbs above the package root with its base's directory and then the path as written
+ *   (`items/../../a.png`), one that reaches a directory with that directory (`items/`).
  */
 export const addressUrl = (
   url: KeptUrl,
-  location: string,
+  location: PackagePath,
   assets: ReadonlyMap<PackagePath, Asset>,
 ): Result.Result<string, Unaddressed> => {
   switch (url.kind) {
@@ -940,14 +982,10 @@ export const addressUrl = (
     }
 
     case "package": {
-      return Option.match(assetReferenceOf(location, url), {
-        onNone: () =>
-          Result.fail({
-            kind: "missing",
-            path: [...location.split("/").slice(0, -1), withoutQuery(url.path)].join("/"),
-          }),
-        onSome: ({ params, path }) => {
-          const asset = isPackagePath(path) ? assets.get(path) : undefined;
+      return Result.match(assetReferenceOf(location, url), {
+        onFailure: ({ path }) => Result.fail({ kind: "missing", path }),
+        onSuccess: ({ params, path }) => {
+          const asset = assets.get(path);
 
           if (asset === undefined) {
             return Result.fail({ kind: "missing", path });
@@ -1008,7 +1046,7 @@ const splitsBack = (written: string): boolean => !written.startsWith(",") && !wr
 const classifySrcset = (value: string): DroppedUrl | SrcsetUrl => {
   const candidates: SrcsetCandidate[] = [];
   for (const split of splitSrcset(value)) {
-    const url = classifyFetched(split.url);
+    const url = classifyFetched(split.url, "item");
     if (url.kind === "dropped") {
       return url;
     }
@@ -1049,20 +1087,20 @@ const classifySrcset = (value: string): DroppedUrl | SrcsetUrl => {
  */
 export const classifyUrl = (context: UrlContext, value: string): ClassifiedUrl => {
   switch (context) {
-    case "embed": {
-      return classifyFetched(value);
+    case "embed":
+    case "resource": {
+      return classifyFetched(value, "item");
     }
 
     case "link": {
       return Option.match(fragmentOf(value), {
-        onNone: () => classifyLinked(value),
+        onNone: () => classifyLinked(value, "item"),
         onSome: (fragment): FragmentUrl => ({ fragment, kind: "fragment" }),
       });
     }
 
-    case "package":
-    case "resource": {
-      return classifyFetched(value);
+    case "package": {
+      return classifyFetched(value, "root");
     }
 
     case "srcset": {
@@ -1098,15 +1136,19 @@ const packageUrlsOf = (url: ClassifiedUrl): readonly PackageUrl[] => {
 
 /**
  * Classify a URL attribute value of the item at a location in its package, as `checkAdmitted` keeps
- * or drops it: {@link classifyUrl}'s classification, dropped whole as {@link outsidePackageFeature}
- * when a package path it keeps, a `srcset` candidate's included, climbs above the package root from
- * the item's directory, or from the package root for a PCI's module location ({@link
- * baseLocationOf}), since it names no file of the package (reading `href-resolution`).
+ * or drops it: {@link classifyUrl}'s classification, dropped whole when a package path it keeps, a
+ * `srcset` candidate's included, names no file of the package from its base's location, the
+ * item's or, for a PCI's module location, the package root's ({@link baseLocationOf}): as
+ * {@link outsidePackageFeature} when it climbs above the package root, and as
+ * {@link invalidUrlFeature} when it reaches a directory, the item's own (`./`, `?a=1`, `./#x`)
+ * included (reading `href-resolution`). So every package path a kept value holds names a file, a
+ * {@link PackagePath}.
  *
  * @example
  *   classifyUrlAt("items/q1.xml", "resource", "../images/a.png"); // the package path ../images/a.png
  *   classifyUrlAt("q1.xml", "resource", "../images/a.png"); // dropped as url-outside-package
  *   classifyUrlAt("items/q1.xml", "package", "../modules/m"); // dropped as url-outside-package
+ *   classifyUrlAt("items/q1.xml", "resource", "images/"); // dropped as url-invalid
  *
  * @param location The item's location, its path from the package root.
  * @param context The attribute's context, from {@link urlContextOf}.
@@ -1114,16 +1156,16 @@ const packageUrlsOf = (url: ClassifiedUrl): readonly PackageUrl[] => {
  * @returns The kept value in its parsed form, or the reason it is dropped.
  */
 export const classifyUrlAt = (
-  location: string,
+  location: PackagePath,
   context: UrlContext,
   value: string,
 ): ClassifiedUrl => {
   const url = classifyUrl(context, value);
-  const base = baseLocationOf(location, context);
+  const [unresolved] = packageUrlsOf(url).flatMap((each) =>
+    Option.toArray(Result.getFailure(assetReferenceOf(location, each))),
+  );
 
-  return packageUrlsOf(url).every((each) => Option.isSome(assetReferenceOf(base, each)))
-    ? url
-    : dropped(outsidePackageFeature);
+  return unresolved === undefined ? url : dropped(unresolved.feature);
 };
 
 /**
@@ -1151,11 +1193,11 @@ export const classifyUrlAt = (
  * @returns Each file's path from the package root, in order; empty when the value names none.
  */
 export const assetPaths = (
-  location: string,
+  location: PackagePath,
   element: string,
   attribute: string,
   value: string,
-): readonly string[] =>
+): readonly PackagePath[] =>
   Option.match(
     urlContextOf({ local: element, namespace: qtiNamespace }, { local: attribute, namespace: "" }),
     {
@@ -1174,7 +1216,7 @@ export const assetPaths = (
         ).flatMap((url) =>
           Option.toArray(
             Option.map(
-              assetReferenceOf(baseLocationOf(location, context), url),
+              Result.getSuccess(assetReferenceOf(location, url)),
               (reference) => reference.path,
             ),
           ),

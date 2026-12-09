@@ -24,10 +24,12 @@ import type { Verdict } from "#plate/validate/verdict.ts";
  *
  * Its verdict is the accepted document, or the document left `unchecked`. Bytes the reader cannot
  * build a tree from, or a document outside admission's contract, the database refused, so meeting
- * either is a defect: the effect dies with it.
+ * either is a defect: the effect dies with it. A location that is no path from the package root to
+ * a file (`PackagePath`) is the host's defect, which every URL of the document would resolve
+ * against: the effect dies with `LocationNotInPackage`, read once here.
  *
- * @param location The document's location as the host named it, which the verdict carries as
- *   `document`.
+ * @param location The document's location as the host named it, its path from the package root,
+ *   which the verdict carries as `document`.
  * @param bytes The document as read from the database.
  * @returns The verdict on the document.
  */

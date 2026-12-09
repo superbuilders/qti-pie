@@ -48,6 +48,7 @@ import type {
   HostFacts,
   ItemRecord,
   ModuleRoute,
+  PackagePath,
   PciHostFacts,
   PciModuleRoute,
   PciModules,
@@ -432,7 +433,7 @@ const xmlOf = (read: DocumentRead) =>
  *   href>/modules/module_resolution.js"; the information model of both configuration attributes, "Relative URLs
  *   indicate relative paths in the QTI content package" (§5.77.1, §5.77.2).
  */
-const packagePathOf = (item: string, location: string): Option.Option<string> =>
+const packagePathOf = (item: PackagePath, location: string): Option.Option<string> =>
   Option.fromUndefinedOr(assetPaths(item, "qti-interaction-module", "primary-path", location)[0]);
 
 /**
@@ -498,7 +499,7 @@ const configurationText = Effect.fn("qti.item.pci.configuration")(function* conf
  */
 const servedAt = (
   host: Host,
-  item: string,
+  item: PackagePath,
   digests: ReadonlyMap<string, g.Sha256>,
   location: string,
 ): Option.Option<string> =>
@@ -536,7 +537,7 @@ export const pciFactsOf = Effect.fnUntraced(function* pciFactsOf(
   accepted: Accepted,
   rows: ItemRows,
 ) {
-  const item = rows.path;
+  const item = accepted.item.document;
   const digests = new Map(rows.files.map(({ digest, path }) => [path, digest] as const));
   const pcis = pciModulesIn(accepted);
   const configurations = new Set(

@@ -80,6 +80,7 @@ import type {
   Unsupported,
 } from "#plate/model/item.ts";
 import type { AttributeReaders } from "#plate/model/reader.ts";
+import type { PackagePath } from "#plate/model/url.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
 import type { HostFacts } from "#plate/pci/host.ts";
@@ -417,7 +418,7 @@ export interface ReaderKit extends AttributeReaders {
    * The location of the document being read, its path from the package root as the host named it,
    * which a URL the element carries is resolved against (`classifyUrlAt` in `#plate/model/url.ts`).
    */
-  readonly location: string;
+  readonly location: PackagePath;
   /**
    * Read the content of the element's first child of one name, such as its `qti-prompt`, as the
    * body walk reads a Prompt: the child's marks recorded, its children walked.

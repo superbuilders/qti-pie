@@ -32,6 +32,7 @@ import type { RedactedLevel, RedactedNode } from "#plate/model/item.ts";
 import { noSlots, noSpoken } from "#plate/ui/item/content.tsx";
 import type { ContentWalk } from "#plate/ui/item/content.tsx";
 import { authored, content } from "#plate/ui/item/contents/mathml.tsx";
+import { packagePathOf } from "#plate/test/fixtures.ts";
 
 /**
  * A formula of the suite: the `math` element's tree, as the redacted body holds it.
@@ -63,7 +64,7 @@ const markup: ContentWalk = {
   walk: {
     addressing: {
       assets: new Map(),
-      document: "items/markup.xml",
+      document: packagePathOf("items/markup.xml"),
       instance: "markup",
       writing: "original",
     },

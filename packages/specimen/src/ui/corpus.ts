@@ -35,6 +35,7 @@ import type {
   AcceptedStimulus,
   Configuration,
   ItemRecord,
+  PackagePath,
   Verdict,
 } from "@qti-pie/plate";
 import { isAdmitted } from "@qti-pie/plate/test/admitted";
@@ -147,7 +148,7 @@ type StimulusNode = AcceptedStimulus["stimulus"]["body"][number];
  * @param nodes Its body's nodes.
  * @returns The files' paths from the corpus root.
  */
-const filesNamed = (document: string, nodes: readonly StimulusNode[]): readonly string[] =>
+const filesNamed = (document: PackagePath, nodes: readonly StimulusNode[]): readonly string[] =>
   nodes.flatMap((node) =>
     node.kind === "element"
       ? [

@@ -32,6 +32,7 @@ import { boxHolds } from "#plate/test/box.ts";
 import { fixturesDirectory } from "#plate/test/scratch.ts";
 import { admitted } from "#plate/test/admitted.ts";
 import { acceptedItem } from "#plate/validate/verdict.ts";
+import { packagePathOf } from "#plate/test/fixtures.ts";
 
 /**
  * The fixture package's folder.
@@ -508,7 +509,12 @@ describe("the module facts of an item's Portable Custom Interactions", () => {
                   Option.match(expected.routed, {
                     onNone: () => [],
                     onSome: (url) =>
-                      assetPaths("items/a.xml", "qti-interaction-module", "primary-path", url),
+                      assetPaths(
+                        packagePathOf("items/a.xml"),
+                        "qti-interaction-module",
+                        "primary-path",
+                        url,
+                      ),
                   }),
                   expected.files,
                   `${written} as a ${own}: the file it is served from`,

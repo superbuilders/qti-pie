@@ -50,6 +50,7 @@ import type {
   UnsupportedFeature,
 } from "#plate/model/item.ts";
 import { classifyUrlAt, formatUrl, urlContextOf, urlValueOf } from "#plate/model/url.ts";
+import type { PackagePath } from "#plate/model/url.ts";
 import { saidSentences } from "#plate/speech/voiced.ts";
 import type { Sentences } from "#plate/speech/voiced.ts";
 import {
@@ -110,7 +111,7 @@ export interface Unchecked {
   /**
    * The document's location as the host named it.
    */
-  readonly document: string;
+  readonly document: PackagePath;
   readonly kind: "unchecked";
   readonly reasons: Arr.NonEmptyReadonlyArray<UncheckedReason>;
 }
@@ -122,7 +123,7 @@ interface ItemFields {
   /**
    * The document's location as the host named it.
    */
-  readonly document: string;
+  readonly document: PackagePath;
   /**
    * The item built from the secured source, with each URL notice placed in its body, and as its
    * `unsupported` every feature not rendered, in document order: the item's own, each attribute
@@ -162,7 +163,7 @@ interface SectionFields {
   /**
    * The document's location as the host named it.
    */
-  readonly document: string;
+  readonly document: PackagePath;
   readonly kind: "section";
   /**
    * Every feature not delivered: the root's mark, `root:qti-assessment-section`, at the root's
@@ -188,7 +189,7 @@ interface StimulusFields {
   /**
    * The document's location as the host named it.
    */
-  readonly document: string;
+  readonly document: PackagePath;
   readonly kind: "stimulus";
   /**
    * The said sentences of the stimulus as the database holds it, or its QC refusals, as an item's
@@ -224,7 +225,7 @@ interface TestFields {
   /**
    * The document's location as the host named it.
    */
-  readonly document: string;
+  readonly document: PackagePath;
   readonly kind: "test";
   /**
    * The said sentences of the test's candidate rubric blocks as the database holds the document,
@@ -407,7 +408,7 @@ const isKept = (
  *   when every attribute stays as written.
  */
 const secureAttributes = (
-  location: string,
+  location: PackagePath,
   visit: Visit,
   governing: ReadonlyMap<SourceElement, ContentTable>,
   marks: UnsupportedFeature[],

@@ -56,7 +56,7 @@ import { redact } from "#plate/redact.ts";
 import { shownResponses, startingResponses } from "#plate/starting.ts";
 import { redactItem, redactStructure } from "#plate/redact/walk.ts";
 import type { Redacted } from "#plate/redact/walk.ts";
-import { jsonField } from "#plate/test/fixtures.ts";
+import { jsonField, packagePathOf } from "#plate/test/fixtures.ts";
 import { refusedCalls } from "#plate/test/refusals.ts";
 import {
   feedbackHidden,
@@ -290,7 +290,7 @@ const item: Item = {
     "qti-companion-materials-info": [],
   },
   contexts: new Map(),
-  document: "items/capitals.xml",
+  document: packagePathOf("items/capitals.xml"),
   identifier: "capitals",
   lang: Option.none(),
   modalFeedback: [],

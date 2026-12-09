@@ -66,6 +66,7 @@ import type { Sentences } from "#plate/speech/voiced.ts";
 import type { RenderMode } from "#plate/payload.ts";
 import { PassageTabs } from "#plate/ui/passages/passage-tabs.tsx";
 import type { AcceptedStimulus } from "#plate/validate/verdict.ts";
+import type { PackagePath } from "#plate/model/url.ts";
 
 /**
  * One stimulus the page shows with the item: the identifier of the ref that names it, the scope its
@@ -113,7 +114,7 @@ export const shownStimuli = (
   stimuli: readonly AcceptedStimulus[],
   options: RedactOptions,
   showFeedback: Showing["showFeedback"],
-  item: { readonly document: string; readonly identifier: string },
+  item: { readonly document: PackagePath; readonly identifier: string },
   instance: string,
 ): readonly ShownStimulus[] => {
   const byDocument = new Map(

@@ -19,7 +19,7 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Option } from "effect";
-import { assetPaths } from "@qti-pie/plate";
+import { assetPaths, isPackagePath } from "@qti-pie/plate";
 import { valueReadingOf } from "#pantry/import/names.ts";
 import {
   documentBase,
@@ -79,6 +79,19 @@ type Resolver = (
   attribute: string,
   value: string,
 ) => readonly string[];
+
+/**
+ * Plate's resolver: `assetPaths` from the item's location read as plate reads one (`isPackagePath`,
+ * as `openAdmitted` does), a location that is no `PackagePath` naming no file.
+ *
+ * @param location - The item's location.
+ * @param element - The element's local name.
+ * @param attribute - The attribute's local name.
+ * @param value - The attribute's lexical form.
+ * @returns The files plate names.
+ */
+const plateResolver: Resolver = (location, element, attribute, value) =>
+  isPackagePath(location) ? assetPaths(location, element, attribute, value) : [];
 
 /**
  * Resolve one attribute's lexical form as the importer does: read by its whitespace class, the
@@ -154,7 +167,7 @@ describe("plate's assetPaths against the importer over whitespace in and around 
       "the bound: 16 attributes, 90 forms, 2 locations",
     );
     assert.deepStrictEqual(
-      disagreementsOf(assetPaths),
+      disagreementsOf(plateResolver),
       [],
       "against a second implementation, the importer's resolution, its whitespace classes read from the ASI XSD by pantry's grammar (`valueReadingOf`), never from plate's table",
     );

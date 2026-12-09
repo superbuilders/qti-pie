@@ -72,6 +72,7 @@ import {
   shownBy,
 } from "#plate/redact/print.ts";
 import type { Printer } from "#plate/redact/print.ts";
+import type { PackagePath } from "#plate/model/url.ts";
 import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
 import type { OutcomeView } from "#plate/vocabulary.ts";
@@ -126,7 +127,7 @@ export interface RedactedFields {
   /**
    * The document's location as the host named it.
    */
-  readonly document: string;
+  readonly document: PackagePath;
   readonly identifier: string;
   /**
    * The root's `xml:lang`.
@@ -1221,7 +1222,7 @@ export interface RedactedStimulusFields {
   /**
    * The stimulus document's location as the host named it, its path from the package root.
    */
-  readonly document: string;
+  readonly document: PackagePath;
   /**
    * The stimulus root's `xml:lang`.
    */
@@ -1325,7 +1326,7 @@ export interface RedactedTestRubricFields {
   /**
    * The test document's location as the host named it, its path from the package root.
    */
-  readonly document: string;
+  readonly document: PackagePath;
   /**
    * The test's identifier, which a refusal names.
    */

@@ -38,7 +38,7 @@ import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Option } from "effect";
-import { assetPaths, scriptLocationOf } from "@qti-pie/plate";
+import { assetPaths, isPackagePath, scriptLocationOf } from "@qti-pie/plate";
 import {
   baseIn,
   documentBase,
@@ -132,6 +132,19 @@ type Resolver = (
 ) => readonly string[];
 
 /**
+ * Plate's resolver: `assetPaths` from the item's location read as plate reads one (`isPackagePath`,
+ * as `openAdmitted` does), a location that is no `PackagePath` naming no file.
+ *
+ * @param location - The item's location.
+ * @param element - The element's local name.
+ * @param attribute - The attribute's local name.
+ * @param value - The attribute's lexical form.
+ * @returns The files plate names.
+ */
+const plateResolver: Resolver = (location, element, attribute, value) =>
+  isPackagePath(location) ? assetPaths(location, element, attribute, value) : [];
+
+/**
  * Report whether plate writes a URL into an attribute of an element: a plain file name there names
  * one file, as it does in every context plate writes, `srcset` included.
  *
@@ -140,7 +153,7 @@ type Resolver = (
  * @returns Whether `assetPaths` resolves a file name there.
  */
 const writesUrl = (element: string, attribute: string): boolean =>
-  assetPaths("probe.xml", element, attribute, "probe.png").length > 0;
+  plateResolver("probe.xml", element, attribute, "probe.png").length > 0;
 
 /**
  * Decide whether spec reading `file-references` leaves an attribute out of the census on purpose
@@ -394,7 +407,7 @@ const planted: readonly Planted[] = [
   {
     name: "resolves against the package root",
     resolver: (location, element, attribute, value) =>
-      assetPaths(path.posix.basename(location), element, attribute, value),
+      plateResolver(path.posix.basename(location), element, attribute, value),
   },
   {
     name: "keeps the query and fragment in the path",
@@ -402,7 +415,7 @@ const planted: readonly Planted[] = [
       const at = value.search(regex("[?#]", "u"));
       const params = at === -1 ? "" : value.slice(at);
 
-      return assetPaths(location, element, attribute, value).map((file) => `${file}${params}`);
+      return plateResolver(location, element, attribute, value).map((file) => `${file}${params}`);
     },
   },
 ];
@@ -415,12 +428,12 @@ layer(NodeServices.layer, { excludeTestServices: true })(
       () =>
         Effect.gen(function* agreement() {
           const { packages, references } = yield* corpus;
-          const compared = references.map((reference) => compare(assetPaths, reference));
+          const compared = references.map((reference) => compare(plateResolver, reference));
           const count = (tag: Compared["_tag"]): number =>
             compared.filter((each) => each._tag === tag).length;
           const named = references.filter(
             (reference) =>
-              assetPaths(
+              plateResolver(
                 reference.document,
                 reference.element,
                 reference.attribute,
@@ -433,7 +446,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
           );
           assert.strictEqual(packages, corpusPackages);
           assert.isNotEmpty(named, "no corpus reference names a file of its package");
-          assert.deepStrictEqual(disagreementsOf(assetPaths, references), []);
+          assert.deepStrictEqual(disagreementsOf(plateResolver, references), []);
         }),
     );
 
