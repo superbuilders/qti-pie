@@ -14,10 +14,11 @@
  * there, which moves to the position the dropped chip left, or back to the bank when the dropped
  * chip came from the bank.
  *
- * An order whose root carries `plate-order-list` is one numbered list instead: no bank, one
- * position per choice, each filled from the start in the presented order, and the child reorders
- * them in place, each move a swap; its response is NULL until the first move, then always the full
- * order (`#plate/placement/order-list.ts`), as AlphaTest's player posted it.
+ * An order whose root carries `plate-order-list` is one numbered list instead, its own island
+ * ({@link OrderList}): no bank, one position per choice, each filled from the start in the
+ * presented order, and the child reorders them in place, each move a swap; its response is NULL
+ * until the first move, then always the full order (`#plate/placement/order-list.ts`), as
+ * AlphaTest's player posted it.
  *
  * The response is the chips in position order, posted once the positions are filled from the first
  * as far as the order requires (`useSequence` in `#plate/ui/placement/sequence.ts`): until then,
@@ -44,6 +45,7 @@ import {
   PlacementTargetLabel,
 } from "#plate/ui/placement/parts.tsx";
 import { useOrderList, useSequence } from "#plate/ui/placement/sequence.ts";
+import type { SequenceRoot } from "#plate/ui/placement/sequence.ts";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 import type { Prompt } from "#plate/ui/prompt.tsx";
 import { spokenBeside } from "#plate/ui/read-aloud/spoken.tsx";
@@ -85,8 +87,8 @@ export interface OrderProps extends Authored<NameAttributes> {
   /**
    * The positions the Order shows, the first position's first, each its name, its number, and the
    * label its root's classes ask for (`positionsOf` in `#plate/interactions/position-labels.ts`),
-   * undefined under `qti-labels-none`. How many there are the server derives: in a list, one per
-   * choice; else from `max-choices` and `min-choices`, with a `min-choices` the `max-choices`
+   * undefined under `qti-labels-none`. How many there are the server derives from `max-choices` and
+   * `min-choices`, with a `min-choices` the `max-choices`
    * written beside it, or one per choice when there is none, since "If unspecified, all of the
    * choices may be ordered" (5.97.3), and without one, one per choice, since then "all of the
    * choices must be ordered and max-choices is ignored" (5.97.2, plate's reading
@@ -111,13 +113,6 @@ export interface OrderProps extends Authored<NameAttributes> {
    */
   readonly prompt: Prompt | undefined;
   /**
-   * Whether the order is laid out as one numbered list (`plate-order-list` on its root, plate's
-   * renderer vocabulary in `#plate/vocabulary.ts`): one position per choice, every choice standing
-   * in its presented order from the start and reordered in place, with no bank, and the response
-   * NULL until the child's first move, then the full order (`useOrderList`).
-   */
-  readonly list: boolean;
-  /**
    * How many positions the response must fill before it posts, which the server derives from
    * `min-choices`: the `min-choices` written, or one per choice when there is none, since then
    * every choice must be ordered (5.97.2). It never stops a child placing or taking out a choice;
@@ -126,11 +121,54 @@ export interface OrderProps extends Authored<NameAttributes> {
   readonly required: number;
   /**
    * The author's `data-choices-container-width`, the width in pixels its bank is drawn at (QTI 3.0
-   * shared vocabulary, 1.2.9.4), its digits as written; undefined for none. A list has no bank, so
-   * it shows none.
+   * shared vocabulary, 1.2.9.4), its digits as written; undefined for none.
    */
   readonly width: string | undefined;
 }
+
+/**
+ * A choice of an order laid out as one list: what {@link OrderProps}' choices hold but the copy,
+ * since a list's chip stands in its position alone, with no placeholder left in a bank.
+ */
+type ListChoice = Omit<OrderProps["choices"][number], "copy">;
+
+/**
+ * What the server gives the island of an order laid out as one numbered list (`plate-order-list`
+ * on its root, plate's renderer vocabulary in `#plate/vocabulary.ts`): its choices in their
+ * presented order, one position per choice, and none of a bank's own props.
+ */
+export interface OrderListProps extends Omit<
+  OrderProps,
+  "choices" | "positions" | "required" | "width"
+> {
+  /**
+   * The choices in their presented order, each standing in its position from the start: its
+   * server-rendered content, shown in its chip, its accessible name where the content shows no
+   * text, and read-aloud's control beside it, as {@link OrderProps}' choices are.
+   */
+  readonly choices: readonly ListChoice[];
+  /**
+   * The positions the list shows, one per choice, the first position's first, each its name, its
+   * number, and the label its root's classes ask for, as {@link OrderProps}' are.
+   */
+  readonly positions: readonly Shown[];
+}
+
+/**
+ * Give each position its spot on the sequence board, by its index, beside how it is shown.
+ *
+ * @param positions The positions, the first position's first.
+ * @returns Each position's spot and how it is shown.
+ */
+const useSpots = (positions: readonly Shown[]) =>
+  useMemo(
+    () =>
+      positions.map((shown, index) => ({
+        shown,
+        spot: { index, kind: "position" } satisfies Position,
+      })),
+    [positions],
+  );
 
 /**
  * Render an Order for the child to answer, holding its response in the item's `<Responses>`.
@@ -173,7 +211,6 @@ export const Order = (props: OrderProps) => {
   const {
     choices,
     labels,
-    list,
     naming,
     orientation,
     positions,
@@ -183,17 +220,8 @@ export const Order = (props: OrderProps) => {
     root: authored,
     width,
   } = props;
-  const board = useSequence(response, choices, positions.length, required);
-  const listed = useOrderList(response, choices);
-  const root = list ? listed : board;
-  const spots = useMemo(
-    () =>
-      positions.map((shown, index) => ({
-        shown,
-        spot: { index, kind: "position" } satisfies Position,
-      })),
-    [positions],
-  );
+  const root = useSequence(response, choices, positions.length, required);
+  const spots = useSpots(positions);
   const chipsBy = useMemo(
     () => new Map(choices.map((choice) => [choice.identifier, choice])),
     [choices],
@@ -209,24 +237,22 @@ export const Order = (props: OrderProps) => {
     >
       <PromptPart prompt={prompt} />
       <PlacementRoot {...root} labels={labels}>
-        {list ? null : (
-          <PlacementBank width={width}>
-            {choices.map((choice) =>
-              spokenBeside(
-                <PlacementChip
-                  key={choice.identifier}
-                  aria-label={choice.label}
-                  value={choice.identifier}
-                >
-                  {choice.content}
-                </PlacementChip>,
-                choice,
-                { key: choice.identifier, slot: "plate-order-choice" },
-              ),
-            )}
-            <PlacementSlot />
-          </PlacementBank>
-        )}
+        <PlacementBank width={width}>
+          {choices.map((choice) =>
+            spokenBeside(
+              <PlacementChip
+                key={choice.identifier}
+                aria-label={choice.label}
+                value={choice.identifier}
+              >
+                {choice.content}
+              </PlacementChip>,
+              choice,
+              { key: choice.identifier, slot: "plate-order-choice" },
+            ),
+          )}
+          <PlacementSlot />
+        </PlacementBank>
         <ol data-slot="plate-order-positions" role="list">
           {spots.map(({ shown, spot }) => (
             <PlacementTarget
@@ -240,26 +266,100 @@ export const Order = (props: OrderProps) => {
                   {shown.label === undefined ? null : (
                     <PlacementTargetLabel>{shown.label}</PlacementTargetLabel>
                   )}
-                  {chips.map((chip) =>
-                    list ? (
-                      spokenBeside(
-                        <PlacementChip
-                          key={chip}
-                          aria-label={chipsBy.get(chip)?.label}
-                          value={chip}
-                        >
-                          {chipsBy.get(chip)?.content}
-                        </PlacementChip>,
-                        chipsBy.get(chip) ?? {},
-                        { key: chip, slot: "plate-order-choice" },
-                      )
-                    ) : (
-                      <PlacementChip key={chip} aria-label={chipsBy.get(chip)?.label} value={chip}>
-                        {chipsBy.get(chip)?.copy}
-                      </PlacementChip>
-                    ),
-                  )}
+                  {chips.flatMap((chip) => {
+                    const choice = chipsBy.get(chip);
+
+                    return choice === undefined
+                      ? []
+                      : [
+                          <PlacementChip key={chip} aria-label={choice.label} value={chip}>
+                            {choice.copy}
+                          </PlacementChip>,
+                        ];
+                  })}
                   {chips.length === 0 ? <PlacementSlot /> : null}
+                </>
+              )}
+            </PlacementTarget>
+          ))}
+        </ol>
+        <PlacementMessage />
+      </PlacementRoot>
+    </div>
+  );
+};
+
+/**
+ * Render an order laid out as one numbered list for the child to answer, holding its response in
+ * the item's `<Responses>` (`useOrderList` in `#plate/ui/placement/sequence.ts`).
+ *
+ * The parts are an {@link Order}'s with no bank: `plate-order`, `plate-prompt`, the placement
+ * primitive's root, `plate-order-positions` and a `plate-placement-target` per position, each
+ * holding its label where the root asks for one and its choice's chip, a choice the candidate hears
+ * read aloud standing with its control in `plate-order-choice`, and `plate-placement-message`.
+ * Every position holds a chip from the start, so none shows a slot; a press on a chip while
+ * another is held swaps the two. The board has no bank (`bank: "none"` on its sequence board), so
+ * Delete and Backspace on a chip do nothing, where on an {@link Order} they return it to the bank.
+ *
+ * @param props The interaction, its response and its labels ({@link OrderListProps}).
+ * @returns The list, its placements bound to the response.
+ */
+export const OrderList = (props: OrderListProps) => {
+  const {
+    choices,
+    labels,
+    naming,
+    orientation,
+    positions,
+    prompt,
+    response,
+    root: authored,
+  } = props;
+  const root: SequenceRoot = useOrderList(response, choices);
+  const spots = useSpots(positions);
+  const chipsBy = useMemo(
+    () => new Map(choices.map((choice) => [choice.identifier, choice])),
+    [choices],
+  );
+
+  return (
+    <div
+      {...authored}
+      data-slot="plate-order"
+      data-orientation={orientation}
+      role="group"
+      {...naming}
+    >
+      <PromptPart prompt={prompt} />
+      <PlacementRoot {...root} labels={labels}>
+        <ol data-slot="plate-order-positions" role="list">
+          {spots.map(({ shown, spot }) => (
+            <PlacementTarget
+              key={spot.index}
+              name={{ by: shown.by, text: shown.name }}
+              render={<li />}
+              spot={spot}
+            >
+              {({ chips }) => (
+                <>
+                  {shown.label === undefined ? null : (
+                    <PlacementTargetLabel>{shown.label}</PlacementTargetLabel>
+                  )}
+                  {chips.flatMap((chip) => {
+                    const choice = chipsBy.get(chip);
+
+                    return choice === undefined
+                      ? []
+                      : [
+                          spokenBeside(
+                            <PlacementChip key={chip} aria-label={choice.label} value={chip}>
+                              {choice.content}
+                            </PlacementChip>,
+                            choice,
+                            { key: chip, slot: "plate-order-choice" },
+                          ),
+                        ];
+                  })}
                 </>
               )}
             </PlacementTarget>

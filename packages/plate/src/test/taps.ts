@@ -312,7 +312,12 @@ const tappedOrder = (subject: Subject, script: readonly OrderMove[]): readonly T
   let shown = presented;
 
   for (const [from, to] of script) {
-    const arrangement: Arrangement = { chips: presented, kind: "sequence", placements: shown };
+    const arrangement: Arrangement = {
+      bank: "none",
+      chips: presented,
+      kind: "sequence",
+      placements: shown,
+    };
     const source: Position = { index: from, kind: "position" };
     const target: Position = { index: to, kind: "position" };
     const first = subject.place(arrangement, null, target);

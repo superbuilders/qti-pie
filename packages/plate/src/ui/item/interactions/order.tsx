@@ -30,7 +30,7 @@ import type { Slot } from "#plate/ui/item/interactions/marks.ts";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 import { chipName } from "#plate/content/text.ts";
 import { orderKeys } from "#plate/ui/order/labels.ts";
-import { Order } from "#plate/ui/order/order.tsx";
+import { Order, OrderList } from "#plate/ui/order/order.tsx";
 import { carriesRendererClass } from "#plate/vocabulary.ts";
 
 /**
@@ -122,35 +122,41 @@ export const island = (
   context: IslandContext,
 ): ReactNode => {
   const prompt = promptAt(node.prompt, node.response, context);
-  const list = carriesRendererClass(model.class, "plate-order-list");
+  const listed = (choice: (typeof node.choices)[number], index: number) => ({
+    content: contentOf(choice.content, "phrasing", context),
+    identifier: choice.identifier,
+    label: chipName(
+      choice.content,
+      Option.none(),
+      { count: node.choices.length, n: index + 1 },
+      context.locale,
+    ),
+    ...spokenOf(choice, "readAloudChoice", context),
+  });
+  const shared = {
+    labels: labelsOf(orderKeys, context.locale, {}),
+    naming: groupNameOf(prompt, node, context),
+    orientation: Option.getOrUndefined(node.orientation),
+    prompt,
+    response: node.declared,
+    root: rootOf(model, context),
+  };
 
-  return (
+  return carriesRendererClass(model.class, "plate-order-list") ? (
+    <OrderList
+      {...shared}
+      choices={node.choices.map(listed)}
+      positions={positionsOf(context.className, node.choices.length, context.locale)}
+    />
+  ) : (
     <Order
+      {...shared}
       choices={node.choices.map((choice, index) => ({
-        content: contentOf(choice.content, "phrasing", context),
+        ...listed(choice, index),
         copy: context.content(choice.content, { position: "phrasing", writing: "copy" }),
-        identifier: choice.identifier,
-        label: chipName(
-          choice.content,
-          Option.none(),
-          { count: node.choices.length, n: index + 1 },
-          context.locale,
-        ),
-        ...spokenOf(choice, "readAloudChoice", context),
       }))}
-      labels={labelsOf(orderKeys, context.locale, {})}
-      list={list}
-      naming={groupNameOf(prompt, node, context)}
-      orientation={Option.getOrUndefined(node.orientation)}
-      positions={positionsOf(
-        context.className,
-        list ? node.choices.length : node.maxChoices,
-        context.locale,
-      )}
-      prompt={prompt}
+      positions={positionsOf(context.className, node.maxChoices, context.locale)}
       required={node.minChoices}
-      response={node.declared}
-      root={rootOf(model, context)}
       width={Option.getOrUndefined(node.choicesContainerWidth.pipe(Option.map(String)))}
     />
   );

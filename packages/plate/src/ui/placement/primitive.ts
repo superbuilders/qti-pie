@@ -52,6 +52,7 @@ import type { PlacementLabels } from "#plate/ui/placement/labels.ts";
 import {
   bank,
   bankEmpty,
+  hasBank,
   chipsIn,
   hasCopies,
   pick,
@@ -1155,7 +1156,8 @@ export const placement = definePrimitive({
 
       /**
        * Handle a key on a chip: Escape puts a held chip down, Delete or Backspace returns a placed
-       * chip to the bank, and the arrows, Home and End move within the chips.
+       * chip to the bank, and does nothing on a board with no bank (`hasBank`), an order laid out
+       * as one list, and the arrows, Home and End move within the chips.
        *
        * @param event The key press.
        * @param el The chip's element.
@@ -1169,6 +1171,11 @@ export const placement = definePrimitive({
 
         if ((event.key === "Delete" || event.key === "Backspace") && at.kind !== "bank") {
           const current = store.get();
+
+          if (!hasBank(current)) {
+            return;
+          }
+
           const lifted = pick(current, chip, at);
 
           event.preventDefault();

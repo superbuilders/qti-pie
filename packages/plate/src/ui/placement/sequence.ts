@@ -110,7 +110,11 @@ export const useSequence = (
   const [texts, set] = useResponse(response, identifierSingles);
   const [layout, setLayout] = useState(() => sequenceOf(texts, positions));
   const board = useMemo(
-    (): SequenceBoard => ({ chips: chips.map(({ identifier }) => identifier), kind: "sequence" }),
+    (): SequenceBoard => ({
+      bank: "shown",
+      chips: chips.map(({ identifier }) => identifier),
+      kind: "sequence",
+    }),
     [chips],
   );
   const placements = useMemo(
@@ -148,7 +152,10 @@ export const useOrderList = (
 ): SequenceRoot => {
   const [texts, set] = useResponse(response, identifierSingles);
   const presented = useMemo(() => chips.map(({ identifier }) => identifier), [chips]);
-  const board = useMemo((): SequenceBoard => ({ chips: presented, kind: "sequence" }), [presented]);
+  const board = useMemo(
+    (): SequenceBoard => ({ bank: "none", chips: presented, kind: "sequence" }),
+    [presented],
+  );
   const placements = useMemo(() => listPlacements(texts, presented), [presented, texts]);
 
   return {

@@ -40,9 +40,9 @@ export type { MatchProps } from "#plate/ui/match/match.tsx";
 
 export type { MatchLabels } from "#plate/ui/match/labels.ts";
 
-export { Order } from "#plate/ui/order/order.tsx";
+export { Order, OrderList } from "#plate/ui/order/order.tsx";
 
-export type { OrderProps } from "#plate/ui/order/order.tsx";
+export type { OrderListProps, OrderProps } from "#plate/ui/order/order.tsx";
 
 export type { OrderLabels } from "#plate/ui/order/labels.ts";
 

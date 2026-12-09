@@ -59,9 +59,14 @@ export interface TargetRule {
  * there are is the placements' own length ({@link Sequence}).
  *
  * - `chips`: the choices' identifiers, in the order the page shows them.
+ * - `bank`: `shown` for a board whose chips start in a bank and may go back to it; `none` for an
+ *   order laid out as one list (`#plate/placement/order-list.ts`), every chip in a position from
+ *   the start and every position filled, which has no bank: no chip is picked from it, and a chip
+ *   put on it is put down where it stood, nothing moving.
  */
 export interface SequenceBoard {
   readonly kind: "sequence";
+  readonly bank: "none" | "shown";
   readonly chips: readonly string[];
 }
 
@@ -708,6 +713,7 @@ const lifted = (picked: Picked): Picking => ({
  * @returns The arrangement.
  */
 const sequenced = (board: SequenceBoard, placements: Sequence): SequenceArrangement => ({
+  bank: board.bank,
   chips: board.chips,
   kind: "sequence",
   placements,
@@ -1034,7 +1040,8 @@ const placePair = (arrangement: PairsArrangement, picked: Picked, to: Place): St
  * empty position takes it; a filled one trades places with it, the chip there going where the held
  * one came from, the bank or its position. A chip that leaves a position leaves it empty, so
  * nothing else moves: a swap, never a shift, since a shift would have to choose which way the
- * chips between move and where the last goes when no position is empty.
+ * chips between move and where the last goes when no position is empty. On a board with no bank,
+ * a chip put on the bank is put down where it stood.
  *
  * @param arrangement The arrangement.
  * @param picked The chip held.
@@ -1055,7 +1062,7 @@ const placeInSequence = (arrangement: SequenceArrangement, picked: Picked, to: P
   }
 
   if (to.kind === "bank") {
-    return at === null
+    return at === null || arrangement.bank === "none"
       ? putDown(arrangement, picked)
       : {
           arrangement: sequenced(arrangement, placements.with(at, null)),
@@ -1331,7 +1338,11 @@ export const pick = (arrangement: Arrangement, chip: string, from: Place): Picki
   if (arrangement.kind === "sequence") {
     const at = from.kind === "bank" ? null : positionOf(from);
 
-    if (!arrangement.chips.includes(chip) || at === undefined) {
+    if (
+      !arrangement.chips.includes(chip) ||
+      at === undefined ||
+      (at === null && arrangement.bank === "none")
+    ) {
       return refuse("unknown", chip, spotOf(from), null);
     }
 
@@ -1370,6 +1381,16 @@ export const pick = (arrangement: Arrangement, chip: string, from: Place): Picki
     ? refuse("totalReached", chip, null, null)
     : lifted(picked);
 };
+
+/**
+ * Tell whether a board has a bank a chip may go back to: every board but an order laid out as one
+ * list ({@link SequenceBoard}).
+ *
+ * @param arrangement The board and its placements.
+ * @returns Whether it has a bank.
+ */
+export const hasBank = (arrangement: Arrangement): boolean =>
+  arrangement.kind !== "sequence" || arrangement.bank === "shown";
 
 /**
  * Find why placing the held chip into a target or the bank would be refused, so a target can show
