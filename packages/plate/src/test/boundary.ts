@@ -23,8 +23,6 @@ export const seams: ReadonlyMap<string, unknown> = new Map<string, unknown>([
  * The parts of `package.json` the boundary suites read.
  */
 const Manifest = Schema.Struct({
-  dependencies: Schema.Record(Schema.String, Schema.String),
-  devDependencies: Schema.Record(Schema.String, Schema.String),
   exports: Schema.Record(Schema.String, Schema.String),
 });
 
@@ -35,8 +33,8 @@ const Manifest = Schema.Struct({
  * @returns The parts of the manifest {@link Manifest} names.
  */
 const readManifest = (): typeof Manifest.Type =>
-  Schema.decodeUnknownSync(Manifest)(
-    JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf-8")),
+  Schema.decodeUnknownSync(Schema.fromJsonString(Manifest))(
+    readFileSync(new URL("../../package.json", import.meta.url), "utf-8"),
   );
 
 /**

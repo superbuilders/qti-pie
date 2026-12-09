@@ -21,7 +21,8 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { argv } from "node:process";
 import { regex } from "arkregex";
-import { Schema } from "effect";
+import { Array as Arr, Predicate, Schema } from "effect";
+import { parseSync } from "oxc-parser/src-js";
 
 /**
  * Plate's root.
@@ -39,20 +40,47 @@ const ownEntry = "./test/modules";
 const Manifest = Schema.Struct({ exports: Schema.Record(Schema.String, Schema.String) });
 
 /**
- * A module's first statement as the `"use client"` directive, after any comments.
+ * The `"use client"` directive's text.
  */
-const useClient = regex(
-  "^(?:\\s|//[^\n]*\n|/\\*[\\s\\S]*?\\*/)*(?<quote>[\"'])use client\\k<quote>",
-  "u",
-);
+const useClient = "use client";
+
+/**
+ * Whether a module is a client module: its directive prologue, the string statements its body
+ * begins with (ECMA-262 §11.2.1), holds `"use client"`, wherever in the prologue, so `"use strict";
+ * "use client";` is one too. A module the parser cannot read is refused.
+ *
+ * @param file The module's path, which the parser reads its language from.
+ * @param text The module's text.
+ * @returns Whether it is.
+ * @throws {Error} Where the module does not parse.
+ */
+const isClientModule = (file: string, text: string): boolean => {
+  const { errors, program } = parseSync(file, text);
+
+  if (errors.length > 0) {
+    throw new Error(
+      `${file} does not parse (${errors.map((error) => error.message).join("; ")}): fix it, then generate the tables again.`,
+    );
+  }
+
+  const prologue = Arr.takeWhile(
+    program.body,
+    (statement) =>
+      statement.type === "ExpressionStatement" && Predicate.isString(statement.directive),
+  );
+
+  return prologue.some(
+    (statement) => statement.type === "ExpressionStatement" && statement.directive === useClient,
+  );
+};
 
 /**
  * The exports map's script entries but the core table's own, each subpath with its target, in the
  * map's order.
  */
 const scriptEntries = Object.entries(
-  Schema.decodeUnknownSync(Manifest)(
-    JSON.parse(readFileSync(path.join(packageRoot, "package.json"), "utf-8")),
+  Schema.decodeUnknownSync(Schema.fromJsonString(Manifest))(
+    readFileSync(path.join(packageRoot, "package.json"), "utf-8"),
   ).exports,
 ).filter(
   ([subpath, target]) => regex("\\.[cm]?[jt]sx?$", "u").test(target) && subpath !== ownEntry,
@@ -69,7 +97,7 @@ const clientModules = readdirSync(path.join(packageRoot, "src"), {
     (file) =>
       regex("\\.tsx?$", "u").test(file) &&
       !regex("\\.test\\.tsx?$", "u").test(file) &&
-      useClient.test(readFileSync(path.join(packageRoot, "src", file), "utf-8")),
+      isClientModule(file, readFileSync(path.join(packageRoot, "src", file), "utf-8")),
   )
   .toSorted();
 
