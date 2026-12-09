@@ -1085,6 +1085,6 @@ export default defineConfig(
     restrictedProperties: [],
     restrictions,
     tests: { clockFree: [], library: "installed" },
-    unassignedImports: [],
+    unassignedImports: ["#plate/alpha/math-entry/silent-static.ts"],
   }),
 );

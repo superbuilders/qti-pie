@@ -8,7 +8,9 @@
  * sheet (`@qti-pie/plate/alpha/styles/base.css`), which imports MathLive's own
  * (`mathlive/fonts.css`), so the host's build serves them from its own origin; and the field plays
  * no sound, as AlphaTest's never did, and has no speech of its own, so nothing it does competes
- * with read-aloud. The keyboard's keys get counted ids (`countKeycaps`).
+ * with read-aloud; and MathLive's static math elements, which would speak, are taken first and
+ * silent (`#plate/alpha/math-entry/silent-static.ts`, imported before MathLive). The keyboard's
+ * keys get counted ids (`countKeycaps`).
  *
  * It is a page's module alone: plate's imports map gives it under `browser` and `default`, and
  * every server build, under `react-server`, `edge-light`, `workerd` or `worker` ahead of
@@ -21,6 +23,7 @@
  * @module
  * @see {@link https://github.com/arnog/mathlive/blob/v0.105.3/package.json | MathLive 0.105.3's package.json, its exports map}
  */
+import "#plate/alpha/math-entry/silent-static.ts";
 import { MathfieldElement } from "mathlive";
 import { countKeycaps, setUpElement } from "#plate/alpha/math-entry/field.ts";
 import type { FieldMaker } from "#plate/alpha/math-entry/field.ts";

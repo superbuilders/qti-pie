@@ -22,6 +22,12 @@
  * - ME5, a key's own work: ME1 and ME4 post the same in a page whose `Math.random` draws one number
  *   every time, where MathLive alone would name keys alike and run one key's command for
  *   another's.
+ * - ME7, no static element speaks: every custom element name the page registers or asks for once
+ *   MathLive has loaded, but its field, written in the page's own markup with a `tabindex` and an
+ *   `aria-label`, as a host's markup could hold one, says and sounds nothing when it takes Space or
+ *   Enter, under either speech engine: MathLive's `math-span` and `math-div` speak their label
+ *   through the browser's speech synthesis on those keys, which no page plate serves may do
+ *   (Bjorn's ruling of 2026-12-09: "No just-in-time or real-time voiceover anywhere").
  * - ME6, no speech and no sound: every key a child has, every key of the keyboard, every character
  *   typed and every key that types nothing, then MathLive's chords that speak and every way its
  *   `speak` command speaks, read aloud or plain, neither calls the browser's speech synthesis nor
@@ -594,6 +600,30 @@ layer(FieldsLayer)("plate's math entry", (it) => {
         );
 
         assert.deepStrictEqual(heard.flat(), [], "the field says and sounds nothing");
+      }),
+  );
+
+  it.effect(
+    "ME7: no static math element MathLive registers speaks when the page's own markup holds one and it takes Space or Enter, whichever speech engine the page names",
+    () =>
+      Effect.gen(function* staticRule() {
+        const { borrow } = yield* Fields;
+        const heard = yield* Effect.forEach(speechEngines, (engine) =>
+          borrow((field) => Effect.orDie(field.statics(engine))),
+        );
+
+        for (const { names } of heard) {
+          assert.includeMembers(
+            [...names],
+            ["math-span", "math-div"],
+            "MathLive's static elements are pressed",
+          );
+        }
+        assert.deepStrictEqual(
+          heard.map(({ heard: said }) => [said.speech, said.sounds]),
+          speechEngines.map(() => [0, 0]),
+          "no static element says or sounds anything",
+        );
       }),
   );
 

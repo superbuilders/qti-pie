@@ -742,6 +742,15 @@ export interface MathEntryField {
     engine: SpeechEngine,
   ) => Effect.Effect<Heard, HarnessFailure>;
   /**
+   * Write, for each custom element name the page registered or asked for once MathLive loaded,
+   * but `math-field`, one element of it in the page's own markup, focusable and named
+   * (`tabindex="0"`, `aria-label`), as a host's markup could, then press Space and Enter on each
+   * under the speech engine given, and give the names and what the page said and sounded.
+   */
+  readonly statics: (
+    engine: SpeechEngine,
+  ) => Effect.Effect<{ readonly heard: Heard; readonly names: readonly string[] }, HarnessFailure>;
+  /**
    * Press keys in order on a fresh field, set up as `setup` gives, and give the LaTeX it holds once
    * the last has landed: its `value`, which the island posts as the response.
    */
@@ -793,6 +802,43 @@ const fieldIn = (
           return yield* attempt("read what the field said and sounded", () =>
             page.evaluate(() => ({ ...window.heard })),
           );
+        }),
+      statics: (engine) =>
+        Effect.gen(function* statics() {
+          const names = yield* attempt("wrote an element of every name MathLive registers", () =>
+            page.evaluate(async (named) => {
+              await window.fieldReady;
+              window.speechEngineOf(named);
+              window.heard.sounds = 0;
+              window.heard.speech = 0;
+              const written = [...window.registered].filter((name) => name !== "math-field");
+              for (const name of written) {
+                const one = document.createElement(name);
+                one.setAttribute("tabindex", "0");
+                one.setAttribute("aria-label", "three plus four");
+                one.setAttribute("data-static", name);
+                document.body.append(one);
+              }
+
+              return written;
+            }, engine),
+          );
+          yield* Effect.forEach(
+            names,
+            (name) =>
+              Effect.gen(function* pressed() {
+                yield* attempt(`focused ${name}`, () => page.focus(`[data-static="${name}"]`));
+                yield* attempt(`pressed Space on ${name}`, () => page.keyboard.press("Space"));
+                yield* attempt(`pressed Enter on ${name}`, () => page.keyboard.press("Enter"));
+              }),
+            { discard: true },
+          );
+          yield* attempt("waited for the page to paint", () => page.evaluate(twoFrames));
+          const heard = yield* attempt("read what the page said and sounded", () =>
+            page.evaluate(() => ({ ...window.heard })),
+          );
+
+          return { heard, names };
         }),
       typed: (keys, setup) =>
         Effect.gen(function* typed() {

@@ -14,7 +14,7 @@
  * reads which blocks of a module no frame ran. The lint holds every other module to this one
  * (oxlint.config.ts, `no-restricted-properties` on `chromium.launch`, `newContext` and `newPage`).
  */
-import { Config, Effect, Option } from "effect";
+import { Config, Data, Effect, Option } from "effect";
 import type { Scope } from "effect";
 import { chromium } from "playwright-core";
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from "playwright-core";
@@ -123,6 +123,54 @@ export interface WatchedChrome<E> extends Chrome<E> {
 }
 
 /**
+ * The script every page and frame of a suite's Chrome runs first: the browser's one speech entry,
+ * `speechSynthesis.speak`, and Amazon's Polly, the one other voice MathLive names, each counted in
+ * place of speaking (`__voiced`), so a suite can hold that no page plate serves speaks by itself.
+ * Every sound a student hears is a recording baked into the content (Bjorn's ruling of 2026-12-09:
+ * "No just-in-time or real-time voiceover anywhere"). A page that sets its own counter over them
+ * (the math entry suite's) counts there instead.
+ */
+const voicedCount = `(() => {
+  globalThis.__voiced = 0;
+  if (globalThis.speechSynthesis) {
+    globalThis.speechSynthesis.speak = () => { globalThis.__voiced += 1; };
+  }
+  globalThis.AWS = { Polly: class { constructor() { globalThis.__voiced += 1; } synthesizeSpeech() {} } };
+})();`;
+
+/**
+ * A suite's page or frame spoke by the browser's speech synthesis or Polly: a defect of what plate
+ * served, never of the suite.
+ */
+class PageSpoke extends Data.TaggedError("PageSpoke")<{ readonly spoken: number }> {
+  /**
+   * What the page did and what fixes it.
+   */
+  override get message(): string {
+    return `a page plate served spoke ${String(this.spoken)} time(s) by speechSynthesis.speak or Amazon Polly; every sound must be a recording the content names (spec reading read-aloud-recorded-cards)`;
+  }
+}
+
+/**
+ * Sum what every page and frame of a context counted it said ({@link voicedCount}).
+ *
+ * @param opened The context.
+ * @returns How many times its pages spoke.
+ */
+const voicedIn = async (opened: BrowserContext): Promise<number> => {
+  const counts = await Promise.all(
+    opened
+      .pages()
+      .flatMap((each) => each.frames())
+      .map((frame) =>
+        frame.evaluate(() => Number(Reflect.get(globalThis, "__voiced") ?? 0)).catch(() => 0),
+      ),
+  );
+
+  return counts.reduce((total, count) => total + count, 0);
+};
+
+/**
  * Chrome for a harness whose failures `fail` makes, its frames watched by `watch` where it has
  * one: every context then runs the watch's coverage hook, every page is watched, and every
  * context's frames are taken before it closes.
@@ -144,20 +192,29 @@ const chromeWith = <E>(
     Effect.gen(function* opened() {
       /**
        * The context, closed with the scope from the moment it opens, once the watch, where there
-       * is one, took its frames, whether or not that take failed.
+       * is one, took its frames, whether or not that take failed; a context whose pages spoke
+       * ({@link voicedIn}) dies once closed.
        */
       const made = yield* Effect.acquireRelease(
         attempt("opened a browser context", () => browser.newContext(options)),
         (closing) =>
-          Option.match(watch, {
-            onNone: () => Effect.void,
-            onSome: (frames) => Effect.promise(() => frames.takeFrames(closing)),
-          }).pipe(Effect.ensuring(Effect.promise(() => closing.close()))),
+          Effect.flatMap(
+            Effect.promise(() => voicedIn(closing)),
+            (spoken) =>
+              Option.match(watch, {
+                onNone: () => Effect.void,
+                onSome: (frames) => Effect.promise(() => frames.takeFrames(closing)),
+              }).pipe(
+                Effect.ensuring(Effect.promise(() => closing.close())),
+                Effect.andThen(spoken === 0 ? Effect.void : Effect.die(new PageSpoke({ spoken }))),
+              ),
+          ),
       );
 
       made.setDefaultTimeout(0);
       made.setDefaultNavigationTimeout(0);
       yield* attempt("set the context's scripts", async () => {
+        await made.addInitScript({ content: voicedCount });
         await made.addInitScript({ content: floorFrames });
 
         if (Option.isSome(watch)) {
