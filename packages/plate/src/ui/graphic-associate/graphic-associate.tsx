@@ -34,7 +34,7 @@ import type { AuthoredSize } from "#plate/interactions/image-size.ts";
 import type { MatchGroup } from "#plate/interactions/match-group.ts";
 import type { Declared } from "#plate/model/values.ts";
 import { flag } from "#plate/ui/attributes.ts";
-import type { Authored, NameAttributes } from "#plate/ui/attributes.ts";
+import type { Authored, NameAttributes, Named } from "#plate/ui/attributes.ts";
 import type { GraphicAssociateLabels } from "#plate/ui/graphic-associate/labels.ts";
 import { openHalf, tapStep } from "#plate/ui/graphic-associate/taps.ts";
 import { DrawnArea, GraphicMark, PairLine, drawingsOf } from "#plate/ui/graphic/drawn.tsx";
@@ -128,6 +128,12 @@ export interface GraphicAssociateProps extends Authored<NameAttributes> {
    * are in; where one or both are absent the stage takes the image's natural size once it loads.
    */
   readonly size: AuthoredSize;
+  /**
+   * What names the stage's region, always named, as the server resolved it: the interaction's
+   * group's name, else its image's own, else the catalog's word for a picture (`stageNameOf` in
+   * `#plate/ui/item/interactions/labels.ts`).
+   */
+  readonly stageNaming: Named;
 }
 
 /**
@@ -198,7 +204,18 @@ const PairLines = (props: {
  * @see {@link PlacementRoot}
  */
 export const GraphicAssociate = (props: GraphicAssociateProps) => {
-  const { areas, image, labels, maxAssociations, naming, prompt, response, root, size } = props;
+  const {
+    areas,
+    image,
+    labels,
+    maxAssociations,
+    naming,
+    prompt,
+    response,
+    root,
+    size,
+    stageNaming,
+  } = props;
   const pairs = usePairBoxes(response, areas, maxAssociations);
   const [message, setMessage] = useState<string | null>(null);
   const [focused, setFocused] = useState<string>();
@@ -340,7 +357,7 @@ export const GraphicAssociate = (props: GraphicAssociateProps) => {
               <GraphicStage
                 labels={labels}
                 marks={<PairLines areas={areas} boxes={placements} />}
-                naming={naming}
+                naming={stageNaming}
                 onPress={(tap) => {
                   press(tap, held);
                 }}

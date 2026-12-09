@@ -8,10 +8,12 @@
  * The parts:
  *
  * - `plate-graphic`, the root and the stage's scroll region: a `group` always named, by the
- *   interaction's prompt or names, else its image's own, else the catalog's word for a picture; the
- *   stage scrolls across inside it when its container is narrower than its floor width and the page
- *   never does (WCAG 2.2's 1.4.10 Reflow allows that for a picture that needs its layout), and the
- *   answering stage makes it a tab stop while it scrolls, so a keyboard can scroll it (2.1.1);
+ *   interaction's prompt or names, else its image's own, else the catalog's word for a picture, as
+ *   the server resolved it from the image's body nodes (`stageNameOf` in
+ *   `#plate/ui/item/interactions/labels.ts`); the stage scrolls across inside it when its container
+ *   is narrower than its floor width and the page never does (WCAG 2.2's 1.4.10 Reflow allows that
+ *   for a picture that needs its layout), and the answering stage makes it a tab stop while it
+ *   scrolls, so a keyboard can scroll it (2.1.1);
  * - `plate-graphic-image`, the box holding the server's image and, over it, the overlay and the pins;
  * - `plate-graphic-overlay`, an `svg` in the image's authored pixels (`viewBox`), `aria-hidden`,
  *   holding the areas' marks, which scale with the image;
@@ -38,111 +40,13 @@
  * @module
  * @see https://www.w3.org/TR/WCAG22/#reflow
  */
-import { Predicate } from "effect";
-import { Children, isValidElement } from "react";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { AuthoredSize, ImageSize } from "#plate/interactions/image-size.ts";
-import type { NameAttributes, Named } from "#plate/ui/attributes.ts";
+import type { Named } from "#plate/ui/attributes.ts";
 import type { GraphicArea, ImagePoint } from "#plate/graphic/geometry.ts";
-import type { GraphicLabels } from "#plate/ui/graphic/labels.ts";
 import { floorWidthOf, smallestTargetOf, stageScaleOf } from "#plate/graphic/scale.ts";
 import type { StageScale, TargetFloor } from "#plate/graphic/scale.ts";
 import { authoredSizeOf } from "#plate/ui/graphic/size.ts";
-import { collapsedText } from "#plate/model/whitespace.ts";
-
-/**
- * The props of an element of the server's image the name reads: an `img`'s `alt`, whether it is
- * hidden from assistive technology, and its children.
- */
-interface NamedProps {
-  readonly alt?: unknown;
-  readonly "aria-hidden"?: unknown;
-  readonly children?: ReactNode;
-}
-
-/**
- * Give the text content shows, as `textContent` would: every string and number below it,
- * nothing below an element hidden from assistive technology.
- *
- * @param node The content.
- * @returns The text, uncollapsed.
- */
-const textOf = (node: ReactNode): string =>
-  Children.toArray(node)
-    .map((child) => {
-      if (Predicate.isString(child) || Predicate.isNumber(child)) {
-        return String(child);
-      }
-
-      return isValidElement<NamedProps>(child) && child.props["aria-hidden"] !== "true"
-        ? textOf(child.props.children)
-        : "";
-    })
-    .join("");
-
-/**
- * Give the name an element of the image gives itself: an `img`'s `alt`, an `object`'s fallback
- * content, its text alternative; empty for any other element, or one whose text is blank.
- *
- * @param element The element.
- * @returns The name, collapsed.
- */
-const ownNameOf = (element: ReactElement<NamedProps>): string => {
-  const { alt, children } = element.props;
-
-  if (element.type === "img") {
-    return Predicate.isString(alt) ? collapsedText(alt) : "";
-  }
-
-  return element.type === "object" ? collapsedText(textOf(children)) : "";
-};
-
-/**
- * Find the name an image gives itself, as the server rendered it: the first `img`'s `alt` that is
- * not blank, or an `object`'s fallback content, its text alternative; none below an element hidden
- * from assistive technology.
- *
- * @param node The image, as the server rendered it.
- * @returns The name, collapsed, or none where the image gives none.
- * @see https://www.w3.org/TR/html-aam-1.0/#img-element-accessible-name-computation
- */
-const imageNameOf = (node: ReactNode): string | undefined => {
-  for (const child of Children.toArray(node)) {
-    if (!(isValidElement<NamedProps>(child) && child.props["aria-hidden"] !== "true")) {
-      continue;
-    }
-
-    const own = ownNameOf(child);
-    const found = own === "" ? imageNameOf(child.props.children) : own;
-    if (found !== undefined) {
-      return found;
-    }
-  }
-
-  return undefined;
-};
-
-/**
- * Give the attribute that names a stage's region: what names its interaction's group, the ids of
- * its prompt or the author's `aria-labelledby`, else the author's `aria-label`; where nothing
- * does, the name its image gives itself (`imageNameOf`), else the catalog's word for a picture, so
- * a region is named whatever the interaction writes (WCAG 2.2's 4.1.2 Name, Role, Value). While
- * the region scrolls, the answering stage describes it by its scroll hint too
- * (`aria-describedby`), so it reads as its name, its role, then "Scroll to see the whole image".
- *
- * @param naming What names the interaction's group, as the server resolved it.
- * @param image The image, as the server rendered it.
- * @param picture The catalog's word for a picture, the name of last resort.
- * @returns The attribute.
- */
-export const stageNameOf = (naming: NameAttributes, image: ReactNode, picture: string): Named => {
-  const labelledBy = naming["aria-labelledby"];
-  if (labelledBy !== undefined) {
-    return { "aria-labelledby": labelledBy };
-  }
-
-  return { "aria-label": naming["aria-label"] ?? imageNameOf(image) ?? picture };
-};
 
 /**
  * The overlay's attributes but its part's own and its `aria-hidden`, which the overlay writes where
@@ -330,12 +234,9 @@ export const reviewStageOf = (
  * do.
  *
  * @param props.image The image, as the server rendered it.
- * @param props.labels The stage's words: the word for a picture.
  * @param props.marks Draw what the overlay holds of a sized stage, in the image's pixels: each
  *   area's mark, a kind's own marks; none where the kind draws nothing there.
- * @param props.naming What names the interaction's group; the image's own name, then the
- *   catalog's word for a picture, name the region where it names it by nothing
- *   ({@link stageNameOf}).
+ * @param props.naming What names the stage's region, as the server resolved it.
  * @param props.pins Draw what the pins hold of a sized stage, each mark a {@link Pin}: a badge, a
  *   placed card, a point's marker; none where the kind pins nothing.
  * @param props.stage The stage ({@link ReviewStage}).
@@ -343,18 +244,17 @@ export const reviewStageOf = (
  */
 export const StageFrame = (props: {
   readonly image: ReactNode;
-  readonly labels: GraphicLabels;
   readonly marks?: (stage: SizedStage) => ReactNode;
-  readonly naming: NameAttributes;
+  readonly naming: Named;
   readonly pins?: (stage: SizedStage) => ReactNode;
   readonly stage: ReviewStage;
 }) => {
-  const { image, labels, marks, naming, pins, stage } = props;
+  const { image, marks, naming, pins, stage } = props;
   const floor = stage.kind === "sized" ? floorWidthOf(stage.size, stage.scale) : 0;
 
   return (
     <div
-      {...stageNameOf(naming, image, labels.picture)}
+      {...naming}
       data-slot="plate-graphic"
       role="group"
       tabIndex={scrollsAtReflow(floor) ? 0 : undefined}

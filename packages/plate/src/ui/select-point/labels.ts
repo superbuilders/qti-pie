@@ -54,16 +54,7 @@ export const selectPointKeys = {
    */
   role: "selectPointRole",
 } as const satisfies LabelKeys<
-  | "cross"
-  | "keys"
-  | "limit"
-  | "marked"
-  | "moved"
-  | "picture"
-  | "point"
-  | "removed"
-  | "role"
-  | "scroll"
+  "cross" | "keys" | "limit" | "marked" | "moved" | "point" | "removed" | "role" | "scroll"
 >;
 
 /**

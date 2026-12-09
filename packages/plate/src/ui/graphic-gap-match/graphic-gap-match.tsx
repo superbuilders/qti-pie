@@ -41,7 +41,7 @@ import type { Value } from "@qti-pie/processing/value.ts";
 import type { Declared } from "#plate/model/values.ts";
 import { singlesIn } from "#plate/model/values.ts";
 import { flag } from "#plate/ui/attributes.ts";
-import type { Authored, NameAttributes } from "#plate/ui/attributes.ts";
+import type { Authored, NameAttributes, Named } from "#plate/ui/attributes.ts";
 import type { ArrowDirection } from "#plate/interactions/area.ts";
 import type { MatchGroup } from "#plate/interactions/match-group.ts";
 import { HotspotArrows } from "#plate/ui/graphic-gap-match/arrows.tsx";
@@ -208,6 +208,12 @@ export interface GraphicGapMatchProps extends Authored<NameAttributes> {
    * are in; where one or both are absent the stage takes the image's natural size once it loads.
    */
   readonly size: AuthoredSize;
+  /**
+   * What names the stage's region, always named, as the server resolved it: the interaction's
+   * group's name, else its image's own, else the catalog's word for a picture (`stageNameOf` in
+   * `#plate/ui/item/interactions/labels.ts`).
+   */
+  readonly stageNaming: Named;
 }
 
 /**
@@ -440,6 +446,7 @@ export const GraphicGapMatch = (props: GraphicGapMatchProps) => {
     root,
     shade,
     size,
+    stageNaming,
   } = props;
   const [pairs, set] = useResponse(response, directedPairSingles);
   const [shading] = useResponseValue(shade?.response ?? response);
@@ -526,7 +533,7 @@ export const GraphicGapMatch = (props: GraphicGapMatchProps) => {
               <StagePlaced placed={placedOf(hotspots, choices, placements)} plot={plot} />
             </>
           }
-          naming={naming}
+          naming={stageNaming}
           size={size}
           targets={{
             areas: hotspots,

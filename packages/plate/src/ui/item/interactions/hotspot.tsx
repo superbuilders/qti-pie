@@ -23,7 +23,6 @@ import type { Paired } from "#plate/payload.ts";
 import { CheckBadge, CornerPin, GraphicMark } from "#plate/ui/graphic/drawn.tsx";
 import { StageFrame, reviewStageOf } from "#plate/ui/graphic/frame.tsx";
 import { paintedOf } from "#plate/graphic/geometry.ts";
-import { graphicKeys } from "#plate/ui/graphic/labels.ts";
 import { Hotspot } from "#plate/ui/hotspot/hotspot.tsx";
 import { hotspotKeys } from "#plate/ui/hotspot/labels.ts";
 import type { IslandContext, ReviewContext } from "#plate/ui/item/context.ts";
@@ -32,11 +31,11 @@ import { namedAreasOf } from "#plate/interactions/area-names.ts";
 import { spokenAreasOf } from "#plate/ui/item/interactions/areas.ts";
 import {
   controlNameOf,
-  groupNameOf,
   labelsOf,
   ownName,
   promptAt,
   rootOf,
+  stageNameOf,
 } from "#plate/ui/item/interactions/labels.ts";
 import { markingOf } from "#plate/ui/item/interactions/marks.ts";
 import { marksOf, pickParts } from "#plate/ui/picks/marks.ts";
@@ -72,7 +71,7 @@ export const island = (
       readOnly={false}
       root={rootOf(model, context)}
       size={node.size}
-      stageNaming={groupNameOf(prompt, node, context)}
+      stageNaming={stageNameOf(prompt, node, node.image, context)}
     />
   );
 };
@@ -105,7 +104,6 @@ export const review = (
       <PromptPart prompt={prompt} />
       <StageFrame
         image={context.content(node.image, { position: "flow" })}
-        labels={labelsOf(graphicKeys, context.locale, {})}
         marks={({ size }) =>
           paintedOf(hotspots, size).map(({ area, drawing }) => (
             <GraphicMark
@@ -115,7 +113,7 @@ export const review = (
             />
           ))
         }
-        naming={groupNameOf(prompt, node, context)}
+        naming={stageNameOf(prompt, node, node.image, context)}
         pins={({ size }) =>
           paintedOf(hotspots, size).map(({ area, drawing }) =>
             picked.has(area.identifier) ? (

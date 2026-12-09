@@ -24,12 +24,17 @@ import { graphicOrderKeys } from "#plate/ui/graphic-order/labels.ts";
 import { CornerPin, GraphicMark, drawingsOf } from "#plate/ui/graphic/drawn.tsx";
 import { StageFrame, reviewStageOf } from "#plate/ui/graphic/frame.tsx";
 import { paintedOf } from "#plate/graphic/geometry.ts";
-import { graphicKeys } from "#plate/ui/graphic/labels.ts";
 import type { IslandContext, ReviewContext } from "#plate/ui/item/context.ts";
 import { contentOf } from "#plate/ui/item/interactions/answering.tsx";
 import { namedAreasOf } from "#plate/interactions/area-names.ts";
 import { spokenAreasOf } from "#plate/ui/item/interactions/areas.ts";
-import { groupNameOf, labelsOf, promptAt, rootOf } from "#plate/ui/item/interactions/labels.ts";
+import {
+  groupNameOf,
+  labelsOf,
+  promptAt,
+  rootOf,
+  stageNameOf,
+} from "#plate/ui/item/interactions/labels.ts";
 import { markingOf, slotsOf } from "#plate/ui/item/interactions/marks.ts";
 import type { AnswerMark, Slot } from "#plate/ui/item/interactions/marks.ts";
 import { bankChipPart, chipPart } from "#plate/ui/item/interactions/chips.tsx";
@@ -58,6 +63,7 @@ export const island = (
       image={contentOf(node.image, "flow", context)}
       labels={labelsOf(graphicOrderKeys, context.locale, {})}
       naming={groupNameOf(prompt, node, context)}
+      stageNaming={stageNameOf(prompt, node, node.image, context)}
       positions={node.maxChoices}
       prompt={prompt}
       required={node.minChoices}
@@ -208,7 +214,6 @@ export const review = (
       <div data-slot="plate-placement">
         <StageFrame
           image={context.content(node.image, { position: "flow" })}
-          labels={labelsOf(graphicKeys, context.locale, {})}
           marks={({ size }) =>
             paintedOf(hotspots, size).map(({ area, drawing }) => (
               <GraphicMark
@@ -219,7 +224,7 @@ export const review = (
               />
             ))
           }
-          naming={names}
+          naming={stageNameOf(prompt, node, node.image, context)}
           pins={({ size }) => {
             const drawings = drawingsOf(hotspots, size);
 

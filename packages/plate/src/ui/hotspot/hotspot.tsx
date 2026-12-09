@@ -30,7 +30,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import type { AuthoredSize } from "#plate/interactions/image-size.ts";
 import { flag } from "#plate/ui/attributes.ts";
-import type { Authored, NameAttributes, Named } from "#plate/ui/attributes.ts";
+import type { Authored, Named } from "#plate/ui/attributes.ts";
 import { DrawnArea, GraphicMark } from "#plate/ui/graphic/drawn.tsx";
 import { GraphicStage } from "#plate/ui/graphic/stage.tsx";
 import type { StageArea } from "#plate/ui/graphic/stage.tsx";
@@ -106,10 +106,11 @@ export interface HotspotProps extends Authored<Named> {
    */
   readonly size: AuthoredSize;
   /**
-   * What names the stage's region, as the author named the interaction; the image's own name, then
-   * the catalog's word for a picture, name it where this names it by nothing.
+   * What names the stage's region, always named, as the server resolved it: the interaction's
+   * group's name, else its image's own, else the catalog's word for a picture (`stageNameOf` in
+   * `#plate/ui/item/interactions/labels.ts`).
    */
-  readonly stageNaming: NameAttributes;
+  readonly stageNaming: Named;
 }
 
 /**
@@ -134,7 +135,7 @@ const HotspotStage = (props: {
   readonly hotspots: readonly HotspotArea[];
   readonly image: ReactNode;
   readonly labels: HotspotLabels;
-  readonly naming: NameAttributes;
+  readonly naming: Named;
   readonly readOnly: boolean;
   readonly size: AuthoredSize;
 }) => {

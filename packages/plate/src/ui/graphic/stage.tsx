@@ -57,7 +57,6 @@ import {
   overlayAttributes,
   pinsAttributes,
   scrollsAtReflow,
-  stageNameOf,
 } from "#plate/ui/graphic/frame.tsx";
 import { hitOf, paintedOf } from "#plate/graphic/geometry.ts";
 import type { AuthoredSize, ImageSize } from "#plate/interactions/image-size.ts";
@@ -69,7 +68,7 @@ import type { Press, PressEvent, Spot } from "#plate/ui/graphic/press.ts";
 import { floorWidthOf, smallestTargetOf, stageScaleOf } from "#plate/graphic/scale.ts";
 import type { StageScale, TargetFloor } from "#plate/graphic/scale.ts";
 import { authoredSizeOf, sizeOf } from "#plate/ui/graphic/size.ts";
-import type { NameAttributes } from "#plate/ui/attributes.ts";
+import type { Named } from "#plate/ui/attributes.ts";
 
 /**
  * One area of the stage: its geometry, and the identifier of the hotspot it is, which a tap on it
@@ -698,13 +697,13 @@ const groupRole: StageRole = { kind: "group" };
  * to the stage would take that tap from them.
  *
  * @param props.children The image, as the server rendered it.
- * @param props.labels The stage's words: the region's name of last resort and its scroll hint.
+ * @param props.labels The stage's words: its scroll hint.
  * @param props.marks What the island draws above the areas, in the image's pixels, scaling with
  *   it: lines, copies. The marks part takes no pointer unless a mark asks for it, and a tap on a
  *   mark is the mark's own.
- * @param props.naming What names the interaction's group, as the server resolved it, which names
- *   the stage's region too; the image's own name, then `labels.picture`, name it where this names
- *   it by nothing ({@link stageNameOf}).
+ * @param props.naming What names the stage's region, as the server resolved it: the
+ *   interaction's group's name, else its image's own, else the catalog's word for a picture
+ *   (`stageNameOf` in `#plate/ui/item/interactions/labels.ts`).
  * @param props.onPress Called with each committed tap on the image ({@link StagePress}); absent,
  *   the stage takes no press and leaves every tap to the element under it.
  * @param props.pins What the island pins over the image at the page's own size, each a `Pin`:
@@ -726,7 +725,7 @@ export const GraphicStage = <A extends StageArea>(props: {
   readonly children: ReactNode;
   readonly labels: GraphicLabels;
   readonly marks?: ReactNode;
-  readonly naming: NameAttributes;
+  readonly naming: Named;
   readonly onPress?: (press: StagePress) => void;
   readonly pins?: ReactNode;
   readonly role?: StageRole;
@@ -738,7 +737,7 @@ export const GraphicStage = <A extends StageArea>(props: {
 
   return (
     <parts.Root
-      {...stageNameOf(naming, children, labels.picture)}
+      {...naming}
       reflows={reflowsOf(targets, size)}
       areas={targets.kind === "areas" ? targets.areas : noAreas}
       aria-roledescription={role.kind === "application" ? role.description : undefined}

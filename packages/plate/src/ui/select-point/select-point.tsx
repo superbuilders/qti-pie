@@ -28,7 +28,7 @@ import { useId, useMemo } from "react";
 import type { ReactNode } from "react";
 import type { AuthoredSize, ImageSize } from "#plate/interactions/image-size.ts";
 import type { Declared } from "#plate/model/values.ts";
-import type { Authored, NameAttributes } from "#plate/ui/attributes.ts";
+import type { Authored, NameAttributes, Named } from "#plate/ui/attributes.ts";
 
 import { Pin } from "#plate/ui/graphic/frame.tsx";
 import { GraphicStage, useGraphicStage } from "#plate/ui/graphic/stage.tsx";
@@ -84,6 +84,12 @@ export interface SelectPointProps extends Authored<NameAttributes> {
    * coordinates are in, which the core bounds a point by and which the stage's overlay draws in.
    */
   readonly size: ImageSize;
+  /**
+   * What names the stage's region, always named, as the server resolved it: the interaction's
+   * group's name, else its image's own, else the catalog's word for a picture (`stageNameOf` in
+   * `#plate/ui/item/interactions/labels.ts`).
+   */
+  readonly stageNaming: Named;
 }
 
 /**
@@ -144,7 +150,7 @@ const Marks = (props: {
  * @param props.image The author's image, as the server rendered it.
  * @param props.keysId The id of the part that describes the keys.
  * @param props.labels The island's labels, whose scroll hint the stage takes.
- * @param props.naming What names the stage's region, as the group is named.
+ * @param props.naming What names the stage's region, as the server resolved it.
  * @param props.onPress Called with each tap on the image off every marker, once released.
  * @param props.points The points.
  * @param props.size The image's size.
@@ -154,7 +160,7 @@ const Board = (props: {
   readonly image: ReactNode;
   readonly keysId: string;
   readonly labels: SelectPointLabels;
-  readonly naming: NameAttributes;
+  readonly naming: Named;
   readonly onPress: (press: StagePress) => void;
   readonly points: readonly Point[];
   readonly size: ImageSize;
@@ -220,7 +226,7 @@ const Board = (props: {
  * @returns The Select Point, its points bound to the response.
  */
 export const SelectPoint = (props: SelectPointProps) => {
-  const { image, labels, naming, picks, prompt, response, root, size } = props;
+  const { image, labels, naming, picks, prompt, response, root, size, stageNaming } = props;
   const [values, set] = useResponse(response, pointSingles);
   const points = useMemo(() => pointsOf(values), [values]);
   const keysId = useId();
@@ -240,7 +246,7 @@ export const SelectPoint = (props: SelectPointProps) => {
         image={image}
         keysId={keysId}
         labels={labels}
-        naming={naming}
+        naming={stageNaming}
         onPress={(press) => {
           handle.api.pressImage(press.point);
         }}

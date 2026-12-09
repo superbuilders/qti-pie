@@ -26,7 +26,7 @@ export const hotspotKeys = {
    * page as in the server's validation.
    */
   limit: "hotspotLimit",
-} as const satisfies LabelKeys<"eliminated" | "limit" | "picture" | "scroll">;
+} as const satisfies LabelKeys<"eliminated" | "limit" | "scroll">;
 
 /**
  * Every text a Hotspot writes for the child, as the server filled it.

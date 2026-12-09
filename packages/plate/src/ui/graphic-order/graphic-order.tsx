@@ -38,7 +38,7 @@ import { announce } from "@ui-sdk/core";
 import { useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { flag } from "#plate/ui/attributes.ts";
-import type { Authored, NameAttributes } from "#plate/ui/attributes.ts";
+import type { Authored, NameAttributes, Named } from "#plate/ui/attributes.ts";
 import { CornerPin, DrawnArea, GraphicMark, drawingsOf } from "#plate/ui/graphic/drawn.tsx";
 import { Badge } from "#plate/ui/graphic-order/badge.tsx";
 import type { GraphicOrderLabels } from "#plate/ui/graphic-order/labels.ts";
@@ -133,6 +133,12 @@ export interface GraphicOrderProps extends Authored<NameAttributes> {
    * are in; where one or both are absent the stage takes the image's natural size once it loads.
    */
   readonly size: AuthoredSize;
+  /**
+   * What names the stage's region, always named, as the server resolved it: the interaction's
+   * group's name, else its image's own, else the catalog's word for a picture (`stageNameOf` in
+   * `#plate/ui/item/interactions/labels.ts`).
+   */
+  readonly stageNaming: Named;
 }
 
 /**
@@ -207,8 +213,19 @@ const Badges = (props: {
  * @returns The Graphic Order, its image and its positions bound to the response.
  */
 export const GraphicOrder = (props: GraphicOrderProps) => {
-  const { hotspots, image, labels, naming, positions, prompt, required, response, root, size } =
-    props;
+  const {
+    hotspots,
+    image,
+    labels,
+    naming,
+    positions,
+    prompt,
+    required,
+    response,
+    root,
+    size,
+    stageNaming,
+  } = props;
   const sequence = useSequence(response, hotspots, positions, required);
   const { placements } = sequence;
   const [focused, setFocused] = useState<string>();
@@ -291,7 +308,7 @@ export const GraphicOrder = (props: GraphicOrderProps) => {
       <GraphicStage
         labels={labels}
         pins={<Badges hotspots={hotspots} placements={placements} />}
-        naming={naming}
+        naming={stageNaming}
         onPress={press}
         size={size}
         targets={{

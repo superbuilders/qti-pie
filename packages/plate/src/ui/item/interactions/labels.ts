@@ -22,7 +22,7 @@ import { elementsIn } from "#plate/ui/item/reach.ts";
 import type { ClassRoot, DataRoot, Named, NameAttributes } from "#plate/ui/attributes.ts";
 import type { IslandContext } from "#plate/ui/item/context.ts";
 import { authoredIdrefs } from "#plate/ui/item/ids.ts";
-import { formulaName, namesSomething } from "#plate/content/text.ts";
+import { formulaName, namesSomething, shownText } from "#plate/content/text.ts";
 import { bodyAttributeOf } from "#plate/model/attributes.ts";
 import type { BodyAttribute, Interaction, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
 import type { Prompt, PromptContent } from "#plate/ui/prompt.tsx";
@@ -32,7 +32,7 @@ import type { BankCaptionKey } from "#plate/interactions/plot-roles.ts";
 import type { ExtendedTextInteraction } from "#plate/interactions/extended-text.ts";
 import type { InlineChoiceInteraction } from "#plate/interactions/inline-choice.ts";
 import type { TextEntryInteraction } from "#plate/interactions/text-entry.ts";
-import { asciiTokens } from "#plate/model/whitespace.ts";
+import { asciiTokens, collapsedText } from "#plate/model/whitespace.ts";
 
 /**
  * Give the author's text where it is written and not blank, else the catalog's: a blank message
@@ -468,6 +468,68 @@ export const groupNameOf = (
   names: WrittenNames,
   context: Pick<IslandContext, "body" | "instance">,
 ): NameAttributes => Option.getOrElse(authorsNameOf(prompt, names, context), () => ({}));
+
+/**
+ * Find the name a graphic interaction's image gives itself: the first `img`'s `alt` that is not
+ * blank, or the first `object`'s fallback content, its text alternative, that shows text, below
+ * no element hidden from assistive technology; an `img` or an `object` that gives none is passed
+ * through to what it holds, an `object`'s fallback `img` among it.
+ *
+ * @param nodes The image's body nodes, as the redacted body holds them.
+ * @param locale The locale a notice's text is written in.
+ * @returns The name, collapsed, or none where the image gives none.
+ * @see https://www.w3.org/TR/html-aam-1.0/#img-element-accessible-name-computation
+ */
+const pictureNameOf = (nodes: readonly RedactedNode[], locale: Locale): string | undefined => {
+  for (const node of nodes) {
+    if (
+      node.kind !== "element" ||
+      Option.contains(bodyAttributeOf(node.attributes, "aria-hidden"), "true")
+    ) {
+      continue;
+    }
+
+    const own =
+      node.tag === "img"
+        ? Option.match(bodyAttributeOf(node.attributes, "alt"), {
+            onNone: () => "",
+            onSome: collapsedText,
+          })
+        : node.tag === "object"
+          ? shownText(node.children, locale)
+          : "";
+    const found = own === "" ? pictureNameOf(node.children, locale) : own;
+
+    if (found !== undefined) {
+      return found;
+    }
+  }
+
+  return undefined;
+};
+
+/**
+ * Give what names a graphic interaction's stage, its image's region, always named (WCAG 2.2's
+ * 4.1.2 Name, Role, Value): what names its group ({@link authorsNameOf}), else the name its image
+ * gives itself, else the catalog's word for a picture. Resolved here, once, from the image's body
+ * nodes, so neither the island's stage nor a review's frame reads a name from what it renders.
+ *
+ * @param prompt The prompt, undefined where the interaction has none.
+ * @param names The author's names, as written.
+ * @param image The image's body nodes, as the redacted body holds them.
+ * @param context What the shell knows: the instance, the redacted body and the locale.
+ * @returns The attribute to spread on the stage's region.
+ */
+export const stageNameOf = (
+  prompt: Prompt | undefined,
+  names: WrittenNames,
+  image: readonly RedactedNode[],
+  context: Pick<IslandContext, "body" | "instance" | "locale">,
+): Named =>
+  Option.getOrElse(authorsNameOf(prompt, names, context), () => ({
+    "aria-label":
+      pictureNameOf(image, context.locale) ?? messageText(context.locale, "graphicPicture"),
+  }));
 
 /**
  * Give what names a control plate always names: {@link authorsNameOf}'s name, else plate's own,

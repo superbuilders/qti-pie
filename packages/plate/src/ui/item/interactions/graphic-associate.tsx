@@ -24,12 +24,17 @@ import { graphicAssociateKeys } from "#plate/ui/graphic-associate/labels.ts";
 import { GraphicMark, PairLine, drawingsOf } from "#plate/ui/graphic/drawn.tsx";
 import { StageFrame, reviewStageOf } from "#plate/ui/graphic/frame.tsx";
 import { paintedOf } from "#plate/graphic/geometry.ts";
-import { graphicKeys } from "#plate/ui/graphic/labels.ts";
 import type { IslandContext, ReviewContext } from "#plate/ui/item/context.ts";
 import { contentOf } from "#plate/ui/item/interactions/answering.tsx";
 import { namedAreasOf } from "#plate/interactions/area-names.ts";
 import { spokenAreasOf } from "#plate/ui/item/interactions/areas.ts";
-import { groupNameOf, labelsOf, promptAt, rootOf } from "#plate/ui/item/interactions/labels.ts";
+import {
+  groupNameOf,
+  labelsOf,
+  promptAt,
+  rootOf,
+  stageNameOf,
+} from "#plate/ui/item/interactions/labels.ts";
 import { markingOf } from "#plate/ui/item/interactions/marks.ts";
 import { boxesShown } from "#plate/ui/item/interactions/pair-boxes.ts";
 import { halfName } from "#plate/ui/placement/associable.ts";
@@ -64,6 +69,7 @@ export const island = (
       labels={labelsOf(graphicAssociateKeys, context.locale, {})}
       maxAssociations={node.maxAssociations}
       naming={groupNameOf(prompt, node, context)}
+      stageNaming={stageNameOf(prompt, node, node.image, context)}
       prompt={prompt}
       response={node.declared}
       root={rootOf(model, context)}
@@ -121,7 +127,6 @@ export const review = (
       <PromptPart prompt={prompt} />
       <StageFrame
         image={context.content(node.image, { position: "flow" })}
-        labels={labelsOf(graphicKeys, context.locale, {})}
         marks={({ size }) => {
           const drawings = drawingsOf(areas, size);
 
@@ -145,7 +150,7 @@ export const review = (
             </>
           );
         }}
-        naming={names}
+        naming={stageNameOf(prompt, node, node.image, context)}
         stage={reviewStageOf(areas, node.size, "enhanced")}
       />
       <div data-slot="plate-placement">

@@ -434,7 +434,6 @@ export const container = (
       <StageFrame
         image={image}
         naming={naming}
-        labels={labelsOf(graphicKeys, locale, {})}
         marks={() => shownCopies(objects, addressing)}
         stage={{ kind: "sized", scale, size: first.stage }}
       />

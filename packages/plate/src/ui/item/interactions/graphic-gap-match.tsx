@@ -46,7 +46,6 @@ import type { ImageSize } from "#plate/interactions/image-size.ts";
 import { bankCaptionKeyOf, floorOf, plotKindOf } from "#plate/interactions/plot-roles.ts";
 import type { Statistic } from "#plate/interactions/plot-roles.ts";
 import { authoredSizeOf } from "#plate/ui/graphic/size.ts";
-import { graphicKeys } from "#plate/ui/graphic/labels.ts";
 import type { IslandContext, ReviewContext } from "#plate/ui/item/context.ts";
 import { associableOf, contentOf } from "#plate/ui/item/interactions/answering.tsx";
 import { namedAreasOf } from "#plate/interactions/area-names.ts";
@@ -57,6 +56,7 @@ import {
   labelsOf,
   promptAt,
   rootOf,
+  stageNameOf,
 } from "#plate/ui/item/interactions/labels.ts";
 import { BankCaption } from "#plate/ui/placement/caption.tsx";
 import { markingOf } from "#plate/ui/item/interactions/marks.ts";
@@ -211,6 +211,7 @@ export const island = (
       root={rootOf(model, context)}
       shade={shadingOf(context)}
       size={node.size}
+      stageNaming={stageNameOf(prompt, node, node.image, context)}
     />
   );
 };
@@ -299,7 +300,6 @@ export const review = (
         </div>
         <StageFrame
           image={context.content(node.image, { position: "flow" })}
-          labels={labelsOf(graphicKeys, context.locale, {})}
           marks={({ size }) => (
             <>
               {paintedOf(hotspots, size).map(({ area, drawing }) => (
@@ -312,7 +312,7 @@ export const review = (
               <PlotMarks figures={figuresAt(size)} />
             </>
           )}
-          naming={names}
+          naming={stageNameOf(prompt, node, node.image, context)}
           pins={({ scale, size }) => (
             <>
               <HotspotArrows hotspots={hotspots} size={size} />

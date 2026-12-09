@@ -20,10 +20,15 @@ import type { ReactNode } from "react";
 import { message, numeral } from "#plate/messages.ts";
 import type { Paired } from "#plate/payload.ts";
 import { Pin, StageFrame } from "#plate/ui/graphic/frame.tsx";
-import { graphicKeys } from "#plate/ui/graphic/labels.ts";
 import type { IslandContext, ReviewContext } from "#plate/ui/item/context.ts";
 import { contentOf } from "#plate/ui/item/interactions/answering.tsx";
-import { groupNameOf, labelsOf, promptAt, rootOf } from "#plate/ui/item/interactions/labels.ts";
+import {
+  groupNameOf,
+  labelsOf,
+  promptAt,
+  rootOf,
+  stageNameOf,
+} from "#plate/ui/item/interactions/labels.ts";
 import { markingOf, pointMarksOf } from "#plate/ui/item/interactions/marks.ts";
 import { markPart, wordsOfMark } from "#plate/ui/item/interactions/words.tsx";
 import type { Words } from "#plate/ui/item/interactions/words.tsx";
@@ -53,6 +58,7 @@ export const island = (
       image={contentOf(node.image, "flow", context)}
       labels={labelsOf(selectPointKeys, context.locale, {})}
       naming={groupNameOf(prompt, node, context)}
+      stageNaming={stageNameOf(prompt, node, node.image, context)}
       picks={node.picks}
       prompt={prompt}
       response={node.declared}
@@ -104,8 +110,7 @@ export const review = (
       <PromptPart prompt={prompt} />
       <StageFrame
         image={context.content(node.image, { position: "flow" })}
-        labels={labelsOf(graphicKeys, context.locale, {})}
-        naming={names}
+        naming={stageNameOf(prompt, node, node.image, context)}
         pins={() =>
           points.map((point, index) => (
             <Pin key={index} at={point} size={size}>
