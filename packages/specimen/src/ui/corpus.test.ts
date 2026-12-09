@@ -24,7 +24,7 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { element, int } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Cause, Duration, Effect, Option, Record as Rec } from "effect";
-import { configure, openAdmitted } from "@qti-pie/plate";
+import { configure, openAdmitted, previewSeed } from "@qti-pie/plate";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { corpusItems, corpusRoot, itemAt } from "#specimen/ui/corpus.ts";
 import { findings, holds, known, sourceName } from "#specimen/ui/findings.ts";
@@ -310,9 +310,9 @@ describe("plate's UI over the corpus", () => {
         const root = yield* corpusRoot;
         const bytes = yield* Effect.promise(() => readFile(path.join(root, location)));
         const verdict = yield* openAdmitted(location, bytes);
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const refused = yield* Effect.flip(
-          itemAt({ bytes, location, verdict }, configuration, new Map(), new Map()),
+          itemAt({ bytes, location, verdict }, configuration, new Map()),
         );
 
         assert.strictEqual(refused._tag, "CorpusItemUnshown");

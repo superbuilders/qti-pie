@@ -19,7 +19,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Effect, Option } from "effect";
 import { fromSingles } from "@qti-pie/plate";
 import { isText, single } from "@qti-pie/processing/value.ts";
-import type { Single, Text, Value } from "@qti-pie/processing/value.ts";
+import type { Text, Value } from "@qti-pie/processing/value.ts";
 import { classOf, derived } from "#specimen/ui/showing.ts";
 
 /**
@@ -63,12 +63,12 @@ const corrects: readonly Value[] = [
       fromSingles(
         "pair",
         "multiple",
-        pairs.map(([first, second]): Single => single("pair", { first, second })),
+        pairs.map(([first, second]) => single("pair", { first, second })),
       ),
       fromSingles(
         "directedPair",
         "multiple",
-        pairs.map(([source, target]): Single => single("directedPair", { source, target })),
+        pairs.map(([source, target]) => single("directedPair", { source, target })),
       ),
     ]),
 ];
