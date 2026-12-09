@@ -14,8 +14,7 @@
  * reads which blocks of a module no frame ran. The lint holds every other module to this one
  * (oxlint.config.ts, `no-restricted-properties` on `chromium.launch`, `newContext` and `newPage`).
  */
-import { tmpdir } from "node:os";
-import { Config, Effect } from "effect";
+import { Config, Effect, Option } from "effect";
 import type { Scope } from "effect";
 import { chromium } from "playwright-core";
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from "playwright-core";
@@ -25,9 +24,10 @@ import type { FrameWatch } from "#specimen/ui/frame-watch.ts";
 
 /**
  * The folder Chrome keeps its process singleton's socket in: the session's runtime folder, whose
- * path is short enough for a socket; the system's temporary folder where the session has none.
+ * path is short enough for a socket, and which every unit of the machine's user manager is given.
+ * A run with none is refused, naming it, rather than sent to a shared temporary folder.
  */
-const runtimeFolder = Config.String("XDG_RUNTIME_DIR").pipe(Config.withDefault(tmpdir()));
+const runtimeFolder = Config.NonEmptyString("XDG_RUNTIME_DIR");
 
 /**
  * Chrome's switch for fake audio streams. A page's recordings play on them in real time, their
@@ -101,13 +101,8 @@ export interface Chrome<E> {
     options: BrowserContextOptions,
   ) => Effect.Effect<BrowserContext, E, Scope.Scope>;
   /**
-   * The watch on every frame of the pages opened through this Chrome: what a suite reads of their
-   * coverage and the CSS they applied.
-   */
-  readonly frames: FrameWatch;
-  /**
-   * A page in `context`, its timeouts the context's, each of its frames' coverage taken
-   * (`#specimen/ui/frame-watch.ts`).
+   * A page in `context`, its timeouts the context's, each of its frames' coverage taken where the
+   * Chrome watches its frames ({@link watchedChromeFor}).
    */
   readonly page: (context: BrowserContext) => Effect.Effect<Page, E>;
   /**
@@ -120,63 +115,115 @@ export interface Chrome<E> {
 }
 
 /**
- * Chrome for a harness whose failures `fail` makes, from the step that failed and its cause.
+ * Chrome for a harness that reads its frames: {@link Chrome}, and the watch on every frame of the
+ * pages opened through it, what a suite reads of their coverage and the CSS they applied.
+ */
+export interface WatchedChrome<E> extends Chrome<E> {
+  readonly frames: FrameWatch;
+}
+
+/**
+ * Chrome for a harness whose failures `fail` makes, its frames watched by `watch` where it has
+ * one: every context then runs the watch's coverage hook, every page is watched, and every
+ * context's frames are taken before it closes.
  *
  * @param fail The harness's failure for a step of Chrome's.
+ * @param watch The watch on its frames, none for a harness that reads none.
  * @returns How the harness reaches Chrome.
  */
-export const chromeFor = <E>(fail: (step: string, cause: unknown) => E): Chrome<E> => {
-  const frames = frameWatch();
+const chromeWith = <E>(
+  fail: (step: string, cause: unknown) => E,
+  watch: Option.Option<FrameWatch>,
+): Chrome<E> => {
   const attempt = <A>(step: string, run: () => Promise<A>): Effect.Effect<A, E> =>
     Effect.tryPromise({ catch: (cause) => fail(step, cause), try: run });
   const context = (
     browser: Browser,
     options: BrowserContextOptions,
   ): Effect.Effect<BrowserContext, E, Scope.Scope> =>
-    Effect.acquireRelease(
-      attempt("opened a browser context", async () => {
-        const opened = await browser.newContext(options);
+    Effect.gen(function* opened() {
+      /**
+       * The context, closed with the scope from the moment it opens, once the watch, where there
+       * is one, took its frames, whether or not that take failed.
+       */
+      const made = yield* Effect.acquireRelease(
+        attempt("opened a browser context", () => browser.newContext(options)),
+        (closing) =>
+          Option.match(watch, {
+            onNone: () => Effect.void,
+            onSome: (frames) => Effect.promise(() => frames.takeFrames(closing)),
+          }).pipe(Effect.ensuring(Effect.promise(() => closing.close()))),
+      );
 
-        opened.setDefaultTimeout(0);
-        opened.setDefaultNavigationTimeout(0);
-        await opened.addInitScript({ content: floorFrames });
-        await opened.addInitScript({ content: frameCoverage });
+      made.setDefaultTimeout(0);
+      made.setDefaultNavigationTimeout(0);
+      yield* attempt("set the context's scripts", async () => {
+        await made.addInitScript({ content: floorFrames });
 
-        return opened;
-      }),
-      (opened) =>
-        Effect.promise(async () => {
-          await frames.takeFrames(opened);
-          await opened.close();
-        }),
-    );
+        if (Option.isSome(watch)) {
+          await made.addInitScript({ content: frameCoverage });
+        }
+      });
+
+      return made;
+    });
   const page = (within: BrowserContext): Effect.Effect<Page, E> =>
     attempt("opened a page", async () => {
       const opened = await within.newPage();
 
-      await frames.watchFrames(opened);
+      if (Option.isSome(watch)) {
+        await watch.value.watchFrames(opened);
+      }
 
       return opened;
     });
 
   return {
     browser: Effect.acquireRelease(
-      Effect.flatMap(Effect.orDie(runtimeFolder), (temporary) =>
-        attempt("started Chrome", () =>
-          chromium.launch({
-            args: [fakeAudioStreams, framePerProcess],
-            channel: "chrome",
-            env: { ...process.env, TMPDIR: temporary },
-            headless: true,
-            timeout: 0,
-          }),
+      Effect.flatMap(
+        Effect.mapError(runtimeFolder, (cause) =>
+          fail("read the session's runtime folder, XDG_RUNTIME_DIR", cause),
         ),
+        (temporary) =>
+          attempt("started Chrome", () =>
+            chromium.launch({
+              args: [fakeAudioStreams, framePerProcess],
+              channel: "chrome",
+              env: { ...process.env, TMPDIR: temporary },
+              headless: true,
+              timeout: 0,
+            }),
+          ),
       ),
       (browser) => Effect.promise(() => browser.close()),
     ),
     context,
-    frames,
     page,
     pageOf: (browser, options) => Effect.flatMap(context(browser, options), page),
   };
+};
+
+/**
+ * Chrome for a harness whose failures `fail` makes, which reads nothing of its frames: no
+ * coverage hook runs in its documents and no watch attaches to its pages.
+ *
+ * @param fail The harness's failure for a step of Chrome's.
+ * @returns How the harness reaches Chrome.
+ */
+export const chromeFor = <E>(fail: (step: string, cause: unknown) => E): Chrome<E> =>
+  chromeWith(fail, Option.none());
+
+/**
+ * Chrome for a harness whose failures `fail` makes, which reads its frames' coverage and the CSS
+ * they applied (`#specimen/ui/frame-watch.ts`): each harness's watch its own.
+ *
+ * @param fail The harness's failure for a step of Chrome's.
+ * @returns How the harness reaches Chrome, and its watch.
+ */
+export const watchedChromeFor = <E>(
+  fail: (step: string, cause: unknown) => E,
+): WatchedChrome<E> => {
+  const frames = frameWatch();
+
+  return { ...chromeWith(fail, Option.some(frames)), frames };
 };
