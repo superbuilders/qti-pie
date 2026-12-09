@@ -34,7 +34,7 @@
  * @see {@link https://www.w3.org/TR/MathML3/chapter4.html#contm.share | MathML 3 §4.2.7, share}
  */
 import * as g from "@bjornpagen/grizzle";
-import { NodeKind, natural } from "#pantry/grammar/install.ts";
+import { natural } from "#pantry/grammar/install.ts";
 import { ShareFragment } from "#pantry/qti/identity.ts";
 import { EntryPath, matchedText, PackageName } from "#pantry/qti/limits.ts";
 import { Instance, AssembledDocument } from "#pantry/qti/tests.ts";
@@ -71,10 +71,10 @@ export const ShareTarget = g.law(
  * `(package, assembly, instance)`, and the share's `start` in the instance's document, `path`: the
  * element its fragment names in that instance's assembly.
  *
- * - **the host's:** `id`, the share's fragment as {@link ShareFragment} holds it, the instance's
- *   `assemblyKind`, and the binding of the id in the assembly (the query `AssembledId`'s `path`,
- *   `owner` and `instance`): `target`, the document that holds the target, `targetStart`, its
- *   position there, and `targetInstance`, the instance of the target's document it is bound under.
+ * - **the host's:** `id`, the share's fragment as {@link ShareFragment} holds it, and the binding of
+ *   the id in the assembly (the query `AssembledId`'s `path`, `owner` and `instance`): `target`,
+ *   the document that holds the target, `targetStart`, its position there, and `targetInstance`,
+ *   the instance of the target's document it is bound under.
  */
 export const PlacedShareTarget = g.law(
   entryOf("E1 derived"),
@@ -82,7 +82,6 @@ export const PlacedShareTarget = g.law(
     "PlacedShareTarget",
     {
       assembly: EntryPath,
-      assemblyKind: g.closedId(NodeKind),
       id: matchedText,
       idDigest: g.sha256,
       instance: natural,
@@ -160,8 +159,8 @@ export const shareLaws = [
   ),
   g.check("E1_derived", PlacedShareTarget, (t) => t.eq(t.idDigest, g.Crypto.sha256(t.id))),
   g.contained(
-    g.on(PlacedShareTarget, "package", "assembly", "instance", "path", "assemblyKind"),
-    g.on(Instance, "package", "assembly", "start", "document", "assemblyKind"),
+    g.on(PlacedShareTarget, "package", "assembly", "instance", "path"),
+    g.on(Instance, "package", "assembly", "start", "document"),
   ),
   placedShareFamily,
   g.contained(
