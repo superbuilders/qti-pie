@@ -11,6 +11,7 @@
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect } from "effect";
 import type {
+  CatRegistrationOutcome,
   CatRegistrationPlan,
   CatRegistrationRefused,
   CatEngineUnbound,
@@ -112,8 +113,10 @@ export const catStateOf = (key: CatSectionKey) =>
       ends: [...(yield* db.workload.catSectionEndsOf.once(read))],
       identifiers: [...(yield* db.workload.catSectionIdentifiersOf.once(read))],
       incidents: [...(yield* db.workload.catSectionIncidentsOf.once(read))],
+      metadata: [...(yield* db.workload.catSectionRequestMetadataOf.once(read))],
       reads: [...(yield* db.workload.catSectionReadsOf.once(read))],
       requests: [...(yield* db.workload.catSectionRequestsOf.once(read))],
+      usagedata: [...(yield* db.workload.catSectionRequestUsagedataOf.once(read))],
     } satisfies CatRegistrationState;
   });
 
@@ -145,12 +148,12 @@ export const luidTakenOf = (engine: string, identifier: string) =>
  * @param plan - The call's plan, from the section's state.
  * @returns The plan and the write's outcome, or the plan's refusal.
  */
-export const registrationCall = <E, R>(
+export const registrationCall = <O extends CatRegistrationOutcome, E, R>(
   engines: ReadonlyMap<string, CatEngine>,
   plan: (
     state: CatRegistrationState,
   ) => Effect.Effect<
-    CatRegistrationPlan,
+    CatRegistrationPlan<O>,
     E | CatRegistrationRefused | CatEngineUnbound,
     R | CatEngines
   >,

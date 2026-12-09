@@ -41,6 +41,35 @@ export const catOperationTerms = [
 export type CatOperationTerm = (typeof catOperationTerms)[number];
 
 /**
+ * The operations that name a section and no session (IM §5.2), the operations of a registration's
+ * incidents.
+ */
+export const catSectionOperationTerms = [
+  "createSection",
+  "getSection",
+  "endSection",
+] as const satisfies ReadonlyArray<CatOperationTerm>;
+
+/**
+ * A section operation's term.
+ */
+export type CatSectionOperationTerm = (typeof catSectionOperationTerms)[number];
+
+/**
+ * The operations of a candidate session (IM §5.3), the operations of a session's incidents.
+ */
+export const catSessionOperationTerms = [
+  "createSession",
+  "submitResults",
+  "endSession",
+] as const satisfies ReadonlyArray<CatOperationTerm>;
+
+/**
+ * A session operation's term.
+ */
+export type CatSessionOperationTerm = (typeof catSessionOperationTerms)[number];
+
+/**
  * The rules an engine's answer may break, in the order qti-pie checks them, the first broken being
  * the one an incident records (docs/cat/engine-seam.md, "Validation"): the `CatInvalidRule`
  * roster's terms, each checked by `#ledger/cat/validate.ts`.
@@ -419,7 +448,8 @@ export interface ItemSet {
 
 /**
  * `NextItemSet` (IM §7.1.8): a stage. One with no identifiers and a `stageLength` absent or 0 is
- * the session's end (reading `cat-session-end`).
+ * the session's end (reading `cat-session-end`); a valid answer's stage is
+ * `#ledger/cat/validate.ts`'s `ValidStage`.
  */
 export interface NextItemSet {
   readonly itemIdentifiers: ReadonlyArray<string>;
@@ -436,13 +466,14 @@ export interface CodeMinorField {
 }
 
 /**
- * `imsx_StatusInfo` (IM §7.1.22).
+ * `imsx_StatusInfo` (IM §7.1.22): a code minor holds at least one field (IM §7.1.20,
+ * [1..unbounded]).
  */
 export interface StatusInfo {
   readonly codeMajor: CodeMajorTerm;
   readonly severity: SeverityTerm;
   readonly description?: string;
-  readonly codeMinor?: { readonly fields: ReadonlyArray<CodeMinorField> };
+  readonly codeMinor?: { readonly fields: readonly [CodeMinorField, ...CodeMinorField[]] };
 }
 
 /**
@@ -480,7 +511,8 @@ export interface CreateSessionOut {
 
 /**
  * `submitResults`' out parameters on success (IM §5.3.3; reading `cat-all-parameters`): an
- * absent `nextItems` ends the session.
+ * absent `nextItems` ends the session. A valid answer's are `#ledger/cat/validate.ts`'s
+ * `ValidSubmitResultsOut`, a stage or the session's end.
  */
 export interface SubmitResultsOut {
   readonly nextItems?: NextItemSet;

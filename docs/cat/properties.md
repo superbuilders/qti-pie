@@ -94,7 +94,7 @@ admitted. The breaking writes, each drawn at every position its relation allows:
 | "Nothing after a registration's end"         | a read at or after its registration's `CatSectionEnd`, an incident after it, or a `CatSessionRequest` naming the registration at or after it                                                              |
 | "Usage data and metadata as referenced"      | a usage data or metadata digest of a request whose section has no such ref, or a request committed without one its section's ref calls for                                                                |
 | "Registration ended once"                    | a second `CatSectionEnd`; an end of no request; `retired` or `unknown` with no `CatSection`; `failed` with one                                                                                            |
-| "Incident of a registration"                 | an incident of no request, or with `i` missing; a status, code minor, description or rule row of no incident                                                                                              |
+| "Incident of a registration"                 | an incident of no request, of a session's operation, or with `i` missing; a status, code minor, description or rule row of no incident                                                                    |
 | "Every moment the registration's"            | a registration row whose `at` is no `CatSectionMoment` of its section                                                                                                                                     |
 | "Session in an adaptive section of its test" | a `CatSessionRequest` whose section is no adaptive section of its sitting's test                                                                                                                          |
 | "Session answers its request"                | a `CatSession` of no request, of an engine other than its registration's, or at an instant not after its request                                                                                          |
@@ -181,8 +181,9 @@ the answer makes, and compares: the incident's kind, its status, its code minor 
 description and its rule, each exactly as the answer gave it; a success with severity `warning` writes the success and
 a `warning` incident beside it; `server_busy` and `unauthorisedrequest` are failures like any other, recorded once and
 never sent again. A direct write breaking the law (a `warning` incident with another status, a `failure` one with
-`success`, an `invalid` one with no rule, a rule row of an incident of another kind, a code minor row of no status) is
-refused.
+`success`, an `invalid` one with no rule, a rule row of an incident of another kind, a code minor row or a description
+of no status, an `invalid` incident under a rule other than `statusTerm` with no status, one under `statusTerm` with a
+status) is refused.
 
 ### Sequence oracle
 

@@ -10,12 +10,17 @@
  * against every rule, the whole answer, and the first rule broken in `catInvalidRuleTerms`' order
  * is the one an incident records. A rule over what a structure holds is checked only where the
  * structure is whole (`luidReused` over a returned identifier of its form, `stageOutsidePool` over
- * stage identifiers that are QTI identifiers, `valueForm` over a variable of its shape). A valid
- * answer is given back as a clean copy in the seam's classes: every attribute the IM defines, of
- * its type, and nothing else (IG §6.2, "Must ignore unrecognized response fields"; reading
- * `cat-extensions`). A `submitResults` answer that ends the session is given back with no
- * `nextItems` and no `sessionState`, whichever of the IG's end forms it spelled (reading
- * `cat-session-end`).
+ * stage identifiers that are QTI identifiers, `valueForm` over a variable of its shape). An answer
+ * that returns a LUID the engine mints is read first as a {@link Draft}, and the caller looks the
+ * LUID up only where whether the engine returned it before can change the verdict (`luidReused`).
+ *
+ * A valid answer is given back as a clean copy: every attribute the IM defines, of its type, and
+ * nothing else (IG §6.2, "Must ignore unrecognized response fields"; reading `cat-extensions`).
+ * The copy is in the seam's classes, but where the check proved more than a class says, its type
+ * says it: a stage lists at least one item and carries no `stageLength` of 0 ({@link ValidStage}),
+ * a `submitResults` answer is a next stage or the session's end, an end with no `sessionState`
+ * whichever of the IG's end forms it spelled ({@link ValidSubmitResultsOut}; reading
+ * `cat-session-end`), and a result's datestamp carries the instant it names ({@link Datestamp}).
  *
  * The IM's primitive types are read as XML Schema's (reading `cat-primitive-types`): a `String`
  * is a run of XML characters, a `NormalizedString` one with no carriage return, line feed or tab,
@@ -66,7 +71,6 @@ import type {
   CreateSessionOut,
   GetSectionOut,
   ItemResult,
-  NextItemSet,
   NoOut,
   OutcomeVariable,
   PciContext,
@@ -76,7 +80,6 @@ import type {
   Section,
   SessionIdentifier,
   StatusInfo,
-  SubmitResultsOut,
   TemplateVariable,
   TestResult,
   Value,
@@ -90,16 +93,27 @@ import { effectiveStage } from "#ledger/cat/stage.ts";
  * `unknownobject` (reading `cat-unknownobject`); `failure`, every other `failure` or
  * `unsupported`.
  */
-export type CatOutcomeTerm = "failure" | "success" | "unknownobject" | "warning";
+export const catOutcomeTerms = ["success", "warning", "unknownobject", "failure"] as const;
 
 /**
- * A checked answer: a success (or a success with a warning) with its out parameters; a failure
+ * A valid answer's outcome.
+ */
+export type CatOutcomeTerm = (typeof catOutcomeTerms)[number];
+
+/**
+ * A checked answer: a success, or a success with a warning, with its out parameters; a failure
  * (`unknownobject` or any other) with its status; or invalid, with the first rule it broke and its
- * status where the status is in the IM's vocabularies.
+ * status, which it has exactly where the rule is not `statusTerm`, the status being then in the
+ * IM's vocabularies.
  */
 export type Checked<Out> =
   | {
-      readonly outcome: "success" | "warning";
+      readonly outcome: "success";
+      readonly status: StatusInfo;
+      readonly out: Out;
+    }
+  | {
+      readonly outcome: "warning";
       readonly status: StatusInfo;
       readonly out: Out;
     }
@@ -109,14 +123,24 @@ export type Checked<Out> =
     }
   | {
       readonly outcome: "invalid";
-      readonly rule: CatInvalidRuleTerm;
-      readonly status?: StatusInfo;
+      readonly rule: "statusTerm";
+    }
+  | {
+      readonly outcome: "invalid";
+      readonly rule: Exclude<CatInvalidRuleTerm, "statusTerm">;
+      readonly status: StatusInfo;
     };
 
 /**
+ * A checked answer an incident records (reading `cat-status`): every one but a plain success.
+ */
+export type CheckedIncident = Exclude<Checked<unknown>, { readonly outcome: "success" }>;
+
+/**
  * What a check reads beside an answer that returns an identifier the engine mints: whether the
- * engine has returned it before, for a section or a session (`luidReused`; reading
- * `cat-luid`). The caller looks the answer's identifier up ({@link returnedLuid}) before it checks.
+ * engine has returned it before, for a section or a session (`luidReused`; reading `cat-luid`).
+ * It is asked only of a LUID of its form, in an answer whose status is a success and whose out
+ * parameters break no rule before `luidReused` ({@link Draft}).
  */
 export interface LuidContext {
   readonly luidTaken: (luid: string) => boolean;
@@ -140,9 +164,158 @@ export interface SubmitResultsContext {
 }
 
 /**
- * The rules an answer breaks, collected over the whole of it.
+ * A stage of a valid answer (IM §7.1.8; readings `cat-stage-length`, `cat-session-end`): at least
+ * one item, each a pool item's QTI identifier, and a `stageLength` of at least 1 and at most the
+ * items listed where the answer gave one. A `stageLength` of 0 names the whole stage as an absent
+ * one does, so a valid stage carries none.
  */
-type Broken = Set<CatInvalidRuleTerm>;
+export interface ValidStage {
+  readonly itemIdentifiers: readonly [string, ...string[]];
+  readonly stageLength?: number;
+}
+
+/**
+ * `createSession`'s out parameters in a valid answer: its first stage a {@link ValidStage}.
+ */
+export interface ValidCreateSessionOut extends CreateSessionOut {
+  readonly nextItems: ValidStage;
+}
+
+/**
+ * A datestamp of a valid answer: its text as the engine spelled it, and the instant it names, the
+ * order an engine's results of one item apply in (reading `cat-engine-outcomes`;
+ * {@link compareInstants}).
+ */
+export interface Datestamp {
+  readonly lexical: string;
+  readonly instant: DateTimeInstant;
+}
+
+/**
+ * An `ItemResult` of a valid answer: its datestamp a {@link Datestamp}.
+ */
+export interface ValidItemResult extends Omit<ItemResult, "datestamp"> {
+  readonly datestamp: Datestamp;
+}
+
+/**
+ * A `TestResult` of a valid answer: its datestamp a {@link Datestamp}.
+ */
+export interface ValidTestResult extends Omit<TestResult, "datestamp"> {
+  readonly datestamp: Datestamp;
+}
+
+/**
+ * An `AssessmentResult` of a valid answer: its results' datestamps {@link Datestamp}s.
+ */
+export interface ValidAssessmentResult extends Omit<AssessmentResult, "itemResult" | "testResult"> {
+  readonly testResult?: ValidTestResult;
+  readonly itemResult?: ReadonlyArray<ValidItemResult>;
+}
+
+/**
+ * `submitResults`' out parameters in a valid answer (IM §5.3.3; readings `cat-all-parameters`,
+ * `cat-session-end`): a next stage, with the answer's `sessionState` where it gave one, or the
+ * session's end, with none; either with the answer's `AssessmentResult` where it gave one.
+ */
+export type ValidSubmitResultsOut =
+  | {
+      readonly _tag: "stage";
+      readonly nextItems: ValidStage;
+      readonly assessmentResult?: ValidAssessmentResult;
+      readonly sessionState?: string;
+    }
+  | {
+      readonly _tag: "end";
+      readonly assessmentResult?: ValidAssessmentResult;
+    };
+
+/**
+ * A rule an answer's out parameters can break: every rule but the status's two.
+ */
+type OutRule = Exclude<CatInvalidRuleTerm, "statusPair" | "statusTerm">;
+
+/**
+ * The rules an answer's out parameters can break, in the order of `catInvalidRuleTerms`.
+ */
+const outRuleTerms: ReadonlyArray<OutRule> = catInvalidRuleTerms.filter(
+  (rule): rule is OutRule => rule !== "statusTerm" && rule !== "statusPair",
+);
+
+/**
+ * A part of an answer that breaks a rule, read no further: the rule.
+ */
+class Breach {
+  readonly rule: OutRule;
+
+  /**
+   * @param rule - The rule the part breaks.
+   */
+  constructor(rule: OutRule) {
+    this.rule = rule;
+  }
+}
+
+/**
+ * The rules an answer's out parameters break, collected over the whole of them: a part that breaks
+ * a rule and is read on notes it, a part read no further is a {@link Breach}, and the verdict is
+ * the first rule broken in `catInvalidRuleTerms`' order.
+ */
+class Rules {
+  readonly #broken = new Set<OutRule>();
+
+  /**
+   * Note a rule broken by a part that is read on.
+   *
+   * @param rule - The rule.
+   */
+  note(rule: OutRule): void {
+    this.#broken.add(rule);
+  }
+
+  /**
+   * Note a rule broken by a part that is read no further.
+   *
+   * @param rule - The rule.
+   * @returns The part's breach, for its reader to return.
+   */
+  breach(rule: OutRule): Breach {
+    this.note(rule);
+
+    return new Breach(rule);
+  }
+
+  /**
+   * Whether a rule earlier in the order than one is broken, so that whether the one is broken
+   * cannot change the verdict.
+   *
+   * @param rule - The rule.
+   * @returns Whether an earlier rule is broken.
+   */
+  before(rule: OutRule): boolean {
+    return outRuleTerms
+      .slice(0, outRuleTerms.indexOf(rule))
+      .some((earlier) => this.#broken.has(earlier));
+  }
+
+  /**
+   * The verdict over out parameters read whole.
+   *
+   * @param read - What the reader made of them: their clean copy, or a breach.
+   * @param also - Rules broken beside those noted.
+   * @returns The clean copy where no rule is broken, else the breach of the first rule broken.
+   */
+  verdict<Out>(read: Out | Breach, ...also: ReadonlyArray<OutRule>): Out | Breach {
+    const broken = new Set([...this.#broken, ...also]);
+    if (read instanceof Breach) {
+      broken.add(read.rule);
+    }
+
+    const first = outRuleTerms.find((rule) => broken.has(rule));
+
+    return first === undefined ? read : new Breach(first);
+  }
+}
 
 /**
  * An object of an answer, as a check reads it.
@@ -389,26 +562,6 @@ const object =
   };
 
 /**
- * Note a rule broken.
- *
- * @param broken - The rules broken so far.
- * @param rule - The rule.
- * @returns Nothing, for a reader to return.
- */
-const breaks = (broken: Broken, rule: CatInvalidRuleTerm): undefined => {
-  broken.add(rule);
-};
-
-/**
- * The first rule broken, in the order of `catInvalidRuleTerms`.
- *
- * @param broken - The rules broken.
- * @returns The first, or `undefined` where none is.
- */
-const firstBroken = (broken: Broken): CatInvalidRuleTerm | undefined =>
-  catInvalidRuleTerms.find((rule) => broken.has(rule));
-
-/**
  * An instant on the time line, as a `DateTime` names it: whole seconds since 1970-01-01T00:00:00Z,
  * and the fraction's decimal digits with no trailing zero.
  */
@@ -513,9 +666,9 @@ const zoneOffset = (zone: string): number | undefined => {
 
 /**
  * Read a `DateTime` (reading `cat-primitive-types`): `xs:dateTime`'s lexical form, XML Schema
- * 1.1's, a year of four digits or more (no leading zero past four, a `-` before a year before
- * 0000), a month, a day within its month, a time of day (or 24:00:00, the next day's start), any
- * number of fractional digits, and a timezone, none read as UTC.
+ * 1.1's, a year of four digits or more (no leading zero past four; a `-` before it negates it, so
+ * `-0000` is 0000), a month, a day within its month, a time of day (or 24:00:00, the next day's
+ * start), any number of fractional digits, and a timezone, none read as UTC.
  *
  * @param text - The text.
  * @returns The instant it names, or `undefined` for text outside the lexical space.
@@ -589,7 +742,7 @@ export const readDateTime = (text: string): DateTimeInstant | undefined => {
 };
 
 /**
- * Two instants in time order.
+ * Two instants in time order, the order of two datestamps ({@link Datestamp}).
  *
  * @param a - The first.
  * @param b - The second.
@@ -611,36 +764,20 @@ export const compareInstants = (a: DateTimeInstant, b: DateTimeInstant): -1 | 0 
 };
 
 /**
- * Two datestamps of a valid answer in time order, the order an engine's results of one item apply
- * in (reading `cat-engine-outcomes`). A datestamp outside `xs:dateTime`'s lexical form, which
- * no valid answer holds, sorts before every other.
- *
- * @param a - The first.
- * @param b - The second.
- * @returns -1 where `a` is earlier, 1 where later, 0 where they name one instant.
- */
-export const compareDatestamps = (a: string, b: string): -1 | 0 | 1 => {
-  const x = readDateTime(a);
-  const y = readDateTime(b);
-  if (x === undefined || y === undefined) {
-    if (x === y) {
-      return 0;
-    }
-
-    return x === undefined ? -1 : 1;
-  }
-
-  return compareInstants(x, y);
-};
-
-/**
- * A `DateTime`.
+ * A `DateTime`, kept with the instant it names.
  *
  * @param value - The value.
- * @returns The text, or `undefined` where it is not of the type.
+ * @returns The datestamp, or `undefined` where it is not of the type.
  */
-const readDatestamp = (value: unknown): string | undefined =>
-  Predicate.isString(value) && readDateTime(value) !== undefined ? value : undefined;
+const readDatestamp = (value: unknown): Datestamp | undefined => {
+  if (!Predicate.isString(value)) {
+    return undefined;
+  }
+
+  const instant = readDateTime(value);
+
+  return instant === undefined ? undefined : { instant, lexical: value };
+};
 
 /**
  * What an answer's status makes of it.
@@ -686,10 +823,10 @@ const readMinorField = object((shape): CodeMinorField | undefined => {
 /**
  * An `imsx_CodeMinor` (IM §7.1.20): at least one field.
  */
-const readCodeMinor = object((shape) => {
+const readCodeMinor = object((shape): StatusInfo["codeMinor"] => {
   const fields = shape.one("fields", (value) => readArray(value, readMinorField));
 
-  return fields === undefined || fields.length === 0 ? undefined : { fields };
+  return fields !== undefined && Arr.isReadonlyArrayNonEmpty(fields) ? { fields } : undefined;
 });
 
 /**
@@ -826,61 +963,86 @@ const inLexicalSpace = (baseType: BaseTypeTerm, text: string): boolean =>
   baseType === "string" || baseType === "file" || readValue(baseType, text).kind === "read";
 
 /**
- * Whether a variable's values are in their forms (`valueForm`; reading `cat-value-forms`): a
- * record has no base type of its own and each value carries its field identifier and base type; any
- * other variable has a base type, no value of it carries either, and a `single` holds at most one;
- * every value's text is in its base type's lexical space.
+ * A variable's form (`valueForm`; reading `cat-value-forms`): a record's, with no base type of its
+ * own, or any other cardinality's, with its base type.
+ */
+type Form =
+  | { readonly kind: "record" }
+  | {
+      readonly kind: "plain";
+      readonly cardinality: Exclude<CardinalityTerm, "record">;
+      readonly baseType: BaseTypeTerm;
+    };
+
+/**
+ * A variable's form, from its cardinality and base type: a non-record variable with no base type,
+ * or a record with one, has none, whatever values it holds (`valueForm`).
  *
  * @param cardinality - The variable's cardinality.
  * @param baseType - Its base type, where it has one.
+ * @returns Its form, or `undefined` where it has none.
+ */
+const formOf = (
+  cardinality: CardinalityTerm,
+  baseType: BaseTypeTerm | undefined,
+): Form | undefined => {
+  if (cardinality === "record") {
+    return baseType === undefined ? { kind: "record" } : undefined;
+  }
+
+  return baseType === undefined ? undefined : { baseType, cardinality, kind: "plain" };
+};
+
+/**
+ * Whether a variable's values are in its form (`valueForm`; reading `cat-value-forms`): a record's
+ * each carry their field identifier and base type; any other's carry neither, and a `single` holds
+ * at most one; every value's text is in its base type's lexical space.
+ *
+ * @param form - The variable's form.
  * @param values - Its values.
  * @returns Whether every value is in its form.
  */
-const valuesInForm = (
-  cardinality: CardinalityTerm,
-  baseType: BaseTypeTerm | undefined,
-  values: ReadonlyArray<Value>,
-): boolean => {
-  if (cardinality === "record") {
-    return (
-      baseType === undefined &&
-      values.every(
-        (value) =>
-          value.fieldIdentifier !== undefined &&
-          value.baseType !== undefined &&
-          inLexicalSpace(value.baseType, value.value),
-      )
+const valuesInForm = (form: Form, values: ReadonlyArray<Value>): boolean => {
+  if (form.kind === "record") {
+    return values.every(
+      (value) =>
+        value.fieldIdentifier !== undefined &&
+        value.baseType !== undefined &&
+        inLexicalSpace(value.baseType, value.value),
     );
   }
 
   return (
-    baseType !== undefined &&
-    (cardinality !== "single" || values.length <= 1) &&
+    (form.cardinality !== "single" || values.length <= 1) &&
     values.every(
       (value) =>
         value.fieldIdentifier === undefined &&
         value.baseType === undefined &&
-        inLexicalSpace(baseType, value.value),
+        inLexicalSpace(form.baseType, value.value),
     )
   );
 };
 
 /**
- * Note `valueForm` where a variable's values are not in their forms.
+ * Note `valueForm` where a variable has no form, or values out of it.
  *
- * @param broken - The rules broken so far.
+ * @param rules - The rules broken so far.
  * @param cardinality - The variable's cardinality.
  * @param baseType - Its base type, where it has one.
  * @param values - Its values, every list of them it holds.
  */
 const checkValues = (
-  broken: Broken,
+  rules: Rules,
   cardinality: CardinalityTerm,
   baseType: BaseTypeTerm | undefined,
   ...values: ReadonlyArray<ReadonlyArray<Value> | undefined>
 ): void => {
-  if (!values.every((list) => list === undefined || valuesInForm(cardinality, baseType, list))) {
-    broken.add("valueForm");
+  const form = formOf(cardinality, baseType);
+  if (
+    form === undefined ||
+    !values.every((list) => list === undefined || valuesInForm(form, list))
+  ) {
+    rules.note("valueForm");
   }
 };
 
@@ -910,10 +1072,10 @@ const readCorrectResponse = object((shape): CorrectResponse => {
  * A `ResponseVariable` (IM §7.1.12), `candidateResponse` required; its values checked for
  * `valueForm`.
  *
- * @param broken - The rules broken so far.
+ * @param rules - The rules broken so far.
  * @returns The reader.
  */
-const readResponseVariable = (broken: Broken) =>
+const readResponseVariable = (rules: Rules) =>
   object((shape): ResponseVariable | undefined => {
     const identifier = shape.one("identifier", readQtiIdentifier);
     const cardinality = shape.one("cardinality", readCardinality);
@@ -925,7 +1087,7 @@ const readResponseVariable = (broken: Broken) =>
       return undefined;
     }
 
-    checkValues(broken, cardinality, baseType, candidateResponse.value, correctResponse?.value);
+    checkValues(rules, cardinality, baseType, candidateResponse.value, correctResponse?.value);
 
     return {
       cardinality,
@@ -940,10 +1102,10 @@ const readResponseVariable = (broken: Broken) =>
 /**
  * A `TemplateVariable` (IM §7.1.17); its values checked for `valueForm`.
  *
- * @param broken - The rules broken so far.
+ * @param rules - The rules broken so far.
  * @returns The reader.
  */
-const readTemplateVariable = (broken: Broken) =>
+const readTemplateVariable = (rules: Rules) =>
   object((shape): TemplateVariable | undefined => {
     const identifier = shape.one("identifier", readQtiIdentifier);
     const cardinality = shape.one("cardinality", readCardinality);
@@ -953,7 +1115,7 @@ const readTemplateVariable = (broken: Broken) =>
       return undefined;
     }
 
-    checkValues(broken, cardinality, baseType, value);
+    checkValues(rules, cardinality, baseType, value);
 
     return {
       cardinality,
@@ -976,10 +1138,10 @@ const readPositive = (value: unknown): number | undefined =>
  * An `OutcomeVariable` (IM §7.1.9), a `normalMaximum` positive; its values checked for
  * `valueForm`.
  *
- * @param broken - The rules broken so far.
+ * @param rules - The rules broken so far.
  * @returns The reader.
  */
-const readOutcomeVariable = (broken: Broken) =>
+const readOutcomeVariable = (rules: Rules) =>
   object((shape): OutcomeVariable | undefined => {
     const identifier = shape.one("identifier", readQtiIdentifier);
     const cardinality = shape.one("cardinality", readCardinality);
@@ -995,7 +1157,7 @@ const readOutcomeVariable = (broken: Broken) =>
       return undefined;
     }
 
-    checkValues(broken, cardinality, baseType, value);
+    checkValues(rules, cardinality, baseType, value);
 
     return {
       cardinality,
@@ -1024,13 +1186,13 @@ interface Variables {
  * The variables of a result, read from its shape.
  *
  * @param shape - The result's shape.
- * @param broken - The rules broken so far.
+ * @param rules - The rules broken so far.
  * @returns The variables it holds.
  */
-const readVariables = (shape: Shape, broken: Broken): Variables => {
-  const responseVariables = shape.many("responseVariables", readResponseVariable(broken));
-  const templateVariables = shape.many("templateVariables", readTemplateVariable(broken));
-  const outcomeVariables = shape.many("outcomeVariables", readOutcomeVariable(broken));
+const readVariables = (shape: Shape, rules: Rules): Variables => {
+  const responseVariables = shape.many("responseVariables", readResponseVariable(rules));
+  const templateVariables = shape.many("templateVariables", readTemplateVariable(rules));
+  const outcomeVariables = shape.many("outcomeVariables", readOutcomeVariable(rules));
 
   return {
     ...(responseVariables === undefined ? {} : { responseVariables }),
@@ -1059,16 +1221,16 @@ const nameTwice = (variables: Variables): boolean => {
 /**
  * An `ItemResult` (IM §7.1.5).
  *
- * @param broken - The rules broken so far.
+ * @param rules - The rules broken so far.
  * @returns The reader.
  */
-const readItemResult = (broken: Broken) =>
-  object((shape): ItemResult | undefined => {
+const readItemResult = (rules: Rules) =>
+  object((shape): ValidItemResult | undefined => {
     const identifier = shape.one("identifier", readQtiIdentifier);
     const sequenceIndex = shape.maybe("sequenceIndex", readNonNegativeInteger);
     const datestamp = shape.one("datestamp", readDatestamp);
     const sessionStatus = shape.one("sessionStatus", termOf(sessionStatusTerms));
-    const variables = readVariables(shape, broken);
+    const variables = readVariables(shape, rules);
     const candidateComment = shape.maybe("candidateComment", readText);
     if (identifier === undefined || datestamp === undefined || sessionStatus === undefined) {
       return undefined;
@@ -1087,14 +1249,14 @@ const readItemResult = (broken: Broken) =>
 /**
  * A `TestResult` (IM §7.1.18).
  *
- * @param broken - The rules broken so far.
+ * @param rules - The rules broken so far.
  * @returns The reader.
  */
-const readTestResult = (broken: Broken) =>
-  object((shape): TestResult | undefined => {
+const readTestResult = (rules: Rules) =>
+  object((shape): ValidTestResult | undefined => {
     const identifier = shape.one("identifier", readQtiIdentifier);
     const datestamp = shape.one("datestamp", readDatestamp);
-    const variables = readVariables(shape, broken);
+    const variables = readVariables(shape, rules);
     if (identifier === undefined || datestamp === undefined) {
       return undefined;
     }
@@ -1133,19 +1295,19 @@ const readContext = object((shape): ResultContext => {
  * @param value - The value.
  * @param context - The pool and the session's stages.
  * @param staged - The items the answer's own stage names.
- * @param broken - The rules broken so far.
- * @returns The result's clean copy, or `undefined` where it is not of its shape.
+ * @param rules - The rules broken so far.
+ * @returns The result's clean copy, or the breach of `resultForm` where it is not of its shape.
  */
 const checkAssessmentResult = (
   value: unknown,
   context: SubmitResultsContext,
   staged: ReadonlyArray<string>,
-  broken: Broken,
-): AssessmentResult | undefined => {
-  const result = object((shape): AssessmentResult => {
+  rules: Rules,
+): ValidAssessmentResult | Breach => {
+  const result = object((shape): ValidAssessmentResult => {
     const resultContext = shape.maybe("context", readContext);
-    const testResult = shape.maybe("testResult", readTestResult(broken));
-    const itemResult = shape.many("itemResult", readItemResult(broken));
+    const testResult = shape.maybe("testResult", readTestResult(rules));
+    const itemResult = shape.many("itemResult", readItemResult(rules));
 
     return {
       ...(resultContext === undefined ? {} : { context: resultContext }),
@@ -1154,12 +1316,12 @@ const checkAssessmentResult = (
     };
   })(value);
   if (result === undefined) {
-    return breaks(broken, "resultForm");
+    return rules.breach("resultForm");
   }
 
   const items = result.itemResult ?? [];
   if (items.some((item) => !context.pool.has(item.identifier))) {
-    broken.add("resultItemOutsidePool");
+    rules.note("resultItemOutsidePool");
   }
 
   if (
@@ -1171,93 +1333,163 @@ const checkAssessmentResult = (
         !staged.includes(item.identifier),
     )
   ) {
-    broken.add("resultItemNotStaged");
+    rules.note("resultItemNotStaged");
   }
 
-  const stamps = items.map((item) => {
-    const instant = readDateTime(item.datestamp);
-
-    return `${item.identifier} ${String(instant?.seconds)}.${instant?.fraction ?? ""}`;
-  });
+  const stamps = items.map(
+    ({ datestamp: { instant }, identifier }) =>
+      `${identifier} ${String(instant.seconds)}.${instant.fraction}`,
+  );
   if (new Set(stamps).size !== stamps.length) {
-    broken.add("resultDatestampTie");
+    rules.note("resultDatestampTie");
   }
 
   if (items.some(nameTwice) || (result.testResult !== undefined && nameTwice(result.testResult))) {
-    broken.add("resultNameTwice");
+    rules.note("resultNameTwice");
   }
 
   return result;
 };
 
 /**
- * A stage an answer returned (IM §7.1.8), checked against the pool and what the session has
- * presented: its identifiers QTI identifiers (`stageItemForm`) of pool items
- * (`stageOutsidePool`), a `stageLength` no greater than the list (`stageLength`), and an effective
- * item (`stageNothingNew`). One listing no item is the session's end where an end may come
- * (`submitResults`, with no `stageLength` above 0) and `stageMissing` where it may not
- * (`createSession`). `itemIdentifiers` and `stageLength` may be null (IG §4.2).
+ * A stage as an answer lists it (IM §7.1.8), read before its identifiers: an object
+ * (`stageItemForm`), its `itemIdentifiers` an array (`stageItemForm`) and its `stageLength` a
+ * `NonNegativeInteger` (`stageLength`), either of them null as absent (IG §4.2), absent
+ * identifiers none.
+ */
+interface Listing {
+  readonly identifiers: ReadonlyArray<unknown>;
+  readonly stageLength: number | undefined | Breach;
+}
+
+/**
+ * Read a stage's listing.
  *
  * @param value - The `nextItems`, present and not null.
+ * @param rules - The rules broken so far.
+ * @returns The listing, or the breach of `stageItemForm` where it is not of its shape.
+ */
+const readListing = (value: unknown, rules: Rules): Listing | Breach => {
+  if (!Predicate.isReadonlyObject(value)) {
+    return rules.breach("stageItemForm");
+  }
+
+  const lengthValue = value["stageLength"] ?? undefined;
+  const stageLength =
+    lengthValue === undefined
+      ? undefined
+      : (readNonNegativeInteger(lengthValue) ?? rules.breach("stageLength"));
+  const identifiers = value["itemIdentifiers"] ?? [];
+
+  return Arr.isArray(identifiers) ? { identifiers, stageLength } : rules.breach("stageItemForm");
+};
+
+/**
+ * A stage that lists items, checked against the pool and what the session has presented: its
+ * identifiers QTI identifiers (`stageItemForm`) of pool items (`stageOutsidePool`), a
+ * `stageLength` no greater than the list (`stageLength`), and an effective item
+ * (`stageNothingNew`).
+ *
+ * @param listing - The stage's listing, at least one identifier.
  * @param pool - The section's pool items.
  * @param presented - The items the session has presented.
- * @param endAllowed - Whether the answer may end the session.
- * @param broken - The rules broken so far.
- * @returns The stage's clean copy, `"end"` for an end, or `undefined` where a rule is broken.
+ * @param rules - The rules broken so far.
+ * @returns The stage's clean copy, or a breach.
  */
-const checkStage = (
-  value: unknown,
+const readListed = (
+  listing: Listing,
   pool: ReadonlySet<string>,
   presented: ReadonlySet<string>,
-  endAllowed: boolean,
-  broken: Broken,
-): NextItemSet | "end" | undefined => {
-  if (!Predicate.isReadonlyObject(value)) {
-    return breaks(broken, "stageItemForm");
+  rules: Rules,
+): ValidStage | Breach => {
+  const itemIdentifiers = listing.identifiers.filter(isQtiIdentifier);
+  if (
+    itemIdentifiers.length !== listing.identifiers.length ||
+    !Arr.isReadonlyArrayNonEmpty(itemIdentifiers)
+  ) {
+    return rules.breach("stageItemForm");
   }
 
-  const identifiers = value["itemIdentifiers"] ?? [];
-  const lengthValue = value["stageLength"] ?? undefined;
-  const stageLength = readNonNegativeInteger(lengthValue);
-  const lengthWrong = lengthValue !== undefined && stageLength === undefined;
-  if (lengthWrong) {
-    broken.add("stageLength");
-  }
-
-  if (!Arr.isArray(identifiers)) {
-    return breaks(broken, "stageItemForm");
-  }
-
-  if (identifiers.length === 0) {
-    if (!endAllowed) {
-      return breaks(broken, "stageMissing");
-    }
-
-    return lengthWrong || (stageLength ?? 0) > 0 ? breaks(broken, "stageLength") : "end";
-  }
-
-  const itemIdentifiers = identifiers.filter(isQtiIdentifier);
-  if (itemIdentifiers.length !== identifiers.length) {
-    return breaks(broken, "stageItemForm");
-  }
-
+  const { stageLength } = listing;
   if (itemIdentifiers.some((item) => !pool.has(item))) {
-    broken.add("stageOutsidePool");
+    rules.note("stageOutsidePool");
   }
 
-  if (stageLength !== undefined && stageLength > itemIdentifiers.length) {
-    broken.add("stageLength");
+  if (Predicate.isNumber(stageLength) && stageLength > itemIdentifiers.length) {
+    rules.note("stageLength");
   }
 
   if (effectiveStage(itemIdentifiers, presented).length === 0) {
-    broken.add("stageNothingNew");
+    rules.note("stageNothingNew");
   }
 
-  if (lengthWrong) {
-    return undefined;
+  if (stageLength instanceof Breach) {
+    return stageLength;
   }
 
-  return { itemIdentifiers, ...(stageLength === undefined ? {} : { stageLength }) };
+  return {
+    itemIdentifiers,
+    ...(stageLength === undefined || stageLength === 0 ? {} : { stageLength }),
+  };
+};
+
+/**
+ * `createSession`'s first stage (reading `cat-session-end`): required (`outMissing`), and
+ * listing at least one item (`stageMissing`).
+ *
+ * @param value - The `nextItems` as the answer holds it.
+ * @param pool - The section's pool items.
+ * @param rules - The rules broken so far.
+ * @returns The stage's clean copy, or a breach.
+ */
+const checkFirstStage = (
+  value: unknown,
+  pool: ReadonlySet<string>,
+  rules: Rules,
+): ValidStage | Breach => {
+  const present = required(value, rules);
+  const listing = present instanceof Breach ? present : readListing(present, rules);
+  if (listing instanceof Breach) {
+    return listing;
+  }
+
+  return listing.identifiers.length === 0
+    ? rules.breach("stageMissing")
+    : readListed(listing, pool, new Set(), rules);
+};
+
+/**
+ * `submitResults`' next stage, or the session's end (reading `cat-session-end`): a `nextItems`
+ * absent or null, or one listing no item with no `stageLength` above 0 (`stageLength`).
+ *
+ * @param value - The `nextItems` as the answer holds it.
+ * @param context - The pool, and the session's presented items.
+ * @param rules - The rules broken so far.
+ * @returns The stage's clean copy, `"end"` for an end, or a breach.
+ */
+const checkNextStage = (
+  value: unknown,
+  context: SubmitResultsContext,
+  rules: Rules,
+): ValidStage | "end" | Breach => {
+  if (value === undefined || value === null) {
+    return "end";
+  }
+
+  const listing = readListing(value, rules);
+  if (listing instanceof Breach) {
+    return listing;
+  }
+
+  if (listing.identifiers.length > 0) {
+    return readListed(listing, context.pool, context.presented, rules);
+  }
+
+  if (listing.stageLength instanceof Breach) {
+    return listing.stageLength;
+  }
+
+  return (listing.stageLength ?? 0) > 0 ? rules.breach("stageLength") : "end";
 };
 
 /**
@@ -1265,105 +1497,216 @@ const checkStage = (
  * where it is absent or null (IG §3.3, §3.4).
  *
  * @param value - The value.
- * @param broken - The rules broken so far.
- * @returns The state, or `undefined` where it is none or not of its type.
+ * @param rules - The rules broken so far.
+ * @returns The state, `undefined` where it is none, or the breach of `stateForm`.
  */
-const checkState = (value: unknown, broken: Broken): string | undefined => {
+const checkState = (value: unknown, rules: Rules): string | undefined | Breach => {
   if (value === undefined || value === null) {
     return undefined;
   }
 
-  return isNormalized(value) ? value : breaks(broken, "stateForm");
+  return isNormalized(value) ? value : rules.breach("stateForm");
 };
 
 /**
- * A LUID an engine minted and returned: of its form (`luidForm`), and never returned before by the
- * engine, for a section or a session (`luidReused`).
+ * An operation's out parameters as an object (`outMissing`).
  *
- * @param value - The value.
- * @param context - Whether the engine has returned it before.
- * @param broken - The rules broken so far.
- * @returns The LUID, or `undefined` where a rule is broken.
+ * @param out - The out parameters as the answer holds them.
+ * @param rules - The rules broken so far.
+ * @returns The object, or the breach of `outMissing` where the answer holds none.
  */
-const checkLuid = (value: unknown, context: LuidContext, broken: Broken): string | undefined => {
-  if (!isLuid(value)) {
-    return breaks(broken, "luidForm");
+const outObject = (out: unknown, rules: Rules): Fields | Breach =>
+  Predicate.isReadonlyObject(out) ? out : rules.breach("outMissing");
+
+/**
+ * An out parameter the operation requires (`outMissing`), absent or null.
+ *
+ * @param value - The parameter as the answer holds it.
+ * @param rules - The rules broken so far.
+ * @returns The parameter, or the breach of `outMissing` where it is missing.
+ */
+const required = (value: unknown, rules: Rules): unknown => value ?? rules.breach("outMissing");
+
+/**
+ * A LUID an engine minted and returned, required (`outMissing`) and of its form (`luidForm`).
+ * Whether the engine returned it before (`luidReused`) is its {@link Draft}'s to finish.
+ *
+ * @param value - The parameter as the answer holds it.
+ * @param rules - The rules broken so far.
+ * @returns The LUID, or a breach.
+ */
+const mintedLuid = (value: unknown, rules: Rules): string | Breach => {
+  const present = required(value, rules);
+  if (present instanceof Breach) {
+    return present;
   }
 
-  return context.luidTaken(value) ? breaks(broken, "luidReused") : value;
+  return isLuid(present) ? present : rules.breach("luidForm");
 };
+
+/**
+ * An answer's status read (`statusTerm`, `statusPair`): the answer settled, where the status is
+ * not a success, or a success with its out parameters as the answer holds them, to be read.
+ */
+type StatusRead =
+  | { readonly _tag: "settled"; readonly checked: Checked<never> }
+  | {
+      readonly _tag: "success";
+      readonly outcome: "success" | "warning";
+      readonly status: StatusInfo;
+      readonly out: unknown;
+    };
+
+/**
+ * Read an answer's status.
+ *
+ * @param raw - The answer.
+ * @returns What its status makes of it.
+ */
+const readStatus = (raw: unknown): StatusRead => {
+  const status = Predicate.isReadonlyObject(raw) ? readStatusInfo(raw["status"]) : undefined;
+  if (status === undefined) {
+    return { _tag: "settled", checked: { outcome: "invalid", rule: "statusTerm" } };
+  }
+
+  const outcome = outcomeOf(status);
+  if (outcome === undefined) {
+    return { _tag: "settled", checked: { outcome: "invalid", rule: "statusPair", status } };
+  }
+
+  if (outcome === "failure" || outcome === "unknownobject") {
+    return { _tag: "settled", checked: { outcome, status } };
+  }
+
+  const out = Predicate.isReadonlyObject(raw) ? raw["out"] : undefined;
+
+  return { _tag: "success", out, outcome, status };
+};
+
+/**
+ * A success's checked answer, from the verdict over its out parameters.
+ *
+ * @param success - The success's status read.
+ * @param verdict - The verdict: the out parameters' clean copy, or the first rule broken.
+ * @returns The checked answer.
+ */
+const checkedOf = <Out>(
+  success: Extract<StatusRead, { readonly _tag: "success" }>,
+  verdict: Out | Breach,
+): Checked<Out> =>
+  verdict instanceof Breach
+    ? { outcome: "invalid", rule: verdict.rule, status: success.status }
+    : { out: verdict, outcome: success.outcome, status: success.status };
 
 /**
  * Check an answer whole: its status, then, for a success, its out parameters.
  *
  * @param raw - The answer.
  * @param readOut - The reader of the operation's out parameters, given them as the answer holds
- *   them; it notes each rule they break.
+ *   them: their clean copy, or a breach, each rule they break noted.
  * @returns The checked answer.
  */
 const checkAnswer = <Out>(
   raw: unknown,
-  readOut: (out: unknown, broken: Broken) => Out | undefined,
+  readOut: (out: unknown, rules: Rules) => Out | Breach,
 ): Checked<Out> => {
-  const status = Predicate.isReadonlyObject(raw) ? readStatusInfo(raw["status"]) : undefined;
-  if (status === undefined) {
-    return { outcome: "invalid", rule: "statusTerm" };
+  const read = readStatus(raw);
+  if (read._tag === "settled") {
+    return read.checked;
   }
 
-  const outcome = outcomeOf(status);
-  if (outcome === undefined) {
-    return { outcome: "invalid", rule: "statusPair", status };
-  }
+  const rules = new Rules();
 
-  if (outcome === "failure" || outcome === "unknownobject") {
-    return { outcome, status };
-  }
-
-  const broken: Broken = new Set();
-  const out = readOut(Predicate.isReadonlyObject(raw) ? raw["out"] : undefined, broken);
-  const rule = firstBroken(broken);
-  if (rule !== undefined || out === undefined) {
-    return { outcome: "invalid", rule: rule ?? "outMissing", status };
-  }
-
-  return { out, outcome, status };
+  return checkedOf(read, rules.verdict(readOut(read.out, rules)));
 };
 
 /**
- * An operation's out parameters as an object, noting `outMissing` where they are none.
- *
- * @param out - The out parameters as the answer holds them.
- * @param broken - The rules broken so far.
- * @returns The object, or `undefined` where the answer holds none.
+ * An answer that returns a LUID the engine mints (`createSection`, `createSession`), checked but
+ * for whether the engine returned the LUID before (`luidReused`; reading `cat-luid`): `checked`
+ * where that cannot change the verdict (a status that is not a success, no LUID of its form, or a
+ * rule before `luidReused` broken); else `lookup`, the LUID for the caller to look up, and the
+ * check finished on whether the engine returned it before.
  */
-const outObject = (out: unknown, broken: Broken): Fields | undefined =>
-  Predicate.isReadonlyObject(out) ? out : breaks(broken, "outMissing");
+export type Draft<Out> =
+  | { readonly _tag: "checked"; readonly checked: Checked<Out> }
+  | {
+      readonly _tag: "lookup";
+      readonly luid: string;
+      readonly finish: (taken: boolean) => Checked<Out>;
+    };
 
 /**
- * An out parameter the operation requires (`outMissing`), absent or null.
+ * Draft an answer that returns a LUID the engine mints.
  *
- * @param value - The parameter as the answer holds it.
- * @param broken - The rules broken so far.
- * @returns The parameter, or `undefined` where it is missing.
+ * @param raw - The answer.
+ * @param readOut - The reader of the operation's out parameters, given them as the answer holds
+ *   them: the LUID they return and their clean copy, each a breach where a rule is broken.
+ * @returns The draft.
  */
-const required = (value: unknown, broken: Broken): unknown => value ?? breaks(broken, "outMissing");
+const draftAnswer = <Out>(
+  raw: unknown,
+  readOut: (
+    out: unknown,
+    rules: Rules,
+  ) => { readonly luid: string | Breach; readonly out: Out | Breach },
+): Draft<Out> => {
+  const read = readStatus(raw);
+  if (read._tag === "settled") {
+    return { _tag: "checked", checked: read.checked };
+  }
+
+  const rules = new Rules();
+  const { luid, out } = readOut(read.out, rules);
+  if (luid instanceof Breach || rules.before("luidReused")) {
+    return { _tag: "checked", checked: checkedOf(read, rules.verdict(out)) };
+  }
+
+  return {
+    _tag: "lookup",
+    finish: (taken) =>
+      checkedOf(read, taken ? rules.verdict(out, "luidReused") : rules.verdict(out)),
+    luid,
+  };
+};
 
 /**
- * Check `createSection`'s answer (IM §5.2.1): a success returns a `sectionIdentifier`, a LUID the
+ * A draft checked whole, its LUID looked up where the verdict waits on it.
+ *
+ * @param draft - The draft.
+ * @param context - Whether the engine returned the LUID before.
+ * @returns The checked answer.
+ */
+const finished = <Out>(draft: Draft<Out>, context: LuidContext): Checked<Out> =>
+  draft._tag === "checked" ? draft.checked : draft.finish(context.luidTaken(draft.luid));
+
+/**
+ * Draft `createSection`'s answer (IM §5.2.1): a success returns a `sectionIdentifier`, a LUID the
  * engine never returned before.
+ *
+ * @param raw - The answer.
+ * @returns The draft.
+ */
+export const draftCreateSection = (raw: unknown): Draft<CreateSectionOut> =>
+  draftAnswer<CreateSectionOut>(raw, (out, rules) => {
+    const fields = outObject(out, rules);
+    if (fields instanceof Breach) {
+      return { luid: fields, out: fields };
+    }
+
+    const luid = mintedLuid(fields["sectionIdentifier"], rules);
+
+    return { luid, out: luid instanceof Breach ? luid : { sectionIdentifier: luid } };
+  });
+
+/**
+ * Check `createSection`'s answer, its LUID looked up where the verdict waits on it.
  *
  * @param raw - The answer.
  * @param context - Whether the engine returned an identifier before.
  * @returns The checked answer.
  */
 export const checkCreateSection = (raw: unknown, context: LuidContext): Checked<CreateSectionOut> =>
-  checkAnswer(raw, (out, broken) => {
-    const fields = outObject(out, broken) ?? {};
-    const value = required(fields["sectionIdentifier"], broken);
-    const sectionIdentifier = value === undefined ? undefined : checkLuid(value, context, broken);
-
-    return sectionIdentifier === undefined ? undefined : { sectionIdentifier };
-  });
+  finished(draftCreateSection(raw), context);
 
 /**
  * Check `getSection`'s answer (IM §5.2.2): a success returns the engine's `items`, a set of QTI
@@ -1373,20 +1716,27 @@ export const checkCreateSection = (raw: unknown, context: LuidContext): Checked<
  * @returns The checked answer.
  */
 export const checkGetSection = (raw: unknown): Checked<GetSectionOut> =>
-  checkAnswer(raw, (out, broken) => {
-    const fields = outObject(out, broken) ?? {};
-    const itemsValue = required(fields["items"], broken);
-    const sectionValue = required(fields["section"], broken);
-    const items =
-      itemsValue === undefined
-        ? undefined
-        : (readItemSet(itemsValue) ?? breaks(broken, "itemSetForm"));
-    const section =
-      sectionValue === undefined
-        ? undefined
-        : (readSection(sectionValue) ?? breaks(broken, "sectionForm"));
+  checkAnswer<GetSectionOut>(raw, (out, rules) => {
+    const fields = outObject(out, rules);
+    if (fields instanceof Breach) {
+      return fields;
+    }
 
-    return items === undefined || section === undefined ? undefined : { items, section };
+    const itemsValue = required(fields["items"], rules);
+    const sectionValue = required(fields["section"], rules);
+    const items =
+      itemsValue instanceof Breach
+        ? itemsValue
+        : (readItemSet(itemsValue) ?? rules.breach("itemSetForm"));
+    const section =
+      sectionValue instanceof Breach
+        ? sectionValue
+        : (readSection(sectionValue) ?? rules.breach("sectionForm"));
+    if (items instanceof Breach) {
+      return items;
+    }
+
+    return section instanceof Breach ? section : { items, section };
   });
 
 /**
@@ -1395,12 +1745,55 @@ export const checkGetSection = (raw: unknown): Checked<GetSectionOut> =>
  * @param raw - The answer.
  * @returns The checked answer.
  */
-export const checkEndSection = (raw: unknown): Checked<NoOut> => checkAnswer(raw, () => ({}));
+export const checkEndSection = (raw: unknown): Checked<NoOut> =>
+  checkAnswer<NoOut>(raw, () => ({}));
 
 /**
- * Check `createSession`'s answer (IM §5.3.1; readings `cat-all-parameters`,
- * `cat-session-end`): a success returns a `sessionIdentifier`, a LUID the engine never returned
- * before, and a first stage of at least one item, and may return a `sessionState`.
+ * Draft `createSession`'s answer (IM §5.3.1; readings `cat-all-parameters`, `cat-session-end`): a
+ * success returns a `sessionIdentifier`, a LUID the engine never returned before, and a first stage
+ * of at least one item, and may return a `sessionState`.
+ *
+ * @param raw - The answer.
+ * @param context - The section's pool items.
+ * @returns The draft.
+ */
+export const draftCreateSession = (
+  raw: unknown,
+  context: Pick<CreateSessionContext, "pool">,
+): Draft<ValidCreateSessionOut> =>
+  draftAnswer<ValidCreateSessionOut>(raw, (out, rules) => {
+    const fields = outObject(out, rules);
+    if (fields instanceof Breach) {
+      return { luid: fields, out: fields };
+    }
+
+    const luid = mintedLuid(fields["sessionIdentifier"], rules);
+    const stage = checkFirstStage(fields["nextItems"], context.pool, rules);
+    const sessionState = checkState(fields["sessionState"], rules);
+    if (luid instanceof Breach) {
+      return { luid, out: luid };
+    }
+
+    if (stage instanceof Breach) {
+      return { luid, out: stage };
+    }
+
+    if (sessionState instanceof Breach) {
+      return { luid, out: sessionState };
+    }
+
+    return {
+      luid,
+      out: {
+        nextItems: stage,
+        sessionIdentifier: luid,
+        ...(sessionState === undefined ? {} : { sessionState }),
+      },
+    };
+  });
+
+/**
+ * Check `createSession`'s answer, its LUID looked up where the verdict waits on it.
  *
  * @param raw - The answer.
  * @param context - Whether the engine returned an identifier before, and the pool.
@@ -1409,35 +1802,14 @@ export const checkEndSection = (raw: unknown): Checked<NoOut> => checkAnswer(raw
 export const checkCreateSession = (
   raw: unknown,
   context: CreateSessionContext,
-): Checked<CreateSessionOut> =>
-  checkAnswer(raw, (out, broken) => {
-    const fields = outObject(out, broken) ?? {};
-    const identifierValue = required(fields["sessionIdentifier"], broken);
-    const stageValue = required(fields["nextItems"], broken);
-    const sessionIdentifier =
-      identifierValue === undefined ? undefined : checkLuid(identifierValue, context, broken);
-    const stage =
-      stageValue === undefined
-        ? undefined
-        : checkStage(stageValue, context.pool, new Set(), false, broken);
-    const sessionState = checkState(fields["sessionState"], broken);
-
-    return sessionIdentifier === undefined || stage === undefined || stage === "end"
-      ? undefined
-      : {
-          nextItems: stage,
-          sessionIdentifier,
-          ...(sessionState === undefined ? {} : { sessionState }),
-        };
-  });
+): Checked<ValidCreateSessionOut> => finished(draftCreateSession(raw, context), context);
 
 /**
  * Check `submitResults`' answer (IM §5.3.3; readings `cat-all-parameters`, `cat-session-end`,
  * `cat-engine-outcomes`): a success may return a next stage, an `AssessmentResult` and a
  * `sessionState`, and so may return no out parameter at all, absent or null. An absent or null
- * `nextItems`, or one of the IG's end forms, ends the session,
- * and then a non-empty `sessionState` is `stateAtEnd`; the clean copy of an end has no `nextItems`
- * and no `sessionState`.
+ * `nextItems`, or one of the IG's end forms, ends the session, and then a non-empty `sessionState`
+ * is `stateAtEnd`.
  *
  * @param raw - The answer.
  * @param context - The pool, and the session's presented and staged items.
@@ -1446,35 +1818,46 @@ export const checkCreateSession = (
 export const checkSubmitResults = (
   raw: unknown,
   context: SubmitResultsContext,
-): Checked<SubmitResultsOut> =>
-  checkAnswer(raw, (out, broken) => {
-    const fields = outObject(out ?? {}, broken) ?? {};
-    const stageValue = fields["nextItems"] ?? undefined;
-    const stage =
-      stageValue === undefined
-        ? "end"
-        : checkStage(stageValue, context.pool, context.presented, true, broken);
-    const sessionState = checkState(fields["sessionState"], broken);
-    if (stage === "end" && sessionState !== undefined && sessionState !== "") {
-      broken.add("stateAtEnd");
+): Checked<ValidSubmitResultsOut> =>
+  checkAnswer<ValidSubmitResultsOut>(raw, (out, rules) => {
+    const fields = outObject(out ?? {}, rules);
+    if (fields instanceof Breach) {
+      return fields;
+    }
+
+    const stage = checkNextStage(fields["nextItems"], context, rules);
+    const sessionState = checkState(fields["sessionState"], rules);
+    if (stage === "end" && Predicate.isString(sessionState) && sessionState !== "") {
+      rules.note("stateAtEnd");
     }
 
     const resultValue = fields["assessmentResult"] ?? undefined;
+    const staged = stage === "end" || stage instanceof Breach ? [] : stage.itemIdentifiers;
     const assessmentResult =
       resultValue === undefined
         ? undefined
-        : checkAssessmentResult(
-            resultValue,
-            context,
-            stage === "end" || stage === undefined ? [] : stage.itemIdentifiers,
-            broken,
-          );
-    return stage === undefined
-      ? undefined
+        : checkAssessmentResult(resultValue, context, staged, rules);
+    if (stage instanceof Breach) {
+      return stage;
+    }
+
+    if (sessionState instanceof Breach) {
+      return sessionState;
+    }
+
+    if (assessmentResult instanceof Breach) {
+      return assessmentResult;
+    }
+
+    const result = assessmentResult === undefined ? {} : { assessmentResult };
+
+    return stage === "end"
+      ? { _tag: "end", ...result }
       : {
-          ...(stage === "end" ? {} : { nextItems: stage }),
-          ...(assessmentResult === undefined ? {} : { assessmentResult }),
-          ...(stage === "end" || sessionState === undefined ? {} : { sessionState }),
+          _tag: "stage",
+          nextItems: stage,
+          ...result,
+          ...(sessionState === undefined ? {} : { sessionState }),
         };
   });
 
@@ -1484,23 +1867,5 @@ export const checkSubmitResults = (
  * @param raw - The answer.
  * @returns The checked answer.
  */
-export const checkEndSession = (raw: unknown): Checked<NoOut> => checkAnswer(raw, () => ({}));
-
-/**
- * The LUID an answer returns, where it holds one of its form, for the caller to look up before it
- * checks the answer ({@link LuidContext}).
- *
- * @param raw - The answer.
- * @param key - The out parameter: `sectionIdentifier` of `createSection`, `sessionIdentifier` of
- *   `createSession`.
- * @returns The LUID, or `undefined` where the answer holds none of its form.
- */
-export const returnedLuid = (
-  raw: unknown,
-  key: "sectionIdentifier" | "sessionIdentifier",
-): string | undefined => {
-  const out = Predicate.isReadonlyObject(raw) ? raw["out"] : undefined;
-  const luid = Predicate.isReadonlyObject(out) ? out[key] : undefined;
-
-  return isLuid(luid) ? luid : undefined;
-};
+export const checkEndSession = (raw: unknown): Checked<NoOut> =>
+  checkAnswer<NoOut>(raw, () => ({}));

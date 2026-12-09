@@ -352,7 +352,7 @@ const readingEntries = {
   },
   "cat-luid": {
     owner:
-      'the ledger\'s `catLuid` (`src/cat/registrations.ts`) and `returnedLuid` (`src/cat/validate.ts`, rules `luidForm` and `luidReused`), "LUID bound" and "Section LUID unique"; held by `src/cat/validate.test.ts` and `src/cat/registrations.db.test.ts`',
+      'the ledger\'s `catLuid` (`src/cat/registrations.ts`) and `draftCreateSection` and `draftCreateSession` (`src/cat/validate.ts`, rules `luidForm` and `luidReused`), "LUID bound" and "Section LUID unique"; held by `src/cat/validate.test.ts` and `src/cat/registrations.db.test.ts`',
     status: "G",
   },
   "cat-maximal-report": {
@@ -449,7 +449,7 @@ const readingEntries = {
   },
   "cat-session-end": {
     owner:
-      "the ledger's `isSessionEnd` (`src/cat/stage.ts`) and rules `stageMissing`, `stageLength` and `stateAtEnd` (`src/cat/validate.ts`); held by `src/cat/validate.test.ts`; ending the session is lane ADAPTIVE's",
+      "the ledger's `checkSubmitResults`, whose valid answer is a next stage or the session's end (`ValidSubmitResultsOut`), and rules `stageMissing`, `stageLength` and `stateAtEnd` (`src/cat/validate.ts`); held by `src/cat/validate.test.ts`; ending the session is lane ADAPTIVE's",
     status: "G",
   },
   "cat-session-scope": {

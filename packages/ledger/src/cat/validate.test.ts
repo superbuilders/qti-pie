@@ -14,9 +14,11 @@
  *   in the rules' order, and a valid one is given back as its clean copy, every attribute the IM
  *   defines and nothing else;
  * - LUIDs, QTI identifiers, `String256`s and values at the edges of their types land on the right
- *   side of their rules;
+ *   side of their rules, and a LUID the engine mints is looked up exactly where the verdict waits
+ *   on it;
  * - A `DateTime` is read as `xs:dateTime` (XML Schema 1.1), checked against JavaScript's proleptic
- *   Gregorian calendar over a grid of dates, times and timezones;
+ *   Gregorian calendar over a grid of dates, times and timezones, and datestamps are ordered by the
+ *   instants they name;
  * - A stage's effective items and count, and `submitResults`' verdict on it, over every stage of up
  *   to three listings of a pool of three, every set of items presented and every `stageLength`.
  *
@@ -37,7 +39,7 @@ import { readValue } from "@qti-pie/processing/lexical.ts";
 
 import { baseTypeTerms } from "#ledger/cat/seam.ts";
 import type { BaseTypeTerm } from "#ledger/cat/seam.ts";
-import { effectiveStage, isSessionEnd, stageCount } from "#ledger/cat/stage.ts";
+import { effectiveStage, stageCount } from "#ledger/cat/stage.ts";
 import {
   checkCreateSection,
   checkCreateSession,
@@ -45,11 +47,12 @@ import {
   checkEndSession,
   checkGetSection,
   checkSubmitResults,
-  compareDatestamps,
+  compareInstants,
+  draftCreateSection,
+  draftCreateSession,
   readDateTime,
-  returnedLuid,
 } from "#ledger/cat/validate.ts";
-import type { Checked } from "#ledger/cat/validate.ts";
+import type { Checked, Draft } from "#ledger/cat/validate.ts";
 
 /**
  * How long one case may run: a case checks one answer, which takes microseconds.
@@ -475,6 +478,19 @@ const bareResult = (identifier: string, datestamp: string): Raw => ({
  */
 const withOutcome = (item: Raw, variable: Raw): Raw => ({ ...item, outcomeVariables: [variable] });
 
+/**
+ * A clean datestamp of 2026-12-08 at 10:00 and some seconds, UTC: its text and its instant.
+ *
+ * @param lexical - The text.
+ * @param second - The seconds past 10:00.
+ * @param fraction - The fraction of a second's digits, trailing zeros dropped.
+ * @returns The datestamp.
+ */
+const stampAt = (lexical: string, second: number, fraction: string): Raw => ({
+  instant: { fraction, seconds: BigInt(Date.UTC(2026, 11, 8, 10, 0, second) / 1000) },
+  lexical,
+});
+
 const submitResultsScript: Script = {
   build: (slots) => {
     const items = [
@@ -505,11 +521,12 @@ const submitResultsScript: Script = {
     );
   },
   clean: {
+    _tag: "stage",
     assessmentResult: {
       context: { sessionIdentifiers: [{ identifier: "x y", sourceID: "p" }], sourcedId: "src" },
       itemResult: [
         {
-          datestamp: "2026-12-08T10:00:00Z",
+          datestamp: stampAt("2026-12-08T10:00:00Z", 0, ""),
           identifier: "a",
           outcomeVariables: [
             {
@@ -531,11 +548,11 @@ const submitResultsScript: Script = {
           sequenceIndex: 1,
           sessionStatus: "final",
         },
-        itemB,
-        itemC,
+        { ...itemB, datestamp: stampAt("2026-12-08T10:00:00.5Z", 0, "5") },
+        { ...itemC, datestamp: stampAt("2026-12-08T10:00:01Z", 1, "") },
       ],
       testResult: {
-        datestamp: "2026-12-08T10:00:00Z",
+        datestamp: stampAt("2026-12-08T10:00:00Z", 0, ""),
         identifier: "T",
         outcomeVariables: [
           {
@@ -618,7 +635,12 @@ const submitResultsScript: Script = {
       }),
     }),
     plant("resultForm", "a view outside its vocabulary", {
-      itemA: withOutcome(itemA, { cardinality: "single", identifier: "S", view: ["student"] }),
+      itemA: withOutcome(itemA, {
+        baseType: "string",
+        cardinality: "single",
+        identifier: "S",
+        view: ["student"],
+      }),
     }),
     plant("resultForm", "a normalMaximum of 0", {
       itemB: withOutcome(itemB, {
@@ -697,6 +719,12 @@ const submitResultsScript: Script = {
         identifier: "S",
         value: [{ value: "1" }],
       }),
+    }),
+    plant("valueForm", "a non-record variable of no value and no base type", {
+      itemA: withOutcome(itemA, { cardinality: "single", identifier: "S" }),
+    }),
+    plant("valueForm", "a record variable of no value with a base type", {
+      itemB: withOutcome(itemB, { baseType: "integer", cardinality: "record", identifier: "OUT" }),
     }),
     plant("valueForm", "a record value with no field identifier", {
       itemB: withOutcome(itemB, {
@@ -1345,7 +1373,7 @@ const luidAnswerOf = (
     }
     case "context": {
       return {
-        answer: resultAnswer({ cardinality: "single", identifier: "V" }, luid),
+        answer: resultAnswer({ baseType: "float", cardinality: "single", identifier: "V" }, luid),
         operation: "submitResults",
       };
     }
@@ -1495,6 +1523,77 @@ const inForm = (value: ValueCase): boolean =>
  */
 const stateCharacters = ["", "a", " ", "\t", "\n", "\r", "\u0000", "￾", "😀"] as const;
 
+/**
+ * The statuses of a draft's case: a success, a warning, a failure, a forbidden pair, a code major
+ * outside its vocabulary.
+ */
+const draftStatusTerms = ["success", "warning", "failure", "statusPair", "statusTerm"] as const;
+
+/**
+ * A draft's case: an operation that returns a LUID the engine mints, its status, whether its out
+ * parameters are an object, its identifier's bytes, and whether a session's first stage names an
+ * item outside the pool.
+ */
+interface DraftCase {
+  readonly operation: "createSection" | "createSession";
+  readonly status: (typeof draftStatusTerms)[number];
+  readonly object: boolean;
+  readonly bytes: number;
+  readonly outsidePool: boolean;
+}
+
+/**
+ * Each status of a draft's case as a script writes it but for its vendor field, which is a status
+ * of the IM's vocabularies as a check gives it back.
+ */
+const draftStatuses: { readonly [S in DraftCase["status"]]: Raw } = {
+  failure: { codeMajor: "failure", severity: "error" },
+  statusPair: { codeMajor: "success", severity: "error" },
+  statusTerm: { codeMajor: "ok", severity: "status" },
+  success: { codeMajor: "success", severity: "status" },
+  warning: { codeMajor: "success", severity: "warning" },
+};
+
+const draftCases: Gen<DraftCase> = element(
+  nonEmpty(
+    (["createSection", "createSession"] as const).flatMap((operation) =>
+      draftStatusTerms.flatMap((status) =>
+        [true, false].flatMap((object) =>
+          [0, 1, 504].flatMap((bytes) =>
+            (operation === "createSession" ? [false, true] : [false]).map(
+              (outsidePool): DraftCase => ({ bytes, object, operation, outsidePool, status }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+/**
+ * A draft case's answer.
+ *
+ * @param value - The case.
+ * @param luid - The identifier it returns.
+ * @returns The answer.
+ */
+const draftAnswerOf = (value: DraftCase, luid: string): Raw => {
+  const status = { ...draftStatuses[value.status], vendor: 1 };
+  if (!value.object) {
+    return { out: luid, status };
+  }
+
+  return value.operation === "createSection"
+    ? { out: { sectionIdentifier: luid }, status }
+    : {
+        out: {
+          nextItems: { itemIdentifiers: [value.outsidePool ? "z" : "a"] },
+          sessionIdentifier: luid,
+        },
+        status,
+      };
+};
+
 describe("a value at the edge of its type", () => {
   it.effect(
     "a LUID is valid from 1 to 503 UTF-8 bytes of XML characters, wherever it is returned",
@@ -1570,7 +1669,7 @@ describe("a value at the edge of its type", () => {
             const answer =
               value.place === "item"
                 ? itemsAnswer(identifier, "t")
-                : resultAnswer({ cardinality: "single", identifier }, "x");
+                : resultAnswer({ baseType: "float", cardinality: "single", identifier }, "x");
             const checked = checks[value.place === "item" ? "getSection" : "submitResults"](answer);
             const expected = valid
               ? "valid"
@@ -1703,41 +1802,75 @@ describe("a value at the edge of its type", () => {
     ),
   );
 
-  it.effect("a returned LUID is looked up as the answer holds it, where it is of its form", (ctx) =>
-    searched(
-      ctx,
-      exhaust(
-        {
-          box: "a section's identifier of 0, 1 and 504 bytes, looked up under each of the two keys, and out parameters that are no object",
-          caseHang,
-          coverage: requiredInSpace<"found" | "none">(["found", "none"]),
-          generator: element(
-            nonEmpty(
-              [0, 1, 504].flatMap((bytes) =>
-                (["sectionIdentifier", "sessionIdentifier"] as const).flatMap((key) =>
-                  [true, false].map((object) => ({ bytes, key, object })),
-                ),
-              ),
-            ),
-          ),
-          literal: (value) => Formatter.format(value),
-          oracle: { kind: "specification", name: "reading `cat-luid`, by hand" },
-          suite: "ledger/cat/validate/returned-luid",
-        },
-        (value, c) =>
-          Effect.sync(() => {
-            const luid = "a".repeat(value.bytes);
-            const answer = value.object ? sectionAnswer(luid) : { out: luid, status: okStatus };
-            const expected =
-              value.object && value.key === "sectionIdentifier" && value.bytes === 1
-                ? luid
-                : undefined;
+  it.effect(
+    "a draft asks for its LUID's lookup exactly where the verdict waits on it, and is the check finished",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "createSection and createSession, a status that is a success, a warning, a failure, a forbidden pair or outside its vocabulary, out parameters that are an object or none, an identifier of 0, 1 and 504 bytes, and a session's first stage in or outside the pool",
+            caseHang,
+            coverage: requiredInSpace<"checked" | "lookup">(["checked", "lookup"]),
+            generator: draftCases,
+            literal: (value) => Formatter.format(value),
+            oracle: {
+              kind: "specification",
+              name: "reading `cat-luid` and engine-seam.md's Validation order (luidReused after luidForm, before every stage rule), by hand",
+            },
+            suite: "ledger/cat/validate/draft",
+          },
+          (value, c) =>
+            Effect.sync(() => {
+              const luid = "a".repeat(value.bytes);
+              const answer = draftAnswerOf(value, luid);
+              const named = Formatter.format(value);
+              const draft: Draft<unknown> =
+                value.operation === "createSection"
+                  ? draftCreateSection(answer)
+                  : draftCreateSession(answer, { pool });
+              const asked: Array<string> = [];
+              const checkedWith = (reused: boolean): Checked<unknown> => {
+                const lookedUp = (looked: string): boolean => {
+                  asked.push(looked);
 
-            c.note(expected === undefined ? "none" : "found");
-            assert.strictEqual(returnedLuid(answer, value.key), expected, Formatter.format(value));
-          }),
+                  return reused;
+                };
+
+                return value.operation === "createSection"
+                  ? checkCreateSection(answer, { luidTaken: lookedUp })
+                  : checkCreateSession(answer, { luidTaken: lookedUp, pool });
+              };
+              const success = value.status === "success" || value.status === "warning";
+              const lookup = success && value.object && value.bytes === 1;
+
+              c.note(lookup ? "lookup" : "checked");
+              if (draft._tag === "checked") {
+                assert.isFalse(lookup, named);
+                assert.deepStrictEqual<unknown>(checkedWith(true), draft.checked, named);
+                assert.deepStrictEqual(asked, [], named);
+
+                return;
+              }
+
+              assert.isTrue(lookup, named);
+              assert.strictEqual(draft.luid, luid, named);
+              assert.deepStrictEqual<unknown>(
+                draft.finish(true),
+                { outcome: "invalid", rule: "luidReused", status: draftStatuses[value.status] },
+                named,
+              );
+              assert.strictEqual(
+                situationOf(verdictOf(draft.finish(false))),
+                value.outsidePool ? "stageOutsidePool" : value.status,
+                named,
+              );
+              assert.deepStrictEqual<unknown>(checkedWith(true), draft.finish(true), named);
+              assert.deepStrictEqual<unknown>(checkedWith(false), draft.finish(false), named);
+              assert.deepStrictEqual(asked, [luid, luid], named);
+            }),
+        ),
       ),
-    ),
   );
 });
 
@@ -1935,26 +2068,19 @@ const fractionHundredths: Readonly<Record<string, number>> = {
 };
 
 /**
- * A datestamp of 2026-12-08 at 10:00:00 or 10:00:01 and a fraction, in UTC or an hour east, or
- * no datestamp.
+ * A datestamp of 2026-12-08 at 10:00:00 or 10:00:01 and a fraction, in UTC or an hour east.
  */
-type Stamp =
-  | { readonly kind: "none" }
-  | {
-      readonly kind: "stamp";
-      readonly second: number;
-      readonly fraction: string;
-      readonly east: boolean;
-    };
+interface Stamp {
+  readonly second: number;
+  readonly fraction: string;
+  readonly east: boolean;
+}
 
-const stamps: ReadonlyArray<Stamp> = [
-  { kind: "none" },
-  ...[0, 1].flatMap((second) =>
-    Object.keys(fractionHundredths).flatMap((fraction) =>
-      [false, true].map((east): Stamp => ({ east, fraction, kind: "stamp", second })),
-    ),
+const stamps: ReadonlyArray<Stamp> = [0, 1].flatMap((second) =>
+  Object.keys(fractionHundredths).flatMap((fraction) =>
+    [false, true].map((east): Stamp => ({ east, fraction, second })),
   ),
-];
+);
 
 /**
  * A stamp's text.
@@ -1963,9 +2089,7 @@ const stamps: ReadonlyArray<Stamp> = [
  * @returns Its text.
  */
 const stampText = (stamp: Stamp): string =>
-  stamp.kind === "none"
-    ? "2026-12-08"
-    : `2026-12-08T10:00:0${String(stamp.second)}${stamp.fraction}${stamp.east ? "+01:00" : "Z"}`;
+  `2026-12-08T10:00:0${String(stamp.second)}${stamp.fraction}${stamp.east ? "+01:00" : "Z"}`;
 
 /**
  * A stamp's instant in hundredths of a second after 2026-12-08T10:00:00Z.
@@ -1973,27 +2097,8 @@ const stampText = (stamp: Stamp): string =>
  * @param stamp - A stamp.
  * @returns Its hundredths.
  */
-const hundredthsOf = (stamp: {
-  readonly second: number;
-  readonly fraction: string;
-  readonly east: boolean;
-}): number =>
+const hundredthsOf = (stamp: Stamp): number =>
   (stamp.second - (stamp.east ? 3600 : 0)) * 100 + (fractionHundredths[stamp.fraction] ?? 0);
-
-/**
- * The oracle's order of two stamps: no datestamp before every datestamp, datestamps by instant.
- *
- * @param a - The first.
- * @param b - The second.
- * @returns -1, 0 or 1.
- */
-const stampOrder = (a: Stamp, b: Stamp): number => {
-  if (a.kind === "none" || b.kind === "none") {
-    return (a.kind === "none" ? 0 : 1) - (b.kind === "none" ? 0 : 1);
-  }
-
-  return Math.sign(hundredthsOf(a) - hundredthsOf(b));
-};
 
 describe("a DateTime", () => {
   it.effect("is read as xs:dateTime, the instant JavaScript's calendar names", (ctx) =>
@@ -2078,32 +2183,33 @@ describe("a DateTime", () => {
       ),
   );
 
-  it.effect("orders datestamps by instant, a text that is none before every one", (ctx) =>
+  it.effect("orders datestamps by the instants they name", (ctx) =>
     searched(
       ctx,
       exhaust(
         {
-          box: "every pair of no datestamp and datestamps of two seconds, six fractions (trailing zeros among them) and two timezones",
+          box: "every pair of datestamps of two seconds, six fractions (trailing zeros among them) and two timezones",
           caseHang,
           coverage: requiredInSpace<"earlier" | "same" | "later">(["earlier", "same", "later"]),
           generator: element(nonEmpty(stamps.flatMap((a) => stamps.map((b) => ({ a, b }))))),
           literal: (value) => Formatter.format(value),
           oracle: {
             kind: "specification",
-            name: "XML Schema 1.1's dateTime order and reading `cat-engine-outcomes`, by hand (stampOrder)",
+            name: "XML Schema 1.1's dateTime order and reading `cat-engine-outcomes`, by hand (hundredthsOf)",
           },
           suite: "ledger/cat/validate/datestamp-order",
         },
         ({ a, b }, c) =>
           Effect.sync(() => {
-            const expected = stampOrder(a, b);
+            const expected = Math.sign(hundredthsOf(a) - hundredthsOf(b));
+            const named = `${stampText(a)} against ${stampText(b)}`;
+            const first = readDateTime(stampText(a));
+            const second = readDateTime(stampText(b));
 
             c.note(expected < 0 ? "earlier" : expected > 0 ? "later" : "same");
-            assert.strictEqual(
-              compareDatestamps(stampText(a), stampText(b)),
-              expected,
-              `${stampText(a)} against ${stampText(b)}`,
-            );
+            assert.isDefined(first, named);
+            assert.isDefined(second, named);
+            assert.strictEqual(compareInstants(first, second), expected, named);
           }),
       ),
     ),
@@ -2286,17 +2392,28 @@ describe("a stage", () => {
               }
 
               assert.deepStrictEqual(effectiveStage(stage.listed, done), effective, named);
-              assert.strictEqual(stageCount(effective.length, stage.stageLength), count, named);
-              assert.deepStrictEqual(
+              assert.deepStrictEqual<unknown>(
                 checked,
                 {
-                  out: { nextItems },
+                  out: {
+                    _tag: "stage",
+                    nextItems: {
+                      itemIdentifiers: stage.listed,
+                      ...(stage.stageLength === undefined || stage.stageLength === 0
+                        ? {}
+                        : { stageLength: stage.stageLength }),
+                    },
+                  },
                   outcome: "success",
                   status: { codeMajor: "success", severity: "status" },
                 },
                 named,
               );
-              assert.isFalse(isSessionEnd(nextItems), named);
+              if (checked.outcome !== "success" || checked.out._tag !== "stage") {
+                assert.fail(named);
+              }
+
+              assert.strictEqual(stageCount(effective.length, checked.out.nextItems), count, named);
             }),
         ),
       ),
@@ -2350,11 +2467,7 @@ describe("a stage", () => {
 
               assert.deepStrictEqual<unknown>(
                 checked,
-                { out: {}, outcome: "success", status },
-                Formatter.format(end),
-              );
-              assert.isTrue(
-                checked.outcome === "success" && isSessionEnd(checked.out.nextItems),
+                { out: { _tag: "end" }, outcome: "success", status },
                 Formatter.format(end),
               );
             }),

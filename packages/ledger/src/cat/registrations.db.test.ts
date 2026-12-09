@@ -2,7 +2,8 @@
  * CAT 1.0's registrations on the lease's result database (`#ledger/cat/registrations.ts`;
  * docs/cat/laws.md, "Registrations"): a section's registration calls, each one write of the claim,
  * the in-process engine's answer checked whole and what it came to, against a scripted engine
- * (`#ledger/test/cat-registrations.ts`), and writes that break a law, each refused by its name.
+ * (`#ledger/test/cat-registrations.ts`); a read or retirement naming a `Section` other than the one
+ * sent, refused before any engine is called; and writes that break a law, each refused by its name.
  *
  * One package is published: two items whose `SCORE` is a single float, a settings file (a media
  * entry), a usage data document, and tests of one linear, individual part holding one adaptive
@@ -21,10 +22,15 @@
 import { createHash } from "node:crypto";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as g from "@bjornpagen/grizzle";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { element } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
+import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
-import { Effect, FileSystem, Formatter, Option, Result } from "effect";
+import { Array as Arr, Duration, Effect, FileSystem, Formatter, Option, Result } from "effect";
 import {
   catSectionOf,
   registerSection,
@@ -32,10 +38,15 @@ import {
   verifySection,
 } from "#ledger/cat/registrations.ts";
 import type {
+  CatEngineUnbound,
+  CatRegistrationOutcome,
+  CatRegistrationPlan,
+  CatRegistrationRefused,
   CatRegistrationRows,
   CatRegistrationState,
   CatSectionKey,
 } from "#ledger/cat/registrations.ts";
+import { CatEngines } from "#ledger/cat/seam.ts";
 import type { GetSectionOut, RawAnswer, Section } from "#ledger/cat/seam.ts";
 import type { LedgerLawName } from "#ledger/laws.ts";
 import { publicationRowsOf } from "#ledger/publication.ts";
@@ -385,13 +396,66 @@ const assertRefusedBy = (outcome: Recorded, law: LedgerLawName, what: string) =>
   );
 };
 
+/**
+ * A non-empty list of cases, for `element`.
+ *
+ * @param cases - The cases.
+ * @returns The same cases.
+ */
+const nonEmpty = <A>(cases: ReadonlyArray<A>): Arr.NonEmptyReadonlyArray<A> =>
+  Arr.isReadonlyArrayNonEmpty(cases) ? cases : assert.fail("a space of no case");
+
+/**
+ * A `Section` made again for a call on a live registration: its settings, its usage data and its
+ * metadata, each the one sent, another or none, and the call.
+ */
+interface ResentCase {
+  readonly settings: "other" | "sent";
+  readonly usagedata: "none" | "other" | "sent";
+  readonly metadata: "none" | "some";
+  readonly call: "retireSection" | "verifySection";
+}
+
+const resentCases: Gen<ResentCase> = element(
+  nonEmpty(
+    (["sent", "other"] as const).flatMap((settingsMade) =>
+      (["sent", "none", "other"] as const).flatMap((usagedata) =>
+        (["none", "some"] as const).flatMap((metadata) =>
+          (["verifySection", "retireSection"] as const).map((call): ResentCase => ({
+            call,
+            metadata,
+            settings: settingsMade,
+            usagedata,
+          })),
+        ),
+      ),
+    ),
+  ),
+);
+
+/**
+ * A case's `Section`: the settings and usage data sent, or each the other's content, and metadata
+ * of a `toolName` where it has some.
+ *
+ * @param value - The case.
+ * @returns The `Section`.
+ */
+const resentOf = (value: ResentCase): Section =>
+  catSectionOf({
+    settings: value.settings === "sent" ? settings : usage,
+    ...(value.usagedata === "none"
+      ? {}
+      : { usagedata: value.usagedata === "sent" ? usage : settings }),
+    ...(value.metadata === "none" ? {} : { metadata: { toolName: "t" } }),
+  });
+
 describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
   layer(suiteLayerOf("cat_registrations"), { excludeTestServices: true })(
     "a section's registration calls, each one write of its claim and its answer",
     (it) => {
       it.effect(
-        "registers, reads, warns, retires and registers again, the section usable exactly while its registration lives and agrees with its pool",
-        () =>
+        "registers, reads, warns, retires and registers again, the section usable exactly while its registration lives and agrees with its pool, and refuses a call naming a Section other than the one sent",
+        (ctx) =>
           Effect.gen(function* registered() {
             yield* publish;
             const key = yield* keyOf("register.xml");
@@ -474,6 +538,76 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
               "a live registration refuses another",
             );
             assert.deepStrictEqual(refused.calls, [], "the engine is not called");
+
+            const live = yield* catStateOf(key);
+            yield* searched(
+              ctx,
+              exhaust(
+                {
+                  box: "a Section of the settings sent or others, the usage data sent, none or others, and metadata or none, made again for a read and for a retirement of the live registration",
+                  caseHang: Duration.minutes(1),
+                  coverage: requiredInSpace<"changed" | "the one sent">([
+                    "changed",
+                    "the one sent",
+                  ]),
+                  generator: resentCases,
+                  literal: (value) => Formatter.format(value),
+                  oracle: {
+                    kind: "specification",
+                    name: "reading `cat-config-files` (every later call names the section by the Section sent), by hand",
+                  },
+                  suite: "ledger/cat/registrations/changed",
+                },
+                (value, c) =>
+                  Effect.gen(function* resent() {
+                    const untouched = scriptedEngine({});
+                    const made = resentOf(value);
+                    const planned: Result.Result<
+                      CatRegistrationPlan<CatRegistrationOutcome>,
+                      CatEngineUnbound | CatRegistrationRefused
+                    > = value.call === "verifySection"
+                      ? yield* Effect.result(
+                          Effect.provideService(
+                            verifySection({ key, section: made, state: live }),
+                            CatEngines,
+                            engines(untouched.engine),
+                          ),
+                        )
+                      : yield* Effect.result(
+                          Effect.provideService(
+                            retireSection({ key, section: made, state: live }),
+                            CatEngines,
+                            engines(untouched.engine),
+                          ),
+                        );
+                    const named = Formatter.format(value);
+                    const sent =
+                      value.settings === "sent" &&
+                      value.usagedata === "sent" &&
+                      value.metadata === "none";
+
+                    c.note(sent ? "the one sent" : "changed");
+                    if (!sent) {
+                      assert.isTrue(
+                        Result.isFailure(planned) &&
+                          planned.failure._tag === "CatRegistrationRefused" &&
+                          planned.failure.reason === "changed",
+                        `${named}: refused as changed`,
+                      );
+                      assert.deepStrictEqual(untouched.calls, [], `${named}: no engine called`);
+
+                      return;
+                    }
+
+                    assert.isTrue(Result.isSuccess(planned), `${named}: planned`);
+                    assert.deepStrictEqual(
+                      untouched.calls.map(({ operation }) => operation),
+                      [value.call === "verifySection" ? "getSection" : "endSection"],
+                      `${named}: the engine called once`,
+                    );
+                  }),
+              ),
+            );
 
             const verify = (answer: RawAnswer<GetSectionOut>) =>
               registrationCall(
@@ -652,6 +786,38 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
             ]);
             assert.deepStrictEqual(yield* usableOf("unknown.xml"), []);
 
+            const unread = yield* registrationCall(
+              new Map([
+                [
+                  "scripted",
+                  scriptedEngine({
+                    createSection: [{ out: { sectionIdentifier: "u-2" }, status: success }],
+                    getSection: [{ status: { codeMajor: "failure", severity: "error" } }],
+                  }).engine,
+                ],
+              ]),
+              (state) =>
+                registerSection({
+                  engine: "scripted",
+                  key: unknownKey,
+                  luidTaken: luidTakenOf,
+                  section,
+                  state,
+                }),
+              unknownKey,
+            );
+            assert.deepStrictEqual(unread.planned.outcome, {
+              _tag: "unread",
+              identifier: "u-2",
+              incidents: 1,
+              n: 2n,
+            });
+            assert.deepStrictEqual(
+              yield* usableOf("unknown.xml"),
+              [],
+              "a registration that lives with no read",
+            );
+
             const failedKey = yield* keyOf("failed.xml");
             const failed = yield* registrationCall(
               new Map([
@@ -818,6 +984,54 @@ describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
             }),
             "Status of its kind",
             "a warning whose status is a failure's",
+          );
+
+          const incidentRows = (
+            operation: "createSession" | "getSection",
+            rule: "itemSetForm" | "statusTerm",
+            rest: Partial<CatRegistrationRows>,
+          ): Partial<CatRegistrationRows> => ({
+            CatSectionIncident: [{ ...key, i: 1n, kind: "invalid", n: 1n, operation }],
+            CatSectionIncidentInvalid: [{ ...key, i: 1n, n: 1n, rule }],
+            CatSectionMoment: [key],
+            ...rest,
+          });
+          const status = {
+            ...key,
+            codeMajor: "success",
+            i: 1n,
+            n: 1n,
+            severity: "status",
+          } as const;
+          assertRefusedBy(
+            yield* recordOf(
+              incidentRows("getSection", "statusTerm", {
+                CatSectionIncidentDescription: [{ ...key, i: 1n, n: 1n, text: "why" }],
+              }),
+            ),
+            "Status of its kind",
+            "a description with no status",
+          );
+          assertRefusedBy(
+            yield* recordOf(incidentRows("getSection", "itemSetForm", {})),
+            "Status of its kind",
+            "an invalid answer's incident under a rule past the status's terms, with no status",
+          );
+          assertRefusedBy(
+            yield* recordOf(
+              incidentRows("getSection", "statusTerm", { CatSectionIncidentStatus: [status] }),
+            ),
+            "Status of its kind",
+            "a status outside its vocabularies recorded",
+          );
+          assertRefusedBy(
+            yield* recordOf(incidentRows("createSession", "statusTerm", {})),
+            "Incident of a registration",
+            "a registration's incident of a session's operation",
+          );
+          assert.isTrue(
+            Result.isSuccess(yield* recordOf(incidentRows("getSection", "statusTerm", {}))),
+            "a getSection's incident of a status outside its vocabularies, with no status, is written",
           );
           assertRefusedBy(
             yield* recordOf(

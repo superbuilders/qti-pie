@@ -26,11 +26,17 @@ export const CatOperation = g.closed.ordered("CatOperation", catOperationTerms);
  * breaks CAT (docs/cat/engine-seam.md, "Validation"). The engine answers in process, so every call
  * has an answer: there is no transport incident.
  */
-export const CatIncidentKind = g.closed.ordered("CatIncidentKind", [
-  "warning",
-  "failure",
-  "invalid",
-]);
+export const catIncidentKindTerms = ["warning", "failure", "invalid"] as const;
+
+/**
+ * A `CatIncidentKind` term.
+ */
+export type CatIncidentKindTerm = (typeof catIncidentKindTerms)[number];
+
+/**
+ * The incident kinds, a roster.
+ */
+export const CatIncidentKind = g.closed.ordered("CatIncidentKind", catIncidentKindTerms);
 
 /**
  * `imsx_CodeMajorEnum` (IM §7.3.8).
@@ -58,11 +64,17 @@ export const CatInvalidRule = g.closed.ordered("CatInvalidRule", catInvalidRuleT
  * engine answered `unknownobject` (reading `cat-unknownobject`); `failed`, `createSection` left
  * no usable section, a failure or an invalid answer (reading `cat-engine-failure`).
  */
-export const CatSectionEndBy = g.closed.ordered("CatSectionEndBy", [
-  "retired",
-  "unknown",
-  "failed",
-]);
+export const catSectionEndByTerms = ["retired", "unknown", "failed"] as const;
+
+/**
+ * A `CatSectionEndBy` term.
+ */
+export type CatSectionEndByTerm = (typeof catSectionEndByTerms)[number];
+
+/**
+ * How a registration ended, a roster.
+ */
+export const CatSectionEndBy = g.closed.ordered("CatSectionEndBy", catSectionEndByTerms);
 
 /**
  * How a candidate session ended (docs/cat/resources.md, "ledger: rosters"): `engine`, a
@@ -74,7 +86,7 @@ export const CatSectionEndBy = g.closed.ordered("CatSectionEndBy", [
  * was reported (reading `cat-part-end`, as amended 2026-12-09). A handle is appended, never
  * inserted: an ordered roster's codes are its order.
  */
-export const CatSessionEndBy = g.closed.ordered("CatSessionEndBy", [
+export const catSessionEndByTerms = [
   "engine",
   "platform",
   "abandoned",
@@ -82,18 +94,41 @@ export const CatSessionEndBy = g.closed.ordered("CatSessionEndBy", [
   "section",
   "unavailable",
   "withdrawn",
-]);
+] as const;
+
+/**
+ * A `CatSessionEndBy` term.
+ */
+export type CatSessionEndByTerm = (typeof catSessionEndByTerms)[number];
+
+/**
+ * How a candidate session ended, a roster.
+ */
+export const CatSessionEndBy = g.closed.ordered("CatSessionEndBy", catSessionEndByTerms);
 
 /**
  * Why a kept engine outcome sets nothing (reading `cat-engine-outcomes`, reading
  * `cat-outcome-merge`).
  */
-export const CatOutcomeIgnoreCause = g.closed.ordered("CatOutcomeIgnoreCause", [
+export const catOutcomeIgnoreCauseTerms = [
   "notMember",
   "collision",
   "typeMismatch",
   "otherEngine",
-]);
+] as const;
+
+/**
+ * A `CatOutcomeIgnoreCause` term.
+ */
+export type CatOutcomeIgnoreCauseTerm = (typeof catOutcomeIgnoreCauseTerms)[number];
+
+/**
+ * Why a kept engine outcome sets nothing, a roster.
+ */
+export const CatOutcomeIgnoreCause = g.closed.ordered(
+  "CatOutcomeIgnoreCause",
+  catOutcomeIgnoreCauseTerms,
+);
 
 /**
  * Every CAT roster, as the ledger's level lists them.

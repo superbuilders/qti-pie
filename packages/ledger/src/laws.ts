@@ -214,7 +214,7 @@ export const ledgerLaws = {
     source: `${info}#DataCharacteristic_TestPart.Attr_navigation-mode (Table 5.159.4: 'the candidate [is restricted] to attempt each item in turn. Once the candidate moves on they are not permitted to return'): an attempt is of a presented member, and an individual linear part's member the candidate moved on from has its attempt, a simultaneous part's item sessions passing 'between the interacting and suspended states only' (Table 5.159.5) (src/test-laws.ts)`,
   },
   "Incident of a registration": {
-    source: `${catIm} App. B Table B1.1, §7.3.8-10: every incident of a registration is of its request, gapless from i = 1, each detail of its incident and its code minor fields gapless from m = 1 (spec reading cat-status; src/cat/registrations.ts CatSectionIncident)`,
+    source: `${catIm} App. B Table B1.1, §7.3.8-10: every incident of a registration is of its request and of a section's operation (createSection, getSection, endSection), gapless from i = 1, each detail of its incident and its code minor fields gapless from m = 1 (spec reading cat-status; src/cat/registrations.ts CatSectionIncident)`,
   },
   "Item of the content": {
     source:
@@ -606,7 +606,7 @@ export const ledgerLaws = {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'multiple' - 'containers may contain multiple occurrences of the same value'): 'a multiple's distinct values, each with how many times it occurs' (src/ledger.ts), at least once`,
   },
   "Status of its kind": {
-    source: `${catIm} App. B Table B1.1, §7.3.8-10: over registration and session incidents alike, an incident of kind warning has the status success with severity warning, of kind failure the status failure or unsupported with severity status or error, and of kind invalid the rule its answer broke, which no other kind has; a code minor field is of a status (spec reading cat-status; src/cat/registrations.ts CatSectionIncident)`,
+    source: `${catIm} App. B Table B1.1, §7.3.8-10: over registration and session incidents alike, an incident of kind warning has the status success with severity warning, of kind failure the status failure or unsupported with severity status or error, and of kind invalid the rule its answer broke, which no other kind has, with a status exactly where the rule is not statusTerm (a status outside the IM's vocabularies has none to record); a code minor field and a description are of a status (spec reading cat-status; src/cat/registrations.ts CatSectionIncident)`,
   },
   "Stretches in turn": {
     source:

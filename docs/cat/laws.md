@@ -77,8 +77,9 @@ is the session's adaptive section, "its registration" the one its `CatSessionReq
 - **"Registration ended once"** (key, containment, empty). `CatSectionEnd (path, section, testPackage, n)`, of a
   `CatSectionRequest`; one `retired` or `unknown` is of a `CatSection`, one `failed` of none. _Source:_ IM §5.2.3;
   reading `cat-unknownobject`, reading `cat-engine-failure`. _Oracle:_ law oracle.
-- **"Incident of a registration"** (containment). Every `CatSectionIncident` is of a `CatSectionRequest`, its incidents
-  gapless from `i` = 1, each detail row of an incident. _Source:_ reading `cat-status`. _Oracle:_ law oracle.
+- **"Incident of a registration"** (containment, check). Every `CatSectionIncident` is of a `CatSectionRequest` and of
+  a section's operation (`createSection`, `getSection`, `endSection`), its incidents gapless from `i` = 1, each detail
+  row of an incident. _Source:_ reading `cat-status`. _Oracle:_ law oracle.
 - **"Every moment the registration's"** (containment). Every `at` of a registration relation is a `CatSectionMoment` of
   its section, and each moment is stamped by the write that adds it above every moment its section holds. _Source:_
   the ledger's clock; open question 1 (a unit of their own). _Oracle:_ law oracle.
@@ -87,8 +88,9 @@ is the session's adaptive section, "its registration" the one its `CatSessionReq
 
 - **"Status of its kind"** (check). Over registration and session incidents alike: an incident of kind `warning` has
   the status `success`/`warning`; of kind `failure`, `failure` or `unsupported` with `status` or `error`; of kind
-  `invalid`, a `CatInvalidRule` row, which no other kind has. A `CodeMinor` row is of a status. _Source:_ IM App. B
-  Table B1.1, §7.3.8–10; reading `cat-status`. _Oracle:_ status oracle.
+  `invalid`, a `CatInvalidRule` row, which no other kind has, and a status exactly where its rule is not `statusTerm`,
+  a status outside the IM's vocabularies having none to record. A `CodeMinor` row and a description are of a status.
+  _Source:_ IM App. B Table B1.1, §7.3.8–10; reading `cat-status`. _Oracle:_ status oracle.
 - **"Answer valid or an incident"** (program). Every answer either passes every rule of [engine-seam.md](engine-seam.md)
   and is recorded whole, or is an incident naming the first rule it broke, and nothing else of it is kept. _Source:_
   IM §6, §7; IG §3, §4; reading `cat-status`. _Oracle:_ schema oracle.

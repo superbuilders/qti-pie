@@ -5,7 +5,7 @@
  *
  * @module
  */
-import type { NextItemSet } from "#ledger/cat/seam.ts";
+import type { ValidStage } from "#ledger/cat/validate.ts";
 
 /**
  * A stage's effective items (reading `cat-repeats`): its items in its order, less every item
@@ -35,24 +35,13 @@ export const effectiveStage = (
 
 /**
  * How many of a stage's effective items qti-pie presents before it submits (reading
- * `cat-stage-length`): `stageLength` where it is at least 1, but no more than the effective stage
- * holds; the whole effective stage where `stageLength` is absent or 0.
+ * `cat-stage-length`): the stage's `stageLength`, but no more than the effective stage holds; the
+ * whole effective stage where it has none. A valid stage carries no `stageLength` of 0, which names
+ * the whole stage as an absent one does ({@link ValidStage}).
  *
  * @param effective - How many effective items the stage has.
- * @param stageLength - The stage's `stageLength`, or `undefined` where it has none.
+ * @param stage - The stage.
  * @returns The number of items to present, the first that many of the effective stage.
  */
-export const stageCount = (effective: number, stageLength: number | undefined): number =>
-  stageLength === undefined || stageLength < 1 ? effective : Math.min(stageLength, effective);
-
-/**
- * Whether a `submitResults` answer's `nextItems` ends the session (reading `cat-session-end`):
- * absent, or listing no item. A valid answer's end form has no `stageLength` above 0
- * (`stageLength`, `#ledger/cat/validate.ts`), and a validated answer carries an end as an absent
- * `nextItems`.
- *
- * @param nextItems - The answer's `nextItems`, or `undefined` where it has none.
- * @returns Whether the session has ended.
- */
-export const isSessionEnd = (nextItems: NextItemSet | undefined): boolean =>
-  nextItems === undefined || nextItems.itemIdentifiers.length === 0;
+export const stageCount = (effective: number, stage: ValidStage): number =>
+  stage.stageLength === undefined ? effective : Math.min(stage.stageLength, effective);
