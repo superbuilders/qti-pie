@@ -2,6 +2,8 @@ import * as g from "@bjornpagen/grizzle";
 import type { BuiltIn } from "@qti-pie/pantry/grammar/install.ts";
 import type { RefusalCode } from "@qti-pie/processing";
 import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
+import { catRegistrationsOf } from "#ledger/cat/registrations.ts";
+import { catRosters } from "#ledger/cat/rosters.ts";
 import { CreditKind } from "#ledger/credit.ts";
 import { DeclineReason, Feedback, ReplyScore } from "#ledger/evaluations.ts";
 import { DecisionSeed, LearnerId, SittingKey } from "#ledger/keys.ts";
@@ -1178,6 +1180,12 @@ export const ledgerOf = (qti: RegistryLevel) => {
   const sittings = sittingTablesOf(qti);
 
   /**
+   * CAT 1.0's registrations of the adaptive sections of the delivered tests, a unit of their own
+   * (`#ledger/cat/registrations.ts`).
+   */
+  const catRegistrations = catRegistrationsOf(qti);
+
+  /**
    * The variables a snapshot records: its responses and its outcomes.
    */
   const recorded = ["qti-response-declaration", "qti-outcome-declaration"] as const;
@@ -1295,6 +1303,23 @@ export const ledgerOf = (qti: RegistryLevel) => {
       MaximumNormal,
       keyedDigest,
       orderingRank,
+      ...catRosters,
+      catRegistrations.tables.CatSectionMoment,
+      catRegistrations.tables.CatSectionRequest,
+      catRegistrations.tables.CatSectionRequestUsagedata,
+      catRegistrations.tables.CatSectionRequestMetadata,
+      catRegistrations.tables.CatSection,
+      catRegistrations.tables.CatSectionRead,
+      catRegistrations.tables.CatSectionReadItem,
+      catRegistrations.tables.CatSectionReadSection,
+      catRegistrations.tables.CatSectionReadUsagedata,
+      catRegistrations.tables.CatSectionReadMetadata,
+      catRegistrations.tables.CatSectionEnd,
+      catRegistrations.tables.CatSectionIncident,
+      catRegistrations.tables.CatSectionIncidentStatus,
+      catRegistrations.tables.CatSectionIncidentMinor,
+      catRegistrations.tables.CatSectionIncidentDescription,
+      catRegistrations.tables.CatSectionIncidentInvalid,
     ],
     [
       learnerUnit,
@@ -1699,6 +1724,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
         ),
       ),
       ...sittings.laws,
+      ...catRegistrations.laws,
     ],
   );
 };

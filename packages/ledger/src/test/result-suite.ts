@@ -52,7 +52,8 @@ export type ResultFile =
   | "windows_turn"
   | "programs"
   | "publisher"
-  | "speech_served";
+  | "speech_served"
+  | "cat_registrations";
 
 /**
  * The files that measure a call's tuples or rows, each call on a session of its own.

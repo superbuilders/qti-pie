@@ -63,8 +63,9 @@ const formKinds = [
  *   `#registry/contract.ts`) as closed relations, the constants every view reads: each operator's
  *   class, definition, value source, arity and result; its operands by name, rank, type and form;
  *   its record fields; the machine graders at their versions, the one roster of who a machine
- *   score's machine is, and each recorded class's grader in force; the rubric uses; and why an
- *   element is outside the profile.
+ *   score's machine is, and each recorded class's grader in force; the rubric uses; why an element
+ *   is outside the profile; and the CAT 1.0 engines the deployment calls, with the hrefs that name
+ *   each (`CatEngine`, `CatEngineHref`, `CatEngineRef`).
  * - **`Registry`** (`registry`): views over pantry's content, refusing nothing, `BoundOperator`,
  *   `RecordedApplication`, `RubricApplication` and `ApplicationDefault` stored (grizzle stores
  *   each, its definition unit-local in the sealed Package unit, written at the COMMIT of the write
@@ -84,6 +85,8 @@ const formKinds = [
  *   - `ApplicationDefault` and `ApplicationLiteral`: each bound operator's `default` operands, by the
  *     outcome each names, and its `literal` operands, by their text, each by the operator's place and
  *     the operand's rank;
+ *   - `CatSectionEngine` and `UnrosteredEngine`: each adaptive section with the engine its engine ref
+ *     names, or with no engine the roster holds (docs/cat/resources.md);
  *
  * **Nothing here refuses admission** (Bjorn's ruling of 2026-11-20, SPEC-AUDIT batch 3): an
  * unregistered operator, its foreign children and attributes, operands of other forms and every
@@ -98,11 +101,13 @@ const formKinds = [
  * @param qti - The QTI levels the registry is built over: pantry's, with read-aloud's said
  *   sentences and recordings beside them (`QtiSpeech`, `#ledger/speech.ts`), as the installation
  *   composes them.
- * @param roster - The deployment's roster: its operators, grader versions and rubric uses.
+ * @param roster - The deployment's roster: its operators, grader versions, rubric uses and CAT
+ *   engines.
  * @returns The two levels, the roster's below the registry's.
  */
 export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
   const {
+    AdaptiveSection,
     Attribute,
     BaseType,
     BoundVariable,
@@ -213,6 +218,55 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
    * pantry's own laws judge.
    */
   const ProfileReason = g.closed.ordered("ProfileReason", profileReasons);
+
+  /**
+   * The CAT 1.0 engines the deployment calls, by their roster names, in roster order: a later
+   * engine appends, since codes are history (docs/cat/resources.md, `CatEngine`). A name is the
+   * deployment's own and is never sent: an engine's identity in CAT is its ref's href.
+   */
+  const CatEngine = g.closed.ordered(
+    "CatEngine",
+    pipe(
+      roster.catEngines,
+      Arr.map(({ engine }) => engine),
+    ),
+  );
+
+  /**
+   * The hrefs the deployment's engines are named by, each once, in roster order: a closed
+   * relation's key is closed ids, so {@link CatEngineRef} is keyed by an href's roster term and
+   * holds its text beside it.
+   */
+  const CatEngineHref = g.closed.ordered(
+    "CatEngineHref",
+    pipe(
+      roster.catEngines,
+      Arr.flatMap(({ hrefs }) => hrefs),
+    ),
+  );
+
+  /**
+   * The engine each href names (docs/cat/resources.md, `CatEngineRef (href) → engine`), with the
+   * href's text exactly as a test's `qti-adaptive-engine-ref` writes it (CAT reading
+   * `cat-engine-ref`): keyed by the href, so an href names one engine ("One engine an href": a
+   * roster that gives one href two engines is refused when the schema compiles, as a closed
+   * relation's two rows of one key with different payloads are), and its engine a `CatEngine`'s
+   * ("Engine ref rostered", the roster's closed id).
+   */
+  const CatEngineRef = g.closed.relation(
+    "CatEngineRef",
+    { engine: g.closedId(CatEngine), href: g.closedId(CatEngineHref), text: anyText },
+    ["href"],
+    pipe(
+      roster.catEngines,
+      Arr.flatMap(({ engine, hrefs }) =>
+        pipe(
+          hrefs,
+          Arr.map((href) => ({ engine, href, text: href })),
+        ),
+      ),
+    ),
+  );
 
   /**
    * Each registered operator: its class's name as written in `class`, its definition URI, how its
@@ -504,6 +558,9 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
       FitBase,
       FitCardinality,
       FormKind,
+      CatEngine,
+      CatEngineHref,
+      CatEngineRef,
     ],
     [],
   );
@@ -1113,6 +1170,41 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
     }),
   );
 
+  /**
+   * Each adaptive section of a test (pantry's `AdaptiveSection`) whose engine ref's href the roster
+   * holds, with the engine it names (CAT reading `cat-engine-ref`): the engine its registrations
+   * call ("Engine of its ref").
+   */
+  const CatSectionEngine = g.derived(
+    "CatSectionEngine",
+    g.query(RegistryRoster).rule((r) => {
+      const { package: pkg, path, section, engine: text } = g.v(AdaptiveSection, "rostered");
+      const { engine } = g.v(CatEngineRef, "rosteredRef");
+
+      return r
+        .match(AdaptiveSection, { engine: text, package: pkg, path, section })
+        .match(CatEngineRef, { engine, text })
+        .find({ engine, package: pkg, path, section });
+    }),
+  );
+
+  /**
+   * Each adaptive section whose engine ref's href no `CatEngineRef` holds (docs/cat/resources.md,
+   * `UnrosteredEngine`): its section is never registered, so its test, still delivered as content,
+   * is never taken ("Adaptive sections registered").
+   */
+  const UnrosteredEngine = g.derived(
+    "UnrosteredEngine",
+    g.query(RegistryRoster).rule((r) => {
+      const { package: pkg, path, section, engine: text } = g.v(AdaptiveSection, "unrostered");
+
+      return r
+        .match(AdaptiveSection, { engine: text, package: pkg, path, section })
+        .where(r.not(CatEngineRef, { text }))
+        .find({ package: pkg, path, section });
+    }),
+  );
+
   const Registry = g.schema.extend(
     [RegistryRoster],
     "Registry",
@@ -1125,6 +1217,8 @@ export const registryOf = (qti: typeof QtiSpeech, roster: Roster) => {
       ApplicationResponse,
       ApplicationDefault,
       ApplicationLiteral,
+      CatSectionEngine,
+      UnrosteredEngine,
     ],
     [named("Rubric grader key", g.key(g.on(RubricGrader, "package", "path", "rubric")))],
   );

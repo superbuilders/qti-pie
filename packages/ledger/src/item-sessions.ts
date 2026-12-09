@@ -10,6 +10,9 @@
  *   stored, each keyed by it and contained in it.
  * - **SittingStage** `(child, stage) → test`: whether a stage is a test's sitting or an item stage,
  *   never both ("One sitting a stage").
+ * - CAT 1.0's registrations' derived relations (`#ledger/cat/registrations.ts`):
+ *   **CatSectionUsable**, the registration of an adaptive section a candidate session opens on, and
+ *   the joins its laws read.
  *
  * None is a stored relation the take writes: start writes a sitting's test session and nothing
  * per member, and an item session's facts arrive only as its candidate acts.
@@ -17,6 +20,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
+import { catRegistrationViewsOf } from "#ledger/cat/registrations.ts";
 import { named } from "#ledger/laws.ts";
 import type { ledgerOf } from "#ledger/ledger.ts";
 
@@ -91,10 +95,15 @@ export const itemSessionsOf = (ledger: StoredLevel) => {
     }),
   );
 
+  /**
+   * CAT 1.0's registrations' derived relations and laws (`#ledger/cat/registrations.ts`).
+   */
+  const catRegistrations = catRegistrationViewsOf(ledger);
+
   return g.schema.extend(
     [ledger],
     "Sessions",
-    [SittingStage, ItemSession],
+    [SittingStage, ItemSession, ...catRegistrations.relations],
     [
       named("One sitting a stage", g.key(g.on(SittingStage, "child", "stage"))),
       named(
@@ -111,6 +120,7 @@ export const itemSessionsOf = (ledger: StoredLevel) => {
           g.on(ItemSession, "child", "stage", "package", "path"),
         ),
       ),
+      ...catRegistrations.laws,
     ],
   );
 };

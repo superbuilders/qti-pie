@@ -24,8 +24,14 @@
  * (`voiceFacts`) and reads a package's documents read-aloud accepted and their said sentences
  * (`saidDocumentsOf`, `saidSentencesOf`); and reads the Delivery
  * relations the suite holds to its table, its parts' clocks (`partClockOf`) beside their
- * definition (`OnScreenTime`, `OnScreenRunOut`), one child's at a time. Its presence role beacons
- * and pauses on the database's clock, writes a presence window and a part clock as host rows and
+ * definition (`OnScreenTime`, `OnScreenRunOut`), one child's at a time. It registers CAT 1.0
+ * sections as a host's publish step does (`#ledger/cat/registrations.ts`,
+ * `#ledger/cat/registrations.db.test.ts`): it reads an adaptive section's files, media, engine and
+ * usability (`catSectionFilesOf`, `catSectionMediaOf`, `catSectionEnginesOf`,
+ * `catSectionsUsableOf`) and its registrations' state (`catRegistrationReadsOf`), and writes one
+ * call's rows (`catRegistrationWrites`), or rows a host states, through `catRecord`. Its roster
+ * names two CAT engines, `scripted`, by two hrefs, and `second`. Its presence role beacons and
+ * pauses on the database's clock, writes a presence window and a part clock as host rows and
  * deletes a sitting's latest window ({@link presenceWorkload}).
  *
  * @module
@@ -33,6 +39,15 @@
 import * as g from "@bjornpagen/grizzle";
 import { documentScanOf } from "@qti-pie/pantry/export/scan.ts";
 import { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
+import {
+  catRegistrationReadsOf,
+  catRegistrationRecordOf,
+  catRegistrationWrites,
+  catSectionEnginesOf,
+  catSectionFilesOf,
+  catSectionMediaOf,
+  catSectionsUsableOf,
+} from "#ledger/cat/registrations.ts";
 import { deliveryOf } from "#ledger/delivery.ts";
 import { evaluationWrites } from "#ledger/evaluation-programs.ts";
 import {
@@ -56,7 +71,7 @@ import {
 import { LearnerId, SittingKey } from "#ledger/keys.ts";
 import { ledgerOf, sessionWrites } from "#ledger/ledger.ts";
 import { Moment, Reading, readingKey } from "#ledger/sittings.ts";
-import type { GraderVersion } from "#ledger/registry/contract.ts";
+import type { GraderVersion, Roster } from "#ledger/registry/contract.ts";
 import { registryOf } from "#ledger/registry/levels.ts";
 import { customOperators } from "#ledger/registry/operators.ts";
 import { sessionControlOf } from "#ledger/session-control.ts";
@@ -92,11 +107,26 @@ export const grader = {
 export const rubricUse = "ext:criteria";
 
 /**
- * The delivery level over a registry with {@link grader} and {@link rubricUse}.
+ * The CAT 1.0 engines the composition rosters: two scripted engines
+ * (`#ledger/cat/registrations.db.test.ts`), the first named by two hrefs, so a test's engine ref
+ * may name either, and an href no entry holds names no engine (`UnrosteredEngine`).
+ */
+export const catEngines = [
+  {
+    engine: "scripted",
+    hrefs: ["https://engine.invalid/cat/v1", "https://engine.invalid/cat/v1/"],
+  },
+  { engine: "second", hrefs: ["https://second.invalid/cat"] },
+] as const satisfies Roster["catEngines"];
+
+/**
+ * The delivery level over a registry with {@link grader}, {@link rubricUse} and
+ * {@link catEngines}.
  */
 export const ResultLevel = deliveryOf(
   ledgerOf(
     registryOf(QtiSpeech, {
+      catEngines,
       graders: [grader],
       operators: customOperators,
       rubricUses: [rubricUse],
@@ -152,6 +182,7 @@ const Suite = g.role(ResultLevel, "result_runner", g.wholeEntriesOf(ResultLevel)
     ...gradeWrites.insert,
     ...sittingWrites.insert,
     ...speechWrites.insert,
+    ...catRegistrationWrites.insert,
   ],
   write: [
     ...sessionWrites.write,
@@ -159,6 +190,7 @@ const Suite = g.role(ResultLevel, "result_runner", g.wholeEntriesOf(ResultLevel)
     ...gradeWrites.write,
     ...sittingWrites.write,
     ...speechWrites.write,
+    ...catRegistrationWrites.write,
   ],
 });
 
@@ -1103,6 +1135,12 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       applicationsOf,
       attemptsOf,
       awaitingEvaluationsOf,
+      ...catRegistrationReadsOf(ResultLevel),
+      catRecord: catRegistrationRecordOf(ResultLevel),
+      catSectionEnginesOf: catSectionEnginesOf(ResultLevel),
+      catSectionFilesOf: catSectionFilesOf(ResultLevel),
+      catSectionMediaOf: catSectionMediaOf(ResultLevel),
+      catSectionsUsableOf: catSectionsUsableOf(ResultLevel),
       completionsOf,
       creditsOf,
       deliveredTestsOf,

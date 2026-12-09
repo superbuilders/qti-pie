@@ -153,17 +153,34 @@ export interface GraderVersion {
 }
 
 /**
+ * A CAT 1.0 engine the deployment calls (docs/cat/resources.md, "registry: the engines a deployment
+ * knows"): its roster name, the deployment's own and never sent, the engine's identity in CAT
+ * being its ref's href; and the hrefs a test's `qti-adaptive-engine-ref` names it by, each exactly
+ * as a test writes it (CAT reading `cat-engine-ref`). An href names one engine, and an engine may
+ * be named by several. Which code answers for the engine (metis's policy in process, an adapter)
+ * the runtime binds by its name (`#ledger/cat/seam.ts` CatEngines), and is no relation.
+ */
+export interface CatEngineEntry {
+  readonly engine: string;
+  readonly hrefs: readonly string[];
+}
+
+/**
  * A deployment's roster, each list in roster order (a later entry appends, since codes are
  * history): its operators; its grader versions and the `use`s a rubric operand's block may have,
- * each of QTI's extension vocabulary (XSD `UseExtensionStringDType`, ASI §10.1.6). Each may be
- * empty: an empty roster is an empty domain, which no reference meets and no read returns (grizzle
- * REDFIX). The primitives' vocabulary is processing's own (`@qti-pie/processing`, its alpha
- * vocabulary), which grades in TypeScript, so no seed table is the registry's.
+ * each of QTI's extension vocabulary (XSD `UseExtensionStringDType`, ASI §10.1.6); and its CAT 1.0
+ * engines, each with the hrefs that name it ({@link CatEngineEntry}), an engine's hrefs in its
+ * entry's order. Each may be empty: an empty roster is an empty domain, which no reference meets
+ * and no read returns (grizzle REDFIX), so a deployment of no engine registers no adaptive section
+ * and takes no test that holds one. The primitives' vocabulary is processing's own
+ * (`@qti-pie/processing`, its alpha vocabulary), which grades in TypeScript, so no seed table is
+ * the registry's.
  */
 export interface Roster {
   readonly operators: readonly CustomOperator[];
   readonly graders: readonly GraderVersion[];
   readonly rubricUses: readonly string[];
+  readonly catEngines: readonly CatEngineEntry[];
 }
 
 /**

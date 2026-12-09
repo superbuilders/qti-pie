@@ -36,6 +36,7 @@ const grader: GraderVersion = {
  */
 const Ledger = ledgerOf(
   registryOf(QtiSpeech, {
+    catEngines: [],
     graders: [grader],
     operators: customOperators,
     rubricUses: ["ext:criteria"],

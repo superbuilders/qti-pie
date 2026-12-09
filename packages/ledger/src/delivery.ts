@@ -6,38 +6,38 @@
  *
  * - **DeliveredTest**: the tests this runtime delivers, exactly to QTI 3.0.1, and the one stated
  *   limit of what it delivers: IMPL-TESTS' DeliverableTest (no section ref, include under a
- *   section, with-replacement or adaptive selection, or item ref naming no item of the package),
- *   and beyond it a test of one part or of several taken in document order (§5.98: "The sequence
- *   starts with the first item of the first section of the first test part and continues through to
- *   the last item of the last section of the last test part"), each part ended in turn
- *   (`#ledger/part-ends.ts`), which neither selects, branches nor conditions, orders only by a
- *   section's shuffle, of a section of item refs none of which is fixed, its ordering extended by
- *   no element (each sitting's ranks and places, `#ledger/sittings.ts` ShuffleRank and MemberPlace;
- *   QTI's OrderingDType admits a foreign attribute only as its declaration validates it strictly,
- *   and pantry holds no such declaration, so it admits none), and controls item sessions only as
- *   `#ledger/member-controls.ts` reads them (each setting inherited from the nearest scope that
- *   writes it, its part, its sections, its item ref; show-feedback and show-solution at any scope,
- *   what a served item shows of them `#ledger/session-control.ts`'s; an item ref of an individual
- *   part may set `validate-responses` true and `max-attempts` 0 on its own control; allow-comment
- *   stays false, allow-skipping true and max-attempts at most 1), holds a rubric block only on the
- *   test and its parts, never on a section, and prints no variable in one (reading
- *   `test-rubric-on-entry`: the candidate's are shown on entering their structure,
- *   `#ledger/served-item.ts` openTestRubrics), holds no test feedback, stylesheet or template
- *   default, times only with a positive `max-time`, and a `min-time` at most {@link longestMaxTime}
- *   and at most its scope's `max-time`, on a test's parts or on the root of a test of one part
- *   (spec readings `root-limit-multi-part`, `max-time-zero`, `min-time-floor`), and refers to no
- *   adaptive item and no item with template processing (whose template values the take would draw:
- *   §2.7.3, "Template processing consists of one or more TemplateRules that are followed by the
- *   cloning engine or delivery system in order to assign values to the template variables"), and no
- *   item that holds a `qti-upload-interaction` or declares a variable of base-type `file`: this
- *   runtime's page posts no file and AlphaTest's served tests hold none, so no file value reaches a
- *   delivered session (authoring still admits them). Every other valid test is content pantry
- *   admits and this runtime does not open: "Delivered shape" holds every sitting's test to a key of
- *   DeliveredTest, which the sealed Package stores at publication, so no test is ever delivered
- *   half to its rules and no write of a sitting re-derives its test's clauses. Each construct it
- *   leaves out has no form in AlphaTest's 2,825 served tests (`qti-port/registry/tests.md`,
- *   T-ABSENT and T-FORM-01; 0 of 2,825 refused, QP-CONVERTER's count), and each is lifted by the
- *   runtime that delivers it.
+ *   section, with-replacement selection, adaptive section CAT 1.0 does not admit, or item ref
+ *   naming no item of the package), and beyond it a test of one part or of several taken in
+ *   document order (§5.98: "The sequence starts with the first item of the first section of the
+ *   first test part and continues through to the last item of the last section of the last test
+ *   part"), each part ended in turn (`#ledger/part-ends.ts`), which neither selects, branches nor
+ *   conditions, orders only by a section's shuffle, of a section of item refs none of which is
+ *   fixed, its ordering extended by no element (each sitting's ranks and places,
+ *   `#ledger/sittings.ts` ShuffleRank and MemberPlace; QTI's OrderingDType admits a foreign
+ *   attribute only as its declaration validates it strictly, and pantry holds no such declaration,
+ *   so it admits none), and controls item sessions only as `#ledger/member-controls.ts` reads them
+ *   (each setting inherited from the nearest scope that writes it, its part, its sections, its item
+ *   ref; show-feedback and show-solution at any scope, what a served item shows of them
+ *   `#ledger/session-control.ts`'s; an item ref of an individual part may set `validate-responses`
+ *   true and `max-attempts` 0 on its own control; allow-comment stays false, allow-skipping true
+ *   and max-attempts at most 1), holds a rubric block only on the test and its parts, never on a
+ *   section, and prints no variable in one (reading `test-rubric-on-entry`: the candidate's are
+ *   shown on entering their structure, `#ledger/served-item.ts` openTestRubrics), holds no test
+ *   feedback, stylesheet or template default, times only with a positive `max-time`, and a
+ *   `min-time` at most {@link longestMaxTime} and at most its scope's `max-time`, on a test's parts
+ *   or on the root of a test of one part (spec readings `root-limit-multi-part`, `max-time-zero`,
+ *   `min-time-floor`), and refers to no adaptive item and no item with template processing (whose
+ *   template values the take would draw: §2.7.3, "Template processing consists of one or more
+ *   TemplateRules that are followed by the cloning engine or delivery system in order to assign
+ *   values to the template variables"), and no item that holds a `qti-upload-interaction` or
+ *   declares a variable of base-type `file`: this runtime's page posts no file and AlphaTest's
+ *   served tests hold none, so no file value reaches a delivered session (authoring still admits
+ *   them). Every other valid test is content pantry admits and this runtime does not open:
+ *   "Delivered shape" holds every sitting's test to a key of DeliveredTest, which the sealed
+ *   Package stores at publication, so no test is ever delivered half to its rules and no write of a
+ *   sitting re-derives its test's clauses. Each construct it leaves out has no form in AlphaTest's
+ *   2,825 served tests (`qti-port/registry/tests.md`, T-ABSENT and T-FORM-01; 0 of 2,825 refused,
+ *   QP-CONVERTER's count), and each is lifted by the runtime that delivers it.
  * - The laws of a sitting's candidate sessions and parts: nothing of the sitting follows its end (its
  *   last part's, `SittingEnd`), its end falls in an open candidate session, every presentation
  *   falls in its candidate session, and a linear part's presentations never go back (Table
@@ -229,6 +229,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     Attribute,
     DeclarationBaseType,
     DeliverableTest,
+    CatSectionRequest,
     ItemMode,
     MaxAttempts,
     MaxTime,
@@ -2319,6 +2320,13 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     named(
       "Delivered shape",
       g.contained(g.on(TestSession, "package", "path"), g.on(DeliveredTest, "package", "path")),
+    ),
+    named(
+      "Registered delivered",
+      g.contained(
+        g.on(CatSectionRequest, "testPackage", "path"),
+        g.on(DeliveredTest, "package", "path"),
+      ),
     ),
     named(
       "Timed part budgeted",

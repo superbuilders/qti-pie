@@ -1,0 +1,1731 @@
+/**
+ * CAT 1.0's registrations (docs/cat/resources.md, "ledger: registrations"): one `createSection` of
+ * one adaptive section of a delivered test, and what follows from it, keyed `(path, section,
+ * testPackage, n)`, `n` counting the section's registrations from 1 (CAT reading
+ * `cat-registration`): the test document's path, the section's place in it and the test's package
+ * lead, the unit's heading in the order it declares them.
+ *
+ * - **CatSectionMoment** `(path, section, testPackage, at)`: the registration's clock, its section's
+ *   own: every write of a section's registrations stamps one moment above every moment the section
+ *   holds, and every `at` below is one of them ("Every moment the registration's").
+ * - **CatSectionRequest** `(…, n) → at, engine, configuration`: the claim, the engine called (its
+ *   roster name, the one its section's engine ref names, "Engine of its ref") and the SHA-256 of
+ *   the `sectionConfiguration` sent, its Base64 text (CAT reading `cat-config-files`); with
+ *   **CatSectionRequestUsagedata** and **CatSectionRequestMetadata** `(…, n) → digest`, the digests
+ *   of the `qtiUsagedata` and `qtiMetadata` sent, each where the section references one.
+ * - **CatSection** `(…, n) → engine, identifier`: `createSection` succeeded, the engine's
+ *   `sectionIdentifier` as text (CAT reading `cat-luid`).
+ * - **CatSectionRead** `(…, n, r) → at`: the registration's `r`-th `getSection` that succeeded and
+ *   was valid, with **CatSectionReadItem** `(…, r, item)`, each item identifier it returned, and
+ *   **CatSectionReadSection**, **CatSectionReadUsagedata** and **CatSectionReadMetadata**, the
+ *   digests of the `Section` it returned, recorded and never compared (CAT reading
+ *   `cat-get-section-section`).
+ * - **CatSectionEnd** `(…, n) → at, by`: the registration ended, by `CatSectionEndBy`.
+ * - **CatSectionIncident** `(…, n, i) → at, operation, kind`: the registration's `i`-th incident,
+ *   with its status, code minor fields, description and broken rule where it has them (CAT reading
+ *   `cat-status`).
+ *
+ * The engine is called in process, a pure synchronous function, inside the write that records its
+ * answer (docs/cat/engine-seam.md, "The writes of a call"): a call's claim, the call and its answer
+ * are one write, committed together or not at all, so no claim stands unanswered, and a section
+ * answered by `createSection` is read by `getSection` in the same write, at the same instant. Every
+ * registration of a section is one unit (`CatRegistration`, its heading `(path, section,
+ * testPackage)`), so two writes of one section's registrations take turns and its moments rise in
+ * commit order (open question 1: a unit of their own, beside the learner's).
+ *
+ * @module
+ */
+import * as g from "@bjornpagen/grizzle";
+import { QtiIdentifier, identifierBytes } from "@qti-pie/pantry/qti/limits.ts";
+import { Effect, Schema } from "effect";
+import { Base64 } from "effect/encoding";
+import {
+  CatIncidentKind,
+  CatInvalidRule,
+  CatOperation,
+  CatSectionEndBy,
+  CodeMajor,
+  CodeMinor,
+  Severity,
+} from "#ledger/cat/rosters.ts";
+import { CatEngines } from "#ledger/cat/seam.ts";
+import type {
+  CatEngine,
+  CatOperationTerm,
+  GetSectionOut,
+  QtiMetadata,
+  Section,
+} from "#ledger/cat/seam.ts";
+import {
+  checkCreateSection,
+  checkEndSection,
+  checkGetSection,
+  returnedLuid,
+} from "#ledger/cat/validate.ts";
+import type { Checked } from "#ledger/cat/validate.ts";
+import { anyText, someText } from "#ledger/keys.ts";
+import { named } from "#ledger/laws.ts";
+import type { ledgerOf } from "#ledger/ledger.ts";
+import type { RegistryLevel } from "#ledger/registry/levels.ts";
+import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
+
+/**
+ * An engine's LUID (IM §7.2.2), a section's or a session's identifier as text: non-empty and at
+ * most {@link identifierBytes} UTF-8 bytes, the bound of every key text the ledger holds, which the
+ * answer's check holds before any row is written (`#ledger/cat/validate.ts` `luidForm`).
+ */
+export const catLuid = named("LUID bound", g.str.bytes(identifierBytes, someText));
+
+/**
+ * The key fields of a registration's section, the unit's heading: the test document's path, the
+ * section's place in it (`AdaptiveSection.section`) and the test's package, in the order the unit
+ * declares them, which leads every key under it.
+ */
+const sectionKey = ["path", "section", "testPackage"] as const;
+
+/**
+ * The key fields of a registration: its section's and its number.
+ */
+const registrationKey = [...sectionKey, "n"] as const;
+
+/**
+ * CAT 1.0's registrations in the ledger: the stored relations, the unit they sit under and the laws
+ * over them and the levels below (docs/cat/laws.md, "Registrations").
+ *
+ * @param qti - The registry level the ledger is built over.
+ * @returns The tables by name, the unit and the laws.
+ */
+export const catRegistrationsOf = (qti: RegistryLevel) => {
+  const { AdaptiveRef, CatEngine, CatSectionEngine, Document, Package } = qti.relations;
+
+  const section = {
+    path: Document.fields.path,
+    section: g.natural,
+    testPackage: Package.fields.package,
+  } as const;
+  const registered = { ...section, n: g.natural } as const;
+  const engine = g.closedId(CatEngine);
+
+  const CatSectionMoment = named(
+    "Every moment the registration's",
+    g.relation("CatSectionMoment", { ...section, at: g.instant }, [...sectionKey, "at"]),
+  );
+  const CatSectionRequest = named(
+    "Registrations in turn",
+    g.relation(
+      "CatSectionRequest",
+      { ...registered, at: g.instant, configuration: g.sha256, engine },
+      registrationKey,
+    ),
+  );
+  const CatSectionRequestUsagedata = named(
+    "Usage data and metadata as referenced",
+    g.relation("CatSectionRequestUsagedata", { ...registered, digest: g.sha256 }, registrationKey),
+  );
+  const CatSectionRequestMetadata = named(
+    "Usage data and metadata as referenced",
+    g.relation("CatSectionRequestMetadata", { ...registered, digest: g.sha256 }, registrationKey),
+  );
+  const CatSection = named(
+    "Section answers its request",
+    g.relation("CatSection", { ...registered, engine, identifier: catLuid }, registrationKey),
+  );
+  const CatSectionRead = named(
+    "Read after registration",
+    g.relation("CatSectionRead", { ...registered, at: g.instant, r: g.natural }, [
+      ...registrationKey,
+      "r",
+    ]),
+  );
+  const CatSectionReadItem = named(
+    "Read after registration",
+    g.relation("CatSectionReadItem", { ...registered, item: QtiIdentifier, r: g.natural }, [
+      ...registrationKey,
+      "r",
+      "item",
+    ]),
+  );
+  const CatSectionReadSection = named(
+    "Read after registration",
+    g.relation("CatSectionReadSection", { ...registered, configuration: g.sha256, r: g.natural }, [
+      ...registrationKey,
+      "r",
+    ]),
+  );
+  const CatSectionReadUsagedata = named(
+    "Read after registration",
+    g.relation("CatSectionReadUsagedata", { ...registered, digest: g.sha256, r: g.natural }, [
+      ...registrationKey,
+      "r",
+    ]),
+  );
+  const CatSectionReadMetadata = named(
+    "Read after registration",
+    g.relation("CatSectionReadMetadata", { ...registered, digest: g.sha256, r: g.natural }, [
+      ...registrationKey,
+      "r",
+    ]),
+  );
+  const CatSectionEnd = named(
+    "Registration ended once",
+    g.relation(
+      "CatSectionEnd",
+      { ...registered, at: g.instant, by: g.closedId(CatSectionEndBy) },
+      registrationKey,
+    ),
+  );
+  const CatSectionIncident = named(
+    "Incident of a registration",
+    g.relation(
+      "CatSectionIncident",
+      {
+        ...registered,
+        at: g.instant,
+        i: g.natural,
+        kind: g.closedId(CatIncidentKind),
+        operation: g.closedId(CatOperation),
+      },
+      [...registrationKey, "i"],
+    ),
+  );
+  const CatSectionIncidentStatus = named(
+    "Incident of a registration",
+    g.relation(
+      "CatSectionIncidentStatus",
+      {
+        ...registered,
+        codeMajor: g.closedId(CodeMajor),
+        i: g.natural,
+        severity: g.closedId(Severity),
+      },
+      [...registrationKey, "i"],
+    ),
+  );
+  const CatSectionIncidentMinor = named(
+    "Incident of a registration",
+    g.relation(
+      "CatSectionIncidentMinor",
+      { ...registered, field: anyText, i: g.natural, m: g.natural, value: g.closedId(CodeMinor) },
+      [...registrationKey, "i", "m"],
+    ),
+  );
+  const CatSectionIncidentDescription = named(
+    "Incident of a registration",
+    g.relation("CatSectionIncidentDescription", { ...registered, i: g.natural, text: anyText }, [
+      ...registrationKey,
+      "i",
+    ]),
+  );
+  const CatSectionIncidentInvalid = named(
+    "Incident of a registration",
+    g.relation(
+      "CatSectionIncidentInvalid",
+      { ...registered, i: g.natural, rule: g.closedId(CatInvalidRule) },
+      [...registrationKey, "i"],
+    ),
+  );
+
+  const tables = {
+    CatSection,
+    CatSectionEnd,
+    CatSectionIncident,
+    CatSectionIncidentDescription,
+    CatSectionIncidentInvalid,
+    CatSectionIncidentMinor,
+    CatSectionIncidentStatus,
+    CatSectionMoment,
+    CatSectionRead,
+    CatSectionReadItem,
+    CatSectionReadMetadata,
+    CatSectionReadSection,
+    CatSectionReadUsagedata,
+    CatSectionRequest,
+    CatSectionRequestMetadata,
+    CatSectionRequestUsagedata,
+  } as const;
+
+  /**
+   * A section's registrations, one unit: every relation keyed by the section, so two writes of
+   * them take turns and every instant they stamp is of the section's one clock.
+   */
+  const unit = g.unit("CatRegistration", section);
+
+  /**
+   * An adaptive section's ref of one role, by its section.
+   *
+   * @param role - The ref's role.
+   * @returns The side.
+   */
+  const refOf = (role: "usagedata" | "metadata") =>
+    g.on(
+      g.select(AdaptiveRef, (a) => a.eq(a.role, role)),
+      "package",
+      "path",
+      "section",
+    );
+
+  /**
+   * An incident of one kind, by its key.
+   *
+   * @param kind - The kind.
+   * @returns The side.
+   */
+  const incidentOf = (kind: "warning" | "failure" | "invalid") =>
+    g.on(
+      g.select(CatSectionIncident, (c) => c.eq(c.kind, kind)),
+      "testPackage",
+      "path",
+      "section",
+      "n",
+      "i",
+    );
+
+  const laws = [
+    unit,
+    named(
+      "Every moment the registration's",
+      g.contained(
+        g.on(CatSectionRequest, "testPackage", "path", "section", "at"),
+        g.on(CatSectionMoment, "testPackage", "path", "section", "at"),
+      ),
+    ),
+    named(
+      "Every moment the registration's",
+      g.contained(
+        g.on(CatSectionRead, "testPackage", "path", "section", "at"),
+        g.on(CatSectionMoment, "testPackage", "path", "section", "at"),
+      ),
+    ),
+    named(
+      "Every moment the registration's",
+      g.contained(
+        g.on(CatSectionEnd, "testPackage", "path", "section", "at"),
+        g.on(CatSectionMoment, "testPackage", "path", "section", "at"),
+      ),
+    ),
+    named(
+      "Every moment the registration's",
+      g.contained(
+        g.on(CatSectionIncident, "testPackage", "path", "section", "at"),
+        g.on(CatSectionMoment, "testPackage", "path", "section", "at"),
+      ),
+    ),
+    named(
+      "Registrations in turn",
+      g.check("Registration_from_one", CatSectionRequest, (q) => q.ge(q.n, 1n)),
+    ),
+    named(
+      "Registrations in turn",
+      g.contained(
+        g.on(
+          g.select(CatSectionRequest, (q) => q.gt(q.n, 1n)),
+          "testPackage",
+          "path",
+          "section",
+          g.pred("n"),
+        ),
+        g.on(CatSectionEnd, "testPackage", "path", "section", "n"),
+      ),
+    ),
+    named(
+      "Engine of its ref",
+      g.contained(
+        g.on(CatSectionRequest, "testPackage", "path", "section", "engine"),
+        g.on(CatSectionEngine, "package", "path", "section", "engine"),
+      ),
+    ),
+    named(
+      "Usage data and metadata as referenced",
+      g.contained(
+        g.on(CatSectionRequestUsagedata, "testPackage", "path", "section", "n"),
+        g.on(CatSectionRequest, "testPackage", "path", "section", "n"),
+      ),
+    ),
+    named(
+      "Usage data and metadata as referenced",
+      g.contained(
+        g.on(CatSectionRequestMetadata, "testPackage", "path", "section", "n"),
+        g.on(CatSectionRequest, "testPackage", "path", "section", "n"),
+      ),
+    ),
+    named(
+      "Usage data and metadata as referenced",
+      g.contained(
+        g.on(CatSectionRequestUsagedata, "testPackage", "path", "section"),
+        refOf("usagedata"),
+      ),
+    ),
+    named(
+      "Usage data and metadata as referenced",
+      g.contained(
+        g.on(CatSectionRequestMetadata, "testPackage", "path", "section"),
+        refOf("metadata"),
+      ),
+    ),
+    named(
+      "Section answers its request",
+      g.contained(
+        g.on(CatSection, "testPackage", "path", "section", "n", "engine"),
+        g.on(CatSectionRequest, "testPackage", "path", "section", "n", "engine"),
+      ),
+    ),
+    named("Section LUID unique", g.key(g.on(CatSection, "engine", "identifier"))),
+    named(
+      "Read after registration",
+      g.contained(
+        g.on(CatSectionRead, "testPackage", "path", "section", "n"),
+        g.on(CatSection, "testPackage", "path", "section", "n"),
+      ),
+    ),
+    named(
+      "Read after registration",
+      g.check("Read_from_one", CatSectionRead, (r) => r.ge(r.r, 1n)),
+    ),
+    named(
+      "Read after registration",
+      g.contained(
+        g.on(
+          g.select(CatSectionRead, (r) => r.gt(r.r, 1n)),
+          "testPackage",
+          "path",
+          "section",
+          "n",
+          g.pred("r"),
+        ),
+        g.on(CatSectionRead, "testPackage", "path", "section", "n", "r"),
+      ),
+    ),
+    named(
+      "Read after registration",
+      g.contained(
+        g.on(CatSectionReadItem, "testPackage", "path", "section", "n", "r"),
+        g.on(CatSectionRead, "testPackage", "path", "section", "n", "r"),
+      ),
+    ),
+    named(
+      "Read after registration",
+      g.contained(
+        g.on(CatSectionReadSection, "testPackage", "path", "section", "n", "r"),
+        g.on(CatSectionRead, "testPackage", "path", "section", "n", "r"),
+      ),
+    ),
+    named(
+      "Read after registration",
+      g.contained(
+        g.on(CatSectionReadUsagedata, "testPackage", "path", "section", "n", "r"),
+        g.on(CatSectionRead, "testPackage", "path", "section", "n", "r"),
+      ),
+    ),
+    named(
+      "Read after registration",
+      g.contained(
+        g.on(CatSectionReadMetadata, "testPackage", "path", "section", "n", "r"),
+        g.on(CatSectionRead, "testPackage", "path", "section", "n", "r"),
+      ),
+    ),
+    named(
+      "Read after registration",
+      g.contained(
+        g.on(CatSectionRead, "testPackage", "path", "section", "n", "r"),
+        g.on(CatSectionReadSection, "testPackage", "path", "section", "n", "r"),
+      ),
+    ),
+    named(
+      "Registration ended once",
+      g.contained(
+        g.on(CatSectionEnd, "testPackage", "path", "section", "n"),
+        g.on(CatSectionRequest, "testPackage", "path", "section", "n"),
+      ),
+    ),
+    named(
+      "Registration ended once",
+      g.contained(
+        g.on(
+          g.select(CatSectionEnd, (e) => e.in(e.by, ["retired", "unknown"])),
+          "testPackage",
+          "path",
+          "section",
+          "n",
+        ),
+        g.on(CatSection, "testPackage", "path", "section", "n"),
+      ),
+    ),
+    named(
+      "Incident of a registration",
+      g.contained(
+        g.on(CatSectionIncident, "testPackage", "path", "section", "n"),
+        g.on(CatSectionRequest, "testPackage", "path", "section", "n"),
+      ),
+    ),
+    named(
+      "Incident of a registration",
+      g.check("Incident_from_one", CatSectionIncident, (c) => c.ge(c.i, 1n)),
+    ),
+    named(
+      "Incident of a registration",
+      g.contained(
+        g.on(
+          g.select(CatSectionIncident, (c) => c.gt(c.i, 1n)),
+          "testPackage",
+          "path",
+          "section",
+          "n",
+          g.pred("i"),
+        ),
+        g.on(CatSectionIncident, "testPackage", "path", "section", "n", "i"),
+      ),
+    ),
+    named(
+      "Incident of a registration",
+      g.contained(
+        g.on(CatSectionIncidentStatus, "testPackage", "path", "section", "n", "i"),
+        g.on(CatSectionIncident, "testPackage", "path", "section", "n", "i"),
+      ),
+    ),
+    named(
+      "Incident of a registration",
+      g.contained(
+        g.on(CatSectionIncidentDescription, "testPackage", "path", "section", "n", "i"),
+        g.on(CatSectionIncident, "testPackage", "path", "section", "n", "i"),
+      ),
+    ),
+    named(
+      "Incident of a registration",
+      g.contained(
+        g.on(CatSectionIncidentInvalid, "testPackage", "path", "section", "n", "i"),
+        g.on(CatSectionIncident, "testPackage", "path", "section", "n", "i"),
+      ),
+    ),
+    named(
+      "Incident of a registration",
+      g.check("Minor_from_one", CatSectionIncidentMinor, (c) => c.ge(c.m, 1n)),
+    ),
+    named(
+      "Incident of a registration",
+      g.contained(
+        g.on(
+          g.select(CatSectionIncidentMinor, (c) => c.gt(c.m, 1n)),
+          "testPackage",
+          "path",
+          "section",
+          "n",
+          "i",
+          g.pred("m"),
+        ),
+        g.on(CatSectionIncidentMinor, "testPackage", "path", "section", "n", "i", "m"),
+      ),
+    ),
+    named(
+      "Status of its kind",
+      g.contained(
+        g.on(CatSectionIncidentMinor, "testPackage", "path", "section", "n", "i"),
+        g.on(CatSectionIncidentStatus, "testPackage", "path", "section", "n", "i"),
+      ),
+    ),
+    named(
+      "Status of its kind",
+      g.contained(
+        incidentOf("warning"),
+        g.on(
+          g.select(CatSectionIncidentStatus, (s) =>
+            s.and([s.eq(s.codeMajor, "success"), s.eq(s.severity, "warning")]),
+          ),
+          "testPackage",
+          "path",
+          "section",
+          "n",
+          "i",
+        ),
+      ),
+    ),
+    named(
+      "Status of its kind",
+      g.contained(
+        incidentOf("failure"),
+        g.on(
+          g.select(CatSectionIncidentStatus, (s) =>
+            s.and([
+              s.in(s.codeMajor, ["failure", "unsupported"]),
+              s.in(s.severity, ["status", "error"]),
+            ]),
+          ),
+          "testPackage",
+          "path",
+          "section",
+          "n",
+          "i",
+        ),
+      ),
+    ),
+    named(
+      "Status of its kind",
+      g.contained(
+        incidentOf("invalid"),
+        g.on(CatSectionIncidentInvalid, "testPackage", "path", "section", "n", "i"),
+      ),
+    ),
+    named(
+      "Status of its kind",
+      g.contained(
+        g.on(CatSectionIncidentInvalid, "testPackage", "path", "section", "n", "i"),
+        incidentOf("invalid"),
+      ),
+    ),
+  ] as const;
+
+  return { laws, tables, unit } as const;
+};
+
+/**
+ * The Ledger level, its stored relations: what the registration views read.
+ */
+type StoredLevel = ReturnType<typeof ledgerOf>;
+
+/**
+ * CAT 1.0's registrations' derived relations and the laws over their joins, for the Sessions level
+ * (`#ledger/item-sessions.ts`), the first above the stored relations:
+ *
+ * - **CatPoolAgreement** `(path, section, testPackage, n, r)`: read `r`'s items are, as a set,
+ *   exactly the section's `AdaptivePoolItem` identifiers (CAT reading `cat-pool-agreement`).
+ * - **CatSectionUsable** `(path, section, testPackage, n)`: the registration has a `CatSection`, no
+ *   `CatSectionEnd`, and a read whose latest is a `CatPoolAgreement`; a section has at most one
+ *   ("Registrations in turn"), which a take of its test opens a candidate session on.
+ *
+ * @param ledger - The Ledger level.
+ * @returns The derived relations and the laws.
+ */
+export const catRegistrationViewsOf = (ledger: StoredLevel) => {
+  const {
+    AdaptivePoolItem,
+    AdaptiveRef,
+    CatSection,
+    CatSectionEnd,
+    CatSectionIncident,
+    CatSectionRead,
+    CatSectionReadItem,
+    CatSectionRequest,
+    CatSectionRequestMetadata,
+    CatSectionRequestUsagedata,
+  } = ledger.relations;
+
+  /**
+   * Each request after a section's first with the end of the registration before it: the end's
+   * instant and the request's, which "Registrations in turn" holds in order.
+   */
+  const CatRegistrationTurn = g.derived(
+    "CatRegistrationTurn",
+    g.query(ledger).rule((r) => {
+      const { at, n, path, section, testPackage } = g.v(CatSectionRequest, "laterRequest");
+      const { at: ended, n: prior } = g.v(CatSectionEnd, "priorEnd");
+
+      return r
+        .match(CatSectionRequest, { at, n, path, section, testPackage })
+        .match(CatSectionEnd, { at: ended, n: prior, path, section, testPackage })
+        .where(r.eq(g.Type.base(n), g.Num.add(g.Type.base(prior), 1n)))
+        .find({ at, ended, n, path, section, testPackage });
+    }),
+  );
+
+  /**
+   * Each request neither a section nor a failed end answers: none, since a request and its answer
+   * are one write ("Section answers its request").
+   */
+  const CatRequestUnanswered = g.derived(
+    "CatRequestUnanswered",
+    g.query(ledger).rule((r) => {
+      const { n, path, section, testPackage } = g.v(CatSectionRequest, "unanswered");
+
+      return r
+        .match(CatSectionRequest, { n, path, section, testPackage })
+        .where(
+          r.not(CatSection, { n, path, section, testPackage }),
+          r.not(CatSectionEnd, {
+            by: CatSectionEndBy.handle("failed"),
+            n,
+            path,
+            section,
+            testPackage,
+          }),
+        )
+        .find({ n, path, section, testPackage });
+    }),
+  );
+
+  /**
+   * Each registration ended `failed` that has a section: none ("Registration ended once").
+   */
+  const CatFailedSection = g.derived(
+    "CatFailedSection",
+    g.query(ledger).rule((r) => {
+      const { n, path, section, testPackage } = g.v(CatSection, "failedSection");
+
+      return r
+        .match(CatSection, { n, path, section, testPackage })
+        .match(CatSectionEnd, {
+          by: CatSectionEndBy.handle("failed"),
+          n,
+          path,
+          section,
+          testPackage,
+        })
+        .find({ n, path, section, testPackage });
+    }),
+  );
+
+  /**
+   * Each read with its registration's request's instant, which it is at or after ("Read after
+   * registration"): the first read is its request's write's, every later one a write of its own.
+   */
+  const CatReadAfterRequest = g.derived(
+    "CatReadAfterRequest",
+    g.query(ledger).rule((r) => {
+      const { at, n, path, r: read, section, testPackage } = g.v(CatSectionRead, "requestRead");
+      const { at: requested } = g.v(CatSectionRequest, "readRequest");
+
+      return r
+        .match(CatSectionRead, { at, n, path, r: read, section, testPackage })
+        .match(CatSectionRequest, { at: requested, n, path, section, testPackage })
+        .find({ at, n, path, r: read, requested, section, testPackage });
+    }),
+  );
+
+  /**
+   * Each read with no item: none, every read holding at least one ("Read after registration", IM
+   * §7.1.6.1 [1..unbounded]).
+   */
+  const CatReadItemless = g.derived(
+    "CatReadItemless",
+    g.query(ledger).rule((r) => {
+      const { n, path, r: read, section, testPackage } = g.v(CatSectionRead, "itemless");
+
+      return r
+        .match(CatSectionRead, { n, path, r: read, section, testPackage })
+        .where(r.not(CatSectionReadItem, { n, path, r: read, section, testPackage }))
+        .find({ n, path, r: read, section, testPackage });
+    }),
+  );
+
+  /**
+   * Each read of an ended registration with the end's instant, which the read is before ("Nothing
+   * after a registration's end").
+   */
+  const CatReadBeforeEnd = g.derived(
+    "CatReadBeforeEnd",
+    g.query(ledger).rule((r) => {
+      const { at, n, path, r: read, section, testPackage } = g.v(CatSectionRead, "endedRead");
+      const { at: ended } = g.v(CatSectionEnd, "readEnd");
+
+      return r
+        .match(CatSectionRead, { at, n, path, r: read, section, testPackage })
+        .match(CatSectionEnd, { at: ended, n, path, section, testPackage })
+        .find({ at, ended, n, path, r: read, section, testPackage });
+    }),
+  );
+
+  /**
+   * Each incident of an ended registration with the end's instant, which the incident is at or
+   * before ("Nothing after a registration's end"): an incident the end's own write records, the
+   * answer that ended it, is at its instant.
+   */
+  const CatIncidentByEnd = g.derived(
+    "CatIncidentByEnd",
+    g.query(ledger).rule((r) => {
+      const { at, i, n, path, section, testPackage } = g.v(CatSectionIncident, "endedIncident");
+      const { at: ended } = g.v(CatSectionEnd, "incidentEnd");
+
+      return r
+        .match(CatSectionIncident, { at, i, n, path, section, testPackage })
+        .match(CatSectionEnd, { at: ended, n, path, section, testPackage })
+        .find({ at, ended, i, n, path, section, testPackage });
+    }),
+  );
+
+  /**
+   * Each request of a section that references a file of a role: the request owes its digest
+   * ("Usage data and metadata as referenced").
+   *
+   * @param role - The role.
+   * @returns The requests.
+   */
+  const owedOf = (role: "usagedata" | "metadata") =>
+    g.query(ledger).rule((r) => {
+      const { n, path, section, testPackage } = g.v(CatSectionRequest, "owingRequest");
+
+      return r
+        .match(CatSectionRequest, { n, path, section, testPackage })
+        .match(AdaptiveRef, { package: testPackage, path, role, section })
+        .find({ n, path, section, testPackage });
+    });
+  const CatUsagedataOwed = g.derived("CatUsagedataOwed", owedOf("usagedata"));
+  const CatMetadataOwed = g.derived("CatMetadataOwed", owedOf("metadata"));
+
+  /**
+   * Each read that returned an item outside its section's pool.
+   */
+  const strayReads = g.query(ledger).rule((r) => {
+    const { item, n, path, r: read, section, testPackage } = g.v(CatSectionReadItem, "stray");
+
+    return r
+      .match(CatSectionReadItem, { item, n, path, r: read, section, testPackage })
+      .where(r.not(AdaptivePoolItem, { item, package: testPackage, path, section }))
+      .find({ n, path, r: read, section, testPackage });
+  });
+
+  /**
+   * Each read that left out an item of its section's pool.
+   */
+  const missingReads = g.query(ledger).rule((r) => {
+    const { n, path, r: read, section, testPackage } = g.v(CatSectionRead, "missing");
+    const { item } = g.v(AdaptivePoolItem, "unread");
+
+    return r
+      .match(CatSectionRead, { n, path, r: read, section, testPackage })
+      .match(AdaptivePoolItem, { item, package: testPackage, path, section })
+      .where(r.not(CatSectionReadItem, { item, n, path, r: read, section, testPackage }))
+      .find({ n, path, r: read, section, testPackage });
+  });
+
+  /**
+   * Each read whose items are, as a set, exactly its section's pool.
+   */
+  const agreeingReads = g.query(ledger).rule((r) => {
+    const { n, path, r: read, section, testPackage } = g.v(CatSectionRead, "agreeing");
+
+    return r
+      .match(CatSectionRead, { n, path, r: read, section, testPackage })
+      .where(
+        r.not(strayReads, { n, path, r: read, section, testPackage }),
+        r.not(missingReads, { n, path, r: read, section, testPackage }),
+      )
+      .find({ n, path, r: read, section, testPackage });
+  });
+  const CatPoolAgreement = g.derived("CatPoolAgreement", agreeingReads);
+
+  /**
+   * Each registration's latest read, by its number.
+   */
+  const latestReads = g.query(ledger).rule((r) => {
+    const { n, path, r: read, section, testPackage } = g.v(CatSectionRead, "latest");
+
+    return r
+      .match(CatSectionRead, { n, path, r: read, section, testPackage })
+      .find({ n, path, r: r.max(read), section, testPackage });
+  });
+
+  const CatSectionUsable = g.derived(
+    "CatSectionUsable",
+    g.query(ledger).rule((r) => {
+      const { n, path, section, testPackage } = g.v(CatSection, "usable");
+      const { r: read } = g.v(latestReads, "usableRead");
+
+      return r
+        .match(CatSection, { n, path, section, testPackage })
+        .match(latestReads, { n, path, r: read, section, testPackage })
+        .match(agreeingReads, { n, path, r: read, section, testPackage })
+        .where(r.not(CatSectionEnd, { n, path, section, testPackage }))
+        .find({ n, path, section, testPackage });
+    }),
+  );
+
+  const relations = [
+    CatRegistrationTurn,
+    CatRequestUnanswered,
+    CatFailedSection,
+    CatReadAfterRequest,
+    CatReadItemless,
+    CatReadBeforeEnd,
+    CatIncidentByEnd,
+    CatUsagedataOwed,
+    CatMetadataOwed,
+    CatPoolAgreement,
+    CatSectionUsable,
+  ] as const;
+
+  const laws = [
+    named(
+      "Registrations in turn",
+      g.check("Registration_after_its_prior_end", CatRegistrationTurn, (t) => t.lt(t.ended, t.at)),
+    ),
+    named(
+      "Section answers its request",
+      g.check("Request_answered", CatRequestUnanswered, (u) => u.lt(u.n, u.n)),
+    ),
+    named(
+      "Registration ended once",
+      g.check("Failed_without_section", CatFailedSection, (f) => f.lt(f.n, f.n)),
+    ),
+    named(
+      "Read after registration",
+      g.check("Read_after_its_request", CatReadAfterRequest, (a) => a.le(a.requested, a.at)),
+    ),
+    named(
+      "Read after registration",
+      g.check("Read_holds_an_item", CatReadItemless, (a) => a.lt(a.n, a.n)),
+    ),
+    named(
+      "Nothing after a registration's end",
+      g.check("Read_before_its_end", CatReadBeforeEnd, (a) => a.lt(a.at, a.ended)),
+    ),
+    named(
+      "Nothing after a registration's end",
+      g.check("Incident_by_its_end", CatIncidentByEnd, (a) => a.le(a.at, a.ended)),
+    ),
+    named(
+      "Usage data and metadata as referenced",
+      g.contained(
+        g.on(CatUsagedataOwed, "testPackage", "path", "section", "n"),
+        g.on(CatSectionRequestUsagedata, "testPackage", "path", "section", "n"),
+      ),
+    ),
+    named(
+      "Usage data and metadata as referenced",
+      g.contained(
+        g.on(CatMetadataOwed, "testPackage", "path", "section", "n"),
+        g.on(CatSectionRequestMetadata, "testPackage", "path", "section", "n"),
+      ),
+    ),
+  ] as const;
+
+  return { laws, relations } as const;
+};
+
+/**
+ * The relations of a section's registrations, by name and by the mode a role writes each by: every
+ * one closed, inserted by {@link catRegistrationRecordOf}'s one write, so a role's insert list names
+ * them.
+ */
+export const catRegistrationWrites = {
+  insert: [
+    "CatSectionMoment",
+    "CatSectionRequest",
+    "CatSectionRequestUsagedata",
+    "CatSectionRequestMetadata",
+    "CatSection",
+    "CatSectionRead",
+    "CatSectionReadItem",
+    "CatSectionReadSection",
+    "CatSectionReadUsagedata",
+    "CatSectionReadMetadata",
+    "CatSectionEnd",
+    "CatSectionIncident",
+    "CatSectionIncidentStatus",
+    "CatSectionIncidentMinor",
+    "CatSectionIncidentDescription",
+    "CatSectionIncidentInvalid",
+  ],
+  write: [],
+} as const;
+
+/**
+ * The name of a relation a registration's write inserts.
+ */
+export type CatRegistrationName = (typeof catRegistrationWrites.insert)[number];
+
+/**
+ * A registration's write's rows, under each relation's name, as a host holds them: every instant
+ * left out, which the write stamps with its one moment of the section's clock.
+ */
+export type CatRegistrationRows = {
+  readonly [K in CatRegistrationName]: g.InsertAllRowsOf<StoredLevel>[K];
+};
+
+/**
+ * The one write of a section's registration call (docs/cat/engine-seam.md, "The writes of a
+ * call"): its rows as array members, computed on the host from the engine's checked answer
+ * ({@link registerSection}, {@link verifySection}, {@link retireSection}), each relation's rows its
+ * facts at the call, `once({ facts: { insert: plan.facts }, params: {} })`. An application may
+ * union it into a write of its own (metis's publish), so a registration commits with what made it.
+ *
+ * @param delivery - The delivery level.
+ * @returns The ChangeSet.
+ */
+export const catRegistrationRecordOf = (delivery: DeliveryLevel) =>
+  g.ChangeSet.empty(delivery).insertAll({
+    CatSection: [],
+    CatSectionEnd: [],
+    CatSectionIncident: [],
+    CatSectionIncidentDescription: [],
+    CatSectionIncidentInvalid: [],
+    CatSectionIncidentMinor: [],
+    CatSectionIncidentStatus: [],
+    CatSectionMoment: [],
+    CatSectionRead: [],
+    CatSectionReadItem: [],
+    CatSectionReadMetadata: [],
+    CatSectionReadSection: [],
+    CatSectionReadUsagedata: [],
+    CatSectionRequest: [],
+    CatSectionRequestMetadata: [],
+    CatSectionRequestUsagedata: [],
+  });
+
+/**
+ * A test document's adaptive sections' files, by section and role (`settings`, `usagedata`,
+ * `metadata`), each by its path in the package (pantry's `AdaptiveRefTarget`): what the section's
+ * `Section` is made of ({@link catSectionOf}). A media file's bytes are the content-addressed
+ * store's, under the digest {@link catSectionMediaOf} reads; a document's text is its canonical XML,
+ * pantry's export (CAT reading `cat-config-files`).
+ *
+ * @param level - The level the read is served over.
+ * @returns The read.
+ */
+export const catSectionFilesOf = (level: DeliveryLevel) => {
+  const { AdaptiveRefTarget, Package, Document } = level.relations;
+
+  return g.query(level).rule((r) => {
+    const { role, section, target } = g.v(AdaptiveRefTarget, "file");
+
+    return r
+      .match(AdaptiveRefTarget, {
+        package: r.param("testPackage", Package.fields.package),
+        path: r.param("path", Document.fields.path),
+        role,
+        section,
+        target,
+      })
+      .find({ role, section, target });
+  });
+};
+
+/**
+ * A test document's adaptive sections' media files, by section and role, each with the SHA-256 its
+ * bytes are stored under (pantry's `Media`).
+ *
+ * @param level - The level the read is served over.
+ * @returns The read.
+ */
+export const catSectionMediaOf = (level: DeliveryLevel) => {
+  const { AdaptiveRefTarget, Document, Media, Package } = level.relations;
+
+  return g.query(level).rule((r) => {
+    const testPackage = r.param("testPackage", Package.fields.package);
+    const { role, section, target } = g.v(AdaptiveRefTarget, "mediaFile");
+    const { digest } = g.v(Media, "media");
+
+    return r
+      .match(AdaptiveRefTarget, {
+        package: testPackage,
+        path: r.param("path", Document.fields.path),
+        role,
+        section,
+        target,
+      })
+      .match(Media, { digest, package: testPackage, path: target })
+      .find({ digest, role, section, target });
+  });
+};
+
+/**
+ * A test document's adaptive sections with the engine each one's engine ref names (the registry's
+ * `CatSectionEngine`), by its roster name: the engine its registrations call. A section whose href
+ * the roster holds no ref of has no row (`UnrosteredEngine`).
+ *
+ * @param level - The level the read is served over.
+ * @returns The read.
+ */
+export const catSectionEnginesOf = (level: DeliveryLevel) => {
+  const { CatSectionEngine, Document, Package } = level.relations;
+
+  return g.query(level).rule((r) => {
+    const { engine, section } = g.v(CatSectionEngine, "sectionEngine");
+
+    return r
+      .match(CatSectionEngine, {
+        engine,
+        package: r.param("testPackage", Package.fields.package),
+        path: r.param("path", Document.fields.path),
+        section,
+      })
+      .find({ engine, section });
+  });
+};
+
+/**
+ * A test document's adaptive sections that a candidate session may open on, each with its usable
+ * registration (`CatSectionUsable`).
+ *
+ * @param level - The level the read is served over.
+ * @returns The read.
+ */
+export const catSectionsUsableOf = (level: DeliveryLevel) => {
+  const { CatSectionUsable, Document, Package } = level.relations;
+
+  return g.query(level).rule((r) => {
+    const { n, section } = g.v(CatSectionUsable, "usableSection");
+
+    return r
+      .match(CatSectionUsable, {
+        n,
+        path: r.param("path", Document.fields.path),
+        section,
+        testPackage: r.param("testPackage", Package.fields.package),
+      })
+      .find({ n, section });
+  });
+};
+
+/**
+ * The reads a registration's write is planned from, each over one section (`testPackage`, `path`,
+ * `section`): its requests with their engines and configuration digests, its sections' identifiers,
+ * its ends, each registration's latest read and latest incident; and the registration, if any, that
+ * holds an engine's identifier (`catSectionLuidOf`), what a section's `createSection` answer is
+ * checked against (`luidReused`).
+ *
+ * @param level - The level the reads are served over.
+ * @returns The reads, by name.
+ */
+export const catRegistrationReadsOf = (level: DeliveryLevel) => {
+  const {
+    CatEngine,
+    CatSection,
+    CatSectionEnd,
+    CatSectionIncident,
+    CatSectionRead,
+    CatSectionRequest,
+  } = level.relations;
+
+  /**
+   * One section's key, as parameters.
+   *
+   * @param r - The rule.
+   * @returns The parameters.
+   */
+  const keyOf = (r: g.Rule<typeof level>) => ({
+    path: r.param("path", CatSectionRequest.fields.path),
+    section: r.param("section", CatSectionRequest.fields.section),
+    testPackage: r.param("testPackage", CatSectionRequest.fields.testPackage),
+  });
+
+  const catSectionRequestsOf = g.query(level).rule((r) => {
+    const { configuration, engine, n } = g.v(CatSectionRequest, "request");
+
+    return r
+      .match(CatSectionRequest, { configuration, engine, n, ...keyOf(r) })
+      .find({ configuration, engine, n });
+  });
+  const catSectionIdentifiersOf = g.query(level).rule((r) => {
+    const { identifier, n } = g.v(CatSection, "answered");
+
+    return r.match(CatSection, { identifier, n, ...keyOf(r) }).find({ identifier, n });
+  });
+  const catSectionEndsOf = g.query(level).rule((r) => {
+    const { by, n } = g.v(CatSectionEnd, "ended");
+
+    return r.match(CatSectionEnd, { by, n, ...keyOf(r) }).find({ by, n });
+  });
+  const catSectionReadsOf = g.query(level).rule((r) => {
+    const { n, r: read } = g.v(CatSectionRead, "read");
+
+    return r.match(CatSectionRead, { n, r: read, ...keyOf(r) }).find({ n, r: r.max(read) });
+  });
+  const catSectionIncidentsOf = g.query(level).rule((r) => {
+    const { i, n } = g.v(CatSectionIncident, "incident");
+
+    return r.match(CatSectionIncident, { i, n, ...keyOf(r) }).find({ i: r.max(i), n });
+  });
+  const catSectionLuidOf = g.query(level).rule((r) => {
+    const { n, path, section, testPackage } = g.v(CatSection, "holder");
+
+    return r
+      .match(CatSection, {
+        engine: r.param("engine", g.closedId(CatEngine)),
+        identifier: r.param("identifier", catLuid),
+        n,
+        path,
+        section,
+        testPackage,
+      })
+      .find({ n, path, section, testPackage });
+  });
+
+  return {
+    catSectionEndsOf,
+    catSectionIdentifiersOf,
+    catSectionIncidentsOf,
+    catSectionLuidOf,
+    catSectionReadsOf,
+    catSectionRequestsOf,
+  } as const;
+};
+
+/**
+ * The SHA-256 of a text as UTF-8, the digest the ledger keeps of a document qti-pie sends or
+ * receives (docs/cat/resources.md, "Digests").
+ *
+ * @param text - The text.
+ * @returns Its digest.
+ */
+const digestOf = (text: string): g.Sha256 => g.Sha256.ofBytes(new TextEncoder().encode(text));
+
+/**
+ * A JSON value with its object members in code-point order of their names, at every depth: the one
+ * text of a `QTIMetadata` record whose digest the ledger keeps, since the record has no text of its
+ * own (CAT reading `cat-metadata-file`).
+ *
+ * @param value - The value.
+ * @returns Its canonical JSON.
+ */
+const canonicalJson = (value: unknown): string => {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(",")}]`;
+  }
+
+  if (typeof value === "object" && value !== null) {
+    const entries = Object.entries(value)
+      .filter(([, member]) => member !== undefined)
+      .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
+    return `{${entries.map(([name, member]) => `${JSON.stringify(name)}:${canonicalJson(member)}`).join(",")}}`;
+  }
+
+  return JSON.stringify(value);
+};
+
+/**
+ * The files an adaptive section's `Section` is made of: its settings file's content, and its usage
+ * data file's and its metadata file's record where it references them.
+ */
+export interface CatSectionFiles {
+  readonly settings: Uint8Array;
+  readonly usagedata?: Uint8Array;
+  readonly metadata?: QtiMetadata;
+}
+
+/**
+ * The `Section` a section's `createSection` carries, and every later call names it by (CAT reading
+ * `cat-config-files`, "Section sent as written"): `sectionConfiguration` the Base64 of the settings
+ * file's content, `qtiUsagedata` that of the usage data file's, each RFC 4648's alphabet with
+ * padding and no line breaks, and `qtiMetadata` the metadata file's record.
+ *
+ * @param files - The section's files.
+ * @returns The `Section`.
+ */
+export const catSectionOf = (files: CatSectionFiles): Section => ({
+  sectionConfiguration: Base64.encode(files.settings),
+  ...(files.usagedata === undefined ? {} : { qtiUsagedata: Base64.encode(files.usagedata) }),
+  ...(files.metadata === undefined ? {} : { qtiMetadata: files.metadata }),
+});
+
+/**
+ * The digests of a `Section` as the ledger keeps them: its configuration's, of the Base64 text
+ * sent, its usage data's likewise, and its metadata's, of its record's canonical JSON.
+ */
+export interface CatSectionDigests {
+  readonly configuration: g.Sha256;
+  readonly usagedata?: g.Sha256;
+  readonly metadata?: g.Sha256;
+}
+
+/**
+ * The digests of a `Section`, sent or returned.
+ *
+ * @param section - The `Section`.
+ * @returns Its digests.
+ */
+export const catSectionDigestsOf = (section: Section): CatSectionDigests => ({
+  configuration: digestOf(section.sectionConfiguration),
+  ...(section.qtiUsagedata === undefined ? {} : { usagedata: digestOf(section.qtiUsagedata) }),
+  ...(section.qtiMetadata === undefined
+    ? {}
+    : { metadata: digestOf(canonicalJson(section.qtiMetadata)) }),
+});
+
+/**
+ * A section of a test, as its registrations are keyed: the test's package and document, and the
+ * section's place in it.
+ */
+export interface CatSectionKey {
+  readonly testPackage: string;
+  readonly path: string;
+  readonly section: bigint;
+}
+
+/**
+ * A section's registrations as {@link catRegistrationReadsOf} reads them, what a registration's
+ * write is planned from.
+ */
+export interface CatRegistrationState {
+  readonly requests: ReadonlyArray<{
+    readonly n: bigint;
+    readonly engine: string;
+    readonly configuration: g.Sha256;
+  }>;
+  readonly identifiers: ReadonlyArray<{ readonly n: bigint; readonly identifier: string }>;
+  readonly ends: ReadonlyArray<{ readonly n: bigint }>;
+  readonly reads: ReadonlyArray<{ readonly n: bigint; readonly r: bigint }>;
+  readonly incidents: ReadonlyArray<{ readonly n: bigint; readonly i: bigint }>;
+}
+
+/**
+ * An engine the roster names that the runtime binds no code for (`CatEngines`): the deployment's
+ * defect, never the engine's answer.
+ */
+export class CatEngineUnbound extends Schema.TaggedError<CatEngineUnbound>()("CatEngineUnbound", {
+  engine: Schema.String,
+}) {}
+
+/**
+ * A call a registration's state refuses before any engine is called: `live`, a registration of the
+ * section has not ended, so no other may be made ("Registrations in turn"); `none`, no registration
+ * of it lives to read or retire; `changed`, the `Section` given is not the one the registration
+ * sent, which an immutable package never makes.
+ */
+export class CatRegistrationRefused extends Schema.TaggedError<CatRegistrationRefused>()(
+  "CatRegistrationRefused",
+  {
+    reason: Schema.Literals(["live", "none", "changed"]),
+  },
+) {}
+
+/**
+ * What a registration's call came to: `registered`, `createSection` answered a section, and
+ * `getSection` the read `r` (or none where it failed), `usable` whether that read agrees with the
+ * pool as the plan computes it; `read`, a later `getSection` recorded read `r`; `retired`, the
+ * registration ended by `endSection`; `ended`, the engine answered `unknownobject` and the
+ * registration ended `unknown`; `failed`, `createSection` left no section, the registration ended
+ * `failed`; `incident`, the call was recorded as an incident and the registration lives on. Each
+ * names the registration and the incidents it recorded.
+ */
+export type CatRegistrationOutcome =
+  | {
+      readonly _tag: "registered";
+      readonly n: bigint;
+      readonly identifier: string;
+      readonly read: bigint | undefined;
+      readonly incidents: number;
+    }
+  | { readonly _tag: "read"; readonly n: bigint; readonly r: bigint; readonly incidents: number }
+  | { readonly _tag: "retired"; readonly n: bigint; readonly incidents: number }
+  | { readonly _tag: "ended"; readonly n: bigint; readonly incidents: number }
+  | { readonly _tag: "failed"; readonly n: bigint; readonly incidents: number }
+  | { readonly _tag: "incident"; readonly n: bigint; readonly incidents: number };
+
+/**
+ * A registration's write as planned: its rows and what the call came to.
+ */
+export interface CatRegistrationPlan {
+  readonly facts: Partial<CatRegistrationRows>;
+  readonly outcome: CatRegistrationOutcome;
+}
+
+/**
+ * The rows a write of one registration accumulates, by relation, each a mutable list the plan fills
+ * and hands to the write as {@link CatRegistrationRows}.
+ */
+class RegistrationRows {
+  readonly rows: { [K in CatRegistrationName]: Array<CatRegistrationRows[K][number]> } = {
+    CatSection: [],
+    CatSectionEnd: [],
+    CatSectionIncident: [],
+    CatSectionIncidentDescription: [],
+    CatSectionIncidentInvalid: [],
+    CatSectionIncidentMinor: [],
+    CatSectionIncidentStatus: [],
+    CatSectionMoment: [],
+    CatSectionRead: [],
+    CatSectionReadItem: [],
+    CatSectionReadMetadata: [],
+    CatSectionReadSection: [],
+    CatSectionReadUsagedata: [],
+    CatSectionRequest: [],
+    CatSectionRequestMetadata: [],
+    CatSectionRequestUsagedata: [],
+  };
+
+  incidents = 0;
+
+  readonly key: CatSectionKey;
+
+  readonly n: bigint;
+
+  private nextIncident: bigint;
+
+  /**
+   * A write of one registration, its section's moment stamped first.
+   *
+   * @param key - The registration's section.
+   * @param n - The registration's number.
+   * @param nextIncident - The number its next incident takes.
+   */
+  constructor(key: CatSectionKey, n: bigint, nextIncident: bigint) {
+    this.key = key;
+    this.n = n;
+    this.nextIncident = nextIncident;
+    this.rows.CatSectionMoment.push({ ...key });
+  }
+
+  /**
+   * The registration's key.
+   *
+   * @returns The key with its number.
+   */
+  registration() {
+    return { ...this.key, n: this.n };
+  }
+
+  /**
+   * Record an answer that is no plain success as the registration's next incident: its kind, its
+   * status where it carried one, its code minor fields in order, its description, and the rule it
+   * broke where it was invalid (CAT reading `cat-status`).
+   *
+   * @param operation - The call answered.
+   * @param checked - The checked answer, a warning, a failure or invalid.
+   */
+  incident(operation: CatOperationTerm, checked: Checked<unknown>): void {
+    const i = this.nextIncident;
+    this.nextIncident += 1n;
+    this.incidents += 1;
+    const at = { ...this.registration(), i };
+    const kind =
+      checked.outcome === "invalid"
+        ? "invalid"
+        : checked.outcome === "failure" || checked.outcome === "unknownobject"
+          ? "failure"
+          : "warning";
+    this.rows.CatSectionIncident.push({ ...at, kind, operation });
+    if (checked.outcome === "invalid") {
+      this.rows.CatSectionIncidentInvalid.push({ ...at, rule: checked.rule });
+    }
+
+    const { status } = checked;
+    if (status !== undefined) {
+      this.rows.CatSectionIncidentStatus.push({
+        ...at,
+        codeMajor: status.codeMajor,
+        severity: status.severity,
+      });
+      for (const [place, field] of (status.codeMinor?.fields ?? []).entries()) {
+        this.rows.CatSectionIncidentMinor.push({
+          ...at,
+          field: field.name,
+          m: BigInt(place + 1),
+          value: field.value,
+        });
+      }
+
+      if (status.description !== undefined) {
+        this.rows.CatSectionIncidentDescription.push({ ...at, text: status.description });
+      }
+    }
+  }
+
+  /**
+   * Record a valid `getSection` answer as read `r`: its items, and the digests of the `Section` it
+   * returned.
+   *
+   * @param r - The read's number.
+   * @param out - The answer's out parameters.
+   */
+  read(r: bigint, out: GetSectionOut): void {
+    const at = { ...this.registration(), r };
+    const digests = catSectionDigestsOf(out.section);
+    this.rows.CatSectionRead.push(at);
+    for (const item of new Set(out.items.itemIdentifiers)) {
+      this.rows.CatSectionReadItem.push({ ...at, item });
+    }
+
+    this.rows.CatSectionReadSection.push({ ...at, configuration: digests.configuration });
+    if (digests.usagedata !== undefined) {
+      this.rows.CatSectionReadUsagedata.push({ ...at, digest: digests.usagedata });
+    }
+
+    if (digests.metadata !== undefined) {
+      this.rows.CatSectionReadMetadata.push({ ...at, digest: digests.metadata });
+    }
+  }
+
+  /**
+   * End the registration.
+   *
+   * @param by - How it ended.
+   */
+  end(by: "retired" | "unknown" | "failed"): void {
+    this.rows.CatSectionEnd.push({ ...this.registration(), by });
+  }
+
+  /**
+   * The plan: the rows and the outcome.
+   *
+   * @param outcome - What the call came to.
+   * @returns The plan.
+   */
+  plan(outcome: CatRegistrationOutcome): CatRegistrationPlan {
+    return { facts: this.rows, outcome };
+  }
+}
+
+/**
+ * The code that answers for an engine, by its roster name.
+ *
+ * @param engine - The engine's roster name.
+ * @returns The engine, or `CatEngineUnbound`.
+ */
+const engineOf = (engine: string) =>
+  Effect.gen(function* boundEngine() {
+    const engines = yield* CatEngines;
+    const bound = engines.get(engine);
+    if (bound === undefined) {
+      return yield* new CatEngineUnbound({ engine });
+    }
+
+    return bound;
+  });
+
+/**
+ * The registration of a section that lives: answered and not ended, at most one ("Registrations in
+ * turn").
+ *
+ * @param state - The section's registrations.
+ * @returns The live registration's number, engine, configuration and identifier, if any.
+ */
+const liveOf = (state: CatRegistrationState) => {
+  const ended = new Set(state.ends.map(({ n }) => n));
+  const answered = state.identifiers.find(({ n }) => !ended.has(n));
+  const request =
+    answered === undefined ? undefined : state.requests.find(({ n }) => n === answered.n);
+
+  return answered === undefined || request === undefined
+    ? undefined
+    : { ...request, identifier: answered.identifier };
+};
+
+/**
+ * The number after the greatest of a registration's reads or incidents, 1 where it has none.
+ *
+ * @param rows - The section's latest reads or incidents, by registration.
+ * @param n - The registration.
+ * @param pick - The number of a row.
+ * @returns The next number.
+ */
+const nextOf = <Row extends { readonly n: bigint }>(
+  rows: ReadonlyArray<Row>,
+  n: bigint,
+  pick: (row: Row) => bigint,
+): bigint => {
+  const row = rows.find((each) => each.n === n);
+
+  return row === undefined ? 1n : pick(row) + 1n;
+};
+
+/**
+ * Read a section's registration with `getSection` into a plan's rows: a valid success (a warning
+ * with its incident) is read `r`; an `unknownobject` ends the registration `unknown`; any other
+ * answer is an incident.
+ *
+ * @param rows - The plan's rows.
+ * @param engine - The engine.
+ * @param call - The section's identifier and `Section`.
+ * @param r - The read's number.
+ * @returns The read's number where it was recorded, `ended` where the registration ended.
+ */
+const readInto = (
+  rows: RegistrationRows,
+  engine: CatEngine,
+  call: { readonly sectionIdentifier: string; readonly section: Section },
+  r: bigint,
+): bigint | "ended" | undefined => {
+  const checked = checkGetSection(engine.getSection(call));
+  switch (checked.outcome) {
+    case "success":
+    case "warning": {
+      if (checked.outcome === "warning") {
+        rows.incident("getSection", checked);
+      }
+
+      rows.read(r, checked.out);
+      return r;
+    }
+    case "unknownobject": {
+      rows.incident("getSection", checked);
+      rows.end("unknown");
+      return "ended";
+    }
+    case "failure":
+    case "invalid": {
+      rows.incident("getSection", checked);
+      return undefined;
+    }
+  }
+};
+
+/**
+ * Plan a section's next registration, its one write (docs/cat/engine-seam.md, "The writes of a
+ * call"; CAT readings `cat-registration`, `cat-not-idempotent`): the request, numbered after the
+ * section's last, with the digests of the `Section` sent; the engine's `createSection`, called in
+ * process, its identifier looked up first (`luidTaken`, CAT reading `cat-luid`) and its answer
+ * checked whole; on success the `CatSection` and at once a `getSection`, the registration's first
+ * read; on any other answer the incident and the registration's end, `failed`. A success with
+ * severity `warning` is recorded with its incident beside it. Refused before any call where a
+ * registration of the section lives.
+ *
+ * @param input - The section, its registrations, the engine its ref names, the `Section` and how to
+ *   look up an identifier the engine returned before.
+ * @returns The plan.
+ */
+export const registerSection = <E, R>(input: {
+  readonly key: CatSectionKey;
+  readonly state: CatRegistrationState;
+  readonly engine: string;
+  readonly section: Section;
+  readonly luidTaken: (engine: string, luid: string) => Effect.Effect<boolean, E, R>;
+}) =>
+  Effect.gen(function* register() {
+    const { key, state, section } = input;
+    if (liveOf(state) !== undefined) {
+      return yield* new CatRegistrationRefused({ reason: "live" });
+    }
+
+    const engine = yield* engineOf(input.engine);
+    const n =
+      state.requests.reduce((last, request) => (request.n > last ? request.n : last), 0n) + 1n;
+    const rows = new RegistrationRows(key, n, 1n);
+    const digests = catSectionDigestsOf(section);
+    rows.rows.CatSectionRequest.push({
+      ...rows.registration(),
+      configuration: digests.configuration,
+      engine: input.engine,
+    });
+    if (digests.usagedata !== undefined) {
+      rows.rows.CatSectionRequestUsagedata.push({
+        ...rows.registration(),
+        digest: digests.usagedata,
+      });
+    }
+
+    if (digests.metadata !== undefined) {
+      rows.rows.CatSectionRequestMetadata.push({
+        ...rows.registration(),
+        digest: digests.metadata,
+      });
+    }
+
+    const raw = engine.createSection({ section });
+    const luid = returnedLuid(raw, "sectionIdentifier");
+    const taken = luid === undefined ? false : yield* input.luidTaken(input.engine, luid);
+    const checked: Checked<{ readonly sectionIdentifier: string }> = checkCreateSection(raw, {
+      luidTaken: (each) => taken && each === luid,
+    });
+    if (checked.outcome !== "success" && checked.outcome !== "warning") {
+      rows.incident("createSection", checked);
+      rows.end("failed");
+      return rows.plan({ _tag: "failed", incidents: rows.incidents, n });
+    }
+
+    if (checked.outcome === "warning") {
+      rows.incident("createSection", checked);
+    }
+
+    const identifier = checked.out.sectionIdentifier;
+    rows.rows.CatSection.push({ ...rows.registration(), engine: input.engine, identifier });
+    const read = readInto(rows, engine, { section, sectionIdentifier: identifier }, 1n);
+    if (read === "ended") {
+      return rows.plan({ _tag: "ended", incidents: rows.incidents, n });
+    }
+
+    return rows.plan({ _tag: "registered", identifier, incidents: rows.incidents, n, read });
+  });
+
+/**
+ * The registration that lives, refused where none does or where the `Section` given is not the one
+ * it sent.
+ *
+ * @param state - The section's registrations.
+ * @param section - The `Section` the caller made again.
+ * @returns The live registration.
+ */
+const livingOf = (state: CatRegistrationState, section: Section) =>
+  Effect.gen(function* living() {
+    const live = liveOf(state);
+    if (live === undefined) {
+      return yield* new CatRegistrationRefused({ reason: "none" });
+    }
+
+    const sent = catSectionDigestsOf(section).configuration;
+    if (!g.Sha256.equals(sent, live.configuration)) {
+      return yield* new CatRegistrationRefused({ reason: "changed" });
+    }
+
+    return live;
+  });
+
+/**
+ * Plan a read of a section's live registration, its one write (CAT reading `cat-pool-agreement`):
+ * `getSection`, its valid success read `r + 1`, its `unknownobject` the registration's end,
+ * `unknown`, and any other answer an incident.
+ *
+ * @param input - The section, its registrations and its `Section`.
+ * @returns The plan.
+ */
+export const verifySection = (input: {
+  readonly key: CatSectionKey;
+  readonly state: CatRegistrationState;
+  readonly section: Section;
+}) =>
+  Effect.gen(function* verify() {
+    const { key, state, section } = input;
+    const live = yield* livingOf(state, section);
+    const engine = yield* engineOf(live.engine);
+    const rows = new RegistrationRows(
+      key,
+      live.n,
+      nextOf(state.incidents, live.n, ({ i }) => i),
+    );
+    const r = nextOf(state.reads, live.n, (row) => row.r);
+    const read = readInto(rows, engine, { section, sectionIdentifier: live.identifier }, r);
+    if (read === "ended") {
+      return rows.plan({ _tag: "ended", incidents: rows.incidents, n: live.n });
+    }
+
+    return read === undefined
+      ? rows.plan({ _tag: "incident", incidents: rows.incidents, n: live.n })
+      : rows.plan({ _tag: "read", incidents: rows.incidents, n: live.n, r: read });
+  });
+
+/**
+ * Plan the retirement of a section's live registration, its one write (IM §5.2.3; CAT reading
+ * `cat-unknownobject`): `endSection`, its success (a warning with its incident) the registration's
+ * end, `retired`, its `unknownobject` its end, `unknown`, and any other answer an incident, the
+ * registration living on.
+ *
+ * @param input - The section, its registrations and its `Section`.
+ * @returns The plan.
+ */
+export const retireSection = (input: {
+  readonly key: CatSectionKey;
+  readonly state: CatRegistrationState;
+  readonly section: Section;
+}) =>
+  Effect.gen(function* retire() {
+    const { key, state, section } = input;
+    const live = yield* livingOf(state, section);
+    const engine = yield* engineOf(live.engine);
+    const rows = new RegistrationRows(
+      key,
+      live.n,
+      nextOf(state.incidents, live.n, ({ i }) => i),
+    );
+    const checked = checkEndSection(
+      engine.endSection({ section, sectionIdentifier: live.identifier }),
+    );
+    switch (checked.outcome) {
+      case "success":
+      case "warning": {
+        if (checked.outcome === "warning") {
+          rows.incident("endSection", checked);
+        }
+
+        rows.end("retired");
+        return rows.plan({ _tag: "retired", incidents: rows.incidents, n: live.n });
+      }
+      case "unknownobject": {
+        rows.incident("endSection", checked);
+        rows.end("unknown");
+        return rows.plan({ _tag: "ended", incidents: rows.incidents, n: live.n });
+      }
+      case "failure":
+      case "invalid": {
+        rows.incident("endSection", checked);
+        return rows.plan({ _tag: "incident", incidents: rows.incidents, n: live.n });
+      }
+    }
+  });
