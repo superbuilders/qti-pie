@@ -175,7 +175,8 @@ const KeyValue = Schema.Union([Schema.String, Schema.BigInt, Schema.Number, Sche
  *
  * @param inputs - The package's inputs.
  * @param law - The key law.
- * @returns Each row's key text, in the rows' order.
+ * @returns Each row's key text, in the rows' order: its fields' values as a JSON array of texts, so
+ *   two keys share a text only where they hold equal values, whatever spaces a value holds.
  */
 const keyTextsOf = (inputs: PackageInputs, law: KeyLaw): Option.Option<readonly string[]> => {
   const read = [...law.fields, ...Option.toArray(law.where).map(({ field }) => field)];
@@ -196,7 +197,7 @@ const keyTextsOf = (inputs: PackageInputs, law: KeyLaw): Option.Option<readonly 
   return keyed.length === 0
     ? Option.none()
     : Option.some(
-        keyed.map((values) => law.fields.map((field) => String(values[field])).join(" ")),
+        keyed.map((values) => JSON.stringify(law.fields.map((field) => String(values[field])))),
       );
 };
 
