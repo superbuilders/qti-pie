@@ -554,9 +554,13 @@ const ignoredName = Schema.String.check(
  * them, so a value that breaks one is refused: a prohibited feature is in no other set
  * (IG §5.3.3); a feature active at start is active; the catalog supports and the tools are the
  * active features of their vocabularies, so a PNP's catalog holds no `ext:` support, which a host's
- * {@link Supports} may; the spoken support, braille, the additional testing time
- * and the hazards are given only while their feature is active, and `readAloud` is the spoken
- * support's reading type; each on-or-off preference is on exactly while its feature is active.
+ * {@link Supports} may; the spoken support, braille, the text preferences and the inverted colours
+ * are given exactly while their feature is active, and every other field a feature gates (the
+ * additional testing time, the hazards, the languages, the interface language, the magnification,
+ * the text colours, the input requirement, the tools' settings, breaks and a visible long
+ * description) only while it is; `readAloud` is the spoken support's reading type; given text
+ * colours name at least one colour, and the input requirements hold at most one (IM §4.1.6,
+ * [0..1]); each on-or-off preference is on exactly while its feature is active.
  *
  * @param supports The supports, each field already checked.
  * @returns Undefined when they agree, else what disagrees.
@@ -567,22 +571,40 @@ const coherent = (supports: {
   readonly answerMasking: boolean;
   readonly atStart: ReadonlySet<PnpFeature>;
   readonly braille: Option.Option<unknown>;
+  readonly breaks: boolean;
   readonly captions: boolean;
   readonly catalog: ReadonlySet<string>;
   readonly display: {
     readonly invertDisplayPolarity: boolean;
+    readonly invertedColors: Option.Option<unknown>;
     readonly keywordEmphasis: boolean;
+    readonly languageOfInterface: Option.Option<unknown>;
     readonly layoutSingleColumn: boolean;
+    readonly magnification: Option.Option<unknown>;
+    readonly text: Option.Option<unknown>;
+    readonly textAppearance: Option.Option<{
+      readonly backgroundColor: Option.Option<unknown>;
+      readonly fontColor: Option.Option<unknown>;
+    }>;
   };
   readonly features: ReadonlySet<PnpFeature>;
   readonly hazards: ReadonlySet<string>;
+  readonly inputRequirements: ReadonlySet<string>;
+  readonly keywordTranslationLanguage: Option.Option<unknown>;
+  readonly languages: ReadonlyMap<PnpFeature, unknown>;
+  readonly longDescriptionVisible: boolean;
   readonly optional: ReadonlySet<PnpFeature>;
   readonly prohibited: ReadonlySet<PnpFeature>;
   readonly readAloud: Option.Option<string>;
+  readonly signLanguage: Option.Option<unknown>;
   readonly spoken: Option.Option<{ readonly readingType: string }>;
+  readonly toolSettings: {
+    readonly calculatorType: Option.Option<unknown>;
+    readonly highlightColor: Option.Option<unknown>;
+  };
   readonly tools: ReadonlySet<string>;
 }): string | undefined => {
-  const { features } = supports;
+  const { display, features } = supports;
   const active: ReadonlySet<string> = features;
   const sameAs = (held: ReadonlySet<string>, vocabulary: readonly string[]) =>
     held.size === vocabulary.filter((name) => active.has(name)).length &&
@@ -615,12 +637,72 @@ const coherent = (supports: {
       "braille is given exactly while it is active",
     ],
     [
+      Option.isSome(display.text) === features.has("text-appearance"),
+      "the text preferences are given exactly while text appearance is active",
+    ],
+    [
+      Option.isSome(display.invertedColors) === display.invertDisplayPolarity,
+      "the inverted colours are given exactly while inverted display polarity is on",
+    ],
+    [
       Option.isNone(supports.additionalTestingTime) || features.has("additional-testing-time"),
       "additional testing time is given only while it is active",
     ],
     [
       supports.hazards.size === 0 || features.has("hazard-avoidance"),
       "hazards are given only while hazard avoidance is active",
+    ],
+    [
+      [...supports.languages.keys()].every((feature) => features.has(feature)),
+      "a language is given only while its feature is active",
+    ],
+    [
+      Option.isNone(supports.keywordTranslationLanguage) || features.has("keyword-translation"),
+      "the keyword translation language is given only while keyword translation is active",
+    ],
+    [
+      Option.isNone(supports.signLanguage) || features.has("sign-language"),
+      "the sign language is given only while sign language is active",
+    ],
+    [
+      Option.isNone(display.languageOfInterface) || features.has("language-of-interface"),
+      "the interface language is given only while language of interface is active",
+    ],
+    [
+      Option.isNone(display.magnification) || features.has("magnification"),
+      "the magnification is given only while magnification is active",
+    ],
+    [
+      Option.isNone(display.textAppearance) || features.has("text-appearance"),
+      "the text colours are given only while text appearance is active",
+    ],
+    [
+      !Option.exists(
+        display.textAppearance,
+        (held) => Option.isNone(held.backgroundColor) && Option.isNone(held.fontColor),
+      ),
+      "given text colours name at least one colour",
+    ],
+    [
+      supports.inputRequirements.size === 0 || features.has("input-requirements"),
+      "the input requirement is given only while input requirements is active",
+    ],
+    [supports.inputRequirements.size <= 1, "the input requirements hold at most one"],
+    [
+      Option.isNone(supports.toolSettings.calculatorType) || features.has("calculator-on-screen"),
+      "the calculator type is given only while the on-screen calculator is active",
+    ],
+    [
+      Option.isNone(supports.toolSettings.highlightColor) || features.has("line-reader"),
+      "the highlight colour is given only while the line reader is active",
+    ],
+    [
+      !supports.breaks || features.has("environment"),
+      "breaks are on only while environment is active",
+    ],
+    [
+      !supports.longDescriptionVisible || features.has("long-description"),
+      "the long description is visible only while long description is active",
     ],
     [
       Option.getOrUndefined(supports.readAloud) ===

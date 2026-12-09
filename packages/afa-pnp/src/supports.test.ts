@@ -358,7 +358,13 @@ describe("the one JSON form of PnpSupports", () => {
       "an option neither its value nor null",
     );
     assert.isTrue(refused({ ...gateJson, prohibited: ["spell-checker"] }), "no feature's name");
-    assert.isFalse(refused({ ...gateJson, languages: { "item-translation": "es" } }));
+    assert.isFalse(
+      refused({
+        ...gateJson,
+        features: ["item-translation"],
+        languages: { "item-translation": "es" },
+      }),
+    );
     assert.isTrue(
       refused({ ...gateJson, languages: { "keyword-translation": "es" } }),
       "a map key outside the language features, refused, never dropped",
@@ -421,6 +427,21 @@ const spokenWith = (changes: Readonly<Record<string, unknown>>): unknown =>
   });
 
 /**
+ * The `text-appearance` preferences beyond the colours' wire, with nothing given.
+ */
+const textWire = {
+  fontNames: [],
+  fontSize: null,
+  genericFontFace: null,
+  letterSpacing: null,
+  lineHeight: null,
+  lineSpacing: null,
+  uniformFontSizing: false,
+  wordSpacing: null,
+  wordWrapping: false,
+} as const;
+
+/**
  * The gate wire with text appearance active, its preferences beyond the colours changed.
  *
  * @param changes The text preferences to change.
@@ -428,23 +449,21 @@ const spokenWith = (changes: Readonly<Record<string, unknown>>): unknown =>
  */
 const textWith = (changes: Readonly<Record<string, unknown>>): unknown =>
   wireWith({
-    display: {
-      ...gateJson.display,
-      text: {
-        fontNames: [],
-        fontSize: null,
-        genericFontFace: null,
-        letterSpacing: null,
-        lineHeight: null,
-        lineSpacing: null,
-        uniformFontSizing: false,
-        wordSpacing: null,
-        wordWrapping: false,
-        ...changes,
-      },
-    },
+    display: { ...gateJson.display, text: { ...textWire, ...changes } },
     features: ["text-appearance"],
   });
+
+/**
+ * The gate wire with its display preferences changed and the given features active.
+ *
+ * @param changes The display preferences to change.
+ * @param features The active features.
+ * @returns The wire.
+ */
+const displayWith = (
+  changes: Readonly<Record<string, unknown>>,
+  features: readonly string[],
+): unknown => wireWith({ display: { ...gateJson.display, ...changes }, features });
 
 describe("the one JSON form refuses what no PNP reads into", () => {
   it("accepts the controls it is built from", () => {
@@ -466,15 +485,15 @@ describe("the one JSON form refuses what no PNP reads into", () => {
     assert.isTrue(refused(spokenWith({ pitch: 0.1 })), "a pitch that is no binary32 value");
     assert.isTrue(refused(spokenWith({ pitch: -0 })), "a pitch of -0, which the model holds as 0");
     assert.isTrue(
-      refused(wireWith({ display: { ...gateJson.display, magnification: 0.1 } })),
+      refused(displayWith({ magnification: 0.1 }, ["magnification"])),
       "a magnification that is no binary32 value",
     );
     assert.isTrue(
-      refused(wireWith({ display: { ...gateJson.display, magnification: 0 } })),
+      refused(displayWith({ magnification: 0 }, ["magnification"])),
       "a magnification of 0",
     );
     assert.isTrue(
-      refused(wireWith({ display: { ...gateJson.display, magnification: "NaN" } })),
+      refused(displayWith({ magnification: "NaN" }, ["magnification"])),
       "a magnification that is NaN",
     );
     assert.isTrue(refused(textWith({ fontSize: { kind: "points", value: 1 } })), "points under 4");
@@ -490,26 +509,47 @@ describe("the one JSON form refuses what no PNP reads into", () => {
   });
 
   it("refuses a text outside its model type: a language tag, a hex colour, an extension's name", () => {
-    assert.isTrue(refused(wireWith({ signLanguage: "!!! not bcp47" })), "no language tag");
-    assert.isTrue(refused(wireWith({ keywordTranslationLanguage: "" })), "an empty language");
+    assert.isTrue(
+      refused(
+        wireWith({
+          catalog: ["sign-language"],
+          features: ["sign-language"],
+          signLanguage: "!!! not bcp47",
+        }),
+      ),
+      "no language tag",
+    );
+    assert.isTrue(
+      refused(
+        wireWith({
+          catalog: ["keyword-translation"],
+          features: ["keyword-translation"],
+          keywordTranslationLanguage: "",
+        }),
+      ),
+      "an empty language",
+    );
     assert.isTrue(
       refused(wireWith({ features: ["item-translation"], languages: { "item-translation": "" } })),
       "an empty language in the map",
     );
     assert.isTrue(
       refused(
-        wireWith({
-          display: {
-            ...gateJson.display,
-            textAppearance: { backgroundColor: "url(x)", fontColor: null },
-          },
-          features: ["text-appearance"],
-        }),
+        displayWith(
+          { text: textWire, textAppearance: { backgroundColor: "url(x)", fontColor: null } },
+          ["text-appearance"],
+        ),
       ),
       "a colour that is no hex colour",
     );
     assert.isTrue(
-      refused(wireWith({ toolSettings: { calculatorType: null, highlightColor: "red" } })),
+      refused(
+        wireWith({
+          features: ["line-reader"],
+          toolSettings: { calculatorType: null, highlightColor: "red" },
+          tools: ["line-reader"],
+        }),
+      ),
       "a highlight colour that is no hex colour",
     );
     assert.isTrue(
@@ -573,7 +613,7 @@ describe("the one JSON form refuses what no PNP reads into", () => {
       "a feature both prohibited and optional",
     );
     assert.isTrue(
-      refused(wireWith({ display: { ...gateJson.display, layoutSingleColumn: true } })),
+      refused(displayWith({ layoutSingleColumn: true }, [])),
       "a single column without its feature",
     );
     assert.isTrue(
@@ -589,8 +629,113 @@ describe("the one JSON form refuses what no PNP reads into", () => {
       "additional testing time without its feature",
     );
     assert.isTrue(
-      refused(wireWith({ display: { ...gateJson.display, keywordEmphasis: true } })),
+      refused(displayWith({ keywordEmphasis: true }, [])),
       "keyword emphasis on without its feature",
+    );
+  });
+
+  it("refuses a field given while the feature that gates it is off, as no profile gives it (IG §5.3.3)", () => {
+    assert.isTrue(
+      refused(wireWith({ keywordTranslationLanguage: "fr" })),
+      "a keyword translation language without its feature",
+    );
+    assert.isTrue(
+      refused(wireWith({ signLanguage: "ase" })),
+      "a sign language without its feature",
+    );
+    assert.isTrue(
+      refused(wireWith({ languages: { "item-translation": "es" } })),
+      "an item translation language without its feature",
+    );
+    assert.isTrue(
+      refused(wireWith({ inputRequirements: ["full-keyboard-control"] })),
+      "an input requirement without its feature",
+    );
+    assert.isTrue(
+      refused(wireWith({ longDescriptionVisible: true })),
+      "a visible long description without its feature",
+    );
+    assert.isTrue(refused(wireWith({ breaks: true })), "breaks without its feature");
+    assert.isTrue(
+      refused(wireWith({ toolSettings: { calculatorType: "basic", highlightColor: null } })),
+      "a calculator type without its feature",
+    );
+    assert.isTrue(
+      refused(wireWith({ toolSettings: { calculatorType: null, highlightColor: "#ffff00" } })),
+      "a highlight colour without its feature",
+    );
+    assert.isTrue(
+      refused(displayWith({ languageOfInterface: "en" }, [])),
+      "an interface language without its feature",
+    );
+    assert.isTrue(
+      refused(displayWith({ magnification: 2 }, [])),
+      "a magnification without its feature",
+    );
+    assert.isTrue(
+      refused(displayWith({ text: textWire }, [])),
+      "text preferences without its feature",
+    );
+    assert.isTrue(
+      refused(displayWith({ textAppearance: { backgroundColor: "#000000", fontColor: null } }, [])),
+      "text colours without its feature",
+    );
+    assert.isTrue(
+      refused(displayWith({ invertedColors: { background: null, foreground: null } }, [])),
+      "inverted colours without its feature",
+    );
+  });
+
+  it("refuses an active feature's preferences in a form no profile reads into", () => {
+    assert.isTrue(
+      refused(displayWith({}, ["text-appearance"])),
+      "text appearance active without its preferences",
+    );
+    assert.isTrue(
+      refused(
+        displayWith(
+          { text: textWire, textAppearance: { backgroundColor: null, fontColor: null } },
+          ["text-appearance"],
+        ),
+      ),
+      "text colours that name no colour, the form no colours never takes",
+    );
+    assert.isFalse(
+      refused(
+        displayWith(
+          { text: textWire, textAppearance: { backgroundColor: "#000000", fontColor: null } },
+          ["text-appearance"],
+        ),
+      ),
+    );
+    assert.isTrue(
+      refused(displayWith({ invertDisplayPolarity: true }, ["invert-display-polarity"])),
+      "inverted display polarity without its colours",
+    );
+    assert.isFalse(
+      refused(
+        displayWith(
+          { invertDisplayPolarity: true, invertedColors: { background: null, foreground: null } },
+          ["invert-display-polarity"],
+        ),
+      ),
+    );
+    assert.isTrue(
+      refused(
+        wireWith({
+          features: ["input-requirements"],
+          inputRequirements: ["full-keyboard-control", "full-mouse-control"],
+        }),
+      ),
+      "two input requirements, of which a profile holds one (IM §4.1.6, [0..1])",
+    );
+    assert.isFalse(
+      refused(
+        wireWith({
+          features: ["input-requirements"],
+          inputRequirements: ["full-keyboard-control"],
+        }),
+      ),
     );
   });
 });
