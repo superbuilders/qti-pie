@@ -18,14 +18,13 @@
 # every password, and, for create, QTI_PIE_PG_TEMPLATE.
 #
 # The database's name is its installation's role prefix (src/db/connection.ts), so grizzle names every role here.
-# QTI_PIE_PG_DATABASE must be a lowercase letter, then at most 62 lowercase letters, digits or underscores, with no __
-# and not starting with pg_ (DatabaseName in src/db/connection.ts), or every command exits 2. grizzle refuses a role
-# the prefix takes past 63 bytes where it names the role.
+# QTI_PIE_PG_DATABASE must be a role prefix grizzle admits (rolePrefixOf, scripts/role-prefix.ts), or every command
+# exits 2 before any statement names it.
 # QTI_PIE_PG_PASSWORD_COMMAND, when set and not empty, names an executable that prints a role's password: every
 # connection runs it, without a shell, with the role's name as its one argument, and reads its output, trimmed, as
 # src/db/connection.ts does. A run that exits otherwise than 0, whatever it printed, or prints nothing gives no
 # password, and the command stops before psql or grizzle starts. It then replaces the migration identity's password
-# file, and migrate gives no login a local password, since every login's comes from the command too. This script runs
+# file and every login's: grizzle migrate signs each login in by the command's password for it. This script runs
 # it before psql or grizzle starts, with no bound; grizzle runs it with QTI_PIE_PG_PASSWORD_COMMAND_TIMEOUT's.
 # QTI_PIE_GRIZZLE_CONFIG names the grizzle config every grizzle command runs (grizzle.config.ts by default).
 set -euo pipefail
@@ -56,10 +55,7 @@ if [[ -z "${QTI_PIE_PG_PASSWORD_COMMAND:-}" ]]; then
 fi
 config="${QTI_PIE_GRIZZLE_CONFIG:-grizzle.config.ts}"
 
-if [[ ! $QTI_PIE_PG_DATABASE =~ ^[a-z][a-z0-9_]{0,62}$ || $QTI_PIE_PG_DATABASE == *__* || $QTI_PIE_PG_DATABASE == pg_* ]]; then
-	echo "QTI_PIE_PG_DATABASE is '$QTI_PIE_PG_DATABASE'; use a lowercase letter, then at most 62 lowercase letters, digits or underscores, with no __ and not starting with pg_ (create folds an unquoted name to lowercase, but migrate connects as written, and the name is the role prefix of every role grizzle installs here, which __ parts from each role's stem and PostgreSQL refuses to start with pg_)." >&2
-	exit 2
-fi
+node scripts/role-prefix.ts "$QTI_PIE_PG_DATABASE" || exit 2
 
 # The settings are exported, so the grizzle config connects where this script does (src/db/connection.ts reads the same
 # variables).

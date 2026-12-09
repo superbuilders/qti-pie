@@ -223,18 +223,17 @@ const ports = [
 ] as const;
 
 /**
- * The longest database whose name, as its role prefix, leaves the scratch login's role within 63
- * bytes.
+ * The longest database name grizzle admits as a role prefix, `maxRolePrefixBytes`, under which
+ * every role of an installation fits within PostgreSQL's 63 bytes.
  */
-const longestInstalled = "a".repeat(
-  63 - "__".length - gRuntime.roleNameOf(rootLogin, gRuntime.roleSpace(undefined)).length,
-);
+const longestInstalled = "a".repeat(gRuntime.maxRolePrefixBytes);
 
 /**
  * `QTI_PIE_PG_DATABASE`: unset or empty is refused, and a name is kept exactly when it is a
- * lowercase letter, then at most 62 lowercase letters, digits or underscores, with no `__` and not
- * starting with `pg_`. Every kept name is a role prefix grizzle accepts, its roles within 63 bytes
- * as far as {@link longestInstalled}, so the scratch folders name each one's role by `roleNameOf`.
+ * lowercase letter, then lowercase letters, digits or underscores, with no `__`, neither `pg` nor
+ * starting with `pg_`, and at most {@link longestInstalled}'s bytes: grizzle's role prefix rule, as
+ * its docs state it (`rolePrefixOf`). So the scratch folders name each kept one's role by
+ * `roleNameOf`.
  */
 const databases = [
   kept("qti_pie", "qti_pie", "qti_pie"),
@@ -248,7 +247,8 @@ const databases = [
   refused<string>("a leading underscore", "_qti_pie"),
   refused<string>("a doubled underscore", "qti__pie"),
   refused<string>("PostgreSQL's reserved pg_", "pg_qti"),
-  refused<string>("64 bytes", "a".repeat(64)),
+  refused<string>("PostgreSQL's reserved pg", "pg"),
+  refused<string>("one byte past the longest", `${longestInstalled}a`),
   refused<string>("a hyphen", "gr8-des"),
 ] as const;
 
