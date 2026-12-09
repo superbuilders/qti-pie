@@ -9,7 +9,7 @@
  *
  * @module
  */
-import type { Single } from "@qti-pie/processing/value.ts";
+import type { Single, Text } from "@qti-pie/processing/value.ts";
 
 /**
  * One `directedPair` of a response: `chip`, its first identifier, the choice a child moves (a
@@ -43,13 +43,14 @@ export const pairsOf = (singles: readonly Single[]): readonly Pair[] =>
   );
 
 /**
- * Give the `pair`s among a value's singles, in order, each as written. A single of another base
- * type, which a `pair` binding never holds, gives none.
+ * Give the `pair`s among a value's singles, in order, each as written, its identifiers the value's
+ * own nonempty texts. A single of another base type, which a `pair` binding never holds, gives
+ * none.
  *
  * @param singles The value's singles, as the view shows them or the correct response holds them.
  * @returns The pairs.
  */
-export const unorderedPairsOf = (singles: readonly Single[]): readonly UnorderedPair[] =>
+export const unorderedPairsOf = (singles: readonly Single[]): readonly (readonly [Text, Text])[] =>
   singles.flatMap((single) =>
     single.base === "pair" ? [[single.value.first, single.value.second] as const] : [],
   );

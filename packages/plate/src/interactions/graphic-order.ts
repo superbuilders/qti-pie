@@ -66,7 +66,7 @@ import type {
   RedactedLevel,
   ReferencingChoice,
 } from "#plate/model/item.ts";
-import { isText, single } from "@qti-pie/processing/value.ts";
+import { single } from "@qti-pie/processing/value.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { fromSingles } from "#plate/model/values.ts";
@@ -183,14 +183,15 @@ interface GraphicOrderPayload {
  * Keep the identifiers that name a hotspot, each once at its first place, and at most as many as
  * the interaction can order.
  *
+ * @template T The identifiers' type, kept as given.
  * @param interaction The hotspots and the bounds.
  * @param identifiers The identifiers, in the order shown.
  * @returns The identifiers the page can show as ordered, in order.
  */
-const keptOf = (
+const keptOf = <T extends string>(
   interaction: Pick<GraphicOrderInteraction, "bounds" | "hotspots">,
-  identifiers: readonly string[],
-): readonly string[] => {
+  identifiers: readonly T[],
+): readonly T[] => {
   const known = new Set(interaction.hotspots.map((hotspot) => hotspot.identifier));
 
   return [...new Set(identifiers)]
@@ -217,7 +218,7 @@ const shownValue = (interaction: GraphicOrderInteraction, stored: Value): Value 
   return fromSingles(
     "identifier",
     "ordered",
-    kept.flatMap((identifier) => (isText(identifier) ? [single("identifier", identifier)] : [])),
+    kept.map((identifier) => single("identifier", identifier)),
   );
 };
 

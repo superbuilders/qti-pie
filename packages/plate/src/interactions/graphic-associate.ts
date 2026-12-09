@@ -76,7 +76,7 @@ import type {
   RedactedLevel,
   ReferencingChoice,
 } from "#plate/model/item.ts";
-import { isText, single } from "@qti-pie/processing/value.ts";
+import { single } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { fromSingles, singlesIn } from "#plate/model/values.ts";
 import type { Declared } from "#plate/model/values.ts";
@@ -233,22 +233,23 @@ interface GraphicAssociatePayload {
  * its first place whichever order it came in, and at most as many as the interaction allows when
  * `max-associations` is above 0.
  *
+ * @template P The pairs' type, kept as given.
  * @param interaction The hotspots and the most pairs.
  * @param interaction.hotspots The hotspots.
  * @param interaction.maxAssociations The most pairs; 0 is no limit.
  * @param given The pairs, in the order shown.
  * @returns The pairs the page shows, in order.
  */
-const keptPairs = (
+const keptPairs = <P extends UnorderedPair>(
   interaction: {
     readonly hotspots: readonly { readonly identifier: string }[];
     readonly maxAssociations: bigint;
   },
-  given: readonly UnorderedPair[],
-): readonly UnorderedPair[] => {
+  given: readonly P[],
+): readonly P[] => {
   const known = new Set(interaction.hotspots.map((hotspot) => hotspot.identifier));
   const seen = new Set<string>();
-  const kept: UnorderedPair[] = [];
+  const kept: P[] = [];
 
   for (const pair of given) {
     const [a, b] = pair;
@@ -280,8 +281,8 @@ const shownValue = (interaction: GraphicAssociateInteraction, stored: Value): Va
   return fromSingles(
     "pair",
     stored.kind,
-    keptPairs(interaction, unorderedPairsOf(singlesIn(stored))).flatMap(([first, second]) =>
-      isText(first) && isText(second) ? [single("pair", { first, second })] : [],
+    keptPairs(interaction, unorderedPairsOf(singlesIn(stored))).map(([first, second]) =>
+      single("pair", { first, second }),
     ),
   );
 };
