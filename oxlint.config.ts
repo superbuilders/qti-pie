@@ -258,6 +258,20 @@ const effectFreeGlobals: ReadonlyArray<RestrictedGlobal> = [
 ];
 
 /**
+ * The effect-free globals read as properties of a global object (`globalThis.Date.now()`,
+ * `self.crypto`), which `no-restricted-globals` never sees: each is refused on `globalThis`,
+ * `global`, `self` and `window` as it is by its own name.
+ */
+const effectFreeProperties: ReadonlyArray<RestrictedProperty> = [
+  "globalThis",
+  "global",
+  "self",
+  "window",
+].flatMap((object) =>
+  effectFreeGlobals.map(({ message, name }) => ({ message, object, property: name })),
+);
+
+/**
  * The imports an effect-free package refuses beyond Effect at run time, which the preset's own
  * effect-free rule owns: any Node built-in, and PostgreSQL's client.
  */
@@ -374,16 +388,19 @@ const importsOn = (paths: ReadonlyArray<string>, imports: RestrictedImports): Re
 });
 
 /**
- * A restriction of effect-free code on its paths: its import lists, and the effect-free globals,
- * which every place of processing's source keeps, its narrowest leaf too.
+ * A restriction of effect-free code on its paths: its import lists, and the effect-free globals by
+ * name and as a global object's properties, which every place of processing's source keeps, its
+ * narrowest leaf too.
  *
  * @param paths Its paths: one ending in "/" a directory, any other one file.
  * @param imports Its import lists.
  * @returns The restriction.
  */
 const effectFreeOn = (paths: ReadonlyArray<string>, imports: RestrictedImports): Restriction => ({
-  ...importsOn(paths, imports),
+  paths,
   restrictedGlobals: effectFreeGlobals,
+  restrictedImports: imports,
+  restrictedProperties: effectFreeProperties,
 });
 
 /**
