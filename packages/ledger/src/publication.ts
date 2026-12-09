@@ -46,11 +46,12 @@ import { insertWrite, uploaderWrites } from "@qti-pie/pantry/qti/logins.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import { compileItem, compileTest } from "@qti-pie/processing";
 import type { CompiledItem } from "@qti-pie/processing";
-import { Effect, Result } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { treeInputOf } from "#ledger/grading/programs.ts";
 import { compiledOutcomeOf } from "#ledger/ledger.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { saidSentenceRowsOf } from "#ledger/speech.ts";
+import type { SpeechRefused } from "#ledger/speech.ts";
 
 /**
  * The relations a publication writes beside pantry's, by name and by the mode a role writes each
@@ -77,14 +78,50 @@ interface ItemRefTarget {
 }
 
 /**
+ * A document of a package the export cannot write in its export charset (pantry's `treeXml`), so
+ * the publication has neither its digest, its compile's verdict nor its said sentences, and
+ * publishes nothing of the package. The import read the document with crust, which chose that
+ * charset as one that writes it, so this is a defect of crust's reader or of pantry's writer: the
+ * host reports it naming the document, and no read-aloud refusal stands in for it.
+ */
+export class DocumentUnwritten extends Schema.TaggedError<DocumentUnwritten>()(
+  "DocumentUnwritten",
+  { package: Schema.String, path: Schema.String, reason: Schema.String },
+) {
+  /**
+   * The document, why the export could not write it, and where the defect is reported.
+   */
+  override get message(): string {
+    return `The export cannot write ${this.path} of the package ${this.package}, so it is not published: ${this.reason} The import read the document and chose this charset to write it, so this is a defect of crust or pantry; report it with the document.`;
+  }
+}
+
+/**
+ * A document's root and digest as the compiler reads it ({@link treeInputOf}), its export's failure
+ * named by the document.
+ *
+ * @param pkg - The package's name.
+ * @param listed - The document, as the import read it.
+ * @returns Its input, or {@link DocumentUnwritten}.
+ */
+const writtenInputOf = (pkg: string, listed: ListedDocument) =>
+  Effect.mapError(
+    treeInputOf(listed.tree),
+    ({ message }) => new DocumentUnwritten({ package: pkg, path: listed.path, reason: message }),
+  );
+
+/**
  * The compile's verdict on every item and test of a package, by its path: each item compiled, then
  * each test against the items its refs name.
  *
+ * @param pkg - The package's name, which a document the export cannot write is named by.
  * @param documents - The package's documents, as the import read them.
  * @param itemRefs - Every item ref's item document, as the import resolved it.
- * @returns Each item's and test's path with its verdict.
+ * @returns Each item's and test's path with its verdict; {@link DocumentUnwritten} for a document
+ *   the export cannot write.
  */
 export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf(
+  pkg: string,
   documents: readonly ListedDocument[],
   itemRefs: Iterable<ItemRefTarget>,
 ) {
@@ -95,7 +132,7 @@ export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf
   }[] = [];
 
   for (const listed of documents.filter(({ tree }) => tree.root.kind === "qti-assessment-item")) {
-    const { digest, root } = yield* treeInputOf(listed.tree);
+    const { digest, root } = yield* writtenInputOf(pkg, listed);
     const checked = compileItem(root, digest);
 
     if (checked.ok) {
@@ -108,7 +145,7 @@ export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf
   const refs = [...itemRefs];
 
   for (const listed of documents.filter(({ tree }) => tree.root.kind === "qti-assessment-test")) {
-    const { digest, root } = yield* treeInputOf(listed.tree);
+    const { digest, root } = yield* writtenInputOf(pkg, listed);
     const members = new Map(
       refs
         .filter(({ path }) => path === listed.path)
@@ -141,11 +178,14 @@ const spokenKinds: ReadonlySet<string> = new Set([
 /**
  * The said sentences of every item, stimulus and test of a package, each document's rows by
  * `saidSentenceRowsOf` (`#ledger/speech.ts`) from its bytes as the export writes them, and each
- * document plate's read-aloud refuses, which has no rows.
+ * document plate's read-aloud refuses, which has no rows. Only a read-aloud refusal is kept beside
+ * the rows: a document the export cannot write fails the whole read, as {@link DocumentUnwritten},
+ * never a refusal in the list.
  *
  * @param pkg - The package's name, which a refusal names.
  * @param documents - The package's documents, as the import read them.
- * @returns Every said sentence's row, and every refused document's refusals.
+ * @returns Every said sentence's row, and every refused document's refusals;
+ *   {@link DocumentUnwritten} for a document the export cannot write.
  */
 export const saidOfPackage = Effect.fn("publication.said")(function* saidOfPackage(
   pkg: string,
@@ -154,15 +194,21 @@ export const saidOfPackage = Effect.fn("publication.said")(function* saidOfPacka
   const read = yield* Effect.forEach(
     documents.filter(({ tree }) => spokenKinds.has(tree.root.kind)),
     (listed) =>
-      Effect.result(
-        Effect.flatMap(treeXml(listed.tree), (bytes) =>
-          saidSentenceRowsOf(pkg, listed.path, bytes),
+      Effect.flatMap(
+        Effect.mapError(
+          treeXml(listed.tree),
+          ({ message }) =>
+            new DocumentUnwritten({ package: pkg, path: listed.path, reason: message }),
         ),
+        (bytes) => Effect.result(saidSentenceRowsOf(pkg, listed.path, bytes)),
       ),
+  );
+  const refused: readonly SpeechRefused[] = read.flatMap((each) =>
+    Result.isFailure(each) ? [each.failure] : [],
   );
 
   return {
-    refused: read.flatMap((each) => (Result.isFailure(each) ? [each.failure] : [])),
+    refused,
     rows: read.flatMap((each) => (Result.isSuccess(each) ? each.success : [])),
   };
 });
@@ -179,13 +225,14 @@ export const saidOfPackage = Effect.fn("publication.said")(function* saidOfPacka
  *
  * @param pkg - The package, as `readPackage` read it under its name.
  * @returns `input`, what `db.workload.publish.once` takes, the media files to store first, and the
- *   read-aloud refusals.
+ *   read-aloud refusals, which hold only plate's (`SpeechRefused`); {@link DocumentUnwritten} where
+ *   the export cannot write a document, which publishes nothing.
  */
 export const publishInputOf = Effect.fn("publication.input")(function* publishInputOf(
   pkg: QtiPackage,
 ) {
   const rows = yield* importRowsOf(pkg);
-  const verdicts = yield* verdictsOf(pkg.documents, rows.insert.ItemRefDocument);
+  const verdicts = yield* verdictsOf(rows.package, pkg.documents, rows.insert.ItemRefDocument);
   const said = yield* saidOfPackage(rows.package, pkg.documents);
 
   return {

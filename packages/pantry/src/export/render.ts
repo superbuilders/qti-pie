@@ -51,7 +51,13 @@ export const documentXml = (document: Place, rows: Iterable<ScanRow<Composed>>) 
  * (`unshred`), so a publishing host reads each document of its package as XML in the transaction
  * that stores it.
  *
+ * The tree is one crust read, and crust chose its export charset as one that writes it, UTF-8 where
+ * its own cannot (`exportCharset`), so an encoder failure here is a defect of the reader or the
+ * writer; it stays in the error channel all the same, for the caller to name the document it
+ * failed, since nothing of it is stored yet and the caller is the one that refuses it.
+ *
  * @param tree - The document's tree, as the import read it.
- * @returns The document's bytes in its export charset, dying as {@link scanXml} does.
+ * @returns The document's bytes in its export charset, or crust's `EncodeError` where the charset
+ *   cannot write it.
  */
-export const treeXml = (tree: XdmDocument<Composed>) => Effect.orDie(unshred(tree, names));
+export const treeXml = (tree: XdmDocument<Composed>) => unshred(tree, names);

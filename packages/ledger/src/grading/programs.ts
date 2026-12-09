@@ -9,6 +9,7 @@
  * @module
  */
 import { createHash } from "node:crypto";
+import type { EncodeError } from "@qti-pie/crust/errors.ts";
 import { treeElementOf, xmlElementOf } from "@qti-pie/pantry/export/element.ts";
 import { addRow, emptyScan } from "@qti-pie/pantry/export/pages.ts";
 import { documentXml, treeXml } from "@qti-pie/pantry/export/render.ts";
@@ -92,11 +93,12 @@ export const scannedInputOf = (
  * a publication's, each element at the `start` it is stored at.
  *
  * @param tree - The document's tree.
- * @returns Its root and digest, a publication's and a grade's alike.
+ * @returns Its root and digest, a publication's and a grade's alike, or crust's `EncodeError` where
+ *   the export cannot write it (pantry's `treeXml`), which a publication names its document by.
  */
 export const treeInputOf = (
   tree: QtiPackage["documents"][number]["tree"],
-): Effect.Effect<ProgramInput> =>
+): Effect.Effect<ProgramInput, EncodeError> =>
   Effect.map(treeXml(tree), (bytes) => ({ digest: digestOf(bytes), root: treeElementOf(tree) }));
 
 /**
