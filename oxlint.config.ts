@@ -374,6 +374,30 @@ const importsOn = (paths: ReadonlyArray<string>, imports: RestrictedImports): Re
 });
 
 /**
+ * A restriction of effect-free code on its paths: its import lists, and the effect-free globals,
+ * which every place of processing's source keeps, its narrowest leaf too.
+ *
+ * @param paths Its paths: one ending in "/" a directory, any other one file.
+ * @param imports Its import lists.
+ * @returns The restriction.
+ */
+const effectFreeOn = (paths: ReadonlyArray<string>, imports: RestrictedImports): Restriction => ({
+  ...importsOn(paths, imports),
+  restrictedGlobals: effectFreeGlobals,
+});
+
+/**
+ * The lists of a leaf a host imports from its path: it imports nothing.
+ *
+ * @param message Why it imports nothing.
+ * @returns The lists.
+ */
+const leafImports = (message: string): RestrictedImports => ({
+  paths: [],
+  patterns: [{ group: ["*", "**"], message }],
+});
+
+/**
  * The lists of each package's `alpha/` folder, which keeps its package's lists without the `alpha/`
  * ban: plate's its core's, the server's the UI's, specimen's Chrome's, processing's the effect-free
  * ones.
@@ -392,7 +416,7 @@ const alphaFolder = (folder: string): Restriction => {
     return { ...importsOn([folder], nothing), restrictedProperties: specimenChromeProperties };
   }
   if (folder.startsWith("packages/processing/")) {
-    return { ...importsOn([folder], effectFreeImports), restrictedGlobals: effectFreeGlobals };
+    return effectFreeOn([folder], effectFreeImports);
   }
 
   return importsOn([folder], nothing);
@@ -413,7 +437,9 @@ const processingTests: ReadonlyArray<string> = [
  * then each package's own lists, then plate's narrower places (its UI data entry, its digest, its
  * tests, the modules a page loads), then the `alpha/` folders, which keep their package's lists
  * without the `alpha/` ban, and the check ETL (`packages/checks/`), Alpha's whole, which runs
- * Alpha's check registry, and last the places inside them.
+ * Alpha's check registry and keeps the server's UI ban, and last the places inside them, each
+ * restating its package's lists: processing's leaves keep the effect-free globals, and plate's
+ * core leaves keep the `alpha/` ban.
  */
 const restrictions: ReadonlyArray<Restriction> = [
   importsOn(["./"], coreRefusesAlpha),
@@ -444,10 +470,7 @@ const restrictions: ReadonlyArray<Restriction> = [
     restrictedProperties: frameWaitProperties,
   },
   importsOn(["packages/ledger/", "packages/pantry/"], joined(serverRefusesUi, coreRefusesAlpha)),
-  {
-    ...importsOn(["packages/processing/src/"], joined(coreRefusesAlpha, effectFreeImports)),
-    restrictedGlobals: effectFreeGlobals,
-  },
+  effectFreeOn(["packages/processing/src/"], joined(coreRefusesAlpha, effectFreeImports)),
   importsOn(processingTests, coreRefusesAlpha),
   importsOn(["packages/plate/src/"], joined(coreRefusesAlpha, plateCore)),
   importsOn(
@@ -496,11 +519,8 @@ const restrictions: ReadonlyArray<Restriction> = [
   },
   importsOn(plateClientModules, joined(coreRefusesAlpha, plateCore, pageLoadsLittle)),
   ...pathsOf("packages/*/src/alpha").map((folder) => alphaFolder(`${folder}/`)),
-  importsOn(["packages/checks/"], nothing),
-  {
-    ...importsOn(["packages/processing/src/registry.ts"], effectFreeImports),
-    restrictedGlobals: effectFreeGlobals,
-  },
+  importsOn(["packages/checks/"], serverRefusesUi),
+  effectFreeOn(["packages/processing/src/registry.ts"], effectFreeImports),
   importsOn(
     processingTests.filter((path) => path.startsWith("packages/processing/src/alpha/")),
     nothing,
@@ -516,26 +536,24 @@ const restrictions: ReadonlyArray<Restriction> = [
     plateClientModules.filter((module) => module.startsWith("packages/plate/src/alpha/")),
     joined(plateCore, pageLoadsLittle),
   ),
-  importsOn(["packages/plate/src/alpha/pci-modules.ts"], {
-    paths: [],
-    patterns: [
-      {
-        group: ["*", "**"],
-        message:
-          "The index of Alpha's PCI modules is a leaf a host outside qti-pie imports: it imports nothing.",
-      },
-    ],
-  }),
-  importsOn(["packages/plate/src/alpha/answer-wire.ts", "packages/processing/src/completion.ts"], {
-    paths: [],
-    patterns: [
-      {
-        group: ["*", "**"],
-        message:
-          "AlphaTest's answer wire and processing's completion are leaves the AlphaTest player and backend import from their paths: they import nothing.",
-      },
-    ],
-  }),
+  importsOn(
+    ["packages/plate/src/alpha/pci-modules.ts"],
+    leafImports(
+      "The index of Alpha's PCI modules is a leaf a host outside qti-pie imports: it imports nothing.",
+    ),
+  ),
+  importsOn(
+    ["packages/plate/src/alpha/answer-wire.ts"],
+    leafImports(
+      "AlphaTest's answer wire is a leaf the AlphaTest player and backend import from its path: it imports nothing.",
+    ),
+  ),
+  effectFreeOn(
+    ["packages/processing/src/completion.ts"],
+    leafImports(
+      "Processing's completion is a leaf the AlphaTest player and backend import from its path: it imports nothing.",
+    ),
+  ),
   importsOn(["packages/plate/src/alpha/route.ts"], {
     paths: [],
     patterns: [
@@ -553,22 +571,28 @@ const restrictions: ReadonlyArray<Restriction> = [
     ],
   }),
   importsOn(
-    [
-      "packages/plate/src/alpha/read-aloud-recorded.ts",
-      "packages/plate/src/alpha/body-flow.ts",
-      "packages/plate/src/content/view.ts",
-    ],
+    ["packages/plate/src/alpha/read-aloud-recorded.ts", "packages/plate/src/alpha/body-flow.ts"],
     {
       paths: [],
       patterns: [
         {
           group: ["*", "**", "!arkregex", "!#plate/alpha/body-flow.ts", "!#plate/content/view.ts"],
           message:
-            "Alpha's read-aloud check, its body-flow reader and the reading of a rubric block's view are leaves AlphaTest's backend imports from their paths: they import arkregex and each other alone.",
+            "Alpha's read-aloud check and its body-flow reader are leaves AlphaTest's backend imports from their paths: they import arkregex, each other and the reading of a rubric block's view alone.",
         },
       ],
     },
   ),
+  importsOn(["packages/plate/src/content/view.ts"], {
+    paths: [],
+    patterns: [
+      {
+        group: ["*", "**", "!arkregex"],
+        message:
+          "The reading of a rubric block's view is a core leaf AlphaTest's backend imports through Alpha's read-aloud check and body-flow reader: it imports arkregex alone, and core never imports alpha/.",
+      },
+    ],
+  }),
 ];
 
 /**
