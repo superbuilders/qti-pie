@@ -86,6 +86,6 @@ export const tapStep = (arrangement: BoxesArrangement, chip: string): Step => {
   }
 
   return open === undefined
-    ? { ok: false, refusal: { chip, partner: null, reason: "totalReached", target: null } }
+    ? { ok: false, refusal: { chip, reason: "totalReached" } }
     : place(arrangement, lifted.picked, open.half);
 };

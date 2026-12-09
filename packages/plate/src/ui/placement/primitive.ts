@@ -48,6 +48,7 @@ import type { ChangeDetails, DragPreview } from "@ui-sdk/core";
 import { definePrimitive } from "#plate/ui/define-primitive.ts";
 import { flag } from "#plate/ui/attributes.ts";
 import { fillLabel } from "#plate/ui/labels.ts";
+import { refusalWords } from "#plate/ui/placement/labels.ts";
 import type { PlacementLabels } from "#plate/ui/placement/labels.ts";
 import {
   bank,
@@ -77,6 +78,7 @@ import type {
   Sequence,
   SequenceBoard,
   Spot,
+  Stale,
   Step,
 } from "#plate/placement/machine.ts";
 
@@ -821,17 +823,17 @@ export const placement = definePrimitive({
      *
      * @param refusal Why the step was refused.
      */
-    const refused = (refusal: Refusal) => {
+    const refused = (refusal: Refusal | Stale) => {
       if (refusal.reason === "unknown") {
         store.set({ held: null });
 
         return;
       }
 
-      const chip = refusal.chip === null ? "" : chipName(refusal.chip, bank);
-      const target = refusal.target === null ? "" : targetName(refusal.target);
-      const partner = refusal.partner === null ? "" : chipName(refusal.partner, bank);
-      const text = fillLabel(store.get().labels[refusal.reason], { chip, partner, target });
+      const text = fillLabel(
+        store.get().labels[refusal.reason],
+        refusalWords(refusal, (chip) => chipName(chip, bank), targetName),
+      );
 
       store.set({ message: text });
       announce(text, { priority: "assertive" });

@@ -259,43 +259,44 @@ export interface Picked {
 }
 
 /**
- * Why a step was refused, by the key of the label that says so (`PlacementLabels`).
+ * Why a step was refused, which a label says (`PlacementLabels`, keyed by `reason`), with the chip
+ * and the spot the label names. Each arm carries exactly what its label reads.
  *
  * - `pickFirst`: a place was chosen with no chip held.
- * - `targetFull`: the target holds its capacity, and a swap does not apply.
- * - `chipUsedUp`: the chip from the bank is placed as often as its `match-max` allows.
- * - `totalReached`: a new association would pass `max-associations`.
- * - `pairMade`: the target already holds the chip, and the board does not repeat pairs; on a board of
- *   boxes, another box already pairs the chip with the one in the half beside it, in either order.
- * - `notInGroup`: the chip's `match-group` leaves the target out, or the target's leaves the chip
- *   out; on a board of boxes, either chip's leaves out the other.
- * - `selfPair`: on a board of boxes, the half beside the target holds the same chip, which no pair
- *   joins with itself.
- * - `unknown`: the step names a chip or place the board lacks, or a chip where the placements do not
- *   hold it, as when the response changed under a held chip. No label says it, since the child did
- *   not cause it.
+ * - `chipUsedUp`: `chip`, from the bank, is placed as often as its `match-max` allows.
+ * - `totalReached`: placing `chip` as a new association would pass `max-associations`.
+ * - `targetFull`: the `target` holds its capacity, and a swap does not apply.
+ * - `pairMade`: on a board of pairs, the `target` already holds `chip`, and the board does not repeat
+ *   pairs; on a board of boxes, another box already pairs `chip` with `partner`, the chip in the
+ *   half beside the `target` half, in either order.
+ * - `notInGroup`: on a board of pairs, `chip`'s `match-group` leaves the `target` out, or the
+ *   target's leaves the chip out; on a board of boxes, `chip`'s or `partner`'s leaves out the
+ *   other.
+ * - `selfPair`: on a board of boxes, the half beside the `target` half holds `chip` itself, which no
+ *   pair joins with itself.
  */
-export type RefusalReason =
-  | "pickFirst"
-  | "targetFull"
-  | "chipUsedUp"
-  | "totalReached"
-  | "pairMade"
-  | "notInGroup"
-  | "selfPair"
-  | "unknown";
+export type Refusal =
+  | { readonly reason: "pickFirst" }
+  | { readonly chip: string; readonly reason: "chipUsedUp" | "totalReached" }
+  | {
+      readonly chip: string;
+      readonly reason: "notInGroup" | "pairMade" | "targetFull";
+      readonly target: Target;
+    }
+  | {
+      readonly chip: string;
+      readonly partner: string;
+      readonly reason: "notInGroup" | "pairMade" | "selfPair";
+      readonly target: Half;
+    };
 
 /**
- * A refused step's reason, with the chip and the target it concerns, so an announcement can name
- * them: `null` where the reason concerns none. `partner` is the chip a refused pair on a board of
- * boxes would join `chip` with, the one in the half beside the target, and `null` on every other
- * refusal.
+ * A step the machine cannot judge, as no child causes one: it names a chip or a place the board
+ * lacks, or a chip where the placements do not hold it, as when the response changed under a held
+ * chip. No label says it, so it carries nothing to name.
  */
-export interface Refusal {
-  readonly reason: RefusalReason;
-  readonly chip: string | null;
-  readonly target: Spot | null;
-  readonly partner: string | null;
+export interface Stale {
+  readonly reason: "unknown";
 }
 
 /**
@@ -324,11 +325,12 @@ export type Move =
   | { readonly kind: "canceled"; readonly chip: string; readonly from: Place };
 
 /**
- * A refused step: why, and nothing else, since a refused step changes nothing.
+ * A refused step: why, a {@link Refusal} the child is told or a {@link Stale} step no one is, and
+ * nothing else, since a refused step changes nothing.
  */
 export interface Refused {
   readonly ok: false;
-  readonly refusal: Refusal;
+  readonly refusal: Refusal | Stale;
 }
 
 /**
@@ -655,30 +657,23 @@ const sameBag = (a: Pairs, b: Pairs): boolean =>
 /**
  * Build a refused step.
  *
- * @param reason Why it was refused.
- * @param chip The chip it concerns, if any.
- * @param target The target it concerns, if any.
- * @param partner The chip a refused pair on a board of boxes would join `chip` with, `null` for any
- *   other refusal.
- * @returns The refusal.
+ * @param refusal Why it was refused.
+ * @returns The refused step.
  */
-const refuse = (
-  reason: RefusalReason,
-  chip: string | null,
-  target: Spot | null,
-  partner: string | null,
-): Refused => ({
-  ok: false,
-  refusal: { chip, partner, reason, target },
-});
+const refuse = (refusal: Refusal): Refused => ({ ok: false, refusal });
 
 /**
- * Name the spot a place is, for a refusal.
- *
- * @param place A place.
- * @returns The spot, or `null` for the bank.
+ * The refused step the machine cannot judge ({@link Stale}).
  */
-const spotOf = (place: Place): Spot | null => (place.kind === "bank" ? null : place);
+const stale: Refused = { ok: false, refusal: { reason: "unknown" } };
+
+/**
+ * Name a board of pairs' target as a place.
+ *
+ * @param id The target's identifier.
+ * @returns The target.
+ */
+const targetOf = (id: string): Target => ({ id, kind: "target" });
 
 /**
  * Build the step that puts the held chip down with nothing moved.
@@ -898,18 +893,18 @@ const entryRefusal = (
   const { chip, from } = picked;
 
   if (!inGroup(arrangement, chip, rule.id)) {
-    return refuse("notInGroup", chip, to, null);
+    return refuse({ chip, reason: "notInGroup", target: to });
   }
 
   if (from.kind === "bank" && usedUp(arrangement, chip)) {
-    return refuse("chipUsedUp", chip, null, null);
+    return refuse({ chip, reason: "chipUsedUp" });
   }
 
   if (
     !arrangement.repeats &&
     matching(arrangement.placements, { chip, target: rule.id }).length > 0
   ) {
-    return refuse("pairMade", chip, to, null);
+    return refuse({ chip, reason: "pairMade", target: to });
   }
 
   return undefined;
@@ -940,7 +935,7 @@ const swapPair = (
   const rest = removeOne(left, occupant);
 
   if (source !== null && !inGroup(arrangement, occupant.chip, source.target)) {
-    return refuse("notInGroup", occupant.chip, spotOf(from), null);
+    return refuse({ chip: occupant.chip, reason: "notInGroup", target: targetOf(source.target) });
   }
 
   if (
@@ -948,7 +943,7 @@ const swapPair = (
     !arrangement.repeats &&
     matching(rest, { chip: occupant.chip, target: source.target }).length > 0
   ) {
-    return refuse("pairMade", occupant.chip, spotOf(from), null);
+    return refuse({ chip: occupant.chip, reason: "pairMade", target: targetOf(source.target) });
   }
 
   const entry: Pair = { chip, target: occupant.target };
@@ -992,7 +987,7 @@ const placePair = (arrangement: PairsArrangement, picked: Picked, to: Place): St
     from.kind === "half" ||
     source === undefined
   ) {
-    return refuse("unknown", chip, spotOf(from), null);
+    return stale;
   }
 
   if (to.kind === "bank") {
@@ -1008,7 +1003,7 @@ const placePair = (arrangement: PairsArrangement, picked: Picked, to: Place): St
   const rule = to.kind === "target" ? targetRule(arrangement, to.id) : undefined;
 
   if (to.kind !== "target" || rule === undefined) {
-    return refuse("unknown", chip, to, null);
+    return stale;
   }
 
   if (samePlace(to, from)) {
@@ -1025,7 +1020,7 @@ const placePair = (arrangement: PairsArrangement, picked: Picked, to: Place): St
 
   if (!reached(rule.capacity, held.length)) {
     if (source === null && reached(arrangement.total, placements.length)) {
-      return refuse("totalReached", chip, to, null);
+      return refuse({ chip, reason: "totalReached" });
     }
 
     const left = source === null ? placements : removeOne(placements, source);
@@ -1041,7 +1036,7 @@ const placePair = (arrangement: PairsArrangement, picked: Picked, to: Place): St
 
   return arrangement.swap && isOne(rule.capacity) && occupant !== undefined
     ? swapPair(arrangement, picked, source, occupant, to)
-    : refuse("targetFull", chip, to, null);
+    : refuse({ chip, reason: "targetFull", target: to });
 };
 
 /**
@@ -1067,7 +1062,7 @@ const placeInSequence = (arrangement: SequenceArrangement, picked: Picked, to: P
     at === undefined ||
     (at !== null && placements[at] !== chip)
   ) {
-    return refuse("unknown", chip, spotOf(from), null);
+    return stale;
   }
 
   if (to.kind === "bank") {
@@ -1084,7 +1079,7 @@ const placeInSequence = (arrangement: SequenceArrangement, picked: Picked, to: P
   const occupant = into === undefined ? undefined : placements[into];
 
   if (into === undefined || occupant === undefined) {
-    return refuse("unknown", chip, to, null);
+    return stale;
   }
 
   if (into === at) {
@@ -1092,7 +1087,7 @@ const placeInSequence = (arrangement: SequenceArrangement, picked: Picked, to: P
   }
 
   if (at === null && placements.includes(chip)) {
-    return refuse("chipUsedUp", chip, null, null);
+    return refuse({ chip, reason: "chipUsedUp" });
   }
 
   const left = at === null ? placements : placements.with(at, occupant);
@@ -1139,15 +1134,15 @@ const pairRefusal = (
   }
 
   if (partner === chip) {
-    return refuse("selfPair", chip, half, partner);
+    return refuse({ chip, partner, reason: "selfPair", target: half });
   }
 
   if (!partnered(board, chip, partner)) {
-    return refuse("notInGroup", chip, half, partner);
+    return refuse({ chip, partner, reason: "notInGroup", target: half });
   }
 
   return asked.some((other, index) => index !== half.box && samePair(other, box))
-    ? refuse("pairMade", chip, half, partner)
+    ? refuse({ chip, partner, reason: "pairMade", target: half })
     : undefined;
 };
 
@@ -1223,7 +1218,7 @@ const placeInBoxes = (arrangement: BoxesArrangement, picked: Picked, to: Place):
     from.kind === "position" ||
     (from.kind === "half" && holderOf(boxes, from) !== chip)
   ) {
-    return refuse("unknown", chip, spotOf(from), null);
+    return stale;
   }
 
   if (to.kind === "bank") {
@@ -1237,7 +1232,7 @@ const placeInBoxes = (arrangement: BoxesArrangement, picked: Picked, to: Place):
   }
 
   if (to.kind !== "half" || !offers(arrangement, to)) {
-    return refuse("unknown", chip, to, null);
+    return stale;
   }
 
   if (samePlace(to, from)) {
@@ -1245,7 +1240,7 @@ const placeInBoxes = (arrangement: BoxesArrangement, picked: Picked, to: Place):
   }
 
   if (from.kind === "bank" && usedUp(arrangement, chip)) {
-    return refuse("chipUsedUp", chip, null, null);
+    return refuse({ chip, reason: "chipUsedUp" });
   }
 
   return enterHalf(arrangement, picked, to);
@@ -1263,17 +1258,15 @@ const pickInBoxes = (arrangement: BoxesArrangement, picked: Picked): Picking => 
   const boxes = arrangement.placements;
 
   if (partnerRule(arrangement, chip) === undefined) {
-    return refuse("unknown", chip, spotOf(from), null);
+    return stale;
   }
 
   if (from.kind !== "bank") {
-    return from.kind === "half" && holderOf(boxes, from) === chip
-      ? lifted(picked)
-      : refuse("unknown", chip, from, null);
+    return from.kind === "half" && holderOf(boxes, from) === chip ? lifted(picked) : stale;
   }
 
   if (usedUp(arrangement, chip)) {
-    return refuse("chipUsedUp", chip, null, null);
+    return refuse({ chip, reason: "chipUsedUp" });
   }
 
   return reached(arrangement.total, boxes.length) &&
@@ -1282,7 +1275,7 @@ const pickInBoxes = (arrangement: BoxesArrangement, picked: Picked): Picking => 
         !moves(placeInBoxes(arrangement, picked, { box, kind: "half", side: 0 })) &&
         !moves(placeInBoxes(arrangement, picked, { box, kind: "half", side: 1 })),
     )
-    ? refuse("totalReached", chip, null, null)
+    ? refuse({ chip, reason: "totalReached" })
     : lifted(picked);
 };
 
@@ -1315,7 +1308,7 @@ const pickInBoxes = (arrangement: BoxesArrangement, picked: Picked): Picking => 
  */
 export const place = (arrangement: Arrangement, picked: Picked | null, to: Place): Step => {
   if (picked === null) {
-    return refuse("pickFirst", null, null, null);
+    return refuse({ reason: "pickFirst" });
   }
 
   if (arrangement.kind === "sequence") {
@@ -1353,16 +1346,14 @@ export const pick = (arrangement: Arrangement, chip: string, from: Place): Picki
       at === undefined ||
       (at === null && arrangement.bank === "none")
     ) {
-      return refuse("unknown", chip, spotOf(from), null);
+      return stale;
     }
 
     if (at !== null) {
-      return arrangement.placements[at] === chip
-        ? lifted(picked)
-        : refuse("unknown", chip, spotOf(from), null);
+      return arrangement.placements[at] === chip ? lifted(picked) : stale;
     }
 
-    return usedUp(arrangement, chip) ? refuse("chipUsedUp", chip, null, null) : lifted(picked);
+    return usedUp(arrangement, chip) ? refuse({ chip, reason: "chipUsedUp" }) : lifted(picked);
   }
 
   if (arrangement.kind === "boxes") {
@@ -1370,25 +1361,25 @@ export const pick = (arrangement: Arrangement, chip: string, from: Place): Picki
   }
 
   if (chipRule(arrangement, chip) === undefined) {
-    return refuse("unknown", chip, spotOf(from), null);
+    return stale;
   }
 
   if (from.kind !== "bank") {
     return from.kind === "target" &&
       matching(arrangement.placements, { chip, target: from.id }).length > 0
       ? lifted(picked)
-      : refuse("unknown", chip, from, null);
+      : stale;
   }
 
   if (usedUp(arrangement, chip)) {
-    return refuse("chipUsedUp", chip, null, null);
+    return refuse({ chip, reason: "chipUsedUp" });
   }
 
   return reached(arrangement.total, arrangement.placements.length) &&
     arrangement.targets.every(
       (rule) => !moves(placePair(arrangement, picked, { id: rule.id, kind: "target" })),
     )
-    ? refuse("totalReached", chip, null, null)
+    ? refuse({ chip, reason: "totalReached" })
     : lifted(picked);
 };
 
@@ -1415,7 +1406,7 @@ export const refusalAt = (
   arrangement: Arrangement,
   picked: Picked,
   to: Place,
-): Refusal | undefined => {
+): Refusal | Stale | undefined => {
   const step = place(arrangement, picked, to);
 
   return step.ok ? undefined : step.refusal;

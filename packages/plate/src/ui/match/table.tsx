@@ -23,6 +23,7 @@ import type { Declared } from "#plate/model/values.ts";
 import { flag } from "#plate/ui/attributes.ts";
 import type { Authored, NameAttributes } from "#plate/ui/attributes.ts";
 import { fillLabel } from "#plate/ui/labels.ts";
+import { refusalWords } from "#plate/ui/placement/labels.ts";
 import type { Limit } from "#plate/placement/limit.ts";
 import { matchBoardOf, press } from "#plate/placement/match-board.ts";
 import type { Cell } from "#plate/placement/match-board.ts";
@@ -30,7 +31,7 @@ import type { MatchTableLabels } from "#plate/ui/match/labels.ts";
 import type { MatchHeader } from "#plate/ui/match/match.tsx";
 import { directedPairsOf, placementsOf } from "#plate/ui/placement/associable.ts";
 import type { AssociableChoice } from "#plate/ui/placement/associable.ts";
-import type { PairsArrangement, Refusal } from "#plate/placement/machine.ts";
+import type { PairsArrangement, Refusal, Stale } from "#plate/placement/machine.ts";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 import type { Prompt } from "#plate/ui/prompt.tsx";
 import { directedPairSingles, useResponse } from "#plate/ui/responses.tsx";
@@ -105,11 +106,11 @@ const headerContent = (header: TableHeader): ReactNode => (
 /**
  * Give a header's name, for an announcement.
  *
- * @param id The header's identifier among the rows or the columns, if any.
+ * @param id The header's identifier among the rows or the columns.
  * @param headers The rows or the columns.
- * @returns Its name, empty for none.
+ * @returns Its name, empty for an identifier the headers lack.
  */
-const nameOf = (id: string | null, headers: readonly TableHeader[]): string =>
+const nameOf = (id: string, headers: readonly TableHeader[]): string =>
   headers.find((each) => each.identifier === id)?.name ?? "";
 
 /**
@@ -160,15 +161,19 @@ export const MatchTable = (props: MatchTableProps) => {
    *
    * @param refusal The machine's refusal.
    */
-  const refuse = (refusal: Refusal) => {
+  const refuse = (refusal: Refusal | Stale) => {
     if (refusal.reason === "unknown") {
       return;
     }
 
-    const text = fillLabel(labels[refusal.reason], {
-      chip: nameOf(refusal.chip, sources),
-      target: nameOf(refusal.target?.kind === "target" ? refusal.target.id : null, targets),
-    });
+    const text = fillLabel(
+      labels[refusal.reason],
+      refusalWords(
+        refusal,
+        (chip) => nameOf(chip, sources),
+        (spot) => (spot.kind === "target" ? nameOf(spot.id, targets) : ""),
+      ),
+    );
 
     setMessage(text);
     announce(text, { priority: "assertive" });

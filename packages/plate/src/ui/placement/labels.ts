@@ -6,6 +6,7 @@
  *
  * @module
  */
+import type { Half, Refusal, Target } from "#plate/placement/machine.ts";
 import type { LabelKeys, Labels } from "#plate/ui/item/interactions/labels.ts";
 
 /**
@@ -138,3 +139,44 @@ export const boxKeys = {
  * Every text a board of boxes writes, as the server filled {@link boxKeys}.
  */
 export type BoxLabels = Labels<typeof boxKeys>;
+
+/**
+ * The words a refusal's label is filled with: `{chip}`, `{target}` and `{partner}` as the page
+ * names them, each empty where the refusal names none, so a label that does not read one is filled
+ * alike.
+ */
+export type RefusalWords = Readonly<Record<"chip" | "partner" | "target", string>>;
+
+/**
+ * Give the words a refusal's label is filled with, by the chips and spots its arm names.
+ *
+ * @param refusal The machine's refusal.
+ * @param chipName A chip's name as the page shows it.
+ * @param spotName A target's or a half's name as the page shows it.
+ * @returns The words.
+ */
+export const refusalWords = (
+  refusal: Refusal,
+  chipName: (chip: string) => string,
+  spotName: (spot: Half | Target) => string,
+): RefusalWords => {
+  switch (refusal.reason) {
+    case "pickFirst": {
+      return { chip: "", partner: "", target: "" };
+    }
+    case "chipUsedUp":
+    case "totalReached": {
+      return { chip: chipName(refusal.chip), partner: "", target: "" };
+    }
+    case "notInGroup":
+    case "pairMade":
+    case "selfPair":
+    case "targetFull": {
+      return {
+        chip: chipName(refusal.chip),
+        partner: "partner" in refusal ? chipName(refusal.partner) : "",
+        target: spotName(refusal.target),
+      };
+    }
+  }
+};

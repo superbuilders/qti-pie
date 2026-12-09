@@ -41,12 +41,13 @@ import { DrawnArea, GraphicMark, PairLine, drawingsOf } from "#plate/ui/graphic/
 import { GraphicStage, useGraphicStage } from "#plate/ui/graphic/stage.tsx";
 import type { StageArea, StagePress } from "#plate/ui/graphic/stage.tsx";
 import { fillLabel } from "#plate/ui/labels.ts";
+import { refusalWords } from "#plate/ui/placement/labels.ts";
 import type { Limit } from "#plate/placement/limit.ts";
 import { halfName } from "#plate/ui/placement/associable.ts";
 import type { AssociableChoice } from "#plate/ui/placement/associable.ts";
 import { PairBoxes, usePairBoxes } from "#plate/ui/placement/boxes.tsx";
 import type { ChipFocusProps } from "#plate/ui/placement/boxes.tsx";
-import type { Boxes, BoxesArrangement, Refusal } from "#plate/placement/machine.ts";
+import type { Boxes, BoxesArrangement, Refusal, Stale } from "#plate/placement/machine.ts";
 import {
   PlacementBank,
   PlacementChip,
@@ -241,11 +242,10 @@ export const GraphicAssociate = (props: GraphicAssociateProps) => {
   /**
    * Name a chip as the list shows it: its area's name.
    *
-   * @param chip The chip's identifier, if any.
-   * @returns The name, empty for none.
+   * @param chip The chip's identifier.
+   * @returns The name, empty for an area the list lacks.
    */
-  const chipName = (chip: string | null): string =>
-    chip === null ? "" : (areasBy.get(chip)?.label ?? "");
+  const chipName = (chip: string): string => areasBy.get(chip)?.label ?? "";
 
   /**
    * Give an area's chip, in the bank or in a box, the handlers that mirror its keyboard focus onto
@@ -280,17 +280,17 @@ export const GraphicAssociate = (props: GraphicAssociateProps) => {
    *
    * @param refusal The machine's refusal.
    */
-  const refuse = (refusal: Refusal) => {
+  const refuse = (refusal: Refusal | Stale) => {
     if (refusal.reason === "unknown") {
       return;
     }
 
-    const target = refusal.target?.kind === "half" ? halfName(labels, refusal.target) : "";
-    const text = fillLabel(labels[refusal.reason], {
-      chip: chipName(refusal.chip),
-      partner: chipName(refusal.partner),
-      target,
-    });
+    const text = fillLabel(
+      labels[refusal.reason],
+      refusalWords(refusal, chipName, (spot) =>
+        spot.kind === "half" ? halfName(labels, spot) : "",
+      ),
+    );
 
     setMessage(text);
     announce(text, { priority: "assertive" });
