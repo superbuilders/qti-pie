@@ -312,8 +312,8 @@ const quarters: readonly Vertex[] = [
 ];
 
 /**
- * A square cell of the search for a polygon's deepest point: its centre, half its side, its depth
- * (the signed distance from its centre to the polygon's boundary, positive inside), and its bound,
+ * A square cell of the search for a region's deepest point: its centre, half its side, its depth
+ * (the signed distance from its centre to the region's boundary, positive inside), and its bound,
  * the most depth any of its points can have, since depth changes no faster than position.
  */
 interface Cell {
@@ -323,6 +323,67 @@ interface Cell {
   readonly x: number;
   readonly y: number;
 }
+
+/**
+ * Add a cell to a binary max-heap of cells by bound, sifting it up from the end.
+ *
+ * @param heap The heap, its greatest bound at index 0.
+ * @param cell The cell.
+ */
+const pushCell = (heap: Cell[], cell: Cell): void => {
+  let at = heap.length;
+  heap.push(cell);
+  while (at > 0) {
+    const parent = (at - 1) >> 1;
+    const above = heap[parent];
+    if (above === undefined || above.bound >= cell.bound) {
+      break;
+    }
+
+    heap[at] = above;
+    heap[parent] = cell;
+    at = parent;
+  }
+};
+
+/**
+ * Take the cell of greatest bound from a binary max-heap of cells, moving its last cell to the top
+ * and sifting it down.
+ *
+ * @param heap The heap, its greatest bound at index 0.
+ * @returns The cell, none from an empty heap.
+ */
+const popCell = (heap: Cell[]): Cell | undefined => {
+  const [top] = heap;
+  const last = heap.pop();
+  if (top === undefined || last === undefined || heap.length === 0) {
+    return top;
+  }
+
+  heap[0] = last;
+  let at = 0;
+  for (;;) {
+    const left = 2 * at + 1;
+    const right = left + 1;
+    let largest = at;
+    if ((heap[left]?.bound ?? Number.NEGATIVE_INFINITY) > (heap[largest]?.bound ?? 0)) {
+      largest = left;
+    }
+
+    if ((heap[right]?.bound ?? Number.NEGATIVE_INFINITY) > (heap[largest]?.bound ?? 0)) {
+      largest = right;
+    }
+
+    const moved = heap[largest];
+    if (largest === at || moved === undefined) {
+      return top;
+    }
+
+    heap[largest] = last;
+    heap[at] = moved;
+    at = largest;
+  }
+};
 
 /**
  * Measure the distance from a point to a segment, its ends included.
@@ -363,27 +424,39 @@ const boundaryDistance = (vertices: readonly Vertex[], x: number, y: number): nu
 };
 
 /**
- * Find the point of a box where a 1-Lipschitz function is greatest, by a best-first search of
- * square cells: each cell's bound is the function at its centre plus half its diagonal, the most
- * any of its points can hold since the function moves no faster than position, and the search
- * splits, best bound first, every cell that could still beat the best found by more than its
- * resolution, the box's smaller side divided by {@link refinement}. The function is a signed
- * distance, positive where the point stands inside the region it measures, so the point found is
- * the region's deepest, within that resolution.
+ * Find the point where a 1-Lipschitz function is greatest over a box, and positive, by a
+ * best-first search of square cells: each cell's bound is the function at its centre plus half its
+ * diagonal, the most any of its points can hold since the function moves no faster than position,
+ * and the search splits, best bound first from a binary heap, every cell that could still beat the
+ * best found, or 0 while none is positive, by more than its resolution, the box's smaller side
+ * divided by {@link refinement}. The function is a signed distance, positive where the point stands
+ * inside the region it measures and at most 0 outside the box, so the point found is the region's
+ * deepest, within that resolution.
  *
- * The search stops at the first cell, best bound first, whose bound is within the resolution of
- * the best depth found: the queue holds no cell with a higher bound, so no point is deeper than
- * the best by more than the resolution.
+ * The search starts from one square, the box's longer side across, centred on the box, never from
+ * a tiling at its shorter side, whose cells number its aspect ratio before any is split; the
+ * square's part beyond the box is outside the region and holds no positive depth. It stops at the
+ * first cell, best bound first, whose bound is within the resolution of the best depth found, or
+ * of 0: the heap holds no cell with a higher bound, so no point is deeper than the best by more
+ * than the resolution, and a region with no point deeper than that is none. Each split halves a
+ * cell's side, so every cell is split at most `log2(longer side / resolution)` levels down, and the
+ * cells split are those whose bound passes the best: `O(aspect ratio · refinement)` along a strip,
+ * each pushed and popped in `O(log cells)`.
  *
- * @param depth The function: a signed distance, in the image's pixels.
+ * @param depth The function: a signed distance, in the image's pixels, at most 0 outside the box.
  * @param box The box searched.
- * @returns The deepest point and its depth; none where no point of the box has a positive depth,
- *   or the box encloses nothing.
+ * @returns The deepest point and its depth; none where no point of the box has a depth above the
+ *   resolution's reach, or the box encloses nothing.
  * @see https://github.com/mapbox/polylabel
  */
-const deepestBy = (depth: (x: number, y: number) => number, box: Box): Interior | undefined => {
+export const deepestBy = (
+  depth: (x: number, y: number) => number,
+  box: Box,
+): Interior | undefined => {
   const { bottom, left, right, top } = box;
-  const side = Math.min(right - left, bottom - top);
+  const width = right - left;
+  const height = bottom - top;
+  const side = Math.min(width, height);
 
   if (!(side > 0)) {
     return undefined;
@@ -394,49 +467,28 @@ const deepestBy = (depth: (x: number, y: number) => number, box: Box): Interior 
 
     return { bound: value + half * Math.SQRT2, depth: value, half, x, y };
   };
-  /**
-   * Kept in ascending order of bound, so the last cell is the one to split next.
-   */
-  const queue: Cell[] = [];
-  const enqueue = (cell: Cell) => {
-    let low = 0;
-    let high = queue.length;
-    while (low < high) {
-      const middle = Math.floor((low + high) / 2);
-      if ((queue[middle]?.bound ?? 0) < cell.bound) {
-        low = middle + 1;
-      } else {
-        high = middle;
-      }
-    }
-
-    queue.splice(low, 0, cell);
-  };
   const precision = side / refinement;
+  const heap: Cell[] = [];
 
-  for (let x = left; x < right; x += side) {
-    for (let y = top; y < bottom; y += side) {
-      enqueue(cellAt(x + side / 2, y + side / 2, side / 2));
-    }
-  }
+  pushCell(heap, cellAt((left + right) / 2, (top + bottom) / 2, Math.max(width, height) / 2));
 
-  let best = cellAt((left + right) / 2, (top + bottom) / 2, 0);
-  for (let cell = queue.pop(); cell !== undefined; cell = queue.pop()) {
-    if (cell.depth > best.depth) {
+  let best: Cell | undefined;
+  for (let cell = popCell(heap); cell !== undefined; cell = popCell(heap)) {
+    if (cell.depth > (best?.depth ?? 0)) {
       best = cell;
     }
 
-    if (cell.bound - best.depth <= precision) {
+    if (cell.bound - (best?.depth ?? 0) <= precision) {
       break;
     }
 
     const half = cell.half / 2;
     for (const [dx, dy] of quarters) {
-      enqueue(cellAt(cell.x + dx * half, cell.y + dy * half, half));
+      pushCell(heap, cellAt(cell.x + dx * half, cell.y + dy * half, half));
     }
   }
 
-  return best.depth > 0 ? { clearance: best.depth, x: best.x, y: best.y } : undefined;
+  return best === undefined ? undefined : { clearance: best.depth, x: best.x, y: best.y };
 };
 
 /**
@@ -458,8 +510,33 @@ const boxOfVertices = (vertices: readonly Vertex[]): Box => {
 };
 
 /**
- * Measure a point's signed distance to a polygon's boundary: positive inside, by the hit test's
- * even-odd reading (`polygonHolds`), negative outside.
+ * Report whether a polygon holds a point by the even-odd rule, in floats: the search's reading of
+ * inside, which only signs a distance ({@link polygonDepth}), so where floats round it wrong the
+ * point is on the boundary and its distance 0 either way. The exact test, `polygonHolds` in
+ * `#plate/graphic/holds.ts`, stays the hit test's and scoring's; a search that reads thousands of
+ * depths pays no exact integers for each.
+ *
+ * @param vertices The polygon's vertices, the last joining the first.
+ * @param x The point's x coordinate.
+ * @param y The point's y coordinate.
+ * @returns Whether an odd number of edges cross the ray to the point's right.
+ */
+const evenOddInside = (vertices: readonly Vertex[], x: number, y: number): boolean => {
+  let inside = false;
+  for (const [index, to] of vertices.entries()) {
+    const [x1, y1] = vertices.at(index - 1) ?? to;
+    const [x2, y2] = to;
+    if (y1 > y !== y2 > y && x < x1 + ((y - y1) * (x2 - x1)) / (y2 - y1)) {
+      inside = !inside;
+    }
+  }
+
+  return inside;
+};
+
+/**
+ * Measure a point's signed distance to a polygon's boundary: positive inside, by the even-odd
+ * reading the hit test makes ({@link evenOddInside}), negative outside.
  *
  * @param vertices The polygon's vertices.
  * @param x The point's x coordinate.
@@ -469,7 +546,7 @@ const boxOfVertices = (vertices: readonly Vertex[]): Box => {
 const polygonDepth = (vertices: readonly Vertex[], x: number, y: number): number => {
   const distance = boundaryDistance(vertices, x, y);
 
-  return polygonHolds(vertices, { x, y }) ? distance : -distance;
+  return evenOddInside(vertices, x, y) ? distance : -distance;
 };
 
 /**
@@ -623,6 +700,16 @@ export const cornerOf = (drawing: Drawing): ImagePoint => {
 };
 
 /**
+ * Keep a diameter that is a target's: one above 0. A region that holds no circle of positive
+ * diameter, a `rect` of no width, a `poly` whose vertices lie on one line, or one thinner than the
+ * search resolves, is no target, never a target of size 0, which no scale could draw at 44 px.
+ *
+ * @param diameter The diameter, in the image's pixels.
+ * @returns It, none where it is not above 0.
+ */
+const targetOf = (diameter: number): number | undefined => (diameter > 0 ? diameter : undefined);
+
+/**
  * Give the size of an area as a target: the diameter of the largest circle it holds, which a
  * pointer anywhere inside lands on the area (WCAG 2.2's 2.5.8 measures a target by the circle it
  * holds): a `circle`'s diameter, a `rect`'s shorter side, an `ellipse`'s shorter axis, a `default`
@@ -633,28 +720,29 @@ export const cornerOf = (drawing: Drawing): ImagePoint => {
  * draws a target under its size.
  *
  * @param drawing The area's drawing.
- * @returns The diameter, in the image's pixels.
+ * @returns The diameter, in the image's pixels; none where it holds no circle of positive diameter
+ *   ({@link targetOf}).
  * @see https://www.w3.org/TR/WCAG22/#target-size-minimum
  */
-const inscribedDiameterOf = (drawing: Drawing): number => {
+const inscribedDiameterOf = (drawing: Drawing): number | undefined => {
   switch (drawing.geometry) {
     case "circle": {
-      return 2 * drawing.r;
+      return targetOf(2 * drawing.r);
     }
     case "ellipse": {
-      return 2 * Math.min(drawing.rx, drawing.ry);
+      return targetOf(2 * Math.min(drawing.rx, drawing.ry));
     }
     case "poly": {
       const box = boxOfVertices(drawing.vertices);
       const side = Math.min(box.right - box.left, box.bottom - box.top);
 
-      return 2 * Math.max(0, deepestOf(drawing).clearance - side / refinement);
+      return targetOf(2 * (deepestOf(drawing).clearance - side / refinement));
     }
     case "default":
     case "rect": {
       const { bottom, left, right, top } = drawing.box;
 
-      return Math.min(right - left, bottom - top);
+      return targetOf(Math.min(right - left, bottom - top));
     }
   }
 };
@@ -778,18 +866,21 @@ const boxesMeet = (left: Box, right: Box): boolean =>
  * targets).
  *
  * An area no earlier area meets, wholly on the image, is its own region, and its size is
- * {@link inscribedDiameterOf}'s. Any other is measured by the deepest point of its region
- * ({@link deepestBy}): its depth there the least of its depth in its own shape, its distance from
- * the image's edge, and its distance from each earlier area, which together are a 1-Lipschitz
- * function the search maximises, and its diameter taken the search's resolution short of twice
- * that, a lower bound. An ellipse is measured as a polygon inside it where it is the area, and one
- * around it where it hides another, so neither region is taken larger than it is.
+ * {@link inscribedDiameterOf}'s; a `rect` or a `default` area no earlier area meets is the box the
+ * image clips it to, its size that box's shorter side, at once, however thin the image leaves it.
+ * Any other is measured by the deepest point of its region ({@link deepestBy}): its depth there the
+ * least of its depth in its own shape, its distance from the image's edge, and its distance from
+ * each earlier area, which together are a 1-Lipschitz function the search maximises, and its
+ * diameter taken the search's resolution short of twice that, a lower bound. An ellipse is measured
+ * as a polygon inside it where it is the area, and one around it where it hides another, so neither
+ * region is taken larger than it is.
  *
  * @param areas The interaction's areas, in document order.
  * @param index The area's index among them.
  * @param size The image's size.
- * @returns The diameter, in the image's pixels; none for an area whose tap region holds no point,
- *   which is no target: its hotspot is reached through its interaction's list alone.
+ * @returns The diameter, in the image's pixels, above 0; none for an area whose tap region holds no
+ *   circle of positive diameter ({@link targetOf}), which is no target: its hotspot is reached
+ *   through its interaction's list alone.
  * @see https://www.w3.org/TR/WCAG22/#target-size-minimum
  */
 export const tapDiameterOf = (
@@ -830,6 +921,10 @@ export const tapDiameterOf = (
         }),
   );
 
+  if (hiding.length === 0 && (own.geometry === "rect" || own.geometry === "default")) {
+    return targetOf(Math.min(box.right - box.left, box.bottom - box.top));
+  }
+
   if (
     hiding.length === 0 &&
     reach.left >= image.left &&
@@ -849,7 +944,5 @@ export const tapDiameterOf = (
   );
   const resolution = Math.min(box.right - box.left, box.bottom - box.top) / refinement;
 
-  return found === undefined || found.clearance <= resolution
-    ? undefined
-    : 2 * (found.clearance - resolution);
+  return found === undefined ? undefined : targetOf(2 * (found.clearance - resolution));
 };

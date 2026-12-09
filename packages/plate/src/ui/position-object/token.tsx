@@ -81,11 +81,11 @@ const targetOf = (drawing: ObjectDrawing): number => {
  * targets are the copies the child places, each as large as its object.
  *
  * @param drawings How each of the stage's objects is drawn.
- * @returns The smallest diameter, in the stage image's pixels; infinite for no object.
+ * @returns The smallest diameter, in the stage image's pixels; none for no object.
  */
-export const smallestCopyOf = (drawings: readonly ObjectDrawing[]): number =>
-  Arr.reduce(drawings, Number.POSITIVE_INFINITY, (least, drawing) =>
-    Math.min(least, targetOf(drawing)),
+export const smallestCopyOf = (drawings: readonly ObjectDrawing[]): number | undefined =>
+  Arr.reduce(drawings, undefined, (least: number | undefined, drawing) =>
+    Math.min(least ?? Number.POSITIVE_INFINITY, targetOf(drawing)),
   );
 
 /**

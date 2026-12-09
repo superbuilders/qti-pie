@@ -13,7 +13,7 @@
  * `#plate/graphic/geometry.ts`): a pointer anywhere in that circle is on the area. The stage
  * scales the image, its overlay and every area together, by one factor, so QTI's coordinates stay
  * in the image's authored pixels, the overlay's `viewBox`; the smallest area's diameter, in those
- * pixels, decides the least factor, `floor`. Above it the stylesheet draws the stage at the
+ * pixels, decides the least factor (`StageScale`). Above it the stylesheet draws the stage at the
  * author's own size where its container's width and the host's height budget allow, smaller where
  * they do not and never larger, the image's proportions kept (the stage's sizing,
  * `#plate/ui/graphic/frame.tsx`), and the stage's own region scrolls across where the container is
@@ -29,13 +29,14 @@ import { tapDiameterOf } from "#plate/graphic/geometry.ts";
 import type { GraphicArea } from "#plate/graphic/geometry.ts";
 
 /**
- * The least factor a stage scales its authored size by, `floor`: the one at which its smallest
- * target is its target size across ({@link TargetFloor}), below the author's size where the targets
- * are larger than that, and 0 for a stage with no target, whose image may be drawn at any size.
+ * The least scale a stage renders at: `floored`, by `factor`, above 0, the factor of its authored
+ * size at which its smallest target is its target size across ({@link TargetFloor}), below 1 where
+ * the targets are larger than that; or `unconstrained`, for a stage with no target, whose image may
+ * be drawn at any size.
  */
-export interface StageScale {
-  readonly floor: number;
-}
+export type StageScale =
+  | { readonly factor: number; readonly kind: "floored" }
+  | { readonly kind: "unconstrained" };
 
 /**
  * The target size a stage never draws an area under, in CSS px, by its floor: `enhanced`, 2.5.5's
@@ -52,21 +53,22 @@ export type TargetFloor = keyof typeof targetSizes;
  * Give the least scale a stage renders at from its smallest target, in authored pixels: the one
  * that makes it its target size across.
  *
- * @param smallestTarget The smallest target's diameter in the image's authored pixels, more than
- *   0; infinite for a stage with no target, whose floor is 0.
+ * @param smallestTarget The smallest target's diameter in the image's authored pixels, above 0;
+ *   none for a stage with no target, which is unconstrained.
  * @param floor The target size the stage keeps.
  * @returns The scale.
  */
-export const stageScaleOf = (smallestTarget: number, floor: TargetFloor): StageScale => ({
-  floor: targetSizes[floor] / smallestTarget,
-});
+export const stageScaleOf = (smallestTarget: number | undefined, floor: TargetFloor): StageScale =>
+  smallestTarget === undefined
+    ? { kind: "unconstrained" }
+    : { factor: targetSizes[floor] / smallestTarget, kind: "floored" };
 
 /**
  * The smallest target of each set of areas measured, by the image size it was measured at: the
  * measure searches every overlapping area's region, so a stage that renders again with the same
  * areas reads it here. Keyed by the areas' array, which an island holds for its life.
  */
-const measured = new WeakMap<readonly GraphicArea[], Map<string, number>>();
+const measured = new WeakMap<readonly GraphicArea[], Map<string, number | undefined>>();
 
 /**
  * Find the smallest target among a stage's areas: the least diameter of an area's tap region, the
@@ -77,19 +79,23 @@ const measured = new WeakMap<readonly GraphicArea[], Map<string, number>>();
  *
  * @param areas The stage's areas, in document order.
  * @param size The image's authored size, which percentages are of.
- * @returns The diameter in authored pixels; infinite when no area is a target.
+ * @returns The diameter in authored pixels, above 0; none when no area is a target.
  */
-export const smallestTargetOf = (areas: readonly GraphicArea[], size: ImageSize): number => {
+export const smallestTargetOf = (
+  areas: readonly GraphicArea[],
+  size: ImageSize,
+): number | undefined => {
   const key = `${String(size.width)}x${String(size.height)}`;
-  const known = measured.get(areas)?.get(key);
-  if (known !== undefined) {
-    return known;
+  const sizes = measured.get(areas) ?? new Map<string, number | undefined>();
+  if (sizes.has(key)) {
+    return sizes.get(key);
   }
 
-  const smallest = Arr.reduce(areas, Number.POSITIVE_INFINITY, (least, _, index) =>
-    Math.min(least, tapDiameterOf(areas, index, size) ?? Number.POSITIVE_INFINITY),
-  );
-  const sizes = measured.get(areas) ?? new Map<string, number>();
+  const smallest = Arr.reduce(areas, undefined, (least: number | undefined, _, index) => {
+    const diameter = tapDiameterOf(areas, index, size);
+
+    return diameter === undefined || (least !== undefined && least <= diameter) ? least : diameter;
+  });
 
   sizes.set(key, smallest);
   measured.set(areas, sizes);
@@ -98,12 +104,13 @@ export const smallestTargetOf = (areas: readonly GraphicArea[], size: ImageSize)
 };
 
 /**
- * Give the width a stage never goes below, in whole CSS px: its authored width times its floor,
- * rounded up to a whole pixel so rounding never takes a target under its size.
+ * Give the width a stage never goes below, in whole CSS px: its authored width times its scale's
+ * factor, rounded up to a whole pixel so rounding never takes a target under its size; 0 for an
+ * unconstrained stage, which may be drawn at any width.
  *
  * @param size The image's authored size.
  * @param scale The stage's scale.
  * @returns The width.
  */
 export const floorWidthOf = (size: ImageSize, scale: StageScale): number =>
-  Math.ceil(size.width * scale.floor);
+  scale.kind === "unconstrained" ? 0 : Math.ceil(size.width * scale.factor);
