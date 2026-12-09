@@ -136,7 +136,7 @@ export { shownResponses, startingResponses } from "#plate/starting.ts";
 
 export { redact } from "#plate/redact.ts";
 
-export type { Redacted } from "#plate/redact/walk.ts";
+export type { Redacted, Unprinted } from "#plate/redact/walk.ts";
 
 export type { Restored } from "#plate/restore.ts";
 

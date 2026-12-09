@@ -21,7 +21,7 @@
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Option } from "effect";
+import { Effect, Option, Result } from "effect";
 import { slotsDrawnIn } from "#plate/content/math-slots.ts";
 import { readSource } from "#plate/document/read.ts";
 import { qtiNamespace } from "#plate/document/source.ts";
@@ -369,7 +369,7 @@ describe("seats", () => {
                 } as const,
               ].flatMap((showing) => {
                 const drawn = slotsDrawnIn(
-                  redact(accepted.value, shownToCandidate, showing).body,
+                  Result.getOrThrow(redact(accepted.value, shownToCandidate, showing)).body,
                   redactedSlots,
                 ).drawn;
 

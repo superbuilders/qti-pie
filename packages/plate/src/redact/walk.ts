@@ -20,7 +20,7 @@
  *
  * @module
  */
-import { Brand, Option } from "effect";
+import { Brand, Option, Result } from "effect";
 import type { Configuration } from "#plate/configuration.ts";
 import { defaultView } from "#plate/content/contract.ts";
 import type { ContentRedactKit } from "#plate/content/contract.ts";
@@ -146,23 +146,24 @@ export interface RedactedFields {
    */
   readonly shownInPlace: ReadonlySet<string>;
   readonly title: string;
-  /**
-   * The first printed variable, `param-variable` parameter or `math-variable` MathML token on
-   * content the page sees whose text passed a bound and so printed nothing: the bound in
-   * characters, the variable's identifier (a parameter's or a token's template variable), which
-   * limit the bound is, and its path (a token's `math` element's). `limit` is `"text"`
-   * with the bound 1,000,000, the most one text may hold, or `"budget"` with the output budget the
-   * redaction ran under, when the item's printed text passed it at that variable. It names the
-   * limit, not the cause, so it tells the two apart when the budget is 1,000,000 too. None when
-   * every text fits. `<Item>` refuses the item with `OutputTooLarge` naming it, so no page shows
-   * the slot blank.
-   */
-  readonly unprinted: Option.Option<{
-    readonly bound: number;
-    readonly identifier: string;
-    readonly limit: "budget" | "text";
-    readonly path: string;
-  }>;
+}
+
+/**
+ * Why a redaction gives no page: the first printed variable, `param-variable` parameter or
+ * `math-variable` MathML token on content the page sees whose text passed a bound and so printed
+ * nothing, where the page would show its slot blank. It holds the bound in characters, the
+ * variable's identifier (a parameter's or a token's template variable), which limit the bound is,
+ * and its path (a token's `math` element's). `limit` is `"text"` with the bound 1,000,000, the
+ * most one text may hold, a conversion wider than that included, or `"budget"` with the output
+ * budget the redaction ran under, when the printed text passed what remained of it at that
+ * variable. It names the limit, not the cause, so it tells the two apart when the budget is
+ * 1,000,000 too. `<Item>` refuses such an item with `OutputTooLarge` naming it.
+ */
+export interface Unprinted {
+  readonly bound: number;
+  readonly identifier: string;
+  readonly limit: "budget" | "text";
+  readonly path: string;
 }
 
 /**
@@ -397,9 +398,9 @@ interface RedactedBody {
   readonly shownInPlace: ReadonlySet<string>;
   /**
    * The first printed variable or `param-variable` parameter on content the page sees whose text
-   * passed its bound: {@link RedactedFields.unprinted}. Always none under `"structure"`.
+   * passed its bound ({@link Unprinted}). Always none under `"structure"`.
    */
-  readonly unprinted: RedactedFields["unprinted"];
+  readonly unprinted: Option.Option<Unprinted>;
 }
 
 /**
@@ -448,24 +449,18 @@ interface RedactedBody {
  * page sees binds nothing here, so a response only such notices bind, like one no interaction
  * binds, is never hidden-only.
  *
- * Under `"text"`, a printed variable or a `param-variable` parameter on content the page sees whose
- * text passed `formatPrinted`'s bound ({@link textBound}) leaves its slot empty, as NULL's does:
- * the printed variable writes nothing and the parameter passes the empty value. The walk records
- * the first such one it meets, a printed variable by its identifier and a parameter by its template
- * variable's, with the bound, the limit `"text"` and its path, so `<Item>` refuses the item rather
- * than show the blank. Content the page does not see is walked as under `"structure"`, so it
- * formats nothing and records nothing.
- *
- * Under `"text"` the walk also counts, in walk order, the characters each printed variable and
+ * Under `"text"` the walk counts, in walk order, the characters each printed variable and
  * `param-variable` parameter on content the page sees writes, against the budget, and gives the
  * formatter what remains as its bound, so it stops building a text as soon as it would pass it. The
- * first text that would pass what remains, when less than {@link textBound} remains, leaves its
- * slot empty and is recorded as above with the budget as its bound and the limit `"budget"`; from
- * there the walk formats nothing more and records nothing more, every later printed variable
- * writing nothing and every later parameter passing the empty value. A text past {@link textBound}
- * with at least that much budget left is recorded with {@link textBound}, spends nothing, and the
- * walk goes on. So the walk builds at most the budget's characters of printed text, and one member
- * more.
+ * first text that passes a bound leaves its slot empty, as NULL's does, and is recorded
+ * ({@link Unprinted}), a printed variable by its identifier and a parameter by its template
+ * variable's, with its path: with {@link textBound} and the limit `"text"` where it passed the most
+ * one text may hold (`formatPrinted`'s `text`), and with the budget and the limit `"budget"` where
+ * it passed what remained of it (`bound`). From there the walk formats nothing more, every later
+ * printed variable writing nothing and every later parameter passing the empty value, since the
+ * page refuses the item at the first. So the walk builds at most the budget's characters of printed
+ * text, and one member more. Content the page does not see is walked as under `"structure"`, so it
+ * formats nothing and records nothing.
  *
  * Under `"structure"` the walk writes no text: a printed variable the values cover leaves nothing
  * in its place, and a `param-variable` parameter they expand keeps its `value` as written. Every
@@ -514,17 +509,17 @@ const printBody = (
    * the characters of text the walk has printed there; and whether a text passed what remained of
    * the budget, after which the walk prints nothing more.
    */
-  let unprinted: RedactedFields["unprinted"] = Option.none();
+  let unprinted: Option.Option<Unprinted> = Option.none();
   let spent = 0;
   let exhausted = false;
   /**
    * Give the text a printed variable or a parameter writes, formatted within what remains of the
-   * budget and spent from it, or the empty text when it passed its bound, recording the first that
-   * did: with the budget as the bound and the limit `"budget"` when less than {@link textBound}
-   * remained, which ends the printing, and with {@link textBound} and the limit `"text"` otherwise.
-   * The walk asks for text only on content the page sees, so nothing is formatted, spent or
-   * recorded for content it does not see; under `"structure"`, and once the budget is spent, it
-   * gives the empty text without formatting.
+   * budget and spent from it, or the empty text when it passed its bound, recording it and ending
+   * the printing, since the page refuses the item at the first: with the budget as the bound and
+   * the limit `"budget"` where the text passed what remained of it, and with {@link textBound} and
+   * the limit `"text"` where it passed the most one text may hold. The walk asks for text only on
+   * content the page sees, so nothing is formatted, spent or recorded for content it does not see;
+   * under `"structure"`, and once printing ended, it gives the empty text without formatting.
    *
    * @param print The printer of the text.
    * @param identifier The printed variable's identifier, or the parameter's template variable's.
@@ -536,25 +531,26 @@ const printBody = (
       return "";
     }
 
-    const remaining = writing.budget - spent;
-    const text = print(remaining);
-    if (Option.isSome(text)) {
-      spent += text.value.length;
+    const { budget } = writing;
 
-      return text.value;
-    }
+    return Result.match(print(budget - spent), {
+      onFailure: (passed) => {
+        exhausted = true;
+        unprinted = Option.some({
+          bound: passed === "bound" ? budget : textBound,
+          identifier,
+          limit: passed === "bound" ? "budget" : "text",
+          path,
+        });
 
-    exhausted = remaining < textBound;
-    if (Option.isNone(unprinted)) {
-      unprinted = Option.some({
-        bound: exhausted ? writing.budget : textBound,
-        identifier,
-        limit: exhausted ? "budget" : "text",
-        path,
-      });
-    }
+        return "";
+      },
+      onSuccess: (text) => {
+        spent += text.length;
 
-    return "";
+        return text;
+      },
+    });
   };
 
   /**
@@ -1034,15 +1030,15 @@ export interface RedactOptions {
  * Copy the parts of an item the page may know: the allowlist, and the only way to make a
  * {@link Redacted} from an item.
  *
- * It copies, each by name, the document location, the identifier, the title, `lang`, the body, each
- * response's binding but the hidden-only ones ({@link RedactedStructure.hiddenOnly}), with the
- * value it starts at where an interaction the page shows starts at it ({@link bindingsShown}), and
- * the first text past its bound (`unprinted`). Each printed variable of the body is copied as the
- * text it prints: the value the record holds for the variable it names, its template
- * value else its outcome value, written by `formatPrinted` (`#plate/redact/format.ts`) through its
- * `format`, `base`, `index`, `power-form` and `delimiter`, a `base` or `index` written as a name
- * read from the record too. A NULL value prints nothing. A printed variable whose value, or whose
- * named `base`'s or `index`'s, the record does not hold stays its notice, `qti-printed-variable`.
+ * It copies, each by name, the document location, the identifier, the title, `lang`, the body, and
+ * each response's binding but the hidden-only ones ({@link RedactedStructure.hiddenOnly}), with the
+ * value it starts at where an interaction the page shows starts at it ({@link bindingsShown}). Each
+ * printed variable of the body is copied as the text it prints: the value the record holds for the
+ * variable it names, its template value else its outcome value, written by `formatPrinted`
+ * (`#plate/redact/format.ts`) through its `format`, `base`, `index`, `power-form` and `delimiter`,
+ * a `base` or `index` written as a name read from the record too. A NULL value prints nothing. A
+ * printed variable whose value, or whose named `base`'s or `index`'s, the record does not hold
+ * stays its notice, `qti-printed-variable`.
  *
  * Each template block and inline, and each choice with a `template-identifier`, is shown or hidden
  * by the template value the record holds ({@link shownBy}): a block or inline shown leaves
@@ -1070,21 +1066,19 @@ export interface RedactOptions {
  *
  * A printed variable, or a `param-variable` parameter, on content the page sees whose text would
  * pass `formatPrinted`'s bound of 1,000,000 characters (a conversion wider than that, or a whole
- * text longer) prints nothing, and `unprinted` names the first the walk meets: the bound, the
- * printed variable's identifier (a parameter's template variable's), the limit `"text"` and its
- * path. `<Item>` refuses such an item with `OutputTooLarge` rather than show the slot blank.
- * Content the page does not see formats nothing and is never named there. `unprinted` is none when
- * every text fits.
+ * text longer) prints nothing, and the redaction fails with the first the walk meets
+ * ({@link Unprinted}): the bound, the printed variable's identifier (a parameter's template
+ * variable's), the limit `"text"` and its path, since the page would show the slot blank (`<Item>`
+ * throws `OutputTooLarge` for it). The walk formats nothing after it. Content the page does not see
+ * formats nothing and never fails it.
  *
  * The printed text is held to an output budget: the configuration's `outputBudget`, which
  * `configure` holds to 1 to 536,870,888, else its default, 16,777,216 characters, counted as a
  * string's `length` counts them. It counts the text each printed variable and `param-variable`
  * parameter on content the page sees writes, in document order, and stops printing at the first
- * whose text would pass what remains: that one and every one after it print nothing, and
- * `unprinted` names it with the budget as its bound and the limit `"budget"`, so `<Item>` refuses
- * the item with `OutputTooLarge` rather than show the page with its slots blank. So a redaction
- * never builds more printed text than the budget, and one member more, however much the item would
- * print.
+ * whose text would pass what remains, and the redaction fails with it, the budget as its bound and
+ * the limit `"budget"`. So a redaction never builds more printed text than the budget, and one
+ * member more, however much the item would print.
  *
  * With no record, an item has no values: the QTI database gives every value a page shows, so each
  * of its printed variables, template blocks, template inlines and `param-variable` parameters stays
@@ -1104,13 +1098,14 @@ export interface RedactOptions {
  *   whose template values and outcome values its printed variables print and its `param-variable`
  *   parameters pass, and which show or hide its template blocks, inlines and choices, and its
  *   feedback where the page shows it ({@link Showing}).
- * @returns The redacted item.
+ * @returns The redacted item, or the first printed text on content the page sees that passed its
+ *   bound ({@link Unprinted}).
  */
 export const redactItem = (
   document: Accepted,
   options: RedactOptions,
   showing: Showing,
-): Redacted => {
+): Result.Result<Redacted, Unprinted> => {
   const { item } = document;
   const printing = printingOf(showing);
   const { body, content, hiddenOnly, modalFeedback, shownInPlace, unprinted } = printBody(
@@ -1123,17 +1118,22 @@ export const redactItem = (
     options.view,
   );
 
-  return brandRedacted({
-    body,
-    content,
-    document: item.document,
-    identifier: item.identifier,
-    lang: item.lang,
-    modalFeedback,
-    responses: bindingsShown(item, hiddenOnly, body, defaultsOf(printing)),
-    shownInPlace,
-    title: item.title,
-    unprinted,
+  return Option.match(unprinted, {
+    onNone: () =>
+      Result.succeed(
+        brandRedacted({
+          body,
+          content,
+          document: item.document,
+          identifier: item.identifier,
+          lang: item.lang,
+          modalFeedback,
+          responses: bindingsShown(item, hiddenOnly, body, defaultsOf(printing)),
+          shownInPlace,
+          title: item.title,
+        }),
+      ),
+    onSome: Result.fail,
   });
 };
 
@@ -1339,11 +1339,6 @@ export interface RedactedTestRubricFields {
    */
   readonly identifier: string;
   readonly structure: TestStructure;
-  /**
-   * The first printed variable on the rubric whose text passed its bound, as
-   * {@link RedactedFields.unprinted} is the item's; none when every text fits.
-   */
-  readonly unprinted: RedactedFields["unprinted"];
 }
 
 /**
@@ -1373,21 +1368,23 @@ const brandTestRubric = Brand.nominal<RedactedTestRubric>();
  * the host enabled for the candidate, as an item's are, from the document's one set, so a spoken
  * card reaches the page only where the host enabled the spoken support, and a card is kept only
  * where a kept block names it. It copies, each by name, the document location, the test's
- * identifier, the structure, the kept blocks and catalogs, and the first text past its bound.
+ * identifier, the structure, and the kept blocks and catalogs. It fails with the first text past
+ * its bound ({@link Unprinted}), as an item's redaction does.
  *
  * @param document The test document `checkAdmitted` accepted, whose catalogs, location and
  *   identifier the rubric is redacted under.
  * @param rubric The structure's rubric, one of its `test.rubrics`.
  * @param options The output budget, the supports and the view ({@link RedactOptions}).
  * @param outcomes The test's outcome values, by identifier, which its printed variables print.
- * @returns The redacted rubric.
+ * @returns The redacted rubric, or the first printed text that passed its bound
+ *   ({@link Unprinted}).
  */
 export const redactTestRubric = (
   document: AcceptedTest,
   rubric: StructureRubric,
   options: RedactOptions,
   outcomes: RedactRecord["outcomes"],
-): RedactedTestRubric => {
+): Result.Result<RedactedTestRubric, Unprinted> => {
   const { test } = document;
   const { body, content, unprinted } = printBody(
     {
@@ -1408,12 +1405,17 @@ export const redactTestRubric = (
     options.view,
   );
 
-  return brandTestRubric({
-    body,
-    content: { "qti-catalog-info": content["qti-catalog-info"] },
-    document: test.document,
-    identifier: test.identifier,
-    structure: rubric.structure,
-    unprinted,
+  return Option.match(unprinted, {
+    onNone: () =>
+      Result.succeed(
+        brandTestRubric({
+          body,
+          content: { "qti-catalog-info": content["qti-catalog-info"] },
+          document: test.document,
+          identifier: test.identifier,
+          structure: rubric.structure,
+        }),
+      ),
+    onSome: Result.fail,
   });
 };

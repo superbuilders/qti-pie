@@ -1,6 +1,6 @@
 import { regex } from "arkregex";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Exit, Option, Predicate } from "effect";
+import { Effect, Exit, Option, Predicate, Result } from "effect";
 import { bodyModuleFor } from "#plate/content/modules.ts";
 import { readSource } from "#plate/document/read.ts";
 import { walk as walkSource } from "#plate/document/source.ts";
@@ -540,7 +540,7 @@ const subjectOf = (member: Member, state: Option.Option<RecordState>): Option.Op
     normalised: normalisedTexts(member),
     processing: processingLiteralsOf(member),
     record,
-    redacted: redact(accepted, shownToCandidate, showingOf(record)),
+    redacted: Result.getOrThrow(redact(accepted, shownToCandidate, showingOf(record))),
     state: name,
   }));
 };

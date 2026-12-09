@@ -8,7 +8,8 @@
  */
 import type { Showing } from "#plate/model/record.ts";
 import { redactItem } from "#plate/redact/walk.ts";
-import type { Redacted, RedactOptions } from "#plate/redact/walk.ts";
+import type { Redacted, RedactOptions, Unprinted } from "#plate/redact/walk.ts";
+import type { Result } from "effect";
 import type { Accepted } from "#plate/validate/verdict.ts";
 
 /**
@@ -42,17 +43,17 @@ import type { Accepted } from "#plate/validate/verdict.ts";
  * the feedback the attempt's outcomes set, in any mode.
  *
  * A printed variable or a parameter on content the page sees whose text would pass 1,000,000
- * characters (a conversion wider than that, or a whole text longer) prints nothing, and the
- * redacted item's `unprinted` names the first, with that bound and the limit `"text"`, so the page
- * refuses the item rather than show the slot blank (`OutputTooLarge`, which `<Item>` throws).
- * Content the page does not see is never printed, so it never fails a page.
+ * characters (a conversion wider than that, or a whole text longer) prints nothing, and `redact`
+ * fails with it ({@link Unprinted}), with that bound and the limit `"text"`, since the page would
+ * show its slot blank (`<Item>` throws `OutputTooLarge` for it). Content the page does not see is
+ * never printed, so it never fails a page.
  *
  * The printed text is held to the configuration's `outputBudget`, which `configure` holds to 1 to
  * 536,870,888: `redact` counts the characters each printed variable and parameter on content the
- * page sees prints, in document order, and stops printing at the first whose text would pass what
- * remains. That one and every later one print nothing, and `unprinted` names it with the budget as
- * its bound and the limit `"budget"`. So `redact` never builds more printed text than the budget,
- * however much the item would print.
+ * page sees prints, in document order, and fails at the first whose text would pass what remains,
+ * with the budget as its bound and the limit `"budget"`. It prints nothing after the first text
+ * that fails, so it never builds more printed text than the budget, however much the item would
+ * print.
  *
  * With no record, which only a page that shows no feedback may have, an item withholds every
  * printed variable, template block, template inline, `param-variable` parameter and choice with a
@@ -63,8 +64,8 @@ import type { Accepted } from "#plate/validate/verdict.ts";
  * It takes only an `Accepted` that `checkAdmitted` made from content the database admitted, so a
  * hand-built item never reaches a page unsecured: securing drops a `javascript:` href, and the
  * database refuses an `onclick` on every element the Schematron's extension-attribute lists cover
- * (reading `extension-attribute-lists`). It always gives a redacted item: what it cannot
- * print shows as a notice.
+ * (reading `extension-attribute-lists`). A value the record does not hold shows as a notice; a
+ * text past its bound fails the redaction ({@link Unprinted}).
  *
  * @example
  *   const { record } = restore(accepted, recordTheDatabaseReturned);
@@ -73,7 +74,7 @@ import type { Accepted } from "#plate/validate/verdict.ts";
  *     { configuration, supports, view },
  *     { record, showFeedback: true },
  *   );
- *   // feedback by record.outcomes
+ *   // Result.succeed of the redacted item, its feedback by record.outcomes
  *
  * @param document The document `checkAdmitted` accepted.
  * @param options The configuration, whose `outputBudget` the printed text is held to, the supports
@@ -85,7 +86,11 @@ import type { Accepted } from "#plate/validate/verdict.ts";
  *   `page`: its template values, its outcome values, the defaults its template processing set, and
  *   whether response processing has run in it; required where the page shows feedback
  *   ({@link Showing}).
- * @returns The redacted item.
+ * @returns The redacted item, or the first printed text on content the page sees that passed its
+ *   bound ({@link Unprinted}).
  */
-export const redact = (document: Accepted, options: RedactOptions, showing: Showing): Redacted =>
-  redactItem(document, options, showing);
+export const redact = (
+  document: Accepted,
+  options: RedactOptions,
+  showing: Showing,
+): Result.Result<Redacted, Unprinted> => redactItem(document, options, showing);

@@ -12,7 +12,7 @@ import { layoutOf } from "#plate/model/print-format.ts";
 import { isText } from "@qti-pie/processing/value.ts";
 import type { NonEmpty, Text, Value } from "@qti-pie/processing/value.ts";
 import { boxHolds } from "#plate/test/box.ts";
-import { float } from "#plate/test/fixtures.ts";
+import { float, integer } from "#plate/test/fixtures.ts";
 
 /**
  * A printed variable's resolved attributes as a case writes them: those it sets, every other at its
@@ -47,7 +47,7 @@ const optionsOf = ({ format, index, ...rest }: Written): PrintOptions => ({
  * @returns The text; the test fails when the formatter prints none (a value past a bound).
  */
 const printed = (value: Value, written: Written): string =>
-  Option.getOrThrow(formatPrinted(value, optionsOf(written), textBound));
+  Result.getOrThrow(formatPrinted(value, optionsOf(written), textBound));
 
 /**
  * How long one case of a search here may run before it is stopped and reported.
@@ -474,7 +474,7 @@ describe("formatPrinted: a caller's smaller bound holds the whole text, so redac
   it("stops at the first member whose text passes the bound, so it builds no text past it: 1,000 members of 10 characters under a bound of 25 are read 3 times", () => {
     const counted = watched("y".repeat(10), 1000);
 
-    assert.deepStrictEqual(formatPrinted(counted.value, plainPrinting, 25), Option.none());
+    assert.deepStrictEqual(formatPrinted(counted.value, plainPrinting, 25), Result.fail("bound"));
     assert.strictEqual(counted.reads(), 3);
   });
 
@@ -483,8 +483,31 @@ describe("formatPrinted: a caller's smaller bound holds the whole text, so redac
 
     assert.deepStrictEqual(
       formatPrinted(value, plainPrinting, 21),
-      Option.some(`${"y".repeat(10)};${"y".repeat(10)}`),
+      Result.succeed(`${"y".repeat(10)};${"y".repeat(10)}`),
     );
-    assert.deepStrictEqual(formatPrinted(value, plainPrinting, 20), Option.none());
+    assert.deepStrictEqual(formatPrinted(value, plainPrinting, 20), Result.fail("bound"));
+  });
+});
+
+describe("formatPrinted: which bound a text it prints none of passed", () => {
+  it("fails with text for a conversion wider than 1,000,000 characters, whatever the caller's bound, and with bound for a text past a smaller bound", () => {
+    const wide = optionsOf({ format: "%1000001i" });
+    const five = integer(5n);
+
+    assert.deepStrictEqual(
+      formatPrinted(five, wide, 1000),
+      Result.fail("text"),
+      "the conversion is wider than textBound, which no caller's bound can print, so the limit it names is the text's",
+    );
+    assert.deepStrictEqual(formatPrinted(five, wide, textBound), Result.fail("text"));
+    assert.deepStrictEqual(
+      formatPrinted(
+        { base: "integer", kind: "ordered", values: [10n, 20n, 30n] },
+        plainPrinting,
+        5,
+      ),
+      Result.fail("bound"),
+      `"10;20;30" is 8 characters, past the caller's 5`,
+    );
   });
 });

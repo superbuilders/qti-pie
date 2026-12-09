@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Option } from "effect";
+import { Option, Result } from "effect";
 import type { MathChild, MathNode } from "#plate/content/mathml.ts";
 import { mathmlNamespace } from "#plate/document/source.ts";
 import type { SourceChild, SourceElement } from "#plate/document/source.ts";
@@ -131,7 +131,8 @@ describe("MathML's template variables", () => {
      */
     const record = recordOf({ templates: { CALC0: integer(7n), PLAIN: integer(3n) } });
     const trees = mathIn(
-      redactItem(acceptForTest(built), shownToCandidate, underRecord(record)).body,
+      Result.getOrThrow(redactItem(acceptForTest(built), shownToCandidate, underRecord(record)))
+        .body,
     );
 
     assert.deepStrictEqual(

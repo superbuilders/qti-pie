@@ -74,8 +74,8 @@ export class RubricAssetMissing extends Data.TaggedError("RubricAssetMissing")<{
 
 /**
  * A printed variable of a rubric the page shows printed nothing because its text passed a bound:
- * the redacted rubric's `unprinted`. The page would show the slot blank, so it shows none of the
- * rubric.
+ * the `Unprinted` its redaction failed with. The page would show the slot blank, so it shows none
+ * of the rubric.
  *
  * `limit` `"text"` is the most one text may hold, 1,000,000 characters; `"budget"` is the
  * configuration's `outputBudget`, which the redaction held the rubric's printed text to.
