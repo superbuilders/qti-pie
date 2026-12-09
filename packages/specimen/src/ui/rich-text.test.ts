@@ -51,7 +51,7 @@ import {
   plainLine,
   xhtmlOfLines,
 } from "@qti-pie/plate/rich-text";
-import type { Line, LineFormat, Run, RunFormat } from "@qti-pie/plate/rich-text";
+import type { Block, Line, LineFormat, Run, RunFormat } from "@qti-pie/plate/rich-text";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, pageNamer, parseInstance, standardRenderers } from "@qti-pie/plate/ui";
 import { ExtendedText, heldOf, radixOf, RichText } from "@qti-pie/plate/ui/client";
@@ -113,6 +113,45 @@ const sameRunFormat = (a: RunFormat, b: RunFormat): boolean =>
   a.underline === b.underline;
 
 /**
+ * The name of each block a line may be: a paragraph, a header of 1 to 3, or an item of either list.
+ */
+type BlockName = "bullet" | "h1" | "h2" | "h3" | "ordered" | "p";
+
+/**
+ * The name of each header level's block.
+ */
+const headerNames = { 1: "h1", 2: "h2", 3: "h3" } as const;
+
+/**
+ * Name a line's block.
+ *
+ * @param block The block.
+ * @returns Its name.
+ */
+const blockName = (block: Block): BlockName => {
+  switch (block.kind) {
+    case "item": {
+      return block.list;
+    }
+    case "header": {
+      return headerNames[block.level];
+    }
+    case "paragraph": {
+      return "p";
+    }
+  }
+};
+
+/**
+ * The list a line's format is an item of, none for another block or no line.
+ *
+ * @param format The format, none past the last line.
+ * @returns The list.
+ */
+const listOf = (format: LineFormat | undefined): "bullet" | "ordered" | undefined =>
+  format?.block.kind === "item" ? format.block.list : undefined;
+
+/**
  * Tell whether two documents are one, line by line and run by run.
  *
  * @param a A document.
@@ -127,9 +166,8 @@ const sameDocument = (a: readonly Line[], b: readonly Line[]): boolean =>
     return (
       other !== undefined &&
       line.format.align === other.format.align &&
-      line.format.header === other.format.header &&
+      blockName(line.format.block) === blockName(other.format.block) &&
       line.format.indent === other.format.indent &&
-      line.format.list === other.format.list &&
       line.runs.length === other.runs.length &&
       line.runs.every((run, index) => {
         const twin = other.runs[index];
@@ -195,16 +233,16 @@ const runTexts: Gen<string> = string(
 );
 
 /**
- * The header level each block format draws, none for a paragraph or a list.
+ * The block each block format's name draws.
  */
-const headers = {
-  bullet: undefined,
-  h1: 1,
-  h2: 2,
-  h3: 3,
-  ordered: undefined,
-  p: undefined,
-} as const;
+const blocks: Readonly<Record<BlockName, Block>> = {
+  bullet: { kind: "item", list: "bullet" },
+  h1: { kind: "header", level: 1 },
+  h2: { kind: "header", level: 2 },
+  h3: { kind: "header", level: 3 },
+  ordered: { kind: "item", list: "ordered" },
+  p: { kind: "paragraph" },
+};
 
 /**
  * Draw a line's format: a paragraph, a header of 1 to 3 or a list of either kind, one block format
@@ -215,9 +253,8 @@ const lineFormats: Gen<LineFormat> = (source) => {
 
   return {
     align: element([undefined, "center", "right", "justify"] as const)(source),
-    header: headers[block],
+    block: blocks[block],
     indent: element(indentLevels)(source),
-    list: block === "ordered" || block === "bullet" ? block : undefined,
   };
 };
 
@@ -269,14 +306,14 @@ type Situation =
  */
 const situationsOf = (document: readonly Line[]): readonly Situation[] =>
   document.flatMap((line, at): readonly Situation[] => [
-    ...(line.format.header === undefined ? [] : ["header" as const]),
-    ...(line.format.list === undefined ? [] : [line.format.list]),
+    ...(line.format.block.kind === "header" ? ["header" as const] : []),
+    ...(line.format.block.kind === "item" ? [line.format.block.list] : []),
     ...(line.format.align === undefined ? [] : [`align ${line.format.align}` as const]),
     ...(line.format.indent === 0 ? [] : ["indent" as const]),
     ...(line.runs.length === 0 ? ["empty line" as const] : []),
-    ...(line.format.list !== undefined &&
-    document[at + 1]?.format.list !== undefined &&
-    document[at + 1]?.format.list !== line.format.list
+    ...(listOf(line.format) !== undefined &&
+    listOf(document[at + 1]?.format) !== undefined &&
+    listOf(document[at + 1]?.format) !== listOf(line.format)
       ? ["adjacent lists" as const]
       : []),
     ...line.runs.flatMap(({ format, text }): readonly Situation[] => [
@@ -679,10 +716,8 @@ const lineXhtmlExpected = ({ line, run }: OneWord): LineXhtml => {
     ...(run.script === "super" ? ["sup"] : []),
     ...(run.link === undefined ? [] : [`a ${run.link}`]),
   ]);
-  const header = line.header === undefined ? "p" : `h${String(line.header)}`;
-
   return {
-    block: line.list === undefined ? header : `${line.list === "ordered" ? "ol" : "ul"} li`,
+    block: reviewBlockOf(line),
     classes: new Set([
       ...(line.align === undefined ? [] : [alignClasses[line.align]]),
       ...(line.indent === 0 ? [] : [`qti-margin-s-${String(line.indent)}`]),
@@ -836,12 +871,18 @@ const keptAddress = (link: string): Option.Option<string> =>
  * @param format The line's format.
  * @returns The block's elements, as {@link ReviewLine} names them.
  */
-const reviewBlockOf = (format: LineFormat): string => {
-  if (format.list !== undefined) {
-    return `${format.list === "ordered" ? "ol" : "ul"} li`;
+const reviewBlockOf = ({ block }: LineFormat): string => {
+  switch (block.kind) {
+    case "item": {
+      return `${block.list === "ordered" ? "ol" : "ul"} li`;
+    }
+    case "header": {
+      return `h${String(block.level)}`;
+    }
+    case "paragraph": {
+      return "p";
+    }
   }
-
-  return format.header === undefined ? "p" : `h${String(format.header)}`;
 };
 
 /**
@@ -884,7 +925,7 @@ type ReviewSituation = "dropped link" | "empty line" | "kept link" | "list" | "s
 const reviewSituationsOf = (document: readonly Line[]): readonly ReviewSituation[] =>
   document.flatMap(({ format, runs }): readonly ReviewSituation[] => [
     ...(runs.length === 0 ? ["empty line" as const] : []),
-    ...(format.list === undefined ? [] : ["list" as const]),
+    ...(format.block.kind === "item" ? ["list" as const] : []),
     ...(format.align === undefined && format.indent === 0 ? [] : ["set apart" as const]),
     ...runs.flatMap(({ format: run }): readonly ReviewSituation[] =>
       run.link === undefined
@@ -997,7 +1038,7 @@ const COUNT_ALPHABET = ["a", "b", " ", "\t", "\u00A0", "'", "-", "3", "?", "\u20
  */
 const countDocuments: Gen<readonly Line[]> = array(
   (source): Line => ({
-    format: { ...plainLine, list: element([undefined, "ordered", "bullet"] as const)(source) },
+    format: { ...plainLine, block: blocks[element(["p", "ordered", "bullet"] as const)(source)] },
     runs: held(
       array(
         (each): Run => ({

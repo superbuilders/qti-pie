@@ -83,8 +83,13 @@ const runNode = ({ format, text }: Run, key: number): ReactNode => {
  * @returns The block.
  */
 const blockNode = ({ format, runs }: Line, key: number): ReactNode => {
-  const header = format.header === undefined ? "p" : (`h${String(format.header)}` as const);
-  const element = format.list === undefined ? header : "li";
+  const { block } = format;
+  const element =
+    block.kind === "item"
+      ? "li"
+      : block.kind === "header"
+        ? (`h${String(block.level)}` as const)
+        : "p";
 
   return createElement(
     element,
@@ -98,31 +103,68 @@ const blockNode = ({ format, runs }: Line, key: number): ReactNode => {
 };
 
 /**
+ * What the answer draws at its top level: a line of its own, or a run of list lines of one kind,
+ * each line with its place among the answer's lines.
+ */
+type Group =
+  | { readonly at: number; readonly kind: "line"; readonly line: Line }
+  | {
+      readonly at: number;
+      readonly items: readonly [number, Line][];
+      readonly kind: "list";
+      readonly list: "bullet" | "ordered";
+    };
+
+/**
+ * Group the answer's lines: each run of list lines of one kind one list, every other line its own.
+ *
+ * @param lines The lines.
+ * @returns The groups, in order.
+ */
+const groupsOf = (lines: readonly Line[]): readonly Group[] => {
+  const groups: Group[] = [];
+  let open:
+    | { readonly at: number; readonly items: [number, Line][]; readonly list: "bullet" | "ordered" }
+    | undefined;
+
+  for (const [at, line] of lines.entries()) {
+    const { block } = line.format;
+
+    if (block.kind === "item" && open?.list === block.list) {
+      open.items.push([at, line]);
+    } else {
+      if (open !== undefined) {
+        groups.push({ ...open, kind: "list" });
+        open = undefined;
+      }
+
+      if (block.kind === "item") {
+        open = { at, items: [[at, line]], list: block.list };
+      } else {
+        groups.push({ at, kind: "line", line });
+      }
+    }
+  }
+
+  return open === undefined ? groups : [...groups, { ...open, kind: "list" }];
+};
+
+/**
  * Draw the answer's lines: each a block, a run of list lines of one kind one list.
  *
  * @param lines The lines.
  * @returns The blocks and lists.
  */
-const blocksOf = (lines: readonly Line[]): readonly ReactNode[] => {
-  const drawn: ReactNode[] = [];
-  let list: { readonly items: ReactNode[]; readonly kind: "bullet" | "ordered" } | undefined;
-
-  for (const [at, line] of lines.entries()) {
-    const kind = line.format.list;
-
-    if (kind === undefined) {
-      list = undefined;
-      drawn.push(blockNode(line, at));
-    } else if (list?.kind === kind) {
-      list.items.push(blockNode(line, at));
-    } else {
-      list = { items: [blockNode(line, at)], kind };
-      drawn.push(createElement(kind === "ordered" ? "ol" : "ul", { key: at }, list.items));
-    }
-  }
-
-  return drawn;
-};
+const blocksOf = (lines: readonly Line[]): readonly ReactNode[] =>
+  groupsOf(lines).map((group) =>
+    group.kind === "line"
+      ? blockNode(group.line, group.at)
+      : createElement(
+          group.list === "ordered" ? "ol" : "ul",
+          { key: group.at },
+          group.items.map(([at, line]) => blockNode(line, at)),
+        ),
+  );
 
 /**
  * Render a rich-text essay's answer, read-only.

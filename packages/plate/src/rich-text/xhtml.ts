@@ -114,14 +114,27 @@ export interface Run {
 }
 
 /**
- * A line's format: its alignment, its header level, its indent and its list.
+ * What block a line is: a paragraph, a header of level 1 to 3, or an item of an ordered or a bullet
+ * list. Quill's header and list are both block formats, so a line is one of them, never both.
+ */
+export type Block =
+  | { readonly kind: "paragraph" }
+  | { readonly kind: "header"; readonly level: 1 | 2 | 3 }
+  | { readonly kind: "item"; readonly list: "bullet" | "ordered" };
+
+/**
+ * A line's format: its alignment, its block and its indent.
  */
 export interface LineFormat {
   readonly align: "center" | "justify" | "right" | undefined;
-  readonly header: 1 | 2 | 3 | undefined;
+  readonly block: Block;
   readonly indent: Indent;
-  readonly list: "bullet" | "ordered" | undefined;
 }
+
+/**
+ * The block of a plain paragraph.
+ */
+export const paragraph: Block = { kind: "paragraph" };
 
 /**
  * A line: its runs, in order, and its format.
@@ -148,9 +161,8 @@ export const plainRun: RunFormat = {
  */
 export const plainLine: LineFormat = {
   align: undefined,
-  header: undefined,
+  block: paragraph,
   indent: 0,
-  list: undefined,
 };
 
 /**
@@ -200,6 +212,25 @@ const runFormatOf = (attributes: Op["attributes"]): RunFormat => ({
 });
 
 /**
+ * Read a line's block from the Delta attributes of the line feed that ends it: a list's item where
+ * it has a list, else a header where it has a level, else a paragraph. Quill writes one block
+ * format on a line, so a Delta of its own never holds both.
+ *
+ * @param attributes The attributes.
+ * @returns The block.
+ */
+const blockOf = (attributes: Op["attributes"]): Block => {
+  const list = oneOf(["ordered", "bullet"] as const, attributes?.["list"]);
+  const level = oneOf([1, 2, 3] as const, attributes?.["header"]);
+
+  if (list !== undefined) {
+    return { kind: "item", list };
+  }
+
+  return level === undefined ? paragraph : { kind: "header", level };
+};
+
+/**
  * Read a line's format from the Delta attributes of the line feed that ends it.
  *
  * @param attributes The attributes.
@@ -207,9 +238,8 @@ const runFormatOf = (attributes: Op["attributes"]): RunFormat => ({
  */
 const lineFormatOf = (attributes: Op["attributes"]): LineFormat => ({
   align: oneOf(["center", "right", "justify"] as const, attributes?.["align"]),
-  header: oneOf([1, 2, 3] as const, attributes?.["header"]),
+  block: blockOf(attributes),
   indent: oneOf(indentLevels, attributes?.["indent"]) ?? 0,
-  list: oneOf(["ordered", "bullet"] as const, attributes?.["list"]),
 });
 
 /**
@@ -324,16 +354,22 @@ const lineAttributes = (format: LineFormat): Op["attributes"] => {
     attributes["align"] = format.align;
   }
 
-  if (format.header !== undefined) {
-    attributes["header"] = format.header;
+  switch (format.block.kind) {
+    case "paragraph": {
+      break;
+    }
+    case "header": {
+      attributes["header"] = format.block.level;
+      break;
+    }
+    case "item": {
+      attributes["list"] = format.block.list;
+      break;
+    }
   }
 
   if (format.indent !== 0) {
     attributes["indent"] = format.indent;
-  }
-
-  if (format.list !== undefined) {
-    attributes["list"] = format.list;
   }
 
   return Object.keys(attributes).length === 0 ? undefined : attributes;
@@ -455,20 +491,22 @@ export const xhtmlOfLines = (lines: readonly Line[]): string => {
 
   for (const { format, runs } of lines) {
     const content = runs.map(runXhtml).join("");
+    const { block } = format;
+    const list = block.kind === "item" ? block.list : undefined;
 
-    if (open !== undefined && open !== format.list) {
+    if (open !== undefined && open !== list) {
       written += open === "ordered" ? "</ol>" : "</ul>";
       open = undefined;
     }
 
-    if (format.list === undefined) {
-      const element = format.header === undefined ? "p" : `h${String(format.header)}`;
+    if (list === undefined) {
+      const element = block.kind === "header" ? `h${String(block.level)}` : "p";
 
       written += `<${element}${blockClass(format)}>${content}</${element}>`;
     } else {
       if (open === undefined) {
-        written += format.list === "ordered" ? "<ol>" : "<ul>";
-        open = format.list;
+        written += list === "ordered" ? "<ol>" : "<ul>";
+        open = list;
       }
 
       written += `<li${blockClass(format)}>${content}</li>`;
@@ -629,7 +667,7 @@ interface Reading {
   readonly ends: string[];
   readonly formats: RunFormat[];
   readonly lines: Line[];
-  list: LineFormat["list"];
+  list: "bullet" | "ordered" | undefined;
   runs: readonly Run[];
 }
 
@@ -715,10 +753,16 @@ const readBlock = (
         return false;
       }
 
+      const level = oneOf([1, 2, 3] as const, Number(name.slice(1)));
+
       reading.block = {
         ...spacing,
-        header: oneOf([1, 2, 3] as const, Number(name.slice(1))),
-        list: inList ? reading.list : undefined,
+        block:
+          reading.list !== undefined
+            ? { kind: "item", list: reading.list }
+            : level === undefined
+              ? paragraph
+              : { kind: "header", level },
       };
 
       return true;
