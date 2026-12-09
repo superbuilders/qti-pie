@@ -63,7 +63,7 @@ import type {
   ReaderKit,
   RedactKit,
 } from "#plate/interactions/contract.ts";
-import { listedIn, matchGroupOf } from "#plate/interactions/match-group.ts";
+import { matchGroupOf } from "#plate/interactions/match-group.ts";
 import type { MatchGroup } from "#plate/interactions/match-group.ts";
 import { authoredSizeOf, requiredImageOf } from "#plate/interactions/image-size.ts";
 import { unorderedKey, unorderedPairsOf } from "#plate/interactions/pair.ts";
@@ -182,9 +182,9 @@ interface GraphicAssociatePayloadHotspot extends ReferencingChoice {
   readonly shape: Option.Option<AreaShape>;
   readonly label: Option.Option<string>;
   /**
-   * The hotspots this one may pair with, none listed when it may pair with any.
+   * The hotspots this one may pair with.
    */
-  readonly matchGroup: readonly string[];
+  readonly matchGroup: MatchGroup;
   /**
    * `match-max`, read once: none for its 0, which QTI reads as no limit.
    */
@@ -367,7 +367,7 @@ const redactGraphicAssociate = (
     catalog: hotspot.catalog,
     identifier: hotspot.identifier,
     label: hotspot.label,
-    matchGroup: listedIn(hotspot.matchGroup),
+    matchGroup: hotspot.matchGroup,
     matchMax: limitOf(hotspot.matchMax),
     shape: hotspot.shape,
   })),

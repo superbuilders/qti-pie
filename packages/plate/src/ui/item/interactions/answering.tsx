@@ -14,6 +14,7 @@
  */
 import { Option } from "effect";
 import type { ReactNode } from "react";
+import type { MatchGroup } from "#plate/interactions/match-group.ts";
 import type { RedactedNode, ReferencingChoice } from "#plate/model/item.ts";
 import type { SpokenPart } from "#plate/read-aloud/naming.ts";
 import type { IslandContext, Position } from "#plate/ui/item/context.ts";
@@ -92,7 +93,7 @@ export const associableOf = (
   choice: ReferencingChoice & {
     readonly content: readonly RedactedNode[];
     readonly label: Option.Option<string>;
-    readonly matchGroup: readonly string[];
+    readonly matchGroup: MatchGroup;
     readonly matchMax: Limit;
   },
   place: Place,

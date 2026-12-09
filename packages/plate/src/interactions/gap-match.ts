@@ -52,7 +52,7 @@ import type {
   ReaderKit,
 } from "#plate/interactions/contract.ts";
 import { matchMaxOf, matchMinOf } from "#plate/interactions/counts.ts";
-import { listedIn, matchGroupOf } from "#plate/interactions/match-group.ts";
+import { matchGroupOf } from "#plate/interactions/match-group.ts";
 import type { MatchGroup } from "#plate/interactions/match-group.ts";
 import { pairsOf } from "#plate/interactions/pair.ts";
 import type { Pair } from "#plate/interactions/pair.ts";
@@ -144,7 +144,7 @@ interface GapMatchInteraction<L extends Level = ModelLevel> extends ModuleIntera
   readonly class: Option.Option<string>;
   /**
    * The block content around the gaps, as the body walk read it, with each `qti-gap` an element
-   * the module owns, which keeps none of the attributes its {@link Gap} holds.
+   * the module owns, which keeps none of the attributes its {@link GapElement} holds.
    */
   readonly gapped: Nodes<L>;
   /**
@@ -152,7 +152,7 @@ interface GapMatchInteraction<L extends Level = ModelLevel> extends ModuleIntera
    * it ({@link gapRead}): the gaps the model holds, of which the payload carries those the
    * redaction left shown.
    */
-  readonly gaps: readonly Gap[];
+  readonly gaps: readonly GapElement[];
   /**
    * `max-associations`, 1 when absent (the default the ASI XSD gives it, reading
    * `max-associations`): the most pairs a response may hold; 0 is no limit.
@@ -189,7 +189,7 @@ interface GapMatchByLevel extends ByLevel {
  * One `qti-gap` of the gapped content, read once where the body walk reads it: its identifier, the
  * choices it may hold, whether a valid response fills it, and the element's path.
  */
-interface Gap {
+export interface GapElement {
   readonly identifier: string;
   /**
    * `match-group`: the choices this gap may hold.
@@ -203,18 +203,6 @@ interface Gap {
 }
 
 /**
- * A {@link Gap} as the server shell reads it, by whose path it knows the gap where its walk of the
- * gapped content meets the element: its `match-group` as the choices it lists, none listed when it
- * takes any choice.
- */
-export interface GapElement {
-  readonly identifier: string;
-  readonly matchGroup: readonly string[];
-  readonly path: string;
-  readonly required: boolean;
-}
-
-/**
  * One choice as the page may know it: the catalog it references, its content, and what the page
  * reads of its limits.
  */
@@ -222,9 +210,9 @@ interface GapMatchPayloadChoice extends ReferencingChoice {
   readonly content: Nodes<RedactedLevel>;
   readonly label: Option.Option<string>;
   /**
-   * The gaps the choice may fill, none listed when it may fill any.
+   * The gaps the choice may fill.
    */
-  readonly matchGroup: readonly string[];
+  readonly matchGroup: MatchGroup;
   /**
    * `match-max`, read once: none for its 0, which QTI reads as no limit.
    */
@@ -297,9 +285,7 @@ const gapPathsIn = (nodes: Nodes<RedactedLevel>): readonly string[] =>
 const shownGaps = (interaction: GapMatchInteraction<RedactedLevel>): readonly GapElement[] => {
   const shown = new Set(gapPathsIn(interaction.gapped));
 
-  return interaction.gaps
-    .filter((gap) => shown.has(gap.path))
-    .map((gap) => ({ ...gap, matchGroup: listedIn(gap.matchGroup) }));
+  return interaction.gaps.filter((gap) => shown.has(gap.path));
 };
 
 /**
@@ -370,8 +356,8 @@ const readChoice = (read: ReaderKit, choice: SourceElement): GapMatchChoice => {
  * Give the reading of a `qti-gap` the body walk lets through as the module's own element: its
  * `identifier` read as an identifier attribute, which `GapDType` requires, its `match-group` as a
  * choice's is, and its `required` as an `xs:boolean`, false when absent as the XSD defaults it,
- * each handed to `found` once as its {@link Gap}, so nothing reads the element's attributes again;
- * the element keeps the attributes no gap holds. A `template-identifier` the gap carries is
+ * each handed to `found` once as its {@link GapElement}, so nothing reads the element's attributes
+ * again; the element keeps the attributes no gap holds. A `template-identifier` the gap carries is
  * recorded as a mark: plate shows no gap by a template value.
  *
  * @param read The reader kit.
@@ -379,7 +365,7 @@ const readChoice = (read: ReaderKit, choice: SourceElement): GapMatchChoice => {
  * @returns The reading.
  */
 const gapRead =
-  (read: ReaderKit, found: (gap: Gap) => void): OwnRead =>
+  (read: ReaderKit, found: (gap: GapElement) => void): OwnRead =>
   (source, gap) => {
     markTemplate(read, source);
     found({
@@ -422,7 +408,10 @@ const isBlank = (child: SourceChild): boolean =>
  * @param context The element's path, the reader kit and the declaration it is bound to.
  * @returns The model node.
  */
-const parse = (source: SourceElement, context: ModuleParseContext<Bound>): Parsed<GapMatchInteraction> => {
+const parse = (
+  source: SourceElement,
+  context: ModuleParseContext<Bound>,
+): Parsed<GapMatchInteraction> => {
   const { bound, read } = context;
   const response = bound.identifier;
   const { cardinality } = bound;
@@ -444,7 +433,7 @@ const parse = (source: SourceElement, context: ModuleParseContext<Bound>): Parse
     }
   }
 
-  const gaps: Gap[] = [];
+  const gaps: GapElement[] = [];
   const gapped = read.nodes(source, {
     children: source.children.filter((child) => !isReadByName(read, child) && !isBlank(child)),
     own: new Map([[gapTag, gapRead(read, (gap) => gaps.push(gap))]]),
@@ -528,7 +517,7 @@ export const gapMatchModule: InteractionModule<"gap-match", GapMatchByLevel, Gap
       content: choice.content,
       identifier: choice.identifier,
       label: choice.label,
-      matchGroup: listedIn(choice.matchGroup),
+      matchGroup: choice.matchGroup,
       matchMax: limitOf(choice.matchMax),
     })),
     class: interaction.class,

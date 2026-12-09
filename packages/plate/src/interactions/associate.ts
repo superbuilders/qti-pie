@@ -56,7 +56,7 @@ import type {
   Parsed,
 } from "#plate/interactions/contract.ts";
 import { presented } from "#plate/interactions/choice.ts";
-import { listedIn, matchGroupOf } from "#plate/interactions/match-group.ts";
+import { matchGroupOf } from "#plate/interactions/match-group.ts";
 import type { MatchGroup } from "#plate/interactions/match-group.ts";
 import { unorderedPairsOf } from "#plate/interactions/pair.ts";
 import type { UnorderedPair } from "#plate/interactions/pair.ts";
@@ -170,9 +170,9 @@ interface AssociateByLevel extends ByLevel {
 interface AssociatePayloadChoice extends ReferencingChoice {
   readonly content: Nodes<RedactedLevel>;
   /**
-   * The choices this one may pair with, none listed when it may pair with any.
+   * The choices this one may pair with.
    */
-  readonly matchGroup: readonly string[];
+  readonly matchGroup: MatchGroup;
   /**
    * `match-max`, read once: none for its 0, which QTI reads as no limit.
    */
@@ -357,7 +357,7 @@ export const associateModule: InteractionModule<"associate", AssociateByLevel, A
       catalog: choice.catalog,
       content: choice.content,
       identifier: choice.identifier,
-      matchGroup: listedIn(choice.matchGroup),
+      matchGroup: choice.matchGroup,
       matchMax: limitOf(choice.matchMax),
     })),
     class: interaction.class,

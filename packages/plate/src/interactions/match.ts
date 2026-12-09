@@ -42,7 +42,7 @@ import type {
   Parsed,
   ReaderKit,
 } from "#plate/interactions/contract.ts";
-import { listedIn, matchGroupOf } from "#plate/interactions/match-group.ts";
+import { matchGroupOf } from "#plate/interactions/match-group.ts";
 import type { MatchGroup } from "#plate/interactions/match-group.ts";
 import { pairsOf } from "#plate/interactions/pair.ts";
 import type { Pair } from "#plate/interactions/pair.ts";
@@ -184,9 +184,9 @@ interface MatchByLevel extends ByLevel {
 interface MatchPayloadChoice extends ReferencingChoice {
   readonly content: Nodes<RedactedLevel>;
   /**
-   * The choices of the other set it may pair with, none listed when it may pair with any.
+   * The choices of the other set it may pair with.
    */
-  readonly matchGroup: readonly string[];
+  readonly matchGroup: MatchGroup;
   /**
    * `match-max`, read once: none for its 0, which QTI reads as no limit.
    */
@@ -316,7 +316,10 @@ const readSet = (read: ReaderKit, set: SourceElement): readonly MatchChoice[] =>
  * @returns The model node.
  * @throws {InadmissibleDocument} When the interaction holds fewer than two sets.
  */
-const parse = (source: SourceElement, context: ModuleParseContext<Bound>): Parsed<MatchInteraction> => {
+const parse = (
+  source: SourceElement,
+  context: ModuleParseContext<Bound>,
+): Parsed<MatchInteraction> => {
   const { bound, read } = context;
   const response = bound.identifier;
   const { cardinality } = bound;
@@ -372,7 +375,7 @@ const redactSet = (choices: readonly MatchChoice<RedactedLevel>[]): readonly Mat
     catalog: choice.catalog,
     content: choice.content,
     identifier: choice.identifier,
-    matchGroup: listedIn(choice.matchGroup),
+    matchGroup: choice.matchGroup,
     matchMax: limitOf(choice.matchMax),
   }));
 

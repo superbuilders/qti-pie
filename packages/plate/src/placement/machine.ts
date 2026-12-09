@@ -20,6 +20,8 @@
  *
  * @module
  */
+import { admits } from "#plate/interactions/match-group.ts";
+import type { MatchGroup } from "#plate/interactions/match-group.ts";
 import type { Pair } from "#plate/interactions/pair.ts";
 import { isOne, reached } from "#plate/placement/limit.ts";
 import type { Limit } from "#plate/placement/limit.ts";
@@ -28,24 +30,24 @@ import type { Limit } from "#plate/placement/limit.ts";
  * A chip of a board of pairs: one source the child moves, by its QTI identifier. `uses` is the
  * choice's `match-max`, how many times it may be placed; a chip with more than one use is a stack
  * of copies, as a gap text that fills several gaps is. `targets` is the choice's `match-group`,
- * the targets it may go in, empty for any (see {@link PairsBoard}).
+ * the targets it may go in (see {@link PairsBoard}).
  */
 export interface ChipRule {
   readonly id: string;
   readonly uses: Limit;
-  readonly targets: readonly string[];
+  readonly targets: MatchGroup;
 }
 
 /**
  * A target of a board of pairs: one place a chip goes, by its QTI identifier, and how many chips it
  * holds at once. A gap holds at most 1, since "Each gap can have at most one choice associated with
  * it" (5.57); a match target holds its own `match-max`. `chips` is the target's `match-group`, the
- * chips it takes, empty for any (see {@link PairsBoard}).
+ * chips it takes (see {@link PairsBoard}).
  */
 export interface TargetRule {
   readonly id: string;
   readonly capacity: Limit;
-  readonly chips: readonly string[];
+  readonly chips: MatchGroup;
 }
 
 /**
@@ -98,12 +100,12 @@ export interface PairsBoard {
 /**
  * A chip of a board of boxes: one choice the child pairs with another, by its QTI identifier.
  * `uses` is the choice's `match-max`, how many pairs it may be in, and `partners` its
- * `match-group`, the choices it may pair with, empty for any (see {@link BoxesBoard}).
+ * `match-group`, the choices it may pair with (see {@link BoxesBoard}).
  */
 export interface PartnerRule {
   readonly id: string;
   readonly uses: Limit;
-  readonly partners: readonly string[];
+  readonly partners: MatchGroup;
 }
 
 /**
@@ -444,8 +446,8 @@ const removeOne = (placements: Pairs, placement: Pair): Pairs => {
 };
 
 /**
- * Report whether both sides' `match-group`s allow a pair: each side's group is empty or names the
- * other. A side the board lacks has no group.
+ * Report whether both sides' `match-group`s allow a pair: each side's group admits the other. A
+ * side the board lacks has no group to refuse it.
  *
  * @param board The board.
  * @param chip A chip identifier.
@@ -453,12 +455,12 @@ const removeOne = (placements: Pairs, placement: Pair): Pairs => {
  * @returns Whether the chip may go in the target.
  */
 const inGroup = (board: PairsBoard, chip: string, target: string): boolean => {
-  const targets = chipRule(board, chip)?.targets ?? [];
-  const chips = targetRule(board, target)?.chips ?? [];
+  const chipSide = chipRule(board, chip);
+  const targetSide = targetRule(board, target);
 
   return (
-    (targets.length === 0 || targets.includes(target)) &&
-    (chips.length === 0 || chips.includes(chip))
+    (chipSide === undefined || admits(chipSide.targets, target)) &&
+    (targetSide === undefined || admits(targetSide.chips, chip))
   );
 };
 
@@ -473,8 +475,8 @@ const partnerRule = (board: BoxesBoard, chip: string): PartnerRule | undefined =
   board.chips.find((rule) => rule.id === chip);
 
 /**
- * Report whether both chips' `match-group`s allow them to pair: each one's group is empty or names
- * the other. A chip the board lacks has no group.
+ * Report whether both chips' `match-group`s allow them to pair: each one's group admits the other.
+ * A chip the board lacks has no group to refuse it.
  *
  * @param board The board.
  * @param chip One chip identifier.
@@ -482,11 +484,12 @@ const partnerRule = (board: BoxesBoard, chip: string): PartnerRule | undefined =
  * @returns Whether the two may pair.
  */
 const partnered = (board: BoxesBoard, chip: string, partner: string): boolean => {
-  const mine = partnerRule(board, chip)?.partners ?? [];
-  const theirs = partnerRule(board, partner)?.partners ?? [];
+  const mine = partnerRule(board, chip);
+  const theirs = partnerRule(board, partner);
 
   return (
-    (mine.length === 0 || mine.includes(partner)) && (theirs.length === 0 || theirs.includes(chip))
+    (mine === undefined || admits(mine.partners, partner)) &&
+    (theirs === undefined || admits(theirs.partners, chip))
   );
 };
 

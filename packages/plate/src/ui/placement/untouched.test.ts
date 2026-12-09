@@ -89,7 +89,7 @@ const named = (prefix: string, count: number): readonly string[] =>
  */
 const associable = (identifier: string): Associable => ({
   identifier,
-  matchGroup: [],
+  matchGroup: { kind: "any" },
   matchMax: { kind: "none" },
 });
 
@@ -112,7 +112,7 @@ const untouchedBoard = (
       ? matchBoardOf(choices.map(associable), targets.map(associable), { kind: "none" })
       : gapBoardOf(
           choices.map(associable),
-          targets.map((identifier) => ({ identifier, matchGroup: [] })),
+          targets.map((identifier) => ({ identifier, matchGroup: { kind: "any" } as const })),
           { kind: "none" },
         );
 

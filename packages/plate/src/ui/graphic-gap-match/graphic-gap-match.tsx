@@ -43,6 +43,7 @@ import { singlesIn } from "#plate/model/values.ts";
 import { flag } from "#plate/ui/attributes.ts";
 import type { Authored, NameAttributes } from "#plate/ui/attributes.ts";
 import type { ArrowDirection } from "#plate/interactions/area.ts";
+import type { MatchGroup } from "#plate/interactions/match-group.ts";
 import { HotspotArrows } from "#plate/ui/graphic-gap-match/arrows.tsx";
 import { PlotMarks, PlotPins } from "#plate/ui/graphic-gap-match/figures.tsx";
 import { figuresOf, shadeDirectionOf } from "#plate/graphic/plot.ts";
@@ -113,10 +114,9 @@ export interface GraphicGapHotspot extends StageArea, Spoken {
    */
   readonly label: string;
   /**
-   * The hotspot's `match-group`, the choices it takes, empty when the author wrote none, which
-   * means any.
+   * The hotspot's `match-group`, the choices it takes.
    */
-  readonly matchGroup: readonly string[];
+  readonly matchGroup: MatchGroup;
   /**
    * The hotspot's `match-max`, how many choices it holds, a repeat counting each time; the server
    * writes 0 as no limit (see {@link Limit}).

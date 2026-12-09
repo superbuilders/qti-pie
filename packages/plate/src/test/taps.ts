@@ -158,7 +158,11 @@ const pairScripts = (state: PairState, depth: number): readonly (readonly PairMo
  * @returns Each board's name, its arrangement with nothing placed, and its chips and targets.
  */
 const pairBoards = (subject: Subject) => {
-  const choice = (identifier: string) => ({ identifier, matchGroup: [], matchMax: unlimited });
+  const choice = (identifier: string) => ({
+    identifier,
+    matchGroup: { kind: "any" } as const,
+    matchMax: unlimited,
+  });
   const sources = ["S1", "S2", "S3"];
   const targets = ["T1", "T2", "T3"];
   const gapTexts = ["W1", "W2", "W3"];
@@ -178,7 +182,7 @@ const pairBoards = (subject: Subject) => {
       arrangement: {
         ...subject.gapBoardOf(
           gapTexts.map(choice),
-          gaps.map((identifier) => ({ identifier, matchGroup: [] })),
+          gaps.map((identifier) => ({ identifier, matchGroup: { kind: "any" } as const })),
           unlimited,
         ),
         placements: [],

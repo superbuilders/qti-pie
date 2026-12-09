@@ -72,7 +72,7 @@ import type {
   Parsed,
   ReaderKit,
 } from "#plate/interactions/contract.ts";
-import { listedIn, matchGroupOf } from "#plate/interactions/match-group.ts";
+import { matchGroupOf } from "#plate/interactions/match-group.ts";
 import type { MatchGroup } from "#plate/interactions/match-group.ts";
 import { authoredSizeOf, imageElementOf, requiredImageOf } from "#plate/interactions/image-size.ts";
 import type { AuthoredSize } from "#plate/interactions/image-size.ts";
@@ -254,9 +254,9 @@ interface GraphicGapMatchPayloadChoice extends ReferencingChoice {
   readonly content: Nodes<RedactedLevel>;
   readonly label: Option.Option<string>;
   /**
-   * The hotspots the choice may go to, none listed when it may go to any.
+   * The hotspots the choice may go to.
    */
-  readonly matchGroup: readonly string[];
+  readonly matchGroup: MatchGroup;
   /**
    * `match-max`, read once: none for its 0, which QTI reads as no limit.
    */
@@ -275,9 +275,9 @@ interface GraphicGapMatchPayloadHotspot extends ReferencingChoice {
   readonly statistic: Option.Option<Statistic>;
   readonly label: Option.Option<string>;
   /**
-   * The choices the hotspot accepts, none listed when it accepts any.
+   * The choices the hotspot accepts.
    */
-  readonly matchGroup: readonly string[];
+  readonly matchGroup: MatchGroup;
   /**
    * `match-max`, read once: none for its 0, which QTI reads as no limit.
    */
@@ -514,7 +514,7 @@ export const graphicGapMatchModule: InteractionModule<
       content: choice.content,
       identifier: choice.identifier,
       label: choice.label,
-      matchGroup: listedIn(choice.matchGroup),
+      matchGroup: choice.matchGroup,
       matchMax: limitOf(choice.matchMax),
       point: choice.point,
       size: choice.size,
@@ -531,7 +531,7 @@ export const graphicGapMatchModule: InteractionModule<
       catalog: hotspot.catalog,
       identifier: hotspot.identifier,
       label: hotspot.label,
-      matchGroup: listedIn(hotspot.matchGroup),
+      matchGroup: hotspot.matchGroup,
       matchMax: limitOf(hotspot.matchMax),
       shape: hotspot.shape,
       statistic: hotspot.statistic,

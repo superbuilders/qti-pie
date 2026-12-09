@@ -34,10 +34,11 @@ export const matchGroupOf = (written: Option.Option<string>): MatchGroup => {
 };
 
 /**
- * Give a group as the page carries it: the identifiers it lists, none listed for `any`.
+ * Tell whether a group admits an identifier: `any` admits every one, `only` those it lists.
  *
  * @param group The group.
- * @returns Its identifiers, empty for `any`.
+ * @param identifier The identifier of the choice, gap or hotspot on the other side.
+ * @returns Whether the group admits it.
  */
-export const listedIn = (group: MatchGroup): readonly string[] =>
-  group.kind === "any" ? [] : group.identifiers;
+export const admits = (group: MatchGroup, identifier: string): boolean =>
+  group.kind === "any" || group.identifiers.includes(identifier);

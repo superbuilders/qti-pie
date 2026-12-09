@@ -31,6 +31,7 @@ import { announce } from "@ui-sdk/core";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { AuthoredSize } from "#plate/interactions/image-size.ts";
+import type { MatchGroup } from "#plate/interactions/match-group.ts";
 import type { Declared } from "#plate/model/values.ts";
 import { flag } from "#plate/ui/attributes.ts";
 import type { Authored, NameAttributes } from "#plate/ui/attributes.ts";
@@ -74,9 +75,9 @@ export interface GraphicAssociateArea extends StageArea, Spoken {
    */
   readonly label: string;
   /**
-   * The area's `match-group`, the areas it may pair with, empty for any (5.7.4).
+   * The area's `match-group`, the areas it may pair with (5.7.4).
    */
-  readonly matchGroup: readonly string[];
+  readonly matchGroup: MatchGroup;
   /**
    * The area's `match-max`, how many pairs it may be in, which QTI requires (5.7.8); the server
    * writes 0 as no limit.

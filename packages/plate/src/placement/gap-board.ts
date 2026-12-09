@@ -8,6 +8,7 @@
  *
  * @module
  */
+import type { MatchGroup } from "#plate/interactions/match-group.ts";
 import { chipRuleOf } from "#plate/placement/rules.ts";
 import type { Associable } from "#plate/placement/rules.ts";
 import type { Limit } from "#plate/placement/limit.ts";
@@ -15,12 +16,12 @@ import type { PairsBoard } from "#plate/placement/machine.ts";
 
 /**
  * One `qti-gap` of the gapped content as the board takes it: its identifier, and its `match-group`,
- * the gap texts it may take, empty when the author wrote none or an empty list, which both mean any
- * (QTI 3.0 information model 5.55.4).
+ * the gap texts it may take, any where the author wrote none or an empty list (QTI 3.0 information
+ * model 5.55.4).
  */
 export interface GapRule {
   readonly identifier: string;
-  readonly matchGroup: readonly string[];
+  readonly matchGroup: MatchGroup;
 }
 
 /**
