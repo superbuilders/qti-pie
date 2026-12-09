@@ -175,8 +175,8 @@ const crossings: ByStep = [
   [
     "S10",
     [
+      "cli/errors.ts: #pantry/package/refusal-origin.ts",
       "cli/output.ts: #pantry/package/refusal-origin.ts",
-      "cli/refused.ts: #pantry/package/refusal-origin.ts",
       "export/package.ts: #pantry/db/served.ts",
       "export/package.ts: #pantry/export/pages.ts",
       "export/package.ts: #pantry/qti/roles.ts",

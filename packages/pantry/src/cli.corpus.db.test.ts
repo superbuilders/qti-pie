@@ -6,7 +6,7 @@ import { Console, Duration, Effect, FileSystem, Layer, Option, Schema } from "ef
 import { describe } from "vitest";
 import { RoundtripData } from "#pantry/cli/roundtrip.ts";
 import { ErrorObject, successEnvelope } from "#pantry/cli/output.ts";
-import { databaseRefusalOf, refusalFieldsOf } from "#pantry/cli/refused.ts";
+import { classifyFailure } from "#pantry/cli/errors.ts";
 import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
 import { comparePackage } from "#pantry/export/compare.ts";
@@ -280,8 +280,9 @@ const judge = Effect.fn("cli.corpus.judge")(function* judge(
       `${entry.name}: the CLI names the importer's rules`,
     );
 
+    const classified = classifyFailure(refusal);
     const laws = Option.map(
-      Option.flatMap(refusalFieldsOf(refusal), databaseRefusalOf),
+      classified._tag === "Refused" ? classified.database : Option.none(),
       (database) => database.laws,
     );
 
