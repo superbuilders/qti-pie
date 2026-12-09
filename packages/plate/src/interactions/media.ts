@@ -45,7 +45,7 @@
  * @see https://www.w3.org/WAI/WCAG22/Understanding/audio-control.html
  */
 import { regex } from "arkregex";
-import { Option } from "effect";
+import { Array as Arr, Option } from "effect";
 import type { SourceElement } from "#plate/document/source.ts";
 import {
   bindingOf,
@@ -92,7 +92,7 @@ type Bound = BoundOf<typeof binding>;
 /**
  * The elements the interaction's one media child may be, which the XSD lists.
  */
-const mediaElements: readonly string[] = ["audio", "object", "video"];
+const mediaElements = ["audio", "object", "video"] as const;
 
 /**
  * A `qti-media-interaction` (Q-14, the `media` kind): its Prompt, its one media element, and the
@@ -116,7 +116,7 @@ interface MediaInteraction<L extends Level = ModelLevel> extends ModuleInteracti
   readonly maxPlays: bigint;
   /**
    * The media element, `audio`, `video` or the deprecated `object`, as the body walk read it, with
-   * its `source` and `track` children; none when the interaction held none.
+   * its `source` and `track` children.
    */
   readonly media: Nodes<L>;
   /**
@@ -187,13 +187,15 @@ const countOf = (candidates: readonly string[]): Option.Option<string> =>
  * Read a `qti-media-interaction` into its model node, through the kit.
  *
  * The body walk has bound it to a single `integer` response ({@link binding}). The Prompt and the
- * media element are read by the body walk. The features it reads and does not render are recorded
- * as marks: `coords` on the interaction, and `object` for the deprecated element, whose plays a
- * browser cannot report.
+ * media element are read by the body walk. The XSD requires the one media element, and the database
+ * refuses an interaction without it before any item is built, so its absence is refused here as
+ * the document's. The features it reads and does not render are recorded as marks: `coords` on the
+ * interaction, and `object` for the deprecated element, whose plays a browser cannot report.
  *
  * @param source The interaction's source element.
  * @param context The element's path, the reader kit and the declaration it is bound to.
  * @returns The model node.
+ * @throws {InadmissibleDocument} When the interaction holds no media element.
  */
 const parse = (
   source: SourceElement,
@@ -212,11 +214,19 @@ const parse = (
   const maxPlays = read.countAttribute(source, "max-plays");
   const minPlays = read.countAttribute(source, "min-plays");
   const prompt = read.content(source, "qti-prompt");
-  const child = read
-    .elementsOf(source)
-    .find((candidate) => mediaElements.some((tag) => read.isQti(candidate, tag)));
+  const child = Option.getOrElse(
+    Arr.findFirst(read.elementsOf(source), (candidate) =>
+      mediaElements.some((tag) => read.isQti(candidate, tag)),
+    ),
+    () =>
+      read.inadmissible("child-count", context.path, {
+        child: mediaElements.join("|"),
+        element: read.nameOf(source),
+        required: "exactly one",
+      }),
+  );
 
-  if (child?.local === "object") {
+  if (child.local === "object") {
     read.mark(child, "object");
   }
 
@@ -227,7 +237,7 @@ const parse = (
     kind: "media",
     loop,
     maxPlays: Option.getOrElse(maxPlays, () => 0n),
-    media: child === undefined ? [] : read.nodes(source, { children: [child] }),
+    media: read.nodes(source, { children: [child] }),
     minPlays: Option.getOrElse(minPlays, () => 0n),
     path: context.path,
     prompt,
@@ -291,9 +301,9 @@ export const mediaModule: InteractionModule<"media", MediaByLevel, MediaPayload>
     response: interaction.response,
     restore: countOf(kit.shown(interaction.response).map(writeValue)),
   }),
+  referencingChoices: noReferencingChoices,
   /**
    * The regions of the node's own content, in document order: its Prompt, then the media element.
    */
-  referencingChoices: noReferencingChoices,
   regions: ownRegions,
 };

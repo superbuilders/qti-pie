@@ -3,9 +3,10 @@
  * interaction` is read into, and the payload node the page is given of it.
  *
  * The readings that bind this module, by their wording: "A PCI has exactly one
- * `qti-interaction-markup`, which may be empty" (the database enforces it; an empty markup gives no
- * markup content), and "A PCI's secondary module configuration is `secondary-configuration`" (an
- * item writing `fallback-configuration` is refused by the database before this module reads it).
+ * `qti-interaction-markup`, which may be empty" (the database enforces it, so an absent markup is
+ * refused as the document's; an empty markup gives no markup content), and "A PCI's secondary
+ * module configuration is `secondary-configuration`" (an item writing `fallback-configuration` is
+ * refused by the database before this module reads it).
  *
  * `parse` reads the element through the kit the body walk hands it: its `custom-interaction-type-
  * identifier`, its `module`, its `response-identifier` and the declaration it names, its `data-*`
@@ -337,17 +338,16 @@ const modulesOf = (read: ReaderKit, pci: SourceElement): PortableCustomModules =
 /**
  * Read the one `qti-interaction-markup`: its children but for each HTML `template`, read as body
  * content with the module's own elements let through, and each `template`'s children read the
- * same way, kept apart. An absent or empty markup gives no content and no template.
+ * same way, kept apart. An empty markup gives no content and no template.
  *
  * @param read The kit.
  * @param pci The element.
  * @returns The markup content and the templates' content.
+ * @throws {InadmissibleDocument} When the element holds no `qti-interaction-markup`, which the
+ *   XSD requires and the database refuses before any item is built.
  */
 const markupOf = (read: ReaderKit, pci: SourceElement) => {
-  const [found] = read.childrenNamed(pci, "qti-interaction-markup");
-  if (found === undefined) {
-    return { inertTemplates: [], markup: [] };
-  }
+  const found = read.requiredChild(pci, "qti-interaction-markup");
 
   read.markElement(found);
 
@@ -494,7 +494,7 @@ export const portableCustomModule: InteractionModule<
    * markup and templates, its variable identifiers, and a mark for each `qti-stylesheet` and
    * `qti-catalog-info` (issue pci-05 renders them).
    */
-  read: boundRead(anyBinding, (pci, { bound, read }) => {
+  read: boundRead(anyBinding, (pci, { bound, path, read }) => {
     read.markElement(pci);
 
     const response = bound.identifier;
@@ -526,7 +526,7 @@ export const portableCustomModule: InteractionModule<
       markup,
       module: Option.map(read.valueOf(pci, "module"), read.identifierOf),
       modules,
-      path: read.pathOf(pci),
+      path,
       prompt,
       properties: propertiesOf(pci),
       response,
@@ -559,9 +559,9 @@ export const portableCustomModule: InteractionModule<
     response: interaction.response,
     typeIdentifier: interaction.typeIdentifier,
   }),
+  referencingChoices: noReferencingChoices,
   /**
    * The regions, in document order: the Prompt, the markup, then each template's content.
    */
-  referencingChoices: noReferencingChoices,
   regions: regionsOfPci,
 };

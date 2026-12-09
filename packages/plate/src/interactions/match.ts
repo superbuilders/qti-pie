@@ -307,12 +307,14 @@ const readSet = (read: ReaderKit, set: SourceElement): readonly MatchChoice[] =>
  * as the MatchInteraction class
  * says (section 5.89; {@link binding}). The Prompt and each choice's content are
  * read by the body walk. The first `qti-simple-match-set` gives the sources and the second the
- * targets; the database holds the count at two, so a missing set reads as no choices.
- * A `template-identifier` on a choice is recorded as a mark.
+ * targets; the XSD holds the count at two and the database refuses any other before any item is
+ * built, so a missing set is refused as the document's. A `template-identifier` on a choice is
+ * recorded as a mark.
  *
  * @param source The interaction's source element.
  * @param context The element's path, the reader kit and the declaration it is bound to.
  * @returns The model node.
+ * @throws {InadmissibleDocument} When the interaction holds fewer than two sets.
  */
 const parse = (source: SourceElement, context: ModuleParseContext<Bound>): Parsed<MatchInteraction> => {
   const { bound, read } = context;
@@ -326,8 +328,16 @@ const parse = (source: SourceElement, context: ModuleParseContext<Bound>): Parse
   const shuffle = read.xsBoolean(source, "shuffle", false);
   const prompt = read.content(source, "qti-prompt");
   const [first, second] = read.childrenNamed(source, setTag);
-  const sources = first === undefined ? [] : readSet(read, first);
-  const targets = second === undefined ? [] : readSet(read, second);
+  if (first === undefined || second === undefined) {
+    return read.inadmissible("child-count", context.path, {
+      child: setTag,
+      element: read.nameOf(source),
+      required: "exactly two",
+    });
+  }
+
+  const sources = readSet(read, first);
+  const targets = readSet(read, second);
 
   return {
     ariaLabel: read.valueOf(source, "aria-label"),
@@ -451,10 +461,10 @@ export const matchModule: MatchModule = {
       presented(interaction, { choices: interaction.targets, name: "targets" }, kit.seed),
     ),
   }),
+  referencingChoices: (interaction) => [...interaction.sources, ...interaction.targets],
   /**
    * The regions of the node's own content, in document order: its Prompt, each source's content,
    * then each target's.
    */
-  referencingChoices: (interaction) => [...interaction.sources, ...interaction.targets],
   regions: ownRegions,
 };
