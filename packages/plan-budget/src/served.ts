@@ -10,7 +10,11 @@
  *
  * The statements are found by a walk of the decoded program's values, not by its types: a served
  * program holds its statements at every depth of its read's, page's and write's forms, and the
- * engine's facade names no list of them.
+ * engine's facade names no list of them. Each is planned under the plan advice its call's
+ * transaction is planned under, which grizzle's frame sets local to it before the statement
+ * (`set_config('pg_plan_advice.advice', advice, true)`): a read's own, a page's, a change variant's
+ * program's; a judge block under none, as its judge function runs (`SET pg_plan_advice.advice =
+ * ''`).
  *
  * @module
  */
@@ -22,7 +26,9 @@ import { assembled, servedFile } from "@bjornpagen/grizzle-engine/internal/plan/
 import type {
   CutText,
   PartedUnit,
+  ServedChange,
   ServedMember,
+  ServedVariants,
 } from "@bjornpagen/grizzle-engine/internal/plan/serve.ts";
 import { Effect, Option, Result, Schema } from "effect";
 import { namesIn, textIn } from "#plan-budget/store.ts";
@@ -89,17 +95,17 @@ interface JudgeBlock {
 }
 
 /**
- * A step of a measured action: a statement planned by its generic plan request, or one run where it
- * stands, a statement with no plan (a carrier's `DO` stand-up, a `LOCK TABLE`), so the statements
- * after it plan against what it makes.
+ * A step of a measured action: a statement planned by its generic plan request under the plan
+ * advice its call's transaction is planned under, or one run where it stands, a statement with no
+ * plan (a carrier's `DO` stand-up, a `LOCK TABLE`), so the statements after it plan against what it
+ * makes.
  */
-interface ActionStep {
-  readonly kind: "plan" | "run";
+type ActionStep = {
   readonly source: "judge" | "statement";
   readonly name: string;
   readonly bytes: number;
   readonly sql: string;
-}
+} & ({ readonly kind: "plan"; readonly advice: string } | { readonly kind: "run" });
 
 /**
  * One program of one role of a login, as a call of it reaches the database: its statements, then
@@ -108,13 +114,6 @@ interface ActionStep {
  */
 export interface ServedAction {
   readonly action: string;
-  /**
-   * The plan advice a call of a read is served under, which grizzle's read frame sets local to its
-   * transaction before the statement (`set_config('pg_plan_advice.advice', advice, true)`): a
-   * read's or a key's own, a paged read's page's. A change has none here: each of its variants
-   * carries its own, which the call's fill contexts choose.
-   */
-  readonly advice: Option.Option<string>;
   readonly steps: readonly ActionStep[];
 }
 
@@ -253,14 +252,66 @@ const statementsIn = (value: unknown): readonly SentStatement[] => {
 };
 
 /**
+ * Every change a change program's variants compile, each fill context's set's, holding then
+ * lacking.
+ *
+ * @param variants - The program's variants.
+ * @returns Its changes.
+ */
+const changesOf = (variants: ServedVariants): readonly ServedChange[] => {
+  switch (variants.kind) {
+    case "change": {
+      return [variants.change];
+    }
+    case "split": {
+      return [...changesOf(variants.holding), ...changesOf(variants.lacking)];
+    }
+  }
+};
+
+/**
+ * Each part of a served program a call's transaction is planned under one advice for: a read's or a
+ * key's read; a paged read's read and its page; each variant of a change, its program's.
+ *
+ * @param member - The decoded program.
+ * @returns Its parts, each with its advice.
+ */
+const advisedParts = (
+  member: ServedMember,
+): readonly { readonly advice: string; readonly part: unknown }[] => {
+  switch (member.kind) {
+    case "read":
+    case "key": {
+      return [{ advice: member.read.advice, part: member.read }];
+    }
+    case "paged": {
+      return [
+        { advice: member.read.advice, part: member.read },
+        { advice: member.page.advice, part: member.page },
+      ];
+    }
+    case "change": {
+      return changesOf(member.variants).map((change) => ({
+        advice: change.program.advice,
+        part: change,
+      }));
+    }
+  }
+};
+
+/**
  * Every statement a served program sends, each once, in the order a depth-first walk first meets
- * it.
+ * it, with the advice its part is planned under.
  *
  * @param member - The decoded program.
  * @returns Its statements.
  */
-const sentBy = (member: ServedMember): readonly SentStatement[] => [
-  ...new Map(statementsIn(member).map((statement) => [statement.sql, statement] as const)).values(),
+const sentBy = (member: ServedMember): readonly (SentStatement & { readonly advice: string })[] => [
+  ...new Map(
+    advisedParts(member).flatMap(({ advice, part }) =>
+      statementsIn(part).map((statement) => [statement.sql, { ...statement, advice }] as const),
+    ),
+  ).values(),
 ];
 
 /**
@@ -417,27 +468,6 @@ export const loginsIn = (migrations: string): Effect.Effect<readonly string[], S
   );
 
 /**
- * The plan advice a call of a served program is served under (ServedAction `advice`).
- *
- * @param member - The decoded program.
- * @returns A read's or a key's own advice, a paged read's page's; none for a change.
- */
-const adviceOf = (member: ServedMember): Option.Option<string> => {
-  switch (member.kind) {
-    case "read":
-    case "key": {
-      return Option.some(member.read.advice);
-    }
-    case "paged": {
-      return Option.some(member.page.advice);
-    }
-    case "change": {
-      return Option.none();
-    }
-  }
-};
-
-/**
  * A login's served file, decoded by this grizzle.
  *
  * @param file - The file.
@@ -496,15 +526,14 @@ const actionOf = (
     ),
     (created): ServedAction => ({
       action,
-      advice: adviceOf(member),
       steps: [
-        ...statements.map(({ name, sql }): ActionStep => ({
-          bytes: Buffer.byteLength(sql),
-          kind: Option.exists(headOf(sql), (head) => plannable.has(head)) ? "plan" : "run",
-          name,
-          source: "statement",
-          sql,
-        })),
+        ...statements.map(({ advice, name, sql }): ActionStep => {
+          const step = { bytes: Buffer.byteLength(sql), name, source: "statement", sql } as const;
+
+          return Option.exists(headOf(sql), (head) => plannable.has(head))
+            ? { ...step, advice, kind: "plan" }
+            : { ...step, kind: "run" };
+        }),
         ...[...new Set(created)].map((sql): ActionStep => ({
           bytes: Buffer.byteLength(sql),
           kind: "run",
@@ -513,6 +542,7 @@ const actionOf = (
           sql,
         })),
         ...armed.map(({ name, sql }): ActionStep => ({
+          advice: "",
           bytes: Buffer.byteLength(sql),
           kind: "plan",
           name,

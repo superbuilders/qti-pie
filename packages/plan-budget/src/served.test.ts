@@ -1,15 +1,16 @@
 /**
  * What `grizzle generate` wrote, read once: the logins a migrations directory serves are the
  * logins of its served files, a served file this grizzle cannot read is refused with the rule it
- * breaks, never thrown, and a judge block a program's writes arm is measured after the delta
- * tables it reads, or refused where no capture function creates one.
+ * breaks, never thrown, a program's statements are planned under their call's advice, and a judge
+ * block a program's writes arm, under none, after the delta tables it reads, or refused where no
+ * capture function creates one.
  *
  * @module
  */
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { servedPath } from "@bjornpagen/grizzle-engine/internal/plan/serve.ts";
+import { servedFile, servedPath } from "@bjornpagen/grizzle-engine/internal/plan/serve.ts";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
@@ -171,9 +172,18 @@ const checksMigrations = path.join(import.meta.dirname, "../../checks/migrations
  */
 const pullDelta = "__delta_news_pull_ab12cd34ef";
 
+/**
+ * A step of a judge block an action measures, as the test reads it: the delta table it runs, or the
+ * block it plans, under its advice.
+ */
+type JudgeStep = { readonly action: string; readonly name: string; readonly sql: string } & (
+  | { readonly advice: string; readonly kind: "plan" }
+  | { readonly kind: "run" }
+);
+
 describe("a judge block a program's writes arm", () => {
   it.effect(
-    "is measured after the delta tables it reads, and refused where no capture function creates one",
+    "is measured under no advice after the delta tables it reads, the program's statements under its variant's, and refused where no capture function creates one",
     (ctx) =>
       searched(
         ctx,
@@ -193,7 +203,7 @@ describe("a judge block a program's writes arm", () => {
             literal: Formatter.format,
             oracle: {
               kind: "specification",
-              name: "grizzle physical/ddl/rules.ts: a judge block reads a written table's delta, which only the write's capture trigger creates in the session",
+              name: "grizzle physical/ddl/rules.ts: a judge block reads a written table's delta, which only the write's capture trigger creates in the session, and runs under no advice (SET pg_plan_advice.advice = ''); adapter/db/handles.ts: a change's call is planned under its variant program's advice",
             },
             suite: "plan-budget/served-judges",
           },
@@ -223,25 +233,62 @@ END`,
                       : failure._tag,
                 }),
                 onSuccess: (actions) => ({
+                  advised: actions.map(({ action, steps }) => ({
+                    action,
+                    advice: [
+                      ...new Set(
+                        steps.flatMap((step) =>
+                          step.kind === "plan" && step.source === "statement" ? [step.advice] : [],
+                        ),
+                      ),
+                    ],
+                  })),
                   judged: actions.flatMap(({ action, steps }) =>
-                    steps
-                      .filter(({ source }) => source === "judge")
-                      .map(({ kind, name, sql }) => ({ action, kind, name, sql })),
+                    steps.flatMap(({ name, source, sql, ...step }): readonly JudgeStep[] => {
+                      if (source === "statement") {
+                        return [];
+                      }
+
+                      return step.kind === "plan"
+                        ? [{ action, advice: step.advice, kind: step.kind, name, sql }]
+                        : [{ action, kind: step.kind, name, sql }];
+                    }),
                   ),
                 }),
               });
               const openPull = "check_loader.loader.openPull";
+              const decoded = servedFile(
+                JSON.parse(
+                  readFileSync(path.join(checksMigrations, servedPath("check_loader")), "utf-8"),
+                ),
+              );
+
+              if (!decoded.ok) {
+                return assert.fail(decoded.error.message);
+              }
+
+              const advised = decoded.value.roles.flatMap((role) =>
+                role.members.map((member) => ({
+                  action: `check_loader.${role.name}.${member.name}`,
+                  advice:
+                    member.kind === "change" && member.variants.kind === "change"
+                      ? [member.variants.change.program.advice]
+                      : [],
+                })),
+              );
 
               if (table === "nowhere") {
                 c.note("unarmed");
-                assert.deepStrictEqual(seen, { judged: [] });
+                assert.deepStrictEqual(seen, { advised, judged: [] });
               } else if (delta === "created") {
                 c.note("created");
                 assert.deepStrictEqual(seen, {
+                  advised,
                   judged: [
                     { action: openPull, kind: "run", name: "delta table", sql: created },
                     ...blocks.map(({ name, sql }) => ({
                       action: openPull,
+                      advice: "",
                       kind: "plan" as const,
                       name,
                       sql,
