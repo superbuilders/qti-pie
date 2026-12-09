@@ -47,6 +47,7 @@ import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
+import type { PciModuleRoute, PrimaryWait } from "@qti-pie/plate";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import { Digest as DigestService } from "effect/crypto";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
@@ -456,20 +457,36 @@ const statingPrimary: Gen<Option.Option<Configuration>> = map(
 );
 
 /**
+ * The first PCI of a case aimed at a wait: it holds ({@link heldPciAt}), writes a served primary
+ * configuration that states a wait, and lists its own module with a location in the package as its
+ * primary as well as its fallback, since only a route with a primary and a fallback after it waits
+ * ({@link fallbackWaitOf}).
+ */
+const waitingPci: Gen<DrawnPci> = (source) => {
+  const pci = source.draw(heldPciAt(0, statingPrimary));
+  const primary = source.draw(packageLocation);
+
+  return {
+    ...pci,
+    entry: Option.map(pci.entry, (listing) => ({ ...listing, primary: Option.some(primary) })),
+  };
+};
+
+/**
  * A case aimed at a published PCI whose fallback waits as its primary configuration states: every
- * module's file held and every PCI holding ({@link heldPciAt}), the first writing a served primary
- * configuration that states a wait, a second, where the case draws one, a served one or none; a
- * stimulus or none, and the default configuration held or not.
+ * module's file held and every PCI holding ({@link heldPciAt}), the first the {@link waitingPci}, a
+ * second, where the case draws one, a served primary configuration or none; a stimulus or none,
+ * and the default configuration held or not.
  */
 const waitingCase: Gen<DrawnCase> = (source) => ({
   defaultConfiguration: source.draw(boolean),
   held: { "build-with-blocks": true, "count-placements": true, "mark-objects": true },
   pcis: source.draw(boolean)
     ? [
-        source.draw(heldPciAt(0, statingPrimary)),
+        source.draw(waitingPci),
         source.draw(heldPciAt(1, sometimes(servedConfigurationOf(mostlySome(waitSeconds))))),
       ]
-    : [source.draw(heldPciAt(0, statingPrimary))],
+    : [source.draw(waitingPci)],
   stimulus: source.draw(boolean),
 });
 
@@ -779,31 +796,58 @@ const verdictOf = (c: DrawnCase): Expected => {
 
 /**
  * The wait a held PCI's own module's primary location stated before its fallback loads (plate's R3,
- * reading `pci-wait-before-fallback`): only a route with a fallback holds one, and it has a
- * fallback exactly where its listing's `fallback-path` is in the package, since one outside it is
- * dropped (plate's R5) and one in it names the module's file, which a published PCI's package
- * serves. That wait is the primary configuration's `waitSeconds` where the PCI writes one stating
- * it, and 7 seconds where it states none or the PCI writes none (the default configuration, which a
- * case may hold, states 7 too; plate's R2 and R3). The secondary configuration times nothing,
- * whatever it states, and a configuration's `paths` route nothing: the module loads from its own
- * locations alone, the delivery's security rule (implementation guide §3.7.12.2).
+ * reading `pci-wait-before-fallback`): only a route with a primary and a fallback after it holds
+ * one, and it has both exactly where its listing's `primary-path` and `fallback-path` are each in
+ * the package, since one outside it is dropped (plate's R5) and one in it names the module's file,
+ * which a published PCI's package serves. That wait is the primary configuration's `waitSeconds`
+ * where the PCI writes one stating it, and 7 seconds where it states none or the PCI writes none
+ * (the default configuration, which a case may hold, states 7 too; plate's R2 and R3); a
+ * `waitSeconds` of 0 is no timeout (§3.7.12.2), no wait. The secondary configuration times
+ * nothing, whatever it states, and a configuration's `paths` route nothing: the module loads from
+ * its own locations alone, the delivery's security rule (implementation guide §3.7.12.2).
  *
  * @param pci The PCI.
- * @returns The wait its module's fallback holds, none where its route has no fallback.
+ * @returns The wait its module's primary holds before its fallback, none where its route has not
+ *   both.
  */
-const fallbackWaitOf = (pci: DrawnPci): Option.Option<number> =>
+const fallbackWaitOf = (pci: DrawnPci): Option.Option<PrimaryWait> =>
   pci.entry.pipe(
-    Option.flatMap((listing) => listing.fallback),
-    Option.filter((at) => at.kind === "package"),
-    Option.map(() =>
-      pci.primary.pipe(
+    Option.filter(
+      (listing) =>
+        Option.exists(listing.primary, (at) => at.kind === "package") &&
+        Option.exists(listing.fallback, (at) => at.kind === "package"),
+    ),
+    Option.map((): PrimaryWait => {
+      const seconds = pci.primary.pipe(
         Option.flatMap((written) =>
           written.kind === "package" ? written.waitSeconds : Option.none(),
         ),
         Option.getOrElse(() => defaultWaitSeconds),
-      ),
-    ),
+      );
+
+      return seconds === 0 ? { kind: "none" } : { kind: "seconds", seconds };
+    }),
   );
+
+/**
+ * The locations a served route names, at least one, in the order the frame tries them.
+ *
+ * @param route The route.
+ * @returns Its locations.
+ */
+const routedLocationsOf = (route: PciModuleRoute): readonly string[] => {
+  switch (route.kind) {
+    case "primary": {
+      return [route.primary];
+    }
+    case "fallback": {
+      return [route.fallback];
+    }
+    case "primary-then-fallback": {
+      return [route.primary, route.fallback];
+    }
+  }
+};
 
 /**
  * Whether a PCI's module waits before its fallback as its primary configuration states.
@@ -1075,15 +1119,11 @@ const routedCase = Effect.fn("module-held.routed")(function* routedCase(
     const address = addressOf(texts.get(file) ?? "");
 
     assert.isTrue(
-      route !== undefined &&
-        (Option.isSome(route.primary) || Option.isSome(route.fallback)) &&
-        [route.primary, route.fallback.pipe(Option.map((fallback) => fallback.location))].every(
-          (at) => Option.match(at, { onNone: () => true, onSome: (url) => url === address }),
-        ),
+      route !== undefined && routedLocationsOf(route).every((url) => url === address),
       `${name}: ${responseOf(pci.at)}'s module ${id} routed to ${file} alone, at one location at least and at no other file's (the frame tries the primary first, so a primary naming another file would load it), got ${Formatter.format(route)}`,
     );
     assert.deepStrictEqual(
-      route?.fallback.pipe(Option.map((fallback) => fallback.primaryWaitSeconds)),
+      route?.kind === "primary-then-fallback" ? Option.some(route.wait) : Option.none(),
       fallbackWaitOf(pci),
       `${name}: ${responseOf(pci.at)}'s module ${id} waits before its fallback as its primary configuration states, and holds no wait with no fallback`,
     );

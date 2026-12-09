@@ -37,8 +37,6 @@ import type { Value } from "@qti-pie/processing/value.ts";
 import { fromSingles, singlesIn, writable } from "#plate/model/values.ts";
 import type { Declared, RecordDeclared } from "#plate/model/values.ts";
 import type { Paired } from "#plate/payload.ts";
-import type { PciFrameRoute } from "#plate/pci/frame-protocol.ts";
-import type { PciModuleRoute } from "#plate/pci/host.ts";
 import { noticeOf } from "#plate/ui/item/content.tsx";
 import type { IslandContext, ReviewContext, Shows } from "#plate/ui/item/context.ts";
 import { groupOf } from "#plate/ui/item/interactions/group.ts";
@@ -55,19 +53,6 @@ import { PortableCustom } from "#plate/ui/portable-custom/portable-custom.tsx";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 
 /**
- * Write a route the host resolved as the frame protocol carries it: its primary and its fallback
- * as keys, absent where the route has none, the fallback with the primary's wait before it.
- *
- * @param route The route, as the payload node holds it.
- * @returns The route.
- */
-const routeOf = (route: PciModuleRoute): PciFrameRoute => ({
-  id: route.id,
-  ...Option.match(route.primary, { onNone: () => ({}), onSome: (primary) => ({ primary }) }),
-  ...Option.match(route.fallback, { onNone: () => ({}), onSome: (fallback) => ({ fallback }) }),
-});
-
-/**
  * Give the island where the PCI runs, from what the host told the module.
  *
  * @param host What the host told the module of this PCI.
@@ -77,7 +62,7 @@ const routeOf = (route: PciModuleRoute): PciFrameRoute => ({
 const frameOf = (host: PortableCustomHost): FrameFacts => ({
   digest: host.digest,
   loader: host.loader,
-  routes: host.routes.map(routeOf),
+  routes: host.routes,
   ...Option.match(host.entry, { onNone: () => ({}), onSome: (entry) => ({ entry }) }),
 });
 

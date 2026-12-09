@@ -36,8 +36,9 @@
  * another host. Test support for specimen's alpha suite under `src/alpha/`.
  *
  * Every route it gives the frame waits for its module's script with no clock, as
- * {@link unboundedPrimaryWait} says: a module server that never answers is a hang that no rule
- * of the suite names, and the gate's progress watch judges it, never a failure here.
+ * `unboundedPrimaryWait` (`#specimen/ui/chrome.ts`) says: a module server that never answers is a
+ * hang that no rule of the suite names, and the gate's progress watch judges it, never a failure
+ * here.
  *
  * @module
  */
@@ -59,10 +60,11 @@ import {
   configure,
   pciModulesIn,
   resolvePciModules,
+  servedUrl,
   singlesIn,
   startingResponses,
 } from "@qti-pie/plate";
-import type { HostFacts, PciModuleRoute, PciResolution } from "@qti-pie/plate";
+import type { HostFacts, PciResolution } from "@qti-pie/plate";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { buildWithBlocks } from "@qti-pie/plate/alpha/pci-modules";
 import { admitted } from "@qti-pie/plate/test/admitted";
@@ -98,7 +100,7 @@ import type {
   Target,
 } from "#specimen/alpha/delivered.ts";
 import type { FrameWatch } from "#specimen/ui/frame-watch.ts";
-import { unboundedPrimaryWait, watchedChromeFor } from "#specimen/ui/chrome.ts";
+import { FrameRoute, hostedRouteOf, watchedChromeFor } from "#specimen/ui/chrome.ts";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { islandsIn } from "#specimen/ui/rendered.ts";
 import type { Island } from "#specimen/ui/rendered.ts";
@@ -282,18 +284,6 @@ const packageRoot = "/package/";
 const instance = Result.getOrThrow(parseInstance("blocks"));
 
 /**
- * One module route as the island's frame facts carry it (`PciFrameRoute`): each location the host
- * serves the module at, absent where it has none, the fallback with the primary's wait before it.
- */
-const FrameRoute = Schema.Struct({
-  fallback: Schema.optionalKey(
-    Schema.Struct({ location: Schema.String, primaryWaitSeconds: Schema.Number }),
-  ),
-  id: Schema.String,
-  primary: Schema.optionalKey(Schema.String),
-});
-
-/**
  * What the harness reads of the props the server shell hands the PCI's island
  * (`PortableCustomProps`): where its frame runs, the author's properties, the response identifier
  * and the type identifier.
@@ -356,24 +346,6 @@ const islandsWithin = (node: ReactNode, clients: ReadonlyMap<unknown, string>): 
   });
 
 /**
- * Give a location plate's resolution routes, a path in the package, where the page's server serves
- * it.
- *
- * @param route The route, its locations paths in the package.
- * @returns The route, its locations the server's.
- */
-const servedRoute = (route: PciModuleRoute): PciModuleRoute => ({
-  ...route,
-  fallback: route.fallback.pipe(
-    Option.map((fallback) => ({
-      location: `${packageRoot}${fallback.location}`,
-      primaryWaitSeconds: unboundedPrimaryWait,
-    })),
-  ),
-  primary: route.primary.pipe(Option.map((location) => `${packageRoot}${location}`)),
-});
-
-/**
  * The integers a value holds, in order: a single's, each member of a container's, none of NULL or
  * a record.
  *
@@ -429,7 +401,14 @@ export const blocksHosted = Effect.fn("specimen.blocks.hosted")(function* blocks
     pci: {
       digest: frameDigest,
       loader,
-      modules: new Map([[pci.response, resolution.routes.map(servedRoute)]]),
+      modules: new Map([
+        [
+          pci.response,
+          resolution.routes.map((route) =>
+            hostedRouteOf(route, (file) => servedUrl(`${packageRoot}${file}`)),
+          ),
+        ],
+      ]),
     },
   };
   const configuration = yield* Effect.orDie(configure({ assets: [], seed: previewSeed("") }));
@@ -558,8 +537,7 @@ window.addEventListener("message", (event) => {
     const absolute = (url) => url === undefined ? undefined : new URL(url, location.href).href;
     post({ kind: "load", digest: ${JSON.stringify(frameDigest)}, markup: setup.markup, templates: [], entry: setup.frame.entry,
       routes: setup.frame.routes.map((route) => ({ ...route, primary: absolute(route.primary),
-        fallback: route.fallback === undefined ? undefined
-          : { ...route.fallback, location: absolute(route.fallback.location) } })),
+        fallback: absolute(route.fallback) })),
       lang: "en-US", dir: "ltr", title: "blocks", ratio: devicePixelRatio });
   } else if (message.kind === "registered") {
     note("registered", message.typeIdentifiers);

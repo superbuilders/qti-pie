@@ -27,8 +27,9 @@
  * Test support for `#specimen/alpha/shade-parts.test.ts`.
  *
  * Every route it gives the frame waits for its module's script with no clock, as
- * {@link unboundedPrimaryWait} says: a module server that never answers is a hang that no rule
- * of the suite names, and the gate's progress watch judges it, never a failure here.
+ * `unboundedPrimaryWait` (`#specimen/ui/chrome.ts`) says: a module server that never answers is a
+ * hang that no rule of the suite names, and the gate's progress watch judges it, never a failure
+ * here.
  *
  * @module
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl
@@ -45,7 +46,7 @@ import { Digest } from "effect/crypto";
 import { parseHTML } from "linkedom";
 import type { Frame, Page, Route } from "playwright-core";
 import type { FrameWatch } from "#specimen/ui/frame-watch.ts";
-import { unboundedPrimaryWait, watchedChromeFor } from "#specimen/ui/chrome.ts";
+import { hostedRouteOf, watchedChromeFor } from "#specimen/ui/chrome.ts";
 import { resolvePciModules } from "@qti-pie/plate";
 import type { PciModules } from "@qti-pie/plate";
 import { shadeParts } from "@qti-pie/plate/alpha/pci-modules";
@@ -658,22 +659,7 @@ const routesOf = (origin: string, item: ShadeItem) =>
     item.modules,
     () => Option.none(),
     (file) => file === shadeParts.path,
-  ).routes.map((route) => ({
-    id: route.id,
-    ...Option.match(route.primary, {
-      onNone: () => ({}),
-      onSome: (file) => ({ primary: `${origin}/${file}` }),
-    }),
-    ...Option.match(route.fallback, {
-      onNone: () => ({}),
-      onSome: (fallback) => ({
-        fallback: {
-          location: `${origin}/${fallback.location}`,
-          primaryWaitSeconds: unboundedPrimaryWait,
-        },
-      }),
-    }),
-  }));
+  ).routes.map((route) => hostedRouteOf(route, (file) => `${origin}/${file}`));
 
 /**
  * Read what the frame shows, in the frame's document. A part's disc is measured, never read from

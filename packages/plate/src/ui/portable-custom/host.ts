@@ -37,17 +37,17 @@
  * @module
  * @see https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-iframe-element
  */
-import { Brand, Result } from "effect";
+import { Brand, Option, Result } from "effect";
 import type {
   FrameFailure,
   FrameToPage,
   LocationFailure,
-  PciFrameFallback,
   PciFrameRoute,
   RouteFailure,
   ScriptUrl,
   ThrewFailure,
 } from "#plate/pci/frame-protocol.ts";
+import { placedRoute } from "#plate/pci/route.ts";
 import { fromPciJson } from "#plate/pci/json.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import type { PciJson, PciJsonRefused } from "#plate/pci/json.ts";
@@ -494,18 +494,6 @@ const checkedOf = (
 const absolute = (url: string): string | undefined => URL.parse(url, document.baseURI)?.href;
 
 /**
- * Make a fallback's location absolute, keeping the primary's wait before it.
- *
- * @param fallback The fallback as the host wrote it.
- * @returns The fallback, or `undefined` when its location is no URL.
- */
-const absoluteFallback = (fallback: PciFrameFallback): PciFrameFallback | undefined => {
-  const location = absolute(fallback.location);
-
-  return location === undefined ? undefined : { ...fallback, location };
-};
-
-/**
  * Make a route's locations absolute, so the frame, whose base is its own page, loads what the
  * host meant. A location that is no URL is dropped, as if the module had none there: a fallback
  * dropped takes the primary's wait with it, so the primary then waits for its own script (R3 of
@@ -517,26 +505,24 @@ const absoluteFallback = (fallback: PciFrameFallback): PciFrameFallback | undefi
  * @returns The route with absolute locations, or its refusal, `unparsed-route`, naming its module
  *   and the locations as the host wrote them.
  */
-const absoluteRoute = (route: PciFrameRoute): Result.Result<PciFrameRoute, UnparsedRoute> => {
-  const primary = route.primary === undefined ? undefined : absolute(route.primary);
-  const fallback = route.fallback === undefined ? undefined : absoluteFallback(route.fallback);
-  const written = [route.primary, route.fallback?.location].filter(
-    (location) => location !== undefined,
+const absoluteRoute = (route: PciFrameRoute): Result.Result<PciFrameRoute, UnparsedRoute> =>
+  Option.match(
+    placedRoute(route, (url) => Option.fromUndefinedOr(absolute(url))),
+    {
+      onNone: () =>
+        Result.fail({
+          cause: "unparsed-route",
+          locations:
+            route.kind === "primary"
+              ? [route.primary]
+              : route.kind === "fallback"
+                ? [route.fallback]
+                : [route.primary, route.fallback],
+          module: route.id,
+        }),
+      onSome: (placed) => Result.succeed(placed),
+    },
   );
-  const made: Building<PciFrameRoute> = { id: route.id };
-
-  if (primary !== undefined) {
-    made.primary = primary;
-  }
-
-  if (fallback !== undefined) {
-    made.fallback = fallback;
-  }
-
-  return written.length > 0 && primary === undefined && fallback === undefined
-    ? Result.fail({ cause: "unparsed-route", locations: written, module: route.id })
-    : Result.succeed(made);
-};
 
 /**
  * The fields of a pointer event the island reads to hand a release on to the frame.

@@ -44,11 +44,13 @@
  *   with a fallback after it is waited for the primary configuration's `waitSeconds`, 7 when absent
  *   and no limit for 0, and then the fallback loads; a location with nothing after it, a primary
  *   with no fallback or any fallback, waits for its own script's load or error and never for a
- *   clock. So a route holds a wait only inside its fallback, and the secondary configuration's
- *   `waitSeconds` times nothing: that file is read for R2's notice alone.
- * - **R4** A module with no location at all, primary or fallback, gives `pci-module-unresolved`; one
- *   with no fallback has no second chance and no timeout (R3); one with a fallback alone loads from
- *   it at once, since the frame tries the fallback where no primary is given.
+ *   clock. So only a `primary-then-fallback` route holds a wait (`ScriptRoute` in
+ *   `#plate/pci/route.ts`), and the secondary configuration's `waitSeconds` times nothing: that
+ *   file is read for R2's notice alone.
+ * - **R4** A module with no location at all, primary or fallback, has no route and gives
+ *   `pci-module-unresolved`; one with no fallback has no second chance and no timeout (R3); one
+ *   with a fallback alone loads from it at once, since the frame tries the fallback where no
+ *   primary is given.
  * - **R5** A package-relative location the manifest does not list is kept and gives
  *   `pci-module-unlisted`; an absolute location, of any scheme, is dropped and gives
  *   `pci-module-remote`: plate loads no script from outside the package, whose files alone the host
@@ -67,6 +69,8 @@ import { regex } from "arkregex";
 import { Option, Result, Schema } from "effect";
 import { isDotSegment, resolveIn, withoutQuery } from "#plate/document/href.ts";
 import { packageRootDocument } from "#plate/model/url.ts";
+import { scriptRouteOf } from "#plate/pci/route.ts";
+import type { PrimaryWait, ScriptRoute } from "#plate/pci/route.ts";
 
 /**
  * The module facts of one `qti-portable-custom-interaction`: its `module` attribute, the
@@ -88,31 +92,12 @@ export interface PciModules {
 }
 
 /**
- * A module's second chance (R3, R4): the `location` it loads from when its primary cannot load,
- * and `primaryWaitSeconds`, how long the primary is waited for before this location loads instead,
- * 0 for no limit, so that only the primary's error reaches it. The wait is the fallback's because a
- * timeout means nothing but "load the fallback": a route with no fallback holds no wait to time
- * its primary out by, and the fallback's own load is never timed. A route with no primary loads
- * its fallback at once, and the wait times nothing.
+ * Where one AMD module loads from, as plate's resolution gives it ({@link ScriptRoute}): each
+ * location a path relative to the package's base, ending in `.js` exactly once (R1), never an
+ * absolute URL (R5). The host maps each to the URL it serves it at (`PciModuleRoute` in
+ * `#plate/pci/host.ts`) before a page loads it.
  */
-export interface ModuleFallback {
-  readonly location: string;
-  readonly primaryWaitSeconds: number;
-}
-
-/**
- * Where one AMD module loads from.
- *
- * `primary` and the `fallback`'s `location` are paths relative to the package's base, each ending
- * in `.js` exactly once (R1), never an absolute URL (R5). The fallback is tried after the primary
- * fails fatally or its wait runs out; a module with none has no second chance and its primary no
- * timeout (R3, R4).
- */
-export interface ModuleRoute {
-  readonly fallback: Option.Option<ModuleFallback>;
-  readonly id: string;
-  readonly primary: Option.Option<string>;
-}
+export type ModuleRoute = ScriptRoute<string>;
 
 /**
  * One PCI's resolved modules: what the frame host loads, and what could not be resolved.
@@ -124,8 +109,9 @@ export interface PciResolution {
    */
   readonly entry: Option.Option<string>;
   /**
-   * The routes of every module the PCI names: the entry first when it is written, then the listed
-   * modules in their order, each id once.
+   * The routes of every module the PCI names that has a location: the entry first when it is
+   * written, then the listed modules in their order, each id once. A module with none has no route
+   * and a `pci-module-unresolved` notice (R4).
    */
   readonly routes: readonly ModuleRoute[];
   /**
@@ -159,16 +145,27 @@ export type PciNotice =
 const defaultWaitSeconds = 7;
 
 /**
- * What a configuration file contributes, after R2 and R3: its timeout alone.
+ * What a configuration file contributes, after R2 and R3: its timeout alone, read once into a
+ * {@link PrimaryWait}, its `waitSeconds` of 0 the guide's "no timeout".
  */
 interface Configuration {
-  readonly waitSeconds: number;
+  readonly wait: PrimaryWait;
 }
+
+/**
+ * Read a configuration's `waitSeconds` as the wait it gives a primary before its fallback: none for
+ * 0, the guide's "no timeout" (§3.7.12.2), else that many seconds.
+ *
+ * @param seconds The `waitSeconds`, as written or defaulted: finite and not negative.
+ * @returns The wait.
+ */
+const waitOf = (seconds: number): PrimaryWait =>
+  seconds === 0 ? { kind: "none" } : { kind: "seconds", seconds };
 
 /**
  * The configuration an absent or invalid file contributes: the default timeout.
  */
-const emptyConfiguration: Configuration = { waitSeconds: defaultWaitSeconds };
+const emptyConfiguration: Configuration = { wait: waitOf(defaultWaitSeconds) };
 
 /**
  * A configuration file as read: its content after R2 and R3, and the notice R2 gives.
@@ -187,11 +184,11 @@ interface PlacedLocation {
 }
 
 /**
- * One module routed, with its notices.
+ * One module routed, with its notices: its route, none where it has no location.
  */
 interface RoutedModule {
   readonly notices: readonly PciNotice[];
-  readonly route: ModuleRoute;
+  readonly route: Option.Option<ModuleRoute>;
 }
 
 /**
@@ -241,7 +238,7 @@ const readConfiguration = (
           notices: [{ file, kind: "pci-configuration-invalid" }],
         }),
         onSuccess: (decoded) => ({
-          configuration: { waitSeconds: decoded.waitSeconds ?? defaultWaitSeconds },
+          configuration: { wait: waitOf(decoded.waitSeconds ?? defaultWaitSeconds) },
           notices: [],
         }),
       }),
@@ -318,8 +315,8 @@ const placeLocation = (
  * @param written The module's `qti-interaction-module`, when the PCI lists one.
  * @param primary The primary configuration, whose wait its fallback holds.
  * @param listed Whether the manifest lists a package-relative path.
- * @returns The route and its notices: the primary location's, the fallback location's, then
- *   `pci-module-unresolved` when no URL remains, primary or fallback.
+ * @returns The route, none when no location remains, and its notices: the primary location's, the
+ *   fallback location's, then `pci-module-unresolved` when no location remains.
  */
 const routeModule = (
   id: string,
@@ -333,22 +330,15 @@ const routeModule = (
   });
   const placedPrimary = placeLocation(id, own.primaryPath, listed);
   const placedFallback = placeLocation(id, own.fallbackPath, listed);
+  const route = scriptRouteOf(id, placedPrimary.url, placedFallback.url, primary.wait);
 
   return {
     notices: [
       ...placedPrimary.notices,
       ...placedFallback.notices,
-      ...(Option.isNone(placedPrimary.url) && Option.isNone(placedFallback.url)
-        ? [{ id, kind: "pci-module-unresolved" } as const]
-        : []),
+      ...(Option.isNone(route) ? [{ id, kind: "pci-module-unresolved" } as const] : []),
     ],
-    route: {
-      fallback: placedFallback.url.pipe(
-        Option.map((location) => ({ location, primaryWaitSeconds: primary.waitSeconds })),
-      ),
-      id,
-      primary: placedPrimary.url,
-    },
+    route,
   };
 };
 
@@ -356,8 +346,9 @@ const routeModule = (
  * Resolve where each module of one PCI loads from, by the module-resolution rules and the
  * defaults R1 to R6 the module doc states.
  *
- * The routes cover the module the PCI names with `module` and every module it lists, each id once,
- * the entry first; a module named by `module` alone has no location (R2, R4). Both configuration
+ * The routes cover the module the PCI names with `module` and every module it lists that has a
+ * location, each id once, the entry first; a module named by `module` alone has no location (R2,
+ * R4), so no route. Both configuration
  * files are read from the package by their written or default paths, never fetched, the primary for
  * its wait and both for R2's notice: one named by an absolute URL is not held, so it contributes
  * nothing, as an absent file does. Paths reach `files` and `listed` as the document writes them,
@@ -394,6 +385,6 @@ export const resolvePciModules = (
       ...secondary.notices,
       ...routed.flatMap((module) => module.notices),
     ],
-    routes: routed.map((module) => module.route),
+    routes: routed.flatMap((module) => Option.toArray(module.route)),
   };
 };

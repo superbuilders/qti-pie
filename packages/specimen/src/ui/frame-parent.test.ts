@@ -37,6 +37,7 @@
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
+import type { PrimaryWait, ScriptRoute } from "@qti-pie/plate";
 import { Effect } from "effect";
 import { Digest } from "effect/crypto";
 import type { Browser, Page } from "playwright-core";
@@ -245,11 +246,7 @@ interface IslandMessage {
 /**
  * A route of the island's `load`.
  */
-interface Route {
-  readonly fallback?: { readonly location: string; readonly primaryWaitSeconds: number };
-  readonly id: string;
-  readonly primary: string;
-}
+type Route = ScriptRoute<string>;
 
 /**
  * A module the page never answers: its script neither loads nor fails, so only a wait before a
@@ -301,19 +298,26 @@ const loadOf = (life: Life): IslandMessage => {
  * @param id The route's id.
  * @returns The route.
  */
-const routeOf = (id: string): Route => ({ id, primary: `${origin}/modules/${id}.js` });
+const routeOf = (id: string): Route => ({
+  id,
+  kind: "primary",
+  primary: `${origin}/modules/${id}.js`,
+});
 
 /**
  * A route of one primary location and a fallback after it, `modules/fallback.js`, which alone
  * holds a wait for the primary (reading `pci-wait-before-fallback`).
  *
  * @param id The route's id.
- * @param primaryWaitSeconds The primary's wait before the fallback, in seconds, 0 for no limit.
+ * @param wait The primary's wait before the fallback.
  * @returns The route.
  */
-const fallingBackOf = (id: string, primaryWaitSeconds: number): Route => ({
-  ...routeOf(id),
-  fallback: { location: `${origin}/modules/fallback.js`, primaryWaitSeconds },
+const fallingBackOf = (id: string, wait: PrimaryWait): Route => ({
+  fallback: `${origin}/modules/fallback.js`,
+  id,
+  kind: "primary-then-fallback",
+  primary: `${origin}/modules/${id}.js`,
+  wait,
 });
 
 /**
@@ -446,7 +450,7 @@ const lives: readonly Life[] = [
     live: settled,
     modules: { fallback: "define(function () { return 1; });" },
     name: "a fallback",
-    routes: [fallingBackOf("a", 0)],
+    routes: [fallingBackOf("a", { kind: "none" })],
   },
   {
     entry: "a",
@@ -462,7 +466,7 @@ const lives: readonly Life[] = [
     live: settled,
     modules: { a: hung, fallback: "void 0;" },
     name: "a wait run out",
-    routes: [fallingBackOf("a", 1)],
+    routes: [fallingBackOf("a", { kind: "seconds", seconds: 1 })],
   },
   {
     entry: "a",

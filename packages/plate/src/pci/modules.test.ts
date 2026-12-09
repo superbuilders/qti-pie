@@ -29,7 +29,8 @@ import { qtiNamespace } from "#plate/document/source.ts";
 import { assetPaths } from "#plate/model/url.ts";
 import { pciModulesIn } from "#plate/pci/modules.ts";
 import { resolvePciModules } from "#plate/pci/resolve.ts";
-import type { PciNotice } from "#plate/pci/resolve.ts";
+import type { ModuleRoute, PciNotice } from "#plate/pci/resolve.ts";
+import type { PrimaryWait } from "#plate/pci/route.ts";
 import { boxHolds } from "#plate/test/box.ts";
 import { fixturesDirectory } from "#plate/test/scratch.ts";
 import { admitted } from "#plate/test/admitted.ts";
@@ -314,6 +315,17 @@ const routeUnder = (primaryWait: Option.Option<number>, fallbackPath: Option.Opt
   ).routes;
 };
 
+/**
+ * The wait each of {@link waitsUnder} gives a primary with a fallback after it: its 30 seconds,
+ * none for its 0, the guide's "no timeout", and the default 7 seconds where no configuration states
+ * one.
+ */
+const waitsRouted: readonly PrimaryWait[] = [
+  { kind: "seconds", seconds: 30 },
+  { kind: "none" },
+  { kind: "seconds", seconds: 7 },
+];
+
 describe("the module facts of an item's Portable Custom Interactions", () => {
   it.effect(
     "give the package item's PCI with its module and listed module, which resolve to its own primary path and no fallback, so no wait",
@@ -348,13 +360,7 @@ describe("the module facts of an item's Portable Custom Interactions", () => {
           {
             entry: Option.some("counter"),
             notices: [],
-            routes: [
-              {
-                fallback: Option.none(),
-                id: "counter",
-                primary: Option.some("modules/counter.js"),
-              },
-            ],
+            routes: [{ id: "counter", kind: "primary", primary: "modules/counter.js" }],
           },
         );
       }),
@@ -384,9 +390,10 @@ describe("the module facts of an item's Portable Custom Interactions", () => {
      * has a fallback alone, a module the primary configuration maps elsewhere, and a module named
      * only in the configurations. The oracle is reading `pci-configuration-waits`
      * (docs/spec-readings.md), written by hand: a configuration never gives a location, so `paths`
-     * routes nothing, a module named by `module` alone has no location (R4), and a configuration
-     * that writes no `paths` is valid; and reading `pci-wait-before-fallback`: a fallback holds the
-     * primary configuration's wait, here a wait that times nothing, since the route has no primary.
+     * routes nothing, a module named by `module` alone has no location (R4) and so no route, and a
+     * configuration that writes no `paths` is valid; and reading `pci-wait-before-fallback`: a
+     * fallback holds the primary configuration's wait, here a wait that times nothing, since the
+     * route has no primary.
      */
     const files = new Map([
       [
@@ -409,13 +416,7 @@ describe("the module facts of an item's Portable Custom Interactions", () => {
     assert.deepStrictEqual(resolution, {
       entry: Option.some("a"),
       notices: [],
-      routes: [
-        {
-          fallback: Option.some({ location: "modules/a.js", primaryWaitSeconds: 30 }),
-          id: "a",
-          primary: Option.none(),
-        },
-      ],
+      routes: [{ fallback: "modules/a.js", id: "a", kind: "fallback" }],
     });
     assert.deepStrictEqual(
       resolvePciModules(
@@ -431,7 +432,7 @@ describe("the module facts of an item's Portable Custom Interactions", () => {
       {
         entry: Option.some("c"),
         notices: [{ id: "c", kind: "pci-module-unresolved" }],
-        routes: [{ fallback: Option.none(), id: "c", primary: Option.none() }],
+        routes: [],
       },
     );
   });
@@ -442,20 +443,19 @@ describe("the module facts of an item's Portable Custom Interactions", () => {
         routeUnder(primaryWait, Option.none()),
         routeUnder(primaryWait, Option.some("modules/fallback/a")),
       ]),
-      [30, 0, 7].map((waited) => [
-        [{ fallback: Option.none(), id: "a", primary: Option.some("modules/a.js") }],
+      waitsRouted.map((wait): readonly (readonly ModuleRoute[])[] => [
+        [{ id: "a", kind: "primary", primary: "modules/a.js" }],
         [
           {
-            fallback: Option.some({
-              location: "modules/fallback/a.js",
-              primaryWaitSeconds: waited,
-            }),
+            fallback: "modules/fallback/a.js",
             id: "a",
-            primary: Option.some("modules/a.js"),
+            kind: "primary-then-fallback",
+            primary: "modules/a.js",
+            wait,
           },
         ],
       ]),
-      "a primary alone holds no wait; one with a fallback holds the primary configuration's, 7 where it states none",
+      "a primary alone holds no wait; one with a fallback holds the primary configuration's, 7 where it states none and none for 0, the guide's no timeout",
     );
   });
 
@@ -534,9 +534,11 @@ describe("the module facts of an item's Portable Custom Interactions", () => {
                 );
                 const [route] = routes;
                 const location =
-                  own === "primaryPath"
-                    ? route?.primary
-                    : route?.fallback.pipe(Option.map((fallback) => fallback.location));
+                  own === "primaryPath" && route?.kind === "primary"
+                    ? Option.some(route.primary)
+                    : own === "fallbackPath" && route?.kind === "fallback"
+                      ? Option.some(route.fallback)
+                      : Option.none();
 
                 assert.deepStrictEqual(location, expected.routed, `${written} as a ${own}`);
                 assert.deepStrictEqual(

@@ -128,7 +128,7 @@ const pci: HostedPci = {
   facts: {
     digest: frameDigest,
     loader: "https://host.test/frame",
-    routes: [{ id: "a", primary: "modules/a.js" }],
+    routes: [{ id: "a", kind: "primary", primary: "modules/a.js" }],
   },
   placed: { dir: "ltr", lang: "en" },
   posted: { baseType: "integer", cardinality: "single", identifier: "RESPONSE" },

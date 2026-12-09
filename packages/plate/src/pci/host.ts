@@ -2,7 +2,8 @@
  * The facts a host knows and plate does not, carried to an interaction module's `redact` through
  * the kit (`RedactKit.host` in `#plate/interactions/contract.ts`), and read by the server shell for
  * read-aloud: the one seam plate reads what only its host can tell it, such as the URL of a script
- * or a recording the host serves. Types only: this module holds no runtime value.
+ * or a recording the host serves. Its one runtime value is {@link servedUrl}, the brand of a URL a
+ * host serves.
  *
  * The facts travel as a page input, through the view's `host` and the payload build, and never as
  * item data: nothing of them reaches the redacted item or the `Payload` itself. A
@@ -11,24 +12,30 @@
  *
  * @module
  */
-import type { Option } from "effect";
-import type { ModuleFallback } from "#plate/pci/resolve.ts";
+import { Brand } from "effect";
+import type { ScriptRoute } from "#plate/pci/route.ts";
 import type { FrameDigest } from "#plate/ui/portable-custom/protocol.ts";
 
 /**
- * Where a host resolved one of a PCI's modules: the field names of `ModuleRoute` in
- * `#plate/pci/resolve.ts` (issue pci-01), so the frame host (issue pci-04) maps one onto the other
- * with no translation. `id` is the module's AMD id, `primary` its primary location as the host
- * will serve it, and `fallback` its fallback's, with how long the primary is waited for before it
- * (`ModuleFallback`), each none when the module has none. A host that drops a fallback it does not
- * serve drops its wait with it, so a primary left alone waits for its own script and never for a
- * clock (R3).
+ * A URL the host serves a PCI's module script at, as its serving step gives it: never a path in
+ * the package, which plate's resolution gives (`ModuleRoute` in `#plate/pci/resolve.ts`), so a
+ * resolved route cannot stand where a served one is asked for. Only {@link servedUrl} makes one.
  */
-export interface PciModuleRoute {
-  readonly fallback: Option.Option<ModuleFallback>;
-  readonly id: string;
-  readonly primary: Option.Option<string>;
-}
+export type ServedUrl = string & Brand.Brand<"ServedUrl">;
+
+/**
+ * Make a {@link ServedUrl}: the host's serving step, once it has mapped a package path to the URL
+ * it serves the file at.
+ */
+export const servedUrl = Brand.nominal<ServedUrl>();
+
+/**
+ * Where a host serves one of a PCI's modules (issue pci-01's {@link ScriptRoute}): its `id`, the
+ * module's AMD id, and each location the URL the host serves it at. A host that drops a fallback
+ * it does not serve drops its wait with it (`placedRoute` in `#plate/pci/route.ts`), so a primary
+ * left alone waits for its own script and never for a clock (R3).
+ */
+export type PciModuleRoute = ScriptRoute<ServedUrl>;
 
 /**
  * What the frame host (issue pci-04) tells the PCI module: `loader`, the URL at which it serves

@@ -92,6 +92,7 @@ import type {
   ThrewFailure,
   UnpinnedFailure,
 } from "#plate/pci/frame-protocol.ts";
+import type { PrimaryWait } from "#plate/pci/route.ts";
 import type {
   BoundConfiguration,
   FrameDigest,
@@ -1504,11 +1505,11 @@ export const bootFrame = (
   /**
    * Load one script and wait for its `load` or `error`: loaded when the module is defined by the
    * time the script ran; failed when the script does not load, when it loads defining no such
-   * module (an empty script defines nothing), when it throws an uncaught error as it runs, or
-   * when a wait is given and runs out first. Only a primary with a fallback after it is given a
-   * wait, since a timeout means nothing but "load the fallback" (R3 of `#plate/pci/resolve.ts`,
-   * reading `pci-wait-before-fallback`): any other location waits for its script however long it
-   * takes. A wait of 0 is no limit, and so is a wait longer than a timer holds: HTML's `setTimeout`
+   * module (an empty script defines nothing), when it throws an uncaught error as it runs, or when
+   * a wait is given and runs out first. Only a primary with a fallback after it is given a wait,
+   * since a timeout means nothing but "load the fallback" (R3 of `#plate/pci/resolve.ts`, reading
+   * `pci-wait-before-fallback`): any other location waits for its script however long it takes. A
+   * wait of `none` is no limit, and so is a wait longer than a timer holds: HTML's `setTimeout`
    * takes its delay as a WebIDL `long`, milliseconds in a 32-bit signed integer, and a longer delay
    * wraps, so it fires early, at once just past the bound, which would cut short a wait a
    * configuration stated as longer than any session (reading `pci-configuration-waits`: a stated
@@ -1519,8 +1520,8 @@ export const bootFrame = (
    *
    * @param id The route's module id, which an anonymous define its script runs takes.
    * @param url The script's absolute URL.
-   * @param waitSeconds How long to wait before the fallback loads instead, 0 for no limit, as for
-   *   every location but a primary with a fallback.
+   * @param wait How long to wait before the fallback loads instead, `none` for every location but a
+   *   primary with a fallback.
    * @returns How the load came out.
    * @constraint Every module script is fetched in CORS mode, `crossOrigin = "anonymous"`: the frame's
    *   origin is opaque, so every module is of another origin, and a classic script of another origin
@@ -1545,7 +1546,7 @@ export const bootFrame = (
   const loadLocation = (
     id: string,
     url: string,
-    waitSeconds: number,
+    wait: PrimaryWait,
   ): Promise<Outcome<LocationFailure>> => {
     const { promise, resolve } = Promise.withResolvers<Outcome<LocationFailure>>();
     const script = document.createElement("script");
@@ -1578,13 +1579,13 @@ export const bootFrame = (
       );
     });
 
-    if (waitSeconds > 0 && waitSeconds * 1000 <= longestTimerMs) {
+    if (wait.kind === "seconds" && wait.seconds * 1000 <= longestTimerMs) {
       timer = setTimeout(() => {
         settle({
-          failure: { cause: "timeout", module: id, url, waitSeconds },
+          failure: { cause: "timeout", module: id, url, waitSeconds: wait.seconds },
           kind: "failed",
         });
-      }, waitSeconds * 1000);
+      }, wait.seconds * 1000);
     }
 
     script.crossOrigin = "anonymous";
@@ -1595,47 +1596,47 @@ export const bootFrame = (
   };
 
   /**
-   * Load one route: its primary location, waited for as long as its fallback says, then its
-   * fallback when the primary fails, waited for however long it takes. A route with no location
-   * loads nothing and is no failure; a route with no fallback has no second chance, so its
-   * primary is waited for however long it takes too. A route that fails fails under its own cause,
-   * `route`, with each location's failure in the order tried: where its fallback fails as well, the
-   * primary's before the fallback's, so an author reads why the primary was left (its wait run out,
-   * its script not loaded, no module defined, or a throw) beside why the fallback failed.
+   * Load one route: a lone primary or a lone fallback, waited for however long it takes; or a
+   * primary waited for as long as the route's wait says, then its fallback when the primary fails,
+   * waited for however long it takes. A route that fails fails under its own cause, `route`, with
+   * each location's failure in the order tried: where its fallback fails as well, the primary's
+   * before the fallback's, so an author reads why the primary was left (its wait run out, its
+   * script not loaded, no module defined, or a throw) beside why the fallback failed.
    *
    * @param route The route.
    * @returns How the route came out.
    */
-  const loadRoute = async ({
-    fallback,
-    id,
-    primary,
-  }: PciFrameRoute): Promise<Outcome<RouteFailure>> => {
-    const first =
-      primary === undefined
-        ? undefined
-        : await loadLocation(id, primary, fallback?.primaryWaitSeconds ?? 0);
+  const loadRoute = async (route: PciFrameRoute): Promise<Outcome<RouteFailure>> => {
+    switch (route.kind) {
+      case "primary":
+      case "fallback": {
+        const only = await loadLocation(
+          route.id,
+          route.kind === "primary" ? route.primary : route.fallback,
+          { kind: "none" },
+        );
 
-    if (first?.kind === "loaded") {
-      return first;
+        return only.kind === "loaded"
+          ? only
+          : { failure: { cause: "route", locations: [only.failure] }, kind: "failed" };
+      }
+      case "primary-then-fallback": {
+        const first = await loadLocation(route.id, route.primary, route.wait);
+
+        if (first.kind === "loaded") {
+          return first;
+        }
+
+        const second = await loadLocation(route.id, route.fallback, { kind: "none" });
+
+        return second.kind === "loaded"
+          ? second
+          : {
+              failure: { cause: "route", locations: [first.failure, second.failure] },
+              kind: "failed",
+            };
+      }
     }
-
-    const before: readonly [] | readonly [LocationFailure] =
-      first === undefined ? [] : [first.failure];
-
-    if (fallback === undefined) {
-      const [only] = before;
-
-      return only === undefined
-        ? { kind: "loaded" }
-        : { failure: { cause: "route", locations: [only] }, kind: "failed" };
-    }
-
-    const second = await loadLocation(id, fallback.location, 0);
-
-    return second.kind === "loaded"
-      ? second
-      : { failure: { cause: "route", locations: [...before, second.failure] }, kind: "failed" };
   };
 
   /**

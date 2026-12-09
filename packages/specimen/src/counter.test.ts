@@ -26,9 +26,8 @@ describe("the Portable Custom counter", () => {
     );
     const facts = Option.getOrElse(written.host, () => assert.fail("the counter gives host facts"));
     const address = Option.getOrElse(
-      Option.flatMap(
-        Option.fromUndefinedOr(facts.pci?.modules.get("RESPONSE")?.[0]),
-        (module) => module.primary,
+      Option.flatMap(Option.fromUndefinedOr(facts.pci?.modules.get("RESPONSE")?.[0]), (module) =>
+        module.kind === "fallback" ? Option.none() : Option.some(module.primary),
       ),
       () => assert.fail("the counter's module has a primary"),
     );

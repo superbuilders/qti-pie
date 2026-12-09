@@ -84,7 +84,7 @@ const rendered = (): Island => {
             frame={{
               digest: frameDigest,
               loader: "https://host.test/frame",
-              routes: [{ id: "a", primary: "https://host.test/a.js" }],
+              routes: [{ id: "a", kind: "primary", primary: "https://host.test/a.js" }],
             }}
             labels={labelsOf(portableCustomKeys, "en", {})}
             markup={null}

@@ -9,6 +9,7 @@
  *
  * @module
  */
+import { servedUrl } from "@qti-pie/plate";
 import type { HostFacts } from "@qti-pie/plate";
 import { Effect, Option } from "effect";
 import { Digest } from "effect/crypto";
@@ -118,9 +119,9 @@ const host: HostFacts = {
         response,
         [
           {
-            fallback: Option.none(),
             id: counterModule.id,
-            primary: Option.some(
+            kind: "primary",
+            primary: servedUrl(
               `data:text/javascript;base64,${Base64.encode(new TextEncoder().encode(moduleText))}`,
             ),
           },

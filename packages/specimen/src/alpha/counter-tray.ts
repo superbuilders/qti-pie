@@ -25,8 +25,9 @@
  * Test support for the counter tray's suite, `#specimen/alpha/counter-tray.test.ts`.
  *
  * Every route it gives the frame waits for its module's script with no clock, as
- * {@link unboundedPrimaryWait} says: a module server that never answers is a hang that no rule
- * of the suite names, and the gate's progress watch judges it, never a failure here.
+ * `unboundedPrimaryWait` (`#specimen/ui/chrome.ts`) says: a module server that never answers is a
+ * hang that no rule of the suite names, and the gate's progress watch judges it, never a failure
+ * here.
  *
  * @module
  */
@@ -43,7 +44,7 @@ import { Digest } from "effect/crypto";
 import { parseHTML } from "linkedom";
 import type { Browser, Page } from "playwright-core";
 import type { FrameWatch } from "#specimen/ui/frame-watch.ts";
-import { unboundedPrimaryWait, watchedChromeFor } from "#specimen/ui/chrome.ts";
+import { FrameRoute, servedRouteOf, watchedChromeFor } from "#specimen/ui/chrome.ts";
 import { createElement, isValidElement } from "react";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -53,6 +54,7 @@ import {
   openAdmitted,
   pciModulesIn,
   resolvePciModules,
+  servedUrl,
   solution,
   startingResponses,
 } from "@qti-pie/plate";
@@ -182,18 +184,6 @@ export interface TrayItem {
   readonly pci: PciInteractionModules;
   readonly target: number;
 }
-
-/**
- * A module route as plate's frame host sends it to the frame: the module's id, its primary
- * location as an absolute URL, and its fallback's, with the primary's wait before it.
- */
-const FrameRoute = Schema.Struct({
-  fallback: Schema.optional(
-    Schema.Struct({ location: Schema.String, primaryWaitSeconds: Schema.Number }),
-  ),
-  id: Schema.String,
-  primary: Schema.optional(Schema.String),
-});
 
 /**
  * The Portable Custom Interaction island's props the frame host reads (`PortableCustomProps` in
@@ -630,21 +620,10 @@ const hostIn = (
     const served = (file: string) =>
       Option.match(Option.fromUndefinedOr(files.get(file)), {
         onNone: () => failed(`found ${file}, which ${item.id}'s route names`, [...files.keys()]),
-        onSome: (text) => Effect.succeed(urlOf(text)),
+        onSome: (text) => Effect.succeed(servedUrl(urlOf(text))),
       });
     const routes = yield* Effect.forEach(resolution.routes, (route) =>
-      Effect.all({
-        fallback: Effect.transposeOption(
-          Option.map(route.fallback, (fallback) =>
-            Effect.map(served(fallback.location), (location) => ({
-              location,
-              primaryWaitSeconds: unboundedPrimaryWait,
-            })),
-          ),
-        ),
-        id: Effect.succeed(route.id),
-        primary: Effect.transposeOption(Option.map(route.primary, served)),
-      }),
+      servedRouteOf(route, served),
     );
     const host: PciHostFacts = {
       digest: frameDigest,

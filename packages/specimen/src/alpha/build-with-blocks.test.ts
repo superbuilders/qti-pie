@@ -958,14 +958,12 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
               assert.deepStrictEqual(hosted.resolution, {
                 entry: Option.some(id),
                 notices: [],
-                routes: [
-                  { fallback: Option.none(), id, primary: Option.some(buildWithBlocks.path) },
-                ],
+                routes: [{ id, kind: "primary", primary: buildWithBlocks.path }],
               });
               assert.deepStrictEqual(hosted.frame, {
                 entry: id,
                 loader: "/frame.html",
-                routes: [{ id, primary: `/package/${buildWithBlocks.path}` }],
+                routes: [{ id, kind: "primary", primary: `/package/${buildWithBlocks.path}` }],
               });
               assert.deepStrictEqual(yield* frame.registered, [hosted.typeIdentifier]);
               assert.strictEqual(hosted.typeIdentifier, buildWithBlocks.typeIdentifier);

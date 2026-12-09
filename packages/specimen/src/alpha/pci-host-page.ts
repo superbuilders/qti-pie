@@ -19,6 +19,7 @@
  * @module
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl
  */
+import type { ScriptRoute } from "@qti-pie/plate";
 
 /**
  * How the host lays its frame out: its width, in CSS pixels, and the least height it gives it, 0
@@ -32,11 +33,7 @@ export interface FrameLayout {
 /**
  * One route of the PCI's modules as the frame protocol carries it, each location an absolute URL.
  */
-export interface StartRoute {
-  readonly fallback?: { readonly location: string; readonly primaryWaitSeconds: number };
-  readonly id: string;
-  readonly primary?: string;
-}
+export type StartRoute = ScriptRoute<string>;
 
 /**
  * What the host starts a frame with: the frame page's digest, the island's content (markup,

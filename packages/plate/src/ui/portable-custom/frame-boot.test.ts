@@ -51,6 +51,7 @@ import { int, map, oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import type { FrameFailure, FrameToPage, PciFrameRoute } from "#plate/pci/frame-protocol.ts";
+import type { PrimaryWait } from "#plate/pci/route.ts";
 import { boxHolds } from "#plate/test/box.ts";
 import { unrunBlocks } from "#plate/test/coverage.ts";
 import { stubPromise } from "#plate/test/stub-promise.ts";
@@ -405,11 +406,10 @@ const routedFrame = (routes: readonly PciFrameRoute[], entry: string | null): Lo
  * Boot a frame in the test's document and hand it the island's `load` with one route, module
  * `a`, its entry.
  *
- * @param route The route, its locations and its fallback's wait.
+ * @param route The route, its locations and its wait.
  * @returns The frame.
  */
-const loadingFrame = (route: Omit<PciFrameRoute, "id">): LoaderFrame =>
-  routedFrame([{ id: "a", ...route }], "a");
+const loadingFrame = (route: PciFrameRoute): LoaderFrame => routedFrame([route], "a");
 
 /**
  * The scripts a frame has appended, by their URLs, in order.
@@ -547,8 +547,14 @@ const secondAt = "https://frame.example/modules/b.js";
  * and `b`, which loads after it.
  */
 const twoRoutes: readonly PciFrameRoute[] = [
-  { fallback: { location: fallbackAt, primaryWaitSeconds: 1 }, id: "a", primary },
-  { id: "b", primary: secondAt },
+  {
+    fallback: fallbackAt,
+    id: "a",
+    kind: "primary-then-fallback",
+    primary,
+    wait: { kind: "seconds", seconds: 1 },
+  },
+  { id: "b", kind: "primary", primary: secondAt },
 ];
 
 /**
@@ -656,7 +662,9 @@ const limits = (wait: number): boolean => wait > 0 && wait <= longestTimerMs;
  * globals once it settles. A wait that limits arms one timer whose delay, read as HTML reads it, is
  * the wait, the primary alone until it runs out and the fallback once it has, waited for on no
  * clock; a wait that does not arms none, the primary waited for however long it takes. Either way
- * the load is never failed, and the script waited for registers its module once it arrives.
+ * the load is never failed, and the script waited for registers its module once it arrives. A
+ * wait of 0, the guide's "no timeout", reaches the frame as `none`, as plate's resolution reads a
+ * configuration's `waitSeconds` of 0.
  *
  * @param wait The wait, in milliseconds.
  * @returns Whether the wait is a limit, which the case notes.
@@ -666,8 +674,11 @@ const fallsBackAtItsWait = async (wait: number): Promise<"a limit" | "no limit">
 
   const limit = limits(wait);
   const frame = loadingFrame({
-    fallback: { location: fallbackAt, primaryWaitSeconds: wait / 1000 },
+    fallback: fallbackAt,
+    id: "a",
+    kind: "primary-then-fallback",
     primary,
+    wait: wait === 0 ? { kind: "none" } : { kind: "seconds", seconds: wait / 1000 },
   });
 
   assert.deepStrictEqual(
@@ -747,7 +758,7 @@ describe("a PCI frame's wait for a module script", () => {
   });
 
   it("loads a primary with no fallback whenever its script arrives: no timer is armed to cut its wait short", async () => {
-    const frame = loadingFrame({ primary });
+    const frame = loadingFrame({ id: "a", kind: "primary", primary });
 
     assert.deepStrictEqual(frame.armed, [], "no timer was armed");
     assert.deepStrictEqual(scriptsOf(frame), [primary], "nothing else was tried");
@@ -794,7 +805,7 @@ describe("a PCI frame's wait for a module script", () => {
   );
 
   it("fails a primary with no fallback as soon as its script loads defining no module", async () => {
-    const frame = loadingFrame({ primary });
+    const frame = loadingFrame({ id: "a", kind: "primary", primary });
 
     fire(frame, 0, "load");
     await setImmediate();
@@ -802,7 +813,7 @@ describe("a PCI frame's wait for a module script", () => {
   });
 
   it("refuses a module its script defines only in a task after its load, and answers the load once, the define after it answering nothing", async () => {
-    const frame = loadingFrame({ primary });
+    const frame = loadingFrame({ id: "a", kind: "primary", primary });
 
     fire(frame, 0, "load");
     await setImmediate();
@@ -819,8 +830,11 @@ describe("a PCI frame's wait for a module script", () => {
 
   it("falls back as soon as a primary's script loads defining no module, and fails when the fallback's does too", async () => {
     const frame = loadingFrame({
-      fallback: { location: fallbackAt, primaryWaitSeconds: 30 },
+      fallback: fallbackAt,
+      id: "a",
+      kind: "primary-then-fallback",
       primary,
+      wait: { kind: "seconds", seconds: 30 },
     });
 
     fire(frame, 0, "load");
@@ -839,8 +853,11 @@ describe("a PCI frame's wait for a module script", () => {
 
   it("falls back at once when a primary's script does not load, and fails when the fallback's does not", async () => {
     const frame = loadingFrame({
-      fallback: { location: fallbackAt, primaryWaitSeconds: 30 },
+      fallback: fallbackAt,
+      id: "a",
+      kind: "primary-then-fallback",
       primary,
+      wait: { kind: "seconds", seconds: 30 },
     });
 
     fire(frame, 0, "error");
@@ -859,8 +876,11 @@ describe("a PCI frame's wait for a module script", () => {
 
   it("names the primary's run-out wait beside the fallback's failure when both fail", async () => {
     const frame = loadingFrame({
-      fallback: { location: fallbackAt, primaryWaitSeconds: 1 },
+      fallback: fallbackAt,
+      id: "a",
+      kind: "primary-then-fallback",
       primary,
+      wait: { kind: "seconds", seconds: 1 },
     });
 
     assert.deepStrictEqual(
@@ -893,7 +913,7 @@ describe("a PCI frame's wait for a module script", () => {
   });
 
   it("loads a fallback alone at once, with no clock", async () => {
-    const frame = loadingFrame({ fallback: { location: fallbackAt, primaryWaitSeconds: 1 } });
+    const frame = loadingFrame({ fallback: fallbackAt, id: "a", kind: "fallback" });
 
     assert.deepStrictEqual(scriptsOf(frame), [fallbackAt], "the fallback at once");
     assert.deepStrictEqual(frame.armed, [], "no timer was armed");
@@ -954,8 +974,11 @@ describe("a PCI frame's wait for a module script", () => {
 
   it("fails a location whose script throws as it runs, so its fallback loads at once", async () => {
     const frame = loadingFrame({
-      fallback: { location: fallbackAt, primaryWaitSeconds: 30 },
+      fallback: fallbackAt,
+      id: "a",
+      kind: "primary-then-fallback",
       primary,
+      wait: { kind: "seconds", seconds: 30 },
     });
 
     runAs(frame, 0, () => {
@@ -976,8 +999,11 @@ describe("a PCI frame's wait for a module script", () => {
 
   it("names a location's throw by its message, file and line, and one the browser masked, with no file, as masked, never as a throw", async () => {
     const frame = loadingFrame({
-      fallback: { location: fallbackAt, primaryWaitSeconds: 30 },
+      fallback: fallbackAt,
+      id: "a",
+      kind: "primary-then-fallback",
       primary,
+      wait: { kind: "seconds", seconds: 30 },
     });
 
     runAs(frame, 0, () => {
@@ -1013,8 +1039,11 @@ describe("a PCI frame's wait for a module script", () => {
 
   it("fails the load, by the first one's name, for an anonymous define or an uncaught error that no script of the frame's runs before it answers, and leaves the route loading its own", async () => {
     const frame = loadingFrame({
-      fallback: { location: fallbackAt, primaryWaitSeconds: 30 },
+      fallback: fallbackAt,
+      id: "a",
+      kind: "primary-then-fallback",
       primary,
+      wait: { kind: "seconds", seconds: 30 },
     });
 
     frame.window.define?.(() => ({}));
@@ -1569,7 +1598,7 @@ const loadOfA: PageLoad = {
   markup: "",
   nonce,
   ratio: 1,
-  routes: [{ id: "a", primary: "modules/a.js" }],
+  routes: [{ id: "a", kind: "primary", primary: "modules/a.js" }],
   templates: [],
   title: "PCI",
 };
@@ -7370,19 +7399,26 @@ const loadOf = (routes: readonly PciFrameRoute[], entry: string | null): PageMes
  * @param id The route's id.
  * @returns The route.
  */
-const routeOf = (id: string): PciFrameRoute => ({ id, primary: `modules/${id}.js` });
+const routeOf = (id: string): PciFrameRoute => ({
+  id,
+  kind: "primary",
+  primary: `modules/${id}.js`,
+});
 
 /**
  * A route of one primary location and a fallback after it, `modules/fallback.js`, which alone
  * holds a wait for the primary (reading `pci-wait-before-fallback`).
  *
  * @param id The route's id.
- * @param primaryWaitSeconds The primary's wait before the fallback, in seconds, 0 for no limit.
+ * @param wait The primary's wait before the fallback.
  * @returns The route.
  */
-const fallingBackOf = (id: string, primaryWaitSeconds: number): PciFrameRoute => ({
-  ...routeOf(id),
-  fallback: { location: "modules/fallback.js", primaryWaitSeconds },
+const fallingBackOf = (id: string, wait: PrimaryWait): PciFrameRoute => ({
+  fallback: "modules/fallback.js",
+  id,
+  kind: "primary-then-fallback",
+  primary: `modules/${id}.js`,
+  wait,
 });
 
 /**
@@ -8092,17 +8128,34 @@ const wholeLife = async (run: Run): Promise<void> => {
 };
 
 /**
- * Drive a run whose one route's primary does not load, but its fallback does, beside a route with
- * no location, the PCI naming no entry module, then complete it before any factory is chosen.
+ * Drive a run whose first route's primary does not load, but its fallback does, beside a route of
+ * a fallback alone, which loads at once, the PCI naming no entry module, then complete it before
+ * any factory is chosen.
  *
  * @param run The run.
  * @returns Once driven.
  */
 const fallenBack = async (run: Run): Promise<void> => {
-  dispatch(run.on, "message", fromIsland(run, loadOf([fallingBackOf("a", 0), { id: "z" }], null)));
+  dispatch(
+    run.on,
+    "message",
+    fromIsland(
+      run,
+      loadOf(
+        [
+          fallingBackOf("a", { kind: "none" }),
+          { fallback: "modules/z.js", id: "z", kind: "fallback" },
+        ],
+        null,
+      ),
+    ),
+  );
   lastScript(run)?.fire("error", {});
   await setImmediate();
   run.ranAs("define(function () { return 1; });", lastScript(run));
+  lastScript(run)?.fire("load", {});
+  await setImmediate();
+  run.ranAs("define(function () { return 2; });", lastScript(run));
   lastScript(run)?.fire("load", {});
   await setImmediate();
   dispatch(run.on, "message", fromIsland(run, { kind: "complete", nonce }));
@@ -8137,7 +8190,11 @@ const exhausted = async (run: Run): Promise<void> => {
  * @returns Once driven.
  */
 const timedOut = async (run: Run): Promise<void> => {
-  dispatch(run.on, "message", fromIsland(run, loadOf([fallingBackOf("a", 5)], "a")));
+  dispatch(
+    run.on,
+    "message",
+    fromIsland(run, loadOf([fallingBackOf("a", { kind: "seconds", seconds: 5 })], "a")),
+  );
 
   const primaryScript = lastScript(run);
 
@@ -8158,7 +8215,11 @@ const timedOut = async (run: Run): Promise<void> => {
  * @returns Once driven.
  */
 const missingDependency = async (run: Run): Promise<void> => {
-  dispatch(run.on, "message", fromIsland(run, loadOf([fallingBackOf("a", 1e9)], "a")));
+  dispatch(
+    run.on,
+    "message",
+    fromIsland(run, loadOf([fallingBackOf("a", { kind: "seconds", seconds: 1e9 })], "a")),
+  );
   run.ranAs('define(["missing"], function () {});', lastScript(run));
   lastScript(run)?.fire("load", {});
   await setImmediate();
@@ -8287,7 +8348,7 @@ const refusedInstance = async (run: Run): Promise<void> => {
  * @returns Once driven.
  */
 const thrownEarly = async (run: Run): Promise<void> => {
-  dispatch(run.on, "message", fromIsland(run, loadOf([fallingBackOf("a", 0)], "a")));
+  dispatch(run.on, "message", fromIsland(run, loadOf([fallingBackOf("a", { kind: "none" })], "a")));
   run.ranAs(
     'fire("error", { colno: 0, currentTarget: window, filename: "", lineno: 0, message: "Script error.", target: window });',
     lastScript(run),

@@ -26,8 +26,9 @@
  *   protocol writes it, a value it relays read as QTI's Appendix C binding ({@link Binding}).
  *
  * Every route it gives the frame waits for its module's script with no clock, as
- * {@link unboundedPrimaryWait} says: a module server that never answers is a hang that no rule of a
- * suite names, and the gate's progress watch judges it, never a failure here.
+ * `unboundedPrimaryWait` (`#specimen/ui/chrome.ts`) says: a module server that never answers is a
+ * hang that no rule of a suite names, and the gate's progress watch judges it, never a failure
+ * here.
  *
  * Test support for the suites of `src/alpha/`.
  *
@@ -52,9 +53,10 @@ import {
   pciModulesIn,
   previewSeed,
   resolvePciModules,
+  servedUrl,
   startingResponses,
 } from "@qti-pie/plate";
-import type { Accepted, PciHostFacts, PciInteractionModules } from "@qti-pie/plate";
+import type { Accepted, PciHostFacts, PciInteractionModules, ServedUrl } from "@qti-pie/plate";
 import type { AlphaPciModule } from "@qti-pie/plate/alpha/pci-modules";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, pageNamer, parseInstance, standardRenderers } from "@qti-pie/plate/ui";
@@ -75,7 +77,7 @@ import {
 } from "#specimen/alpha/served.ts";
 import type { Attempt, HarnessFailure, Served } from "#specimen/alpha/served.ts";
 import { answeringServed } from "#specimen/ui/answering.tsx";
-import { unboundedPrimaryWait } from "#specimen/ui/chrome.ts";
+import { FrameRoute, servedRouteOf } from "#specimen/ui/chrome.ts";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { islandsIn } from "#specimen/ui/rendered.ts";
 import type { Island } from "#specimen/ui/rendered.ts";
@@ -272,19 +274,6 @@ export const pciItem = (
   });
 
 /**
- * One module route as the island's frame facts carry it (`PciFrameRoute`): each location the
- * server serves the module at, absent where it has none, the fallback with the primary's wait
- * before it.
- */
-const FrameRoute = Schema.Struct({
-  fallback: Schema.optionalKey(
-    Schema.Struct({ location: Schema.String, primaryWaitSeconds: Schema.Finite }),
-  ),
-  id: Schema.String,
-  primary: Schema.optionalKey(Schema.String),
-});
-
-/**
  * The Portable Custom Interaction island's props the frame host reads (`PortableCustomProps` in
  * plate's `portable-custom.tsx`): where its frame runs, its labels' `frame`, its properties, its
  * response identifier and its type identifier.
@@ -436,24 +425,13 @@ export const hostedOf = (
       return yield* Effect.fail(failed(`resolve ${item.id}'s modules`, resolution));
     }
 
-    const served = (file: string): Effect.Effect<string, HarnessFailure> =>
+    const served = (file: string): Effect.Effect<ServedUrl, HarnessFailure> =>
       Option.match(Option.fromUndefinedOr(texts.get(file)), {
         onNone: () => Effect.fail(failed(`find ${file}, which ${item.id}'s route names`, file)),
-        onSome: (text) => Effect.succeed(server.scriptAt(text)),
+        onSome: (text) => Effect.succeed(servedUrl(server.scriptAt(text))),
       });
     const routes = yield* Effect.forEach(resolution.routes, (route) =>
-      Effect.all({
-        fallback: Effect.transposeOption(
-          Option.map(route.fallback, (fallback) =>
-            Effect.map(served(fallback.location), (location) => ({
-              location,
-              primaryWaitSeconds: unboundedPrimaryWait,
-            })),
-          ),
-        ),
-        id: Effect.succeed(route.id),
-        primary: Effect.transposeOption(Option.map(route.primary, served)),
-      }),
+      servedRouteOf(route, served),
     );
     const host: PciHostFacts = {
       digest: server.digest,
@@ -844,7 +822,7 @@ export const pciPage = (
           Effect.gen(function* startHeld() {
             const asked = Promise.withResolvers<Route>();
             const scripts = hosted.routes.flatMap((route) =>
-              route.primary === undefined ? [] : [route.primary],
+              route.kind === "fallback" ? [] : [route.primary],
             );
 
             yield* Effect.acquireRelease(

@@ -14,10 +14,11 @@
  * reads which blocks of a module no frame ran. The lint holds every other module to this one
  * (oxlint.config.ts, `no-restricted-properties` on `chromium.launch`, `newContext` and `newPage`).
  */
-import { Config, Data, Effect, Option } from "effect";
+import { Config, Data, Effect, Option, Schema } from "effect";
 import type { Scope } from "effect";
 import { chromium } from "playwright-core";
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from "playwright-core";
+import type { ModuleRoute, PrimaryWait, ScriptRoute } from "@qti-pie/plate";
 import { laterMembers, removeLaterMembers } from "@qti-pie/plate/test/browser-floor";
 import { frameCoverage, frameWatch } from "#specimen/ui/frame-watch.ts";
 import type { FrameWatch } from "#specimen/ui/frame-watch.ts";
@@ -76,13 +77,91 @@ const floorFrames = `if (window.origin === "null" && location.protocol.startsWit
 
 /**
  * The wait every hosted portable custom interaction's primary is given before its fallback loads:
- * none, QTI's 0. plate's frame times only a primary with a fallback after it, and any other
- * location waits for its script's load or error (reading `pci-wait-before-fallback`), so with this
- * no hosted module is timed at all. That is the cost of no clock: a lone primary whose server
- * never answers, neither loading nor failing, is a hang that no rule names, and the gate's progress
- * watch judges it, never a verdict at 7 seconds.
+ * none. plate's frame times only a primary with a fallback after it, and any other location waits
+ * for its script's load or error (reading `pci-wait-before-fallback`), so with this no hosted
+ * module is timed at all. That is the cost of no clock: a lone primary whose server never answers,
+ * neither loading nor failing, is a hang that no rule names, and the gate's progress watch judges
+ * it, never a verdict at 7 seconds.
  */
-export const unboundedPrimaryWait = 0;
+export const unboundedPrimaryWait: PrimaryWait = { kind: "none" };
+
+/**
+ * Host a route plate's resolution gives: each package path where the harness serves its file, and
+ * a primary with a fallback after it given {@link unboundedPrimaryWait}.
+ *
+ * @param route The route, its locations paths in the package.
+ * @param at Where the harness serves a package file.
+ * @returns The route, its locations the harness's.
+ */
+export const hostedRouteOf = <L>(route: ModuleRoute, at: (file: string) => L): ScriptRoute<L> => {
+  switch (route.kind) {
+    case "primary": {
+      return { id: route.id, kind: "primary", primary: at(route.primary) };
+    }
+    case "fallback": {
+      return { fallback: at(route.fallback), id: route.id, kind: "fallback" };
+    }
+    case "primary-then-fallback": {
+      return {
+        fallback: at(route.fallback),
+        id: route.id,
+        kind: "primary-then-fallback",
+        primary: at(route.primary),
+        wait: unboundedPrimaryWait,
+      };
+    }
+  }
+};
+
+/**
+ * Host a route plate's resolution gives where serving a package file is a step that may fail: each
+ * package path where `at` serves its file, the primary before the fallback, and a primary with a
+ * fallback after it given {@link unboundedPrimaryWait}.
+ *
+ * @param route The route, its locations paths in the package.
+ * @param at Serve a package file, giving where the harness serves it.
+ * @returns The route, its locations the harness's; the first failure of `at`.
+ */
+export const servedRouteOf = <L, E, R>(
+  route: ModuleRoute,
+  at: (file: string) => Effect.Effect<L, E, R>,
+): Effect.Effect<ScriptRoute<L>, E, R> => {
+  switch (route.kind) {
+    case "primary": {
+      return Effect.map(at(route.primary), (primary) => hostedRouteOf(route, () => primary));
+    }
+    case "fallback": {
+      return Effect.map(at(route.fallback), (fallback) => hostedRouteOf(route, () => fallback));
+    }
+    case "primary-then-fallback": {
+      return Effect.map(
+        Effect.all({ fallback: at(route.fallback), primary: at(route.primary) }),
+        ({ fallback, primary }) =>
+          hostedRouteOf(route, (file) => (file === route.primary ? primary : fallback)),
+      );
+    }
+  }
+};
+
+/**
+ * One module route as the island's frame facts carry it (`PciFrameRoute` of `@qti-pie/plate`,
+ * `ScriptRoute`): a lone primary, a lone fallback, or a primary then a fallback with the wait
+ * between them.
+ */
+export const FrameRoute = Schema.Union([
+  Schema.Struct({ id: Schema.String, kind: Schema.Literal("primary"), primary: Schema.String }),
+  Schema.Struct({ fallback: Schema.String, id: Schema.String, kind: Schema.Literal("fallback") }),
+  Schema.Struct({
+    fallback: Schema.String,
+    id: Schema.String,
+    kind: Schema.Literal("primary-then-fallback"),
+    primary: Schema.String,
+    wait: Schema.Union([
+      Schema.Struct({ kind: Schema.Literal("none") }),
+      Schema.Struct({ kind: Schema.Literal("seconds"), seconds: Schema.Number }),
+    ]),
+  }),
+]);
 
 /**
  * What a harness reaches Chrome through, its own failure for each step that fails.

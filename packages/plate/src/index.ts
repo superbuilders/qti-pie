@@ -36,7 +36,8 @@
  *
  * A Portable Custom Interaction runs where the host says: `pciModulesIn` gives each PCI of an item
  * with its module facts as written, `resolvePciModules` resolves them against the package's files
- * into the routes the host serves, and the host passes those, with its frame page's URL, as the
+ * into routes of package paths, the host places each path at the URL it serves it at
+ * (`placedRoute`, each URL a `servedUrl`), and passes those, with its frame page's URL, as the
  * `pci` member of its `HostFacts`, which `<Item>` takes as `host`. The frame page itself is
  * `@qti-pie/plate/ui/pci-frame`'s (`src/ui/portable-custom/frame-page.ts`).
  *
@@ -124,21 +125,21 @@ export type {
 
 export { deliveredBaseTypes, fromSingles, singlesIn, writable } from "#plate/model/values.ts";
 
-export type { HostFacts, PciHostFacts, PciModuleRoute } from "#plate/pci/host.ts";
+export type { HostFacts, PciHostFacts, PciModuleRoute, ServedUrl } from "#plate/pci/host.ts";
+
+export { servedUrl } from "#plate/pci/host.ts";
 
 export type { PciInteractionModules } from "#plate/pci/modules.ts";
 
 export { pciModulesIn } from "#plate/pci/modules.ts";
 
-export type {
-  ModuleFallback,
-  ModuleRoute,
-  PciModules,
-  PciNotice,
-  PciResolution,
-} from "#plate/pci/resolve.ts";
+export type { ModuleRoute, PciModules, PciNotice, PciResolution } from "#plate/pci/resolve.ts";
 
 export { resolvePciModules, scriptLocationOf } from "#plate/pci/resolve.ts";
+
+export type { PrimaryWait, ScriptRoute } from "#plate/pci/route.ts";
+
+export { placedRoute } from "#plate/pci/route.ts";
 
 export { shownResponses, startingResponses } from "#plate/starting.ts";
 

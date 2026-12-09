@@ -45,9 +45,12 @@ const modulesOf = (pci: PortableCustomInteraction): PciModules => ({
  *   const routes = new Map(
  *     pciModulesIn(accepted).map(({ modules, response }) => [
  *       response,
- *       resolvePciModules(modules, read, listed).routes,
+ *       resolvePciModules(modules, read, listed).routes.flatMap((route) =>
+ *         Option.toArray(placedRoute(route, served)),
+ *       ),
  *     ]),
  *   );
+ *   // where `served` maps a package path to the `ServedUrl` the host serves it at, or none.
  *
  * @param accepted The item, as `acceptedItem` gives it.
  * @returns Each PCI's response identifier and module facts; none for an item with no PCI.
