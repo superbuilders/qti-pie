@@ -492,6 +492,10 @@ export const valueClosure = (
  * @returns The package's name.
  */
 const packageNameOf = (specifier: string): string => {
+  if (isBuiltin(specifier)) {
+    return specifier;
+  }
+
   const parts = Str.split(specifier, "/");
 
   return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : Arr.headNonEmpty(parts);
@@ -1092,10 +1096,19 @@ export const repeatedKeysOf = (text: string): KeyReading => {
           : [],
       );
 
-      for (const [index, key] of keys.entries()) {
-        if (keys.indexOf(key) !== index) {
-          repeated.push(key);
+      const seen = new Set<string>();
+      const twice = new Set<string>();
+
+      for (const key of keys) {
+        if (seen.has(key)) {
+          twice.add(key);
         }
+
+        seen.add(key);
+      }
+
+      for (const key of twice) {
+        repeated.push(key);
       }
     },
   }).visit(program);
