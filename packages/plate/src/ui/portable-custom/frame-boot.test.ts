@@ -11098,14 +11098,14 @@ describe("the frame's boot, run", () => {
         .filter((property) => property !== "" && !["height", "margin"].includes(property)),
     );
     const table = script.slice(
-      script.indexOf("new Map(["),
-      script.indexOf("]);", script.indexOf("new Map([")),
+      script.indexOf("const others = {") + "const others = {".length,
+      script.indexOf("}", script.indexOf("const others = {")),
     );
     const others = new Set(
       table
-        .split('["')
-        .slice(1)
-        .map((entry) => entry.slice(0, entry.indexOf('"'))),
+        .split(",")
+        .filter((entry) => entry.includes(":"))
+        .map((entry) => entry.slice(0, entry.indexOf(":")).trim().replaceAll('"', "")),
     );
 
     assert.deepStrictEqual(

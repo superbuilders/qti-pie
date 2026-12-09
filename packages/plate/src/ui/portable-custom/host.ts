@@ -43,6 +43,7 @@ import type {
   FrameToPage,
   LocationFailure,
   PciFrameRoute,
+  PinnedProperty,
   RouteFailure,
   ScriptUrl,
   ThrewFailure,
@@ -237,6 +238,42 @@ const isNumber = (node: unknown): node is number =>
   typeof node === "number" && Number.isFinite(node);
 
 /**
+ * Every property the frame's boot pins (`PinnedProperty` of `#plate/pci/frame-protocol.ts`), the
+ * only ones an `unpinned` failure names.
+ */
+const pinnedProperties: Readonly<Record<PinnedProperty, true>> = {
+  contain: true,
+  "content-visibility": true,
+  display: true,
+  height: true,
+  "margin-bottom": true,
+  "margin-left": true,
+  "margin-right": true,
+  "margin-top": true,
+  "max-height": true,
+  "min-height": true,
+  "offset-path": true,
+  "overflow-y": true,
+  "overscroll-behavior-x": true,
+  position: true,
+  rotate: true,
+  scale: true,
+  transform: true,
+  translate: true,
+  "writing-mode": true,
+  zoom: true,
+};
+
+/**
+ * Report whether a value is a property the frame's boot pins ({@link pinnedProperties}).
+ *
+ * @param node The value.
+ * @returns Whether it is.
+ */
+const isPinnedProperty = (node: unknown): node is PinnedProperty =>
+  isString(node) && Object.hasOwn(pinnedProperties, node);
+
+/**
  * Report whether a value is a script's URL as the browser gives one for an error it does not
  * mask: a string with a colon, after a scheme ({@link ScriptUrl}).
  *
@@ -382,7 +419,7 @@ const failureReaders: Readers<FrameFailure["cause"], FrameFailure> = {
   "undefined-entry": ({ module: id }) =>
     isString(id) ? { cause: "undefined-entry", module: id } : undefined,
   unpinned: ({ element, property }) =>
-    (element === "body" || element === "root") && isString(property)
+    (element === "body" || element === "root") && isPinnedProperty(property)
       ? { cause: "unpinned", element, property }
       : undefined,
 };

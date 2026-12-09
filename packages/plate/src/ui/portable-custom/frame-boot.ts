@@ -87,6 +87,7 @@ import type {
   FrameToPage,
   LocationFailure,
   PciFrameRoute,
+  PinnedProperty,
   RouteFailure,
   ScriptUrl,
   ThrewFailure,
@@ -401,7 +402,7 @@ interface Judged {
  */
 interface Pin {
   readonly other: string;
-  readonly property: string;
+  readonly property: PinnedProperty;
   readonly value: string;
 }
 
@@ -721,27 +722,37 @@ export const bootFrame = (
    * engine serializes either. The height's is the element's height now and 100 px more
    * (`sizedByPin`).
    */
-  const others = new Map([
-    ["contain", "paint"],
-    ["content-visibility", "hidden"],
-    ["display", "flow-root"],
-    ["margin-bottom", "1px"],
-    ["margin-left", "1px"],
-    ["margin-right", "1px"],
-    ["margin-top", "1px"],
-    ["max-height", "1px"],
-    ["min-height", "1px"],
-    ["offset-path", 'path("M 0 0 H 1")'],
-    ["overflow-y", "scroll"],
-    ["overscroll-behavior-x", "contain"],
-    ["position", "relative"],
-    ["rotate", "1deg"],
-    ["scale", "2"],
-    ["transform", "scale(2)"],
-    ["translate", "1px"],
-    ["writing-mode", "vertical-lr"],
-    ["zoom", "2"],
-  ]);
+  const others: Readonly<Record<Exclude<PinnedProperty, "height">, string>> = {
+    contain: "paint",
+    "content-visibility": "hidden",
+    display: "flow-root",
+    "margin-bottom": "1px",
+    "margin-left": "1px",
+    "margin-right": "1px",
+    "margin-top": "1px",
+    "max-height": "1px",
+    "min-height": "1px",
+    "offset-path": 'path("M 0 0 H 1")',
+    "overflow-y": "scroll",
+    "overscroll-behavior-x": "contain",
+    position: "relative",
+    rotate: "1deg",
+    scale: "2",
+    transform: "scale(2)",
+    translate: "1px",
+    "writing-mode": "vertical-lr",
+    zoom: "2",
+  };
+
+  /**
+   * Tell whether a property the pins write has another value in {@link others}: every pinned
+   * property but the height.
+   *
+   * @param property The property, as the pins write it.
+   * @returns Whether it is one of them.
+   */
+  const isOther = (property: string): property is Exclude<PinnedProperty, "height"> =>
+    Object.hasOwn(others, property);
 
   /**
    * The pins on one element, read from their own text (`pinSheet`), so this list and the sheet
@@ -764,13 +775,21 @@ export const bootFrame = (
         return [];
       }
 
-      return property === "margin"
-        ? ["top", "right", "bottom", "left"].map((side) => ({
-            other: "1px",
-            property: `margin-${side}`,
-            value: "0px",
-          }))
-        : [{ other: others.get(property) ?? "", property, value }];
+      if (property === "margin") {
+        return (["top", "right", "bottom", "left"] as const).map((side): Pin => ({
+          other: "1px",
+          property: `margin-${side}`,
+          value: "0px",
+        }));
+      }
+
+      if (property === "height") {
+        return [{ other: "", property, value }];
+      }
+
+      return [property]
+        .filter(isOther)
+        .map((known): Pin => ({ other: others[known], property: known, value }));
     });
   const [rootPins = "", bodyPins = ""] = pinSheet
     .slice("@layer{html{".length, -"}}".length)

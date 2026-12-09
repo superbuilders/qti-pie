@@ -37,7 +37,7 @@ export interface PciFrameConfiguration {
   readonly contextVariables: Readonly<Record<string, PciJson>>;
   readonly properties: Readonly<Record<string, string>>;
   readonly responseIdentifier: string;
-  readonly status: string;
+  readonly status: "interacting" | "review" | "solution";
   readonly templateVariables: Readonly<Record<string, PciJson>>;
 }
 
@@ -231,13 +231,39 @@ export type FrameFailure =
   | UnpinnedFailure;
 
 /**
+ * A property the boot pins on the frame page's root or body, as its stylesheet of pins writes it,
+ * `margin` as its four sides: one of these, and no other, can be outranked.
+ */
+export type PinnedProperty =
+  | "contain"
+  | "content-visibility"
+  | "display"
+  | "height"
+  | "margin-bottom"
+  | "margin-left"
+  | "margin-right"
+  | "margin-top"
+  | "max-height"
+  | "min-height"
+  | "offset-path"
+  | "overflow-y"
+  | "overscroll-behavior-x"
+  | "position"
+  | "rotate"
+  | "scale"
+  | "transform"
+  | "translate"
+  | "writing-mode"
+  | "zoom";
+
+/**
  * A pin of the boot's the frame page's root or body does not take, a declaration outranking it:
  * the element, and the pinned property.
  */
 export interface UnpinnedFailure {
   readonly cause: "unpinned";
   readonly element: "body" | "root";
-  readonly property: string;
+  readonly property: PinnedProperty;
 }
 
 /**

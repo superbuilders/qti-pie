@@ -865,7 +865,7 @@ define(["qtiCustomInteractionContext"], (context) => {
           spacing.mat + block.y + (block.rows - 1 - Math.floor(slot / block.columns)) * extent.down,
       };
     };
-    let { status } = configuration;
+    let status         = configuration.status;
     let hand       = { kind: "empty" };
     let dragged                   ;
     /**
