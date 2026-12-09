@@ -19,12 +19,14 @@
  * module fixes each by the name the issue gives it:
  *
  * - **J1** A QTI 3 `duration` is a number of seconds. It is written `PT<seconds>S`, the seconds as
- *   processing's `writeValue` writes a float, and read from the ISO 8601 day-time form
+ *   processing's `writeValue` writes a float, and a negative one `-PT<seconds>S`, the sign before
+ *   the `P` as `xs:duration` and ISO 8601 put it; it is read from the ISO 8601 day-time form
  *   (`PnDTnHnMnS`, each part optional, a fraction allowed on the seconds alone) and from weeks
- *   (`PnW`). Years and months (`Y`, and `M` before `T`) are no fixed number of seconds, so they are
- *   refused as `duration-calendar`. The seconds-only form `PT<seconds>S` is read in the lexical
- *   forms `writeValue` writes, `INF`, `-INF`, `NaN`, a sign and an exponent included, so every
- *   duration written reads back.
+ *   (`PnW`), each with a leading `-`. Years and months (`Y`, and `M` before `T`) are no fixed
+ *   number of seconds, so they are refused as `duration-calendar`. The seconds-only form
+ *   `PT<seconds>S` is read in the lexical forms `writeValue` writes, `INF`, `NaN` and an exponent
+ *   included, so every duration written reads back. A sign inside the time part (`PT-5S`) is no
+ *   duration.
  * - **J2** `intOrIdentifier` is not a QTI 3 base type, so a declaration of it cannot occur, and JSON
  *   that carries it is refused as `base-type-mismatch`.
  * - **J3** Appendix C writes a `file` as `{ "data", "mime", "name" }`. No delivered item declares a
@@ -170,7 +172,8 @@ type Read<A> = Result.Result<A, PciJsonRefused>;
  * Write a single value as the payload Appendix C gives its base type.
  *
  * @param single The value.
- * @returns A boolean, a number, a string, `[x, y]`, `["a", "b"]` or a `PT<seconds>S` duration. An
+ * @returns A boolean, a number, a string, `[x, y]`, `["a", "b"]` or a `PT<seconds>S` duration,
+ *   `-PT<seconds>S` for a negative one. An
  *   integer past the safe range is written as its nearest double, since a JSON number is a double
  *   and the value model has no other spelling; {@link fromPciJson} refuses it as `number-unsafe`.
  */
@@ -189,7 +192,9 @@ const written = (member: Writable): PciJsonPayload => {
       return [member.value.source, member.value.target];
     }
     case "duration": {
-      return `PT${writeValue(member)}S`;
+      const seconds = writeValue(member);
+
+      return seconds.startsWith("-") ? `-PT${seconds.slice(1)}S` : `PT${seconds}S`;
     }
     case "boolean":
     case "float":
@@ -522,20 +527,22 @@ const readPair = (
 
 /**
  * The seconds-only duration `PT<seconds>S` as {@link toPciJson} writes it: the lexical forms
- * `writeValue` writes a float in, a sign, a decimal, a lowercase exponent, `INF` and `NaN`. Read
- * through the value model's own lexical reading, so a duration reads as a float does.
+ * `writeValue` writes a float in, a decimal, a lowercase exponent, `INF` and `NaN`, and a negative
+ * one's sign before the `P`. Read through the value model's own lexical reading, so a duration
+ * reads as a float does.
  */
 const writtenSeconds = regex(
-  "^PT(?<seconds>-?(?:[0-9]+(?:\\.[0-9]+)?(?:e[+-]?[0-9]+)?|INF)|NaN)S$",
+  "^(?<sign>-?)PT(?<seconds>[0-9]+(?:\\.[0-9]+)?(?:e[+-]?[0-9]+)?|INF|NaN)S$",
   "u",
 );
 
 /**
  * The ISO 8601 day-time duration, or weeks alone: `PnDTnHnMnS`, each part optional but one, `T`
- * only before a time part, a fraction on the seconds alone; `PnW`.
+ * only before a time part, a fraction on the seconds alone; `PnW`; each negative with a `-` before
+ * the `P`.
  */
 const dayTime = regex(
-  "^P(?=[0-9]|T[0-9])(?:(?<weeks>[0-9]+)W|(?:(?<days>[0-9]+)D)?(?:T(?=[0-9])(?:(?<hours>[0-9]+)H)?(?:(?<minutes>[0-9]+)M)?(?:(?<seconds>[0-9]+(?:\\.[0-9]+)?)S)?)?)$",
+  "^(?<sign>-)?P(?=[0-9]|T[0-9])(?:(?<weeks>[0-9]+)W|(?:(?<days>[0-9]+)D)?(?:T(?=[0-9])(?:(?<hours>[0-9]+)H)?(?:(?<minutes>[0-9]+)M)?(?:(?<seconds>[0-9]+(?:\\.[0-9]+)?)S)?)?)$",
   "u",
 );
 
@@ -544,7 +551,7 @@ const dayTime = regex(
  * names. `years` or `months` is present when it has them.
  */
 const calendar = regex(
-  "^P(?=[0-9])(?:(?<years>[0-9]+)Y)?(?:(?<months>[0-9]+)M)?(?:[0-9]+D)?(?:T(?=[0-9])(?:[0-9]+H)?(?:[0-9]+M)?(?:[0-9]+(?:\\.[0-9]+)?S)?)?$",
+  "^-?P(?=[0-9])(?:(?<years>[0-9]+)Y)?(?:(?<months>[0-9]+)M)?(?:[0-9]+D)?(?:T(?=[0-9])(?:[0-9]+H)?(?:[0-9]+M)?(?:[0-9]+(?:\\.[0-9]+)?S)?)?$",
   "u",
 );
 
@@ -588,10 +595,10 @@ const readDuration = (payload: unknown, path: string): Read<Option.Option<Writab
     return refuse("malformed", path);
   }
 
-  const seconds = writtenSeconds.exec(payload)?.groups.seconds;
+  const secondsForm = writtenSeconds.exec(payload)?.groups;
 
-  if (seconds !== undefined) {
-    const read = readValue("duration", seconds);
+  if (secondsForm !== undefined) {
+    const read = readValue("duration", `${secondsForm.sign}${secondsForm.seconds}`);
 
     return read.kind === "read" && read.value.kind === "single" && read.value.base === "duration"
       ? found(read.value)
@@ -601,7 +608,9 @@ const readDuration = (payload: unknown, path: string): Read<Option.Option<Writab
   const groups = dayTime.exec(payload)?.groups;
 
   if (groups !== undefined) {
-    return found(single("duration", durationSeconds(groups)));
+    const seconds = durationSeconds(groups);
+
+    return found(single("duration", groups.sign === undefined ? seconds : 0 - seconds));
   }
 
   const calendared = calendar.exec(payload)?.groups;
