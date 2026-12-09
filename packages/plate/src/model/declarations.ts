@@ -188,7 +188,7 @@ export const unheldDeclaration = (
 ): Option.Option<UnheldDeclaration> =>
   pipe(writtenType(build, declaration), ({ baseType, cardinality, identifier }) =>
     cardinality.pipe(
-      Option.filter((read) => read === "record"),
+      Option.filter((read): read is "record" => read === "record"),
       Option.map((read): UnheldDeclaration => ({ baseType, cardinality: read, identifier, kind })),
     ),
   );
@@ -656,14 +656,8 @@ export const outcomeDeclaration = (
   const defaultValue = optionalValue(build, declaration, "qti-default-value", read.value);
   const lookupTable = lookupTableOf(build, declaration, read.value.baseType);
   const externalScored = enumerated(build, declaration, "external-scored", externalScorings);
-  const outcome: OutcomeDeclaration = { ...read.value, ...reporting, defaultValue, lookupTable };
 
-  return Option.some(
-    Option.match(externalScored, {
-      onNone: () => outcome,
-      onSome: (scoring) => ({ ...outcome, externalScored: scoring }),
-    }),
-  );
+  return Option.some({ ...read.value, ...reporting, defaultValue, externalScored, lookupTable });
 };
 
 /**

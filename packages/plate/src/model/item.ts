@@ -73,7 +73,7 @@ import type { IntegerOrRef } from "#plate/model/integer-ref.ts";
 import type { ModuleModel } from "#plate/model/interactions.ts";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
 import type { AdmittedDocument } from "#plate/validate/verdict.ts";
-import type { AreaGeometry, Cardinality, ExternalScoring, OutcomeView } from "#plate/vocabulary.ts";
+import type { AreaGeometry, ExternalScoring, OutcomeView } from "#plate/vocabulary.ts";
 
 /**
  * A feature the item holds and plate does not render, where it is, and how it is shown: a
@@ -257,10 +257,9 @@ export interface OutcomeDeclaration {
   /**
    * `external-scored`, `externalMachine` or `human`: the outcome's value is produced by scoring
    * outside the item's response processing (the information model's OutcomeDeclaration, section
-   * 4.5.10). Absent when the declaration writes none, so a declaration built by hand may leave it
-   * out.
+   * 4.5.10). None when the declaration writes none.
    */
-  readonly externalScored?: ExternalScoring;
+  readonly externalScored: Option.Option<ExternalScoring>;
   readonly identifier: string;
   /**
    * `interpretation`, an `xs:string`, as written.
@@ -727,11 +726,12 @@ export interface RecordDeclaration {
 }
 
 /**
- * The identifier, and the base type and cardinality as written, of an {@link UnheldDeclaration}.
+ * The identifier, and the base type and cardinality as written, of an {@link UnheldDeclaration}:
+ * its cardinality is `record`, the one the value model holds no outcome or template value of.
  */
 interface UnheldType {
   readonly baseType: Option.Option<DeliveredBaseType>;
-  readonly cardinality: Cardinality;
+  readonly cardinality: "record";
   readonly identifier: string;
 }
 
