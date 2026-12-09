@@ -1,12 +1,17 @@
 /**
  * A host's shaping (`#checks/host.ts`): a stored record's own fields leave out its metadata and its
  * document, and a plan's entry reads its base record's own fields, so a plan that leaves a custom
- * key among a record's fields is refused for it.
+ * key among a record's fields is refused for it; a plan's entry reads the metadata it writes,
+ * whatever JSON value that is, `null` among them, and its base's only where it writes none.
  *
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Option, Result } from "effect";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { element } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
+import { Duration, Effect, Formatter, Option, Result } from "effect";
 import { ownFieldsOf, plannedOf, readingOf } from "#checks/host.ts";
 import { loadOf, pullNameOf } from "#checks/pull.ts";
 
@@ -70,4 +75,65 @@ describe("a plan's entry", () => {
       Option.some({ grade: "4" }),
     );
   });
+
+  it.effect(
+    "reads the metadata it writes, null among them, and its base's only where it writes none",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "an entry writing no metadata, null, a number, a text, an array or an object, over a base with metadata or with none",
+            caseHang: Duration.seconds(60),
+            coverage: requiredInSpace<"base" | "none" | "written">([
+              "base",
+              "none",
+              "written",
+            ] as const),
+            generator: (source) => ({
+              base: source.draw(element([base, { rawXml: free, title: "T" }] as const)),
+              written: source.draw(
+                element([
+                  { kind: "none" },
+                  { kind: "some", value: null },
+                  { kind: "some", value: 3 },
+                  { kind: "some", value: "4" },
+                  { kind: "some", value: ["4"] },
+                  { kind: "some", value: { grade: "5" } },
+                ] as const),
+              ),
+            }),
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "host.ts's plannedOf: the metadata the entry writes, or else its base's",
+            },
+            suite: "checks/host-planned-metadata",
+          },
+          ({ base: record, written }, c) =>
+            Effect.sync(() => {
+              const expected =
+                written.kind === "some"
+                  ? Option.some(written.value)
+                  : "metadata" in record
+                    ? Option.some(record.metadata)
+                    : Option.none();
+
+              c.note(written.kind === "some" ? "written" : "metadata" in record ? "base" : "none");
+              assert.deepStrictEqual(
+                plannedOf(
+                  0n,
+                  "t",
+                  {
+                    after: written.kind === "some" ? { metadata: written.value } : {},
+                    xml: free,
+                  },
+                  record,
+                ).metadata,
+                expected,
+              );
+            }),
+        ),
+      ),
+  );
 });
