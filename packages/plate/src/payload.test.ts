@@ -10,7 +10,7 @@ import { Duration, Effect, Formatter, Option, Result } from "effect";
 import { configure } from "#plate/configuration.ts";
 import type { SourceAttribute, SourceDocument, SourceElement } from "#plate/document/source.ts";
 import { choiceOrder } from "#plate/interactions/choice.ts";
-import type { ChoiceInteraction, ChoicePayload } from "#plate/interactions/choice.ts";
+import type { ChoiceInteraction, ChoicePayload, ShadedChoice } from "#plate/interactions/choice.ts";
 import type {
   ExtendedTextInteraction,
   ExtendedTextPayload,
@@ -188,6 +188,7 @@ const choice: ChoiceInteraction = {
       content: [text("Paris")],
       fixed: false,
       identifier: "A",
+      shade: Option.none(),
       templateVisibility: Option.none(),
     },
     {
@@ -195,6 +196,7 @@ const choice: ChoiceInteraction = {
       content: [text("Lyon")],
       fixed: false,
       identifier: "B",
+      shade: Option.none(),
       templateVisibility: Option.none(),
     },
   ],
@@ -210,7 +212,6 @@ const choice: ChoiceInteraction = {
   prompt: Option.some([text("Which city is the capital of France?")]),
   promptCatalog: Option.none(),
   response: "CAPITAL",
-  shades: [],
   shuffle: false,
 };
 
@@ -224,6 +225,7 @@ const planets: ChoiceInteraction = {
     content: [text(planet)],
     fixed: index === 2,
     identifier: `P${String(index)}`,
+    shade: Option.none(),
     templateVisibility: Option.none(),
   })),
   prompt: Option.some([text("Which planet is the largest?")]),
@@ -988,6 +990,7 @@ const printingBody = (
         content: [text("Paris")],
         fixed: false,
         identifier: "A",
+        shade: Option.none(),
         templateVisibility: Option.none(),
       },
       {
@@ -995,6 +998,7 @@ const printingBody = (
         content: [text("Lyon, "), place("ROUND", printedPaths[2])],
         fixed: false,
         identifier: "B",
+        shade: Option.none(),
         templateVisibility: Option.none(),
       },
     ],
@@ -1503,11 +1507,12 @@ const inlineParagraph = (...inline: readonly BodyNode[]): BodyNode => ({
 const choiceShownBy = (
   identifier: string,
   visibility: Option.Option<TemplateVisibility>,
-): SimpleChoice => ({
+): ShadedChoice => ({
   catalog: Option.none(),
   content: [text(identifier)],
   fixed: false,
   identifier,
+  shade: Option.none(),
   templateVisibility: visibility,
 });
 
@@ -1582,7 +1587,7 @@ const holding = (templates: Readonly<Record<string, Value>>): RedactRecord => ({
  * @param entry The choice.
  * @returns The choice, `P1` hidden whenever `VISIBLE` holds `P1`.
  */
-const hidingP1 = (entry: SimpleChoice): SimpleChoice =>
+const hidingP1 = (entry: ShadedChoice): ShadedChoice =>
   entry.identifier === "P1"
     ? { ...entry, templateVisibility: Option.some(byVisible("hide")) }
     : entry;
@@ -1803,7 +1808,7 @@ describe("redactItem on template blocks, inlines and choices", () => {
         const [interaction] = shown.body;
         const written = json(shown);
 
-        assert.deepStrictEqual<readonly SimpleChoice[]>(
+        assert.deepStrictEqual<readonly ShadedChoice[]>(
           interaction?.kind === "choice" ? interaction.choices : [],
           [
             {
@@ -1811,6 +1816,7 @@ describe("redactItem on template blocks, inlines and choices", () => {
               content: [text("Ant")],
               fixed: false,
               identifier: "A",
+              shade: Option.none(),
               templateVisibility: Option.none(),
             },
             {
@@ -1818,6 +1824,7 @@ describe("redactItem on template blocks, inlines and choices", () => {
               content: [text("Bee")],
               fixed: false,
               identifier: "B",
+              shade: Option.none(),
               templateVisibility: Option.none(),
             },
           ],
@@ -1840,6 +1847,38 @@ describe("redactItem on template blocks, inlines and choices", () => {
         );
       }),
   );
+
+  it("leaves a shading Choice's template-hidden choice and the way its ray runs out of the redacted item: a hidden choice is not presented (QTI 3.0.1, template-identifier on qti-simple-choice)", () => {
+    const shading: Item = {
+      ...visibility,
+      body: [
+        {
+          ...visibleChoice,
+          choices: [
+            { ...choiceShownBy("RAYLEFT", Option.none()), shade: Option.some("left") },
+            {
+              ...choiceShownBy("RAYRIGHT", Option.some(byVisible("show"))),
+              shade: Option.some("right"),
+            },
+          ],
+          class: Option.some("plate-shade"),
+        },
+      ],
+      unsupported: [],
+    };
+    const written = json(
+      Result.getOrThrow(
+        redactItem(
+          acceptForTest(shading),
+          shownToCandidate,
+          underRecord(holding({ VISIBLE: multipleOf("X") })),
+        ),
+      ),
+    );
+
+    assert.include(written, "RAYLEFT", "the shown choice is presented");
+    assert.notInclude(written, "RAYRIGHT", "the hidden choice's identifier");
+  });
 
   it.effect(
     `shows or hides a template block's and a template inline's content as the rule decides, under show and hide and every value of VISIBLE: its content in its place, or nothing: ${String(2 * VISIBLE_VALUES)} cases`,

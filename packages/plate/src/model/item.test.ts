@@ -30,6 +30,7 @@ import type {
   AreaMapping,
   BodyNode,
   Item,
+  SimpleChoice,
   TemplateDeclaration,
   TemplateVisibility,
 } from "#plate/model/item.ts";
@@ -496,7 +497,7 @@ const inlineChoiceXml = (interaction: string): string =>
  * @param choices A Choice's or an Inline Choice's choices.
  * @returns The pairs, in document order.
  */
-const visibilities = (choices: ChoiceInteraction["choices"]) =>
+const visibilities = (choices: readonly SimpleChoice[]) =>
   choices.map((each) => [each.identifier, each.templateVisibility] as const);
 
 /**

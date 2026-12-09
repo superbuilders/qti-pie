@@ -77,7 +77,7 @@ export interface ChoiceInteraction<
   L extends Level = ModelLevel,
 > extends ModuleInteraction<"choice"> {
   readonly cardinality: "multiple" | "single";
-  readonly choices: readonly SimpleChoice<L>[];
+  readonly choices: readonly ShadedChoice<L>[];
   /**
    * The author's `class`, as written, none when absent.
    */
@@ -101,14 +101,20 @@ export interface ChoiceInteraction<
    */
   readonly orientation: "horizontal" | "vertical";
   readonly prompt: Option.Option<Nodes<L>>;
-  /**
-   * The choices whose class names a way a number line's ray runs, `plate-shade-left` or
-   * `plate-shade-right` (`shadeOf` in `#plate/interactions/plot-roles.ts`), in document order:
-   * what a Graphic Gap Match drawn as a number line reads of the item's shading interaction (R7).
-   * Empty for every other Choice.
-   */
-  readonly shades: readonly { readonly direction: ShadeDirection; readonly identifier: string }[];
   readonly shuffle: boolean;
+}
+
+/**
+ * A `qti-simple-choice` of a Choice, with the way a number line's ray runs that its class names,
+ * `plate-shade-left` or `plate-shade-right` (`shadeOf` in `#plate/interactions/plot-roles.ts`),
+ * none for neither: what a Graphic Gap Match drawn as a number line reads of the item's shading
+ * interaction (R7). The shade lives on the choice, so a choice a template variable hides takes its
+ * shade with it when the redaction drops it.
+ *
+ * @template L The level of its content.
+ */
+export interface ShadedChoice<L extends Level = ModelLevel> extends SimpleChoice<L> {
+  readonly shade: Option.Option<ShadeDirection>;
 }
 
 /**
@@ -201,16 +207,18 @@ export const simpleChoiceOf = (read: ReaderKit, choice: SourceElement): SimpleCh
  *
  * @template I The Choice or Inline Choice.
  * @template L The level of its content.
+ * @template C The choice.
  * @param interaction The interaction.
  * @returns One region per choice.
  */
 export const simpleChoiceRegions = <
-  I extends { readonly choices: readonly SimpleChoice<L>[] },
+  I extends { readonly choices: readonly C[] },
   L extends Level,
+  C extends SimpleChoice<L>,
 >(
-  interaction: I & { readonly choices: readonly SimpleChoice<L>[] },
+  interaction: I & { readonly choices: readonly C[] },
 ): readonly OwnRegion<I, BodyNode<L>>[] =>
-  choiceRegions<I, BodyNode<L>, SimpleChoice<L>>(
+  choiceRegions<I, BodyNode<L>, C>(
     interaction.choices,
     (each, step) => ({ ...each, choices: step(each.choices) }),
     Option.some({
@@ -287,16 +295,10 @@ const parse = (
   const shuffle = read.xsBoolean(source, "shuffle", false);
   const orientation = read.enumerated(source, "orientation", orientations);
   const prompt = read.content(source, "qti-prompt");
-  const choices: SimpleChoice[] = [];
-  const shades: { readonly direction: ShadeDirection; readonly identifier: string }[] = [];
-  for (const choice of read.childrenNamed(source, "qti-simple-choice")) {
-    const simple = simpleChoiceOf(read, choice);
-
-    choices.push(simple);
-    for (const direction of Option.toArray(shadeOf(read.valueOf(choice, "class")))) {
-      shades.push({ direction, identifier: simple.identifier });
-    }
-  }
+  const choices = read.childrenNamed(source, "qti-simple-choice").map((choice): ShadedChoice => ({
+    ...simpleChoiceOf(read, choice),
+    shade: shadeOf(read.valueOf(choice, "class")),
+  }));
 
   return {
     ariaLabel: read.valueOf(source, "aria-label"),
@@ -315,7 +317,6 @@ const parse = (
     path,
     prompt,
     response: bound.identifier,
-    shades,
     shuffle,
   } satisfies Parsed<ChoiceInteraction>;
 };

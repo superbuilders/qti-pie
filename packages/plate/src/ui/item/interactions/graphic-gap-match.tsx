@@ -114,13 +114,13 @@ const shadingOf = (context: Pick<IslandContext, "body" | "className">): ShadeLin
   }
 
   return {
-    left: choice.shades.find((shade) => shade.direction === "left")?.identifier,
+    left: choice.choices.find((each) => Option.contains(each.shade, "left"))?.identifier,
     response: {
       baseType: "identifier",
       cardinality: choice.cardinality,
       identifier: choice.response,
     },
-    right: choice.shades.find((shade) => shade.direction === "right")?.identifier,
+    right: choice.choices.find((each) => Option.contains(each.shade, "right"))?.identifier,
   };
 };
 
