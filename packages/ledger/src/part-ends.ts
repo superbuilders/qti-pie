@@ -23,8 +23,9 @@
  *   qti-item-body or their responses once they have submitted their last attempt"): **Ended part
  *   never presented**, every presentation of a member of a part (its item session entering the
  *   interacting state) before the part's end, and **Ended part never saved**, every response
- *   snapshot of a member of a part at or before it, the close's own attempt stamped with it. Review
- *   is a state this runtime does not deliver, so allow-review false holds by construction.
+ *   snapshot of a member of a part at or before it, the close's own attempt stamped with it. A
+ *   review is no presentation: it shows the closed session read-only, and allow-review false
+ *   withholds it (`#ledger/served-item.ts` reviewShowsOf).
  * - **Each member's part's end** ({@link endedMembersOf}): an item session of a member whose part has
  *   ended, which takes no attempt and no save after it (`#ledger/session-control.ts`
  *   ItemSessionOpen).

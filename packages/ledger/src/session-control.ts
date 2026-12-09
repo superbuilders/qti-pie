@@ -4,8 +4,8 @@
  * both every application serves an item session by (edullm's QTI app, metis), so none states a
  * setting of its own or decides what a served item shows (`#ledger/served-item.ts` reads them).
  *
- * - **ItemSessionControl** `(child, package, path, n) → maxAttempts, showFeedback, showSolution`: the
- *   session's effective `qti-item-session-control`. A test sitting's member's is its test's, each
+ * - **ItemSessionControl** `(child, package, path, n) → maxAttempts, showFeedback, showSolution,
+ *   allowReview`: the session's effective `qti-item-session-control`. A test sitting's member's is its test's, each
  *   setting the nearest scope's that writes it, else QTI's default, the Ledger's `MemberControl`
  *   stored at publication (`#ledger/member-controls.ts`), read by the session's test and item
  *   document; an item stage's is its `StageControl`, which the application's decision states, since
@@ -68,12 +68,16 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = g.v(ItemSession, "memberSession");
       const { path: test } = g.v(TestSession, "memberSitting");
-      const { maxAttempts, showFeedback, showSolution } = g.v(MemberControl, "memberControl");
+      const { allowReview, maxAttempts, showFeedback, showSolution } = g.v(
+        MemberControl,
+        "memberControl",
+      );
 
       return r
         .match(ItemSession, { child, package: pkg, path, stage })
         .match(TestSession, { child, package: pkg, path: test, stage })
         .match(MemberControl, {
+          allowReview,
           document: path,
           maxAttempts,
           package: pkg,
@@ -81,16 +85,29 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
           showFeedback,
           showSolution,
         })
-        .find({ child, maxAttempts, package: pkg, path, showFeedback, showSolution, stage });
+        .find({
+          allowReview,
+          child,
+          maxAttempts,
+          package: pkg,
+          path,
+          showFeedback,
+          showSolution,
+          stage,
+        });
     })
     .rule((r) => {
       const { child, package: pkg, path, stage } = g.v(ItemSession, "stageSession");
-      const { maxAttempts, showFeedback, showSolution } = g.v(StageControl, "stageControl");
+      const { allowReview, maxAttempts, showFeedback, showSolution } = g.v(
+        StageControl,
+        "stageControl",
+      );
 
       return r
         .match(ItemSession, { child, package: pkg, path, stage })
-        .match(StageControl, { child, maxAttempts, showFeedback, showSolution, stage })
+        .match(StageControl, { allowReview, child, maxAttempts, showFeedback, showSolution, stage })
         .find({
+          allowReview,
           child,
           maxAttempts: g.Type.base(maxAttempts),
           package: pkg,
@@ -385,16 +402,20 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
     g
       .query(delivery)
       .rule((r) => {
-        const { maxAttempts, showFeedback, showSolution } = g.v(ItemSessionControl, "control");
+        const { allowReview, maxAttempts, showFeedback, showSolution } = g.v(
+          ItemSessionControl,
+          "control",
+        );
 
         return r
           .match(ItemSessionControl, {
             ...keyOf(session),
+            allowReview,
             maxAttempts,
             showFeedback,
             showSolution,
           })
-          .find({ ...keyOf(session), maxAttempts, showFeedback, showSolution });
+          .find({ ...keyOf(session), allowReview, maxAttempts, showFeedback, showSolution });
       })
       .attach(
         "open",

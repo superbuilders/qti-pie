@@ -123,7 +123,8 @@ export const SnapshotKind = g.closed.ordered("SnapshotKind", ["attempt", "save"]
  * - **StageControl**: the item-session control an item stage, a sitting that delivers its items as no
  *   test's members, is delivered under (QTI 3.0.1 §7.19, ItemSessionControl): `maxAttempts`, at
  *   least one ("Some attempt"), whether feedback shows once the session closes (`showFeedback`),
- *   whether the solution does (`showSolution`), and whether responses are validated
+ *   whether the solution does (`showSolution`), whether the candidate may review the item and their
+ *   responses after the last attempt (`allowReview`), and whether responses are validated
  *   (`validateResponses`). An item stage has no test whose scopes state them, so the application's
  *   decision states them, writing this beside the stage's item sessions, and the ledger derives
  *   what each session takes and shows from it (`#ledger/session-control.ts`); a test sitting holds
@@ -431,9 +432,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * probes them by the member's key, its test and its item ref's place, where each derived every
    * scope, setting and nearest one of the package's members anew:
    *
-   * - **MemberControl**: each member's `max-attempts`, `show-feedback` and `show-solution` in force,
-   *   beside its item's document, what an item session is delivered under, read by its test and
-   *   that document (`#ledger/session-control.ts` ItemSessionControl).
+   * - **MemberControl**: each member's `max-attempts`, `show-feedback`, `show-solution` and
+   *   `allow-review` in force, beside its item's document, what an item session is delivered under,
+   *   read by its test and that document (`#ledger/session-control.ts` ItemSessionControl).
    * - **IndividualRef**: each item ref of a part whose submission mode is individual, the only refs
    *   whose own control a delivered test admits (`#ledger/delivery.ts` undeliveredTests).
    * - **ValidatedMember**: each individual ref whose `validate-responses` in force is true, whose
@@ -681,14 +682,16 @@ export const ledgerOf = (qti: RegistryLevel) => {
   );
   /**
    * The item-session control an application's decision states for an item stage, by the stage: its
-   * `max-attempts`, at least one, and its `show-feedback`, `show-solution` and `validate-responses`
-   * (QTI 3.0.1 Tables 7.19.1, 7.19.2, 7.19.4, 7.19.7), every one stated, none defaulted.
+   * `max-attempts`, at least one, and its `show-feedback`, `allow-review`, `show-solution` and
+   * `validate-responses` (QTI 3.0.1 Tables 7.19.1 to 7.19.4, 7.19.7), every one stated, none
+   * defaulted.
    */
   const StageControl = named(
     "One control a stage",
     g.relation(
       "StageControl",
       {
+        allowReview: g.bool,
         child: LearnerId,
         maxAttempts: g.natural,
         showFeedback: g.bool,

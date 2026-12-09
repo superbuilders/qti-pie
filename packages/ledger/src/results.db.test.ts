@@ -640,14 +640,14 @@ const rubricPrintedTestXmlOf = (identifier: string, printed: string) =>
  * states max-attempts 1 and show-solution true; in it an outer section, whose control states
  * show-feedback true, holding {@link MEMBER}, whose own control states show-feedback and
  * show-solution false, then {@link SAVED}, under no control of its own, then an inner section,
- * whose control states show-feedback false, holding {@link MEMBER_REF}, under none, and
- * {@link DRAFT_REF}, whose own states max-attempts 0. Each setting in force is the nearest scope's
- * that writes it (§7.19), so MEMBER is shown by its own, SAVED by the outer section's feedback and
- * the part's solution, MEMBER_REF by the inner section's feedback over the outer's, and DRAFT_REF
- * takes an attempt after each.
+ * whose control states show-feedback and allow-review false, holding {@link MEMBER_REF}, under
+ * none, and {@link DRAFT_REF}, whose own states max-attempts 0. Each setting in force is the
+ * nearest scope's that writes it (§7.19), so MEMBER is shown by its own, SAVED by the outer
+ * section's feedback and the part's solution, MEMBER_REF by the inner section's feedback over the
+ * outer's, and no review once its one attempt is made, and DRAFT_REF takes an attempt after each.
  */
 const showingTestXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-test xmlns="${asi}" identifier="showing" title="showing"><qti-test-part identifier="part" navigation-mode="nonlinear" submission-mode="individual"><qti-item-session-control max-attempts="1" show-solution="true"/><qti-assessment-section identifier="outer" title="outer" visible="true"><qti-item-session-control show-feedback="true"/>${refXml(MEMBER, SHORT, '<qti-item-session-control show-feedback="false" show-solution="false"/>')}${refXml(SAVED, OTHER, "")}<qti-assessment-section identifier="inner" title="inner" visible="true"><qti-item-session-control show-feedback="false"/>${refXml(MEMBER_REF, MEMBER_MIN, "")}${refXml(DRAFT_REF, DRAFT_MIN, '<qti-item-session-control max-attempts="0"/>')}</qti-assessment-section></qti-assessment-section></qti-test-part>
+<qti-assessment-test xmlns="${asi}" identifier="showing" title="showing"><qti-test-part identifier="part" navigation-mode="nonlinear" submission-mode="individual"><qti-item-session-control max-attempts="1" show-solution="true"/><qti-assessment-section identifier="outer" title="outer" visible="true"><qti-item-session-control show-feedback="true"/>${refXml(MEMBER, SHORT, '<qti-item-session-control show-feedback="false" show-solution="false"/>')}${refXml(SAVED, OTHER, "")}<qti-assessment-section identifier="inner" title="inner" visible="true"><qti-item-session-control show-feedback="false" allow-review="false"/>${refXml(MEMBER_REF, MEMBER_MIN, "")}${refXml(DRAFT_REF, DRAFT_MIN, '<qti-item-session-control max-attempts="0"/>')}</qti-assessment-section></qti-assessment-section></qti-test-part>
 </qti-assessment-test>`;
 
 /**
@@ -924,11 +924,12 @@ const firstPartSeconds = 4;
 const secondPartSeconds = 6;
 
 /**
- * The session control a gate form writes on each part: one attempt, no review, no feedback, no
- * solution, no comment, may skip, no validation.
+ * The session control a gate form writes on each part: one attempt, review allowed, as every gate's
+ * item is reviewable once submitted (plate's `gate-allow-review`, `#plate/alpha/mastery-gate.ts`),
+ * no feedback, no solution, no comment, may skip, no validation.
  */
 const gatePartControl =
-  '<qti-item-session-control max-attempts="1" show-feedback="false" allow-review="false" show-solution="false" allow-comment="false" allow-skipping="true" validate-responses="false"/>';
+  '<qti-item-session-control max-attempts="1" show-feedback="false" allow-review="true" show-solution="false" allow-comment="false" allow-skipping="true" validate-responses="false"/>';
 
 /**
  * The time limits of a two-part test with none: no `qti-time-limits` on either part or the root.
@@ -4106,7 +4107,8 @@ type ScopeNode =
  * Each showing test's scopes as its document writes them: the showing test's part writing
  * max-attempts 1 and show-solution true, its outer section show-feedback true, around
  * {@link MEMBER}, which writes show-feedback and show-solution false, {@link SAVED}, which writes
- * none, and the inner section, writing show-feedback false, around {@link MEMBER_REF}, which writes
+ * none, and the inner section, writing show-feedback and allow-review false, around
+ * {@link MEMBER_REF}, which writes
  * none, and {@link DRAFT_REF}, which writes max-attempts 0 ({@link showingTestXml}); the untimed
  * test's part, section and two item refs writing none ({@link testXml}).
  */
@@ -4128,7 +4130,7 @@ const showingScopes = {
               { kind: "ref", path: DRAFT_MIN, ref: DRAFT_REF, writes: { maxAttempts: 0n } },
             ],
             kind: "section",
-            writes: { showFeedback: false },
+            writes: { allowReview: false, showFeedback: false },
           },
         ],
         kind: "section",
@@ -4195,11 +4197,12 @@ const showingEntryOf = (test: ShowingTest) =>
   Option.getOrThrow(Arr.head(membersOfShowing(test))).ref;
 
 /**
- * QTI's item-session control where no scope writes a setting (information model Tables 7.19.1,
- * 7.19.2 and 7.19.4): max-attempts 1 ("If it is unspecified it is treated as 1 for non-adaptive
- * items"), show-feedback false, show-solution false.
+ * QTI's item-session control where no scope writes a setting (information model Tables 7.19.1 to
+ * 7.19.4): max-attempts 1 ("If it is unspecified it is treated as 1 for non-adaptive items"),
+ * show-feedback false, show-solution false, allow-review true.
  */
 const qtiDefaults = {
+  allowReview: true,
   maxAttempts: 1n,
   showFeedback: false,
   showSolution: false,
@@ -4209,6 +4212,7 @@ const qtiDefaults = {
  * The settings an item-session control states, each read from the nearest scope that writes it.
  */
 const controlSettings = [
+  "allowReview",
   "maxAttempts",
   "showFeedback",
   "showSolution",
@@ -4222,6 +4226,10 @@ const controlSettings = [
  * @param scopes - The scopes around the member, outermost first.
  */
 const inheritedControlOf = (scopes: readonly Scope[]): SessionControl => ({
+  allowReview: Option.getOrElse(
+    Arr.findLast(scopes, (scope) => Option.fromUndefinedOr(scope.writes.allowReview)),
+    () => qtiDefaults.allowReview,
+  ),
   maxAttempts: Option.getOrElse(
     Arr.findLast(scopes, (scope) => Option.fromUndefinedOr(scope.writes.maxAttempts)),
     () => qtiDefaults.maxAttempts,
@@ -4346,6 +4354,7 @@ const showingSituations = [
   "the solution once closed under show-solution true",
   "marks after the last attempt with feedback hidden",
   "max-attempts 0 open after an attempt",
+  "no review once closed under allow-review false",
   "the end closes every member",
 ] as const;
 
@@ -4439,6 +4448,10 @@ const showingSituationsOf = (
         want.control.maxAttempts === 0n && want.attempts > 0n && !want.closed,
         "max-attempts 0 open after an attempt",
       ),
+      ...whereHolds(
+        want.closed && !want.control.allowReview,
+        "no review once closed under allow-review false",
+      ),
     ]),
   );
 
@@ -4451,19 +4464,25 @@ const showingSituationsOf = (
  * solution once closed, where its show-solution is true; but no feedback, marks, verdict or
  * solution of a member of a simultaneous part of a sitting still being taken, until its last part
  * ends ("feedback cannot be seen during the test", QTI 3.0.1 information model Table
- * 5.159.5). The showing family's tests are individual, whose members it never withholds.
+ * 5.159.5). The showing family's tests are individual, whose members it never withholds. And no
+ * review at all once it closed under allow-review false: "the candidate can not review the
+ * qti-item-body or their responses once they have submitted their last attempt" (Table 7.19.3).
  *
  * @param want - The session's want.
- * @returns What its review shows.
+ * @returns What its review shows, none where it serves none.
  */
-const showsOfWant = ({ closed, control, during }: SessionWant): ReviewShows => {
+const showsOfWant = ({ closed, control, during }: SessionWant): Option.Option<ReviewShows> => {
+  if (closed && !control.allowReview) {
+    return Option.none();
+  }
+
   const feedback = !during && (!closed || control.showFeedback);
 
-  return {
+  return Option.some({
     feedback,
     marks: !during && (feedback || closed),
     solution: !during && closed && control.showSolution,
-  };
+  });
 };
 
 /**
@@ -10121,7 +10140,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                   literal: (c: ShowingCase) => c.name,
                   oracle: {
                     kind: "specification",
-                    name: "showingCheckpointsOf and showsOfWant, the showing rule: each setting the nearest scope's, else QTI's default (§7.19); open while attempts remain, closed at an item's last under max-attempts above 0, or at the end, which ends every presented member's attempt (Table 7.19.1, §2.2.4); feedback while open, else show-feedback; marks once feedback shows or closed; the solution once closed under show-solution (Tables 7.19.2, 7.19.4); an individual part's members never withheld (Table 5.159.5)",
+                    name: "showingCheckpointsOf and showsOfWant, the showing rule: each setting the nearest scope's, else QTI's default (§7.19); open while attempts remain, closed at an item's last under max-attempts above 0, or at the end, which ends every presented member's attempt (Table 7.19.1, §2.2.4); feedback while open, else show-feedback; marks once feedback shows or closed; the solution once closed under show-solution (Tables 7.19.2, 7.19.4); no review once closed under allow-review false (Table 7.19.3); an individual part's members never withheld (Table 5.159.5)",
                   },
                   suite: "ledger/results/showing",
                 },
@@ -10230,7 +10249,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
             );
             assert.deepStrictEqual(
               open === undefined ? undefined : reviewShowsOf(open),
-              { feedback: false, marks: false, solution: false },
+              Option.some({ feedback: false, marks: false, solution: false }),
               "nothing of part-a's results, not even feedback, while its part is open",
             );
             accepted(
@@ -10251,7 +10270,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                 assert.isTrue(facts.session.closed, `${path}: closed by its part's end`);
                 assert.deepStrictEqual(
                   reviewShowsOf(facts),
-                  { feedback: false, marks: false, solution: false },
+                  Option.some({ feedback: false, marks: false, solution: false }),
                   `${path}: nothing of its results while the second part is still to come`,
                 );
               }
@@ -10276,6 +10295,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                     StageControl: rowsOf("StageControl", [
                       {
                         ...item,
+                        allowReview: true,
                         maxAttempts: 1n,
                         showFeedback: false,
                         showSolution: false,
@@ -10298,7 +10318,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
             );
             assert.deepStrictEqual(
               stagedFacts === undefined ? undefined : reviewShowsOf(stagedFacts),
-              { feedback: true, marks: true, solution: false },
+              Option.some({ feedback: true, marks: true, solution: false }),
               "the item stage, open before its first attempt, shows its feedback and marks as its control says (Table 7.19.1), none withheld",
             );
 
@@ -10313,7 +10333,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
               assert.isFalse(facts.session.during, `${path}: the sitting has ended`);
               assert.isTrue(facts.session.closed, `${path}: closed by the end`);
               assert.isTrue(
-                reviewShowsOf(facts).marks,
+                Option.exists(reviewShowsOf(facts), (shows) => shows.marks),
                 `${path}: its marks show once the sitting's last part has ended`,
               );
             }

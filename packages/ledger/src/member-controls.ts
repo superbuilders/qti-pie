@@ -13,11 +13,12 @@
  *   qti-Item-session-control are used only in the absence of any applicable constraint" (§7.19,
  *   spec reading `item-session-control-resolution`). Every scope of a ref is an element that holds
  *   it, so the nearest is the one that starts last.
- * - **Member controls**: each member's `max-attempts`, `show-feedback` and `show-solution` in force,
- *   by its test and its place: "If it is unspecified it is treated as 1 for non-adaptive items"
- *   (Table 7.19.1; a delivered test refers to no adaptive item), and show-feedback's and
- *   show-solution's "The default is 'false'" (Tables 7.19.2, 7.19.4). What a served item shows of
- *   them is `#ledger/session-control.ts`'s.
+ * - **Member controls**: each member's `max-attempts`, `show-feedback`, `show-solution` and
+ *   `allow-review` in force, by its test and its place: "If it is unspecified it is treated as 1
+ *   for non-adaptive items" (Table 7.19.1; a delivered test refers to no adaptive item),
+ *   show-feedback's and show-solution's "The default is 'false'" (Tables 7.19.2, 7.19.4), and
+ *   allow-review's "The default is 'true'" (Table 7.19.3). What a served item shows of them is
+ *   `#ledger/session-control.ts`'s and `#ledger/served-item.ts`'s.
  * - **Individual refs**: the item references of a part whose `submission-mode` is `individual`, the
  *   only refs whose own item-session-control a delivered test admits. QTI 3.0.1 limits
  *   `validate-responses` and `allow-skipping` to such parts: "The value of this attribute is only
@@ -174,13 +175,16 @@ export const memberControlsOf = (qti: RegistryLevel) => {
     });
 
   /**
-   * Each member's value in force of a boolean setting whose default is false: the nearest scope's,
-   * else false.
+   * Each member's value in force of a boolean setting: the nearest scope's, else QTI's default.
    *
    * @param setting The setting.
+   * @param byDefault Its default where no scope writes it.
    * @returns The query, by the member, with its `value`.
    */
-  const falseByDefault = (setting: "show-feedback" | "show-solution") =>
+  const inForceOr = (
+    setting: "allow-review" | "show-feedback" | "show-solution",
+    byDefault: boolean,
+  ) =>
     g
       .query(qti)
       .rule((r) => {
@@ -196,14 +200,16 @@ export const memberControlsOf = (qti: RegistryLevel) => {
         return r
           .match(TestMember, { package: pkg, path, start })
           .where(r.not(nearestSettings, { package: pkg, path, setting, start }))
-          .find({ package: pkg, path, start, value: g.Type.literal(g.bool, false) });
+          .find({ package: pkg, path, start, value: g.Type.literal(g.bool, byDefault) });
       });
 
-  const feedbackInForce = falseByDefault("show-feedback");
-  const solutionInForce = falseByDefault("show-solution");
+  const feedbackInForce = inForceOr("show-feedback", false);
+  const solutionInForce = inForceOr("show-solution", false);
+  const reviewInForce = inForceOr("allow-review", true);
 
   /**
-   * Each member's `max-attempts`, `show-feedback` and `show-solution` in force, one row a member,
+   * Each member's `max-attempts`, `show-feedback`, `show-solution` and `allow-review` in force, one
+   * row a member,
    * with its item's document, the member's name in a sitting (`ItemSession`'s `path`), by which an
    * item session reads its control.
    */
@@ -212,13 +218,24 @@ export const memberControlsOf = (qti: RegistryLevel) => {
     const { maxAttempts } = g.v(attemptsInForce, "memberAttempts");
     const { value: showFeedback } = g.v(feedbackInForce, "memberFeedback");
     const { value: showSolution } = g.v(solutionInForce, "memberSolution");
+    const { value: allowReview } = g.v(reviewInForce, "memberReview");
 
     return r
       .match(TestMember, { document, package: pkg, path, start })
       .match(attemptsInForce, { maxAttempts, package: pkg, path, start })
       .match(feedbackInForce, { package: pkg, path, start, value: showFeedback })
       .match(solutionInForce, { package: pkg, path, start, value: showSolution })
-      .find({ document, maxAttempts, package: pkg, path, showFeedback, showSolution, start });
+      .match(reviewInForce, { package: pkg, path, start, value: allowReview })
+      .find({
+        allowReview,
+        document,
+        maxAttempts,
+        package: pkg,
+        path,
+        showFeedback,
+        showSolution,
+        start,
+      });
   });
 
   /**

@@ -113,7 +113,7 @@ export const ledgerLaws = {
       "G5 §3 (src/ledger.ts EndRead): every part's end names the read its grade was computed from, written with it in one graded write (src/grading/writes.ts closeOf), so no part's end is stored ungraded and a completion grades on the pending grade's read (D4); the sitting's end is its last part's (src/part-ends.ts SittingEnd)",
   },
   "Ended part never presented": {
-    source: `${info}#DataCharacteristic_ItemBody (§5.79: in the closed or review state 'the interactions must be disabled so as to prevent the candidate from setting or updating the values of the associated response variables'; §7.19.3, allow-review false: 'the candidate can not review the qti-item-body or their responses once they have submitted their last attempt'): every presentation of a member of a part, the item session entering the interacting state, comes before its part's end (src/part-ends.ts PartPresentation)`,
+    source: `${info}#DataCharacteristic_ItemBody (§5.79: in the closed or review state 'the interactions must be disabled so as to prevent the candidate from setting or updating the values of the associated response variables'): every presentation of a member of a part, the item session entering the interacting state, comes before its part's end (src/part-ends.ts PartPresentation)`,
   },
   "Ended part never saved": {
     source: `${info}#DataCharacteristic_ItemBody (§5.79: in the closed state 'the interactions must be disabled so as to prevent the candidate from setting or updating the values of the associated response variables'): every response snapshot of a member of a part is at or before its part's end, the close's own attempt stamped with it (src/part-ends.ts PartSnapshot)`,
