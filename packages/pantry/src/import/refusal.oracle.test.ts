@@ -603,19 +603,19 @@ const plannedAxes = nonEmpty("the planned axes", [
   ),
   plannedAxis(
     "Attribute owner",
-    "reachability",
+    "attribute-admission",
     statedNamed("AL2 count", familyOver("Node", "attributes")),
     statedNamed("AL1 owner", containedFrom("Attribute", "package", "path", "start", "kind")),
   ),
   plannedAxis(
     "Attribute predecessor and last",
-    "reachability",
+    "attribute-admission",
     statedNamed("AL2 count", familyOver("Node", "attributes")),
     statedNamed("AL2 fold", everyLaw),
   ),
   plannedAxis(
     "OpenAttribute owner",
-    "reachability",
+    "attribute-admission",
     statedNamed("AL2 count", familyOver("Node", "openAttributes")),
     statedNamed("AL1 owner", containedFrom("OpenAttribute", "package", "path", "start", "kind")),
   ),

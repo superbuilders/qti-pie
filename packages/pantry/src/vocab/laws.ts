@@ -196,9 +196,15 @@ const documentLayerRules = [
  * 4. The content model: the ancestry bans, the nearest interaction, then the automaton's order, the
  *    counts it relaxes, the family's end and admission;
  * 5. LOM's own value spaces: a record's vocabulary terms and vCards, which the LOM level judges;
- * 6. The document layer: the stated bound on a key's text, foreign names, derived fields and the tree,
- *    every row's restatement of the tree (an XDM arm, an attribute family's owner, count and fold,
- *    an entity reference's owner) among them.
+ * 6. The document layer: the stated bound on a key's text, foreign names, derived fields and the tree.
+ *
+ * A row that restates the tree in a family of its own (an XDM arm, an attribute family's owner,
+ * count and fold, an entity reference's owner) keeps the rule of the content it restates, a text's
+ * (`text-copy`), an attribute's admission or its lexical form, never the tree's: a corrupted
+ * restatement breaks the laws over the same rows too, the attribute's admission, the text's XML
+ * production and the derived string value, and a refusal is named by the most specific rule it
+ * breaks, so a restatement ranked with the tree would be named by those laws and never by its own
+ * (`complete.oracle.test.ts`, a mutation of each such row).
  *
  * A specific law says what in the content to change, and a general one only that the representation
  * broke, so a QTI rule is listed before a tree law and a content-order law before a family law.
@@ -245,11 +251,11 @@ export const lawTable = {
       "the XSDs' attribute declarations and wildcards as AttributeAdmission (fin.md D2); reading `data-attribute-name` for data-*, reading `xsi-attributes` for xsi:; and the declarations readings refuse (attributes.ts readingRefusals): 9 (role on source, the Schematron's RULE ARIA ROLE 1a); and on qti-custom-interaction, which the Schematron's extension rules cover (reading `extension-attribute-lists`), every attribute in a namespace other than QTI's too, its class's extension characteristic, https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_CustomInteraction.Attr_extension (§5.36.1: NamespaceLax, [0..unbounded], 'an extension point to enable any set of characteristics to be entered to support the definition of the custom interaction(s)'), bound by the XSD's extensionNamespaceLax.Attr (##other, lax) (compose.ts namespaceLaxKinds)",
   },
   "AL1 owner": {
-    rule: "reachability",
+    rule: "attribute-admission",
     source: "fin.md §16, the attribute family's owner copy (kind, version, document)",
   },
   "AL2 count": {
-    rule: "reachability",
+    rule: "attribute-admission",
     source: "fin.md §16, the attribute family's count",
   },
   "AL2 distinct": {
@@ -258,7 +264,7 @@ export const lawTable = {
       "XML 1.0 §3.1, WFC Unique Att Spec, and Namespaces in XML 1.0 §6.3: a closed attribute is its element's at its name, Attribute's key (package, path, start, name), an open class's attribute an OpenAttribute (fin.md §16, D2)",
   },
   "AL2 fold": {
-    rule: "reachability",
+    rule: "attribute-admission",
     source:
       "fin.md §16, attrs = the union of its closed attributes' slots, the end value of their counted family (qti/attributes.ts, AL2)",
   },
@@ -318,7 +324,7 @@ export const lawTable = {
       "reading `xsi-attributes` (an xsi: attribute is exported byte for byte, C54), with https://www.w3.org/TR/xml-names/#ns-decl (Namespaces in XML 1.0 §3: 'The prefix xml is by definition bound to the namespace name http://www.w3.org/XML/1998/namespace … Other prefixes MUST NOT be bound to this namespace name'; 'The prefix xmlns is used only to declare namespace bindings') and https://www.w3.org/TR/xml-names/#defaulting (§6.2: 'The namespace name for an unprefixed attribute name always has no value'): every attribute keeps the prefix its name is written with, empty for a name in no namespace, xml for the XML namespace's, and neither empty, xml nor xmlns for an xsi:, xlink: or namespaced open name (attributes.ts Attribute_prefix)",
   },
   "AttributeEntity owner": {
-    rule: "reachability",
+    rule: "attribute-lexical",
     source: "XML 1.0 §4.1 (entity references in attribute values), kept unexpanded (plan §1.4)",
   },
   "Binding cardinality": {
@@ -1085,7 +1091,7 @@ export const lawTable = {
       "reading `xsi-attributes`: https://www.w3.org/TR/xmlschema-1/#cvc-elt (XML Schema 1.0 Part 1 §3.3.4, Element Locally Valid (Element), clause 4.3: the local type definition 'must be validly derived from the {type definition}', §3.4.6 and §3.14.6), over the named type that governs each element of a vocabulary kind (its ElementType row: its xsi:type's, else its declared type; xsi.ts XsiType), which every element of a kind whose declared type is named has, and an element of an anonymous declared type has not (AnonymousType). Clauses 4.1 and 4.2, a value that is no QName in scope or names no type, are the codec's (shred: type-unresolved, type-unknown)",
   },
   "comment arm": {
-    rule: "reachability",
+    rule: "text-copy",
     source: "the XDM comment nodes as rows (plan §1.4)",
   },
   "default hotspot last slot": {
@@ -1094,19 +1100,19 @@ export const lawTable = {
       "reading `default-hotspot`: https://www.imsglobal.org/spec/qti/v3p0/info#DataAttribute_HotspotInteraction_qti-hotspot-choice (§5.68.6, and the HotspotChoice class description, §5.67: 'The default hotspot, if defined, must appear last'), of qti-hotspot-choice only, since the AssociableHotspot class (§5.7) and the graphic associate interaction's hotspots (§5.59.4) state no such rule; last among its parent's element children, so whitespace, comments and instructions after it do not count (children.ts LastWhere, ruling D3)",
   },
   "doctype arm": {
-    rule: "reachability",
+    rule: "text-copy",
     source: "the XDM doctype as a row (plan §1.4)",
   },
   "entityRef arm": {
-    rule: "reachability",
+    rule: "text-copy",
     source: "the XDM entity references as rows (plan §1.4)",
   },
   "pi arm": {
-    rule: "reachability",
+    rule: "text-copy",
     source: "the XDM processing instructions as rows (plan §1.4)",
   },
   "text arm": {
-    rule: "reachability",
+    rule: "text-copy",
     source: "the XDM text nodes as rows (plan §1.4)",
   },
   "value domain": {
@@ -1115,7 +1121,7 @@ export const lawTable = {
       "XML Schema Part 2, each attribute's simple type compiled with its whiteSpace into its lexical space, a double's lower bound left to its typed value (domains.ts, Double bound); readings `typed-value-whitespace`, `integer-unbounded`, `count-range`, `double-overflow` and `anyuri-lexical`; and the readings that hold a type to its stricter source (attributes.ts specReadings): `mathml-validity` (MathML's number without a plus, and cn's base a positive integer), `schematron-intent` (h1's role heading, tab or presentation, the Schematron's RULE ARIA ROLE 1b), `index-n-positive` (qti-index's n at least 1), `bdo-dir` (bdo's dir without auto), `source-attributes` and `track-srclang` (a media URL non-empty), `language-tags` (xml:lang, lang and srclang BCP 47 language tags), `printed-variable-format` and `format-conversion-count` (a printed variable's format a printf format string over the listed conversion codes, of any number of conversions) and `mime-type` (a MIME type RFC 2045's two tokens and a slash); and a usage statistic's lastUpdated, the usage data's DateDType (usagedata/imsqti_usagedatav3p0_v1p0.xsd:127-131, xs:date restricted by the pattern [0-9]{4}-[0-9]{2}-[0-9]{2}), the month lengths and the leap rule included (XML Schema 1.1 Part 2 §3.3.9, Day-of-month Representations)",
   },
   "ws arm": {
-    rule: "reachability",
+    rule: "text-copy",
     source: "the XDM whitespace nodes as rows (plan §1.4)",
   },
 } as const satisfies Readonly<Record<string, LawEntry>>;
