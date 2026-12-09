@@ -6,7 +6,7 @@
  *
  * @module
  */
-import type { Option } from "effect";
+import { Option } from "effect";
 import { map } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import type { HostFacts } from "@qti-pie/plate";
@@ -86,6 +86,11 @@ export interface Kind<K extends string, M, S> {
   readonly dimensions: DimensionsOf<M>;
   readonly label: string;
   readonly name: K;
+  /**
+   * Whether the item scores these settings' responses: a fact of the settings alone, which the
+   * prompt's place in the markup never changes.
+   */
+  readonly scores: (settings: S) => boolean;
   readonly write: (settings: S, context: Context) => Written;
 }
 
@@ -111,5 +116,7 @@ export const kind = <const K extends string, M, S>(
   dimensions: declared.dimensions,
   label: declared.label,
   name,
+  scores: (settings) =>
+    declared.write(settings, { prompt: Option.none() }).scoring.kind === "scored",
   write: declared.write,
 });

@@ -7,13 +7,13 @@
  * @module
  */
 import { Array as Arr, Option } from "effect";
-import { element, map } from "@bjornpagen/testing/gen";
+import { element } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { answer } from "#specimen/answer.ts";
 import type { Answer, Answered, Answers } from "#specimen/answer.ts";
 import { counted, dimension, picker } from "#specimen/dimension.ts";
 import type { Query } from "#specimen/dimension.ts";
-import { answersOf, kindDimension, roster } from "#specimen/kinds/index.ts";
+import { answersOf, kindDimension, roster, scoresOf } from "#specimen/kinds/index.ts";
 import type { Interaction, KindName } from "#specimen/kinds/index.ts";
 import { aspect, scale } from "#specimen/picture.ts";
 import type { Picture } from "#specimen/picture.ts";
@@ -34,7 +34,7 @@ const yesNo = (label: string) =>
 
 /**
  * The item's own dimensions. A case draws its interaction first, then its stimulus, prompt and
- * feedback, and the child's response last.
+ * feedback (only where the item scores its interaction), and the child's response last.
  */
 export const itemDimensions = {
   answer,
@@ -112,7 +112,8 @@ export type Prompt =
 
 /**
  * The item's feedback: none, a block for right and for wrong in the body, or modal feedback for
- * each.
+ * each. An item that does not score its interaction shows none, since no rule of its sets
+ * `FEEDBACK`.
  */
 type Feedback = (typeof itemDimensions)["feedback"]["values"][number]["value"];
 
@@ -230,7 +231,30 @@ const promptOf =
 const interactionOf = (held: Query, name: KindName): Gen<Interaction> => roster[name].arm(held);
 
 /**
- * Draw a description but for its response, and the responses its interaction admits.
+ * Draw what an item holds around its interaction: its stimulus, its prompt, and its feedback, which
+ * only an item that scores its interaction shows, since only its response processing sets
+ * `FEEDBACK`: an unscored interaction's item shows none.
+ *
+ * @param pick The item's picker.
+ * @param interaction The interaction.
+ * @returns The description's other parts.
+ */
+const around =
+  (
+    pick: ReturnType<typeof itemPicker>,
+    interaction: Interaction,
+  ): Gen<Omit<Description, "answer">> =>
+  (source) => {
+    const stimulus = source.draw(stimulusOf(pick));
+    const prompt = source.draw(promptOf(pick));
+    const feedback: Feedback = scoresOf(interaction) ? source.draw(pick("feedback")) : "none";
+
+    return { feedback, interaction, prompt, stimulus };
+  };
+
+/**
+ * Draw a description but for its response, and the responses its interaction admits: every case's
+ * space, under a query that fixes no response.
  *
  * @param held The query.
  * @returns The description's other parts, and the admitted responses.
@@ -240,20 +264,16 @@ export const unanswered =
   (source) => {
     const pick = itemPicker(held);
     const interaction = source.draw(interactionOf(held, source.draw(pick("kind"))));
-    const stimulus = source.draw(stimulusOf(pick));
-    const prompt = source.draw(promptOf(pick));
-    const feedback = source.draw(pick("feedback"));
 
-    return {
-      answers: answersOf(interaction),
-      rest: { feedback, interaction, prompt, stimulus },
-    };
+    return { answers: answersOf(interaction), rest: source.draw(around(pick, interaction)) };
   };
 
 /**
  * Draw a description under a query: none when the query fixes a response its interaction does not
- * admit, such as `partial` of a single pick. The response is drawn last, from those its
- * interaction admits, in their order.
+ * admit, such as `partial` of a single pick, ruled out as soon as the interaction is drawn, so an
+ * enumeration walks one branch for it and none of the stimulus, prompt and feedback under it. The
+ * response is drawn last, from those its interaction admits, in their order, as {@link unanswered}
+ * draws it.
  *
  * @param held The query.
  * @returns The description and its response, or none.
@@ -261,20 +281,18 @@ export const unanswered =
 export const described =
   (held: Query): Gen<Option.Option<Described>> =>
   (source) => {
-    const drawn = source.draw(unanswered(held));
+    const pick = itemPicker(held);
+    const interaction = source.draw(interactionOf(held, source.draw(pick("kind"))));
     const fixed = Option.fromNullishOr(held.get("answer"));
-    const allowed = drawn.answers.filter((answered) =>
+    const allowed = answersOf(interaction).filter((answered) =>
       Option.match(fixed, { onNone: () => true, onSome: (name) => name === answered.answer }),
     );
 
-    return Arr.isReadonlyArrayNonEmpty(allowed)
-      ? Option.some(
-          source.draw(
-            map(element(allowed), (answered) => ({
-              answered,
-              description: { ...drawn.rest, answer: answered.answer },
-            })),
-          ),
-        )
-      : Option.none();
+    if (!Arr.isReadonlyArrayNonEmpty(allowed)) {
+      return Option.none();
+    }
+    const rest = source.draw(around(pick, interaction));
+    const answered = source.draw(element(allowed));
+
+    return Option.some({ answered, description: { ...rest, answer: answered.answer } });
   };
