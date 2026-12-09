@@ -289,7 +289,7 @@ const features: readonly [Feature, ...Feature[]] = [
  * The segments of each kind a draw picks from.
  */
 const segmentsOf: Readonly<Record<SegmentKind, readonly [string, ...string[]]>> = {
-  "UTF-8 escape": ["%C3%A9", "%E2%82%AC", "%F0%9F%98%80"],
+  "UTF-8 escape": ["%C3%A9", "%E2%82%AC", "%F0%9F%98%80", "%EF%BB%BF"],
   backslash: ["a\\b"],
   "beyond ASCII": ["é", "日本", "😀"],
   colon: ["a:b", ":"],
