@@ -80,7 +80,6 @@ export const grader = {
   instructions: "Score from 0 to {{maximum}}.",
   maxOutputTokens: 1,
   model: "grader",
-  prompt: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   vendor: "grader",
   version: "rubric-score-1",
 } as const satisfies GraderVersion;

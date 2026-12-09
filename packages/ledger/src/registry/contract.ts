@@ -134,9 +134,10 @@ export interface CustomOperator {
 /**
  * A machine grader at a version, the one roster of who a machine score's machine is: the recorded
  * class it implements, the vendor's endpoint, model and parameters, and the text of the prompt it
- * sends, beside the SHA-256 of that text, which a test holds to the text, so a prompt changed in
- * place fails the suite: a changed prompt is a new version, appended. Every ledger fact names the
- * grader version that produced it, and a class's last grader version is the one in force.
+ * sends, its `instructions` and its `criteria`, whose digest `registryOf` computes
+ * (`#registry/levels.ts` promptDigestOf), never a caller: a changed prompt is a new version,
+ * appended. Every ledger fact names the grader version that produced it, and a class's last grader
+ * version is the one in force.
  */
 export interface GraderVersion {
   readonly version: string;
@@ -148,7 +149,6 @@ export interface GraderVersion {
   readonly maxOutputTokens: number;
   readonly instructions: string;
   readonly criteria: string;
-  readonly prompt: string;
 }
 
 /**
