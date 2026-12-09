@@ -50,7 +50,6 @@ import type {
   UnsupportedFeature,
 } from "#plate/model/item.ts";
 import { classifyUrlAt, formatUrl, urlContextOf, urlValueOf } from "#plate/model/url.ts";
-import { trimmed } from "@qti-pie/crust/text.ts";
 import { saidSentences } from "#plate/speech/voiced.ts";
 import type { Sentences } from "#plate/speech/voiced.ts";
 import {
@@ -156,22 +155,15 @@ export type Accepted = Brand.Branded<ItemFields, "Accepted">;
 const accept = Brand.nominal<Accepted>();
 
 /**
- * What plate holds of a section document it accepts: valid, and never delivered.
+ * What plate holds of a section document it accepts: valid, and never delivered, so its root's mark
+ * alone.
  */
 interface SectionFields {
   /**
    * The document's location as the host named it.
    */
   readonly document: string;
-  /**
-   * The root's `identifier`, its outer XML whitespace removed, as an NCName reads.
-   */
-  readonly identifier: string;
   readonly kind: "section";
-  /**
-   * The root's `title`, as written.
-   */
-  readonly title: string;
   /**
    * Every feature not delivered: the root's mark, `root:qti-assessment-section`, at the root's
    * path, alone.
@@ -800,30 +792,6 @@ const judgedKind = (source: SourceDocument): Result.Result<JudgedKind, Unchecked
 };
 
 /**
- * Read an attribute in no namespace that a QTI root must carry.
- *
- * @param source The document, its root in QTI's namespace.
- * @param name The attribute's name.
- * @returns Its value as written.
- * @throws {InadmissibleDocument} When the root lacks it, which the database refuses.
- */
-const rootAttribute = (source: SourceDocument, name: string): string =>
-  Option.match(
-    Arr.findFirst(
-      source.root.attributes,
-      (attribute) => attribute.namespace === "" && attribute.local === name,
-    ),
-    {
-      onNone: () =>
-        inadmissible({ document: source }, "missing-attribute", source.root.local, {
-          attribute: name,
-          element: source.root.local,
-        }),
-      onSome: (attribute) => attribute.value,
-    },
-  );
-
-/**
  * Give the mark of a root plate accepts and never delivers alone, at the root's path.
  *
  * @param source The section, stimulus or test document.
@@ -837,7 +805,7 @@ const rootMarkOf = (source: SourceDocument, mark: RootMark): UnsupportedFeature 
 });
 
 /**
- * Accept a section document: read its identifier, its title and its root mark.
+ * Accept a section document, marked as plate never delivers it.
  *
  * @param source A section document the database admitted.
  * @returns The accepted section.
@@ -845,9 +813,7 @@ const rootMarkOf = (source: SourceDocument, mark: RootMark): UnsupportedFeature 
 const checkSection = (source: SourceDocument): AcceptedSection =>
   acceptSection({
     document: source.location,
-    identifier: trimmed(rootAttribute(source, "identifier")),
     kind: "section",
-    title: rootAttribute(source, "title"),
     unsupported: [rootMarkOf(source, "root:qti-assessment-section")],
   });
 
@@ -1013,7 +979,7 @@ const judge = (source: SourceDocument, kind: JudgedKind, tables: Tables): Verdic
  * 2. What plate cannot render (SSML, an XInclude `include`, an unexpanded entity reference) leaves the
  *    document {@link Unchecked}.
  * 3. An item, a stimulus and a test are secured through the tables and built, a test's candidate
- *    rubric blocks alone; a section's identifier and title are read.
+ *    rubric blocks alone; a section is marked alone.
  *
  * It runs no rule of QTI's: the database judged the document before any host serves it, so never
  * give it a document from anywhere else.
