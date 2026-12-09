@@ -13,7 +13,34 @@
  *
  * @module
  */
+import { Brand } from "effect";
 import { keyedDigest } from "#plate/digest.ts";
+
+/**
+ * The seed a page's shuffled orders are keyed by, `configure`'s `seed`: a served item's, which
+ * {@link shuffleSeed} derives from its decision's seed, or the key a host's preview states for
+ * itself ({@link previewSeed}). The brand exists only in the type, so a decision's own seed, or
+ * any other text, is no configuration's seed until one of the two names it so.
+ */
+export type ShuffleSeed = Brand.Branded<string, "ShuffleSeed">;
+
+/**
+ * The brand's constructor, which only {@link shuffleSeed} and {@link previewSeed} call.
+ */
+const seedOf = Brand.nominal<ShuffleSeed>();
+
+/**
+ * Name the key a host's preview, a lab or a test states for itself as the seed its page's shuffled
+ * orders are keyed by: a page no decision serves, whose orders need only be the same on every
+ * render of that key.
+ *
+ * @example
+ *   previewSeed("lab-7"); // the seed "lab-7" keys
+ *
+ * @param key The preview's own key.
+ * @returns The seed.
+ */
+export const previewSeed = (key: string): ShuffleSeed => seedOf(key);
 
 /**
  * What an item's seeds are drawn over: its package's name and its `identifier`. A salt, never the
@@ -46,8 +73,8 @@ export interface ItemIdentity {
  * @param item The served item.
  * @returns The item's shuffle seed.
  */
-export const shuffleSeed = (decisionSeed: string, item: ItemIdentity): string =>
-  keyedDigest(decisionSeed, ["shuffle", item.package, item.identifier]).toString("hex");
+export const shuffleSeed = (decisionSeed: string, item: ItemIdentity): ShuffleSeed =>
+  seedOf(keyedDigest(decisionSeed, ["shuffle", item.package, item.identifier]).toString("hex"));
 
 /**
  * Give a stage's items in the order a page shows them: ranked by HMAC-SHA-256 keyed by the

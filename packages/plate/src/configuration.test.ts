@@ -8,6 +8,7 @@ import { Array as Arr, Duration, Effect, Formatter, Option } from "effect";
 import { configure } from "#plate/configuration.ts";
 import type { Configuration, ConfigurationInput } from "#plate/configuration.ts";
 import { boxHolds } from "#plate/test/box.ts";
+import { previewSeed } from "#plate/seed.ts";
 
 /**
  * A case of the field box: one field a host sets beside the seed, the others left to their
@@ -177,13 +178,13 @@ const refusedFieldOf = (fieldCase: FieldCase): Option.Option<string> => {
 const inputOf = (fieldCase: FieldCase): ConfigurationInput => {
   switch (fieldCase.field) {
     case "headingLevel": {
-      return { headingLevel: fieldCase.value, seed: "" };
+      return { headingLevel: fieldCase.value, seed: previewSeed("") };
     }
     case "outputBudget": {
-      return { outputBudget: fieldCase.value, seed: "" };
+      return { outputBudget: fieldCase.value, seed: previewSeed("") };
     }
     case "assets": {
-      return { assets: fieldCase.entries, seed: "" };
+      return { assets: fieldCase.entries, seed: previewSeed("") };
     }
   }
 };
@@ -295,7 +296,7 @@ describe("configure", () => {
     "refuses a key an object built apart from its call carries past the type, and its message names the fields there are",
     () =>
       Effect.gen(function* unknownKey() {
-        const settings = { seed: "", showSolutions: true };
+        const settings = { seed: previewSeed(""), showSolutions: true };
         const error = yield* Effect.flip(configure(settings));
 
         assert.include(error.message, "has no field showSolutions");

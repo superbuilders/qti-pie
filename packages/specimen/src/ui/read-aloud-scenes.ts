@@ -40,6 +40,7 @@ import type {
   Recordings,
 } from "#specimen/ui/hydrated.ts";
 import type { Synthetic } from "#specimen/ui/read-aloud-items.ts";
+import { previewSeed } from "@qti-pie/plate";
 
 /**
  * A rule could not drive the page: a control it pressed was not there to press, or a document
@@ -241,7 +242,7 @@ const answeringOf = (show: ShowSpec): Effect.Effect<Answering, DrivingFailure> =
         ...assetsOf(show.document, show.recordings),
         ...(show.stimuli ?? []).flatMap((each) => assetsOf(each.document, each.recordings)),
       ],
-      seed: "read-aloud-browser",
+      seed: previewSeed("read-aloud-browser"),
     });
     const addresses = new Map([
       ...speechOf(show.document, show.recordings),

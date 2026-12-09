@@ -72,6 +72,7 @@ import {
 } from "#specimen/ui/alpha-gap-match-layout.dictionary.ts";
 import type { ItemWidth } from "#specimen/ui/alpha-gap-match-layout.dictionary.ts";
 import { speechFacts } from "#specimen/ui/speech-facts.ts";
+import { previewSeed } from "@qti-pie/plate";
 
 /**
  * The supports a host enables for one candidate, `<Item>`'s `supports`.
@@ -224,7 +225,7 @@ const pageOf = (laid: Laid) =>
     const accepted = yield* Effect.orDie(
       Effect.fromOption(acceptedItem(yield* admitted(location, bytes))),
     );
-    const configuration = yield* configure({ assets: [], seed: "alpha-layout" });
+    const configuration = yield* configure({ assets: [], seed: previewSeed("alpha-layout") });
     const values = {
       RESPONSE: directedPairValue(
         laid.fixture === "comparison" ? "single" : "multiple",

@@ -35,6 +35,7 @@ import {
   configure,
   openAdmitted,
   pciModulesIn,
+  previewSeed,
   qtiNamespace,
   resolvePciModules,
   restore,
@@ -54,6 +55,7 @@ import type {
   PciModuleRoute,
   PciModules,
   Responses,
+  ShuffleSeed,
   Showing,
 } from "@qti-pie/plate";
 import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
@@ -641,7 +643,7 @@ const openStimulus = Effect.fn("qti.item.stimulus.open")(function* openStimulus(
  */
 interface Opening {
   readonly instance: string;
-  readonly seed: string;
+  readonly seed: ShuffleSeed;
   readonly supports: Supports;
 }
 
@@ -722,7 +724,7 @@ const servedInstance = "served";
 const openedAs = (
   rows: ItemRows,
   xml: Uint8Array,
-  shuffle: string,
+  shuffle: ShuffleSeed,
   settings: { readonly readAloud: boolean },
   host: Host,
 ) =>
@@ -751,7 +753,7 @@ const openedAs = (
  */
 export const openServedItem = (
   rows: ItemRows,
-  shuffle: string,
+  shuffle: ShuffleSeed,
   settings: { readonly readAloud: boolean },
   host: Host,
 ) => Effect.flatMap(xmlOf(rows), (xml) => openedAs(rows, xml, shuffle, settings, host));
@@ -760,7 +762,7 @@ export const openServedItem = (
  * The seed a test's rubric is configured with: a rubric holds no interaction, so it shuffles
  * nothing, and one constant keeps every opening of a test's rubric the same.
  */
-const rubricSeed = "rubric";
+const rubricSeed = previewSeed("rubric");
 
 /**
  * What each structure's rubric is shown with: `<Rubric>`'s props (`RubricProps`), its supports

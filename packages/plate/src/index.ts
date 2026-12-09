@@ -144,9 +144,9 @@ export type { Restored } from "#plate/restore.ts";
 
 export { restore } from "#plate/restore.ts";
 
-export type { ItemIdentity } from "#plate/seed.ts";
+export type { ItemIdentity, ShuffleSeed } from "#plate/seed.ts";
 
-export { shuffleSeed, stageOrder } from "#plate/seed.ts";
+export { previewSeed, shuffleSeed, stageOrder } from "#plate/seed.ts";
 
 export { solution } from "#plate/solution.ts";
 

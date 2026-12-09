@@ -69,6 +69,7 @@ import { attr, doc, el, text as sourceText } from "#plate/test/source.ts";
 import { admittedSource } from "#plate/test/admitted.ts";
 import { acceptedItem, acceptForTest } from "#plate/validate/verdict.ts";
 import type { Accepted } from "#plate/validate/verdict.ts";
+import { previewSeed } from "#plate/seed.ts";
 
 /**
  * The values a page must never hold of an item, read from its declarations: each response's
@@ -2985,7 +2986,7 @@ const planetsRedacted = Result.getOrThrow(
  * @returns Each choice's identifier, in presented order.
  */
 const presentedOrder = Effect.fn(function* presentedOrder(seed: string, token: string) {
-  const configuration = yield* configure({ seed });
+  const configuration = yield* configure({ seed: previewSeed(seed) });
 
   return presentedChoices(pageOf(planetsRedacted, { configuration, instance: token }), "PLANET");
 });

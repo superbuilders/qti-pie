@@ -47,6 +47,7 @@ import { inCache } from "@qti-pie/inputs/cache.ts";
 import { examplesCommit, examplesCorpus } from "@qti-pie/inputs/examples.ts";
 import type { SourceItem } from "#specimen/ui/rules.ts";
 import { itemFactsOf } from "#specimen/ui/source.ts";
+import { previewSeed } from "@qti-pie/plate";
 
 /**
  * The digest of the corpus's files ({@link digestOf}), which pins the suite to the corpus it was
@@ -133,7 +134,7 @@ const configurationOf = (files: readonly string[], placeholders: readonly string
       ...files.map((file) => [file, addressOf("/corpus/", file)] as const),
       ...placeholders.map((file) => [file, addressOf("/corpus-placeholder/", file)] as const),
     ],
-    seed: "",
+    seed: previewSeed(""),
   });
 
 /**

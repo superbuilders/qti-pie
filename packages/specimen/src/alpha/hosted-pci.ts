@@ -85,6 +85,7 @@ import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
 import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
+import { previewSeed } from "@qti-pie/plate";
 
 /**
  * The digest of the frame page this build writes, as `framePage` computes it, which the host's
@@ -277,7 +278,7 @@ export const hostedItem = Effect.fn("hostedItem")(function* hostedItem(
     () => Option.none(),
     (each) => each === module.path,
   );
-  const configuration = yield* Effect.orDie(configure({ assets: [], seed: "" }));
+  const configuration = yield* Effect.orDie(configure({ assets: [], seed: previewSeed("") }));
   const props: ItemProps = {
     configuration,
     host: { pci: { digest: frameDigest, loader, modules: new Map([[pci.response, routes]]) } },

@@ -43,6 +43,7 @@ import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
 import { chromeFor } from "#specimen/ui/chrome.ts";
 import { boxHolds } from "#specimen/test/box.ts";
+import { previewSeed } from "@qti-pie/plate";
 
 /**
  * The content of the block both documents hold, every kind of element plate's sheets style in
@@ -128,7 +129,7 @@ const pageOf = Effect.fnUntraced(function* pageOf(drawn: Rooted) {
     assets: ["items/media/lighthouse.png", "tests/media/lighthouse.png"].map(
       (path) => [path, "https://media.example/lighthouse.png"] as const,
     ),
-    seed: "",
+    seed: previewSeed(""),
   });
   const encode = (xml: string): Uint8Array => new TextEncoder().encode(xml);
   const item = yield* Effect.orDie(

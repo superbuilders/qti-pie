@@ -51,6 +51,7 @@ import { admitted } from "#plate/test/admitted.ts";
 import { boxHolds } from "#plate/test/box.ts";
 import { acceptedItem } from "#plate/validate/verdict.ts";
 import type { Accepted } from "#plate/validate/verdict.ts";
+import { previewSeed } from "#plate/seed.ts";
 
 /**
  * The three feedback elements, as an item's verdict names a feature.
@@ -375,7 +376,7 @@ describe("the BPIG feedback examples", () => {
     "Example01-modalFeedback shows only correct after the right answer, only incorrect after a wrong one, and neither before scoring",
     () =>
       Effect.gen(function* modalExample() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openCorpusItem(bpig.modal);
         const right = yield* answered(
           accepted,
@@ -407,7 +408,7 @@ describe("the BPIG feedback examples", () => {
     "Example01-modalFeedback shows the same modal feedback in answering as in review, with no title when it has none",
     () =>
       Effect.gen(function* modalModes() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openCorpusItem(bpig.modal);
         const right = yield* answered(
           accepted,
@@ -440,7 +441,7 @@ describe("the BPIG feedback examples", () => {
     "Example02-feedbackInline shows neither choice's inline feedback before scoring, only That's correct after true, and only That's not correct after false",
     () =>
       Effect.gen(function* inlineExample() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openCorpusItem(bpig.inline);
         const right = yield* answered(
           accepted,
@@ -476,7 +477,7 @@ describe("the BPIG feedback examples", () => {
     "Example03-feedbackBlock-solution shows a block or inline when the multiple FEEDBACK contains its identifier, and its solution button's block until processing clears ASKSOLUTION",
     () =>
       Effect.gen(function* solutionExample() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openCorpusItem(bpig.solution);
         const start = shownBy(accepted, configuration, Option.some(yield* begun(accepted)));
         const ended = {
@@ -540,7 +541,7 @@ describe("the BPIG feedback examples", () => {
     "Example04-feedbackBlock-templateBlock shows no feedback block or inline on a page that shows no feedback, naming none of the template parts inside them, and under its first record shows only the blocks its outcome defaults show",
     () =>
       Effect.gen(function* templateBlockExample() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openCorpusItem(bpig.templateBlock);
         const unshown = shownBy(accepted, configuration, Option.none());
         const start = shownBy(accepted, configuration, Option.some(yield* begun(accepted)));
@@ -585,7 +586,7 @@ describe("the BPIG feedback examples", () => {
     "Example05-feedbackBlock-adaptive posts only the interaction of the part its BODY shows: RESPONSE1 at the start, the drop-downs of option2 after choosing them",
     () =>
       Effect.gen(function* adaptiveExample() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openCorpusItem(bpig.adaptive);
         const start = yield* begun(accepted);
         const chosen = yield* answered(
@@ -840,7 +841,7 @@ describe("feedback visibility over a grid of values", () => {
               Effect.gen(function* gridShows() {
                 c.note(drawn.page.kind);
 
-                const configuration = yield* configure({ seed: "" });
+                const configuration = yield* configure({ seed: previewSeed("") });
                 const accepted = yield* openXml(
                   "items/grid.xml",
                   gridXml(drawn.cardinality, Option.none()),
@@ -864,7 +865,7 @@ describe("feedback visibility over a grid of values", () => {
     "withholds a block and an inline whose outcome a submitted record holds no value of as their notices, and a modal feedback as a section holding only its notice",
     () =>
       Effect.gen(function* withheldGrid() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openXml("items/grid.xml", gridXml("single", Option.none()));
         const shown = shownBy(
           accepted,
@@ -928,7 +929,7 @@ describe("a page whose test shows no feedback", () => {
               Effect.gen(function* gridHidden() {
                 c.note(drawn.page.kind);
 
-                const configuration = yield* configure({ seed: "" });
+                const configuration = yield* configure({ seed: previewSeed("") });
                 const accepted = yield* openXml(
                   "items/grid.xml",
                   gridXml(drawn.cardinality, Option.none()),
@@ -1025,7 +1026,7 @@ describe("feedback in its place", () => {
     "before an attempt, feedback reads the outcome the take's record holds, the default template processing set, and a page that shows no feedback shows no block",
     () =>
       Effect.gen(function* templatedDefault() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openXml("items/templated.xml", templatedXml());
         const { record } = restore(
           accepted,
@@ -1045,7 +1046,7 @@ describe("feedback in its place", () => {
     "shows a feedback inline inside a feedback block only where both show, and a feedback block inside a template block only where the template block shows",
     () =>
       Effect.gen(function* nested() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openXml("items/nested.xml", nestedXml());
         const { record } = restore(accepted, nestedStart);
         const both = submittedWith(
@@ -1076,7 +1077,7 @@ describe("feedback in its place", () => {
     "lists the response of a notice inside a shown feedback block, and not one inside a hidden block, whose response is then hidden-only",
     () =>
       Effect.gen(function* noticeInFeedback() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openXml("items/nested.xml", nestedXml());
         const { record } = restore(accepted, nestedStart);
         const shown = shownBy(
@@ -1099,7 +1100,7 @@ describe("feedback in its place", () => {
     "gives a shown block's content in its place inside its own element, which carries its identifier alone, so the page gets none of its id, class or lang, and the redacted JSON no hidden content",
     () =>
       Effect.gen(function* contentInPlace() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openXml("items/nested.xml", nestedXml());
         const { record } = restore(accepted, nestedStart);
         const shown = shownBy(
@@ -1147,7 +1148,7 @@ describe("feedback in its place", () => {
     "gives a titled modal feedback its title, and shows a hide modal feedback once processing has run and not before",
     () =>
       Effect.gen(function* titledModal() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openXml(
           "items/titled.xml",
           [
@@ -1179,7 +1180,7 @@ describe("feedback in its place", () => {
     "shows a feedback inline inside an Inline Choice's choice by its outcome, the interaction built",
     () =>
       Effect.gen(function* inlineChoiceFeedback() {
-        const configuration = yield* configure({ seed: "" });
+        const configuration = yield* configure({ seed: previewSeed("") });
         const accepted = yield* openXml(
           "items/picker.xml",
           [

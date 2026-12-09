@@ -7,8 +7,14 @@
  *
  * @module
  */
-import { acceptedItem, configure } from "@qti-pie/plate";
-import type { Accepted, Configuration, InvalidConfiguration, Verdict } from "@qti-pie/plate";
+import { acceptedItem, configure, previewSeed } from "@qti-pie/plate";
+import type {
+  Accepted,
+  Configuration,
+  InvalidConfiguration,
+  ShuffleSeed,
+  Verdict,
+} from "@qti-pie/plate";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Data, Effect, Option } from "effect";
 import type { Item } from "#specimen/write.ts";
@@ -66,15 +72,13 @@ export interface Opened {
  */
 export const opened = Effect.fn("specimen.opened")(function* opened(
   item: Item,
-  seed: Option.Option<string>,
+  seed: Option.Option<ShuffleSeed>,
 ): Effect.fn.Return<Opened, InvalidConfiguration | SpecimenRefused> {
   const verdict = yield* admitted(item.location, new TextEncoder().encode(item.xml));
-  const configuration = yield* configure(
-    Option.match(seed, {
-      onNone: () => item.configuration,
-      onSome: (given) => ({ ...item.configuration, seed: given }),
-    }),
-  );
+  const configuration = yield* configure({
+    assets: item.configuration.assets,
+    seed: Option.getOrElse(seed, () => previewSeed(item.configuration.seed)),
+  });
   const accepted = Option.filter(
     acceptedItem(verdict),
     (held) => held.item.unsupported.length === 0,
