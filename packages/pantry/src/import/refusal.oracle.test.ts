@@ -19,7 +19,12 @@ import type { Axis } from "#pantry/test/merged-axes.ts";
 import { UnmodeledVocabulary, unmodeledReasons } from "#pantry/model/shred.ts";
 import { PackageReadError } from "#pantry/package/read.ts";
 import { PackageTooLarge, ZipRefusal } from "#pantry/package/zip.ts";
-import { codecRefusalOf, containerRefusalOf, ImportRefused, limitRules } from "#pantry/import/rules.ts";
+import {
+  codecRefusalOf,
+  containerRefusalOf,
+  ImportRefused,
+  limitRules,
+} from "#pantry/import/rules.ts";
 import type { ReadRefusal, Rule } from "#pantry/import/rules.ts";
 import { plantedLaw, refusedOf, schemaLawsOf, statedLaws } from "#pantry/test/law-namer.ts";
 import { searchWidth } from "#pantry/test/settings.ts";

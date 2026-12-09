@@ -23,7 +23,6 @@ export const openedRoots: ReadonlySet<string> = new Set([
   "qti-assessment-stimulus",
 ]);
 
-
 /**
  * The database's verdict on one admission package: admitted, refused with the rules and the detail
  * its refusal names, or not judged, the import having failed otherwise (a package it could not
