@@ -37,12 +37,20 @@ import { QtiBase } from "#pantry/qti/base.ts";
 import { Document } from "#pantry/qti/chardata.ts";
 import { EntryPath, identifierBytes, keyedIdentifier, PackageName } from "#pantry/qti/limits.ts";
 import { itemSessionVariables } from "#pantry/qti/declarations.ts";
-import { attributeValues, NamedDeclaration, QtiViews } from "#pantry/qti/names.ts";
+import {
+  attributeValues,
+  DeclarationName,
+  NamedDeclaration,
+  QtiViews,
+  TypedDeclarationName,
+} from "#pantry/qti/names.ts";
 import { Node } from "#pantry/qti/node.ts";
-import { PackageItemRef } from "#pantry/qti/package.ts";
+import { PackageItemRef, ReferencePath } from "#pantry/qti/package.ts";
 import { parses, sitePaths, sites, xpointers } from "#pantry/qti/overlay-queries/sites.ts";
 import { Named, namedRows, StimulusRef } from "#pantry/qti/overlay-queries/structure-names.ts";
 import {
+  AdaptiveRefRole,
+  AdaptiveRefusalCause,
   Inclusion,
   Instance,
   ItemRefDocument,
@@ -53,16 +61,20 @@ import {
   UnplacedCause,
 } from "#pantry/qti/tests.ts";
 import {
+  adaptiveEngineRefKind,
   adaptiveSelectionKind,
+  adaptiveSettingsRefKind,
   branchRuleKind,
   exits,
   includeKind,
   itemKind,
   itemRefKind,
   mappingKind,
+  metadataRefKind,
   namedKinds,
   orderingKind,
   partKind,
+  qtiMetadataRootKind,
   sectionKind,
   sectionParts,
   sectionRefKind,
@@ -71,6 +83,8 @@ import {
   templateDefaultKind,
   testKind,
   timeLimitsKind,
+  usageDataRootKind,
+  usagedataRefKind,
   weightKind,
 } from "#pantry/vocab/terms/tests.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
@@ -2550,17 +2564,379 @@ export const NamedPackageItemRef = g.derived(
 );
 
 /**
+ * Each adaptive engine ref's `href`, by its place: its `value` as written (CAT reading
+ * `cat-engine-ref`).
+ */
+const engineHrefs = attributeValues("href", [adaptiveEngineRefKind]);
+
+/**
+ * Each adaptive section of a test document (CAT reading `cat-adaptive-section`; QTI 3.0.1 §5.3), by
+ * its place, `section`: a section holding a `qti-adaptive-selection`, with its identifier, the
+ * place of the test part whose interval holds it, `part` (`TestPart.start`), and `engine`, the
+ * `href` of its selection's `qti-adaptive-engine-ref` exactly as written, which names its engine
+ * (CAT reading `cat-engine-ref`). The XSD requires the engine ref (`AdaptiveSelectionDType`,
+ * `minOccurs="1"`), so every adaptive section of a stored test has one, and its `href`
+ * (`AdaptiveHrefDType`), so it has one row. A section whose identifier is unique in its test
+ * (§4.2.1, "Structure identifier") is named by it equally (CAT reading `cat-registration`). Every
+ * adaptive section of the document is a row, nested, holding sections, or empty alike:
+ * {@link AdaptiveRefusal} says which CAT forbids.
+ */
+const adaptiveSectionRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path } = g.v(testRootRows, "adaptiveTest");
+  const { identifier, start: section } = g.v(structureNodeRows, "adaptiveSection");
+  const { start: selection } = g.v(Node, "adaptiveSelection");
+  const { start: engineRef } = g.v(Node, "adaptiveEngineRef");
+  const { value: engine } = g.v(engineHrefs, "adaptiveEngine");
+  const { end: partEnd, start: part } = g.v(Node, "adaptivePart");
+
+  return r
+    .match(testRootRows, { package: pkg, path })
+    .match(structureNodeRows, {
+      identifier,
+      kind: sectionKind,
+      package: pkg,
+      path,
+      start: section,
+    })
+    .match(Node, {
+      kind: adaptiveSelectionKind,
+      package: pkg,
+      parent: section,
+      path,
+      start: selection,
+    })
+    .match(Node, {
+      kind: adaptiveEngineRefKind,
+      package: pkg,
+      parent: selection,
+      path,
+      start: engineRef,
+    })
+    .match(engineHrefs, { package: pkg, path, start: engineRef, value: engine })
+    .match(Node, { end: partEnd, kind: partKind, package: pkg, path, start: part })
+    .where(r.lt(part, section), r.lt(section, partEnd))
+    .find({ engine, identifier, package: pkg, part, path, section });
+});
+
+/**
+ * {@link adaptiveSectionRows} as a relation of `Qti`: `AdaptiveSection (package, path, section) →
+ * part, identifier, engine` (docs/cat/resources.md).
+ */
+export const AdaptiveSection = g.derived("AdaptiveSection", adaptiveSectionRows);
+
+/**
+ * The `href` of each of an adaptive selection's refs beside its engine's: its settings, usage data
+ * and metadata refs (QTI 3.0.1 §5.3.2–4), by the ref's place, as written.
+ */
+const adaptiveRefHrefs = attributeValues("href", [
+  adaptiveSettingsRefKind,
+  usagedataRefKind,
+  metadataRefKind,
+]);
+
+/**
+ * The adaptive section's ref of one role (`AdaptiveRefRole`), by its place, `start`, with its
+ * `href` as written: a child of kind `kind` of the section's selection. The XSD holds each kind at
+ * most once in a selection (`maxOccurs="1"`), so a section has at most one ref of a role.
+ *
+ * @param role - The ref's role.
+ * @param kind - The element kind that holds that role.
+ * @returns The rule.
+ */
+const adaptiveRefRule =
+  (
+    role: (typeof AdaptiveRefRole.handles)[number],
+    kind: typeof adaptiveSettingsRefKind | typeof usagedataRefKind | typeof metadataRefKind,
+  ) =>
+  (r: g.Rule<typeof QtiBase>) => {
+    const { package: pkg, path, section } = g.v(adaptiveSectionRows, "refSection");
+    const { start: selection } = g.v(Node, "refSelection");
+    const { start } = g.v(Node, "ref");
+    const { value: href } = g.v(adaptiveRefHrefs, "refHref");
+
+    return r
+      .match(adaptiveSectionRows, { package: pkg, path, section })
+      .match(Node, {
+        kind: adaptiveSelectionKind,
+        package: pkg,
+        parent: section,
+        path,
+        start: selection,
+      })
+      .match(Node, { kind, package: pkg, parent: selection, path, start })
+      .match(adaptiveRefHrefs, { kind, package: pkg, path, start, value: href })
+      .find({ href, package: pkg, path, role: AdaptiveRefRole.handle(role), section, start });
+  };
+
+/**
+ * Each adaptive section's refs beside its engine's, by the section and the ref's role, with the
+ * ref's place, `start`, and its `href` as written: `settings` for `qti-adaptive-settings-ref`,
+ * `usagedata` for `qti-usagedata-ref`, `metadata` for `qti-metadata-ref`.
+ */
+const adaptiveRefNodeRows = g
+  .query(QtiBase)
+  .rule(adaptiveRefRule("settings", adaptiveSettingsRefKind))
+  .rule(adaptiveRefRule("usagedata", usagedataRefKind))
+  .rule(adaptiveRefRule("metadata", metadataRefKind));
+
+/**
+ * `AdaptiveRef (package, path, section, role) → href` (docs/cat/resources.md): each adaptive
+ * section's settings, usage data and metadata refs, by role, with the `href` as written.
+ */
+export const AdaptiveRef = g.derived(
+  "AdaptiveRef",
+  g.query(QtiBase).rule((r) => {
+    const { href, package: pkg, path, role, section } = g.v(adaptiveRefNodeRows, "adaptiveRef");
+
+    return r
+      .match(adaptiveRefNodeRows, { href, package: pkg, path, role, section })
+      .find({ href, package: pkg, path, role, section });
+  }),
+);
+
+/**
+ * Each adaptive section's ref that resolves in its package, by the section and the ref's role,
+ * with `target`, the path of the entry its `href` names (readings `href-resolution` and
+ * `file-references`): its `ReferencePath`. A ref with no row names no entry of the package: it
+ * resolves outside it (reading `absolute-hrefs`) or to its own document.
+ */
+const adaptiveRefTargetRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, role, section, start } = g.v(adaptiveRefNodeRows, "targetRef");
+  const { target } = g.v(ReferencePath, "targetPath");
+
+  return r
+    .match(adaptiveRefNodeRows, { package: pkg, path, role, section, start })
+    .match(ReferencePath, { name: "href", package: pkg, path, start, target })
+    .find({ package: pkg, path, role, section, target });
+});
+
+/**
+ * {@link adaptiveRefTargetRows} as a relation of `Qti`: `AdaptiveRefTarget (package, path,
+ * section, role) → target` (docs/cat/resources.md).
+ */
+export const AdaptiveRefTarget = g.derived("AdaptiveRefTarget", adaptiveRefTargetRows);
+
+/**
+ * Each adaptive section's item pool, its own item refs (IG §2.1: they "are the items in the 'item
+ * pool'"), by the section and the ref's identifier, `item`, the LUID the engine knows the item by
+ * (CAT reading `cat-item-identifiers`), with `document`, the item's document, and `start`, the
+ * ref's place: each a {@link TestMember} of its test whose section is the adaptive section, so it
+ * meets every clause the delivery level holds a member to (laws.md, "Pool item a member", by
+ * construction).
+ */
+const adaptivePoolItemRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, section } = g.v(adaptiveSectionRows, "poolSection");
+  const { document, item, start } = g.v(testMemberRows, "poolMember");
+
+  return r
+    .match(adaptiveSectionRows, { package: pkg, path, section })
+    .match(testMemberRows, { document, item, package: pkg, path, section, start })
+    .find({ document, item, package: pkg, path, section, start });
+});
+
+/**
+ * {@link adaptivePoolItemRows} as a relation of `Qti`: `AdaptivePoolItem (package, path, section,
+ * item) → document, start` (docs/cat/resources.md).
+ */
+export const AdaptivePoolItem = g.derived("AdaptivePoolItem", adaptivePoolItemRows);
+
+/**
+ * The item documents that declare `SCORE` an outcome of cardinality `single` and base type `float`,
+ * by the document: what an adaptive section's every pool item declares (CAT reading
+ * `cat-score-declared`, IG §4.3.1: "The SCORE outcome variable must be declared in the item").
+ */
+const scoredItemRows = g.query(QtiViews).rule((r) => {
+  const { package: pkg, path, start } = g.v(DeclarationName, "score");
+
+  return r
+    .match(DeclarationName, {
+      cardinality: "single",
+      declarationKind: "qti-outcome-declaration",
+      identifier: "SCORE",
+      package: pkg,
+      path,
+      start,
+    })
+    .match(TypedDeclarationName, {
+      baseType: "float",
+      declarationKind: "qti-outcome-declaration",
+      identifier: "SCORE",
+      package: pkg,
+      path,
+      start,
+    })
+    .find({ package: pkg, path });
+});
+
+/**
+ * The refusal cause `cause`, as a term.
+ *
+ * @param cause - The cause.
+ * @returns Its term.
+ */
+const refusedFor = (cause: (typeof AdaptiveRefusalCause.handles)[number]) =>
+  AdaptiveRefusalCause.handle(cause);
+
+/**
+ * The adaptive section that holds an element of kind `kind`, refused `nestedSection`.
+ *
+ * @param kind - A section's, a section ref's or an include's kind.
+ * @returns The rule.
+ */
+const nestedRule =
+  (kind: typeof sectionKind | typeof sectionRefKind | typeof includeKind) =>
+  (r: g.Rule<typeof QtiViews>) => {
+    const { package: pkg, path, section } = g.v(adaptiveSectionRows, "nesting");
+
+    return r
+      .match(adaptiveSectionRows, { package: pkg, path, section })
+      .match(Node, { kind, package: pkg, parent: section, path })
+      .find({ cause: refusedFor("nestedSection"), package: pkg, path, section });
+  };
+
+/**
+ * The adaptive section that has a ref of role `role` whose target is no document rooted at
+ * `root`, refused `cause`: a usage data ref's target is a QTI Usage Data document (CAT reading
+ * `cat-usagedata`), a metadata ref's a QTI Metadata record (CAT reading `cat-metadata-file`).
+ *
+ * @param role - The ref's role.
+ * @param root - The root kind its target's document must have.
+ * @param cause - The cause it is refused for otherwise.
+ * @returns The rule.
+ */
+const targetRootRule =
+  (
+    role: (typeof AdaptiveRefRole.handles)[number],
+    root: typeof usageDataRootKind | typeof qtiMetadataRootKind,
+    cause: (typeof AdaptiveRefusalCause.handles)[number],
+  ) =>
+  (r: g.Rule<typeof QtiViews>) => {
+    const { package: pkg, path, section, target } = g.v(adaptiveRefTargetRows, "rootedTarget");
+
+    return r
+      .match(adaptiveRefTargetRows, {
+        package: pkg,
+        path,
+        role: AdaptiveRefRole.handle(role),
+        section,
+        target,
+      })
+      .where(r.not(Document, { package: pkg, path: target, rootKind: root }))
+      .find({ cause: refusedFor(cause), package: pkg, path, section });
+  };
+
+/**
+ * Why each adaptive section's test is not delivered, by the section and its cause
+ * (`AdaptiveRefusalCause`), each a CAT 1.0 rule a valid QTI 3.0.1 test may break, so pantry stores
+ * the test as written and holds it back from delivery (docs/cat/resources.md):
+ *
+ * - `nestedSection`: it holds a section, a section ref or an include (CAT reading
+ *   `cat-adaptive-section`, IG §2.3: "An adaptive section must not have nested subsections");
+ * - `notTopLevel`: it is no child of its test part (IG §2.3: it "cannot be nested in another QTI
+ *   assessment section ... must be one of the top-level sections in the QTI test part");
+ * - `emptyPool`: it holds no item ref (IG §4.2: "At least one item stage, consisting of at least one
+ *   item");
+ * - `noSettings`: it has no `qti-adaptive-settings-ref` (CAT reading `cat-config-files`; IM
+ *   §7.1.14.3, `sectionConfiguration` [1]);
+ * - `configOutside`: a settings, usage data or metadata ref of it names no entry of the package (CAT
+ *   reading `cat-config-files`: qti-pie fetches no remote file);
+ * - `usagedataNotUsageData`: its usage data ref's target is no document rooted at `ud:usageData` (CAT
+ *   reading `cat-usagedata`);
+ * - `metadataNotQtiMetadata`: its metadata ref's target is no document rooted at `qmd:qtiMetadata`
+ *   (CAT reading `cat-metadata-file`). pantry parses no standalone QTI Metadata document today (it
+ *   reads `qmd:qtiMetadata` only inside a manifest), and publication records no verdict of a JSON
+ *   one, so every metadata ref refuses its section until one of the two lands: a section whose
+ *   metadata qti-pie cannot hand its engine as the IM's `QTIMetadata` is not delivered (docs/cat
+ *   open question, a stated limit);
+ * - `scoreUndeclared`: a pool item of it declares no `SCORE` of cardinality `single` and base type
+ *   `float` (CAT reading `cat-score-declared`).
+ */
+const adaptiveRefusalRows = g
+  .query(QtiViews)
+  .rule(nestedRule(sectionKind))
+  .rule(nestedRule(sectionRefKind))
+  .rule(nestedRule(includeKind))
+  .rule((r) => {
+    const { package: pkg, path, section } = g.v(adaptiveSectionRows, "lowSection");
+
+    return r
+      .match(adaptiveSectionRows, { package: pkg, path, section })
+      .where(
+        r.not(Node, {
+          kind: sectionKind,
+          package: pkg,
+          parentKind: partKind,
+          path,
+          start: section,
+        }),
+      )
+      .find({ cause: refusedFor("notTopLevel"), package: pkg, path, section });
+  })
+  .rule((r) => {
+    const { package: pkg, path, section } = g.v(adaptiveSectionRows, "emptySection");
+
+    return r
+      .match(adaptiveSectionRows, { package: pkg, path, section })
+      .where(r.not(Node, { kind: itemRefKind, package: pkg, parent: section, path }))
+      .find({ cause: refusedFor("emptyPool"), package: pkg, path, section });
+  })
+  .rule((r) => {
+    const { package: pkg, path, section } = g.v(adaptiveSectionRows, "unsetSection");
+
+    return r
+      .match(adaptiveSectionRows, { package: pkg, path, section })
+      .where(
+        r.not(adaptiveRefNodeRows, {
+          package: pkg,
+          path,
+          role: AdaptiveRefRole.handle("settings"),
+          section,
+        }),
+      )
+      .find({ cause: refusedFor("noSettings"), package: pkg, path, section });
+  })
+  .rule((r) => {
+    const { package: pkg, path, section, start } = g.v(adaptiveRefNodeRows, "outsideRef");
+
+    return r
+      .match(adaptiveRefNodeRows, { package: pkg, path, section, start })
+      .where(r.not(ReferencePath, { name: "href", package: pkg, path, start }))
+      .find({ cause: refusedFor("configOutside"), package: pkg, path, section });
+  })
+  .rule(targetRootRule("usagedata", usageDataRootKind, "usagedataNotUsageData"))
+  .rule(targetRootRule("metadata", qtiMetadataRootKind, "metadataNotQtiMetadata"))
+  .rule((r) => {
+    const { document, package: pkg, path, section } = g.v(adaptivePoolItemRows, "unscored");
+
+    return r
+      .match(adaptivePoolItemRows, { document, package: pkg, path, section })
+      .where(r.not(scoredItemRows, { package: pkg, path: document }))
+      .find({ cause: refusedFor("scoreUndeclared"), package: pkg, path, section });
+  });
+
+/**
+ * {@link adaptiveRefusalRows} as a relation of `Qti`: `AdaptiveRefusal (package, path, section,
+ * cause)` (docs/cat/resources.md).
+ */
+export const AdaptiveRefusal = g.derived("AdaptiveRefusal", adaptiveRefusalRows);
+
+/**
  * The documents that hold something a delivery of one test document cannot deliver as that one
  * document's item refs in order, by the document: a section ref or an include a section holds,
  * which place structure from another document (§7.5, §2.12); a selection with replacement, whose
- * draws repeat an item ref (§5.129.2); an adaptive selection, whose sequence a CAT engine draws
- * (§4.2.13); and an item ref that names no item document of the package, an LTI link, an href
- * outside the package (§5.6.5) or another package's item (spec reading `package-item-ref`), which a
- * one-document delivery of this package does not serve. Each is valid QTI, stored as written
- * (conformance §4.4 lets a system leave valid material it does not deliver unaltered).
+ * draws repeat an item ref (§5.129.2); an adaptive section CAT 1.0 forbids as written
+ * ({@link AdaptiveRefusal}); and an item ref that names no item document of the package, an LTI
+ * link, an href outside the package (§5.6.5) or another package's item (spec reading
+ * `package-item-ref`), which a one-document delivery of this package does not serve. Each is valid
+ * QTI, stored as written (conformance §4.4 lets a system leave valid material it does not deliver
+ * unaltered). An adaptive section CAT admits is delivered: its members are still the test's item
+ * refs, each once, in the order its engine stages them and its candidate is presented them, which
+ * no document order states (CAT reading `cat-selected-presented`), and the delivery level holds the
+ * rest (CAT reading `cat-linear-individual`, its registration's usability, CAT reading
+ * `cat-pool-agreement`).
  */
 const undeliverable = g
-  .query(QtiBase)
+  .query(QtiViews)
   .rule((r) => {
     const { package: pkg, path } = g.v(Node, "assembling");
 
@@ -2574,11 +2950,9 @@ const undeliverable = g
       .find({ package: pkg, path });
   })
   .rule((r) => {
-    const { package: pkg, path } = g.v(Node, "adaptive");
+    const { package: pkg, path } = g.v(adaptiveRefusalRows, "adaptive");
 
-    return r
-      .match(Node, { kind: adaptiveSelectionKind, package: pkg, path })
-      .find({ package: pkg, path });
+    return r.match(adaptiveRefusalRows, { package: pkg, path }).find({ package: pkg, path });
   })
   .rule((r) => {
     const { package: pkg, path } = g.v(sectionReplacementRows, "replacement");
@@ -2597,14 +2971,15 @@ const undeliverable = g
 /**
  * The tests a delivery of their one document delivers exactly as written, by the test's document:
  * every member is an item ref of the test document that names an item document of the package
- * ({@link TestMember}), in document order, each once, since no section of it selects with
- * replacement or adaptively; and no section ref or section include places structure from another
- * document. A test that is not deliverable is still valid QTI and stored: this is a reading of what
- * a one-document delivery serves, never a law (owner, 2026-11-20, J1).
+ * ({@link TestMember}), each once, in document order but for an adaptive section's, which its
+ * engine orders; no section of it selects with replacement, and every adaptive section of it is one
+ * CAT 1.0 admits (no {@link AdaptiveRefusal}); and no section ref or section include places
+ * structure from another document. A test that is not deliverable is still valid QTI and stored:
+ * this is a reading of what a one-document delivery serves, never a law (owner, 2026-11-20, J1).
  */
 export const DeliverableTest = g.derived(
   "DeliverableTest",
-  g.query(QtiBase).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const { package: pkg, path, start, test } = g.v(testRootRows, "test");
 
     return r
@@ -2871,6 +3246,11 @@ export const testOverlayLawsByName = {
 export const testOverlayRelations = [
   TestIdentifierBytes,
   DeliverableTest,
+  AdaptiveSection,
+  AdaptiveRef,
+  AdaptiveRefTarget,
+  AdaptivePoolItem,
+  AdaptiveRefusal,
   AnchoredName,
   AssembledName,
   BranchResolution,

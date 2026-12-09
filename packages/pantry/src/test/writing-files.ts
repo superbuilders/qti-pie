@@ -13,6 +13,7 @@ import { fileDatabaseLayer } from "#pantry/test/file-database.ts";
  * The files, by their databases' suffixes.
  */
 export type WritingFile =
+  | "adaptive"
   | "export"
   | "export_order"
   | "output"

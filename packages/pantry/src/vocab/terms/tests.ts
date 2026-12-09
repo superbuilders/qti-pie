@@ -68,6 +68,43 @@ export const selectionKind = "qti-selection" satisfies Kind;
 export const adaptiveSelectionKind = "qti-adaptive-selection" satisfies Kind;
 
 /**
+ * An adaptive selection's reference to its CAT engine, the one child it requires (information model
+ * Table 5.3.1, `AdaptiveSelectionDType` `minOccurs="1"`), whose `href` names the engine (CAT
+ * reading `cat-engine-ref`).
+ */
+export const adaptiveEngineRefKind = "qti-adaptive-engine-ref" satisfies Kind;
+
+/**
+ * An adaptive selection's reference to its engine's settings file (information model §5.3.2),
+ * handed to the engine as `sectionConfiguration` (CAT reading `cat-config-files`).
+ */
+export const adaptiveSettingsRefKind = "qti-adaptive-settings-ref" satisfies Kind;
+
+/**
+ * An adaptive selection's reference to its QTI usage data file (information model §5.3.3; CAT
+ * reading `cat-usagedata`).
+ */
+export const usagedataRefKind = "qti-usagedata-ref" satisfies Kind;
+
+/**
+ * An adaptive selection's reference to its QTI metadata file (information model §5.3.4; CAT reading
+ * `cat-metadata-file`).
+ */
+export const metadataRefKind = "qti-metadata-ref" satisfies Kind;
+
+/**
+ * The root of a QTI Usage Data document (`imsqti_usagedatav3p0_v1p0.xsd`), what a usage data ref
+ * must name (CAT reading `cat-usagedata`).
+ */
+export const usageDataRootKind = "ud:usageData" satisfies Kind;
+
+/**
+ * The root of a QTI Metadata record's XML form (`imsqti_metadatav3p0_v1p0.xsd`,
+ * `QTIMetadataDType`), what a metadata ref must name (CAT reading `cat-metadata-file`).
+ */
+export const qtiMetadataRootKind = "qmd:qtiMetadata" satisfies Kind;
+
+/**
  * A section's ordering (information model §5.98).
  */
 export const orderingKind = "qti-ordering" satisfies Kind;

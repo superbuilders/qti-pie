@@ -304,6 +304,39 @@ export const UnplacedCause = g.closed.ordered("UnplacedCause", [
 ]);
 
 /**
+ * The roles of an adaptive section's references beside its engine's (CAT 1.0's `Section`, IM
+ * §7.1.14; QTI 3.0.1 §5.3.2–4): `settings` for `qti-adaptive-settings-ref`, handed to the engine as
+ * `sectionConfiguration`; `usagedata` for `qti-usagedata-ref`, as `qtiUsagedata`; `metadata` for
+ * `qti-metadata-ref`, as `qtiMetadata`. Each stands at most once in its selection (the XSD's
+ * `maxOccurs="1"`). `AdaptiveRef` (`#pantry/qti/overlay-queries/tests.ts`) holds each by its role.
+ */
+export const AdaptiveRefRole = g.closed.ordered("AdaptiveRefRole", [
+  "settings",
+  "usagedata",
+  "metadata",
+]);
+
+/**
+ * Why an adaptive section's test is not delivered, `AdaptiveRefusal`'s causes
+ * (`#pantry/qti/overlay-queries/tests.ts`), each a CAT 1.0 rule a valid QTI 3.0.1 test may break
+ * (docs/cat/resources.md): `nestedSection`, `notTopLevel` and `emptyPool` (reading
+ * `cat-adaptive-section`), `noSettings` and `configOutside` (reading `cat-config-files`),
+ * `usagedataNotUsageData` (reading `cat-usagedata`), `metadataNotQtiMetadata` (reading
+ * `cat-metadata-file`) and `scoreUndeclared` (reading `cat-score-declared`). A later cause appends,
+ * since codes are history.
+ */
+export const AdaptiveRefusalCause = g.closed.ordered("AdaptiveRefusalCause", [
+  "nestedSection",
+  "notTopLevel",
+  "emptyPool",
+  "noSettings",
+  "configOutside",
+  "usagedataNotUsageData",
+  "metadataNotQtiMetadata",
+  "scoreUndeclared",
+]);
+
+/**
  * The `NavigationMode` roster, whose order means nothing: the modes a test part's `navigation-mode`
  * takes, QTI 3.0.1's `NavigationModeEnum`, an `xs:string` enumeration (Table 5.159.4: "A testPart
  * in linear mode restricts the candidate to attempt each item in turn. Once the candidate moves on
@@ -349,6 +382,8 @@ export const SubmissionModeLexical = g.closed.relation(
  */
 export const testRelations = [
   UnplacedCause,
+  AdaptiveRefRole,
+  AdaptiveRefusalCause,
   SitePlacement,
   NavigationMode,
   NavigationModeLexical,
