@@ -151,6 +151,13 @@ export const ledgerLaws = {
     source:
       "src/sittings.ts SittingFinal: 'A sitting whose outcomes are final', stored once its sitting has ended (src/part-ends.ts SittingEnd, its last part's PartEnd)",
   },
+  "Final at its run": {
+    source: `${info}#DataCharacteristic_OutcomeProcessing (§5.102: 'It happens after any (item level) response processing triggered by the submission'): a final sitting's run in force is the one the write that made it final ran, after every attempt's response processing it completed, so its outcomes are the final ones, and no run follows it (src/results.ts FinalRun)`,
+  },
+  "Final has its run": {
+    source:
+      "src/ledger.ts SittingFinal ⊆ TestOutcomeRun: a final sitting has a test outcome processing run, its outcomes' header, which src/results.ts FinalRun holds at its final instant",
+  },
   "Final instant": {
     source:
       "src/sittings.ts SittingFinal: 'stored at the instant the write that made it so stamps (a clock whose child is the sitting)'",

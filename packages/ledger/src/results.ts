@@ -97,6 +97,10 @@ export const pendingApplicationsOf = (ledger: LedgerLevel) => {
  * - **AwaitingEvaluation** `(child, stage)`: each sitting awaiting evaluation, ended (`SittingEnd`)
  *   and not final (no `SittingFinal`), the one statement of it every screen reads.
  * - **TestRunInForce** `(child, stage) → at`: each sitting's outcome processing run in force.
+ * - **FinalRun** `(child, stage) → final, run`: each final sitting's instant beside its run in
+ *   force's, which "Final at its run" holds equal, and the ledger's "Final has its run" present
+ *   (`#ledger/ledger.ts`): a final sitting's outcomes are a run of the write that made it final,
+ *   after every response processing that write completed, and no run follows it.
  *
  * @param ledger - The ledger level.
  * @param sittingEnds - Each sitting's end, its last part's (`#ledger/part-ends.ts` sittingEnds), the
@@ -247,12 +251,33 @@ export const resultRelationsOf = (
    * outcome it leaves, and the latest run's rows are the sitting's outcomes; a sitting with no run
    * has none yet.
    */
-  const TestRunInForce = g.derived(
-    "TestRunInForce",
-    g.query(ledger).rule((r) => {
-      const { child, stage, at } = g.v(TestOutcomeRun, "run");
+  const runsInForce = g.query(ledger).rule((r) => {
+    const { child, stage, at } = g.v(TestOutcomeRun, "run");
 
-      return r.match(TestOutcomeRun, { at, child, stage }).find({ at: r.max(at), child, stage });
+    return r.match(TestOutcomeRun, { at, child, stage }).find({ at: r.max(at), child, stage });
+  });
+
+  const TestRunInForce = g.derived("TestRunInForce", runsInForce);
+
+  /**
+   * Each final sitting beside its run in force, as the instants each was stamped at: the sitting's
+   * one clock, so a run in the call that made it final shares that call's instant (grizzle's "One
+   * instant per scope key per call"), an earlier run's is below it and a later one's above it.
+   * "Final at its run" holds them equal: the write that makes a sitting final runs its outcome
+   * processing after every attempt's response processing it completes ("It happens after any (item
+   * level) response processing triggered by the submission", ASI Table 5.102), so its outcomes are
+   * the final ones, and no run follows it.
+   */
+  const FinalRun = g.derived(
+    "FinalRun",
+    g.query(ledger).rule((r) => {
+      const { child, stage, at: final } = g.v(SittingFinal, "finalSitting");
+      const { at: run } = g.v(runsInForce, "finalRun");
+
+      return r
+        .match(SittingFinal, { at: final, child, stage })
+        .match(runsInForce, { at: run, child, stage })
+        .find({ child, final: g.Type.base(final), run: g.Type.base(run), stage });
     }),
   );
 
@@ -264,6 +289,7 @@ export const resultRelationsOf = (
     SettledSitting,
     AwaitingEvaluation,
     TestRunInForce,
+    FinalRun,
     UnendedSitting,
   ] as const;
 
@@ -277,6 +303,10 @@ export const resultRelationsOf = (
       g.contained(g.on(SettledSitting, "child", "stage"), g.on(SittingFinal, "child", "stage")),
     ),
     named("Unended sitting key", g.key(g.on(UnendedSitting, "child", "package", "path"))),
+    named(
+      "Final at its run",
+      g.check("Final_at_its_run", FinalRun, (f) => f.eq(f.run, f.final)),
+    ),
   ] as const;
 
   return { laws, relations } as const;
