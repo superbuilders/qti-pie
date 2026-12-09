@@ -33,7 +33,7 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { inspect } from "node:util";
-import { Brand, Data, Effect, Option, Predicate, Schema } from "effect";
+import { Brand, Data, Effect, Option, Schema } from "effect";
 import type { Scope } from "effect";
 import { Digest } from "effect/crypto";
 import type { BrowserContext, ConsoleMessage, Frame, Page, Request } from "playwright-core";
@@ -57,7 +57,7 @@ import { clientExports, plateSource } from "#specimen/ui/clients.ts";
 import { instance } from "#specimen/ui/rules.ts";
 import type { SourceItem } from "#specimen/ui/rules.ts";
 import type { Scene } from "#specimen/ui/hydrate-page.tsx";
-import { isWireArray, toWire, treeFromWire } from "#specimen/ui/wire.ts";
+import { toWire, treeFromWire, wireNodes, wiredIslandName } from "#specimen/ui/wire.ts";
 import type { Wire } from "#specimen/ui/wire.ts";
 
 /**
@@ -163,44 +163,8 @@ interface PageSpec {
  * @param wire The wired tree.
  * @returns Each island's name.
  */
-const islandNames = (wire: Wire): readonly string[] => {
-  if (
-    wire === null ||
-    Predicate.isString(wire) ||
-    Predicate.isNumber(wire) ||
-    Predicate.isBoolean(wire)
-  ) {
-    return [];
-  }
-
-  if (isWireArray(wire)) {
-    return wire.flatMap((each) => islandNames(each));
-  }
-
-  switch (wire.kind) {
-    case "client": {
-      return [wire.name, ...islandNames(wire.props)];
-    }
-    case "fragment":
-    case "host":
-    case "suspense": {
-      return islandNames(wire.props);
-    }
-    case "map": {
-      return wire.entries.flatMap(([key, value]) => [...islandNames(key), ...islandNames(value)]);
-    }
-    case "object": {
-      return Object.values(wire.fields).flatMap((each) => islandNames(each));
-    }
-    case "set": {
-      return wire.values.flatMap((each) => islandNames(each));
-    }
-    case "bigint":
-    case "undefined": {
-      return [];
-    }
-  }
-};
+const islandNames = (wire: Wire): readonly string[] =>
+  wireNodes(wire).flatMap((node) => Option.toArray(wiredIslandName(node)));
 
 /**
  * The address the Vite server serves a file of this machine at.
@@ -993,9 +957,12 @@ const pageServer = (
 
   return Effect.flatMap(
     Effect.acquireRelease(
-      Effect.callback<Server>((resume) => {
+      Effect.callback<Server, HydrationFailure>((resume) => {
         const listening = createServer(serve);
 
+        listening.once("error", (cause) => {
+          resume(Effect.fail(new HydrationFailure({ cause, step: "started the pages' server" })));
+        });
         listening.listen(0, "127.0.0.1", () => {
           resume(Effect.succeed(listening));
         });
@@ -1128,8 +1095,15 @@ const framesAndIdle = async (): Promise<void> => {
   setTimeout(task.resolve, 0);
   await task.promise;
   const idle = Promise.withResolvers<IdleDeadline>();
+  const { harnessIdle } = window;
 
-  window.harnessIdle?.(idle.resolve);
+  if (harnessIdle === undefined) {
+    throw new Error(
+      "The page holds no harnessIdle, the requestIdleCallback the harness keeps before it floors the page (keptIdle), so it cannot wait for the page's idle period; run the page in a Chrome that has requestIdleCallback.",
+    );
+  }
+
+  harnessIdle(idle.resolve);
   await idle.promise;
 };
 
@@ -1175,8 +1149,8 @@ const openedAt = (
      * comes first; then fail where the page holds an error, or never began its hydration. The page
      * has loaded, so its module script has run, or failed and been reported.
      */
-    const hydration = yield* attempt("waited for the page to hydrate", () =>
-      Promise.race([
+    const hydration = yield* Effect.raceFirst(
+      attempt("waited for the page to hydrate", () =>
         page.evaluate(async () => {
           await window.hydration;
 
@@ -1185,8 +1159,11 @@ const openedAt = (
             errors: window.hydrated?.errors ?? [],
           };
         }),
-        errored.promise.then(() => ({ began: true, errors: [] })),
-      ]),
+      ),
+      Effect.as(
+        Effect.promise(() => errored.promise),
+        { began: true, errors: [] },
+      ),
     );
     const failures = [...thrown, ...hydration.errors];
 
