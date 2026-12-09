@@ -16,6 +16,7 @@
  */
 import { regex as arkregex } from "arkregex";
 import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
+import { collapsed } from "@bjornpagen/grizzle-text/text";
 import { matching } from "@bjornpagen/testing/pattern";
 import { floorSeed } from "@bjornpagen/testing/random";
 import { sample } from "@bjornpagen/testing/source";
@@ -168,6 +169,75 @@ export interface Recorded {
   readonly value?: RegExp;
   readonly xsd: XsdOutcome;
 }
+
+/**
+ * An `xs:anyURI` value as libxml2 reads it: its whitespace collapsed, the facet `anyURI` fixes
+ * (XML Schema 1.0 Part 2, 3.2.17).
+ *
+ * @param value - The value as written.
+ * @returns It, collapsed.
+ */
+const uriText = (value: string): string => collapsed(value);
+
+/**
+ * A URI reference's scheme and its colon, RFC 2396 §3.1's `scheme ":"`.
+ */
+const uriScheme = arkregex("^[A-Za-z][A-Za-z0-9+.\\-]*:", "u");
+
+/**
+ * A URI reference's authority after its scheme, where it writes `//` (RFC 2396 §3.2).
+ */
+const uriAuthority = arkregex("^(?:[A-Za-z][A-Za-z0-9+.\\-]*:)?//(?<authority>[^/?#]*)", "u");
+
+/**
+ * Whether a value is one of the `xs:anyURI` forms reading `anyuri-lexical` names that libxml2
+ * accepts and RFC 2396's URI-reference refuses: a `%` that two hex digits do not follow, a second
+ * `#`, which an escaped space or tab before it makes no other, or a first segment that holds a `:`
+ * with no scheme before it (RFC 2396 §3.3's `rel_segment` holds no `:`).
+ *
+ * @param value - The value as written.
+ * @returns Whether it is.
+ */
+const libxml2AcceptsBeyond2396 = (value: string): boolean => {
+  const text = uriText(value);
+
+  return (
+    arkregex("%(?![0-9A-Fa-f]{2})", "u").test(text) ||
+    text.split("#").length > 2 ||
+    (arkregex("^[^/?#]*:", "u").test(text) && !uriScheme.test(text))
+  );
+};
+
+/**
+ * Whether a value is one of the `xs:anyURI` forms reading `anyuri-lexical` names that RFC 2396
+ * admits and libxml2 refuses: a registry-name authority holding a `:` or an `@` beyond a host and
+ * a port, an empty port, or a port above 2147483647 (RFC 2396 §3.2's `reg_name` and `port`); or a
+ * `[` or `]` in a query, or after an opaque part's first character (RFC 2732 §3 admits them).
+ *
+ * @param value - The value as written.
+ * @returns Whether it is.
+ */
+const libxml2RefusesWithin2396 = (value: string): boolean => {
+  const text = uriText(value);
+  const authority = uriAuthority.exec(text)?.groups.authority;
+  const registry =
+    authority !== undefined &&
+    !authority.startsWith("[") &&
+    (authority.split("@").length > 2 ||
+      ((hostPort) =>
+        hostPort.length > 2 ||
+        (hostPort.length === 2 &&
+          (!arkregex("^[0-9]+$", "u").test(hostPort[1] ?? "") ||
+            Number(hostPort[1]) > 2_147_483_647)))(
+        authority.slice(authority.lastIndexOf("@") + 1).split(":"),
+      ));
+
+  return (
+    registry ||
+    arkregex("\\?[^#]*[\\[\\]]", "u").test(text) ||
+    arkregex("^[A-Za-z][A-Za-z0-9+.\\-]*:[^/][^#]*[\\[\\]]", "u").test(text)
+  );
+};
 
 /**
  * XML 1.0's `NameStartChar` without the colon (Fifth Edition, §2.3), as a class's body.
@@ -559,16 +629,18 @@ export const recorded: readonly Recorded[] = [
     xsd: "valid",
   },
   {
+    holds: libxml2AcceptsBeyond2396,
     primitive: "anyURI",
     reason: {
       _tag: "reading",
       reading: "anyuri-lexical",
       says: "`xs:anyURI` is XML Schema 1.0's: a value is valid when XLink's escaping makes it an RFC 2396 URI reference as RFC 2732 amends it, and libxml2's verdict, which follows RFC 3986, is set aside where the two differ.",
-      why: "xs:anyURI is XML Schema 1.0's, RFC 2396 as RFC 2732 amends it after XLink's escaping; libxml2 judges by RFC 3986 with departures of its own and accepts %zz, a second #, and, once escaped, a space or tab before a second #, which RFC 2396's URI-reference refuses",
+      why: "xs:anyURI is XML Schema 1.0's, RFC 2396 as RFC 2732 amends it after XLink's escaping; libxml2 judges by RFC 3986 with departures of its own and accepts %zz, a second #, and, once escaped, a space or tab before a second #, and a first segment holding a : with no scheme before it, which RFC 2396's URI-reference refuses",
     },
     xsd: "valid",
   },
   {
+    holds: libxml2RefusesWithin2396,
     primitive: "anyURI",
     reason: {
       _tag: "reading",
