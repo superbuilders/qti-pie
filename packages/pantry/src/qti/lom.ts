@@ -407,9 +407,10 @@ const generalIdentifiers = g.query(QtiLomVocabulary).rule((r) => {
 });
 
 /**
- * Each package's lesson identifier: the general identifier whose entry is its manifest's
- * `identifier`, compared by their SHA-256 (`manifestIdentifiers`' `valueDigest`), since an
- * identifier has no byte bound, its catalog and entry as written, by their nodes, which key it.
+ * Each package's lesson identifier: the general identifier whose entry, collapsed, is its
+ * manifest's `identifier`, compared by their SHA-256 (`manifestIdentifiers`' `valueDigest`, of the
+ * collapsed value), since an identifier has no byte bound, so an entry the lom-identifier law
+ * accepts padded names its lesson; its catalog and entry as written, by their nodes, which key it.
  */
 const lessonIdentifiers = g.query(QtiLomVocabulary).rule((r) => {
   const {
@@ -424,7 +425,7 @@ const lessonIdentifiers = g.query(QtiLomVocabulary).rule((r) => {
   return r
     .match(generalIdentifiers, { catalog, catalogNode, entry, entryNode, package: pkg })
     .match(manifestIdentifiers, { package: pkg, valueDigest: manifestDigest })
-    .where(r.eq(manifestDigest, g.Crypto.sha256(entry)))
+    .where(r.eq(manifestDigest, g.Crypto.sha256(g.Text.collapse(entry))))
     .find({ catalog, catalogNode, entry, entryNode, package: pkg });
 });
 
@@ -523,7 +524,7 @@ const relations = g.query(QtiLomVocabulary).rule((r) => {
       catalogNode: catalog.start,
       entry: entry.stringValue,
       entryNode: entry.start,
-      kind: value.stringValue,
+      kind: g.Text.collapse(value.stringValue),
       kindNode: value.start,
       package: relation.package,
       relation: relation.start,
@@ -615,7 +616,7 @@ const statuses = g.query(QtiLomVocabulary).rule((r) => {
       stringValue: value.stringValue,
     })
     .where(r.not(otherVocabularies, { package: pkg, parent: status.start, path: manifestPath }))
-    .find({ package: pkg, text: value.stringValue, textNode: value.start });
+    .find({ package: pkg, text: g.Text.collapse(value.stringValue), textNode: value.start });
 });
 
 /**
@@ -667,7 +668,7 @@ const credits = g.query(QtiLomVocabulary).rule((r) => {
     .find({
       entity: entity.start,
       package: pkg,
-      role: value.stringValue,
+      role: g.Text.collapse(value.stringValue),
       roleNode: value.start,
       vcard: entity.stringValue,
     });
@@ -761,7 +762,7 @@ const taxa = g.query(QtiLomVocabulary).rule((r) => {
       id: id.stringValue,
       idNode: id.start,
       package: classification.package,
-      purpose: value.stringValue,
+      purpose: g.Text.collapse(value.stringValue),
       purposeNode: value.start,
       source: sourceString.stringValue,
       sourceNode: sourceString.start,
