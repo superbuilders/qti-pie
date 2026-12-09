@@ -55,6 +55,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Array as Arr, Effect, Formatter, Option } from "effect";
 import type { Browser } from "playwright-core";
 import { chromeFor } from "#specimen/ui/chrome.ts";
+import { plateSource } from "#specimen/ui/clients.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { acceptedItem, configure, startingResponses } from "@qti-pie/plate";
@@ -78,11 +79,6 @@ import { previewSeed } from "@qti-pie/plate";
  * The supports a host enables for one candidate, `<Item>`'s `supports`.
  */
 type Supports = NonNullable<ItemProps["supports"]>;
-
-/**
- * Plate's source folder, whose sheets and Alpha fixtures the suite reads.
- */
-const plateSource = path.resolve(import.meta.dirname, "../../../plate/src");
 
 /**
  * The supports of a child who hears content read aloud: content read aloud by computer, every

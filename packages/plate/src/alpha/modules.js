@@ -44,3 +44,9 @@ export const entries = Object.freeze([
 export const clients = Object.freeze([
   ["alpha/math-entry/math-entry.tsx", Object.entries(client0)],
 ]);
+
+/**
+ * Plate's `src/` folder, as a `file:` URL: the folder every client module's path in `clients` is
+ * under.
+ */
+export const sourceRoot = new URL("../", import.meta.url).href;
