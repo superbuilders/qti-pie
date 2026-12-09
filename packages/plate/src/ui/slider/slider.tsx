@@ -47,7 +47,7 @@ import { flag } from "#plate/ui/attributes.ts";
 import type { Authored, Named } from "#plate/ui/attributes.ts";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 import type { Prompt } from "#plate/ui/prompt.tsx";
-import type { Declared } from "#plate/model/values.ts";
+import type { SliderBinding } from "#plate/interactions/slider.ts";
 import { useResponse } from "#plate/ui/responses.tsx";
 import type { Labels } from "#plate/ui/item/interactions/labels.ts";
 import type { sliderKeys } from "#plate/ui/slider/labels.ts";
@@ -60,16 +60,21 @@ import { numberSingles } from "#plate/ui/slider/numbers.ts";
  * @see https://www.imsglobal.org/spec/qti/v3p0/info/index.html#Root_SliderInteraction
  */
 export interface SliderProps extends Authored<Named> {
+  /**
+   * The response the slider writes, as its declaration types it, a single `integer` or `float`,
+   * and the scale its base type admits (`SliderBinding` in `#plate/interactions/slider.ts`): an
+   * `integer` slider steps by `step`, or 1 where the author wrote none (5.134.3), from `lower`; a
+   * `float` one steps, or moves continuously where the author wrote no `step`. A stepped scale
+   * holds the values `step-label` labels along it (5.134.4), empty when the author asked for none
+   * or they cannot be listed.
+   */
+  readonly binding: SliderBinding;
   readonly labels: Labels<typeof sliderKeys>;
   /**
    * The scale's lower end: `lower-bound`, rounded down to an integer under an `integer` binding
    * (5.134.1).
    */
   readonly lower: number;
-  /**
-   * The response the slider writes, as its declaration types it: a single `integer` or `float`.
-   */
-  readonly response: Declared<"float" | "integer", "single">;
   /**
    * `orientation`, a hint (5.134.5): `horizontal` when the author wrote none. The root and every UI
    * SDK part carry it as `data-orientation`.
@@ -86,20 +91,10 @@ export interface SliderProps extends Authored<Named> {
    */
   readonly reverse: boolean;
   /**
-   * How far the value moves at a step, counted from `lower`: `step`, or 1 under an `integer`
-   * binding that writes none (5.134.3). Undefined for a `float` binding that writes none, whose
-   * scale is continuous.
-   */
-  readonly step: number | undefined;
-  /**
-   * The values `step-label` labels along the scale (5.134.4), from `lower` by `step`: empty when
-   * the author asked for none or they cannot be listed.
-   */
-  readonly steps: readonly number[];
-  /**
-   * The scale's upper end: the highest value the steps from `lower` reach without passing
-   * `upper-bound`, itself rounded up to an integer under an `integer` binding (5.134.2), so the
-   * thumb's travel ends where its values do.
+   * The scale's upper end, above `lower`: the highest value the steps from `lower` reach without
+   * passing `upper-bound`, itself rounded up to an integer under an `integer` binding (5.134.2), so
+   * the thumb's travel ends where its values do. The server shows its notice in place of a slider
+   * whose end is not above its lower bound, so no island receives one.
    */
   readonly upper: number;
   /**
@@ -163,16 +158,20 @@ const useHydrated = (): boolean =>
   );
 
 /**
- * Count the decimal places a number is written with, an exponent included.
+ * The significant digits a value the slider writes is read to: fifteen, the most every double
+ * carries exactly, so a value stepped from the lower bound sheds the error a double's sum leaves
+ * (`0.30000000000000004` is `0.3`) at any magnitude of scale, where a count of decimal places would
+ * pass `toFixed`'s 100 on a scale of `1e-100`.
+ */
+const significant = 15;
+
+/**
+ * Read a value the slider writes to {@link significant} digits.
  *
  * @param value A finite number.
- * @returns Its places after the decimal point: 0 for an integer, 3 for `0.125`, 7 for `1e-7`.
+ * @returns The value, its trailing error gone.
  */
-const decimalsOf = (value: number): number => {
-  const [mantissa = "", exponent = "0"] = String(value).toLowerCase().split("e");
-
-  return Math.max(0, (mantissa.split(".")[1] ?? "").length - Number(exponent));
-};
+const tidy = (value: number): number => Number(value.toPrecision(significant));
 
 /**
  * Give the step a continuous scale moves by under a pointer: the largest power of ten no more than
@@ -216,21 +215,11 @@ const resolutionOf = (span: number): number =>
  * @see https://ui-sdk.dev/docs/react/components/slider
  */
 export const Slider = (props: SliderProps) => {
-  const {
-    labels,
-    lower,
-    naming,
-    orientation,
-    prompt,
-    response,
-    reverse,
-    root,
-    step,
-    steps,
-    upper,
-    valueHidden,
-  } = props;
-  const [values, set] = useResponse(response, numberSingles[response.baseType]);
+  const { binding, labels, lower, naming, orientation, prompt, reverse, root, upper, valueHidden } =
+    props;
+  const { declared, scale: moves } = binding;
+  const steps = moves.kind === "stepped" ? moves.labels : [];
+  const [values, set] = useResponse(declared, numberSingles[declared.baseType]);
   const hydrated = useHydrated();
   const id = useId();
   const [shown] = values;
@@ -283,15 +272,14 @@ export const Slider = (props: SliderProps) => {
    * interaction's, or a continuous scale's pointer resolution, read from the screen.
    */
   const scale = () => {
-    const scaleStep = step ?? resolutionOf(span);
-    const places = Math.max(decimalsOf(lower), decimalsOf(upper), decimalsOf(scaleStep));
-    const tidy = (value: number) => Number(value.toFixed(places));
+    const continuous = moves.kind === "continuous";
+    const scaleStep = continuous ? resolutionOf(span) : moves.step;
     const turned = (value: number) => (flipped ? tidy(lower + upper - value) : value);
 
     return (
       <SliderRoot
         format={(value) => (empty ? labels.empty : String(turned(value)))}
-        {...(step === undefined ? { largeStep: tidy(span / largeStepsAcross) } : {})}
+        {...(continuous ? { largeStep: tidy(span / largeStepsAcross) } : {})}
         max={upper}
         min={lower}
         orientation={orientation}
@@ -300,7 +288,7 @@ export const Slider = (props: SliderProps) => {
         onValueChange={(next, details) => {
           const key = details.reason === "step-key" ? details.event : undefined;
 
-          if (step === undefined && key?.key.startsWith("Arrow") === true && !key.shiftKey) {
+          if (continuous && key?.key.startsWith("Arrow") === true && !key.shiftKey) {
             details.cancel();
             write(
               Math.min(

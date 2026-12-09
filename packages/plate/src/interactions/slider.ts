@@ -8,6 +8,11 @@
  *   `integer` binding the lower bound rounds down and the upper bound up to integers, and with no
  *   `step` the step is 1; under a `float` binding the bounds are as written and with no `step` the
  *   slider moves continuously. A `step` of 0 constrains nothing, so it reads as none.
+ * - **Range.** The scale runs from the lower bound to its end: the upper bound for a continuous
+ *   slider, else the highest value the steps from the lower bound reach without passing it, since
+ *   QTI constrains the response to the steps (5.134.3). A slider whose end is not above its lower
+ *   bound holds one value or none, so it offers the child no answer to set: it is the notice naming
+ *   its `upper-bound`, and no island or review is handed a scale of no span.
  * - **Starting position.** "A slider interaction does not have a default or initial position except
  *   where specified by a default value for the associated response variable" (QTI 3.0 information
  *   model, 5.134). So the slider starts at its response's default, the value the host's
@@ -94,10 +99,6 @@ const stepTolerance = 1e-9;
  */
 interface SliderInteraction<L extends Level = ModelLevel> extends ModuleInteraction<"slider"> {
   /**
-   * The base type of the response it binds, which decides how its bounds and step read.
-   */
-  readonly baseType: SliderBaseType;
-  /**
    * The author's `class`, as written, none when absent.
    */
   readonly class: Option.Option<string>;
@@ -107,8 +108,8 @@ interface SliderInteraction<L extends Level = ModelLevel> extends ModuleInteract
   readonly orientation: Option.Option<Orientation>;
   readonly prompt: Option.Option<Nodes<L>>;
   /**
-   * The range it moves in, worked out from `lower-bound`, `upper-bound` and `step` under its base
-   * type ({@link rangeOf}).
+   * The range it moves in, worked out from `lower-bound`, `upper-bound` and `step` under the base
+   * type of the response it binds ({@link rangeOf}).
    */
   readonly range: Range;
   /**
@@ -130,6 +131,30 @@ interface SliderByLevel extends ByLevel {
 }
 
 /**
+ * A stepped scale: the step the value moves by from the lower bound, and the values `step-label`
+ * labels, none when it asks for none or they cannot be listed.
+ */
+export interface Stepped {
+  readonly kind: "stepped";
+  readonly labels: readonly number[];
+  readonly step: number;
+}
+
+/**
+ * How a slider's value moves: by a step, or on a continuous scale, every value between its bounds.
+ */
+export type Scale = Stepped | { readonly kind: "continuous" };
+
+/**
+ * The response a slider writes, as its declaration types it, with the scale its base type admits:
+ * an `integer` one always steps, by 1 where the author wrote no step; a `float` one steps or moves
+ * continuously.
+ */
+export type SliderBinding =
+  | { readonly declared: Declared<"integer", "single">; readonly scale: Stepped }
+  | { readonly declared: Declared<"float", "single">; readonly scale: Scale };
+
+/**
  * A Slider as the page may know it: what the module's `redact` copies of the model node and reads
  * of the view, with the range already worked out, so the server shell needs no more.
  */
@@ -148,9 +173,9 @@ interface SliderPayload {
    */
   readonly class: Option.Option<string>;
   /**
-   * The response the slider writes, as its declaration types it: a single `integer` or `float`.
+   * The response the slider writes and the scale it moves on ({@link SliderBinding}).
    */
-  readonly declared: Declared<SliderBaseType, "single">;
+  readonly binding: SliderBinding;
   /**
    * The lowest value: the lower bound, rounded down under an `integer` binding.
    */
@@ -169,49 +194,101 @@ interface SliderPayload {
    */
   readonly start: Option.Option<number>;
   /**
-   * The step, none when the slider moves continuously.
-   */
-  readonly step: Option.Option<number>;
-  /**
-   * The steps `step-label` labels, none when it asks for none or they cannot be listed.
-   */
-  readonly steps: readonly number[];
-  /**
-   * The highest value: the upper bound, rounded up under an `integer` binding.
+   * The scale's end, above `lower`: the upper bound, rounded up under an `integer` binding, or for
+   * a stepped scale the highest value the steps from `lower` reach without passing it, where a
+   * child's thumb stops and the bound's label stands.
    */
   readonly upper: number;
 }
 
 /**
- * What the slider ranges over: its bounds and its step, none when it moves continuously.
+ * A Slider's bounds and step, as written.
  */
-interface Range {
+interface Written {
   readonly lower: number;
   readonly step: Option.Option<number>;
   readonly upper: number;
 }
 
 /**
- * Work out the range of a Slider from its bounds and step as written.
+ * What a slider ranges over, by the base type of the response it binds: its lower bound, its
+ * scale's end, above it ({@link SliderPayload}'s `upper`), and its step: always one under an
+ * `integer` binding, none for a `float` one that moves continuously.
+ */
+export type Range =
+  | {
+      readonly baseType: "integer";
+      readonly lower: number;
+      readonly step: number;
+      readonly upper: number;
+    }
+  | {
+      readonly baseType: "float";
+      readonly lower: number;
+      readonly step: Option.Option<number>;
+      readonly upper: number;
+    };
+
+/**
+ * The significant digits a step count and a scale's end are read to: enough for any bound or step
+ * an author writes, few enough to drop the error a double's division leaves.
+ */
+const significant = 12;
+
+/**
+ * Give a stepped scale's end: the highest value the steps from the lower bound reach without
+ * passing the upper bound.
+ *
+ * @param lower The lower bound.
+ * @param step The step, above 0.
+ * @param upper The upper bound.
+ * @returns The end.
+ */
+const steppedEnd = (lower: number, step: number, upper: number): number => {
+  const count = Math.floor(Number(((upper - lower) / step).toPrecision(significant)));
+
+  return Number((lower + count * step).toPrecision(significant));
+};
+
+/**
+ * Give a range's step, none when it moves continuously.
+ *
+ * @param range The range.
+ * @returns The step.
+ */
+const stepOf = (range: Range): Option.Option<number> =>
+  range.baseType === "integer" ? Option.some(range.step) : range.step;
+
+/**
+ * Work out the range of a Slider from its bounds and step as written: none where its scale's end
+ * is not above its lower bound, a slider that holds one value or none.
  *
  * An `integer` binding rounds the lower bound down and the upper bound up, and steps by 1 when it
  * has no step; a `float` binding keeps the bounds, and has no step to count by when it has none. A
- * step that is not above 0 constrains nothing, so it counts as none.
+ * step that is not above 0 constrains nothing, so it counts as none. A stepped scale ends at the
+ * highest value its steps reach ({@link steppedEnd}).
  *
  * @param baseType The base type of the response the Slider binds.
  * @param written `lower-bound`, `upper-bound` and `step`, as written.
- * @returns The range the slider moves in.
+ * @returns The range the slider moves in, or none for a scale of no span.
  */
-const rangeOf = (baseType: SliderBaseType, written: Range): Range => {
+export const rangeOf = (baseType: SliderBaseType, written: Written): Option.Option<Range> => {
   const step = written.step.pipe(Option.filter((value) => value > 0));
+  const range: Range =
+    baseType === "integer"
+      ? {
+          baseType,
+          lower: Math.floor(written.lower),
+          step: Option.getOrElse(step, () => 1),
+          upper: Math.ceil(written.upper),
+        }
+      : { baseType, lower: written.lower, step, upper: written.upper };
+  const end = Option.match(stepOf(range), {
+    onNone: () => range.upper,
+    onSome: (each) => steppedEnd(range.lower, each, range.upper),
+  });
 
-  return baseType === "integer"
-    ? {
-        lower: Math.floor(written.lower),
-        step: Option.orElse(step, () => Option.some(1)),
-        upper: Math.ceil(written.upper),
-      }
-    : { lower: written.lower, step, upper: written.upper };
+  return end > range.lower ? Option.some({ ...range, upper: end }) : Option.none();
 };
 
 /**
@@ -222,14 +299,14 @@ const rangeOf = (baseType: SliderBaseType, written: Range): Range => {
  * @returns The stops, none when they cannot be listed.
  */
 const stepsOf = (range: Range): readonly number[] =>
-  Option.match(range.step, {
+  Option.match(stepOf(range), {
     onNone: () => [],
     onSome: (step) => {
       const count = Math.floor((range.upper - range.lower) / step + stepTolerance) + 1;
 
       return count >= 1 && count <= mostLabelledSteps
         ? Array.from({ length: count }, (_, index) =>
-            Number((range.lower + index * step).toPrecision(12)),
+            Number((range.lower + index * step).toPrecision(significant)),
           )
         : [];
     },
@@ -253,6 +330,36 @@ const numberOf = (shown: Writable): Option.Option<number> => {
 };
 
 /**
+ * Give what a slider binds and moves on: its response's declaration, typed by the range's base
+ * type, and its scale, stepped with its labels or continuous.
+ *
+ * @param range The range.
+ * @param identifier The response's identifier.
+ * @param labels The steps `step-label` labels.
+ * @returns The binding.
+ */
+const bindingOfRange = (
+  range: Range,
+  identifier: string,
+  labels: readonly number[],
+): SliderBinding => {
+  if (range.baseType === "integer") {
+    return {
+      declared: { baseType: "integer", cardinality: "single", identifier },
+      scale: { kind: "stepped", labels, step: range.step },
+    };
+  }
+
+  return {
+    declared: { baseType: "float", cardinality: "single", identifier },
+    scale: Option.match(range.step, {
+      onNone: (): Scale => ({ kind: "continuous" }),
+      onSome: (step): Scale => ({ kind: "stepped", labels, step }),
+    }),
+  };
+};
+
+/**
  * The Slider module.
  */
 export const sliderModule: InteractionModule<"slider", SliderByLevel, SliderPayload> = {
@@ -270,7 +377,9 @@ export const sliderModule: InteractionModule<"slider", SliderByLevel, SliderPayl
    * Read a `qti-slider-interaction` into its model node, or its notice.
    *
    * The body walk has bound it to a single `integer` or `float` response ({@link binding}). Its
-   * bounds and step must be finite numbers, else the notice names the one that is not.
+   * bounds and step must be finite numbers, else the notice names the one that is not, and its
+   * scale's end must stand above its lower bound ({@link rangeOf}), else the notice names its
+   * `upper-bound`.
    * `lower-bound` and `upper-bound` are required, `step` is optional, `step-label` and `reverse`
    * read as `xs:boolean` and default to false. A `step-label` that {@link stepsOf} cannot list is
    * marked on the verdict.
@@ -300,16 +409,22 @@ export const sliderModule: InteractionModule<"slider", SliderByLevel, SliderPayl
       );
     }
 
+    const ranged = rangeOf(baseType, { lower: lowerBound, step, upper: upperBound });
+    if (Option.isNone(ranged)) {
+      return notice(
+        `upper-bound="${Option.getOrElse(read.valueOf(source, "upper-bound"), () => "")}"`,
+      );
+    }
+
     read.markElement(source);
 
+    const range = ranged.value;
     const stepLabel = read.xsBoolean(source, "step-label", false);
     const reverse = read.xsBoolean(source, "reverse", false);
     const orientation = read.enumerated(source, "orientation", ["horizontal", "vertical"]);
-    const range = rangeOf(baseType, { lower: lowerBound, step, upper: upperBound });
     const interaction: Parsed<SliderInteraction> = {
       ariaLabel: read.valueOf(source, "aria-label"),
       ariaLabelledby: read.valueOf(source, "aria-labelledby"),
-      baseType,
       class: read.valueOf(source, "class"),
       kind: "slider",
       orientation,
@@ -334,20 +449,14 @@ export const sliderModule: InteractionModule<"slider", SliderByLevel, SliderPayl
   redact: (interaction, kit) => ({
     ariaLabel: interaction.ariaLabel,
     ariaLabelledby: interaction.ariaLabelledby,
+    binding: bindingOfRange(interaction.range, interaction.response, interaction.steps),
     class: interaction.class,
-    declared: {
-      baseType: interaction.baseType,
-      cardinality: "single",
-      identifier: interaction.response,
-    },
     lower: interaction.range.lower,
     orientation: Option.getOrElse(interaction.orientation, (): Orientation => "horizontal"),
     prompt: interaction.prompt,
     response: interaction.response,
     reverse: interaction.reverse,
     start: Arr.findFirst(kit.shown(interaction.response), numberOf),
-    step: interaction.range.step,
-    steps: interaction.steps,
     upper: interaction.range.upper,
   }),
   referencingChoices: noReferencingChoices,

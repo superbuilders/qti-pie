@@ -3,10 +3,9 @@
  * island in `answering` (`#plate/ui/slider/slider.tsx`) and its server markup in `review` and
  * `solution`, both from the payload node alone, as the core's `redact` gave it.
  *
- * The scale both show runs from the lower bound to the highest value the steps reach: QTI
- * constrains the response to the steps counted from the lower bound (QTI 3.0 information model
- * 5.134.3), so where they do not land on the upper bound, the last step below it is the scale's
- * end, where a child's thumb stops and the bound's label stands.
+ * The scale both show runs from the lower bound to the payload's `upper`, the scale's end, which
+ * the core worked out above the lower bound (`rangeOf` in `#plate/interactions/slider.ts`): the
+ * highest value the steps reach, where a child's thumb stops and the bound's label stands.
  *
  * @module
  */
@@ -44,28 +43,14 @@ import { carriesRendererClass } from "#plate/vocabulary.ts";
 type SliderNode = PayloadOf<"slider">;
 
 /**
- * The significant digits a step count and a scale's end are read to: enough for any bound or step
- * an author writes, few enough to drop the error a double's division leaves, as the core lists the
- * steps `step-label` labels.
- */
-const significant = 12;
-
-/**
- * Give the scale's upper end: the upper bound when the slider is continuous, else the highest value
- * the steps from the lower bound reach without passing it.
+ * Give the values `step-label` labels along a Slider's scale: a stepped scale's labels, none for a
+ * continuous one.
  *
- * @param node The Slider's payload: its bounds, rounded under an `integer` binding, and its step.
- * @returns The end.
+ * @param node The Slider's payload.
+ * @returns The values.
  */
-const endOf = (node: Pick<SliderNode, "lower" | "step" | "upper">): number =>
-  Option.match(node.step, {
-    onNone: () => node.upper,
-    onSome: (step) => {
-      const count = Math.floor(Number(((node.upper - node.lower) / step).toPrecision(significant)));
-
-      return Number((node.lower + count * step).toPrecision(significant));
-    },
-  });
+const labelsOfScale = (node: Pick<SliderNode, "binding">): readonly number[] =>
+  node.binding.scale.kind === "stepped" ? node.binding.scale.labels : [];
 
 /**
  * Give the scale's `dir`: right to left for a reversed horizontal slider, whose lower bound stands
@@ -79,23 +64,15 @@ const scaleDir = (node: Pick<SliderNode, "orientation" | "reverse">): "rtl" | un
 
 /**
  * Give where a value stands along the scale: its share of the scale from the lower bound, 0 at the
- * lower bound and 1 at the scale's end, a value past either end at that end; none for a scale of no
- * length, whose end is not above its lower bound.
+ * lower bound and 1 at the scale's end, a value past either end at that end. The core gives no
+ * scale whose end is not above its lower bound.
  *
  * @param value The value.
- * @param node The Slider's payload: its bounds and its step.
- * @returns The share, or none.
+ * @param node The Slider's payload: its lower bound and its scale's end.
+ * @returns The share.
  */
-const fractionOf = (
-  value: number,
-  node: Pick<SliderNode, "lower" | "step" | "upper">,
-): Option.Option<number> => {
-  const span = endOf(node) - node.lower;
-
-  return span > 0
-    ? Option.some(Math.min(1, Math.max(0, (value - node.lower) / span)))
-    : Option.none();
-};
+const fractionOf = (value: number, node: Pick<SliderNode, "lower" | "upper">): number =>
+  Math.min(1, Math.max(0, (value - node.lower) / (node.upper - node.lower)));
 
 /**
  * Mark the value a Slider's review shows, by the marks the host handed for its response
@@ -175,17 +152,15 @@ export const island = (paired: Paired<"slider">, context: IslandContext): ReactN
 
   return (
     <Slider
+      binding={node.binding}
       labels={labelsOf(sliderKeys, context.locale, {})}
       lower={node.lower}
       naming={namingOf(paired, prompt, context)}
       orientation={node.orientation}
       prompt={prompt}
-      response={node.declared}
       reverse={node.reverse}
       root={rootOf(model, context)}
-      step={Option.getOrUndefined(node.step)}
-      steps={node.steps}
-      upper={endOf(node)}
+      upper={node.upper}
       valueHidden={carriesRendererClass(model.class, "plate-slider-value-hidden")}
     />
   );
@@ -237,8 +212,7 @@ export const review = (paired: Paired<"slider">, context: ReviewContext): ReactN
           <output
             {...namingOf(paired, prompt, context)}
             data-fraction={node.start.pipe(
-              Option.flatMap((value) => fractionOf(value, node)),
-              Option.map(String),
+              Option.map((value) => String(fractionOf(value, node))),
               Option.getOrUndefined,
             )}
             data-mark={parts.mark}
@@ -251,11 +225,11 @@ export const review = (paired: Paired<"slider">, context: ReviewContext): ReactN
             {markPart(parts.words, locale)}
           </output>
           <span data-bound="upper" data-slot="plate-slider-bound">
-            {String(endOf(node))}
+            {String(node.upper)}
           </span>
-          {node.steps.length > 0 ? (
+          {labelsOfScale(node).length > 0 ? (
             <ol aria-hidden="true" data-slot="plate-slider-steps">
-              {node.steps.map((value) => (
+              {labelsOfScale(node).map((value) => (
                 <li key={value} data-slot="plate-slider-step">
                   {String(value)}
                 </li>
