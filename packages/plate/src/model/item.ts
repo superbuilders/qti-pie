@@ -300,21 +300,21 @@ export interface BodyElement<L extends Level = ModelLevel> {
   readonly attributes: readonly BodyAttribute[];
   /**
    * The `data-catalog-idref` the element carries: the `id` of the `qti-catalog` of its own document
-   * whose cards present beside it, kept for the catalog module. Absent when the
-   * element references no catalog. The attribute itself is dropped with the other marked
-   * attributes.
+   * whose cards present beside it, kept for the catalog module. None when the element references
+   * no catalog. The attribute itself is dropped with the other marked attributes.
    */
-  readonly catalog?: string;
+  readonly catalog: Option.Option<string>;
   readonly children: Nodes<L>;
   readonly kind: "element";
   readonly path: string;
   /**
    * The `data-stimulus-idref` the element carries: the author's identifier of the stimulus whose
-   * body shows inside the element, kept for the module that reads the stimulus reference. Never a
-   * path. Absent when the element names no stimulus. Unlike `catalog`, the attribute itself stays
+   * body shows inside the element, its outer XML whitespace removed as the stimulus ref's own
+   * `identifier` is, kept for the module that reads the stimulus reference. Never a path. None when
+   * the element names no stimulus. Unlike `catalog`, the attribute itself stays
    * in `attributes`: it is an author `data-*` attribute, which the body walk carries as written.
    */
-  readonly stimulus?: string;
+  readonly stimulus: Option.Option<string>;
   readonly tag: string;
 }
 

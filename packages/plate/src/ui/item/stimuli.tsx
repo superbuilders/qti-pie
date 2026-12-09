@@ -47,7 +47,6 @@ import { message } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
 import type { BodyElement, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
 import type { Showing } from "#plate/model/record.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
 import { redactStimulus } from "#plate/redact/walk.ts";
 import type { RedactedStimulus, RedactOptions } from "#plate/redact/walk.ts";
 import {
@@ -201,11 +200,12 @@ export const placementsOf = (
   const taken = new Set<string>();
 
   for (const element of elementsIn(body, false)) {
-    const idref = element.stimulus === undefined ? undefined : trimXmlSpace(element.stimulus);
-    const shown = idref === undefined ? undefined : byIdentifier.get(idref);
-    if (shown !== undefined && takesFlow(element.tag) && !taken.has(shown.identifier)) {
-      taken.add(shown.identifier);
-      placed.set(element, shown);
+    const shown = Option.flatMap(element.stimulus, (idref) =>
+      Option.fromUndefinedOr(byIdentifier.get(idref)),
+    );
+    if (Option.isSome(shown) && takesFlow(element.tag) && !taken.has(shown.value.identifier)) {
+      taken.add(shown.value.identifier);
+      placed.set(element, shown.value);
     }
   }
 

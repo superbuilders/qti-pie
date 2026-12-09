@@ -754,7 +754,7 @@ const ownedTerms = (
   inner: Walk,
 ): readonly BodyElement<RedactedLevel>[] =>
   [element, ...heldBelow(element.children, inner.standing)].flatMap((node) =>
-    node.kind === "element" && node.catalog !== undefined ? [node] : [],
+    node.kind === "element" && Option.isSome(node.catalog) ? [node] : [],
   );
 
 /**

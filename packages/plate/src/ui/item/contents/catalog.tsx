@@ -112,9 +112,9 @@ const termsOf = (node: RedactedNode): readonly BodyElement<RedactedLevel>[] => {
         return [];
       }
 
-      return node.catalog === undefined
-        ? termsIn(node.children)
-        : [node, ...termsIn(node.children)];
+      return Option.isSome(node.catalog)
+        ? [node, ...termsIn(node.children)]
+        : termsIn(node.children);
     }
     case "container": {
       return termsIn(node.children);
@@ -234,7 +234,7 @@ export const glossaryOf = (
     termsIn(body)
       .flatMap((term) =>
         Option.toArray(
-          Option.fromUndefinedOr(term.catalog).pipe(
+          term.catalog.pipe(
             Option.flatMap((catalog) => Option.fromUndefinedOr(cards.get(catalogKey(catalog)))),
             Option.map((card) => [term, card] as const),
           ),
@@ -295,7 +295,7 @@ export const listing = (
   addressing: Addressing,
 ): ReactNode => {
   const presented = new Set(
-    termsIn(body).flatMap((term) => (term.catalog === undefined ? [] : [catalogKey(term.catalog)])),
+    termsIn(body).flatMap((term) => Option.toArray(Option.map(term.catalog, catalogKey))),
   );
   const listed = listedCards(catalogsOf(payloads), presented);
 

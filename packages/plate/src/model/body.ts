@@ -57,7 +57,6 @@ import { containerFor, modules, readerFor } from "#plate/model/interactions.ts";
 import type { ModuleReader } from "#plate/model/interactions.ts";
 import type {
   BodyAttribute,
-  BodyElement,
   BodyNode,
   FeedbackContent,
   FeedbackVisibility,
@@ -70,6 +69,7 @@ import type {
 } from "#plate/model/item.ts";
 import { readersOf } from "#plate/model/reader.ts";
 import { deliveredBaseTypes } from "#plate/model/values.ts";
+import { trimXmlSpace } from "#plate/model/xml-space.ts";
 import { cardinalities, isAuthorData } from "#plate/vocabulary.ts";
 
 /**
@@ -792,21 +792,6 @@ export const collectItemPart = <K extends ItemContentElement>(
 };
 
 /**
- * Read a body element's catalog reference, its `data-catalog-idref`, as the element's `catalog`
- * field, which the catalog module reads of the redacted body (`ItemRedactKit.catalogReferences` in
- * `#plate/content/contract.ts`).
- *
- * @param element The element.
- * @returns The element's `catalog` field, holding the idref as written; no field when the element
- *   references no catalog, so an element without one carries no `catalog` key.
- */
-const catalogOf = (element: SourceElement): Pick<BodyElement, "catalog"> =>
-  Option.match(catalogReference(element), {
-    onNone: () => ({}),
-    onSome: (catalog) => ({ catalog }),
-  });
-
-/**
  * Read an element's catalog reference, its `data-catalog-idref`: a body element's, a prompt's and a
  * choice's alike. The node that holds the element keeps it as a field, so the reference stands or
  * goes with the node, and the catalog module counts only those the redacted body keeps.
@@ -825,20 +810,21 @@ const catalogReference = (element: SourceElement): Option.Option<string> =>
 
 /**
  * Read a body element's stimulus reference, its `data-stimulus-idref`, as the element's `stimulus`
- * key. The attribute itself stays among the element's attributes ({@link bodyAttributes}): it is
- * an author `data-*` attribute, not a marked one.
+ * field: the identifier of the `qti-assessment-stimulus-ref` it names, its outer XML whitespace
+ * removed as the ref's own `identifier` is (`StimulusRefNode` in `#plate/content/stimulus-ref.ts`),
+ * so the two compare as they are. The attribute itself stays among the element's attributes
+ * ({@link bodyAttributes}) as written: it is an author `data-*` attribute, not a marked one.
  *
  * @param element The element.
- * @returns The element's `stimulus` field, holding the idref as written; no field when the element
- *   names no stimulus, so an element without one carries no `stimulus` key.
+ * @returns The identifier, none when the element names no stimulus.
  */
-const stimulusOf = (element: SourceElement): Pick<BodyElement, "stimulus"> =>
-  Option.match(
+const stimulusOf = (element: SourceElement): Option.Option<string> =>
+  Option.map(
     Arr.findFirst(
       element.attributes,
       (attribute) => attribute.namespace === "" && attribute.local === "data-stimulus-idref",
     ),
-    { onNone: () => ({}), onSome: (attribute) => ({ stimulus: attribute.value }) },
+    (attribute) => trimXmlSpace(attribute.value),
   );
 
 /**
@@ -945,12 +931,12 @@ const bodyNode = (
 
     return {
       attributes: bodyAttributes(child),
+      catalog: catalogReference(child),
       children,
       kind: "element",
       path: pathOf(build, child),
+      stimulus: stimulusOf(child),
       tag: child.local,
-      ...catalogOf(child),
-      ...stimulusOf(child),
     };
   })();
 };

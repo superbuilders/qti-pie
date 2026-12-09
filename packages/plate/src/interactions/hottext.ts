@@ -224,9 +224,11 @@ const controlOf = (
   const path = `${hottext.path}/${controlTag}`;
   const marker: BodyElement = {
     attributes: [],
+    catalog: Option.none(),
     children: [],
     kind: "element",
     path,
+    stimulus: Option.none(),
     tag: controlTag,
   };
   const visibility: Option.Option<TemplateVisibility> = Option.map(
@@ -322,7 +324,17 @@ export const partOf = (hottext: BodyElement<RedactedLevel>): HottextPart => {
   const passage: Nodes<RedactedLevel> =
     attributes.length === 0
       ? content
-      : [{ attributes, children: content, kind: "element", path: hottext.path, tag: "span" }];
+      : [
+          {
+            attributes,
+            catalog: Option.none(),
+            children: content,
+            kind: "element",
+            path: hottext.path,
+            stimulus: Option.none(),
+            tag: "span",
+          },
+        ];
 
   return Option.match(
     bodyAttributeOf(hottext.attributes, "identifier").pipe(
@@ -331,7 +343,7 @@ export const partOf = (hottext: BodyElement<RedactedLevel>): HottextPart => {
     {
       onNone: (): HottextPart => ({ kind: "plain", passage }),
       onSome: (identifier): HottextPart => ({
-        catalog: Option.fromUndefinedOr(hottext.catalog),
+        catalog: hottext.catalog,
         identifier,
         kind: "choice",
         passage,

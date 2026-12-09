@@ -246,9 +246,11 @@ const shownBlock = (
   content: Nodes<RedactedLevel>,
 ): RedactedNode => ({
   attributes: [{ name: "identifier", value: identifier }],
+  catalog: Option.none(),
   children: content,
   kind: "element",
   path,
+  stimulus: Option.none(),
   tag: feedbackBlockTag,
 });
 
@@ -340,7 +342,7 @@ const catalogReferencesAt = (
 
   switch (node.kind) {
     case "element": {
-      return [...(node.catalog === undefined ? [] : [node.catalog]), ...within(node.children)];
+      return [...Option.toArray(node.catalog), ...within(node.children)];
     }
     case "container": {
       return within(node.children);

@@ -1049,9 +1049,11 @@ describe("buildItem", () => {
               content: [
                 {
                   attributes: [],
+                  catalog: Option.none(),
                   children: [{ kind: "text", text: "green" }],
                   kind: "element",
                   path: `${inlinePath}/qti-inline-choice[3]/em`,
+                  stimulus: Option.none(),
                   tag: "em",
                 },
               ],
@@ -1075,9 +1077,11 @@ describe("buildItem", () => {
             { kind: "text", text: "Sky " },
             {
               attributes: [],
+              catalog: Option.none(),
               children: [{ kind: "text", text: "colour" }],
               kind: "element",
               path: `${inlinePath}/qti-label/em`,
+              stimulus: Option.none(),
               tag: "em",
             },
           ]),
@@ -1387,6 +1391,7 @@ describe("buildItem", () => {
     assert.deepStrictEqual(built.body, [
       {
         attributes: [],
+        catalog: Option.none(),
         children: [
           { kind: "text", text: "Score: " },
           {
@@ -1404,6 +1409,7 @@ describe("buildItem", () => {
         ],
         kind: "element",
         path: `${body}/p`,
+        stimulus: Option.none(),
         tag: "p",
       },
     ]);
@@ -1421,6 +1427,7 @@ describe("buildItem", () => {
     assert.deepStrictEqual(built.body, [
       {
         attributes: [],
+        catalog: Option.none(),
         children: [
           {
             base: { _tag: "literal", value: 10n },
@@ -1437,6 +1444,7 @@ describe("buildItem", () => {
         ],
         kind: "element",
         path: `${body}/p`,
+        stimulus: Option.none(),
         tag: "p",
       },
     ]);
@@ -1499,15 +1507,18 @@ describe("buildItem", () => {
     assert.deepStrictEqual(built.body, [
       {
         attributes: [],
+        catalog: Option.none(),
         children: [
           { kind: "text", text: "Go by " },
           {
             content: [
               {
                 attributes: [],
+                catalog: Option.none(),
                 children: [{ kind: "text", text: "air" }],
                 kind: "element",
                 path: `${body}/p/qti-template-inline/em`,
+                stimulus: Option.none(),
                 tag: "em",
               },
             ],
@@ -1520,15 +1531,18 @@ describe("buildItem", () => {
         ],
         kind: "element",
         path: `${body}/p`,
+        stimulus: Option.none(),
         tag: "p",
       },
       {
         content: [
           {
             attributes: [],
+            catalog: Option.none(),
             children: [{ kind: "text", text: "Worked solution" }],
             kind: "element",
             path: `${block}/qti-content-body/p`,
+            stimulus: Option.none(),
             tag: "p",
           },
         ],
@@ -1675,9 +1689,11 @@ describe("buildItem", () => {
         { name: "xml:lang", value: "fr" },
         { name: "class", value: "lead" },
       ],
+      catalog: Option.none(),
       children: [{ kind: "text", text: "Bonjour" }],
       kind: "element",
       path: `${body}/p`,
+      stimulus: Option.none(),
       tag: "p",
     });
     assert.deepStrictEqual(built.lang, Option.none());

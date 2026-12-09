@@ -134,9 +134,11 @@ const text = (value: string): BodyNode => ({ kind: "text", text: value });
  */
 const idParagraph = (id: string): BodyNode => ({
   attributes: [{ name: "id", value: id }],
+  catalog: Option.none(),
   children: [text(id)],
   kind: "element",
   path: `qti-assessment-item/qti-item-body/p[@id="${id}"]`,
+  stimulus: Option.none(),
   tag: "p",
 });
 
@@ -249,14 +251,17 @@ const item: Item = {
   body: [
     {
       attributes: [{ name: "class", value: "lead" }],
+      catalog: Option.none(),
       children: [text("Answer each part.")],
       kind: "element",
       path: "qti-assessment-item/qti-item-body/p[1]",
+      stimulus: Option.none(),
       tag: "p",
     },
     choice,
     {
       attributes: [],
+      catalog: Option.none(),
       children: [
         text("Two other cities: "),
         textEntry("FIRST"),
@@ -267,6 +272,7 @@ const item: Item = {
       ],
       kind: "element",
       path: "qti-assessment-item/qti-item-body/p[2]",
+      stimulus: Option.none(),
       tag: "p",
     },
     essay,
@@ -682,9 +688,11 @@ const riverItem: Item = {
   body: [
     {
       attributes: [],
+      catalog: Option.none(),
       children: [text("Paris stands on the "), river, text(".")],
       kind: "element",
       path: "qti-assessment-item/qti-item-body/p",
+      stimulus: Option.none(),
       tag: "p",
     },
   ],
@@ -945,9 +953,11 @@ const printingBody = (
 ): readonly BodyNode[] => [
   {
     attributes: [],
+    catalog: Option.none(),
     children: [text("Score: "), place("SCORE", printedPaths[0])],
     kind: "element",
     path: `${bodyPath}/p[1]`,
+    stimulus: Option.none(),
     tag: "p",
   },
   noticeOf("qti-upload-interaction", `${bodyPath}/qti-upload-interaction`),
@@ -973,9 +983,11 @@ const printingBody = (
   },
   {
     attributes: [],
+    catalog: Option.none(),
     children: [place("TOTAL", printedPaths[3])],
     kind: "element",
     path: `${bodyPath}/p[2]`,
+    stimulus: Option.none(),
     tag: "p",
   },
   noticeOf("qti-feedback-block", `${bodyPath}/qti-feedback-block`),
@@ -1082,12 +1094,15 @@ describe("redactItem on printed variables", () => {
     assert.deepStrictEqual<readonly BodyNode[]>(withheld.body, [
       {
         attributes: [],
+        catalog: Option.none(),
         children: [
           {
             attributes: [],
+            catalog: Option.none(),
             children: [noticeOf("qti-printed-variable", `${link}/qti-printed-variable`)],
             kind: "element",
             path: link,
+            stimulus: Option.none(),
             tag: "a",
           },
           noticeOf("url-scheme:javascript", link),
@@ -1095,6 +1110,7 @@ describe("redactItem on printed variables", () => {
         ],
         kind: "element",
         path: `${bodyPath}/p`,
+        stimulus: Option.none(),
         tag: "p",
       },
     ]);
@@ -1182,6 +1198,7 @@ const templated: Item = {
   body: [
     {
       attributes: [],
+      catalog: Option.none(),
       children: [
         text("N "),
         printed("N", printedAt(1)),
@@ -1203,6 +1220,7 @@ const templated: Item = {
       ],
       kind: "element",
       path: printingParagraph,
+      stimulus: Option.none(),
       tag: "p",
     },
     noticeOf("qti-feedback-block", `${bodyPath}/qti-feedback-block`),
@@ -1423,9 +1441,11 @@ const templatePart = (
  */
 const inlineParagraph = (...inline: readonly BodyNode[]): BodyNode => ({
   attributes: [],
+  catalog: Option.none(),
   children: [text("before "), ...inline, text(" after")],
   kind: "element",
   path: `${bodyPath}/p`,
+  stimulus: Option.none(),
   tag: "p",
 });
 
@@ -2973,9 +2993,11 @@ const entriesItem = (count: number): Accepted => {
     body: [
       {
         attributes: [],
+        catalog: Option.none(),
         children: identifiers.map((identifier) => textEntry(identifier)),
         kind: "element",
         path: "qti-assessment-item/qti-item-body/p",
+        stimulus: Option.none(),
         tag: "p",
       },
     ],
@@ -3049,9 +3071,11 @@ describe("startingResponses", () => {
         { ...textEntry("FIRST"), base: 16 },
         {
           attributes: [],
+          catalog: Option.none(),
           children: [{ ...textEntry("FIRST"), base: 2 }, textEntry("SECOND"), textEntry("NAMED")],
           kind: "element",
           path: "qti-assessment-item/qti-item-body/p",
+          stimulus: Option.none(),
           tag: "p",
         },
       ],
@@ -4282,9 +4306,11 @@ const slotPath = (n: number): string => `${bodyPath}/p/qti-printed-variable[${St
  */
 const slots = (count: number): BodyNode => ({
   attributes: [],
+  catalog: Option.none(),
   children: Array.from({ length: count }, (_, index) => printed("S", slotPath(index + 1))),
   kind: "element",
   path: `${bodyPath}/p`,
+  stimulus: Option.none(),
   tag: "p",
 });
 
@@ -4437,9 +4463,11 @@ describe("redactItem names which limit a text passed", () => {
       body: [
         {
           attributes: [],
+          catalog: Option.none(),
           children: [{ ...printed("N", slotPath(1)), format: Option.some("%1000001i") }],
           kind: "element",
           path: `${bodyPath}/p`,
+          stimulus: Option.none(),
           tag: "p",
         },
       ],
