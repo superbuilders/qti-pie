@@ -217,7 +217,8 @@ const reviewedPartialMembers: readonly string[] = [
  * reach, by the file that names it, each reviewed. A prototype's member is matched by its name
  * alone, so most are other members of the name (an array's `keys`, a list's `length`, a node's
  * `remove`): instance.ts's `length` is an array's, the breaches `isInstance` counts in a token,
- * and model/values.ts's a record's fields' count, which `deliveredOf` holds to its value's.
+ * and model/values.ts's a record's fields' count, which `deliveredOf` holds to its value's;
+ * pci/json.ts's `values` is a container value's members, which a list's writer reads.
  * The ones reached: `KeyboardEvent.repeat`, partial in Chrome before 137 on Linux and
  * Windows (a key pressed while another is held reads `false`), which a PCI and presence's filter
  * of the child's input (`isChildInput`, the page's beacon's and the frame's boot's) read only to
@@ -240,6 +241,7 @@ const reviewedPartialReach: readonly string[] = [
   "model/values.ts: SourceBufferList.length",
   "pci/json.ts: FontFaceSet.entries",
   "pci/json.ts: FontFaceSet.keys",
+  "pci/json.ts: FontFaceSet.values",
   "pci/json.ts: SourceBufferList.length",
   "pci/json.ts: WakeLockSentinel.type",
   "pci/type-identifier.ts: SourceBufferList.length",

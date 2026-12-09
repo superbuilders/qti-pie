@@ -60,7 +60,7 @@ type Carrier = "base" | "list" | "record";
 interface NullCase {
   readonly carrier: Carrier;
   readonly declared: PciJsonDeclared;
-  readonly given: PciJson | undefined;
+  readonly given: unknown;
   readonly written: PciJson;
 }
 

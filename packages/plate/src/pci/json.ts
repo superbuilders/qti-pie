@@ -59,50 +59,76 @@ import { isNcName } from "@qti-pie/crust/text.ts";
 import { Option, Result } from "effect";
 import { isText, nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
 import { readValue, writeValue } from "@qti-pie/processing/lexical.ts";
+import type { Writable } from "@qti-pie/processing/lexical.ts";
 import type {
   ContainerCardinality,
   Null,
   RecordField,
   RecordValue,
+  Scalars,
+  SingleOf,
   Text,
   Value,
 } from "@qti-pie/processing/value.ts";
-import type { Writable } from "@qti-pie/processing/lexical.ts";
-import { deliveredBaseTypes, fromSingles, isXmlText, singlesIn } from "#plate/model/values.ts";
+import { deliveredBaseTypes, fromSingles, isXmlText } from "#plate/model/values.ts";
 import type { DeliveredBaseType, DeliveredValue } from "#plate/model/values.ts";
 
 /**
- * What Appendix C's `base` and `list` carry under a base type's name: a boolean, a number, a
- * string, or a pair of numbers (a `point`) or of strings (`pair`, `directedPair`).
+ * What Appendix C's `base` and `list` carry under each base type's name: a boolean, a number, a
+ * string, or a pair of numbers (a `point`) or of strings (`pair`, `directedPair`); a duration is
+ * its ISO 8601 text (J1).
  */
-export type PciJsonPayload =
-  | boolean
-  | number
-  | string
-  | readonly [number, number]
-  | readonly [string, string];
+export interface PciJsonPayloads {
+  readonly boolean: boolean;
+  readonly directedPair: readonly [string, string];
+  readonly duration: string;
+  readonly float: number;
+  readonly identifier: string;
+  readonly integer: number;
+  readonly pair: readonly [string, string];
+  readonly point: readonly [number, number];
+  readonly string: string;
+  readonly uri: string;
+}
 
 /**
- * A JSON value of the Appendix C binding: a `base`, a `list` or a `record` object.
+ * One value keyed by its base type, `{ "integer": 3 }`: exactly one key, a base type a delivered
+ * item declares, over the payload Appendix C gives it.
+ *
+ * @template B The base types it may be of.
+ */
+export type PciJsonBase<B extends DeliveredBaseType = DeliveredBaseType> = {
+  readonly [P in B]: { readonly [K in P]: PciJsonPayloads[P] };
+}[B];
+
+/**
+ * A list keyed by its elements' base type, `{ "identifier": ["A"] }`: exactly one key, a base type
+ * a delivered item declares, over an array of the payload Appendix C gives it.
+ *
+ * @template B The base types it may be of.
+ */
+export type PciJsonList<B extends DeliveredBaseType = DeliveredBaseType> = {
+  readonly [P in B]: { readonly [K in P]: readonly PciJsonPayloads[P][] };
+}[B];
+
+/**
+ * A JSON value of the Appendix C binding, as {@link toPciJson} writes it: a `base`, a `list` or a
+ * `record` object.
  *
  * `base` is NULL or one value keyed by its base type, `{ "base": { "integer": 3 } }`. `list` is
  * NULL or one array keyed by the base type of its elements, `{ "list": { "identifier": ["A"] } }`;
  * it serves `multiple` and `ordered` alike, which the response declaration tells apart. `record`
- * is NULL or its fields, each a `name` and a `base`, a NULL field written `{ "base": null }`.
+ * is NULL or its fields, each a `name` and a `base`; a field holds a value, since a NULL field is
+ * no field (J5).
  *
- * Numbers are JSON numbers: a non-finite float or duration has none, so one written here is a
- * JavaScript number that `JSON.stringify` writes as `null`, and survives only a structured clone.
+ * Numbers are JSON numbers: a non-finite float has none, so one written here is a JavaScript
+ * number that `JSON.stringify` writes as `null`, and survives only a structured clone.
  */
 export type PciJson =
-  | { readonly base: null | { readonly [baseType: string]: PciJsonPayload } }
-  | { readonly list: null | { readonly [baseType: string]: readonly PciJsonPayload[] } }
+  | { readonly base: null | PciJsonBase }
+  | { readonly list: null | PciJsonList }
   | {
-      readonly record:
-        | null
-        | readonly {
-            readonly name: string;
-            readonly base: null | { readonly [baseType: string]: PciJsonPayload };
-          }[];
+      readonly record: null | readonly { readonly base: PciJsonBase; readonly name: string }[];
     };
 
 /**
@@ -164,51 +190,80 @@ export type PciJsonDeclared = PciJsonRecordDeclared | PciJsonValueDeclared;
 type Read<A> = Result.Result<A, PciJsonRefused>;
 
 /**
- * Write a single value as the payload Appendix C gives its base type.
+ * Write a duration's seconds as ISO 8601 text (J1): `PT<seconds>S`, the seconds as `writeValue`
+ * writes a float, and `-PT<seconds>S` for a negative one.
  *
- * @param single The value.
- * @returns A boolean, a number, a string, `[x, y]`, `["a", "b"]` or a `PT<seconds>S` duration,
- *   `-PT<seconds>S` for a negative one. An
- *   integer past the safe range is written as its nearest double, since a JSON number is a double
- *   and the value model has no other spelling; {@link fromPciJson} refuses it as `number-unsafe`.
+ * @param seconds The duration.
+ * @returns Its text.
  */
-const written = (member: Writable): PciJsonPayload => {
-  switch (member.base) {
-    case "integer": {
-      return Number(member.value);
-    }
-    case "point": {
-      return [Number(member.value.x), Number(member.value.y)];
-    }
-    case "pair": {
-      return [member.value.first, member.value.second];
-    }
-    case "directedPair": {
-      return [member.value.source, member.value.target];
-    }
-    case "duration": {
-      const seconds = writeValue(member);
+const durationText = (seconds: number): string => {
+  const written = writeValue(single("duration", seconds));
 
-      return seconds.startsWith("-") ? `-PT${seconds.slice(1)}S` : `PT${seconds}S`;
-    }
-    case "boolean":
-    case "float":
-    case "identifier":
-    case "string":
-    case "uri": {
-      return member.value;
-    }
-  }
+  return written.startsWith("-") ? `-PT${written.slice(1)}S` : `PT${written}S`;
 };
 
 /**
- * Write a base type around its payload: `{ "<baseType>": payload }`.
- *
- * @param baseType The base type's name.
- * @param payload What it carries.
- * @returns The one-key object.
+ * Write each base type's scalar as one value keyed by its base type. An integer past the safe
+ * range is written as its nearest double, since a JSON number is a double and the value model has
+ * no other spelling; {@link fromPciJson} refuses it as `number-unsafe`.
  */
-const keyed = <A>(baseType: string, payload: A) => ({ [baseType]: payload });
+const bases: {
+  readonly [B in DeliveredBaseType]: (value: Scalars[B]) => PciJsonBase<B>;
+} = {
+  boolean: (value) => ({ boolean: value }),
+  directedPair: (value) => ({ directedPair: [value.source, value.target] }),
+  duration: (value) => ({ duration: durationText(value) }),
+  float: (value) => ({ float: value }),
+  identifier: (value) => ({ identifier: value }),
+  integer: (value) => ({ integer: Number(value) }),
+  pair: (value) => ({ pair: [value.first, value.second] }),
+  point: (value) => ({ point: [Number(value.x), Number(value.y)] }),
+  string: (value) => ({ string: value }),
+  uri: (value) => ({ uri: value }),
+};
+
+/**
+ * Write each base type's scalars as one list keyed by their base type, each as {@link bases} writes
+ * it.
+ */
+const lists: {
+  readonly [B in DeliveredBaseType]: (values: readonly Scalars[B][]) => PciJsonList<B>;
+} = {
+  boolean: (values) => ({ boolean: values }),
+  directedPair: (values) => ({
+    directedPair: values.map((value) => [value.source, value.target] as const),
+  }),
+  duration: (values) => ({ duration: values.map(durationText) }),
+  float: (values) => ({ float: values }),
+  identifier: (values) => ({ identifier: values }),
+  integer: (values) => ({ integer: values.map(Number) }),
+  pair: (values) => ({ pair: values.map((value) => [value.first, value.second] as const) }),
+  point: (values) => ({
+    point: values.map((value) => [Number(value.x), Number(value.y)] as const),
+  }),
+  string: (values) => ({ string: values }),
+  uri: (values) => ({ uri: values }),
+};
+
+/**
+ * Write a single value keyed by its base type.
+ *
+ * @param member The value.
+ * @returns `{ "<baseType>": payload }`.
+ */
+const baseOf = <B extends DeliveredBaseType>(member: SingleOf<B>): PciJsonBase<B> =>
+  bases[member.base](member.value);
+
+/**
+ * Write a container's values as a list keyed by their base type.
+ *
+ * @param values The container.
+ * @returns `{ "<baseType>": [payload, ...] }`.
+ */
+const listOf = <B extends DeliveredBaseType>(values: {
+  readonly base: B;
+  readonly values: readonly Scalars[B][];
+}): PciJsonList<B> => lists[values.base](values.values);
 
 /**
  * Write NULL as its cardinality's NULL form (J4).
@@ -255,18 +310,15 @@ export const toPciJson = (value: DeliveredValue): PciJson => {
     }
     case "record": {
       return {
-        record: value.fields.map(({ name, value: field }) => ({
-          base: keyed(field.base, written(field)),
-          name,
-        })),
+        record: value.fields.map(({ name, value: field }) => ({ base: baseOf(field), name })),
       };
     }
     case "single": {
-      return { base: keyed(value.base, written(value)) };
+      return { base: baseOf(value) };
     }
     case "multiple":
     case "ordered": {
-      return { list: keyed(value.base, singlesIn(value).map(written)) };
+      return { list: listOf(value) };
     }
   }
 };

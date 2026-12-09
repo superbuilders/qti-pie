@@ -19,42 +19,25 @@
  *
  * @module
  */
-
-/**
- * A JSON value, as the Appendix C binding of a variable's value is one: what the page hands a
- * PCI for its template and context variables.
- */
-export type PciJsonValue =
-  | boolean
-  | number
-  | string
-  | null
-  | readonly PciJsonValue[]
-  | PciJsonObject;
-
-/**
- * A JSON object: the values of a PCI's template or context variables, by identifier.
- */
-export interface PciJsonObject {
-  readonly [key: string]: PciJsonValue;
-}
+import type { PciJson } from "#plate/pci/json.ts";
 
 /**
  * The configuration the page computes for a PCI, as the bridge in the frame hands it to
  * `getInstance` with its own `onready` and `ondone` added: the element's `data-*` properties by
  * dataset name, the response identifier, the status (`interacting`, `review` or `solution` as
- * the render mode gives it), and the template and context variables' values by identifier.
+ * the render mode gives it), and the template and context variables' values by identifier, each
+ * the Appendix C JSON of its value (`toPciJson` in `#plate/pci/json.ts`).
  *
  * A stated limit of issue pci-04: the payload node carries the variables' identifiers only, so both
  * variable objects are empty until the issue that reads their values lands. No `boundTo`: issue
  * pci-05 adds the response's value by state.
  */
 export interface PciFrameConfiguration {
-  readonly contextVariables: PciJsonObject;
+  readonly contextVariables: Readonly<Record<string, PciJson>>;
   readonly properties: Readonly<Record<string, string>>;
   readonly responseIdentifier: string;
   readonly status: string;
-  readonly templateVariables: PciJsonObject;
+  readonly templateVariables: Readonly<Record<string, PciJson>>;
 }
 
 /**
