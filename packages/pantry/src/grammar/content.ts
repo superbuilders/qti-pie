@@ -378,9 +378,47 @@ export class DuplicateModel extends Schema.TaggedError<DuplicateModel>()("Duplic
 }
 
 /**
+ * A spec reading's edit of a kind's model names what the model, as the readings before it leave
+ * it, does not: a leading kind no particle that may occur names (`first`), a kind it ends or caps
+ * that no particle names (`ends`, `cap`), or the kind another is admitted beside (`beside`); or the
+ * edit's parent has no model of element content to edit. Such an edit would leave the model as the
+ * XSD states it, and its reading unread.
+ */
+export class UnfoundEdit extends Schema.TaggedError<UnfoundEdit>()("UnfoundEdit", {
+  edit: Schema.Literals(["beside", "cap", "ends", "first", "restate"]),
+  parent: Schema.String,
+  source: Schema.String,
+}) {
+  /**
+   * The reading, the edit and its parent, and the repair.
+   */
+  override get message(): string {
+    return `The spec reading ${this.source}'s ${this.edit} edit of ${this.parent}'s model names what no model of ${this.parent}, as the readings before it leave it, holds, so the reading would go unread. Name the kinds the model holds, or edit the model the reading means.`;
+  }
+}
+
+/**
+ * A spec reading ends a kind's model at kinds one position names beside others the ending does not
+ * list. A family's last state is its last child's position, so no state tells a family that ends
+ * there with a listed kind from one that ends with another, and the ending is not exact.
+ */
+export class InexactEnding extends Schema.TaggedError<InexactEnding>()("InexactEnding", {
+  kinds: Schema.Array(Schema.String),
+  parent: Schema.String,
+  source: Schema.String,
+}) {
+  /**
+   * The reading, the position's kinds, and the repair.
+   */
+  override get message(): string {
+    return `The spec reading ${this.source} ends ${this.parent}'s model at some of the kinds one position names (${this.kinds.join(", ")}), so no state tells a family that ends with a listed kind from one that ends with another. Restate the model so each position's kinds are all listed by the ending or none.`;
+  }
+}
+
+/**
  * The ways the content models have no content grammar.
  */
-export type ContentError = DuplicateModel | UncountedCap;
+export type ContentError = DuplicateModel | InexactEnding | UncountedCap | UnfoundEdit;
 
 /**
  * The character data, comments and instructions each content type admits between its children
@@ -443,17 +481,26 @@ const leavesOf = (particle: Particle): readonly Exclude<Particle, { readonly _ta
  * @param particle - The model's particle.
  * @param leading - The kinds that come first.
  * @param source - The reading, which the restated groups and the text position cite.
- * @returns The restated model; the model as it is where it names a leading kind not, which leaves
- *   the reading unread ({@link finds}).
+ * @returns The restated model; none where a particle that may occur names no leading kind.
  */
-const leadingFirst = (particle: Particle, leading: readonly string[], source: string): Particle => {
+const leadingFirst = (
+  particle: Particle,
+  leading: readonly string[],
+  source: string,
+): Option.Option<Particle> => {
   const leaves = leavesOf(particle).filter(({ occurs }) => !Option.contains(occurs.max, 0));
-  const named = leaves.flatMap((leaf) => (leaf._tag === "element" ? leaf.kinds : []));
-  if (!leading.every((kind) => named.includes(kind))) {
-    return particle;
+  /**
+   * Each kind the model names, with its first particle's source, which its restated particle
+   * keeps: the XSD's own.
+   */
+  const named = new Map<string, Source>();
+  for (const leaf of leaves) {
+    if (leaf._tag === "element") {
+      for (const kind of leaf.kinds) {
+        named.getOrInsert(kind, leaf.source);
+      }
+    }
   }
-
-  const others = [...new Set(named)].filter((kind) => !leading.includes(kind));
   const wildcards = [
     ...new Map(
       leaves.flatMap((leaf) =>
@@ -474,92 +521,102 @@ const leadingFirst = (particle: Particle, leading: readonly string[], source: st
     occurs: once,
     source: held,
   });
-  /**
-   * Every kind restated here is one the model names: a leading kind, or one of the others.
-   */
-  const restated = (kind: string): Particle =>
-    element(
-      kind,
-      Option.getOrThrowWith(
-        Arr.findFirst(leaves, (leaf) => leaf._tag === "element" && leaf.kinds.includes(kind)).pipe(
-          Option.map((leaf) => leaf.source),
-        ),
-        () =>
-          new Error(
-            `The reading ${source} restates ${kind}, which no particle of the model names.`,
-          ),
-      ),
-    );
+  const others = [...named]
+    .filter(([kind]) => !leading.includes(kind))
+    .map(([kind, held]) => element(kind, held));
 
-  return {
-    _tag: "group",
-    compositor: "sequence",
-    occurs: once,
-    particles: [
-      {
-        _tag: "group",
-        compositor: "choice",
-        occurs: many,
-        particles: [
-          ...leading.map(restated),
-          ...wildcards.map((wildcard) => ({ ...wildcard, occurs: once })),
-        ],
-        source: cited,
-      },
-      {
-        _tag: "group",
-        compositor: "choice",
-        occurs: many,
-        particles: [
-          {
-            _tag: "group",
-            compositor: "sequence",
-            occurs: once,
-            particles: [
-              {
-                _tag: "group",
-                compositor: "choice",
-                occurs: once,
-                particles: [element("text", cited), ...others.map(restated)],
-                source: cited,
-              },
-              ...wildcards.map((wildcard) => ({ ...wildcard, occurs: many })),
-            ],
-            source: cited,
-          },
-        ],
-        source: cited,
-      },
-    ],
-    source: cited,
-  };
+  return Option.map(
+    Option.all(
+      leading.map((kind) =>
+        Option.map(Option.fromUndefinedOr(named.get(kind)), (held) => element(kind, held)),
+      ),
+    ),
+    (first): Particle => ({
+      _tag: "group",
+      compositor: "sequence",
+      occurs: once,
+      particles: [
+        {
+          _tag: "group",
+          compositor: "choice",
+          occurs: many,
+          particles: [...first, ...wildcards.map((wildcard) => ({ ...wildcard, occurs: once }))],
+          source: cited,
+        },
+        {
+          _tag: "group",
+          compositor: "choice",
+          occurs: many,
+          particles: [
+            {
+              _tag: "group",
+              compositor: "sequence",
+              occurs: once,
+              particles: [
+                {
+                  _tag: "group",
+                  compositor: "choice",
+                  occurs: once,
+                  particles: [element("text", cited), ...others],
+                  source: cited,
+                },
+                ...wildcards.map((wildcard) => ({ ...wildcard, occurs: many })),
+              ],
+              source: cited,
+            },
+          ],
+          source: cited,
+        },
+      ],
+      source: cited,
+    }),
+  );
 };
 
 /**
- * Apply a spec reading's edit to a particle tree.
+ * The kinds a model's leaves name: each element leaf's kinds, and none of a wildcard's.
+ *
+ * @param leaves - The model's leaves.
+ * @returns The kinds, each once.
+ */
+const kindsNamed = (leaves: readonly Exclude<Particle, { readonly _tag: "group" }>[]) =>
+  new Set(leaves.flatMap((leaf) => (leaf._tag === "element" ? leaf.kinds : [])));
+
+/**
+ * Apply a spec reading's edit to a particle tree, as the readings before it leave the tree.
  *
  * A restatement is the reading's whole model: it replaces the XSD's particle, narrowing or widening
  * its language, and the reading's own recognizer (`#pantry/test/gen/relaxng.ts`, `relaxNgModels`)
  * is what it is checked against. An ending narrows the automaton and a cap counts beside it, so
- * neither edits the particle (`contentOf`).
+ * neither edits the particle (`contentOf`); each names a kind the particle holds, or the reading
+ * would go unread.
  *
  * @param particle - The model's particle.
  * @param edit - The edit.
- * @returns The edited particle.
+ * @returns The edited particle, or the edit that names what the particle does not hold.
  */
-const edited = (particle: Particle, edit: ModelEdit): Particle => {
+const edited = (particle: Particle, edit: ModelEdit): Result.Result<Particle, UnfoundEdit> => {
+  const unfound = () =>
+    new UnfoundEdit({ edit: edit._tag, parent: edit.parent, source: edit.source });
+  const holds = (kind: string) => kindsNamed(leavesOf(particle)).has(kind);
   switch (edit._tag) {
     case "first": {
-      return leadingFirst(particle, edit.kinds, edit.source);
+      return Result.fromOption(leadingFirst(particle, edit.kinds, edit.source), unfound);
     }
     case "restate": {
-      return edit.particle;
+      return Result.succeed(edit.particle);
     }
-    case "ends":
+    case "ends": {
+      return edit.kinds.some(holds) ? Result.succeed(particle) : Result.fail(unfound());
+    }
     case "cap": {
-      return particle;
+      return holds(edit.kind) ? Result.succeed(particle) : Result.fail(unfound());
     }
     case "beside": {
+      if (!holds(edit.with)) {
+        return Result.fail(unfound());
+      }
+
       const walk = (node: Particle): Particle => {
         switch (node._tag) {
           case "element": {
@@ -582,103 +639,38 @@ const edited = (particle: Particle, edit: ModelEdit): Particle => {
         }
       };
 
-      return walk(particle);
-    }
-  }
-};
-
-/**
- * The kinds a model's leaves name: each element leaf's kinds, and none of a wildcard's.
- *
- * @param leaves - The model's leaves.
- * @returns The kinds, each once.
- */
-const kindsNamed = (leaves: readonly Exclude<Particle, { readonly _tag: "group" }>[]) =>
-  new Set(leaves.flatMap((leaf) => (leaf._tag === "element" ? leaf.kinds : [])));
-
-/**
- * Whether a spec reading's edit finds what it names in its parent's model, as the particle stands
- * when the edit is applied: every leading kind among the particles that may occur (`first`), its
- * model (`restate`), one of its kinds (`ends`, `cap`), or the kind it is admitted beside
- * (`beside`). The readings are fixed data, so this is the tests' reading of them
- * (`content.test.ts`, every edit of a composition), never a load's: an edit that finds nothing
- * leaves its model as it is.
- *
- * @param particle - The model's particle, the edits before this one applied.
- * @param edit - The edit.
- * @returns Whether it finds what it names.
- */
-export const finds = (particle: Particle, edit: ModelEdit): boolean => {
-  switch (edit._tag) {
-    case "first": {
-      const occurring = kindsNamed(
-        leavesOf(particle).filter(({ occurs }) => !Option.contains(occurs.max, 0)),
-      );
-
-      return edit.kinds.every((kind) => occurring.has(kind));
-    }
-    case "restate": {
-      return true;
-    }
-    case "ends": {
-      const held = kindsNamed(leavesOf(particle));
-
-      return edit.kinds.some((kind) => held.has(kind));
-    }
-    case "cap": {
-      return kindsNamed(leavesOf(particle)).has(edit.kind);
-    }
-    case "beside": {
-      return kindsNamed(leavesOf(particle)).has(edit.with);
+      return Result.succeed(walk(particle));
     }
   }
 };
 
 /**
  * Apply every spec reading's edit of a kind's model, in order: the particle {@link contentOf}
- * builds the model's automaton from, which the tests read too (`content.test.ts`, Unique Particle
- * Attribution over every model of a composition, and {@link finds} over every edit).
+ * builds the model's automaton from.
  *
  * @param particle - The model's particle.
- * @param edits - Every reading's edits.
- * @param kind - The model's kind.
- * @returns The edited particle.
+ * @param edits - The model's own edits, in the readings' order.
+ * @returns The edited particle, or the first edit that names what the particle does not hold.
  */
-export const editedBy = (
+const editedBy = (
   particle: Particle,
   edits: readonly ModelEdit[],
-  kind: string,
-): Particle => {
-  let tree = particle;
-  for (const edit of edits) {
-    if (edit.parent === kind) {
-      tree = edited(tree, edit);
+): Result.Result<Particle, UnfoundEdit> =>
+  Result.gen(function* editedByBody() {
+    let tree = particle;
+    for (const edit of edits) {
+      tree = yield* edited(tree, edit);
     }
-  }
 
-  return tree;
-};
-
-/**
- * The endings a kind's readings state.
- *
- * @param edits - Every reading's edits.
- * @param kind - The model's kind.
- * @returns Its endings, in the readings' order.
- */
-const endingsOf = (
-  edits: readonly ModelEdit[],
-  kind: string,
-): readonly Extract<ModelEdit, { readonly _tag: "ends" }>[] =>
-  edits.flatMap((edit) => (edit._tag === "ends" && edit.parent === kind ? [edit] : []));
+    return tree;
+  });
 
 /**
  * Narrow an automaton by the readings' endings of its kind: a family may end only at a position
  * whose kinds an ending lists, every ending's, and never empty. The follow sets are untouched, so
  * the family's other children keep the model's order. A family's last state is its last child's
  * position, so an ending is exact only where each position names kinds all of which or none of
- * which it lists: the readings are fixed, so the tests check that every ending is
- * ({@link mixedEndingsOf}), and no load does.
+ * which it lists, and one that lists some of a position's kinds and not the others is refused.
  *
  * An ending states a language no deterministic expression does: MathML's `lambda` is `bvar*,
  * DomainQ, ContExp` with `interval` in both `DomainQ` and `ContExp` (spec reading
@@ -688,15 +680,32 @@ const endingsOf = (
  * `Last` ends a family where the RelaxNG's does.
  *
  * @param automaton - The model's automaton.
- * @param edits - Every reading's edits.
- * @param kind - The model's kind.
- * @returns The automaton, its `Last` narrowed by the kind's endings.
+ * @param endings - The model's own endings, in the readings' order.
+ * @returns The automaton, its `Last` narrowed by the endings; or the first ending that lists some
+ *   of a position's kinds and not the others.
  * @see {@link https://doi.org/10.1006/inco.1997.2695 | Brüggemann-Klein and Wood, One-Unambiguous Regular Languages (Information and Computation 142(2), 1998)}
  */
-const endedBy = (automaton: Automaton, edits: readonly ModelEdit[], kind: string): Automaton => {
-  const endings = endingsOf(edits, kind);
+const endedBy = (
+  automaton: Automaton,
+  endings: readonly Extract<ModelEdit, { readonly _tag: "ends" }>[],
+): Result.Result<Automaton, InexactEnding> => {
+  for (const ending of endings) {
+    const listed = new Set<string>(ending.kinds);
+    for (const { symbol } of automaton.positions) {
+      if (
+        symbol._tag === "kinds" &&
+        symbol.kinds.some((held) => listed.has(held)) &&
+        !symbol.kinds.every((held) => listed.has(held))
+      ) {
+        return Result.fail(
+          new InexactEnding({ kinds: symbol.kinds, parent: ending.parent, source: ending.source }),
+        );
+      }
+    }
+  }
+
   if (endings.length === 0) {
-    return automaton;
+    return Result.succeed(automaton);
   }
 
   /**
@@ -711,41 +720,8 @@ const endedBy = (automaton: Automaton, edits: readonly ModelEdit[], kind: string
         endings.every(({ kinds }) => symbol.kinds.every((held) => kinds.includes(held))),
     );
 
-  return { ...automaton, ends: new Set([...automaton.ends].filter(listed)) };
+  return Result.succeed({ ...automaton, ends: new Set([...automaton.ends].filter(listed)) });
 };
-
-/**
- * Find the endings of a kind's readings that list some of one position's kinds and not the others,
- * so that no position state tells a family that ends there with a listed kind from one that ends
- * with another. The readings are fixed data, so this is the tests' reading of them
- * (`content.test.ts`, every ending of a composition), never a load's.
- *
- * @param automaton - The kind's model's automaton.
- * @param edits - Every reading's edits.
- * @param kind - The model's kind.
- * @returns Each such ending, with the kinds of the first position it lists in part.
- */
-export const mixedEndingsOf = (
-  automaton: Automaton,
-  edits: readonly ModelEdit[],
-  kind: string,
-): readonly { readonly ending: ModelEdit; readonly kinds: readonly string[] }[] =>
-  endingsOf(edits, kind).flatMap((ending) => {
-    const listed = new Set<string>(ending.kinds);
-
-    return Arr.findFirst(
-      automaton.positions,
-      ({ symbol }) =>
-        symbol._tag === "kinds" &&
-        symbol.kinds.some((held) => listed.has(held)) &&
-        !symbol.kinds.every((held) => listed.has(held)),
-    ).pipe(
-      Option.flatMap(({ symbol }) =>
-        symbol._tag === "kinds" ? Option.some({ ending, kinds: symbol.kinds }) : Option.none(),
-      ),
-      Option.toArray,
-    );
-  });
 
 /**
  * One position a reading caps: at most one child of a family stands there.
@@ -760,40 +736,36 @@ interface Cap {
  * that names its kind and no other kind, so the count of the family's children there is the count
  * of the kind. A kind a model names at several positions, or beside another kind at one, has no
  * such position, and its cap is refused as {@link UncountedCap}. A kind no particle of the model
- * names leaves the cap unread, which the tests find ({@link finds}), and one whose
- * particles never occur has no child to count.
+ * names is refused before ({@link UnfoundEdit}), and one whose particles never occur has no
+ * position and no child to count.
  *
  * @param automaton - The model's automaton.
- * @param edits - Every reading's edits.
- * @param kind - The model's kind.
+ * @param caps - The model's own caps, in the readings' order.
  * @returns The capped positions, or the first cap no one position counts.
  */
 const cappedBy = (
   automaton: Automaton,
-  edits: readonly ModelEdit[],
-  kind: string,
+  caps: readonly Extract<ModelEdit, { readonly _tag: "cap" }>[],
 ): Result.Result<readonly Cap[], UncountedCap> => {
-  const caps: Cap[] = [];
-  for (const edit of edits) {
-    if (edit._tag === "cap" && edit.parent === kind) {
-      const [only, ...rest] = automaton.positions.flatMap(({ number, symbol }) =>
-        symbol._tag === "kinds" && symbol.kinds.includes(edit.kind)
-          ? [{ kinds: symbol.kinds, number }]
-          : [],
-      );
-      if (only !== undefined) {
-        if (rest.length > 0 || only.kinds.length > 1) {
-          return Result.fail(
-            new UncountedCap({ kind: edit.kind, parent: kind, source: edit.source }),
-          );
-        }
-
-        caps.push({ position: only.number, source: edit.source });
+  const counted: Cap[] = [];
+  for (const cap of caps) {
+    const [only, ...rest] = automaton.positions.flatMap(({ number, symbol }) =>
+      symbol._tag === "kinds" && symbol.kinds.includes(cap.kind)
+        ? [{ kinds: symbol.kinds, number }]
+        : [],
+    );
+    if (only !== undefined) {
+      if (rest.length > 0 || only.kinds.length > 1) {
+        return Result.fail(
+          new UncountedCap({ kind: cap.kind, parent: cap.parent, source: cap.source }),
+        );
       }
+
+      counted.push({ position: only.number, source: cap.source });
     }
   }
 
-  return Result.succeed(caps);
+  return Result.succeed(counted);
 };
 
 /**
@@ -985,7 +957,8 @@ export const maxOccursOf = (occurs: Occurs): number =>
  * @param input.stated - The triples the vocabularies state beside their models, each admitted at
  *   position 0 in its family's admission map.
  * @returns The content grammar and `Admission` read through its admission maps, or the first model
- *   or reading that has none: a cap no position counts, or a second model of one family.
+ *   or reading that has none: an edit that names what its model does not hold, an ending that
+ *   lists some of a position's kinds, a cap no position counts, or a second model of one family.
  */
 export const contentOf = (input: {
   readonly facets: readonly ContentFacet[];
@@ -1031,13 +1004,32 @@ export const contentOf = (input: {
      * many kinds share an outline, and differ only in what their positions name.
      */
     const outlined = new Map<string, Structure & { readonly follows: Follows }>();
-    for (const model of [...input.models, ...input.facets.flatMap((facet) => facet.models)]) {
+    const modelled = [...input.models, ...input.facets.flatMap((facet) => facet.models)];
+    const parents = new Set(modelled.map(({ kind }) => kind));
+    const orphan = Arr.findFirst(edits, ({ parent }) => !parents.has(parent));
+    if (Option.isSome(orphan)) {
+      const { _tag: edit, parent, source } = orphan.value;
+
+      return yield* Result.fail(new UnfoundEdit({ edit, parent, source }));
+    }
+
+    for (const model of modelled) {
       const { content } = model;
       const own = input.namespaceOf(model.kind);
       const data = dataOf(content, own);
-      const particle = Option.map(contentParticle(content), (tree) =>
-        editedBy(tree, edits, model.kind),
-      );
+      const ownEdits = edits.filter(({ parent }) => parent === model.kind);
+      const particle = yield* Option.match(contentParticle(content), {
+        /**
+         * A model of no element content has no particle a reading's edit could name.
+         */
+        onNone: () =>
+          Option.match(Arr.head(ownEdits), {
+            onNone: () => Result.succeed(Option.none<Particle>()),
+            onSome: ({ _tag: edit, parent, source }) =>
+              Result.fail(new UnfoundEdit({ edit, parent, source })),
+          }),
+        onSome: (tree) => editedBy(tree, ownEdits).pipe(Result.map(Option.some)),
+      });
       const built = Option.match(particle, {
         /**
          * A model with no element content follows as the empty language does: its start, which
@@ -1059,8 +1051,14 @@ export const contentOf = (input: {
           return { automaton: { ends, next, positions: positionsOf(outline) }, follows: sorted };
         },
       });
-      const automaton = endedBy(built.automaton, edits, model.kind);
-      const caps = yield* cappedBy(automaton, edits, model.kind);
+      const automaton = yield* endedBy(
+        built.automaton,
+        ownEdits.filter((edit) => edit._tag === "ends"),
+      );
+      const caps = yield* cappedBy(
+        automaton,
+        ownEdits.filter((edit) => edit._tag === "cap"),
+      );
       const { follows } = built;
       const signature = signatureOf(follows, automaton.ends);
       const named = new Set(
