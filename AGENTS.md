@@ -92,14 +92,15 @@ From `packages/qti-pie/packages/pantry`:
 
 ```sh
 scripts/db.sh create    # the database, from QTI_PIE_PG_TEMPLATE, owned by the owner role
-scripts/db.sh migrate   # grizzle migrate, then give each login its password
+scripts/db.sh migrate   # grizzle migrate, which signs each login in by its password
 scripts/db.sh reset     # grizzle uninstall (or create, where the database is missing), then migrate
 scripts/db.sh drop      # grizzle uninstall, then drop the database and its password folder
 scripts/db.sh check-clear  # list this installation's roles (the catalog's ${db}__ role space) and database left on the server
 ```
 
 Run `grizzle migrate` through `scripts/db.sh`, which exports the settings and the owner's password for the config's
-migration connection. Login passwords live in `QTI_PIE_PG_SECRETS` (`<role>.password` in that folder);
+migration connection; migrate sets each login's password (the config's `signIn`). Login passwords live in
+`QTI_PIE_PG_SECRETS` (`<role>.password` in that folder, written there by migrate where absent);
 `QTI_PIE_PG_PASSWORD_COMMAND` gives every role's password in their place. The command line's media store is the
 folder `QTI_PIE_MEDIA` names. When the lane is done, drop any other database under its name first, `${db}_*`, since
 one may hold grants of the installation's roles, then `scripts/db.sh drop`, then the owner, and remove its secrets
