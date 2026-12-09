@@ -738,10 +738,11 @@ export default defineConfig(
         rules: active({ "workspace/no-bare-error": "off" }),
       },
       {
-        files: ["packages/processing/src/**/*.ts"],
+        files: ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx"],
         /**
-         * An effect-free package's type imports are erased whole: an `import { type T }` leaves an
-         * empty import behind.
+         * Every package's type imports are erased whole: under verbatimModuleSyntax an
+         * `import { type T }` leaves an empty import behind, which still loads its module (a page,
+         * an effect-free package, a host that installs no such module).
          */
         rules: active({ "typescript/no-import-type-side-effects": "error" }),
       },
@@ -765,7 +766,6 @@ export default defineConfig(
           "eslint/no-console": "off",
           "node/no-process-env": "off",
           "oxc/no-async-await": "off",
-          "typescript/no-import-type-side-effects": "off",
           "typescript/strict-boolean-expressions": "off",
         }),
       },
