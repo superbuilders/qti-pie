@@ -118,14 +118,84 @@ describe("equivalent", () => {
     verdicts("equation y as-keyed optional", "2x-5=y", ["2x-5=y", "2x-5"], ["y=2x-5"]);
   });
 
-  it("credits an expression that is the key's function, and no other", () => {
+  it("credits an expression that is the key's function exactly, and no other", () => {
     verdicts(
       "expression",
       "(x+1)^2",
       ["x^2+2x+1", "\\left(x+1\\right)^{2}", "(1+x)(x+1)", "x\\cdot x+2x+1"],
       ["x^2+1", "(x+1)^3", "(y+1)^2", "x^2+2x+1=0", "", "\\frac{x}{0}"],
     );
-    verdicts("expression", "\\left|x\\right|", ["\\sqrt{x^2}", "|x|"], ["x", "\\sqrt{x}^2"]);
+    verdicts(
+      "expression",
+      "x+1",
+      ["\\frac{x^2-1}{x-1}", "\\frac{2x+2}{2}"],
+      ["\\frac{x^2+1}{x-1}"],
+    );
+    verdicts(
+      "expression",
+      "2\\sqrt{2}",
+      ["\\sqrt{8}", "\\frac{4}{\\sqrt{2}}"],
+      ["\\sqrt{6}", "2.8284"],
+    );
+    verdicts(
+      "expression",
+      "5+2\\sqrt{6}",
+      ["\\left(\\sqrt{2}+\\sqrt{3}\\right)^{2}"],
+      ["5+\\sqrt{6}"],
+    );
+    verdicts("expression", "\\pi r^2", ["r^2\\pi", "\\frac{\\pi r^{3}}{r}"], ["3.14r^2", "\\pi r"]);
+    verdicts("expression", "2^{2x}", ["4^{x}", "\\left(2^{x}\\right)^{2}"], ["2^{x}", "4^{2x}"]);
+    verdicts("expression", "\\exp(2x)", ["\\left(\\exp(x)\\right)^{2}"], ["\\exp(x)", "2\\exp(x)"]);
+  });
+
+  it("credits nothing a polynomial vanishing at every sample point the old test drew would have passed", () => {
+    const samples = [
+      0.25, 0.5007, 0.7514, -0.2479, -0.4972, -0.7465, 0.1042, -0.8951, 2.0056, -2.9937, 5.007,
+      -1.4923, -3.9916, 6.0091, -2.4902, 3.5105, -6.9888, 1.2619, -7.9874, 11.0133, -12.986, 9.5147,
+      -6.4846, 17.0161, -2.2332,
+    ];
+    const vanishing = samples.map((point) => `\\left(x-${String(point)}\\right)`).join("");
+    assert.isFalse(equivalent(arm("expression"), `x+${vanishing}`, "x"));
+    assert.isTrue(equivalent(arm("expression"), `x+0${vanishing}`, "x"));
+  });
+
+  it.effect(
+    "is never the equivalent of an expression outside the class, not even one written as its key",
+    (ctx) =>
+      everyMember(
+        ctx,
+        {
+          box: "a logarithm, a trigonometric function, an absolute value or root of a variable, π or a variable in an exponent, a constant power of Euler's number, a negative under a root, a numeral binary64 does not hold",
+          members: [
+            "\\log(x)",
+            "\\ln(x)",
+            "\\sin(x)",
+            "\\left|x\\right|",
+            "x^{\\frac{1}{2}}",
+            "\\sqrt{x}",
+            "2^{\\pi x}",
+            "x^{y}",
+            "\\exp(1)",
+            "\\sqrt{-4}",
+            "123456789012345678",
+          ],
+          oracle: "exact-math.ts's class: what it cannot decide exactly it refuses",
+          suite: "processing/alpha/equivalent-outside-class",
+        },
+        (outside) => {
+          assert.isFalse(equivalent(arm("expression"), outside, outside), outside);
+        },
+      ),
+  );
+
+  it("holds an answer to its key's cost: a power past it is refused at once, one within it read exactly", () => {
+    const expression = arm("expression");
+    assert.isFalse(equivalent(expression, "(x+1)^{1000000}", "x"));
+    assert.isFalse(equivalent(expression, "2^{1000000000}", "1"));
+    assert.isFalse(equivalent(expression, "1000000000!", "1"));
+    assert.isTrue(equivalent(expression, "(x+1)^{2}-x^{2}", "2x+1"));
+    assert.isTrue(equivalent(expression, "2^{10}", "1024"));
+    assert.isTrue(equivalent(expression, "5!", "120"));
   });
 
   it("holds a number to its value, its tolerance and its form", () => {
@@ -140,6 +210,8 @@ describe("equivalent", () => {
     verdicts("number fraction 0", "3/4", ["3/4", "\\frac{3}{4}", "\\frac{6}{8}"], ["0.75", "1/4"]);
     verdicts("number mixed-number 0", "3\\frac{1}{2}", ["3\\frac{1}{2}", "3 1/2"], ["3.5", "7/2"]);
     verdicts("number decimal 0.01", "3.14", ["3.14", "3.141", "3.15"], ["3.16", "3.12"]);
+    verdicts("number any 0", "\\frac{1}{3}", ["\\frac{2}{6}"], ["0.333333333333333", "\\sqrt{2}"]);
+    verdicts("number any 0", "0.3", ["0.1+0.2"], ["0.30000000000000004"]);
   });
 
   it("holds a tuple to its brackets, its count and each member in order", () => {
@@ -170,10 +242,13 @@ describe("equivalent", () => {
     verdicts("exact-text case-insensitive", "Paris", ["paris", "PARIS"], ["Pari"]);
   });
 
-  it("is total: a text nested past its reader's bound is no equivalent, never a thrown stack", () => {
-    const deep = `${"(".repeat(5000)}1${")".repeat(5000)}`;
-    assert.isFalse(equivalent(arm("expression"), deep, "1"));
-    assert.isFalse(equivalent(arm("number any 0"), deep, "1"));
+  it("reads a text nested past ten thousand brackets, in memory, never the call stack", () => {
+    const nested = (open: string, close: string): string =>
+      `${open.repeat(20_000)}x${close.repeat(20_000)}`;
+    assert.isTrue(equivalent(arm("expression"), nested("(", ")"), "x"));
+    assert.isTrue(equivalent(arm("expression"), nested("{", "}"), "x"));
+    assert.isTrue(equivalent(arm("expression"), nested("\\left(", "\\right)"), "x"));
+    assert.isFalse(equivalent(arm("expression"), nested("|", "|"), "x"));
   });
 
   it("is found by its definition, and gives NULL for a NULL response, a blank entry", () => {
@@ -290,10 +365,7 @@ const listedDifferences: readonly [
   readonly [string, { readonly verdict: boolean; readonly why: string }],
   ...(readonly [string, { readonly verdict: boolean; readonly why: string }])[],
 ] = [
-  [
-    "5!\u0000120",
-    { verdict: true, why: "5! is 120: factorial is arithmetic, which the service left out" },
-  ],
+  ["5!\u0000120", { verdict: true, why: "5! is 120: a constant's factorial is in the class" }],
   [
     "x mod 2\u0000x mod 2",
     { verdict: true, why: "an answer written as its key is its key: G reads mod as m·o·d" },
@@ -318,17 +390,16 @@ const listedDifferences: readonly [
     "sqrt(x^2)\u0000abs(x)",
     {
       verdict: false,
-      why: "typed as words these are letters' products of other variables; the math entry writes \\sqrt{x^2} and \\left|x\\right|, which the arm credits",
+      why: "typed as words these are letters' products of other variables, and the entry's \\sqrt{x^2} and \\left|x\\right| are outside the class",
     },
   ],
-  ["ln(x)\u0000log(x)", { verdict: false, why: "log is the common logarithm, ln the natural one" }],
-  [
-    "log(exp(x))\u0000x",
-    { verdict: false, why: "log is the common logarithm: log(e^x) is x·log(e)" },
-  ],
+  ["ln(x)\u0000log(x)", { verdict: false, why: "a logarithm is outside the class" }],
+  ["log(x)\u0000log(x)", { verdict: false, why: "a logarithm is outside the class" }],
+  ["log(exp(x))\u0000x", { verdict: false, why: "a logarithm is outside the class" }],
+  ["log10(x)\u0000log10(x)", { verdict: false, why: "a logarithm is outside the class" }],
   [
     "log10(100)\u00002",
-    { verdict: false, why: "G reads log10(100) as log(10·100), 3; the entry writes \\log_{10}" },
+    { verdict: false, why: "G reads log10(100) as log(10·100): a logarithm, outside the class" },
   ],
   [
     "x + 10%\u00001.1x",
@@ -397,10 +468,7 @@ describe("equivalent against AlgebraicEquivalence's oracle table", () => {
     ),
   );
 
-  it("credits the math entry's own spellings of the pairs it decides otherwise", () => {
-    const expression = arm("expression");
-    assert.isTrue(equivalent(expression, "\\sqrt{x^2}", "\\left|x\\right|"));
-    assert.isTrue(equivalent(expression, "2.40\\times10^{-9}", "2.4\\times10^{-9}"));
-    assert.isTrue(equivalent(expression, "\\ln\\left(e^{x}\\right)", "x\\ln\\left(e\\right)"));
+  it("credits the math entry's own spelling of a pair it decides otherwise", () => {
+    assert.isTrue(equivalent(arm("expression"), "2.40\\times10^{-9}", "2.4\\times10^{-9}"));
   });
 });

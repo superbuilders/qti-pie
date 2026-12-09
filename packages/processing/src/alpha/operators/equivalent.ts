@@ -7,16 +7,28 @@
  * or the key is NULL (QTI's NULL law, so a blank entry is no equivalent). It is pure and total: an
  * answer that does not read in its arm is false.
  *
- * Math is read and compared by `#processing/alpha/math-reading.ts` (G's reading, compared as
- * functions at fixed sample points); exact text by its white space collapsed and trimmed, its case
- * folded as reading `host-fold-and-math` folds it where the arm says so.
+ * Math is read by `#processing/alpha/math-reading.ts` (G's reading) and compared exactly by
+ * `#processing/alpha/exact-math.ts`: each math arm admits the class that module states, its
+ * expressions equal exactly where their canonical forms are, and an answer or key outside the class
+ * is no equivalent. Numbers, tolerances and a quantity's numeral are exact rationals as written.
+ * Exact text is compared with its white space collapsed and trimmed, its case folded as reading
+ * `host-fold-and-math` folds it where the arm says so.
  *
  * @module
  */
 import { regex } from "arkregex";
 import {
-  constantOf,
+  atMost,
+  budgetOf,
+  decimalOf,
+  distance,
+  formOfTree,
+  rationalOf,
+} from "#processing/alpha/exact-math.ts";
+import type { Rational } from "#processing/alpha/exact-math.ts";
+import {
   isExpression,
+  keyForm,
   namesOf,
   readMath,
   sameFunction,
@@ -27,28 +39,52 @@ import { quantity } from "#processing/alpha/operators/quantity.ts";
 import { texNormal } from "#processing/alpha/operators/tex-normal.ts";
 import { domainOf, equivalentDefinition } from "#processing/alpha/response-domain.ts";
 import type { NumberForm, ResponseDomain } from "#processing/alpha/response-domain.ts";
-import { folded } from "#processing/alpha/text.ts";
+import { folded, lengthOf } from "#processing/alpha/text.ts";
 import { inlineOperator } from "#processing/operator.ts";
 import { single } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
 
 /**
- * The relative slack a number arm of tolerance 0 allows: binary64 rounding of the arithmetic an
- * answer writes (`0.1+0.2` is `0.3`).
- */
-const roundingSlack = 1e-12;
-
-/**
- * Whether two numbers are within a number arm's tolerance.
+ * Whether two exact values are within a tolerance, itself read exactly from its one spelling.
  *
  * @param answer - The answer's value.
  * @param key - The key's value.
- * @param tolerance - The arm's absolute tolerance, 0 for equality within rounding.
+ * @param tolerance - The arm's absolute tolerance.
  * @returns Whether they are.
  */
-const withinTolerance = (answer: number, key: number, tolerance: number): boolean =>
-  Math.abs(answer - key) <=
-  (tolerance === 0 ? roundingSlack * Math.max(1, Math.abs(key)) : tolerance);
+const withinTolerance = (answer: Rational, key: Rational, tolerance: number): boolean => {
+  const bound = decimalOf(String(tolerance));
+
+  return bound !== undefined && atMost(distance(answer, key), bound);
+};
+
+/**
+ * A number arm's exact values: the key's and the answer's, each a constant rational of the class,
+ * naming no variable, the answer held to the key's budget for its length.
+ *
+ * @param answer - The answer's tree.
+ * @param length - The answer's length.
+ * @param key - The key's text.
+ * @returns The two values, or none.
+ */
+const numberValues = (
+  answer: MathTree,
+  length: number,
+  key: string,
+): { readonly answer: Rational; readonly key: Rational } | undefined => {
+  const keyTree = readMath(key);
+  const keyed = keyTree === undefined || namesOf(keyTree).length > 0 ? undefined : keyForm(keyTree);
+  const keyValue = keyed === undefined ? undefined : rationalOf(keyed);
+  const answered =
+    keyed === undefined || namesOf(answer).length > 0 || !isExpression(answer)
+      ? undefined
+      : formOfTree(answer, budgetOf(keyed, length));
+  const value = answered === undefined ? undefined : rationalOf(answered);
+
+  return keyValue === undefined || value === undefined
+    ? undefined
+    : { answer: value, key: keyValue };
+};
 
 /**
  * Whether a tree is a numeral of an integer value.
@@ -57,7 +93,7 @@ const withinTolerance = (answer: number, key: number, tolerance: number): boolea
  * @returns Whether it is.
  */
 const isIntegerNumeral = (tree: MathTree): boolean =>
-  tree.kind === "number" && Number.isInteger(tree.value);
+  tree.kind === "number" && decimalOf(tree.text)?.d === 1n;
 
 /**
  * Whether an answer's tree is written in a number arm's form.
@@ -191,12 +227,14 @@ const keyEquationOf = (key: string, dependent: readonly string[]): KeyEquation |
  *
  * @param domain - The arm.
  * @param answer - The answer's text.
+ * @param length - The answer's length, its budget's.
  * @param key - The key's text.
  * @returns Whether it is.
  */
 const equationEquivalent = (
   domain: Extract<ResponseDomain, { readonly kind: "equation" }>,
   answer: string,
+  length: number,
   key: string,
 ): boolean => {
   const keyed = keyEquationOf(key, domain.dependent);
@@ -209,7 +247,7 @@ const equationEquivalent = (
   const equal = (side: string): boolean => {
     const read = readMath(side);
 
-    return read !== undefined && sameFunction(read, keyed.expression);
+    return read !== undefined && sameFunction(read, length, keyed.expression);
   };
   if (right === undefined) {
     return domain.left === "optional" && equal(left);
@@ -249,10 +287,11 @@ const tupleOf = (
  * member the same function as the key's.
  *
  * @param answer - The answer's text.
+ * @param length - The answer's length, its budget's.
  * @param key - The key's text.
  * @returns Whether it is.
  */
-const tupleEquivalent = (answer: string, key: string): boolean => {
+const tupleEquivalent = (answer: string, length: number, key: string): boolean => {
   const keyed = tupleOf(key);
   const answered = tupleOf(answer);
 
@@ -264,7 +303,7 @@ const tupleEquivalent = (answer: string, key: string): boolean => {
     keyed.members.every((member, at) => {
       const other = answered.members[at];
 
-      return other !== undefined && sameFunction(member, other);
+      return other !== undefined && sameFunction(other, length, member);
     })
   );
 };
@@ -364,16 +403,21 @@ const intervalOf = (text: string): Interval | undefined => {
 /**
  * Whether two interval ends are the same: infinities of one sign, or the same function.
  *
- * @param a - One end.
- * @param b - The other.
+ * @param keyed - The key's end.
+ * @param answered - The answer's end.
+ * @param length - The answer's length, its budget's.
  * @returns Whether they are.
  */
-const sameEnd = (a: End, b: End): boolean => {
-  if (a.kind === "infinite" || b.kind === "infinite") {
-    return a.kind === "infinite" && b.kind === "infinite" && a.negative === b.negative;
+const sameEnd = (keyed: End, answered: End, length: number): boolean => {
+  if (keyed.kind === "infinite" || answered.kind === "infinite") {
+    return (
+      keyed.kind === "infinite" &&
+      answered.kind === "infinite" &&
+      keyed.negative === answered.negative
+    );
   }
 
-  return sameFunction(a, b);
+  return sameFunction(answered, length, keyed);
 };
 
 /**
@@ -381,10 +425,11 @@ const sameEnd = (a: End, b: End): boolean => {
  * key's.
  *
  * @param answer - The answer's text.
+ * @param length - The answer's length, its budget's.
  * @param key - The key's text.
  * @returns Whether it is.
  */
-const intervalEquivalent = (answer: string, key: string): boolean => {
+const intervalEquivalent = (answer: string, length: number, key: string): boolean => {
   const keyed = intervalOf(key);
   const answered = intervalOf(answer);
 
@@ -393,8 +438,8 @@ const intervalEquivalent = (answer: string, key: string): boolean => {
     answered !== undefined &&
     keyed.open === answered.open &&
     keyed.close === answered.close &&
-    sameEnd(keyed.ends[0], answered.ends[0]) &&
-    sameEnd(keyed.ends[1], answered.ends[1])
+    sameEnd(keyed.ends[0], answered.ends[0], length) &&
+    sameEnd(keyed.ends[1], answered.ends[1], length)
   );
 };
 
@@ -407,10 +452,11 @@ const intervalEquivalent = (answer: string, key: string): boolean => {
  */
 const quantityOf = (
   text: string,
-): { readonly unit: string; readonly value: number } | undefined => {
+): { readonly unit: string; readonly value: Rational } | undefined => {
   const read = quantity(normalizeSpace(texNormal(text)));
+  const value = read === undefined ? undefined : decimalOf(read.numeral);
 
-  return read?.unit === undefined ? undefined : { unit: read.unit, value: read.value };
+  return read?.unit === undefined || value === undefined ? undefined : { unit: read.unit, value };
 };
 
 /**
@@ -422,34 +468,33 @@ const quantityOf = (
  * @returns Whether it is.
  */
 export const equivalent = (domain: ResponseDomain, answer: string, key: string): boolean => {
+  const length = lengthOf(answer);
   switch (domain.kind) {
     case "number": {
       const tree = readMath(answer);
-      const value = constantOf(answer);
-      const keyValue = constantOf(key);
+      const values = tree === undefined ? undefined : numberValues(tree, length, key);
 
       return (
         tree !== undefined &&
-        value !== undefined &&
-        keyValue !== undefined &&
+        values !== undefined &&
         writtenIn(tree, domain.form) &&
-        withinTolerance(value, keyValue, domain.tolerance)
+        withinTolerance(values.answer, values.key, domain.tolerance)
       );
     }
     case "expression": {
       const read = readMath(answer);
       const keyed = readMath(key);
 
-      return read !== undefined && keyed !== undefined && sameFunction(read, keyed);
+      return read !== undefined && keyed !== undefined && sameFunction(read, length, keyed);
     }
     case "equation": {
-      return equationEquivalent(domain, answer, key);
+      return equationEquivalent(domain, answer, length, key);
     }
     case "tuple": {
-      return tupleEquivalent(answer, key);
+      return tupleEquivalent(answer, length, key);
     }
     case "interval": {
-      return intervalEquivalent(answer, key);
+      return intervalEquivalent(answer, length, key);
     }
     case "quantity": {
       const read = quantityOf(answer);

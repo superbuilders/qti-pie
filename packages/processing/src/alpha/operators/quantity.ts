@@ -25,6 +25,11 @@ import type { Null, RecordValue } from "#processing/value.ts";
  * A quantity: its numeral's value, the unit its rest names, and its rest.
  */
 export interface Quantity {
+  /**
+   * The numeral as written, its sign before it and its commas removed: its exact decimal, which
+   * `value` rounds to binary64.
+   */
+  readonly numeral: string;
   readonly rest: string | undefined;
   readonly unit: Unit | undefined;
   readonly value: number;
@@ -72,7 +77,9 @@ export const quantity = (text: string): Quantity | undefined => {
     return undefined;
   }
 
-  return { rest, unit, value: Number(`${sign === "-" ? "-" : ""}${numeral.replaceAll(",", "")}`) };
+  const written = `${sign === "-" ? "-" : ""}${numeral.replaceAll(",", "")}`;
+
+  return { numeral: written, rest, unit, value: Number(written) };
 };
 
 /**

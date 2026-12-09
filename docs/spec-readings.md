@@ -7840,13 +7840,15 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      typed data and never prose: a literal outside the grammar below refuses the document, as any literal operand its
      operator's `parse` refuses does. Each domain has one spelling, its tokens separated by one space:
 
-     - `number <form> <tolerance>`: an answer naming no variable whose value is the key's within `tolerance`, an
-       `xs:double` lexical at least 0 in ECMAScript's `String` spelling (`0`, `0.01`), absolute, 0 meaning equal
-       within binary64 rounding (a relative 1e-12); `form` is what the answer must be written as: `any` (any numeric
-       expression), `integer` (a numeral of an integer value), `decimal` (a numeral), `fraction` (a quotient of two
-       integer numerals) or `mixed-number` (a whole number and such a fraction);
-     - `expression`: an answer that is the key's function: the same free variables, by name and case, and the same
-       value at every sample point (below);
+     - `number <form> <tolerance>`: an answer naming no variable whose value is a rational the key's is within
+       `tolerance`, an `xs:double` lexical at least 0 in ECMAScript's `String` spelling (`0`, `0.01`), absolute, each
+       value and the tolerance exact rationals as written, so `0.1+0.2` is `0.3` and `0.333333333333333` is not
+       `\frac{1}{3}`; `form` is what the answer must be written as: `any` (any numeric expression), `integer` (a
+       numeral of an integer value), `decimal` (a numeral), `fraction` (a quotient of two integer numerals) or
+       `mixed-number` (a whole number and such a fraction). A value outside the rationals (`\sqrt{2}`, `\pi`) is
+       outside the arm;
+     - `expression`: an answer that is the key's function, exactly (below), naming the same free variables, by name
+       and case;
      - `equation <dependent> <sides> <left>`: the key is `V = E` (or `E = V`) with `V` one of `dependent`'s spellings,
        one ASCII letter each, joined by `|` (`B|b`); an answer is `V = E'`, with `V` any declared spelling, written as
        a name or in function notation over exactly `E`'s free variables (`B(t)`), and `E'` the function `E` is; its
@@ -7855,20 +7857,52 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      - `tuple`: the key's brackets and member count, each member the function the key's is, in order;
      - `interval`: the key's two brackets, each end the key's (`\infty` and `-\infty` as written), in order;
      - `quantity <tolerance>`: a numeral and a unit, the unit the key's (the `quantity` operator's reading of both,
-       `#processing/alpha/operators/quantity.ts`) and the value the key's within `tolerance`;
+       `#processing/alpha/operators/quantity.ts`) and the value, the numeral as written, the key's within `tolerance`;
      - `exact-text <case>`: the key's text, white space collapsed and trimmed, its case compared where `case` is
        `case-sensitive` and folded where it is `case-insensitive` (reading `host-fold-and-math`'s fold). This is the
        one arm that is not math.
 
      Math is read as the live math entries are graded: tex-normal, then math-canonical's reader
-     (`#processing/alpha/math-reading.ts`), so `x^23` is x²·3 there as here. `\log` is the common logarithm and `\ln` the natural one, `%` is a hundredth, `π` is the one constant, and a
-     run of letters G reads as no function word (`sqrt`, `abs`, `mod`) is its letters' product, as the math entry's
-     TeX never writes it otherwise (`\sqrt{x}`, `\left|x\right|`); a text nested past 256 brackets is read as none, a
-     provisional bound on G's recursive reader (its `deepestNesting`). Two functions are equal where they name
-     the same free variables and, at each of 25 fixed sample points, both are defined and agree within a relative 1e-9
-     or neither is defined, and at least five points define both: a pure, total function of the three operands
-     (`#processing/alpha/operators/equivalent.ts`). An answer the reader cannot read, a NULL response (a blank entry,
-     §2.11) and a relation where the arm wants an expression are never equivalent.
+     (`#processing/alpha/math-reading.ts`), so `x^23` is x²·3 there as here; `%` is a hundredth, `π` is the one constant
+     name, Euler's number is `\exp`, and a run of letters G reads as no function word (`sqrt`, `abs`, `mod`) is its
+     letters' product, as the math entry's TeX never writes it otherwise (`\sqrt{x}`, `\left|x\right|`). A numeral of
+     more than 15 significant digits is read as none, since G prints a numeral through binary64, which holds every
+     decimal of 15 significant digits exactly (`DBL_DIG`). Every reader and walk keeps its own stack, so a text nested
+     ten thousand deep reads in memory linear in its depth; math-canonical's reader, which AlphaTest grades with, is
+     one of them.
+
+     Two expressions are compared exactly, never at sample points: equality at fixed points is a probabilistic
+     identity test, and an expression that vanishes at every point (`x` plus the product of `x` less each point) passes
+     it. Each math arm admits one class, and decides it exactly (`#processing/alpha/exact-math.ts`): quotients of
+     exponential polynomials, each term a rational times `π^k`, radicals of primes `p^f` (f in (0, 1)), integer powers
+     of the variables, and `exp` of a sum of polynomials with no constant term times `ln b`, `b` a prime or Euler's
+     number. Written as such terms, collected, a sum is zero exactly where it has no term: exponential polynomials
+     with distinct exponents are linearly independent; `1` and the `ln p` are linearly independent over the rationals
+     (Lindemann, and unique factorisation); and `π^k Π p^f` are linearly independent over the rationals (π
+     transcendental over the algebraic numbers, Lindemann; products of rational powers of distinct primes with
+     exponents in [0, 1), Besicovitch 1940 and Mordell 1953). Two quotients are equal wherever both are defined
+     exactly where their cross products are, so `\frac{x^2-1}{x-1}` is `x+1`. The class holds every polynomial,
+     rational function, radical of a rational, `π r^2` and exponential growth and decay (`100(2)^{t/30}`,
+     `100(2^{1/30})^t` and `100\cdot4^{t/60}` are one form). What it cannot decide exactly it refuses, at the arm, as
+     no equivalent whoever writes it: a logarithm, a trigonometric function, an absolute value or factorial of
+     anything but a constant, a root or non-integer power of a variable (`\sqrt{x}`: its sign), a variable or π in an
+     exponential's base, π in an exponent, a constant power of Euler's number (whether `e^r` and π are algebraically
+     independent is open), a negative constant under a non-integer power, and a radical of an integer past
+     3,317,044,064,679,887,385,961,981, below which Miller–Rabin with thirteen prime witnesses factors exactly
+     (Sorenson and Webster 2017). A key outside the class makes its own key no equivalent, which the grading proof
+     refuses.
+
+     Deciding identities among expressions with powers is polynomial identity testing, for which no deterministic
+     method short of expansion is known, and `(x+1)^n` expands to `n+1` terms. So an answer is held to its key: a power
+     or factorial whose result would pass the key's own degree or coefficient bits by more than one per character the
+     answer writes is outside the class, and is never computed. An equivalent answer reaches that far only by writing
+     powers that cancel (`(x^{100}+1)-x^{100}` against `1`); every other is read exactly. The bound is derived, never
+     chosen: a key's degree and coefficient bits are its own form's (`sizeOf`), a power's are its base's times its
+     exponent, a factorial's are counted as it is built, and the check runs before the power or factorial is computed
+     (`budgetOf`, `#processing/alpha/exact-math.ts`; the qti-pie coordinator's ruling of 2026-12-09, that it stands).
+     So the cost of reading an answer is polynomial in its key's size and its own length. This is a pure, total function
+     of the three operands (`#processing/alpha/operators/equivalent.ts`). An answer the reader cannot read, a NULL
+     response (a blank entry, §2.11) and a relation where the arm wants an expression are never equivalent.
 
      QTI's own operators do the rest: the condition, the outcome it sets, and an item of several entries summing one
      condition each (`armedProcessingXml`, `#processing/alpha/response-domain.ts`, writes exactly this). The arm is

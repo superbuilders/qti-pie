@@ -21,7 +21,9 @@
  */
 import { collapsed } from "@bjornpagen/grizzle-text/text";
 import { regex } from "arkregex";
-import { constantOf, namesOf, readMath } from "#processing/alpha/math-reading.ts";
+import { atMost, decimalOf, rational, rationalOf } from "#processing/alpha/exact-math.ts";
+import type { Rational } from "#processing/alpha/exact-math.ts";
+import { keyForm, namesOf, readMath } from "#processing/alpha/math-reading.ts";
 import { algebraicEquivalenceOperator } from "#processing/alpha/operators/algebraic-equivalence.ts";
 import { equivalent } from "#processing/alpha/operators/equivalent.ts";
 import { mathCanonicalOperator } from "#processing/alpha/operators/math-canonical.ts";
@@ -648,16 +650,26 @@ const numberProbes = (
   domain: Extract<ResponseDomain, { readonly kind: "number" }>,
   key: string,
 ): readonly Probe[] => {
-  const value = constantOf(key);
+  const tree = readMath(key);
+  const form = tree === undefined ? undefined : keyForm(tree);
+  const value = form === undefined ? undefined : rationalOf(form);
+  const tolerance = decimalOf(String(domain.tolerance));
   const normal = texNormal(key);
-  const past = value === undefined ? [] : [String(value + Math.max(1, 2 * domain.tolerance))];
+  const step =
+    tolerance === undefined || atMost(rational(2n * tolerance.n, tolerance.d), rational(1n, 1n))
+      ? rational(1n, 1n)
+      : rational(2n * tolerance.n, tolerance.d);
+  const past =
+    value === undefined
+      ? []
+      : [texOf(rational(value.n * step.d + step.n * value.d, value.d * step.d))];
   const otherForm =
     value === undefined || domain.form === "any"
       ? []
       : [
           domain.form === "fraction" || domain.form === "mixed-number"
-            ? String(value)
-            : `\\frac{${String(2 * value)}}{2}`,
+            ? (decimalWritten(value) ?? texOf(value))
+            : `\\frac{${String(2n * value.n)}}{${String(2n * value.d)}}`,
         ];
 
   return probesFrom(
@@ -679,6 +691,56 @@ const numberProbes = (
       ),
     ],
   );
+};
+
+/**
+ * A rational as TeX writes it: an integer numeral, or a fraction with its sign before it.
+ *
+ * @param value - The rational.
+ * @returns Its text.
+ */
+const texOf = (value: Rational): string => {
+  if (value.d === 1n) {
+    return String(value.n);
+  }
+
+  const sign = value.n < 0n ? "-" : "";
+  const magnitude = value.n < 0n ? -value.n : value.n;
+
+  return `${sign}\\frac{${String(magnitude)}}{${String(value.d)}}`;
+};
+
+/**
+ * A rational as a decimal numeral, where its denominator has no prime but 2 and 5.
+ *
+ * @param value - The rational.
+ * @returns Its numeral, or none.
+ */
+const decimalWritten = (value: Rational): string | undefined => {
+  let rest = value.d;
+  let places = 0;
+  for (const prime of [2n, 5n]) {
+    let count = 0;
+    while (rest % prime === 0n) {
+      rest /= prime;
+      count += 1;
+    }
+
+    places = Math.max(places, count);
+  }
+
+  if (rest !== 1n) {
+    return undefined;
+  }
+
+  const scaled = (value.n * 10n ** BigInt(places)) / value.d;
+  const sign = scaled < 0n ? "-" : "";
+  const digits = String(scaled < 0n ? -scaled : scaled).padStart(places + 1, "0");
+  const point = digits.length - places;
+
+  return places === 0
+    ? `${sign}${digits}`
+    : `${sign}${digits.slice(0, point)}.${digits.slice(point)}`;
 };
 
 /**
@@ -785,7 +847,7 @@ const quantityProbes = (
     return probesFrom([["the key", key]], [["a blank", ""]]);
   }
 
-  const numeral = String(read.value);
+  const { numeral } = read;
 
   return probesFrom(
     [
