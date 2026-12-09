@@ -16,8 +16,10 @@ export type Place = "after" | "before" | "beside" | "none" | "prompt";
 
 /**
  * One part of the body: its name, the `data-probe` of the element that holds it (for one placed
- * `before`, `after` or `none`), or of its interaction's root (`of`, for one placed `prompt` or
- * `beside`); for one placed `beside`, the words it stands beside; and where its control stands.
+ * `before`, `after` or `none`, `of` where another part's probe is that element), or of its
+ * interaction's root (`of`, for one placed `prompt` or `beside`); for one placed `beside`, the
+ * words it stands beside; and where its control stands. The parts placed `before` one element
+ * stand in document order.
  */
 export interface Part {
   readonly name: string;
@@ -31,9 +33,11 @@ export interface Part {
  * (implementation guide 5.2.1: "any text or alternative text ... is by default expected to be read
  * aloud"), and each part has its one control where HTML's content models let one stand:
  *
- * - **before** a block of the body proper, as its previous sibling, at the top of what it reads: a
- *   paragraph's words (whatever phrasing it holds, a `span`, a `label`, a link, an inline answer
- *   box, an Inline Choice, whose options admit only text and are said in their sentence), a
+ * - **before** a block of the body proper, among the controls right before it, at the top of what it
+ *   reads, one for each of its parts in document order: a paragraph's words (whatever phrasing it
+ *   holds, a `span`, a `label`, a link, an inline answer box, an Inline Choice, whose place its
+ *   sentence says as a blank), each option of an Inline Choice it holds, a part of its own whose
+ *   `option` admits only text (READ-ALOUD contract 67, as amended), after its sentence's, a
  *   figure's paragraph, a `details`, whose content shows only while it is open and whose `summary`
  *   a press opens, so no control stands inside it, and a Hotspot's picture's words, before the
  *   interaction;
@@ -79,6 +83,8 @@ export const parts = dictionary<Part>([
   { name: "order-word", of: "order", place: "beside", words: "first" },
   { name: "order-next", of: "order", place: "beside", words: "last" },
   { name: "inline", place: "before" },
+  { name: "inline-option", of: "inline", place: "before" },
+  { name: "inline-option-next", of: "inline", place: "before" },
   { name: "hotspot-prompt", of: "hotspot-root", place: "prompt" },
   { name: "hotspot-root", place: "before" },
   { name: "hotspot", of: "hotspot-root", place: "beside", words: "North" },
@@ -119,7 +125,12 @@ export const picture = "images/map.png";
 
 /**
  * The body: every part of {@link parts}, its probe on the element that holds it or on its
- * interaction's root.
+ * interaction's root. Every text alternative in it is a real one, so the QC level passes the item
+ * and its page draws every control: the Hotspot's picture says what it shows ("A map of an
+ * island"), since a kind word with nothing after it ("A map") is a placeholder by CONTRACT 50(2),
+ * WCAG 2.2's F30, and one placeholder refuses the whole document (plate's `isPlaceholder`).
+ *
+ * @see {@link https://www.w3.org/WAI/WCAG22/Techniques/failures/F30 | WCAG 2.2 F30}
  */
 export const body = [
   `<div><p data-probe="stem">Read the words.</p></div>`,
@@ -141,5 +152,5 @@ export const body = [
   `<qti-match-interaction data-probe="match" response-identifier="R-match" max-associations="1"><qti-simple-match-set><qti-simple-associable-choice identifier="Q" match-max="1"><span>cat</span></qti-simple-associable-choice></qti-simple-match-set><qti-simple-match-set><qti-simple-associable-choice identifier="S" match-max="1">pet</qti-simple-associable-choice></qti-simple-match-set></qti-match-interaction>`,
   `<qti-order-interaction data-probe="order" response-identifier="R-order"><qti-simple-choice identifier="T"><span>first</span></qti-simple-choice><qti-simple-choice identifier="U">last</qti-simple-choice></qti-order-interaction>`,
   `<p data-probe="inline">Pick <qti-inline-choice-interaction response-identifier="R-inline"><qti-inline-choice identifier="V">red</qti-inline-choice><qti-inline-choice identifier="W">blue</qti-inline-choice></qti-inline-choice-interaction> now.</p>`,
-  `<qti-hotspot-interaction data-probe="hotspot-root" response-identifier="R-hotspot" max-choices="1"><qti-prompt><p>Tap one.</p></qti-prompt><object data="${picture}" type="image/png" width="100" height="100">A map</object><qti-hotspot-choice identifier="H1" shape="circle" coords="50,50,10" hotspot-label="North"/><qti-hotspot-choice identifier="H2" shape="circle" coords="20,20,10" hotspot-label="South"/></qti-hotspot-interaction>`,
+  `<qti-hotspot-interaction data-probe="hotspot-root" response-identifier="R-hotspot" max-choices="1"><qti-prompt><p>Tap one.</p></qti-prompt><object data="${picture}" type="image/png" width="100" height="100">A map of an island</object><qti-hotspot-choice identifier="H1" shape="circle" coords="50,50,10" hotspot-label="North"/><qti-hotspot-choice identifier="H2" shape="circle" coords="20,20,10" hotspot-label="South"/></qti-hotspot-interaction>`,
 ].join("");

@@ -13,21 +13,25 @@
  *   draws in its slot. A part at a block of the body proper holds its control before it; a list
  *   item, a cell, a figure's caption, a definition's term and description, a Gap Match's sentence
  *   and a Hot Text's passage hold it after their own words; a prompt's follows the prompt; and a
- *   choice's stands beside its words. A link's, a label's or a `span`'s words, an inline answer
- *   box's and an Inline Choice's options are words of their paragraph and are said by its control,
- *   and a `details` is said whole, by a control before it, since its content shows only while it is
- *   open.
+ *   choice's stands beside its words. A link's, a label's or a `span`'s words and an inline answer
+ *   box are words of their paragraph and are said by its control; an Inline Choice's option, a part
+ *   of its own (READ-ALOUD contract 67, as amended) whose `option` admits only text, holds its
+ *   control before its paragraph, after the paragraph's own; and a `details` is said whole, by a
+ *   control before it, since its content shows only while it is open.
  * - RP3, never inside another control: no control stands inside a `label`, a `button` or an `a`.
  *
- * The places: `before` a part's probe, its previous sibling; `after` its probe's own content, its
+ * The places: `before` a part's probe, in the run of controls right before it, the part's own
+ * among the parts placed before that probe, in document order; `after` its probe's own content, its
  * last child; `prompt`, after its interaction's prompt; `beside` its words, inside its
  * interaction, the control's parent holding those words and the control alone; or none.
  *
  * Kills: a body block whose control stands after it fails RP1 at `stem`; a control before an
  * element whose parent fixes its place fails RP1 at `figcaption` and `term`; a choice whose control
  * stands inside its label fails RP3; a `details` said by parts inside it fails RP1 at `details`; a
- * part that takes a control at every reference rather than once fails RP1's count; and a slotted
- * interaction's blank said by a control of its own fails RP1 at `slot-box`.
+ * part that takes a control at every reference rather than once fails RP1's count; a drop-down
+ * whose options are said in their sentence, or whose option's control stands before the sentence's,
+ * fails RP1 at `inline` and its options; and a slotted interaction's blank said by a control of its
+ * own fails RP1 at `slot-box`.
  *
  * @module
  */
@@ -125,6 +129,25 @@ const textOf = (element: Element): string =>
   element.textContent.replaceAll(regex("\\s+", "gu"), " ").trim();
 
 /**
+ * The run of read-aloud controls right before an element, in document order.
+ *
+ * @param element The element.
+ * @returns The controls.
+ */
+const controlsBefore = (element: Element): readonly Element[] => {
+  const run: Element[] = [];
+  for (
+    let sibling = element.previousElementSibling;
+    sibling?.matches(readAloudPart) === true;
+    sibling = sibling.previousElementSibling
+  ) {
+    run.unshift(sibling);
+  }
+
+  return run;
+};
+
+/**
  * Tell whether a control stands at a part's place.
  *
  * @param document The page.
@@ -137,7 +160,15 @@ const standsAt = (document: Document, part: Part, control: Element): boolean => 
 
   switch (part.place) {
     case "before": {
-      return probe?.previousElementSibling === control;
+      const run = probe === null ? [] : controlsBefore(probe);
+      const sharing = parts.filter(
+        (other) => other.place === "before" && (other.of ?? other.name) === (part.of ?? part.name),
+      );
+
+      return (
+        run.length === sharing.length &&
+        run[sharing.findIndex((other) => other.name === part.name)] === control
+      );
     }
     case "after": {
       return probe?.lastElementChild === control;
