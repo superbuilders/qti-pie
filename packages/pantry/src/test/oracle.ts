@@ -286,6 +286,7 @@ export const oracleRules = [
   "P29",
   "P36",
   "P8",
+  "package-budget",
   "package-identity",
   "package-relation-target",
   "pattern-language",
@@ -363,6 +364,7 @@ export type CodecRule = Extract<
   | "attribute-admission"
   | "href-path"
   | "manifest-root"
+  | "package-budget"
   | "reader-refusal"
   | "unmodeled-vocabulary"
   | "well-formedness"

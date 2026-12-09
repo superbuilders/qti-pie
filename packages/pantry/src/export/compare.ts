@@ -13,7 +13,7 @@ import { Array as Arr, Effect, Option } from "effect";
 import type { FileSystem, PlatformError } from "effect";
 import { readEntries } from "#pantry/package/read.ts";
 import type { PackageLocation, PackageReadError } from "#pantry/package/read.ts";
-import type { ZipEntry, ZipRefusal } from "#pantry/package/zip.ts";
+import type { PackageTooLarge, ZipEntry, ZipRefusal } from "#pantry/package/zip.ts";
 import { canonicalize } from "@qti-pie/crust/canonical.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 
@@ -60,7 +60,7 @@ export const byPath = (entries: readonly ZipEntry[]): Entries =>
  * What can stop a comparison of two packages: a package with no manifest at its root or an entry
  * outside it, a zip the container rules refuse, or the file system.
  */
-type CompareError = PackageReadError | ZipRefusal | PlatformError.PlatformError;
+type CompareError = PackageReadError | PackageTooLarge | ZipRefusal | PlatformError.PlatformError;
 
 /**
  * Find the first offset at which two byte strings differ.

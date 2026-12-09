@@ -10,15 +10,16 @@ import type { ReaderRefusal, WellFormednessError } from "@qti-pie/crust/errors.t
 import type { UnmodeledVocabulary, XmlVersionRefused } from "#pantry/model/shred.ts";
 import { readerOrigin, RefusalOrigin } from "#pantry/package/refusal-origin.ts";
 import type { PackageReadError } from "#pantry/package/read.ts";
-import type { ZipRefusal } from "#pantry/package/zip.ts";
+import type { PackageTooLarge, ZipRefusal } from "#pantry/package/zip.ts";
 import { precedence } from "#pantry/vocab/laws.ts";
 
 /**
  * The rules a package is refused under before any row exists, which no law keeps: the codec's
  * `xml-version` (an XML declaration whose version is no XML 1.x `VersionNum`), the reader's
- * `reader-refusal`, and the ZIP container's and the package reader's (`src/package/zip.ts`,
- * `read.ts`). The codec's `unmodeled-vocabulary` and `attribute-admission` and the reader's
- * `well-formedness` are laws' rules as well, in {@link precedence}.
+ * `reader-refusal`, the ZIP container's and the package reader's (`src/package/zip.ts`, `read.ts`),
+ * and `package-budget`, a package past the budgets either form is read under (`packageBudget`), a
+ * stated limit of the importer. The codec's `unmodeled-vocabulary` and `attribute-admission` and
+ * the reader's `well-formedness` are laws' rules as well, in {@link precedence}.
  */
 const codecRules = [
   "xml-version",
@@ -26,6 +27,7 @@ const codecRules = [
   "zip-format",
   "manifest-root",
   "href-path",
+  "package-budget",
 ] as const;
 
 /**
@@ -119,6 +121,7 @@ export class ImportRefused extends Schema.TaggedError<ImportRefused>()("ImportRe
 export type ReadRefusal =
   | ImportRefused
   | PackageReadError
+  | PackageTooLarge
   | ReaderRefusal
   | UnmodeledVocabulary
   | WellFormednessError
@@ -147,6 +150,12 @@ export const ruleOfError = (e: ReadRefusal): ImportRefused =>
           detail: refused.message,
           origin: readerOrigin,
           rules: [refused.rule === "manifest-root" ? "manifest-root" : "href-path"],
+        }),
+      PackageTooLarge: (refused) =>
+        new ImportRefused({
+          detail: refused.message,
+          origin: readerOrigin,
+          rules: ["package-budget"],
         }),
       ReaderRefusal: (refused) =>
         new ImportRefused({

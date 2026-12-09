@@ -151,6 +151,8 @@ const predict = Effect.fn("prewitness.predict")(function* predict(
     Effect.catchTags({
       PackageReadError: (failure) =>
         Effect.succeed(unread(failure.path, failure.message, readRules[failure.rule])),
+      PackageTooLarge: (failure) =>
+        Effect.succeed(unread(failure.entry, failure.message, "package-budget")),
       ZipRefusal: (failure) => Effect.succeed(unread(failure.entry, failure.message, failure.rule)),
     }),
   );
