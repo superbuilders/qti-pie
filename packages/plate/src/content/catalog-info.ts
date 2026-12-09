@@ -567,6 +567,29 @@ export const catalogInfoModule: ItemContentModule<
    */
   copy: (node) => node,
   element,
+  /**
+   * Rebuild the catalogs with each card's content replaced, a direct card's and each entry's.
+   *
+   * @param node The catalogs as read.
+   * @param map The content's replacement.
+   * @returns The catalogs with every card's content replaced.
+   */
+  mapNodes: (node, map) => ({
+    catalogs: node.catalogs.map((catalog) => ({
+      cards: catalog.cards.map((card): CatalogCardNode =>
+        card.kind === "direct"
+          ? { ...card, content: map(card.content) }
+          : {
+              ...card,
+              entries: Arr.map(card.entries, (entry) => ({
+                ...entry,
+                content: map(entry.content),
+              })),
+            },
+      ),
+      id: catalog.id,
+    })),
+  }),
   namespace: qtiNamespace,
   normalise: (source) => source,
   /**

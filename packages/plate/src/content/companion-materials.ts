@@ -402,6 +402,10 @@ export const companionMaterialsModule: ItemContentModule<
    */
   copy: (node) => node,
   element,
+  /**
+   * The node itself: it holds no body nodes.
+   */
+  mapNodes: (node) => node,
   namespace: qtiNamespace,
   normalise: (source) => source,
   /**

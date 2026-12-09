@@ -78,4 +78,34 @@ describe("validate/admitted.ts", () => {
         ]);
       }),
   );
+  it.effect(
+    "places a dropped URL's notice in an item's rubric block and in a catalog card, where the page shows them, not as a mark",
+    () =>
+      Effect.gen(function* placedInContent() {
+        const verdict = yield* admitted(
+          "items/placed.xml",
+          new TextEncoder().encode(
+            `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="placed" title="Placed" adaptive="false" time-dependent="false"><qti-item-body><qti-rubric-block use="instructions" view="candidate"><qti-content-body><p>Read <a href="javascript:alert(1)">this</a> first.</p></qti-content-body></qti-rubric-block><p data-catalog-idref="term">A prism</p></qti-item-body><qti-catalog-info><qti-catalog id="term"><qti-card support="glossary-on-screen"><qti-html-content><p>See <a href="javascript:alert(2)">the glass</a>.</p></qti-html-content></qti-card></qti-catalog></qti-catalog-info></qti-assessment-item>`,
+          ),
+        );
+        const body = "qti-assessment-item/qti-item-body";
+
+        assert.deepStrictEqual(
+          unsupportedFeatures(verdict),
+          [
+            {
+              feature: "url-scheme:javascript",
+              path: `${body}/qti-rubric-block/qti-content-body/p/a`,
+              shown: "notice",
+            },
+            {
+              feature: "url-scheme:javascript",
+              path: "qti-assessment-item/qti-catalog-info/qti-catalog/qti-card/qti-html-content/p/a",
+              shown: "notice",
+            },
+          ],
+          "a rubric block the candidate's view names and a glossary card are content the page shows, so the link's drop is a notice beside it there, as in the body",
+        );
+      }),
+  );
 });

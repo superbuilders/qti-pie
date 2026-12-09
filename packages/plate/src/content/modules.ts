@@ -138,7 +138,7 @@ export type ItemPayloadsHeld = {
  */
 type SteppedBody<E extends BodyContentElement> = Pick<
   BodyContentModule<E, ContentByLevel<BodyModules[E]>, CopyOf<BodyModules[E]>>,
-  "content" | "copy" | "element" | "normalise" | "parse" | "placement" | "redact"
+  "content" | "copy" | "element" | "mapNodes" | "normalise" | "parse" | "placement" | "redact"
 >;
 
 /**
@@ -154,7 +154,7 @@ type SteppedItem<E extends ItemContentElement> = Pick<
     KeptNodeOf<ItemModules[E]>,
     CopyOf<ItemModules[E]>
   >,
-  "content" | "copy" | "element" | "normalise" | "parse" | "placement" | "redact"
+  "content" | "copy" | "element" | "mapNodes" | "normalise" | "parse" | "placement" | "redact"
 >;
 
 /**
@@ -294,6 +294,81 @@ const copyWith = <E extends BodyContentElement>(
   element: node.element,
   kind: "content",
   payload: steppedBody[node.element].copy(node.node),
+});
+
+/**
+ * Rebuild a content node of one element with the body nodes it holds replaced, its module's
+ * `mapNodes`, at the same element and path.
+ *
+ * @template E The element.
+ * @param node The node.
+ * @param map The replacement of each list of body nodes it holds.
+ * @returns The node rebuilt.
+ */
+const mapWith = <E extends BodyContentElement>(
+  node: ContentNodeOf<E, NodeOf<BodyModules[E]>>,
+  map: (nodes: Nodes) => Nodes,
+): ContentNodeOf<E, NodeOf<BodyModules[E]>> => ({
+  element: node.element,
+  kind: "content",
+  node: steppedBody[node.element].mapNodes(node.node, map),
+  path: node.path,
+});
+
+/**
+ * Rebuild a content node with each list of body nodes it holds replaced, by its element's module's
+ * `mapNodes`: one case per element, each at its own element.
+ *
+ * @param node The content node.
+ * @param map The replacement of each list of body nodes it holds.
+ * @returns The node rebuilt.
+ */
+export const mapContentNodes = (node: ContentNode, map: (nodes: Nodes) => Nodes): ContentNode => {
+  switch (node.element) {
+    case "math": {
+      return mapWith(node, map);
+    }
+    case "qti-rubric-block": {
+      return mapWith(node, map);
+    }
+  }
+};
+
+/**
+ * Rebuild the nodes an item-placed module read from one element, each with the body nodes it holds
+ * replaced, through its `mapNodes`.
+ *
+ * @template E The element.
+ * @param element The element.
+ * @param content The item's content.
+ * @param map The replacement of each list of body nodes a node holds.
+ * @returns The nodes rebuilt, in document order.
+ */
+const mappedOf = <E extends ItemContentElement>(
+  element: E,
+  content: { readonly [X in E]: readonly ItemNodeOf<ItemModules[X]>[] },
+  map: (nodes: Nodes) => Nodes,
+): readonly ItemNodeOf<ItemModules[E]>[] => {
+  const itemModule = steppedItem[element];
+
+  return content[element].map((node) => itemModule.mapNodes(node, map));
+};
+
+/**
+ * Rebuild the nodes the item-placed modules read, each with the body nodes it holds replaced, a
+ * catalog card's content among them, through its module's `mapNodes`.
+ *
+ * @param content The item's content.
+ * @param map The replacement of each list of body nodes a node holds.
+ * @returns The content rebuilt, by element.
+ */
+export const mapItemContentNodes = (
+  content: ItemNodesHeld,
+  map: (nodes: Nodes) => Nodes,
+): ItemNodesHeld => ({
+  "qti-assessment-stimulus-ref": mappedOf("qti-assessment-stimulus-ref", content, map),
+  "qti-catalog-info": mappedOf("qti-catalog-info", content, map),
+  "qti-companion-materials-info": mappedOf("qti-companion-materials-info", content, map),
 });
 
 /**

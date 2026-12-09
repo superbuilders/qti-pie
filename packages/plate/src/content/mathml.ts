@@ -486,6 +486,14 @@ export const mathmlModule: BodyContentModule<
    */
   copy: (node) => node,
   element,
+  /**
+   * Rebuild the tree with every `annotation-xml`'s content replaced ({@link mapContent}).
+   *
+   * @param node The `math` element's tree.
+   * @param map The content's replacement.
+   * @returns The tree with each `annotation-xml`'s content replaced.
+   */
+  mapNodes: (node, map) => mapContent(node, map),
   namespace: mathmlNamespace,
   /**
    * Expand every `mfenced` below the `math` element, at any depth ({@link expandFenced}); a `math`

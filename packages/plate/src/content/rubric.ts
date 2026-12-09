@@ -172,6 +172,14 @@ export const rubricModule: BodyContentModule<typeof element, RubricByLevel, Rubr
     views: node.views,
   }),
   element,
+  /**
+   * Rebuild the block with its content replaced.
+   *
+   * @param node The block.
+   * @param map The content's replacement.
+   * @returns The block with its content replaced.
+   */
+  mapNodes: (node, map) => ({ ...node, content: map(node.content) }),
   namespace: qtiNamespace,
   normalise: (source) => source,
   /**
