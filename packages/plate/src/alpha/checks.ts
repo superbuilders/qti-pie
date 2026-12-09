@@ -7,8 +7,9 @@
  * contract, amendment of 2026-12-01 03:1xZ); the two gate checks are
  * `#plate/alpha/mastery-gate.ts`'s, run only on a subject its host declares a gate; and
  * `record-readable` is the check ETL's own, run at its boundary on every record before any other: a
- * record whose document crust cannot read, or whose metadata is no JSON object, is refused there
- * ({@link recordReadableRowOf}), and no other check runs on it.
+ * record whose metadata is no JSON object, one of whose custom keys holds a text with U+0000 (which
+ * no row's why can quote: no PostgreSQL text holds it), or whose document crust cannot read, is
+ * refused there ({@link recordReadableRowOf}), and no other check runs on it.
  *
  * A subject is what the ETL loads for one stored test: its identifier, its test document parsed by
  * crust, its store record's custom keys as stored (in its metadata and among its own fields), and
@@ -35,21 +36,35 @@ import {
   gatePartModesCodes,
   gatePartModesRefusalsOf,
 } from "#plate/alpha/mastery-gate.ts";
-import type { RecordCustomKeys, StoredValue } from "#plate/alpha/record-keys.ts";
+import type {
+  CustomKeyPlace,
+  CustomRecordKey,
+  RecordCustomKeys,
+  StoredValue,
+} from "#plate/alpha/record-keys.ts";
 import { customKeysPresentOf } from "#plate/alpha/record-keys.ts";
 import type { TestPartModesRefusal } from "#plate/alpha/test-part-modes.ts";
 import { testPartModesOf, testPartModesRefusalCodes } from "#plate/alpha/test-part-modes.ts";
 
 /**
- * Every code of `record-readable`: a document crust cannot read, and metadata that is no JSON
- * object.
+ * Every code of `record-readable`: a custom key holding a text with U+0000, a document crust cannot
+ * read, and metadata that is no JSON object.
  */
-export const recordReadableCodes = ["document-unreadable", "metadata-not-object"] as const;
+export const recordReadableCodes = [
+  "custom-key-holds-nul",
+  "document-unreadable",
+  "metadata-not-object",
+] as const;
 
 /**
  * Why a record is unreadable, as the ETL's boundary found it.
  */
 export type Unreadable =
+  | {
+      readonly code: "custom-key-holds-nul";
+      readonly key: CustomRecordKey;
+      readonly place: CustomKeyPlace;
+    }
   | { readonly code: "document-unreadable"; readonly reason: string }
   | { readonly code: "metadata-not-object"; readonly json: string };
 
@@ -353,11 +368,21 @@ export const checkRowsOf = (subject: CheckSubject): readonly CheckRow[] =>
   runsOf(subject).flatMap(({ rows }) => rows());
 
 /**
- * The row of `record-readable` for a record its ETL's boundary refused: at the document's whole
- * (path empty), or at the metadata.
+ * The row of `record-readable` for a record its ETL's boundary refused: at the custom key whose
+ * text holds U+0000 (its place and key, as `record-no-custom-keys` writes them), at the document's
+ * whole (path empty), or at the metadata.
  */
 export const recordReadableRowOf = (test: string, unreadable: Unreadable): CheckRow => {
   switch (unreadable.code) {
+    case "custom-key-holds-nul": {
+      return {
+        check: "record-readable",
+        code: unreadable.code,
+        path: `${unreadable.place}.${unreadable.key}`,
+        test,
+        why: `the record's ${unreadable.place === "metadata" ? "metadata" : "own field"} ${unreadable.key} is a text holding U+0000, which no stored text holds; remove the character from the record`,
+      };
+    }
     case "document-unreadable": {
       return {
         check: "record-readable",

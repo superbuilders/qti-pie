@@ -625,13 +625,15 @@ describe("a gate's rules, in words", () => {
 });
 
 describe("a record the ETL's boundary refused", () => {
-  it("is one row of record-readable per code, at the document or the metadata", () => {
+  it("is one row of record-readable per code, at the custom key, the document or the metadata", () => {
     assert.deepStrictEqual(
       [
+        recordReadableRowOf("t", { code: "custom-key-holds-nul", key: "notepad", place: "record" }),
         recordReadableRowOf("t", { code: "document-unreadable", reason: "no root element" }),
         recordReadableRowOf("t", { code: "metadata-not-object", json: "[1]" }),
       ].map(({ check, code, path, test }) => [check, code, path, test]),
       [
+        ["record-readable", "custom-key-holds-nul", "record.notepad", "t"],
         ["record-readable", "document-unreadable", "", "t"],
         ["record-readable", "metadata-not-object", "metadata", "t"],
       ],

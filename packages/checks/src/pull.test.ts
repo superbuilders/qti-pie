@@ -1,9 +1,10 @@
 /**
  * A pull admitted (`#checks/pull.ts`): the framing injective, so two subjects whose fields
  * concatenate alike keep two digests; canonical JSON in code point order; the registry version the
- * rules' own; every name and page refusal as data; every record whose identifier the column cannot
- * hold kept apart, as written; a pull's counts its pages' own; and every unreadable record refused
- * by `record-readable`, never dropped.
+ * rules' own; every name and page refusal as data, a gate of a record kept apart among them; every
+ * record whose identifier the column cannot hold kept apart, as written, one identifier twice among
+ * them; a pull's counts its pages' own; and every unreadable record refused by `record-readable`,
+ * never dropped, a custom key's text holding U+0000 among them.
  *
  * @module
  */
@@ -303,7 +304,68 @@ describe("an identifier the column cannot hold", () => {
   });
 });
 
+/**
+ * Identifiers the test column cannot hold, each with the reason `RefusedRecord` computes for it.
+ */
+const keptApartIdentifiers = [
+  { reason: "identifier-empty", test: "" },
+  { reason: "identifier-characters", test: "a b" },
+  { reason: "identifier-characters", test: "é" },
+  { reason: "identifier-too-long", test: "x".repeat(257) },
+] as const;
+
+/**
+ * A reason `RefusedRecord` computes for an identifier kept apart.
+ */
+type KeptApartReason = (typeof keptApartIdentifiers)[number]["reason"];
+
+/**
+ * Every reason `RefusedRecord` computes.
+ */
+const keptApartReasons = [
+  "identifier-characters",
+  "identifier-empty",
+  "identifier-too-long",
+] as const satisfies readonly KeptApartReason[];
+
 describe("a page refused, as data", () => {
+  it.effect(
+    "refuses a gate declared of a record kept apart, which is no subject, as a gate without a test",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "a gate of grade 4 declared of a record whose identifier the column cannot hold (empty, of other characters, or past 256 bytes), beside a subject",
+            caseHang: Duration.seconds(60),
+            coverage: requiredInSpace<KeptApartReason>(keptApartReasons),
+            generator: (source) => source.draw(element(keptApartIdentifiers)),
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "the module's words: a gate is declared of a subject of its page, and a record kept apart is no subject",
+            },
+            suite: "checks/gate-of-kept-apart",
+          },
+          ({ reason, test }, c) =>
+            Effect.gen(function* gateOfKeptApart() {
+              const loaded = yield* loadOf(
+                pageOf(
+                  [recordOf(0n, test, free, {}), recordOf(1n, "fine", free, {})],
+                  [{ grade: "4", test }],
+                ),
+              );
+
+              c.note(reason);
+              assert.deepStrictEqual(loaded, {
+                kind: "refused",
+                reasons: [{ code: "gate-without-test", test }],
+              });
+            }),
+        ),
+      ),
+  );
+
   it.effect(
     "names a negative or repeated line, an identifier holding NUL or no Unicode, a repeated test or gate, a gate without a test and an unknown grade",
     () =>
@@ -374,6 +436,124 @@ describe("a page's facts", () => {
         ["fine"],
       );
     }),
+  );
+
+  it.effect(
+    "keep apart two records of one identifier the column cannot hold, each at its line, the page admitted",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "two records of one identifier the column cannot hold (empty, of other characters, or past 256 bytes), at lines 0 and 1, beside a subject",
+            caseHang: Duration.seconds(60),
+            coverage: requiredInSpace<KeptApartReason>(keptApartReasons),
+            generator: (source) => source.draw(element(keptApartIdentifiers)),
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "the module's words: a record the boundary cannot read is no refusal of its page, and RefusedRecord is keyed by its place (store, source, line)",
+            },
+            suite: "checks/kept-apart-twice",
+          },
+          ({ reason, test }, c) =>
+            Effect.gen(function* keptApartTwice() {
+              const loaded = yield* loadOf(
+                pageOf(
+                  [
+                    recordOf(0n, test, free, {}),
+                    recordOf(1n, test, free, {}),
+                    recordOf(2n, "fine", free, {}),
+                  ],
+                  [],
+                ),
+              );
+
+              c.note(reason);
+              assert.deepStrictEqual(
+                loaded.kind === "admitted"
+                  ? Option.some({
+                      kept: loaded.facts.RefusedRecord,
+                      subjects: loaded.facts.Subject.map((subject): string => subject.test),
+                    })
+                  : Option.none(),
+                Option.some({
+                  kept: [
+                    { identifier: test, line: 0n, source: pull.source, store: pull.store },
+                    { identifier: test, line: 1n, source: pull.source, store: pull.store },
+                  ],
+                  subjects: ["fine"],
+                }),
+              );
+            }),
+        ),
+      ),
+  );
+
+  it.effect(
+    "refuse by record-readable a record whose custom key is a text holding U+0000, and no why quotes it",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "each custom key in each place, a text holding U+0000 alone, inside or at its end",
+            caseHang: Duration.seconds(60),
+            coverage: requiredInSpace<CustomKeyPlace>(customKeyPlaces),
+            generator: (source) => ({
+              key: source.draw(element(customRecordKeys)),
+              place: source.draw(element(customKeyPlaces)),
+              text: source.draw(element(["\u0000", "a\u0000b", "end\u0000"] as const)),
+            }),
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "PostgreSQL 8.3 Character Types: the character with code zero (sometimes called NUL) cannot be stored, so no Refusal's why holds it",
+            },
+            suite: "checks/custom-key-nul",
+          },
+          ({ key, place, text }, c) =>
+            Effect.gen(function* nulKey() {
+              const loaded = yield* loadOf(
+                pageOf(
+                  [
+                    recordOf(
+                      0n,
+                      "t",
+                      free,
+                      place === "metadata"
+                        ? { metadata: { [key]: text } }
+                        : { fields: { [key]: text } },
+                    ),
+                  ],
+                  [],
+                ),
+              );
+
+              c.note(place);
+              assert.deepStrictEqual(
+                loaded.kind === "admitted"
+                  ? Option.some({
+                      quoted: loaded.facts.Refusal.flatMap(({ why }): readonly string[] =>
+                        why.includes("\u0000") ? [why] : [],
+                      ),
+                      ran: loaded.facts.Ran.map(({ check }): string => check),
+                      rows: loaded.facts.Refusal.map(({ check, code, path }): readonly string[] => [
+                        check,
+                        code,
+                        path,
+                      ]),
+                    })
+                  : Option.none(),
+                Option.some({
+                  quoted: [],
+                  ran: ["record-readable"],
+                  rows: [["record-readable", "custom-key-holds-nul", `${place}.${key}`]],
+                }),
+              );
+            }),
+        ),
+      ),
   );
 
   it.effect("refuse every unreadable record by record-readable alone, never dropping it", () =>

@@ -37,7 +37,7 @@ CREATE TABLE "checks"."refusal" (
   "path" "checks"."__text_ptbuuwsap2" NOT NULL,
   "why" "checks"."__text_4f7z5e2bd6" NOT NULL,
   CONSTRAINT "__refusal_pk_y3oullttyc" PRIMARY KEY ("digest", "check", "code", "path"),
-  CONSTRAINT "__refusal_check_refusal_in_check_code_2bb4sov64s" CHECK (("checks"."__row_krajr6bahw"("check", "code")) IS TRUE)
+  CONSTRAINT "__refusal_check_refusal_in_check_code_2bb4sov64s" CHECK (("checks"."__row_mz2kenomjq"("check", "code")) IS TRUE)
 );
 
 CREATE TABLE "checks"."refused_record" (
