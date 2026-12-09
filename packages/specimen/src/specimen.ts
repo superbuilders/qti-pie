@@ -52,7 +52,7 @@ export const kindKey: keyof typeof itemDimensions = "kind";
  *
  * @param pairs The address's `[key, text]` pairs of {@link dimensions}' keys.
  * @returns The query, or the first pair whose key names no dimension or whose text names no value
- *   of its dimension, with what it admits.
+ *   of its dimension, with what it admits, or whose key an earlier pair gave, with its first text.
  */
 export const queryOf = (
   pairs: Iterable<readonly [key: string, text: string]>,
