@@ -343,7 +343,7 @@ describe("a test's rubric for the candidate", () => {
                 assert.deepStrictEqual(
                   accepted.test.rubrics.map((rubric) => ({
                     structure: rubric.structure,
-                    texts: blockTexts(redactTestRubric(accepted.test, rubric, options, {}).body),
+                    texts: blockTexts(redactTestRubric(accepted, rubric, options, {}).body),
                   })),
                   shown ? [{ structure, texts: [directions] }] : [],
                   label,
@@ -457,7 +457,7 @@ describe("a test's rubric for the candidate", () => {
                 assert.deepStrictEqual(
                   accepted.test.rubrics.map((rubric) => ({
                     structure: rubric.structure,
-                    texts: blockTexts(redactTestRubric(accepted.test, rubric, options, {}).body),
+                    texts: blockTexts(redactTestRubric(accepted, rubric, options, {}).body),
                   })),
                   expected,
                 );
@@ -524,10 +524,10 @@ describe("a test's rubric for the candidate", () => {
                   return assert.fail("the test lists no rubric for the candidate");
                 }
 
-                const unprinted = redactTestRubric(accepted.test, rubric, options, {});
+                const unprinted = redactTestRubric(accepted, rubric, options, {});
                 assert.deepStrictEqual(noticesIn(unprinted.body), ["qti-printed-variable"]);
 
-                const shown = redactTestRubric(accepted.test, rubric, options, {
+                const shown = redactTestRubric(accepted, rubric, options, {
                   SCORE: integer(BigInt(drawn.value)),
                 });
                 assert.deepStrictEqual(blockTexts(shown.body), [

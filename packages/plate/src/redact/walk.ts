@@ -50,10 +50,8 @@ import type {
   Nodes,
   RedactedLevel,
   RedactedNode,
-  Stimulus,
   StructureRubric,
   TemplateContent,
-  TestRubrics,
   TestStructure,
 } from "#plate/model/item.ts";
 import type { RedactRecord, Showing } from "#plate/model/record.ts";
@@ -76,6 +74,7 @@ import type { PackagePath } from "#plate/model/url.ts";
 import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
 import type { OutcomeView } from "#plate/vocabulary.ts";
+import type { Accepted, AcceptedStimulus, AcceptedTest } from "#plate/validate/verdict.ts";
 
 /**
  * A response's binding as the page may know it, with no correct response or mapping: for a
@@ -1098,7 +1097,8 @@ export interface RedactOptions {
  * visibility, an override template processing set (the record's part it reads holds none), or a
  * field it does not name.
  *
- * @param item The item.
+ * @param document The item document `checkAdmitted` accepted, so no hand-built item is redacted
+ *   unsecured.
  * @param options The output budget, the supports and the view ({@link RedactOptions}).
  * @param showing Whether the page shows the item's feedback, and the record of the attempt shown,
  *   whose template values and outcome values its printed variables print and its `param-variable`
@@ -1106,7 +1106,12 @@ export interface RedactOptions {
  *   feedback where the page shows it ({@link Showing}).
  * @returns The redacted item.
  */
-export const redactItem = (item: Item, options: RedactOptions, showing: Showing): Redacted => {
+export const redactItem = (
+  document: Accepted,
+  options: RedactOptions,
+  showing: Showing,
+): Redacted => {
+  const { item } = document;
   const printing = printingOf(showing);
   const { body, content, hiddenOnly, modalFeedback, shownInPlace, unprinted } = printBody(
     item,
@@ -1179,15 +1184,16 @@ export interface RedactedStructure {
  * change none of what it reads.
  *
  * @example
- *   redactedInteractionsIn(redactStructure(item, showing).body);
- *   // the interactions redactItem(item, options, showing).body holds, each with the same choices
+ *   redactedInteractionsIn(redactStructure(accepted, showing).body);
+ *   // the interactions redactItem(accepted, options, showing).body holds, each with the same choices
  *
- * @param item The item.
+ * @param document The item document `checkAdmitted` accepted.
  * @param showing Whether the page shows feedback, and the record of the attempt shown, as
  *   `redactItem` takes them.
  * @returns The item's structure as the page is shown it, with no printed text.
  */
-export const redactStructure = (item: Item, showing: Showing): RedactedStructure => {
+export const redactStructure = (document: Accepted, showing: Showing): RedactedStructure => {
+  const { item } = document;
   const printing = printingOf(showing);
   const { body, hiddenOnly } = printBody(
     item,
@@ -1268,16 +1274,17 @@ const undeclared: Pick<Item, "templates"> = {
  * host did not enable, its spoken card among them, never reaches the page. It copies, each by name,
  * the document location, `lang`, `title`, the body and the kept catalogs.
  *
- * @param stimulus The stimulus, as an accepted stimulus holds it.
+ * @param document The stimulus document `checkAdmitted` accepted.
  * @param options The output budget, the supports and the view ({@link RedactOptions}).
  * @param showFeedback Whether the page shows feedback, the item's {@link Showing}'s.
  * @returns The redacted stimulus.
  */
 export const redactStimulus = (
-  stimulus: Stimulus,
+  document: AcceptedStimulus,
   options: RedactOptions,
   showFeedback: Showing["showFeedback"],
 ): RedactedStimulus => {
+  const { stimulus } = document;
   const { body, content } = printBody(
     {
       ...undeclared,
@@ -1368,19 +1375,20 @@ const brandTestRubric = Brand.nominal<RedactedTestRubric>();
  * where a kept block names it. It copies, each by name, the document location, the test's
  * identifier, the structure, the kept blocks and catalogs, and the first text past its bound.
  *
- * @param test The test's rubrics, as an accepted test holds them: its catalogs, its location and its
- *   identifier.
- * @param rubric The structure's rubric, one of `test.rubrics`.
+ * @param document The test document `checkAdmitted` accepted, whose catalogs, location and
+ *   identifier the rubric is redacted under.
+ * @param rubric The structure's rubric, one of its `test.rubrics`.
  * @param options The output budget, the supports and the view ({@link RedactOptions}).
  * @param outcomes The test's outcome values, by identifier, which its printed variables print.
  * @returns The redacted rubric.
  */
 export const redactTestRubric = (
-  test: Pick<TestRubrics, "content" | "document" | "identifier">,
+  document: AcceptedTest,
   rubric: StructureRubric,
   options: RedactOptions,
   outcomes: RedactRecord["outcomes"],
 ): RedactedTestRubric => {
+  const { test } = document;
   const { body, content, unprinted } = printBody(
     {
       ...undeclared,

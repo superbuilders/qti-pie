@@ -145,8 +145,10 @@ interface ItemFields {
  * `startingResponses` and `<Item>` take.
  *
  * The brand exists only in the type, so a hand-built {@link Item}, or any object built by hand,
- * does not type-check where an `Accepted` is expected: {@link checkAdmitted} is its one
- * constructor, and a test reaches one only through it, as a host does (`#plate/test/admitted.ts`).
+ * does not type-check where an `Accepted` is expected: {@link checkAdmitted} is the one
+ * constructor a host reaches, through `openAdmitted`. A test reaches one through it too
+ * (`#plate/test/admitted.ts`), or, for an item no document holds, through the one named test seam
+ * {@link acceptForTest}, which no published entry exports (`#plate/test/boundary.ts`).
  */
 export type Accepted = Brand.Branded<ItemFields, "Accepted">;
 
