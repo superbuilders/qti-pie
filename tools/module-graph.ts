@@ -1096,23 +1096,36 @@ const hostGraph = (modules: ReadonlyMap<string, string>, build: Build): Graph =>
 };
 
 /**
- * Walk plate's graph from the roots as a host's bundler loads them in one of its builds
- * ({@link hostGraph}).
+ * Plate's graph as a TypeScript program compiles a module in one of a host's builds: every load
+ * {@link hostGraph} follows, and every type-only declaration beside, which the program compiles as
+ * it compiles any other module it reaches.
  *
  * @param modules The modules' sources, by path under the package (`src/<x>`).
+ * @param build The build whose conditions resolve plate's specifiers.
+ * @returns The graph.
+ */
+const programGraph = (modules: ReadonlyMap<string, string>, build: Build): Graph => ({
+  ...hostGraph(modules, build),
+  follows: () => true,
+});
+
+/**
+ * Walk one of plate's graphs from the roots.
+ *
+ * @param graph The graph.
+ * @param modules The modules' sources, by path under the package (`src/<x>`), the graph's.
  * @param roots The paths to start from.
- * @param build The build.
  * @returns The closure: the paths reached, the specifiers that lead outside plate, and every line
  *   the walk could not read and specifier it could not follow, a plate module the sources do not
  *   hold among them; a root the sources do not hold (an export whose file lies outside `src/`, the
  *   one folder the walk reads) is unresolved too, as its own specifier, never an empty start.
  */
-export const hostClosure = (
+const plateWalk = (
+  graph: Graph,
   modules: ReadonlyMap<string, string>,
   roots: readonly string[],
-  build: Build,
 ): Closure => {
-  const closure = closureOf(hostGraph(modules, build), roots);
+  const closure = closureOf(graph, roots);
 
   return {
     ...closure,
@@ -1124,6 +1137,21 @@ export const hostClosure = (
     ],
   };
 };
+
+/**
+ * Walk plate's graph from the roots as a host's bundler loads them in one of its builds
+ * ({@link hostGraph}).
+ *
+ * @param modules The modules' sources, by path under the package (`src/<x>`).
+ * @param roots The paths to start from.
+ * @param build The build.
+ * @returns The closure ({@link plateWalk}).
+ */
+export const hostClosure = (
+  modules: ReadonlyMap<string, string>,
+  roots: readonly string[],
+  build: Build,
+): Closure => plateWalk(hostGraph(modules, build), modules, roots);
 
 /**
  * Name the packages outside plate the roots load at run time, as a host's bundler loads them in any
@@ -1448,19 +1476,33 @@ const isUiModule = (module: string): boolean =>
   module.startsWith("src/ui/") || (module.startsWith("src/alpha/") && module.endsWith(".tsx"));
 
 /**
- * The walks of the modules a page loads met a line they could not read or a specifier they could
- * not follow ({@link plateClientModulesOf}): a list of those modules would lack every module past
- * it, so it is refused, never shortened.
+ * What a list of plate's modules is derived from, by the walks that reach them: the modules a page
+ * loads ({@link plateClientModulesOf}) or those the UI's data entry reaches
+ * ({@link plateDataEntryModulesOf}).
  */
-export class PageClosureUnread extends Schema.TaggedError<PageClosureUnread>()(
-  "PageClosureUnread",
-  {
-    unreadable: Schema.Array(Schema.Struct({ line: Schema.Number, module: Schema.String })),
-    unresolved: Schema.Array(Schema.Struct({ module: Schema.String, specifier: Schema.String })),
-  },
-) {
+const Derivation = Schema.Literals(["data entry", "page"]);
+
+/**
+ * What each derivation cannot do when a walk it reads fails.
+ */
+const derivations: Readonly<Record<typeof Derivation.Type, string>> = {
+  "data entry": "The modules the UI's data entry reaches cannot be derived from src/ui/props.ts",
+  page: `The modules a page loads cannot be derived from plate's "use client" modules`,
+};
+
+/**
+ * The walks a list of plate's modules is derived from met a line they could not read or a
+ * specifier they could not follow: the list would lack every module past it, so it is refused,
+ * never shortened.
+ */
+export class ClosureUnread extends Schema.TaggedError<ClosureUnread>()("ClosureUnread", {
+  derivation: Derivation,
+  unreadable: Schema.Array(Schema.Struct({ line: Schema.Number, module: Schema.String })),
+  unresolved: Schema.Array(Schema.Struct({ module: Schema.String, specifier: Schema.String })),
+}) {
   /**
-   * Each line the walks could not read and each specifier they could not follow, and the repair.
+   * What the list is derived from, each line the walks could not read and each specifier they
+   * could not follow, and the repair.
    */
   override get message(): string {
     const unfollowed = [
@@ -1474,9 +1516,36 @@ export class PageClosureUnread extends Schema.TaggedError<PageClosureUnread>()(
       ),
     ];
 
-    return `The modules a page loads cannot be derived from plate's "use client" modules: ${unfollowed.join("; ")}. Write each load as a written specifier that names a module of plate's src/ (or a package), or remove it.`;
+    return `${derivations[this.derivation]}: ${unfollowed.join("; ")}. Write each load as a written specifier that names a module of plate's src/ (or a package), or remove it.`;
   }
 }
+
+/**
+ * Gather what some walks of plate reached, or refuse it where any could not read a line or follow
+ * a specifier.
+ *
+ * @param walks The walks.
+ * @param derivation What the list is derived from.
+ * @returns Every path a walk reached, by path under the package, each once, in path order; or what
+ *   the walks could not read or follow, each once.
+ */
+const reachedBy = (
+  walks: readonly Closure[],
+  derivation: typeof Derivation.Type,
+): Result.Result<readonly string[], ClosureUnread> => {
+  const unreadable = Arr.dedupeWith(
+    walks.flatMap((walk) => walk.unreadable),
+    (one, other) => one.line === other.line && one.module === other.module,
+  );
+  const unresolved = Arr.dedupeWith(
+    walks.flatMap((walk) => walk.unresolved),
+    (one, other) => one.module === other.module && one.specifier === other.specifier,
+  );
+
+  return Arr.isReadonlyArrayNonEmpty(unreadable) || Arr.isReadonlyArrayNonEmpty(unresolved)
+    ? Result.fail(new ClosureUnread({ derivation, unreadable, unresolved }))
+    : Result.succeed([...new Set(walks.flatMap((walk) => walk.reached))].toSorted());
+};
 
 /**
  * Plate's modules outside the UI that a `"use client"` module loads, and so a page: every module
@@ -1491,27 +1560,45 @@ export class PageClosureUnread extends Schema.TaggedError<PageClosureUnread>()(
  */
 export const plateClientModulesOf = (
   modules: ReadonlyMap<string, string>,
-): Result.Result<readonly string[], PageClosureUnread> => {
+): Result.Result<readonly string[], ClosureUnread> => {
   const islands = clientModules(modules);
-  const walks = pageBuilds.map((build) => hostClosure(modules, islands, build));
-  const unreadable = Arr.dedupeWith(
-    walks.flatMap((walk) => walk.unreadable),
-    (one, other) => one.line === other.line && one.module === other.module,
-  );
-  const unresolved = Arr.dedupeWith(
-    walks.flatMap((walk) => walk.unresolved),
-    (one, other) => one.module === other.module && one.specifier === other.specifier,
-  );
 
-  return Arr.isReadonlyArrayNonEmpty(unreadable) || Arr.isReadonlyArrayNonEmpty(unresolved)
-    ? Result.fail(new PageClosureUnread({ unreadable, unresolved }))
-    : Result.succeed(
-        [...new Set(walks.flatMap((walk) => walk.reached))]
-          .filter((module) => !isUiModule(module))
-          .map((module) => `packages/plate/${module}`)
-          .toSorted(),
-      );
+  return Result.map(
+    reachedBy(
+      pageBuilds.map((build) => hostClosure(modules, islands, build)),
+      "page",
+    ),
+    (reached) =>
+      reached.filter((module) => !isUiModule(module)).map((module) => `packages/plate/${module}`),
+  );
 };
+
+/**
+ * The module of the UI's data entry (`@qti-pie/plate/ui/props`), which server code imports the
+ * UI's types from, by path under the package.
+ */
+const dataEntry = "src/ui/props.ts";
+
+/**
+ * Plate's modules the UI's data entry reaches ({@link dataEntry}), and so a server's program that
+ * imports it compiles: every module a program's walk from it reaches under any build's conditions
+ * ({@link programGraph}), through every load, a type-only declaration among them, the entry
+ * itself included, by path from the repository's root, each once, in path order.
+ *
+ * @param modules Plate's modules, by path under the package ({@link plateModules}).
+ * @returns The paths, each `packages/plate/src/<x>`; refused where a walk could not read a line or
+ *   follow a specifier, since the list would lack what lies past it.
+ */
+export const plateDataEntryModulesOf = (
+  modules: ReadonlyMap<string, string>,
+): Result.Result<readonly string[], ClosureUnread> =>
+  Result.map(
+    reachedBy(
+      builds.map((build) => plateWalk(programGraph(modules, build), modules, [dataEntry])),
+      "data entry",
+    ),
+    (reached) => reached.map((module) => `packages/plate/${module}`),
+  );
 
 /**
  * What a data leaf's source states, read by its shape alone: one `export const <name> = { ... } as
