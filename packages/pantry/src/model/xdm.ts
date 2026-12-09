@@ -30,7 +30,7 @@
  * `attributes` and `namespaces` are the families `Node`'s count fields of those names count (plan
  * §1.3), so the tree is the nested shape a family write takes.
  */
-import { Option } from "effect";
+import { Array as Arr, Option } from "effect";
 import type { Types } from "effect";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
 import type { ForeignKind, NonElementKind, openClasses } from "#pantry/grammar/kinds.ts";
@@ -96,14 +96,27 @@ export const handlePrefixes = [
 ] as const;
 
 /**
- * Read the prefix a closed handle spells its namespace with: the {@link handlePrefixes} prefix it
- * begins with, followed by its colon.
+ * Read the name a closed attribute handle spells: a handle that begins with a prefix of
+ * {@link handlePrefixes} and its colon names the attribute of the rest in that prefix's namespace,
+ * written with that prefix; any other handle names itself in no namespace, unprefixed. The one
+ * reading of a handle's spelling: the tree's own prefix (`XdmClosedName.prefix`) starts as this
+ * one ({@link closedName}), and a document is written under this name (`#pantry/model/names.ts`).
  *
  * @param handle - The handle.
- * @returns The prefix, or the empty string for a handle of a name in no namespace.
+ * @returns Its local name, namespace name and prefix.
  */
-export const handlePrefixOf = (handle: string): string =>
-  handlePrefixes.find(({ prefix }) => handle.startsWith(`${prefix}:`))?.prefix ?? "";
+export const handleNameOf = (handle: string): ExpandedName & { readonly prefix: string } =>
+  Option.match(
+    Arr.findFirst(handlePrefixes, ({ prefix }) => handle.startsWith(`${prefix}:`)),
+    {
+      onNone: () => ({ local: handle, namespace: "", prefix: "" }),
+      onSome: ({ namespace, prefix }) => ({
+        local: handle.slice(prefix.length + 1),
+        namespace,
+        prefix,
+      }),
+    },
+  );
 
 /**
  * A `VersionNum` of an XML declaration, as written: `1.` and its digits, the type the `XmlDecl`
@@ -337,7 +350,7 @@ interface XdmClosedName<V extends XdmVocabulary> {
 
 /**
  * Name an attribute by a closed handle, written with the prefix the handle spells,
- * {@link handlePrefixOf} it: the closed name a tree built by hand holds, and the only one a name in
+ * {@link handleNameOf} it: the closed name a tree built by hand holds, and the only one a name in
  * no namespace or in the XML namespace is written with. It is typed by the handle, so it is the
  * {@link XdmClosedName} of every vocabulary whose closed names hold that handle. A name written
  * with another prefix is the closed name of its own literal.
@@ -346,7 +359,7 @@ interface XdmClosedName<V extends XdmVocabulary> {
  * @returns The closed name.
  */
 export const closedName = <const Handle extends string>(handle: Handle) =>
-  ({ _tag: "closed", handle, prefix: handlePrefixOf(handle) }) as const;
+  ({ _tag: "closed", handle, prefix: handleNameOf(handle).prefix }) as const;
 
 /**
  * Read the prefix an attribute's name is written with.

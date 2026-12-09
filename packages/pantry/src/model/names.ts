@@ -9,28 +9,9 @@
 import { Array as Arr, Option } from "effect";
 import type { Composed } from "#pantry/model/composed.ts";
 import type { XdmNames } from "#pantry/model/unshred.ts";
-import { handlePrefixes } from "#pantry/model/xdm.ts";
+import { handleNameOf } from "#pantry/model/xdm.ts";
 import type { ExpandedName } from "#pantry/model/xdm.ts";
 import { vocabularyNamespaces } from "#pantry/vocab/namespaces.ts";
-
-/**
- * Name the attribute a closed handle spells: a handle that begins with a prefix of
- * {@link handlePrefixes} names an attribute in that prefix's namespace, and any other handle one
- * in no namespace. The prefix it is written with is the tree's own (`XdmClosedName.prefix`).
- *
- * @param handle - The handle.
- * @returns The local name and namespace name it is written and read with.
- */
-const attributeNameOf = (handle: string): ExpandedName =>
-  Option.getOrElse(
-    Arr.findFirst(handlePrefixes, ({ prefix }) => handle.startsWith(`${prefix}:`)).pipe(
-      Option.map(({ namespace, prefix }) => ({
-        local: handle.slice(prefix.length + 1),
-        namespace,
-      })),
-    ),
-    () => ({ local: handle, namespace: "" }),
-  );
 
 /**
  * Name the elements of a kind off its handle, as the vocabularies spell it
@@ -63,6 +44,14 @@ export const elementNameOf = (kind: string): ExpandedName => {
  * The names every document is written under.
  */
 export const names: XdmNames<Composed> = {
-  attribute: attributeNameOf,
+  /**
+   * The handle's expanded name alone: the prefix it is written with is the tree's own
+   * (`XdmClosedName.prefix`), never the handle's.
+   */
+  attribute: (handle) => {
+    const { local, namespace } = handleNameOf(handle);
+
+    return { local, namespace };
+  },
   element: elementNameOf,
 };
