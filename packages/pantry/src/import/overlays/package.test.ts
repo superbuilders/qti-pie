@@ -1567,7 +1567,7 @@ describe("import/overlays/package.ts, hrefs and references", () => {
  * space and the tab, ASCII whitespace, which ends a URL; the comma, which separates candidates and
  * ends a URL it trails; and both parentheses, inside which a descriptor's comma separates nothing.
  */
-const SRCSET_CHARACTERS = ["a", " ", "\t", ",", "(", ")"] as const;
+const SRCSET_CHARACTERS = ["a", " ", "\f", ",", "(", ")"] as const;
 
 /**
  * Draw a srcset of the split box: every string of up to six of {@link SRCSET_CHARACTERS}.
@@ -1650,7 +1650,7 @@ const holdsNoBareComma = (descriptor: string): boolean => {
 
 describe("import/overlays/package.ts, a srcset's image candidates", () => {
   it.effect(
-    `splits every srcset of up to 6 of a letter, a space, a tab, a comma and both parentheses into its image candidates as the HTML Standard parses it: ${String(SRCSETS)} srcsets`,
+    `splits every srcset of up to 6 of a letter, a space, a form feed, a comma and both parentheses into its image candidates as the HTML Standard parses it: ${String(SRCSETS)} srcsets`,
     (ctx) =>
       Effect.andThen(
         boxHolds(srcsets, SRCSETS),
@@ -1658,7 +1658,7 @@ describe("import/overlays/package.ts, a srcset's image candidates", () => {
           ctx,
           exhaust(
             {
-              box: "every srcset of 0 to 6 of a, the space, the tab, the comma, ( and )",
+              box: "every srcset of 0 to 6 of a, the space, the form feed, the comma, ( and )",
               caseHang: Duration.seconds(10),
               concurrency: searchWidth,
               coverage: requiredInSpace<SrcsetSituation>([

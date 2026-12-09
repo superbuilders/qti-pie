@@ -554,11 +554,12 @@ export interface OracleSrcset {
 
 /**
  * A `srcset`'s image candidates, read apart from the importer's split by the HTML Standard's
- * grammar of a candidate list (§4.8.4.3.10): each candidate is whitespace and commas, then its URL,
- * a run of non-whitespace characters whose trailing commas end it, then, where it ends at
- * whitespace, its descriptors up to a comma outside parentheses, where a `(` opens them and the
- * next `)` closes them, the descriptor tokenizer's two states with no nesting; what follows the
- * last candidate, whitespace and commas, is its trail.
+ * grammar of a candidate list (§4.8.4.3.10): each candidate is ASCII whitespace (tab, line feed,
+ * form feed, carriage return, space) and commas, then its URL, a run of non-whitespace characters
+ * whose trailing commas end it, then, where it ends at whitespace, its descriptors up to a comma
+ * outside parentheses, where a `(` opens them and the next `)` closes them, the descriptor
+ * tokenizer's two states with no nesting; what follows the last candidate, whitespace and commas,
+ * is its trail.
  *
  * @param lexical - The `srcset` as written.
  * @returns Each candidate's URL, in order, and the trail.
@@ -568,8 +569,8 @@ export const oracleSrcsetOf = (lexical: string): OracleSrcset => {
   let rest = lexical;
   for (;;) {
     const trail = rest;
-    rest = rest.replace(regex("^[\t\n\r ,]+", "u"), "");
-    const url = regex("^[^\t\n\r ]+", "u").exec(rest)?.[0];
+    rest = rest.replace(regex("^[\t\n\f\r ,]+", "u"), "");
+    const url = regex("^[^\t\n\f\r ]+", "u").exec(rest)?.[0];
     if (url === undefined) {
       return { trail, urls };
     }
