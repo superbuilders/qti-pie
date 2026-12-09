@@ -73,7 +73,7 @@ import type {
   WhiteSpaceClass,
 } from "#pantry/grammar/domains.ts";
 import { attributeDeclarations, openAttribute } from "#pantry/vocab/inventory/attributes.ts";
-import type { Domain, Facet, ValueType } from "#pantry/vocab/inventory/types.ts";
+import type { Domain, Facet, FacetName, ValueType } from "#pantry/vocab/inventory/types.ts";
 import { valueDomainRoster } from "#pantry/grammar/value-domain-roster.ts";
 
 /**
@@ -208,14 +208,21 @@ interface DeclaredTypeText {
 }
 
 /**
+ * A facet a spec reading states in place of a definition's own: any but a pattern, which a
+ * resolved definition holds in its pattern sets ({@link withPattern}), so its facets never carry
+ * one the compiler would read.
+ */
+type NarrowingFacet = Facet & { readonly facet: Exclude<FacetName, "pattern"> };
+
+/**
  * Replace a definition's facets of some names with others: a spec reading's narrowing.
  *
  * @param domain - The definition.
  * @param replace - The facets that take the place of every facet of their names.
  * @returns The definition with them.
  */
-const withFacets = (domain: Domain, replace: readonly Facet[]): Domain => {
-  const names = new Set(replace.map(({ facet }) => facet));
+const withFacets = (domain: Domain, replace: readonly NarrowingFacet[]): Domain => {
+  const names = new Set<FacetName>(replace.map(({ facet }) => facet));
 
   return {
     ...domain,
@@ -380,8 +387,7 @@ const ssmlVersion = (domain: Domain): Domain =>
  * @returns It with the pattern.
  * @see {@link https://www.w3.org/TR/xinclude/#include_element | XInclude 1.0, 3.1 xi:include Element}
  */
-const httpHeaderText = (domain: Domain): Domain =>
-  withFacets(domain, [{ facet: "pattern", value: "[ -~]*" }]);
+const httpHeaderText = (domain: Domain): Domain => withPattern(domain, "[ -~]*");
 
 /**
  * An Extended Language Range (RFC 4647, §2.2), `(1*8ALPHA / "*") *("-" (1*8alphanum / "*"))`, as

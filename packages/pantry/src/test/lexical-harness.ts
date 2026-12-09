@@ -304,6 +304,17 @@ export const recorded: readonly Recorded[] = [
     xsd: "valid",
   },
   {
+    domain: arkregex("\\([^)]*\\binclude-fallback\\b", "u"),
+    reason: {
+      _tag: "reading",
+      reading: "include-fallback",
+      says: "its `accept` and `accept-language` hold header characters alone",
+      why: 'XInclude 1.0 §3.1 says of both, "Values containing characters outside the range #x20 through #x7E must be flagged as fatal errors", where the XSD types each xs:string, so a value holding any other character, a tab or a line feed among them, is refused',
+    },
+    value: arkregex("[^ -~]", "u"),
+    xsd: "valid",
+  },
+  {
     domain: arkregex("\\([^)]*\\bssml-speak-version\\b", "u"),
     reason: {
       _tag: "reading",
