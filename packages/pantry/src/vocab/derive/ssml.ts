@@ -139,7 +139,6 @@ export const ssmlSchemaOf = (
     const declared = [
       including.attributeGroups.size,
       including.complexTypes.size,
-      including.declarations.size,
       including.elements.size,
       including.groups.size,
       including.simpleTypes.size,

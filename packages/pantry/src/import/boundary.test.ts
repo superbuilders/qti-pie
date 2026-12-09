@@ -120,8 +120,8 @@ const handoff = [
 ] as const;
 
 /**
- * The offline derivers, which read the XSDs with crust when `vocab/derive/derive.ts` runs, never on
- * a run-time path. pantry keeps crust for them and for `uriReference` alone.
+ * The offline derivers, which read the XSDs with crust when a deriver under `vocab/derive/` runs,
+ * never on a run-time path. pantry keeps crust for them and for `uriReference` alone.
  */
 const derivers = ["vocab/derive/*.ts"] as const;
 
