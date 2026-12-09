@@ -33,7 +33,7 @@
  */
 
 import type { Option } from "effect";
-import { noReferencingChoices } from "#plate/interactions/contract.ts";
+import { bindingOf, boundRead, noReferencingChoices } from "#plate/interactions/contract.ts";
 import type {
   InteractionModule,
   LevelFree,
@@ -58,7 +58,7 @@ const element = "qti-end-attempt-interaction";
  * The binding End Attempt renders with: "It must be bound to a response variable with base-type
  * boolean and single cardinality" (section 5.45).
  */
-const binding = { baseTypes: ["boolean"], cardinalities: ["single"] } as const;
+const binding = bindingOf({ baseTypes: ["boolean"], cardinalities: ["single"] });
 
 /**
  * An End Attempt as the model holds it: the fields every module's node shares, and its own.
@@ -135,7 +135,6 @@ export const endAttemptModule: InteractionModule<
    * value.
    */
   absentValue: () => notPressed,
-  binding,
   element,
   feature,
   /**
@@ -150,7 +149,7 @@ export const endAttemptModule: InteractionModule<
    * required, and kept as written. `count-attempt` reads as `xs:boolean` (reading
    * `count-attempt-boolean`) and is true when absent.
    */
-  parse: (source, { bound, path, read }) => {
+  read: boundRead(binding, (source, { bound, path, read }) => {
     const title = read.requiredValue(source, "title");
 
     read.markElement(source);
@@ -168,7 +167,7 @@ export const endAttemptModule: InteractionModule<
     };
 
     return interaction;
-  },
+  }),
   /**
    * Copy the model node into its payload node: the declaration of the response the button ends
    * the attempt through, and the author's names, which name the button only when its `title` gives

@@ -19,8 +19,15 @@
 import { Option } from "effect";
 import { controlCap, exceedsControlCap } from "#plate/control-cap.ts";
 import type { SourceElement } from "#plate/document/source.ts";
-import { noReferencingChoices, promptRegion } from "#plate/interactions/contract.ts";
+import {
+  bindingOf,
+  boundRead,
+  noReferencingChoices,
+  promptRegion,
+  withRecords,
+} from "#plate/interactions/contract.ts";
 import type {
+  BoundOf,
   ByLevel,
   InteractionModule,
   ModuleInteraction,
@@ -28,11 +35,10 @@ import type {
   Parsed,
 } from "#plate/interactions/contract.ts";
 import {
-  bindText,
+  recordText,
   textBaseTypes,
   textControlPayload,
   textFields,
-  withRecords,
 } from "#plate/interactions/text-entry.ts";
 import type { TextControlPayload, TextFields } from "#plate/interactions/text-entry.ts";
 import type { Level, ModelLevel, Nodes, RedactedLevel, Unsupported } from "#plate/model/item.ts";
@@ -53,10 +59,14 @@ const element = "qti-extended-text-interaction";
  * be bound to a response variable of single, multiple, ordered or record cardinality. [...]
  * Otherwise it must have a base-type of string, integer or float" (section 5.48).
  */
-const binding = {
-  baseTypes: textBaseTypes,
-  cardinalities: ["single", "multiple", "ordered"],
-} as const;
+const binding = withRecords(
+  bindingOf({ baseTypes: textBaseTypes, cardinalities: ["single", "multiple", "ordered"] }),
+);
+
+/**
+ * The declaration {@link binding} parses.
+ */
+type Bound = BoundOf<typeof binding>;
 
 /**
  * The `format`s Extended Text renders with, TextFormatEnum's three values; an absent `format` is
@@ -227,7 +237,7 @@ const controlsOf = (interaction: ExtendedTextInteraction, members: number): Cont
 };
 
 /**
- * Read a `qti-extended-text-interaction`: its binding (`bindText` in
+ * Read a `qti-extended-text-interaction`: its binding (a record as `recordText` in
  * `#plate/interactions/text-entry.ts`), its `format`, the fields every text control holds, its
  * counts and its Prompt. A `min-strings` above 100 is still built, and its feature is recorded as
  * a notice that stands in place of the Controls (the vocabulary's `modelled.controlNotices`).
@@ -248,9 +258,9 @@ const controlsOf = (interaction: ExtendedTextInteraction, members: number): Cont
  */
 const parse = (
   source: SourceElement,
-  { bound, notice, path, read }: ModuleParseContext,
+  { bound, notice, path, read }: ModuleParseContext<Bound>,
 ): Parsed<ExtendedTextInteraction> | Unsupported => {
-  const { baseType, cardinality } = bindText(binding, bound);
+  const { baseType, cardinality } = bound.cardinality === "record" ? recordText : bound;
   const writtenFormat = Option.getOrElse(read.valueOf(source, "format"), () => "plain");
   const format = formats.find((value) => value === writtenFormat);
   if (format === undefined) {
@@ -287,7 +297,6 @@ export const extendedTextModule: InteractionModule<
   ExtendedTextByLevel,
   ExtendedTextPayload
 > = {
-  binding: withRecords(binding),
   element,
   feature,
   /**
@@ -298,7 +307,7 @@ export const extendedTextModule: InteractionModule<
     prompt: interaction.prompt.pipe(Option.map(() => [])),
   }),
   kind: "extended-text",
-  parse,
+  read: boundRead(binding, parse),
   /**
    * Copy the Extended Text into its payload node: `n` Controls ({@link controlsOf}), each
    * restoring the view's value at its place written in the control's `base`, and the cap's notice

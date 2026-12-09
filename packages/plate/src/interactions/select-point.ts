@@ -35,12 +35,14 @@
  */
 import { Option } from "effect";
 import {
-  boundIn,
+  bindingOf,
+  boundRead,
   contentRegion,
   noReferencingChoices,
   promptRegion,
 } from "#plate/interactions/contract.ts";
 import type {
+  BoundOf,
   ByLevel,
   InteractionModule,
   ModuleInteraction,
@@ -69,12 +71,12 @@ const element = "qti-select-point-interaction";
  * The binding Select Point renders with: a `point` response of one point, or several, `single` or
  * `multiple`.
  */
-const binding = { baseTypes: ["point"], cardinalities: ["multiple", "single"] } as const;
+const binding = bindingOf({ baseTypes: ["point"], cardinalities: ["multiple", "single"] });
 
 /**
  * The cardinality of a Select Point's response.
  */
-type SelectPointCardinality = (typeof binding.cardinalities)[number];
+type SelectPointCardinality = BoundOf<typeof binding>["cardinality"];
 
 /**
  * A `qti-select-point-interaction` as the item model holds it (Q-18, `select-point`): its Prompt,
@@ -220,7 +222,6 @@ export const selectPointModule: InteractionModule<
   SelectPointByLevel,
   SelectPointPayload
 > = {
-  binding,
   element,
   feature,
   /**
@@ -239,11 +240,11 @@ export const selectPointModule: InteractionModule<
    * integer `width` and `height`; otherwise its Prompt, its image with its size, and the counts it
    * wrote.
    */
-  parse: (source, context) => {
+  read: boundRead(binding, (source, context) => {
     const { read } = context;
 
     return (() => {
-      const { cardinality } = boundIn(binding, context.bound);
+      const { cardinality } = context.bound;
 
       const imageElement = imageElementOf(read, source);
       if (Option.isNone(imageElement)) {
@@ -283,7 +284,7 @@ export const selectPointModule: InteractionModule<
         width: size.size.width,
       };
     })();
-  },
+  }),
   /**
    * Select Point's payload copy: {@link redactSelectPoint}.
    */

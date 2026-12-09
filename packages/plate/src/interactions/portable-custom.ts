@@ -39,7 +39,13 @@
 import { regex } from "arkregex";
 import { Array as Arr, Option } from "effect";
 import type { SourceElement } from "#plate/document/source.ts";
-import { contentRegion, noReferencingChoices, promptRegion } from "#plate/interactions/contract.ts";
+import {
+  anyBinding,
+  boundRead,
+  contentRegion,
+  noReferencingChoices,
+  promptRegion,
+} from "#plate/interactions/contract.ts";
 import type {
   ByLevel,
   InteractionModule,
@@ -467,7 +473,6 @@ export const portableCustomModule: InteractionModule<
    * Any declared response: the Portable Custom Interaction's class states no binding (reading
    * `response-identifier-declared`), and the PCI decides what it posts.
    */
-  binding: "any",
   element,
   feature,
   /**
@@ -486,7 +491,7 @@ export const portableCustomModule: InteractionModule<
    * markup and templates, its variable identifiers, and a mark for each `qti-stylesheet` and
    * `qti-catalog-info` (issue pci-05 renders them).
    */
-  parse: (pci, { bound, read }) => {
+  read: boundRead(anyBinding, (pci, { bound, read }) => {
     read.markElement(pci);
 
     const response = bound.identifier;
@@ -525,7 +530,7 @@ export const portableCustomModule: InteractionModule<
       templateVariables,
       typeIdentifier,
     };
-  },
+  }),
   /**
    * Copy the model node into its payload node: its content through the kit, the configuration, and
    * what the host told the module of this PCI through

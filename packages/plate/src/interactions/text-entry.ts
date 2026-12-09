@@ -14,12 +14,16 @@
  */
 import { Option } from "effect";
 import type { SourceElement } from "#plate/document/source.ts";
-import { boundIn, noReferencingChoices } from "#plate/interactions/contract.ts";
+import {
+  bindingOf,
+  boundRead,
+  noReferencingChoices,
+  withRecords,
+} from "#plate/interactions/contract.ts";
 import type {
-  BoundDeclaration,
+  BoundOf,
   InteractionModule,
   LevelFree,
-  ModuleBinding,
   ModuleInteraction,
   ModuleParseContext,
   Parsed,
@@ -27,8 +31,6 @@ import type {
 } from "#plate/interactions/contract.ts";
 import { radixOf, typedText } from "#plate/model/typed-text.ts";
 import type { Radix, TypedDeclared } from "#plate/model/typed-text.ts";
-import type { DeliveredBaseType } from "#plate/model/values.ts";
-import type { Cardinality } from "#plate/vocabulary.ts";
 
 /**
  * Text Entry's identifier in the QTI 3.0 conformance list, Appendix A.
@@ -51,22 +53,12 @@ export const textBaseTypes = ["string", "integer", "float"] as const;
  * textEntryInteraction must be bound to a response variable with single or record cardinality
  * only" (section 5.162).
  */
-const binding = { baseTypes: textBaseTypes, cardinalities: ["single"] } as const;
+const binding = withRecords(bindingOf({ baseTypes: textBaseTypes, cardinalities: ["single"] }));
 
 /**
- * Give the binding a text interaction renders with: its own, and any record response, whose
- * fields the text typed gives ({@link bindText}).
- *
- * @param textBinding The base types and cardinalities it renders with besides a record.
- * @returns The binding the body walk judges its declaration by.
+ * The declaration {@link binding} parses.
  */
-export const withRecords = (textBinding: {
-  readonly baseTypes: readonly DeliveredBaseType[];
-  readonly cardinalities: readonly Cardinality[];
-}): ModuleBinding => ({
-  baseTypes: textBinding.baseTypes,
-  cardinalities: [...textBinding.cardinalities, "record"],
-});
+type Bound = BoundOf<typeof binding>;
 
 /**
  * A `qti-text-entry-interaction` (Q-20), bound to a single `string`, `integer` or `float` response,
@@ -169,27 +161,11 @@ export interface TextEntryPayload extends TextControlPayload {
 }
 
 /**
- * Give the base type and cardinality a Text Entry or an Extended Text is bound to: a record
- * response as the string control of cardinality `record`, since a record has no base type of its
- * own and the text typed gives its fields; any other response as its binding narrows it
- * (`boundIn` in `#plate/interactions/contract.ts`). The body walk has judged the declaration by
- * the interaction's binding with records ({@link withRecords}).
- *
- * @template C The cardinalities the interaction renders with besides `record`.
- * @param textBinding The base types and cardinalities the interaction renders with otherwise.
- * @param declaration The declaration it is bound to.
- * @returns The bound base type and cardinality.
+ * The base type and cardinality a Text Entry or an Extended Text bound to a record response renders
+ * with: the string control of cardinality `record`, since a record has no base type of its own and
+ * the text typed gives its fields.
  */
-export const bindText = <const C extends "multiple" | "ordered" | "single">(
-  textBinding: {
-    readonly baseTypes: readonly TextEntryInteraction["baseType"][];
-    readonly cardinalities: readonly C[];
-  },
-  declaration: BoundDeclaration,
-): { readonly baseType: TextEntryInteraction["baseType"]; readonly cardinality: C | "record" } =>
-  declaration.cardinality === "record"
-    ? { baseType: "string", cardinality: "record" }
-    : boundIn(textBinding, declaration);
+export const recordText = { baseType: "string", cardinality: "record" } as const;
 
 /**
  * Read the fields Text Entry and Extended Text share.
@@ -250,8 +226,8 @@ export const textControlPayload = (
 });
 
 /**
- * Read a `qti-text-entry-interaction`: its binding ({@link bindText}), then the fields every text
- * control holds ({@link textFields}).
+ * Read a `qti-text-entry-interaction`: its binding (a record as {@link recordText}), then the fields
+ * every text control holds ({@link textFields}).
  *
  * The body walk has bound it to a record or to a single string, integer or float response, and
  * given the notice of a feature of the vocabulary's `modelled.notices` it carries, such as
@@ -266,9 +242,9 @@ export const textControlPayload = (
  */
 const parse = (
   source: SourceElement,
-  { bound, path, read }: ModuleParseContext,
+  { bound, path, read }: ModuleParseContext<Bound>,
 ): Parsed<TextEntryInteraction> => {
-  const { baseType, cardinality } = bindText(binding, bound);
+  const { baseType, cardinality } = bound.cardinality === "record" ? recordText : bound;
   read.markElement(source);
 
   const fields = textFields(read, source, path, baseType);
@@ -288,7 +264,6 @@ export const textEntryModule: InteractionModule<
   LevelFree<TextEntryInteraction>,
   TextEntryPayload
 > = {
-  binding: withRecords(binding),
   element,
   feature,
   /**
@@ -296,7 +271,7 @@ export const textEntryModule: InteractionModule<
    */
   hollow: (interaction) => interaction,
   kind: "text-entry",
-  parse,
+  read: boundRead(binding, parse),
   /**
    * Copy the Text Entry into its payload node: the fields every text control shares, its
    * `expected-length`, and the view's value written in its lexical form, an integer in `base`.

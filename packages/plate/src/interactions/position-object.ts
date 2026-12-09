@@ -60,14 +60,22 @@ import { limitOf } from "#plate/placement/limit.ts";
 import type { Limit } from "#plate/placement/limit.ts";
 import { attributePath } from "#plate/document/source.ts";
 import type { SourceElement } from "#plate/document/source.ts";
-import { boundIn, contentRegion, noReferencingChoices } from "#plate/interactions/contract.ts";
+import {
+  bindingOf,
+  boundRead,
+  contentRegion,
+  noReferencingChoices,
+} from "#plate/interactions/contract.ts";
 import type {
+  BoundOf,
   ByLevel,
   InteractionModule,
   ModuleContainer,
   ModuleInteraction,
+  ModuleParseContext,
   OwnRegion,
   ParseContext,
+  Parsed,
   ReaderKit,
   RedactKit,
 } from "#plate/interactions/contract.ts";
@@ -81,6 +89,7 @@ import type {
   ModelLevel,
   Nodes,
   RedactedLevel,
+  Unsupported,
 } from "#plate/model/item.ts";
 import type { Single } from "@qti-pie/processing/value.ts";
 import type { Declared } from "#plate/model/values.ts";
@@ -115,7 +124,12 @@ const unnamedStage = "stage-alt:missing";
  * The binding Position Object renders with: a `point` response of one point, or several, `single`
  * or `multiple`.
  */
-const binding = { baseTypes: ["point"], cardinalities: ["multiple", "single"] } as const;
+const binding = bindingOf({ baseTypes: ["point"], cardinalities: ["multiple", "single"] });
+
+/**
+ * The declaration {@link binding} parses.
+ */
+type Bound = BoundOf<typeof binding>;
 
 /**
  * The model node of `qti-position-object-interaction` (Q-17, `position-object`).
@@ -129,7 +143,7 @@ const binding = { baseTypes: ["point"], cardinalities: ["multiple", "single"] } 
 interface PositionObjectInteraction<
   L extends Level = ModelLevel,
 > extends ModuleInteraction<"position-object"> {
-  readonly cardinality: (typeof binding.cardinalities)[number];
+  readonly cardinality: Bound["cardinality"];
   readonly centerPoint: readonly [x: number, y: number];
   /**
    * The author's `class`, as written, none when absent.
@@ -186,7 +200,7 @@ interface PositionObjectPayload {
    * The response its points write, as its declaration types it: a `point` response of the
    * interaction's cardinality, one value per placed copy.
    */
-  readonly declared: Declared<"point", (typeof binding.cardinalities)[number]>;
+  readonly declared: Declared<"point", Bound["cardinality"]>;
   /**
    * How many copies of the object the child may place: one for a `single` response, which holds
    * one point; for a `multiple` one, the effective `max-choices`, its XSD default of 1 where the
@@ -407,15 +421,14 @@ const sizedStageImageOf = (
  *   is bound to.
  * @returns The model node, the unsupported node.
  */
-const parsePositionObject: InteractionModule<
-  "position-object",
-  PositionObjectByLevel,
-  PositionObjectPayload
->["parse"] = (source, context) => {
+const parsePositionObject = (
+  source: SourceElement,
+  context: ModuleParseContext<Bound>,
+): Parsed<PositionObjectInteraction> | Unsupported => {
   const { read } = context;
 
   return (() => {
-    const { cardinality } = boundIn(binding, context.bound);
+    const { cardinality } = context.bound;
     const stage = read.isQti(context.parent, stageElement)
       ? sizedStageImageOf(read, context.parent)
       : Option.none();
@@ -522,7 +535,6 @@ export const positionObjectModule: InteractionModule<
   PositionObjectByLevel,
   PositionObjectPayload
 > = {
-  binding,
   element,
   feature,
   /**
@@ -533,7 +545,7 @@ export const positionObjectModule: InteractionModule<
   /**
    * Read `qti-position-object-interaction`: {@link parsePositionObject}.
    */
-  parse: parsePositionObject,
+  read: boundRead(binding, parsePositionObject),
   /**
    * Position Object's payload copy: {@link redactPositionObject}.
    */

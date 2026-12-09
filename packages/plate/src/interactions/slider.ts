@@ -33,7 +33,12 @@
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Root_SliderInteraction
  */
 import { Array as Arr, Option } from "effect";
-import { boundIn, noReferencingChoices, promptRegion } from "#plate/interactions/contract.ts";
+import {
+  bindingOf,
+  boundRead,
+  noReferencingChoices,
+  promptRegion,
+} from "#plate/interactions/contract.ts";
 import type {
   ByLevel,
   InteractionModule,
@@ -58,7 +63,7 @@ const element = "qti-slider-interaction";
  * The binding Slider renders with: a single `integer` or `float` response, the base type deciding
  * how its bounds and its step read.
  */
-const binding = { baseTypes: ["integer", "float"], cardinalities: ["single"] } as const;
+const binding = bindingOf({ baseTypes: ["integer", "float"], cardinalities: ["single"] });
 
 /**
  * The base types a slider's response may have: the two numeric ones.
@@ -258,7 +263,6 @@ const numberOf = (shown: Writable): Option.Option<number> => {
  * The Slider module.
  */
 export const sliderModule: InteractionModule<"slider", SliderByLevel, SliderPayload> = {
-  binding,
   element,
   feature,
   /**
@@ -278,8 +282,8 @@ export const sliderModule: InteractionModule<"slider", SliderByLevel, SliderPayl
    * read as `xs:boolean` and default to false. A `step-label` that {@link stepsOf} cannot list is
    * marked on the verdict.
    */
-  parse: (source, { bound: declaration, notice, path, read }) => {
-    const { baseType } = boundIn(binding, declaration);
+  read: boundRead(binding, (source, { bound: declaration, notice, path, read }) => {
+    const { baseType } = declaration;
     const bound = (name: "lower-bound" | "upper-bound") =>
       Option.getOrElse(read.floatAttribute(source, name), () =>
         read.inadmissible("missing-attribute", path, {
@@ -329,7 +333,7 @@ export const sliderModule: InteractionModule<"slider", SliderByLevel, SliderPayl
     }
 
     return interaction;
-  },
+  }),
   /**
    * Copy the model node into its payload node: the Prompt through the kit, the range worked out,
    * the orientation decided, the response's declaration, and the number it starts at, the first

@@ -47,8 +47,15 @@
 import { regex } from "arkregex";
 import { Option } from "effect";
 import type { SourceElement } from "#plate/document/source.ts";
-import { contentRegion, noReferencingChoices, promptRegion } from "#plate/interactions/contract.ts";
+import {
+  bindingOf,
+  boundRead,
+  contentRegion,
+  noReferencingChoices,
+  promptRegion,
+} from "#plate/interactions/contract.ts";
 import type {
+  BoundOf,
   ByLevel,
   InteractionModule,
   ModuleInteraction,
@@ -75,7 +82,12 @@ const element = "qti-media-interaction";
  * The binding Media renders with: the response "must be of base-type integer and single
  * cardinality" (section 5.92).
  */
-const binding = { baseTypes: ["integer"], cardinalities: ["single"] } as const;
+const binding = bindingOf({ baseTypes: ["integer"], cardinalities: ["single"] });
+
+/**
+ * The declaration {@link binding} parses.
+ */
+type Bound = BoundOf<typeof binding>;
 
 /**
  * The elements the interaction's one media child may be, which the XSD lists.
@@ -183,7 +195,10 @@ const countOf = (candidates: readonly string[]): Option.Option<string> =>
  * @param context The element's path, the reader kit and the declaration it is bound to.
  * @returns The model node.
  */
-const parse = (source: SourceElement, context: ModuleParseContext): Parsed<MediaInteraction> => {
+const parse = (
+  source: SourceElement,
+  context: ModuleParseContext<Bound>,
+): Parsed<MediaInteraction> => {
   const { bound, read } = context;
   const response = bound.identifier;
 
@@ -247,7 +262,6 @@ const ownRegions = <L extends Level>(
  * payload node, and checked; the server shell renders the payload node.
  */
 export const mediaModule: InteractionModule<"media", MediaByLevel, MediaPayload> = {
-  binding,
   element,
   feature,
   /**
@@ -259,7 +273,7 @@ export const mediaModule: InteractionModule<"media", MediaByLevel, MediaPayload>
     prompt: interaction.prompt.pipe(Option.map(() => [])),
   }),
   kind: "media",
-  parse,
+  read: boundRead(binding, parse),
   /**
    * Copy the Media into its payload node: its content through the kit, and the count the view
    * shows.

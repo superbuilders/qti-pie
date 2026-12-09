@@ -7,14 +7,13 @@
  *
  * @module
  */
-import { Array as Arr, Option, pipe } from "effect";
+import { Array as Arr, Option, pipe, Result } from "effect";
 import type { ItemNodeOf, ItemParseContext } from "#plate/content/contract.ts";
 import { bodyModuleFor, itemModuleFor, parseBodyContent } from "#plate/content/modules.ts";
 import { candidateSees } from "#plate/content/rubric.ts";
 import type { ItemContentElement, ItemModules } from "#plate/content/modules.ts";
 import { attributePath } from "#plate/document/source.ts";
 import type { SourceChild, SourceElement } from "#plate/document/source.ts";
-import { misfitOf } from "#plate/interactions/contract.ts";
 import type {
   BoundDeclaration,
   ModuleInteraction,
@@ -544,14 +543,15 @@ const contextOf = (build: Build, element: SourceElement): ParseContext => {
  * Read a QTI interaction element through its module. The walk refuses an interaction whose
  * `response-identifier` names no declaration the item makes as `undeclared-response`, gives the
  * notice of a feature of the vocabulary's `modelled.notices` it carries, then the notice
- * `cardinality="…"` or `base-type="…"` for a declaration outside the module's binding (`misfitOf`
- * in `#plate/interactions/contract.ts`), so no module checks its own binding; otherwise the
- * module's `parse` reads the element, handed its notice, path and kit and the declaration it binds.
+ * `cardinality="…"` or `base-type="…"` for a declaration outside the module's binding (`Binding`
+ * in `#plate/interactions/contract.ts`), which parses the declaration once; otherwise the module's
+ * `parse` reads the element, handed its notice, path and kit and the declaration its binding
+ * parsed.
  *
  * @param build The build.
  * @param element The interaction.
  * @param parent The element whose children it stands among.
- * @param reader The module's binding and `parse`.
+ * @param reader The module's read.
  * @returns Its node as the module read it, or its notice.
  */
 const moduleRead = (
@@ -569,12 +569,11 @@ const moduleRead = (
     });
   }
 
-  const shown = Option.orElse(modelledNotice(element), () => misfitOf(reader.binding, bound.value));
-  if (Option.isSome(shown)) {
-    return context.notice(shown.value);
-  }
-
-  return reader.parse(element, { ...context, bound: bound.value, parent });
+  return Option.match(modelledNotice(element), {
+    onNone: () =>
+      Result.getOrElse(reader(element, { ...context, parent }, bound.value), context.notice),
+    onSome: context.notice,
+  });
 };
 
 /**

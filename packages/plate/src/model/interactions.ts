@@ -25,7 +25,6 @@
  */
 import { Array as Arr, Data, Option } from "effect";
 
-import type { SourceElement } from "#plate/document/source.ts";
 import { associateModule } from "#plate/interactions/associate.ts";
 import { choiceModule } from "#plate/interactions/choice.ts";
 import { endAttemptModule } from "#plate/interactions/end-attempt.ts";
@@ -52,10 +51,9 @@ import type {
   ChoiceVisibility,
   ContainerKind,
   InteractionModule,
-  ModuleBinding,
   ModuleContainer,
   ModuleKind,
-  ModuleParseContext,
+  ModuleRead,
   NodeAt,
   OwnRegion,
   Parsed,
@@ -706,17 +704,11 @@ export const modulePayload = (
 };
 
 /**
- * What the body walk reads one interaction element through: its module's binding, which the walk
- * judges the declaration by, and its `parse`, which reads the element into its model node, or its
+ * What the body walk reads one interaction element through: its module's read, which parses the
+ * declaration by the module's binding and then reads the element into its model node, or its
  * notice.
  */
-export interface ModuleReader {
-  readonly binding: ModuleBinding;
-  readonly parse: (
-    element: SourceElement,
-    context: ModuleParseContext,
-  ) => Parsed<Interaction> | Unsupported;
-}
+export type ModuleReader = ModuleRead<Parsed<Interaction> | Unsupported>;
 
 /**
  * Each module's reader, by the QTI element it reads: built once from the table of modules, so the
@@ -725,16 +717,16 @@ export interface ModuleReader {
 const readers: ReadonlyMap<string, ModuleReader> = new Map(
   Object.values(stepped).map((module): readonly [string, ModuleReader] => [
     module.element,
-    { binding: module.binding, parse: module.parse },
+    module.read,
   ]),
 );
 
 /**
- * Give the reader of the module that reads an element, by the element's name: the one table the
+ * Give the read of the module that reads an element, by the element's name: the one table the
  * body walk reads every interaction through.
  *
  * @param element The element's local name in the QTI namespace.
- * @returns The module's binding and `parse`, none when no module reads the element.
+ * @returns The module's read, none when no module reads the element.
  */
 export const readerFor = (element: string): Option.Option<ModuleReader> =>
   Option.fromUndefinedOr(readers.get(element));

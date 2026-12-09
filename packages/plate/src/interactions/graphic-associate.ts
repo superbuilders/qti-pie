@@ -47,7 +47,8 @@ import type { SourceElement } from "#plate/document/source.ts";
 import { areaLabel, coordinatesOf } from "#plate/interactions/area.ts";
 import type { AreaCoordinate } from "#plate/interactions/area.ts";
 import {
-  boundIn,
+  bindingOf,
+  boundRead,
   contentRegion,
   markTemplate,
   promptRegion,
@@ -95,7 +96,7 @@ const element = "qti-graphic-associate-interaction";
  * The binding Graphic Associate renders with: "The graphicAssociateInteraction must be bound to a
  * response variable with base-type pair and either single or multiple cardinality" (section 5.59).
  */
-const binding = { baseTypes: ["pair"], cardinalities: ["single", "multiple"] } as const;
+const binding = bindingOf({ baseTypes: ["pair"], cardinalities: ["single", "multiple"] });
 
 /**
  * One `qti-associable-hotspot` of a Graphic Associate (Q-7): its identifier and the catalog it
@@ -391,7 +392,6 @@ export const graphicAssociateModule: InteractionModule<
   GraphicAssociateByLevel,
   GraphicAssociatePayload
 > = {
-  binding,
   element,
   feature,
   /**
@@ -408,11 +408,11 @@ export const graphicAssociateModule: InteractionModule<
    * `single` or `multiple` cardinality ({@link binding}): its Prompt, its image, its
    * `qti-associable-hotspot` children and the bounds it wrote.
    */
-  parse: (source, context) => {
+  read: boundRead(binding, (source, context) => {
     const { read } = context;
 
     return (() => {
-      const { cardinality } = boundIn(binding, context.bound);
+      const { cardinality } = context.bound;
       read.markElement(source);
 
       const maxAssociations = read.countAttribute(source, "max-associations");
@@ -447,7 +447,7 @@ export const graphicAssociateModule: InteractionModule<
         }),
       };
     })();
-  },
+  }),
   /**
    * Graphic Associate's payload copy: {@link redactGraphicAssociate}.
    */

@@ -53,12 +53,15 @@ import type { AreaCoordinate, ArrowDirection } from "#plate/interactions/area.ts
 import { pointStyleOf, statisticOf } from "#plate/interactions/plot-roles.ts";
 import type { PointStyle, Statistic } from "#plate/interactions/plot-roles.ts";
 import {
+  bindingOf,
+  boundRead,
   choiceRegions,
   contentRegion,
   markTemplate,
   promptRegion,
 } from "#plate/interactions/contract.ts";
 import type {
+  BoundOf,
   ByLevel,
   InteractionModule,
   ModuleInteraction,
@@ -99,7 +102,12 @@ const element = "qti-graphic-gap-match-interaction";
  * The binding Graphic Gap Match renders with: "The graphicGapMatchInteraction must be bound to a
  * response variable with base-type directedPair and multiple cardinality" (section 5.60).
  */
-const binding = { baseTypes: ["directedPair"], cardinalities: ["multiple"] } as const;
+const binding = bindingOf({ baseTypes: ["directedPair"], cardinalities: ["multiple"] });
+
+/**
+ * The declaration {@link binding} parses.
+ */
+type Bound = BoundOf<typeof binding>;
 
 /**
  * The shape of an associable hotspot that draws an area: every value of `shape` but `default`,
@@ -422,7 +430,7 @@ const readHotspot = (read: ReaderKit, hotspot: SourceElement): AssociableHotspot
  */
 const parse = (
   source: SourceElement,
-  context: ModuleParseContext,
+  context: ModuleParseContext<Bound>,
 ): Parsed<GraphicGapMatchInteraction> | Unsupported => {
   const { bound, read } = context;
   const response = bound.identifier;
@@ -509,7 +517,6 @@ export const graphicGapMatchModule: InteractionModule<
   GraphicGapMatchByLevel,
   GraphicGapMatchPayload
 > = {
-  binding,
   element,
   feature,
   /**
@@ -522,7 +529,7 @@ export const graphicGapMatchModule: InteractionModule<
     prompt: interaction.prompt.pipe(Option.map(() => [])),
   }),
   kind: "graphic-gap-match",
-  parse,
+  read: boundRead(binding, parse),
   /**
    * Copy the Graphic Gap Match into its payload node: its content through the kit, its choices and
    * its hotspots in document order, and the pairs the view shows.

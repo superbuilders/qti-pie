@@ -32,7 +32,8 @@
  */
 import { Option } from "effect";
 import {
-  boundIn,
+  bindingOf,
+  boundRead,
   contentRegion,
   noReferencingChoices,
   promptRegion,
@@ -75,7 +76,7 @@ const element = "qti-hottext-interaction";
  * The binding Hot Text renders with: "The qti-hottext-interaction must be bound to a response
  * variable with a base-type of identifier and single or multiple cardinality" (section 5.66).
  */
-const binding = { baseTypes: ["identifier"], cardinalities: ["single", "multiple"] } as const;
+const binding = bindingOf({ baseTypes: ["identifier"], cardinalities: ["single", "multiple"] });
 
 /**
  * The QTI element of one choice of Hot Text, which the body walk reads as an element of the
@@ -437,7 +438,6 @@ type HottextModule = InteractionModule<"hottext", HottextByLevel, HottextPayload
  * `qti-hottext-interaction`; the server shell renders its payload node.
  */
 export const hottextModule: HottextModule = {
-  binding,
   element,
   feature,
   /**
@@ -459,8 +459,8 @@ export const hottextModule: HottextModule = {
    * module the hottexts of its own content alone: a hottext outside it is read by the body walk as
    * the notice `qti-hottext`.
    */
-  parse: (source, { bound, path, read }) => {
-    const { cardinality } = boundIn(binding, bound);
+  read: boundRead(binding, (source, { bound, path, read }) => {
+    const { cardinality } = bound;
     read.markElement(source);
 
     const maxChoices = read.countAttribute(source, "max-choices");
@@ -489,7 +489,7 @@ export const hottextModule: HottextModule = {
       prompt,
       response: bound.identifier,
     };
-  },
+  }),
   redact,
   referencingChoices: noReferencingChoices,
   regions,

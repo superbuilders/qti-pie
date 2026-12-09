@@ -18,8 +18,9 @@
  */
 import { Option } from "effect";
 import type { SourceElement } from "#plate/document/source.ts";
-import { boundIn, choiceRegions, promptRegion } from "#plate/interactions/contract.ts";
+import { bindingOf, boundRead, choiceRegions, promptRegion } from "#plate/interactions/contract.ts";
 import type {
+  BoundOf,
   ByLevel,
   InteractionModule,
   ModuleInteraction,
@@ -59,7 +60,12 @@ const element = "qti-choice-interaction";
  * The binding Choice renders with: "The ChoiceInteraction must be bound to a response variable
  * with a base-type of identifier and single or multiple cardinality" (section 5.30).
  */
-const binding = { baseTypes: ["identifier"], cardinalities: ["single", "multiple"] } as const;
+const binding = bindingOf({ baseTypes: ["identifier"], cardinalities: ["single", "multiple"] });
+
+/**
+ * The declaration {@link binding} parses.
+ */
+type Bound = BoundOf<typeof binding>;
 
 /**
  * A `qti-choice-interaction` (Q-2), bound to an identifier response of single or multiple
@@ -276,9 +282,9 @@ export const choiceOrder = (
  */
 const parse = (
   source: SourceElement,
-  { bound, path, read }: ModuleParseContext,
+  { bound, path, read }: ModuleParseContext<Bound>,
 ): Parsed<ChoiceInteraction> => {
-  const { cardinality } = boundIn(binding, bound);
+  const { cardinality } = bound;
   read.markElement(source);
 
   const maxChoices = read.countAttribute(source, "max-choices");
@@ -323,7 +329,6 @@ const parse = (
  * The Choice module (Q-2, the kind `choice`).
  */
 export const choiceModule: InteractionModule<"choice", ChoiceByLevel, ChoicePayload> = {
-  binding,
   element,
   feature,
   /**
@@ -335,7 +340,7 @@ export const choiceModule: InteractionModule<"choice", ChoiceByLevel, ChoicePayl
     prompt: interaction.prompt.pipe(Option.map(() => [])),
   }),
   kind: "choice",
-  parse,
+  read: boundRead(binding, parse),
   /**
    * Copy the Choice into its payload node: its choices in presented order ({@link presented}), the
    * declaration of the response its island writes, and the identifiers the view shows as checked.

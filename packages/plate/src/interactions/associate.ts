@@ -38,12 +38,14 @@ import { limitOf } from "#plate/placement/limit.ts";
 import type { Limit } from "#plate/placement/limit.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import {
-  boundIn,
+  bindingOf,
+  boundRead,
   choiceRegions,
   markTemplate,
   promptRegion,
 } from "#plate/interactions/contract.ts";
 import type {
+  BoundOf,
   ByLevel,
   InteractionModule,
   ModuleInteraction,
@@ -82,7 +84,12 @@ const element = "qti-associate-interaction";
  * The binding Associate renders with: "The associateInteraction must be bound to a response
  * variable with base-type pair and either single or multiple cardinality" (section 5.8).
  */
-const binding = { baseTypes: ["pair"], cardinalities: ["single", "multiple"] } as const;
+const binding = bindingOf({ baseTypes: ["pair"], cardinalities: ["single", "multiple"] });
+
+/**
+ * The declaration {@link binding} parses.
+ */
+type Bound = BoundOf<typeof binding>;
 
 /**
  * One `qti-simple-associable-choice` of an Associate: a choice either side of a pair, with the
@@ -249,11 +256,11 @@ const readChoice = (context: ParseContext, choice: SourceElement): AssociateChoi
  */
 const parse = (
   source: SourceElement,
-  context: ModuleParseContext,
+  context: ModuleParseContext<Bound>,
 ): Parsed<AssociateInteraction> => {
   const { bound, read } = context;
   const response = bound.identifier;
-  const { cardinality } = boundIn(binding, bound);
+  const { cardinality } = bound;
 
   read.markElement(source);
 
@@ -326,7 +333,6 @@ const ownRegions = <L extends Level>(
  * The Associate module.
  */
 export const associateModule: InteractionModule<"associate", AssociateByLevel, AssociatePayload> = {
-  binding,
   element,
   feature,
   /**
@@ -338,7 +344,7 @@ export const associateModule: InteractionModule<"associate", AssociateByLevel, A
     prompt: interaction.prompt.pipe(Option.map(() => [])),
   }),
   kind: "associate",
-  parse,
+  read: boundRead(binding, parse),
   /**
    * Copy the Associate into its payload node: its content through the kit, its choices in the order
    * the seed and the instance present them, and the pairs the view shows.

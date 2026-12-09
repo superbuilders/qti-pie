@@ -34,7 +34,7 @@ import { Option } from "effect";
 import type { SourceElement } from "#plate/document/source.ts";
 import { areaLabel, coordinatesOf } from "#plate/interactions/area.ts";
 import type { AreaCoordinate } from "#plate/interactions/area.ts";
-import { boundIn, contentRegion, promptRegion } from "#plate/interactions/contract.ts";
+import { bindingOf, boundRead, contentRegion, promptRegion } from "#plate/interactions/contract.ts";
 import type {
   ByLevel,
   InteractionModule,
@@ -74,7 +74,7 @@ const element = "qti-hotspot-interaction";
  * The binding Hotspot renders with: "The hotspot interaction must be bound to a response variable
  * with a base-type of identifier and single or multiple cardinality" (section 5.68).
  */
-const binding = { baseTypes: ["identifier"], cardinalities: ["single", "multiple"] } as const;
+const binding = bindingOf({ baseTypes: ["identifier"], cardinalities: ["single", "multiple"] });
 
 /**
  * One `qti-hotspot-choice` of a Hotspot (Q-10): its identifier and the catalog it references, its
@@ -278,7 +278,6 @@ const ownRegions = <L extends Level>(
  * The Hotspot module (Q-10), the kind `hotspot`.
  */
 export const hotspotModule: InteractionModule<"hotspot", HotspotByLevel, HotspotPayload> = {
-  binding,
   element,
   feature,
   /**
@@ -295,10 +294,10 @@ export const hotspotModule: InteractionModule<"hotspot", HotspotByLevel, Hotspot
    * ({@link binding}), its Prompt, its image (the notice `qti-hotspot-interaction` when it has
    * none), `max-choices`, `min-choices`, the author's messages, and each `qti-hotspot-choice`.
    */
-  parse: (source, context) => {
+  read: boundRead(binding, (source, context) => {
     const { bound, read } = context;
     const response = bound.identifier;
-    const { cardinality } = boundIn(binding, bound);
+    const { cardinality } = bound;
     const imageElement = imageElementOf(read, source);
     if (Option.isNone(imageElement)) {
       return context.notice(element);
@@ -336,7 +335,7 @@ export const hotspotModule: InteractionModule<"hotspot", HotspotByLevel, Hotspot
       response,
       size: authoredSizeOf(read, image),
     };
-  },
+  }),
   /**
    * Copy the model node into its payload node: the Prompt and the image through the kit, each
    * hotspot without its settled visibility, the declaration of the response its island writes,

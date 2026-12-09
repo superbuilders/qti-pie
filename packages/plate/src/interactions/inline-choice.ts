@@ -16,7 +16,9 @@
 import { Option } from "effect";
 import type { SourceElement } from "#plate/document/source.ts";
 import { presented, simpleChoiceOf, simpleChoiceRegions } from "#plate/interactions/choice.ts";
+import { bindingOf, boundRead } from "#plate/interactions/contract.ts";
 import type {
+  BoundOf,
   ByLevel,
   InteractionModule,
   ModuleInteraction,
@@ -49,7 +51,12 @@ const element = "qti-inline-choice-interaction";
  * The binding Inline Choice renders with: "The inlineChoiceInteraction must be bound to a response
  * variable with a base-type of identifier and single cardinality only" (section 5.74).
  */
-const binding = { baseTypes: ["identifier"], cardinalities: ["single"] } as const;
+const binding = bindingOf({ baseTypes: ["identifier"], cardinalities: ["single"] });
+
+/**
+ * The declaration {@link binding} parses.
+ */
+type Bound = BoundOf<typeof binding>;
 
 /**
  * A `qti-inline-choice-interaction` (Q-12), bound to an identifier response of single
@@ -194,7 +201,7 @@ const labelRegion = <L extends Level>(
  */
 const parse = (
   source: SourceElement,
-  { bound, path, read }: ModuleParseContext,
+  { bound, path, read }: ModuleParseContext<Bound>,
 ): Parsed<InlineChoiceInteraction> => {
   read.markElement(source);
 
@@ -232,7 +239,6 @@ export const inlineChoiceModule: InteractionModule<
   InlineChoiceByLevel,
   InlineChoicePayload
 > = {
-  binding,
   element,
   feature,
   /**
@@ -244,7 +250,7 @@ export const inlineChoiceModule: InteractionModule<
     label: interaction.label.pipe(Option.map(() => [])),
   }),
   kind: "inline-choice",
-  parse,
+  read: boundRead(binding, parse),
   /**
    * Copy the Inline Choice into its payload node: its choices in presented order, its Label, the
    * declaration of the response its island writes, and the identifier the view shows as chosen,

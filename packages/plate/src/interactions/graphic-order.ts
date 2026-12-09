@@ -39,7 +39,13 @@ import { Option } from "effect";
 import type { SourceElement } from "#plate/document/source.ts";
 import { areaLabel, coordinatesOf } from "#plate/interactions/area.ts";
 import type { AreaCoordinate } from "#plate/interactions/area.ts";
-import { contentRegion, markTemplate, promptRegion } from "#plate/interactions/contract.ts";
+import {
+  bindingOf,
+  boundRead,
+  contentRegion,
+  markTemplate,
+  promptRegion,
+} from "#plate/interactions/contract.ts";
 import type {
   ByLevel,
   InteractionModule,
@@ -80,7 +86,7 @@ const element = "qti-graphic-order-interaction";
  * The binding Graphic Order renders with: "The order hotspot interaction must be bound to a
  * response variable with a base-type of identifier and ordered cardinality" (section 5.61).
  */
-const binding = { baseTypes: ["identifier"], cardinalities: ["ordered"] } as const;
+const binding = bindingOf({ baseTypes: ["identifier"], cardinalities: ["ordered"] });
 
 /**
  * One `qti-hotspot-choice` of a Graphic Order (Q-9): its identifier and the catalog it references,
@@ -355,7 +361,6 @@ export const graphicOrderModule: InteractionModule<
   GraphicOrderByLevel,
   GraphicOrderPayload
 > = {
-  binding,
   element,
   feature,
   /**
@@ -372,7 +377,7 @@ export const graphicOrderModule: InteractionModule<
    * `identifier` response ({@link binding}): its Prompt, its image, its `qti-hotspot-choice`
    * children and the counts it wrote.
    */
-  parse: (source, context) => {
+  read: boundRead(binding, (source, context) => {
     const { read } = context;
 
     return (() => {
@@ -409,7 +414,7 @@ export const graphicOrderModule: InteractionModule<
         }),
       };
     })();
-  },
+  }),
   /**
    * Graphic Order's payload copy: {@link redactGraphicOrder}.
    */

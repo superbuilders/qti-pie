@@ -25,12 +25,14 @@ import { limitOf } from "#plate/placement/limit.ts";
 import type { Limit } from "#plate/placement/limit.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import {
-  boundIn,
+  bindingOf,
+  boundRead,
   choiceRegions,
   markTemplate,
   promptRegion,
 } from "#plate/interactions/contract.ts";
 import type {
+  BoundOf,
   ByLevel,
   InteractionModule,
   ModuleInteraction,
@@ -68,7 +70,12 @@ const element = "qti-match-interaction";
  * The binding Match renders with: "The matchInteraction must be bound to a response variable
  * with base-type 'directedPair' and either single or multiple cardinality" (section 5.89).
  */
-const binding = { baseTypes: ["directedPair"], cardinalities: ["single", "multiple"] } as const;
+const binding = bindingOf({ baseTypes: ["directedPair"], cardinalities: ["single", "multiple"] });
+
+/**
+ * The declaration {@link binding} parses.
+ */
+type Bound = BoundOf<typeof binding>;
 
 /**
  * The QTI element of one set of a Match: the first holds the sources, the second the targets.
@@ -311,10 +318,10 @@ const readSet = (read: ReaderKit, set: SourceElement): readonly MatchChoice[] =>
  * @param context The element's path, the reader kit and the declaration it is bound to.
  * @returns The model node.
  */
-const parse = (source: SourceElement, context: ModuleParseContext): Parsed<MatchInteraction> => {
+const parse = (source: SourceElement, context: ModuleParseContext<Bound>): Parsed<MatchInteraction> => {
   const { bound, read } = context;
   const response = bound.identifier;
-  const { cardinality } = boundIn(binding, bound);
+  const { cardinality } = bound;
 
   read.markElement(source);
 
@@ -410,7 +417,6 @@ type MatchModule = InteractionModule<"match", MatchByLevel, MatchPayload>;
  * `qti-match-interaction`.
  */
 export const matchModule: MatchModule = {
-  binding,
   element,
   feature,
   /**
@@ -423,7 +429,7 @@ export const matchModule: MatchModule = {
     targets: interaction.targets.map((choice) => ({ ...choice, content: [] })),
   }),
   kind: "match",
-  parse,
+  read: boundRead(binding, parse),
   /**
    * Copy the Match into its payload node: its content through the kit, each set in the order the
    * seed and the instance present it, and the pairs the view shows.

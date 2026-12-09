@@ -24,8 +24,15 @@
  */
 import { Option } from "effect";
 import type { SourceElement } from "#plate/document/source.ts";
-import { choiceRegions, markTemplate, promptRegion } from "#plate/interactions/contract.ts";
+import {
+  bindingOf,
+  boundRead,
+  choiceRegions,
+  markTemplate,
+  promptRegion,
+} from "#plate/interactions/contract.ts";
 import type {
+  BoundOf,
   ByLevel,
   InteractionModule,
   ModuleInteraction,
@@ -61,7 +68,12 @@ const element = "qti-order-interaction";
  * The binding Order renders with: an `identifier` response of `ordered` cardinality, the one whose
  * meaning the information model describes (reading `order-binding`).
  */
-const binding = { baseTypes: ["identifier"], cardinalities: ["ordered"] } as const;
+const binding = bindingOf({ baseTypes: ["identifier"], cardinalities: ["ordered"] });
+
+/**
+ * The declaration {@link binding} parses.
+ */
+type Bound = BoundOf<typeof binding>;
 
 /**
  * The model node of an Order: the fields every module's node shares, its Prompt, its choices in
@@ -236,7 +248,7 @@ const boundsOf = (interaction: OrderInteraction): Bounds => {
  */
 const parseOrder = (
   source: SourceElement,
-  { bound, path, read }: ModuleParseContext,
+  { bound, path, read }: ModuleParseContext<Bound>,
 ): Parsed<OrderInteraction> => {
   const response = bound.identifier;
 
@@ -356,7 +368,6 @@ const redactOrder = (
  * gives the notice for any other binding (reading `order-binding`).
  */
 export const orderModule: InteractionModule<"order", OrderByLevel, OrderPayload> = {
-  binding,
   element,
   feature,
   /**
@@ -372,7 +383,7 @@ export const orderModule: InteractionModule<"order", OrderByLevel, OrderPayload>
    * Read the `qti-order-interaction` element into its model node, or its notice for a binding
    * other than an ordered identifier ({@link parseOrder}).
    */
-  parse: (source, context) => parseOrder(source, context),
+  read: boundRead(binding, (source, context) => parseOrder(source, context)),
   /**
    * Order's payload copy ({@link redactOrder}).
    */

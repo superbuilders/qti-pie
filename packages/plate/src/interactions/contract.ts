@@ -65,7 +65,7 @@
  *
  * @module
  */
-import { Data, Option } from "effect";
+import { Option, Result } from "effect";
 
 import type { SourceChild, SourceElement } from "#plate/document/source.ts";
 import type {
@@ -245,9 +245,8 @@ export type Parsed<N> = N extends unknown
 /**
  * The response declaration an interaction's `response-identifier` names, as the body walk hands it
  * to the interaction's module: its identifier, its cardinality, and its base type unless it is a
- * `record`. The body walk
- * gives the notice for a binding outside the module's ({@link misfitOf}) before the module reads
- * the element, and the module narrows the binding by its own table ({@link boundIn}).
+ * `record`. The module's binding parses it into the declaration it renders with ({@link
+ * bindingOf}), before the module reads the element.
  *
  * It holds the declaration's type and nothing else of it: no element, so no module's `parse` can
  * read a `qti-correct-response`, a `qti-mapping`, a `qti-area-mapping` or a `qti-default-value`
@@ -255,117 +254,98 @@ export type Parsed<N> = N extends unknown
  * read once, from a document the database admitted: a `record` declaration has no base type of its
  * own, and every other one has both attributes, inside their vocabularies.
  */
-export type BoundDeclaration =
-  | {
-      readonly cardinality: "record";
-      readonly identifier: string;
-    }
-  | {
-      /**
-       * The declaration's `base-type`, which every declaration of another cardinality than
-       * `record` carries in a checked document (the database's "AL3 required").
-       */
-      readonly baseType: DeliveredBaseType;
-      readonly cardinality: Exclude<Cardinality, "record">;
-      readonly identifier: string;
-    };
+export type BoundDeclaration = BoundRecord | BoundTo<DeliveredBaseType, Exclude<Cardinality, "record">>;
 
 /**
- * The responses a module renders an interaction bound to: the base types and cardinalities of a
- * declaration it takes, or `any` for a module that takes a declared response of any type, as a
- * Portable Custom Interaction does (reading `response-identifier-declared`). A `record` declaration
- * has no base type of its own, so a binding whose cardinalities hold `record` takes one whatever
- * base types it lists.
+ * A `record` response declaration, which has no base type of its own.
  */
-export type ModuleBinding =
-  | "any"
-  | {
-      readonly baseTypes: readonly DeliveredBaseType[];
-      readonly cardinalities: readonly Cardinality[];
-    };
-
-/**
- * Name the first part of a declaration outside a module's binding, as the notice for it keys it:
- * the cardinality first, as `cardinality="…"`, then the base type, as `base-type="…"`, each as the
- * declaration writes it. The body walk gives that notice in place of the interaction before its
- * module reads it.
- *
- * @param binding The module's binding.
- * @param declaration The declaration the interaction names.
- * @returns The feature key of the first part outside the binding, none when the binding takes the
- *   declaration.
- */
-export const misfitOf = (
-  binding: ModuleBinding,
-  declaration: BoundDeclaration,
-): Option.Option<string> => {
-  if (binding === "any") {
-    return Option.none();
-  }
-
-  if (!binding.cardinalities.includes(declaration.cardinality)) {
-    return Option.some(`cardinality="${declaration.cardinality}"`);
-  }
-
-  return declaration.cardinality === "record" || binding.baseTypes.includes(declaration.baseType)
-    ? Option.none()
-    : Option.some(`base-type="${declaration.baseType}"`);
-};
-
-/**
- * A module read a declaration outside the binding it narrowed it by, which the body walk judged
- * first: a defect of the module or of the walk, which no document can cause. It is thrown, never
- * returned.
- */
-class UnboundDeclaration extends Data.TaggedError("UnboundDeclaration")<{
-  readonly declaration: string;
-}> {
-  /**
-   * The broken invariant, and what to do with it.
-   */
-  override get message(): string {
-    return `An interaction module read the response ${JSON.stringify(this.declaration)} outside the binding the body walk judged it by. This is a defect in plate's interaction modules; report it with the item that caused it.`;
-  }
+export interface BoundRecord {
+  readonly cardinality: "record";
+  readonly identifier: string;
 }
 
 /**
- * A declaration narrowed to one of a module's bindings: the base type and cardinality its table
- * names.
+ * A response declaration of a base type, narrowed to the base types and cardinalities a module's
+ * binding names.
+ *
+ * @template B The base types.
+ * @template C The cardinalities.
  */
-export interface BoundBinding<B extends DeliveredBaseType, C extends Cardinality> {
+export interface BoundTo<B extends DeliveredBaseType, C extends Exclude<Cardinality, "record">> {
+  /**
+   * The declaration's `base-type`, which every declaration of another cardinality than `record`
+   * carries in a checked document (the database's "AL3 required").
+   */
   readonly baseType: B;
   readonly cardinality: C;
+  readonly identifier: string;
 }
 
 /**
- * Give the base type and cardinality of the declaration an interaction is bound to, typed by the
- * binding its module renders with: the body walk has given the notice for any declaration outside
- * it ({@link misfitOf}), so the declaration the module is handed is inside it.
+ * A module's binding: the one parse of the declaration an interaction names into the declaration
+ * the module renders with, typed by it, or the feature key of the first part of it outside the
+ * binding, as the notice the body walk gives in the interaction's place keys it: the cardinality
+ * first, as `cardinality="…"`, then the base type, as `base-type="…"`, each as the declaration
+ * writes it.
+ *
+ * @template D The declaration the module renders with.
+ */
+export type Binding<D extends BoundDeclaration> = (
+  declaration: BoundDeclaration,
+) => Result.Result<D, string>;
+
+/**
+ * The declaration a binding parses into.
+ *
+ * @template B The binding.
+ */
+export type BoundOf<B> = B extends Binding<infer D> ? D : never;
+
+/**
+ * The binding of a module that takes a declared response of any type, as a Portable Custom
+ * Interaction does (reading `response-identifier-declared`).
+ */
+export const anyBinding: Binding<BoundDeclaration> = Result.succeed;
+
+/**
+ * Give the binding of a module that renders a response of the base types and cardinalities a
+ * table names, and no `record`.
  *
  * @template B The base types the module renders with.
  * @template C The cardinalities the module renders with.
- * @param binding The base types and cardinalities.
- * @param declaration The declaration the interaction names.
- * @returns The bound base type and cardinality.
- * @throws {UnboundDeclaration} When the declaration is outside the binding, which the body walk
- *   rules out.
+ * @param table The base types and cardinalities.
+ * @returns The binding.
  */
-export const boundIn = <const B extends DeliveredBaseType, const C extends Cardinality>(
-  binding: { readonly baseTypes: readonly B[]; readonly cardinalities: readonly C[] },
-  declaration: BoundDeclaration,
-): BoundBinding<B, C> => {
-  if (declaration.cardinality === "record") {
-    throw new UnboundDeclaration({ declaration: declaration.identifier });
-  }
+export const bindingOf =
+  <const B extends DeliveredBaseType, const C extends Exclude<Cardinality, "record">>(table: {
+    readonly baseTypes: readonly B[];
+    readonly cardinalities: readonly C[];
+  }): Binding<BoundTo<B, C>> =>
+  (declaration) => {
+    const cardinality = table.cardinalities.find((value) => value === declaration.cardinality);
+    if (cardinality === undefined || declaration.cardinality === "record") {
+      return Result.fail(`cardinality="${declaration.cardinality}"`);
+    }
 
-  const cardinality = binding.cardinalities.find((value) => value === declaration.cardinality);
-  const baseType = binding.baseTypes.find((value) => value === declaration.baseType);
-  if (cardinality === undefined || baseType === undefined) {
-    throw new UnboundDeclaration({ declaration: declaration.identifier });
-  }
+    const baseType = table.baseTypes.find((value) => value === declaration.baseType);
 
-  return { baseType, cardinality };
-};
+    return baseType === undefined
+      ? Result.fail(`base-type="${declaration.baseType}"`)
+      : Result.succeed({ baseType, cardinality, identifier: declaration.identifier });
+  };
+
+/**
+ * Give the binding of a module that renders what another binding takes and any `record` response,
+ * whose fields the text typed gives.
+ *
+ * @template D The declaration the other binding renders with.
+ * @param binding The other binding.
+ * @returns The binding.
+ */
+export const withRecords =
+  <D extends BoundDeclaration>(binding: Binding<D>): Binding<D | BoundRecord> =>
+  (declaration) =>
+    declaration.cardinality === "record" ? Result.succeed(declaration) : binding(declaration);
 
 /**
  * What a module's `parse` reads the body walk's content with: the kit the walk hands it beside the
@@ -503,20 +483,57 @@ export interface ParseContext {
 }
 
 /**
- * What the body walk hands an interaction module's `parse`: what it hands any module, and the
- * declaration the interaction's `response-identifier` names. The walk has refused an interaction
- * that names none the item declares as `undeclared-response`, given the notice of a feature of the
- * vocabulary's `modelled.notices` the element carries, and given the notice for a declaration
- * outside the module's binding ({@link misfitOf}), each before `parse` reads the element.
+ * What the body walk hands an interaction module's read: what it hands any module, and the element
+ * whose children the interaction stands among. The walk has refused an interaction that names no
+ * declaration the item makes as `undeclared-response`, and given the notice of a feature of the
+ * vocabulary's `modelled.notices` the element carries, each before the module reads it.
  */
-export interface ModuleParseContext extends ParseContext {
-  readonly bound: BoundDeclaration;
+export interface ModuleReadContext extends ParseContext {
   /**
    * The element whose children the body walk reads the interaction among: a Position Object's
    * stage, from which it takes the size its points are bounded by.
    */
   readonly parent: SourceElement;
 }
+
+/**
+ * What a module's `parse` is handed: the walk's context and the declaration its binding parsed.
+ *
+ * @template D The declaration the module renders with.
+ */
+export interface ModuleParseContext<D extends BoundDeclaration> extends ModuleReadContext {
+  readonly bound: D;
+}
+
+/**
+ * Read one interaction element: its declaration parsed by the module's binding, then the element
+ * by its `parse`; or the binding's feature key for a declaration outside it, whose notice the body
+ * walk gives in the interaction's place.
+ *
+ * @template I What the module reads the element into.
+ */
+export type ModuleRead<I> = (
+  element: SourceElement,
+  context: ModuleReadContext,
+  declaration: BoundDeclaration,
+) => Result.Result<I, string>;
+
+/**
+ * Give a module's read: its binding, then its `parse` handed the declaration the binding parsed.
+ *
+ * @template D The declaration the module renders with.
+ * @template I What the module reads the element into.
+ * @param binding The module's binding.
+ * @param parse The module's `parse`.
+ * @returns The read.
+ */
+export const boundRead =
+  <D extends BoundDeclaration, I>(
+    binding: Binding<D>,
+    parse: (element: SourceElement, context: ModuleParseContext<D>) => I,
+  ): ModuleRead<I> =>
+  (element, context, declaration) =>
+    Result.map(binding(declaration), (bound) => parse(element, { ...context, bound }));
 
 /**
  * What the payload hands a module's `redact`, for the one interaction it gives the payload node of
@@ -859,12 +876,6 @@ export interface InteractionModule<
    */
   readonly absentValue?: (interaction: NodeAt<F>) => Value;
   /**
-   * The responses the module renders the interaction bound to, which the body walk judges the
-   * declaration its `response-identifier` names by before `parse` reads it
-   * ({@link ModuleParseContext}).
-   */
-  readonly binding: ModuleBinding;
-  /**
    * The interaction's QTI element name, which the body walk dispatches on.
    */
   readonly element: `qti-${string}-interaction`;
@@ -883,13 +894,11 @@ export interface InteractionModule<
   readonly hollow: (interaction: NodeAt<F>) => NodeAt<F, RedactedLevel>;
   readonly kind: K;
   /**
-   * Read one QTI interaction element of the kind into its model node, or its notice, with the
-   * declaration it is bound to.
+   * Read one QTI interaction element of the kind into its model node, or its notice: the
+   * declaration its `response-identifier` names parsed by the module's binding, then the element
+   * by its `parse` ({@link boundRead}).
    */
-  readonly parse: (
-    element: SourceElement,
-    context: ModuleParseContext,
-  ) => Parsed<NodeAt<F>> | Unsupported;
+  readonly read: ModuleRead<Parsed<NodeAt<F>> | Unsupported>;
   /**
    * Copy the model node into the payload node the page may know: its content through the kit, and
    * what it shows of the view, the stored values, the response's declaration, the seed and the

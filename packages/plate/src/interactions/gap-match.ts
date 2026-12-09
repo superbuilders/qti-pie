@@ -33,13 +33,15 @@ import { limitOf } from "#plate/placement/limit.ts";
 import type { Limit } from "#plate/placement/limit.ts";
 import type { SourceChild, SourceElement } from "#plate/document/source.ts";
 import {
-  boundIn,
+  bindingOf,
+  boundRead,
   choiceRegions,
   contentRegion,
   markTemplate,
   promptRegion,
 } from "#plate/interactions/contract.ts";
 import type {
+  BoundOf,
   ByLevel,
   InteractionModule,
   ModuleInteraction,
@@ -80,7 +82,12 @@ const element = "qti-gap-match-interaction";
  * variable with base-type directedPair and either single or multiple cardinality, depending on the
  * number of gaps" (section 5.57).
  */
-const binding = { baseTypes: ["directedPair"], cardinalities: ["single", "multiple"] } as const;
+const binding = bindingOf({ baseTypes: ["directedPair"], cardinalities: ["single", "multiple"] });
+
+/**
+ * The declaration {@link binding} parses.
+ */
+type Bound = BoundOf<typeof binding>;
 
 /**
  * One `qti-gap-text` or `qti-gap-img` of a Gap Match: a choice of the pair's source side, with the
@@ -390,10 +397,10 @@ const isBlank = (child: SourceChild): boolean =>
  * @param context The element's path, the reader kit and the declaration it is bound to.
  * @returns The model node.
  */
-const parse = (source: SourceElement, context: ModuleParseContext): Parsed<GapMatchInteraction> => {
+const parse = (source: SourceElement, context: ModuleParseContext<Bound>): Parsed<GapMatchInteraction> => {
   const { bound, read } = context;
   const response = bound.identifier;
-  const { cardinality } = boundIn(binding, bound);
+  const { cardinality } = bound;
 
   read.markElement(source);
   if (Option.isSome(read.valueOf(source, "data-choices-container-width"))) {
@@ -473,7 +480,6 @@ const ownRegions = <L extends Level>(
  * The Gap Match module.
  */
 export const gapMatchModule: InteractionModule<"gap-match", GapMatchByLevel, GapMatchPayload> = {
-  binding,
   element,
   feature,
   /**
@@ -486,7 +492,7 @@ export const gapMatchModule: InteractionModule<"gap-match", GapMatchByLevel, Gap
     prompt: interaction.prompt.pipe(Option.map(() => [])),
   }),
   kind: "gap-match",
-  parse,
+  read: boundRead(binding, parse),
   /**
    * Copy the Gap Match into its payload node: its content through the kit, its choices in the
    * order the seed and the instance present them, and the pairs the view shows.
