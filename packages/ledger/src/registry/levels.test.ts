@@ -39,6 +39,7 @@ const metisDigest = "073e20fb8d88fa6f92d076daf15016a6c86c7acaa4a3cb39f2e4bebe519
 describe("the grader roster", () => {
   it("stores each grader version's prompt digest computed from its instructions and criteria", () => {
     const { RegistryRoster } = registryOf(QtiSpeech, {
+      catEngines: [],
       graders: [alphaTest, { ...alphaTest, criteria: "{{rubric}}", version: "rubric-score-2" }],
       operators: customOperators,
       rubricUses: ["ext:criteria"],
@@ -84,6 +85,7 @@ describe("the operator roster", () => {
             catch: (error) => error,
             try: () =>
               registryOf(QtiSpeech, {
+                catEngines: [],
                 graders: [],
                 operators: [first, { ...second, definition: first.definition }],
                 rubricUses: [],
@@ -94,7 +96,12 @@ describe("the operator roster", () => {
 
         assert.strictEqual(refused.reason.at.label, "closed.relation DefinitionClass rows 0 and 1");
         assert.doesNotThrow(() =>
-          registryOf(QtiSpeech, { graders: [], operators: [first, second], rubricUses: [] }),
+          registryOf(QtiSpeech, {
+            catEngines: [],
+            graders: [],
+            operators: [first, second],
+            rubricUses: [],
+          }),
         );
       }),
   );

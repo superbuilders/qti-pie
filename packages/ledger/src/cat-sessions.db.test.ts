@@ -1,5 +1,5 @@
 /**
- * CAT 1.0's candidate sessions on the lease's result database (`#ledger/cat-step.ts`,
+ * CAT 1.0's candidate sessions on the run's result database (`#ledger/cat-step.ts`,
  * `#ledger/cat-writes.ts`; docs/cat/qti-bridge.md): a sitting of a test that begins with an
  * adaptive section, its start and each answer one write of the step's claim with the engine's
  * answer, against a scripted engine (`#ledger/test/cat-registrations.ts`). The start enters the
@@ -65,19 +65,11 @@ import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
+import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
+import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { borrowedLocksOf } from "@qti-pie/plan-budget/served.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
-import {
-  Array as Arr,
-  Duration,
-  Effect,
-  FileSystem,
-  Formatter,
-  Option,
-  Ref,
-  Result,
-  Schema,
-} from "effect";
+import { Array as Arr, Duration, Effect, FileSystem, Option, Ref, Result, Schema } from "effect";
 import { catSectionOf, registerSection, retireSection } from "#ledger/cat/registrations.ts";
 import type { CatSectionKey } from "#ledger/cat/registrations.ts";
 import type {
@@ -91,7 +83,6 @@ import { noFinish } from "#ledger/cat-step.ts";
 import { toReplyScore } from "#ledger/evaluations.ts";
 import type { Posted } from "#ledger/grading/answer.ts";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
-import { publicationRowsOf } from "#ledger/publication.ts";
 import { operatorTagPrefix } from "#ledger/registry/operators.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
 import {
@@ -105,7 +96,7 @@ import { gradedCallsWith } from "#ledger/test/graded-calls.ts";
 import type { SittingCall } from "#ledger/test/graded-calls.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
 import { grader, rubricUse } from "#ledger/test/result-level.ts";
-import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
  * The package's name.
@@ -340,35 +331,20 @@ const packageRead = Effect.scoped(
       yield* fs.writeFile(`${dir}/${path}`, bytes);
     }
 
-    return yield* readPackage(dir, testPackage);
+    return yield* readPackage(
+      PackageLocation.Directory({ path: dir }),
+      StoredName.make(testPackage),
+    );
   }),
 );
 
 /**
- * The package, published through the suite's own `publish`: accepted the first time, and unchanged
- * after.
+ * The package, published through the publisher's login (`publishedOf`): accepted the first time,
+ * and unchanged after.
  */
 const publish = Effect.gen(function* publishPackage() {
-  const { suite } = yield* SuiteLogin;
-  const rows = yield* publicationRowsOf(yield* packageRead);
-  const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-  const published = yield* Effect.result(
-    db.workload.publish.once({
-      facts: { insert: rows.insert },
-      params: { package: rows.package },
-    }),
-  );
-
-  assert.isTrue(
-    Result.isSuccess(published) && ["accepted", "unchanged"].includes(published.success._tag),
-    `the package is published, got ${Formatter.format(
-      Result.isFailure(published) &&
-        published.failure._tag === "refused" &&
-        published.failure.refused.kind !== "above"
-        ? published.failure.refused.laws.map(({ law }) => law.entry)
-        : published,
-    )}`,
-  );
+  const outcome = yield* publishedOf(yield* packageRead);
+  assert.include(["accepted", "unchanged"], outcome._tag, `${testPackage}: published`);
 });
 
 /**
@@ -822,7 +798,7 @@ interface NotLiveSitting {
   readonly script: Script;
 }
 
-describe.skipIf(Option.isNone(lease))("CAT 1.0's candidate sessions", () => {
+describe("CAT 1.0's candidate sessions", () => {
   layer(suiteLayerOf("cat_sessions"), { excludeTestServices: true })(
     "a sitting's start and answers, each one write of its step's claim and its engine's answer",
     (it) => {

@@ -40,7 +40,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { Array as Arr, Duration, Effect } from "effect";
 import { views } from "@qti-pie/processing";
-import type { Declaration } from "@qti-pie/processing";
+import type { Declaration, OutcomeDeclaration } from "@qti-pie/processing";
 import { nullOf } from "@qti-pie/processing/value.ts";
 import type { ValueType } from "@qti-pie/processing/value.ts";
 import type { CatOutcomeIgnoreCauseTerm } from "#ledger/cat/rosters.ts";
@@ -330,7 +330,9 @@ type Context =
  * @param declaration - The declaration.
  * @returns Whether it does.
  */
-const expectsEngine = (declaration: Declaration): boolean =>
+const expectsEngine = (
+  declaration: Declaration,
+): declaration is OutcomeDeclaration & { readonly externalScored: "externalMachine" } =>
   declaration.role === "outcome" && declaration.externalScored === "externalMachine";
 
 /**
@@ -525,7 +527,7 @@ const checked = (
     const declaration = scope.find((each) => each.identifier === target);
     if (declaration === undefined) {
       c.note("undeclared");
-    } else if (declaration.variableIdentifierRef === name) {
+    } else if (declaration.role === "outcome" && declaration.variableIdentifierRef === name) {
       c.note("fed by a mapping");
     } else {
       c.note("fed by its own name");

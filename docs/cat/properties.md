@@ -263,11 +263,12 @@ sitting's programs are run again. Against its own statement of that table, the o
 
 Tests "Processing sees the engine". The reference engine is `@qti-pie/processing`'s public API, run outside the ledger
 over a sitting's item sessions, each fed variable started at the engine's latest value of it as the merge oracle derives
-it, not at its default. Processing itself is held to `@qti-pie/processing-oracle`, so this property tests only what CAT
-adds: which values processing starts from, and when it runs (reading `cat-processing-order`, reading
-`cat-engine-value-in-force`). The run of each answer write, every stored `TestOutcomeRun` (a closing submission's after
-the end among them), and the test outcomes each report carries each equal one reference run at their instant, and a
-run with nothing new since the last gives the same values.
+it, not at its default. Processing itself is held to its own oracles (specimen's `src/graded.test.ts`, processing's
+`src/alpha/operators/rubric-score-draws.test.ts`), so this property tests only what CAT adds: which values processing
+starts from, and when it runs (reading `cat-processing-order`, reading `cat-engine-value-in-force`). The run of each
+answer write, every stored `TestOutcomeRun` (a closing submission's after the end among them), and the test outcomes
+each report carries each equal one reference run at their instant, and a run with nothing new since the last gives the
+same values.
 
 ## The operations
 

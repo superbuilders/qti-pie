@@ -65,7 +65,7 @@
  *
  * @module
  */
-import { gradeSitting, processingSeed, startOf } from "@qti-pie/processing";
+import { declaredAs, gradeSitting, processingSeed, startOf } from "@qti-pie/processing";
 import type { AnswerGrade, CompiledTest, MemberRef } from "@qti-pie/processing";
 import { readValue } from "@qti-pie/processing/lexical.ts";
 import type { Value, ValueType } from "@qti-pie/processing/value.ts";
@@ -1577,10 +1577,8 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
   const testReportOf = (engine: string, now: bigint) =>
     Effect.gen(function* testReport() {
       const test = yield* testOf();
-      const declarations = [...test.declarations.values()].filter(
-        (declaration) =>
-          declaration.role === "outcome" &&
-          (owners.get(declaration.identifier) ?? engine) === engine,
+      const declarations = declaredAs(test.declarations, "outcome").filter(
+        (declaration) => (owners.get(declaration.identifier) ?? engine) === engine,
       );
       const { fed, run } = yield* claimRunOf(now);
       const values = Option.getOrElse(

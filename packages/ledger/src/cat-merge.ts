@@ -31,7 +31,7 @@
  *
  * @module
  */
-import type { Declaration } from "@qti-pie/processing";
+import type { Declaration, OutcomeDeclaration } from "@qti-pie/processing";
 import { sameValueType } from "@qti-pie/processing/value.ts";
 import type { ValueType } from "@qti-pie/processing/value.ts";
 import type { CatOutcomeIgnoreCauseTerm } from "#ledger/cat/rosters.ts";
@@ -100,7 +100,9 @@ const ignored = (cause: CatOutcomeIgnoreCauseTerm): Merged => ({ _tag: "ignored"
  * @param declaration - The declaration.
  * @returns Whether it is.
  */
-const machineScored = (declaration: Declaration): boolean =>
+const machineScored = (
+  declaration: Declaration,
+): declaration is OutcomeDeclaration & { readonly externalScored: "externalMachine" } =>
   declaration.role === "outcome" && declaration.externalScored === "externalMachine";
 
 /**

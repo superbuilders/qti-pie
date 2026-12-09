@@ -593,8 +593,9 @@ export const actionsOf = (
   );
 
 /**
- * Every lock a write program's variants borrow, each once, by rank (grizzle's
- * write/program/served.ts ServableWrite `ranks`), over every change its variants compile
+ * Every lock a write program's variants borrow, each once, by rank, its place's prefix in the
+ * installation's lock order (grizzle's lower/conservative/types.ts LockRank `prefix`), over every
+ * change its variants compile
  * ({@link changesOf}).
  *
  * @param variants - The program's variants.
@@ -608,7 +609,7 @@ const locksIn = (variants: ServedVariants): readonly BorrowedLock[] =>
       ),
     ).values(),
   ]
-    .toSorted((a, b) => a.rank - b.rank)
+    .toSorted((a, b) => Number(a.prefix > b.prefix) - Number(a.prefix < b.prefix))
     .map(({ lock }) => lock);
 
 /**

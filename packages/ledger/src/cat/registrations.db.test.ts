@@ -1,5 +1,5 @@
 /**
- * CAT 1.0's registrations on the lease's result database (`#ledger/cat/registrations.ts`;
+ * CAT 1.0's registrations on the run's result database (`#ledger/cat/registrations.ts`;
  * docs/cat/laws.md, "Registrations"): a section's registration calls, each one write of the claim,
  * the in-process engine's answer checked whole and what it came to, against a scripted engine
  * (`#ledger/test/cat-registrations.ts`); a read or retirement naming a `Section` other than the one
@@ -30,7 +30,9 @@ import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
-import { Array as Arr, Duration, Effect, FileSystem, Formatter, Option, Result } from "effect";
+import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
+import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
+import { Array as Arr, Duration, Effect, FileSystem, Formatter, Result } from "effect";
 import {
   catSectionOf,
   registerSection,
@@ -49,14 +51,13 @@ import type {
 import { CatEngines } from "#ledger/cat/seam.ts";
 import type { GetSectionOut, RawAnswer, Section } from "#ledger/cat/seam.ts";
 import type { LedgerLawName } from "#ledger/laws.ts";
-import { publicationRowsOf } from "#ledger/publication.ts";
 import {
   catStateOf,
   luidTakenOf,
   registrationCall,
   scriptedEngine,
 } from "#ledger/test/cat-registrations.ts";
-import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
  * The package's name.
@@ -197,37 +198,21 @@ const entries: ReadonlyMap<string, Uint8Array> = new Map([
 ]);
 
 /**
- * The package, published through the suite's own `publish`: accepted the first time, and unchanged
- * after.
+ * The package, published through the publisher's login (`publishedOf`): accepted the first time,
+ * and unchanged after.
  */
 const publish = Effect.scoped(
   Effect.gen(function* publishPackage() {
-    const { suite } = yield* SuiteLogin;
     const fs = yield* FileSystem.FileSystem;
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${testPackage}-` });
     for (const [path, bytes] of entries) {
       yield* fs.writeFile(`${dir}/${path}`, bytes);
     }
 
-    const rows = yield* publicationRowsOf(yield* readPackage(dir, testPackage));
-    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const published = yield* Effect.result(
-      db.workload.publish.once({
-        facts: { insert: rows.insert },
-        params: { package: rows.package },
-      }),
+    const outcome = yield* publishedOf(
+      yield* readPackage(PackageLocation.Directory({ path: dir }), StoredName.make(testPackage)),
     );
-
-    assert.isTrue(
-      Result.isSuccess(published) && ["accepted", "unchanged"].includes(published.success._tag),
-      `the package is published, got ${Formatter.format(
-        Result.isFailure(published) &&
-          published.failure._tag === "refused" &&
-          published.failure.refused.kind !== "above"
-          ? published.failure.refused.laws.map(({ law }) => law.entry)
-          : published,
-      )}`,
-    );
+    assert.include(["accepted", "unchanged"], outcome._tag, `${testPackage}: published`);
   }),
 );
 
@@ -481,7 +466,7 @@ const resentOf = (value: ResentCase): Section =>
     ...(value.metadata === "none" ? {} : { metadata: { toolName: "t" } }),
   });
 
-describe.skipIf(Option.isNone(lease))("CAT 1.0's registrations", () => {
+describe("CAT 1.0's registrations", () => {
   layer(suiteLayerOf("cat_registrations"), { excludeTestServices: true })(
     "a section's registration calls, each one write of its claim and its answer",
     (it) => {

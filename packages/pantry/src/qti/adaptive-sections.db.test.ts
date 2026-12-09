@@ -1,10 +1,10 @@
 /**
  * The adaptive section views of `Qti` (`#pantry/qti/overlay-queries/tests.ts`;
- * docs/cat/resources.md, "pantry: adaptive sections"), against the tests' own text, on the lease:
- * each adaptive section with its part and its engine's href (`AdaptiveSection`), its settings,
- * usage data and metadata refs (`AdaptiveRef`) and the entries they name (`AdaptiveRefTarget`), its
- * pool, its own item refs (`AdaptivePoolItem`), why its test is not delivered (`AdaptiveRefusal`),
- * and which tests a delivery serves (`DeliverableTest`).
+ * docs/cat/resources.md, "pantry: adaptive sections"), against the tests' own text, on the run's
+ * database: each adaptive section with its part and its engine's href (`AdaptiveSection`), its
+ * settings, usage data and metadata refs (`AdaptiveRef`) and the entries they name
+ * (`AdaptiveRefTarget`), its pool, its own item refs (`AdaptivePoolItem`), why its test is not
+ * delivered (`AdaptiveRefusal`), and which tests a delivery serves (`DeliverableTest`).
  *
  * One package is imported: three items, two that declare `SCORE` a single float and one that
  * declares it a single integer, a settings file (JSON, a media entry), a usage data document, and
@@ -26,7 +26,7 @@ import { describe } from "vitest";
 import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { primedConnection } from "#pantry/db/connection.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
-import { PackageName } from "#pantry/qti/limits.ts";
+import { PackageName, StoredName } from "#pantry/qti/limits.ts";
 import {
   AdaptivePoolItem,
   AdaptiveRef,
@@ -40,7 +40,6 @@ import { Qti } from "#pantry/qti/schema.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { asi, manifestOf } from "#pantry/test/probe.ts";
-import { hasLease } from "#pantry/test/settings.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
 /**
@@ -528,7 +527,7 @@ const viewsRead = Effect.gen(function* viewsRead() {
   );
 });
 
-describe.skipIf(!hasLease)("qti/adaptive-sections.db.test.ts, on the lease", () => {
+describe("qti/adaptive-sections.db.test.ts, on the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("adaptive")),
@@ -539,7 +538,10 @@ describe.skipIf(!hasLease)("qti/adaptive-sections.db.test.ts, on the lease", () 
       "hold each adaptive section, its refs and their targets, its pool, its refusals, and the one test delivered",
       () =>
         Effect.gen(function* adaptiveSectionsOfOnePackage() {
-          const imported = yield* importDir(yield* scopedPackage(entries), packageName);
+          const imported = yield* importDir(
+            yield* scopedPackage(entries),
+            StoredName.make(packageName),
+          );
           assert.include(["accepted", "unchanged"], imported.outcome, "the package");
 
           yield* Effect.provide(viewsRead, ViewReaderLayer);

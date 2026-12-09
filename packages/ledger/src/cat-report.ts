@@ -34,7 +34,8 @@
  *
  * @module
  */
-import type { CompiledItem, Declaration } from "@qti-pie/processing";
+import { declaredAs } from "@qti-pie/processing";
+import type { CompiledItem, Declaration, OutcomeDeclaration } from "@qti-pie/processing";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import { single, singlesOf } from "@qti-pie/processing/value.ts";
 import type { Single, Value, ValueType } from "@qti-pie/processing/value.ts";
@@ -76,7 +77,7 @@ export interface ReportedItem {
  */
 export interface ReportedTest {
   readonly at: bigint;
-  readonly declarations: readonly Declaration[];
+  readonly declarations: readonly OutcomeDeclaration[];
   readonly identifier: string;
   readonly undeclared: readonly OutcomeVariable[];
   readonly values: ReadonlyMap<string, Value>;
@@ -209,7 +210,7 @@ const responsesOf = (reported: ReportedItem): readonly ResponseVariable[] => [
  * @returns The variable.
  */
 const declaredOutcomeOf = (
-  declaration: Declaration,
+  declaration: OutcomeDeclaration,
   values: ReadonlyMap<string, Value>,
 ): OutcomeVariable => {
   const held = heldOf(declaration, values);
@@ -241,9 +242,9 @@ const declaredOutcomeOf = (
  * @returns The variables.
  */
 const outcomesOf = (reported: ReportedItem): readonly OutcomeVariable[] => [
-  ...[...reported.item.declarations.values()]
-    .filter((declaration) => declaration.role === "outcome")
-    .map((declaration) => declaredOutcomeOf(declaration, reported.values)),
+  ...declaredAs(reported.item.declarations, "outcome").map((declaration) =>
+    declaredOutcomeOf(declaration, reported.values),
+  ),
   {
     baseType: "identifier",
     cardinality: "single",
