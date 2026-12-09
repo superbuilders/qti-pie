@@ -13,7 +13,8 @@
  * number, until the child has played that many; `mediaAtLeastOnce` is its singular, for a
  * `min-plays` of 1. A play past `max-plays` is refused and says `mediaNoPlaysLeft`. A play whose
  * media cannot play, every `source` failed or a `MediaError` reached it, says `mediaFailed`, in the
- * words read-aloud's failure says (`readAloudFailed`, AlphaTest's player's). A review or solution
+ * words read-aloud's failure says (`readAloudFailed`, AlphaTest's player's), naming the media
+ * rather than audio, since an `audio` and a `video` both say it. A review or solution
  * shows the count it holds as `mediaPlays`, `{n}` the count.
  */
 export const mediaMessages = {
@@ -25,7 +26,7 @@ export const mediaMessages = {
   mediaCheckAtMost: "The media can be played at most {n} times.",
   mediaCheckAtMostOnce: "The media can be played only once.",
   mediaFailed:
-    "This audio is unavailable right now. Please try again, and tell your teacher if it keeps happening.",
+    "This media is unavailable right now. Please try again, and tell your teacher if it keeps happening.",
   mediaLoading: "Loading",
   mediaNoPlaysLeft: "No plays left.",
   mediaPause: "Pause",
