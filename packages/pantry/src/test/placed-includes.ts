@@ -8,6 +8,7 @@
 import type * as g from "@bjornpagen/grizzle";
 import { assert } from "@effect/vitest";
 import { Predicate } from "effect";
+import { collapse } from "#pantry/grammar/domains.ts";
 import { fallbackKind, includeKind } from "#pantry/grammar/include.ts";
 import { includeParentKinds } from "#pantry/grammar/install.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
@@ -81,7 +82,7 @@ const readIncludesOf = (rows: g.PreviewRows<typeof Qti>): ((place: string) => bo
         (row) =>
           at(row, "kind") === includeKind &&
           (at(row, "name") === "xpointer" ||
-            (at(row, "name") === "parse" && String(at(row, "lexical")).trim() === "text")),
+            (at(row, "name") === "parse" && collapse(String(at(row, "lexical"))) === "text")),
       )
       .map((row) => placeOf(row, "start")),
   );
