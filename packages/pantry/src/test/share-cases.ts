@@ -85,88 +85,113 @@ const include = '<xi:include href="fragment.xml"/>';
 const divFragment = (inner: string): string => `<div xmlns="${asi}" ${mathns}>${inner}</div>`;
 
 /**
- * A case: the markup of each item's body (before the include) and the fragment's document, and
- * whether the oracle accepts the package.
+ * What the law oracle gives a case's package: accepted, or refused under one law, "MathML share
+ * cycle", which only the database judges (a rule over a recursive query), or "Idref target", which
+ * the host judges too (its containment over the placed shares).
+ */
+export type Verdict =
+  | { readonly kind: "accepted" }
+  | { readonly kind: "refused"; readonly law: "Idref target" | "MathML share cycle" };
+
+/**
+ * A case: the markup of each item's body (before the include) and the fragment's document, and the
+ * verdict the oracle gives the package.
  */
 export interface Case {
-  readonly accepted: boolean;
   readonly fragment: string;
   readonly items: readonly string[];
   readonly name: string;
+  readonly verdict: Verdict;
 }
+
+/**
+ * The verdict of a case the oracle accepts.
+ */
+const accepted: Verdict = { kind: "accepted" };
+
+/**
+ * The verdict of a case refused by a share cycle.
+ */
+const cycle: Verdict = { kind: "refused", law: "MathML share cycle" };
 
 /**
  * A case whose items' bodies end with the include.
  */
 export const cases: readonly Case[] = [
   {
-    accepted: true,
     fragment: divFragment("<p>f</p>"),
     items: ['<m:math><m:mi id="x">x</m:mi><m:share src="#x"/></m:math>'],
     name: "a share beside the element it names, in the item",
+    verdict: accepted,
   },
   {
-    accepted: true,
     fragment: divFragment('<m:math><m:share src="#x"/></m:math>'),
     items: ['<m:math><m:mi id="x">x</m:mi></m:math>'],
     name: "a share in the fragment naming an element of its item",
+    verdict: accepted,
   },
   {
-    accepted: true,
     fragment: divFragment('<m:math><m:mi id="y">y</m:mi></m:math>'),
     items: ['<m:math><m:share src="#y"/></m:math>'],
     name: "a share in the item naming an element of its fragment",
+    verdict: accepted,
   },
   {
-    accepted: true,
     fragment: divFragment('<m:math><m:mi id="y">y</m:mi><m:share src="#y"/></m:math>'),
     items: [""],
     name: "a share beside the element it names, in the fragment",
+    verdict: accepted,
   },
   {
-    accepted: true,
     fragment: divFragment('<m:math><m:mi xref="x">z</m:mi></m:math>'),
     items: ['<m:math><m:mi id="x">x</m:mi></m:math>'],
     name: "an xref in the fragment naming an element of its item",
+    verdict: accepted,
   },
   {
-    accepted: true,
     fragment: divFragment("<p>f</p>"),
     items: ['<p id="h">h</p><m:math><m:share src="#h"/></m:math>'],
     name: "a share naming an HTML element outside any math",
+    verdict: accepted,
   },
   {
-    accepted: false,
     fragment: divFragment('<m:math><m:mrow id="y"><m:share src="#x"/></m:mrow></m:math>'),
     items: ['<m:math><m:mrow id="x"><m:share src="#y"/></m:mrow></m:math>'],
     name: "a cycle across the include",
+    verdict: cycle,
   },
   {
-    accepted: false,
     fragment: `<m:math xmlns="${asi}" ${mathns}><m:share src="#x"/></m:math>`,
     items: [`<div id="x">${include}</div>`],
     name: "a cycle through the include's site",
+    verdict: cycle,
   },
   {
-    accepted: false,
     fragment: `<m:math xmlns="${asi}" ${mathns} id="mm"><m:share src="#p"/></m:math>`,
     items: [`<m:math><m:mrow><m:share src="#mm"/></m:mrow></m:math><div id="p">${include}</div>`],
     name: "a cycle through the include's site, whose spliced element a share of the item reaches first",
+    verdict: cycle,
   },
   {
-    accepted: false,
     fragment: divFragment('<p>f <m:math><m:mrow><m:share src="#x"/></m:mrow></m:math></p>'),
     items: [`<div id="x">${include}</div>`],
     name: "a cycle through the include's site and the HTML elements around the fragment's math",
+    verdict: cycle,
   },
   {
-    accepted: true,
     fragment: `<m:math xmlns="${asi}" ${mathns}><m:mrow id="y"><m:share src="#x"/></m:mrow><m:mrow id="z"><m:share src="#w"/></m:mrow></m:math>`,
     items: [
       '<m:math><m:mrow id="x"><m:share src="#z"/></m:mrow><m:mi id="w">w</m:mi></m:math>',
       '<m:math><m:mi id="x">x</m:mi><m:mrow id="w"><m:share src="#y"/></m:mrow></m:math>',
     ],
     name: "a fragment in two items whose share edges close a cycle only across the two assemblies",
+    verdict: accepted,
+  },
+  {
+    fragment: divFragment('<m:math><m:share src="#nowhere"/></m:math>'),
+    items: ['<m:math><m:mi id="x">x</m:mi></m:math>'],
+    name: "a share in the fragment naming no element of its assembly",
+    verdict: { kind: "refused", law: "Idref target" },
   },
 ];
 
