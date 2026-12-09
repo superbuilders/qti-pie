@@ -1452,11 +1452,14 @@ export const bootFrame = (own: string): void => {
   /**
    * Decode what a module handed `define`, once: an id first names it; a list of strings after the
    * id, or first, lists its dependencies; and the argument after them is its factory. A factory
-   * with parameters and no dependency list gets `require`, `exports` and `module`.
+   * with parameters and no dependency list gets `require`, `exports` and `module`; one given a
+   * list, an empty one among them, gets exactly the list.
    *
    * @param given The arguments, as the module wrote them: the first, the second and the third, each
    *   where it gave one.
    * @returns The definition.
+   * @source AMD API, `define()`: "If omitted, it should default to ["require", "exports",
+   *   "module"]" — the default stands for an omitted dependencies argument, not an empty one.
    */
   const definitionOf = ([first, second, third]: DefineArguments): Definition => {
     const named = isString(first);
@@ -1465,8 +1468,7 @@ export const bootFrame = (own: string): void => {
     const listed = isStringList(afterId);
     const factory = listed ? last : afterId;
     const wrapped = isCallable(factory) && factory.length > 0;
-    const written = listed ? afterId : [];
-    const dependencies = written.length === 0 && wrapped ? commonJsNames : written;
+    const dependencies = listed ? afterId : wrapped ? commonJsNames : [];
 
     return named
       ? { dependencies, factory, id: first, kind: "named" }
