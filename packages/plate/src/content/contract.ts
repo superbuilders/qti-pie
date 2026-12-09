@@ -170,7 +170,9 @@ interface ContentModuleBase<E extends string, N, R, P, K extends ContentRedactKi
   /**
    * Decide what the redacted item keeps of the model node, by the kit's supports and view:
    * the node, pruned of what the page may not see, its content walked through the kit; or none to
-   * drop it, the content it held withheld through the kit.
+   * drop it, the content it held withheld through the kit. The node it gives names every field it
+   * keeps and never spreads the model node, so a field the model gains reaches the page only when
+   * the module names it.
    */
   readonly redact: (node: N, kit: K) => Option.Option<R>;
 }

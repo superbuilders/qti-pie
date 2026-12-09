@@ -705,7 +705,17 @@ const printBody = (
         },
       });
 
-      return [{ ...node, attributes, children }];
+      return [
+        {
+          attributes,
+          catalog: node.catalog,
+          children,
+          kind: node.kind,
+          path: node.path,
+          stimulus: node.stimulus,
+          tag: node.tag,
+        },
+      ];
     },
 
     /**
@@ -747,7 +757,14 @@ const printBody = (
           return [node];
         }
         case "container": {
-          return [{ ...node, children: walk.nodes(node.children, seen) }];
+          return [
+            {
+              children: walk.nodes(node.children, seen),
+              kind: node.kind,
+              module: node.module,
+              path: node.path,
+            },
+          ];
         }
         case "content": {
           const kept = redactContent(node, walk.contentKit(seen, node.path));

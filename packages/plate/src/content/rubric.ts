@@ -227,7 +227,12 @@ export const rubricModule: BodyContentModule<typeof element, RubricByLevel, Rubr
    */
   redact: (node, kit) => {
     if (node.views.includes(kit.view)) {
-      return Option.some({ ...node, content: kit.nodes(node.content) });
+      return Option.some({
+        content: kit.nodes(node.content),
+        lang: node.lang,
+        use: node.use,
+        views: node.views,
+      });
     }
 
     kit.withhold(node.content);
