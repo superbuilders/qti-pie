@@ -17,11 +17,10 @@
  */
 import { Effect, FileSystem, Option, Path } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
-import { vocabularyFacets } from "#pantry/grammar/facets.ts";
-import { fragmentType } from "#pantry/grammar/include.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
 import { PackageLocation } from "#pantry/package/read.ts";
+import { asiPackageRoots, fragmentType } from "#pantry/vocab/terms/package.ts";
 
 /**
  * The QTI 3.0.1 ASI namespace, the namespace of every root an admission package lists.
@@ -49,12 +48,12 @@ const attributeText = (value: string): string =>
 
 /**
  * The resource type the content-packaging profile lists a document of each ASI root under: the ASI
- * vocabulary's package roots (`#pantry/grammar/facets.ts`), each root's first. A root the schema
+ * vocabulary's package roots ({@link asiPackageRoots}), each root's first. A root the schema
  * types more than one way (a `qti-response-processing`, both `imsqti_rptemplate_xmlv3p0` and
  * `imsqti_resprocessing_xmlv3p0`) is admitted under either, so the first is taken.
  */
 const rootTypes: ReadonlyMap<string, string> = new Map(
-  vocabularyFacets.asi.package.roots.toReversed().map(({ root, type }) => [root, type]),
+  asiPackageRoots.toReversed().map(({ root, type }) => [root, type]),
 );
 
 /**

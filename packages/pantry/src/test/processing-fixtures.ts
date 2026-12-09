@@ -6,7 +6,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Config, Console, Effect, FileSystem, Match, Schema } from "effect";
 import type { PlatformError } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
-import { fragmentType } from "#pantry/grammar/include.ts";
+import { fragmentType } from "#pantry/vocab/terms/package.ts";
 import {
   materialize,
   materializeCorpus,

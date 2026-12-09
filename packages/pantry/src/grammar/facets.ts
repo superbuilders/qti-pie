@@ -20,7 +20,7 @@ import type { ChildFacet } from "#pantry/grammar/children.ts";
 import type { ContentFacet, ModelEdit } from "#pantry/grammar/content.ts";
 import { aritiesOf } from "#pantry/grammar/expression.ts";
 import type { ExpressionFacet } from "#pantry/grammar/expression.ts";
-import { fragmentRootsOf, fragmentType, includeAlternativesOf } from "#pantry/grammar/include.ts";
+import { fragmentRootsOf, includeAlternativesOf } from "#pantry/grammar/include.ts";
 import { foreignKinds } from "#pantry/grammar/kinds.ts";
 import type { PackageFacet, RootOf } from "#pantry/grammar/package.ts";
 import {
@@ -42,6 +42,7 @@ import type {
   Source,
 } from "#pantry/vocab/inventory/types.ts";
 import { mathmlNamespace } from "#pantry/vocab/namespaces.ts";
+import { asiPackageRoots, fragmentType } from "#pantry/vocab/terms/package.ts";
 
 /**
  * Everything the generators read about one vocabulary.
@@ -596,15 +597,7 @@ export const asi: Facets = {
   interactions: interactionsIn(attributeDeclarations),
   package: {
     resourceTypes: [],
-    roots: [
-      { root: "qti-assessment-item", type: "imsqti_item_xmlv3p0" },
-      { root: "qti-assessment-test", type: "imsqti_test_xmlv3p0" },
-      { root: "qti-assessment-section", type: "imsqti_section_xmlv3p0" },
-      { root: "qti-assessment-stimulus", type: "imsqti_stimulus_xmlv3p0" },
-      { root: "qti-response-processing", type: "imsqti_rptemplate_xmlv3p0" },
-      { root: "qti-outcome-declaration", type: "imsqti_outcomes_xmlv3p0" },
-      { root: "qti-response-processing", type: "imsqti_resprocessing_xmlv3p0" },
-    ],
+    roots: asiPackageRoots,
   },
   references: asiReferences,
 };
