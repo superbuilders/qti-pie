@@ -38,10 +38,10 @@ import {
   KindNamespace,
   openElementClasses,
 } from "#pantry/grammar/install.ts";
-import { contextsOf } from "#pantry/import/context.ts";
-import { contextNearestOf, flatDocumentOf, governorOf, viewOf } from "#pantry/import/fold.ts";
-import type { DocumentView } from "#pantry/import/fold.ts";
-import type { ListedTarget } from "#pantry/import/context.ts";
+import { contextsOf, isAssembled } from "#pantry/import/context.ts";
+import { contextNearestOf, governorOf, viewOf } from "#pantry/import/fold.ts";
+import type { DocumentView, FlatDocument } from "#pantry/import/fold.ts";
+import type { ListedTarget, Placement } from "#pantry/import/context.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
 import type { documentLayer } from "#pantry/import/roster.ts";
 import type { Composed } from "#pantry/model/composed.ts";
@@ -59,10 +59,11 @@ import type { Place, Qti } from "#pantry/qti/schema.ts";
  */
 export interface DocumentPlace {
   /**
-   * Whether the document is in an assembly (`Document.assembled`): a test or a section, or a
-   * document that holds a site or that a site names (`#pantry/import/context.ts`).
+   * Where the document stands among the package's assemblies (`Placement` of
+   * `#pantry/import/context.ts`): in none, in one, or named by a site; `isAssembled` reads
+   * `Document.assembled` from it.
    */
-  readonly assembled: boolean;
+  readonly placement: Placement;
   /**
    * The documents of the package by their paths, which a site's href names (Q5.13's builder).
    *
@@ -94,11 +95,6 @@ export interface DocumentPlace {
    *   the manifest's included (spec readings `include-target` and `manifest-document`).
    */
   readonly targetAt: (path: string) => Option.Option<ListedTarget>;
-  /**
-   * Whether a site of the package names the document, so it is an instance of every assembly
-   * that places it (Q5.13's `Instance`, spec reading `fragment-placement`).
-   */
-  readonly targeted: boolean;
 }
 
 /**
@@ -108,6 +104,11 @@ export interface DocumentPlace {
  */
 export interface ListedDocument {
   readonly documentType: g.Addition<typeof Document>["documentType"];
+  /**
+   * The document flattened, indexed and folded, once, where it was read (`flatDocumentOf` of
+   * `#pantry/import/fold.ts`): every view of it, the read's and the import's, holds this value.
+   */
+  readonly flat: FlatDocument;
   readonly path: PackagePath;
   readonly tree: XdmDocument<Composed>;
 }
@@ -148,7 +149,7 @@ export const nodeIdsOf = (
   const entryPaths: ReadonlySet<string> = new Set(entries);
   const entryAt = (path: string): boolean => entryPaths.has(path);
   const listed = documents.map((document) => ({
-    ...flatDocumentOf(document.tree),
+    ...document.flat,
     document,
     named: document.documentType !== "manifest",
     path: document.path,
@@ -168,18 +169,17 @@ export const nodeIdsOf = (
   const targetAt = (path: string): Option.Option<ListedTarget> =>
     Option.fromUndefinedOr(targets.get(path));
 
-  return judged.map(({ assembled, context, listed: { attributes, document, rows }, targeted }) => ({
+  return judged.map(({ context, listed: { document }, placement }) => ({
     ids: {
-      assembled,
       documentAt,
       entryAt,
       package: name,
       path: document.path,
+      placement,
       targetAt,
-      targeted,
     },
     listed: document,
-    view: viewOf(document.tree, { attributes, rows }, context),
+    view: viewOf(document.tree, document.flat, context),
   }));
 };
 
@@ -535,7 +535,7 @@ const slotOf = (admitted: Option.Option<AdmittedAttribute>) =>
  *   row of ({@link ownerIn}).
  */
 export const documentRowsOf = (document: {
-  readonly ids: Pick<DocumentPlace, "assembled" | "package">;
+  readonly ids: Pick<DocumentPlace, "package" | "placement">;
   readonly listed: Pick<ListedDocument, "documentType" | "path">;
   readonly view: DocumentView;
 }): DocumentLayerRows => {
@@ -615,7 +615,7 @@ export const documentRowsOf = (document: {
         {
           ...rows.document,
           ...at,
-          assembled: ids.assembled,
+          assembled: isAssembled(ids.placement),
           contextNearest: contextNearest.nearest,
           contextNearestKind: contextNearest.nearestKind,
           contextPath: contextNearest.nearestPath,

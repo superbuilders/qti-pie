@@ -115,18 +115,18 @@ const idsOfPackage = (
   const listed = documents.map(([path, tree]) => {
     const view = ownViewOf(tree);
 
-    return { attributes: view.attributes, named: true, path, rows: view.rows, tree, view };
+    return { ...view, named: true, path, view };
   });
   const roots = new Map(listed.map(({ path, tree }) => [path, tree] as const));
   const rootAt = (at: string) => Option.fromNullishOr(roots.get(at));
 
-  return contextsOf(listed).map(({ assembled, listed: { path, view } }) => [
+  return contextsOf(listed).map(({ listed: { path, view }, placement }) => [
     view,
     {
-      assembled,
       entryAt: (at) => roots.has(at),
       package: packageId,
       path,
+      placement,
       targetAt: (at) =>
         Option.map(rootAt(at), (target) => ({ context: ownContext, rootKind: target.root.kind })),
     },

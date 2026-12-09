@@ -17,39 +17,30 @@
  * listed document a resource names: never the manifest, which is no resource's document (reading
  * `include-target`: "Fragments are packaged as separate resources"; reading `manifest-document`: a
  * resource whose href names the manifest names no document), so a site whose href names it names no
- * document. The contexts are a fixpoint over the sites: a fragment a fragment includes inherits
- * through the includer's own context, and a chain that returns to a document on it, which the
- * database refuses as an inclusion cycle, is cut where the walk meets the bound.
+ * document. A fragment a fragment includes inherits through the includer's own context, so the
+ * contexts are judged in the inclusion graph's order: each document once every document that
+ * includes it is judged. A chain that returns to a document on it, which the database refuses as an
+ * inclusion cycle, leaves its documents for last: their ancestries are the least fixpoint of the
+ * union over their sites, which only grows, and each one's interaction is the first, in listing
+ * order, that a site names apart from any context still unjudged, so the refusal names one context
+ * whatever the package's size or order of judging.
  */
 import { Array as Arr, Option } from "effect";
 import type { Kind } from "#pantry/grammar/compose.ts";
 import { includeParentKinds } from "#pantry/grammar/install.ts";
-import type { Flag } from "#pantry/grammar/install.ts";
-import { foldAt, foldOf, nearestUnder, ownContext } from "#pantry/import/fold.ts";
-import type { FlatDocument, Folded, Nearest } from "#pantry/import/fold.ts";
+import { foldAt, nearestUnder, ownContext } from "#pantry/import/fold.ts";
+import type {
+  DocumentContext,
+  FlagHandle,
+  FlatDocument,
+  Folded,
+  Nearest,
+} from "#pantry/import/fold.ts";
 import { valueAt } from "#pantry/import/names.ts";
 import { entryPathOf, hrefResolverOf } from "#pantry/import/overlays/package.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import type { NodeRow, XdmDocument } from "#pantry/model/xdm.ts";
 import { assembledRoots, includeKind, sectionRefKind } from "#pantry/vocab/terms/tests.ts";
-
-/**
- * An ancestry flag's handle.
- */
-export type FlagHandle = (typeof Flag.handles)[number];
-
-/**
- * A document's context: the flags its document node's ancestry holds, and `interaction`, the
- * interaction a site that names it stands in, named by its position (`nearest`) in the document at
- * `nearestPath`, with its kind. Where no site places it in an interaction there is none, and its
- * nearest is its own document node, so `Document`'s `contextPath` is its own path and
- * `contextNearest` the position 0, of kind `document` (`contextNearestOf` of
- * `#pantry/import/fold.ts`).
- */
-export interface DocumentContext {
-  readonly ancestry: ReadonlySet<FlagHandle>;
-  readonly interaction: Option.Option<Nearest>;
-}
 
 /**
  * A listed document a site may name, as the site's row copies it beside the path that names it:
@@ -114,44 +105,44 @@ interface SiteOf {
 }
 
 /**
- * One listed document as {@link contextsOf} judges it: the listing as given, its context, and
- * whether it is in an assembly and whether a site names it.
+ * Where a document stands among its package's assemblies, one of three, since a document a site
+ * names is in an assembly:
+ *
+ * - `standalone`: in no assembly;
+ * - `assembled`: a test or a section, or a document that holds a site, and no site names it, with
+ *   Q5.13's `AssembledDocument` row (`Document.assembled`);
+ * - `targeted`: a site names it, so it is in an assembly and an instance under every document that
+ *   places it (Q5.13's `Instance`), and the root of an assembly of its own unless an include
+ *   splices it in place (`splicingParents`, spec reading `fragment-placement`).
+ */
+export type Placement = "assembled" | "standalone" | "targeted";
+
+/**
+ * Whether a document of a placement is in an assembly (`Document.assembled`).
+ *
+ * @param placement - Its placement.
+ * @returns Whether it is anything but standalone.
+ */
+export const isAssembled = (placement: Placement): boolean => placement !== "standalone";
+
+/**
+ * One listed document as {@link contextsOf} judges it: the listing as given, its context, and its
+ * placement.
  */
 export interface Judged<L extends Listed> {
-  /**
-   * Whether the document is in an assembly: a test or a section, or a document that holds a site or
-   * that a site names, each with Q5.13's `AssembledDocument` row (`Document.assembled`).
-   */
-  readonly assembled: boolean;
   readonly context: DocumentContext;
   readonly listed: L;
-  /**
-   * Whether a site names the document, so it is an instance under every document that places it
-   * (Q5.13's `Instance`), and the root of an assembly of its own unless an include splices it in
-   * place (`splicingParents`, spec reading `fragment-placement`).
-   */
-  readonly targeted: boolean;
+  readonly placement: Placement;
 }
 
 /**
- * One listed document as the fixpoint reads it: its nodes, its sites and whether it holds one or is
- * a test's or a section's.
+ * One listed document as the contexts read it: its sites and whether it holds one or is a test's
+ * or a section's.
  */
 interface Read {
   readonly assembledRoot: boolean;
   readonly holdsSites: boolean;
-  readonly nodes: readonly NodeRow<Composed>[];
   readonly sites: readonly SiteOf[];
-}
-
-/**
- * One listed document at one step of the fixpoint: the listing as given, its reading, and its
- * present context.
- */
-interface Judging<L extends Listed> {
-  readonly context: DocumentContext;
-  readonly listed: L;
-  readonly read: Read;
 }
 
 /**
@@ -181,7 +172,6 @@ const readOf = (listed: Listed): Read => {
   return {
     assembledRoot: assembledRoots.some((root) => root === tree.root.kind),
     holdsSites: written.length > 0,
-    nodes: rows.nodes,
     sites: written.flatMap((node): readonly SiteOf[] =>
       valueAt(listed, node, "href").pipe(
         Option.flatMap((href) => entryPathOf(resolve(node.start, href))),
@@ -240,105 +230,113 @@ const contextUnder = (reaches: readonly Reach[]): DocumentContext => ({
 });
 
 /**
- * Take one step of the fixpoint: each document's context under every site's, read through its
- * including document's present context. Only a document that holds a site is folded: no other
- * document's fold reaches a context.
- *
- * @param judging - The documents, each with its present context.
- * @param named - The paths of the documents a site may name.
- * @returns The documents, in the same order, each with its next context.
+ * One site that names a listed document, as the judging reads it: its including document, the
+ * site's fold there, and the path it names.
  */
-const stepOf = <L extends Listed>(
-  judging: readonly Judging<L>[],
-  named: ReadonlySet<string>,
-): readonly Judging<L>[] => {
-  const reached = Map.groupBy(
-    judging.flatMap(({ context, listed, read: { nodes, sites } }): readonly Reach[] => {
-      if (sites.length === 0) {
-        return [];
-      }
-
-      const folds = foldOf(nodes);
-
-      return sites.flatMap(({ path, start }) =>
-        named.has(path) ? [reachOf(foldAt(folds, start), context, listed.path, path)] : [],
-      );
-    }),
-    ({ target }) => target,
-  );
-
-  return judging.map(({ listed, read }) => ({
-    context: contextUnder(reached.get(listed.path) ?? []),
-    listed,
-    read,
-  }));
-};
+interface Edge<L extends Listed> {
+  readonly folded: Folded;
+  readonly from: L;
+  readonly target: string;
+}
 
 /**
- * Whether two contexts name one interaction: none in both, or one at the same position, of the same
- * kind, in the same document.
- */
-const sameInteraction = Option.makeEquivalence<Nearest>(
-  (a, b) =>
-    a.nearest === b.nearest && a.nearestKind === b.nearestKind && a.nearestPath === b.nearestPath,
-);
-
-/**
- * Decide whether two contexts of one document, at two steps of the fixpoint, agree.
+ * Judge every listed document: its context, and its placement.
  *
- * An ancestry only grows from one step to the next: the walk starts from none, and each step's is
- * the union of its sites' ancestries, each the including document's present ancestry with the flags
- * its path enters within that document (`reachOf`). So the later ancestry is the earlier one
- * exactly where it holds no flag the earlier lacks.
+ * The sites are read once, in listing order, each document's in its own order, and each site's
+ * fold is its document's, folded once ({@link FlatDocument}). A document is judged once every
+ * document that includes it is ({@link contextUnder} over its reaches, each through its includer's
+ * context), so a package with no inclusion cycle is judged in the inclusion graph's order, each
+ * document once. The documents a cycle leaves unjudged are judged last, together: each one's
+ * ancestry is the least fixpoint of the union over its reaches, the includers' present ancestries,
+ * which only grow, bounded by the flags; and each one's interaction is the first, in listing order,
+ * of its reaches whose nearest interaction no unjudged context decides: a site within an
+ * interaction of its own document, or a site whose includer is judged. Both are fixed by the
+ * package alone, never by the order of a walk.
  *
- * @param was - The earlier context.
- * @param next - The later context.
- * @returns Whether they agree.
- */
-const settledOn = (was: DocumentContext, next: DocumentContext): boolean =>
-  sameInteraction(was.interaction, next.interaction) &&
-  [...next.ancestry].every((flag) => was.ancestry.has(flag));
-
-/**
- * Judge every listed document: its context, and whether it is in an assembly and a site names it.
- *
- * @param documents - The package's documents, one per path, each with its rows and whether a site
- *   may name it.
+ * @param documents - The package's documents, one per path, each flattened and folded, and whether
+ *   a site may name it.
  * @returns Each document as judged, in the order given.
  */
 export const contextsOf = <L extends Listed>(documents: readonly L[]): readonly Judged<L>[] => {
-  let judging: readonly Judging<L>[] = documents.map((listed) => ({
-    context: ownContext,
-    listed,
-    read: readOf(listed),
-  }));
+  const read = documents.map((listed) => ({ listed, read: readOf(listed) }));
   const named: ReadonlySet<string> = new Set(
     documents.flatMap(({ named: nameable, path }) => (nameable ? [path] : [])),
   );
-  const targeted: ReadonlySet<string> = new Set(
-    judging.flatMap(({ read: { sites } }) =>
-      sites.flatMap(({ path }) => (named.has(path) ? [path] : [])),
+  const edges: readonly Edge<L>[] = read.flatMap(({ listed: from, read: { sites } }) =>
+    sites.flatMap(({ path, start }) =>
+      named.has(path) ? [{ folded: foldAt(from.folds, start), from, target: path }] : [],
     ),
   );
-  for (let round = 0; round <= documents.length; round += 1) {
-    const next = stepOf(judging, named);
-    const settled = Arr.zip(judging, next).every(([was, now]) =>
-      settledOn(was.context, now.context),
+  const into = Map.groupBy(edges, ({ target }) => target);
+  const judged = new Map<string, DocumentContext>();
+  const reachesUnder = (target: string, contextOf: (path: string) => DocumentContext) =>
+    (into.get(target) ?? []).map(({ folded, from }) =>
+      reachOf(folded, contextOf(from.path), from.path, target),
     );
-    judging = next;
-    if (settled) {
-      break;
+  const pending = new Map(
+    documents.map(
+      (listed) =>
+        [listed.path, new Set((into.get(listed.path) ?? []).map(({ from }) => from.path))] as const,
+    ),
+  );
+
+  for (
+    let ready = documents.filter(({ path }) => pending.get(path)?.size === 0);
+    ready.length > 0;
+  ) {
+    for (const { path } of ready) {
+      judged.set(path, contextUnder(reachesUnder(path, (from) => judged.get(from) ?? ownContext)));
+      pending.delete(path);
     }
+
+    for (const waiting of pending.values()) {
+      for (const { path } of ready) {
+        waiting.delete(path);
+      }
+    }
+
+    ready = documents.filter(({ path }) => pending.get(path)?.size === 0);
   }
 
-  return judging.map(({ context, listed, read: { assembledRoot, holdsSites } }) => {
-    const isTarget = targeted.has(listed.path);
-
-    return {
-      assembled: assembledRoot || holdsSites || isTarget,
-      context,
-      listed,
-      targeted: isTarget,
+  const cyclic = documents.filter(({ path }) => pending.has(path));
+  let ancestries = new Map(cyclic.map(({ path }) => [path, ownContext.ancestry] as const));
+  const presentOf = (path: string): DocumentContext =>
+    judged.get(path) ?? {
+      ancestry: ancestries.get(path) ?? ownContext.ancestry,
+      interaction: Option.none(),
     };
+  for (let grown = cyclic.length > 0; grown;) {
+    const next = new Map(
+      cyclic.map(
+        ({ path }) => [path, contextUnder(reachesUnder(path, presentOf)).ancestry] as const,
+      ),
+    );
+    grown = cyclic.some(
+      ({ path }) => (next.get(path)?.size ?? 0) > (ancestries.get(path)?.size ?? 0),
+    );
+    ancestries = next;
+  }
+
+  for (const { path } of cyclic) {
+    const decided = (into.get(path) ?? []).flatMap(({ folded, from }) =>
+      folded.nearestKind !== "document" || judged.has(from.path)
+        ? [reachOf(folded, presentOf(from.path), from.path, path)]
+        : [],
+    );
+
+    judged.set(path, {
+      ancestry: ancestries.get(path) ?? ownContext.ancestry,
+      interaction: contextUnder(decided).interaction,
+    });
+  }
+
+  return read.map(({ listed, read: { assembledRoot, holdsSites } }) => {
+    const placement: Placement = into.has(listed.path)
+      ? "targeted"
+      : assembledRoot || holdsSites
+        ? "assembled"
+        : "standalone";
+
+    return { context: judged.get(listed.path) ?? ownContext, listed, placement };
   });
 };

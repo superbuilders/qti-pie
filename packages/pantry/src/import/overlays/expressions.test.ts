@@ -335,7 +335,7 @@ const rowsOfTree = (tree: XdmDocument<Composed>): Rows => {
     instances: [],
     placing: placingPackageOf([
       {
-        ids: { ...place, assembled: false },
+        ids: { ...place, placement: "standalone" as const },
         paths: [],
         references: own.VariableRef.values(),
         view,

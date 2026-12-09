@@ -18,6 +18,7 @@ import type * as g from "@bjornpagen/grizzle";
 import { idValuesOf, rowsOf as identityRowsOf } from "#pantry/import/overlays/identity.ts";
 import type { IdentityIds, IdValueRow } from "#pantry/import/overlays/identity.ts";
 import type { InstanceMember, InstanceRoot } from "#pantry/import/overlays/tests.ts";
+import { isAssembled } from "#pantry/import/context.ts";
 import type { DocumentView } from "#pantry/import/fold.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
 import type { ShareFragment } from "#pantry/qti/identity.ts";
@@ -45,7 +46,7 @@ export interface MathmlShareRows {
  */
 export const rowsOf = (view: DocumentView, ids: IdentityIds): MathmlShareRows => {
   const none: MathmlShareRows = { ShareTarget: new Map() };
-  if (ids.assembled) {
+  if (isAssembled(ids.placement)) {
     return none;
   }
 

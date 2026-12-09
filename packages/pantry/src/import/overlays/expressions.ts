@@ -29,6 +29,8 @@ import { charactersIn } from "#pantry/import/overlays/characters.ts";
 import type { ReferenceRows, TypedPathRow } from "#pantry/import/overlays/package.ts";
 import { itemRefPathsOf } from "#pantry/import/overlays/tests.ts";
 import type { InstanceMember, InstanceRoot, TestIds } from "#pantry/import/overlays/tests.ts";
+import { isAssembled } from "#pantry/import/context.ts";
+import type { Placement as DocumentPlacement } from "#pantry/import/context.ts";
 import { governorOf, lexicalOf } from "#pantry/import/fold.ts";
 import type { AttributeIndex, DocumentView, Folds } from "#pantry/import/fold.ts";
 import type { Composed } from "#pantry/model/composed.ts";
@@ -1011,12 +1013,12 @@ export interface PlacedRows {
 
 /**
  * One document of a package as the per-placement typing reads it: its view, where it stands and
- * whether it is in an assembly (`TestIds`' `assembled`), its references ({@link rowsOf}'s
+ * whether it is in an assembly (`TestIds`' `placement`), its references ({@link rowsOf}'s
  * `VariableRef`), and its references to files the package holds (`ReferencePath`), which name the
  * template an item locates.
  */
 export interface PlacingInput {
-  readonly ids: Place & { readonly assembled: boolean };
+  readonly ids: Place & { readonly placement: DocumentPlacement };
   readonly paths: Iterable<
     ReferenceRows["ReferencePath"] extends ReadonlyMap<string, infer Row> ? Row : never
   >;
@@ -1109,7 +1111,7 @@ export const placingPackageOf = (inputs: readonly PlacingInput[]): PlacingPackag
         return [
           ids.path,
           {
-            assembled: ids.assembled,
+            assembled: isAssembled(ids.placement),
             doc,
             located: locatedTemplatesOf(doc, locations, (path) => rootKinds.get(path)),
             references: [...references],
