@@ -6,9 +6,9 @@
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Option, Result } from "effect";
 import { ownFieldsOf, plannedOf, readingOf } from "#checks/host.ts";
-import { loadOf } from "#checks/pull.ts";
+import { loadOf, pullNameOf } from "#checks/pull.ts";
 
 /**
  * A test document of one free part.
@@ -48,7 +48,7 @@ describe("a plan's entry", () => {
         const entry = { after: { metadata: { grade: "4" } }, xml: free };
         const loaded = yield* loadOf({
           gates: [],
-          pull: { source: 1n, store: "alphatest" },
+          pull: Result.getOrThrow(pullNameOf({ source: 1n, store: "alphatest" })),
           records: [plannedOf(0n, "t", entry, base)],
         });
 
@@ -65,8 +65,9 @@ describe("a plan's entry", () => {
   );
 
   it("takes its base's metadata where it writes none", () => {
-    assert.deepStrictEqual(plannedOf(0n, "t", { after: {}, xml: free }, base).metadata, {
-      grade: "4",
-    });
+    assert.deepStrictEqual(
+      plannedOf(0n, "t", { after: {}, xml: free }, base).metadata,
+      Option.some({ grade: "4" }),
+    );
   });
 });
