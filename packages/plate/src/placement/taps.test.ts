@@ -34,9 +34,9 @@ const kills: readonly Kill[] = [
   kill({
     file: "packages/plate/src/placement/machine.ts",
     original:
-      '      (rule) => !placePair(arrangement, picked, { id: rule.id, kind: "target" }).ok,\n    )\n    ? refuse("totalReached", chip, null, null)\n    : lifted(picked);',
+      '      (rule) => !moves(placePair(arrangement, picked, { id: rule.id, kind: "target" })),\n    )\n    ? refuse("totalReached", chip, null, null)\n    : lifted(picked);',
     replacement:
-      '      (rule) => !placePair(arrangement, picked, { id: rule.id, kind: "target" }).ok,\n    )\n    ? refuse("totalReached", chip, null, null)\n    : refuse("chipUsedUp", chip, null, null);',
+      '      (rule) => !moves(placePair(arrangement, picked, { id: rule.id, kind: "target" })),\n    )\n    ? refuse("totalReached", chip, null, null)\n    : refuse("chipUsedUp", chip, null, null);',
     why: "a tap on a chip in the bank holds nothing",
   }),
   kill({

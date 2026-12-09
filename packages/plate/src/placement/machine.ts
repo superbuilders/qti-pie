@@ -694,6 +694,15 @@ const putDown = (arrangement: Arrangement, picked: Picked): Step => ({
 });
 
 /**
+ * Tell whether a step moves a chip: it went through, and it is no put-down. A drop that trades a
+ * chip with a copy of itself goes through and moves nothing, so it takes nothing.
+ *
+ * @param step The step.
+ * @returns Whether the placements change.
+ */
+const moves = (step: Step): boolean => step.ok && step.move.kind !== "canceled";
+
+/**
  * Build a pick that went through.
  *
  * @param picked The chip now held.
@@ -1270,8 +1279,8 @@ const pickInBoxes = (arrangement: BoxesArrangement, picked: Picked): Picking => 
   return reached(arrangement.total, boxes.length) &&
     shownBoxes(arrangement).every(
       (_, box) =>
-        !placeInBoxes(arrangement, picked, { box, kind: "half", side: 0 }).ok &&
-        !placeInBoxes(arrangement, picked, { box, kind: "half", side: 1 }).ok,
+        !moves(placeInBoxes(arrangement, picked, { box, kind: "half", side: 0 })) &&
+        !moves(placeInBoxes(arrangement, picked, { box, kind: "half", side: 1 })),
     )
     ? refuse("totalReached", chip, null, null)
     : lifted(picked);
@@ -1323,9 +1332,10 @@ export const place = (arrangement: Arrangement, picked: Picked | null, to: Place
  * held, which goes back where it was untouched.
  *
  * From the bank it is refused when the chip has no uses left, and when `max-associations` is
- * reached and no target would take the chip by a swap, so a child learns before choosing a target
- * that nothing can take it. On a board of boxes the total counts boxes, and a half with room in a
- * box short of a pair takes a chip at the total too.
+ * reached and no target would take the chip by a swap that moves a chip, so a child learns before
+ * choosing a target that nothing can take it: a swap with a copy of the chip itself moves nothing.
+ * On a board of boxes the total counts boxes, and a half with room in a box short of a pair takes a
+ * chip at the total too.
  *
  * @param arrangement The board and its placements.
  * @param chip The chip to pick up.
@@ -1376,7 +1386,7 @@ export const pick = (arrangement: Arrangement, chip: string, from: Place): Picki
 
   return reached(arrangement.total, arrangement.placements.length) &&
     arrangement.targets.every(
-      (rule) => !placePair(arrangement, picked, { id: rule.id, kind: "target" }).ok,
+      (rule) => !moves(placePair(arrangement, picked, { id: rule.id, kind: "target" })),
     )
     ? refuse("totalReached", chip, null, null)
     : lifted(picked);
