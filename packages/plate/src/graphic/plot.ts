@@ -197,7 +197,7 @@ const slab = (from: number, delta: number, low: number, high: number) =>
  * parameter to each of the box's two slabs.
  *
  * @param a One point.
- * @param b The other, not `a`.
+ * @param b The other, apart from `a`.
  * @param box The box, which holds both.
  * @returns The two ends, on the box's edges.
  */
@@ -217,7 +217,9 @@ const throughBox = (a: ImagePoint, b: ImagePoint, box: Box): readonly [ImagePoin
 
 /**
  * Draw the lines through each gap text placed on exactly two different hotspots, in the order the
- * gap texts stand: between the two for a `segment`, to the plot's edges for a `line`.
+ * gap texts stand: between the two for a `segment`, to the plot's edges for a `line`. Two hotspots
+ * whose middles coincide, two concentric circles or two `default` areas, give no direction, so
+ * their gap text draws no line.
  *
  * @param reach How far each line runs.
  * @param choices The gap texts.
@@ -241,7 +243,13 @@ const linesOf = (
     ];
     const [first, second] = targets.map((target) => stands.get(target)?.middle);
 
-    if (targets.length !== 2 || first === undefined || second === undefined || box === undefined) {
+    if (
+      targets.length !== 2 ||
+      first === undefined ||
+      second === undefined ||
+      box === undefined ||
+      (first.x === second.x && first.y === second.y)
+    ) {
       return [];
     }
 
@@ -428,18 +436,16 @@ export const figuresOf = (
   size: ImageSize,
   shade: ShadeDirection | undefined,
 ): readonly Figure[] => {
-  const stands = standsOf(spots, size);
-
   switch (kind) {
     case "line":
     case "segment": {
-      return linesOf(kind, choices, stands, placements);
+      return linesOf(kind, choices, standsOf(spots, size), placements);
     }
     case "box-plot": {
-      return boxPlotOf(choices, spots, stands, placements);
+      return boxPlotOf(choices, spots, standsOf(spots, size), placements);
     }
     case "number-line": {
-      return pointsOf(choices, stands, placements, shade);
+      return pointsOf(choices, standsOf(spots, size), placements, shade);
     }
     case "dot-plot":
     case "plain": {
@@ -452,7 +458,9 @@ export const figuresOf = (
  * Give the steps a dot plot's column stands the choices it holds in (`plate-dot-plot`, M44): up
  * from the bottom of the column's box, as AlphaTest's line plot stacked its Xs up from the axis,
  * each step the box's height over the column's `match-max`, the most it holds, so a full column
- * reaches its top; and the box's height over the choices it holds where it has no limit. Each
+ * reaches its top; and the box's height over the choices it holds where it has no limit, or where
+ * it holds more than its `match-max`, as a restored or reviewed response may, so no step climbs
+ * past the column's top. Each
  * step is a `rect` across the column's box, in the image's pixels, the first at its bottom, for the
  * choice placed first; the island and the review draw each choice in its own step as they draw a
  * hotspot's choices in its area (`#plate/ui/graphic-gap-match/placed.tsx`).
@@ -464,7 +472,8 @@ export const figuresOf = (
  */
 export const stepsOf = (column: Drawing, capacity: Limit, held: number): readonly Drawing[] => {
   const box = boundsOf(column);
-  const step = (box.bottom - box.top) / (capacity.kind === "at-most" ? capacity.n : held);
+  const step =
+    (box.bottom - box.top) / (capacity.kind === "at-most" ? Math.max(capacity.n, held) : held);
 
   return Array.from({ length: held }, (_, at): Drawing => ({
     box: {
