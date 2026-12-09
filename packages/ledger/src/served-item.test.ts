@@ -473,9 +473,9 @@ describe("what an item session shows is derived from its control and its state",
                   values,
                   `${named}: the answers shown are the attempt's under every switch`,
                 );
-                assert.strictEqual(
-                  props.graded?.credit,
-                  shows.marks ? "partial" : undefined,
+                assert.deepStrictEqual(
+                  props.graded.credit,
+                  shows.marks ? Option.some("partial") : Option.none(),
                   named,
                 );
 
@@ -490,8 +490,10 @@ describe("what an item session shows is derived from its control and its state",
                 const reveals = revealsByRule(shows);
 
                 assert.deepStrictEqual(
-                  props.graded?.marks,
-                  reveals === "none" ? undefined : { parts: judged.marks, reveals },
+                  props.graded.marks,
+                  reveals === "none"
+                    ? Option.none()
+                    : Option.some({ parts: judged.marks, reveals }),
                   `${named}: the solution where it shows it, else the candidate's own answers where it shows marks`,
                 );
               }),

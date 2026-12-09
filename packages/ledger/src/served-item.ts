@@ -338,7 +338,9 @@ export type SessionProps = ItemProps & { readonly session: Session };
  * `<Item>`'s props for a review of an item session's attempt, with the session's state after it and
  * what the review shows ({@link reviewShowsOf}), where the session serves one.
  */
-export type Review = SessionProps & { readonly shows: ReviewShows };
+export type Review = Extract<SessionProps, { readonly mode: "review" }> & {
+  readonly shows: ReviewShows;
+};
 
 /**
  * Whether an item session serves a review: `served`, with what it shows, or `withheld`, a session
@@ -1368,20 +1370,17 @@ export const answeringOf = Effect.fn("qti.item.answering")(function* answeringOf
  * @param judged What the database judged of the attempt.
  * @returns What `<Item>` is handed as `graded`.
  */
-const gradedOf = (shows: ReviewShows, judged: Judged): Graded => {
-  const credit: JudgedCredit = shows.marks ? judged.credit : { kind: "uncredited" };
-  const marks: Option.Option<NonNullable<Graded["marks"]>> = shows.solution
+const gradedOf = (shows: ReviewShows, judged: Judged): Graded => ({
+  credit:
+    shows.marks && judged.credit.kind === "credited"
+      ? Option.some(judged.credit.credit)
+      : Option.none(),
+  marks: shows.solution
     ? Option.some({ parts: judged.marks, reveals: "solution" })
-    : Option.map(Option.liftPredicate(shows.marks, Boolean), () => ({
-        parts: judged.marks,
-        reveals: "own" as const,
-      }));
-
-  return {
-    ...(credit.kind === "credited" ? { credit: credit.credit } : {}),
-    ...Option.match(marks, { onNone: () => ({}), onSome: (marked) => ({ marks: marked }) }),
-  };
-};
+    : shows.marks
+      ? Option.some({ parts: judged.marks, reveals: "own" })
+      : Option.none(),
+});
 
 /**
  * Give the item as the child answered it, in plate's review mode, as the item session's control and

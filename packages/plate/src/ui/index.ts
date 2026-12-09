@@ -51,6 +51,7 @@ export type {
   Graded,
   GradedMarks,
   ItemProps,
+  ModeProps,
   PartMark,
   Reveals,
   RubricProps,

@@ -18,7 +18,6 @@ import type { Configuration } from "#plate/configuration.ts";
 import type { TestStructure } from "#plate/model/item.ts";
 import type { RedactRecord, Showing } from "#plate/model/record.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
-import type { RenderMode } from "#plate/payload.ts";
 import type { HostFacts } from "#plate/pci/host.ts";
 import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
 import type { Graded } from "#plate/ui/item/context.ts";
@@ -42,9 +41,9 @@ export {
 } from "#plate/held.ts";
 
 /**
- * What `<Item>` takes besides what it shows the item by: the opened item, the configuration, the
- * instance the host names, the mode, the QTI database's results the page shows, and what the host
- * knows of where the item's scripts run.
+ * What `<Item>` takes besides its mode and what it shows the item by: the opened item, the
+ * configuration, the instance the host names, and what the host knows of where the item's scripts
+ * run.
  */
 interface ItemFields {
   /**
@@ -74,21 +73,6 @@ interface ItemFields {
    */
   readonly item: Accepted;
   /**
-   * The state the item is shown in: `answering`, where each interaction is its island; `review`,
-   * a recorded attempt; `solution`, the correct responses. In `review` and `solution` each
-   * interaction is plain server markup and ships no JavaScript, but a Media, whose replay island
-   * plays its media and posts nothing.
-   */
-  readonly mode: RenderMode;
-  /**
-   * How the attempt a review shows did, read in `review` alone: the credit its feedback carries
-   * where the host shows the review's feedback, and the marks it draws, the database's
-   * `AttemptMark` rows of the attempt, revealing the solution where the host may show it
-   * (`show-solution`), else marking the candidate's own answers alone. None marks nothing and
-   * carries no credit.
-   */
-  readonly graded?: Graded;
-  /**
    * The stimuli the item's stimulus refs name, each the `acceptedStimulus` of its document opened
    * by `openAdmitted` at its path in the package, with its files' addresses in the configuration's
    * `assets`: the shared content the candidate reads to answer the item (information model §7.6),
@@ -101,19 +85,39 @@ interface ItemFields {
    */
   readonly supports?: Supports;
   /**
-   * The responses shown, by response identifier: in `review` the candidate's (`restore`'s
-   * `values`), in `solution` the correct ones (`solution`'s). None in `answering`, where the host's
-   * `<Responses>` holds them.
-   */
-  readonly values?: Readonly<Record<string, Value>>;
-  /**
    * The view the item is shown to, one of QTI's six, the candidate's when absent.
    */
   readonly view?: OutcomeView;
 }
 
 /**
- * What `<Item>` takes: {@link ItemFields}, and what the page shows the item by ({@link Showing}):
+ * The state `<Item>` shows the item in, each with the host's data it alone reads:
+ *
+ * - `answering`, where each interaction is its island, which the host's `<Responses>` holds the
+ *   responses of: it carries no values and no grade, so the shell holds no server data an island
+ *   could be handed;
+ * - `review`, a recorded attempt: `values`, the candidate's responses (`restore`'s `values`), and
+ *   `graded`, how the attempt did: the credit its feedback carries where the host shows the
+ *   review's feedback, and the marks it draws, the database's `AttemptMark` rows of the attempt,
+ *   revealing the solution where the host may show it (`show-solution`), else marking the
+ *   candidate's own answers alone;
+ * - `solution`: `values`, the correct responses (`solution`'s).
+ *
+ * In `review` and `solution` each interaction is plain server markup and ships no JavaScript, but a
+ * Media, whose replay island plays its media and posts nothing.
+ */
+export type ModeProps =
+  | { readonly mode: "answering" }
+  | {
+      readonly graded: Graded;
+      readonly mode: "review";
+      readonly values: Readonly<Record<string, Value>>;
+    }
+  | { readonly mode: "solution"; readonly values: Readonly<Record<string, Value>> };
+
+/**
+ * What `<Item>` takes: {@link ItemFields}, the mode with its data ({@link ModeProps}), and what
+ * the page shows the item by ({@link Showing}):
  * `showFeedback`, whether it shows the item's feedback, the item session control's `show-feedback`
  * the test states (information model 7.19.2), and `record`, the record of the attempt shown, such
  * as `restore`'s `record` after `score`, whose outcomes decide the feedback shown and the printed
@@ -121,7 +125,7 @@ interface ItemFields {
  * that shows feedback is handed its record; one that hides it may have none, and then shows the
  * item as it reads with no record.
  */
-export type ItemProps = ItemFields & Showing;
+export type ItemProps = ItemFields & ModeProps & Showing;
 
 /**
  * What `<Rubric>` takes: the test, the structure whose rubric it shows, and what it is written

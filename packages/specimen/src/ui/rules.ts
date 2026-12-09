@@ -85,7 +85,7 @@ import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
 import { recordOf } from "@qti-pie/plate/test/records";
-import type { Graded, ItemProps, Reveals } from "@qti-pie/plate/ui";
+import type { Graded, ItemProps, ModeProps, Reveals } from "@qti-pie/plate/ui";
 import { isWalkDefect, render } from "#specimen/ui/rendered.ts";
 import type { InteractionKind, Page, Reference, Showable, Where } from "#specimen/ui/rendered.ts";
 import { classOf, derived, handedMarks, itemClassOf } from "#specimen/ui/showing.ts";
@@ -379,24 +379,24 @@ export const see = (
     kinds: item.kinds,
     showing,
   };
-  const propsIn = (mode: ItemProps["mode"]): ItemProps => {
+  const propsIn = (moded: ModeProps): ItemProps => {
     const { stimuli } = item;
     const plain = Option.match(item.host, {
       onNone: (): ItemProps => ({
         ...shownBy,
+        ...moded,
         configuration,
         instance,
         item: accepted,
-        mode,
         stimuli,
       }),
       onSome: (host): ItemProps => ({
         ...shownBy,
+        ...moded,
         configuration,
         host,
         instance,
         item: accepted,
-        mode,
         stimuli,
       }),
     });
@@ -437,13 +437,13 @@ export const see = (
 
       return {
         ...base,
-        outcome: rendered({ mode: "answering", props: propsIn("answering"), responses }),
+        outcome: rendered({ mode: "answering", props: propsIn({ mode: "answering" }), responses }),
       };
     }
     case "solution": {
       return {
         ...base,
-        outcome: rendered({ mode: "solution", props: { ...propsIn("solution"), values } }),
+        outcome: rendered({ mode: "solution", props: propsIn({ mode: "solution", values }) }),
       };
     }
     case "review": {
@@ -455,7 +455,8 @@ export const see = (
 
       const restored = restore(accepted, attempted(before, values));
       const graded: Graded = {
-        marks: { parts: handed, reveals: revealed[showing.solution] },
+        credit: Option.none(),
+        marks: Option.some({ parts: handed, reveals: revealed[showing.solution] }),
       };
 
       return {
@@ -463,11 +464,9 @@ export const see = (
         outcome: rendered({
           mode: "review",
           props: {
-            ...propsIn("review"),
-            graded,
+            ...propsIn({ graded, mode: "review", values: restored.values }),
             record: restored.record,
             showFeedback: true,
-            values: restored.values,
           },
         }),
       };

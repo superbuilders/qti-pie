@@ -36,7 +36,7 @@ import type { Browser } from "playwright-core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { acceptedItem, acceptedTest, configure, startingResponses } from "@qti-pie/plate";
-import type { ItemProps } from "@qti-pie/plate/ui";
+import type { ItemProps, ModeProps } from "@qti-pie/plate/ui";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, Rubric, interactionStates, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
@@ -95,7 +95,7 @@ const attributeSelector = regex(
  */
 interface Rooted {
   readonly emphasis: boolean;
-  readonly mode: "answering" | "review" | "solution";
+  readonly mode: ModeProps;
 }
 
 /**
@@ -103,7 +103,13 @@ interface Rooted {
  */
 const rooted: Gen<Rooted> = (source) => ({
   emphasis: source.draw(element([false, true])),
-  mode: source.draw(element(["answering", "review", "solution"] as const)),
+  mode: source.draw(
+    element<ModeProps>([
+      { mode: "answering" },
+      { graded: { credit: Option.none(), marks: Option.none() }, mode: "review", values: {} },
+      { mode: "solution", values: {} },
+    ]),
+  ),
 });
 
 /**
@@ -155,14 +161,14 @@ const pageOf = Effect.fnUntraced(function* pageOf(drawn: Rooted) {
     configuration,
     instance: "item",
     item,
-    mode: drawn.mode,
+    ...drawn.mode,
     record: Option.none(),
     showFeedback: false,
     supports,
   };
   const shownItem = createElement(Item, { ...props, namer, renderers: standardRenderers });
   const itemHtml = renderToStaticMarkup(
-    drawn.mode === "answering"
+    drawn.mode.mode === "answering"
       ? answeringServed(shownItem, heldOf(startingResponses(item, props)))
       : shownItem,
   );
@@ -301,7 +307,7 @@ describe("plate's content roots", () => {
             },
             (drawn, c) =>
               Effect.gen(function* rendered() {
-                c.note(drawn.mode);
+                c.note(drawn.mode.mode);
 
                 const html = yield* pageOf(drawn);
                 const page = yield* Effect.orDie(launched.pageOf(browser, {}));

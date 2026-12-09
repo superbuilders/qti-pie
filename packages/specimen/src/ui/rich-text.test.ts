@@ -389,6 +389,7 @@ const reviewHtml = (xhtml: string) =>
       createElement(Item, {
         configuration,
         instance: "suite",
+        graded: { credit: Option.none(), marks: Option.none() },
         item: accepted,
         mode: "review",
         namer: pageNamer(),

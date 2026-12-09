@@ -51,7 +51,13 @@ import {
   companionMaterials,
   missingInMaterials,
 } from "#plate/ui/item/contents/companion-materials.tsx";
-import type { ContentOptions, ReviewContext, Shows } from "#plate/ui/item/context.ts";
+import type {
+  ContentOptions,
+  IslandContext,
+  Rendering,
+  ReviewContext,
+  Shows,
+} from "#plate/ui/item/context.ts";
 import {
   AssetMissing,
   InvalidInstance,
@@ -76,7 +82,7 @@ import {
 } from "#plate/ui/item/stimuli.tsx";
 import type { ShownStimulus, StimulusSetting } from "#plate/ui/item/stimuli.tsx";
 import type { Renderers } from "#plate/ui/registry/contract.ts";
-import type { ItemProps } from "#plate/ui/props.ts";
+import type { ItemProps, ModeProps } from "#plate/ui/props.ts";
 import { ReadAloudItem } from "#plate/ui/read-aloud/session.tsx";
 import { contentRootOf } from "#plate/ui/attributes.ts";
 import { missingRecording, speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
@@ -85,15 +91,16 @@ import { carriedClass } from "#plate/vocabulary.ts";
 /**
  * Give a record keyed by identifier as the map a view holds.
  *
- * @param record The record, undefined where the props give none.
- * @returns Its entries as a map, empty where the props give none.
+ * @param record The record.
+ * @returns Its entries as a map.
  */
-const mapOf = <A,>(record: Readonly<Record<string, A>> | undefined): ReadonlyMap<string, A> =>
-  new Map(record === undefined ? [] : Object.entries(record));
+const mapOf = <A,>(record: Readonly<Record<string, A>>): ReadonlyMap<string, A> =>
+  new Map(Object.entries(record));
 
 /**
  * Build the view each interaction's payload node is given by from the props: the configuration's
- * seed, and the host's facts, the empty record when it gave none.
+ * seed, the host's facts, the empty record when it gave none, and the responses the mode shows,
+ * none in `answering`, where the host's `<Responses>` holds them.
  *
  * @param props The props.
  * @returns The view.
@@ -102,21 +109,26 @@ const viewOf = (props: ItemProps): View => ({
   host: props.host ?? {},
   instance: props.instance,
   seed: props.configuration.seed,
-  values: mapOf(props.values),
+  values: props.mode === "answering" ? new Map() : mapOf(props.values),
 });
 
 /**
- * Give what a render shows of each response: in `solution` the correct responses; in `review`, and
- * in `answering`, whose islands read none of it, the candidate's answers with the marks the host
- * handed, none where it handed none.
+ * What a review or a solution shows of each response, beside its mode: the server data its
+ * interactions' contexts carry ({@link ReviewContext}), which an `answering` render has none of.
+ */
+interface Reviewing extends Pick<ReviewContext, "shows" | "values"> {
+  readonly mode: Exclude<ModeProps["mode"], "answering">;
+}
+
+/**
+ * Give what a review or a solution shows of each response: in `solution` the correct responses; in
+ * `review` the candidate's answers with the marks the host handed.
  *
- * @param props The props: the mode and what the host graded.
+ * @param props The mode and its data.
  * @returns What the render shows.
  */
-const showsOf = (props: Pick<ItemProps, "graded" | "mode">): Shows =>
-  props.mode === "solution"
-    ? { kind: "solution" }
-    : { kind: "answers", marks: Option.fromUndefinedOr(props.graded?.marks) };
+const showsOf = (props: Exclude<ModeProps, { readonly mode: "answering" }>): Shows =>
+  props.mode === "solution" ? { kind: "solution" } : { kind: "answers", marks: props.graded.marks };
 
 /**
  * Check everything `<Item>` refuses, before it renders any of the item.
@@ -280,7 +292,7 @@ export const Item = (
       throw new OutputTooLarge({ bound, identifier, item: item.item.identifier, limit });
     },
   );
-  const credit = Option.fromUndefinedOr(props.graded?.credit);
+  const credit = props.mode === "review" ? props.graded.credit : Option.none();
   const itemContent = copyItemContent(redacted.content);
   const stimuli = shownStimuli(
     itemContent["qti-assessment-stimulus-ref"],
@@ -416,24 +428,22 @@ export const Item = (
     fileAddress: fileAddressIn(redacted.document),
     instance,
     locale: configuration.locale,
-    shows: showsOf(props),
     stimulus: stimuli.length > 0,
     textEntryKeypad: configuration.textEntryKeypad,
-    values: mapOf(props.values),
   };
   /**
-   * Each interaction's context, made once, at its first use: its prompt's control is made with it,
-   * so the namer names each prompt once, however often the page asks for the context.
+   * Each interaction's island context, made once, at its first use: its prompt's control is made
+   * with it, so the namer names each prompt once, however often the page asks for the context.
    */
-  const contexts = new Map<Interaction<RedactedLevel>, ReviewContext>();
-  const contextOf = (paired: PairedInteraction): ReviewContext => {
+  const contexts = new Map<Interaction<RedactedLevel>, IslandContext>();
+  const islandOf = (paired: PairedInteraction): IslandContext => {
     const known = contexts.get(paired.model);
 
     if (known !== undefined) {
       return known;
     }
 
-    const made: ReviewContext = {
+    const made: IslandContext = {
       ...shared,
       className: carriedClass(paired.kind, classOf(paired), supports),
       spokenChoice: (identifier, part, key) =>
@@ -445,15 +455,41 @@ export const Item = (
 
     return made;
   };
+  /**
+   * What a review or a solution shows of each response, which its interactions' contexts carry;
+   * none while the child answers, whose mode carries none.
+   */
+  const reviewing: Option.Option<Reviewing> =
+    props.mode === "answering"
+      ? Option.none()
+      : Option.some({ mode: props.mode, shows: showsOf(props), values: mapOf(props.values) });
+  /**
+   * What an interaction renders in: its island context alone while the child answers; in a review
+   * or a solution, the island context with what the mode shows of each response.
+   *
+   * @param paired The interaction and its payload node.
+   * @returns The rendering.
+   */
+  const renderingOf = (paired: PairedInteraction): Rendering =>
+    Option.match(reviewing, {
+      onNone: () => ({ context: islandOf(paired), mode: "answering" }),
+      onSome: ({ mode: shownIn, shows, values }) => ({
+        context: { ...islandOf(paired), shows, values },
+        mode: shownIn,
+      }),
+    });
   const interaction: InteractionAt = (model: Interaction<RedactedLevel>, key: Key) => {
     const paired = interactionPayload(model, view);
 
-    return renderInteraction(renderers, paired, contextOf(paired), mode, key);
+    return renderInteraction(renderers, paired, renderingOf(paired), key);
   };
   const answer: InteractionAt = (model: Interaction<RedactedLevel>, key: Key) => {
     const paired = interactionPayload(model, view);
+    const rendering = renderingOf(paired);
 
-    return renderAnswer(renderers, paired, contextOf(paired), mode, key);
+    return rendering.mode === "answering"
+      ? null
+      : renderAnswer(renderers, paired, rendering.context, key);
   };
   const outside: Walk = {
     addressing,
@@ -519,7 +555,7 @@ export const Item = (
       ? redactedInteractionsIn(redacted.body).map((model, index) => {
           const paired = interactionPayload(model, view);
 
-          return renderAfter(renderers, paired, contextOf(paired), `after-${String(index)}`);
+          return renderAfter(renderers, paired, islandOf(paired), `after-${String(index)}`);
         })
       : [];
   /**

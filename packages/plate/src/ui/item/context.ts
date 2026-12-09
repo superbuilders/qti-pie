@@ -95,9 +95,11 @@ export interface ContentOptions {
  * (`redactItem` copies no declaration), the model node of an interaction declares none, and its
  * module's `parse` reaches nothing of the declaration but its type (`BoundDeclaration` in
  * `#plate/interactions/contract.ts`), so a value of any type, a number as much as a string, has no
- * way in. An island reaches nothing else. The seam hands each island a fresh object of exactly
- * these fields (`islandContextOf` in `#plate/ui/item/interactions/index.tsx`), so not even a
- * spread of it carries more.
+ * way in. An island reaches nothing else. The shell has no server data to hand while the child
+ * answers: `<Item>`'s `answering` mode carries no values and no grade (`ModeProps` in
+ * `#plate/ui/props.ts`), and the seam renders an island only from an {@link Rendering}'s
+ * `answering` arm, which holds this context and no {@link ReviewContext}, so no object an island
+ * is handed holds a field of one.
  */
 export interface IslandContext {
   /**
@@ -212,22 +214,22 @@ export interface GradedMarks {
 }
 
 /**
- * How the attempt a review shows did, as the host hands it to `<Item>` (`ItemProps.graded`): the
- * credit its verdict says, and the marks it draws on the candidate's answers. The review shows what
- * it is handed and grades nothing itself: it reads no score, and it judges no answer.
+ * How the attempt a review shows did, as the host hands it to `<Item>` (`graded` of its `review`
+ * mode): the credit its verdict says, and the marks it draws on the candidate's answers. The review
+ * shows what it is handed and grades nothing itself: it reads no score, and it judges no answer.
  */
 export interface Graded {
   /**
    * The credit the attempt earned, which the review's verdict says (`verdictOf` in
-   * `#plate/ui/item/feedback.tsx`) and each feedback part it shows carries; absent, the review says
-   * none, as where the host hides its feedback (`show-feedback`, information model 7.19.2) or the
-   * item's scores cannot say.
+   * `#plate/ui/item/feedback.tsx`) and each feedback part it shows carries; none where the review
+   * says none, as where the host hides its feedback (`show-feedback`, information model 7.19.2) or
+   * the item's scores cannot say.
    */
-  readonly credit?: Credit;
+  readonly credit: Option.Option<Credit>;
   /**
-   * The marks the review draws; absent, it marks none.
+   * The marks the review draws; none where it marks none.
    */
-  readonly marks?: GradedMarks;
+  readonly marks: Option.Option<GradedMarks>;
 }
 
 /**
@@ -242,8 +244,8 @@ export type Shows =
 
 /**
  * What the shell hands a review or a solution of an interaction: the island's context and the
- * server data a review reads besides. The seam hands it to a review alone; an island is handed its
- * {@link IslandContext}.
+ * server data a review reads besides. Only a render in `review` or `solution` makes one
+ * ({@link Rendering}); an island is handed its {@link IslandContext}.
  */
 export interface ReviewContext extends IslandContext {
   /**
@@ -256,3 +258,13 @@ export interface ReviewContext extends IslandContext {
    */
   readonly values: ReadonlyMap<string, Value>;
 }
+
+/**
+ * What the shell renders an interaction in: in `answering` its island, from the
+ * {@link IslandContext} alone; in `review` and `solution` its server markup, from the
+ * {@link ReviewContext}. The mode decides which context exists, so an island's arm holds no server
+ * data to leak.
+ */
+export type Rendering =
+  | { readonly context: IslandContext; readonly mode: "answering" }
+  | { readonly context: ReviewContext; readonly mode: "review" | "solution" };

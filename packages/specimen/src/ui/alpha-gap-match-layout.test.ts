@@ -233,16 +233,17 @@ const pageOf = (laid: Laid) =>
         laid.pairs,
       ),
     };
-    const shown: ItemProps = {
+    const props: ItemProps = {
       configuration,
       instance: "layout",
       item: accepted,
-      mode: laid.mode,
+      ...(laid.mode === "review"
+        ? { graded: { credit: Option.none(), marks: Option.none() }, mode: "review", values }
+        : { mode: "answering" }),
       record: Option.none(),
       showFeedback: false,
       supports: spoken,
     };
-    const props: ItemProps = laid.mode === "review" ? { ...shown, values } : shown;
     const item = createElement(Item, {
       ...props,
       namer: pageNamer(),

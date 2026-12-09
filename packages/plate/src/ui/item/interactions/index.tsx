@@ -21,74 +21,49 @@ import type { Key, ReactNode } from "react";
 import type { ModuleKind } from "#plate/interactions/contract.ts";
 import type { Paired, RenderMode, View } from "#plate/payload.ts";
 import type { ContainerAt } from "#plate/ui/item/content.tsx";
-import type { IslandContext, ReviewContext } from "#plate/ui/item/context.ts";
+import type { IslandContext, Rendering, ReviewContext } from "#plate/ui/item/context.ts";
 import * as positionObject from "#plate/ui/item/interactions/position-object.tsx";
 import type { Renderers } from "#plate/ui/registry/contract.ts";
 
 /**
- * Give an island its context: a fresh object of the {@link IslandContext}'s fields alone, copied
- * one by one, so the object an island is handed holds none of the server data the shell's context
- * carries, whatever the island does with it.
- *
- * @param context What the shell knows of the item and the render.
- * @returns What the page may know of the render.
- */
-const islandContextOf = (context: IslandContext): IslandContext => ({
-  bankCaption: context.bankCaption,
-  body: context.body,
-  className: context.className,
-  content: context.content,
-  fileAddress: context.fileAddress,
-  instance: context.instance,
-  locale: context.locale,
-  spokenChoice: context.spokenChoice,
-  spokenPrompt: context.spokenPrompt,
-  stimulus: context.stimulus,
-  textEntryKeypad: context.textEntryKeypad,
-});
-
-/**
  * Render one interaction of an item's body through its kind's renderer: in `answering` its island
- * inside its own `<Suspense fallback={null}>`, a hydration unit that suspends on nothing; in
- * `review` and `solution` its server markup, with no boundary.
+ * inside its own `<Suspense fallback={null}>`, a hydration unit that suspends on nothing, handed
+ * the island's context alone; in `review` and `solution` its server markup, with no boundary.
  *
  * @template K The interaction's kind.
  * @param renderers The renderer of every kind, as the host composed them.
  * @param paired The interaction and its payload node.
- * @param context What the shell knows of the item and the render.
- * @param mode The render's mode.
+ * @param rendering The render's mode, with the context it hands.
  * @param key The interaction's key among its siblings.
  * @returns The island or the markup.
  */
 export const renderInteraction = <K extends ModuleKind>(
   renderers: Renderers,
   paired: Paired<K>,
-  context: ReviewContext,
-  mode: RenderMode,
+  rendering: Rendering,
   key: Key,
 ): ReactNode => {
   const renderer = renderers[paired.kind];
 
-  return mode === "answering" ? (
+  return rendering.mode === "answering" ? (
     <Suspense fallback={null} key={key}>
-      {renderer.island(paired, islandContextOf(context))}
+      {renderer.island(paired, rendering.context)}
     </Suspense>
   ) : (
-    <Fragment key={key}>{renderer.review(paired, context)}</Fragment>
+    <Fragment key={key}>{renderer.review(paired, rendering.context)}</Fragment>
   );
 };
 
 /**
  * Render the right answer a review writes for one interaction of an item's body apart from it
- * (`Renderer.answer` in `#plate/ui/registry/contract.ts`): its kind's `answer` in `review` and
- * `solution`, which writes nothing where the answer shown is right or the render marks nothing;
- * nothing in `answering`, and nothing for a kind whose renderer has no `answer`.
+ * (`Renderer.answer` in `#plate/ui/registry/contract.ts`): its kind's `answer`, which writes
+ * nothing where the answer shown is right or the render marks nothing; nothing for a kind whose
+ * renderer has no `answer`. Only a review and a solution have a {@link ReviewContext} to hand it.
  *
  * @template K The interaction's kind.
  * @param renderers The renderer of every kind, as the host composed them.
  * @param paired The interaction and its payload node.
  * @param context What the shell knows of the item and the render.
- * @param mode The render's mode.
  * @param key The answer's key among the nodes after the block.
  * @returns The answer, or nothing.
  */
@@ -96,14 +71,11 @@ export const renderAnswer = <K extends ModuleKind>(
   renderers: Renderers,
   paired: Paired<K>,
   context: ReviewContext,
-  mode: RenderMode,
   key: Key,
 ): ReactNode => {
   const { answer } = renderers[paired.kind];
 
-  return mode === "answering" || answer === undefined ? null : (
-    <Fragment key={key}>{answer(paired, context)}</Fragment>
-  );
+  return answer === undefined ? null : <Fragment key={key}>{answer(paired, context)}</Fragment>;
 };
 
 /**
@@ -115,18 +87,18 @@ export const renderAnswer = <K extends ModuleKind>(
  * @template K The interaction's kind.
  * @param renderers The renderer of every kind, as the host composed them.
  * @param paired The interaction and its payload node.
- * @param context What the shell knows of the item and the render.
+ * @param context What the page may know of the render.
  * @param key The island's key among those after the body.
  * @returns The island, or nothing.
  */
 export const renderAfter = <K extends ModuleKind>(
   renderers: Renderers,
   paired: Paired<K>,
-  context: ReviewContext,
+  context: IslandContext,
   key: Key,
 ): ReactNode => {
   const { after } = renderers[paired.kind];
-  const island = after === undefined ? null : after(paired, islandContextOf(context));
+  const island = after === undefined ? null : after(paired, context);
 
   return island === null ? null : (
     <Suspense fallback={null} key={key}>

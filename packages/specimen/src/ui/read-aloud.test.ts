@@ -195,7 +195,9 @@ const page = (rendering: Rendering) =>
       configuration,
       instance,
       item: accepted,
-      mode: rendering.mode,
+      ...(rendering.mode === "review"
+        ? { graded: { credit: Option.none(), marks: Option.none() }, mode: "review", values: {} }
+        : { mode: "answering" }),
       record: Option.none(),
       showFeedback: false,
       ...Option.match(rendering.supports, {
