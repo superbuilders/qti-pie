@@ -14,7 +14,6 @@ import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Cause, Effect, Exit, Option, PlatformError } from "effect";
 import { ChildProcessSpawner } from "effect/process";
-import { NotADirectory } from "#pantry/cli/args.ts";
 import {
   describeFailure,
   grizzleErrorTags,
@@ -25,6 +24,7 @@ import {
 import type { Kind } from "#pantry/cli/errors.ts";
 import { exitCodeOf } from "#pantry/cli/run.ts";
 import { qti } from "#pantry/cli.ts";
+import { NoPackageAt } from "#pantry/package/read.ts";
 import { qtiExport } from "#pantry/qti-export.ts";
 import { qtiImport } from "#pantry/qti-import.ts";
 import { captureCli, spawnCli } from "#pantry/test/cli.ts";
@@ -68,9 +68,9 @@ describe("describeFailure and exitCodeOf", () => {
     } satisfies Record<Kind, number>);
   });
 
-  it("a RoundtripDiffers exits 1 and a NotADirectory exits 2, each by its own kind", () => {
+  it("a RoundtripDiffers exits 1 and a NoPackageAt exits 2, each by its own kind", () => {
     const differs = new RoundtripDiffers({ differing: 1, exportDir: "/out" });
-    const missing = new NotADirectory({ path: "/nonexistent" });
+    const missing = new NoPackageAt({ path: "/nonexistent" });
 
     assert.strictEqual(describeFailure(differs).kind, "roundtrip-differs");
     assert.strictEqual(exitCodeOf(Exit.fail(differs)), 1);

@@ -7,13 +7,12 @@
  */
 import { Effect } from "effect";
 import { Command } from "effect/cli";
-import { replaceWith, requireReplaceable } from "#pantry/cli/args.ts";
+import { exportTo, replaceWith, requireReplaceable } from "#pantry/cli/args.ts";
 import { requireName, withAuthorApp } from "#pantry/cli/engine.ts";
 import { ExportData, exportDefinition, reportExported } from "#pantry/cli/export.ts";
 import { emitSuccess, OutputModeOfRun } from "#pantry/cli/output.ts";
 import { asProgram, runMain } from "#pantry/cli/run.ts";
 import { exportEntries, exportPackage } from "#pantry/export/package.ts";
-import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * Write the package named `name` to `dir`, or under `--dry-run` list what it would write
@@ -34,11 +33,10 @@ const handleExport = Effect.fn("cli.export")(function* exportHandler({
   readonly zip: boolean;
 }) {
   const mode = yield* OutputModeOfRun;
-  const target = zip && !dir.endsWith(".zip") ? `${dir}.zip` : dir;
-  const form = target.endsWith(".zip") ? PackageLocation.Zip : PackageLocation.Directory;
+  const target = exportTo(dir, zip);
 
   const named = yield* requireName(name);
-  const action = yield* requireReplaceable(target, yes);
+  const action = yield* requireReplaceable(target.path, yes);
 
   if (dryRun) {
     const planned = yield* withAuthorApp(exportEntries(named));
@@ -51,22 +49,22 @@ const handleExport = Effect.fn("cli.export")(function* exportHandler({
         dry_run: true,
         entries,
         package: named,
-        target,
+        target: target.path,
         target_action: action,
       },
       dataSchema: ExportData,
       ok: true,
-      text: [`would ${action} ${target} with ${entries.length} files:`, ...lines].join("\n"),
+      text: [`would ${action} ${target.path} with ${entries.length} files:`, ...lines].join("\n"),
     });
 
     return;
   }
 
   const written = yield* replaceWith(target, (staged) =>
-    withAuthorApp(exportPackage(named, form({ path: staged }))),
+    withAuthorApp(exportPackage(named, staged)),
   );
 
-  yield* reportExported(mode, { entries: written, package: named, target });
+  yield* reportExported(mode, { entries: written, package: named, target: target.path });
 });
 
 /**

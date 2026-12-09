@@ -7,12 +7,7 @@
  */
 import { Effect, Path } from "effect";
 import { Command } from "effect/cli";
-import {
-  databaseNotChecked,
-  replaceWith,
-  requirePackage,
-  requireReplaceable,
-} from "#pantry/cli/args.ts";
+import { databaseNotChecked, exportTo, replaceWith, requireReplaceable } from "#pantry/cli/args.ts";
 import { requireName, withUploaderAndAuthorApps } from "#pantry/cli/engine.ts";
 import { RoundtripDiffers } from "#pantry/cli/errors.ts";
 import { emitSuccess, OutputModeOfRun } from "#pantry/cli/output.ts";
@@ -31,7 +26,7 @@ import { exportPackage } from "#pantry/export/package.ts";
 import { importPackage } from "#pantry/import/package.ts";
 import { previewPackage } from "#pantry/import/preview.ts";
 import { readPackage } from "#pantry/import/read.ts";
-import { PackageLocation } from "#pantry/package/read.ts";
+import { locatePackage } from "#pantry/package/read.ts";
 
 /**
  * Print how the export of a stored package compares with it, then fail with
@@ -91,12 +86,12 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
 }) {
   const mode = yield* OutputModeOfRun;
 
-  const location = yield* requirePackage(dir);
+  const location = yield* locatePackage(dir);
   const named = yield* requireName(name);
   const path = yield* Path.Path;
-  const exportDir = path.join("work", "export", zip ? `${named}.zip` : named);
+  const target = exportTo(path.join("work", "export", named), zip);
 
-  const action = yield* requireReplaceable(exportDir, yes);
+  const action = yield* requireReplaceable(target.path, yes);
 
   if (dryRun) {
     const { relations, rows } = yield* previewPackage(location, named);
@@ -106,7 +101,7 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
       data: {
         database_checked: false,
         dry_run: true,
-        export_dir: exportDir,
+        export_dir: target.path,
         export_dir_action: action,
         package_dir: dir,
         relations,
@@ -114,7 +109,7 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
       },
       dataSchema: RoundtripData,
       ok: true,
-      text: `would import ${dir}: ${rows} rows in ${relations} relations, then ${action} ${exportDir}; ${databaseNotChecked}`,
+      text: `would import ${dir}: ${rows} rows in ${relations} relations, then ${action} ${target.path}; ${databaseNotChecked}`,
     });
 
     return;
@@ -125,15 +120,9 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
       const db = yield* uploaderDb;
       const pkg = yield* readPackage(location, named);
       const imported = yield* importPackage(db.workload, pkg);
-      const compared = yield* replaceWith(exportDir, (written) =>
-        Effect.flatMap(
-          exportPackage(
-            imported.package,
-            zip
-              ? PackageLocation.Zip({ path: written })
-              : PackageLocation.Directory({ path: written }),
-          ),
-          (entries) => compareSource(pkg.files, byPath(entries)),
+      const compared = yield* replaceWith(target, (staged) =>
+        Effect.flatMap(exportPackage(imported.package, staged), (entries) =>
+          compareSource(pkg.files, byPath(entries)),
         ),
       );
 
@@ -141,7 +130,7 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
     }),
   );
 
-  yield* reportRoundtrip(mode, { exportDir, report, stored });
+  yield* reportRoundtrip(mode, { exportDir: target.path, report, stored });
 });
 
 /**

@@ -71,7 +71,9 @@ export const reportExported = (
 
 /**
  * The definition of `export`, as the command `commandName`: write the imported package named
- * `name`, the name `qti-import` stored it under, to `dir`, or to a zip file under `--zip`.
+ * `name`, the name `qti-import` stored it under, to the directory `dir`, or under `--zip` to a zip
+ * file at `dir`, `.zip` added when it lacks it (`exportTo` of `#pantry/cli/args.ts`). The flag
+ * alone decides the form: without it, a `dir` whose name ends `.zip` is a directory's.
  *
  * A target that already has something in it needs `--yes`, which replaces it, files `qti-export`
  * did not write included. The name and the target are checked before the database opens. The export
@@ -100,7 +102,7 @@ export const exportDefinition = <Name extends string>(commandName: Name) =>
     zip: zipFlag,
   }).pipe(
     Command.withDescription(
-      "Export the package named <name>, the name `qti-import` stored it under, to <dir>, or to the zip file <dir>.zip under --zip (writes files; --dry-run lists them, writes nothing and refuses what the real run would refuse). A <dir> that already has something in it needs --yes, which replaces it, and the old one goes only once the new export is written; a symlink is replaced, never followed",
+      "Export the package named <name>, the name `qti-import` stored it under, to the directory <dir>, or under --zip to the zip file <dir>, adding .zip when it lacks it (writes files; --dry-run lists them, writes nothing and refuses what the real run would refuse). A <dir> that already has something in it needs --yes, which replaces it, and the old one goes only once the new export is written; a symlink is replaced, never followed",
     ),
     Command.withExamples([
       {
