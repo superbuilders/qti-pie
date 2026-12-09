@@ -1354,6 +1354,11 @@ const readingEntries = {
       "plate keeps a response's default in its binding where the interaction the page shows starts at it, a Choice and an End Attempt starting empty (`bindingsShown` and `startsAtDefault`, `#plate/redact/walk.ts`), and gives the entries it starts at as `Posting.start`; pantry stores a `qti-default-value` as written and judges it by its value domain alone",
     status: "G",
   },
+  "response-domain": {
+    owner:
+      "`@qti-pie/processing`'s `equivalent` operator and its arms (`src/alpha/operators/equivalent.ts`, `src/alpha/response-domain.ts`), Alpha's authored-item laws (`src/alpha/authored.ts`), plate's attribute law (`src/alpha/attributes.ts`) and its run of both over one item (`src/alpha/authored.ts`); pantry stores every such item as written",
+    status: "G",
+  },
   "response-identifier-declared": { owner: "Binding declared", status: "G" },
   "response-limits": {
     owner:

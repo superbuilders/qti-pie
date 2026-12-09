@@ -7805,3 +7805,103 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      - IG §4.2 "how many items from the state should be presented": from the stage.
      - IG §4.3 "assessmentResults property": the `assessmentResult` parameter.
      - IG §7.2 "qti-item-selection": `qti-adaptive-selection`.
+
+## Keyed text entry
+
+364. [`response-domain`] **A keyed text entry's response domain is the parameterisation of one registered custom operator,
+     `equivalent`, in the item's own response processing; new content states it for every keyed text entry, and states
+     it in no other way.** QTI 3.0.1 compares a typed answer with its key only as strings (`qti-match`,
+     `qti-string-match`, a `qti-mapping`'s map keys, §5.71 and §4.8), so a math entry keyed that way lists every
+     spelling it credits (Regents Q21's 34 strings and 34 branches still refused correct forms) and nothing in the
+     document says what the entry's answers are. QTI's extension point for an operation it does not define is the
+     custom operator, "an extension mechanism for defining operations not currently supported by this specification"
+     (§5.37), whose `definition` names it; Bjorn's ruling of 2026-11-20 makes every extension a custom operator,
+     never an overloaded QTI operator. So the domain is stated once, inside the rule that grades the entry:
+
+     ```xml
+     <qti-response-condition>
+       <qti-response-if>
+         <qti-custom-operator class="equivalent"
+             definition="tag:superbuilders.school,2026:qti/custom-operator/equivalent">
+           <qti-variable identifier="RESPONSE"/>
+           <qti-correct identifier="RESPONSE"/>
+           <qti-base-value base-type="string">equation B|b either optional</qti-base-value>
+         </qti-custom-operator>
+         <qti-set-outcome-value identifier="SCORE">
+           <qti-sum><qti-variable identifier="SCORE"/><qti-base-value base-type="float">1</qti-base-value></qti-sum>
+         </qti-set-outcome-value>
+       </qti-response-if>
+     </qti-response-condition>
+     ```
+
+     The operator's three operands are the response, the key and the domain. The key is the response declaration's one
+     `qti-correct-response` value, a single string (the canonical key; §4.4's "the correct response"), read by
+     `qti-correct`. The domain is a string literal, parsed when the document is compiled into one arm of a closed union,
+     typed data and never prose: a literal outside the grammar below refuses the document, as any literal operand its
+     operator's `parse` refuses does. Each domain has one spelling, its tokens separated by one space:
+
+     - `number <form> <tolerance>`: an answer naming no variable whose value is the key's within `tolerance`, an
+       `xs:double` lexical at least 0 in ECMAScript's `String` spelling (`0`, `0.01`), absolute, 0 meaning equal
+       within binary64 rounding (a relative 1e-12); `form` is what the answer must be written as: `any` (any numeric
+       expression), `integer` (a numeral of an integer value), `decimal` (a numeral), `fraction` (a quotient of two
+       integer numerals) or `mixed-number` (a whole number and such a fraction);
+     - `expression`: an answer that is the key's function: the same free variables, by name and case, and the same
+       value at every sample point (below);
+     - `equation <dependent> <sides> <left>`: the key is `V = E` (or `E = V`) with `V` one of `dependent`'s spellings,
+       one ASCII letter each, joined by `|` (`B|b`); an answer is `V = E'`, with `V` any declared spelling, written as
+       a name or in function notation over exactly `E`'s free variables (`B(t)`), and `E'` the function `E` is; its
+       sides reversed only where `sides` is `either` (`as-keyed` keeps the key's order), and `E'` alone only where
+       `left` is `optional` (`required` asks for the left side);
+     - `tuple`: the key's brackets and member count, each member the function the key's is, in order;
+     - `interval`: the key's two brackets, each end the key's (`\infty` and `-\infty` as written), in order;
+     - `quantity <tolerance>`: a numeral and a unit, the unit the key's (the `quantity` operator's reading of both,
+       `#processing/alpha/operators/quantity.ts`) and the value the key's within `tolerance`;
+     - `exact-text <case>`: the key's text, white space collapsed and trimmed, its case compared where `case` is
+       `case-sensitive` and folded where it is `case-insensitive` (reading `host-fold-and-math`'s fold). This is the
+       one arm that is not math.
+
+     Math is read as the live math entries are graded: tex-normal, then math-canonical's reader
+     (`#processing/alpha/math-reading.ts`), so `x^23` is x²·3 there as here. `\log` is the common logarithm and `\ln` the natural one, `%` is a hundredth, `π` is the one constant, and a
+     run of letters G reads as no function word (`sqrt`, `abs`, `mod`) is its letters' product, as the math entry's
+     TeX never writes it otherwise (`\sqrt{x}`, `\left|x\right|`); a text nested past 256 brackets is read as none, a
+     provisional bound on G's recursive reader (its `deepestNesting`). Two functions are equal where they name
+     the same free variables and, at each of 25 fixed sample points, both are defined and agree within a relative 1e-9
+     or neither is defined, and at least five points define both: a pure, total function of the three operands
+     (`#processing/alpha/operators/equivalent.ts`). An answer the reader cannot read, a NULL response (a blank entry,
+     §2.11) and a relation where the arm wants an expression are never equivalent.
+
+     QTI's own operators do the rest: the condition, the outcome it sets, and an item of several entries summing one
+     condition each (`armedProcessingXml`, `#processing/alpha/response-domain.ts`, writes exactly this). The arm is
+     read back from the document itself (`responseDomainsOf`), so a form-level law that needs the arm's kind (no exact
+     text in a math form, which needs the form's subject, an item does not carry) reads it there.
+
+     New content holds to a profile of this (ASI §10.2, "a profile must only increase the constraints"): Alpha's
+     authored-item laws (`authoredRefusalsOf`, `#processing/alpha/authored.ts`; the attribute law in
+     `#plate/alpha/attributes.ts`; both over one item, `#plate/alpha/authored.ts`), which a host runs on every item of
+     every package it authors or adopts before it publishes it, from the compiler's input (the ledger's `treeInputOf`)
+     and the bytes the export writes. Content outside the profile stays valid QTI, stored as written
+     (reading `nothing-valid-refused`), and is graded as written: `math-canonical` and
+     `com.alpha-1edtech.AlgebraicEquivalence` stay in the registry while live items call them. The laws, each a
+     refusal of the item:
+
+     - `legacy-equivalence`: a `qti-custom-operator` the registry resolves to `math-canonical` or to
+       `com.alpha-1edtech.AlgebraicEquivalence`, anywhere in the item;
+     - `unarmed-entry`: a `qti-text-entry-interaction` whose response is keyed (its declaration states a correct
+       response, a mapping or an area mapping, or the response processing reads it or is a template) and no
+       `equivalent` names it;
+     - `arm-shape`: an arm whose response operand is no `qti-variable`, whose key operand is no `qti-correct` of that
+       response, whose response is not declared single and string, or a response two arms name;
+     - `math-string-list`: a math arm (every arm but `exact-text`) whose response declares a mapping or a correct
+       response of other than one value, or whose response processing reads the response anywhere but its arm's two
+       operands: a string list beside the arm;
+     - `non-qti-attribute`: an attribute QTI does not define on any element of the item: on a QTI element, one its
+       governing XSD declaration does not declare, but XML Schema's allowances, XML's own (`xml:lang`, `xml:base`), the shared
+       vocabulary's `data-qti-aria-*` and `data-qti-a11y-content-role` (reading `shared-vocabulary-data-attributes`)
+       and a portable custom interaction's `data-*` properties; on an element of another language, a `data-*` one or
+       one in a namespace but its own, XML's, XLink's, XML Schema instance's and XMLNS's (`data-grading-mode`, `standards`);
+     - `grading-proof`: the item does not grade its own key and the generated equivalents of it with its full marks,
+       or grades a generated wrong form (a wrong value, a wrong variable, a wrong dependent variable, swapped sides
+       where `sides` is `as-keyed`, a bare side where `left` is `required`, a wrong bracket or unit, a blank) with
+       them: each entry probed with every other entry at its key, through the item's own compiled processing.
+
+     (Stated 2026-12-09 by lane C1-DOMAIN, from the content-cutover plan's L3 and Bjorn's ruling of 2026-11-20.)
