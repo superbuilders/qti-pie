@@ -328,14 +328,123 @@ describe("the LOM texts' bound", () => {
 });
 
 /**
+ * One content line of RFC 2425 §5.8.2, `[group "."] name *(";" param) ":" value`, as
+ * {@link contentLineOf} reads it: its name in upper case, whether it writes a parameter, and its
+ * value.
+ */
+interface ContentLine {
+  readonly name: string;
+  readonly parameters: boolean;
+  readonly value: string;
+}
+
+/**
+ * Whether a character is a control RFC 2425 §5.8.2 admits in no content line, `CTL`, but the tab,
+ * its `WSP`.
+ *
+ * @param c - The character.
+ * @returns Whether it is one.
+ */
+const isControl = (c: string): boolean => {
+  const code = c.codePointAt(0) ?? 0;
+
+  return (code <= 0x1f && c !== "\t") || code === 0x7f;
+};
+
+/**
+ * Whether a character is a name's, `ALPHA / DIGIT / "-"`.
+ *
+ * @param c - The character.
+ * @returns Whether it is one.
+ */
+const isNameChar = (c: string): boolean =>
+  (c >= "A" && c <= "Z") || (c >= "a" && c <= "z") || (c >= "0" && c <= "9") || c === "-";
+
+/**
+ * Read one unfolded line by RFC 2425 §5.8.2's grammar, character by character: a group and a dot,
+ * optionally, a name, each parameter a `;`, a name, `=` and values a comma apart (a `ptext` of
+ * `SAFE-CHAR`s, no control, DQUOTE, `;`, `:` or `,`, or a `quoted-string` of `QSAFE-CHAR`s, no
+ * control or DQUOTE, between DQUOTEs), a colon, and a value of `VALUE-CHAR`s, no control.
+ *
+ * @param line - The line.
+ * @returns The line read, or none where it is no content line.
+ */
+const contentLineOf = (line: string): Option.Option<ContentLine> => {
+  const chars = Array.from(line);
+  let at = 0;
+  const nameAt = (): string => {
+    const from = at;
+    while (at < chars.length && isNameChar(chars[at] ?? "")) {
+      at += 1;
+    }
+
+    return chars.slice(from, at).join("");
+  };
+
+  let name = nameAt();
+  if (chars[at] === ".") {
+    at += 1;
+    name = nameAt();
+  }
+
+  if (name === "") {
+    return Option.none();
+  }
+
+  let parameters = false;
+  while (chars[at] === ";") {
+    at += 1;
+    parameters = true;
+    if (nameAt() === "" || chars[at] !== "=") {
+      return Option.none();
+    }
+
+    do {
+      at += 1;
+      if (chars[at] === '"') {
+        at += 1;
+        while (at < chars.length && chars[at] !== '"' && !isControl(chars[at] ?? "")) {
+          at += 1;
+        }
+
+        if (chars[at] !== '"') {
+          return Option.none();
+        }
+
+        at += 1;
+      } else {
+        while (
+          at < chars.length &&
+          !';:,"'.includes(chars[at] ?? "") &&
+          !isControl(chars[at] ?? "")
+        ) {
+          at += 1;
+        }
+      }
+    } while (chars[at] === ",");
+  }
+
+  if (chars[at] !== ":") {
+    return Option.none();
+  }
+
+  const value = chars.slice(at + 1);
+
+  return value.some(isControl)
+    ? Option.none()
+    : Option.some({ name: name.toUpperCase(), parameters, value: value.join("") });
+};
+
+/**
  * RFC 2426's properties a vCard 3.0 "MUST" hold (§3.1.1 FN, §3.1.2 N, §3.6.9 VERSION), read the way
- * RFC 2425 §5.8.2 reads a content line, the oracle the patterns are held to: the lines between the
- * first, `BEGIN:VCARD`, and the last, `END:VCARD`, each a name, optionally after a group and a dot
- * and followed by parameters, before its first colon, compared without regard to case.
+ * RFC 2425 reads a directory entity, the oracle the patterns are held to: the text unfolded
+ * (§5.8.1, a line break followed by a space or a tab is no character), its lines each a content
+ * line (§5.8.2), the first `BEGIN:VCARD` and the last `END:VCARD` (RFC 2426 §5) and no line between
+ * them a `BEGIN` or an `END`, each name compared without regard to case.
  */
 interface ReadVcard {
   readonly framed: boolean;
-  readonly properties: ReadonlyMap<string, readonly string[]>;
+  readonly properties: ReadonlyMap<string, readonly ContentLine[]>;
 }
 
 /**
@@ -345,25 +454,33 @@ interface ReadVcard {
  * @returns What it holds.
  */
 const readVcard = (text: string): ReadVcard => {
-  const lines = text.split(regex("[\r\n]+", "u"));
-  const properties = new Map<string, string[]>();
-  for (const line of lines) {
-    const colon = line.indexOf(":");
-    if (colon <= 0) {
-      continue;
+  const lines = text
+    .replace(regex("(?:\r\n|\n|\r)[ \t]", "gu"), "")
+    .split(regex("[\r\n]+", "u"))
+    .filter((line, at, all) => line !== "" || at < all.length - 1);
+  const parsed = lines.map(contentLineOf);
+  const properties = new Map<string, ContentLine[]>();
+  for (const line of parsed) {
+    if (Option.isSome(line)) {
+      properties.set(line.value.name, [...(properties.get(line.value.name) ?? []), line.value]);
     }
-
-    const head = line.slice(0, colon);
-    const name = (head.split(";")[0] ?? "")
-      .replace(regex("^[0-9A-Za-z-]+\\.", "u"), "")
-      .toUpperCase();
-    properties.set(name, [...(properties.get(name) ?? []), line.slice(colon + 1)]);
   }
+
+  const frame = (line: Option.Option<ContentLine>, name: string): boolean =>
+    Option.exists(
+      line,
+      ({ name: held, parameters, value }) =>
+        held === name && !parameters && value.toUpperCase() === "VCARD",
+    );
+  const inner = parsed.slice(1, -1);
 
   return {
     framed:
-      regex("^BEGIN:VCARD[\r\n]", "iu").test(text) &&
-      regex("[\r\n]END:VCARD[\r\n]*$", "iu").test(text),
+      parsed.length >= 2 &&
+      parsed.every(Option.isSome) &&
+      frame(parsed[0] ?? Option.none(), "BEGIN") &&
+      frame(parsed.at(-1) ?? Option.none(), "END") &&
+      !inner.some((line) => Option.exists(line, ({ name }) => name === "BEGIN" || name === "END")),
     properties,
   };
 };
@@ -376,7 +493,7 @@ const readVcard = (text: string): ReadVcard => {
  * @param value - The value's test.
  * @returns Whether one holds.
  */
-const has = (vcard: ReadVcard, name: string, value: (text: string) => boolean): boolean =>
+const has = (vcard: ReadVcard, name: string, value: (line: ContentLine) => boolean): boolean =>
   (vcard.properties.get(name) ?? []).some(value);
 
 /**
@@ -403,20 +520,29 @@ const vcards = [
 
 /**
  * The parts a vCard of the box is written from, each one of its forms, the empty form none: the
- * frame's BEGIN as RFC 2426 writes it, in lower case (a name is case-insensitive, §5) and led by
- * spaces, which no content line is; a VERSION of 3.0, in lower case and of 2.1; an N as the
- * producers write it (RAM's author and publisher, decision 12), empty in every component, in a
- * group and in lower case; an FN as written, blank, in a group and in lower case; another
- * property, an EMAIL with a parameter or a NOTE; and the frame's END, in lower case and followed by
- * a property after it. LOM's own example (IEEE 1484.12.1 2.3.2) writes no N and no VERSION.
+ * frame's BEGIN as RFC 2426 writes it, in lower case (a name is case-insensitive, §5), in a group
+ * (RFC 2425 §5.8.2) and led by spaces, which no content line is; a VERSION of 3.0, in lower case,
+ * of 2.1, of a parameter (its grammar is `"VERSION" ":" version-value`) and folded (RFC 2425
+ * §5.8.1); an N as the producers write it (RAM's author and publisher, decision 12), empty in every
+ * component, in a group and in lower case; an FN as written, blank, in a group, in lower case and
+ * of a quoted parameter holding a colon; another property, an EMAIL with a parameter or a NOTE, a
+ * line of no content line's grammar, and a second frame's END and BEGIN; and the frame's END, in
+ * lower case, in a group and followed by a property after it. LOM's own example (IEEE 1484.12.1
+ * 2.3.2) writes no N and no VERSION.
  */
 const VCARD_PARTS = [
-  ["BEGIN:VCARD", "begin:vcard", "  BEGIN:VCARD", ""],
-  ["VERSION:3.0", "version:3.0", "VERSION:2.1", ""],
+  ["BEGIN:VCARD", "begin:vcard", "g.BEGIN:VCARD", "  BEGIN:VCARD", ""],
+  ["VERSION:3.0", "version:3.0", "VERSION:2.1", "VERSION;X=1:3.0", "VERSION:3\n .0", ""],
   ["N:Family;Given;;;", "N:;;;;", "item1.N:Family;Given", "n:Family;Given", ""],
-  ["FN:Given Family", "FN: ", "item1.FN:Given Family", "fn:Given Family", ""],
-  ["EMAIL;TYPE=INTERNET:given@example.org", "NOTE:no name", ""],
-  ["END:VCARD", "end:vcard", "END:VCARD\nNOTE:after the end", ""],
+  ["FN:Given Family", "FN: ", "item1.FN:Given Family", "fn:Given Family", 'FN;X-A="1:2":Jane', ""],
+  [
+    "EMAIL;TYPE=INTERNET:given@example.org",
+    "NOTE:no name",
+    "garbage",
+    "END:VCARD\nBEGIN:VCARD",
+    "",
+  ],
+  ["END:VCARD", "end:vcard", "g.END:VCARD", "END:VCARD\nNOTE:after the end", ""],
 ] as const;
 
 /**
@@ -438,10 +564,10 @@ const vcardText: Gen<string> = (source) => {
 };
 
 /**
- * How many vCards {@link vcardText} draws: 4 by 4 by 5 by 5 by 3 by 4 forms of its parts, by 2
+ * How many vCards {@link vcardText} draws: 5 by 6 by 5 by 6 by 5 by 5 forms of its parts, by 2
  * line endings.
  */
-const VCARD_TEXTS = 4 * 4 * 5 * 5 * 3 * 4 * 2;
+const VCARD_TEXTS = 5 * 6 * 5 * 6 * 5 * 5 * 2;
 
 describe("LOM vCard", () => {
   it.effect(
@@ -453,7 +579,7 @@ describe("LOM vCard", () => {
           ctx,
           exhaust(
             {
-              box: "every vCard of one form of each part (the frame's BEGIN, a VERSION, an N, an FN, another property, the frame's END, each or none, in case, group and frame) under LF or CRLF",
+              box: "every vCard of one form of each part (the frame's BEGIN, a VERSION, an N, an FN, another property, the frame's END, each or none, in case, group, parameter, folding, grammar and frame) under LF or CRLF",
               caseHang: Duration.seconds(10),
               concurrency: searchWidth,
               coverage: requiredInSpace<"held" | "refused">(["held", "refused"]),
@@ -461,7 +587,7 @@ describe("LOM vCard", () => {
               literal: (text) => JSON.stringify(text),
               oracle: {
                 kind: "specification",
-                name: "RFC 2426 §3.1.1, §3.1.2 and §3.6.9 (\"MUST be present\") and §5's BEGIN and END, read by readVcard, RFC 2425 §5.8.2's content line; an FN's and an N's value is a text-value, *(SAFE-CHAR / \":\" / DQUOTE / ESCAPED-CHAR) (§4), the blank one among them",
+                name: "RFC 2426 §3.1.1, §3.1.2 and §3.6.9 (\"MUST be present\"; VERSION of no parameter) and §5's one BEGIN and one END, read by readVcard after RFC 2425 §5.8.1's unfolding, each line parsed by contentLineOf as RFC 2425 §5.8.2's content line; an FN's and an N's value is a text-value, *(SAFE-CHAR / \":\" / DQUOTE / ESCAPED-CHAR) (§4), the blank one among them",
               },
               suite: "qti/lom/vcard",
             },
@@ -470,7 +596,7 @@ describe("LOM vCard", () => {
                 const vcard = readVcard(text);
                 const held =
                   vcard.framed &&
-                  has(vcard, "VERSION", (value) => value === "3.0") &&
+                  has(vcard, "VERSION", (line) => !line.parameters && line.value === "3.0") &&
                   has(vcard, "N", () => true) &&
                   has(vcard, "FN", () => true);
 

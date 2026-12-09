@@ -32,10 +32,11 @@
  *   contribute's ({@link metaMetadataRoles}), 7.1's with QTI 3.0 Metadata §2.7.7.1's `precludes`
  *   ({@link RelationKind}), and 9.1's ({@link ClassificationPurpose}).
  * - **LOM vCard** (LOM 2.3.2 and 3.2.2, "vCard, as defined by IMC vCard 3.0 (RFC 2425, RFC 2426)"):
- *   every contribute's entity is a vCard 3.0, its `BEGIN:VCARD` and `END:VCARD` around a
- *   `VERSION:3.0`, an `N` and an `FN`, the properties RFC 2426 says "MUST be present" (§3.1.1,
- *   §3.1.2, §3.6.9), each of any value its `text-value` admits (RFC 2426 §4, `*(SAFE-CHAR /
- *   ...)`).
+ *   every contribute's entity, unfolded (RFC 2425 §5.8.1), is a vCard 3.0, one `BEGIN:VCARD` and
+ *   one `END:VCARD`, each of an optional group, around content lines of RFC 2425 §5.8.2's grammar
+ *   alone, a `VERSION:3.0` of no parameter, an `N` and an `FN`, the properties RFC 2426 says "MUST
+ *   be present" (§3.1.1, §3.1.2, §3.6.9), each of any value its `text-value` admits (RFC 2426 §4,
+ *   `*(SAFE-CHAR / ...)`).
  *
  * **What a package states.** The manifest's record (`lom:lom` of `cp:metadata.manifest`) describes
  * the package (QTI 3.0 ASI binding §8.8.1: "At the manifest level the metadata is for the PACKAGE
@@ -297,6 +298,27 @@ export const LomTerm = g.derived(
 );
 
 /**
+ * The names a vCard's frame and version are written with, each matched without regard to ASCII
+ * case (RFC 2425 §5.8.2, "Names are case insensitive"), each letter the class of its two cases.
+ */
+const begin = "[Bb][Ee][Gg][Ii][Nn]";
+
+/**
+ * `END`, as {@link begin} is.
+ */
+const end = "[Ee][Nn][Dd]";
+
+/**
+ * `VCARD`, as {@link begin} is.
+ */
+const vcardName = "[Vv][Cc][Aa][Rr][Dd]";
+
+/**
+ * `VERSION`, as {@link begin} is.
+ */
+const version = "[Vv][Ee][Rr][Ss][Ii][Oo][Nn]";
+
+/**
  * A run of characters on one line of a vCard, none a line break.
  */
 const lineText = "[^\\r\\n]*";
@@ -308,11 +330,42 @@ const lineText = "[^\\r\\n]*";
 const lineBreak = "[\\r\\n]+";
 
 /**
+ * The control characters RFC 2425 §5.8.2 admits in no content line, `CTL` (`%x00-1F / %x7F`), but
+ * the tab, which `WSP` is, and the line breaks, which end a line. NUL is no character of a text
+ * (XML 1.0 §2.2's `Char`), so no pattern names it.
+ */
+const controls = "\\x01-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F";
+
+/**
+ * A content line's group or name, RFC 2425 §5.8.2's `1*(ALPHA / DIGIT / "-")`.
+ */
+const lineName = "[0-9A-Za-z-]+";
+
+/**
+ * A content line's optional group, `[group "."]` (RFC 2425 §5.8.2).
+ */
+const group = `(?:${lineName}\\.)?`;
+
+/**
+ * A parameter's value (RFC 2425 §5.8.2): a `ptext`, any `SAFE-CHAR`s, every character but a
+ * control, a DQUOTE, `;`, `:` and `,`; or a `quoted-string`, any `QSAFE-CHAR`s, every character but
+ * a control and a DQUOTE, between two DQUOTEs.
+ */
+const parameterValue = `(?:[^${controls}\\r\\n";:,]*|"[^${controls}\\r\\n"]*")`;
+
+/**
+ * A content line of RFC 2425 §5.8.2 unfolded, `[group "."] name *(";" param) ":" value`, each
+ * `param` a name, `=` and one or more values a comma apart, the value any `VALUE-CHAR`s, every
+ * character but a control.
+ */
+const contentLine = `${group}${lineName}(?:;${lineName}=${parameterValue}(?:,${parameterValue})*)*:[^${controls}\\r\\n]*`;
+
+/**
  * What stands before a property's line in a vCard, wherever the line is: any lines, then the
  * property's optional group (RFC 2425 §5.8.2, `[group "."] name`). A line anchored so, an `N` is
  * never a `NOTE`'s or a `NICKNAME`'s first letter.
  */
-const linesBefore = `^(?:${lineText}${lineBreak})*(?:[0-9A-Za-z-]+\\.)?`;
+const linesBefore = `^(?:${lineText}${lineBreak})*${group}`;
 
 /**
  * What stands between a property's name and its value: its parameters, then a colon.
@@ -325,21 +378,29 @@ const parameters = "(?:;[^\\r\\n:]*)?:";
 const linesAfter = `(?:${lineBreak}${lineText})*$`;
 
 /**
- * A vCard's frame: its first line `BEGIN:VCARD` and its last `END:VCARD` (RFC 2426 §5), a line
- * break after it admitted. Each name is matched without regard to case (RFC 2425 §5.8.2, "Names are
- * case insensitive"), each ASCII letter the class of its two cases, as every pattern here is.
+ * A vCard's frame, every line of it a content line: its first line `BEGIN:VCARD` and its last
+ * `END:VCARD` (RFC 2426 §5, each `[group "."]` as every content line), a line break after it
+ * admitted, and each line between them a content line of RFC 2425 §5.8.2, so no text of no line's
+ * grammar stands in it. Each name is matched without regard to case.
  */
 const vcardFrame = g.Text.pattern(
-  `^[Bb][Ee][Gg][Ii][Nn]:[Vv][Cc][Aa][Rr][Dd]${lineBreak}(?:${lineText}${lineBreak})*[Ee][Nn][Dd]:[Vv][Cc][Aa][Rr][Dd][\\r\\n]*$`,
+  `^${group}${begin}:${vcardName}${lineBreak}(?:${contentLine}${lineBreak})*${group}${end}:${vcardName}[\\r\\n]*$`,
+);
+
+/**
+ * A `BEGIN` or an `END` line that is neither a vCard's first line nor its last: a component nested
+ * in it, or a second vCard written after its first (RFC 2426 §5's `vcard` is one `BEGIN`, its
+ * content lines and one `END`, and a vCard 3.0's properties hold no component).
+ */
+const innerFrameLine = g.Text.pattern(
+  `^${lineText}${lineBreak}(?:${lineText}${lineBreak})*${group}(?:${begin}|${end})[;:]${lineText}${lineBreak}(?:${lineText}${lineBreak})*[^\\r\\n]+(?:${lineBreak}${lineText})*$`,
 );
 
 /**
  * A vCard 3.0's version line (RFC 2426 §3.6.9, "The value MUST be "3.0" if the vCard corresponds to
- * this specification").
+ * this specification"), of no parameter: the type's grammar is `"VERSION" ":" version-value`.
  */
-const versionLine = g.Text.pattern(
-  `${linesBefore}[Vv][Ee][Rr][Ss][Ii][Oo][Nn]${parameters}3\\.0${linesAfter}`,
-);
+const versionLine = g.Text.pattern(`${linesBefore}${version}:3\\.0${linesAfter}`);
 
 /**
  * A vCard's structured name, `N` (RFC 2426 §3.1.2), of any value: an organization's is `N:;;;;`.
@@ -1110,17 +1171,43 @@ export const lomLawsByName = {
     g.check("Key_text_bound", LomKeyTextBytes, (t) => t.le(t.bytes, lomTextBytes)),
   ]),
   "LOM vCard": declared("LOM vCard", [
-    g.check("LOM_vCard", RecordNode, (n) =>
-      n.or([
+    g.check("LOM_vCard", RecordNode, (n) => {
+      /**
+       * The entity's text unfolded (RFC 2425 §5.8.1, "Unfolding is accomplished by regarding CRLF
+       * immediately followed by a white space character (namely HTAB ASCII decimal 9 or SPACE ASCII
+       * decimal 32) as equivalent to no characters at all"): each line break, a CRLF or the line
+       * feed or carriage return a line break is read as, followed by a space or a tab, removed, so
+       * a folded property is the one line the patterns read.
+       */
+      const vcard = g.Text.replace(
+        g.Text.replace(
+          g.Text.replace(
+            g.Text.replace(
+              g.Text.replace(g.Text.replace(n.stringValue, "\r\n ", ""), "\r\n\t", ""),
+              "\n ",
+              "",
+            ),
+            "\n\t",
+            "",
+          ),
+          "\r ",
+          "",
+        ),
+        "\r\t",
+        "",
+      );
+
+      return n.or([
         n.ne(n.kind, "lom:entity"),
         n.and([
-          g.Text.matches(n.stringValue, vcardFrame),
-          g.Text.matches(n.stringValue, versionLine),
-          g.Text.matches(n.stringValue, nameLine),
-          g.Text.matches(n.stringValue, formattedNameLine),
+          g.Text.matches(vcard, vcardFrame),
+          n.not(g.Text.matches(vcard, innerFrameLine)),
+          g.Text.matches(vcard, versionLine),
+          g.Text.matches(vcard, nameLine),
+          g.Text.matches(vcard, formattedNameLine),
         ]),
-      ]),
-    ),
+      ]);
+    }),
   ]),
   "LOM vocabulary": declared("LOM vocabulary", [
     g.check("LOM_vocabulary", LomTerm, (t) =>
