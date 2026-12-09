@@ -16,7 +16,7 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { Option } from "effect";
 import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
 import { foreignKinds, isForeignKind } from "#pantry/grammar/kinds.ts";
-import { expandedNameOf } from "#pantry/grammar/xsi.ts";
+import { expandedNameOf } from "#pantry/grammar/type-names.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import type { FoldedNode, FoldedRows } from "#pantry/model/folds.ts";
 import { mathmlNamespace, namespaceNameOf } from "#pantry/vocab/namespaces.ts";

@@ -30,7 +30,6 @@ import { normalizedIn } from "#pantry/grammar/domains.ts";
 import type { WhiteSpaceClass } from "#pantry/grammar/domains.ts";
 import { documentTypes, ResourceType } from "#pantry/grammar/install.ts";
 import { grammar } from "#pantry/grammar/production.ts";
-import { textReferenceKinds } from "#pantry/grammar/references.ts";
 import type { ReferenceForm } from "#pantry/grammar/references.ts";
 
 import { governorOf } from "#pantry/import/fold.ts";
@@ -833,7 +832,7 @@ export interface ReferenceRows {
  * The whitespace class each kind of the text census reads its text under, by kind.
  */
 const textWhiteSpaces: ReadonlyMap<string, WhiteSpaceClass> = new Map(
-  textReferenceKinds.map(({ kind, whiteSpace }) => [kind, whiteSpace] as const),
+  grammar.textReferenceKinds.map(({ kind, whiteSpace }) => [kind, whiteSpace] as const),
 );
 
 /**

@@ -77,16 +77,14 @@ import { readXml } from "@qti-pie/crust/read.ts";
 import { xsdPattern } from "@qti-pie/crust/regex.ts";
 import type { XmlDocument } from "@qti-pie/crust/tree.ts";
 import { rowOf } from "#pantry/grammar/ancestry.ts";
+import { attributeCounts, languageTag, openDomain } from "#pantry/grammar/attributes.ts";
 import {
   admissionOf as governedAdmission,
   admittedOf,
-  attributeCounts,
   governorOf,
-  languageTag,
-  openDomain,
   requiredOf,
   textDomainOf,
-} from "#pantry/grammar/attributes.ts";
+} from "#pantry/grammar/views.ts";
 import type { ValueDomain } from "#pantry/grammar/attributes.ts";
 import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
 import { contentFollows, contentModelOf, followPairsOf } from "#pantry/grammar/content.ts";
@@ -105,7 +103,7 @@ import { foreignKinds, isForeignKind, openClasses } from "#pantry/grammar/kinds.
 import { textReferenceKinds } from "#pantry/grammar/references.ts";
 import type { Spelling } from "#pantry/grammar/references.ts";
 import { expandedText } from "#pantry/grammar/names.ts";
-import { expandedNameOf } from "#pantry/grammar/xsi.ts";
+import { expandedNameOf } from "#pantry/grammar/type-names.ts";
 import { foldGrammarOf, shredGrammarOf } from "#pantry/model/composed.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import { fold } from "#pantry/model/folds.ts";

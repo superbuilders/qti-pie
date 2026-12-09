@@ -55,7 +55,7 @@ import { Argument, Command } from "effect/cli";
 import { Digest } from "effect/crypto";
 import type { Element, XmlDocument } from "@qti-pie/crust/tree.ts";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
-import { typeHandle } from "#pantry/grammar/xsi.ts";
+import { typeHandle } from "#pantry/grammar/type-names.ts";
 import {
   attributeRowsOf,
   attributeWildcardOf,

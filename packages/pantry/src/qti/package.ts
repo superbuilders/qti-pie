@@ -72,7 +72,7 @@ import {
   anyText,
   natural,
 } from "#pantry/grammar/install.ts";
-import { textReferenceKinds } from "#pantry/grammar/references.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { Attribute, attributesOf, namedOn } from "#pantry/qti/attributes.ts";
 import { Document } from "#pantry/qti/chardata.ts";
 import { EntryPath, matchedTextBytes, PackageName } from "#pantry/qti/limits.ts";
@@ -739,7 +739,9 @@ const entryReferences = g.select(Reference, (r) => r.eq(r.scope, "entry"));
 const textReferenceNodes = g.select(Node, (n) =>
   n.in(
     n.kind,
-    NodeKind.handles.filter((handle) => textReferenceKinds.some(({ kind }) => kind === handle)),
+    NodeKind.handles.filter((handle) =>
+      grammar.textReferenceKinds.some(({ kind }) => kind === handle),
+    ),
   ),
 );
 

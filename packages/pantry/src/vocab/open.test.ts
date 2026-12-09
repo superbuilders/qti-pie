@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { int } from "@bjornpagen/testing/gen";
@@ -25,7 +26,8 @@ import {
   namespaceClassOf,
   namespaceNameOf,
 } from "#pantry/vocab/namespaces.ts";
-import { openClassOf } from "#pantry/vocab/open.ts";
+import { xmlAttributes, xsiAttributes } from "#pantry/vocab/open-attributes.ts";
+import { openClassOf, xmlDeclared, xsiDeclared } from "#pantry/vocab/open.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
 
 /**
@@ -319,4 +321,14 @@ describe("vocab/open.ts namespace classes against XML Schema 1.0, 3.10.4", () =>
         );
       }),
   );
+});
+
+describe("vocab/open.ts's declared names", () => {
+  it("are the local names of the global xml: and xsi: attributes the attribute inventory declares", () => {
+    const localsOf = (declared: readonly { readonly name: string }[]) =>
+      declared.map(({ name }) => name.slice(name.indexOf(":") + 1));
+
+    assertThat([...xmlDeclared], multisetOf(localsOf(xmlAttributes)));
+    assertThat([...xsiDeclared], multisetOf(localsOf(xsiAttributes)));
+  });
 });

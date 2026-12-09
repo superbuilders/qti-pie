@@ -12,12 +12,20 @@
 import { Array as Arr, Option, pipe } from "effect";
 import { closed, idField, valueField } from "#pantry/grammar/closed.ts";
 import { maxOccursOf } from "#pantry/grammar/content.ts";
-import { processingName } from "#pantry/grammar/references.ts";
 import type { Closed, IdField, Roster, ValueField } from "#pantry/grammar/closed.ts";
 import { contentParticle } from "#pantry/vocab/inventory/types.ts";
-import type { BaseTypeHandle } from "#pantry/grammar/attributes.ts";
-import type { Kind, Name, typedCardinalities } from "#pantry/grammar/compose.ts";
+import type { BaseTypeHandle } from "#pantry/grammar/base-types.ts";
+import type { typedCardinalities } from "#pantry/grammar/cardinalities.ts";
+import type { Kind, Name } from "#pantry/grammar/compose.ts";
 import type { ContentModel, Particle } from "#pantry/vocab/inventory/types.ts";
+
+/**
+ * The attribute by which a processing element names the variable it reads or writes: `identifier`,
+ * on `qti-variable`, `qti-correct`, `qti-default`, the two mappings, the lookup and the four set
+ * rules (information model, each class's `identifier`). Processing declares no variable, so in
+ * processing `identifier` always names one; in content it is an element's own name.
+ */
+export const processingName = "identifier";
 
 /**
  * The code spaces a composition gives the four relations' fields: each roster's handles in code

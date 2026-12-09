@@ -9,13 +9,13 @@
  */
 import { regex } from "arkregex";
 import { Option, Result } from "effect";
-import { admissionOf, textDomainOf } from "#pantry/grammar/attributes.ts";
+import { admissionOf, textDomainOf } from "#pantry/grammar/views.ts";
 import type { ComposedGrammar, Kind, Name } from "#pantry/grammar/compose.ts";
 import { placedStep, placementOf } from "#pantry/grammar/content.ts";
 import { patternFlags } from "#pantry/grammar/domains.ts";
 import type { Qualified } from "#pantry/grammar/domains.ts";
 import { expandedText } from "#pantry/grammar/names.ts";
-import { typeHandle } from "#pantry/grammar/xsi.ts";
+import { typeHandle } from "#pantry/grammar/type-names.ts";
 import { isForeignKind, isNonElementKind, openClasses } from "#pantry/grammar/kinds.ts";
 import type { FoldGrammar } from "#pantry/model/folds.ts";
 import type { ShredGrammar } from "#pantry/model/shred.ts";

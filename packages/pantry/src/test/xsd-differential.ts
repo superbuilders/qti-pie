@@ -21,7 +21,7 @@ import type { FileSystem } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
-import { governorOf } from "#pantry/grammar/attributes.ts";
+import { governorOf } from "#pantry/grammar/views.ts";
 import * as production from "#pantry/grammar/production.ts";
 import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
 import { fragmentRoots } from "#pantry/grammar/facets.ts";

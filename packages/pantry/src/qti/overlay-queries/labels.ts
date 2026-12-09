@@ -6,7 +6,7 @@
  * the associated toolName and toolVersion attributes must also be provided".
  */
 import * as g from "@bjornpagen/grizzle";
-import { toolLabelKinds } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { Attribute } from "#pantry/qti/attributes.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
 import { Document } from "#pantry/qti/chardata.ts";
@@ -23,7 +23,7 @@ const labelUses = g.query(QtiBase).rule((r) => {
 
   return r
     .match(Attribute, { kind, name: "label", package: pkg, path, start })
-    .where(r.in(kind, toolLabelKinds))
+    .where(r.in(kind, grammar.toolLabelKinds))
     .match(Document, { package: pkg, path, rootKind })
     .find({ package: pkg, path, rootKind, start });
 });

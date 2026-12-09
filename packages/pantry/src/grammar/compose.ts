@@ -42,21 +42,26 @@ import type { Admission, AdmittedChild } from "#pantry/grammar/admission.ts";
 import { generate as generateAncestry } from "#pantry/grammar/ancestry.ts";
 import type { AncestrySets } from "#pantry/grammar/ancestry.ts";
 import {
-  baseTypes,
+  attributeCounts,
   domainCompilerOf,
   generate as generateAttributes,
+  openDomain,
   readDeclarations,
 } from "#pantry/grammar/attributes.ts";
+import { baseTypes } from "#pantry/grammar/base-types.ts";
 import type {
+  AttributeCount,
   AttributeGrammar,
   AttributeGrammarError,
-  BaseTypeHandle,
   Declared,
   GovernedDeclared,
   Governor,
+  ValueDomain,
 } from "#pantry/grammar/attributes.ts";
+import type { BaseTypeHandle } from "#pantry/grammar/base-types.ts";
 import { barredByOf } from "#pantry/grammar/children.ts";
 import type { BarredBy, ChildError, LastWhere } from "#pantry/grammar/children.ts";
+import { typedCardinalities } from "#pantry/grammar/cardinalities.ts";
 import { roster, rowsAt, tupleKey } from "#pantry/grammar/closed.ts";
 import { compile } from "#pantry/grammar/domains.ts";
 import type { NonEmptyRoster, Roster } from "#pantry/grammar/closed.ts";
@@ -94,11 +99,13 @@ import type { IncludeGrammar } from "#pantry/grammar/include.ts";
 import { heldRootsUnder, namesUnder, typesAvailable } from "#pantry/grammar/names.ts";
 import type { HeldRootsUnder, NamesUnder, TypesAvailable } from "#pantry/grammar/names.ts";
 import { packageGrammar } from "#pantry/grammar/package.ts";
-import { references } from "#pantry/grammar/references.ts";
-import { expandedNameOf, xsiTypesOf } from "#pantry/grammar/xsi.ts";
+import { references, textReferenceKinds } from "#pantry/grammar/references.ts";
+import { toolLabelKindsOf } from "#pantry/grammar/labels.ts";
+import { xsiTypesOf } from "#pantry/grammar/xsi.ts";
+import { expandedNameOf } from "#pantry/grammar/type-names.ts";
 import { contentViews, grammarOf, xsiViews } from "#pantry/grammar/views.ts";
 import type { UnderivedType, XsiFacts, XsiTypes } from "#pantry/grammar/xsi.ts";
-import type { References } from "#pantry/grammar/references.ts";
+import type { References, TextReferenceKind } from "#pantry/grammar/references.ts";
 import type { PackageGrammar } from "#pantry/grammar/package.ts";
 import {
   attributeDeclarations,
@@ -129,6 +136,7 @@ import {
 } from "#pantry/vocab/namespaces.ts";
 import type { NamespaceName, NamespaceOfKind } from "#pantry/vocab/namespaces.ts";
 import * as open from "#pantry/vocab/open.ts";
+import * as openAttributes from "#pantry/vocab/open-attributes.ts";
 
 /**
  * A vocabulary as the composition reads it: its namespace, kinds and attribute names; the content
@@ -148,18 +156,6 @@ interface VocabularyParts {
   readonly facets: Facets;
   readonly models: readonly ContentModel[];
 }
-
-/**
- * The cardinalities of a typed variable, in code order: the `TypedCardinality` roster's handles.
- * A record has no base type, so `BindingFit` is keyed by these three, and `RecordBindingFit` holds
- * the record's interactions.
- */
-export const typedCardinalities = ["single", "multiple", "ordered"] as const;
-
-/**
- * The cardinality of a record variable, whose fields carry their own base types and which has none.
- */
-export const recordCardinality = "record";
 
 /**
  * Pair a vocabulary the pinned XSDs declare with its content models, its attribute declarations and
@@ -385,7 +381,7 @@ const wildAttributesOf = (
     kind: string,
     declaresId: boolean,
   ): readonly GlobalAttributeDeclaration[] =>
-    open
+    openAttributes
       .attributesUnder(wildcard, namespaceOf(kind))
       .filter(
         ({ name }) =>
@@ -403,7 +399,7 @@ const wildAttributesOf = (
  * @returns The attributes.
  */
 const xsiAttributesOn = (kind: string): readonly GlobalAttributeDeclaration[] =>
-  open.xsiAttributes.filter(({ name }) => name !== "xsi:nil" || isForeignKind(kind));
+  openAttributes.xsiAttributes.filter(({ name }) => name !== "xsi:nil" || isForeignKind(kind));
 
 /**
  * State the document layer's attributes, each where its kind's vocabulary does not declare it:
@@ -420,7 +416,7 @@ const xsiAttributesOn = (kind: string): readonly GlobalAttributeDeclaration[] =>
  *   whose class states an `extension` characteristic ({@link namespaceLaxKinds}) admits the names
  *   in other namespaces too, `foreign` and the `xml:` names its wildcard reads;
  * - On each foreign kind, the `xml:` names with `xml.xsd`'s types, and the open classes but `data-*`
- *   (`open.foreignAttributes`).
+ *   (`openAttributes.foreignAttributes`).
  *
  * But a kind whose declared uses include an ID-derived one admits no wild ID, the `xml:id` its
  * wildcard would validate ({@link admitsWild}, spec reading `wildcard-xml-id`).
@@ -452,7 +448,7 @@ const layerOf = (
         })),
       ),
     ...Object.values(foreignKinds).flatMap((kind) =>
-      open.foreignAttributes.map((attribute) => ({ attribute, kind })),
+      openAttributes.foreignAttributes.map((attribute) => ({ attribute, kind })),
     ),
     ...kinds.isElement.rows.flatMap(({ kind }) =>
       xsiAttributesOn(kind).map((attribute) => ({ attribute, kind })),
@@ -623,6 +619,20 @@ const governedOf = (
  */
 export interface GrammarFacts<K extends string, N extends string> {
   readonly ancestry: AncestrySets<K>;
+  /**
+   * The counts an element's attributes must meet beside `Required`, the spec readings' rules the
+   * XSD's `use` cannot state (`attributeCounts` of `#pantry/grammar/attributes.ts`).
+   */
+  readonly attributeCounts: readonly AttributeCount[];
+  /**
+   * Each attribute the attribute inventory gives an XSD default, with the default's lexical form,
+   * in the leaf's order: what an unwritten attribute reads as (`#pantry/vocab/terms/`).
+   */
+  readonly attributeDefaults: readonly {
+    readonly kind: string;
+    readonly name: string;
+    readonly value: string;
+  }[];
   readonly attributes: AttributeGrammar<K, N>;
   /**
    * The `BaseType` roster.
@@ -657,6 +667,11 @@ export interface GrammarFacts<K extends string, N extends string> {
    * Content MathML's operator relations: `MathArity`, `MathHeadOperator` and `HeadQualifier`.
    */
   readonly mathOperators: MathOperators<K>;
+  /**
+   * The domain every open name's lexical form is read under, `xs:anySimpleType` compiled as a
+   * declaration's domain is (`openDomain` of `#pantry/grammar/attributes.ts`).
+   */
+  readonly openDomain: ValueDomain;
   readonly operatorArity: OperatorArity<K>;
   readonly operatorMax: OperatorMax<K>;
   readonly package: PackageGrammar<K>;
@@ -665,6 +680,16 @@ export interface GrammarFacts<K extends string, N extends string> {
    * The relations of variable references and their declarations (review R9).
    */
   readonly references: References<K, N>;
+  /**
+   * Spec reading R9-b's census of element text that references a file, each kind with its text's
+   * whitespace class (`textReferenceKinds` of `#pantry/grammar/references.ts`).
+   */
+  readonly textReferenceKinds: readonly TextReferenceKind[];
+  /**
+   * The kinds whose `label` asks for its tool (spec reading `label-tool`, `toolLabelKindsOf` of
+   * `#pantry/grammar/labels.ts`), in roster order.
+   */
+  readonly toolLabelKinds: readonly K[];
   /**
    * `TypeAvailable`: type → namespaces, the vocabulary namespaces under whose elements an
    * `xsi:type` may name the type (C15, C36; spec readings `wildcard-xsi-type` and
@@ -763,9 +788,11 @@ export const composeFacts = <const V extends readonly Vocabulary[]>(
     const stated = list.map((entry) => entry.facets);
     const base = generateKinds({
       interactions: stated.flatMap((facet) => facet.interactions),
-      layer: [...open.xsiAttributes, ...open.xmlAttributes, ...open.xlinkAttributes].map(
-        ({ name }) => name,
-      ),
+      layer: [
+        ...openAttributes.xsiAttributes,
+        ...openAttributes.xmlAttributes,
+        ...openAttributes.xlinkAttributes,
+      ].map(({ name }) => name),
       vocabularies: list,
     });
     /**
@@ -847,6 +874,10 @@ export const composeFacts = <const V extends readonly Vocabulary[]>(
         interactions: kinds.interaction.rows.map(({ kind }) => kind),
         kinds: kinds.nodeKind,
       }),
+      attributeCounts,
+      attributeDefaults: attributeDeclarations.flatMap(({ default: given, kind, name }) =>
+        Option.toArray(given).map((value) => ({ kind, name, value })),
+      ),
       attributes,
       barredBy: yield* barredByOf({
         admission,
@@ -888,6 +919,7 @@ export const composeFacts = <const V extends readonly Vocabulary[]>(
       lastWhere: stated.flatMap((facet) => facet.children.lastWhere),
       mappableBaseType: mappableBaseType(baseTypeRoster),
       mathOperators: mathOperators(kinds.nodeKind),
+      openDomain,
       operatorArity: operatorArity({ facets: expression, kinds: kinds.nodeKind }),
       operatorMax: operatorMax({ facets: expression, kinds: kinds.nodeKind }),
       package: packageGrammar({
@@ -899,6 +931,12 @@ export const composeFacts = <const V extends readonly Vocabulary[]>(
         facets: stated.map((facet) => facet.references),
         kinds: kinds.nodeKind,
         names: kinds.attributeName,
+      }),
+      textReferenceKinds,
+      toolLabelKinds: toolLabelKindsOf({
+        declaredType: xsi.declaredType,
+        derivations: typeDerivations,
+        kinds: kinds.nodeKind.handles,
       }),
       typeAvailable: typesAvailable({
         available: open.typeAvailable,

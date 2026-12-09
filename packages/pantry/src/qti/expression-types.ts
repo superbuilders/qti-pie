@@ -21,7 +21,6 @@
  */
 import * as g from "@bjornpagen/grizzle";
 
-import { openDomain } from "#pantry/grammar/attributes.ts";
 import type { Kind } from "#pantry/grammar/compose.ts";
 import { ncNamePattern } from "#pantry/grammar/domains.ts";
 import {
@@ -49,6 +48,7 @@ import {
   ValueDomainOf,
 } from "#pantry/grammar/install.ts";
 import type { ValueDomain } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import {
   processingReferences,
   rootLanguages,
@@ -220,7 +220,7 @@ const baseTypePatterns: ReadonlyMap<string, string> = new Map<string, string>([
   ["point", pointValuePattern],
   ["pair", pairValuePattern],
   ["directedPair", pairValuePattern],
-  ...unjudgedBaseTypes.map((baseType) => [baseType, openDomain.pattern] as const),
+  ...unjudgedBaseTypes.map((baseType) => [baseType, grammar.openDomain.pattern] as const),
 ]);
 
 /**

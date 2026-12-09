@@ -9,8 +9,8 @@
  */
 import { Array as Arr, Option } from "effect";
 import type { DocumentView } from "#pantry/import/fold.ts";
-import { baseTypeSpelled } from "#pantry/grammar/attributes.ts";
-import type { BaseTypeHandle } from "#pantry/grammar/attributes.ts";
+import { baseTypeSpelled } from "#pantry/grammar/base-types.ts";
+import type { BaseTypeHandle } from "#pantry/grammar/base-types.ts";
 import type { CardinalityHandle } from "#pantry/grammar/install.ts";
 import { Cardinality, DeclarationKind } from "#pantry/grammar/install.ts";
 import { namedBy, valueAt } from "#pantry/import/names.ts";
