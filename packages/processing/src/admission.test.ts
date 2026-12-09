@@ -1,4 +1,10 @@
+import { exhaust } from "@bjornpagen/testing/explore";
+import { noCoverage } from "@bjornpagen/testing/features";
+import { boolean } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
+import { Duration, Effect } from "effect";
 import { writeValue } from "#processing/lexical.ts";
 import { validatingMember } from "#processing/test/members.ts";
 import { admit, alwaysCodes, formCodes, minimumCodes } from "#processing/admission.ts";
@@ -283,9 +289,9 @@ const sliderItem = (base: BaseType, attributes: Readonly<Record<string, string>>
   );
 
 describe("the closed roster", () => {
-  it("holds 60 codes once each, tier (a)'s 40, then tier (b)'s 17 minimums and 3 forms (reading `response-limits`)", () => {
+  it("holds 61 codes once each, tier (a)'s 41, then tier (b)'s 17 minimums and 3 forms (reading `response-limits`)", () => {
     const all = [...alwaysCodes, ...minimumCodes, ...formCodes];
-    assert.strictEqual(alwaysCodes.length, 40);
+    assert.strictEqual(alwaysCodes.length, 41);
     assert.strictEqual(minimumCodes.length, 17);
     assert.strictEqual(formCodes.length, 3);
     assert.strictEqual(new Set(all).size, all.length);
@@ -1090,6 +1096,75 @@ describe("end attempt", () => {
       [true, false],
     );
   });
+
+  it.effect(
+    "refuses an answer holding more than one End Attempt response true, whatever validate-responses says, since one press ends the attempt and sets every other false (QTI 3.0.1 §5.45)",
+    (ctx) => {
+      const item = itemOf(
+        [
+          declared("R", "single", "boolean"),
+          declared("S", "single", "boolean"),
+          declared("T", "single", "boolean"),
+        ],
+        [
+          element("qti-end-attempt-interaction", { "response-identifier": "R", title: "end" }, []),
+          element(
+            "qti-end-attempt-interaction",
+            { "count-attempt": "false", "response-identifier": "S", title: "hint" },
+            [],
+          ),
+          element(
+            "qti-end-attempt-interaction",
+            { "count-attempt": "false", "response-identifier": "T", title: "other hint" },
+            [],
+          ),
+        ],
+      );
+      const responses = ["R", "S", "T"] as const;
+      const answers: Gen<{
+        readonly pressed: readonly (typeof responses)[number][];
+        readonly validate: boolean;
+      }> = (source) => ({
+        pressed: responses.filter(() => source.draw(boolean)),
+        validate: source.draw(boolean),
+      });
+
+      return searched(
+        ctx,
+        exhaust(
+          {
+            box: "every set of three End Attempt responses true, one counting and two hints, under each validate-responses",
+            caseHang: Duration.seconds(10),
+            coverage: noCoverage,
+            generator: answers,
+            literal: ({ pressed, validate }) =>
+              `${pressed.join(", ") || "none"} pressed, validate-responses ${String(validate)}`,
+            oracle: {
+              kind: "specification",
+              name: "QTI 3.0.1 §5.45: one press sets its response true and every other End Attempt's false",
+            },
+            suite: "processing/admission/end-attempt",
+          },
+          ({ pressed, validate }) =>
+            Effect.sync(() => {
+              const values = new Map<string, Value>(
+                responses.map((response) => [
+                  response,
+                  single("boolean", pressed.includes(response)),
+                ]),
+              );
+              assert.deepStrictEqual(
+                admit(item, values, new Map(), validate).reasons.map(({ code, response }) => [
+                  code,
+                  response,
+                ]),
+                pressed.length > 1 ? pressed.map((response) => ["endAttemptMany", response]) : [],
+              );
+            }),
+        ),
+      );
+    },
+  );
 });
 
 describe("an answer's grade", () => {

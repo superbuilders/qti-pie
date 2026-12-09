@@ -7,9 +7,11 @@
 
 /**
  * End Attempt's texts, keyed by the role each plays: `endAttempt` names the button where its
- * `title` shows no text and the author named it nothing else.
+ * `title` shows no text and the author named it nothing else, and `endAttemptMany` says why an
+ * answer that pressed more than one such button was not taken (admission's `endAttemptMany`).
  */
 export const endAttemptMessages = {
   endAttempt: "End attempt",
+  endAttemptMany: "Press only one button to finish your answer.",
   endAttemptNotRecognised: "The {label} button was not recognised. Press it again.",
 } as const;

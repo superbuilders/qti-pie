@@ -77,6 +77,7 @@ export const alwaysCodes = [
   "sliderOffStep",
   "mediaNegative",
   "mediaAtMost",
+  "endAttemptMany",
 ] as const;
 
 /**
@@ -1475,6 +1476,43 @@ const otherReasons = (
 };
 
 /**
+ * The End Attempt check, across the shown End Attempt interactions: an answer whose responses hold
+ * more than one of theirs true is refused at each one true, since the press of one ends the
+ * attempt and sets every other false (§5.45), so no page's controls give two, and an answer that
+ * held two would leave the attempt counted or not by which one was read
+ * (`#processing/session.ts` countsAttempt).
+ *
+ * @param shown - The shown interactions.
+ * @param responses - The posted responses.
+ * @returns The reasons: one at each End Attempt response true where more than one is, else none.
+ * @see QTI 3.0.1 information model §5.45, EndAttemptInteraction: "If the candidate invokes response
+ *   processing using an endAttemptInteraction then the associated response variable is set to
+ *   'true'. If response processing is invoked in any other way, either through a different
+ *   endAttemptInteraction or through the default method for the delivery engine, then the
+ *   associated response variable is set to 'false'."
+ */
+const endAttemptReasons = (
+  shown: readonly Interaction[],
+  responses: ReadonlyMap<string, Value>,
+): readonly Found[] => {
+  const pressed = shown
+    .filter((interaction) => interaction.kind === "end-attempt")
+    .filter((interaction) => {
+      const value = responses.get(interaction.response);
+
+      return value?.kind === "single" && value.base === "boolean" && value.value;
+    });
+  const once = pressed.filter(
+    (interaction, index) =>
+      pressed.findIndex((each) => each.response === interaction.response) === index,
+  );
+
+  return once.length > 1
+    ? once.map((interaction) => found(interaction, 1, 0, "endAttemptMany", {}))
+    : [];
+};
+
+/**
  * One shown interaction's reasons.
  *
  * @param interaction - The interaction.
@@ -1567,10 +1605,12 @@ export const admit = (
   const presents = (choice: Choice): boolean =>
     choice.gate === undefined || !closes(choice.gate, held);
   const hidden = hiddenOf(item, held);
-  const judged = shown
-    .flatMap((interaction) =>
+  const judged = [
+    ...shown.flatMap((interaction) =>
       reasonsOf(interaction, { posted: postedOf(responses.get(interaction.response)), presents }),
-    )
+    ),
+    ...endAttemptReasons(shown, responses),
+  ]
     .filter((reason) => validate || always(reason.code))
     .toSorted(
       (left, right) => left.place - right.place || left.rank - right.rank || left.sub - right.sub,
