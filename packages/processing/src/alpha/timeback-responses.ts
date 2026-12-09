@@ -73,7 +73,8 @@ export type TimeBackResponses =
     };
 
 /**
- * A text posted for nothing: blank, or empty math boxes (U+25A2) and spaces alone.
+ * A compared text (`comparedText`, so zero-width characters already deleted) posted for nothing:
+ * blank, or empty math boxes (U+25A2) and spaces alone.
  */
 const noAnswer = regex("^[\\s\\u25A2]*$", "u");
 
@@ -380,7 +381,9 @@ export const timeBackResponses = (
     const { identifier, type } = declaration;
     values.set(identifier, nullOf(type));
 
-    const given = postedTexts(posted, identifier).filter((text) => !noAnswer.test(text));
+    const given = postedTexts(posted, identifier).filter(
+      (text) => !noAnswer.test(comparedText(text)),
+    );
     const texts =
       type.cardinality === "single"
         ? answersOf(
