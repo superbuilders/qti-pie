@@ -14,7 +14,7 @@ import type { Scoring } from "#specimen/kind.ts";
 import { correctResponse, declaration } from "#specimen/response.ts";
 import { length, run } from "#specimen/words.ts";
 import type { Length } from "#specimen/words.ts";
-import { element, text } from "#specimen/xml.ts";
+import { element } from "#specimen/xml.ts";
 
 /**
  * The response's identifier.
@@ -178,7 +178,7 @@ export const extendedText = kind("extended-text", {
           response,
           cardinalities[settings.boxes],
           "string",
-          settings.scoring === "scored" ? [correctResponse(rights.map(text))] : [],
+          settings.scoring === "scored" ? [correctResponse(rights)] : [],
         ),
       ],
       host: Option.none(),
