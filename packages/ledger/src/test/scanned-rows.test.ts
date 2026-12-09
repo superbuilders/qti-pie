@@ -1,8 +1,8 @@
 /**
  * The rows a plan's scans read (`scannedRows`), against a plan PostgreSQL 19 prints for a read of
  * two indexes ANDed into one bitmap: EXPLAIN (ANALYZE, FORMAT JSON) of a Bitmap Heap Scan over a
- * BitmapAnd of two Bitmap Index Scans, each reading 500 entries, whose AND keeps 3 rows. Every
- * entry each index scan read is a row read, which the heap scan's 3 rows leave out: 1003.
+ * BitmapAnd of two Bitmap Index Scans, each of which reads 500 entries, whose AND keeps 3 rows.
+ * Every entry each index scan read is a row read, which the heap scan's 3 rows leave out: 1003.
  *
  * @module
  */
