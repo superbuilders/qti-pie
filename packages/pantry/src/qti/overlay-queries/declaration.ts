@@ -41,7 +41,12 @@ import {
   NormalMinimum,
   QtiViews,
 } from "#pantry/qti/names.ts";
-import { identifierBytes, keyedIdentifier, keyedLiteral, literalTextBytes } from "#pantry/qti/limits.ts";
+import {
+  identifierBytes,
+  keyedIdentifier,
+  keyedLiteral,
+  literalTextBytes,
+} from "#pantry/qti/limits.ts";
 import { Node } from "#pantry/qti/node.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 
