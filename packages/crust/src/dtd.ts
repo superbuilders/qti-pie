@@ -96,16 +96,16 @@ export type ValuePiece =
  * value, a tokenized type's, a `NOTATION`'s or an enumeration's, is `collapsed`, its leading and
  * trailing spaces discarded and each run of spaces made one.
  */
-export type Normalization = "cdata" | "collapsed";
+type Normalization = "cdata" | "collapsed";
 
 /**
  * The normalization and the default value of one declared attribute.
  *
- * `normalization` is what its type asks of a value ({@link Normalization}). `default` is the value the declaration supplies, as pieces
- * with no two text pieces adjacent and none empty: its character references, the five predefined
- * entity references and the general entities declared before the list expanded into text, any
- * other entity reference a reference piece, and its white space normalized (XML 1.0 section
- * 3.3.3); `#REQUIRED` and `#IMPLIED` supply none.
+ * `normalization` is what its type asks of a value ({@link Normalization}). `default` is the value
+ * the declaration supplies, as pieces with no two text pieces adjacent and none empty: its
+ * character references, the five predefined entity references and the general entities declared
+ * before the list expanded into text, any other entity reference a reference piece, and its white
+ * space normalized (XML 1.0 section 3.3.3); `#REQUIRED` and `#IMPLIED` supply none.
  */
 export interface AttlistEntry {
   readonly default: Option.Option<readonly ValuePiece[]>;
@@ -405,12 +405,6 @@ interface Cursor {
 }
 
 /**
- * The most replacement texts that may be open at once, one inside another: libxml2's depth
- * ({@link entityNestingMax}).
- */
-const EXPANSION_DEPTH = entityNestingMax;
-
-/**
  * The characters a document may open through entity references, and how many it has opened.
  *
  * `expanded` grows as `charge` is called; `limit` is fixed when the budget is made.
@@ -419,24 +413,6 @@ interface ExpansionBudget {
   expanded: number;
   readonly limit: number;
 }
-
-/**
- * The characters of replacement text a document may open before it is refused as amplification
- * ({@link entityExpansionAllowance}).
- */
-const EXPANSION_ALLOWED = entityExpansionAllowance;
-
-/**
- * How many times the document's own length may be opened, once past `EXPANSION_ALLOWED`
- * ({@link entityAmplificationMax}).
- */
-const EXPANSION_FACTOR = entityAmplificationMax;
-
-/**
- * The cost of one reference beyond its text, so that a million references to an empty entity are
- * bounded too ({@link entityReferenceCost}).
- */
-const EXPANSION_REFERENCE_COST = entityReferenceCost;
 
 /**
  * A fresh budget for a document of `textLength` characters, at the same limit libxml2 sets: the
@@ -448,7 +424,7 @@ const EXPANSION_REFERENCE_COST = entityReferenceCost;
  */
 const expansionBudget = (textLength: number, expanded: number): ExpansionBudget => ({
   expanded,
-  limit: Math.max(EXPANSION_ALLOWED, EXPANSION_FACTOR * textLength),
+  limit: Math.max(entityExpansionAllowance, entityAmplificationMax * textLength),
 });
 
 /**
@@ -492,7 +468,8 @@ const positionAt = (spot: Spot): Position => positionOf(spot.source, spot.offset
  * @param name - The entity, for the refusal.
  * @param at - Where the reference that opens it is, or none; its line and column are found only
  *   for a refusal.
- * @returns The refusal when `depth` is past `EXPANSION_DEPTH` or the budget is spent, else `None`.
+ * @returns The refusal when `depth` is past {@link entityNestingMax} or the budget is spent, else
+ *   `None`.
  */
 const overBudget = (
   budget: ExpansionBudget,
@@ -501,12 +478,12 @@ const overBudget = (
   name: string,
   at: Option.Option<Spot>,
 ): Option.Option<ReaderRefusal> => {
-  budget.expanded += length + EXPANSION_REFERENCE_COST;
+  budget.expanded += length + entityReferenceCost;
   const position = () => at.pipe(Option.map(positionAt));
-  if (depth > EXPANSION_DEPTH) {
+  if (depth > entityNestingMax) {
     return Option.some(
       new ReaderRefusal({
-        detail: `The entity "${name}" is opened ${depth} levels deep, past the limit of ${EXPANSION_DEPTH}. Declare the entity's value in fewer, flatter steps, or write the text out.`,
+        detail: `The entity "${name}" is opened ${depth} levels deep, past the limit of ${entityNestingMax}. Declare the entity's value in fewer, flatter steps, or write the text out.`,
         position: position(),
         rule: "entity-expansion",
       }),
@@ -2026,9 +2003,9 @@ const declaredReferenceAt = (
  * literal it goes in with both quotes written as character references, so it cannot end the
  * literal. Comments, processing instructions and CDATA sections, undeclared names and character
  * references are left as written. Each replacement text opened is charged against the budget the
- * prolog began, so nesting past `EXPANSION_DEPTH` or amplification past its limit is refused. A
- * document that declares no general entity has no reference to replace, so its text is the result
- * as it stands, unscanned.
+ * prolog began, so nesting past {@link entityNestingMax} or amplification past its limit is
+ * refused. A document that declares no general entity has no reference to replace, so its text is
+ * the result as it stands, unscanned.
  *
  * @param text - The decoded document text.
  * @param prolog - The prolog, for its general entities, where the body starts and the replacement

@@ -12,7 +12,7 @@ import { positionOf } from "#crust/position.ts";
  * with its letter case, or, for a document that declares none, the encoding its byte order mark or
  * the default gives it. It becomes the tree's `charset`; `text` carries no byte order mark.
  */
-export interface Decoded {
+interface Decoded {
   readonly label: string;
   readonly text: string;
 }
@@ -283,7 +283,7 @@ const utf16Decoder =
 /**
  * A row of XML 1.0 Appendix F.1's table, one a decoder here reads or one none does.
  */
-export type Row = Decodable | Unsupported;
+type Row = Decodable | Unsupported;
 
 /**
  * Build a row of a family no decoder here reads.
@@ -312,7 +312,7 @@ const unsupported = (signature: readonly number[], family: string): Unsupported 
  * @see {@link https://www.unicode.org/versions/Unicode16.0.0/core-spec/chapter-3/ | Unicode 16.0, section 3.10}
  * @see {@link https://www.rfc-editor.org/rfc/rfc2781#section-4 | RFC 2781, section 4}
  */
-export const appendixRows: readonly Row[] = [
+const appendixRows: readonly Row[] = [
   unsupported([0x00, 0x00, 0xfe, 0xff], "UCS-4 in big-endian (1234) order with a byte order mark"),
   unsupported(
     [0xff, 0xfe, 0x00, 0x00],
@@ -461,32 +461,6 @@ const requireXmlCharacters = (decoded: Decoded): Effect.Effect<Decoded, ReaderRe
 };
 
 /**
- * Build the decoder of a table of XML 1.0 Appendix F.1's rows: the rows tried in order, then
- * {@link asciiRow}. {@link decode} is the decoder of {@link appendixRows}; a test builds one of a
- * table it has changed, a past defect kept as data, and shows its search tells the two apart.
- *
- * @param table - The rows, in the order they are tried.
- * @returns The decoder, as {@link decode} describes it for its own table.
- */
-export const decodeBy = (table: readonly Row[]) =>
-  Effect.fn("xml.decode")(function* decode(
-    bytes: Uint8Array,
-  ): Effect.fn.Return<Decoded, ReaderRefusal> {
-    const row = table.find(({ signature }) => startsWith(bytes, signature)) ?? asciiRow;
-    if (row._tag === "Unsupported") {
-      return yield* refuse(
-        "unsupported-encoding",
-        `The document begins with the bytes of ${row.family} (XML 1.0 Appendix F), an encoding this reader cannot decode. Re-save the document as UTF-8.`,
-        Option.none(),
-      );
-    }
-
-    return yield* decodeRow(row, bytes.subarray(row.mark)).pipe(
-      Effect.flatMap(requireXmlCharacters),
-    );
-  });
-
-/**
  * Turn a document's bytes into its text, refusing whatever cannot be decoded faithfully.
  *
  * The opening bytes put the document in a row of XML 1.0 Appendix F.1's table ({@link
@@ -508,4 +482,17 @@ export const decodeBy = (table: readonly Row[]) =>
  *   U+0000, which XML 1.0 forbids.
  * @see {@link https://www.w3.org/TR/2008/REC-xml-20081126/#charencoding | XML 1.0 (Fifth Edition), section 4.3.3}
  */
-export const decode = decodeBy(appendixRows);
+export const decode = Effect.fn("xml.decode")(function* decode(
+  bytes: Uint8Array,
+): Effect.fn.Return<Decoded, ReaderRefusal> {
+  const row = appendixRows.find(({ signature }) => startsWith(bytes, signature)) ?? asciiRow;
+  if (row._tag === "Unsupported") {
+    return yield* refuse(
+      "unsupported-encoding",
+      `The document begins with the bytes of ${row.family} (XML 1.0 Appendix F), an encoding this reader cannot decode. Re-save the document as UTF-8.`,
+      Option.none(),
+    );
+  }
+
+  return yield* decodeRow(row, bytes.subarray(row.mark)).pipe(Effect.flatMap(requireXmlCharacters));
+});

@@ -210,15 +210,6 @@ const toAttribute = ([qname, value]: readonly [string, string]): UnresolvedAttri
 });
 
 /**
- * The most elements a document may hold open at once: {@link elementDepthMax}, 256, libxml2's
- * default and the stated limit "Element depth" of spec reading `nothing-valid-refused`'s list, past
- * which the document is refused under rule `element-depth`. Neither XML 1.0 nor QTI bounds an
- * element's depth (production [39] of section 3 and [43] of section 3.1), no official package comes
- * near it, and the bound keeps plate's recursive walks over a tree within their stacks.
- */
-const ELEMENT_DEPTH = elementDepthMax;
-
-/**
  * A value's pieces after the second normalization step a non-`CDATA` attribute type adds (XML 1.0
  * section 3.3.3): each run of spaces made one, and a space at either end removed. A reference is
  * no space, so a run ends at one; only U+0020 counts, so a tab or other white space a character
@@ -401,7 +392,7 @@ const restoredText = (value: string, names: ReadonlyMap<string, string>): readon
  *
  * `saxes` throws its first well-formedness error; that error becomes a `WellFormednessError` at the
  * position the parser had reached, as does a processing instruction target holding a colon, which
- * Namespaces in XML section 7 forbids. A document that nests more than {@link ELEMENT_DEPTH}
+ * Namespaces in XML section 7 forbids. A document that nests more than {@link elementDepthMax}
  * elements is refused with a `ReaderRefusal` under rule `element-depth`. The tree is built on a
  * stack of open elements, so a document of any depth within that bound is read without recursion.
  *
@@ -419,7 +410,7 @@ const restoredText = (value: string, names: ReadonlyMap<string, string>): readon
  * @param prolog - The prolog, for its doctype text, its ATTLIST tables and its XML version.
  * @param sentinels - The stand-in character of each undeclared entity name.
  * @returns The root element, and the doctype, comments and processing instructions around it; the
- *   `ReaderRefusal` for an element past {@link ELEMENT_DEPTH}, the `WellFormednessError` for the
+ *   `ReaderRefusal` for an element past {@link elementDepthMax}, the `WellFormednessError` for the
  *   first error `saxes` raises, or else for the first element that breaks a namespace constraint.
  */
 const parse = (
@@ -465,9 +456,9 @@ const parse = (
       };
 
       parser.on("opentag", (tag) => {
-        if (open.length >= ELEMENT_DEPTH) {
+        if (open.length >= elementDepthMax) {
           throw new ReaderRefusal({
-            detail: `The document nests elements more than ${ELEMENT_DEPTH} deep: element <${tag.name}> at line ${parser.line}, column ${parser.column} opens past the reader's limit. Flatten the structure so at most ${ELEMENT_DEPTH} elements are open at once.`,
+            detail: `The document nests elements more than ${elementDepthMax} deep: element <${tag.name}> at line ${parser.line}, column ${parser.column} opens past the reader's limit. Flatten the structure so at most ${elementDepthMax} elements are open at once.`,
             position: Option.some({ column: parser.column, line: parser.line }),
             rule: "element-depth",
           });
@@ -588,7 +579,7 @@ const parse = (
  * becomes the reference it stood for: an `EntityRef` in content, `&name;` with a recorded offset in
  * an attribute value.
  *
- * At most {@link ELEMENT_DEPTH} elements, 256, may be open at once; a deeper document is refused
+ * At most {@link elementDepthMax} elements, 256, may be open at once; a deeper document is refused
  * under rule `element-depth`. Within the bound, a document of any depth or width is read: the tree
  * is built on a stack of its own, never by recursion.
  *

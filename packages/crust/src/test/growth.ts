@@ -29,7 +29,7 @@ export const growthLimit = 32;
  * How many samples of each computation a timing takes, keeping the cheapest, so a sample a busy
  * machine slowed does not count.
  */
-export const growthRuns = 3;
+const growthRuns = 3;
 
 /**
  * The least thread CPU, in milliseconds, a sample accumulates. The thread clock advances in steps

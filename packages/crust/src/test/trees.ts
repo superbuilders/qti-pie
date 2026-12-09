@@ -10,7 +10,6 @@
  * bounds within the suite's, so different cases explore different lopsided corners and a bound
  * that bites only at scale is met small.
  */
-import { availableParallelism } from "node:os";
 import { Array as Arr, Duration, Option } from "effect";
 import { array, boolean, constant, element, int } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
@@ -24,12 +23,6 @@ import type { Attribute, Child, Doctype, Element, Misc, XmlDocument } from "#cru
  * most a few hundred nodes, written and read a few times, which takes milliseconds.
  */
 export const caseHang = Duration.seconds(30);
-
-/**
- * How many sketches an exhaustion runs at once where its cases share no state: the machine's
- * parallelism, as Node reports it.
- */
-export const searchWidth = availableParallelism();
 
 /**
  * Build a document holding only `root`: no declaration, prolog or epilog, read as UTF-8.
