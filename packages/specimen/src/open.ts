@@ -62,8 +62,9 @@ export interface Opened {
 
 /**
  * Open a case's item: open its XML through plate's `admitted`, which must accept it as an item
- * with nothing unsupported, and decode its configuration with `configure`, under the host's shuffle
- * seed where it gives one and the case's own otherwise.
+ * with nothing unsupported, and only then decode its configuration with `configure`, under the
+ * host's shuffle seed where it gives one and the case's own otherwise, so an item plate refuses is
+ * reported as refused whatever its configuration holds.
  *
  * @param item The item.
  * @param seed The host's shuffle seed, none to keep the case's own.
@@ -75,17 +76,17 @@ export const opened = Effect.fn("specimen.opened")(function* opened(
   seed: Option.Option<ShuffleSeed>,
 ): Effect.fn.Return<Opened, InvalidConfiguration | SpecimenRefused> {
   const verdict = yield* admitted(item.location, new TextEncoder().encode(item.xml));
+  const accepted = yield* Option.match(
+    Option.filter(acceptedItem(verdict), (held) => held.item.unsupported.length === 0),
+    {
+      onNone: () => Effect.fail(new SpecimenRefused({ verdict })),
+      onSome: (held) => Effect.succeed(held),
+    },
+  );
   const configuration = yield* configure({
     assets: item.configuration.assets,
     seed: Option.getOrElse(seed, () => previewSeed(item.configuration.seed)),
   });
-  const accepted = Option.filter(
-    acceptedItem(verdict),
-    (held) => held.item.unsupported.length === 0,
-  );
 
-  return yield* Option.match(accepted, {
-    onNone: () => Effect.fail(new SpecimenRefused({ verdict })),
-    onSome: (held) => Effect.succeed({ accepted: held, configuration }),
-  });
+  return { accepted, configuration };
 });
