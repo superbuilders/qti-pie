@@ -27,6 +27,7 @@
  * (every probe) and `differences.tsv` (every disagreement, with the record that classifies it). A
  * fixed folder let two runs at once remove each other's batches under xmllint.
  */
+import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, beforeAll, describe, it as unit, layer } from "@effect/vitest";
 import { Console, Effect, FileSystem, Option } from "effect";
@@ -43,6 +44,8 @@ import {
   familyTable,
   flipped,
   judgeProbes,
+  proofInstance,
+  proofSchema,
   proofs,
   recorded,
   recordOf,
@@ -58,7 +61,7 @@ import { scratchDirectory } from "#pantry/test/scratch.ts";
 import { XsdOracleLayer } from "#pantry/test/gen/grammar.ts";
 import { writeXsdOracle, xsdCachePresent } from "#pantry/test/xsd-catalog.ts";
 import type { Domain } from "#pantry/vocab/inventory/types.ts";
-import { requireRecordsLibxml2 } from "#pantry/xml/oracle.ts";
+import { requireRecordsLibxml2, xmllintValidate } from "#pantry/xml/oracle.ts";
 
 /**
  * Draw the values a group is probed with, each with the variant that drew it.
@@ -143,6 +146,46 @@ const probesOf = Effect.fn("lexical.probesOf")(function* probesOf(grammar: Compo
   return { declarations, probes, unprobed };
 });
 
+/**
+ * The kinds whose rows no probe stands for, the open classes aside: the AfA DRD's elements and
+ * content packaging's `cpx` extension, which the probe driver declares no element for; the three
+ * classes of a foreign, an unqualified and an own-namespace element, which are no element kinds of
+ * a schema; and MathML's `semantics` read as content, whose kind the driver writes no element of.
+ * A kind added here, or one gone, is a change of the box's coverage to read and state.
+ */
+const unprobedKinds: readonly string[] = [
+  "cpx:metadata",
+  "cpx:variant",
+  "drd:accessForAllResource",
+  "drd:accessMode",
+  "drd:accessModeAdapted",
+  "drd:adaptationDetail",
+  "drd:adaptationMediaType",
+  "drd:adaptationType",
+  "drd:apiInteroperable",
+  "drd:atInteroperable",
+  "drd:controlFlexibility",
+  "drd:displayTransformability",
+  "drd:educationalComplexityOfAdaptation",
+  "drd:educationalLevelOfAdaptation",
+  "drd:hasAdaptation",
+  "drd:hazard",
+  "drd:isAdaptationOf",
+  "drd:isFullAdaptationOf",
+  "drd:isPartialAdaptationOf",
+  "drd:languageOfAdaptation",
+  "foreign-element",
+  "m:semantics.contexp",
+  "no-namespace-element",
+  "own-namespace-element",
+];
+
+/**
+ * The sites whose probes xmllint never judges: `cp:schemaversion`'s text, whose framed element the
+ * driver's frame does not expect, so libxml2 stops at the frame before the value.
+ */
+const unjudgedSites: readonly string[] = ["cp:schemaversion #text"];
+
 describe("lexical.oracle.test.ts, the records' readings", () => {
   layer(NodeServices.layer)("docs/spec-readings.md", (it) => {
     it.effect("still says, in every reading a record cites, the sentence the record quotes", () =>
@@ -166,6 +209,46 @@ describe("lexical.oracle.test.ts, the records' readings", () => {
       ),
       [],
     );
+  });
+});
+
+describe("lexical.oracle.test.ts, the libxml2 departures the records name", () => {
+  layer(XsdOracleLayer, { excludeTestServices: true })("each proof", (it) => {
+    /**
+     * Oracle: XML Schema 1.0 Part 2, which admits each value of a `refused` proof and refuses each
+     * of an `accepted` one, so libxml2 departs from it exactly where it refuses the first or
+     * accepts the second; a libxml2 that stops departing fails the proof, and its record goes.
+     */
+    const proofsHold = Effect.gen(function* proofsHold() {
+      yield* requireRecordsLibxml2();
+
+      const fs = yield* FileSystem.FileSystem;
+      const directory = yield* scratchDirectory("xsd-lexical-proofs-");
+      const departed = yield* Effect.forEach(Object.entries(proofs), ([name, proof]) =>
+        Effect.gen(function* proofHolds() {
+          const schema = `${directory}/${name}.xsd`;
+          const instance = `${directory}/${name}.xml`;
+          yield* fs.writeFileString(schema, proofSchema(proof.type));
+          yield* fs.writeFileString(instance, proofInstance(proof));
+          const [verdict] = yield* xmllintValidate({ paths: [instance], schema });
+          const values: readonly string[] = "refused" in proof ? proof.refused : proof.accepted;
+          const refusedLines = new Set(
+            verdict === undefined || verdict._tag === "Valid"
+              ? []
+              : verdict.messages.map(({ line }) => line),
+          );
+          const shown = values.every((_, at) =>
+            "refused" in proof ? refusedLines.has(at + 2) : !refusedLines.has(at + 2),
+          );
+
+          return shown && verdict !== undefined ? [] : [`${name}: ${JSON.stringify(verdict)}`];
+        }),
+      );
+
+      assert.deepStrictEqual(departed.flat(), [], "every proof shows its departure");
+    });
+
+    it.effect("still shows on the libxml2 at hand", () => proofsHold.pipe(Effect.scoped));
   });
 });
 
@@ -256,6 +339,28 @@ describe("lexical.oracle.test.ts, the domains against xmllint", () => {
             stale.map(({ reason, xsd }) => `${xsd}: ${reasonText(reason)}`),
             [],
             "every record still matches a disagreement",
+          );
+          assertThat(
+            [
+              ...new Set(
+                unprobed.flatMap((row) =>
+                  row.endsWith(": an open class, not a name") ? [] : [row.split(" ")[0] ?? row],
+                ),
+              ),
+            ],
+            setOf(unprobedKinds),
+            "the kinds no probe element stands for, beside the open classes, which are no names",
+          );
+          assertThat(
+            [
+              ...new Set(
+                judged
+                  .filter(({ outcome }) => outcome === "unjudged")
+                  .map(({ probe }) => `${probe.kind} ${subjectName(probe.subject)}`),
+              ),
+            ],
+            setOf(unjudgedSites),
+            "the sites whose probes xmllint never judges, a framed element not expected in its frame",
           );
         }).pipe(Effect.scoped),
     );
