@@ -34,6 +34,8 @@ import {
   whiteSpace,
 } from "#processing/alpha/text.ts";
 import { switchLiteral } from "#processing/alpha/literals.ts";
+import { descend, settled } from "#processing/alpha/descent.ts";
+import type { Descent } from "#processing/alpha/descent.ts";
 import { alphaDefinitionPrefix, inlineOperator } from "#processing/operator.ts";
 import type { Value } from "#processing/value.ts";
 import { textValue } from "#processing/value.ts";
@@ -814,8 +816,11 @@ interface Clause {
  * G's reading of a text's tokens, with C6's switch: each reader takes a place, from 1, and gives
  * the node read there and the place after it, or none where the tokens do not parse. The one
  * recursion is into a nested construct (a group, an absolute value, a function's argument, a
- * relation's side), so a text's nesting depth is the recursion's. `absDepth` counts the open
- * absolute values a bar may close; a group's content starts with none open.
+ * relation's side), so a text's nesting depth is the recursion's. Each reader that recurses is a
+ * descent (`#processing/alpha/descent.ts`), so that depth is held on the heap, never the call
+ * stack: a text nested ten thousand deep reads as one nested one deep does, in memory linear in its
+ * depth. `absDepth` counts the open absolute values a bar may close; a group's content starts with
+ * none open.
  */
 class Reader {
   readonly #reduce: boolean;
@@ -865,12 +870,13 @@ class Reader {
    * letter or Greek letter; none for anything else.
    *
    * @param at - The place.
+   * @yields {Request} Each nested construct's descent.
    * @returns The argument, or none.
    */
-  scriptAt(at: number): Reading | undefined {
+  *scriptAt(at: number): Descent<Reading | undefined> {
     const tk = this.at(at);
     if (isOp(tk, "([{")) {
-      return this.groupAt(at);
+      return yield* descend(this.groupAt(at));
     }
 
     if (tk?.kind === "num" && digitFirst.test(tk.raw)) {
@@ -929,16 +935,17 @@ class Reader {
    * @param name - The function's name.
    * @param after - The place after its token.
    * @param absDepth - The open absolute values.
+   * @yields {Request} Each nested construct's descent.
    * @returns The application, or none.
    */
-  applied(name: string, after: number, absDepth: number): Reading | undefined {
+  *applied(name: string, after: number, absDepth: number): Descent<Reading | undefined> {
     const hasPower = isOp(this.at(after), "^");
-    const power = hasPower ? this.scriptAt(after + 1) : undefined;
+    const power = hasPower ? yield* descend(this.scriptAt(after + 1)) : undefined;
     if (hasPower && power === undefined) {
       return undefined;
     }
 
-    const argument = this.factorAt(power?.next ?? after, absDepth);
+    const argument = yield* descend(this.factorAt(power?.next ?? after, absDepth));
     if (argument === undefined) {
       return undefined;
     }
@@ -958,17 +965,18 @@ class Reader {
    * A root, read after `\sqrt`: an optional `[n]` index, then a braced radicand.
    *
    * @param after - The place after `\sqrt`.
+   * @yields {Request} Each nested construct's descent.
    * @returns The root, or none.
    */
-  rooted(after: number): Reading | undefined {
+  *rooted(after: number): Descent<Reading | undefined> {
     const hasIndex = isOp(this.at(after), "[");
-    const index = hasIndex ? this.groupAt(after) : undefined;
+    const index = hasIndex ? yield* descend(this.groupAt(after)) : undefined;
     if (hasIndex && index === undefined) {
       return undefined;
     }
 
     const at = index?.next ?? after;
-    const radicand = isOp(this.at(at), "{") ? this.groupAt(at) : undefined;
+    const radicand = isOp(this.at(at), "{") ? yield* descend(this.groupAt(at)) : undefined;
     if (radicand === undefined) {
       return undefined;
     }
@@ -984,10 +992,11 @@ class Reader {
    *
    * @param after - The place after the opening bar.
    * @param absDepth - The open absolute values outside it.
+   * @yields {Request} Each nested construct's descent.
    * @returns The absolute value, or none.
    */
-  absolute(after: number, absDepth: number): Reading | undefined {
-    const inner = this.sumAt(after, absDepth + 1);
+  *absolute(after: number, absDepth: number): Descent<Reading | undefined> {
+    const inner = yield* descend(this.sumAt(after, absDepth + 1));
 
     return inner !== undefined && isOp(this.at(inner.next), "|")
       ? { next: inner.next + 1, node: printed(`(| ${inner.node.ser})`) }
@@ -1000,9 +1009,10 @@ class Reader {
    *
    * @param at - The place.
    * @param absDepth - The open absolute values.
+   * @yields {Request} Each nested construct's descent.
    * @returns The primary, or none.
    */
-  primaryAt(at: number, absDepth: number): Reading | undefined {
+  *primaryAt(at: number, absDepth: number): Descent<Reading | undefined> {
     const tk = this.at(at);
     switch (tk?.kind) {
       case "num": {
@@ -1015,17 +1025,17 @@ class Reader {
         return this.subscripted(tk.v, at + 1);
       }
       case "fn": {
-        return this.applied(tk.v, at + 1, absDepth);
+        return yield* descend(this.applied(tk.v, at + 1, absDepth));
       }
       case "sqrt": {
-        return this.rooted(at + 1);
+        return yield* descend(this.rooted(at + 1));
       }
       case "op": {
         if (isOp(tk, "([{")) {
-          return this.groupAt(at);
+          return yield* descend(this.groupAt(at));
         }
 
-        return isOp(tk, "|") ? this.absolute(at + 1, absDepth) : undefined;
+        return isOp(tk, "|") ? yield* descend(this.absolute(at + 1, absDepth)) : undefined;
       }
       case "joiner":
       case "rel":
@@ -1041,13 +1051,14 @@ class Reader {
    *
    * @param base - The node powered.
    * @param at - The place of the first `^`.
+   * @yields {Request} Each nested construct's descent.
    * @returns The power, or none.
    */
-  powered(base: MathNode, at: number): Reading | undefined {
+  *powered(base: MathNode, at: number): Descent<Reading | undefined> {
     const exponents: string[] = [];
     let j = at;
     while (isOp(this.at(j), "^")) {
-      const power = this.scriptAt(j + 1);
+      const power = yield* descend(this.scriptAt(j + 1));
       if (power === undefined) {
         return undefined;
       }
@@ -1073,10 +1084,11 @@ class Reader {
    *
    * @param at - The place.
    * @param absDepth - The open absolute values.
+   * @yields {Request} Each nested construct's descent.
    * @returns The factor, or none.
    */
-  factorAt(at: number, absDepth: number): Reading | undefined {
-    let read = this.primaryAt(at, absDepth);
+  *factorAt(at: number, absDepth: number): Descent<Reading | undefined> {
+    let read = yield* descend(this.primaryAt(at, absDepth));
     let isPowered = false;
     while (read !== undefined) {
       const tk = this.at(read.next);
@@ -1085,7 +1097,7 @@ class Reader {
       } else if (isOp(tk, "!")) {
         read = { next: read.next + 1, node: printed(`(! ${read.node.ser})`) };
       } else if (isOp(tk, "^")) {
-        read = isPowered ? undefined : this.powered(read.node, read.next);
+        read = isPowered ? undefined : yield* descend(this.powered(read.node, read.next));
         isPowered = true;
       } else {
         return read;
@@ -1159,10 +1171,11 @@ class Reader {
    *
    * @param at - The place.
    * @param absDepth - The open absolute values.
+   * @yields {Request} Each nested construct's descent.
    * @returns The term, or none.
    */
-  termAt(at: number, absDepth: number): Reading | undefined {
-    const first = this.factorAt(at, absDepth);
+  *termAt(at: number, absDepth: number): Descent<Reading | undefined> {
+    const first = yield* descend(this.factorAt(at, absDepth));
     if (first === undefined) {
       return undefined;
     }
@@ -1180,7 +1193,7 @@ class Reader {
         return { next, node: operands === undefined ? term : flat("prod", operands) };
       }
 
-      const factor = this.factorAt(next, absDepth);
+      const factor = yield* descend(this.factorAt(next, absDepth));
       if (factor === undefined) {
         return undefined;
       }
@@ -1202,11 +1215,12 @@ class Reader {
    *
    * @param at - The place.
    * @param absDepth - The open absolute values.
+   * @yields {Request} Each nested construct's descent.
    * @returns The sum, or none.
    */
-  sumAt(at: number, absDepth: number): Reading | undefined {
+  *sumAt(at: number, absDepth: number): Descent<Reading | undefined> {
     const leading = this.signsAt(at);
-    const first = this.termAt(leading.next, absDepth);
+    const first = yield* descend(this.termAt(leading.next, absDepth));
     if (first === undefined) {
       return undefined;
     }
@@ -1215,7 +1229,7 @@ class Reader {
     let { next } = first;
     let operands: readonly string[] | undefined;
     for (let signs = this.signsAt(next); signs.any; signs = this.signsAt(next)) {
-      const term = this.termAt(signs.next, absDepth);
+      const term = yield* descend(this.termAt(signs.next, absDepth));
       if (term === undefined) {
         return undefined;
       }
@@ -1231,14 +1245,15 @@ class Reader {
    * A clause from a sum read: each relation after it and the sum after that.
    *
    * @param first - The clause's first sum.
+   * @yields {Request} Each nested construct's descent.
    * @returns The clause, or none.
    */
-  relatedFrom(first: Reading): Clause | undefined {
+  *relatedFrom(first: Reading): Descent<Clause | undefined> {
     const sides = [first.node.ser];
     const relations: string[] = [];
     let { next } = first;
     for (let rel = this.at(next); rel?.kind === "rel"; rel = this.at(next)) {
-      const side = this.sumAt(next + 1, 0);
+      const side = yield* descend(this.sumAt(next + 1, 0));
       if (side === undefined) {
         return undefined;
       }
@@ -1255,12 +1270,13 @@ class Reader {
    * A clause at a place: a sum, then each relation and the sum after it.
    *
    * @param at - The place.
+   * @yields {Request} Each nested construct's descent.
    * @returns The clause, or none.
    */
-  clauseAt(at: number): Clause | undefined {
-    const first = this.sumAt(at, 0);
+  *clauseAt(at: number): Descent<Clause | undefined> {
+    const first = yield* descend(this.sumAt(at, 0));
 
-    return first === undefined ? undefined : this.relatedFrom(first);
+    return first === undefined ? undefined : yield* descend(this.relatedFrom(first));
   }
 
   /**
@@ -1268,11 +1284,12 @@ class Reader {
    * a top-level clause is (`P(X>3)=0.25`).
    *
    * @param at - The place.
+   * @yields {Request} Each nested construct's descent.
    * @returns The member, or none.
    */
-  memberAt(at: number): Reading | undefined {
-    const first = this.sumAt(at, 0);
-    const clause = first === undefined ? undefined : this.relatedFrom(first);
+  *memberAt(at: number): Descent<Reading | undefined> {
+    const first = yield* descend(this.sumAt(at, 0));
+    const clause = first === undefined ? undefined : yield* descend(this.relatedFrom(first));
     if (first === undefined || clause === undefined) {
       return undefined;
     }
@@ -1288,9 +1305,10 @@ class Reader {
    * open.
    *
    * @param at - The place of its opening bracket.
+   * @yields {Request} Each nested construct's descent.
    * @returns The group, or none.
    */
-  groupAt(at: number): Reading | undefined {
+  *groupAt(at: number): Descent<Reading | undefined> {
     const open = this.at(at);
     if (!isOp(open, "([{") || !isOpening(open.v)) {
       return undefined;
@@ -1300,7 +1318,7 @@ class Reader {
     const members: MathNode[] = [];
     let next = at + 1;
     for (;;) {
-      const member = this.memberAt(next);
+      const member = yield* descend(this.memberAt(next));
       if (member === undefined) {
         return undefined;
       }
@@ -1335,19 +1353,21 @@ class Reader {
    * The text's clauses and their separators: each clause's print and whether it holds a relation,
    * and each separator (`and`, `or` or `,`), or none where the tokens do not parse.
    *
+   * @yields {Request} Each nested construct's descent.
    * @returns The clauses and separators, or none.
    */
-  clauses():
+  *clauses(): Descent<
     | {
         readonly clauses: readonly { readonly isRelation: boolean; readonly print: string }[];
         readonly separators: readonly string[];
       }
-    | undefined {
+    | undefined
+  > {
     const clauses: { readonly isRelation: boolean; readonly print: string }[] = [];
     const separators: string[] = [];
     let next = 1;
     for (;;) {
-      const clause = this.clauseAt(next);
+      const clause = yield* descend(this.clauseAt(next));
       if (clause === undefined) {
         return undefined;
       }
@@ -1412,7 +1432,7 @@ const textPrint = (toks: readonly Token[], reduce: boolean): string | undefined 
     return undefined;
   }
 
-  const read = new Reader(toks, reduce).clauses();
+  const read = settled(new Reader(toks, reduce).clauses());
   if (read === undefined) {
     return undefined;
   }
