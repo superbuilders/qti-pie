@@ -584,7 +584,7 @@ const openStimulus = Effect.fn("qti.item.stimulus.open")(function* openStimulus(
       StimulusNotRenderable.make({
         package: stimulus.package,
         path: stimulus.path,
-        verdict: verdict.verdict,
+        verdict: verdict.kind,
       }),
     ),
     Effect.orDie,
@@ -627,7 +627,7 @@ const openItem = Effect.fn("qti.item.open")(function* openItem(
   const verdict = yield* openAdmitted(rows.path, xml);
   const accepted = yield* Effect.fromOption(acceptedItem(verdict)).pipe(
     Effect.mapError(() =>
-      ItemNotRenderable.make({ package: rows.package, path: rows.path, verdict: verdict.verdict }),
+      ItemNotRenderable.make({ package: rows.package, path: rows.path, verdict: verdict.kind }),
     ),
     Effect.orDie,
   );
@@ -765,7 +765,7 @@ export const openTestRubrics = Effect.fn("qti.test.rubrics.open")(function* open
   const verdict = yield* openAdmitted(rows.path, xml);
   const test = yield* Effect.fromOption(acceptedTest(verdict)).pipe(
     Effect.mapError(() =>
-      TestNotRenderable.make({ package: rows.package, path: rows.path, verdict: verdict.verdict }),
+      TestNotRenderable.make({ package: rows.package, path: rows.path, verdict: verdict.kind }),
     ),
     Effect.orDie,
   );

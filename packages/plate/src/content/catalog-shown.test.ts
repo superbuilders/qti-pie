@@ -29,7 +29,7 @@ describe("the catalogs a redacted item keeps", () => {
           new TextEncoder().encode(shownCatalogsXml),
         );
         const accepted = Option.getOrElse(acceptedItem(verdict), () =>
-          assert.fail(`admitted gave ${verdict.verdict}: ${JSON.stringify(verdict)}`),
+          assert.fail(`admitted gave ${verdict.kind}: ${JSON.stringify(verdict)}`),
         );
         const found = walkShownCatalogs({ accepted, copyItemContent, redact });
 

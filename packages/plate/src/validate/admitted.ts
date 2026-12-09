@@ -13,17 +13,18 @@
 import { Effect } from "effect";
 import { readSource } from "#plate/document/read.ts";
 import { tables } from "#plate/validate/tables.ts";
-import { checkAdmitted } from "#plate/validate/verdict.ts";
+import { checkAdmitted, unsupportedFeatures } from "#plate/validate/verdict.ts";
 import type { Verdict } from "#plate/validate/verdict.ts";
 
 /**
  * Open a document the database admitted: read its bytes into the source view, then judge it with
  * `checkAdmitted` under the `plate.check` span, which carries the document's location, and the
- * verdict's kind and verdict once the judgement returns (never anything the document holds).
+ * verdict's kind and the count of its unsupported features once the judgement returns (never
+ * anything the document holds).
  *
- * Its verdict accepts the document or leaves it `unchecked`. Bytes the reader cannot build a tree
- * from, or a document outside admission's contract, the database refused, so meeting either is a
- * defect: the effect dies with it.
+ * Its verdict is the accepted document, or the document left `unchecked`. Bytes the reader cannot
+ * build a tree from, or a document outside admission's contract, the database refused, so meeting
+ * either is a defect: the effect dies with it.
  *
  * @param location The document's location as the host named it, which the verdict carries as
  *   `document`.
@@ -41,14 +42,16 @@ export const openAdmitted = Effect.fn("plate.openAdmitted")(function* openAdmitt
     Effect.tap((judged) =>
       Effect.annotateCurrentSpan({
         "document.kind": judged.kind,
-        "document.verdict": judged.verdict,
+        "document.unsupported": unsupportedFeatures(judged).length,
       }),
     ),
     Effect.withSpan("plate.check", { attributes: { "document.location": location } }),
   );
 
-  yield* Effect.annotateCurrentSpan("document.verdict", verdict.verdict);
-  yield* Effect.annotateCurrentSpan("document.kind", verdict.kind);
+  yield* Effect.annotateCurrentSpan({
+    "document.kind": verdict.kind,
+    "document.unsupported": unsupportedFeatures(verdict).length,
+  });
 
   return verdict;
 });

@@ -95,13 +95,13 @@ export const openCorpus: Effect.Effect<
 );
 
 /**
- * Give a member's accepted document, when `admitted` accepted it with either accepting verdict.
+ * Give a member's accepted item, when `admitted` accepted it as an item.
  *
  * A defect that escaped `admitted` fails the calling test, naming the member and the defect, so no
  * sweep drops a member `admitted` could not judge without saying so.
  *
  * @param member The member.
- * @returns The accepted document, or none for a refused or unchecked member.
+ * @returns The accepted item, or none for a member left unchecked or rooted in no item.
  */
 export const acceptedOf = (member: Member): Option.Option<Accepted> =>
   Exit.match(member.verdict, {

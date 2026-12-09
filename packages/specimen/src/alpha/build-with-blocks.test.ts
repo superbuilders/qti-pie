@@ -955,7 +955,7 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
               const frame = yield* opened(hosted, { list: null });
               const { id } = buildWithBlocks;
 
-              assert.strictEqual(hosted.verdict, "accepted");
+              assert.deepStrictEqual(hosted.unsupported, []);
               assert.deepStrictEqual(hosted.resolution, {
                 entry: Option.some(id),
                 notices: [],

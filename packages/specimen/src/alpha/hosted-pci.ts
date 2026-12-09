@@ -259,7 +259,7 @@ export const hostedItem = Effect.fn("hostedItem")(function* hostedItem(
   const bytes = yield* attempt(`read ${file}`, () => readFile(file));
   const verdict = yield* admitted(location, bytes);
   const accepted = yield* Option.match(acceptedItem(verdict), {
-    onNone: () => unhosted(`accept ${location}`, verdict.verdict),
+    onNone: () => unhosted(`accept ${location}`, verdict.kind),
     onSome: (taken) => Effect.succeed(taken),
   });
   const pcis = pciModulesIn(accepted);

@@ -11,6 +11,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { fixturesDirectory } from "#plate/test/scratch.ts";
 import { admitted } from "#plate/test/admitted.ts";
+import { unsupportedFeatures } from "#plate/validate/verdict.ts";
 
 /**
  * The reported items' folder.
@@ -48,7 +49,8 @@ describe("the items reported on 2026-11-12", () => {
       for (const name of names) {
         const verdict = yield* opened(name);
 
-        assert.strictEqual(verdict.verdict, "accepted", name);
+        assert.strictEqual(verdict.kind, "item", name);
+        assert.deepStrictEqual(unsupportedFeatures(verdict), [], name);
       }
     }),
   );

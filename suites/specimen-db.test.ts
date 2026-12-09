@@ -33,7 +33,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { ImportLive, uploaderDb } from "@qti-pie/pantry/db/layer.ts";
 import { admitPackage, writeAdmissionPackage } from "@qti-pie/pantry/test/admission.ts";
 import { localMediaStore } from "@qti-pie/pantry/package/media.ts";
-import { openAdmitted } from "@qti-pie/plate";
+import { openAdmitted, unsupportedFeatures } from "@qti-pie/plate";
 import { everyCase } from "@qti-pie/specimen/specimen";
 import { Effect, FileSystem, Formatter, Layer, Option } from "effect";
 
@@ -104,7 +104,8 @@ layer(importer, { excludeTestServices: true })(
 
                     const opened = yield* openAdmitted(held.item.location, bytes);
 
-                    assert.strictEqual(opened.verdict, "accepted");
+                    assert.strictEqual(opened.kind, "item");
+                    assert.deepStrictEqual(unsupportedFeatures(opened), []);
                   }),
               ),
             );

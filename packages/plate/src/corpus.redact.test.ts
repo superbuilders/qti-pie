@@ -571,10 +571,7 @@ describe("the template sweep over the corpus", () => {
           location: templateControlLocation,
           verdict: Exit.succeed(verdict),
         };
-        assert.isTrue(
-          Option.isSome(acceptedOf(member)),
-          `the template control is ${verdict.verdict}`,
-        );
+        assert.isTrue(Option.isSome(acceptedOf(member)), `the template control is ${verdict.kind}`);
 
         const taken: RecordState = {
           name: "taken",

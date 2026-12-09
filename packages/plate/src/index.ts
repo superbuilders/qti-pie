@@ -143,7 +143,14 @@ export { solution } from "#plate/solution.ts";
 
 export { openAdmitted } from "#plate/validate/admitted.ts";
 
-export type { Accepted, AcceptedStimulus, AcceptedTest, Verdict } from "#plate/validate/verdict.ts";
+export type {
+  Accepted,
+  AcceptedSection,
+  AcceptedStimulus,
+  AcceptedTest,
+  Unchecked,
+  Verdict,
+} from "#plate/validate/verdict.ts";
 
 export {
   acceptedItem,

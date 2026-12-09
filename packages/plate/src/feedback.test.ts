@@ -62,7 +62,7 @@ const feedbackFeatures: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Open an item's text, which `check` must accept with either accepting verdict.
+ * Open an item's text, which `checkAdmitted` must accept as an item.
  *
  * @param location The location `admitted` takes.
  * @param xml The item's XML.
@@ -72,7 +72,7 @@ const openXml = Effect.fnUntraced(function* openXml(location: string, xml: strin
   const verdict = yield* admitted(location, new TextEncoder().encode(xml));
 
   return Option.getOrElse(acceptedItem(verdict), () =>
-    assert.fail(`${location} is ${verdict.verdict}, not accepted`),
+    assert.fail(`${location} is ${verdict.kind}, not an accepted item`),
   );
 });
 

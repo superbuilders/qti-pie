@@ -76,7 +76,7 @@ const openXml = Effect.fnUntraced(function* openXml(location: string, xml: strin
   const verdict = yield* admitted(location, new TextEncoder().encode(xml));
 
   return Option.getOrElse(acceptedItem(verdict), () =>
-    assert.fail(`${location} is not accepted: ${verdict.verdict}`),
+    assert.fail(`${location} is not an accepted item: ${verdict.kind}`),
   );
 });
 

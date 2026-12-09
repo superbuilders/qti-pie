@@ -26,20 +26,20 @@ export class SpecimenRefused extends Data.TaggedError("SpecimenRefused")<{
   override get message(): string {
     const { verdict } = this;
 
-    switch (verdict.verdict) {
+    switch (verdict.kind) {
       case "unchecked": {
         return `plate left the specimen unchecked: ${verdict.reasons
           .map((reason) => `${reason.reason} at ${reason.path}`)
           .join("; ")}`;
       }
-      case "accepted-with-unsupported": {
-        return verdict.kind === "item"
-          ? `plate accepted the specimen with features it does not render: ${verdict.accepted.item.unsupported
-              .map((feature) => `${feature.feature} at ${feature.path}`)
-              .join("; ")}`
-          : `plate accepted the specimen as a ${verdict.kind}, not an item`;
+      case "item": {
+        return `plate accepted the specimen with features it does not render: ${verdict.item.unsupported
+          .map((feature) => `${feature.feature} at ${feature.path}`)
+          .join("; ")}`;
       }
-      case "accepted": {
+      case "section":
+      case "stimulus":
+      case "test": {
         return `plate accepted the specimen as a ${verdict.kind}, not an item`;
       }
     }
@@ -75,7 +75,10 @@ export const opened = Effect.fn("specimen.opened")(function* opened(
       onSome: (given) => ({ ...item.configuration, seed: given }),
     }),
   );
-  const accepted = verdict.verdict === "accepted" ? acceptedItem(verdict) : Option.none();
+  const accepted = Option.filter(
+    acceptedItem(verdict),
+    (held) => held.item.unsupported.length === 0,
+  );
 
   return yield* Option.match(accepted, {
     onNone: () => Effect.fail(new SpecimenRefused({ verdict })),

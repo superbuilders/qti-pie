@@ -309,10 +309,10 @@ const IslandProps = Schema.Struct({
 });
 
 /**
- * One item as the host hosts it: the verdict `admitted` gave it, its response's correct value,
- * plate's resolution of its PCI's modules against the package, and what the server shell's island
- * tells its frame: the frame facts, the markup's HTML, the properties by name, the response
- * identifier and the type identifier.
+ * One item as the host hosts it: its response's correct value, plate's resolution of its PCI's
+ * modules against the package, what the server shell's island tells its frame (the frame facts,
+ * the markup's HTML, the properties by name, the response identifier and the type identifier), and
+ * each feature of it plate does not render.
  */
 export interface BlocksHosted {
   readonly correct: readonly number[];
@@ -322,7 +322,10 @@ export interface BlocksHosted {
   readonly resolution: PciResolution;
   readonly response: string;
   readonly typeIdentifier: string;
-  readonly verdict: string;
+  /**
+   * Each feature of the item plate does not render, as `<feature> at <path>`, in document order.
+   */
+  readonly unsupported: readonly string[];
 }
 
 /**
@@ -403,7 +406,7 @@ export const blocksHosted = Effect.fn("specimen.blocks.hosted")(function* blocks
 ) {
   const verdict = yield* admitted(item.location, item.bytes);
   const accepted = yield* Option.match(acceptedItem(verdict), {
-    onNone: () => unhosted(`accepted ${item.location}`, verdict.verdict),
+    onNone: () => unhosted(`accepted ${item.location}`, verdict.kind),
     onSome: (taken) => Effect.succeed(taken),
   });
   const pcis = pciModulesIn(accepted);
@@ -482,7 +485,7 @@ export const blocksHosted = Effect.fn("specimen.blocks.hosted")(function* blocks
     resolution,
     response: told.responseIdentifier,
     typeIdentifier: told.typeIdentifier,
-    verdict: verdict.verdict,
+    unsupported: accepted.item.unsupported.map((each) => `${each.feature} at ${each.path}`),
   } satisfies BlocksHosted;
 });
 

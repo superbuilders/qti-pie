@@ -13,8 +13,8 @@ import type { FeatureRule } from "#plate/vocabulary.ts";
 /**
  * The cap on an Extended Text's Controls: at most 100. One whose `min-strings` exceeds 100
  * asks for more strings than 100 Controls hold, so it shows the notice `min-strings>100` in place
- * of its Controls, whatever `max-strings` says; the verdict is then `accepted-with-unsupported`,
- * never a refusal, as the item is valid.
+ * of its Controls, whatever `max-strings` says; the item is then accepted with that unsupported
+ * feature, never refused, as it is valid.
  *
  * The cap bounds a rendered item's tab stops and markup, so one authored attribute cannot exhaust a
  * host that renders it. The payload reads `limit` and `feature` from here, and shows the same

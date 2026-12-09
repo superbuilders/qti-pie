@@ -56,7 +56,7 @@ const listed: ReadonlySet<string> = new Set([
 const accept = (file: string) =>
   Effect.map(admitted(file, readFileSync(path.join(fixturesDirectory, "pci", file))), (verdict) =>
     Option.getOrElse(acceptedItem(verdict), () =>
-      assert.fail(`${file} is not accepted: ${verdict.verdict}`),
+      assert.fail(`${file} is not an accepted item: ${verdict.kind}`),
     ),
   );
 

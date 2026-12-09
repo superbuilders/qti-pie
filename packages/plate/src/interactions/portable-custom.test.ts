@@ -45,7 +45,7 @@ describe("the Portable Custom Interaction core's properties", () => {
           new TextEncoder().encode(reservedProperties),
         );
         const accepted = Option.getOrElse(acceptedItem(verdict), () =>
-          assert.fail(`shading.xml is not accepted: ${verdict.verdict}`),
+          assert.fail(`shading.xml is not an accepted item: ${verdict.kind}`),
         );
         const pci = interactionsIn(accepted.item.body).find(
           (node) => node.kind === "portable-custom",
