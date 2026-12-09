@@ -88,8 +88,8 @@
  * were admitted by one run at qti-pie 3e60f8cd01433bbcdec885e6ed1743fa65ed1b01's laws: 3 judged, 3
  * admitted, replacing their earlier digests. Plate's catalog item (`#plate/test/catalog-shown.ts`),
  * its modal feedback naming a catalog of its own, and the rubric block and catalog card item of
- * plate's admission suite (`#plate/validate/admitted.test.ts`, `items/placed.xml`), collected alone,
- * were admitted by one run at qti-pie cd97a34561d2cc5b336bf86e6bd285a7d06e581e's laws (lane
+ * plate's admission suite (`#plate/validate/admitted.test.ts`, `items/placed.xml`), collected
+ * alone, were admitted by one run at qti-pie cd97a34561d2cc5b336bf86e6bd285a7d06e581e's laws (lane
  * FX-PLATE-CORE): 3 judged, 2 admitted, the catalog item replacing its earlier digest; the third,
  * an `audio` inside a `video`, refused as unmodeled vocabulary, its case deleted. The specimen
  * floor's 29 cases the fixes of Neon round 3's specimen-core review drew anew (feedback only where

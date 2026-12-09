@@ -1,6 +1,6 @@
 /**
- * The package `writePackageOf` writes around documents (`#pantry/package/admission.ts`), read back by pantry's
- * reader.
+ * The package `writePackageOf` writes around documents (`#pantry/package/admission.ts`), read back
+ * by pantry's reader.
  *
  * Oracle: XML 1.0's well-formedness and IMS Content Packaging 1.1's manifest, read by pantry's own
  * reader (`readPackage`): a document at a path that holds `&` is listed at that path, and a file
@@ -29,7 +29,10 @@ layer(NodeServices.layer, { excludeTestServices: true })("writePackageOf", (it) 
             { at, bytes: new TextEncoder().encode(item), folder: Option.none() },
             { at: "notes.txt", bytes: new TextEncoder().encode("notes\n"), folder: Option.none() },
           ]);
-          const read = yield* readPackage(PackageLocation.Directory({ path: out }), StoredName.make("admission"));
+          const read = yield* readPackage(
+            PackageLocation.Directory({ path: out }),
+            StoredName.make("admission"),
+          );
 
           assert.deepStrictEqual(
             read.documents.map(({ path }) => path),

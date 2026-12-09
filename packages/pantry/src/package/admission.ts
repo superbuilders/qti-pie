@@ -308,4 +308,3 @@ export const writePackageOf = Effect.fn("admission.packageOf")(function* writePa
  */
 export const writeAdmissionPackage = (out: string, candidate: AdmissionDocument) =>
   writePackageOf(out, [candidate]);
-

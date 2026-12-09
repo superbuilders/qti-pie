@@ -795,7 +795,8 @@ export const compareJudgments = (
                       class: cls,
                       detail: messageDetail(message),
                       direction: "xsd-only",
-                      element: message.source === "schema" ? Option.some(message.element) : Option.none(),
+                      element:
+                        message.source === "schema" ? Option.some(message.element) : Option.none(),
                       line: message.line,
                     },
                   ],
