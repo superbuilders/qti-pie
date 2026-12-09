@@ -38,18 +38,20 @@ const loadavgLine = regex("^(?<minute>\\d+\\.\\d+) \\d+\\.\\d+ \\d+\\.\\d+ \\d+/
 const watchRepairs = {
   cancel:
     "The watcher's session cancels the measured backends: keep it connected, as a superuser of the cluster, for the whole measurement.",
+  connect:
+    "The watcher's session is the scratch cluster's superuser over its socket: start the cluster, and set PLAN_BUDGET_SOCKET and PLAN_BUDGET_PORT to its socket folder and port.",
   form: "The planning budget reads Linux's scheduler statistics: run it on Linux, whose kernel writes them in this form.",
   read: "The planning budget reads its backends' scheduler counts from /proc: run it on the cluster's own machine, as a user who may read the backends' processes, while the measured backend lives.",
 } as const;
 
 /**
  * A watch of the machine or of a backend failed: a file of /proc could not be read (`read`), as of
- * a backend that has ended; it held another form than Linux writes (`form`); or the watcher's
- * session could not cancel a backend (`cancel`).
+ * a backend that has ended; it held another form than Linux writes (`form`); the watcher's session
+ * could not connect (`connect`); or it could not cancel a backend (`cancel`).
  */
 export class WatchFailed extends Schema.TaggedError<WatchFailed>()("WatchFailed", {
   detail: Schema.String,
-  rule: Schema.Literals(["cancel", "form", "read"]),
+  rule: Schema.Literals(["cancel", "connect", "form", "read"]),
   source: Schema.String,
 }) {
   /**

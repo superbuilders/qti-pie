@@ -24,7 +24,8 @@
  * - `verdicts --record <records.jsonl>… --bar <action>=<ms>… [--summaries <folder> --composition
  *   <name> --subject <text> [--backlog <backlog.md>]]`: the second check's verdicts over records of
  *   one or more runs, each barred action at the scales it was measured at
- *   (#plan-budget/run-actions.ts).
+ *   (#plan-budget/run-actions.ts), each verdict's line on standard output; exits 1 when any action
+ *   fails.
  *
  * `--summaries`, `--composition` and `--subject` together keep the run's summary, and
  * `--backlog` beside them rewrites the lanes' shared backlog from every kept summary
@@ -41,8 +42,7 @@ import { fileURLToPath } from "node:url";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import { Config, Effect, Option, Result } from "effect";
 import { Client } from "pg";
-import { loadNow } from "#plan-budget/backend.ts";
-import type { WatchFailed } from "#plan-budget/backend.ts";
+import { loadNow, WatchFailed } from "#plan-budget/backend.ts";
 import { Calibration, calibrationOf } from "#plan-budget/calibrate.ts";
 import type { CalibrationRefused } from "#plan-budget/calibrate.ts";
 import { budgetMs } from "#plan-budget/ceiling.ts";
@@ -119,7 +119,8 @@ const kept = (
 
 /**
  * The first check over the composition, its summary kept and the backlog rewritten where the
- * command names them.
+ * command names them. The watcher's session, which the watchdog cancels through, is connected for
+ * the measurement and ended after it, however it ends.
  *
  * @param command - The command.
  * @returns Completes once every action is measured; sets the exit code to 1 when any fails.
@@ -127,26 +128,42 @@ const kept = (
 const memory = (command: Extract<Command, { readonly kind: "memory" }>) =>
   Effect.gen(function* memoryCommand() {
     const fresh = freshOf(yield* scratchCluster);
-    const watcher = fresh();
+    const records = yield* Effect.acquireUseRelease(
+      Effect.tryPromise({
+        catch: (cause) =>
+          new WatchFailed({
+            detail: String(cause),
+            rule: "connect",
+            source: "the watcher's session",
+          }),
+        try: async () => {
+          const watcher = fresh();
 
-    yield* Effect.promise(() => watcher.connect());
+          await watcher.connect();
 
-    const records = yield* measureMemory(
-      { fresh, watcher },
-      {
-        budgetMs: command.watchMs,
-        ceilingKb: command.ceilingKb,
-        logins:
-          command.logins.kind === "every"
-            ? yield* loginsIn(command.migrations)
-            : command.logins.logins,
-        migrations: command.migrations,
-        out: command.out,
-      },
+          return watcher;
+        },
+      }),
+      (watcher) =>
+        Effect.gen(function* measuredBy() {
+          return yield* measureMemory(
+            { fresh, watcher },
+            {
+              budgetMs: command.watchMs,
+              ceilingKb: command.ceilingKb,
+              logins:
+                command.logins.kind === "every"
+                  ? yield* loginsIn(command.migrations)
+                  : command.logins.logins,
+              migrations: command.migrations,
+              out: command.out,
+            },
+          );
+        }),
+      (watcher) => Effect.promise(() => watcher.end()),
     );
     const failed = records.filter((record) => memoryVerdictOf(record) !== "pass");
 
-    yield* Effect.promise(() => watcher.end());
     yield* Effect.logInfo(
       `${String(failed.length)} of ${String(records.length)} actions over the budget`,
     );
@@ -235,7 +252,7 @@ const slopeText = (verdict: ActionVerdict): string =>
  * it was measured at; a summary kept, and the backlog rewritten, where the command names them.
  *
  * @param command - The command.
- * @returns Completes once every verdict is printed.
+ * @returns Completes once every verdict is printed; sets the exit code to 1 when any fails.
  */
 const verdicts = (command: Extract<Command, { readonly kind: "verdicts" }>) =>
   Effect.gen(function* verdictsCommand() {
@@ -267,6 +284,10 @@ const verdicts = (command: Extract<Command, { readonly kind: "verdicts" }>) =>
           measured: judged.length,
         }),
     });
+
+    if (judged.some(({ kind }) => kind === "fail")) {
+      process.exitCode = 1;
+    }
   });
 
 /**
