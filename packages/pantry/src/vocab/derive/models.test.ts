@@ -41,7 +41,10 @@ describe.skipIf(!settings.corpusRequested)("vocab/derive/models.ts over the pinn
     cached.effect(`regenerates ${leafPath} byte for byte after oxfmt`, () =>
       Effect.gen(function* regenerate() {
         const fs = yield* FileSystem.FileSystem;
-        const derived = yield* oxfmt(renderModels(yield* loadModels()), leafPath);
+        const derived = yield* oxfmt(
+          yield* Effect.fromResult(renderModels(yield* loadModels())),
+          leafPath,
+        );
 
         assert.strictEqual(derived, yield* fs.readFileString(`${packageRoot}/${leafPath}`));
       }),
