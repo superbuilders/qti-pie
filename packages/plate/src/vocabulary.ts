@@ -520,7 +520,8 @@ export const isSharedVocabulary = (name: string): boolean =>
  * review markup set (a slider's bound and direction, a slider review value's place along its scale,
  * a placement's pairing, a bank chip a review shows as missing, a marker's index and tone, a media
  * island's playing, an End Attempt's pending post, a PCI island's loading and failure, a rich-text
- * answer's alignment, indent, underline and strike), the line
+ * answer's alignment, indent, underline and strike, and where its editor stands, loading, ready
+ * or failed), the line
  * every picture of the body carries for the stylesheet to show where it fails to load
  * (`data-plate-unloaded`), and the
  * states of UI SDK's components that `styles/base.css` and `styles/theme.css` select, and a
@@ -592,6 +593,7 @@ const reservedDataNames: ReadonlySet<string> = new Set([
   "data-reverse",
   "data-selected",
   "data-slot",
+  "data-state",
   "data-strike",
   "data-structure",
   "data-support",

@@ -807,7 +807,11 @@ const plateUiFiles: ReadonlyArray<string> = [
  * (edullm-bd, 2026-11-28).
  */
 const browserOnlyImports = [
-  { file: "packages/plate/src/ui/extended-text/rich-text.tsx", specifier: "quill" },
+  { file: "packages/checks/grizzle.config.ts", specifier: "#checks/installations.ts" },
+  {
+    file: "packages/plate/src/ui/extended-text/rich-text.tsx",
+    specifier: "#plate/ui/extended-text/quill.ts",
+  },
   {
     file: "packages/plate/src/alpha/math-entry/math-entry.tsx",
     specifier: "#plate/alpha/math-entry/mathlive.ts",

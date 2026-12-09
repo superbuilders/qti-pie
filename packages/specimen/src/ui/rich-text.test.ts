@@ -502,6 +502,7 @@ const richIsland = createElement(RichText, {
   prompt: undefined,
   response,
   root: { className: undefined },
+  unloaded: "This answer box didn't load. Tell your teacher.",
   wordCount: countWords,
 });
 
@@ -516,6 +517,7 @@ const plainIsland = createElement(ExtendedText, {
     box: "Answer {n} of {count}",
     pattern: "Not a valid answer",
     placeholder: "Type your answer here...",
+    unloaded: "This answer box didn't load. Tell your teacher.",
     wordOne: countWords.one,
     words: countWords.other,
   },

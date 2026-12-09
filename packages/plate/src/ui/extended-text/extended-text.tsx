@@ -86,13 +86,19 @@ export interface ExtendedTextProps extends Authored<Named> {
   readonly labels: Labels<typeof extendedTextKeys>;
   /**
    * The response the boxes write, as its declaration types it: a `string`, `integer` or `float` of
-   * any cardinality but `record`, or a record.
+   * any cardinality but `record`, or a record. Each box's text is read as its base type, a record's
+   * as a `string`, its `stringValue`, which the server reads the record's other fields from
+   * (`typedBaseType`).
    */
   readonly response: TypedDeclared;
   /**
    * `pattern-mask`, undefined when the author wrote none: the XML Schema regular expression each
-   * string matches to be valid (5.48.4). It never stops typing; a box shows the `pattern` label
-   * once it loses focus with text that fails it, until the text matches.
+   * string matches to be valid (5.48.4). In a base-10 `integer` box it also stops typing: a
+   * keystroke that leaves a text beginning no text the mask matches is refused, and the box keeps
+   * its text (`typedEntry` in `#plate/model/typed-text.ts`). In any other box it never stops
+   * typing. Either way a box shows the `pattern` label once it loses focus with text that fails it,
+   * until the text matches; an `xhtml` box's text is judged as typed, never the XHTML it posts
+   * (spec reading `xhtml-pattern-mask-text`).
    */
   readonly patternMask: string | undefined;
   /**
@@ -141,8 +147,8 @@ const asXhtml: Written = { read: textOfXhtml, write: xhtmlOfText };
  * places, and so is one of white space alone in `plain` and `preformatted` text, as QTI reads it,
  * or a blank one bound to a number. A keystroke leaves a box only a text it takes, as a Text
  * Entry's does (`typedEntry` in `#plate/model/typed-text.ts`): an `integer` box refuses a leading
- * zero, a `+`, a space or a decimal point, or a text that begins no text its `pattern-mask`
- * matches, and keeps its text.
+ * zero, a `+`, a space or a decimal point, or, in base 10, a text that begins no text its
+ * `pattern-mask` matches, and keeps its text.
  *
  * The browser offers nothing of its own: no remembered answers, no spelling marks, no correction
  * and no capital letters, since each would change or judge the child's own writing.

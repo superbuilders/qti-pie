@@ -31,6 +31,11 @@ export const extendedTextKeys = {
    */
   placeholder: "typeYourAnswer",
   /**
+   * What a rich-text essay says in place of its editor when the editor did not load, or gave a
+   * document plate cannot read.
+   */
+  unloaded: "richTextUnloaded",
+  /**
    * What a rich-text essay says under its editor when its answer holds one word.
    */
   wordOne: "wordCountOne",
@@ -39,4 +44,6 @@ export const extendedTextKeys = {
    * the count, which the island fills; at a count of 1, `wordOne`.
    */
   words: "wordCount",
-} as const satisfies LabelKeys<"box" | "pattern" | "placeholder" | "wordOne" | "words">;
+} as const satisfies LabelKeys<
+  "box" | "pattern" | "placeholder" | "unloaded" | "wordOne" | "words"
+>;

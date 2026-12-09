@@ -20,11 +20,10 @@
  */
 import { Option } from "effect";
 import type Quill from "quill";
-import type { Op } from "quill";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import {
-  indentLevels,
   linesOfXhtml,
+  opsOfDocument,
   opsOfLines,
   linesOfOps,
   xhtmlOfLines,
@@ -38,7 +37,14 @@ import { PromptPart } from "#plate/ui/prompt.tsx";
 import type { Prompt } from "#plate/ui/prompt.tsx";
 import { asTyped } from "#plate/model/typed-text.ts";
 import { useBoxes } from "#plate/ui/typed.ts";
-import type { BoxCounts, TypedDeclared } from "#plate/ui/typed.ts";
+import type { BoxCounts } from "#plate/ui/typed.ts";
+import type { Declared, RecordDeclared } from "#plate/model/values.ts";
+
+/**
+ * The response a rich-text essay's editor writes: a single `string`, or a record, whose
+ * `stringValue` the editor's XHTML is.
+ */
+export type RichDeclared = Declared<"string", "single"> | RecordDeclared;
 
 /**
  * What the server gives a rich-text essay's island: the Extended Text's names, its response, its
@@ -55,9 +61,15 @@ export interface RichTextProps extends Authored<Named> {
    */
   readonly prompt: Prompt | undefined;
   /**
-   * The response the editor writes, as its declaration types it: a single `string`.
+   * The response the editor writes, as its declaration types it ({@link RichDeclared}).
    */
-  readonly response: TypedDeclared;
+  readonly response: RichDeclared;
+  /**
+   * What the essay says in place of its editor when Quill's module fails to load, or the editor
+   * gives a document plate cannot read, so the child is told to ask for help rather than left at
+   * an empty box.
+   */
+  readonly unloaded: string;
   /**
    * What the count under the editor says: `one` at one word, `other` with `{n}` for any other
    * count.
@@ -112,51 +124,19 @@ const valueOf = (lines: readonly Line[]): string =>
   lines.every((line) => line.runs.length === 0) && lines.length <= 1 ? "" : xhtmlOfLines(lines);
 
 /**
- * Whether a value is an object: not null and no array.
- *
- * @param value The value.
- * @returns Whether it is.
+ * Where an essay's editor stands: its module `loading`, the editor `ready`, or `failed`, its module
+ * not loaded or its document unreadable.
  */
-const isObject = (value: unknown): value is object =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-/**
- * Whether a value has the form quill-delta's `Op` gives an operation: an object whose `insert`,
- * where it has one, is text or an embed's object, whose `delete` a number, whose `retain` a number
- * or an object, and whose `attributes` an object.
- *
- * @param value The value.
- * @returns Whether it is an operation.
- */
-const isOp = (value: unknown): value is Op =>
-  isObject(value) &&
-  (!("insert" in value) || typeof value.insert === "string" || isObject(value.insert)) &&
-  (!("delete" in value) || typeof value.delete === "number") &&
-  (!("retain" in value) || typeof value.retain === "number" || isObject(value.retain)) &&
-  (!("attributes" in value) || isObject(value.attributes));
-
-/**
- * Whether what Quill's `getContents` gave is a document of operations. Quill's declarations type
- * the document as quill-delta's `Delta`, which they import as the default export of a CommonJS
- * module; under `nodenext` that names the module's exports object, no type, so the document reads
- * as an error type, which no read may touch. The island holds it as unknown and checks it against
- * quill-delta's form, an object whose `ops` are operations; Quill never gives anything else.
- *
- * @param contents What `getContents` gave.
- * @returns Whether it is a document of operations.
- */
-const isDocument = (contents: unknown): contents is { readonly ops: readonly Op[] } =>
-  isObject(contents) &&
-  "ops" in contents &&
-  Array.isArray(contents.ops) &&
-  contents.ops.every(isOp);
+type EditorState = "failed" | "loading" | "ready";
 
 /**
  * What the island hands the editor it makes, read once Quill's module has loaded: what it opens
- * holding, its names, its placeholder, where its value goes, and where the island keeps the editor
- * so that a value the host gives the response afterwards reaches it.
+ * holding, its names, its placeholder, where its value goes, where the island keeps the editor so
+ * that a value the host gives the response afterwards reaches it, and what it calls when the editor
+ * gives a document plate cannot read.
  */
 interface EditorHooks {
+  readonly failed: () => void;
   readonly made: (editor: Quill | null) => void;
   readonly naming: Named;
   readonly opened: string;
@@ -166,13 +146,11 @@ interface EditorHooks {
 
 /**
  * Make the editor in its place once Quill's module has loaded, unless the island has gone by then:
- * AlphaTest's toolbar, the toolbar's formats alone, indent at most 5 deep, an undo that holds the
- * child's own edits alone (a value plate draws in is no edit to undo), opened at the response's
- * document, its editing area named as the Extended Text's box is, and writing its value on every
- * change. The editor goes with the island.
- *
- * Quill's indent is one attributor for every editor of the page, so its depth is set there:
- * plate's editors are the page's, and indent 5 deep at most.
+ * AlphaTest's toolbar, the toolbar's formats alone, indent at most 5 deep
+ * (`#plate/ui/extended-text/quill.ts`), an undo that holds the child's own edits alone (a value
+ * plate draws in is no edit to undo), opened at the response's document, its editing area named as
+ * the Extended Text's box is, and writing its value on every change. The editor goes with the
+ * island.
  *
  * @param place The element the editor stands in.
  * @param gone Aborted when the island unmounts.
@@ -184,20 +162,13 @@ const makeEditor = async (
   gone: AbortSignal,
   hooksNow: () => EditorHooks,
 ): Promise<void> => {
-  const { default: Editor } = await import("quill");
+  const { Editor } = await import("#plate/ui/extended-text/quill.ts");
 
   if (gone.aborted) {
     return;
   }
 
   const hooks = hooksNow();
-  const { Attributor } = Editor.import("parchment");
-  const indent = Editor.import("formats/indent");
-
-  if (indent instanceof Attributor) {
-    indent.whitelist = indentLevels.filter((level) => level > 0).map(String);
-  }
-
   const area = document.createElement("div");
 
   place.append(area);
@@ -225,9 +196,12 @@ const makeEditor = async (
   editor.on("text-change", () => {
     const contents: unknown = editor.getContents();
 
-    if (isDocument(contents)) {
-      hooks.typed(valueOf(linesOfOps(contents.ops)));
-    }
+    Option.match(opsOfDocument(contents), {
+      onNone: hooks.failed,
+      onSome: (ops) => {
+        hooks.typed(valueOf(linesOfOps(ops)));
+      },
+    });
   });
   hooks.made(editor);
   gone.addEventListener("abort", () => {
@@ -250,7 +224,15 @@ const makeEditor = async (
  *   named as the Extended Text's box is, at least 200 px tall, as AlphaTest's editor stood
  *   (`ExtendedTextInteraction.tsx` line 400) whatever the `expected-lines`;
  * - `plate-word-count`, under the editor, how many words the answer's text holds
- *   (`#plate/ui/extended-text/word-count.tsx`).
+ *   (`#plate/ui/extended-text/word-count.tsx`);
+ * - `plate-rich-text-unloaded`, in place of the editor once it has failed, the `unloaded` words,
+ *   announced as they appear.
+ *
+ * The editor's place says where the editor stands in `data-state`: `loading` while Quill's module
+ * loads, the place `aria-busy`; `ready` once the editor stands in it; and `failed` where the module
+ * did not load, or the editor gave a document plate cannot read ({@link opsOfDocument}), where the
+ * editor goes and the `unloaded` words stand, so the child never types into a box whose answer
+ * would not be kept.
  *
  * Every change writes the response, the XHTML of the editor's document: an empty editor posts
  * nothing. A value the host gives the response from outside, a save restored or the item started
@@ -264,7 +246,7 @@ const makeEditor = async (
  * @returns The essay, its editor bound to the response.
  */
 export const RichText = (props: RichTextProps) => {
-  const { naming, placeholder, prompt, response, root, wordCount } = props;
+  const { naming, placeholder, prompt, response, root, unloaded, wordCount } = props;
   const [[box], write] = useBoxes({
     box: { base: Option.none(), blankIsEmpty: false },
     counts: oneBox,
@@ -276,6 +258,7 @@ export const RichText = (props: RichTextProps) => {
   const place = useRef<HTMLDivElement>(null);
   const editor = useRef<Quill | null>(null);
   const shown = useRef(box.text);
+  const [state, setState] = useState<EditorState>("loading");
 
   /**
    * Write the editor's value to the response, through the boxes as they are when it changes.
@@ -294,6 +277,9 @@ export const RichText = (props: RichTextProps) => {
    * @returns The hooks.
    */
   const hooks = useEffectEvent((): EditorHooks => ({
+    failed: () => {
+      setState("failed");
+    },
     made: (made) => {
       editor.current = made;
       shown.current = box.text;
@@ -315,7 +301,14 @@ export const RichText = (props: RichTextProps) => {
 
     const gone = new AbortController();
 
-    void makeEditor(at, gone.signal, () => hooks());
+    makeEditor(at, gone.signal, () => hooks()).then(
+      () => {
+        setState((now) => (now === "loading" && !gone.signal.aborted ? "ready" : now));
+      },
+      () => {
+        setState("failed");
+      },
+    );
 
     return () => {
       gone.abort();
@@ -334,8 +327,20 @@ export const RichText = (props: RichTextProps) => {
   return (
     <div {...root} data-format="xhtml" data-slot="plate-extended-text">
       <PromptPart prompt={prompt} />
-      <div data-slot="plate-rich-text" ref={place} />
-      <WordCount labels={wordCount} read="rich" text={textOfXhtml(box.text)} />
+      <div
+        aria-busy={state === "loading"}
+        data-slot="plate-rich-text"
+        data-state={state}
+        hidden={state === "failed"}
+        ref={place}
+      />
+      {state === "failed" ? (
+        <p data-slot="plate-rich-text-unloaded" role="alert">
+          {unloaded}
+        </p>
+      ) : (
+        <WordCount labels={wordCount} read="rich" text={textOfXhtml(box.text)} />
+      )}
     </div>
   );
 };

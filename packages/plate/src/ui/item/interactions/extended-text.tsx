@@ -5,12 +5,12 @@
  *
  * The island takes its binding, `base`, its boxes and their size from `expected-length` and
  * `expected-lines`, `format`, `pattern-mask` with the author's `data-patternmask-message` in place
- * of the catalog's, its placeholder, prompt and response; an `xhtml` one of one box bound to a
- * string is the rich-text essay's editor. The review shows each string in a read-only textarea, an
- * `xhtml` one as its formatted document, sized and named as the island's boxes are, and by the
- * host's marks marks each box and writes the right answers the strings miss ({@link marksOf}).
- * Where `min-strings` asks for more boxes than plate shows, both are the cap's notice in its
- * place.
+ * of the catalog's, its placeholder, prompt and response; an `xhtml` one bound to a single string
+ * or a record, with no `pattern-mask`, is the rich-text essay's editor ({@link richOf}). The review
+ * shows each string in a read-only textarea, an `xhtml` one as its formatted document, sized and
+ * named as the island's boxes are, and by the host's marks marks each box and writes the right
+ * answers the strings miss ({@link marksOf}). Where `min-strings` asks for more boxes than plate
+ * shows, both are the cap's notice in its place.
  *
  * @module
  */
@@ -26,12 +26,13 @@ import type { Value } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
 import { singlesIn, writable } from "#plate/model/values.ts";
 import { typedText } from "#plate/model/typed-text.ts";
-import type { Radix } from "#plate/model/typed-text.ts";
+import type { Radix, TypedDeclared } from "#plate/model/typed-text.ts";
 import type { Paired } from "#plate/payload.ts";
 import { ExtendedText } from "#plate/ui/extended-text/extended-text.tsx";
 import { RichAnswer } from "#plate/ui/extended-text/rich-answer.tsx";
 import { WordCount } from "#plate/ui/extended-text/word-count.tsx";
 import { RichText } from "#plate/ui/extended-text/rich-text.tsx";
+import type { RichDeclared } from "#plate/ui/extended-text/rich-text.tsx";
 import type { BoxSize } from "#plate/ui/extended-text/extended-text.tsx";
 import { extendedTextKeys } from "#plate/ui/extended-text/labels.ts";
 import { noticeOf } from "#plate/ui/item/content.tsx";
@@ -81,6 +82,36 @@ const sizeOf = (
 };
 
 /**
+ * Give the response a rich-text essay's editor writes, none where the Extended Text is no rich-text
+ * essay: an `xhtml` one bound to a single string or a record, one box, with no `pattern-mask`. An
+ * `xhtml` essay with a `pattern-mask` is answered in the plain textarea, whose hint judges the text
+ * the child typed (spec reading `xhtml-pattern-mask-text`), since the editor's document is no text
+ * typed, so no mask an author writes is ever left unjudged.
+ *
+ * @param declared The bound response's declaration.
+ * @param format The Extended Text's `format`.
+ * @param patternMask Its `pattern-mask`, none where the author wrote none.
+ * @returns The response, none for no rich-text essay.
+ */
+const richOf = (
+  declared: TypedDeclared,
+  format: ExtendedTextInteraction["format"],
+  patternMask: Option.Option<string>,
+): Option.Option<RichDeclared> => {
+  if (format !== "xhtml" || Option.isSome(patternMask)) {
+    return Option.none();
+  }
+
+  if (declared.cardinality === "record") {
+    return Option.some(declared);
+  }
+
+  return declared.cardinality === "single" && declared.baseType === "string"
+    ? Option.some({ baseType: "string", cardinality: "single", identifier: declared.identifier })
+    : Option.none();
+};
+
+/**
  * Render an Extended Text's island, or the cap's notice in its place when its `min-strings` asks
  * for more boxes than plate shows.
  *
@@ -108,30 +139,34 @@ export const island = (
     placeholder: node.placeholder,
   });
 
-  return node.format === "xhtml" && node.boxes.most === 1 && node.baseType === "string" ? (
-    <RichText
-      naming={naming}
-      placeholder={labels.placeholder}
-      prompt={prompt}
-      response={node.declared}
-      root={rootOf(model, context)}
-      wordCount={{ one: labels.wordOne, other: labels.words }}
-    />
-  ) : (
-    <ExtendedText
-      base={Option.getOrUndefined(node.base)}
-      boxes={node.boxes}
-      format={node.format}
-      labels={labels}
-      response={node.declared}
-      naming={naming}
-      patternMask={Option.getOrUndefined(model.patternMask)}
-      placeholder={Option.getOrUndefined(node.placeholder)}
-      prompt={prompt}
-      root={rootOf(model, context)}
-      size={sizeOf(model, node)}
-    />
-  );
+  return Option.match(richOf(node.declared, node.format, model.patternMask), {
+    onNone: () => (
+      <ExtendedText
+        base={Option.getOrUndefined(node.base)}
+        boxes={node.boxes}
+        format={node.format}
+        labels={labels}
+        response={node.declared}
+        naming={naming}
+        patternMask={Option.getOrUndefined(model.patternMask)}
+        placeholder={Option.getOrUndefined(node.placeholder)}
+        prompt={prompt}
+        root={rootOf(model, context)}
+        size={sizeOf(model, node)}
+      />
+    ),
+    onSome: (response) => (
+      <RichText
+        naming={naming}
+        placeholder={labels.placeholder}
+        prompt={prompt}
+        response={response}
+        root={rootOf(model, context)}
+        unloaded={labels.unloaded}
+        wordCount={{ one: labels.wordOne, other: labels.words }}
+      />
+    ),
+  });
 };
 
 /**

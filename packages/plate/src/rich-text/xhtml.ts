@@ -306,6 +306,59 @@ export const linesOfOps = (ops: readonly Op[]): readonly Line[] => {
 };
 
 /**
+ * Tell whether a value is an object of named members: not null, and no array.
+ *
+ * @param value The value.
+ * @returns Whether it is.
+ */
+const isMembers = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Arr.isArray(value);
+
+/**
+ * Read one operation of a document: an insert, of text or of an embed's object, with its
+ * attributes, an object, or none where they are absent or undefined; none for any other operation.
+ *
+ * @param value The operation.
+ * @returns The insert, written as Quill writes one.
+ */
+const insertOf = (value: unknown): Option.Option<Op> => {
+  if (
+    !isMembers(value) ||
+    Object.keys(value).some((key) => key !== "attributes" && key !== "insert")
+  ) {
+    return Option.none();
+  }
+
+  const { attributes, insert } = value;
+
+  if (
+    (typeof insert !== "string" && !isMembers(insert)) ||
+    (attributes !== undefined && !isMembers(attributes))
+  ) {
+    return Option.none();
+  }
+
+  return Option.some(attributes === undefined ? { insert } : { attributes, insert });
+};
+
+/**
+ * Read what Quill's `getContents` gives as a document's operations: a Delta of inserts alone, as
+ * quill-delta defines a document. Quill's declarations type the document as quill-delta's `Delta`,
+ * which they import as the default export of a CommonJS module; under `nodenext` that names the
+ * module's exports object, no type, so the island holds what Quill gives as unknown and reads it
+ * here, once, into operations {@link linesOfOps} reads.
+ *
+ * @param document What `getContents` gave.
+ * @returns The operations, none for a value that is no document.
+ * @see https://github.com/slab/delta#document
+ */
+export const opsOfDocument = (document: unknown): Option.Option<readonly Op[]> => {
+  const ops = isMembers(document) ? document["ops"] : undefined;
+
+  return Arr.isArray(ops) ? Option.all(ops.map(insertOf)) : Option.none();
+};
+
+/**
  * Write a run's format as Delta attributes: each format on, and none off.
  *
  * @param format The format.

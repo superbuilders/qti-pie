@@ -52,7 +52,7 @@
  *
  * A rich-text essay says how many words its answer holds under its editor, `wordCount` with `{n}`
  * the count or `wordCountOne` at 1, AlphaTest's player's words (`ExtendedTextInteraction.tsx` line
- * 848).
+ * 848), and `richTextUnloaded` in place of its editor when the editor did not load.
  */
 export const coreMessages = {
   answer: "Answer",
@@ -137,6 +137,7 @@ export const coreMessages = {
   placementSwappedBack: "{chip} put in {target}. {other} went back.",
   placementTargetFull: "{target} is full. Take one out first.",
   placementTotalReached: "No more can go in. Take one out first.",
+  richTextUnloaded: "This answer box didn't load. Tell your teacher.",
   selectPrompt: "Choose",
   typeYourAnswer: "Type your answer here...",
   unknownChoice: "Choose one of the listed options.",
