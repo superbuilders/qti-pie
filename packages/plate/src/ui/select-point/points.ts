@@ -1,8 +1,9 @@
 /**
- * Select Point's points as its island holds and changes them: the points a response's values hold,
- * the values they write, each step a child takes, a mark, a move or a removal, with the one
- * refusal, a mark past `max-choices`, and the keyboard's cross. Pure, and safe to import on the
- * server and the client.
+ * Select Point's points as its island changes them: each step a child takes, a mark, a move or a
+ * removal, with the one refusal, a mark past `max-choices`, and which marker a tap or the
+ * keyboard's cross reaches. Pure, and safe to import on the server and the client. A point is a
+ * whole pixel of the image (`Pixel` in `#plate/ui/graphic/pixels.ts`), which reads and writes the
+ * response's values and moves the cross.
  *
  * A point is two whole numbers, x then y, in the image's own pixels from its top-left corner (QTI's
  * `point` base type, information model 5.128), and a Select Point's response holds each point as
@@ -13,17 +14,9 @@
  * @module
  * @see https://www.imsglobal.org/spec/qti/v3p0/info/index.html#Data_SelectPointInteraction
  */
-import type { ImageSize } from "#plate/interactions/image-size.ts";
 import type { ImagePoint } from "#plate/graphic/geometry.ts";
+import type { Pixel } from "#plate/ui/graphic/pixels.ts";
 import type { Picks } from "#plate/interactions/picks.ts";
-
-/**
- * A point on the image, in its own pixels, each coordinate a whole number.
- */
-export interface Point {
-  readonly x: number;
-  readonly y: number;
-}
 
 /**
  * One step a child takes, as its points come out of it: a point marked or moved, by its index among
@@ -33,12 +26,12 @@ export interface Point {
  */
 export type Step =
   | {
-      readonly at: Point;
+      readonly at: Pixel;
       readonly index: number;
       readonly kind: "marked" | "moved";
-      readonly points: readonly Point[];
+      readonly points: readonly Pixel[];
     }
-  | { readonly index: number; readonly kind: "removed"; readonly points: readonly Point[] }
+  | { readonly index: number; readonly kind: "removed"; readonly points: readonly Pixel[] }
   | { readonly kind: "refused"; readonly limit: number };
 
 /**
@@ -52,75 +45,6 @@ export interface Reach {
 }
 
 /**
- * How many of the image's own pixels an arrow key moves the cross, and how many Shift with an
- * arrow moves it: the stage's keyboard rule for Select Point, one authored pixel and ten.
- */
-const steps = { far: 10, near: 1 } as const;
-
-/**
- * Read the points a response's values hold, one per value, in order: each value's two coordinates,
- * x then y, as the island's numbers.
- *
- * @param values The response's point values.
- * @returns The points, in order.
- */
-export const pointsOf = (values: readonly (readonly [bigint, bigint])[]): readonly Point[] =>
-  values.map(([x, y]) => ({ x: Number(x), y: Number(y) }));
-
-/**
- * Write the values points hold: each point's two coordinates, x then y, as whole numbers.
- *
- * @param points The points, in order.
- * @returns The values, one per point.
- */
-export const valuesOf = (points: readonly Point[]): readonly (readonly [bigint, bigint])[] =>
-  points.map((point) => [BigInt(point.x), BigInt(point.y)]);
-
-/**
- * Give the whole number nearest a coordinate, no lower than 0 and no higher than a bound.
- *
- * @param value The coordinate.
- * @param bound The image's side along it.
- * @returns The coordinate on the image.
- */
-const onSide = (value: number, bound: number): number =>
-  Math.min(bound, Math.max(0, Math.round(value)));
-
-/**
- * Give the point of the image a position names: the nearest whole pixel, held on the image, so a
- * pointer mapped to the image's pixels, or an arrow pressed at its edge, gives a point the core
- * accepts.
- *
- * @param at The position, in the image's pixels.
- * @param size The image's size.
- * @returns The point.
- */
-export const pointOn = (at: ImagePoint, size: ImageSize): Point => ({
-  x: onSide(at.x, size.width),
-  y: onSide(at.y, size.height),
-});
-
-/**
- * Report whether a position lies on the image, its edges included, as the stage reads a tap: a
- * drag released anywhere else puts its point back.
- *
- * @param at The position, in the image's pixels.
- * @param size The image's size.
- * @returns Whether it is on the image.
- */
-export const isOnImage = (at: ImagePoint, size: ImageSize): boolean =>
-  at.x >= 0 && at.y >= 0 && at.x <= size.width && at.y <= size.height;
-
-/**
- * Give the middle of the image, where the keyboard's cross starts.
- *
- * @param size The image's size.
- * @returns The point.
- */
-export const middleOf = (size: ImageSize): Point =>
-  pointOn({ x: size.width / 2, y: size.height / 2 }, size);
-
-/**
  * Mark a point: for `one`, the one point, moved there when one is marked already; else one more
  * point after the others, refused when they hold `at-most`'s `n` already.
  *
@@ -131,7 +55,7 @@ export const middleOf = (size: ImageSize): Point =>
  *   limit (5.128.2), or `at-most` `max-choices`.
  * @returns The step.
  */
-export const mark = (points: readonly Point[], at: Point, picks: Picks): Step => {
+export const mark = (points: readonly Pixel[], at: Pixel, picks: Picks): Step => {
   if (picks.kind === "one") {
     return { at, index: 0, kind: points.length === 0 ? "marked" : "moved", points: [at] };
   }
@@ -144,17 +68,27 @@ export const mark = (points: readonly Point[], at: Point, picks: Picks): Step =>
 };
 
 /**
- * Remove a point.
+ * Give the step that removes the point at an index the points hold.
  *
  * @param points The points.
- * @param index The point's index.
+ * @param index The point's index, one the points hold.
  * @returns The step, the later points one place earlier.
  */
-export const remove = (points: readonly Point[], index: number): Step => ({
+const removal = (points: readonly Pixel[], index: number): Step => ({
   index,
   kind: "removed",
   points: points.filter((_, at) => at !== index),
 });
+
+/**
+ * Remove a point.
+ *
+ * @param points The points.
+ * @param index The point's index.
+ * @returns The step, the later points one place earlier; none for an index no point has.
+ */
+export const remove = (points: readonly Pixel[], index: number): Step | undefined =>
+  Object.hasOwn(points, index) ? removal(points, index) : undefined;
 
 /**
  * Move a point.
@@ -162,14 +96,17 @@ export const remove = (points: readonly Point[], index: number): Step => ({
  * @param points The points.
  * @param index The point's index.
  * @param to Where it goes.
- * @returns The step, the point in its place among the others.
+ * @returns The step, the point in its place among the others; none for an index no point has.
  */
-export const move = (points: readonly Point[], index: number, to: Point): Step => ({
-  at: to,
-  index,
-  kind: "moved",
-  points: points.map((point, at) => (at === index ? to : point)),
-});
+export const move = (points: readonly Pixel[], index: number, to: Pixel): Step | undefined =>
+  Object.hasOwn(points, index)
+    ? {
+        at: to,
+        index,
+        kind: "moved",
+        points: points.map((point, at) => (at === index ? to : point)),
+      }
+    : undefined;
 
 /**
  * Find the point whose marker reaches a position: the last listed whose ellipse of the reach's
@@ -182,7 +119,7 @@ export const move = (points: readonly Point[], index: number, to: Point): Step =
  * @returns The point's index, or none.
  */
 export const markerAt = (
-  points: readonly Point[],
+  points: readonly Pixel[],
   at: ImagePoint,
   reach: Reach,
 ): number | undefined => {
@@ -203,59 +140,8 @@ export const markerAt = (
  * @param reach The marker's radii, in the image's pixels.
  * @returns The step.
  */
-export const pressAt = (points: readonly Point[], at: Point, picks: Picks, reach: Reach): Step => {
+export const pressAt = (points: readonly Pixel[], at: Pixel, picks: Picks, reach: Reach): Step => {
   const hit = markerAt(points, at, reach);
 
-  return hit === undefined ? mark(points, at, picks) : remove(points, hit);
-};
-
-/**
- * An arrow key's direction across and down.
- */
-const directions = {
-  ArrowDown: [0, 1],
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-} as const satisfies Readonly<Record<string, readonly [x: number, y: number]>>;
-
-/**
- * Report whether a key is an arrow, which moves the cross.
- *
- * @param key The key, `KeyboardEvent.key`.
- * @returns Whether it is one of {@link directions}.
- */
-const isArrow = (key: string): key is keyof typeof directions => Object.hasOwn(directions, key);
-
-/**
- * Move the keyboard's cross for an arrow key: one of the image's own pixels along the arrow, ten
- * with Shift, held on the image. Left and Right are the image's own, whatever the page's
- * direction, since a point's x counts from the image's left edge.
- *
- * @param cross Where the cross is.
- * @param key The key, `KeyboardEvent.key`.
- * @param far Whether Shift is held.
- * @param size The image's size.
- * @returns Where the cross goes, or none for a key that is no arrow.
- */
-export const nudge = (
-  cross: Point,
-  key: string,
-  far: boolean,
-  size: ImageSize,
-): Point | undefined => {
-  if (!isArrow(key)) {
-    return undefined;
-  }
-
-  const step = far ? steps.far : steps.near;
-  const [across, down] = directions[key];
-
-  return pointOn(
-    {
-      x: cross.x + across * step,
-      y: cross.y + down * step,
-    },
-    size,
-  );
+  return hit === undefined ? mark(points, at, picks) : removal(points, hit);
 };

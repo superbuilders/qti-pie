@@ -39,9 +39,9 @@ import type { Prompt } from "#plate/ui/prompt.tsx";
 import { pointSingles, useResponse } from "#plate/ui/responses.tsx";
 import type { SelectPointLabels } from "#plate/ui/select-point/labels.ts";
 import { Cross, Marker, selectPointScaleOf } from "#plate/ui/select-point/marker.tsx";
-import { pointsOf, valuesOf } from "#plate/ui/select-point/points.ts";
+import { pixelsOf, valuesOf } from "#plate/ui/graphic/pixels.ts";
 import type { Picks } from "#plate/interactions/picks.ts";
-import type { Point } from "#plate/ui/select-point/points.ts";
+import type { Pixel } from "#plate/ui/graphic/pixels.ts";
 import { selectPoint } from "#plate/ui/select-point/primitive.ts";
 import type { Dragged, SelectPointBoardState } from "#plate/ui/select-point/primitive.ts";
 
@@ -113,10 +113,10 @@ const parts = createParts(selectPoint, { board: "div", limit: "p", point: "butto
  * @returns The marks.
  */
 const Marks = (props: {
-  readonly cross: Point;
+  readonly cross: Pixel;
   readonly drag: Dragged | null;
   readonly focused: number | null;
-  readonly points: readonly Point[];
+  readonly points: readonly Pixel[];
 }) => {
   const { cross, drag, focused, points } = props;
   const { size } = useGraphicStage();
@@ -162,7 +162,7 @@ const Board = (props: {
   readonly labels: SelectPointLabels;
   readonly naming: Named;
   readonly onPress: (press: StagePress) => void;
-  readonly points: readonly Point[];
+  readonly points: readonly Pixel[];
   readonly size: ImageSize;
 }) => {
   const { image, keysId, labels, naming, onPress, points, size } = props;
@@ -228,7 +228,7 @@ const Board = (props: {
 export const SelectPoint = (props: SelectPointProps) => {
   const { image, labels, naming, picks, prompt, response, root, size, stageNaming } = props;
   const [values, set] = useResponse(response, pointSingles);
-  const points = useMemo(() => pointsOf(values), [values]);
+  const points = useMemo(() => pixelsOf(values), [values]);
   const keysId = useId();
   const handle = usePrimitive(selectPoint, {
     labels,

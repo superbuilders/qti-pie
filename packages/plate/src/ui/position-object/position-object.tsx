@@ -41,7 +41,8 @@ import type { GraphicLabels } from "#plate/ui/graphic/labels.ts";
 import type { StageScale } from "#plate/graphic/scale.ts";
 import { pointSingles, useResponsesOf } from "#plate/ui/responses.tsx";
 import type { Declared } from "#plate/model/values.ts";
-import { pointsOf, valuesOf } from "#plate/ui/position-object/points.ts";
+import { pixelsOf, valuesOf } from "#plate/ui/graphic/pixels.ts";
+import type { Pixel } from "#plate/ui/graphic/pixels.ts";
 import type { Placements } from "#plate/ui/position-object/points.ts";
 
 /**
@@ -178,7 +179,7 @@ const Copies = (props: {
   readonly focused: CopyKey | null;
   readonly held: HeldCopy | null;
   readonly objects: readonly StagedObject[];
-  readonly placed: Readonly<Record<string, readonly ImagePoint[]>>;
+  readonly placed: Readonly<Record<string, readonly Pixel[]>>;
 }) => {
   const { focused, held, objects, placed } = props;
   const { pointAt } = useGraphicStage();
@@ -284,7 +285,7 @@ export const PositionObjectStage = (props: PositionObjectStageProps) => {
   const [values, set] = useResponsesOf(declared, pointSingles);
   const placements = useMemo(
     (): Placements =>
-      new Map([...values].map(([identifier, points]) => [identifier, pointsOf(points)])),
+      new Map([...values].map(([identifier, points]) => [identifier, pixelsOf(points)])),
     [values],
   );
   const handle = usePrimitive(positionObject, {

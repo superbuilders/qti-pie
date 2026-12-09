@@ -40,7 +40,6 @@ import {
   createChange,
   createFocusRecovery,
   createRovingFocus,
-  dragThreshold,
   prepareAnnouncements,
 } from "@ui-sdk/core";
 import type { ChangeDetails } from "@ui-sdk/core";
@@ -52,19 +51,12 @@ import { fillLabel } from "#plate/ui/labels.ts";
 import type { SelectPointLabels } from "#plate/ui/select-point/labels.ts";
 import { markSlot, reachOf } from "#plate/ui/select-point/marker.tsx";
 import type { MarkerScale } from "#plate/ui/select-point/marker.tsx";
-import {
-  isOnImage,
-  mark,
-  markerAt,
-  middleOf,
-  move,
-  nudge,
-  pointOn,
-  pressAt,
-  remove,
-} from "#plate/ui/select-point/points.ts";
+import { middleOf, nearestPixel, nudge, pixelOn, thresholdOf } from "#plate/ui/graphic/pixels.ts";
+import type { Pixel } from "#plate/ui/graphic/pixels.ts";
+import { isOnImage } from "#plate/ui/graphic/pointing.ts";
+import { mark, markerAt, move, pressAt, remove } from "#plate/ui/select-point/points.ts";
 import type { Picks } from "#plate/interactions/picks.ts";
-import type { Point, Step } from "#plate/ui/select-point/points.ts";
+import type { Step } from "#plate/ui/select-point/points.ts";
 
 /**
  * Why the points changed: `press` for a tap on the image, or Enter or Space on the board; `drag`
@@ -92,11 +84,11 @@ interface SelectPointOptions {
    * Asks for new points after a child's step, with UI SDK's change details.
    */
   readonly onPointsChange: (
-    points: readonly Point[],
+    points: readonly Pixel[],
     details: ChangeDetails<SelectPointReason>,
   ) => void;
   readonly picks: Picks;
-  readonly points: readonly Point[];
+  readonly points: readonly Pixel[];
   readonly size: ImageSize;
 }
 
@@ -105,7 +97,7 @@ interface SelectPointOptions {
  * pointer, off the image included.
  */
 export interface Dragged {
-  readonly at: Point;
+  readonly at: Pixel;
   readonly index: number;
 }
 
@@ -114,7 +106,7 @@ export interface Dragged {
  * the point is drawn, and whether the press has moved past the threshold, which makes it a drag.
  */
 interface Pressed {
-  readonly at: Point;
+  readonly at: Pixel;
   readonly index: number;
   readonly moved: boolean;
 }
@@ -124,12 +116,12 @@ interface Pressed {
  * point whose button has keyboard focus, the latest refusal's text, and the point list's tab stop.
  */
 interface State {
-  readonly cross: Point;
+  readonly cross: Pixel;
   readonly focused: number | null;
   readonly labels: SelectPointLabels;
   readonly message: string | null;
   readonly picks: Picks;
-  readonly points: readonly Point[];
+  readonly points: readonly Pixel[];
   readonly pointStop: string | null;
   readonly pressed: Pressed | null;
   readonly size: ImageSize;
@@ -140,7 +132,7 @@ interface State {
  * keyboard focus, which the island's marks draw.
  */
 export interface SelectPointBoardState {
-  readonly cross: Point;
+  readonly cross: Pixel;
   readonly drag: Dragged | null;
   readonly focused: number | null;
 }
@@ -161,14 +153,6 @@ interface PointProps {
   readonly index: number;
   readonly value: string;
 }
-
-/**
- * How far a finger or pen moves, in CSS pixels, before a press on a marker is a drag. UI SDK's
- * `dragThreshold` of 3 suits a mouse; a child's fingertip drifts further during a tap, and
- * Android's own touch slop is 8 dp, so a touch or pen press waits for more, as the placement
- * primitive's does.
- */
-const touchThreshold = 10;
 
 /**
  * The `data-slot` of the stage's overlay, whose screen matrix maps a pointer to the image's pixels.
@@ -222,14 +206,6 @@ const describe = (
     y: step.at.y,
   });
 };
-
-/**
- * Give the whole pixel nearest a position, off the image included, where a dragged point is drawn.
- *
- * @param at The position, in the image's pixels.
- * @returns The pixel.
- */
-const pixelAt = (at: ImagePoint): Point => ({ x: Math.round(at.x), y: Math.round(at.y) });
 
 /**
  * Report whether a key press has a modifier the board leaves to other shortcuts: Alt, Control or
@@ -327,13 +303,18 @@ export const selectPoint = definePrimitive({
     /**
      * Commit a step: ask the host for its points, move the cross to a point marked or moved, and
      * announce what happened; or show and announce the refusal, changing nothing. A host that
-     * cancels the change leaves the points as they were.
+     * cancels the change leaves the points as they were, and a step on an index no point has, as
+     * a press on a point's part rendered before its point went, is none and does nothing.
      *
-     * @param step The step.
+     * @param step The step, none for one on an index no point has.
      * @param details Why, and the DOM event behind it where one is.
      */
-    const commit = (step: Step, details: SelectPointDetails) => {
+    const commit = (step: Step | undefined, details: SelectPointDetails) => {
       const { labels } = store.get();
+
+      if (step === undefined) {
+        return;
+      }
 
       if (step.kind === "refused") {
         const text = fillLabel(labels.limit, { n: step.limit });
@@ -427,7 +408,7 @@ export const selectPoint = definePrimitive({
       if (pressed !== null) {
         store.set({
           pressed: {
-            at: at === undefined ? pressed.at : pixelAt(at),
+            at: at === undefined ? pressed.at : nearestPixel(at),
             index: pressed.index,
             moved: true,
           },
@@ -454,7 +435,7 @@ export const selectPoint = definePrimitive({
       if (!pressed.moved) {
         commit(remove(points, pressed.index), { event, reason: "remove-press" });
       } else if (at !== undefined && isOnImage(at, size)) {
-        commit(move(points, pressed.index, pointOn(at, size)), { event, reason: "drag" });
+        commit(move(points, pressed.index, pixelOn(at, size)), { event, reason: "drag" });
       }
     };
 
@@ -600,7 +581,7 @@ export const selectPoint = definePrimitive({
           onMove: ({ x, y }) => {
             dragMarker(imagePointAt(x, y));
           },
-          threshold: event.pointerType === "mouse" ? dragThreshold : touchThreshold,
+          threshold: thresholdOf(event.pointerType),
         });
       },
 
@@ -613,7 +594,7 @@ export const selectPoint = definePrimitive({
       pressImage: (at: ImagePoint) => {
         const { picks, points, size } = store.get();
 
-        commit(mark(points, pointOn(at, size), picks), { event: undefined, reason: "press" });
+        commit(mark(points, pixelOn(at, size), picks), { event: undefined, reason: "press" });
       },
 
       pressKey,

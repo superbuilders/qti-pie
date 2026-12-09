@@ -42,7 +42,6 @@ import {
   createAutoScroll,
   createChange,
   createFocusRecovery,
-  dragThreshold,
   elements,
   labelOf,
   prepareAnnouncements,
@@ -57,7 +56,10 @@ import { fillLabel } from "#plate/ui/labels.ts";
 import { reached } from "#plate/placement/limit.ts";
 import type { Limit } from "#plate/placement/limit.ts";
 import type { Declared } from "#plate/model/values.ts";
-import { middleOf, pointOn, withPoints } from "#plate/ui/position-object/points.ts";
+import { middleOf, nudge, pixelOn, thresholdOf } from "#plate/ui/graphic/pixels.ts";
+import type { Pixel } from "#plate/ui/graphic/pixels.ts";
+import { isOnImage } from "#plate/ui/graphic/pointing.ts";
+import { withPoints } from "#plate/ui/position-object/points.ts";
 import type { Placements } from "#plate/ui/position-object/points.ts";
 import type { PositionObjectLabels } from "#plate/ui/position-object/labels.ts";
 
@@ -124,7 +126,7 @@ export interface HeldCopy {
    * Where the copy lands if it is put down now, on a whole pixel of the stage; none while a new
    * copy is dragged off the stage.
    */
-  readonly at: ImagePoint | null;
+  readonly at: Pixel | null;
   readonly dragging: boolean;
   /**
    * Whether its object's button gave it: a new copy, or, where the limit is one, the copy placed.
@@ -161,7 +163,7 @@ export interface CopyKey {
 interface PositionRootState {
   readonly focused: CopyKey | null;
   readonly held: HeldCopy | null;
-  readonly placed: Readonly<Record<string, readonly ImagePoint[]>>;
+  readonly placed: Readonly<Record<string, readonly Pixel[]>>;
 }
 
 /**
@@ -171,7 +173,7 @@ interface PositionRootState {
 interface PositionGroupState {
   readonly full: boolean;
   readonly picked: boolean;
-  readonly placed: readonly ImagePoint[];
+  readonly placed: readonly Pixel[];
 }
 
 /**
@@ -240,28 +242,6 @@ interface LayerProps {
 }
 
 /**
- * How far a finger or pen moves, in CSS pixels, before a press is a drag. UI SDK's `dragThreshold`
- * of 3 suits a mouse; a child's fingertip drifts further during a tap, and Android's own touch slop
- * is 8 dp, so a touch or pen press waits for more, as the placement primitive's does.
- */
-const touchThreshold = 10;
-
-/**
- * How far an arrow key moves a held copy, in the stage image's pixels, and how far with Shift.
- */
-const steps = { large: 10, small: 1 } as const;
-
-/**
- * The arrow keys, and which way each moves a copy across and down.
- */
-const arrows: ReadonlyMap<string, readonly [x: number, y: number]> = new Map([
-  ["ArrowDown", [0, 1]],
-  ["ArrowLeft", [-1, 0]],
-  ["ArrowRight", [1, 0]],
-  ["ArrowUp", [0, -1]],
-]);
-
-/**
  * Find an interaction of the stage by its response's identifier. Every part is rendered with the
  * identifier of an interaction its stage holds, so one the stage does not hold is a defect, thrown.
  *
@@ -287,7 +267,7 @@ const objectOf = (state: State, name: string): StageObject => {
  * @param object The interaction.
  * @returns Its points, in the order they were placed.
  */
-const placedOf = (state: State, object: StageObject): readonly ImagePoint[] =>
+const placedOf = (state: State, object: StageObject): readonly Pixel[] =>
   state.placements.get(object.response.identifier) ?? [];
 
 /**
@@ -317,7 +297,7 @@ const holds = (held: HeldCopy | null, name: string, index: number | null): boole
  * @param state The primitive's state.
  * @returns The points of each interaction.
  */
-const placedByName = (state: State): Readonly<Record<string, readonly ImagePoint[]>> =>
+const placedByName = (state: State): Readonly<Record<string, readonly Pixel[]>> =>
   Object.fromEntries(
     state.objects.map((object) => [object.response.identifier, placedOf(state, object)]),
   );
@@ -328,7 +308,7 @@ const placedByName = (state: State): Readonly<Record<string, readonly ImagePoint
  * @param point The point.
  * @returns Its `x` and `y`, as the label's placeholders take them.
  */
-const coordinates = (point: ImagePoint): Readonly<Record<"x" | "y", number>> => ({
+const coordinates = (point: Pixel): Readonly<Record<"x" | "y", number>> => ({
   x: point.x,
   y: point.y,
 });
@@ -363,17 +343,11 @@ export const positionObject = definePrimitive({
      * @param clientY The pointer's `clientY`.
      * @returns The point, none where the pointer is off the stage, as a held copy's `at` says it.
      */
-    const stageAt = (clientX: number, clientY: number): ImagePoint | null => {
+    const stageAt = (clientX: number, clientY: number): Pixel | null => {
       const point = pointAt(clientX, clientY);
       const { size } = store.get();
 
-      return point === undefined ||
-        point.x < 0 ||
-        point.y < 0 ||
-        point.x > size.width ||
-        point.y > size.height
-        ? null
-        : pointOn(point, size);
+      return point === undefined || !isOnImage(point, size) ? null : pixelOn(point, size);
     };
 
     /**
@@ -416,7 +390,7 @@ export const positionObject = definePrimitive({
     const pickUp = (
       object: StageObject,
       index: number | null,
-      at: ImagePoint | null,
+      at: Pixel | null,
       dragging: boolean,
       given: boolean,
     ) => {
@@ -490,7 +464,7 @@ export const positionObject = definePrimitive({
      */
     const commit = (
       object: StageObject,
-      points: readonly ImagePoint[],
+      points: readonly Pixel[],
       text: string,
       details: PositionDetails,
     ) => {
@@ -511,7 +485,7 @@ export const positionObject = definePrimitive({
      * @param point Where, on a whole pixel of the stage.
      * @param details What made the move, and the event behind it where one is.
      */
-    const putAt = (point: ImagePoint, details: PositionDetails) => {
+    const putAt = (point: Pixel, details: PositionDetails) => {
       const state = store.get();
       const { held } = state;
 
@@ -699,7 +673,7 @@ export const positionObject = definePrimitive({
                 store.set({
                   held: {
                     ...held,
-                    at: pointOn({ x: start.x + now.x - from.x, y: start.y + now.y - from.y }, size),
+                    at: pixelOn({ x: start.x + now.x - from.x, y: start.y + now.y - from.y }, size),
                   },
                 });
               }
@@ -708,7 +682,7 @@ export const positionObject = definePrimitive({
               started = true;
               pickUp(object, index, start, true, false);
             },
-            threshold: event.pointerType === "mouse" ? dragThreshold : touchThreshold,
+            threshold: thresholdOf(event.pointerType),
           }),
         };
       },
@@ -800,7 +774,7 @@ export const positionObject = definePrimitive({
 
               return true;
             },
-            threshold: event.pointerType === "mouse" ? dragThreshold : touchThreshold,
+            threshold: thresholdOf(event.pointerType),
           }),
         };
       },
@@ -821,7 +795,6 @@ export const positionObject = definePrimitive({
         const state = store.get();
         const { held } = state;
         const object = objectOf(state, name);
-        const way = arrows.get(event.key);
 
         if (event.key === "Escape" && held !== null) {
           event.preventDefault();
@@ -839,7 +812,6 @@ export const positionObject = definePrimitive({
         }
 
         if (
-          way === undefined ||
           held === null ||
           held.name !== name ||
           held.at === null ||
@@ -848,11 +820,11 @@ export const positionObject = definePrimitive({
           return;
         }
 
-        const step = event.shiftKey ? steps.large : steps.small;
-        const at = pointOn(
-          { x: held.at.x + way[0] * step, y: held.at.y + way[1] * step },
-          state.size,
-        );
+        const at = nudge(held.at, event.key, event.shiftKey, state.size);
+
+        if (at === undefined) {
+          return;
+        }
 
         event.preventDefault();
         store.set({ held: { ...held, at } });
@@ -941,7 +913,7 @@ export const positionObject = definePrimitive({
        */
       pressStage: (point: ImagePoint) => {
         if (store.get().held !== null) {
-          putAt(pointOn(point, store.get().size), { event: undefined, reason: "item-press" });
+          putAt(pixelOn(point, store.get().size), { event: undefined, reason: "item-press" });
         }
       },
 
