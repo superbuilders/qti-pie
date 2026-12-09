@@ -46,12 +46,7 @@ export type XsdPins = Readonly<Record<string, XsdSource>>;
  *   macOS and Windows, and no path lies inside another, which would have to be both a file and a
  *   directory.
  */
-export const pinRules = ["digest", "url", "url-shared", "path", "path-collision"] as const;
-
-/**
- * One of {@link pinRules}.
- */
-export type PinRule = (typeof pinRules)[number];
+const pinRules = ["digest", "url", "url-shared", "path", "path-collision"] as const;
 
 /**
  * One entry of a pin table that breaks a rule: the entry's path, the rule, and what is wrong with
@@ -111,7 +106,7 @@ const liesInside = (inner: string, outer: string): boolean =>
  * @returns Each fault, in the table's order and then the order of {@link pinRules}; none when the
  *   table keeps every rule.
  */
-export const pinFaults = (pins: XsdPins): readonly PinFault[] =>
+const pinFaults = (pins: XsdPins): readonly PinFault[] =>
   Object.entries(pins).flatMap(([path, { sha256, url }], index, entries) => {
     const earlier = entries.slice(0, index).map(([held]) => held);
     const parsed = URL.parse(url);
@@ -202,10 +197,12 @@ class XsdPinsInvalid extends Schema.TaggedError<XsdPinsInvalid>()("XsdPinsInvali
  * `reason` says what the request ended with. `staleCopy` is whether the cache already held a file
  * at the path whose bytes differ from the pin; that file is left as it was.
  */
-export class XsdDownloadFailed extends Schema.TaggedError<XsdDownloadFailed>()(
-  "XsdDownloadFailed",
-  { path: Schema.String, reason: Schema.String, staleCopy: Schema.Boolean, url: Schema.String },
-) {
+class XsdDownloadFailed extends Schema.TaggedError<XsdDownloadFailed>()("XsdDownloadFailed", {
+  path: Schema.String,
+  reason: Schema.String,
+  staleCopy: Schema.Boolean,
+  url: Schema.String,
+}) {
   /**
    * Which file was not downloaded, from where, and why.
    */
@@ -221,16 +218,13 @@ export class XsdDownloadFailed extends Schema.TaggedError<XsdDownloadFailed>()(
  * whether the cache already held a file at the path whose bytes differ from the pin; that file is
  * left as it was.
  */
-export class XsdPublishedChanged extends Schema.TaggedError<XsdPublishedChanged>()(
-  "XsdPublishedChanged",
-  {
-    actual: Schema.String,
-    expected: Schema.String,
-    path: Schema.String,
-    staleCopy: Schema.Boolean,
-    url: Schema.String,
-  },
-) {
+class XsdPublishedChanged extends Schema.TaggedError<XsdPublishedChanged>()("XsdPublishedChanged", {
+  actual: Schema.String,
+  expected: Schema.String,
+  path: Schema.String,
+  staleCopy: Schema.Boolean,
+  url: Schema.String,
+}) {
   /**
    * Which URL serves other bytes than its pin, and that nothing was written for it.
    */
@@ -260,14 +254,11 @@ const keptFailure = (failure: PinFailure) =>
  * `failures` lists each one and why, `pinned` is the size of the pin table, and every pin not
  * among the failures is in the directory and hashes to its pin.
  */
-export class XsdFetchIncomplete extends Schema.TaggedError<XsdFetchIncomplete>()(
-  "XsdFetchIncomplete",
-  {
-    directory: Schema.String,
-    failures: Schema.Array(Schema.Union([XsdDownloadFailed, XsdPublishedChanged])),
-    pinned: Schema.Number,
-  },
-) {
+class XsdFetchIncomplete extends Schema.TaggedError<XsdFetchIncomplete>()("XsdFetchIncomplete", {
+  directory: Schema.String,
+  failures: Schema.Array(Schema.Union([XsdDownloadFailed, XsdPublishedChanged])),
+  pinned: Schema.Number,
+}) {
   /**
    * Which files are missing and why, that the rest are in place, and what settles each kind of
    * failure.

@@ -165,13 +165,6 @@ export const sectionParts: readonly Kind[] = NodeKind.handles.filter((kind) =>
 export const exits = ["EXIT_SECTION", "EXIT_TESTPART", "EXIT_TEST"] as const;
 
 /**
- * The resource type of a standalone section document (the content-packaging profile's
- * `imsqti_section_xmlv3p0`), a bank's among them.
- */
-export const bankResourceType =
-  "imsqti_section_xmlv3p0" satisfies (typeof ResourceType.handles)[number];
-
-/**
  * The resource type of an item document.
  */
 export const itemResourceType =

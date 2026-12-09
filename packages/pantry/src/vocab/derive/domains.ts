@@ -278,7 +278,7 @@ type LengthFacet = (typeof lengthFacets)[number];
  * (the XML representations, 4.3.1.2, 4.3.2.2 and 4.3.3.2), and the schema component constraints of
  * 4.3.1.4, 4.3.2.4 and 4.3.3.4.
  */
-export const lengthRules = [
+const lengthRules = [
   "Single Facet Value",
   "value is a nonNegativeInteger",
   "length valid restriction",
@@ -291,7 +291,7 @@ export const lengthRules = [
 /**
  * A rule of {@link lengthRules}.
  */
-export type LengthRule = (typeof lengthRules)[number];
+type LengthRule = (typeof lengthRules)[number];
 
 /**
  * The section of XML Schema 1.0 Part 2 that states each length rule.

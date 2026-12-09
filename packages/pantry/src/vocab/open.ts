@@ -180,30 +180,6 @@ const standsIn = (namespace: NamespaceOfKind, members: readonly string[]): boole
   });
 
 /**
- * Whether the schema set of every document an element of `parent`'s namespace stands in may hold a
- * component of `child`'s namespace: some set lists both vocabularies. An element of no vocabulary's
- * namespace, a foreign element, stands in documents of every set (spec reading
- * `wildcard-global-declarations`).
- *
- * @param parent - The element's namespace, or its kind's.
- * @param child - The component's namespace, or its kind's.
- * @returns Whether a set the element's documents are assessed against lists the component's
- *   vocabulary.
- */
-const sharesSet = (parent: NamespaceOfKind, child: NamespaceOfKind): boolean =>
-  Option.match(vocabularyIn(child), {
-    /**
-     * A component of no vocabulary's namespace, or of a kind that names no element, is in no
-     * schema set.
-     */
-    onNone: () => false,
-    onSome: (other) =>
-      Object.values(schemaSets).some(
-        (set: readonly string[]) => set.includes(other) && standsIn(parent, set),
-      ),
-  });
-
-/**
  * Whether a `lax` or `strict` element wildcard of a kind reads an element another vocabulary
  * declares globally as that declaration (spec reading `wildcard-global-declarations`): when a
  * schema set a document holding the kind is validated against holds the declaration. XML Schema
@@ -224,7 +200,17 @@ const sharesSet = (parent: NamespaceOfKind, child: NamespaceOfKind): boolean =>
  * @see {@link https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/#cvc-wildcard | XML Schema Part 1, 3.10.4 Item Valid (Wildcard)}
  */
 export const wildcardReads = (parent: NamespaceOfKind, child: NamespaceOfKind): boolean =>
-  sharesSet(parent, child);
+  Option.match(vocabularyIn(child), {
+    /**
+     * A component of no vocabulary's namespace, or of a kind that names no element, is in no
+     * schema set.
+     */
+    onNone: () => false,
+    onSome: (other) =>
+      Object.values(schemaSets).some(
+        (set: readonly string[]) => set.includes(other) && standsIn(parent, set),
+      ),
+  });
 
 /**
  * Whether an element a `lax` or `strict` wildcard holds with no global declaration of its
@@ -242,7 +228,7 @@ export const wildcardReads = (parent: NamespaceOfKind, child: NamespaceOfKind): 
  * @see {@link https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/#cvc-assess-elt | XML Schema Part 1, 3.3.4 Schema-Validity Assessment (Element)}
  */
 export const typeAvailable = (parent: NamespaceOfKind, type: NamespaceName): boolean =>
-  (type._tag === "in" && type.uri === xsNamespace) || sharesSet(parent, type);
+  (type._tag === "in" && type.uri === xsNamespace) || wildcardReads(parent, type);
 
 /**
  * The XML-namespace attributes `w3/xml.xsd` declares globally, as it declares them (fin.md, D2's
@@ -277,7 +263,7 @@ export const xlinkAttributes: readonly GlobalAttributeDeclaration[] = globalAttr
  * content-packaging extension the content-packaging XSDs import. The loose LOM binding and the
  * usage-data XSD import neither.
  */
-export const attributeSchemaSets = {
+const attributeSchemaSets = {
   xlink: ["cp"],
   xml: ["asi", "cp"],
 } as const satisfies Readonly<Record<string, readonly (keyof typeof schemaSets)[]>>;
@@ -295,10 +281,7 @@ export const attributeSchemaSets = {
  * @param schema - The attribute-only schema.
  * @returns Whether a set the element's documents are assessed against imports it.
  */
-export const holdsGlobals = (
-  host: NamespaceOfKind,
-  schema: keyof typeof attributeSchemaSets,
-): boolean => {
+const holdsGlobals = (host: NamespaceOfKind, schema: keyof typeof attributeSchemaSets): boolean => {
   const imports: readonly string[] = attributeSchemaSets[schema];
 
   return Object.entries(schemaSets).some(
@@ -400,7 +383,7 @@ export const openClassRefusals = ["declared", "data-name"] as const;
 /**
  * A reason {@link openClassOf} refuses a name.
  */
-export type OpenClassRefusal = (typeof openClassRefusals)[number];
+type OpenClassRefusal = (typeof openClassRefusals)[number];
 
 /**
  * An attribute name no closed handle names that is no open name either, whatever its element
@@ -435,7 +418,7 @@ export class OpenClassRefused extends Schema.TaggedError<OpenClassRefused>()("Op
  * refusal names; and whether it is a foreign element, whose names in no namespace are never
  * `data-*`.
  */
-export interface AttributeHost {
+interface AttributeHost {
   readonly foreign: boolean;
   readonly local: string;
   readonly namespace: string;

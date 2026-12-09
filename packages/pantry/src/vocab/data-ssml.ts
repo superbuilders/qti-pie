@@ -32,7 +32,7 @@ interface SsmlPropertyText {
 /**
  * One member of a `data-ssml` object as written: its decoded name and its properties, in order.
  */
-export interface SsmlMemberText {
+interface SsmlMemberText {
   readonly name: string;
   readonly properties: readonly SsmlPropertyText[];
 }

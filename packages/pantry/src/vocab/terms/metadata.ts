@@ -19,15 +19,6 @@ export const objectKinds = [
 ] as const satisfies readonly (typeof NodeKind.handles)[number][];
 
 /**
- * The usage statistics, the kinds that carry `lastUpdated` (`imsqti_usagedatav3p0_v1p0.xsd`,
- * `CategorizedStatisticDType` and `OrdinaryStatisticDType`).
- */
-export const statisticKinds = [
-  "ud:ordinaryStatistic",
-  "ud:categorizedStatistic",
-] as const satisfies readonly (typeof NodeKind.handles)[number][];
-
-/**
  * A usage statistic's value, `ValueDType` of `imsqti_usagedatav3p0_v1p0.xsd`, which may name its
  * base type in `baseType`.
  */

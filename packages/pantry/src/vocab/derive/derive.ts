@@ -595,7 +595,7 @@ const sameBindings = (
  * @returns The index, or an {@link XsdReadingError} for a root that is not `xs:schema`, documents
  *   that disagree on the three, or a component two documents declare.
  */
-export const indexSchemas = (
+const indexSchemas = (
   documents: Arr.NonEmptyReadonlyArray<XmlDocument>,
 ): Result.Result<XsdSchema, XsdReadingError> =>
   Result.gen(function* indexSchemasBody() {
@@ -1733,10 +1733,7 @@ export const contentParticles = (
  * @returns The type, or an {@link XsdReadingError} when the element is declared with no type or
  *   several, which a dotted handle must then choose between.
  */
-export const soleTypeOf = (
-  schema: XsdSchema,
-  element: string,
-): Result.Result<string, XsdReadingError> =>
+const soleTypeOf = (schema: XsdSchema, element: string): Result.Result<string, XsdReadingError> =>
   Option.match(Option.fromNullishOr(schema.declarations.get(element)), {
     onNone: () => refuse(`the element ${element} has no declaration that states its type`),
     onSome: ([type, ...others]) =>
@@ -1755,11 +1752,6 @@ export interface SchemaSet {
   readonly placed: ReadonlyMap<SourcePath, Placed>;
   readonly schema: XsdSchema;
 }
-
-/**
- * The MathML 3 XSD the ASI XSDs import, the document that includes the four that declare MathML.
- */
-export const mathmlSource: SourcePath = "mathml/mathml3.xsd";
 
 /**
  * The 64 expression kinds, in the order of the arity table: the 18 leaves, then the 46 operators.
