@@ -44,7 +44,6 @@ const recordOf = (
   action,
   budgetMs: 100,
   ceilingKb: 55_332,
-  judges: 0,
   load,
   measured: {
     end,
@@ -59,7 +58,7 @@ const recordOf = (
           usedKb: cold.coldKb,
         },
         name: "s0",
-        source: "statement",
+        sent: "read",
         step: 0,
         warm: { allocatedKb: 8, cost: 1, cpuMs: 0.1, ms: 0.1, usedKb: 8 },
       },
@@ -79,7 +78,7 @@ const stops = {
     kind: "overBudget",
     name: "s1",
     planning: "cold",
-    source: "statement",
+    sent: "read",
     step: 1,
   },
   refused: {
@@ -88,7 +87,7 @@ const stops = {
     kind: "refused",
     name: "s1",
     planning: "cold",
-    source: "judge",
+    sent: "check",
     step: 1,
   },
 } as const satisfies Record<string, ActionPlans["end"]>;

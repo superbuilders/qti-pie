@@ -47,7 +47,6 @@ const recordOf = (
   action: "start",
   budgetMs: 100,
   ceilingKb,
-  judges: 0,
   load: 1,
   measured: {
     end,
@@ -55,7 +54,7 @@ const recordOf = (
       bytes: 10,
       cold: planning(usedKb),
       name: `s${String(step)}`,
-      source: "statement",
+      sent: "read",
       step,
       warm: planning(usedKb),
     })),
@@ -81,7 +80,7 @@ const stoppedAt = (
       return { kind };
     }
     case "overBudget": {
-      return { bytes: 10, kind, name: "stop", planning: "cold", source: "judge", step };
+      return { bytes: 10, kind, name: "stop", planning: "cold", sent: "check", step };
     }
     case "refused": {
       return {
@@ -90,7 +89,7 @@ const stoppedAt = (
         kind,
         name: "stop",
         planning: "warm",
-        source: "judge",
+        sent: "check",
         step,
       };
     }

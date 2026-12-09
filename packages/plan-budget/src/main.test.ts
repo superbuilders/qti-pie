@@ -1,13 +1,12 @@
 /**
  * The planning budget's command line as an operator runs it, a process of its own: `verdicts` exits
  * 1 when any barred action fails (over its bar, or no record of it read) and 0 when every one is
- * within its bar, its pages flat; and `memory`, whose watcher cannot connect to a cluster where
- * none listens, is refused naming the watcher's connection and its repair.
+ * within its bar, its pages flat.
  *
  * @module
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -130,68 +129,6 @@ describe("the planning budget's command line", () => {
                   return;
                 }
               }
-            }),
-          ),
-      ),
-    ),
-  );
-
-  it.effect("memory is refused naming the watcher's connection where no cluster listens", (ctx) =>
-    searched(
-      ctx,
-      exhaust(
-        {
-          box: "memory over a socket folder no server listens in, every action's login named or every login the migrations serve",
-          caseHang: Duration.seconds(120),
-          coverage: requiredInSpace<"every" | "named">(["every", "named"] as const),
-          generator: (source) => ({
-            logins: source.draw(element(["every", "named"] as const)),
-          }),
-          literal: Formatter.format,
-          oracle: {
-            kind: "specification",
-            name: "WatchFailed's connect rule: the watcher's session is the scratch cluster's superuser over its socket, and a session that cannot connect is refused with that repair",
-          },
-          suite: "plan-budget/memory-watcher",
-        },
-        ({ logins }, c) =>
-          Effect.scoped(
-            Effect.gen(function* watcherRefused() {
-              c.note(logins);
-              const folder = yield* scratch;
-              const socket = path.join(folder, "socket");
-
-              yield* Effect.sync(() => {
-                mkdirSync(socket);
-              });
-
-              const ran = yield* Effect.sync(() =>
-                spawnSync(
-                  process.execPath,
-                  [
-                    script,
-                    "memory",
-                    "--migrations",
-                    path.join(folder, "migrations"),
-                    ...(logins === "named" ? ["--login", "pb_probe__x"] : []),
-                  ],
-                  {
-                    encoding: "utf8",
-                    env: {
-                      ...process.env,
-                      PLAN_BUDGET_DATABASE: "pb_probe",
-                      PLAN_BUDGET_PORT: "5432",
-                      PLAN_BUDGET_SOCKET: socket,
-                    },
-                  },
-                ),
-              );
-
-              assert.strictEqual(ran.status, 1, ran.stdout + ran.stderr);
-              assert.include(
-                ran.stdout + ran.stderr,
-                "Watching the watcher's session failed (connect)",
-              );
             }),
           ),
       ),

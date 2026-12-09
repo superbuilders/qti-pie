@@ -1,156 +1,198 @@
 /**
- * What `grizzle generate` wrote, read once: the logins a migrations directory serves are the
- * logins of its served files, a served file this grizzle cannot read is refused with the rule it
- * breaks, never thrown, a program's statements are planned under their call's advice, and a judge
- * block a program's writes arm, under none, after the delta tables it reads, or refused where no
- * capture function creates one.
+ * What a login sends, read from grizzle's statementsOf: each program one action named
+ * `<login>.<role>.<program>`, every statement of every way a call of it runs once, in the order the
+ * calls first send it, SET CONSTRAINTS IMMEDIATE run where it stands and every other statement
+ * planned under its call's advice; and a snapshot.json that cannot be read, or is not JSON,
+ * refused with the rule it breaks, never thrown.
  *
  * @module
  */
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { servedFile, servedPath } from "@bjornpagen/grizzle-engine/internal/plan/serve.ts";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
-import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
-import { Duration, Effect, Formatter, Result } from "effect";
-import { actionsOf, deltaTablesOf, judgeBlocksOf, loginsIn } from "#plan-budget/served.ts";
+import { Duration, Effect, Formatter } from "effect";
+import { actionsIn, snapshotIn } from "#plan-budget/served.ts";
+import type { ActionStep } from "#plan-budget/served.ts";
 
 /**
- * A fresh migrations directory of its own, under the test's temporary folder.
- *
- * @returns Its path; nothing is in it yet.
+ * The statements the programs here send: a write, a family's write and SET CONSTRAINTS IMMEDIATE,
+ * which a ChangeSet's variants share or not, and a read's two pages.
  */
-const freshMigrations = (): string => mkdtempSync(path.join(os.tmpdir(), "plan-budget-served-"));
+const sent = {
+  family: { name: "grizzle_f", sql: 'INSERT INTO "s"."f" VALUES ($1)', step: "familyWrite" },
+  immediate: { name: "grizzle_i", sql: "SET CONSTRAINTS ALL IMMEDIATE", step: "immediate" },
+  page: { name: "grizzle_p", sql: 'SELECT * FROM "s"."t" WHERE "k" > $1', step: "page" },
+  read: { name: "grizzle_r", sql: 'SELECT * FROM "s"."t"', step: "read" },
+  write: { name: "grizzle_w", sql: 'INSERT INTO "s"."t" VALUES ($1)', step: "write" },
+} as const;
 
 /**
- * A file written at a path within a migrations directory, its folders made.
+ * A statement of {@link sent} planned under `advice`, as the specification states its step.
  *
- * @param migrations - The migrations directory.
- * @param file - The file's path within it.
- * @param text - Its text.
+ * @param statement - The statement.
+ * @param advice - Its call's advice.
+ * @returns Its step.
  */
-const written = (migrations: string, file: string, text: string): void => {
-  mkdirSync(path.dirname(path.join(migrations, file)), { recursive: true });
-  writeFileSync(path.join(migrations, file), text);
+const planned = (statement: (typeof sent)[keyof typeof sent], advice: string): ActionStep => ({
+  advice,
+  bytes: Buffer.byteLength(statement.sql),
+  kind: "plan",
+  name: statement.name,
+  sent: statement.step,
+  sql: statement.sql,
+});
+
+/**
+ * SET CONSTRAINTS IMMEDIATE, run where it stands.
+ */
+const ran: ActionStep = {
+  bytes: Buffer.byteLength(sent.immediate.sql),
+  kind: "run",
+  name: sent.immediate.name,
+  sent: "immediate",
+  sql: sent.immediate.sql,
 };
 
-describe("the logins a migrations directory serves", () => {
+describe("a login's statements, as actions", () => {
   it.effect(
-    "are the logins whose served files generate wrote, and an unreadable directory is refused",
+    "are one action a program, each statement once in the order first sent, immediate run and every other planned under its call's advice",
     (ctx) =>
       searched(
         ctx,
         exhaust(
           {
-            box: "no served folder, or a served folder of up to three logins' files beside a file that is not one",
+            box: "a role's paged read and its ChangeSet of one variant or two, sharing its write and its SET CONSTRAINTS IMMEDIATE, with or without one",
             caseHang: Duration.seconds(30),
-            coverage: requiredInSpace<"logins" | "read">(["logins", "read"] as const),
+            coverage: requiredInSpace<"immediate" | "none" | "one" | "two">([
+              "immediate",
+              "none",
+              "one",
+              "two",
+            ] as const),
             generator: (source) => ({
-              logins: source.draw(
-                element([
-                  "missing",
-                  [],
-                  ["pantry_owner"],
-                  ["author_app", "check_reader", "result_suite"],
-                ] as const),
-              ),
+              immediate: source.draw(element([false, true] as const)),
+              variants: source.draw(element(["one", "two"] as const)),
             }),
             literal: Formatter.format,
             oracle: {
               kind: "specification",
-              name: "grizzle served/forms.ts servedPath: a login's served file is served/<login>.json",
+              name: "grizzle program/statements.ts: SentStep `immediate` is a utility statement PostgreSQL plans nothing of, every other a statement it plans, each under its call's advice (CallStatements advice)",
             },
-            suite: "plan-budget/served-logins",
+            suite: "plan-budget/served-actions",
           },
-          ({ logins }, c) =>
-            Effect.gen(function* servedLogins() {
-              const migrations = freshMigrations();
+          ({ immediate, variants }, c) =>
+            Effect.sync(() => {
+              c.note(variants);
+              c.note(immediate ? "immediate" : "none");
+              const closing = immediate ? [sent.immediate] : [];
+              const actions = actionsIn(
+                "app",
+                new Map([
+                  [
+                    "writer",
+                    new Map([
+                      [
+                        "pages",
+                        [
+                          { advice: "SEQ_SCAN(t)", statements: [sent.read] },
+                          { advice: "INDEX_SCAN(t t_key)", statements: [sent.page] },
+                        ],
+                      ],
+                      [
+                        "change",
+                        [
+                          { advice: "A", statements: [sent.write, ...closing] },
+                          ...(variants === "two"
+                            ? [{ advice: "B", statements: [sent.write, sent.family, ...closing] }]
+                            : []),
+                        ],
+                      ],
+                    ]),
+                  ],
+                ]),
+              );
 
-              if (logins === "missing") {
-                c.note("read");
-                assert.strictEqual((yield* Effect.flip(loginsIn(migrations))).rule, "read");
-              } else {
-                c.note("logins");
-                written(migrations, "served/README.md", "not a served file");
-                yield* Effect.forEach(
-                  logins,
-                  (login) => Effect.sync(() => written(migrations, servedPath(login), "{}")),
-                  { discard: true },
-                );
-                assertThat(yield* loginsIn(migrations), setOf<string>(logins));
-              }
+              assert.deepStrictEqual(actions, [
+                {
+                  action: "app.writer.pages",
+                  steps: [
+                    planned(sent.read, "SEQ_SCAN(t)"),
+                    planned(sent.page, "INDEX_SCAN(t t_key)"),
+                  ],
+                },
+                {
+                  action: "app.writer.change",
+                  steps: [
+                    planned(sent.write, "A"),
+                    ...(immediate ? [ran] : []),
+                    ...(variants === "two" ? [planned(sent.family, "B")] : []),
+                  ],
+                },
+              ]);
             }),
         ),
       ),
   );
 });
 
-describe("a served file this grizzle cannot read", () => {
-  it.effect("is refused with the rule it breaks, naming the file", (ctx) =>
+describe("a snapshot.json", () => {
+  it.effect("reads as its JSON value, and one missing or not JSON is refused naming it", (ctx) =>
     searched(
       ctx,
       exhaust(
         {
-          box: "a login's served file missing, not JSON, or JSON that is no served file of this grizzle's format",
+          box: "a snapshot.json missing, not JSON, or a JSON record",
           caseHang: Duration.seconds(30),
-          coverage: requiredInSpace<"form" | "json" | "read">(["form", "json", "read"] as const),
+          coverage: requiredInSpace<"json" | "read" | "value">(["json", "read", "value"] as const),
           generator: (source) => ({
-            text: source.draw(
-              element([
-                "missing",
-                '{"roles":',
-                "not json",
-                "[]",
-                "{}",
-                '{"format":"served/0","login":"a"}',
-              ] as const),
-            ),
+            text: source.draw(element(["missing", "not json", '{"roles":', "{}"] as const)),
           }),
           literal: Formatter.format,
           oracle: {
             kind: "specification",
-            name: "grizzle served/json.ts servedFile: a served file is a JSON record of this grizzle's format, else refused",
+            name: "grizzle compile.ts statementsOf: the snapshot is the JSON value of the snapshot.json the login's served file is committed beside, as an import of it yields it",
           },
-          suite: "plan-budget/served-refusal",
+          suite: "plan-budget/served-snapshot",
         },
         ({ text }, c) =>
-          Effect.gen(function* servedRefusal() {
-            const migrations = freshMigrations();
-            const file = path.join(migrations, servedPath("author_app"));
+          Effect.gen(function* snapshotRead() {
+            const file = path.join(
+              mkdtempSync(path.join(os.tmpdir(), "plan-budget-snapshot-")),
+              "snapshot.json",
+            );
 
             if (text !== "missing") {
-              written(migrations, servedPath("author_app"), text);
+              writeFileSync(file, text);
             }
 
-            const refused = yield* Effect.flip(actionsOf(migrations, "author_app", [], new Map()));
+            const read = yield* Effect.result(snapshotIn(file));
 
-            switch (refused._tag) {
-              case "DeltaUncreated": {
-                assert.fail(refused.message);
-              }
+            if (read._tag === "Success") {
+              c.note("value");
+              assert.deepStrictEqual({ text, value: read.success }, { text: "{}", value: {} });
+
+              return;
+            }
+
+            switch (read.failure._tag) {
               case "StoreFailed": {
                 c.note("read");
                 assert.deepStrictEqual(
-                  { rule: refused.rule, text },
+                  { rule: read.failure.rule, text },
                   { rule: "read", text: "missing" },
                 );
                 break;
               }
-              case "ServedUnreadable": {
-                c.note(refused.rule);
+              case "SnapshotUnreadable": {
+                c.note("json");
                 assert.deepStrictEqual(
-                  { file: refused.file, rule: refused.rule },
-                  {
-                    file,
-                    rule: Result.isSuccess(Result.try((): unknown => JSON.parse(text)))
-                      ? "form"
-                      : "json",
-                  },
+                  { file: read.failure.file, json: text === "not json" || text === '{"roles":' },
+                  { file, json: true },
                 );
                 break;
               }
@@ -158,151 +200,5 @@ describe("a served file this grizzle cannot read", () => {
           }),
       ),
     ),
-  );
-});
-
-/**
- * The checks package's own migrations, whose loader's served file holds `openPull`, the one program
- * of it that writes the `pull` table.
- */
-const checksMigrations = path.join(import.meta.dirname, "../../checks/migrations/checks");
-
-/**
- * A temporary delta table of `pull`, as a capture function creates it and a judge block reads it.
- */
-const pullDelta = "__delta_news_pull_ab12cd34ef";
-
-/**
- * A step of a judge block an action measures, as the test reads it: the delta table it runs, or the
- * block it plans, under its advice.
- */
-type JudgeStep = { readonly action: string; readonly name: string; readonly sql: string } & (
-  | { readonly advice: string; readonly kind: "plan" }
-  | { readonly kind: "run" }
-);
-
-describe("a judge block a program's writes arm", () => {
-  it.effect(
-    "is measured under no advice after the delta tables it reads, the program's statements under its variant's, and refused where no capture function creates one",
-    (ctx) =>
-      searched(
-        ctx,
-        exhaust(
-          {
-            box: "the checks loader's programs, with one judge block reading pull's or no written table's delta, its delta table created or not",
-            caseHang: Duration.seconds(30),
-            coverage: requiredInSpace<"created" | "uncreated" | "unarmed">([
-              "created",
-              "uncreated",
-              "unarmed",
-            ] as const),
-            generator: (source) => ({
-              delta: source.draw(element(["created", "uncreated"] as const)),
-              table: source.draw(element(["nowhere", "pull"] as const)),
-            }),
-            literal: Formatter.format,
-            oracle: {
-              kind: "specification",
-              name: "grizzle physical/ddl/rules.ts: a judge block reads a written table's delta, which only the write's capture trigger creates in the session, and runs under no advice (SET pg_plan_advice.advice = ''); adapter/db/handles.ts: a change's call is planned under its variant program's advice",
-            },
-            suite: "plan-budget/served-judges",
-          },
-          ({ delta, table }, c) =>
-            Effect.gen(function* servedJudges() {
-              const judge = `__judge_${table}_ab12cd34ef`;
-              const blocks = judgeBlocksOf(
-                judge,
-                `BEGIN
-  PERFORM 1 FROM (SELECT "r1"."c1" FROM "checks"."__reader_news_${table}_ab12cd34ef"() AS "r1"("c1") JOIN "pg_temp"."${table === "pull" ? pullDelta : "__delta_news_nowhere_ab12cd34ef"}" AS "r2" ON TRUE) AS "found";
-END`,
-              );
-              const created = `CREATE TEMPORARY TABLE "pg_temp"."${pullDelta}" ("at" bigint) ON COMMIT DROP;`;
-              const outcome = yield* Effect.result(
-                actionsOf(
-                  checksMigrations,
-                  "check_loader",
-                  blocks,
-                  delta === "created" ? deltaTablesOf(`BEGIN ${created} END`) : new Map(),
-                ),
-              );
-              const seen = Result.match(outcome, {
-                onFailure: (failure) => ({
-                  failed:
-                    failure._tag === "DeltaUncreated"
-                      ? { action: failure.action, delta: failure.delta, judge: failure.judge }
-                      : failure._tag,
-                }),
-                onSuccess: (actions) => ({
-                  advised: actions.map(({ action, steps }) => ({
-                    action,
-                    advice: [
-                      ...new Set(
-                        steps.flatMap((step) =>
-                          step.kind === "plan" && step.source === "statement" ? [step.advice] : [],
-                        ),
-                      ),
-                    ],
-                  })),
-                  judged: actions.flatMap(({ action, steps }) =>
-                    steps.flatMap(({ name, source, sql, ...step }): readonly JudgeStep[] => {
-                      if (source === "statement") {
-                        return [];
-                      }
-
-                      return step.kind === "plan"
-                        ? [{ action, advice: step.advice, kind: step.kind, name, sql }]
-                        : [{ action, kind: step.kind, name, sql }];
-                    }),
-                  ),
-                }),
-              });
-              const openPull = "check_loader.loader.openPull";
-              const decoded = servedFile(
-                JSON.parse(
-                  readFileSync(path.join(checksMigrations, servedPath("check_loader")), "utf-8"),
-                ),
-              );
-
-              if (!decoded.ok) {
-                return assert.fail(decoded.error.message);
-              }
-
-              const advised = decoded.value.roles.flatMap((role) =>
-                role.members.map((member) => ({
-                  action: `check_loader.${role.name}.${member.name}`,
-                  advice:
-                    member.kind === "change" && member.variants.kind === "change"
-                      ? [member.variants.change.program.advice]
-                      : [],
-                })),
-              );
-
-              if (table === "nowhere") {
-                c.note("unarmed");
-                assert.deepStrictEqual(seen, { advised, judged: [] });
-              } else if (delta === "created") {
-                c.note("created");
-                assert.deepStrictEqual(seen, {
-                  advised,
-                  judged: [
-                    { action: openPull, kind: "run", name: "delta table", sql: created },
-                    ...blocks.map(({ name, sql }) => ({
-                      action: openPull,
-                      advice: "",
-                      kind: "plan" as const,
-                      name,
-                      sql,
-                    })),
-                  ],
-                });
-              } else {
-                c.note("uncreated");
-                assert.deepStrictEqual(seen, {
-                  failed: { action: openPull, delta: pullDelta, judge: `${judge}#0` },
-                });
-              }
-            }),
-        ),
-      ),
   );
 });

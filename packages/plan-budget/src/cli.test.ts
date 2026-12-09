@@ -1,8 +1,9 @@
 /**
- * The command line read once (`#plan-budget/cli.ts`), held to the lines its header states
- * (`#plan-budget/main.ts`): each command takes exactly the options its line names, once unless the
- * line repeats it, no value of a repeated one twice, and every one its line requires; a summary is
- * kept with its three options together or not at all; a `NAME=value`, `<action>=<ms>` or
+ * The command lines read once (`#plan-budget/cli.ts`), held to the lines their headers state
+ * (`#plan-budget/main.ts` for the bin's commands, `#plan-budget/memory-main.ts` for a composition's
+ * first check, here named `memory`): each command takes exactly the options its line names, once
+ * unless the line repeats it, no value of a repeated one twice, and every one its line requires; a
+ * summary is kept with its three options together or not at all; a `NAME=value`, `<action>=<ms>` or
  * `<name>@<schema>` reads at its first separator, a pair with none is refused, and no name is
  * paired twice; a number reads as the positive number it spells and nothing else does.
  *
@@ -18,13 +19,15 @@ import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter, Option, Result } from "effect";
-import { commandOf } from "#plan-budget/cli.ts";
-import type { Command } from "#plan-budget/cli.ts";
+import { commandOf, memoryOptionsOf } from "#plan-budget/cli.ts";
+import type { Command, MemoryOptions } from "#plan-budget/cli.ts";
 
 /**
- * Every command the header states, and every option of any of them.
+ * Every command the bin's header states, `memory` the first check's entry, and every option of any
+ * of them.
  */
-const commands = ["install", "memory", "table", "calibrate", "verdicts"] as const;
+const binCommands = ["install", "table", "calibrate", "verdicts"] as const;
+const commands = [...binCommands, "memory"] as const;
 /**
  * The options the header says keep a summary only together.
  */
@@ -38,8 +41,6 @@ const options = [
   "--config",
   "--env",
   "--extension",
-  "--login",
-  "--migrations",
   "--out",
   "--record",
   "--subject",
@@ -57,25 +58,42 @@ interface Taken {
 }
 
 /**
- * Each command's line in the header of `#plan-budget/main.ts`, its continuation lines joined: the
- * oracle, read from the words a reader runs the command by.
+ * A module's header's command lines, each list item's continuation lines joined.
+ *
+ * @param module - The module.
+ * @returns Each item's text after its opening backtick.
  */
-const header = readFileSync(fileURLToPath(import.meta.resolve("#plan-budget/main.ts")), "utf8");
-const commandLine = regex("^(?<command>[a-z]+) (?<line>[^`]*)`", "u");
-const lines: ReadonlyMap<string, string> = new Map(
-  header
+const itemsOf = (module: string): readonly string[] => {
+  const header = readFileSync(fileURLToPath(import.meta.resolve(module)), "utf8");
+
+  return header
     .slice(0, header.indexOf("*/"))
     .split("\n")
     .map((line) => line.replace(regex("^\\s*\\*\\s?", "u"), ""))
     .join(" ")
     .split("- `")
-    .slice(1)
-    .flatMap((item) => {
-      const found = commandLine.exec(item);
+    .slice(1);
+};
 
-      return found === null ? [] : [[found.groups.command, found.groups.line] as const];
-    }),
-);
+/**
+ * Each command's line in the header of `#plan-budget/main.ts`, and the first check's entry's line
+ * in the header of `#plan-budget/memory-main.ts` as `memory`'s, their continuation lines joined:
+ * the oracle, read from the words a reader runs the command by.
+ */
+const commandLine = regex("^(?<command>[a-z]+) (?<line>[^`]*)`", "u");
+const entryLine = regex("^<entry> (?<line>[^`]*)`", "u");
+const lines: ReadonlyMap<string, string> = new Map([
+  ...itemsOf("#plan-budget/main.ts").flatMap((item) => {
+    const found = commandLine.exec(item);
+
+    return found === null ? [] : [[found.groups.command, found.groups.line] as const];
+  }),
+  ...itemsOf("#plan-budget/memory-main.ts").flatMap((item) => {
+    const found = entryLine.exec(item);
+
+    return found === null ? [] : [["memory", found.groups.line] as const];
+  }),
+]);
 
 /**
  * The options a command's line names.
@@ -154,13 +172,33 @@ const requiredOf = (command: string, except: string): readonly string[] =>
   );
 
 /**
+ * A command line read: a bin command, or the first check's options.
+ */
+type Read = Command | ({ readonly kind: "memory" } & MemoryOptions);
+
+/**
+ * A command line, read as its command's reader reads it: `memory`'s options by the first check's
+ * entry, every other by the bin.
+ *
+ * @param argv - The command, then its options.
+ * @returns What it reads as, or the refusal.
+ */
+const readLine = (argv: readonly string[]) => {
+  const [command, ...words] = argv;
+
+  return command === "memory"
+    ? Result.map(memoryOptionsOf(words), (read): Read => ({ ...read, kind: "memory" }))
+    : Result.map(commandOf(argv), (read): Read => read);
+};
+
+/**
  * The pairs a command read of an option, each a name and its value as given.
  *
  * @param command - The command read.
  * @param option - `--env`, `--extension` or `--bar`.
  * @returns The pairs; none for a command that takes no pairs.
  */
-const pairsIn = (command: Command, option: string): readonly (readonly [string, string])[] => {
+const pairsIn = (command: Read, option: string): readonly (readonly [string, string])[] => {
   switch (command.kind) {
     case "install": {
       return option === "--env"
@@ -185,7 +223,7 @@ const pairsIn = (command: Command, option: string): readonly (readonly [string, 
  * @returns The rule.
  */
 const ruleOf = (argv: readonly string[]): Option.Option<string> =>
-  Result.match(commandOf(argv), {
+  Result.match(readLine(argv), {
     onFailure: ({ rule }) => Option.some(rule),
     onSuccess: () => Option.none(),
   });
@@ -193,6 +231,20 @@ const ruleOf = (argv: readonly string[]): Option.Option<string> =>
 describe("the command line", () => {
   it("states each command the planning budget runs", () => {
     assertThat([...lines.keys()], setOf<string>(commands));
+  });
+
+  it("runs no first check from the bin, whose composition only an entry script imports", () => {
+    assert.deepStrictEqual(
+      Result.match(commandOf(["memory"]), {
+        onFailure: ({ rule }) => Option.some(rule),
+        onSuccess: () => Option.none(),
+      }),
+      Option.some("command"),
+    );
+    assertThat(
+      [...binCommands],
+      setOf<string>([...lines.keys()].filter((name) => name !== "memory")),
+    );
   });
 
   it.effect(
@@ -326,7 +378,7 @@ describe("the command line", () => {
               if (named.length === 0 || kept) {
                 c.note(kept ? "kept" : "none");
                 assert.deepStrictEqual(
-                  Result.map(commandOf(argv), (command) =>
+                  Result.map(readLine(argv), (command) =>
                     command.kind === "memory" || command.kind === "verdicts"
                       ? command.keep
                       : Option.none(),
@@ -416,7 +468,7 @@ describe("the command line", () => {
               } else {
                 c.note("read");
                 assert.deepStrictEqual(
-                  Result.map(commandOf(argv), (read) => pairsIn(read, option)),
+                  Result.map(readLine(argv), (read) => pairsIn(read, option)),
                   Result.succeed<readonly (readonly [string, string])[]>([[name, value]]),
                 );
               }
@@ -473,7 +525,7 @@ describe("the command line", () => {
               if (Number.isFinite(spelt) && spelt > 0) {
                 c.note("read");
                 assert.deepStrictEqual(
-                  Result.map(commandOf(argv), (read) =>
+                  Result.map(readLine(argv), (read) =>
                     read.kind === "memory"
                       ? option === "--watch-ms"
                         ? read.watchMs
