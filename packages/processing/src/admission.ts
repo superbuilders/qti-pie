@@ -1478,11 +1478,7 @@ const reasonsOf = (interaction: Interaction, judging: Judging): readonly Found[]
  * @returns Its identifier values.
  */
 const identifiersOf = (value: Value | undefined): ReadonlySet<string> => {
-  if (value === undefined || value.kind === "null" || value.kind === "record") {
-    return new Set();
-  }
-
-  const singles = value.kind === "single" ? [value] : singlesOf(value);
+  const singles = value === undefined ? [] : singlesOf(value);
 
   return new Set(singles.flatMap((single) => (single.base === "identifier" ? [single.value] : [])));
 };

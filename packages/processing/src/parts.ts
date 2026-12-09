@@ -218,28 +218,6 @@ export interface Judging {
 const unjudged: Parts = { kind: "unjudged" };
 
 /**
- * A value's members, in order: none for NULL or a record, the one single, a container's.
- *
- * @param value - The value.
- * @returns Its members.
- */
-const membersOf = (value: Value): readonly Single[] => {
-  switch (value.kind) {
-    case "null":
-    case "record": {
-      return [];
-    }
-    case "single": {
-      return [value];
-    }
-    case "multiple":
-    case "ordered": {
-      return singlesOf(value);
-    }
-  }
-};
-
-/**
  * Every response at its key by a reading.
  *
  * @param responses - The item's responses.
@@ -429,8 +407,8 @@ const partOf = (
     return { kind: "whole", verdict };
   }
 
-  const keyMembers = membersOf(keyed);
-  const givenMembers = membersOf(given);
+  const keyMembers = singlesOf(keyed);
+  const givenMembers = singlesOf(given);
   const ordered = (members: readonly Single[]): Value =>
     containerOfSingles("ordered", type.base, members);
   const places = keyMembers.map((member, place) => {

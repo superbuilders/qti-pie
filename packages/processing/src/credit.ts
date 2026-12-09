@@ -79,28 +79,11 @@ export interface Mark {
  * @param value - The value.
  * @returns Each member and its place.
  */
-const membersOf = (
-  value: Value,
-): readonly { readonly member: Single; readonly place: number }[] => {
-  switch (value.kind) {
-    case "single": {
-      return [{ member: value, place: 0 }];
-    }
-    case "multiple":
-    case "ordered": {
-      const ordered = value.kind === "ordered";
-
-      return singlesOf(value).map((member, index) => ({
-        member,
-        place: ordered ? index : 0,
-      }));
-    }
-    case "null":
-    case "record": {
-      return [];
-    }
-  }
-};
+const membersOf = (value: Value): readonly { readonly member: Single; readonly place: number }[] =>
+  singlesOf(value).map((member, index) => ({
+    member,
+    place: value.kind === "ordered" ? index : 0,
+  }));
 
 /**
  * Marks being made: each mark once, in the order first made, and where each (mark, place, value)

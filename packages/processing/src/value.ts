@@ -532,7 +532,7 @@ export const identicalSingle = (left: Single, right: Single): boolean =>
  * @param value - The container.
  * @returns Its members.
  */
-export const singlesOf = (value: Container): readonly Single[] => {
+const containerSingles = (value: Container): readonly Single[] => {
   switch (value.base) {
     case "boolean": {
       return value.values.map((member) => single(value.base, member));
@@ -566,6 +566,29 @@ export const singlesOf = (value: Container): readonly Single[] => {
     }
     case "uri": {
       return value.values.map((member) => single(value.base, member));
+    }
+  }
+};
+
+/**
+ * A value's members as singles, in order: a single itself, a container's members as singles of its
+ * base type, none of NULL or a record.
+ *
+ * @param value - The value.
+ * @returns Its members.
+ */
+export const singlesOf = (value: Value): readonly Single[] => {
+  switch (value.kind) {
+    case "multiple":
+    case "ordered": {
+      return containerSingles(value);
+    }
+    case "null":
+    case "record": {
+      return [];
+    }
+    case "single": {
+      return [value];
     }
   }
 };

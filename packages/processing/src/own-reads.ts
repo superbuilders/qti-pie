@@ -51,7 +51,7 @@ import { invariant } from "#processing/invariant.ts";
 import type { Expression, ExpressionKind, LiteralOr, Node, VariableRef } from "#processing/ir.ts";
 import type { Condition, LookupRule, ResponseRule, SetRule } from "#processing/program.ts";
 import { identicalSingle, singlesOf } from "#processing/value.ts";
-import type { Single, Value } from "#processing/value.ts";
+import type { Value } from "#processing/value.ts";
 
 /**
  * What an expression reads: the responses, by identifier; whether it reads anything else a run
@@ -1004,16 +1004,6 @@ export const ownReadsOf = (rules: readonly ResponseRule[]): OwnReads => {
 };
 
 /**
- * A value's members, in order: the one single, or a container's.
- *
- * @param value - A single or a container.
- * @returns Its members.
- */
-const membersOf = (
-  value: Exclude<Value, { readonly kind: "null" | "record" }>,
-): readonly Single[] => (value.kind === "single" ? [value] : singlesOf(value));
-
-/**
  * Whether two values are the same to every expression that reads them: both NULL, or of one
  * cardinality with the same members in the same order, each an identical single (`identicalSingle`:
  * a float's or a duration's −0 not its 0, a pair in its order, as an operator may read them). A
@@ -1032,8 +1022,8 @@ export const sameToEveryReader = (left: Value, right: Value): boolean => {
     return false;
   }
 
-  const lefts = membersOf(left);
-  const rights = membersOf(right);
+  const lefts = singlesOf(left);
+  const rights = singlesOf(right);
 
   return (
     lefts.length === rights.length &&
