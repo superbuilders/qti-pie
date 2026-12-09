@@ -97,7 +97,9 @@ export class Unread extends Data.TaggedError("Unread")<{
 
 /**
  * An End Attempt's press named a response the state holds no End Attempt response of, a single
- * boolean: a page whose End Attempt and `<Responses>` disagree, which plate's start rules out.
+ * boolean: a form entry under the End Attempt's name that no button of the page posted, or a page
+ * whose End Attempt and `<Responses>` disagree, which plate's start rules out. The host refuses the
+ * answer; nothing is posted.
  */
 export class EndedUnheld extends Data.TaggedError("EndedUnheld")<{
   /**
@@ -116,15 +118,18 @@ export class EndedUnheld extends Data.TaggedError("EndedUnheld")<{
 /**
  * Read which End Attempt's press submitted a host's form, from the form's entries: the identifier
  * its button posts under the item instance's `endedName`, none for a submit by any other control.
- * Only plate's button posts under that name, and only text; anything else there names no End
- * Attempt, which {@link answerOf} dies on.
+ * Only plate's button posts under that name, and only text, so a file there names no End Attempt.
+ * A name that is no End Attempt's response {@link answerOf} refuses.
  *
  * @param form The form's entries, as the host's form action receives them.
  * @param instance The item instance token the page renders the item under.
  * @returns The End Attempt's response, or none.
  */
 export const endedOf = (form: FormData, instance: string): Option.Option<string> =>
-  Option.map(Option.fromNullishOr(form.get(endedName(instance))), String);
+  Option.filter(
+    Option.fromNullishOr(form.get(endedName(instance))),
+    (entry): entry is string => typeof entry === "string",
+  );
 
 /**
  * The value of the End Attempt whose press ended the attempt: a single boolean `true`.
@@ -154,13 +159,14 @@ const isBoolean = (value: Value): boolean =>
  * @param held The state.
  * @param ended The End Attempt whose press ended the attempt ({@link endedOf}), none for another
  *   way of ending it.
- * @returns The responses, or {@link Unread} naming each unread response.
- * @throws {EndedUnheld} When the End Attempt names a response the state holds no single boolean of.
+ * @returns The responses; {@link Unread} naming each unread response; or {@link EndedUnheld} where
+ *   the End Attempt names a response the state holds no single boolean of, which the form's own
+ *   entry can.
  */
 export const answerOf = (
   held: Held,
   ended: Option.Option<string>,
-): Result.Result<Responses, Unread> => {
+): Result.Result<Responses, EndedUnheld | Unread> => {
   const unread = Object.entries(held.typed).flatMap(([response, typed]) =>
     typed.unread ? [response] : [],
   );
@@ -170,22 +176,16 @@ export const answerOf = (
     return Result.fail(new Unread({ responses: [first, ...rest] }));
   }
 
-  return Result.succeed(
-    Option.match(ended, {
-      onNone: () => held.responses,
-      onSome: (response) => {
-        const value = Object.hasOwn(held.responses, response)
-          ? held.responses[response]
-          : undefined;
+  return Option.match(ended, {
+    onNone: () => Result.succeed(held.responses),
+    onSome: (response) => {
+      const value = Object.hasOwn(held.responses, response) ? held.responses[response] : undefined;
 
-        if (value === undefined || !isBoolean(value)) {
-          throw new EndedUnheld({ response });
-        }
-
-        return { ...held.responses, [response]: pressed };
-      },
-    }),
-  );
+      return value === undefined || !isBoolean(value)
+        ? Result.fail(new EndedUnheld({ response }))
+        : Result.succeed({ ...held.responses, [response]: pressed });
+    },
+  });
 };
 
 /**
