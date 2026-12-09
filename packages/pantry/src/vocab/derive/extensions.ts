@@ -34,22 +34,23 @@ import { Array as Arr, Console, Effect, Layer, Option, Result } from "effect";
 import { Command } from "effect/cli";
 import { Digest } from "effect/crypto";
 import type { Element } from "@qti-pie/crust/tree.ts";
-import { groupedBy, refuse } from "#pantry/vocab/derive/derive.ts";
+import { attributeOf, groupedBy, refuse } from "#pantry/vocab/derive/derive.ts";
+import { commentOf, sourcesWriter } from "#pantry/vocab/derive/models.ts";
 import type { XsdReadingError } from "#pantry/vocab/derive/derive.ts";
 import { readPlaced } from "#pantry/vocab/derive/sources.ts";
 import type { Placed, SourcePath } from "#pantry/vocab/derive/sources.ts";
-import { noNamespace, vocabularyNamespaces } from "#pantry/vocab/namespaces.ts";
+import { vocabularyNamespaces } from "#pantry/vocab/namespaces.ts";
 
 /**
  * The Schematron namespace (ISO/IEC 19757-3), which the ASI XSDs bind to `sch`.
  */
-export const schematronNamespace = "http://purl.oclc.org/dsdl/schematron";
+const schematronNamespace = "http://purl.oclc.org/dsdl/schematron";
 
 /**
  * The ids of the Schematron rule sets that constrain extension attributes: the ASI binding's §5.2,
  * "The Constrained Namespace Extension Rule Definitions", for root, global and local elements.
  */
-export const extensionPatterns = [
+const extensionPatterns = [
   "RULESET_ROOTELEMENT_DATAEXTENSIONRULES",
   "RULESET_GLOBALELEMENT_DATAEXTENSIONRULES",
   "RULESET_LOCALELEMENT_DATAEXTENSIONRULES",
@@ -58,7 +59,7 @@ export const extensionPatterns = [
 /**
  * The ASI XSD that embeds the Schematron.
  */
-export const extensionSource: SourcePath = "imsqti_asiv3p0p1_v1p0.xsd";
+const extensionSource: SourcePath = "imsqti_asiv3p0p1_v1p0.xsd";
 
 /**
  * One element the extension rules cover: its namespace and local name, the vocabulary the
@@ -152,23 +153,6 @@ const isSchematron = (node: Element, local: string): boolean =>
   node.namespace === schematronNamespace && node.local === local;
 
 /**
- * Read an attribute in no namespace.
- *
- * @param node - The element.
- * @param local - The attribute's local name.
- * @returns Its value, or none when the element does not carry it.
- */
-const attributeOf = (node: Element, local: string): Option.Option<string> =>
-  Option.map(
-    Option.fromNullishOr(
-      node.attributes.find(
-        (attribute) => attribute.namespace === noNamespace && attribute.local === local,
-      ),
-    ),
-    ({ value }) => value,
-  );
-
-/**
  * Read the elements the extension rules cover, each once, in the order the rules first name them.
  *
  * @param placed - The ASI XSD, read with its start-tag lines.
@@ -257,42 +241,12 @@ export const loadCovered = Effect.fn("vocab.loadCovered")(function* loadCovered(
 });
 
 /**
- * Write a JSDoc comment; `vp fmt` wraps its lines.
- *
- * @param paragraphs - Each paragraph as its lines.
- * @returns The comment's lines.
- */
-const commentOf = (paragraphs: readonly (readonly string[])[]): readonly string[] => [
-  "/**",
-  ...paragraphs.flatMap((lines, index) => [
-    ...(index === 0 ? [] : [" *"]),
-    ...lines.map((line) => ` * ${line}`),
-  ]),
-  " */",
-];
-
-/**
- * Write a line number as the leaf writes it: as it is below 10,000, and with `_` between each
- * group of three digits from there, as the lint's `numeric-separators-style` asks.
- *
- * @param line - The line.
- * @returns The numeral.
- */
-const numeralOf = (line: number): string =>
-  line < 10_000 ? String(line) : String(line).replaceAll(regex("\\B(?=(?:\\d{3})+$)", "gu"), "_");
-
-/**
  * Name the leaf's constant for a namespace: its vocabulary's name and `Namespace`.
  *
  * @param vocabulary - The vocabulary whose namespace it is, as {@link coveredIn} found it.
  * @returns The constant's name.
  */
 const constantOf = (vocabulary: string): string => `${vocabulary}Namespace`;
-
-/**
- * The leaf's constant for the ASI XSD.
- */
-const fileConstant = "asiXsd";
 
 /**
  * Print the leaf: every covered element once, by its expanded name, with the line of its first
@@ -304,6 +258,12 @@ const fileConstant = "asiXsd";
 export const renderExtensions = (covered: readonly CoveredRule[]): string => {
   const namespaces = [...groupedBy(covered, ({ namespace }) => namespace)].map(
     ([namespace, held]) => ({ namespace, vocabulary: Arr.headNonEmpty(held).vocabulary }),
+  );
+
+  const writer = sourcesWriter();
+  const rows = covered.map(
+    ({ line, local, vocabulary }) =>
+      `  { element: { local: ${JSON.stringify(local)}, namespace: ${constantOf(vocabulary)} }, source: ${writer.expression({ _tag: "xsd", file: extensionSource, line })} },`,
   );
 
   return [
@@ -331,19 +291,7 @@ export const renderExtensions = (covered: readonly CoveredRule[]): string => {
     "  readonly source: Source;",
     "}",
     "",
-    ...commentOf([
-      ["Where a pinned XSD states a rule."],
-      [
-        "@param file - The pinned file.",
-        "@param line - The line its start tag begins on.",
-        "@returns The source.",
-      ],
-    ]),
-    'const xsd = (file: SourcePath, line: number): Source => ({ _tag: "xsd", file, line });',
-    "",
-    ...commentOf([[`The pinned \`${extensionSource}\`.`]]),
-    `const ${fileConstant}: SourcePath = ${JSON.stringify(extensionSource)};`,
-    "",
+    ...writer.preamble(),
     ...namespaces.flatMap(({ namespace, vocabulary }) => [
       ...commentOf([[`The namespace of the \`${vocabulary}\` vocabulary.`]]),
       `const ${constantOf(vocabulary)} = ${JSON.stringify(namespace)};`,
@@ -351,10 +299,7 @@ export const renderExtensions = (covered: readonly CoveredRule[]): string => {
     ]),
     ...commentOf([["Every covered element, in the order the rules first name it."]]),
     "export const coveredElements: readonly CoveredElement[] = [",
-    ...covered.map(
-      ({ line, local, vocabulary }) =>
-        `  { element: { local: ${JSON.stringify(local)}, namespace: ${constantOf(vocabulary)} }, source: xsd(${fileConstant}, ${numeralOf(line)}) },`,
-    ),
+    ...rows,
     "];",
     "",
   ].join("\n");

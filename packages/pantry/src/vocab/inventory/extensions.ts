@@ -23,7 +23,7 @@ export interface CoveredElement {
 }
 
 /**
- * Where a pinned XSD states a rule.
+ * Where a pinned XSD states a construct.
  *
  * @param file - The pinned file.
  * @param line - The line its start tag begins on.
@@ -34,7 +34,7 @@ const xsd = (file: SourcePath, line: number): Source => ({ _tag: "xsd", file, li
 /**
  * The pinned `imsqti_asiv3p0p1_v1p0.xsd`.
  */
-const asiXsd: SourcePath = "imsqti_asiv3p0p1_v1p0.xsd";
+const imsqtiAsiv3p0p1V1p0Xsd: SourcePath = "imsqti_asiv3p0p1_v1p0.xsd";
 
 /**
  * The namespace of the `asi` vocabulary.
@@ -45,242 +45,410 @@ const asiNamespace = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
  * Every covered element, in the order the rules first name it.
  */
 export const coveredElements: readonly CoveredElement[] = [
-  { element: { local: "qti-assessment-item", namespace: asiNamespace }, source: xsd(asiXsd, 133) },
+  {
+    element: { local: "qti-assessment-item", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 133),
+  },
   {
     element: { local: "qti-assessment-section", namespace: asiNamespace },
-    source: xsd(asiXsd, 166),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 166),
   },
   {
     element: { local: "qti-assessment-stimulus", namespace: asiNamespace },
-    source: xsd(asiXsd, 196),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 196),
   },
-  { element: { local: "qti-assessment-test", namespace: asiNamespace }, source: xsd(asiXsd, 223) },
-  { element: { local: "a", namespace: asiNamespace }, source: xsd(asiXsd, 254) },
-  { element: { local: "abbr", namespace: asiNamespace }, source: xsd(asiXsd, 437) },
-  { element: { local: "acronym", namespace: asiNamespace }, source: xsd(asiXsd, 614) },
-  { element: { local: "address", namespace: asiNamespace }, source: xsd(asiXsd, 791) },
-  { element: { local: "article", namespace: asiNamespace }, source: xsd(asiXsd, 968) },
-  { element: { local: "aside", namespace: asiNamespace }, source: xsd(asiXsd, 1139) },
-  { element: { local: "audio", namespace: asiNamespace }, source: xsd(asiXsd, 1310) },
-  { element: { local: "b", namespace: asiNamespace }, source: xsd(asiXsd, 1505) },
-  { element: { local: "bdi", namespace: asiNamespace }, source: xsd(asiXsd, 1682) },
-  { element: { local: "bdo", namespace: asiNamespace }, source: xsd(asiXsd, 1853) },
-  { element: { local: "big", namespace: asiNamespace }, source: xsd(asiXsd, 2027) },
-  { element: { local: "blockquote", namespace: asiNamespace }, source: xsd(asiXsd, 2204) },
-  { element: { local: "br", namespace: asiNamespace }, source: xsd(asiXsd, 2384) },
-  { element: { local: "caption", namespace: asiNamespace }, source: xsd(asiXsd, 2558) },
-  { element: { local: "cite", namespace: asiNamespace }, source: xsd(asiXsd, 2729) },
-  { element: { local: "code", namespace: asiNamespace }, source: xsd(asiXsd, 2906) },
-  { element: { local: "col", namespace: asiNamespace }, source: xsd(asiXsd, 3083) },
-  { element: { local: "colgroup", namespace: asiNamespace }, source: xsd(asiXsd, 3260) },
-  { element: { local: "dd", namespace: asiNamespace }, source: xsd(asiXsd, 3434) },
-  { element: { local: "details", namespace: asiNamespace }, source: xsd(asiXsd, 3611) },
-  { element: { local: "dfn", namespace: asiNamespace }, source: xsd(asiXsd, 3785) },
-  { element: { local: "div", namespace: asiNamespace }, source: xsd(asiXsd, 3962) },
-  { element: { local: "dl", namespace: asiNamespace }, source: xsd(asiXsd, 4139) },
-  { element: { local: "dt", namespace: asiNamespace }, source: xsd(asiXsd, 4316) },
-  { element: { local: "em", namespace: asiNamespace }, source: xsd(asiXsd, 4493) },
-  { element: { local: "figcaption", namespace: asiNamespace }, source: xsd(asiXsd, 4670) },
-  { element: { local: "figure", namespace: asiNamespace }, source: xsd(asiXsd, 4841) },
-  { element: { local: "footer", namespace: asiNamespace }, source: xsd(asiXsd, 5012) },
-  { element: { local: "h1", namespace: asiNamespace }, source: xsd(asiXsd, 5183) },
-  { element: { local: "h2", namespace: asiNamespace }, source: xsd(asiXsd, 5360) },
-  { element: { local: "h3", namespace: asiNamespace }, source: xsd(asiXsd, 5537) },
-  { element: { local: "h4", namespace: asiNamespace }, source: xsd(asiXsd, 5714) },
-  { element: { local: "h5", namespace: asiNamespace }, source: xsd(asiXsd, 5891) },
-  { element: { local: "h6", namespace: asiNamespace }, source: xsd(asiXsd, 6068) },
-  { element: { local: "header", namespace: asiNamespace }, source: xsd(asiXsd, 6245) },
-  { element: { local: "hr", namespace: asiNamespace }, source: xsd(asiXsd, 6416) },
-  { element: { local: "i", namespace: asiNamespace }, source: xsd(asiXsd, 6590) },
-  { element: { local: "img", namespace: asiNamespace }, source: xsd(asiXsd, 6767) },
-  { element: { local: "kbd", namespace: asiNamespace }, source: xsd(asiXsd, 6956) },
-  { element: { local: "label", namespace: asiNamespace }, source: xsd(asiXsd, 7133) },
-  { element: { local: "li", namespace: asiNamespace }, source: xsd(asiXsd, 7304) },
-  { element: { local: "nav", namespace: asiNamespace }, source: xsd(asiXsd, 7475) },
-  { element: { local: "object", namespace: asiNamespace }, source: xsd(asiXsd, 7646) },
-  { element: { local: "ol", namespace: asiNamespace }, source: xsd(asiXsd, 7835) },
-  { element: { local: "p", namespace: asiNamespace }, source: xsd(asiXsd, 8012) },
-  { element: { local: "picture", namespace: asiNamespace }, source: xsd(asiXsd, 8189) },
-  { element: { local: "pre", namespace: asiNamespace }, source: xsd(asiXsd, 8360) },
-  { element: { local: "q", namespace: asiNamespace }, source: xsd(asiXsd, 8537) },
-  { element: { local: "rb", namespace: asiNamespace }, source: xsd(asiXsd, 8717) },
-  { element: { local: "rp", namespace: asiNamespace }, source: xsd(asiXsd, 8888) },
-  { element: { local: "rt", namespace: asiNamespace }, source: xsd(asiXsd, 9059) },
-  { element: { local: "rtc", namespace: asiNamespace }, source: xsd(asiXsd, 9230) },
-  { element: { local: "ruby", namespace: asiNamespace }, source: xsd(asiXsd, 9401) },
-  { element: { local: "samp", namespace: asiNamespace }, source: xsd(asiXsd, 9572) },
-  { element: { local: "section", namespace: asiNamespace }, source: xsd(asiXsd, 9749) },
-  { element: { local: "small", namespace: asiNamespace }, source: xsd(asiXsd, 9920) },
-  { element: { local: "source", namespace: asiNamespace }, source: xsd(asiXsd, 10_097) },
-  { element: { local: "span", namespace: asiNamespace }, source: xsd(asiXsd, 10_283) },
-  { element: { local: "strong", namespace: asiNamespace }, source: xsd(asiXsd, 10_460) },
-  { element: { local: "sub", namespace: asiNamespace }, source: xsd(asiXsd, 10_637) },
-  { element: { local: "summary", namespace: asiNamespace }, source: xsd(asiXsd, 10_814) },
-  { element: { local: "sup", namespace: asiNamespace }, source: xsd(asiXsd, 10_985) },
-  { element: { local: "table", namespace: asiNamespace }, source: xsd(asiXsd, 11_162) },
-  { element: { local: "tbody", namespace: asiNamespace }, source: xsd(asiXsd, 11_342) },
-  { element: { local: "td", namespace: asiNamespace }, source: xsd(asiXsd, 11_513) },
-  { element: { local: "tfoot", namespace: asiNamespace }, source: xsd(asiXsd, 11_708) },
-  { element: { local: "th", namespace: asiNamespace }, source: xsd(asiXsd, 11_879) },
-  { element: { local: "thead", namespace: asiNamespace }, source: xsd(asiXsd, 12_074) },
-  { element: { local: "tr", namespace: asiNamespace }, source: xsd(asiXsd, 12_245) },
-  { element: { local: "track", namespace: asiNamespace }, source: xsd(asiXsd, 12_416) },
-  { element: { local: "tt", namespace: asiNamespace }, source: xsd(asiXsd, 12_599) },
-  { element: { local: "ul", namespace: asiNamespace }, source: xsd(asiXsd, 12_776) },
-  { element: { local: "var", namespace: asiNamespace }, source: xsd(asiXsd, 12_953) },
-  { element: { local: "video", namespace: asiNamespace }, source: xsd(asiXsd, 13_130) },
+  {
+    element: { local: "qti-assessment-test", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 223),
+  },
+  { element: { local: "a", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 254) },
+  { element: { local: "abbr", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 437) },
+  {
+    element: { local: "acronym", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 614),
+  },
+  {
+    element: { local: "address", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 791),
+  },
+  {
+    element: { local: "article", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 968),
+  },
+  {
+    element: { local: "aside", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 1139),
+  },
+  {
+    element: { local: "audio", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 1310),
+  },
+  { element: { local: "b", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 1505) },
+  { element: { local: "bdi", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 1682) },
+  { element: { local: "bdo", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 1853) },
+  { element: { local: "big", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 2027) },
+  {
+    element: { local: "blockquote", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 2204),
+  },
+  { element: { local: "br", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 2384) },
+  {
+    element: { local: "caption", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 2558),
+  },
+  {
+    element: { local: "cite", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 2729),
+  },
+  {
+    element: { local: "code", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 2906),
+  },
+  { element: { local: "col", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 3083) },
+  {
+    element: { local: "colgroup", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 3260),
+  },
+  { element: { local: "dd", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 3434) },
+  {
+    element: { local: "details", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 3611),
+  },
+  { element: { local: "dfn", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 3785) },
+  { element: { local: "div", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 3962) },
+  { element: { local: "dl", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 4139) },
+  { element: { local: "dt", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 4316) },
+  { element: { local: "em", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 4493) },
+  {
+    element: { local: "figcaption", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 4670),
+  },
+  {
+    element: { local: "figure", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 4841),
+  },
+  {
+    element: { local: "footer", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 5012),
+  },
+  { element: { local: "h1", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 5183) },
+  { element: { local: "h2", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 5360) },
+  { element: { local: "h3", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 5537) },
+  { element: { local: "h4", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 5714) },
+  { element: { local: "h5", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 5891) },
+  { element: { local: "h6", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 6068) },
+  {
+    element: { local: "header", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 6245),
+  },
+  { element: { local: "hr", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 6416) },
+  { element: { local: "i", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 6590) },
+  { element: { local: "img", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 6767) },
+  { element: { local: "kbd", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 6956) },
+  {
+    element: { local: "label", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 7133),
+  },
+  { element: { local: "li", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 7304) },
+  { element: { local: "nav", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 7475) },
+  {
+    element: { local: "object", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 7646),
+  },
+  { element: { local: "ol", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 7835) },
+  { element: { local: "p", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 8012) },
+  {
+    element: { local: "picture", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 8189),
+  },
+  { element: { local: "pre", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 8360) },
+  { element: { local: "q", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 8537) },
+  { element: { local: "rb", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 8717) },
+  { element: { local: "rp", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 8888) },
+  { element: { local: "rt", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 9059) },
+  { element: { local: "rtc", namespace: asiNamespace }, source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 9230) },
+  {
+    element: { local: "ruby", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 9401),
+  },
+  {
+    element: { local: "samp", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 9572),
+  },
+  {
+    element: { local: "section", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 9749),
+  },
+  {
+    element: { local: "small", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 9920),
+  },
+  {
+    element: { local: "source", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 10_097),
+  },
+  {
+    element: { local: "span", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 10_283),
+  },
+  {
+    element: { local: "strong", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 10_460),
+  },
+  {
+    element: { local: "sub", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 10_637),
+  },
+  {
+    element: { local: "summary", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 10_814),
+  },
+  {
+    element: { local: "sup", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 10_985),
+  },
+  {
+    element: { local: "table", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 11_162),
+  },
+  {
+    element: { local: "tbody", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 11_342),
+  },
+  {
+    element: { local: "td", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 11_513),
+  },
+  {
+    element: { local: "tfoot", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 11_708),
+  },
+  {
+    element: { local: "th", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 11_879),
+  },
+  {
+    element: { local: "thead", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 12_074),
+  },
+  {
+    element: { local: "tr", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 12_245),
+  },
+  {
+    element: { local: "track", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 12_416),
+  },
+  {
+    element: { local: "tt", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 12_599),
+  },
+  {
+    element: { local: "ul", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 12_776),
+  },
+  {
+    element: { local: "var", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 12_953),
+  },
+  {
+    element: { local: "video", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 13_130),
+  },
   {
     element: { local: "qti-assessment-item-ref", namespace: asiNamespace },
-    source: xsd(asiXsd, 13_341),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 13_341),
   },
   {
     element: { local: "qti-assessment-section-ref", namespace: asiNamespace },
-    source: xsd(asiXsd, 13_365),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 13_365),
   },
   {
     element: { local: "qti-assessment-stimulus-ref", namespace: asiNamespace },
-    source: xsd(asiXsd, 13_380),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 13_380),
   },
   {
     element: { local: "qti-associable-hotspot", namespace: asiNamespace },
-    source: xsd(asiXsd, 13_395),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 13_395),
   },
   {
     element: { local: "qti-associate-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 13_596),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 13_596),
   },
-  { element: { local: "qti-card-entry", namespace: asiNamespace }, source: xsd(asiXsd, 13_782) },
+  {
+    element: { local: "qti-card-entry", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 13_782),
+  },
   {
     element: { local: "qti-choice-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 13_794),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 13_794),
   },
   {
     element: { local: "qti-custom-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 13_989),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 13_989),
   },
   {
     element: { local: "qti-drawing-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 14_169),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 14_169),
   },
   {
     element: { local: "qti-end-attempt-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 14_346),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 14_346),
   },
   {
     element: { local: "qti-extended-text-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 14_529),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 14_529),
   },
   {
     element: { local: "qti-feedback-block", namespace: asiNamespace },
-    source: xsd(asiXsd, 14_736),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 14_736),
   },
   {
     element: { local: "qti-feedback-inline", namespace: asiNamespace },
-    source: xsd(asiXsd, 14_922),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 14_922),
   },
-  { element: { local: "qti-gap", namespace: asiNamespace }, source: xsd(asiXsd, 15_108) },
-  { element: { local: "qti-gap-img", namespace: asiNamespace }, source: xsd(asiXsd, 15_297) },
+  {
+    element: { local: "qti-gap", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 15_108),
+  },
+  {
+    element: { local: "qti-gap-img", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 15_297),
+  },
   {
     element: { local: "qti-gap-match-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 15_495),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 15_495),
   },
-  { element: { local: "qti-gap-text", namespace: asiNamespace }, source: xsd(asiXsd, 15_690) },
+  {
+    element: { local: "qti-gap-text", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 15_690),
+  },
   {
     element: { local: "qti-graphic-associate-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 15_879),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 15_879),
   },
   {
     element: { local: "qti-graphic-gap-match-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 16_062),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 16_062),
   },
   {
     element: { local: "qti-graphic-order-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 16_254),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 16_254),
   },
   {
     element: { local: "qti-hotspot-choice", namespace: asiNamespace },
-    source: xsd(asiXsd, 16_437),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 16_437),
   },
   {
     element: { local: "qti-hotspot-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 16_629),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 16_629),
   },
-  { element: { local: "qti-hottext", namespace: asiNamespace }, source: xsd(asiXsd, 16_818) },
+  {
+    element: { local: "qti-hottext", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 16_818),
+  },
   {
     element: { local: "qti-hottext-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 17_004),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 17_004),
   },
-  { element: { local: "qti-html-content", namespace: asiNamespace }, source: xsd(asiXsd, 17_193) },
-  { element: { local: "qti-inline-choice", namespace: asiNamespace }, source: xsd(asiXsd, 17_202) },
+  {
+    element: { local: "qti-html-content", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 17_193),
+  },
+  {
+    element: { local: "qti-inline-choice", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 17_202),
+  },
   {
     element: { local: "qti-inline-choice-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 17_385),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 17_385),
   },
-  { element: { local: "qti-label", namespace: asiNamespace }, source: xsd(asiXsd, 17_577) },
+  {
+    element: { local: "qti-label", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 17_577),
+  },
   {
     element: { local: "qti-match-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 17_754),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 17_754),
   },
   {
     element: { local: "qti-media-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 17_949),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 17_949),
   },
   {
     element: { local: "qti-modal-feedback", namespace: asiNamespace },
-    source: xsd(asiXsd, 18_141),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 18_141),
   },
   {
     element: { local: "qti-order-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 18_159),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 18_159),
   },
   {
     element: { local: "qti-portable-custom-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 18_357),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 18_357),
   },
   {
     element: { local: "qti-position-object-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 18_540),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 18_540),
   },
   {
     element: { local: "qti-position-object-stage", namespace: asiNamespace },
-    source: xsd(asiXsd, 18_723),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 18_723),
   },
-  { element: { local: "qti-prompt", namespace: asiNamespace }, source: xsd(asiXsd, 18_732) },
-  { element: { local: "qti-rubric-block", namespace: asiNamespace }, source: xsd(asiXsd, 18_903) },
+  {
+    element: { local: "qti-prompt", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 18_732),
+  },
+  {
+    element: { local: "qti-rubric-block", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 18_903),
+  },
   {
     element: { local: "qti-select-point-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 19_269),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 19_269),
   },
   {
     element: { local: "qti-simple-associable-choice", namespace: asiNamespace },
-    source: xsd(asiXsd, 19_452),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 19_452),
   },
-  { element: { local: "qti-simple-choice", namespace: asiNamespace }, source: xsd(asiXsd, 19_644) },
+  {
+    element: { local: "qti-simple-choice", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 19_644),
+  },
   {
     element: { local: "qti-simple-match-set", namespace: asiNamespace },
-    source: xsd(asiXsd, 19_827),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 19_827),
   },
   {
     element: { local: "qti-slider-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 19_836),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 19_836),
   },
-  { element: { local: "qti-stimulus-body", namespace: asiNamespace }, source: xsd(asiXsd, 20_031) },
+  {
+    element: { local: "qti-stimulus-body", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 20_031),
+  },
   {
     element: { local: "qti-template-block", namespace: asiNamespace },
-    source: xsd(asiXsd, 20_202),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 20_202),
   },
   {
     element: { local: "qti-template-inline", namespace: asiNamespace },
-    source: xsd(asiXsd, 20_388),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 20_388),
   },
-  { element: { local: "qti-test-feedback", namespace: asiNamespace }, source: xsd(asiXsd, 20_760) },
-  { element: { local: "qti-test-part", namespace: asiNamespace }, source: xsd(asiXsd, 20_781) },
+  {
+    element: { local: "qti-test-feedback", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 20_760),
+  },
+  {
+    element: { local: "qti-test-part", namespace: asiNamespace },
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 20_781),
+  },
   {
     element: { local: "qti-text-entry-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 20_802),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 20_802),
   },
   {
     element: { local: "qti-upload-interaction", namespace: asiNamespace },
-    source: xsd(asiXsd, 21_000),
+    source: xsd(imsqtiAsiv3p0p1V1p0Xsd, 21_000),
   },
 ];

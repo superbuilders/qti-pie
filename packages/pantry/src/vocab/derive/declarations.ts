@@ -74,6 +74,7 @@ import type { AttributeRow, AttributeUse, XsdSchema } from "#pantry/vocab/derive
 import { builtinBases, valueDomainOf } from "#pantry/vocab/derive/domains.ts";
 import type { DomainError } from "#pantry/vocab/derive/domains.ts";
 import {
+  commentOf,
   complexTypeIn,
   declarationsIn,
   derivationsOf,
@@ -781,21 +782,6 @@ export const governingRowsOf = ({ types }: Pick<DeclarationsReading, "types">): 
     })),
   };
 };
-
-/**
- * The lines of a JSDoc comment; `vp fmt` wraps them.
- *
- * @param paragraphs - Each paragraph as its lines.
- * @returns The comment, from its opening line to its closing one.
- */
-const commentOf = (paragraphs: readonly (readonly string[])[]): readonly string[] => [
-  "/**",
-  ...paragraphs.flatMap((lines, index) => [
-    ...(index === 0 ? [] : [" *"]),
-    ...lines.map((line) => ` * ${line}`),
-  ]),
-  " */",
-];
 
 /**
  * Write the vocabularies leaf, unformatted.

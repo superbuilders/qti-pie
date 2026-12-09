@@ -1264,7 +1264,7 @@ interface ModelsLeaf {
  * @param paragraphs - Each paragraph as its lines.
  * @returns The comment, from its opening line to its closing one.
  */
-const commentOf = (paragraphs: readonly (readonly string[])[]): readonly string[] => [
+export const commentOf = (paragraphs: readonly (readonly string[])[]): readonly string[] => [
   "/**",
   ...paragraphs.flatMap((lines, index) => [
     ...(index === 0 ? [] : [" *"]),
