@@ -1,6 +1,6 @@
 /**
  * The attribute declarations, attribute wildcards and text types the pinned XSDs give every kind:
- * 9038 declarations, 402 wildcards and 69 text types.
+ * 9038 declarations, 404 wildcards and 69 text types.
  *
  * Beside them, the governing types an `xsi:type` may give an element (spec readings
  * `wildcard-xsi-type` and `governing-type`): 907 attribute declarations and 15 wildcards of the
@@ -25458,6 +25458,7 @@ export const attributeWildcards: readonly AttributeWildcard[] = [
   wildcard("lom:taxonPath", "##other", "lax"),
   wildcard("lom:keyword", "##other", "lax"),
   wildcard("lom:role", "##other", "lax"),
+  wildcard("lom:role.metaMetadata", "##other", "lax"),
   wildcard("lom:dateTime", "##other", "lax"),
   wildcard("lom:duration.string", "##other", "lax"),
   wildcard("lom:interactivityType", "##other", "lax"),
@@ -25489,6 +25490,7 @@ export const attributeWildcards: readonly AttributeWildcard[] = [
   wildcard("lom:relation", "##other", "lax"),
   wildcard("lom:annotation", "##other", "lax"),
   wildcard("lom:classification", "##other", "lax"),
+  wildcard("lom:contribute.metaMetadata", "##other", "lax"),
   wildcard("lom:metadataschema", "##other", "lax"),
   wildcard("lom:type", "##other", "lax"),
   wildcard("lom:name", "##other", "lax"),

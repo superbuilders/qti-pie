@@ -85,10 +85,26 @@ const typedHandles: readonly TypedHandle[] = [
     "cp:metadata.resource": ["metadata", "ResourceMetadataDType"],
   }),
   ...decided(vocabularyNamespaces.lom.namespace, {
+    /**
+     * A lifeCycle's contribute (LOM 2.3), whose role is LOM 2.3.1's.
+     */
+    "lom:contribute": ["contribute", "ContributeLifeCycle.Type"],
+    /**
+     * A metaMetadata's contribute (LOM 3.2), whose role is LOM 3.2.1's.
+     */
+    "lom:contribute.metaMetadata": ["contribute", "ContributeMetaMetadata.Type"],
     "lom:duration": ["duration", "Duration.Type"],
     "lom:duration.string": ["duration", "CharacterString.Type"],
     "lom:entry": ["entry", "CharacterString.Type"],
     "lom:entry.langString": ["entry", "LangString.Type"],
+    /**
+     * A lifeCycle contribute's role, a term of LOM 2.3.1's vocabulary.
+     */
+    "lom:role": ["role", "RoleLifeCycle.Type"],
+    /**
+     * A metaMetadata contribute's role, a term of LOM 3.2.1's vocabulary, `creator` or `validator`.
+     */
+    "lom:role.metaMetadata": ["role", "RoleMetaMetadata.Type"],
     "lom:source": ["source", "CharacterString.Type"],
     "lom:source.langString": ["source", "LangString.Type"],
   }),

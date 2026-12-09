@@ -699,6 +699,29 @@ const declaredNameOf = (declared: Declared): Option.Option<ExpandedName> =>
   declared._tag === "anyType" ? Option.some(anyTypeName) : declared.named;
 
 /**
+ * Whether two declarations name one type: both the same named type, or both anonymous. A kind is
+ * its element and its type (`naming.ts`), so an element declared with two named types is two
+ * kinds, whatever their models, since an `xsi:type` names a derivation of one of them only.
+ *
+ * @param a - One declaration's type name.
+ * @param b - The other's.
+ * @returns Whether they are one.
+ */
+const sameTypeName = (a: Option.Option<ExpandedName>, b: Option.Option<ExpandedName>): boolean =>
+  Option.makeEquivalence(
+    (x: ExpandedName, y: ExpandedName) => x.local === y.local && x.namespace === y.namespace,
+  )(a, b);
+
+/**
+ * A declaration's type name as a message writes it.
+ *
+ * @param name - The type's name, `None` for an anonymous type.
+ * @returns `{namespace}local`, or `an anonymous type`.
+ */
+const typeText = (name: Option.Option<ExpandedName>): string =>
+  Option.match(name, { onNone: () => "an anonymous type", onSome: nameKey });
+
+/**
  * A particle's structure, without its sources, as text.
  *
  * @param particle - The particle.
@@ -786,8 +809,14 @@ export const modelsOf = (
           type._tag === "complex" ? type.definition : declaration,
         );
 
+        const declaredType = declaredNameOf(type);
+
         if (Option.isNone(known)) {
-          models.set(kind, { content, source, type: declaredNameOf(type) });
+          models.set(kind, { content, source, type: declaredType });
+        } else if (!sameTypeName(known.value.type, declaredType)) {
+          return yield* refuse(
+            `the kind ${kind} is declared with two types, ${typeText(known.value.type)} and ${typeText(declaredType)}; name each of its types in src/vocab/derive/naming.ts`,
+          );
         } else if (structureOf(known.value.content) !== structureOf(content)) {
           return yield* refuse(
             `the kind ${kind} is declared with two content models; name each of its types in src/vocab/derive/naming.ts`,

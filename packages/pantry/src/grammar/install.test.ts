@@ -807,8 +807,8 @@ describe("the installed relations", () => {
     );
     assert.strictEqual(
       capped.length,
-      83,
-      "the loose LOM binding's 82 capped (parent, kind) pairs, and a figure's caption (spec reading `single-figcaption`)",
+      87,
+      "the loose LOM binding's 86 capped (parent, kind) pairs, and a figure's caption (spec reading `single-figcaption`)",
     );
     assert.deepStrictEqual(
       new Set(

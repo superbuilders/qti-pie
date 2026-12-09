@@ -630,14 +630,16 @@ const lomCapSource = (lines: readonly [number, ...number[]]): string =>
 /**
  * The loose LOM binding's 94 at-most-one asserts (spec reading `lom-repetition`), by the kind of
  * each Schematron rule's context: each asserted element as its kind there, with the lines of the
- * asserts that cap it. They are 82 (parent, kind) pairs: `lom:contribute` and `lom:role` stand in
- * two contexts, and `lom:date` and `lom:identifier` in three, and each context asserts the same
- * caps of the kind, so a cap holds wherever the kind stands.
+ * asserts that cap it. They are 86 (parent, kind) pairs: `lom:date` and `lom:identifier` stand in
+ * three contexts, and each context asserts the same caps of the kind, so a cap holds wherever the
+ * kind stands.
  *
  * Each assert is `count(lom:X) = 0 or count(lom:X) = 1` over a rule whose context is an absolute
  * path from `lom:lom` (lines 93 to 911), and each caps exactly an element the binding's XSD
- * declares `maxOccurs="1"` inside its type's unbounded choice. The three local names the binding
- * declares with two types are named by the type they hold in the context: `duration` is
+ * declares `maxOccurs="1"` inside its type's unbounded choice. The five local names the binding
+ * declares with two types are named by the type they hold in the context: `contribute` and `role`
+ * are `lom:contribute` and `lom:role` in `lom:lifeCycle`, and `lom:contribute.metaMetadata` and
+ * `lom:role.metaMetadata` in `lom:metaMetadata`; `duration` is
  * `lom:duration` (`Duration.Type`, line 1583) in `lom:technical`, and `lom:duration.string` in a
  * duration; `entry` is `lom:entry.langString` in `lom:taxon`; `source` is `lom:source.langString`
  * in `lom:taxonPath` (`src/vocab/derive/naming.ts`).
@@ -676,8 +678,15 @@ const lomCaps: readonly (readonly [string, readonly (readonly [string, number, .
     [
       "lom:contribute",
       [
-        ["lom:role", 183, 202],
-        ["lom:date", 187, 206],
+        ["lom:role", 183],
+        ["lom:date", 187],
+      ],
+    ],
+    [
+      "lom:contribute.metaMetadata",
+      [
+        ["lom:role.metaMetadata", 202],
+        ["lom:date", 206],
       ],
     ],
     [
@@ -835,8 +844,15 @@ const lomCaps: readonly (readonly [string, readonly (readonly [string, number, .
     [
       "lom:role",
       [
-        ["lom:source", 742, 761],
-        ["lom:value", 746, 765],
+        ["lom:source", 742],
+        ["lom:value", 746],
+      ],
+    ],
+    [
+      "lom:role.metaMetadata",
+      [
+        ["lom:source", 761],
+        ["lom:value", 765],
       ],
     ],
     [

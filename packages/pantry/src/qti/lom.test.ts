@@ -122,16 +122,16 @@ type TermRow = gCompile.EvaluatedRow<typeof LomTerm>;
  * the query holds it.
  *
  * @param parentKind - Its term's element.
- * @param stringValue - Its folded text.
+ * @param text - Its folded text, collapsed.
  * @returns Whether it holds the check.
  */
-const termHolds = (parentKind: TermRow["parentKind"], stringValue: string): boolean => {
+const termHolds = (parentKind: TermRow["parentKind"], text: string): boolean => {
   const row: TermRow = {
     package: "p",
     parentKind,
     path: "imsmanifest.xml",
     start: 8n,
-    stringValue,
+    text,
   };
 
   return heldBy(
@@ -142,6 +142,27 @@ const termHolds = (parentKind: TermRow["parentKind"], stringValue: string): bool
     "LOM_vocabulary",
   );
 };
+
+/**
+ * A run of XML Schema's white space, tab, line feed, carriage return and space.
+ */
+const whiteSpaceRun = regex("[\\t\\n\\r ]+", "g");
+
+/**
+ * A space at either end of a text.
+ */
+const edgeSpace = regex("^ | $", "g");
+
+/**
+ * A text as XML Schema's whiteSpace collapse leaves it (XML Schema 1.0 Part 2, §4.3.6, "after the
+ * processing implied by replace, contiguous sequences of #x20's are collapsed to a single #x20, and
+ * leading and trailing #x20's are removed"), the form LOM vocabulary compares a term's value in, as
+ * it compares its source.
+ *
+ * @param text - The text as written.
+ * @returns It collapsed.
+ */
+const collapsed = (text: string): string => text.replace(whiteSpaceRun, " ").replace(edgeSpace, "");
 
 /**
  * LOM's vocabularies as the standard lists them, the oracle the narrowing is held to: IEEE
@@ -192,15 +213,16 @@ const vocabularies = {
     "script writer",
     "instructional designer",
     "subject matter expert",
-    "creator",
   ],
+  "lom:role.metaMetadata": ["creator", "validator"],
   "lom:status": ["draft", "final", "revised", "unavailable"],
 } as const;
 
 /**
  * Every value the vocabulary box writes in each element: each term of every vocabulary, so a term
  * of one is written in the others, and 1EdTech's own spellings under `LOMv1.0` (`Creator`, `Final`,
- * `Discipline`, `Educational Level`), and a term of no vocabulary.
+ * `Discipline`, `Educational Level`), a term written padded (` author`, a tab and a line feed in
+ * `educational level`), and a term of no vocabulary.
  */
 const writtenValues = [
   ...new Set([
@@ -210,6 +232,7 @@ const writtenValues = [
     "Discipline",
     "Educational Level",
     " author",
+    "educational\t level\n",
     "replaces",
   ]),
 ] as const;
@@ -225,7 +248,7 @@ const isVocabularyKind = (kind: string): kind is keyof typeof vocabularies =>
 
 describe("LOM vocabulary", () => {
   it.effect(
-    "holds a status, a role, a kind and a purpose of LOM's own vocabulary to exactly LOM's terms, over every vocabulary by every value the box writes",
+    "holds a status, a role of each category to its own category's terms, a kind and a purpose of LOM's own vocabulary to exactly LOM's terms, over every vocabulary by every value the box writes",
     (ctx) =>
       Effect.gen(function* everyTerm() {
         const kinds = Rec.keys(vocabularies);
@@ -260,11 +283,11 @@ describe("LOM vocabulary", () => {
             ([parent, value], c) =>
               Effect.sync(() => {
                 const terms: readonly string[] = vocabularies[parent];
-                const held = terms.includes(value);
+                const held = terms.includes(collapsed(value));
 
                 c.note(held ? "a term" : "no term");
                 assert.strictEqual(
-                  termHolds(parent, value),
+                  termHolds(parent, collapsed(value)),
                   held,
                   `${JSON.stringify(value)} in ${parent}`,
                 );
@@ -888,7 +911,10 @@ layer(NodeServices.layer, { excludeTestServices: true })("the producers' manifes
             `LOM vCard at ${String(start)}, a node of the manifest, a document records are read from, so RecordNode delivers it`,
           );
           if (kind === "lom:value" && isVocabularyKind(parentKind)) {
-            assert.isTrue(termHolds(parentKind, stringValue), `LOM vocabulary at ${String(start)}`);
+            assert.isTrue(
+              termHolds(parentKind, collapsed(stringValue)),
+              `LOM vocabulary at ${String(start)}`,
+            );
           }
         }
       }).pipe(Effect.scoped),
