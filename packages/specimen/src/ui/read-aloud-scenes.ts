@@ -16,6 +16,9 @@
  */
 import { createHash } from "node:crypto";
 import { Data, Effect, Option, Schema } from "effect";
+import { singlesIn } from "@qti-pie/plate";
+import { PostedResponses } from "@qti-pie/plate/codec";
+import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Scope } from "effect";
 import type { Locator, Page } from "playwright-core";
 import { acceptedItem, acceptedStimulus, configure, startingResponses } from "@qti-pie/plate";
@@ -24,7 +27,7 @@ import { speechFactsOf } from "@qti-pie/plate/speech/facts";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
-import type { Recording, Seen } from "#specimen/ui/hydrate-account.ts";
+import type { ForeignTarget, Recording, Seen } from "#specimen/ui/hydrate-account.ts";
 import type { Scene } from "#specimen/ui/hydrate-page.tsx";
 import {
   EndedEndless,
@@ -177,6 +180,32 @@ const speechOf = (
   });
 
 /**
+ * Hold a document's recordings to the parts and Media it names: a recording under a name the
+ * document gives neither a said part nor a Media would be served for nothing, a misspelt key that
+ * leaves its part unsaid.
+ *
+ * @param document The document.
+ * @param recordings Each recording's address, by its part or its Media's name.
+ * @returns Nothing; fails naming each name the document lacks.
+ */
+const recordingsNamed = (
+  document: Synthetic,
+  recordings: Readonly<Record<string, string>>,
+): Effect.Effect<void, DrivingFailure> => {
+  const unknown = Object.keys(recordings).filter(
+    (name) => !Object.hasOwn(document.said, name) && !Object.hasOwn(document.media, name),
+  );
+
+  return unknown.length === 0
+    ? Effect.void
+    : Effect.fail(
+        new DrivingFailure({
+          step: `${document.location} names no said part or Media ${unknown.join(", ")}, which the show gives a recording`,
+        }),
+      );
+};
+
+/**
  * Open a synthetic document as content the database admitted.
  *
  * @param document The document.
@@ -211,6 +240,34 @@ const saidAsNamed = (
 };
 
 /**
+ * Hold the host's recordings to the sentences a show says: every said sentence of the item and its
+ * passages has its part's recording, so no control plays an address the host does not serve.
+ *
+ * @param addresses Each recording's address, by its sentence's key.
+ * @param said The sentences of the item and of each passage, as plate found them.
+ * @param location The item, for the failure.
+ * @returns Nothing; fails naming each script given no recording.
+ */
+const unsaid = (
+  addresses: ReadonlyMap<string, string>,
+  said: readonly Accepted["said"][],
+  location: string,
+): Effect.Effect<void, DrivingFailure> => {
+  const missing = said
+    .flatMap((each) => (each.ok ? each.sentences : []))
+    .map((sentence) => String(sentence.script))
+    .filter((script) => !addresses.has(keyOf(script)));
+
+  return missing.length === 0
+    ? Effect.void
+    : Effect.fail(
+        new DrivingFailure({
+          step: `${location} says ${JSON.stringify(missing)}, which the show gives no recording`,
+        }),
+      );
+};
+
+/**
  * Build an item as a host shows it in answering: accepted, its Media recordings' addresses in
  * `assets`, the child hearing content read aloud, and the host serving each said part's recording
  * of the item and its passages at the address the rule gives it, by its sentence's key, and none
@@ -223,18 +280,23 @@ const saidAsNamed = (
 const answeringOf = (show: ShowSpec): Effect.Effect<Answering, DrivingFailure> =>
   Effect.gen(function* built() {
     const item = yield* Effect.fromOption(acceptedItem(yield* opened(show.document)));
-    const stimuli = yield* Effect.all(
-      (show.stimuli ?? []).map((each) =>
-        opened(each.document).pipe(
-          Effect.flatMap((verdict) => Effect.fromOption(acceptedStimulus(verdict))),
-        ),
+    const passages = yield* Effect.forEach(show.stimuli ?? [], (each) =>
+      opened(each.document).pipe(
+        Effect.flatMap((verdict) => Effect.fromOption(acceptedStimulus(verdict))),
+        Effect.map((accepted) => ({ accepted, spec: each })),
       ),
     );
+    const stimuli = passages.map(({ accepted }) => accepted);
 
+    yield* recordingsNamed(show.document, show.recordings);
     yield* saidAsNamed(show.document, item.said);
     yield* Effect.forEach(
-      (show.stimuli ?? []).map((each, index) => [each.document, stimuli[index]?.said] as const),
-      ([document, said]) => (said === undefined ? Effect.void : saidAsNamed(document, said)),
+      passages,
+      ({ accepted, spec }) =>
+        Effect.andThen(
+          recordingsNamed(spec.document, spec.recordings),
+          saidAsNamed(spec.document, accepted.said),
+        ),
       { discard: true },
     );
 
@@ -249,6 +311,12 @@ const answeringOf = (show: ShowSpec): Effect.Effect<Answering, DrivingFailure> =
       ...speechOf(show.document, show.recordings),
       ...(show.stimuli ?? []).flatMap((each) => speechOf(each.document, each.recordings)),
     ]);
+    yield* unsaid(
+      addresses,
+      [item.said, ...stimuli.map((each) => each.said)],
+      show.document.location,
+    );
+
     const props: ItemProps = {
       configuration,
       host: {
@@ -308,13 +376,13 @@ export interface Driven {
    *
    * @param src Its file.
    * @param muted Whether it is muted, as a decorative video is.
-   * @param frame The key of the item whose frame it plays in, empty for the page.
+   * @param target The page, or the frame of an item it plays in.
    * @returns The play.
    */
   readonly foreign: (
     src: string,
     muted: boolean,
-    frame: string,
+    target: ForeignTarget,
   ) => Effect.Effect<void, RuleFailure>;
   /**
    * Wait for the page to paint and go idle, so every `play` an action caused has been heard, then
@@ -416,12 +484,14 @@ export interface Driven {
     after: number,
   ) => Effect.Effect<void, RuleFailure>;
   /**
-   * Give the text of the first element a selector finds, empty where it finds none.
+   * Give the text of the first element a selector finds in an item's section, in the page or in
+   * the frame it stands in; fails where it finds none.
    *
-   * @param selector The selector.
+   * @param show The item's key.
+   * @param selector The selector, within the item's section.
    * @returns Its text.
    */
-  readonly textOf: (selector: string) => Effect.Effect<string, RuleFailure>;
+  readonly textOf: (show: string, selector: string) => Effect.Effect<string, RuleFailure>;
   /**
    * The page.
    */
@@ -466,18 +536,6 @@ const joinedPlayer = (button: Element): boolean => {
 };
 
 /**
- * One response as a host posts it, as far as a rule reads it, a processing value: a single's
- * value, or a container's values, NULL holding neither.
- */
-const PostedValues = Schema.Record(
-  Schema.String,
-  Schema.Struct({
-    value: Schema.optional(Schema.Unknown),
-    values: Schema.optional(Schema.Array(Schema.Unknown)),
-  }),
-);
-
-/**
  * Drive a hydrated page.
  *
  * @param hydrated The page.
@@ -495,11 +553,19 @@ const drivenOf = (hydrated: HydratedScene): Driven => {
    */
   const account = Effect.gen(function* checked() {
     const read = yield* attempt("read the page's account", () =>
-      page.evaluate(() => ({
-        overlaps: window.account?.overlaps() ?? [],
-        recordings: window.account?.recordings() ?? [],
-        seen: window.account?.seen() ?? [],
-      })),
+      page.evaluate(() => {
+        const ledger = window.account;
+
+        if (ledger === undefined) {
+          throw new Error("The page keeps no account of its media (window.account).");
+        }
+
+        return {
+          overlaps: ledger.overlaps(),
+          recordings: ledger.recordings(),
+          seen: ledger.seen(),
+        };
+      }),
     );
     const ended = read.recordings.find(
       (each) => endlessAddress(each.src) && Number.isFinite(each.duration),
@@ -564,8 +630,8 @@ const drivenOf = (hydrated: HydratedScene): Driven => {
     });
 
   const mediaControl = (show: string, index: number) =>
-    page
-      .locator(`${sectionOf(show)} [data-slot=plate-media]`)
+    sectionAt(show)
+      .locator("[data-slot=plate-media]")
       .nth(index)
       .locator("[data-slot=plate-media-controls] button")
       .first();
@@ -573,7 +639,17 @@ const drivenOf = (hydrated: HydratedScene): Driven => {
   const settled = Effect.andThen(
     painted,
     Effect.andThen(
-      attempt("waited for every play to settle", () => page.evaluate(() => window.account?.idle())),
+      attempt("waited for every play to settle", () =>
+        page.evaluate(async () => {
+          const ledger = window.account;
+
+          if (ledger === undefined) {
+            throw new Error("The page keeps no account of its media (window.account).");
+          }
+
+          await ledger.idle();
+        }),
+      ),
       painted,
     ),
   );
@@ -582,14 +658,20 @@ const drivenOf = (hydrated: HydratedScene): Driven => {
     account,
     ariaTree: attempt("read the page's accessible tree", () => page.locator("main").ariaSnapshot()),
     crowded: hydrated.crowded,
-    foreign: (src, muted, frame) =>
+    foreign: (src, muted, target) =>
       Effect.gen(function* played() {
         yield* attempt(`played the host's own ${src}`, () =>
           page.evaluate(
             ([file, quiet, inFrame]) => {
-              window.account?.foreign(file, quiet, inFrame);
+              const ledger = window.account;
+
+              if (ledger === undefined) {
+                throw new Error("The page keeps no account of its media (window.account).");
+              }
+
+              ledger.foreign(file, quiet, inFrame);
             },
-            [src, muted, frame] as const,
+            [src, muted, target] as const,
           ),
         );
         yield* settled;
@@ -601,25 +683,44 @@ const drivenOf = (hydrated: HydratedScene): Driven => {
         painted,
       ),
     mediaControlText: (show, index) =>
-      attempt(`read the control of Media ${String(index)} in ${show}`, async () =>
-        (await mediaControl(show, index).count()) === 1
-          ? ((await mediaControl(show, index).textContent()) ?? "")
-          : "",
+      Effect.flatMap(
+        attempt(`read the control of Media ${String(index)} in ${show}`, async () =>
+          (await mediaControl(show, index).count()) === 1
+            ? Option.some((await mediaControl(show, index).textContent()) ?? "")
+            : Option.none(),
+        ),
+        Option.match({
+          onNone: () =>
+            Effect.fail(
+              new DrivingFailure({
+                step: `read the control of Media ${String(index)} in ${show}: the page holds none`,
+              }),
+            ),
+          onSome: (text) => Effect.succeed(text),
+        }),
       ),
     page,
     painted,
     posted: (show) =>
       Effect.flatMap(
         attempt("read the posted responses", () =>
-          page.evaluate((key) => window.hydrated?.posted[key] ?? {}, show),
+          page.evaluate((key) => {
+            const kept = window.hydrated;
+
+            if (kept === undefined || !Object.hasOwn(kept.posted, key)) {
+              throw new Error(`The page keeps no posted responses of the item ${key}.`);
+            }
+
+            return kept.posted[key];
+          }, show),
         ),
         (read) =>
           Effect.mapError(
-            Effect.map(Schema.decodeUnknownEffect(PostedValues)(read), (responses) =>
+            Effect.map(Schema.decodeUnknownEffect(PostedResponses)(read), (responses) =>
               Object.fromEntries(
-                Object.entries(responses).map(([identifier, { value, values }]) => [
+                Object.entries(responses).map(([identifier, value]) => [
                   identifier,
-                  (values ?? (value === undefined ? [] : [value])).map(String).join(", "),
+                  singlesIn(value).map(writeValue).join(", "),
                 ]),
               ),
             ),
@@ -770,9 +871,24 @@ const drivenOf = (hydrated: HydratedScene): Driven => {
         );
         yield* painted;
       }),
-    textOf: (selector) =>
-      attempt(`read the text of ${selector}`, () =>
-        page.evaluate((query) => document.querySelector(query)?.textContent ?? "", selector),
+    textOf: (show, selector) =>
+      Effect.flatMap(
+        attempt(`read the text of ${selector} in ${show}`, async () => {
+          const found = sectionAt(show).locator(selector).first();
+
+          return (await found.count()) === 0
+            ? Option.none()
+            : Option.some((await found.textContent()) ?? "");
+        }),
+        Option.match({
+          onNone: () =>
+            Effect.fail(
+              new DrivingFailure({
+                step: `read the text of ${selector} in ${show}: the item holds none`,
+              }),
+            ),
+          onSome: (text) => Effect.succeed(text),
+        }),
       ),
     traffic: hydrated.traffic,
   };
@@ -801,7 +917,7 @@ export const readAloudPages: Effect.Effect<
           );
 
           return {
-            scene: spec.first.map((key) => entryOf({ key })),
+            scene: spec.first.map((key): FirstEntry => ({ hidden: false, key, slot: key })),
             shows: new Map(shows),
             strict,
           };
