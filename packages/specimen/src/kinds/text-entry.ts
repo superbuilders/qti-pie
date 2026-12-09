@@ -5,7 +5,7 @@
  * @module
  */
 import { Option } from "effect";
-import type { Answered } from "#specimen/answer.ts";
+import type { Given } from "#specimen/answer.ts";
 import { stringValue } from "#specimen/posted.ts";
 import { mapped } from "#specimen/credit.ts";
 import { counted, dimension } from "#specimen/dimension.ts";
@@ -56,7 +56,7 @@ const rightOf = (blank: number): string => word(blank);
  * @param rest What the others hold.
  * @returns The responses, none for a blank left empty.
  */
-const posted = (blanks: number, rightBlanks: number, rest: "none" | "wrong"): Answered["posted"] =>
+const posted = (blanks: number, rightBlanks: number, rest: "none" | "wrong"): Given["posted"] =>
   Object.fromEntries(
     Array.from({ length: blanks }, (_, blank) => blank).flatMap((blank) => {
       if (blank < rightBlanks) {
@@ -75,7 +75,7 @@ const posted = (blanks: number, rightBlanks: number, rest: "none" | "wrong"): An
 export const textEntry = kind("text-entry", {
   answers: (settings: TextEntrySettings) => {
     const half = Math.floor(settings.blanks / 2);
-    const partial: readonly Answered[] =
+    const partial: readonly Given[] =
       half === 0
         ? []
         : [{ answer: "partial", posted: posted(settings.blanks, half, "none"), score: half }];
@@ -88,7 +88,6 @@ export const textEntry = kind("text-entry", {
       },
       ...partial,
       { answer: "wrong", posted: posted(settings.blanks, 0, "wrong"), score: 0 },
-      { answer: "empty", posted: {}, score: 0 },
     ];
   },
   dimensions: { blanks: counted("Blanks", 1, 4), expected },

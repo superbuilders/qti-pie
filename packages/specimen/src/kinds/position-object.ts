@@ -6,7 +6,7 @@
  * @module
  */
 import { Array as Arr, Option } from "effect";
-import type { Answered } from "#specimen/answer.ts";
+import type { Given } from "#specimen/answer.ts";
 import { pointValue } from "#specimen/posted.ts";
 import { mappedPoints } from "#specimen/credit.ts";
 import { counted, dimension } from "#specimen/dimension.ts";
@@ -116,7 +116,7 @@ const placesOf = (settings: PositionObjectSettings): Places => {
 const posted = (
   settings: PositionObjectSettings,
   placed: readonly (readonly Area[])[],
-): Answered["posted"] =>
+): Given["posted"] =>
   Object.fromEntries(
     placed.flatMap((areas, at) =>
       areas.length === 0
@@ -137,7 +137,7 @@ export const positionObject = kind("position-object", {
   answers: (settings: PositionObjectSettings) => {
     const { decoy, homes } = placesOf(settings);
     const total = settings.objects * homesOf(settings);
-    const partial: readonly Answered[] =
+    const partial: readonly Given[] =
       total < 2
         ? []
         : [
@@ -159,7 +159,6 @@ export const positionObject = kind("position-object", {
         ),
         score: 0,
       },
-      { answer: "empty", posted: {}, score: 0 },
     ];
   },
   dimensions: {

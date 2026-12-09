@@ -5,7 +5,7 @@
  * @module
  */
 import { Option } from "effect";
-import type { Answered } from "#specimen/answer.ts";
+import type { Given } from "#specimen/answer.ts";
 import { responding, stringValue } from "#specimen/posted.ts";
 import { credited, matchesCorrect } from "#specimen/credit.ts";
 import { dimension } from "#specimen/dimension.ts";
@@ -95,14 +95,14 @@ const rightAnswers = (settings: ExtendedTextSettings): readonly string[] =>
  * @param answers The answers.
  * @returns The response, none for no answer.
  */
-const posted = (settings: ExtendedTextSettings, answers: readonly string[]): Answered["posted"] =>
+const posted = (settings: ExtendedTextSettings, answers: readonly string[]): Given["posted"] =>
   responding(response, stringValue(cardinalities[settings.boxes], answers));
 
 export const extendedText = kind("extended-text", {
   answers: (settings: ExtendedTextSettings) => {
     const rights = rightAnswers(settings);
     const worth = settings.scoring === "scored" ? 1 : 0;
-    const partial: readonly Answered[] =
+    const partial: readonly Given[] =
       rights.length < 2
         ? []
         : [{ answer: "partial", posted: posted(settings, rights.slice(0, 1)), score: 0 }];
@@ -115,7 +115,6 @@ export const extendedText = kind("extended-text", {
         posted: posted(settings, [run(settings.length, rights.length)]),
         score: 0,
       },
-      { answer: "empty", posted: {}, score: 0 },
     ];
   },
   dimensions: {

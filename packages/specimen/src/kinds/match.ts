@@ -5,7 +5,7 @@
  * @module
  */
 import { Option } from "effect";
-import type { Answered } from "#specimen/answer.ts";
+import type { Given } from "#specimen/answer.ts";
 import { directedPairValue, responding } from "#specimen/posted.ts";
 import { mapped } from "#specimen/credit.ts";
 import { counted, dimension } from "#specimen/dimension.ts";
@@ -105,7 +105,7 @@ const lexical = (pair: readonly [number, number]): string => identifiersOf(pair)
  * @param made The pairs.
  * @returns The response, none for no pair.
  */
-const posted = (made: readonly (readonly [number, number])[]): Answered["posted"] =>
+const posted = (made: readonly (readonly [number, number])[]): Given["posted"] =>
   responding(response, directedPairValue("multiple", made.map(identifiersOf)));
 
 /**
@@ -126,7 +126,6 @@ export const match = kind("match", {
         ),
         score: 0,
       },
-      { answer: "empty", posted: {}, score: 0 },
     ];
   },
   dimensions: {

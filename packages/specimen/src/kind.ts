@@ -10,7 +10,8 @@ import type { Option } from "effect";
 import { map } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import type { HostFacts } from "@qti-pie/plate";
-import type { Answers } from "#specimen/answer.ts";
+import { untouched } from "#specimen/answer.ts";
+import type { Answers, Givens } from "#specimen/answer.ts";
 import { picker } from "#specimen/dimension.ts";
 import type { DimensionsOf, Picker, Query } from "#specimen/dimension.ts";
 import type { Asset } from "#specimen/picture.ts";
@@ -56,10 +57,11 @@ export interface Written {
  *   choice is right, the text, the identifiers) is a fixed function of the settings.
  * - `write`: its markup, declarations, scoring and files. Response identifiers are its own, never
  *   `SCORE`, `MAXSCORE` or `FEEDBACK`, which the item declares.
- * - `answers`: every response its settings admit, each once, with what the form posts and the score.
+ * - `answers`: every response its settings admit the child giving, each once, with what the form
+ *   posts and the score; never the untouched one, which every kind admits after them.
  */
 interface Declared<M, S> {
-  readonly answers: (settings: S) => Answers;
+  readonly answers: (settings: S) => Givens;
   readonly dimensions: DimensionsOf<M>;
   readonly label: string;
   readonly settings: (pick: Picker<M>) => Gen<S>;
@@ -100,7 +102,7 @@ export const kind = <const K extends string, M, S>(
   name: K,
   declared: Declared<M, S>,
 ): Kind<K, M, S> => ({
-  answers: declared.answers,
+  answers: (settings) => [...declared.answers(settings), untouched],
   arm: (held) =>
     map(
       declared.settings(picker({ kind: "interaction", name }, declared.dimensions, held)),

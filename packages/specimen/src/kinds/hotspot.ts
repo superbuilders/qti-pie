@@ -5,7 +5,7 @@
  * @module
  */
 import { Option } from "effect";
-import type { Answered } from "#specimen/answer.ts";
+import type { Given } from "#specimen/answer.ts";
 import { identifierValue, responding } from "#specimen/posted.ts";
 import { mapped } from "#specimen/credit.ts";
 import { counted, dimension } from "#specimen/dimension.ts";
@@ -90,7 +90,7 @@ const idOf = (at: number): string => `H${String(at + 1)}`;
  * @param picked The picked areas' identifiers.
  * @returns The response, none for no pick.
  */
-const posted = (settings: HotspotSettings, picked: readonly string[]): Answered["posted"] =>
+const posted = (settings: HotspotSettings, picked: readonly string[]): Given["posted"] =>
   responding(response, identifierValue(cardinalityOf(settings.picks), picked));
 
 export const hotspot = kind("hotspot", {
@@ -103,7 +103,7 @@ export const hotspot = kind("hotspot", {
       ...(settings.rest === "rest" ? [rest.identifier] : []),
     ];
     const half = Math.floor(rights.length / 2);
-    const partial: readonly Answered[] =
+    const partial: readonly Given[] =
       half === 0
         ? []
         : [{ answer: "partial", posted: posted(settings, rights.slice(0, half)), score: half }];
@@ -112,7 +112,6 @@ export const hotspot = kind("hotspot", {
       { answer: "right", posted: posted(settings, rights), score: rights.length },
       ...partial,
       { answer: "wrong", posted: posted(settings, wrongs.slice(0, rights.length)), score: 0 },
-      { answer: "empty", posted: {}, score: 0 },
     ];
   },
   dimensions: {

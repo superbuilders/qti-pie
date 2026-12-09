@@ -5,7 +5,7 @@
  * @module
  */
 import { Array as Arr, Option } from "effect";
-import type { Answered } from "#specimen/answer.ts";
+import type { Given } from "#specimen/answer.ts";
 import { pointValue, responding } from "#specimen/posted.ts";
 import { mappedPoints } from "#specimen/credit.ts";
 import { counted, dimension } from "#specimen/dimension.ts";
@@ -82,7 +82,7 @@ const placesOf = (settings: SelectPointSettings): Places => {
  * @param placed The areas whose centres the points are at.
  * @returns The response, none for no point.
  */
-const posted = (settings: SelectPointSettings, placed: readonly Area[]): Answered["posted"] =>
+const posted = (settings: SelectPointSettings, placed: readonly Area[]): Given["posted"] =>
   responding(
     response,
     pointValue(
@@ -95,7 +95,7 @@ export const selectPoint = kind("select-point", {
   answers: (settings: SelectPointSettings) => {
     const { decoy, targets } = placesOf(settings);
     const half = Math.floor(targets.length / 2);
-    const partial: readonly Answered[] =
+    const partial: readonly Given[] =
       half === 0
         ? []
         : [{ answer: "partial", posted: posted(settings, targets.slice(0, half)), score: half }];
@@ -104,7 +104,6 @@ export const selectPoint = kind("select-point", {
       { answer: "right", posted: posted(settings, targets), score: targets.length },
       ...partial,
       { answer: "wrong", posted: posted(settings, [decoy]), score: 0 },
-      { answer: "empty", posted: {}, score: 0 },
     ];
   },
   dimensions: {

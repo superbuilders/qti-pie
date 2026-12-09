@@ -5,7 +5,7 @@
  * @module
  */
 import { Option } from "effect";
-import type { Answered } from "#specimen/answer.ts";
+import type { Given } from "#specimen/answer.ts";
 import { identifierValue } from "#specimen/posted.ts";
 import { mapped } from "#specimen/credit.ts";
 import { counted } from "#specimen/dimension.ts";
@@ -63,7 +63,7 @@ const rightOf = (menu: number): number => (menu + 1) % offered;
  * @param rest What the others take.
  * @returns The responses, none for a menu that takes nothing.
  */
-const posted = (menus: number, rightMenus: number, rest: "none" | "wrong"): Answered["posted"] =>
+const posted = (menus: number, rightMenus: number, rest: "none" | "wrong"): Given["posted"] =>
   Object.fromEntries(
     Array.from({ length: menus }, (_, menu) => menu).flatMap((menu) => {
       if (menu < rightMenus) {
@@ -89,7 +89,7 @@ const posted = (menus: number, rightMenus: number, rest: "none" | "wrong"): Answ
 export const inlineChoice = kind("inline-choice", {
   answers: (settings: InlineChoiceSettings) => {
     const half = Math.floor(settings.menus / 2);
-    const partial: readonly Answered[] =
+    const partial: readonly Given[] =
       half === 0
         ? []
         : [{ answer: "partial", posted: posted(settings.menus, half, "none"), score: half }];
@@ -102,7 +102,6 @@ export const inlineChoice = kind("inline-choice", {
       },
       ...partial,
       { answer: "wrong", posted: posted(settings.menus, 0, "wrong"), score: 0 },
-      { answer: "empty", posted: {}, score: 0 },
     ];
   },
   dimensions: { menus: counted("Menus", 1, 4), values: length },

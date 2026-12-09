@@ -5,7 +5,7 @@
  * @module
  */
 import { Option } from "effect";
-import type { Answered } from "#specimen/answer.ts";
+import type { Given } from "#specimen/answer.ts";
 import { directedPairValue, responding } from "#specimen/posted.ts";
 import { mapped } from "#specimen/credit.ts";
 import { counted, dimension } from "#specimen/dimension.ts";
@@ -91,21 +91,20 @@ const rightPairs = (settings: GraphicGapMatchSettings): readonly (readonly [stri
  * @param made The pairs, each its identifiers, the chip first.
  * @returns The response, none for no pair.
  */
-const posted = (made: readonly (readonly [string, string])[]): Answered["posted"] =>
+const posted = (made: readonly (readonly [string, string])[]): Given["posted"] =>
   responding(response, directedPairValue("multiple", made));
 
 export const graphicGapMatch = kind("graphic-gap-match", {
   answers: (settings: GraphicGapMatchSettings) => {
     const rights = rightPairs(settings);
     const half = Math.floor(rights.length / 2);
-    const partial: readonly Answered[] =
+    const partial: readonly Given[] =
       half === 0 ? [] : [{ answer: "partial", posted: posted(rights.slice(0, half)), score: half }];
 
     return [
       { answer: "right", posted: posted(rights), score: rights.length },
       ...partial,
       { answer: "wrong", posted: posted([[chipOf(0), areaOf(1)]]), score: 0 },
-      { answer: "empty", posted: {}, score: 0 },
     ];
   },
   dimensions: {

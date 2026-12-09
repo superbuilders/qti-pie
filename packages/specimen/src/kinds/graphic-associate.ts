@@ -5,7 +5,7 @@
  * @module
  */
 import { Option } from "effect";
-import type { Answered } from "#specimen/answer.ts";
+import type { Given } from "#specimen/answer.ts";
 import { pairValue, responding } from "#specimen/posted.ts";
 import { mapped } from "#specimen/credit.ts";
 import { counted, dimension } from "#specimen/dimension.ts";
@@ -81,7 +81,7 @@ const pairText = (pair: Pair): string => identifiersOf(pair).join(" ");
  * @param made The pairs.
  * @returns The response, none for no pair.
  */
-const posted = (settings: GraphicAssociateSettings, made: readonly Pair[]): Answered["posted"] =>
+const posted = (settings: GraphicAssociateSettings, made: readonly Pair[]): Given["posted"] =>
   responding(
     response,
     pairValue(settings.pairs === "one" ? "single" : "multiple", made.map(identifiersOf)),
@@ -91,7 +91,7 @@ export const graphicAssociate = kind("graphic-associate", {
   answers: (settings: GraphicAssociateSettings) => {
     const rights = rightPairs(settings.areas, settings.pairs, settings.reach);
     const half = Math.floor(rights.length / 2);
-    const partial: readonly Answered[] =
+    const partial: readonly Given[] =
       half === 0
         ? []
         : [{ answer: "partial", posted: posted(settings, rights.slice(0, half)), score: half }];
@@ -105,7 +105,6 @@ export const graphicAssociate = kind("graphic-associate", {
       { answer: "right", posted: posted(settings, rights), score: rights.length },
       ...partial,
       { answer: "wrong", posted: posted(settings, [neverRight]), score: 0 },
-      { answer: "empty", posted: {}, score: 0 },
     ];
   },
   dimensions: {

@@ -5,7 +5,7 @@
  * @module
  */
 import { Option } from "effect";
-import type { Answered } from "#specimen/answer.ts";
+import type { Given } from "#specimen/answer.ts";
 import { numberValue, responding } from "#specimen/posted.ts";
 import { credited, matchesCorrect } from "#specimen/credit.ts";
 import { dimension } from "#specimen/dimension.ts";
@@ -101,7 +101,7 @@ interface SliderSettings {
  * @param value The number, a whole one on an integer scale.
  * @returns The response.
  */
-const posted = (scale: Scale, value: number): Answered["posted"] =>
+const posted = (scale: Scale, value: number): Given["posted"] =>
   responding(response, numberValue(scale.baseType, value));
 
 export const slider = kind("slider", {
@@ -111,11 +111,6 @@ export const slider = kind("slider", {
     return [
       { answer: "right", posted: posted(scale, scale.right), score: 1 },
       { answer: "wrong", posted: posted(scale, scale.wrong), score: 0 },
-      {
-        answer: "empty",
-        posted: settings.start === "default" ? posted(scale, scale.start) : {},
-        score: 0,
-      },
     ];
   },
   dimensions: {

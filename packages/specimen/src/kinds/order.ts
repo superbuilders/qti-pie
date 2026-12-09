@@ -5,7 +5,7 @@
  * @module
  */
 import { Option } from "effect";
-import type { Answered } from "#specimen/answer.ts";
+import type { Given } from "#specimen/answer.ts";
 import { identifierValue, responding } from "#specimen/posted.ts";
 import { credited } from "#specimen/credit.ts";
 import { counted, dimension } from "#specimen/dimension.ts";
@@ -53,7 +53,7 @@ const idOf = (at: number): string => `O${String(at + 1)}`;
  * @param places The choices' places, in the order the child puts them.
  * @returns The response, none for no choice placed.
  */
-const posted = (places: readonly number[]): Answered["posted"] =>
+const posted = (places: readonly number[]): Given["posted"] =>
   responding(response, identifierValue("ordered", places.map(idOf)));
 
 /**
@@ -71,7 +71,6 @@ export const order = kind("order", {
         score: settings.choices - 2,
       },
       { answer: "wrong", posted: posted([...right.slice(1), 0]), score: 0 },
-      { answer: "empty", posted: {}, score: 0 },
     ];
   },
   dimensions: {

@@ -14,7 +14,7 @@ import { Effect, Option } from "effect";
 import { Digest } from "effect/crypto";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import { Base64 } from "effect/encoding";
-import type { Answered } from "#specimen/answer.ts";
+import type { Given } from "#specimen/answer.ts";
 import { integerValue, responding } from "#specimen/posted.ts";
 import { credited, matchesCorrect } from "#specimen/credit.ts";
 import { dimension } from "#specimen/dimension.ts";
@@ -165,14 +165,13 @@ const rightCount = (settings: PortableCustomSettings): number => settings.range.
  * @param count The count.
  * @returns The response.
  */
-const posted = (count: number): Answered["posted"] =>
+const posted = (count: number): Given["posted"] =>
   responding(response, integerValue(BigInt(count)));
 
 export const portableCustom = kind("portable-custom", {
   answers: (settings: PortableCustomSettings) => [
     { answer: "right", posted: posted(rightCount(settings)), score: 1 },
     { answer: "wrong", posted: posted(rightCount(settings) - 1), score: 0 },
-    { answer: "empty", posted: {}, score: 0 },
   ],
   dimensions: {
     face: dimension("Face", [

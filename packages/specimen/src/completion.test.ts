@@ -56,9 +56,9 @@ const textsOf = (value: Value | undefined): readonly string[] => {
 };
 
 /**
- * A case's completion as its item's requirements read its response, or none where its item takes
- * no answer. A response still at the attempt's start (its declared default, a slider's start)
- * is one the child gave nothing, as a host reads it (metis's `isAnswered`, the AlphaTest player's
+ * A case's completion as its item's requirements read what the child gave, or none where its item
+ * takes no answer. A response the child left untouched is absent from the case's response, as a
+ * host reads one still at the attempt's start (metis's `isAnswered`, the AlphaTest player's
  * untouched slider that posts nothing).
  *
  * @param held - The case.
@@ -68,16 +68,9 @@ const completionOf = (held: Case): Completion | undefined => {
   const root = numbered(Effect.runSync(readXml(new TextEncoder().encode(held.item.xml))).root);
   const compiled = compileItem(root, { sha256: "2".repeat(64) });
   const item = compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
-  const [first, ...rest] = requirementsOf(item.interactions).map((requirement) => {
-    const posted = textsOf(held.response.posted[requirement.response]);
-    const start = textsOf(item.declarations.get(requirement.response)?.default);
-    const atStart =
-      start.length > 0 &&
-      start.length === posted.length &&
-      start.every((text, place) => posted[place] === text);
-    const given = atStart ? [] : posted;
-    return responseCompletion(requirement, given);
-  });
+  const [first, ...rest] = requirementsOf(item.interactions).map((requirement) =>
+    responseCompletion(requirement, textsOf(held.response.posted[requirement.response])),
+  );
   return first === undefined ? undefined : itemCompletion([first, ...rest]);
 };
 

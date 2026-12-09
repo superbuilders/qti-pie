@@ -6,7 +6,7 @@
  */
 import { Option } from "effect";
 import { Base64 } from "effect/encoding";
-import type { Answered } from "#specimen/answer.ts";
+import type { Given } from "#specimen/answer.ts";
 import { integerValue, responding } from "#specimen/posted.ts";
 import { credited } from "#specimen/credit.ts";
 import { dimension } from "#specimen/dimension.ts";
@@ -125,7 +125,7 @@ const enough = (settings: MediaSettings): number => Math.max(1, settings.plays.l
  * @param count The count.
  * @returns The response.
  */
-const posted = (count: number): Answered["posted"] =>
+const posted = (count: number): Given["posted"] =>
   responding(response, integerValue(BigInt(count)));
 
 /**
@@ -172,16 +172,12 @@ const playerOf = (settings: MediaSettings, inside: readonly string[]): Player =>
 
 export const media = kind("media", {
   answers: (settings: MediaSettings) => {
-    const fewer: readonly Answered[] =
+    const fewer: readonly Given[] =
       enough(settings) < 2
         ? []
         : [{ answer: "partial", posted: posted(enough(settings) - 1), score: 0 }];
 
-    return [
-      { answer: "right", posted: posted(enough(settings)), score: 1 },
-      ...fewer,
-      { answer: "empty", posted: {}, score: 0 },
-    ];
+    return [{ answer: "right", posted: posted(enough(settings)), score: 1 }, ...fewer];
   },
   dimensions: {
     autostart: dimension("Starts by itself", [

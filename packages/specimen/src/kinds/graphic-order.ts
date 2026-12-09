@@ -5,7 +5,7 @@
  * @module
  */
 import { Option } from "effect";
-import type { Answered } from "#specimen/answer.ts";
+import type { Given } from "#specimen/answer.ts";
 import { identifierValue, responding } from "#specimen/posted.ts";
 import { credited, matchesCorrect } from "#specimen/credit.ts";
 import { counted, dimension } from "#specimen/dimension.ts";
@@ -108,26 +108,34 @@ const partialOrders = (
  * @param areas The areas' identifiers, in order.
  * @returns The response, none for no area ordered.
  */
-const posted = (areas: readonly string[]): Answered["posted"] =>
+const posted = (areas: readonly string[]): Given["posted"] =>
   responding(response, identifierValue("ordered", areas));
+
+/**
+ * A wholly wrong order, as many areas as the right one: an area the right order leaves out, for an
+ * order of one; else the right order turned by one, so no area keeps its place.
+ *
+ * @param settings The settings.
+ * @param order The right order.
+ * @returns The order.
+ */
+const wrongOrder = (settings: GraphicOrderSettings, order: readonly string[]): readonly string[] =>
+  order.length < 2
+    ? [settings.rest === "rest" ? rest.identifier : idOf(0)]
+    : [...order.slice(1), ...order.slice(0, 1)];
 
 export const graphicOrder = kind("graphic-order", {
   answers: (settings: GraphicOrderSettings) => {
     const order = rightOrder(settings);
-    const wrong =
-      order.length < 2
-        ? [settings.rest === "rest" ? rest.identifier : idOf(0)]
-        : order.toReversed();
 
     return [
       { answer: "right", posted: posted(order), score: 1 },
-      ...partialOrders(settings, order).map((partial): Answered => ({
+      ...partialOrders(settings, order).map((partial): Given => ({
         answer: "partial",
         posted: posted(partial),
         score: 0,
       })),
-      { answer: "wrong", posted: posted(wrong), score: 0 },
-      { answer: "empty", posted: {}, score: 0 },
+      { answer: "wrong", posted: posted(wrongOrder(settings, order)), score: 0 },
     ];
   },
   dimensions: {

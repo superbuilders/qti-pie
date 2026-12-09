@@ -5,7 +5,7 @@
  * @module
  */
 import { Option } from "effect";
-import type { Answered } from "#specimen/answer.ts";
+import type { Given } from "#specimen/answer.ts";
 import { identifierValue, responding } from "#specimen/posted.ts";
 import { mapped } from "#specimen/credit.ts";
 import { counted, dimension } from "#specimen/dimension.ts";
@@ -79,7 +79,7 @@ const idOf = (at: number): string => `C${String(at + 1)}`;
  * @param places The picked options' places.
  * @returns The response, none for no pick.
  */
-const posted = (settings: ChoiceSettings, places: readonly number[]): Answered["posted"] =>
+const posted = (settings: ChoiceSettings, places: readonly number[]): Given["posted"] =>
   responding(response, identifierValue(cardinalityOf(settings.picks), places.map(idOf)));
 
 /**
@@ -92,7 +92,7 @@ export const choice = kind("choice", {
       (at) => !rights.includes(at),
     );
     const half = Math.floor(rights.length / 2);
-    const partial: readonly Answered[] =
+    const partial: readonly Given[] =
       half === 0
         ? []
         : [{ answer: "partial", posted: posted(settings, rights.slice(0, half)), score: half }];
@@ -105,7 +105,6 @@ export const choice = kind("choice", {
         posted: posted(settings, wrongs.slice(0, Math.min(rights.length, wrongs.length))),
         score: 0,
       },
-      { answer: "empty", posted: {}, score: 0 },
     ];
   },
   dimensions: {
