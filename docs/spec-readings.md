@@ -2838,9 +2838,10 @@ against it. A reading that is not an information-model-over-XSD case says which 
      Schematron rules that have been created to enforce the use of the "Unordered" stereotype. These rules ensure that
      the number of entries in an unordered complexType of an element obey the multiplicity constraints" (lines 85-92):
      43 rules and 94 asserts, each `count(lom:X) = 0 or count(lom:X) = 1` (lines 93-911), and they cap exactly the
-     elements the XSD bounds to one inside an unbounded choice. They are 82 pairs of a parent and an element, since
-     `contribute` and `role` stand in two contexts and `date` and `identifier` in three, and every context asserts the
-     same caps of each. So a `lom` holds at most one `general`, `lifeCycle`, `metaMetadata`, `technical` and `rights`
+     elements the XSD bounds to one inside an unbounded choice. They are 86 pairs of a parent and an element, since
+     `date` and `identifier` stand in three contexts, and every context asserts the same caps of each; `contribute`
+     and `role` are each two kinds, a lifeCycle's (`ContributeLifeCycle.Type`, `RoleLifeCycle.Type`) and a
+     metaMetadata's (`ContributeMetaMetadata.Type`, `RoleMetaMetadata.Type`), each capped in its own context. So a `lom` holds at most one `general`, `lifeCycle`, `metaMetadata`, `technical` and `rights`
      (lines 567-583), a `general` at most one `title`, `structure` and `aggregationLevel` (lines 387-395), and a
      `classification` at most one `purpose` and `description` (lines 145-149), through all 94; `keyword`, `language`,
      `educational`, `classification`, `contribute`, `identifier` and every element the XSD leaves unbounded repeat

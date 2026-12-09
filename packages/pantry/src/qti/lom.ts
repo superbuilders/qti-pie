@@ -27,9 +27,10 @@
  *   binding defaults to `LOMv1.0` (`imsmd_loose_v1p3p2.xsd` lines 1260, 1392, 1468 and 1513; spec
  *   reading `lom-learning-resource-type`); a term of any other source is that vocabulary's, which
  *   the binding "does not enforce" (QTI 3.0 Metadata §3.6), and no law reads it
- *   ({@link otherVocabularies}). The tokens are LOM 2.2's ({@link LifeCycleStatus}), 2.3.1's and
- *   3.2.1's ({@link ContributeRole}, {@link metaMetadataRoles}), 7.1's with QTI 3.0 Metadata
- *   §2.7.7.1's `precludes` ({@link RelationKind}), and 9.1's ({@link ClassificationPurpose}).
+ *   ({@link otherVocabularies}). The tokens are LOM 2.2's ({@link LifeCycleStatus}), 2.3.1's for a
+ *   lifeCycle contribute's role ({@link ContributeRole}) and 3.2.1's for a metaMetadata
+ *   contribute's ({@link metaMetadataRoles}), 7.1's with QTI 3.0 Metadata §2.7.7.1's `precludes`
+ *   ({@link RelationKind}), and 9.1's ({@link ClassificationPurpose}).
  * - **LOM vCard** (LOM 2.3.2 and 3.2.2, "vCard, as defined by IMC vCard 3.0 (RFC 2425, RFC 2426)"):
  *   every contribute's entity is a vCard 3.0, its `BEGIN:VCARD` and `END:VCARD` around a
  *   `VERSION:3.0`, an `N` and an `FN`, the properties RFC 2426 says "MUST be present" (§3.1.1,
@@ -57,13 +58,14 @@
  * - A source is a {@link PackageRelation} of kind `isbasedon`, as many as a record states (LOM 7),
  *   its entry any CharacterString (LOM 7.2.1.2).
  *
- * **Two readings name what they read.** A `lom:value` row reads its grandparent's kind and no
- * further, and a role of `lifeCycle` (`RoleLifeCycle.Type`) and one of `metaMetadata`
- * (`RoleMetaMetadata.Type`) share the governor `lom:role`, so LOM vocabulary admits a role of
- * either vocabulary, LOM 2.3.1's and 3.2.1's `creator`; the views read the contributes of
- * `lifeCycle` alone, so a lifeCycle `creator` credits nothing. And QTI's `precludes`, "NOT a part
- * of LOM" (§2.7.7.1), which QTI lists among the relation kinds' terms and gives no source of its
- * own, is a term under `LOMv1.0` as every other kind is, and under any other source unread.
+ * **Each role is its category's.** A role of `lifeCycle` (`RoleLifeCycle.Type`) and one of
+ * `metaMetadata` (`RoleMetaMetadata.Type`) are two kinds, `lom:role` and `lom:role.metaMetadata`,
+ * as their contributes are (`#pantry/vocab/derive/naming.ts`), so LOM vocabulary holds each to its
+ * own vocabulary by its parent's kind: a lifeCycle `creator` and a metaMetadata `author` are
+ * refused. A term's text is compared collapsed (XML Schema's whiteSpace collapse), as its source
+ * is, so a padded token is the token. And QTI's `precludes`, "NOT a part of LOM" (§2.7.7.1), which
+ * QTI lists among the relation kinds' terms and gives no source of its own, is a term under
+ * `LOMv1.0` as every other kind is, and under any other source unread.
  *
  * **How each law is held.** Each law of what a record writes is a check over a derived relation of
  * this level, which deferred triggers judge at commit (grizzle's README, "Rules over queries"): LOM
@@ -126,9 +128,9 @@ export const ContributeRole = g.closed.ordered("ContributeRole", [
 ]);
 
 /**
- * LOM 3.2.1's role vocabulary, a metaMetadata contribute's: "creator" and "validator". A
- * `lom:value` row cannot tell its role's category, so LOM vocabulary admits these beside
- * {@link ContributeRole}'s.
+ * LOM 3.2.1's role vocabulary, a metaMetadata contribute's (`lom:role.metaMetadata`): "creator"
+ * and "validator". No view reads a metaMetadata role, so it is no roster, only the tokens LOM
+ * vocabulary holds such a role to.
  */
 export const metaMetadataRoles = ["creator", "validator"] as const;
 
@@ -240,11 +242,13 @@ export const packageScheme = "https://qti.edullm.ai/package";
 
 /**
  * The vocabularies LOM vocabulary reads, each a `lom:source` and `lom:value` parent: a lifeCycle's
- * status, a contribute's role, a relation's kind and a classification's purpose.
+ * status, a lifeCycle contribute's role, a metaMetadata contribute's role, a relation's kind and a
+ * classification's purpose.
  */
 const lomVocabularies = [
   "lom:status",
   "lom:role",
+  "lom:role.metaMetadata",
   "lom:kind",
   "lom:purpose",
 ] as const satisfies readonly (typeof NodeKind.handles)[number][];
@@ -267,9 +271,9 @@ const otherVocabularies = g.query(QtiLomVocabulary).rule((r) => {
 
 /**
  * Each value of a term of LOM's own vocabulary in a record document, by its node, with its term's
- * kind and its folded text: a `lom:value` of a status, a role, a kind or a purpose whose term names
- * no other vocabulary ({@link otherVocabularies}). "LOM vocabulary" holds each to its vocabulary's
- * tokens.
+ * kind and its folded text collapsed, `text`: a `lom:value` of a status, a role of either category,
+ * a kind or a purpose whose term names no other vocabulary ({@link otherVocabularies}). "LOM
+ * vocabulary" holds each to its vocabulary's tokens.
  */
 export const LomTerm = g.derived(
   "LomTerm",
@@ -288,7 +292,7 @@ export const LomTerm = g.derived(
       })
       .where(r.in(parentKind, lomVocabularies))
       .where(r.not(otherVocabularies, { package: pkg, parent, path }))
-      .find({ package: pkg, parentKind, path, start, stringValue });
+      .find({ package: pkg, parentKind, path, start, text: g.Text.collapse(stringValue) });
   }),
 );
 
@@ -1120,16 +1124,11 @@ export const lomLawsByName = {
   "LOM vocabulary": declared("LOM vocabulary", [
     g.check("LOM_vocabulary", LomTerm, (t) =>
       t.or([
-        t.and([t.eq(t.parentKind, "lom:status"), t.in(t.stringValue, LifeCycleStatus.handles)]),
-        t.and([
-          t.eq(t.parentKind, "lom:role"),
-          t.in(t.stringValue, [...ContributeRole.handles, ...metaMetadataRoles]),
-        ]),
-        t.and([t.eq(t.parentKind, "lom:kind"), t.in(t.stringValue, RelationKind.handles)]),
-        t.and([
-          t.eq(t.parentKind, "lom:purpose"),
-          t.in(t.stringValue, ClassificationPurpose.handles),
-        ]),
+        t.and([t.eq(t.parentKind, "lom:status"), t.in(t.text, LifeCycleStatus.handles)]),
+        t.and([t.eq(t.parentKind, "lom:role"), t.in(t.text, ContributeRole.handles)]),
+        t.and([t.eq(t.parentKind, "lom:role.metaMetadata"), t.in(t.text, metaMetadataRoles)]),
+        t.and([t.eq(t.parentKind, "lom:kind"), t.in(t.text, RelationKind.handles)]),
+        t.and([t.eq(t.parentKind, "lom:purpose"), t.in(t.text, ClassificationPurpose.handles)]),
       ]),
     ),
   ]),
