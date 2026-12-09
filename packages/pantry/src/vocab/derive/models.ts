@@ -76,7 +76,12 @@ import {
   xsChildren,
 } from "#pantry/vocab/derive/derive.ts";
 import type { SchemaSet, XsdReadingError, XsdSchema } from "#pantry/vocab/derive/derive.ts";
-import { decidedHandleOf, isDecided } from "#pantry/vocab/derive/naming.ts";
+import {
+  decidedHandleOf,
+  decisionsHeld,
+  isDecided,
+  typedHandles,
+} from "#pantry/vocab/derive/naming.ts";
 import { builtinBases } from "#pantry/vocab/derive/domains.ts";
 import { readPlaced } from "#pantry/vocab/derive/sources.ts";
 import type { Placed, SourcePath } from "#pantry/vocab/derive/sources.ts";
@@ -1426,16 +1431,20 @@ export const loadWorld = Effect.fn("vocab.loadWorld")(function* loadWorld() {
 });
 
 /**
- * Read the content models and the type derivations into the leaf's rows.
+ * Read the content models and the type derivations into the leaf's rows, the naming table checked
+ * against the kinds read ({@link decisionsHeld}).
  *
  * @returns The rows.
  */
 export const loadModels = Effect.fn("vocab.loadModels")(function* loadModels() {
   const { documents, world } = yield* loadWorld();
+  const models = yield* Effect.fromResult(modelsOf(world, documents));
+
+  yield* Effect.fromResult(decisionsHeld(typedHandles, new Set(models.keys())));
 
   return {
     derivations: derivationRowsOf(yield* Effect.fromResult(derivationsOf(world, documents))),
-    models: rowsOf(yield* Effect.fromResult(modelsOf(world, documents))),
+    models: rowsOf(models),
   } satisfies ModelsLeaf;
 });
 

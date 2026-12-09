@@ -13,7 +13,9 @@
  *
  * A type is named as the QTI 3.0.1 XSDs name it.
  */
-import { Option } from "effect";
+import { Option, Result } from "effect";
+import { groupedBy, refuse } from "#pantry/vocab/derive/derive.ts";
+import type { XsdReadingError } from "#pantry/vocab/derive/derive.ts";
 import { nameKey } from "#pantry/vocab/inventory/types.ts";
 import { asiNamespace, cpNamespace, vocabularyNamespaces } from "#pantry/vocab/namespaces.ts";
 
@@ -21,7 +23,7 @@ import { asiNamespace, cpNamespace, vocabularyNamespaces } from "#pantry/vocab/n
  * One naming decision: the handle of an element of one of its types, by the name the XSDs give
  * that type.
  */
-interface TypedHandle {
+export interface TypedHandle {
   readonly element: string;
   readonly handle: string;
   readonly namespace: string;
@@ -48,8 +50,10 @@ const decided = (
 
 /**
  * Every naming decision, by namespace.
+ *
+ * Public: the content-model IR checks the table against the kinds it reads ({@link decisionsHeld}).
  */
-const typedHandles: readonly TypedHandle[] = [
+export const typedHandles: readonly TypedHandle[] = [
   ...decided(asiNamespace, {
     "qti-content-body.feedback": ["qti-content-body", "FeedbackContentBodyDType"],
     "qti-content-body.modal": ["qti-content-body", "FeedbackFlowContentBodyDType"],
@@ -181,3 +185,35 @@ export const decidedHandleOf = (
  */
 export const isDecided = (namespace: string, element: string): boolean =>
   decidedElements.has(nameKey({ local: element, namespace }));
+
+/**
+ * Refuse a naming table that is not one decision per (namespace, element, type) every one of which
+ * names a kind: two decisions of one key, where the lookup keeps the last, or a decision whose
+ * handle no declaration reads, a type renamed or removed upstream or a misspelling.
+ *
+ * @param table - The decisions, {@link typedHandles} where the pinned XSDs are read.
+ * @param kinds - The kinds the schemas' declarations read.
+ * @returns Nothing, or an {@link XsdReadingError} naming the decisions at fault.
+ */
+export const decisionsHeld = (
+  table: readonly TypedHandle[],
+  kinds: ReadonlySet<string>,
+): Result.Result<void, XsdReadingError> => {
+  const shared = [
+    ...groupedBy(table, ({ element, namespace, type }) => keyOf(namespace, element, type)),
+  ].filter(([, same]) => same.length > 1);
+
+  if (shared.length > 0) {
+    return refuse(
+      `src/vocab/derive/naming.ts decides ${shared.map(([key, same]) => `${key} as ${same.map(({ handle }) => handle).join(" and ")}`).join("; ")}, one key more than once`,
+    );
+  }
+
+  const unread = table.filter(({ handle }) => !kinds.has(handle));
+
+  return unread.length === 0
+    ? Result.void
+    : refuse(
+        `src/vocab/derive/naming.ts decides ${unread.map(({ handle }) => handle).join(", ")}, which no declaration of the pinned schemas reads; remove the decision or name its type as the XSDs do`,
+      );
+};
