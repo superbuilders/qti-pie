@@ -497,7 +497,7 @@ const reservedDataPrefix = "data-qti-";
  * @param name The attribute's local name.
  * @returns Whether it is one of the two.
  */
-const isSharedVocabulary = (name: string): boolean =>
+export const isSharedVocabulary = (name: string): boolean =>
   name === "data-qti-a11y-content-role" || regex("^data-qti-aria-[a-z0-9_.-]+$", "u").test(name);
 
 /**

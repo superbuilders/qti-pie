@@ -10,16 +10,18 @@
  */
 import * as entry0 from "@qti-pie/plate/alpha";
 import * as entry1 from "@qti-pie/plate/alpha/answer-wire";
-import * as entry2 from "@qti-pie/plate/alpha/body-flow";
-import * as entry3 from "@qti-pie/plate/alpha/read-aloud-recorded";
-import * as entry4 from "@qti-pie/plate/alpha/math-entry";
-import * as entry5 from "@qti-pie/plate/alpha/math-entry/island";
-import * as entry6 from "@qti-pie/plate/alpha/pci-modules";
-import * as entry7 from "@qti-pie/plate/alpha/route";
-import * as entry8 from "@qti-pie/plate/alpha/checks";
-import * as entry9 from "@qti-pie/plate/alpha/mastery-gate";
-import * as entry10 from "@qti-pie/plate/alpha/record-keys";
-import * as entry11 from "@qti-pie/plate/alpha/test-part-modes";
+import * as entry2 from "@qti-pie/plate/alpha/attributes";
+import * as entry3 from "@qti-pie/plate/alpha/authored";
+import * as entry4 from "@qti-pie/plate/alpha/body-flow";
+import * as entry5 from "@qti-pie/plate/alpha/read-aloud-recorded";
+import * as entry6 from "@qti-pie/plate/alpha/math-entry";
+import * as entry7 from "@qti-pie/plate/alpha/math-entry/island";
+import * as entry8 from "@qti-pie/plate/alpha/pci-modules";
+import * as entry9 from "@qti-pie/plate/alpha/route";
+import * as entry10 from "@qti-pie/plate/alpha/checks";
+import * as entry11 from "@qti-pie/plate/alpha/mastery-gate";
+import * as entry12 from "@qti-pie/plate/alpha/record-keys";
+import * as entry13 from "@qti-pie/plate/alpha/test-part-modes";
 
 /**
  * The table's script entries, each subpath with its module's exports, in the map's order.
@@ -27,23 +29,25 @@ import * as entry11 from "@qti-pie/plate/alpha/test-part-modes";
 export const entries = Object.freeze([
   ["./alpha", Object.entries(entry0)],
   ["./alpha/answer-wire", Object.entries(entry1)],
-  ["./alpha/body-flow", Object.entries(entry2)],
-  ["./alpha/read-aloud-recorded", Object.entries(entry3)],
-  ["./alpha/math-entry", Object.entries(entry4)],
-  ["./alpha/math-entry/island", Object.entries(entry5)],
-  ["./alpha/pci-modules", Object.entries(entry6)],
-  ["./alpha/route", Object.entries(entry7)],
-  ["./alpha/checks", Object.entries(entry8)],
-  ["./alpha/mastery-gate", Object.entries(entry9)],
-  ["./alpha/record-keys", Object.entries(entry10)],
-  ["./alpha/test-part-modes", Object.entries(entry11)],
+  ["./alpha/attributes", Object.entries(entry2)],
+  ["./alpha/authored", Object.entries(entry3)],
+  ["./alpha/body-flow", Object.entries(entry4)],
+  ["./alpha/read-aloud-recorded", Object.entries(entry5)],
+  ["./alpha/math-entry", Object.entries(entry6)],
+  ["./alpha/math-entry/island", Object.entries(entry7)],
+  ["./alpha/pci-modules", Object.entries(entry8)],
+  ["./alpha/route", Object.entries(entry9)],
+  ["./alpha/checks", Object.entries(entry10)],
+  ["./alpha/mastery-gate", Object.entries(entry11)],
+  ["./alpha/record-keys", Object.entries(entry12)],
+  ["./alpha/test-part-modes", Object.entries(entry13)],
 ]);
 
 /**
  * The table's `"use client"` modules, each path under `src/` with its exports, sorted.
  */
 export const clients = Object.freeze([
-  ["alpha/math-entry/math-entry.tsx", Object.entries(entry5)],
+  ["alpha/math-entry/math-entry.tsx", Object.entries(entry7)],
 ]);
 
 /**
