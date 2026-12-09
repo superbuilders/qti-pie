@@ -165,9 +165,9 @@ export interface CatalogInfoPayload {
 
 /**
  * Give the key a catalog is found by: its `id`, or a body element's `data-catalog-idref`, collapsed
- * ({@link collapsed}), as a `support`, an `id`, an `idref` and each matched parameter
- * compare by their collapsed values (reading R9-a), so a reference names a catalog exactly when the
- * two keys are equal.
+ * ({@link collapsed}), as a `support`, an `id`, an `idref` and each matched parameter compare by
+ * their collapsed values (reading `catalog-sentences`), so a reference names a catalog exactly when
+ * the two keys are equal.
  *
  * @param value The `id` or the `data-catalog-idref` as written.
  * @returns The key.

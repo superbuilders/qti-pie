@@ -3619,7 +3619,7 @@ const verseNumbersOf = (
 /**
  * Tell whether a document's paragraph numbers are a poem's every fifth ({@link LINE_STEP}): read as
  * a poem's line numbers where the poem shows it is one ({@link verseNumbersOf}), and else no list's
- * numbers, two readings `read` refuses ("5 Boys ran.").
+ * numbers, two readings that `read` refuses ("5 Boys ran.").
  *
  * @param numbers The document's paragraph numbers.
  * @returns Whether they are.

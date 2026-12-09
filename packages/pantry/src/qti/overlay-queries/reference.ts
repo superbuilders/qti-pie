@@ -705,10 +705,10 @@ const mapsNoBuiltIn = (n: ReferenceNodeRow) =>
 /**
  * State that an item's reference resolves, or is braced: a braced reference is a string
  * attribute's, and where it names no variable it is a string value, not a reference to one nothing
- * declares (reading R15-k; information model §9.3.4: "if a string appears to be a reference to a
- * template or outcome variable but there is no variable with the given name it should be treated
- * simply as string value"). A numeric attribute's stand-in is bare, and an unresolved one stays
- * refused. A placed reference's root is its assembly's.
+ * declares (reading `braced-pattern-string`; information model §9.3.4: "if a string appears to be a
+ * reference to a template or outcome variable but there is no variable with the given name it
+ * should be treated simply as string value"). A numeric attribute's stand-in is bare, and an
+ * unresolved one stays refused. A placed reference's root is its assembly's.
  *
  * @param n - The row.
  * @returns The predicate.
@@ -775,8 +775,8 @@ const referableLaws = ({ own, placed }: ContentReferenceOf) => [
  *   placed one, names a response declaration of its item;
  * - **Feedback outcome type** (reading `feedback-and-printed-variable-names`): a feedback's outcome,
  *   where it has a cardinality, is single or multiple, and where it has a base type, `identifier`;
- *   **Template variable type** (reading R15-l, decision 432) the same of a template reference's
- *   variable but a `qti-template-variable`'s;
+ *   **Template variable type** (reading `template-identifier-type`, decision 432) the same of a
+ *   template reference's variable but a `qti-template-variable`'s;
  * - **E1 derived**: a variable reference's form is its split put back together, a name between
  *   whitespace or braces (`#pantry/qti/expressions.ts`), braced exactly where its element's kind
  *   spells its attribute's references braced (`VariableReference`), and its element's language is
@@ -803,8 +803,8 @@ const referableLaws = ({ own, placed }: ContentReferenceOf) => [
  *   placed reference's base type, cardinality and declaration kind, as its element reads it;
  * - **Variable declared**: a declared placed reference names a declaration of its assembly's root, by
  *   the key "Declaration key" holds (spec reading `binding-by-name`), and an item's unresolved
- *   placed reference is braced, a string value (reading R15-k), its own and a fragment's and a
- *   located template's alike (§4.6.1, §6.9.40).
+ *   placed reference is braced, a string value (reading `braced-pattern-string`), its own and a
+ *   fragment's and a located template's alike (§4.6.1, §6.9.40).
  */
 export const referenceOverlayLawsByName = {
   ...pipe(

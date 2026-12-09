@@ -822,8 +822,9 @@ const copies = (v: Reference, rows: Rows): boolean => {
 };
 
 /**
- * Each reference law, judged over a reference. Under "Variable declared", reading R15-k: a braced
- * reference, a string attribute's, that names no variable is a string value.
+ * Each reference law, judged over a reference. Under "Variable declared", reading
+ * `braced-pattern-string`: a braced reference, a string attribute's, that names no variable is a
+ * string value.
  */
 const referenceLawsOnHost: readonly (readonly [Law, (v: Reference, rows: Rows) => boolean])[] = [
   ["E1_derived", (v, rows) => spells(v) && resolves(v, rows) && copies(v, rows)],
@@ -1196,7 +1197,7 @@ const breachesUnder = (condition: string) =>
 const patternMatch = (pattern: string): string =>
   `<qti-pattern-match pattern="${pattern}"><qti-base-value base-type="string">x</qti-base-value></qti-pattern-match>`;
 
-describe("import/overlays/expressions.ts, a braced pattern that names no variable (reading R15-k)", () => {
+describe("import/overlays/expressions.ts, a braced pattern that names no variable (reading `braced-pattern-string`)", () => {
   it.effect(
     "is a string value in an item, while a name of the wrong kind or base type and an unresolved bare reference stay refused",
     () =>

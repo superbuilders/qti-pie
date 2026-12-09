@@ -469,7 +469,7 @@ const catalogLangPackage = (bodyLang: Option.Option<string>): readonly PackageFi
     "item.xml": `<qti-assessment-item xmlns="${asi}" identifier="item" title="Item" time-dependent="false" xml:lang="en"><qti-item-body><p${Option.match(bodyLang, { onNone: () => "", onSome: (lang) => ` xml:lang="${lang}"` })}>Hi</p></qti-item-body><qti-catalog-info><qti-catalog id="C"><qti-card support="spoken" xml:lang="de"><qti-card-entry xml:lang="es"><qti-html-content><span xml:lang="fr">Salut</span></qti-html-content></qti-card-entry></qti-card></qti-catalog></qti-catalog-info></qti-assessment-item>`,
   });
 
-describe("test/oracle.ts, Document lang (R26) under a catalog (R9-c)", () => {
+describe("test/oracle.ts, Document lang (R26) under a catalog (reading `catalog-lang-uncounted`)", () => {
   it.effect(
     "breaks no Document lang for an xml:lang a catalog's cards, entries and HTML content write",
     () =>

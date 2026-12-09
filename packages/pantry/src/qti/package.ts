@@ -538,12 +538,12 @@ export const PackageItemRef = g.law(
 
 /**
  * An element's text as a reference to a file, keyed by its element: every element of a kind of
- * `textReferenceKinds` (spec reading R9-b), its kind copied from `Node`, and the split of its
- * string value, `Node.stringValue`, which no row copies (C18). `E1_derived` holds the string value
- * to `lead ‖ target ‖ params ‖ trail` as it holds a {@link Reference}'s attribute to its split, by
- * a rule over the join of the two (`TextReferenceStringValue`, `#pantry/qti/queries.ts`; reading
- * `href-resolution`). The census names elements, not attributes, so no attribute name keys it, and
- * no `srcset` form applies.
+ * `textReferenceKinds` (spec reading `card-file-references`), its kind copied from `Node`, and the
+ * split of its string value, `Node.stringValue`, which no row copies (C18). `E1_derived` holds the
+ * string value to `lead ‖ target ‖ params ‖ trail` as it holds a {@link Reference}'s attribute to
+ * its split, by a rule over the join of the two (`TextReferenceStringValue`,
+ * `#pantry/qti/queries.ts`; reading `href-resolution`). The census names elements, not attributes,
+ * so no attribute name keys it, and no `srcset` form applies.
  *
  * Its {@link HrefScope} is the importer's resolution of its text (readings `href-resolution` and
  * `file-references`): a text reference in the package has its {@link TextReferencePath}, and no
@@ -797,8 +797,8 @@ const packageReferences = g.select(Reference, (r) =>
 );
 
 /**
- * The elements of the text census (`textReferenceKinds`, spec reading R9-b): each a
- * {@link TextReference}'s copy (C18). `Node`'s own key keys it, so the copy's reverse probe reads
+ * The elements of the text census (`textReferenceKinds`, spec reading `card-file-references`): each
+ * a {@link TextReference}'s copy (C18). `Node`'s own key keys it, so the copy's reverse probe reads
  * that key, and no index holds the string value.
  */
 const textReferenceNodes = g.select(Node, (n) =>
@@ -895,8 +895,8 @@ export const hrefPaths = g.select(ReferencePath, (p) => p.eq(p.name, "href"));
  *   concatenate to its form (a rule over the query `SrcsetForm`,
  *   `#pantry/qti/overlay-queries/package.ts`), and each candidate resolved in the package has its
  *   {@link CandidatePath}. Every element of the text census (`textReferenceKinds`, spec reading
- *   R9-b) is one {@link TextReference}, at its node both ways, with its {@link TextReferencePath}
- *   the same way.
+ *   reading `card-file-references`) is one {@link TextReference}, at its node both ways, with its
+ *   {@link TextReferencePath} the same way.
  * - **`file-exists` ("File exists"):** a file's path resolved in the package is an entry's path (IMS
  *   Content Packaging 1.2, InterchangePackage (b)), and so is every resolved reference's path, an
  *   attribute's and a text's (d, R6).

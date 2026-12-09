@@ -321,7 +321,8 @@ const interactionsOf = (context: Context) =>
 
 /**
  * Build each portable custom interaction's module forms: an attribute form for its `module`
- * attribute and an element form for its `qti-interaction-modules` child (R10-a).
+ * attribute and an element form for its `qti-interaction-modules` child (reading
+ * `pci-module-naming`).
  *
  * @param context - The document.
  * @returns The rows, keyed by place and form.

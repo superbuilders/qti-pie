@@ -863,7 +863,7 @@ describe("qti/interactions.ts, PCI module source", () => {
               literal: Formatter.format,
               oracle: {
                 kind: "specification",
-                name: 'the information model\'s §5.106.2, "If this characteristic is provided the qti-interaction-modules child attribute is not required, if omitted then the modules child element is mandatory" (R10-a), read as a count of the forms each PCI writes: PCI module source breaks once where it writes neither',
+                name: 'the information model\'s §5.106.2, "If this characteristic is provided the qti-interaction-modules child attribute is not required, if omitted then the modules child element is mandatory" (reading `pci-module-naming`), read as a count of the forms each PCI writes: PCI module source breaks once where it writes neither',
               },
               suite: "qti/interactions-pci-module",
             },

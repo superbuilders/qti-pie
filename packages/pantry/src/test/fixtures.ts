@@ -691,7 +691,7 @@ export const pciNegativeNames = [
  * - `child-set` or `ordering` name the content model's automaton, which refuses a repeated, an empty
  *   and a missing required child alike; `admission` or `ordering` are the two ways it can refuse a
  *   child the grammar does not admit.
- * - `pci-module-source` is the law "PCI module source" (reading R10-a).
+ * - `pci-module-source` is the law "PCI module source" (reading `pci-module-naming`).
  * - `pci-context-undeclared` may be named `idref-target` by the reader's declared-variable rule as
  *   well as `context-variable-ref`; `pci-context-undeclared-3-0-1` only `context-variable-ref`.
  * - `pci-markup-text` is the automaton's character-data rule, predicted `admission`.
@@ -5229,7 +5229,7 @@ const ssmlCorpusStimulusRef =
 /**
  * The `data-ssml` values of the `data-ssml` fixture: each member alone, all five, whitespace and
  * member order varied, an escaped member name, a repeated name and the two `rate` spellings. Each
- * is a value Data-SSML 1.0's schema admits (reading R7-a), so the importer accepts it.
+ * is a value Data-SSML 1.0's schema admits (reading `data-ssml-value`), so the importer accepts it.
  */
 const dataSsmlValues = {
   all: '{"break":{"strength":"x-strong","time":"2s"},"phoneme":{"ph":"t@mA:toU","alphabet":"x-sampa","type":"default"},"prosody":{"rate":"slow"},"say-as":{"interpret-as":"ordinal"},"sub":{"alias":"World Wide Web"}}',

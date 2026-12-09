@@ -487,9 +487,9 @@ const inCheckedText = (n: NodeRow) => CheckedText.has(n.parentGovernor);
  * - `qti-value`: Q5.08's declaration overlay checks its lexical form against its declaration's base
  *   type (C1, O2), not against its governing type.
  * - `qti-resource-icon`: the text census's `TextReference` reads an icon's string value as a file
- *   reference (spec reading R9-b); its type, `URLDType`, is an `xs:normalizedString`, so no
- *   TextDomain check reads it. A card's file is an `xs:anyURI`, which TextDomain checks, so it is
- *   folded already.
+ *   reference (spec reading `card-file-references`); its type, `URLDType`, is an
+ *   `xs:normalizedString`, so no TextDomain check reads it. A card's file is an `xs:anyURI`, which
+ *   TextDomain checks, so it is folded already.
  * - `qti-base-value`: Q5.10's expression overlay checks a literal's lexical form against its own base
  *   type (O4).
  * - `m:cn`: "MathML cn form" judges each part of its content between its `m:sep` children (MathML 3

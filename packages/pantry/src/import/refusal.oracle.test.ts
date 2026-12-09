@@ -797,12 +797,12 @@ const precedencePairs: readonly (readonly [Rule, Rule, string])[] = [
   [
     "label-tool",
     "card-support",
-    "O1 (phase-9-n §4.1): the catalog's rules join the identity tier after label-tool (reading R9-a)",
+    "O1 (phase-9-n §4.1): the catalog's rules join the identity tier after label-tool (reading `catalog-sentences`)",
   ],
   [
     "card-support",
     "card-default",
-    "reading R9-a: a card's support (§5.26.1) before the entries it holds (§5.27.2), section order and containment",
+    "reading `catalog-sentences`: a card's support (§5.26.1) before the entries it holds (§5.27.2), section order and containment",
   ],
   [
     "card-default",
@@ -890,7 +890,7 @@ const precedencePairs: readonly (readonly [Rule, Rule, string])[] = [
   [
     "context-variable-ref",
     "pci-module-source",
-    "O3: references before a PCI's module source (R10-a)",
+    "O3: references before a PCI's module source (reading `pci-module-naming`)",
   ],
   [
     "pci-module-source",

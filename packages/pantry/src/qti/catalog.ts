@@ -1,6 +1,6 @@
 /**
- * The catalog laws of spec reading R9-a: what the information model asks of a catalog's cards and
- * of a card's entries beyond the XSD, which states neither.
+ * The catalog laws of spec reading `catalog-sentences`: what the information model asks of a
+ * catalog's cards and of a card's entries beyond the XSD, which states neither.
  *
  * - **Card support** (rule `card-support`; info §5.26.1: "Use only one card for any particular named
  *   support in a catalog"): no two cards of one catalog carry one `support`. A `support` is

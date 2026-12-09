@@ -26,7 +26,7 @@
  *
  * - `Prefixed reference` (reading `dotted-reference`): no placed reference has two readings;
  * - `Variable declared` (`variable-declared`, over a test's assembly): every placed reference that is
- *   not braced, a string value where it names nothing (reading R15-k), has one;
+ *   not braced, a string value where it names nothing (reading `braced-pattern-string`), has one;
  * - `Variable kind` (reading `test-prefixed-response-reads`): a prefixed reading by `identifier`
  *   names an item declaration of a kind its element may name;
  * - `Weighted variable` (§7.47.2: "Weights are defined only in the test context ... and only when the

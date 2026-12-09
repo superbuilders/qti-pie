@@ -1525,7 +1525,7 @@ export const generatedRecorded: readonly Recorded[] = [
       _tag: "reading",
       reading: "mathml-validity",
       says: "for an `apply` that holds no qualifier but its operator's own",
-      why: "spec reading R6-head-qualifiers: an apply's operator takes only the qualifiers its MathML 3 syntax table lists (degree with root, logbase with log, momentabout with moment, 4.4); the XSD's apply takes any qualifier beside any operator",
+      why: "spec reading `mathml-head-qualifiers`: an apply's operator takes only the qualifiers its MathML 3 syntax table lists (degree with root, logbase with log, momentabout with moment, 4.4); the XSD's apply takes any qualifier beside any operator",
     },
     rule: "admission",
   },
@@ -1537,7 +1537,7 @@ export const generatedRecorded: readonly Recorded[] = [
       _tag: "reading",
       reading: "mathml-validity",
       says: "`cn`'s content has the form its `type` implies",
-      why: "spec reading R6-hexdouble: a cn's content has the form its type implies, split at m:sep, with digits read in its base (MathML 3, 4.2.1); the XSD types the content as mixed text",
+      why: "spec reading `mathml-hexdouble`: a cn's content has the form its type implies, split at m:sep, with digits read in its base (MathML 3, 4.2.1); the XSD types the content as mixed text",
     },
     rule: "text-copy",
   },
@@ -1721,7 +1721,7 @@ export const generatedRecorded: readonly Recorded[] = [
     reason: {
       _tag: "specification",
       source:
-        "R10-a: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_PortableCustomInteraction.Attr_module (§5.106.2: 'If this characteristic is provided the qti-interaction-modules child attribute is not required, if omitted then the modules child element is mandatory')",
+        "reading `pci-module-naming`: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_PortableCustomInteraction.Attr_module (§5.106.2: 'If this characteristic is provided the qti-interaction-modules child attribute is not required, if omitted then the modules child element is mandatory')",
       why: "a portable custom interaction names its module by module, by qti-interaction-modules, or by both; the XSD makes both optional",
     },
     rule: "pci-module-source",
@@ -1732,7 +1732,7 @@ export const generatedRecorded: readonly Recorded[] = [
     reason: {
       _tag: "specification",
       source:
-        "R9-a: https://www.imsglobal.org/spec/qti/v3p0/info#Data_Card (§5.26.1, Card's support: 'Use only one card for any particular named support in a catalog')",
+        "reading `catalog-sentences`: https://www.imsglobal.org/spec/qti/v3p0/info#Data_Card (§5.26.1, Card's support: 'Use only one card for any particular named support in a catalog')",
       why: "a catalog holds one card for each support; the XSD states no key over the cards' support",
     },
     rule: "card-support",
@@ -1743,7 +1743,7 @@ export const generatedRecorded: readonly Recorded[] = [
     reason: {
       _tag: "specification",
       source:
-        "R9-a: https://www.imsglobal.org/spec/qti/v3p0/info#Data_CardEntry (§5.27.2, CardEntry's default: 'Only one of the CardEntry instances can have a default designation')",
+        "reading `catalog-sentences`: https://www.imsglobal.org/spec/qti/v3p0/info#Data_CardEntry (§5.27.2, CardEntry's default: 'Only one of the CardEntry instances can have a default designation')",
       why: "a card holds at most one entry designated by default; the XSD types default xs:boolean and states no count over a card's entries",
     },
     rule: "card-default",
@@ -1755,7 +1755,7 @@ export const generatedRecorded: readonly Recorded[] = [
     reason: {
       _tag: "specification",
       source:
-        "R9-a: https://www.imsglobal.org/spec/qti/v3p0/info#Data_Catalog (§5.28.1, a catalog's id, which §5.15.9's data-catalog-idref names)",
+        "reading `catalog-sentences`: https://www.imsglobal.org/spec/qti/v3p0/info#Data_Catalog (§5.28.1, a catalog's id, which §5.15.9's data-catalog-idref names)",
       why: "a data-catalog-idref names the id of a qti-catalog of its document; the XSD types it xs:IDREF, which any ID of the document satisfies",
     },
     rule: "idref-target",

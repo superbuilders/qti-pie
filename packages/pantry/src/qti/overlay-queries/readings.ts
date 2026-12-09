@@ -27,7 +27,7 @@
  * twice supplies is read twice, and refused as ambiguous (reading `test-identifier-namespace`). A
  * setter's `identifier` names a variable of its own document alone, so its split and numbered
  * readings count for nothing (reading `test-setter-scope`). A braced reference that names no
- * variable is a string value (reading R15-k), and needs no reading.
+ * variable is a string value (reading `braced-pattern-string`), and needs no reading.
  *
  * The laws: **"Prefixed reference"** (reading `dotted-reference`), at most one reading of each
  * placed reference; **"Variable declared"** (`variable-declared`) over a test's assembly, at least
@@ -145,7 +145,7 @@ const placedReferences = g.query(QtiViews).rule((r) => {
 /**
  * The placed references that need a reading, by the test and the reference: every one but a braced
  * one, which names no variable where none of its name resolves and is then a string value (reading
- * R15-k).
+ * reading `braced-pattern-string`).
  */
 const PlacedTestReference = g.derived(
   "PlacedTestReference",

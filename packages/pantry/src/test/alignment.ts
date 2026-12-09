@@ -118,7 +118,7 @@ interface ReadingEntry {
  * checks a simple `xsi:type`'s text and leaves a complex one reading `unchecked-xsi-type`'s.
  * Readings `built-in-templates`, `area-mapping`, `max-strings-zero`, `pattern-mask-numeric`,
  * `pattern-mask-escapes`, `pattern-mask-braces`, `area-coords-fit`, `section-rubric-display`,
- * `results-duration` and `results-extensions` bind plate, which delivers, scores and reports;
+ * `results-duration` bind plate, which delivers, scores and reports;
  * pantry's part is to store the values they read as written, which the codec does.
  */
 const readingEntries = {
@@ -224,6 +224,11 @@ const readingEntries = {
       "the grammar's `DoubleBound` and `BoundFacet` (`src/grammar/domains.ts`, `src/grammar/install.ts`: a double's or a float's one lower bound, its pattern the lexical space less NaN); the schema's `Double_bound` checks on `Attribute` and `Node` (`src/qti/attributes.ts`), the value grizzle's `Text.parseFloat8` of the collapsed form, under law Double bound (rule `attribute-lexical`); the oracle's Double bound",
     status: "G",
   },
+  "braced-pattern-string": {
+    owner:
+      "a braced `pattern` that names no declared variable is a string value, stored as written (`src/qti/overlay-queries/reference.ts`, `src/qti/expressions.ts`)",
+    status: "reading",
+  },
   "branch-rule-targets": {
     owner:
       '"Branch target" (`BranchResolution` into `ResolvedBranchRule`) and "Branch forward" (`ResolvedBranchRule` into `ForwardBranchRule`), per placement (`src/qti/overlay-queries/tests.ts`); the oracle\'s `branchLawsOf` (`src/test/oracle-laws/tests.ts`)',
@@ -236,6 +241,20 @@ const readingEntries = {
   "card-content": {
     owner: "the automaton (the XSD's card and card-entry models as written)",
     status: "G",
+  },
+  "card-file-references": {
+    owner:
+      "the text census `textReferenceKinds` (`src/grammar/references.ts`, `src/qti/package.ts`)",
+    status: "reading",
+  },
+  "catalog-lang-uncounted": {
+    owner: "R26's catalog scope (`src/qti/identity.ts`, `src/qti/names.ts`)",
+    status: "reading",
+  },
+  "catalog-sentences": {
+    owner:
+      "the catalog laws (`src/qti/catalog.ts`): Card support, Card default entry, Catalog reference",
+    status: "reading",
   },
   "cell-headers": {
     owner:
@@ -305,6 +324,11 @@ const readingEntries = {
     owner:
       'law "Data SSML" over `DataSsml`, `DataSsmlMember` and `DataSsmlProperty`, its `Data_SSML` checks over the table of the schema (`src/qti/data-ssml.ts`) and the rule over `RequiredSsmlProperty` (`src/qti/queries.ts`); the import\'s reading of the value into rows, judging nothing (`dataSsmlOf`, `src/vocab/data-ssml.ts`; `src/import/overlays/data-ssml.ts`); the law oracle\'s "Data SSML" over a document\'s rows (`dataSsmlBreachOf`, `src/test/oracle-laws/data-ssml.ts`; `src/test/oracle.ts`)',
     status: "G",
+  },
+  "data-ssml-value": {
+    owner:
+      'the law "Data SSML" over the importer\'s rows (`src/qti/data-ssml.ts`, reading `data-ssml-judgement`)',
+    status: "reading",
   },
   "dated-timeback-fallbacks": {
     owner:
@@ -601,8 +625,9 @@ const readingEntries = {
     status: "G",
   },
   "item-session-control-resolution": {
-    owner: "withdrawn: plate's test-delivery engine is deleted",
-    status: "meta",
+    owner:
+      "pantry's `SessionControl` and `MaxAttempts` (`src/qti/overlay-queries/tests.ts`) store each written setting by its scope; the ledger resolves the nearest scope's (`#ledger/member-controls.ts`)",
+    status: "G",
   },
   "key-text-length": {
     owner:
@@ -727,6 +752,14 @@ const readingEntries = {
       "the law oracle's direction (`inheritedDirectionOf` and `changesDirection`, `src/test/oracle.ts`) and the builder's (`reading.owns`, `src/import/overlays/mathml-align.ts`): a formula's direction starts at its `m:math`, `ltr` unless it writes `rtl`, and an HTML ancestor's `dir` is not read",
     status: "G",
   },
+  "mathml-head-qualifiers": {
+    owner: "the law `MathML head qualifier` (`src/grammar/expression.ts`)",
+    status: "reading",
+  },
+  "mathml-hexdouble": {
+    owner: "the law `MathML cn form` (`src/grammar/expression.ts`)",
+    status: "reading",
+  },
   "mathml-validity": {
     owner:
       "the automaton's restated models (`m:bvar`, `m:piecewise`, the `interval` qualifier's eight, `m:annotation-xml`, `m:lambda`'s ending), `m:semantics.contexp` beside `m:ci`, MathML's root (`roots`), the `math` ancestry flag, the notation domains (`mathmlNotationReadings`, `number` among them, `cnBaseReadings` for `m:cn`'s `base`, and `mathmlXrefReading` for `xref`), the `m:mstack` restatement and the `m:mlongdiv` ending, the restated `qualified` and `bind` models, the arity rows of `selector` and `partialdiff`, the MathML arity law and the laws `MathML head qualifier`, `MathML cn form`, `MathML maction selection`, `MathML align placement`, `MathML align first` and `MathML share cycle`; the MathML empty-content whitespace (`src/grammar/content.ts` `characterData`); the MathML foreign element law (QS); the Recommendation's other prose rules, the five recorded limits the reading lists and the known limits of its checks (reading `no-advisory-reading`)",
@@ -816,8 +849,9 @@ const readingEntries = {
     status: "G",
   },
   "negative-max-attempts": {
-    owner: "withdrawn: plate's test-delivery engine is deleted",
-    status: "meta",
+    owner:
+      "pantry's `MaxAttempts` stores a negative `max-attempts` as written (`src/qti/overlay-queries/tests.ts`); the ledger delivers no test whose control writes one (`#ledger/delivery.ts`)",
+    status: "G",
   },
   "nested-root-in-wildcard": {
     owner: "N5 admission (`open.ts` `foreignRoots`), shred",
@@ -941,6 +975,10 @@ const readingEntries = {
     owner:
       "pantry's census holds `qti-interaction-module@primary-path` and `@fallback-path` as form `module` and `qti-interaction-modules`' two configuration attributes as form `package` (`asiCensus`, `src/grammar/references.ts`), and `resolveFromRoot` resolves all four against the package root, a module location to its path with `.js` appended unless written (`moduleFileOf`, `src/import/overlays/package.ts`); plate's package check resolves the four so (`checkReferences`, `#plate/package/references.ts`), its resolver reads the extension so (`#plate/pci/resolve.ts`), and `baseLocationOf` gives the four the package root as their base, which `classifyUrlAt` and `assetPaths` read (`#plate/model/url.ts`)",
     status: "G",
+  },
+  "pci-module-naming": {
+    owner: 'the law "PCI module source" (`src/qti/interactions.ts`)',
+    status: "reading",
   },
   "pci-secondary-configuration": { owner: "codec", status: "G" },
   "pci-wait-before-fallback": {
@@ -1069,8 +1107,8 @@ const readingEntries = {
     status: "G",
   },
   "results-extensions": {
-    owner: "plate writes results reports; pantry neither writes nor reads one",
-    status: "G",
+    owner: "withdrawn: plate's results reports are deleted, and no package writes one",
+    status: "meta",
   },
   "results-file-value": {
     owner:
@@ -1242,6 +1280,10 @@ const readingEntries = {
     owner:
       "\"Template default target\": `PackagedTemplateDefault` into `ItemRefDocument` and `ItemTemplateDefault` into the item's template declarations (`src/qti/overlay-queries/tests.ts`); the oracle's `itemRefLawsOf` (`src/test/oracle-laws/tests.ts`)",
     status: "G",
+  },
+  "template-identifier-type": {
+    owner: 'the law "Template variable type" (`src/qti/overlay-queries/reference.ts`)',
+    status: "reading",
   },
   "template-rules": {
     owner:

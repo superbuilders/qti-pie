@@ -400,10 +400,10 @@ const textKind = (kind: string, source: string): TextReferenceKind => {
 };
 
 /**
- * Spec reading R9-b's census of element text: the elements whose text, as an attribute's value does
- * in {@link asiCensus}, is a URI reference to a file, one that names a file the package holds where
- * it resolves in the package (IMS Content Packaging 1.2, InterchangePackage (d),
- * `imscp_infov1p2pd2.txt:411`): a card's or a card entry's `qti-file-href` (the kind
+ * Spec reading `card-file-references`'s census of element text: the elements whose text, as an
+ * attribute's value does in {@link asiCensus}, is a URI reference to a file, one that names a file
+ * the package holds where it resolves in the package (IMS Content Packaging 1.2, InterchangePackage
+ * (d), `imscp_infov1p2pd2.txt:411`): a card's or a card entry's `qti-file-href` (the kind
  * `qti-file-href.card`, an `xs:anyURI`), a calculator's or a digital material's `qti-file-href`
  * (the kind `qti-file-href`, `FileHrefDType`, "<xs:restriction base="xs:anyURI" />",
  * xsd:24100-24102), and a `qti-resource-icon` (a `URLDType`, an `xs:normalizedString`). An

@@ -1,12 +1,13 @@
 /**
- * A catalog reference over each assembly (spec reading `fragment-placement` and R9-a): a
- * `data-catalog-idref` names a `qti-catalog` of the document it is judged in, and a fragment an
- * item includes is judged in the item it is spliced into, so a fragment's reference may name its
- * item's catalog, and a fragment two items include is judged once for each. The law oracle judges
- * the spliced item (`#pantry/test/oracle.ts`); the import's rows are judged by the schema's own
- * laws on the host (`#pantry/test/host-judge.ts`), and "Catalog reference" itself, two rules over a
- * query the host judge leaves to the database, by {@link unresolvedReference}'s restatement of them
- * over the same rows; the two verdicts must be one.
+ * A catalog reference over each assembly (spec reading `fragment-placement` and reading
+ * `catalog-sentences`): a `data-catalog-idref` names a `qti-catalog` of the document it is judged
+ * in, and a fragment an item includes is judged in the item it is spliced into, so a fragment's
+ * reference may name its item's catalog, and a fragment two items include is judged once for each.
+ * The law oracle judges the spliced item (`#pantry/test/oracle.ts`); the import's rows are judged
+ * by the schema's own laws on the host (`#pantry/test/host-judge.ts`), and "Catalog reference"
+ * itself, two rules over a query the host judge leaves to the database, by
+ * {@link unresolvedReference}'s restatement of them over the same rows; the two verdicts must be
+ * one.
  *
  * The cases are every package of a box around the audit's `ccat` inputs (F2): one item or two
  * including a fragment, each holding the catalog or not, the fragment's reference, and the first
@@ -196,8 +197,8 @@ const filesOf = ({ catalogs, fragment, ownReference }: CatalogCase): PackageEntr
 };
 
 /**
- * The rule a case breaks by readings `fragment-placement` and R9-a, or `accepted`: a
- * `data-catalog-idref` names a `qti-catalog` of the document it is judged in, and a fragment is
+ * The rule a case breaks by readings `fragment-placement` and `catalog-sentences`, else `accepted`:
+ * a `data-catalog-idref` names a `qti-catalog` of the document it is judged in, and a fragment is
  * judged in each item that includes it, so the fragment's catalog reference resolves only where
  * every item holds a catalog of its id, `C` the one an item can hold; the first item's own
  * reference to `C` resolves where it holds the catalog; an IDREF to `intro` names each item's
@@ -299,7 +300,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
   "a catalog reference over each assembly",
   (it) => {
     it.effect(
-      `gives the verdict of the law oracle and of the import's rows alike, and the one readings \`fragment-placement\` and R9-a give: ${String(CATALOG_CASES)} packages`,
+      `gives the verdict of the law oracle and of the import's rows alike, and the one readings \`fragment-placement\` and \`catalog-sentences\` give: ${String(CATALOG_CASES)} packages`,
       (ctx) =>
         Effect.andThen(
           boxHolds(catalogCase, CATALOG_CASES),
@@ -318,7 +319,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                 literal: Formatter.format,
                 oracle: {
                   kind: "specification",
-                  name: "readings `fragment-placement` and R9-a over the case's package (expectedOf): a catalog reference names a catalog of the document it is judged in, a fragment judged in each item that includes it; the law oracle's verdict over the spliced items and the import's rows judged by the schema's laws, Catalog reference restated over them, must both give it",
+                  name: "readings `fragment-placement` and `catalog-sentences` over the case's package (expectedOf): a catalog reference names a catalog of the document it is judged in, a fragment judged in each item that includes it; the law oracle's verdict over the spliced items and the import's rows judged by the schema's laws, Catalog reference restated over them, must both give it",
                 },
                 suite: "pantry/test/catalog-assembly",
               },

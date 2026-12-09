@@ -7,7 +7,7 @@
  * The rows restate what the tree says and nothing else: each element that carries an ID, with the
  * element its binding names; each
  * `label`'s element, each `xml:lang`'s element's catalog scope and each element on the way up to it
- * (reading R9-c), each element on the way up from an SSML attribute reading
+ * (reading `catalog-lang-uncounted`), each element on the way up from an SSML attribute reading
  * `ssml-document-is-fragment` reads to its fragment, and the projections those rows carry, each
  * value once (sets ruling 2). A LOM record is no row's: the database reads its languages from the
  * tree (R26's rule over a query, `#pantry/qti/queries.ts`). The database proves every one of them

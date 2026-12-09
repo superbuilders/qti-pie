@@ -1419,8 +1419,8 @@ const typedBaseValues = g.select(PlacedExpressionNode, (e) =>
  * class from its §4.4 syntax table): a judged application, one whose every qualifier its head owns,
  * holds at least one argument where its class takes one and a pair of them where it takes two, and
  * at most one argument where its class takes one and one pair where it takes two, so no count is
- * stored; and "MathML head qualifier" (spec reading R6-head-qualifiers): each head qualifier beside
- * a head operator is a pair its syntax table lists.
+ * stored; and "MathML head qualifier" (spec reading `mathml-head-qualifiers`): each head qualifier
+ * beside a head operator is a pair its syntax table lists.
  *
  * The statements of the laws that take several, in order:
  *

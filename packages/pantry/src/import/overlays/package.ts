@@ -931,11 +931,11 @@ const textWhiteSpaces: ReadonlyMap<string, WhiteSpaceClass> = new Map(
 
 /**
  * Build a document's reference rows (`#pantry/qti/package.ts`): each attribute of the census with
- * its written split and its `HrefScope`, and each that resolves in the package with the
- * entry path it names, its `ReferencePath`, or, an item ref's `href` that names another package's
- * item, that package's name and the item's path, its `PackageItemRef`; and each element of the
- * text census (`textReferenceKinds`, spec reading R9-b) with its string value split and resolved
- * the same way, its `TextReference` and `TextReferencePath`.
+ * its written split and its `HrefScope`, and each that resolves in the package with the entry path
+ * it names, its `ReferencePath`, or, an item ref's `href` that names another package's item, that
+ * package's name and the item's path, its `PackageItemRef`; and each element of the text census
+ * (`textReferenceKinds`, spec reading `card-file-references`) with its string value split and
+ * resolved the same way, its `TextReference` and `TextReferencePath`.
  *
  * Every value of the form `uri` resolves as one href ({@link resolveIn}), read in the class its
  * `value` is normalized in ({@link censusClassOf}, the class of the host's `attributeValueOf` of

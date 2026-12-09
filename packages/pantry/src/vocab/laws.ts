@@ -354,17 +354,17 @@ export const lawTable = {
   "Card default entry": {
     rule: "card-default",
     source:
-      "reading R9-a: https://www.imsglobal.org/spec/qti/v3p0/info#Data_CardEntry (§5.27.2, CardEntry's default: 'Only one of the CardEntry instances can have a default designation'): a card holds at most one entry whose default, an xs:boolean collapsed, is true or 1 (overlay-queries/catalog.ts defaults, a key over each entry's parent, Attribute.parent)",
+      "reading `catalog-sentences`: https://www.imsglobal.org/spec/qti/v3p0/info#Data_CardEntry (§5.27.2, CardEntry's default: 'Only one of the CardEntry instances can have a default designation'): a card holds at most one entry whose default, an xs:boolean collapsed, is true or 1 (overlay-queries/catalog.ts defaults, a key over each entry's parent, Attribute.parent)",
   },
   "Card support": {
     rule: "card-support",
     source:
-      "reading R9-a: https://www.imsglobal.org/spec/qti/v3p0/info#Data_Card (§5.26.1, Card's support: 'Use only one card for any particular named support in a catalog'): a catalog holds one card for each support, compared by its value, the form as written: an ext: name's SupportExtStringDType replace class admits no whitespace to change, and a listed support's xs:string is preserve (XML Schema Part 2 §4.3.6, the union member that holds it) (overlay-queries/catalog.ts supports, a key over each card's parent and value, Attribute.parent)",
+      "reading `catalog-sentences`: https://www.imsglobal.org/spec/qti/v3p0/info#Data_Card (§5.26.1, Card's support: 'Use only one card for any particular named support in a catalog'): a catalog holds one card for each support, compared by its value, the form as written: an ext: name's SupportExtStringDType replace class admits no whitespace to change, and a listed support's xs:string is preserve (XML Schema Part 2 §4.3.6, the union member that holds it) (overlay-queries/catalog.ts supports, a key over each card's parent and value, Attribute.parent)",
   },
   "Catalog reference": {
     rule: "idref-target",
     source:
-      "reading R9-a: https://www.imsglobal.org/spec/qti/v3p0/info#Data_Catalog (§5.28.1, a catalog's id, which §5.15.9's data-catalog-idref names): each IDREF token of a data-catalog-idref, an xs:IDREF, is the id of a qti-catalog of its assembly (reading `fragment-placement`: its document with every fragment spliced in and every document its assembly places whole), and no other ID of it (names.ts CatalogId; overlay-queries/catalog.ts UnassembledReference, PlacedReference, AssembledCatalog)",
+      "reading `catalog-sentences`: https://www.imsglobal.org/spec/qti/v3p0/info#Data_Catalog (§5.28.1, a catalog's id, which §5.15.9's data-catalog-idref names): each IDREF token of a data-catalog-idref, an xs:IDREF, is the id of a qti-catalog of its assembly (reading `fragment-placement`: its document with every fragment spliced in and every document its assembly places whole), and no other ID of it (names.ts CatalogId; overlay-queries/catalog.ts UnassembledReference, PlacedReference, AssembledCatalog)",
   },
   "Choice bounds": {
     rule: "choice-bounds",
@@ -394,7 +394,7 @@ export const lawTable = {
   "Data SSML": {
     rule: "attribute-lexical",
     source:
-      "reading `data-ssml-judgement`, over R7-a: https://www.imsglobal.org/sites/default/files/spec/qti/v3/data-ssml_infobind/imsqtiv3p0_datassml_v1p0_InfoBind.html#JSOND (Data-SSML 1.0 §3.4, Description of the JSON Schema, NORMATIVE): a closed data-ssml holds one JSON object whose members are among break, phoneme, prosody, say-as and sub, each an object of the string properties the schema lists for it (break: strength, time; phoneme: ph, alphabet, type; prosody: rate; say-as: interpret-as; sub: alias), with ph, interpret-as and alias required, strength, alphabet, type and interpret-as enumerated, and time and rate normalized strings; a name written twice is admitted and each value judged (RFC 8259 §4). The importer reads the JSON into rows and the database judges them (data-ssml.ts DataSsml, DataSsmlMember, DataSsmlProperty, Data_SSML; queries.ts RequiredSsmlProperty)",
+      "reading `data-ssml-judgement`, over reading `data-ssml-value`: https://www.imsglobal.org/sites/default/files/spec/qti/v3/data-ssml_infobind/imsqtiv3p0_datassml_v1p0_InfoBind.html#JSOND (Data-SSML 1.0 §3.4, Description of the JSON Schema, NORMATIVE): a closed data-ssml holds one JSON object whose members are among break, phoneme, prosody, say-as and sub, each an object of the string properties the schema lists for it (break: strength, time; phoneme: ph, alphabet, type; prosody: rate; say-as: interpret-as; sub: alias), with ph, interpret-as and alias required, strength, alphabet, type and interpret-as enumerated, and time and rate normalized strings; a name written twice is admitted and each value judged (RFC 8259 §4). The importer reads the JSON into rows and the database judges them (data-ssml.ts DataSsml, DataSsmlMember, DataSsmlProperty, Data_SSML; queries.ts RequiredSsmlProperty)",
   },
   "Data SSML text": {
     rule: "data-ssml-text",
@@ -434,7 +434,7 @@ export const lawTable = {
   "Document lang": {
     rule: "document-lang",
     source:
-      "https://www.imsglobal.org/sites/default/files/spec/qti/v3/md-bind/index.html (QTI 3.0 Metadata §2.7.1.3, Language: 'There must be one value for each of the languages referred to by the language attributes on the associated assessmentItem, test or object bank and its 'bodyElements'', normative by its §1.2): each language an item's or a test's xml:lang states (XML 1.0 §2.12, the empty one stating none) is listed by every general category of each record of the resource whose href names the document (queries.ts DescribedLang and DescribedAssembledLang, over namingGenerals); xml:lang compared by its collapsed xs:language value and the LOM language as written, both as tags without regard to case (RFC 5646 §2.1.1); reading R9-c: a catalog is outside the content body (information model §5.28: 'outside the content body node'), so the xml:lang of a catalog's cards, entries and HTML content is not counted (identity.ts CatalogScope)",
+      "https://www.imsglobal.org/sites/default/files/spec/qti/v3/md-bind/index.html (QTI 3.0 Metadata §2.7.1.3, Language: 'There must be one value for each of the languages referred to by the language attributes on the associated assessmentItem, test or object bank and its 'bodyElements'', normative by its §1.2): each language an item's or a test's xml:lang states (XML 1.0 §2.12, the empty one stating none) is listed by every general category of each record of the resource whose href names the document (queries.ts DescribedLang and DescribedAssembledLang, over namingGenerals); xml:lang compared by its collapsed xs:language value and the LOM language as written, both as tags without regard to case (RFC 5646 §2.1.1); reading `catalog-lang-uncounted`: a catalog is outside the content body (information model §5.28: 'outside the content body node'), so the xml:lang of a catalog's cards, entries and HTML content is not counted (identity.ts CatalogScope)",
   },
   "DocumentId key": {
     rule: "document-key",
@@ -479,7 +479,7 @@ export const lawTable = {
   "File exists": {
     rule: "file-exists",
     source:
-      "imscp_infov1p2pd2.txt:409 and :411 (IMS Content Packaging 1.2, InterchangePackage (b): 'Any file described in the Manifest using a URI that resolves to a location within the InterchangePackage shall be included in the InterchangePackage'; (d): 'When a file contained in an InterchangePackage references another file using a URI that resolves to a location within the InterchangePackage, the referenced file shall be described in the InterchangePackage's Manifest'): a cp:file's href that resolves in the package names an entry, an external one left out (reading `absolute-hrefs`), and so does each reference a document resolves in the package (readings `href-resolution` and `file-references`, package.ts ReferencePath), and each card file and resource icon a document resolves in the package (reading R9-b, package.ts TextReferencePath)",
+      "imscp_infov1p2pd2.txt:409 and :411 (IMS Content Packaging 1.2, InterchangePackage (b): 'Any file described in the Manifest using a URI that resolves to a location within the InterchangePackage shall be included in the InterchangePackage'; (d): 'When a file contained in an InterchangePackage references another file using a URI that resolves to a location within the InterchangePackage, the referenced file shall be described in the InterchangePackage's Manifest'): a cp:file's href that resolves in the package names an entry, an external one left out (reading `absolute-hrefs`), and so does each reference a document resolves in the package (readings `href-resolution` and `file-references`, package.ts ReferencePath), and each card file and resource icon a document resolves in the package (reading `card-file-references`, package.ts TextReferencePath)",
   },
   "File listed": {
     rule: "file-listed",
@@ -644,7 +644,7 @@ export const lawTable = {
   "MathML cn form": {
     rule: "text-copy",
     source:
-      "spec reading `mathml-validity` and R6-hexdouble: https://www.w3.org/TR/MathML3/chapter4.html#contm.cn (MathML 3 §4.2.1: the content of a cn has the form its type implies, integer, real, double, hexdouble, e-notation, rational, complex-cartesian and complex-polar, split at m:sep; every other type is text), digits read in its base from 2 to 36; a part holding an element or an entity reference has its digits unjudged, and counts among the parts, and a base beyond the alphabet leaves the digits application specific (expression.ts cnForms and cnPatternOf)",
+      "spec reading `mathml-validity` and reading `mathml-hexdouble`: https://www.w3.org/TR/MathML3/chapter4.html#contm.cn (MathML 3 §4.2.1: the content of a cn has the form its type implies, integer, real, double, hexdouble, e-notation, rational, complex-cartesian and complex-polar, split at m:sep; every other type is text), digits read in its base from 2 to 36; a part holding an element or an entity reference has its digits unjudged, and counts among the parts, and a base beyond the alphabet leaves the digits application specific (expression.ts cnForms and cnPatternOf)",
   },
   "MathML foreign element": {
     rule: "unmodeled-vocabulary",
@@ -654,7 +654,7 @@ export const lawTable = {
   "MathML head qualifier": {
     rule: "admission",
     source:
-      "spec reading R6-head-qualifiers (expression.ts mathHeadQualifiers) and MathML 3's §4.4 syntax tables: https://www.w3.org/TR/MathML3/chapter4.html#contm.root (§4.4.2.11), #contm.log (§4.4.7.7) and #contm.moment (§4.4.8.6) list degree, logbase and momentabout beside their operators; an apply whose first child is no built-in operator is not judged",
+      "spec reading `mathml-head-qualifiers` (expression.ts mathHeadQualifiers) and MathML 3's §4.4 syntax tables: https://www.w3.org/TR/MathML3/chapter4.html#contm.root (§4.4.2.11), #contm.log (§4.4.7.7) and #contm.moment (§4.4.8.6) list degree, logbase and momentabout beside their operators; an apply whose first child is no built-in operator is not judged",
   },
   "MathML maction selection": {
     rule: "union-count",
@@ -794,7 +794,7 @@ export const lawTable = {
   "PCI module source": {
     rule: "pci-module-source",
     source:
-      "R10-a: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_PortableCustomInteraction.Attr_module (§5.106.2: 'If this characteristic is provided the qti-interaction-modules child attribute is not required, if omitted then the modules child element is mandatory'): a portable custom interaction names its module by a module attribute, by a qti-interaction-modules child, or by both (interactions.ts PCI_module_source)",
+      "reading `pci-module-naming`: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_PortableCustomInteraction.Attr_module (§5.106.2: 'If this characteristic is provided the qti-interaction-modules child attribute is not required, if omitted then the modules child element is mandatory'): a portable custom interaction names its module by a module attribute, by a qti-interaction-modules child, or by both (interactions.ts PCI_module_source)",
   },
   "Package item ref target": {
     rule: "package-item-ref-target",
@@ -992,7 +992,7 @@ export const lawTable = {
   "Template variable type": {
     rule: "template-ref",
     source:
-      "reading R15-l: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_TemplateBlock.Attr_template-identifier (§5.145.1, and §5.7.2, §5.67.2, §5.122.1, §5.124.1, §5.155.1: 'The identifier of a template variable that must have a base-type of identifier and be of either single or multiple cardinality') and #DataCharacteristic_SimpleChoice.Attr_template-identifier (§5.132.3, and §5.55.2, §5.56.2, §5.58.2, §5.65.2, §5.73.3, §5.131.3: the same rule, written 'be either single of multiple cardinality'); a portable custom interaction's template variable (§7.38.1) states no type (interactions.ts Template_variable_type)",
+      "reading `template-identifier-type`: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_TemplateBlock.Attr_template-identifier (§5.145.1, and §5.7.2, §5.67.2, §5.122.1, §5.124.1, §5.155.1: 'The identifier of a template variable that must have a base-type of identifier and be of either single or multiple cardinality') and #DataCharacteristic_SimpleChoice.Attr_template-identifier (§5.132.3, and §5.55.2, §5.56.2, §5.58.2, §5.65.2, §5.73.3, §5.131.3: the same rule, written 'be either single of multiple cardinality'); a portable custom interaction's template variable (§7.38.1) states no type (interactions.ts Template_variable_type)",
   },
   "Test name key": {
     rule: "test-name-key",
@@ -1037,7 +1037,7 @@ export const lawTable = {
   "Variable declared": {
     rule: "variable-declared",
     source:
-      "https://www.imsglobal.org/spec/qti/v3p0/info#AbstractAttribute_ExpressionGroup_qti-variable (§6.9.40, qti-variable, normative: 'This expression looks up the value of an itemVariable that has been declared in a corresponding variableDeclaration or is one of the built-in variables'), https://www.imsglobal.org/spec/qti/v3p0/info#DerivedCharacteristic_Variable.Attr_identifier (§7.47.1, Variable's identifier: 'The identifier of the item variable that has been declared in a corresponding variable declaration or of the built-in variables') and https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_SetValue.Attr_identifier (§5.130.1, a setter's: 'The identifier of the variable to be set') (references.ts); readings `prefixed-variable-references` and `duration-variable-type`; and reading R15-k, https://www.imsglobal.org/spec/qti/v3p0/info#Union_StringOrVariableRef (§9.3.4, StringOrVariableRef: 'if a string appears to be a reference to a template or outcome variable but there is no variable with the given name it should be treated simply as string value'): a braced qti-pattern-match pattern that names no variable is a string value, not an undeclared reference; a located response processing template's rules run as its item's own (https://www.imsglobal.org/spec/qti/v3p0/info#Root_ResponseProcessing, §4.6.1 template: 'The rules obtained from the external template may be used instead of the rules defined within the item itself, though if both are given the internal rules are still preferred'; §4.6.2 template-location: 'an alternative URI, typically a relative URI to be resolved relative to the location of the qti-assessment-item itself, that can be used to obtain a copy of the response processing template'), so its references are judged among the item's declarations, as reading `fragment-placement` judges an included fragment's (names.ts LocatedTemplate; overlay-queries/expression.ts placedDocuments; expressions.ts PlacedVariableRef)",
+      "https://www.imsglobal.org/spec/qti/v3p0/info#AbstractAttribute_ExpressionGroup_qti-variable (§6.9.40, qti-variable, normative: 'This expression looks up the value of an itemVariable that has been declared in a corresponding variableDeclaration or is one of the built-in variables'), https://www.imsglobal.org/spec/qti/v3p0/info#DerivedCharacteristic_Variable.Attr_identifier (§7.47.1, Variable's identifier: 'The identifier of the item variable that has been declared in a corresponding variable declaration or of the built-in variables') and https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_SetValue.Attr_identifier (§5.130.1, a setter's: 'The identifier of the variable to be set') (references.ts); readings `prefixed-variable-references` and `duration-variable-type`; and reading `braced-pattern-string`, https://www.imsglobal.org/spec/qti/v3p0/info#Union_StringOrVariableRef (§9.3.4, StringOrVariableRef: 'if a string appears to be a reference to a template or outcome variable but there is no variable with the given name it should be treated simply as string value'): a braced qti-pattern-match pattern that names no variable is a string value, not an undeclared reference; a located response processing template's rules run as its item's own (https://www.imsglobal.org/spec/qti/v3p0/info#Root_ResponseProcessing, §4.6.1 template: 'The rules obtained from the external template may be used instead of the rules defined within the item itself, though if both are given the internal rules are still preferred'; §4.6.2 template-location: 'an alternative URI, typically a relative URI to be resolved relative to the location of the qti-assessment-item itself, that can be used to obtain a copy of the response processing template'), so its references are judged among the item's declarations, as reading `fragment-placement` judges an included fragment's (names.ts LocatedTemplate; overlay-queries/expression.ts placedDocuments; expressions.ts PlacedVariableRef)",
   },
   "Variable kind": {
     rule: "variable-kind",
