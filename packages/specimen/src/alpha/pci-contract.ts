@@ -52,7 +52,8 @@ type ContractCase =
 
 /**
  * A module's contract as a suite runs it: its cases, as a space an exhaustion runs every case of,
- * how many there are, and each grammar value no set the suite accepts writes, by its property.
+ * how many there are, and each grammar value no set the suite accepts writes in a form that writes
+ * its property, by the form's deciding value and the property (`whole=set: parts=8`).
  */
 interface Contract {
   readonly cases: FiniteSpace<ContractCase>;
@@ -66,11 +67,6 @@ interface Contract {
  * @formatConstant
  */
 const madeUp = ["colour", "ssml", "target"] as const;
-
-/**
- * A value no enumeration of any record holds.
- */
-const noValue = "none";
 
 /**
  * Write a property's dataset name as the attribute an item writes, `perRow` as `data-per-row`.
@@ -110,10 +106,11 @@ const valuesOf = (grammar: AlphaPciGrammar): readonly string[] => {
 
 /**
  * The values just outside a grammar, each beside the edge value it steps from, so a set at that
- * edge with it alone changed breaks the grammar: no value of an enumeration, beside its first; an
- * integer one below its least and its least with a leading zero, beside its least, and one above
- * its most, beside its most; a text one character shorter than its least and its least padded with
- * a space, beside its least, and one longer than its most, beside its most. Such a set may break a
+ * edge with it alone changed breaks the grammar: no value of an enumeration (one longer than every
+ * value it holds), beside its first; an integer one below its least and its least with a leading
+ * zero, beside its least, and one above its most, beside its most; a text one character shorter
+ * than its least (where its least is a character or more) and its least padded with a space,
+ * beside its least, and one longer than its most, beside its most. Such a set may break a
  * rule tying the property to another too (a line's end of 0 is no end past its start, a shown
  * model's 4 shaded parts are no fewer than its parts), where that rule already holds the property
  * inside the edge, and its case cannot tell the two refusals apart.
@@ -121,12 +118,19 @@ const valuesOf = (grammar: AlphaPciGrammar): readonly string[] => {
  * @param grammar The grammar.
  * @returns Each value outside, with the edge value it steps from.
  */
-const outsideOf = (
+export const outsideValuesOf = (
   grammar: AlphaPciGrammar,
 ): readonly { readonly edge: string; readonly outside: string }[] => {
   switch (grammar.kind) {
     case "enumeration": {
-      return [{ edge: grammar.values[0], outside: noValue }];
+      return [
+        {
+          edge: grammar.values[0],
+          outside: "x".repeat(
+            grammar.values.reduce((longest, value) => Math.max(longest, value.length), 0) + 1,
+          ),
+        },
+      ];
     }
     case "integer": {
       const least = String(grammar.least);
@@ -143,7 +147,7 @@ const outsideOf = (
       const most = "T".repeat(grammar.most);
 
       return [
-        { edge: least, outside: "T".repeat(grammar.least - 1) },
+        ...(grammar.least > 0 ? [{ edge: least, outside: "T".repeat(grammar.least - 1) }] : []),
         { edge: least, outside: `${least} ` },
         { edge: most, outside: `${most}T` },
       ];
@@ -189,17 +193,28 @@ const groupOf = (presence: AlphaPciPresence): string | undefined =>
   presence.kind === "optional" || presence.kind === "optional-when" ? presence.group : undefined;
 
 /**
- * The property deciding the others' presence in a record, none when no property does.
+ * The property deciding the others' presence in a record, none when no property does. A record
+ * holds at most one (`AlphaPciPresence`), which plate's `alphaPciModule` holds every module to; a
+ * record with two is refused here, naming them, rather than read by the first alone.
  *
  * @param record The record.
  * @returns Its name.
  */
-const deciderOf = (record: AlphaPciProperties): string | undefined =>
-  Object.values(record).flatMap(({ presence }) =>
-    presence.kind === "optional-when" || presence.kind === "required-when"
-      ? [presence.property]
-      : [],
-  )[0];
+const deciderOf = (record: AlphaPciProperties): string | undefined => {
+  const deciders = [
+    ...new Set(
+      Object.values(record).flatMap(({ presence }) =>
+        presence.kind === "optional-when" || presence.kind === "required-when"
+          ? [presence.property]
+          : [],
+      ),
+    ),
+  ].toSorted();
+
+  return deciders.length > 1
+    ? assert.fail(`at most one property decides the others: ${deciders.join(" and ")} do`)
+    : deciders[0];
+};
 
 /**
  * Every set one of each list's sets, merged: the product of the lists.
@@ -310,8 +325,13 @@ export const contractOf = (
   const record = module.properties;
   const names = Object.keys(record);
   const forms = formsOf(record).map((form) => ({ ...form, sets: form.sets.filter(accepts) }));
+  const decider = deciderOf(record);
+  const formPlace = (decided: string | undefined, place: string): string =>
+    decider === undefined || decided === undefined ? place : `${decider}=${decided}: ${place}`;
   const written = new Set(
-    forms.flatMap(({ sets }) => sets.flatMap((set) => names.map((name) => placeOf(set, name)))),
+    forms.flatMap(({ decided, sets }) =>
+      sets.flatMap((set) => names.map((name) => formPlace(decided, placeOf(set, name)))),
+    ),
   );
   const unwritten = forms.flatMap(({ decided }) =>
     names.flatMap((name) => {
@@ -319,8 +339,8 @@ export const contractOf = (
 
       return standingOf(property.presence, decided) === "absent"
         ? []
-        : valuesOf(property.grammar)
-            .map((value) => placeOf({ [name]: value }, name))
+        : (name === decider && decided !== undefined ? [decided] : valuesOf(property.grammar))
+            .map((value) => formPlace(decided, placeOf({ [name]: value }, name)))
             .filter((place) => !written.has(place));
     }),
   );
@@ -392,7 +412,7 @@ export const contractOf = (
       ];
     }),
     ...names.flatMap((name) =>
-      outsideOf((record[name] ?? assert.fail(name)).grammar).map(
+      outsideValuesOf((record[name] ?? assert.fail(name)).grammar).map(
         ({ edge, outside }): ContractCase => ({
           kind: "outside",
           name,
@@ -436,6 +456,19 @@ const names = (message: string, attribute: string): boolean =>
   message.split(regex("[^a-z-]+", "u")).some((word) => word === attribute);
 
 /**
+ * The name of a module's refusal, as its file names the error it throws for a configuration it
+ * cannot run: its id in Pascal case, then `RefusedError` (`ShadePartsRefusedError`).
+ *
+ * @param module The module.
+ * @returns The error's name.
+ */
+const refusalOf = (module: AlphaPciModule<string>): string =>
+  `${module.id
+    .split("-")
+    .map((word) => `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`)
+    .join("")}RefusedError`;
+
+/**
  * The attributes a refusal says the module reads: those its `it reads … alone` lists.
  *
  * @param message The refusal.
@@ -449,9 +482,9 @@ const readsOf = (message: string): readonly string[] =>
 
 /**
  * Judge how a module met a case of its contract: a set that boots is running, and any other is
- * refused; a stray, a missing or another form's property by an error naming it, a stray's naming
- * every property of the record and no other; a value outside its grammar by the module's refusal,
- * which may name the rule tying it to another property rather than it.
+ * refused by the module's own refusal (its `RefusedError`) naming the property, never by any other
+ * error, which a crash would throw as well: a stray, a missing or another form's property, or a
+ * value outside its grammar; a stray's refusal names every property of the record and no other.
  *
  * @param module The module.
  * @param contractCase The case.
@@ -474,16 +507,15 @@ export const judge = (
 
   assert.strictEqual(started, "failed", `${name} is refused`);
 
-  if (contractCase.kind === "outside") {
-    return;
-  }
-
   const attribute = attributeOf(contractCase.name);
-  const naming = thrown.filter((message) => names(message, attribute));
+  const refusal = `${refusalOf(module)}: `;
+  const naming = thrown.filter(
+    (message) => message.startsWith(refusal) && names(message, attribute),
+  );
 
   assert.isNotEmpty(
     naming,
-    `${name} is refused naming ${attribute}: it threw ${thrown.join(" | ")}`,
+    `${name} is refused by the module naming ${attribute}: it threw ${thrown.join(" | ")}`,
   );
 
   if (contractCase.kind === "stray") {

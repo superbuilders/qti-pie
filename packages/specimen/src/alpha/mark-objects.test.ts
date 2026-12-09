@@ -2070,8 +2070,8 @@ layer(RingLayer)("the mark-objects PCI", (it) => {
 
         assert.deepStrictEqual(
           propertyContract.unwritten,
-          [],
-          "every value of the record is one a set the form accepts writes",
+          ["layout=scatter: objects=19", "layout=scatter: objects=20"],
+          "every value of the record is one a set the form accepts writes, but a scatter's counts past its 10",
         );
 
         return yield* searched(

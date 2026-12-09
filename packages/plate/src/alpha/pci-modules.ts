@@ -162,7 +162,8 @@ export interface AlphaPciModule<
  *
  * @param id The module's id.
  * @param script The URL of `pci-modules/<id>.js` beside this module.
- * @param properties Every property the module reads.
+ * @param properties Every property the module reads, at most one of them deciding the others'
+ *   presence ({@link OneDecider}).
  * @returns The module.
  */
 export const alphaPciModule = <
@@ -171,7 +172,7 @@ export const alphaPciModule = <
 >(
   id: Id,
   script: URL,
-  properties: Properties,
+  properties: Properties & OneDecider<Properties>,
 ): AlphaPciModule<Id, Properties> => ({
   id,
   path: `modules/${id}.js`,
@@ -421,6 +422,26 @@ type DeciderOf<Record extends AlphaPciProperties> = {
     ? Decider
     : never;
 }[keyof Record];
+
+/**
+ * Whether a type is a union of two or more members.
+ */
+type IsUnion<Type, Whole = Type> = Type extends unknown
+  ? [Whole] extends [Type]
+    ? false
+    : true
+  : never;
+
+/**
+ * A record's own type where at most one property decides the others' presence
+ * ({@link AlphaPciPresence}), and otherwise a type it cannot meet, which names the deciders: so
+ * {@link alphaPciModule} refuses a record two properties decide at compile time, and every form
+ * ({@link FormsOf}) is one decider's value.
+ */
+type OneDecider<Record extends AlphaPciProperties> =
+  true extends IsUnion<DeciderOf<Record>>
+    ? { readonly "at most one property decides the others' presence": DeciderOf<Record> }
+    : unknown;
 
 /**
  * Whether a property is written, given the deciding property's value: `required`, `optional` or

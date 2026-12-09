@@ -1925,8 +1925,8 @@ const act = (
 
 /**
  * What the frame said when the harness started a counter tray: it runs, with the factories its
- * module registered; or it cannot, with the frame's closed cause and the messages of every error
- * the page threw, as Chrome's devtools read them.
+ * module registered; or it cannot, with the frame's closed cause and every error the page threw,
+ * its name and message as Chrome's devtools read them.
  */
 export type Started =
   | { readonly failure: unknown; readonly kind: "failed"; readonly thrown: readonly string[] }
@@ -1956,7 +1956,7 @@ const startIn = (
     const page = yield* attempt("loaded the frame page", async () => {
       await made.addInitScript(listening);
       made.on("pageerror", (error) => {
-        thrown.push(error.message);
+        thrown.push(`${error.name}: ${error.message}`);
       });
       await made.goto(`${base}/frame#${nonce}`);
       await made.evaluate(listen);
