@@ -128,3 +128,12 @@ export const written = <K extends KindName>(
  */
 export const answersOf = <K extends KindName>(interaction: Arm<K, SettingsOf<K>>): Answers =>
   roster[interaction.kind].answers(interaction.settings);
+
+/**
+ * Whether the item scores an interaction's responses, from the kind its name names.
+ *
+ * @param interaction The interaction.
+ * @returns Whether its responses are scored.
+ */
+export const scoresOf = <K extends KindName>(interaction: Arm<K, SettingsOf<K>>): boolean =>
+  roster[interaction.kind].scores(interaction.settings);
