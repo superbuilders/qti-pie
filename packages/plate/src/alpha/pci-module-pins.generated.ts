@@ -13,7 +13,7 @@ export const pinned: Readonly<Record<AlphaPciModuleId, string>> = {
   "build-with-blocks": "sha256-e/m0xud039vQPKhQe82ZEI/aVuJKLlcnaFAdx4YmlMU=",
   "count-placements": "sha256-i0hMOt5NDegce4thwovzF9eoYETwbtbDNTUFqGW1iAA=",
   "enter-numbers": "sha256-T93P+5Sv+hSICfuY93xmWs2O3NXGrhDEaTmuNO2C5BQ=",
-  "mark-objects": "sha256-4mFBUCwQf3cZbrZHnM52Q3R1cbcTzbFMnqhoIYHsqmc=",
+  "mark-objects": "sha256-tyf8Y3egCLn19O7NSE2jMGdwiHv+imS+32bxvzUec1Y=",
   "shade-parts": "sha256-TEfO3abaY3KqsurNkszWnnNVma/xYBSUc2bTsa/O+II=",
   "tap-point": "sha256-YtEMMcQhc6ofaxSigtQ/Ns5lvqDUcuF1wNdCBII6pPs=",
 };
