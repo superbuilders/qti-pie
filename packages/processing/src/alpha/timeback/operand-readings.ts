@@ -47,7 +47,8 @@
  */
 import { regex } from "arkregex";
 import { typedNumber } from "#processing/alpha/timeback-responses.ts";
-import { isQti, mapped, placePast } from "#processing/alpha/timeback/tree.ts";
+import { copiedAt, isQti, mapped, placePast } from "#processing/alpha/timeback/tree.ts";
+import type { Places } from "#processing/alpha/timeback/tree.ts";
 import { readValue, writeValue } from "#processing/lexical.ts";
 import { attributeOf, qtiChildren, qtiNamespace, textOf } from "#processing/xml.ts";
 import type { XmlElement, XmlNode } from "#processing/xml.ts";
@@ -147,21 +148,19 @@ const isVariableRead = (element: XmlElement): boolean =>
 type Make = (local: string, children: readonly XmlNode[]) => XmlElement;
 
 /**
- * A maker of new elements for a tree.
+ * A maker of new elements, at places drawn from a counter past a tree's.
  *
- * @param root - The tree.
+ * @param places - The counter.
  * @returns The maker.
  */
-const makerFor = (root: XmlElement): Make => {
-  let next = placePast(root);
-
-  return (local, children) => {
-    const start = next;
-    next += 1;
+const makerFor =
+  (places: Places): Make =>
+  (local, children) => {
+    const start = places.next;
+    places.next += 1;
 
     return { attributes: [], children, kind: "element", local, namespace: qtiNamespace, start };
   };
-};
 
 /**
  * A base value of a type, at the place of the literal it replaces.
@@ -355,13 +354,15 @@ export const unreadableNumberLiteral = (root: XmlElement): XmlElement => {
 
 /**
  * Fallback `match-operand-run`: a match of more than two operands reads as the `qti-or` of its
- * first operand matched with each of the others.
+ * first operand matched with each of the others, each match after the first holding a copy of
+ * that operand at places of its own, so no place is held twice.
  *
  * @param root - The item.
  * @returns The item, those matches read.
  */
 export const matchOperandRun = (root: XmlElement): XmlElement => {
-  const make = makerFor(root);
+  const places: Places = { next: placePast(root) };
+  const make = makerFor(places);
 
   return mapped(root, (element) => {
     const operands = qtiChildren(element);
@@ -380,7 +381,9 @@ export const matchOperandRun = (root: XmlElement): XmlElement => {
       : {
           ...element,
           attributes: [],
-          children: others.map((other) => make("qti-match", [first, other])),
+          children: others.map((other, index) =>
+            make("qti-match", [index === 0 ? first : copiedAt(first, places), other]),
+          ),
           local: "qti-or",
         };
   });
@@ -442,7 +445,7 @@ export const matchContainerMember = (root: XmlElement): XmlElement => {
  */
 export const memberSingleContainer = (root: XmlElement): XmlElement => {
   const declared = declarationsOf(root);
-  const make = makerFor(root);
+  const make = makerFor({ next: placePast(root) });
 
   return mapped(root, (element) => {
     const operands = qtiChildren(element);
@@ -476,7 +479,7 @@ export const memberSingleContainer = (root: XmlElement): XmlElement => {
  */
 export const singleIntoContainerOutcome = (root: XmlElement): XmlElement => {
   const declared = declarationsOf(root);
-  const make = makerFor(root);
+  const make = makerFor({ next: placePast(root) });
 
   return mapped(root, (element) => {
     const operands = qtiChildren(element);

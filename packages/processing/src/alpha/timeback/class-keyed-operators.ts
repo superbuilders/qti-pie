@@ -12,7 +12,8 @@
 import { regex } from "arkregex";
 import { algebraicEquivalenceClass } from "#processing/alpha/operators/algebraic-equivalence.ts";
 import { asyncScoreClass } from "#processing/alpha/operators/outside-graders.ts";
-import { isOperatorOf, mapped, placePast } from "#processing/alpha/timeback/tree.ts";
+import { copiedAt, isOperatorOf, mapped, placePast } from "#processing/alpha/timeback/tree.ts";
+import type { Places } from "#processing/alpha/timeback/tree.ts";
 import type { Refusal } from "#processing/operators/operator.ts";
 import { attributeOf, qtiNamespace } from "#processing/xml.ts";
 import type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";
@@ -53,13 +54,6 @@ const firstHeld = (
 };
 
 /**
- * The place past a tree's last start, where new elements stand, counted up.
- */
-interface Places {
-  next: number;
-}
-
-/**
  * A new element in QTI's namespace, at the next place.
  *
  * @param places - The places.
@@ -87,26 +81,6 @@ const newElement = (
     kind: "element",
     local,
     namespace: qtiNamespace,
-    start,
-  };
-};
-
-/**
- * A copy of a tree at new places, so no place is held twice.
- *
- * @param element - The tree.
- * @param places - The places.
- * @returns The copy.
- */
-const copiedAt = (element: XmlElement, places: Places): XmlElement => {
-  const start = places.next;
-  places.next += 1;
-
-  return {
-    ...element,
-    children: element.children.map((child): XmlNode =>
-      child.kind === "element" ? copiedAt(child, places) : child,
-    ),
     start,
   };
 };

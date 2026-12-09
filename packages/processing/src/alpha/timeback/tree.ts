@@ -96,3 +96,30 @@ export const isOperatorOf = (element: XmlElement, classes: ReadonlySet<string>):
  */
 export const isQti = (element: XmlElement, local: string): boolean =>
   element.namespace === qtiNamespace && element.local === local;
+
+/**
+ * The place past a tree's last start, where new elements stand, counted up.
+ */
+export interface Places {
+  next: number;
+}
+
+/**
+ * A copy of a tree at new places, so no place is held twice.
+ *
+ * @param element - The tree.
+ * @param places - The places.
+ * @returns The copy.
+ */
+export const copiedAt = (element: XmlElement, places: Places): XmlElement => {
+  const start = places.next;
+  places.next += 1;
+
+  return {
+    ...element,
+    children: element.children.map((child): XmlNode =>
+      child.kind === "element" ? copiedAt(child, places) : child,
+    ),
+    start,
+  };
+};
