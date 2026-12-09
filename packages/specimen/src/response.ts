@@ -5,7 +5,7 @@
  * @module
  */
 import type { BaseType } from "@qti-pie/processing/value.ts";
-import { element } from "#specimen/xml.ts";
+import { element, text } from "#specimen/xml.ts";
 
 /**
  * Declare a response.
@@ -26,16 +26,16 @@ export const declaration = (
   element("qti-response-declaration", { "base-type": baseType, cardinality, identifier }, parts);
 
 /**
- * A correct response of these values, each in its lexical form.
+ * A correct response of these values, each in its lexical form, written as the text it is.
  *
- * @param values The values, in order.
+ * @param values The values, in order, as text: never markup.
  * @returns The `qti-correct-response`.
  */
 export const correctResponse = (values: readonly string[]): string =>
   element(
     "qti-correct-response",
     {},
-    values.map((value) => element("qti-value", {}, [value])),
+    values.map((value) => element("qti-value", {}, [text(value)])),
   );
 
 /**
