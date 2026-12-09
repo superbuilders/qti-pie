@@ -44,7 +44,6 @@ import {
   langTextBytes,
   literalTextBytes,
   matchedTextBytes,
-  patternTextBytes,
   utf8Length,
 } from "#pantry/qti/limits.ts";
 import { Qti } from "#pantry/qti/schema.ts";
@@ -626,12 +625,6 @@ const pastBound = (relation: string, row: HeldRow): readonly string[] =>
   );
 
 /**
- * A braced variable reference's form, `{identifier}`, which a pattern match's `pattern` names a
- * variable by instead of writing a pattern (`StringOrVariableRef`).
- */
-const bracedName = regex("^\\{[^{}]+\\}$", "u");
-
-/**
  * An `Attribute` row's `value` where the row is of the attribute named on one of the kinds.
  *
  * @param row - The row, its generated fields filled.
@@ -656,10 +649,9 @@ const valueOfAttribute = (
  * each declaration's `identifier` (`DeclaredIdentifierText`, names.ts) and each test's, each token
  * of an item ref's `category` and each variable mapping's `target-identifier`
  * (`TestIdentifierBytes`, overlay-queries/tests.ts), each a QTI identifier; each `xml:lang` that
- * states a language (`LangValue`, names.ts, checked in queries.ts); each `pattern-mask` and literal
- * pattern (`PatternKeyText`, overlay-queries/interaction.ts); and each map key and lookup value
- * (`TableKeyText`, mapping.ts). Each reads its attribute's `value` as the database generates it, a
- * lookup value its `lexical`.
+ * states a language (`LangValue`, names.ts, checked in queries.ts); and each map key and lookup
+ * value (`TableKeyText`, mapping.ts). Each reads its attribute's `value` as the database generates
+ * it, a lookup value its `lexical`.
  */
 const checkedValues: readonly {
   readonly bound: number;
@@ -689,19 +681,6 @@ const checkedValues: readonly {
       row["name"] === "xml:lang" && Predicate.isString(row["value"]) && row["value"] !== ""
         ? [row["value"]]
         : [],
-  },
-  {
-    bound: patternTextBytes,
-    field: "PatternKeyText.text",
-    texts: (row) => [
-      ...valueOfAttribute(row, "pattern-mask", [
-        "qti-text-entry-interaction",
-        "qti-extended-text-interaction",
-      ]),
-      ...valueOfAttribute(row, "pattern", ["qti-pattern-match"]).filter(
-        (value) => !bracedName.test(value),
-      ),
-    ],
   },
   {
     bound: literalTextBytes,

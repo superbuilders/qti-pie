@@ -143,7 +143,6 @@ import {
   matchedTextBytes,
   namespaceNameBytes,
   parsedNumericBytes,
-  patternTextBytes,
   utf8Length,
 } from "#pantry/qti/limits.ts";
 import {
@@ -3155,8 +3154,6 @@ const checkedIdentifiers: readonly {
  * - Each language tag a view keys, case-folded, at `langTextBytes`: every `xml:lang` that states one
  *   (`LangValue.value`) and every `lom:language` of a `general` category
  *   (`RecordNode.stringValue`);
- * - Each regular expression a document writes, at `patternTextBytes` (`PatternKeyText.text`): a
- *   `pattern-mask`, and a pattern match's literal `pattern` ({@link writtenPatternOf});
  * - Each map key and lookup value, as written, at `literalTextBytes` (`TableKeyText.text`): a
  *   `qti-map-entry`'s `map-key`, a lookup table entry's `target-value` and a lookup table's
  *   `default-value`;
@@ -3292,14 +3289,6 @@ const keyTexts = (
             },
           ]
         : [],
-    ),
-    ...view.members.flatMap((node) =>
-      Option.toArray(writtenPatternOf(view, node)).map((pattern) => ({
-        bound: patternTextBytes,
-        field: "PatternKeyText.text",
-        node: node.start,
-        value: pattern,
-      })),
     ),
     ...view.rows.attributes.flatMap(({ kind, lexical, name, start }) =>
       (name === "map-key" && kind === "qti-map-entry") ||

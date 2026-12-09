@@ -217,6 +217,50 @@ describe("the strings family's stated values", () => {
     assert.deepStrictEqual(patternMatch("a", ""), booleanNull);
   });
 
+  it("pattern-match grades over a 1,961-byte alternation, the longest literal pattern of the served AlphaTest items (§5.104.1)", () => {
+    const word = "because";
+    const letters = Array.from({ length: 26 }, (_, k) => String.fromCodePoint(0x61 + k));
+    const edits = [
+      ...Array.from(
+        { length: word.length - 1 },
+        (_, i) => `${word.slice(0, i)}${word[i + 1]}${word[i]}${word.slice(i + 2)}`,
+      ),
+      ...Array.from({ length: word.length }, (_, i) => `${word.slice(0, i)}${word.slice(i + 1)}`),
+      ...Array.from({ length: word.length }, (_, i) =>
+        letters.map((letter) => `${word.slice(0, i)}${letter}${word.slice(i + 1)}`),
+      ).flat(),
+      ...Array.from({ length: word.length + 1 }, (_, i) =>
+        letters.map((letter) => `${word.slice(0, i)}${letter}${word.slice(i)}`),
+      ).flat(),
+    ].filter((edit, i, all) => edit !== word && all.indexOf(edit) === i);
+    const fitted = edits.reduce((pattern, edit) =>
+      pattern.length + edit.length + 1 <= 1959 ? `${pattern}|${edit}` : pattern,
+    );
+    const pattern = `${fitted}|${"z".repeat(1960 - fitted.length)}`;
+
+    assert.strictEqual(pattern.length, 1961);
+    assert.deepStrictEqual(
+      patternMatch(pattern, "becuase"),
+      single("boolean", true),
+      "a transposition it lists",
+    );
+    assert.deepStrictEqual(
+      patternMatch(pattern, "bxcause"),
+      single("boolean", true),
+      "a substitution it lists",
+    );
+    assert.deepStrictEqual(
+      patternMatch(pattern, "because"),
+      single("boolean", false),
+      "the word itself, in no alternative",
+    );
+    assert.deepStrictEqual(
+      patternMatch(pattern, "becuasebecuase"),
+      single("boolean", false),
+      "anchored at both ends",
+    );
+  });
+
   it("pattern-match reads a {NAME} pattern at run time, and gives NULL where it is no XML Schema pattern (reading `pattern-mask-braces`)", () => {
     assert.deepStrictEqual(named("digits", "2026"), single("boolean", true));
     assert.deepStrictEqual(named("broken", "a{"), booleanNull);

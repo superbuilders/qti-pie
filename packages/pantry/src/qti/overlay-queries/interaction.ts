@@ -34,7 +34,7 @@ import {
   PlacedBinding,
 } from "#pantry/qti/interactions.ts";
 import { doublesInOrder } from "#pantry/qti/declarations.ts";
-import { keyedPattern, parsedNumericBytes, patternTextBytes } from "#pantry/qti/limits.ts";
+import { parsedNumericBytes } from "#pantry/qti/limits.ts";
 import { VariableRef } from "#pantry/qti/expressions.ts";
 import {
   attributeValues,
@@ -797,26 +797,14 @@ const patternTexts = g
   });
 
 /**
- * {@link patternTexts} as a relation of `Qti`, which "Key text bound" holds within
- * `patternTextBytes`.
+ * {@link patternTexts} as a relation of `Qti`, which "Pattern language" judges. It keys no pattern
+ * as itself: XML Schema's regular expressions (Part 2, Appendix F) have no length bound, and
+ * `Xml.isPattern`, a library function of grizzle's that reads its text's characters once each, has
+ * none either, so a pattern of any length a document holds is judged here. No pattern is matched by
+ * PostgreSQL's regex engine either: a `qti-pattern-match` is graded by `@qti-pie/processing`, on
+ * the host.
  */
-const PatternKeyText = g.derived("PatternKeyText", patternTexts);
-
-/**
- * Every regular expression a document writes, by its element's place ({@link patternTexts}), each a
- * `PatternKey` cast under grizzle's byte guard, whose other arm, the empty text, never stands in a
- * committed state ("Key text bound" refuses a longer one at import over {@link PatternKeyText}).
- */
-export const PatternText = g.derived(
-  "PatternText",
-  g.query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, text } = g.v(patternTexts, "written");
-
-    return r
-      .match(patternTexts, { package: pkg, path, start, text })
-      .find({ package: pkg, path, pattern: keyedPattern(text), start });
-  }),
-);
+export const PatternText = g.derived("PatternText", patternTexts);
 
 /**
  * The interactions not inside a feedback element, by their place: each interaction whose flags, its
@@ -1009,9 +997,6 @@ export const interactionOverlayLawsByName = {
     ),
   ]),
   "Key text bound": declared("Key text bound", [
-    g.check("Key_text_bound", PatternKeyText, (t) =>
-      t.le(g.Text.octetLength(t.text), patternTextBytes),
-    ),
     g.check("Key_text_bound", AriaBounds, (r) =>
       r.and([
         r.or([
@@ -1089,7 +1074,7 @@ export const interactionOverlayLawsByName = {
     ),
   ]),
   "Pattern language": declared("Pattern language", [
-    g.check("Pattern_language", PatternText, (p) => g.Xml.isPattern(p.pattern)),
+    g.check("Pattern_language", PatternText, (p) => g.Xml.isPattern(p.text)),
   ]),
   RecordBindingFit: declared("RecordBindingFit", [
     g.contained(
@@ -1146,7 +1131,6 @@ export const interactionOverlayRelations = [
   MostChoiceBound,
   MostCountNode,
   OutsideFeedback,
-  PatternKeyText,
   PatternText,
   PlacedBindingBaseTypeNode,
   PlacedBindingCardinalityNode,

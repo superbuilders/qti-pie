@@ -213,45 +213,20 @@ export const langTextBytes = 1607;
 export const LangText = g.law(entryOf("Key text bound"), g.str.bytes(langTextBytes, Chars));
 
 /**
- * The most UTF-8 bytes a regular expression holds where a view keys it: an interaction's
- * `pattern-mask` and a pattern match's literal `pattern` (`PatternText`,
- * `#pantry/qti/overlay-queries/interaction.ts`).
- *
- * @limitKind derived
- * @owner PostgreSQL 19's B-tree entry limit (BTMaxItemSize, 2,704 B at 8 kB blocks)
- * @unit UTF-8 bytes
- * @scope one pattern in any key or index grizzle builds over it
- * @constraint XML Schema's regular expressions (Part 2, Appendix F) have no length bound; a longer
- *   one is refused at import under "Key text bound": the longest real one is 349 bytes, in 911,715
- *   patterns (364 published packages, 118 metis packages and 080622Z's 2,813 AlphaTest packages,
- *   2026-11-24), 22% of the bound
- * @derivation grizzle's `keyTextBytes` over `PatternText`'s whole heading `(package, path,
- *   pattern, start)`: a pattern beside a name of {@link nameMaxBytes}, a path of
- *   {@link entryPathBytes} and a natural
- * @from nameMaxBytes, entryPathBytes
- */
-export const patternTextBytes = 1607;
-
-/**
- * A regular expression as a key holds it, of at most {@link patternTextBytes} UTF-8 bytes.
- */
-export const PatternKey = g.law(entryOf("Key text bound"), g.str.bytes(patternTextBytes, Chars));
-
-/**
  * Cast a text a view keys into a bounded key text's type, under grizzle's byte guard (README, "A
  * byte bound is a guard"). The guard's other arm, the empty text, is unreachable in every committed
  * state: each view that keys one states "Key text bound" over the very texts it casts, or their
  * UTF-8 bytes (`DeclaredIdentifierText` of `#pantry/qti/names.ts` for a declaration's identifier,
  * `TestIdentifierBytes` of `#pantry/qti/overlay-queries/tests.ts` for a test's, `LomKeyTextBytes`
  * of `#pantry/qti/lom.ts` for the LOM texts, `LangValue` and `RecordNode` in place for language
- * tags (`#pantry/qti/queries.ts`), `PatternKeyText` of `#pantry/qti/overlay-queries/interaction.ts`
- * for patterns, `TableKeyText` of `#pantry/qti/mapping.ts` for map keys and lookup values), which
- * refuses at its import a package that holds one past its bound, by name. A view that keys a text
- * its check does not cover is a defect of that view, never a value of the empty text.
+ * tags (`#pantry/qti/queries.ts`), `TableKeyText` of `#pantry/qti/mapping.ts` for map keys and
+ * lookup values), which refuses at its import a package that holds one past its bound, by name. A
+ * view that keys a text its check does not cover is a defect of that view, never a value of the
+ * empty text.
  *
  * @param text - The text, an attribute's value or a node's string value as the view reads it.
  * @param type - The key text's type, {@link QtiIdentifier}, {@link LomText}, {@link LangText},
- *   {@link PatternKey}, {@link LiteralText} or {@link TemplateUri}: a bounded run of XML `Char`s,
+ *   {@link LiteralText} or {@link TemplateUri}: a bounded run of XML `Char`s,
  *   whose TypeScript type every such bound shares.
  * @param bytes - That type's byte bound.
  * @returns It, as a key holds it.
@@ -287,14 +262,6 @@ export const keyedLomText = (text: TextTerm) => keyedAs(text, LomText, lomTextBy
  * @returns It, as a key holds it.
  */
 export const keyedLangText = (tag: TextTerm) => keyedAs(tag, LangText, langTextBytes);
-
-/**
- * Cast a regular expression a view keys into {@link PatternKey} ({@link keyedAs}).
- *
- * @param pattern - The pattern, an attribute's value as the view reads it.
- * @returns It, as a key holds it.
- */
-export const keyedPattern = (pattern: TextTerm) => keyedAs(pattern, PatternKey, patternTextBytes);
 
 /**
  * The most UTF-8 bytes a URI value holds in the ledger's response keys (`UriValue` of the QTI

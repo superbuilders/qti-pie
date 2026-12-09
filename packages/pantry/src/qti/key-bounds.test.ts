@@ -17,7 +17,6 @@ import {
   LomText,
   lomTextBytes,
   PackageName,
-  patternTextBytes,
 } from "#pantry/qti/limits.ts";
 
 /**
@@ -57,11 +56,6 @@ describe("qti/key-bounds", () => {
       langTextBytes,
       g.keyTextBytes([g.natural, PackageName, EntryPath]),
       "ListedLang's heading (general, lang, package, path), and \"Document lang\"'s by value",
-    );
-    assert.isAtMost(
-      patternTextBytes,
-      g.keyTextBytes([PackageName, EntryPath, g.natural]),
-      "PatternText's whole heading (package, path, pattern, start)",
     );
   });
 });

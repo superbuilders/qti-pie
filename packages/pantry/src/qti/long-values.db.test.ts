@@ -13,6 +13,11 @@
  * element an open attribute is keyed beside (`OpenAttribute.elementNamespace`) is held to
  * `namespaceNameBytes`. An item whose names are each 64 KiB, but that one at its bound, is imported
  * and exported byte for byte, and one whose namespace name is a byte past it refused.
+ *
+ * A literal `qti-pattern-match` `pattern` is held in no key and matched by no query: "Pattern
+ * language" judges it by `Xml.isPattern`, of no bound, and `@qti-pie/processing` grades by it on
+ * the host. An item whose pattern is 1,961 bytes, the served AlphaTest items' longest, is imported
+ * and exported byte for byte.
  */
 import * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -150,6 +155,66 @@ const namedPackageOf = (bytes: NameBytes): ReadonlyMap<string, Uint8Array> => {
   ]);
 };
 
+/**
+ * The UTF-8 bytes of {@link misspellings}' pattern: the longest literal `qti-pattern-match`
+ * `pattern` of the served AlphaTest items (an alternation of a word's misspellings), past the
+ * 1,607 bytes a key held a pattern to as itself while one did.
+ */
+const patternBytes = 1961;
+
+/**
+ * An alternation of exactly {@link patternBytes} ASCII bytes, of XML Schema's regExp production
+ * (Part 2, Appendix F): every transposition, deletion, substitution and insertion of a lowercase
+ * letter of `because`, in that order, as many as fit, then one run of `z` to fill. `because`
+ * itself is in none of them, and `becuase` is the first.
+ */
+const misspellings = (): string => {
+  const word = "because";
+  const letters = Array.from({ length: 26 }, (_, k) => String.fromCodePoint(0x61 + k));
+  const at = (i: number) => word.slice(0, i);
+  const edits = [
+    ...Array.from(
+      { length: word.length - 1 },
+      (_, i) => `${at(i)}${word[i + 1]}${word[i]}${word.slice(i + 2)}`,
+    ),
+    ...Array.from({ length: word.length }, (_, i) => `${at(i)}${word.slice(i + 1)}`),
+    ...Array.from({ length: word.length }, (_, i) =>
+      letters.map((letter) => `${at(i)}${letter}${word.slice(i + 1)}`),
+    ).flat(),
+    ...Array.from({ length: word.length + 1 }, (_, i) =>
+      letters.map((letter) => `${at(i)}${letter}${word.slice(i)}`),
+    ).flat(),
+  ].filter((edit, i, all) => edit !== word && all.indexOf(edit) === i);
+  const fitted = edits.reduce((pattern, edit) =>
+    pattern.length + edit.length + 1 <= patternBytes - 2 ? `${pattern}|${edit}` : pattern,
+  );
+
+  return `${fitted}|${"z".repeat(patternBytes - fitted.length - 1)}`;
+};
+
+/**
+ * A package of one item whose response processing scores a text entry's response 1 where the
+ * whole response is in `pattern`'s language, a literal `qti-pattern-match` `pattern`.
+ *
+ * @param pattern - The pattern, of no character XML escapes.
+ * @returns Its entries.
+ */
+const patternPackageOf = (pattern: string): ReadonlyMap<string, Uint8Array> =>
+  new Map([
+    [
+      "imsmanifest.xml",
+      new TextEncoder().encode(
+        `<?xml version="1.0" encoding="UTF-8"?>\n<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="M"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="R" type="imsqti_item_xmlv3p0" href="item.xml"><file href="item.xml"/></resource></resources></manifest>\n`,
+      ),
+    ],
+    [
+      "item.xml",
+      new TextEncoder().encode(
+        `<?xml version="1.0" encoding="UTF-8"?>\n<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="spelled" title="Spelled" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><p>Spell it: <qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-pattern-match pattern="${pattern}"><qti-variable identifier="RESPONSE"/></qti-pattern-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition></qti-response-processing></qti-assessment-item>\n`,
+      ),
+    ],
+  ]);
+
 describe.skipIf(!hasLease)("qti/long-values.db.test.ts, on the lease", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
@@ -263,6 +328,33 @@ describe.skipIf(!hasLease)("qti/long-values.db.test.ts, on the lease", () => {
             rules,
             "key-text-bound",
             "a namespace name a byte past namespaceNameBytes, to which the domain ElementNamespace declares (#pantry/qti/limits.ts) holds the namespace name of an element an open attribute is keyed beside",
+          );
+        }).pipe(Effect.scoped),
+    );
+
+    it.effect(
+      `imports an item whose qti-pattern-match pattern is ${String(patternBytes)} bytes, held in no key, and exports it as it was read`,
+      () =>
+        Effect.gen(function* longPattern() {
+          const fs = yield* FileSystem.FileSystem;
+          const pattern = misspellings();
+          const dir = yield* scopedPackage(patternPackageOf(pattern));
+          const target = yield* fs.makeTempDirectoryScoped();
+          const imported = yield* importDir(dir, nameOf(dir));
+
+          assert.strictEqual(utf8Length(pattern), patternBytes);
+          assert.include(
+            ["accepted", "unchanged"],
+            imported.outcome,
+            'XML Schema\'s regular expressions have no length bound (Part 2, Appendix F), and Xml.isPattern judges a text of any length: "Pattern language" holds over the pattern, and no key holds it',
+          );
+          yield* exportPackage(imported.package, target);
+          assert.deepStrictEqual(
+            (yield* comparePackage(dir, target)).filter(
+              ({ outcome }) => outcome.kind === "differs",
+            ),
+            [],
+            "the export differs from its source",
           );
         }).pipe(Effect.scoped),
     );
