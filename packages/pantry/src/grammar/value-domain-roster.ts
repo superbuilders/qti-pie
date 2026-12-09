@@ -252,4 +252,5 @@ export const valueDomainRoster: readonly string[] = [
   "xs:token",
   "qti-position-object-interaction@center-point (center-point)",
   "xs:int (col-span-positive)",
+  "xs:string (include-fallback)",
 ];

@@ -1086,6 +1086,12 @@ const isDeclared = ({ kind, name }: Target): boolean =>
 const languagePieces = ["en", "US", "und", "ZXX", "-", ":", "*", " ", "1"] as const;
 
 /**
+ * The pieces an HTTP header box writes its forms with: a letter, the space and the tilde that bound
+ * #x20 to #x7E, and beyond it the tab, the line feed, U+001F, U+007F, U+00A0 and `é`.
+ */
+const httpHeaderPieces = ["a", " ", "~", "\t", "\n", "\u001f", "\u007f", "\u00a0", "é"] as const;
+
+/**
  * An Extended Language Range of RFC 4647 §2.2, as printed, but for the `*` subtag, which no
  * NMTOKEN holds (XML 1.0's NameChar).
  */
@@ -1421,6 +1427,25 @@ describe("The spec readings", () => {
     assert.isTrue(matches(domain, "text") && matches(domain, " text "));
     assert.isFalse(matches(domain, "XML") || matches(domain, "html"));
   });
+
+  it.effect(
+    `read include-fallback: an xi:include's accept and accept-language hold characters from #x20 to #x7E alone, on every form of up to 3 of ${String(httpHeaderPieces.length)} pieces`,
+    (ctx) =>
+      exhaustLexical(ctx, {
+        accepts: (_, form) => form.split("").every((unit) => unit >= " " && unit <= "~"),
+        box: "every form of up to 3 of a letter, the space, the tilde, the tab, the line feed, U+001F, U+007F, U+00A0 and é, on an xi:include's accept and accept-language",
+        forms: formsOf(httpHeaderPieces, 3),
+        formsPerTarget: formCount(httpHeaderPieces.length, 3),
+        oracle:
+          'XInclude 1.0 Second Edition §3.1, of both attributes: "Values containing characters outside the range #x20 through #x7E must be flagged as fatal errors"; the XSD types each as xs:string (w3/XInclude.xsd lines 26 and 27), whose whitespace is preserved, so a tab or a line feed is one such character as written',
+        reaches: ["accepted", "refused"],
+        suite: "grammar/attributes/include-fallback",
+        targets: [
+          { kind: "xi:include", name: "accept" },
+          { kind: "xi:include", name: "accept-language" },
+        ],
+      }),
+  );
 
   it("read 2: every MathML kind's xref is an IDREF, so it names an id of its document", () => {
     const declarers = attributeDeclarations.filter(
