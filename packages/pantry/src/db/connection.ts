@@ -168,6 +168,23 @@ export class PasswordCommandNotRun extends Schema.TaggedError<PasswordCommandNot
 }
 
 /**
+ * A login's password file, `<QTI_PIE_PG_SECRETS>/<role>.password`, holds nothing but whitespace, so
+ * it gives no password: the cause of a connection attempt's `CredentialError`, as
+ * {@link PasswordCommandSilent} is the command's.
+ */
+export class PasswordFileEmpty extends Schema.TaggedError<PasswordFileEmpty>()(
+  "PasswordFileEmpty",
+  { path: Schema.String },
+) {
+  /**
+   * The file, and how to give it its password again.
+   */
+  override get message(): string {
+    return `The password file ${this.path} holds no password. Run scripts/db.sh migrate to write each login's password file again, or set QTI_PIE_PG_SECRETS to the folder that holds them.`;
+  }
+}
+
+/**
  * Every way the password command gives no password.
  */
 export type PasswordCommandError =
@@ -526,7 +543,8 @@ const connectionAt = (settings: {
 /**
  * The password of a connection attempt for a role where no password command is set: the one
  * scripts/db.sh gave the role, in `<QTI_PIE_PG_SECRETS>/<role>.password`, trimmed, failing the
- * attempt with grizzle's `CredentialError` where the file is absent.
+ * attempt with grizzle's `CredentialError` where the file is absent, and where it holds nothing but
+ * whitespace, whose cause is then a {@link PasswordFileEmpty} naming it.
  *
  * @param fs - The file system it is read from.
  * @param secrets - The folder of the logins' password files.
@@ -538,10 +556,16 @@ const filePassword = (
   secrets: string,
   role: string,
 ): Effect.Effect<Redacted.Redacted, gRuntime.CredentialError> =>
-  fs.readFileString(`${secrets}/${role}.password`).pipe(
-    Effect.map((text) => Redacted.make(text.trim())),
-    Effect.mapError((cause) => new gRuntime.CredentialError({ cause })),
-  );
+  Effect.gen(function* passwordFileRead() {
+    const path = `${secrets}/${role}.password`;
+    const password = (yield* fs.readFileString(path)).trim();
+
+    if (password === "") {
+      return yield* new PasswordFileEmpty({ path });
+    }
+
+    return Redacted.make(password);
+  }).pipe(Effect.mapError((cause) => new gRuntime.CredentialError({ cause })));
 
 /**
  * The installation's connection: the server's, with each role's password at each connection

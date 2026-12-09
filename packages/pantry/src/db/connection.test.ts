@@ -36,6 +36,7 @@ import {
   PasswordCommandNotRun,
   PasswordCommandSilent,
   PasswordCommandTimedOut,
+  PasswordFileEmpty,
   primedConnection,
 } from "#pantry/db/connection.ts";
 import type { MigrationConnection, PasswordCommandError } from "#pantry/db/connection.ts";
@@ -305,9 +306,11 @@ type Reached = "built" | "malformed" | "no CA";
 
 /**
  * The scratch folders a run reads: the file `QTI_PIE_PG_CA` names, the folder `QTI_PIE_PG_SECRETS`
- * names, with the login's password file of each installation a case reads, and an empty folder.
+ * names, with the login's password file of each installation a case reads, a folder whose password
+ * file for the server's installation holds only whitespace, and an empty folder.
  */
 interface Scratch {
+  readonly blank: string;
   readonly caFile: string;
   readonly empty: string;
   readonly secrets: string;
@@ -353,12 +356,18 @@ const scratchFolders = Effect.gen(function* scratchFolders() {
   const fs = yield* FileSystem.FileSystem;
   const root = yield* fs.makeTempDirectoryScoped({ directory: work, prefix: "db-connection-" });
   const scratch: Scratch = {
+    blank: `${root}/blank`,
     caFile: `${root}/server-ca.pem`,
     empty: `${root}/empty`,
     secrets: `${root}/secrets`,
   };
 
   yield* fs.makeDirectory(scratch.empty, { recursive: true });
+  yield* fs.makeDirectory(scratch.blank, { recursive: true });
+  yield* fs.writeFileString(
+    `${scratch.blank}/${gRuntime.roleNameOf(rootLogin, { rolePrefix: serverSettings.QTI_PIE_PG_DATABASE })}.password`,
+    "  \n",
+  );
   yield* fs.writeFileString(scratch.caFile, namedCa);
   yield* fs.makeDirectory(scratch.secrets, { recursive: true });
   yield* passwordFileWritten(scratch.secrets, serverSettings.QTI_PIE_PG_DATABASE);
@@ -812,7 +821,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
   );
 
   it.effect(
-    "fail a connection attempt, never the build, with grizzle's CredentialError when its password is missing: the login's file present or absent, and the migration password set, empty or unset, exhausted",
+    "fail a connection attempt, never the build, with grizzle's CredentialError when its password is missing: the login's file present, blank, naming it, or absent, and the migration password set, empty or unset, exhausted",
     (ctx) =>
       Effect.gen(function* missingPasswords() {
         const scratch = yield* scratchFolders;
@@ -821,7 +830,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
           ctx,
           exhaust(
             {
-              box: "the login's password file present or absent, by the variable that names its folder, and the migration password set, empty or unset",
+              box: "the login's password file present, blank or absent, by the variable that names its folder, and the migration password set, empty or unset",
               caseHang: Duration.seconds(10),
               coverage: requiredInSpace<"login refused" | "migration refused" | "read">([
                 "login refused",
@@ -829,7 +838,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
                 "read",
               ]),
               generator: (source) => ({
-                file: source.draw(element(["present", "absent"] as const)),
+                file: source.draw(element(["present", "blank", "absent"] as const)),
                 migration: source.draw(element(["set", "empty", "unset"] as const)),
               }),
               literal: Formatter.format,
@@ -841,7 +850,11 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
                 const environment: Environment = {
                   ...serverSettings,
                   QTI_PIE_PG_CA: scratch.caFile,
-                  QTI_PIE_PG_SECRETS: file === "present" ? scratch.secrets : scratch.empty,
+                  QTI_PIE_PG_SECRETS: {
+                    absent: scratch.empty,
+                    blank: scratch.blank,
+                    present: scratch.secrets,
+                  }[file],
                 };
 
                 if (migration !== "unset") {
@@ -875,6 +888,17 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
                     Result.isFailure(loginPassword) ? loginPassword.failure._tag : undefined,
                     "CredentialError",
                   );
+
+                  const cause = Result.isFailure(loginPassword)
+                    ? loginPassword.failure.cause
+                    : undefined;
+
+                  if (file === "blank") {
+                    assert.instanceOf(cause, PasswordFileEmpty);
+                    assert.include(cause.message, `${scratch.blank}/`);
+                  } else {
+                    assert.notInstanceOf(cause, PasswordFileEmpty);
+                  }
                 }
 
                 if (migration === "set") {
