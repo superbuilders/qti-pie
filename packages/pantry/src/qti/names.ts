@@ -608,18 +608,20 @@ export const NamedDeclaration = g.derived(
  * spells nothing has no row, so no law reads a cardinality it does not have, and AL3 or its value
  * domain refuses it alone (spec reading `unspelled-declaration`).
  */
-export const DeclarationName = g.derived(
-  "DeclarationName",
-  g.query(QtiBase).rule((r) => {
-    const { declarationKind, identifier, package: pkg, path, start } = g.v(declaredNames, "name");
-    const { code: cardinality } = g.v(declarationCardinalities, "declared");
+export const declarationNameRows = g.query(QtiBase).rule((r) => {
+  const { declarationKind, identifier, package: pkg, path, start } = g.v(declaredNames, "name");
+  const { code: cardinality } = g.v(declarationCardinalities, "declared");
 
-    return r
-      .match(declaredNames, { declarationKind, identifier, package: pkg, path, start })
-      .match(declarationCardinalities, { code: cardinality, package: pkg, path, start })
-      .find({ cardinality, declarationKind, identifier, package: pkg, path, start });
-  }),
-);
+  return r
+    .match(declaredNames, { declarationKind, identifier, package: pkg, path, start })
+    .match(declarationCardinalities, { code: cardinality, package: pkg, path, start })
+    .find({ cardinality, declarationKind, identifier, package: pkg, path, start });
+});
+
+/**
+ * {@link declarationNameRows} as a relation of `QtiViews`.
+ */
+export const DeclarationName = g.derived("DeclarationName", declarationNameRows);
 
 /**
  * Each declared name beside its declaration's kind ({@link declaredNames}) and base type, by the
@@ -627,18 +629,20 @@ export const DeclarationName = g.derived(
  * {@link declarationBaseTypes}' code, as `baseType`, and `valueBase`, the base type as an
  * expression's type. A record has no base type, and its name no row.
  */
-export const TypedDeclarationName = g.derived(
-  "TypedDeclarationName",
-  g.query(QtiBase).rule((r) => {
-    const { declarationKind, identifier, package: pkg, path, start } = g.v(declaredNames, "name");
-    const { code: baseType, valueBase } = g.v(declarationBaseTypes, "base");
+export const typedDeclarationNameRows = g.query(QtiBase).rule((r) => {
+  const { declarationKind, identifier, package: pkg, path, start } = g.v(declaredNames, "name");
+  const { code: baseType, valueBase } = g.v(declarationBaseTypes, "base");
 
-    return r
-      .match(declaredNames, { declarationKind, identifier, package: pkg, path, start })
-      .match(declarationBaseTypes, { code: baseType, package: pkg, path, start, valueBase })
-      .find({ baseType, declarationKind, identifier, package: pkg, path, start, valueBase });
-  }),
-);
+  return r
+    .match(declaredNames, { declarationKind, identifier, package: pkg, path, start })
+    .match(declarationBaseTypes, { code: baseType, package: pkg, path, start, valueBase })
+    .find({ baseType, declarationKind, identifier, package: pkg, path, start, valueBase });
+});
+
+/**
+ * {@link typedDeclarationNameRows} as a relation of `QtiViews`.
+ */
+export const TypedDeclarationName = g.derived("TypedDeclarationName", typedDeclarationNameRows);
 
 /**
  * The nodes of the documents a package's records are read from ({@link recordDocumentTypes}), each

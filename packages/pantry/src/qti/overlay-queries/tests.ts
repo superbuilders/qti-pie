@@ -39,10 +39,10 @@ import { EntryPath, identifierBytes, keyedIdentifier, PackageName } from "#pantr
 import { itemSessionVariables } from "#pantry/qti/declarations.ts";
 import {
   attributeValues,
-  DeclarationName,
+  declarationNameRows,
   NamedDeclaration,
   QtiViews,
-  TypedDeclarationName,
+  typedDeclarationNameRows,
 } from "#pantry/qti/names.ts";
 import { Node } from "#pantry/qti/node.ts";
 import { PackageItemRef, ReferencePath } from "#pantry/qti/package.ts";
@@ -2745,11 +2745,11 @@ export const AdaptivePoolItem = g.derived("AdaptivePoolItem", adaptivePoolItemRo
  * by the document: what an adaptive section's every pool item declares (CAT reading
  * `cat-score-declared`, IG §4.3.1: "The SCORE outcome variable must be declared in the item").
  */
-const scoredItemRows = g.query(QtiViews).rule((r) => {
-  const { package: pkg, path, start } = g.v(DeclarationName, "score");
+const scoredItemRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start } = g.v(declarationNameRows, "score");
 
   return r
-    .match(DeclarationName, {
+    .match(declarationNameRows, {
       cardinality: "single",
       declarationKind: "qti-outcome-declaration",
       identifier: "SCORE",
@@ -2757,7 +2757,7 @@ const scoredItemRows = g.query(QtiViews).rule((r) => {
       path,
       start,
     })
-    .match(TypedDeclarationName, {
+    .match(typedDeclarationNameRows, {
       baseType: "float",
       declarationKind: "qti-outcome-declaration",
       identifier: "SCORE",
@@ -2785,7 +2785,7 @@ const refusedFor = (cause: (typeof AdaptiveRefusalCause.handles)[number]) =>
  */
 const nestedRule =
   (kind: typeof sectionKind | typeof sectionRefKind | typeof includeKind) =>
-  (r: g.Rule<typeof QtiViews>) => {
+  (r: g.Rule<typeof QtiBase>) => {
     const { package: pkg, path, section } = g.v(adaptiveSectionRows, "nesting");
 
     return r
@@ -2810,7 +2810,7 @@ const targetRootRule =
     root: typeof usageDataRootKind | typeof qtiMetadataRootKind,
     cause: (typeof AdaptiveRefusalCause.handles)[number],
   ) =>
-  (r: g.Rule<typeof QtiViews>) => {
+  (r: g.Rule<typeof QtiBase>) => {
     const { package: pkg, path, section, target } = g.v(adaptiveRefTargetRows, "rootedTarget");
 
     return r
@@ -2852,7 +2852,7 @@ const targetRootRule =
  *   `float` (CAT reading `cat-score-declared`).
  */
 const adaptiveRefusalRows = g
-  .query(QtiViews)
+  .query(QtiBase)
   .rule(nestedRule(sectionKind))
   .rule(nestedRule(sectionRefKind))
   .rule(nestedRule(includeKind))
@@ -2936,7 +2936,7 @@ export const AdaptiveRefusal = g.derived("AdaptiveRefusal", adaptiveRefusalRows)
  * `cat-pool-agreement`).
  */
 const undeliverable = g
-  .query(QtiViews)
+  .query(QtiBase)
   .rule((r) => {
     const { package: pkg, path } = g.v(Node, "assembling");
 
@@ -2979,7 +2979,7 @@ const undeliverable = g
  */
 export const DeliverableTest = g.derived(
   "DeliverableTest",
-  g.query(QtiViews).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const { package: pkg, path, start, test } = g.v(testRootRows, "test");
 
     return r
