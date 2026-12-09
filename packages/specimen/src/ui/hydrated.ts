@@ -2191,7 +2191,13 @@ const harness = Effect.gen(function* harness() {
         const spec = yield* build(recordings);
         const address = `/page/${page}`;
 
-        pages.set(address, written(spec, clients));
+        pages.set(
+          address,
+          yield* Effect.try({
+            catch: (cause) => new HydrationFailure({ cause, step: "wrote the page" }),
+            try: () => written(spec, clients),
+          }),
+        );
 
         const hydrated = yield* openedAt(context, `${base}${address}`);
 
