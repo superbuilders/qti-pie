@@ -3,8 +3,38 @@
  *
  * @module
  */
-import { Option } from "effect";
+import { Option, Result, Schema } from "effect";
 import type { TestingTimeAllowance } from "#afa-pnp/model.ts";
+
+/**
+ * A duration in seconds: a finite number of at least 0, as QTI's max-time is one (QTI 3.0.1 IM
+ * §2.8.5, `max-time`, an `xs:double` of seconds), never an infinity or NaN.
+ */
+export const Seconds = Schema.Number.check(
+  Schema.isFinite(),
+  Schema.isGreaterThanOrEqualTo(0),
+).pipe(Schema.brand("Seconds"));
+
+/**
+ * A duration in seconds.
+ */
+export type Seconds = typeof Seconds.Type;
+
+/**
+ * A max-time and a time-multiplier whose product is past the largest finite double: no time a
+ * clock can hold, so no budget.
+ */
+export class AllowedTimeOverflow extends Schema.TaggedError<AllowedTimeOverflow>()(
+  "AllowedTimeOverflow",
+  { maxTime: Seconds, multiplier: Schema.Number },
+) {
+  /**
+   * The two numbers, and the repair.
+   */
+  override get message(): string {
+    return `A max-time of ${String(this.maxTime)} seconds times the additional testing time's multiplier ${String(this.multiplier)} is past the largest finite number of seconds; write a smaller max-time or time-multiplier (AfA PNP 3.0 IM §5.6.1)`;
+  }
+}
 
 /**
  * Apply a candidate's additional testing time to a max-time.
@@ -24,24 +54,30 @@ import type { TestingTimeAllowance } from "#afa-pnp/model.ts";
  *   the settings of an active `additional-testing-time` (`supports.ts`, `activeSettings` of
  *   `PnpSupports.features["additional-testing-time"]`, flattened).
  * @returns The max-time the candidate is allowed, in seconds: `maxTime × multiplier`,
- *   `maxTime + 60 × minutes`, `maxTime` without additional time, or none for unlimited.
+ *   `maxTime + 60 × minutes`, `maxTime` without additional time, or none for unlimited; refused
+ *   where the multiplied time is past every finite number (a fixed number of minutes, a safe
+ *   integer, never takes it there).
  */
 export const maxTimeWithAdditionalTime = (
-  maxTime: number,
+  maxTime: Seconds,
   additional: Option.Option<TestingTimeAllowance>,
-): Option.Option<number> =>
+): Result.Result<Option.Option<Seconds>, AllowedTimeOverflow> =>
   Option.match(additional, {
-    onNone: () => Option.some(maxTime),
+    onNone: () => Result.succeed(Option.some(maxTime)),
     onSome: (allowance) => {
       switch (allowance._tag) {
         case "time-multiplier": {
-          return Option.some(maxTime * allowance.multiplier);
+          const allowed = maxTime * allowance.multiplier;
+
+          return Number.isFinite(allowed)
+            ? Result.succeed(Option.some(Seconds.make(allowed)))
+            : Result.fail(new AllowedTimeOverflow({ maxTime, multiplier: allowance.multiplier }));
         }
         case "fixed-minutes": {
-          return Option.some(maxTime + 60 * allowance.minutes);
+          return Result.succeed(Option.some(Seconds.make(maxTime + 60 * allowance.minutes)));
         }
         case "unlimited": {
-          return Option.none();
+          return Result.succeed(Option.none());
         }
       }
     },

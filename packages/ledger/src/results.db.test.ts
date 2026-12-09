@@ -144,7 +144,7 @@ import type { QtiSingle } from "#ledger/scalars.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
 import { inFlightGraceMicros, presenceGraceMicros } from "#ledger/delivery.ts";
 import { TestingTimeAllowance } from "@qti-pie/afa-pnp/model.ts";
-import { maxTimeWithAdditionalTime } from "@qti-pie/afa-pnp/time.ts";
+import { Seconds, maxTimeWithAdditionalTime } from "@qti-pie/afa-pnp/time.ts";
 import type { LedgerLawName } from "#ledger/laws.ts";
 import {
   MovedSuite,
@@ -1871,13 +1871,19 @@ type Allowance = Readonly<{ kind: "budget"; micros: bigint }> | Readonly<{ kind:
  * @param additional - The candidate's additional testing time, none where the profile gives none.
  */
 const allowanceAt = (seconds: number, additional: Option.Option<TestingTimeAllowance>): Allowance =>
-  Option.match(maxTimeWithAdditionalTime(seconds, additional), {
-    onNone: (): Allowance => ({ kind: "unlimited" }),
-    onSome: (allowed): Allowance => ({
-      kind: "budget",
-      micros: BigInt(Math.ceil(allowed * 1_000_000)),
-    }),
-  });
+  Option.match(
+    Result.getOrElse(
+      maxTimeWithAdditionalTime(Schema.decodeSync(Seconds)(seconds), additional),
+      (refused) => assert.fail(refused.message),
+    ),
+    {
+      onNone: (): Allowance => ({ kind: "unlimited" }),
+      onSome: (allowed): Allowance => ({
+        kind: "budget",
+        micros: BigInt(Math.ceil(allowed * 1_000_000)),
+      }),
+    },
+  );
 
 /**
  * An allowance's applied limit, in microseconds, which an allowance of a finite additional time
