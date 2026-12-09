@@ -142,8 +142,9 @@ const plateRefusesUiSdkDefine: RestrictedImports = {
  * What else plate's modules may not load, so the rule holds file by file and needs no walk of the
  * module graph: its served entries stay loadable by any host and its islands by a page. Test
  * support (the Node-only corpus reader among it), the test runner by package, so no re-export under
- * another name routes around the list, and pantry and grizzle. A type-only import loads nothing,
- * and is allowed.
+ * another name routes around the list, and pantry and grizzle. A type-only import of test support
+ * or the test runner loads nothing, and is allowed; one of pantry or grizzle is refused too, since
+ * TypeScript compiles what it names and a host that installs plate installs neither.
  */
 const plateRefusesHostless: RestrictedImports = joined(
   {
@@ -173,14 +174,14 @@ const plateRefusesHostless: RestrictedImports = joined(
   },
   modulesBanned(
     ["@qti-pie/pantry", "@bjornpagen/grizzle", "@bjornpagen/grizzle-text"],
-    "plate depends on crust, never on pantry, grizzle or grizzle-text: it reads grizzle-text through crust's re-exports (@qti-pie/crust/regex.ts, @qti-pie/crust/text.ts, @qti-pie/crust/uri.ts).",
-    true,
+    "plate depends on crust, never on pantry, grizzle or grizzle-text, a type-only import included: it reads grizzle-text through crust's re-exports (@qti-pie/crust/regex.ts, @qti-pie/crust/text.ts, @qti-pie/crust/uri.ts).",
+    false,
   ),
   {
     paths: [],
     patterns: [
       {
-        allowTypeImports: true,
+        allowTypeImports: false,
         group: ["@grizzle/**"],
         message:
           "plate depends on crust, never on grizzle: it reads grizzle-text through crust's re-exports.",
