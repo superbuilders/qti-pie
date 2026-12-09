@@ -58,6 +58,7 @@ import type {
   ValueType,
   WhiteSpace,
 } from "#pantry/vocab/inventory/types.ts";
+import { nameKey } from "#pantry/vocab/inventory/types.ts";
 import { noNamespace, xsNamespace as XS } from "#pantry/vocab/namespaces.ts";
 
 /**
@@ -180,10 +181,9 @@ export const requireAttribute = (
   });
 
 /**
- * The items of a list-valued attribute, such as `memberTypes`, or `substitutionGroup` as XML Schema
- * 1.1 lists it: its value split at white space. An absent one states no item, as XML Schema 1.0
- * makes each optional: a union's members are then its anonymous member types alone (Part 2,
- * §4.1.2), and an element names no substitution group head (Part 1, §3.3.2).
+ * The items of a list-valued attribute, such as `memberTypes`: its value split at white space. An
+ * absent one states no item, as XML Schema 1.0 makes it optional: a union's members are then its
+ * anonymous member types alone (Part 2, §4.1.2).
  *
  * Public, and stable while the vocabularies are derived: other vocabularies' readings share it.
  *
@@ -230,14 +230,19 @@ export const groupedBy = <A, K>(
  * Resolve a QName-valued attribute through the namespaces a schema element declares.
  *
  * @param namespaces - The prefixes the `xs:schema` element declares, with `xml`.
- * @param lexical - The value as written, such as `xs:string` or `ChoiceInteractionDType`.
+ * @param written - The value as written, such as `xs:string` or `ChoiceInteractionDType`, its
+ *   surrounding white space collapsed away.
  * @returns The resolved name; an unprefixed name with no default namespace is in no namespace. A
  *   prefix the schema element does not declare is an {@link XsdReadingError}.
  */
 const resolveIn = (
   namespaces: ReadonlyMap<string, string>,
-  lexical: string,
+  written: string,
 ): Result.Result<ExpandedName, XsdReadingError> => {
+  /**
+   * `xs:QName`'s `whiteSpace` is `collapse` (Part 2, §3.2.18), so the name is the value trimmed.
+   */
+  const lexical = written.trim();
   const colon = lexical.indexOf(":");
   const prefix = colon === -1 ? "" : lexical.slice(0, colon);
   const local = lexical.slice(colon + 1);
@@ -476,6 +481,29 @@ const mergeComponents = (
 };
 
 /**
+ * The substitution group head an element declaration names: its `substitutionGroup`, one QName in
+ * XML Schema 1.0 (Part 1, §3.3.2, `substitutionGroup = QName`).
+ *
+ * @param namespaces - The prefixes the schema binds.
+ * @param declaration - The `xs:element` declaration.
+ * @returns The head, `None` for a declaration that names none, or an {@link XsdReadingError} for a
+ *   value of several names, XML Schema 1.1's list, whose heads the reading does not join.
+ */
+const headOf = (
+  namespaces: ReadonlyMap<string, string>,
+  declaration: Element,
+): Result.Result<Option.Option<ExpandedName>, XsdReadingError> =>
+  Option.match(attributeOf(declaration, "substitutionGroup"), {
+    onNone: () => Result.succeed(Option.none()),
+    onSome: (value) =>
+      regex("\\S\\s+\\S", "u").test(value.trim())
+        ? refuse(
+            `an ${declaration.qname} has substitutionGroup="${value}", several heads where XML Schema 1.0 reads one QName`,
+          )
+        : Result.map(resolveIn(namespaces, value), Option.some),
+  });
+
+/**
  * The substitution groups of a schema: for every top-level element, the top-level elements that
  * name it in their `substitutionGroup`, in document order.
  *
@@ -494,8 +522,7 @@ const substitutionsOf = (
     const members = new Map<string, string[]>([...elements.keys()].map((name) => [name, []]));
 
     for (const [name, declaration] of elements) {
-      for (const lexical of listAttributeOf(declaration, "substitutionGroup")) {
-        const head = yield* resolveIn(namespaces, lexical);
+      for (const head of Option.toArray(yield* headOf(namespaces, declaration))) {
         const group =
           head.namespace === targetNamespace
             ? Option.fromNullishOr(members.get(head.local))
@@ -503,7 +530,7 @@ const substitutionsOf = (
 
         if (Option.isNone(group)) {
           return yield* refuse(
-            `the element ${name} names ${lexical} as its substitution group head, which is no top-level element of this schema`,
+            `the element ${name} names ${nameKey(head)} as its substitution group head, which is no top-level element of this schema`,
           );
         }
 
@@ -529,6 +556,192 @@ const sameBindings = (
   [...left].every(([prefix, namespace]) => right.get(prefix) === namespace);
 
 /**
+ * Refuse a cycle in a graph of a schema's components: one component that reaches itself through
+ * the references of one kind.
+ *
+ * Public, and stable while the vocabularies are derived: the type derivations (`models.ts`) check
+ * the bases across every schema with it.
+ *
+ * @param kind - What the components are and the references say, for the refusal, such as
+ *   `xs:group` or `type base`.
+ * @param edges - Each component, by its key, with the keys it references; a key that is no key of
+ *   the graph references nothing here.
+ * @returns Nothing, or an {@link XsdReadingError} naming a cycle, the path from a component back to
+ *   it.
+ */
+export const acyclic = (
+  kind: string,
+  edges: ReadonlyMap<string, readonly string[]>,
+): Result.Result<void, XsdReadingError> => {
+  const finished = new Set<string>();
+  const visit = (name: string, path: readonly string[]): Result.Result<void, XsdReadingError> =>
+    Result.gen(function* visitBody() {
+      if (path.includes(name)) {
+        return yield* refuse(
+          `the ${kind} ${[...path.slice(path.indexOf(name)), name].join(" -> ")} is circular, which XML Schema forbids`,
+        );
+      }
+
+      if (finished.has(name)) {
+        return;
+      }
+
+      for (const next of edges.get(name) ?? []) {
+        yield* visit(next, [...path, name]);
+      }
+
+      finished.add(name);
+    });
+
+  return Result.gen(function* acyclicBody() {
+    for (const name of edges.keys()) {
+      yield* visit(name, []);
+    }
+  });
+};
+
+/**
+ * The local names a component references in the schema's target namespace, through QName-valued
+ * attributes of the constructs `holds` finds in it.
+ *
+ * @param namespaces - The prefixes the schema binds.
+ * @param targetNamespace - The schema's target namespace.
+ * @param references - Each QName-valued reference the component makes, as written.
+ * @returns The referenced local names in the target namespace, or an {@link XsdReadingError} for an
+ *   undeclared prefix.
+ */
+const localReferences = (
+  namespaces: ReadonlyMap<string, string>,
+  targetNamespace: string,
+  references: readonly string[],
+): Result.Result<readonly string[], XsdReadingError> =>
+  Result.map(Result.all(references.map((lexical) => resolveIn(namespaces, lexical))), (names) =>
+    names.flatMap(({ local, namespace }) => (namespace === targetNamespace ? [local] : [])),
+  );
+
+/**
+ * The model group references a group definition makes at any depth of its particles, an element
+ * declaration's own type excluded: the references XML Schema forbids to lead back to the group
+ * (Part 1, §3.8.6, mg-props-correct 2).
+ *
+ * @param node - A group definition or one of its particles.
+ * @returns The `ref` of each `xs:group` reference.
+ */
+const groupReferencesIn = (node: Element): readonly string[] =>
+  elementsOf(node).flatMap((child) => {
+    if (isXs(child, "group")) {
+      return Option.toArray(attributeOf(child, "ref"));
+    }
+
+    return isXs(child, "element") ? [] : groupReferencesIn(child);
+  });
+
+/**
+ * The types a simple type is derived from in one step: its restriction's base, its list's item
+ * type or its union's member types, read through the anonymous types written in place of a name
+ * (Part 1, §3.14.6, st-props-correct 2: no simple type is derived from itself).
+ *
+ * @param node - An `xs:simpleType`, named or anonymous.
+ * @returns The QNames, as written.
+ */
+const simpleBasesIn = (node: Element): readonly string[] =>
+  elementsOf(node).flatMap((variety) => {
+    if (!isXs(variety, "restriction") && !isXs(variety, "list") && !isXs(variety, "union")) {
+      return [];
+    }
+
+    return [
+      ...Option.toArray(attributeOf(variety, "base")),
+      ...Option.toArray(attributeOf(variety, "itemType")),
+      ...listAttributeOf(variety, "memberTypes"),
+      ...xsChildren(variety, "simpleType").flatMap(simpleBasesIn),
+    ];
+  });
+
+/**
+ * The base a complex type's derivation step names, as written: none for a type with no step.
+ *
+ * @param complexType - The `xs:complexType`.
+ * @returns The `base`, or an {@link XsdReadingError} for a step with none.
+ */
+const complexBaseIn = (complexType: Element): Result.Result<readonly string[], XsdReadingError> =>
+  Result.flatMap(derivationOf(complexType), (step) =>
+    Option.match(step, {
+      onNone: () => Result.succeed([]),
+      onSome: (held) => Result.map(requireAttribute(held, "base"), (base) => [base]),
+    }),
+  );
+
+/**
+ * Refuse a schema whose components are circular, as XML Schema forbids, so every reading that
+ * follows a reference (a group's particles, an attribute group's, a type's bases, a substitution
+ * group's heads) ends: a group that holds itself (Part 1, §3.8.6, mg-props-correct 2), an attribute
+ * group that refers to itself (§3.6.3, src-attribute_group 3), a type derived from itself (§3.4.6,
+ * ct-props-correct 3; §3.14.6, st-props-correct 2), or an element in its own substitution group
+ * (§3.3.6, e-props-correct 4). Only references into the schema's own target namespace are
+ * followed: a reference into another schema ends at its namespace.
+ *
+ * @param schema - The schema, but its acyclicity.
+ * @returns Nothing, or an {@link XsdReadingError} naming the first cycle found.
+ */
+const checkAcyclic = (
+  schema: Omit<XsdSchema, "substitutions">,
+): Result.Result<void, XsdReadingError> =>
+  Result.gen(function* checkAcyclicBody() {
+    const { namespaces, targetNamespace } = schema;
+    const graphOf = (
+      components: ReadonlyMap<string, Element>,
+      referencesOf: (node: Element) => Result.Result<readonly string[], XsdReadingError>,
+    ): Result.Result<ReadonlyMap<string, readonly string[]>, XsdReadingError> =>
+      Result.gen(function* graphOfBody() {
+        const graph = new Map<string, readonly string[]>();
+
+        for (const [name, node] of components) {
+          graph.set(
+            name,
+            yield* localReferences(namespaces, targetNamespace, yield* referencesOf(node)),
+          );
+        }
+
+        return graph;
+      });
+
+    yield* acyclic(
+      "xs:group references",
+      yield* graphOf(schema.groups, (node) => Result.succeed(groupReferencesIn(node))),
+    );
+    yield* acyclic(
+      "xs:attributeGroup references",
+      yield* graphOf(schema.attributeGroups, (node) =>
+        Result.succeed(
+          xsChildren(node, "attributeGroup").flatMap((reference) =>
+            Option.toArray(attributeOf(reference, "ref")),
+          ),
+        ),
+      ),
+    );
+    yield* acyclic(
+      "type bases",
+      yield* graphOf(new Map([...schema.complexTypes, ...schema.simpleTypes]), (node) =>
+        isXs(node, "complexType") ? complexBaseIn(node) : Result.succeed(simpleBasesIn(node)),
+      ),
+    );
+
+    const heads = new Map<string, readonly string[]>();
+
+    for (const [name, declaration] of schema.elements) {
+      heads.set(
+        name,
+        Option.toArray(yield* headOf(namespaces, declaration)).flatMap(({ local, namespace }) =>
+          namespace === targetNamespace ? [local] : [],
+        ),
+      );
+    }
+
+    yield* acyclic("substitution group heads", heads);
+  });
+
+/**
  * Index a schema read from one document and the documents it includes.
  *
  * Every document must have the first one's target namespace, bind the same prefixes and have the
@@ -537,7 +750,8 @@ const sameBindings = (
  *
  * @param documents - The schema documents as crust read them, the including document first.
  * @returns The index, or an {@link XsdReadingError} for a root that is not `xs:schema`, documents
- *   that disagree on the three, or a component two documents declare.
+ *   that disagree on the three, a component two documents declare, or circular components
+ *   ({@link checkAcyclic}).
  */
 const indexSchemas = (
   documents: Arr.NonEmptyReadonlyArray<XmlDocument>,
@@ -569,8 +783,7 @@ const indexSchemas = (
       "element",
       parts.map((part) => part.elements),
     );
-
-    return {
+    const merged = {
       attributeGroups: yield* mergeComponents(
         "attributeGroup",
         parts.map((part) => part.attributeGroups),
@@ -594,9 +807,15 @@ const indexSchemas = (
         "simpleType",
         parts.map((part) => part.simpleTypes),
       ),
-      substitutions: yield* substitutionsOf(elements, first.namespaces, first.targetNamespace),
       targetNamespace: first.targetNamespace,
       targetPrefix: first.targetPrefix,
+    };
+
+    yield* checkAcyclic(merged);
+
+    return {
+      ...merged,
+      substitutions: yield* substitutionsOf(elements, first.namespaces, first.targetNamespace),
     };
   });
 

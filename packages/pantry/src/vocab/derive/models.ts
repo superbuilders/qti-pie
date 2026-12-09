@@ -51,6 +51,7 @@ import { codePointOrder } from "@qti-pie/crust/charset.ts";
 import type { Element, XmlDocument } from "@qti-pie/crust/tree.ts";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
 import {
+  acyclic,
   attributeOf,
   contentParticles,
   derivationOf,
@@ -422,19 +423,18 @@ export const handleOf = (
 
 /**
  * The kinds a reference to a global element stands for: the element unless it is abstract, then
- * each member of its substitution group, read the same way, in document order.
+ * each member of its substitution group, read the same way, in document order. The schema's
+ * substitution groups are acyclic and each member names one head (`derive.ts`'s index refuses the
+ * rest), so the members are a tree and each kind is met once.
  *
  * @param view - The schema that declares the element.
  * @param local - Its local name.
- * @param seen - The heads being read around it, so a circular group, which XML Schema forbids,
- *   ends.
  * @returns The kinds, or an {@link XsdReadingError} for a name the schema declares no top-level
  *   element of.
  */
 const substitutesOf = (
   view: SchemaView,
   local: string,
-  seen: ReadonlySet<string>,
 ): Result.Result<readonly string[], XsdReadingError> =>
   Result.gen(function* substitutesOfBody() {
     const { schema } = view;
@@ -466,10 +466,8 @@ const substitutesOf = (
     }
 
     for (const member of members) {
-      if (!seen.has(member)) {
-        for (const each of yield* substitutesOf(view, member, new Set([...seen, local]))) {
-          kinds.push(each);
-        }
+      for (const each of yield* substitutesOf(view, member)) {
+        kinds.push(each);
       }
     }
 
@@ -514,7 +512,7 @@ const kindsOf = (
         return yield* refuse(`the reference ${ref} names a namespace no pinned schema declares`);
       }
 
-      kinds = yield* substitutesOf(holder.value, target.local, new Set());
+      kinds = yield* substitutesOf(holder.value, target.local);
     }
 
     return yield* Option.match(Arr.head(kinds), {
@@ -1020,10 +1018,15 @@ interface TypeNode {
  * the named types validly derived from it, itself first, then the rest by distance down the chain
  * of bases, nearest first, then by name.
  *
+ * Each schema's own bases are acyclic (its index refuses the rest), but a base may name a type of
+ * another schema, so the bases across every schema are checked too, before the walk down each
+ * chain, which ends only on an acyclic one.
+ *
  * @param world - The schemas.
  * @param documents - Every document of those schemas, which are checked to write no blocker.
  * @returns Each type's derived types, by its {@link nameKey}, or an {@link XsdReadingError} for a
- *   blocker, which the reading would have to subtract.
+ *   blocker, which the reading would have to subtract, or for bases that are circular across
+ *   schemas.
  */
 export const derivationsOf = (
   world: World,
@@ -1076,6 +1079,15 @@ export const derivationsOf = (
         bases.set(nameKey(name), [name, Option.some(base)]);
       }
     }
+
+    yield* acyclic(
+      "type bases",
+      new Map(
+        [...bases].map(
+          ([key, [, base]]) => [key, Option.toArray(base).map((held) => nameKey(held))] as const,
+        ),
+      ),
+    );
 
     const nodes: readonly TypeNode[] = [...bases].map(([key, [name, base]]) => ({
       base,

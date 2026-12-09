@@ -1,0 +1,229 @@
+/**
+ * The XSD reading over small schemas written here, each a case XML Schema 1.0 Part 1 decides: what
+ * a valid schema may not write (a circular definition), which the reading refuses rather than
+ * loops on, and what the pinned schemas do not write, which it refuses rather than reads past.
+ * The oracle is the clause each case cites.
+ */
+import { assert, describe, it } from "@effect/vitest";
+import { Effect, Result } from "effect";
+import { readXml } from "@qti-pie/crust/read.ts";
+import type { XmlDocument } from "@qti-pie/crust/tree.ts";
+import { indexSchema } from "#pantry/vocab/derive/derive.ts";
+import type { XsdReadingError, XsdSchema } from "#pantry/vocab/derive/derive.ts";
+import { derivationsOf } from "#pantry/vocab/derive/models.ts";
+import type { SchemaView } from "#pantry/vocab/derive/models.ts";
+import { asiNamespace, mathmlNamespace } from "#pantry/vocab/namespaces.ts";
+
+/**
+ * A schema document in the ASI namespace, prefix `t`, with the XSD namespace at `xs`.
+ *
+ * @param body - The components.
+ * @param attributes - More attributes of `xs:schema`, each with a leading space, or none.
+ * @returns The document's text.
+ */
+const schemaText = (body: string, attributes: string): string =>
+  `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="${asiNamespace}" targetNamespace="${asiNamespace}" elementFormDefault="qualified"${attributes}>${body}</xs:schema>`;
+
+/**
+ * Read a schema document's text.
+ *
+ * @param text - The document.
+ * @returns Its tree.
+ */
+const documentOf = (text: string): Effect.Effect<XmlDocument> =>
+  Effect.orDie(readXml(new TextEncoder().encode(text)));
+
+/**
+ * Read schema documents, one per namespace, into the world the content-model IR reads, each
+ * element cited by the case rather than by a pinned file.
+ *
+ * @param texts - The documents.
+ * @returns The world and its documents, or the index's refusal.
+ */
+const worldOf = (
+  texts: readonly string[],
+): Effect.Effect<
+  Result.Result<
+    {
+      readonly documents: readonly (readonly [SchemaView, XmlDocument])[];
+      readonly world: ReadonlyMap<string, SchemaView>;
+    },
+    XsdReadingError
+  >
+> =>
+  Effect.map(Effect.all(texts.map(documentOf)), (documents) =>
+    Result.gen(function* worldOfBody() {
+      const read: (readonly [SchemaView, XmlDocument])[] = [];
+
+      for (const document of documents) {
+        const view: SchemaView = {
+          redefined: new Set(),
+          schema: yield* indexSchema(document),
+          sourceOf: () => Result.succeed({ _tag: "spec", cite: "derive.test.ts" }),
+        };
+
+        read.push([view, document]);
+      }
+
+      return {
+        documents: read,
+        world: new Map(read.map(([view]) => [view.schema.targetNamespace, view] as const)),
+      };
+    }),
+  );
+
+/**
+ * Read a schema document's text and index it.
+ *
+ * @param text - The document.
+ * @returns The index, or the reading's refusal.
+ */
+const indexed = (text: string): Effect.Effect<Result.Result<XsdSchema, XsdReadingError>> =>
+  Effect.map(documentOf(text), indexSchema);
+
+/**
+ * Whether the reading refused a schema, naming every word given.
+ *
+ * @param result - The reading.
+ * @param words - What the refusal must name.
+ */
+const assertRefused = <A>(
+  result: Result.Result<A, XsdReadingError>,
+  ...words: readonly string[]
+): void => {
+  assert.isTrue(Result.isFailure(result), "the reading accepted the schema");
+  if (Result.isFailure(result)) {
+    for (const word of words) {
+      assert.include(result.failure.detail, word);
+    }
+  }
+};
+
+describe("indexSchema refuses a circular definition (XML Schema 1.0 Part 1)", () => {
+  it.effect("a group holding itself at any depth (§3.8.6, mg-props-correct 2)", () =>
+    Effect.gen(function* circularGroup() {
+      assertRefused(
+        yield* indexed(
+          schemaText(
+            `<xs:group name="a"><xs:sequence><xs:choice><xs:group ref="t:b"/></xs:choice></xs:sequence></xs:group><xs:group name="b"><xs:sequence><xs:group ref="t:a"/></xs:sequence></xs:group>`,
+            "",
+          ),
+        ),
+        "circular",
+        "group",
+      );
+    }),
+  );
+
+  it.effect("an attribute group referring to itself (§3.6.3, src-attribute_group 3)", () =>
+    Effect.gen(function* circularAttributeGroup() {
+      assertRefused(
+        yield* indexed(
+          schemaText(
+            `<xs:attributeGroup name="a"><xs:attributeGroup ref="t:a"/></xs:attributeGroup>`,
+            "",
+          ),
+        ),
+        "circular",
+        "attributeGroup",
+      );
+    }),
+  );
+
+  it.effect("complex types each the other's base (§3.4.6, ct-props-correct 3)", () =>
+    Effect.gen(function* circularComplexBase() {
+      assertRefused(
+        yield* indexed(
+          schemaText(
+            `<xs:complexType name="A"><xs:complexContent><xs:extension base="t:B"/></xs:complexContent></xs:complexType><xs:complexType name="B"><xs:complexContent><xs:restriction base="t:A"/></xs:complexContent></xs:complexType>`,
+            "",
+          ),
+        ),
+        "circular",
+        "A",
+      );
+    }),
+  );
+
+  it.effect(
+    "a simple type that is its own base through an anonymous one (§3.14.6, st-props-correct 2)",
+    () =>
+      Effect.gen(function* circularSimpleBase() {
+        assertRefused(
+          yield* indexed(
+            schemaText(
+              `<xs:simpleType name="S"><xs:restriction><xs:simpleType><xs:list itemType="t:S"/></xs:simpleType></xs:restriction></xs:simpleType>`,
+              "",
+            ),
+          ),
+          "circular",
+          "S",
+        );
+      }),
+  );
+
+  it.effect("elements each the other's substitution group head (§3.3.6, e-props-correct 4)", () =>
+    Effect.gen(function* circularSubstitution() {
+      assertRefused(
+        yield* indexed(
+          schemaText(
+            `<xs:element name="a" substitutionGroup="t:b"/><xs:element name="b" substitutionGroup="t:a"/>`,
+            "",
+          ),
+        ),
+        "circular",
+        "substitution",
+      );
+    }),
+  );
+
+  it.effect("an acyclic schema of each kind is read", () =>
+    Effect.gen(function* acyclic() {
+      const result = yield* indexed(
+        schemaText(
+          `<xs:group name="a"><xs:sequence><xs:group ref="t:b"/></xs:sequence></xs:group><xs:group name="b"><xs:sequence/></xs:group><xs:attributeGroup name="g"/><xs:attributeGroup name="h"><xs:attributeGroup ref="t:g"/></xs:attributeGroup><xs:complexType name="A"/><xs:complexType name="B"><xs:complexContent><xs:extension base="t:A"/></xs:complexContent></xs:complexType><xs:simpleType name="S"><xs:list itemType="xs:int"/></xs:simpleType><xs:element name="x"/><xs:element name="y" substitutionGroup="t:x"/>`,
+          "",
+        ),
+      );
+
+      assert.isTrue(Result.isSuccess(result), "the reading refused an acyclic schema");
+    }),
+  );
+});
+
+describe("indexSchema reads a substitution group head as XML Schema 1.0 writes it", () => {
+  it.effect("one QName (§3.3.2, substitutionGroup = QName), so a list of two is refused", () =>
+    Effect.gen(function* twoHeads() {
+      assertRefused(
+        yield* indexed(
+          schemaText(
+            `<xs:element name="a"/><xs:element name="b"/><xs:element name="c" substitutionGroup="t:a t:b"/>`,
+            "",
+          ),
+        ),
+        "substitutionGroup",
+      );
+    }),
+  );
+});
+
+describe("derivationsOf refuses bases circular across schemas (XML Schema 1.0 Part 1)", () => {
+  it.effect(
+    "simple types of two namespaces each the other's base (§3.14.6, st-props-correct 2)",
+    () =>
+      Effect.gen(function* circularAcrossSchemas() {
+        const read = yield* worldOf([
+          schemaText(
+            `<xs:import namespace="${mathmlNamespace}"/><xs:simpleType name="A"><xs:restriction base="m:B"/></xs:simpleType>`,
+            ` xmlns:m="${mathmlNamespace}"`,
+          ),
+          `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:m="${mathmlNamespace}" xmlns:t="${asiNamespace}" targetNamespace="${mathmlNamespace}"><xs:import namespace="${asiNamespace}"/><xs:simpleType name="B"><xs:restriction base="t:A"/></xs:simpleType></xs:schema>`,
+        ]);
+
+        assert.isTrue(Result.isSuccess(read), "each schema alone is acyclic");
+        if (Result.isSuccess(read)) {
+          assertRefused(derivationsOf(read.success.world, read.success.documents), "circular");
+        }
+      }),
+  );
+});
