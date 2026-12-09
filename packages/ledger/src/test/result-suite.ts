@@ -53,7 +53,8 @@ export type ResultFile =
   | "programs"
   | "publisher"
   | "speech_served"
-  | "cat_registrations";
+  | "cat_registrations"
+  | "cat_sessions";
 
 /**
  * The files that measure a call's tuples or rows, each call on a session of its own.

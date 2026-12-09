@@ -69,7 +69,11 @@ is the session's adaptive section, "its registration" the one its `CatSessionReq
   write before it, which did not end the registration, so the write that ends it is its last; a `CatSectionEnd` is at
   the write that ended its registration, which every such write has, and a `CatSectionRead` at one that did not. So no
   read is at or after its registration's `CatSectionEnd`, and no `CatSectionIncident` is after it, the incident of the
-  call that ends it being at its instant; nor is any `CatSessionRequest` naming the registration at or after it.
+  call that ends it being at its instant. A `CatSessionRequest` naming the registration is not this law's but its
+  step's ("Session on a usable registration"): the step reads the registration usable, and one that ends between that
+  read and the step's commit is answered as a retired one, the session ending `section` at its next step. So at most
+  one `createSession` per session follows an end, a departure from IM §5.2.3's "should not" that the registrations'
+  having no unit leaves ([open-questions.md](open-questions.md), "Where the CAT relations live in the ledger").
   _Source:_ IM §5.2.3 ("should not make any further requests related to the section"). _Oracle:_ law oracle.
 - **"Usage data and metadata as referenced"** (containment, both ways). A registration has a
   `CatSectionRequestUsagedata` exactly where its section has an `AdaptiveRef` of role `usagedata`, and a
@@ -111,9 +115,17 @@ is the session's adaptive section, "its registration" the one its `CatSessionReq
 - **"Session in an adaptive section of its test"** (containment). Every `CatSessionRequest`'s sitting is a
   `TestSession` whose `(package, path)`, with the request's `section`, is an `AdaptiveSection`'s. _Source:_ IG §3.3
   ("when each candidate enters the adaptive section"); reading `cat-session-scope`. _Oracle:_ law oracle.
-- **"Session on a usable registration"** (program). A `CatSessionRequest` names a registration that was
-  `CatSectionUsable` at its instant: answered, not ended, its latest read agreeing with the pool. _Source:_ IG §2.2
-  ("must be in agreement"); IM §5.2.2; reading `cat-pool-agreement`. _Oracle:_ sequence oracle.
+- **"Session on a usable registration"** (program, containment). A `CatSessionRequest` names a registration of
+  its section that answered (`CatSection`, the containment), the one its step's read found `CatSectionUsable`:
+  answered, not ended, its latest read agreeing with the pool. The request's write does not read the registration
+  again: the registration relations sit in no unit ([open-questions.md](open-questions.md), "Where the CAT relations
+  live in the ledger"), so a write's read of their state could miss a concurrent end, and generate refuses it. A
+  registration that ends between the step's read and its write serves the session as a retired one does, which ends
+  `section` at its next step ([open-questions.md](open-questions.md), "Retiring a registration with live sessions"),
+  so only in that window is a request at or after its registration's end, at most one `createSession` a session
+  after an end: a departure from IM §5.2.3 ("should not make any further requests related to the section or any
+  session for the section"). _Source:_ IG §2.2 ("must be in agreement"); IM §5.2.2; reading `cat-pool-agreement`.
+  _Oracle:_ sequence oracle; law oracle (the containment).
 - **"Session answers its request"** (containment). Every `CatSession` is of a `CatSessionRequest`, at a later
   instant, with its registration's `engine`. _Source:_ IM §5.3.1. _Oracle:_ law oracle.
 - **"Session LUID unique"** (key). `CatSession (engine, identifier)`. _Source:_ IM §7.2.2; reading `cat-luid`.

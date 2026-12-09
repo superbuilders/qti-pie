@@ -9,7 +9,7 @@
  *   an adaptive section of its sitting's test (reading `cat-session-scope`).
  * - **Session on a usable registration** and **Session answers its request**: a request names a
  *   registration of its section that answered (`CatSection`), and its session carries that
- *   registration's engine; that the registration was usable when claimed is its program's.
+ *   registration's engine; that the registration was usable at the step's read is its program's.
  * - **Staged from the pool**: every item a stage lists is a pool item of its section, by its
  *   identifier (reading `cat-item-identifiers`).
  * - **Stage of an answer** and **End by engine at an answer**: a closing submission's answer, and the
@@ -24,6 +24,8 @@
  *   of the section, and a non-record outcome's every value has its base type.
  * - **Final after the engines**: a sitting is final only once every session it requested ended
  *   (reading `cat-processing-order`).
+ * - **Status of its kind**: an incident of an answer whose status is outside the IM's vocabularies
+ *   records no status (its other halves are `#ledger/cat-sessions.ts`'s row laws).
  *
  * Every relation here is derived and stores nothing; a law named "empty" holds its relation empty
  * by a row check no row meets.
@@ -31,6 +33,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
+import { CatInvalidRule } from "#ledger/cat/rosters.ts";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { named } from "#ledger/laws.ts";
 
@@ -51,6 +54,8 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     CatSection,
     CatSession,
     CatSessionEnd,
+    CatSessionIncidentInvalid,
+    CatSessionIncidentStatus,
     CatSessionRequest,
     CatStage,
     CatStageItem,
@@ -343,6 +348,28 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     }),
   );
 
+  /**
+   * Each session incident of an answer whose status is outside the IM's vocabularies
+   * (`statusTerm`) that records a status: none may, such a status having none to record.
+   */
+  const SessionStatusTermWithStatus = g.derived(
+    "SessionStatusTermWithStatus",
+    g.query(ledger).rule((r) => {
+      const { child, i, section, stage } = g.v(CatSessionIncidentInvalid, "statusTermIncident");
+
+      return r
+        .match(CatSessionIncidentInvalid, {
+          child,
+          i,
+          rule: CatInvalidRule.handle("statusTerm"),
+          section,
+          stage,
+        })
+        .match(CatSessionIncidentStatus, { child, i, section, stage })
+        .find({ child, i, section, stage });
+    }),
+  );
+
   const relations = [
     CatSessionSection,
     CatSessionRegistration,
@@ -359,6 +386,7 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     CatOutcomeScope,
     CatValueTag,
     UnendedFinal,
+    SessionStatusTermWithStatus,
   ] as const;
 
   const laws = [
@@ -442,6 +470,12 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     named(
       "Final after the engines",
       g.check("Final_after_the_engines", UnendedFinal, (c) => c.lt(c.n, c.n)),
+    ),
+    named(
+      "Status of its kind",
+      g.check("Session_status_term_without_status", SessionStatusTermWithStatus, (c) =>
+        c.lt(c.i, c.i),
+      ),
     ),
   ] as const;
 

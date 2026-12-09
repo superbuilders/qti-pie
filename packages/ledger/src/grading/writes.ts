@@ -10,7 +10,9 @@
  *   {@link closeOf}.
  * - {@link answerGradedOf}: an answer or a skip in an individual part: its attempt, values and move,
  *   which ends every part a move into a later part leaves, then {@link closeOf}, which grades the
- *   answer's attempt with every attempt the ends write.
+ *   answer's attempt with every attempt the ends write; {@link catAnswerGradedOf}, the same with a
+ *   CAT 1.0 step's facts beside its answer and its reports after its grades, where an engine
+ *   decides the move.
  * - {@link closeOf}: what each part's end the write stored submits: an attempt for each member its
  *   end submits (the close rule, `#ledger/sitting-queries.ts` closeReadsOf), naming the save it
  *   submitted (`SubmittedSave`, X9) or submitting its defaults (`DefaultSubmission`), its values
@@ -33,6 +35,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
+import { catStrataOf } from "#ledger/cat-writes.ts";
 import { evaluationProgramsOf } from "#ledger/evaluation-programs.ts";
 import { SnapshotKind } from "#ledger/ledger.ts";
 import { sittingProgramsOf } from "#ledger/sitting-programs.ts";
@@ -880,20 +883,18 @@ export const presentGradedOf = (delivery: DeliveryLevel) =>
   );
 
 /**
- * An answer or a skip in an individual part, graded, over a Delivery level: the attempt, its values
- * and the move (`#ledger/sitting-programs.ts` answerAttempt and snapshotValues, over the call's
- * `sittings`, `item`, `given`, `next` and the value lists, the responses the grade graded, a
+ * The strata of an answer or a skip in an individual part through its grades: the attempt, its
+ * values and the move (`#ledger/sitting-programs.ts` answerAttempt and snapshotValues, over the
+ * call's `sittings`, `item`, `given`, `next` and the value lists, the responses the grade graded, a
  * response the values in force hide holding none), which ends every part a move into a later part
  * leaves, a skip's default submission, and, after it, what each of those ends submits and the
  * grade of every attempt the write inserted, the answer's among them ({@link closeOf}), and the
- * answer's sign of presence (`#ledger/sitting-programs.ts` presenceAt, at the call's `now`). The
- * grade admitted the answer: a refused one is never written.
+ * answer's sign of presence (`#ledger/sitting-programs.ts` presenceAt, at the call's `now`).
  *
  * @param delivery - The Delivery level.
- * @returns The write, over those parameters, `submittedDefaults` (the session's item document, one
- *   row where the grade graded its defaults, a skip) and the grade's.
+ * @returns The strata, over those parameters, `submittedDefaults` and the grade's.
  */
-export const answerGradedOf = (delivery: DeliveryLevel) => {
+const answerStrataOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const { answerAttempt, presenceAt, responseTarget, snapshotValues } = sittingProgramsOf(delivery);
 
@@ -915,11 +916,44 @@ export const answerGradedOf = (delivery: DeliveryLevel) => {
   );
 
   return g.ChangeSet.sequence(
+    g.ChangeSet.sequence(g.ChangeSet.union(answer, closeOf(delivery)), presenceAt),
+    gradesOf(delivery).grades,
+  );
+};
+
+/**
+ * An answer or a skip in an individual part, graded, over a Delivery level: its strata through its
+ * grades ({@link answerStrataOf}), then what settles and the sitting turning final. The grade
+ * admitted the answer: a refused one is never written.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The write, over the call's `sittings`, `item`, `given`, `next`, `now` and value lists,
+ *   `submittedDefaults` (the session's item document, one row where the grade graded its defaults,
+ *   a skip) and the grade's.
+ */
+export const answerGradedOf = (delivery: DeliveryLevel) =>
+  g.ChangeSet.sequence(
+    g.ChangeSet.sequence(answerStrataOf(delivery), settledOf(delivery)),
+    finalOf(delivery),
+  );
+
+/**
+ * An answer whose move a CAT 1.0 step decides (`#ledger/cat-step.ts`), graded, over a Delivery
+ * level: {@link answerGradedOf}'s write with the step's CAT strata (`#ledger/cat-writes.ts`
+ * catStrataOf), its facts in the answer's stratum, whose moment stamps their claims, and its
+ * reports one stratum after the grades, so a submission reports the attempts and the processing
+ * they stored, each before what settles, so a session's end is in by then. Its `next` is the member
+ * the step presents, the engine's choice, not the candidate's.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The write, over {@link answerGradedOf}'s parameters and the strata's (`CatParams`).
+ */
+export const catAnswerGradedOf = (delivery: DeliveryLevel) => {
+  const { facts, reports } = catStrataOf(delivery);
+
+  return g.ChangeSet.sequence(
     g.ChangeSet.sequence(
-      g.ChangeSet.sequence(
-        g.ChangeSet.sequence(g.ChangeSet.union(answer, closeOf(delivery)), presenceAt),
-        gradesOf(delivery).grades,
-      ),
+      g.ChangeSet.sequence(g.ChangeSet.union(answerStrataOf(delivery), facts), reports),
       settledOf(delivery),
     ),
     finalOf(delivery),

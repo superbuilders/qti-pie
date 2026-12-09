@@ -1,25 +1,35 @@
 /**
  * The suite's graded calls, as an application makes them: an item stage's answer or skip
  * (`answerStage`); an answer or a skip (`answerItem`), with the ends its move into a later part
- * makes; an end through a part (`endPart`) and a presentation (`present`), which ends every part it
- * leaves, each a graded end (`endPartGraded`); and an evaluator's call with the completion it makes
- * (`completeSitting`), each the served read clocked on the database's instant, the pure grade and
- * the one graded write, over the suite's login, the programs compiled from the documents the suite
- * published as they are stored (`storedProgramsOf`), the rows every application's grade compiles
- * from.
+ * makes, and in a test with an adaptive section the CAT 1.0 step that may decide its move; a start
+ * a CAT step decides (`startCat`, `#ledger/cat-step.ts` catStart), and a take with its start in one
+ * write, as metis's open (`openCat`, catOpen); an end through a part (`endPart`) and a presentation
+ * (`present`), which ends every part it leaves, each a graded end (`endPartGraded`); and an
+ * evaluator's call with the completion it makes (`completeSitting`), each the served read clocked
+ * on the database's instant, the pure grade and the one graded write, over the suite's login, the
+ * programs compiled from the documents the suite published as they are stored
+ * (`storedProgramsOf`), the rows every application's grade compiles from. A CAT step sends each
+ * section the `Section` its package's files make (`#ledger/cat/registrations.ts` catSectionOf) and
+ * calls the engines the caller gives (`CatEngines`, `gradedCallsWith`), or none (`gradedCalls`).
  *
  * @module
  */
-import type { SittingKeyValue } from "#ledger/keys.ts";
+import type { decisionSeedKey, SittingKeyValue } from "#ledger/keys.ts";
 import type * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Array as Arr, Effect, Option, Schema } from "effect";
+import { catSectionOf } from "#ledger/cat/registrations.ts";
+import { CatEngines } from "#ledger/cat/seam.ts";
+import type { CatEngine } from "#ledger/cat/seam.ts";
+import { catOpen, catStart } from "#ledger/cat-step.ts";
+import type { CatEnv, SectionRef } from "#ledger/cat-step.ts";
 import { answerItem, answerStageItem } from "#ledger/grading/answer.ts";
 import type { DeclineReason, ReplyScoreValue } from "#ledger/evaluations.ts";
 import { completeSitting } from "#ledger/grading/completion.ts";
 import type { Posted } from "#ledger/grading/answer.ts";
 import { programCache, scannedInputOf } from "#ledger/grading/programs.ts";
 import type { DocumentKey } from "#ledger/grading/programs.ts";
+import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
 import { endPartGraded } from "#ledger/grading/end.ts";
 import type { BrowserReadingValue } from "#ledger/sittings.ts";
 import { SuiteLogin } from "#ledger/test/result-suite.ts";
@@ -29,6 +39,16 @@ import { SuiteLogin } from "#ledger/test/result-suite.ts";
  */
 class UnpublishedDocument extends Schema.TaggedError<UnpublishedDocument>()("UnpublishedDocument", {
   path: Schema.String,
+}) {}
+
+/**
+ * An adaptive section whose files the suite's package does not make a `Section` of (no settings
+ * file, a file the package lacks, or a metadata file, which the suite never writes): the suite's
+ * defect.
+ */
+class UnsentSection extends Schema.TaggedError<UnsentSection>()("UnsentSection", {
+  path: Schema.String,
+  section: Schema.BigInt,
 }) {}
 
 /**
@@ -113,6 +133,19 @@ export const storedInputOf = (db: RunnerDb, key: DocumentKey) =>
   );
 
 /**
+ * A file of a package, its bytes as the package holds them.
+ *
+ * @param read - The package, as the import read it.
+ * @param path - The file's path.
+ * @returns Its bytes, or none where the package holds no file at the path.
+ */
+const fileBytesOf = (read: QtiPackage, path: string) =>
+  Option.map(
+    Arr.findFirst([...read.files], ([listed]) => listed === path),
+    ([, bytes]) => bytes,
+  );
+
+/**
  * The compiled programs of the documents the suite published, each compiled from the rows it is
  * stored as ({@link storedInputOf}), once a document.
  *
@@ -145,78 +178,160 @@ export const saveAnchorOf = <E, R>(
 
 /**
  * The suite's graded calls over its login, each grading by the programs of the documents as they
- * are stored ({@link storedProgramsOf}): `answer`, `answerStage`, `endPart`, `evaluate` and
- * `present`.
+ * are stored ({@link storedProgramsOf}), and each CAT step sending the `Section` the files `fileOf`
+ * gives make and calling the engines given.
+ *
+ * @param fileOf - A file of the suite's package by its path, its bytes, or none.
+ * @param engines - The engines a CAT step calls, by roster name.
+ * @returns `answer`, `answerStage`, `endPart`, `evaluate`, `openCat`, `present` and `startCat`.
  */
-export const gradedCalls = Effect.gen(function* gradedCalls() {
-  const db = yield* openRunner;
-  const programs = storedProgramsOf(db);
+const gradedCallsOver = (
+  fileOf: (path: string) => Option.Option<Uint8Array>,
+  engines: ReadonlyMap<string, CatEngine>,
+) =>
+  Effect.gen(function* gradedCalls() {
+    const db = yield* openRunner;
+    const programs = storedProgramsOf(db);
 
-  /**
-   * The one row of a sitting's end or move read.
-   *
-   * @param child - The sitting's child.
-   * @param rows - The read's rows.
-   * @returns The row; a sitting with none dies, the suite's defect.
-   */
-  const theRow = <Row>(child: string, rows: Iterable<Row>) =>
-    Option.match(Arr.head(Arr.fromIterable(rows)), {
-      onNone: () => Effect.die(new NoSitting({ child })),
-      onSome: Effect.succeed,
-    });
-
-  /**
-   * The read of a move to the member `item` names in the sitting the call names, given whether
-   * it ends a part (`ending`, the parts it would end): only where it does, the sitting as the
-   * grade of those ends reads it (`moveInputs`).
-   *
-   * @param call - The sitting.
-   * @param item - The member's item ref.
-   * @param ending - The parts the move would end, read first.
-   * @returns The read's row, or none where the move ends no part.
-   */
-  const moveRead = <E, R>(
-    call: SittingCall,
-    item: string,
-    ending: Effect.Effect<Iterable<unknown>, E, R>,
-  ) =>
-    Effect.flatMap(ending, (parts) =>
-      Arr.isReadonlyArrayEmpty(Arr.fromIterable(parts))
-        ? Effect.succeed(Option.none())
-        : Effect.map(
-            Effect.flatMap(
-              db.workload.moveInputs.once({
-                facts: {},
-                params: { child: call.child, item, stage: call.stage },
+    /**
+     * The `Section` a registration sends: its settings file's content and its usage data file's
+     * where it references one, as the package holds them.
+     *
+     * @param registration - The registration.
+     * @returns The `Section`; a section the package's files make none of dies, the suite's defect.
+     */
+    const sectionOf = (registration: SectionRef) =>
+      Effect.gen(function* catSection() {
+        const unsent = Effect.die(
+          new UnsentSection({ path: registration.path, section: registration.section }),
+        );
+        const files = Arr.fromIterable(
+          yield* db.workload.catSectionFilesOf.once({
+            facts: {},
+            params: { path: registration.path, testPackage: registration.testPackage },
+          }),
+        ).filter((each) => each.section === registration.section);
+        const bytesOf = (role: "settings" | "usagedata") =>
+          Option.match(Option.fromNullishOr(files.find((each) => each.role === role)), {
+            onNone: () => Effect.succeed(Option.none<Uint8Array>()),
+            onSome: ({ target }) =>
+              Option.match(fileOf(target), {
+                onNone: () => unsent,
+                onSome: (bytes) => Effect.succeed(Option.some(bytes)),
               }),
-              (rows) => theRow(call.child, rows),
-            ),
-            Option.some,
-          ),
-    );
+          });
+        if (files.some((each) => each.role === "metadata")) {
+          return yield* unsent;
+        }
 
-  /**
-   * An answer, or a skip where `posted` is the default submission, to the member whose item ref
-   * is `item`, moving to the member `next` names where it names one, which ends every part the
-   * move leaves.
-   *
-   * @param call - The sitting, the item ref, the browser's reading and the next member.
-   * @param posted - What the candidate submitted.
-   * @returns The write's outcome, the refusal or the closed session.
-   */
-  const answer = (
-    call: SittingCall & {
-      readonly given: BrowserReadingValue;
-      readonly item: string;
-      readonly next: readonly { readonly item: string }[];
-    },
-    posted: Posted,
-  ) =>
-    answerItem(
-      {
-        move: Option.match(Arr.head(call.next), {
-          onNone: () => Effect.succeed(Option.none()),
-          onSome: ({ item }) =>
+        const settings = yield* bytesOf("settings");
+        const usagedata = yield* bytesOf("usagedata");
+        if (Option.isNone(settings)) {
+          return yield* unsent;
+        }
+
+        return catSectionOf({
+          settings: settings.value,
+          ...(Option.isSome(usagedata) ? { usagedata: usagedata.value } : {}),
+        });
+      });
+
+    /**
+     * What a CAT step reads beside its row: whether an engine returned an identifier before
+     * (`catLuid`), the programs, and each registration's `Section`.
+     */
+    const env = {
+      luidTaken: (engine: string, luid: string) =>
+        Effect.map(
+          db.workload.catLuid.once({ facts: {}, params: { engine, identifier: luid } }),
+          (holders) => Arr.fromIterable(holders).length > 0,
+        ),
+      programs,
+      sectionOf,
+    } satisfies CatEnv<unknown, unknown>;
+
+    /**
+     * The CAT read of the sitting the call names (`catInputs`), its one row, none where its test
+     * has no adaptive section; the application gives no section prior data.
+     *
+     * @param call - The sitting.
+     * @returns The read.
+     */
+    const catRead = (call: SittingCall) =>
+      Effect.map(
+        db.workload.catInputs.once({
+          facts: {},
+          params: { catPriorDataOf: [], child: call.child, stage: call.stage },
+        }),
+        (rows) => Arr.head(Arr.fromIterable(rows)),
+      );
+
+    /**
+     * The one row of a sitting's end or move read.
+     *
+     * @param child - The sitting's child.
+     * @param rows - The read's rows.
+     * @returns The row; a sitting with none dies, the suite's defect.
+     */
+    const theRow = <Row>(child: string, rows: Iterable<Row>) =>
+      Option.match(Arr.head(Arr.fromIterable(rows)), {
+        onNone: () => Effect.die(new NoSitting({ child })),
+        onSome: Effect.succeed,
+      });
+
+    /**
+     * The read of a move to the member `item` names in the sitting the call names, given whether
+     * it ends a part (`ending`, the parts it would end): only where it does, the sitting as the
+     * grade of those ends reads it (`moveInputs`).
+     *
+     * @param call - The sitting.
+     * @param item - The member's item ref.
+     * @param ending - The parts the move would end, read first.
+     * @returns The read's row, or none where the move ends no part.
+     */
+    const moveRead = <E, R>(
+      call: SittingCall,
+      item: string,
+      ending: Effect.Effect<Iterable<unknown>, E, R>,
+    ) =>
+      Effect.flatMap(ending, (parts) =>
+        Arr.isReadonlyArrayEmpty(Arr.fromIterable(parts))
+          ? Effect.succeed(Option.none())
+          : Effect.map(
+              Effect.flatMap(
+                db.workload.moveInputs.once({
+                  facts: {},
+                  params: { child: call.child, item, stage: call.stage },
+                }),
+                (rows) => theRow(call.child, rows),
+              ),
+              Option.some,
+            ),
+      );
+
+    /**
+     * An answer, or a skip where `posted` is the default submission, to the member whose item ref
+     * is `item`, moving to the member `next` names where it names one, which ends every part the
+     * move leaves.
+     *
+     * @param call - The sitting, the item ref, the browser's reading and the next member.
+     * @param posted - What the candidate submitted.
+     * @returns The write's outcome, the refusal or the closed session.
+     */
+    const answer = (
+      call: SittingCall & {
+        readonly given: BrowserReadingValue;
+        readonly item: string;
+        readonly next: readonly { readonly item: string }[];
+      },
+      posted: Posted,
+    ) =>
+      answerItem(
+        {
+          cat: catRead(call),
+          catWrite: (params) =>
+            db.workload.catAnswerGraded.once({ facts: {}, params: { ...call, ...params } }),
+          move: (item) =>
             moveRead(
               call,
               item,
@@ -225,134 +340,202 @@ export const gradedCalls = Effect.gen(function* gradedCalls() {
                 params: { child: call.child, item: call.item, next: item, stage: call.stage },
               }),
             ),
-        }),
-        read: Effect.map(
-          db.workload.answerInputs.once({
-            facts: {},
-            params: { child: call.child, item: call.item, stage: call.stage },
-          }),
-          (rows) => Arr.head(Arr.fromIterable(rows)),
-        ),
-        write: (params) =>
-          db.workload.answerGraded.once({ facts: {}, params: { ...call, ...params } }),
-      },
-      posted,
-      programs,
-    );
-
-  /**
-   * An answer, or a skip where `posted` is the default submission, of the item of an item stage
-   * the call names by its package and document, graded (`answerStageItem`): its item session's
-   * read, the pure grade of the item answered alone and the item-stage graded write.
-   *
-   * @param call - The stage, and the item's package and document.
-   * @param posted - What the candidate submitted.
-   * @returns The write's outcome, the refusal or the closed session.
-   */
-  const answerStage = (
-    call: SittingCall & { readonly package: string; readonly path: string },
-    posted: Posted,
-  ) =>
-    answerStageItem(
-      {
-        read: Effect.map(db.workload.itemAnswerInputs.once({ facts: {}, params: call }), (rows) =>
-          Arr.head(Arr.fromIterable(rows)),
-        ),
-        write: (params) =>
-          db.workload.itemAnswerGraded.once({ facts: {}, params: { ...call, ...params } }),
-      },
-      posted,
-      programs,
-    );
-
-  /**
-   * An end of the sitting through the part `part` names (its `qti-test-part` identifier), graded,
-   * by `by`: `candidate`, the candidate's submission of a part, or `event`, the delivery's
-   * "expected event" (§2.5), a forced end, which names the test's last part.
-   *
-   * @param call - The sitting, the part and who ends it.
-   * @returns The write's outcome.
-   */
-  const endPart = (
-    call: SittingCall & { readonly by: "candidate" | "event"; readonly part: string },
-  ) =>
-    endPartGraded(
-      {
-        read: Effect.flatMap(
-          db.workload.endInputs.once({
-            facts: {},
-            params: { child: call.child, part: call.part, stage: call.stage },
-          }),
-          (rows) => Effect.map(theRow(call.child, rows), Option.some),
-        ),
-        write: (params) =>
-          db.workload.endPartGraded.once({ facts: {}, params: { ...call, ...params, next: [] } }),
-      },
-      programs,
-    );
-
-  /**
-   * A presentation of the member `item` names, graded: the ends of every part it leaves.
-   *
-   * @param call - The sitting and the member's item ref.
-   * @returns The write's outcome.
-   */
-  const present = (call: SittingCall & { readonly item: string }) =>
-    endPartGraded(
-      {
-        read: moveRead(
-          call,
-          call.item,
-          db.workload.moveEnding.once({
-            facts: {},
-            params: { child: call.child, item: call.item, stage: call.stage },
-          }),
-        ),
-        write: (params) =>
-          db.workload.presentGraded.once({ facts: {}, params: { ...call, ...params, next: [] } }),
-      },
-      programs,
-    );
-
-  /**
-   * An evaluator's call on the sitting: its replies, feedbacks and declines, and the completion
-   * of every pending grade its replies answer, in one write. A decline is never the grade's
-   * input: what it declines stays pending.
-   *
-   * @param call - The sitting.
-   * @param rows - The call's rows, as the evaluator's write takes them.
-   * @returns The write's outcome.
-   */
-  const evaluate = (call: SittingCall, rows: EvaluationRows) =>
-    completeSitting(
-      {
-        read: Effect.flatMap(
-          db.workload.evaluationInputs.once({ facts: {}, params: call }),
-          (found) =>
-            Option.match(Arr.head(Arr.fromIterable(found)), {
-              onNone: () => Effect.die(new NoSitting({ child: call.child })),
-              onSome: Effect.succeed,
+          next: call.next,
+          read: Effect.map(
+            db.workload.answerInputs.once({
+              facts: {},
+              params: { child: call.child, item: call.item, stage: call.stage },
             }),
-        ),
-        write: (params) =>
-          db.workload.evaluationGraded.once({
-            facts: {},
-            params: { ...call, ...rows, ...params },
-          }),
-      },
-      rows.replies.map(({ at, operator, path, score }) => ({
-        at,
-        feedback:
-          rows.feedbacks.find(
-            (each) => each.at === at && each.operator === operator && each.path === path,
-          )?.feedback ?? "",
-        operator,
-        path,
-        score,
-      })),
-      rows.declines.map(({ at, operator, path }) => ({ at, operator, path })),
-      programs,
-    );
+            (rows) => Arr.head(Arr.fromIterable(rows)),
+          ),
+          write: (params) =>
+            db.workload.answerGraded.once({ facts: {}, params: { ...call, ...params } }),
+        },
+        posted,
+        env,
+      ).pipe(Effect.provideService(CatEngines, engines));
 
-  return { answer, answerStage, endPart, evaluate, present } as const;
-});
+    /**
+     * A start the CAT step decides (`catStart`): where the sitting's test begins with an adaptive
+     * section the take placed nothing before, its entry, and the start at the member it presents
+     * with the step's rows; else nothing written, the start the suite's own at the member it names.
+     *
+     * @param call - The sitting.
+     * @returns The write's outcome, or the static start.
+     */
+    const startCat = (call: SittingCall) =>
+      catStart(
+        {
+          read: catRead(call),
+          write: (params) =>
+            db.workload.catStart.once({ facts: {}, params: { ...call, ...params } }),
+        },
+        env,
+      ).pipe(Effect.provideService(CatEngines, engines));
+
+    /**
+     * A sitting taken and started in one write, as metis's open (`catOpen`): its CAT read before
+     * the take, under the seed the call gives the take (`catOpenInputs`), the step's entry of the
+     * test's first adaptive section where no member stands before it, and the take with the start
+     * after it (`catOpen`), at the member the step presents or the take places first; the
+     * application gives no section prior data.
+     *
+     * @param call - The sitting, its test and its decision's seed.
+     * @returns The write's outcome.
+     */
+    const openCat = (
+      call: SittingCall & {
+        readonly package: string;
+        readonly path: string;
+        readonly seed: g.Marked<g.Uuid, typeof decisionSeedKey>;
+      },
+    ) =>
+      catOpen(
+        {
+          read: Effect.map(
+            db.workload.catOpenInputs.once({
+              facts: {},
+              params: { ...call, catPriorDataOf: [] },
+            }),
+            (rows) => Arr.head(Arr.fromIterable(rows)),
+          ),
+          write: (params) =>
+            db.workload.catOpen.once({ facts: {}, params: { ...call, ...params } }),
+        },
+        env,
+      ).pipe(Effect.provideService(CatEngines, engines));
+
+    /**
+     * An answer, or a skip where `posted` is the default submission, of the item of an item stage
+     * the call names by its package and document, graded (`answerStageItem`): its item session's
+     * read, the pure grade of the item answered alone and the item-stage graded write.
+     *
+     * @param call - The stage, and the item's package and document.
+     * @param posted - What the candidate submitted.
+     * @returns The write's outcome, the refusal or the closed session.
+     */
+    const answerStage = (
+      call: SittingCall & { readonly package: string; readonly path: string },
+      posted: Posted,
+    ) =>
+      answerStageItem(
+        {
+          read: Effect.map(db.workload.itemAnswerInputs.once({ facts: {}, params: call }), (rows) =>
+            Arr.head(Arr.fromIterable(rows)),
+          ),
+          write: (params) =>
+            db.workload.itemAnswerGraded.once({ facts: {}, params: { ...call, ...params } }),
+        },
+        posted,
+        programs,
+      );
+
+    /**
+     * An end of the sitting through the part `part` names (its `qti-test-part` identifier), graded,
+     * by `by`: `candidate`, the candidate's submission of a part, or `event`, the delivery's
+     * "expected event" (§2.5), a forced end, which names the test's last part.
+     *
+     * @param call - The sitting, the part and who ends it.
+     * @returns The write's outcome.
+     */
+    const endPart = (
+      call: SittingCall & { readonly by: "candidate" | "event"; readonly part: string },
+    ) =>
+      endPartGraded(
+        {
+          read: Effect.flatMap(
+            db.workload.endInputs.once({
+              facts: {},
+              params: { child: call.child, part: call.part, stage: call.stage },
+            }),
+            (rows) => Effect.map(theRow(call.child, rows), Option.some),
+          ),
+          write: (params) =>
+            db.workload.endPartGraded.once({ facts: {}, params: { ...call, ...params, next: [] } }),
+        },
+        programs,
+      );
+
+    /**
+     * A presentation of the member `item` names, graded: the ends of every part it leaves.
+     *
+     * @param call - The sitting and the member's item ref.
+     * @returns The write's outcome.
+     */
+    const present = (call: SittingCall & { readonly item: string }) =>
+      endPartGraded(
+        {
+          read: moveRead(
+            call,
+            call.item,
+            db.workload.moveEnding.once({
+              facts: {},
+              params: { child: call.child, item: call.item, stage: call.stage },
+            }),
+          ),
+          write: (params) =>
+            db.workload.presentGraded.once({ facts: {}, params: { ...call, ...params, next: [] } }),
+        },
+        programs,
+      );
+
+    /**
+     * An evaluator's call on the sitting: its replies, feedbacks and declines, and the completion
+     * of every pending grade its replies answer, in one write. A decline is never the grade's
+     * input: what it declines stays pending.
+     *
+     * @param call - The sitting.
+     * @param rows - The call's rows, as the evaluator's write takes them.
+     * @returns The write's outcome.
+     */
+    const evaluate = (call: SittingCall, rows: EvaluationRows) =>
+      completeSitting(
+        {
+          read: Effect.flatMap(
+            db.workload.evaluationInputs.once({ facts: {}, params: call }),
+            (found) =>
+              Option.match(Arr.head(Arr.fromIterable(found)), {
+                onNone: () => Effect.die(new NoSitting({ child: call.child })),
+                onSome: Effect.succeed,
+              }),
+          ),
+          write: (params) =>
+            db.workload.evaluationGraded.once({
+              facts: {},
+              params: { ...call, ...rows, ...params },
+            }),
+        },
+        rows.replies.map(({ at, operator, path, score }) => ({
+          at,
+          feedback:
+            rows.feedbacks.find(
+              (each) => each.at === at && each.operator === operator && each.path === path,
+            )?.feedback ?? "",
+          operator,
+          path,
+          score,
+        })),
+        rows.declines.map(({ at, operator, path }) => ({ at, operator, path })),
+        programs,
+      );
+
+    return { answer, answerStage, endPart, evaluate, openCat, present, startCat } as const;
+  });
+
+/**
+ * The suite's graded calls over its login, each CAT step calling the engines given
+ * ({@link gradedCallsOver}), with the `Section`s the suite's package's files make.
+ *
+ * @param read - The suite's package, as the import read it.
+ * @param engines - The engines a CAT step calls, by roster name.
+ * @returns `answer`, `answerStage`, `endPart`, `evaluate`, `openCat`, `present` and `startCat`.
+ */
+export const gradedCallsWith = (read: QtiPackage, engines: ReadonlyMap<string, CatEngine>) =>
+  gradedCallsOver((path) => fileBytesOf(read, path), engines);
+
+/**
+ * The suite's graded calls over its login, for a package with no adaptive section: no CAT step
+ * calls an engine or sends a section ({@link gradedCallsOver}, no engines and no files):
+ * `answer`, `answerStage`, `endPart`, `evaluate`, `openCat`, `present` and `startCat`.
+ */
+export const gradedCalls = gradedCallsOver(() => Option.none(), new Map());

@@ -639,7 +639,7 @@ export const ledgerLaws = {
     source: `${catIg} §3.3 ('when each candidate enters the adaptive section'): every candidate session, requested or unavailable, is of an AdaptiveSection of its sitting's test (spec reading cat-session-scope; src/cat-session-laws.ts CatSessionSection)`,
   },
   "Session on a usable registration": {
-    source: `${catIg} §2.2 ('must be in agreement'); ${catIm} §5.2.2: a session request names a registration of its section that answered with a CatSection; that it was usable when claimed is its program's (spec reading cat-pool-agreement; src/cat-session-laws.ts CatSessionRegistration)`,
+    source: `${catIg} §2.2 ('must be in agreement'); ${catIm} §5.2.2: a session request names a registration of its section that answered with a CatSection; that it was usable at its step's read is its program's, the registration's end able to commit between the read and the write (spec reading cat-pool-agreement; src/cat-session-laws.ts CatSessionRegistration)`,
   },
   "Shown before saved": {
     source: `${info}#Main2p2 (§2.2.1: 'The initial state of an item session represents the state after it has been determined that the item will be delivered to the candidate but before the delivery has taken place'; §2.3: 'The body must be presented to the candidate when the associated item session is in the interacting state. In this state, the candidate must be able to interact with each of the visible interactions and therefore set or update the values of the associated response variables'): a save is of a member the candidate was shown, in any part (src/test-laws.ts)`,
@@ -688,7 +688,7 @@ export const ledgerLaws = {
     source: `${catIg} §2.2 (the engine's pool is the section's); ${catIm} §7.1.8.1: every item a stage lists is a pool item of its session's section, by its identifier (spec reading cat-item-identifiers; src/cat-session-laws.ts CatStagedItem)`,
   },
   "Status of its kind": {
-    source: `${catIm} App. B Table B1.1, §7.3.8-10: over registration and session incidents alike, an incident of kind warning has the status success with severity warning, of kind failure the status failure or unsupported with severity status or error, and of kind invalid the rule its answer broke, which no other kind has, with a status exactly where the rule is not statusTerm (a status outside the IM's vocabularies has none to record); an incident's status is the one it says it carries; a code minor field and a description are of a status (spec reading cat-status; src/cat/registrations.ts CatSectionIncident)`,
+    source: `${catIm} App. B Table B1.1, §7.3.8-10: over registration and session incidents alike, an incident of kind warning has the status success with severity warning, of kind failure the status failure or unsupported with severity status or error, and of kind invalid the rule its answer broke, which no other kind has, with a status exactly where the rule is not statusTerm (a status outside the IM's vocabularies has none to record); an incident's status is the one it says it carries; a code minor field and a description are of a status (spec reading cat-status; src/cat/registrations.ts CatSectionIncident; src/cat-sessions.ts CatSessionIncident)`,
   },
   "Stretches in turn": {
     source:

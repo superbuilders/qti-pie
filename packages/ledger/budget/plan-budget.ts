@@ -22,7 +22,8 @@
  *   measured cold, and warm (`present-warm`) at its own bar ({@link presentBarMs}).
  * - `save`: a response saved (`saveTestItem`).
  * - `answer`: an individual part's attempt, graded in TypeScript: its clocked read, the pure grade
- *   and its one write (`answerInputs`, `answerGraded`).
+ *   and its one write (`answerInputs`, `answerGraded`), beside the CAT read every answer makes
+ *   (`catInputs`), which finds no row, since no test here has an adaptive section.
  * - `suspend` and `resume`: the sitting suspended (`suspendTest`), and resumed (`resumeTest`).
  * - `submit`: the test ended through its one part, graded in TypeScript: its clocked read, the pure
  *   grade and its one write, the end, its attempts, their grades and the run (`endInputs`,
@@ -93,6 +94,7 @@ import { textValue } from "@qti-pie/processing/value.ts";
 import { Array as Arr, Config, Effect, FileSystem, Layer, Option, Schema } from "effect";
 import { Client } from "pg";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
+import { CatEngines } from "#ledger/cat/seam.ts";
 import { answerItem } from "#ledger/grading/answer.ts";
 import { programCache, treeInputOf } from "#ledger/grading/programs.ts";
 import { saveAnchorOf } from "#ledger/test/graded-calls.ts";
@@ -313,6 +315,13 @@ const sittingOf = (child: string) => ({ child, stage: toSittingKey(1n) });
 const choiceName = StoredName.make(choicePackage);
 
 /**
+ * An adaptive section the run's tests hold: none, so no CAT step calls an engine.
+ */
+class NoAdaptiveSection extends Schema.TaggedError<NoAdaptiveSection>()("NoAdaptiveSection", {
+  call: Schema.String,
+}) {}
+
+/**
  * A choice's posted response: `RESPONSE` the identifier chosen.
  */
 const choice = (value: string) =>
@@ -364,6 +373,17 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
       },
     ),
   );
+
+  /**
+   * What an answer's CAT step reads beside its row, the programs: its tests have no adaptive
+   * section, so its CAT read finds no row (`catInputs`, measured beside the answer's read) and no
+   * step asks for an identifier or a `Section`.
+   */
+  const catless = {
+    luidTaken: () => Effect.die(new NoAdaptiveSection({ call: "luidTaken" })),
+    programs,
+    sectionOf: () => Effect.die(new NoAdaptiveSection({ call: "sectionOf" })),
+  } as const;
 
   /**
    * A sitting taken as the test runtime takes one (`takeSitting`): its test session at the
@@ -457,22 +477,35 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
       "answerGraded",
       answerItem(
         {
-          move: Option.match(Arr.head(next), {
-            onNone: () => Effect.succeed(Option.none()),
-            onSome: ({ item: moved }) =>
-              moveRead(
-                db,
-                child,
-                moved,
-                read(
-                  "answerEnding",
-                  db.workload.answerEnding.once({
-                    facts: {},
-                    params: { ...sittingOf(child), item, next: moved },
-                  }),
-                ),
+          cat: Effect.map(
+            read(
+              "catInputs",
+              db.workload.catInputs.once({
+                facts: {},
+                params: { ...sittingOf(child), catPriorDataOf: [] },
+              }),
+            ),
+            (rows) => Arr.head(Arr.fromIterable(rows)),
+          ),
+          catWrite: (params) =>
+            db.workload.catAnswerGraded.once({
+              facts: {},
+              params: { ...sittingOf(child), ...params, given: toBrowserReading(1n), item },
+            }),
+          move: (moved) =>
+            moveRead(
+              db,
+              child,
+              moved,
+              read(
+                "answerEnding",
+                db.workload.answerEnding.once({
+                  facts: {},
+                  params: { ...sittingOf(child), item, next: moved },
+                }),
               ),
-          }),
+            ),
+          next,
           read: Effect.map(
             db.workload.answerInputs.once({ facts: {}, params: { ...sittingOf(child), item } }),
             (rows) => Arr.head(Arr.fromIterable(rows)),
@@ -484,8 +517,8 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
             }),
         },
         choice(value),
-        programs,
-      ),
+        catless,
+      ).pipe(Effect.provideService(CatEngines, new Map())),
     );
 
   const answer = (db: SuiteDb, child: string, item: string, value: string) =>

@@ -29,10 +29,16 @@
  * `#ledger/cat/registrations.db.test.ts`): it reads an adaptive section's files, media, engine and
  * usability (`catSectionFilesOf`, `catSectionMediaOf`, `catSectionEnginesOf`,
  * `catSectionsUsableOf`) and its registrations' state (`catRegistrationReadsOf`), and writes one
- * call's rows (`catRegistrationWrites`), or rows a host states, through `catRecord`. Its roster
- * names two CAT engines, `scripted`, by two hrefs, and `second`. Its presence role beacons and
- * pauses on the database's clock, writes a presence window and a part clock as host rows and
- * deletes a sitting's latest window ({@link presenceWorkload}).
+ * call's rows (`catRegistrationWrites`), or rows a host states, through `catRecord`. It delivers a
+ * test with an adaptive section as an application does (`#ledger/cat-step.ts`): its answers and its
+ * start read the sitting's CAT rows (`catInputs`) and the identifiers its engines returned
+ * (`catLuid`), and where a step calls an engine its one write is the answer's or the start's with
+ * the step's strata (`catAnswerGraded`, `catStart`); and it takes and starts a sitting in one
+ * write, as metis's open does (`catOpen`, the take and the start after it), its step built from the
+ * read of the sitting before the take (`catOpenInputs`). Its roster names two CAT engines,
+ * `scripted`, by two hrefs, and `second`. Its presence role beacons and pauses on the database's
+ * clock, writes a presence window and a part clock as host rows and deletes a sitting's latest
+ * window ({@link presenceWorkload}).
  *
  * @module
  */
@@ -48,6 +54,8 @@ import {
   catSectionMediaOf,
   catSectionsUsableOf,
 } from "#ledger/cat/registrations.ts";
+import { catInputsOf, catLuidOf, catOpenInputsOf } from "#ledger/cat-reads.ts";
+import { catStartOf, catWrites } from "#ledger/cat-writes.ts";
 import { deliveryOf } from "#ledger/delivery.ts";
 import { evaluationWrites } from "#ledger/evaluation-programs.ts";
 import {
@@ -61,6 +69,7 @@ import {
 } from "#ledger/grading/reads.ts";
 import {
   answerGradedOf,
+  catAnswerGradedOf,
   endPartGradedOf,
   endPartStrataOf,
   evaluationGradedOf,
@@ -183,6 +192,7 @@ const Suite = g.role(ResultLevel, "result_runner", g.wholeEntriesOf(ResultLevel)
     ...sittingWrites.insert,
     ...speechWrites.insert,
     ...catRegistrationWrites.insert,
+    ...catWrites.insert,
   ],
   write: [
     ...sessionWrites.write,
@@ -191,6 +201,7 @@ const Suite = g.role(ResultLevel, "result_runner", g.wholeEntriesOf(ResultLevel)
     ...sittingWrites.write,
     ...speechWrites.write,
     ...catRegistrationWrites.write,
+    ...catWrites.write,
   ],
 });
 
@@ -1135,12 +1146,30 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       applicationsOf,
       attemptsOf,
       awaitingEvaluationsOf,
+      catAnswerGraded: g.clocked(
+        catAnswerGradedOf(ResultLevel).bind({ sittings: namedSitting }),
+        { now: "micros" },
+        { now: readingKey },
+      ),
+      catInputs: catInputsOf(ResultLevel),
+      catLuid: catLuidOf(ResultLevel),
+      catOpen: g.clocked(
+        g.ChangeSet.sequence(takeSitting, catStartOf(ResultLevel).bind({ sittings: namedSitting })),
+        { now: "micros" },
+        { now: readingKey },
+      ),
+      catOpenInputs: catOpenInputsOf(ResultLevel),
       ...catRegistrationReadsOf(ResultLevel),
       catRecord: catRegistrationRecordOf(ResultLevel),
       catSectionEnginesOf: catSectionEnginesOf(ResultLevel),
       catSectionFilesOf: catSectionFilesOf(ResultLevel),
       catSectionMediaOf: catSectionMediaOf(ResultLevel),
       catSectionsUsableOf: catSectionsUsableOf(ResultLevel),
+      catStart: g.clocked(
+        catStartOf(ResultLevel).bind({ sittings: namedSitting }),
+        { now: "micros" },
+        { now: readingKey },
+      ),
       completionsOf,
       creditsOf,
       deliveredTestsOf,

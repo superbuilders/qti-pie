@@ -15,8 +15,8 @@
  * ordered as they were committed ("Every moment the sitting's").
  *
  * - **CatSessionRequest** `(child, stage, section) → at, n`: the claim of `createSession`, naming the
- *   registration `n` of the section it is sent on (`CatSectionRequest`), the one usable when the
- *   candidate reached the section (`CatSectionUsable`).
+ *   registration `n` of the section it is sent on (`CatSectionRequest`), the one the step's read
+ *   found usable when the candidate reached the section (`CatSectionUsable`).
  * - **CatSessionPnp**, **CatSessionDemographics** `(child, stage, section) → digest`: the SHA-256 of
  *   the `personalNeedsAndPreferences` and `demographics` sent, where the application gave one
  *   (reading `cat-pnp-demographics-prior`).
@@ -44,7 +44,8 @@
  * - **CatSessionEnd** `(child, stage, section) → at, by, s`: the session is over for the sitting, by
  *   `CatSessionEndBy`, after `s` submissions; **CatSessionAbort** `(…)`: `endSession` succeeded.
  * - **CatSessionIncident** `(child, stage, section, i) → at, operation, kind` and its details: the
- *   session's `i`-th incident, of a session's operation (reading `cat-status`).
+ *   session's `i`-th incident, of a session's operation (reading `cat-status`), its status of its
+ *   kind as a registration's incident's is.
  *
  * The laws here are the ones a stored row's own fields state (keys, containments within the level,
  * row checks); those that join a session to its sitting, its test or its pool are the delivery
@@ -64,6 +65,7 @@ import {
   CodeMinor,
   Severity,
 } from "#ledger/cat/rosters.ts";
+import type { CatIncidentKindTerm } from "#ledger/cat/rosters.ts";
 import { catSessionOperationTerms } from "#ledger/cat/seam.ts";
 import { anyText, LearnerId, SittingKey } from "#ledger/keys.ts";
 import { named } from "#ledger/laws.ts";
@@ -352,9 +354,27 @@ export const catSessionsOf = (
   } as const;
 
   /**
+   * A session's incidents of one kind, by their key.
+   *
+   * @param kind - The kind.
+   * @returns The incidents' keys.
+   */
+  const incidentOf = (kind: CatIncidentKindTerm) =>
+    g.on(
+      g.select(CatSessionIncident, (p) => p.eq(p.kind, kind)),
+      "child",
+      "stage",
+      "section",
+      "i",
+    );
+
+  /**
    * Each detail of a session's request, stage, outcome or incident is of its owner, the
-   * containment of the detail's key less its own last field into the owner's key; and each `at` is
-   * a moment of the sitting's clock.
+   * containment of the detail's key less its own last field into the owner's key; an incident's
+   * status is of its kind, as a registration's is ("Status of its kind": a description is of a
+   * status, and an invalid answer's incident has one exactly where its rule is not `statusTerm`,
+   * its "none" half `#ledger/cat-session-laws.ts`'s); and each `at` is a moment of the sitting's
+   * clock.
    */
   const laws = [
     named(
@@ -884,6 +904,80 @@ export const catSessionsOf = (
           g.pred("m"),
         ),
         g.on(CatSessionIncidentMinor, "child", "stage", "section", "i", "m"),
+      ),
+    ),
+    named(
+      "Status of its kind",
+      g.contained(
+        g.on(CatSessionIncidentMinor, "child", "stage", "section", "i"),
+        g.on(CatSessionIncidentStatus, "child", "stage", "section", "i"),
+      ),
+    ),
+    named(
+      "Status of its kind",
+      g.contained(
+        g.on(CatSessionIncidentDescription, "child", "stage", "section", "i"),
+        g.on(CatSessionIncidentStatus, "child", "stage", "section", "i"),
+      ),
+    ),
+    named(
+      "Status of its kind",
+      g.contained(
+        g.on(
+          g.select(CatSessionIncidentInvalid, (p) => p.ne(p.rule, "statusTerm")),
+          "child",
+          "stage",
+          "section",
+          "i",
+        ),
+        g.on(CatSessionIncidentStatus, "child", "stage", "section", "i"),
+      ),
+    ),
+    named(
+      "Status of its kind",
+      g.contained(
+        incidentOf("warning"),
+        g.on(
+          g.select(CatSessionIncidentStatus, (p) =>
+            p.and([p.eq(p.codeMajor, "success"), p.eq(p.severity, "warning")]),
+          ),
+          "child",
+          "stage",
+          "section",
+          "i",
+        ),
+      ),
+    ),
+    named(
+      "Status of its kind",
+      g.contained(
+        incidentOf("failure"),
+        g.on(
+          g.select(CatSessionIncidentStatus, (p) =>
+            p.and([
+              p.in(p.codeMajor, ["failure", "unsupported"]),
+              p.in(p.severity, ["status", "error"]),
+            ]),
+          ),
+          "child",
+          "stage",
+          "section",
+          "i",
+        ),
+      ),
+    ),
+    named(
+      "Status of its kind",
+      g.contained(
+        incidentOf("invalid"),
+        g.on(CatSessionIncidentInvalid, "child", "stage", "section", "i"),
+      ),
+    ),
+    named(
+      "Status of its kind",
+      g.contained(
+        g.on(CatSessionIncidentInvalid, "child", "stage", "section", "i"),
+        incidentOf("invalid"),
       ),
     ),
     named(

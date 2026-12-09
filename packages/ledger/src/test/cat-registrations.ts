@@ -1,7 +1,8 @@
 /**
  * A section's CAT 1.0 registration calls as the result suite makes them
- * (`#ledger/cat/registrations.db.test.ts`): a scripted engine, which answers each operation with
- * the next answer its script gives and records every call it was handed, and a registration call
+ * (`#ledger/cat/registrations.db.test.ts`): a scripted engine, which answers each operation, a
+ * section's or a candidate session's (`#ledger/cat-sessions.db.test.ts`), with the next answer its
+ * script gives and records every call it was handed, and a registration call
  * on the suite's role, which reads the section's registrations, plans the call's one write around
  * the engine (`registerSection`, `verifySection`, `retireSection`) and writes it (`catRecord`), as
  * an application's registration of a section does.
@@ -23,9 +24,11 @@ import type {
   CatEngine,
   CatOperationTerm,
   CreateSectionOut,
+  CreateSessionOut,
   GetSectionOut,
   NoOut,
   RawAnswer,
+  SubmitResultsOut,
 } from "#ledger/cat/seam.ts";
 import { SuiteLogin } from "#ledger/test/result-suite.ts";
 
@@ -37,6 +40,9 @@ export interface Script {
   readonly createSection?: ReadonlyArray<RawAnswer<CreateSectionOut>>;
   readonly getSection?: ReadonlyArray<RawAnswer<GetSectionOut>>;
   readonly endSection?: ReadonlyArray<RawAnswer<NoOut>>;
+  readonly createSession?: ReadonlyArray<RawAnswer<CreateSessionOut>>;
+  readonly submitResults?: ReadonlyArray<RawAnswer<SubmitResultsOut>>;
+  readonly endSession?: ReadonlyArray<RawAnswer<NoOut>>;
 }
 
 /**
@@ -55,8 +61,8 @@ const unscripted = {
 } as const satisfies RawAnswer<never>;
 
 /**
- * An engine that answers each section operation with its script's next answer for it, and every
- * session operation `failure`, recording every call in `calls`.
+ * An engine that answers each operation with its script's next answer for it, recording every call
+ * in `calls`.
  *
  * @param script - The answers, by operation.
  * @returns The engine and the calls it was handed, in order.
@@ -66,6 +72,9 @@ export const scriptedEngine = (script: Script) => {
   const creates = [...(script.createSection ?? [])];
   const gets = [...(script.getSection ?? [])];
   const ends = [...(script.endSection ?? [])];
+  const sessions = [...(script.createSession ?? [])];
+  const submits = [...(script.submitResults ?? [])];
+  const sessionEnds = [...(script.endSession ?? [])];
 
   const engine: CatEngine = {
     createSection: (input) => {
@@ -74,7 +83,7 @@ export const scriptedEngine = (script: Script) => {
     },
     createSession: (input) => {
       calls.push({ input, operation: "createSession" });
-      return unscripted;
+      return sessions.shift() ?? unscripted;
     },
     endSection: (input) => {
       calls.push({ input, operation: "endSection" });
@@ -82,7 +91,7 @@ export const scriptedEngine = (script: Script) => {
     },
     endSession: (input) => {
       calls.push({ input, operation: "endSession" });
-      return unscripted;
+      return sessionEnds.shift() ?? unscripted;
     },
     getSection: (input) => {
       calls.push({ input, operation: "getSection" });
@@ -90,7 +99,7 @@ export const scriptedEngine = (script: Script) => {
     },
     submitResults: (input) => {
       calls.push({ input, operation: "submitResults" });
-      return unscripted;
+      return submits.shift() ?? unscripted;
     },
   };
 

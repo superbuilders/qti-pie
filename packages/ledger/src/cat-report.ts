@@ -1,0 +1,226 @@
+/**
+ * What a CAT 1.0 submission reports of its section's items (docs/cat/resources.md,
+ * `CatSubmissionAttempt`; reading `cat-maximal-report`): every pool item of the section the
+ * sitting presented and closed, each an `ItemResult` (IM §7.1.15) of what its item session holds
+ * at the claim, so the report of submission `s` is a function of the ledger's facts and is never
+ * stored.
+ *
+ * - `identifier` its item ref's identifier, the name its engine staged it by (reading
+ *   `cat-item-identifiers`); `sequenceIndex` its place in the sitting (`MemberPlace`, reading
+ *   `cat-sequence-index`); `datestamp` the instant of the attempt that closed it; `sessionStatus`
+ *   `final`, since a submission waits on every item it reports being processed (reading
+ *   `cat-processed-before-submit`).
+ * - `responseVariables`: each response its item declares, with the built-in `duration` and
+ *   `numAttempts` (QTI 3.0.1 §2.2.2), its candidate response the value its closing attempt holds.
+ * - `outcomeVariables`: each outcome its item declares, with the built-in `completionStatus`, its
+ *   value the one its closing attempt's processing left, with the views, interpretation, normal
+ *   range and mastery value it declares.
+ *
+ * A delivered test holds no templated item (`#ledger/delivery.ts` "Delivered shape"), so no item
+ * reports a template variable; the render's shuffle is the plate's, so no response reports a
+ * `choiceSequence`; and a value of base type `file` has no lexical form here, so a file variable
+ * reports its declaration and no value.
+ *
+ * @module
+ */
+import type { CompiledItem, Declaration } from "@qti-pie/processing";
+import { writeValue } from "@qti-pie/processing/lexical.ts";
+import { single, singlesOf } from "@qti-pie/processing/value.ts";
+import type { Single, Value, ValueType } from "@qti-pie/processing/value.ts";
+import type {
+  BaseTypeTerm,
+  CardinalityTerm,
+  ItemResult,
+  OutcomeVariable,
+  ResponseVariable,
+  Value as CatValue,
+} from "#ledger/cat/seam.ts";
+
+/**
+ * An item a submission reports: its item ref's identifier, its place in the sitting, the instant
+ * of the attempt that closed it, its item's program, and what its closing attempt holds: its
+ * responses and outcomes, its completion status, its presented time in seconds and its attempts.
+ */
+export interface ReportedItem {
+  readonly closedAt: bigint;
+  readonly completionStatus: string;
+  readonly duration: number;
+  readonly identifier: string;
+  readonly item: CompiledItem;
+  readonly numAttempts: bigint;
+  readonly place: bigint;
+  readonly values: ReadonlyMap<string, Value>;
+}
+
+/**
+ * A DateTime as the IM writes one (IM §7.3.3, an XML Schema `dateTime`), from microseconds since
+ * the epoch on the database's clock: UTC, to the microsecond, so two instants the ledger orders
+ * are ordered the same as text (`#ledger/cat/validate.ts` compareInstants).
+ *
+ * @param micros - The instant.
+ * @returns Its text.
+ */
+export const datestampOf = (micros: bigint): string => {
+  const second = micros / 1_000_000n - (micros % 1_000_000n < 0n ? 1n : 0n);
+  const fraction = micros - second * 1_000_000n;
+  const whole = new Date(Number(second) * 1000).toISOString().slice(0, 19);
+
+  return `${whole}.${fraction.toString(10).padStart(6, "0")}Z`;
+};
+
+/**
+ * The type of a value a declaration's type gives, as a `Value` carries it: its base type where its
+ * cardinality is not `record`.
+ *
+ * @param type - The declared type.
+ * @returns Its cardinality and base type.
+ */
+const typeOf = (
+  type: ValueType,
+): { readonly baseType?: BaseTypeTerm; readonly cardinality: CardinalityTerm } =>
+  type.cardinality === "record"
+    ? { cardinality: "record" }
+    : { baseType: type.base, cardinality: type.cardinality };
+
+/**
+ * Single values' texts, none for a file's.
+ *
+ * @param values - The values.
+ * @returns Their lexical forms, in order.
+ */
+const textsOf = (values: readonly Single[]): readonly CatValue[] =>
+  values.flatMap((each) => (each.base === "file" ? [] : [{ value: writeValue(each) }]));
+
+/**
+ * A value's texts as a CAT `Value` list holds them (reading `cat-value-forms`): none for NULL,
+ * one for a single, one each in order for a container, and one each for a record's fields, each
+ * with its field's identifier and base type.
+ *
+ * @param value - The value.
+ * @returns Its texts.
+ */
+export const catValuesOf = (value: Value): readonly CatValue[] => {
+  switch (value.kind) {
+    case "null": {
+      return [];
+    }
+    case "single": {
+      return textsOf([value]);
+    }
+    case "multiple":
+    case "ordered": {
+      return textsOf(singlesOf(value));
+    }
+    case "record": {
+      return value.fields.flatMap((field) =>
+        field.value.base === "file"
+          ? []
+          : [
+              {
+                baseType: field.value.base,
+                fieldIdentifier: field.name,
+                value: writeValue(field.value),
+              },
+            ],
+      );
+    }
+  }
+};
+
+/**
+ * The value a declaration's variable holds in the closing attempt, NULL where it holds none.
+ *
+ * @param declaration - The declaration.
+ * @param values - The attempt's values.
+ * @returns Its texts.
+ */
+const heldOf = (declaration: Declaration, values: ReadonlyMap<string, Value>) =>
+  catValuesOf(values.get(declaration.identifier) ?? { kind: "null", type: declaration.type });
+
+/**
+ * Each response variable an item reports: its declared responses, in declaration order, then the
+ * built-in `duration` and `numAttempts`.
+ *
+ * @param reported - The item.
+ * @returns The variables.
+ */
+const responsesOf = (reported: ReportedItem): readonly ResponseVariable[] => [
+  ...[...reported.item.declarations.values()]
+    .filter((declaration) => declaration.role === "response")
+    .map((declaration) => {
+      const values = heldOf(declaration, reported.values);
+
+      return {
+        ...typeOf(declaration.type),
+        candidateResponse: values.length === 0 ? {} : { value: values },
+        identifier: declaration.identifier,
+      };
+    }),
+  {
+    baseType: "float",
+    candidateResponse: { value: textsOf([single("float", reported.duration)]) },
+    cardinality: "single",
+    identifier: "duration",
+  },
+  {
+    baseType: "integer",
+    candidateResponse: { value: textsOf([single("integer", reported.numAttempts)]) },
+    cardinality: "single",
+    identifier: "numAttempts",
+  },
+];
+
+/**
+ * Each outcome variable an item reports: its declared outcomes, in declaration order, each with
+ * what it declares of its audience and scale, then the built-in `completionStatus`.
+ *
+ * @param reported - The item.
+ * @returns The variables.
+ */
+const outcomesOf = (reported: ReportedItem): readonly OutcomeVariable[] => [
+  ...[...reported.item.declarations.values()]
+    .filter((declaration) => declaration.role === "outcome")
+    .map((declaration) => {
+      const values = heldOf(declaration, reported.values);
+
+      return {
+        ...typeOf(declaration.type),
+        identifier: declaration.identifier,
+        ...(declaration.interpretation === undefined
+          ? {}
+          : { interpretation: declaration.interpretation }),
+        ...(declaration.masteryValue === undefined
+          ? {}
+          : { masteryValue: declaration.masteryValue }),
+        ...(declaration.normalMaximum === undefined
+          ? {}
+          : { normalMaximum: declaration.normalMaximum }),
+        ...(declaration.normalMinimum === undefined
+          ? {}
+          : { normalMinimum: declaration.normalMinimum }),
+        ...(values.length === 0 ? {} : { value: values }),
+        view: declaration.views,
+      };
+    }),
+  {
+    baseType: "identifier",
+    cardinality: "single",
+    identifier: "completionStatus",
+    value: [{ value: reported.completionStatus }],
+  },
+];
+
+/**
+ * The `ItemResult` a submission reports of an item.
+ *
+ * @param reported - The item.
+ * @returns Its result.
+ */
+export const itemResultOf = (reported: ReportedItem): ItemResult => ({
+  datestamp: datestampOf(reported.closedAt),
+  identifier: reported.identifier,
+  outcomeVariables: outcomesOf(reported),
+  responseVariables: responsesOf(reported),
+  sequenceIndex: Number(reported.place),
+  sessionStatus: "final",
+});

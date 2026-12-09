@@ -8,7 +8,10 @@
  * answers the refusal and never calls the write. A move on (`next`) into a later part ends every
  * part it leaves, so the answer reads that move too (`#ledger/grading/reads.ts` moveInputsOf), and
  * its write carries the grades of those parts' ends (`#ledger/grading/end.ts` endParamsOf), the
- * answered member left out of them, since its answer is its attempt.
+ * answered member left out of them, since its answer is its attempt. In a test with an adaptive
+ * section a CAT 1.0 step may decide the move instead of the candidate (`#ledger/cat-step.ts`
+ * catAnswerStep), between the grade and the move's read, so the move read is of the member the
+ * step presents.
  *
  * @module
  */
@@ -24,7 +27,12 @@ import type {
   Take,
 } from "@qti-pie/processing";
 import type { Value } from "@qti-pie/processing/value.ts";
-import { Effect, Option, Schema } from "effect";
+import { Array as Arr, Effect, Option, Schema } from "effect";
+import { catAnswerStep } from "#ledger/cat-step.ts";
+import type { CatEnv, CatMove, CatRows } from "#ledger/cat-step.ts";
+import type { CatParams } from "#ledger/cat-writes.ts";
+import type { CatEngineUnbound } from "#ledger/cat/registrations.ts";
+import type { CatEngines } from "#ledger/cat/seam.ts";
 import { endParamsOf, noEnd } from "#ledger/grading/end.ts";
 import type { EndParams } from "#ledger/grading/end.ts";
 import { bothGrades, digestOf, gradeParamsOf } from "#ledger/grading/params.ts";
@@ -94,6 +102,15 @@ export type Posted =
  */
 export interface AnswerParams extends EndParams, CellRows {
   readonly submittedDefaults: readonly { readonly path: string }[];
+}
+
+/**
+ * The write's parameters of an answer whose move a CAT 1.0 step decided
+ * (`#ledger/grading/writes.ts` catAnswerGradedOf): the answer's, the step's CAT strata's, and the
+ * member it presents next (`next`), the engine's choice, which stands for the candidate's.
+ */
+export interface CatAnswerParams extends AnswerParams, CatParams {
+  readonly next: readonly { readonly item: string }[];
 }
 
 /**
@@ -381,45 +398,80 @@ const withoutMember = (rows: SubmitRows, path: string): SubmitRows => ({
 });
 
 /**
+ * The parameters an answer's grade builds: its write's, the answer's alone or with a CAT step's
+ * ({@link CatAnswerParams}, `cat`), or its refusal or its closed session, which write nothing.
+ */
+type AnswerBuilt =
+  | { readonly _tag: "answer"; readonly params: AnswerParams }
+  | { readonly _tag: "cat"; readonly params: CatAnswerParams }
+  | AnswerRefused
+  | Closed;
+
+/**
  * An answer graded in TypeScript and written in one statement: read, pure grade, write, once, a
- * stale read answered as its own arm ({@link gradedWrite}, `Stale`).
+ * stale read answered as its own arm ({@link gradedWrite}, `Stale`). Where its sitting's test has
+ * an adaptive section, the answer also reads the sitting's CAT rows (`#ledger/cat-reads.ts`
+ * catInputsOf), and after the grade a CAT 1.0 step may decide the move, calling its engine
+ * (`#ledger/cat-step.ts` catAnswerStep): the member the write presents then is the step's, and
+ * the write the answer's with the step's strata (`#ledger/grading/writes.ts` catAnswerGradedOf).
+ * The move's read, of the parts it ends, is made at the member the move presents, the step's or
+ * the candidate's, once that is decided.
  *
- * @param call - The application's read of the answer (served clocked, its `readAt` the database's),
- *   its one row or none; its read of the move on (`moveInputsOf` at the answer's `next`), none
- *   where it names no next member; and its write, over the grade's parameters.
+ * @param call - The application's reads and writes, each a call of its own served members: its
+ *   read of the answer (served clocked, its `readAt` the database's), its one row or none; its CAT
+ *   read of the sitting, its one row or none where its test has no adaptive section; the member
+ *   the candidate named next; its read of the move to a member (`moveInputsOf` at the member,
+ *   behind the parts it would end), none where it ends none; and its writes, the answer's and the
+ *   answer's with a CAT step's, over the grade's parameters.
  * @param posted - What the candidate submitted.
- * @param programs - The compiled programs.
+ * @param env - The compiled programs and what a CAT step reads beside its row.
  * @returns The write's outcome, or the refusal or the closed session, which wrote nothing.
  */
 export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
   call: {
-    readonly move: Effect.Effect<Option.Option<SubmitRows>, E, RR>;
+    readonly cat: Effect.Effect<Option.Option<CatRows>, E, RR>;
+    readonly catWrite: (params: CatAnswerParams) => Effect.Effect<Outcome, W, WR>;
+    readonly move: (item: string) => Effect.Effect<Option.Option<SubmitRows>, E, PR>;
+    readonly next: readonly { readonly item: string }[];
     readonly read: Effect.Effect<Option.Option<AnswerRows>, E, RR>;
     readonly write: (params: AnswerParams) => Effect.Effect<Outcome, W, WR>;
   },
   posted: Posted,
-  programs: Programs<E, PR>,
+  env: CatEnv<E, PR>,
 ) =>
   gradedWrite<
-    { readonly answer: Option.Option<AnswerRows>; readonly move: Option.Option<SubmitRows> },
-    AnswerParams | AnswerRefused | Closed,
+    { readonly answer: Option.Option<AnswerRows>; readonly cat: Option.Option<CatRows> },
+    AnswerBuilt,
     AnswerRefused | Closed | Outcome,
-    E,
+    E | CatEngineUnbound,
     W,
     RR,
     WR,
-    PR
+    PR | CatEngines
   >(
     {
-      read: Effect.all({ answer: call.read, move: call.move }),
-      write: (params) => ("_tag" in params ? Effect.succeed(params) : call.write(params)),
+      read: Effect.all({ answer: call.read, cat: call.cat }),
+      write: (built) => {
+        switch (built._tag) {
+          case "answer": {
+            return call.write(built.params);
+          }
+          case "cat": {
+            return call.catWrite(built.params);
+          }
+          case "closed":
+          case "refused": {
+            return Effect.succeed(built);
+          }
+        }
+      },
     },
-    ({ answer, move }) =>
+    ({ answer, cat }) =>
       Option.match(answer, {
         onNone: (): Effect.Effect<Closed> => Effect.succeed({ _tag: "closed" }),
         onSome: (rows) =>
           Effect.gen(function* answerGrade() {
-            const grade = gradeAnswer(yield* answerInputOf(rows, posted, programs));
+            const grade = gradeAnswer(yield* answerInputOf(rows, posted, env.programs));
             if ("failure" in grade) {
               return yield* Effect.die(new AnswerFailed({ reason: grade.failure.kind }));
             }
@@ -429,12 +481,30 @@ export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>
               return { _tag: "refused", admission: result.admission } as const;
             }
 
-            const ends = yield* Option.match(move, {
-              onNone: () => Effect.succeed(noEnd),
-              onSome: (moved) => endParamsOf(withoutMember(moved, rows.path), programs),
+            const step: Option.Option<CatMove> = Option.isSome(cat)
+              ? yield* catAnswerStep(env, cat.value, {
+                  duration: rows.duration[0]?.micros ?? 0n,
+                  next: call.next,
+                  path: rows.path,
+                  readAt: rows.readAt,
+                  responses: grade.responses,
+                  result,
+                })
+              : Option.none();
+            const next = Option.isSome(step) ? step.value.next : call.next;
+            const moved = yield* Option.match(Arr.head(next), {
+              onNone: () => Effect.succeed(Option.none<SubmitRows>()),
+              onSome: ({ item }) => call.move(item),
             });
+            const ends = yield* Option.match(moved, {
+              onNone: () => Effect.succeed(noEnd),
+              onSome: (rowsMoved) => endParamsOf(withoutMember(rowsMoved, rows.path), env.programs),
+            });
+            const params = yield* answerParamsOf(grade, result, rows, ends);
 
-            return yield* answerParamsOf(grade, result, rows, ends);
+            return Option.isSome(step)
+              ? ({ _tag: "cat", params: { ...params, ...step.value.params, next } } as const)
+              : ({ _tag: "answer", params } as const);
           }),
       }),
   );
