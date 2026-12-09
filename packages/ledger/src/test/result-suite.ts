@@ -50,23 +50,12 @@ export type ResultFile =
   | "media_served"
   | "item_stage"
   | "clock_budget"
-  | "windows_turn"
   | "programs"
   | "publisher"
   | "speech_served"
   | "cat_registrations"
   | "cat_sessions"
   | "cat_items";
-
-/**
- * The files that measure a call's tuples or rows, each call on a session of its own.
- */
-export type MeasuredFile = "clock_budget" | "windows_turn";
-
-/**
- * The files whose calls share one session of the file's database layer.
- */
-type SharedFile = Exclude<ResultFile, MeasuredFile>;
 
 /**
  * The suite's login and the publisher's, compiled from the run's snapshot, and the file's
@@ -131,7 +120,7 @@ const loginLayerOf = (file: ResultFile) =>
  * @param file - The file, which names its copy.
  * @returns The layer, which drops the copy when it is released.
  */
-export const suiteLayerOf = (file: SharedFile) =>
+export const suiteLayerOf = (file: ResultFile) =>
   Layer.unwrap(
     Effect.gen(function* sharedDb() {
       const { connection, suite } = yield* SuiteLogin;
@@ -143,42 +132,9 @@ export const suiteLayerOf = (file: SharedFile) =>
   ).pipe(Layer.provideMerge(loginLayerOf(file)));
 
 /**
- * A measured file's services: its served login and its copy, and no database layer of the file's,
- * so every call it makes runs on a session of its own (`onSuiteSession`,
- * `#ledger/test/result-clock.ts` onOwnSession) and a call on a shared one is a missing `Db` service
- * when it compiles, never a stray session the measurer finds at run time.
- *
- * @param file - The file, which names its copy.
- * @returns The layer, which drops the copy when it is released.
- */
-export const measuredLayerOf = (file: MeasuredFile) => loginLayerOf(file);
-
-/**
- * `effect` on a session of the suite's login of its own: a database layer built for it alone,
- * never the file's (`local`, a memo map of its own), whose pool opens its one session at its first
- * lease and, when `effect` ends, waits for that session's backend to exit (grizzle's pool release),
- * so the session's statistics are reported and it leaves no backend on the copy.
- *
- * @param effect - The calls, each of which opens the suite login's role.
- */
-export const onSuiteSession = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.gen(function* suiteSession() {
-    const { connection, suite } = yield* SuiteLogin;
-
-    return yield* Effect.provide(
-      effect,
-      gRuntime.DbLayer.make({ ...connection, login: suite, pool: onePool }).pipe(
-        Layer.provide(gRuntime.LiveSource.layer({ ...connection, login: suite })),
-      ),
-      { local: true },
-    );
-  });
-
-/**
- * `effect` on a session of the publisher's login of its own, as {@link onSuiteSession} runs the
- * suite's: a database layer built for it alone, whose one session's backend has exited when
- * `effect` ends, so no publisher's session outlives its publish, and a measurer that holds itself
- * the copy's one backend meets none.
+ * `effect` on a session of the publisher's login of its own: a database layer built for it alone,
+ * whose one session's backend has exited when `effect` ends, so no publisher's session outlives its
+ * publish.
  *
  * @param effect - The calls, each of which opens the publisher's role.
  */

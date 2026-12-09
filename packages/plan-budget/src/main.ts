@@ -9,13 +9,6 @@
  * - `install --config <grizzle config> [--env <NAME>=<value>]… [--extension <name>@<schema>]…`: a
  *   fresh scratch installation of the config's committed migrations (#plan-budget/install.ts), each
  *   extension made by the superuser first, in its schema.
- * - `memory --migrations <folder> [--login <login>]… [--watch-ms <ms>] [--ceiling-kb <kB>] [--out
- *   <records.jsonl>] [--summaries <folder> --composition <name> --subject <text> [--backlog
- *   <backlog.md>]]`: the first check over every action of the named logins, or of every login the
- *   migrations serve (#plan-budget/memory.ts), its watchdog at `--watch-ms` (the bar where none is
- *   given) and its verdict by `--ceiling-kb` (the calibrated ceiling where none is given), each
- *   action's record as a JSON line and its verdict line on standard output; exits 1 when any action
- *   fails.
  * - `table --record <records.jsonl> --out <plans.tsv>`: one run of the first check as one table, a
  *   row for every planned step of every action (#plan-budget/table.ts).
  * - `calibrate --record <records.jsonl>… --conditions <text> --out <calibration.json>`: the ceiling's
@@ -29,161 +22,32 @@
  *
  * `--summaries`, `--composition` and `--subject` together keep the run's summary, and
  * `--backlog` beside them rewrites the lanes' shared backlog from every kept summary
- * (#plan-budget/report.ts); one of them without the others is refused. `install` and `memory`
- * read the scratch cluster from `PLAN_BUDGET_SOCKET` (its socket folder), `PLAN_BUDGET_PORT` and
- * `PLAN_BUDGET_DATABASE`, and `install` the CA from `PGSSLROOTCERT`, each required: a missing one
- * fails naming it. The superuser is the account's.
+ * (#plan-budget/report.ts); one of them without the others is refused. `install` reads the scratch
+ * cluster as every plan-budget process reads it (#plan-budget/entry.ts), and the CA from
+ * `PGSSLROOTCERT`, required: a missing one fails naming it. The first check runs from a
+ * composition's own entry script, which imports its logins (#plan-budget/memory-main.ts).
  *
  * @module
  */
-import os from "node:os";
+import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
-import { Config, Effect, Option, Result } from "effect";
-import { Client } from "pg";
-import { loadNow, WatchFailed } from "#plan-budget/backend.ts";
+import { Config, Effect, Option } from "effect";
+import type { WatchFailed } from "#plan-budget/backend.ts";
 import { Calibration, calibrationOf } from "#plan-budget/calibrate.ts";
 import type { CalibrationRefused } from "#plan-budget/calibrate.ts";
 import { budgetMs } from "#plan-budget/ceiling.ts";
 import { commandOf } from "#plan-budget/cli.ts";
-import type { Command, Keep } from "#plan-budget/cli.ts";
+import type { Command } from "#plan-budget/cli.ts";
+import { kept, runLine, scratchCluster, superuser } from "#plan-budget/entry.ts";
 import { installFresh } from "#plan-budget/install.ts";
 import type { InstallFailed } from "#plan-budget/install.ts";
-import {
-  MemoryRecord,
-  measureMemory,
-  memoryReasonOf,
-  memoryVerdictOf,
-} from "#plan-budget/memory.ts";
-import type { MeasureFailed } from "#plan-budget/plans.ts";
-import { keepSummary, writeBacklog } from "#plan-budget/report.ts";
-import type { CheckSummary } from "#plan-budget/report.ts";
+import { MemoryRecord } from "#plan-budget/memory.ts";
 import { partNames, RecordLine, verdictOf } from "#plan-budget/run-actions.ts";
 import type { ActionVerdict, ScaleVerdict } from "#plan-budget/run-actions.ts";
-import { loginsIn } from "#plan-budget/served.ts";
-import type { DeltaUncreated, ServedUnreadable } from "#plan-budget/served.ts";
 import { store, storedLinesIn, writeText } from "#plan-budget/store.ts";
 import type { StoreFailed } from "#plan-budget/store.ts";
 import { planTableOf } from "#plan-budget/table.ts";
-
-const superuser = os.userInfo().username;
-
-/**
- * The scratch cluster: its socket folder, its port, and the installation's database, which is also
- * its role prefix.
- */
-const scratchCluster = Config.all({
-  database: Config.String("PLAN_BUDGET_DATABASE"),
-  port: Config.Port("PLAN_BUDGET_PORT"),
-  socket: Config.String("PLAN_BUDGET_SOCKET"),
-});
-
-/**
- * Clients of the scratch database over the cluster's socket, as its superuser.
- *
- * @param cluster - The scratch cluster.
- * @returns A maker of clients, each not yet connected.
- */
-const freshOf =
-  ({ database, port, socket }: Config.Success<typeof scratchCluster>) =>
-  (): Client =>
-    new Client({ database, host: socket, port, user: superuser });
-
-/**
- * A run's summary kept where its command line names, and the backlog rewritten beside it.
- *
- * @param keep - Where.
- * @param run - The check, how many actions it measured, and the failing ones.
- * @returns Completes once both are written.
- */
-const kept = (
-  keep: Keep,
-  run: Pick<CheckSummary, "check" | "failing" | "measured">,
-): Effect.Effect<void, StoreFailed | WatchFailed> =>
-  Effect.andThen(
-    Effect.flatMap(loadNow, (load) =>
-      keepSummary(keep.summaries, {
-        ...run,
-        at: new Date().toISOString(),
-        composition: keep.composition,
-        load,
-        subject: keep.subject,
-      }),
-    ),
-    Option.match(keep.backlog, {
-      onNone: () => Effect.void,
-      onSome: (backlog) => writeBacklog(keep.summaries, backlog),
-    }),
-  );
-
-/**
- * The first check over the composition, its summary kept and the backlog rewritten where the
- * command names them. The watcher's session, which the watchdog cancels through, is connected for
- * the measurement and ended after it, however it ends.
- *
- * @param command - The command.
- * @returns Completes once every action is measured; sets the exit code to 1 when any fails.
- */
-const memory = (command: Extract<Command, { readonly kind: "memory" }>) =>
-  Effect.gen(function* memoryCommand() {
-    const fresh = freshOf(yield* scratchCluster);
-    const records = yield* Effect.acquireUseRelease(
-      Effect.tryPromise({
-        catch: (cause) =>
-          new WatchFailed({
-            detail: String(cause),
-            rule: "connect",
-            source: "the watcher's session",
-          }),
-        try: async () => {
-          const watcher = fresh();
-
-          await watcher.connect();
-
-          return watcher;
-        },
-      }),
-      (watcher) =>
-        Effect.gen(function* measuredBy() {
-          return yield* measureMemory(
-            { fresh, watcher },
-            {
-              budgetMs: command.watchMs,
-              ceilingKb: command.ceilingKb,
-              logins:
-                command.logins.kind === "every"
-                  ? yield* loginsIn(command.migrations)
-                  : command.logins.logins,
-              migrations: command.migrations,
-              out: command.out,
-            },
-          );
-        }),
-      (watcher) => Effect.promise(() => watcher.end()),
-    );
-    const failed = records.filter((record) => memoryVerdictOf(record) !== "pass");
-
-    yield* Effect.logInfo(
-      `${String(failed.length)} of ${String(records.length)} actions over the budget`,
-    );
-    yield* Option.match(command.keep, {
-      onNone: () => Effect.void,
-      onSome: (keep) =>
-        kept(keep, {
-          check: "memory",
-          failing: failed.map((record) => ({
-            action: record.action,
-            reason: memoryReasonOf(record),
-          })),
-          measured: records.length,
-        }),
-    });
-
-    if (failed.length > 0) {
-      process.exitCode = 1;
-    }
-  });
 
 /**
  * A fresh scratch installation of the config's migrations, from the package the command runs in.
@@ -207,7 +71,7 @@ const install = (command: Extract<Command, { readonly kind: "install" }>) =>
       ),
       packageDir: process.cwd(),
       port,
-      secrets: path.join(os.homedir(), ".local/var/plan-budget", database),
+      secrets: path.join(homedir(), ".local/var/plan-budget", database),
       socket,
       superuser,
     });
@@ -337,21 +201,11 @@ const run = (
   command: Command,
 ): Effect.Effect<
   void,
-  | CalibrationRefused
-  | Config.ConfigError
-  | DeltaUncreated
-  | InstallFailed
-  | MeasureFailed
-  | ServedUnreadable
-  | StoreFailed
-  | WatchFailed
+  CalibrationRefused | Config.ConfigError | InstallFailed | StoreFailed | WatchFailed
 > => {
   switch (command.kind) {
     case "install": {
       return install(command);
-    }
-    case "memory": {
-      return memory(command);
     }
     case "table": {
       return table(command);
@@ -365,15 +219,4 @@ const run = (
   }
 };
 
-NodeRuntime.runMain(
-  Result.match(commandOf(process.argv.slice(2)), {
-    onFailure: (refused) =>
-      Effect.andThen(
-        Effect.logError(refused.message),
-        Effect.sync(() => {
-          process.exitCode = 2;
-        }),
-      ),
-    onSuccess: run,
-  }),
-);
+runLine(commandOf(process.argv.slice(2)), run);

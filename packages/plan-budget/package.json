@@ -1,7 +1,7 @@
 {
   "name": "@qti-pie/plan-budget",
   "private": true,
-  "description": "The planning budget's two checks over any grizzle composition, as a test on a scratch installation with realistic data, never a grizzle feature: every served statement's and every armed commit-time judge's cold generic plan held to a planner-memory ceiling calibrated from the 100 ms bar, and each student action timed on a fresh connection at 1x, 10x and 100x data, failing over 100 ms of database time or when the pages it touches grow with stored rows beyond the child's own.",
+  "description": "The planning budget's two checks over any grizzle composition, as a test on a scratch installation with realistic data, never a grizzle feature: every statement a call of each served program sends, as grizzle's statementsOf gives it, its cold generic plan held to a planner-memory ceiling calibrated from the 100 ms bar, and each student action timed on a fresh connection at 1x, 10x and 100x data, failing over 100 ms of database time or when the pages it touches grow with stored rows beyond the child's own.",
   "license": "MIT",
   "bin": {
     "plan-budget": "./src/main.ts"

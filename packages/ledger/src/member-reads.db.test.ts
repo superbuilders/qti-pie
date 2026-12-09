@@ -23,9 +23,9 @@
  * item session's state over 1.4M attempts at each question move (QP-SITTING-READ, X6).
  *
  * The work is PostgreSQL's own count, which no load moves (`#ledger/test/scanned-rows.ts`): the
- * rows every scan of a relation returns under the read's served statement. The bound is the
- * read's own count at the smaller sitting, so no
- * number here is a tuned allowance. The content is the planning budget's
+ * rows every scan of a relation reads under the read's served generic plan, as grizzle's
+ * `explainAnalyze` runs it under the read's advice. The bound is the read's own count at the
+ * smaller sitting, so no number here is a tuned allowance. The content is the planning budget's
  * (`@qti-pie/plan-budget/content.ts`): `rate.xml`, 20 choice items, and `drill.xml`, a FastMath
  * drill's 210, each taken as the test runtime takes one (`takeSitting`).
  *
@@ -48,7 +48,7 @@ import { Effect, FileSystem } from "effect";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { gradedCalls } from "#ledger/test/graded-calls.ts";
 import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
-import { scannedRowsOf as rowsScannedOf } from "#ledger/test/scanned-rows.ts";
+import { scannedRowsOf } from "#ledger/test/scanned-rows.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 
@@ -66,22 +66,6 @@ const run = randomBytes(6).toString("hex");
  * The decision each sitting is taken under: the seed its members' processing draws from.
  */
 const DECISION = toDecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
-
-/**
- * The reads whose counted work this file holds.
- */
-type CountedRead = "awaitingEvaluationsOf" | "reviewOf" | "sessionsOf";
-
-/**
- * The rows a read's scans return for its parameters, on the file's copy of the result database, as
- * a grizzle session plans it (`#ledger/test/scanned-rows.ts`).
- *
- * @param read - The read's name in the suite's workload.
- * @param params - Its parameters' values in its statement's order, the child's first.
- * @returns The rows its scans returned.
- */
-const scannedRowsOf = (read: CountedRead, params: readonly string[]) =>
-  rowsScannedOf(file, read, params);
 
 /**
  * The planning budget's package, published through the publisher's login (`publishedOf`): accepted
@@ -129,7 +113,12 @@ const measuredSitting = (test: string) =>
     const sessions = [...(yield* db.workload.sessionsOf.once({ facts: {}, params: { child } }))]
       .length;
 
-    return { rows: yield* scannedRowsOf("sessionsOf", [child]), sessions } as const;
+    return {
+      rows: yield* scannedRowsOf(
+        db.workload.sessionsOf.explainAnalyze({ facts: {}, params: { child } }),
+      ),
+      sessions,
+    } as const;
   });
 
 /**
@@ -197,12 +186,35 @@ describe("a sitting's reads, by key", () => {
             const child = `ended-reads-${run}`;
             yield* endedSitting(child);
 
+            const { suite } = yield* SuiteLogin;
+            const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
             const reads = [
-              ["awaitingEvaluationsOf", [child]],
-              ["reviewOf", [child, "1"]],
-              ["sessionsOf", [child]],
+              [
+                "awaitingEvaluationsOf",
+                scannedRowsOf(
+                  db.workload.awaitingEvaluationsOf.explainAnalyze({
+                    facts: {},
+                    params: { child },
+                  }),
+                ),
+              ],
+              [
+                "reviewOf",
+                scannedRowsOf(
+                  db.workload.reviewOf.explainAnalyze({
+                    facts: {},
+                    params: { child, stage: toSittingKey(1n) },
+                  }),
+                ),
+              ],
+              [
+                "sessionsOf",
+                scannedRowsOf(
+                  db.workload.sessionsOf.explainAnalyze({ facts: {}, params: { child } }),
+                ),
+              ],
             ] as const;
-            const counted = Effect.forEach(reads, ([read, params]) => scannedRowsOf(read, params));
+            const counted = Effect.forEach(reads, ([, rows]) => rows);
             const alone = yield* counted;
 
             for (const item of choiceItems) {

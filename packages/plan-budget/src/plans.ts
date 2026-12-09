@@ -2,8 +2,8 @@
  * The first check: an action's cold generic plans, measured in a fresh backend of its own.
  *
  * A measurement opens one connection, begins one transaction that is rolled back, and for each step
- * of the action ({@link ServedAction}) either runs it where it stands (a statement with no plan,
- * whose objects the statements after it plan against) or sets the plan advice its call's
+ * of the action ({@link ServedAction}) either runs it where it stands (SET CONSTRAINTS IMMEDIATE,
+ * a statement with no plan) or sets the plan advice its call's
  * transaction is planned under, local to the transaction as grizzle's frame sets it
  * (`set_config('pg_plan_advice.advice', advice, true)`), and sends `EXPLAIN (GENERIC_PLAN, SUMMARY,
  * MEMORY, FORMAT JSON) <statement>` twice as a simple Query: the first plan is the cold one, the
@@ -15,7 +15,7 @@
  * would be custom.
  *
  * The verdict is the planner's memory, which PostgreSQL counts exactly and which no load moves: an
- * action fails when its cold plans' memory, statements and armed judge blocks summed, passes the
+ * action fails when its cold plans' memory, summed over its statements, passes the
  * ceiling calibrated from the 100 ms bar (#plan-budget/ceiling.ts). The pathology stop is the
  * backend's CPU, not its wall time: a watchdog reads the backend's scheduler count while each plan
  * runs and cancels it once the action's cold planning has run longer on a CPU than the bar, so a
@@ -37,15 +37,8 @@ import {
 } from "#plan-budget/backend.ts";
 import type { Scheduled, WatchFailed } from "#plan-budget/backend.ts";
 import { rowsOf } from "#plan-budget/rows.ts";
-import {
-  actionsOf,
-  captureBodiesQuery,
-  deltaTablesOf,
-  judgeBlocksOf,
-  judgeBodiesQuery,
-} from "#plan-budget/served.ts";
-import type { DeltaUncreated, ServedAction, ServedUnreadable } from "#plan-budget/served.ts";
-import type { StoreFailed } from "#plan-budget/store.ts";
+import { Sent } from "#plan-budget/served.ts";
+import type { ServedAction } from "#plan-budget/served.ts";
 
 /**
  * How often the watchdog reads a planning backend's CPU: the cancellation lands at most this late
@@ -97,22 +90,17 @@ const Planning = Schema.Struct({
 type Planning = typeof Planning.Type;
 
 /**
- * Where a step comes from: a served statement, or a judge block a write arms.
- */
-const StepSource = Schema.Literals(["judge", "statement"]);
-
-/**
- * A step by its place in the action, its source, its name and its size in bytes.
+ * A step by its place in the action, what grizzle sends it as, its name and its size in bytes.
  */
 const stepFields = {
   bytes: Schema.Number,
   name: Schema.String,
-  source: StepSource,
+  sent: Sent,
   step: Schema.Number,
 } as const;
 
 /**
- * A planned step: its place, source, name and size, and its cold and warm plannings.
+ * A planned step: its place, kind, name and size, and its cold and warm plannings.
  */
 const PlannedStep = Schema.Struct({ ...stepFields, cold: Planning, warm: Planning });
 
@@ -174,7 +162,7 @@ const measureRepair =
 
 /**
  * A measurement's failure outside its plan requests: the connection itself, its backend's pid or
- * its backend's end before the measurement's, BEGIN, a run step, the installation's catalog, or a
+ * its backend's end before the measurement's, BEGIN, a run step, the plan advice, or a
  * plan request's answer, which PostgreSQL writes in one form.
  */
 export class MeasureFailed extends Schema.TaggedError<MeasureFailed>()("MeasureFailed", {
@@ -214,16 +202,6 @@ const GenericAnswer = Schema.Tuple([
  * The answer of `SELECT pg_backend_pid() AS pid`: one row, the session's backend.
  */
 const BackendPid = Schema.Tuple([Schema.Struct({ pid: Schema.Number })]);
-
-/**
- * The installed judge functions' bodies, by name (`judgeBodiesQuery`).
- */
-const JudgeBodies = Schema.Array(Schema.Struct({ body: Schema.String, name: Schema.String }));
-
-/**
- * The installed capture functions' bodies (`captureBodiesQuery`).
- */
-const CaptureBodies = Schema.Array(Schema.Struct({ body: Schema.String }));
 
 /**
  * The connections a measurement makes: a fresh client of the scratch database for each action, and
@@ -398,7 +376,7 @@ export const stepsMeasured = <E>(
           bytes: step.bytes,
           name: step.name,
           planning,
-          source: step.source,
+          sent: step.sent,
           step: at,
         };
 
@@ -441,7 +419,7 @@ export const stepsMeasured = <E>(
             bytes: step.bytes,
             cold: cold.planning,
             name: step.name,
-            source: step.source,
+            sent: step.sent,
             step: at,
             warm: warm.planning,
           });
@@ -526,57 +504,3 @@ export const measurePlans = (
       ),
   );
 };
-
-/**
- * Every served program of an installation: each program of each role of each named login its
- * migrations serve, with the judge blocks its writes arm, the installation's judge and capture
- * functions read from its catalog on the watcher's session. Every check of every program reads its
- * programs here, so none is left out.
- *
- * @param connections - The measurement's connections.
- * @param migrations - The schema's migrations directory.
- * @param logins - The logins, by their served files' names (`loginsIn` for every one).
- * @returns The programs, login by login, each in its served file's order.
- */
-export const installedActions = (
-  connections: Connections,
-  migrations: string,
-  logins: readonly string[],
-): Effect.Effect<
-  readonly ServedAction[],
-  DeltaUncreated | MeasureFailed | ServedUnreadable | StoreFailed
-> =>
-  Effect.gen(function* installedActionsOf() {
-    const bodies = yield* rowsOf(
-      connections.watcher,
-      judgeBodiesQuery,
-      [],
-      JudgeBodies,
-      (detail) =>
-        new MeasureFailed({ action: "the installation's judge functions", at: "pg_proc", detail }),
-    );
-    const judges = bodies.flatMap(({ body, name }) => judgeBlocksOf(name, body));
-    const captures = yield* rowsOf(
-      connections.watcher,
-      captureBodiesQuery,
-      [],
-      CaptureBodies,
-      (detail) =>
-        new MeasureFailed({
-          action: "the installation's capture functions",
-          at: "pg_proc",
-          detail,
-        }),
-    );
-    const deltaTables = new Map(captures.flatMap(({ body }) => [...deltaTablesOf(body)]));
-
-    yield* Effect.logInfo(
-      `${String(judges.length)} judge blocks in ${String(bodies.length)} judge functions`,
-    );
-
-    const actions = yield* Effect.forEach(logins, (login) =>
-      actionsOf(migrations, login, judges, deltaTables),
-    );
-
-    return actions.flat();
-  });

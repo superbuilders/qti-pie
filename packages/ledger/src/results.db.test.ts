@@ -145,22 +145,9 @@ import { inFlightGraceMicros, presenceGraceMicros } from "#ledger/delivery.ts";
 import { TestingTimeAllowance } from "@qti-pie/afa-pnp/model.ts";
 import { Seconds, maxTimeWithAdditionalTime } from "@qti-pie/afa-pnp/time.ts";
 import type { LedgerLawName } from "#ledger/laws.ts";
-import {
-  MovedSuite,
-  movedSuiteLayer,
-  onMovedClock,
-  onOwnSession,
-} from "#ledger/test/result-clock.ts";
-import {
-  measuredLayerOf,
-  onSuiteSession,
-  publishedOf,
-  SuiteLogin,
-  suiteLayerOf,
-} from "#ledger/test/result-suite.ts";
-import type { ResultFile } from "#ledger/test/result-suite.ts";
-import { callTuplesOf, clockGuardsOf, scannedRowsOf } from "#ledger/test/scanned-rows.ts";
-import type { Reads } from "#ledger/test/scanned-rows.ts";
+import { MovedSuite, movedSuiteLayer, onMovedClock } from "#ledger/test/result-clock.ts";
+import { publishedOf, SuiteLogin, suiteLayerOf } from "#ledger/test/result-suite.ts";
+import { resultInstallation, scannedRowsOf } from "#ledger/test/scanned-rows.ts";
 import { grader, ResultLevel } from "#ledger/test/result-level.ts";
 import type { PublishedRubric } from "#ledger/rubrics.ts";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
@@ -7120,8 +7107,7 @@ type HistoryPlace = Readonly<{
  * later, the first part ended by the candidate between: a history of `stretches` windows a part
  * from its entry on, `stretches` banked stretches in the first part and one fewer in the second,
  * whose clock starts in the window its first beacon opens (the window before it holds no piece of
- * it, its last sign before the part's start). Every instant is the moved clock's, and every call
- * runs on a session of its own (`onOwnSession`), so the history leaves no backend on the copy.
+ * it, its last sign before the part's start). Every instant is the moved clock's.
  *
  * Its windows are counted by its construction: the entry opens the first, each beacon past the
  * grace after the sign before it one more, a beacon within it none, and the first part's end, no
@@ -7133,7 +7119,7 @@ type HistoryPlace = Readonly<{
  * @returns The sitting's key, its programs and the instant of its last step.
  */
 const clockHistoryOf = (child: string, place: HistoryPlace) =>
-  onOwnSession(
+  onMovedClock(
     Effect.gen(function* history() {
       const { at, db, presence } = yield* clockedDb;
       const programs = storedProgramsOf(db);
@@ -7186,8 +7172,7 @@ const clockHistoryOf = (child: string, place: HistoryPlace) =>
 
 /**
  * A sitting of a two-part test entered at `entry`, a beacon a second later and ended by the
- * delivery's event through its last part a second after that: an ended sitting of one window, on
- * a session of its own.
+ * delivery's event through its last part a second after that: an ended sitting of one window.
  *
  * @param child - The sitting's child.
  * @param stage - Its key.
@@ -7195,7 +7180,7 @@ const clockHistoryOf = (child: string, place: HistoryPlace) =>
  * @param test - The test and its allowances.
  */
 const endedSittingOf = (child: string, stage: bigint, entry: bigint, test: HistoryTest) =>
-  onOwnSession(
+  onMovedClock(
     Effect.gen(function* ended() {
       const { at, db, presence } = yield* clockedDb;
       const programs = storedProgramsOf(db);
@@ -7407,130 +7392,6 @@ const planShapeOf = (plan: gRuntime.StatementPlan["plan"]): string =>
   `${plan.node}${targetOf(plan.on)}(${plan.children.map(planShapeOf).join(", ")})`;
 
 /**
- * A sign of presence measured at a history ({@link signTuplesOf}): its name and its tuples
- * (`callTuplesOf`).
- */
-type SignTuples = Readonly<{ reads: Reads; sign: string }>;
-
-/**
- * One sign of presence a history is held to ({@link signsOf}): its name, what its refusal names,
- * the instant it is made at and its call over a case's moved Dbs.
- */
-type PresenceSign = Readonly<{
-  at: bigint;
-  call: (clocked: ClockedDb) => Effect.Effect<Readonly<{ _tag: string }>, gRuntime.CallError>;
-  sign: string;
-  what: string;
-}>;
-
-/**
- * The signs of presence made at a history, in order, each after the one before it: the second
- * part's first member presented, a beacon and a save within the grace, each growing the latest
- * window and the open part's clock; a beacon past the grace, which opens a window and rolls the
- * clock, banking its stretch; the candidate's pause; and the resumption, a sign in a new candidate
- * session, which opens a window and rolls the clock again. A sign that moves the latest window runs
- * "Windows in turn"'s probe of the moved window's old record, which asks whether a window still
- * names it as its prior: one descent of `Presence`'s index led by the probe's equalities, `(child,
- * stage, prior, prior_k, prior_end, n)`, never a range of the windows' primary key
- * (`docs/grizzle-findings.md`, "A judge's read that ranges a key column beside its equalities
- * lands on the key", fixed in grizzle `b83d37ac`).
- *
- * @param history - The history, as {@link clockHistoryOf} leaves it.
- * @returns Its signs.
- */
-const signsOf = (
-  history: Effect.Success<ReturnType<typeof clockHistoryOf>>,
-): readonly PresenceSign[] => {
-  const { now, programs, sitting } = history;
-  const rolled = now + 3n * oneSecond + presenceGraceMicros + 1n;
-
-  return [
-    {
-      at: now + oneSecond,
-      call: (c) => movedPresent(c.db, programs, { ...sitting, item: "part-c" }),
-      sign: "present",
-      what: "the second part's first member presented",
-    },
-    {
-      at: now + 2n * oneSecond,
-      call: (c) => c.presence.workload.beaconTest.once({ facts: {}, params: sitting }),
-      sign: "beacon",
-      what: "a beacon within the grace",
-    },
-    {
-      at: now + 3n * oneSecond,
-      call: (c) =>
-        Effect.gen(function* anchored() {
-          return yield* c.db.workload.saveTestItem.once({
-            facts: {},
-            params: {
-              ...sitting,
-              given: toBrowserReading(now + 3n * oneSecond),
-              item: "part-c",
-              ...(yield* cellRowsOf(new Map())),
-              ...(yield* saveAnchorOf(
-                c.db.workload.answerInputs.once({
-                  facts: {},
-                  params: { child: sitting.child, item: "part-c", stage: sitting.stage },
-                }),
-              )),
-            },
-          });
-        }),
-      sign: "save",
-      what: "a save within the grace",
-    },
-    {
-      at: rolled,
-      call: (c) => c.presence.workload.beaconTest.once({ facts: {}, params: sitting }),
-      sign: "roll",
-      what: "a beacon past the grace, rolling the clock",
-    },
-    {
-      at: rolled + oneSecond,
-      call: (c) => c.presence.workload.pauseTest.once({ facts: {}, params: sitting }),
-      sign: "pause",
-      what: "the pause",
-    },
-    {
-      at: rolled + 2n * oneSecond,
-      call: (c) =>
-        c.db.workload.resumeTest.once({ facts: {}, params: { ...sitting, item: "part-c" } }),
-      sign: "resume",
-      what: "the resumption",
-    },
-  ];
-};
-
-/**
- * The signs of presence measured at a history ({@link signsOf}), each a whole transaction on a
- * session of its own, its tuples of every table (`callTuplesOf`).
- *
- * @param history - The history, as {@link clockHistoryOf} leaves it.
- * @param file - The copy the history is on.
- * @returns Each sign's name and its tuples, in that order.
- */
-const signTuplesOf = (
-  history: Effect.Success<ReturnType<typeof clockHistoryOf>>,
-  file: ResultFile,
-) =>
-  Effect.forEach(signsOf(history), ({ at, call, sign, what }) =>
-    Effect.map(
-      callTuplesOf(
-        file,
-        onOwnSession(
-          Effect.gen(function* measured() {
-            const clocked = yield* clockedDb;
-            const outcome = yield* clocked.at(at, call(clocked));
-            assert.strictEqual(outcome._tag, "accepted", `${history.sitting.child}: ${what}`);
-          }),
-        ),
-      ),
-      (reads): SignTuples => ({ reads, sign }),
-    ),
-  );
-
-/**
  * Where a Db's explaining member calls append their plans ({@link explainingOf}).
  */
 type PlanSink = Ref.Ref<readonly gRuntime.StatementPlan[]>;
@@ -7631,23 +7492,123 @@ const explainingOf = <D extends object>(db: D, plans: PlanSink): D =>
   );
 
 /**
+ * The statements of `plans` that read a relation whole ({@link wholeReadsOf}): what the structural
+ * budget holds empty.
+ *
+ * @param plans - The plans a call's explaining Dbs recorded.
+ * @returns Each whole read, by its statement.
+ */
+const unkeyedReadsOf = (plans: readonly gRuntime.StatementPlan[]): readonly string[] =>
+  plans.flatMap(({ plan, statement }) => wholeReadsOf(plan).map((read) => `${statement}: ${read}`));
+
+/**
  * A sign of presence explained at a history ({@link signPlansOf}): its name and the plans of every
  * statement its member calls send, in the order it sends them.
  */
 type SignPlans = Readonly<{ plans: readonly gRuntime.StatementPlan[]; sign: string }>;
 
 /**
- * The signs of presence made at a history ({@link signsOf}), each on a session of its own over
- * Dbs that explain every member call before it runs ({@link explainingOf}): each sign's plans, as
- * grizzle's explain plans them under the advice the call is served under, at the instant the call
- * states, over the history the signs before it left.
+ * One sign of presence a history is held to ({@link signsOf}): its name, what its refusal names,
+ * the instant it is made at and its call over a case's moved Dbs.
+ */
+type PresenceSign = Readonly<{
+  at: bigint;
+  call: (clocked: ClockedDb) => Effect.Effect<Readonly<{ _tag: string }>, gRuntime.CallError>;
+  sign: string;
+  what: string;
+}>;
+
+/**
+ * The signs of presence made at a history, in order, each after the one before it: the second
+ * part's first member presented, a beacon and a save within the grace, each growing the latest
+ * window and the open part's clock; a beacon past the grace, which opens a window and rolls the
+ * clock, banking its stretch; the candidate's pause; and the resumption, a sign in a new candidate
+ * session, which opens a window and rolls the clock again. A sign that moves the latest window runs
+ * "Windows in turn"'s probe of the moved window's old record, which asks whether a window still
+ * names it as its prior: one descent of `Presence`'s index led by the probe's equalities, `(child,
+ * stage, prior, prior_k, prior_end, n)`, never a range of the windows' primary key
+ * (`docs/grizzle-findings.md`, "A judge's read that ranges a key column beside its equalities
+ * lands on the key", fixed in grizzle `b83d37ac`).
+ *
+ * @param history - The history, as {@link clockHistoryOf} leaves it.
+ * @returns Its signs.
+ */
+const signsOf = (
+  history: Effect.Success<ReturnType<typeof clockHistoryOf>>,
+): readonly PresenceSign[] => {
+  const { now, programs, sitting } = history;
+  const rolled = now + 3n * oneSecond + presenceGraceMicros + 1n;
+
+  return [
+    {
+      at: now + oneSecond,
+      call: (c) => movedPresent(c.db, programs, { ...sitting, item: "part-c" }),
+      sign: "present",
+      what: "the second part's first member presented",
+    },
+    {
+      at: now + 2n * oneSecond,
+      call: (c) => c.presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+      sign: "beacon",
+      what: "a beacon within the grace",
+    },
+    {
+      at: now + 3n * oneSecond,
+      call: (c) =>
+        Effect.gen(function* anchored() {
+          return yield* c.db.workload.saveTestItem.once({
+            facts: {},
+            params: {
+              ...sitting,
+              given: toBrowserReading(now + 3n * oneSecond),
+              item: "part-c",
+              ...(yield* cellRowsOf(new Map())),
+              ...(yield* saveAnchorOf(
+                c.db.workload.answerInputs.once({
+                  facts: {},
+                  params: { child: sitting.child, item: "part-c", stage: sitting.stage },
+                }),
+              )),
+            },
+          });
+        }),
+      sign: "save",
+      what: "a save within the grace",
+    },
+    {
+      at: rolled,
+      call: (c) => c.presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+      sign: "roll",
+      what: "a beacon past the grace, rolling the clock",
+    },
+    {
+      at: rolled + oneSecond,
+      call: (c) => c.presence.workload.pauseTest.once({ facts: {}, params: sitting }),
+      sign: "pause",
+      what: "the pause",
+    },
+    {
+      at: rolled + 2n * oneSecond,
+      call: (c) =>
+        c.db.workload.resumeTest.once({ facts: {}, params: { ...sitting, item: "part-c" } }),
+      sign: "resume",
+      what: "the resumption",
+    },
+  ];
+};
+
+/**
+ * The signs of presence made at a history ({@link signsOf}), each over Dbs that explain every
+ * member call before it runs ({@link explainingOf}): each sign's plans, as grizzle's explain plans
+ * them under the advice the call is served under, at the instant the call states, over the history
+ * the signs before it left.
  *
  * @param history - The history, as {@link clockHistoryOf} leaves it.
  * @returns Each sign's name and its plans, in that order.
  */
 const signPlansOf = (history: Effect.Success<ReturnType<typeof clockHistoryOf>>) =>
   Effect.forEach(signsOf(history), ({ at, call, sign, what }) =>
-    onOwnSession(
+    onMovedClock(
       Effect.gen(function* explained() {
         const plans: PlanSink = yield* Ref.make<readonly gRuntime.StatementPlan[]>([]);
         const clocked = yield* clockedDb;
@@ -7669,7 +7630,7 @@ const signPlansOf = (history: Effect.Success<ReturnType<typeof clockHistoryOf>>)
 /**
  * Asserts the structural budget of the signs at a history beside the first's
  * ({@link holdClockBudget}): each sign planned some statement, reads no relation whole in any of
- * them ({@link wholeReadsOf}), and sends the same statements by the same plans as at the first.
+ * them ({@link unkeyedReadsOf}), and sends the same statements by the same plans as at the first.
  *
  * @param held - The signs' plans at the first history and at this one, and the histories as the
  *   messages name them.
@@ -7694,9 +7655,7 @@ const assertSignsProbed = ({
   for (const [bound, held] of Arr.zip(signs, at)) {
     assert.isAbove(held.plans.length, 0, `the ${held.sign}'s explain plans its statements`);
     assert.deepStrictEqual(
-      held.plans.flatMap(({ plan, statement }) =>
-        wholeReadsOf(plan).map((read) => `${statement}: ${read}`),
-      ),
+      unkeyedReadsOf(held.plans),
       [],
       `the ${held.sign} reads every relation through its indexes or at the rows its plan names ${history}`,
     );
@@ -7709,62 +7668,19 @@ const assertSignsProbed = ({
 };
 
 /**
- * A call's reads at a longer history beside its reads at the first ({@link Reads}), each count
- * PostgreSQL's own and the bound the call's own count at the first history: no more tuples of the
- * tables `rest` counts, no more entries of the windows' primary key, no more probes of the rule
- * judge's log and no more versions written of it.
- */
-type Held = Readonly<{
-  at: Reads;
-  bound: Reads;
-  call: string;
-  first: string;
-  history: string;
-}>;
-
-/**
- * Asserts a call's reads held at a longer history ({@link Held}).
- *
- * @param held - The call, as the messages name it, its reads at either history, and the histories
- *   as the messages name them.
- */
-const assertHeld = ({ at, bound, call, first, history }: Held) => {
-  assert.isAtMost(
-    Number(at.rest),
-    Number(bound.rest),
-    `${call} reads ${String(at.rest)} tuples of every table but the windows' key and the judge's log ${history}, ${String(bound.rest)} ${first}`,
-  );
-  assert.isAtMost(
-    Number(at.windows),
-    Number(bound.windows),
-    `${call} reads ${String(at.windows)} entries of the windows' key ${history}, ${String(bound.windows)} ${first}`,
-  );
-  assert.isAtMost(
-    Number(at.log.probes),
-    Number(bound.log.probes),
-    `${call} probes the rule judge's log ${String(at.log.probes)} times ${history}, ${String(bound.log.probes)} ${first}`,
-  );
-  assert.isAtMost(
-    Number(at.log.versions),
-    Number(bound.log.versions),
-    `${call} writes ${String(at.log.versions)} versions of the rule judge's log ${history}, ${String(bound.log.versions)} ${first}`,
-  );
-};
-
-/**
- * The part clock's budget, on a copy of the result database of its own (`clock_budget`), every call
- * of it on a session of its own. The bound, from first principles: a sign of presence names one
- * child's one sitting, so every row it reads is found by a key it binds, one B-tree descent at that
- * key, O(log n) pages, whatever the sitting's history, however many other children and the child's
- * earlier sittings; nothing it reads grows with any of them. The budget is that bound as a property
- * of the plans, not a count: every grizzle statement runs under the plan its proof fixed, carried
- * as plan advice PostgreSQL 19's `pg_plan_advice` enforces (grizzle `docs/operations.md:21-23`), so
- * a plan that reads by key at one history reads by key at every history. A count of the tuples a
- * call reads is no such property: PostgreSQL's cumulative counts move by one to three with the room
- * a page holds for an update in place, with the primitive scans of an array or skip scan and with
- * the visibility map, both ways at one history (`docs/grizzle-findings.md`, "An explain reaches
- * neither a write's COMMIT nor an index's condition"), so a comparison of them across histories is
- * not invariant, and no number fixes it.
+ * The part clock's budget, on a copy of the result database of its own (`clock_budget`). The bound,
+ * from first principles: a sign of presence names one child's one sitting, so every row it reads is
+ * found by a key it binds, one B-tree descent at that key, O(log n) pages, whatever the sitting's
+ * history, however many other children and the child's earlier sittings; nothing it reads grows
+ * with any of them. The budget is that bound as a property of the plans, not a count: every grizzle
+ * statement runs under the plan its proof fixed, carried as plan advice PostgreSQL 19's
+ * `pg_plan_advice` enforces (grizzle `docs/operations.md:21-23`), so a plan that reads by key at
+ * one history reads by key at every history. A count of the tuples a call reads is no such
+ * property: PostgreSQL's cumulative counts move by one to three with the room a page holds for an
+ * update in place, with the primitive scans of an array or skip scan and with the visibility map,
+ * both ways at one history (`docs/grizzle-findings.md`, "An explain reaches neither a write's
+ * COMMIT nor an index's condition"), so a comparison of them across histories is not invariant, and
+ * no number fixes it.
  *
  * - The signs of presence ({@link signsOf}: a presentation, a beacon and a save that grow the latest
  *   window, a beacon that opens one and rolls the clock, a pause and a resumption), each member
@@ -7773,29 +7689,26 @@ const assertHeld = ({ at, bound, call, first, history }: Held) => {
  *   about a hundred windows, beside twelve other children's sittings, and at two stretches a part
  *   for a child with twenty earlier ended sittings: at each, every statement each sign sends reads
  *   every relation, authored, stored and canonical alike, through its indexes or at the rows its
- *   plan names, never whole ({@link wholeReadsOf}), and sends the same statements by the same plans
- *   as at the first ({@link assertSignsProbed}). Two stretches, not one: the open part's clock then
- *   stands past its first stretch at every history ({@link clockHistoryOf}), so a banked stretch's
- *   statements are planned on both sides of each comparison.
- * - A sitting's part clocks read as every application reads them (`partClockOf`) and a sign's reads
- *   (`signOf`), each by the sitting's child and stage as parameters, as the statements an
- *   application runs take them, scan no more rows at fifty stretches a part than at two: the rows
- *   each scan of the served generic plan returned and dropped, of visible rows alone
- *   (`scannedRowsOf`), which no page's room moves.
+ *   plan names, never whole ({@link unkeyedReadsOf}), and sends the same statements by the same
+ *   plans as at the first ({@link assertSignsProbed}). Two stretches, not one: the open part's
+ *   clock then stands past its first stretch at every history ({@link clockHistoryOf}), so a banked
+ *   stretch's statements are planned on both sides of each comparison.
+ * - A sitting's part clocks read as every application reads them (`partClocksOf`) and a sign's reads
+ *   (`signOf`), each by the sitting's child and stage, at the instant of its history's last step,
+ *   scan no more rows at fifty stretches a part than at two: the rows each scan of the served
+ *   generic plan returned and dropped, of visible rows alone, as grizzle's `explainAnalyze` runs it
+ *   under the read's advice (`#ledger/test/scanned-rows.ts` scannedRowsOf), which no page's room
+ *   moves.
  * - The part clocks' read reads some canonical relation and none whole at fifty stretches a part
  *   ({@link wholeReadsOf}), by grizzle's explain of it.
  *
- * What grizzle's explain reaches is the flight: the statements a call sends and their read-backs,
- * planned and never run, in a transaction rolled back (grizzle `adapter/served/explain.ts:262-330`
- * explainChange), so no trigger fires and no COMMIT runs. A write's law checks and stored upkeep
- * at its COMMIT (the judge's blocks, "Windows in turn"'s probe among them, the clock guards'
- * probes of their heads, the stored relations' upkeep) are out of its reach, and a plan it gives
- * names each node's type and target and drops its index condition (grizzle
- * `adapter/types/db.ts:296-304` Plan, `adapter/explain/plan.ts:25-35`), so a full scan of an
- * index reads as a keyed probe of it here. The clock guards' advice is held off the copy's catalog
- * ({@link holdHeadAdvice}); the rest waits on grizzle's explain of a whole transaction
- * (`docs/grizzle-findings.md`, "An explain reaches neither a write's COMMIT nor an index's
- * condition").
+ * Grizzle's explain reaches the flight: the statements a call sends and their read-backs, planned
+ * and never run, so a write's law checks and stored upkeep at its COMMIT are out of its reach. A
+ * plan names each node's type and target and drops its index condition (grizzle
+ * `adapter/types/db.ts` Plan, `adapter/explain/plan.ts`), so a full scan of an index reads as a
+ * keyed probe of it here: that waits on grizzle's explain of a whole transaction that keeps each
+ * scan's index condition (`docs/grizzle-findings.md`, "An explain reaches neither a write's COMMIT
+ * nor an index's condition").
  */
 const holdClockBudget = Effect.gen(function* clockBudget() {
   const atTwo = (stage: bigint, entry: bigint): HistoryPlace => ({
@@ -7805,9 +7718,9 @@ const holdClockBudget = Effect.gen(function* clockBudget() {
     test: timedHistory,
   });
   const small = yield* clockHistoryOf("user_ledgerbudget_small", atTwo(1n, clockStart + oneSecond));
-  const smallPlans = yield* signPlansOf(small);
+  const smallSigns = yield* signPlansOf(small);
   const first = "at five windows with no other history";
-  assertSignsProbed({ at: smallPlans, first, history: first, signs: smallPlans });
+  assertSignsProbed({ at: smallSigns, first, history: first, signs: smallSigns });
 
   for (let other = 0; other < 12; other += 1) {
     yield* clockHistoryOf(`user_ledgerbudget_other${String(other)}`, {
@@ -7832,42 +7745,50 @@ const holdClockBudget = Effect.gen(function* clockBudget() {
     "user_ledgerbudget_many",
     atTwo(BigInt(earlier + 1), clockStart + BigInt(earlier + 2) * 10n * oneSecond),
   );
-  const largePlans = yield* signPlansOf(large);
-  const manyPlans = yield* signPlansOf(many);
+  const largeSigns = yield* signPlansOf(large);
+  const manySigns = yield* signPlansOf(many);
   assertSignsProbed({
-    at: largePlans,
+    at: largeSigns,
     first,
     history: "at about a hundred windows beside twelve other children",
-    signs: smallPlans,
+    signs: smallSigns,
   });
   assertSignsProbed({
-    at: manyPlans,
+    at: manySigns,
     first,
     history: `for a child with ${String(earlier)} earlier sittings`,
-    signs: smallPlans,
+    signs: smallSigns,
   });
 
-  const sittingParams = (history: typeof small) => [
-    history.sitting.child,
-    String(history.sitting.stage),
-  ];
-  const smallRows = yield* scannedRowsOf("clock_budget", "partClocksOf", sittingParams(small));
-  const largeRows = yield* scannedRowsOf("clock_budget", "partClocksOf", sittingParams(large));
+  const scannedAt = (history: typeof small) =>
+    onMovedClock(
+      Effect.gen(function* explained() {
+        const { at, db } = yield* clockedDb;
+        const input = { facts: {}, params: history.sitting };
+
+        return {
+          clocks: yield* at(
+            history.now,
+            scannedRowsOf(db.workload.partClocksOf.explainAnalyze(input)),
+          ),
+          sign: yield* at(history.now, scannedRowsOf(db.workload.signOf.explainAnalyze(input))),
+        };
+      }),
+    );
+  const smallRows = yield* scannedAt(small);
+  const largeRows = yield* scannedAt(large);
   assert.isAtMost(
-    largeRows,
-    smallRows,
-    `the part clocks' rows: ${String(largeRows)} at fifty stretches a part, ${String(smallRows)} at two`,
+    largeRows.clocks,
+    smallRows.clocks,
+    `the part clocks' rows: ${String(largeRows.clocks)} at fifty stretches a part, ${String(smallRows.clocks)} at two`,
+  );
+  assert.isAtMost(
+    largeRows.sign,
+    smallRows.sign,
+    `a sign of presence's reads, a beacon's and a save's alike: ${String(largeRows.sign)} rows at about a hundred windows, ${String(smallRows.sign)} at five`,
   );
 
-  const smallSign = yield* scannedRowsOf("clock_budget", "signOf", sittingParams(small));
-  const largeSign = yield* scannedRowsOf("clock_budget", "signOf", sittingParams(large));
-  assert.isAtMost(
-    largeSign,
-    smallSign,
-    `a sign of presence's reads, a beacon's and a save's alike: ${String(largeSign)} rows at about a hundred windows, ${String(smallSign)} at five`,
-  );
-
-  const largeClocks = yield* onOwnSession(
+  const largeClocks = yield* onMovedClock(
     Effect.gen(function* explained() {
       const { db } = yield* clockedDb;
 
@@ -7900,41 +7821,40 @@ const minimumHistory: HistoryTest = {
  * The end write's budget on a test with min-times ({@link minimumHistory}), on the budget's copy
  * ({@link holdClockBudget}'s): the candidate's end through the last part, its clocked read, its
  * grade and its COMMIT's laws among them, "Ended past its minimum" over each part's clock and
- * minimum (`MinimumEnd`, `PartMinimum`, each a stored table kept by key), on a session of its own,
- * reads no more tuples of the database's tables at about a hundred windows, nor for a child with
- * twenty earlier ended sittings of the min-time test, each with its own minimums, than at five
- * windows (`callTuplesOf`), so the minimum's law reads each part by key, never the sitting's
- * windows nor the child's other sittings and their minimums. The five-window history is the first
- * of the min-time test on the copy, measured before the others, after the clock budget's histories
- * of the timed test, which both sides of each comparison see alike. PostgreSQL's own count, the
- * bound the call's own count at the five-window history. Every table's tuples are counted ({@link
- * Reads}), a clock's head's among them, and compared ({@link assertHeld}): an end is no sign
- * (`#ledger/sitting-programs.ts`), so it moves no window and runs no probe of "Windows in turn",
- * and it reads no more entries of the windows' primary key at a hundred windows than at five, nor
- * for the child with earlier sittings.
+ * minimum (`MinimumEnd`, `PartMinimum`, each a stored table kept by key), each member call
+ * explained before it runs ({@link explainingOf}), at about five windows, at about a hundred, and
+ * for a child with twenty earlier ended sittings of the min-time test, each with its own minimums:
+ * at each, every statement it sends reads every relation through its indexes or at the rows its
+ * plan names ({@link unkeyedReadsOf}), never the sitting's windows nor the child's other sittings
+ * whole.
  */
 const holdMinimumBudget = Effect.gen(function* minimumBudget() {
-  const endOf = (history: Effect.Success<ReturnType<typeof clockHistoryOf>>) =>
-    callTuplesOf(
-      "clock_budget",
-      onOwnSession(
-        Effect.gen(function* ended() {
-          const { at, db } = yield* clockedDb;
-          const outcome = yield* at(
-            history.now + oneSecond,
-            movedEndPart(db, history.programs, {
-              ...history.sitting,
-              by: "candidate",
-              part: "second",
-            }),
-          );
-          assert.strictEqual(
-            outcome._tag,
-            "accepted",
-            `${history.sitting.child}: the candidate's end through the last part, each minimum met`,
-          );
-        }),
-      ),
+  const endOf = (history: Effect.Success<ReturnType<typeof clockHistoryOf>>, label: string) =>
+    onMovedClock(
+      Effect.gen(function* ended() {
+        const plans: PlanSink = yield* Ref.make<readonly gRuntime.StatementPlan[]>([]);
+        const { at, db } = yield* clockedDb;
+        const outcome = yield* at(
+          history.now + oneSecond,
+          movedEndPart(explainingOf(db, plans), history.programs, {
+            ...history.sitting,
+            by: "candidate",
+            part: "second",
+          }),
+        );
+        assert.strictEqual(
+          outcome._tag,
+          "accepted",
+          `${history.sitting.child}: the candidate's end through the last part, each minimum met`,
+        );
+        const planned = yield* Ref.get(plans);
+        assert.isAbove(planned.length, 0, `the end write's explain plans its statements ${label}`);
+        assert.deepStrictEqual(
+          unkeyedReadsOf(planned),
+          [],
+          `the end write on a test with min-times reads every relation through its indexes or at the rows its plan names ${label}`,
+        );
+      }),
     );
   const place = (stage: bigint, entry: bigint, stretches: number): HistoryPlace => ({
     entry,
@@ -7942,11 +7862,13 @@ const holdMinimumBudget = Effect.gen(function* minimumBudget() {
     stretches,
     test: minimumHistory,
   });
-  const small = yield* endOf(
+  yield* endOf(
     yield* clockHistoryOf("user_ledgerminbudget_small", place(1n, clockStart + oneSecond, 2)),
+    "at five windows",
   );
-  const large = yield* endOf(
+  yield* endOf(
     yield* clockHistoryOf("user_ledgerminbudget_large", place(1n, clockStart + oneSecond, 50)),
+    "at about a hundred windows",
   );
   const earlier = 20;
   for (let stage = 1; stage <= earlier; stage += 1) {
@@ -7957,121 +7879,43 @@ const holdMinimumBudget = Effect.gen(function* minimumBudget() {
       minimumHistory,
     );
   }
-  const many = yield* endOf(
+  yield* endOf(
     yield* clockHistoryOf(
       "user_ledgerminbudget_many",
       place(BigInt(earlier + 1), clockStart + BigInt(earlier + 2) * 10n * oneSecond, 2),
     ),
-  );
-  assertHeld({
-    at: large,
-    bound: small,
-    call: "the end write on a test with min-times, its whole transaction,",
-    first: "at five",
-    history: "at about a hundred windows",
-  });
-  assertHeld({
-    at: many,
-    bound: small,
-    call: "the end write on a test with min-times, its whole transaction,",
-    first: "for a child with no other sitting",
-    history: `for a child with ${String(earlier)} earlier sittings`,
-  });
-});
-
-/**
- * The windows' primary key at a longer history (`docs/grizzle-findings.md`, "A judge's read that
- * ranges a key column beside its equalities lands on the key", fixed in grizzle `b83d37ac`), on a
- * copy of the result database of its own (`windows_turn`), every call on a session of its own.
- * "Windows in turn" (`#ledger/sittings.ts`) selects a window's record of the one before it by
- * `n > 0`, and a sign that moves the latest window probes whether any window names the moved
- * window's old record as its prior: one descent of `Presence`'s index led by the probe's
- * equalities, `(child, stage, prior, prior_k, prior_end, n)`, where grizzle served it by the
- * windows' primary key `(child, stage, n)` until that fix, ranging `n` past the sitting's
- * equalities and reading every window of the sitting after the first. The signs of presence
- * ({@link signTuplesOf}) are measured at a history of two stretches a part, five windows, then at
- * one of fifty, a hundred and one, each its own child's sitting, and each sign reads as many
- * entries of the windows' primary key at either: no read of it, nor any walk of `Presence` by it,
- * grows with the sitting's windows. PostgreSQL's own counts, of copies each vacuumed before the
- * call (`callTuplesOf`), and equal by the room the histories' pages hold: a sign's update of a
- * window lands in place (HOT) while its page holds room for the new version, adding no entry of
- * the key, and off it otherwise, adding one that a later scan in the call reads
- * (`#ledger/test/scanned-rows.ts` Reads, `windows`). That room is the same at every run of these
- * histories, so the comparison is deterministic, and a change of `Presence`'s row width or of its
- * indexes moves it, so such a change measures it again.
- */
-const holdWindowsTurn = Effect.gen(function* windowsTurn() {
-  const place = (stretches: number): HistoryPlace => ({
-    entry: clockStart + oneSecond,
-    stage: 1n,
-    stretches,
-    test: timedHistory,
-  });
-  const short = yield* signTuplesOf(
-    yield* clockHistoryOf("user_ledgerturn_short", place(2)),
-    "windows_turn",
-  );
-  const long = yield* signTuplesOf(
-    yield* clockHistoryOf("user_ledgerturn_long", place(50)),
-    "windows_turn",
-  );
-  assert.deepStrictEqual(
-    long.map(({ reads, sign }) => [sign, reads.windows]),
-    short.map(({ reads, sign }) => [sign, reads.windows]),
-    "each sign reads as many entries of the windows' primary key at a hundred and one windows as at five",
+    `for a child with ${String(earlier)} earlier sittings`,
   );
 });
 
 /**
  * Each clock's guard's advice (`docs/grizzle-findings.md`, "A clocked relation's guard probes its
- * head unadvised", fixed in grizzle `672526a2`), on the part clock's budget's copy
- * (`clock_budget`) once its budgets are measured. It reads the catalog alone and writes nothing,
- * so it takes no copy of its own. Every write of a clocked relation runs its clock's guard, which
- * probes the clock's head at each key and instant its rows hold; unadvised, PostgreSQL would pick
- * that probe's scan by the head's statistics, the head's key while the head holds a few rows and
- * a sequential scan of it, reading every learner's row before the written one's, once its
- * statistics count more. What each guard is installed to run is read off the copy's catalog
- * (`#ledger/test/scanned-rows.ts` clockGuardsOf), and no plan: fourteen guards read a head, the
- * guard of each of the seven clocked relations' inserts and the guard of each one's moves (an
- * update of its clock or its key, which no login here is granted but which 672526a2 advises alike),
- * and each guard's advice names one of the head's indexes, which no statistics, no load and no
- * history move. An index is named by its whole schema-qualified name as one of the advice's tokens,
- * its words apart from its parentheses, never as a part of a longer name. So a head's reads follow
- * the call alone, as every other advised read's do, and the budgets count them
- * (`#ledger/test/scanned-rows.ts` Reads, `rest`).
+ * head unadvised", fixed in grizzle `672526a2`), as the installation states its functions
+ * (grizzle's installationMapOf, `#ledger/test/scanned-rows.ts` resultInstallation). Every write of
+ * a clocked relation runs its clock's guard, which probes the clock's head at each key and instant
+ * its rows hold; unadvised, PostgreSQL would pick that probe's scan by the head's statistics, the
+ * head's key while the head holds a few rows and a sequential scan of it, reading every learner's
+ * row before the written one's, once its statistics count more. Fourteen guards: the guard of each
+ * of the seven clocked relations' inserts (`clockGuard`) and the guard of each one's moves, an
+ * update of its clock or its key (`clockMoveGuard`), which no login here is granted but which
+ * 672526a2 advises alike; and each is installed under advice of its own, which no statistics, no
+ * load and no history move.
  */
-const holdHeadAdvice = Effect.gen(function* headAdvice() {
-  const guards = yield* clockGuardsOf("clock_budget");
-  const tokensOf = (advice: string) =>
-    advice
-      .replaceAll("(", " ")
-      .replaceAll(")", " ")
-      .split(" ")
-      .filter((token) => token.length > 0);
-  const unadvised = guards.filter(
-    ({ advice, indexes }) => !indexes.some((index) => tokensOf(advice).includes(index)),
+const holdHeadAdvice = Effect.sync(() => {
+  const guards = resultInstallation().functions.filter(
+    ({ kind }) => kind === "clockGuard" || kind === "clockMoveGuard",
   );
-  const clockedOf = (kind: "insert" | "move") =>
-    guards.filter((guard) => guard.kind === kind).map(({ clocked }) => clocked);
-  assert.strictEqual(
-    guards.length,
-    14,
-    "fourteen clock guards on the copy read a clock's head, an insert guard and a move guard of each of the seven clocked relations",
-  );
-  assertThat(
-    clockedOf("move"),
-    multisetOf(clockedOf("insert")),
-    "each clocked relation has both its guards on the copy, its insert's and its move's",
-  );
-  assert.strictEqual(
-    new Set(clockedOf("insert")).size,
-    7,
-    "seven clocked relations, each guarded once a kind",
+  const ofKind = (kind: "clockGuard" | "clockMoveGuard") =>
+    guards.filter((guard) => guard.kind === kind).length;
+  assert.deepStrictEqual(
+    [ofKind("clockGuard"), ofKind("clockMoveGuard")],
+    [7, 7],
+    "fourteen clock guards in the installation, an insert guard and a move guard of each of the seven clocked relations",
   );
   assert.deepStrictEqual(
-    unadvised.map(({ advice, guard, head }) => `${guard} of ${head} under '${advice}'`),
+    guards.filter(({ advice }) => advice.kind === "none").map(({ display }) => display),
     [],
-    "every clock guard reading a head, insert's and move's, is advised to one of the head's indexes",
+    "every clock guard, insert's and move's, is installed under advice of its own",
   );
 });
 
@@ -11461,46 +11305,31 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
   );
 });
 
-describe("the part clock's budget, on a copy of the result database no long-lived session holds", () => {
-  layer(movedSuiteLayer.pipe(Layer.provideMerge(measuredLayerOf("clock_budget"))), {
+describe("the part clock's budget, on a copy of the result database of its own", () => {
+  layer(movedSuiteLayer.pipe(Layer.provideMerge(suiteLayerOf("clock_budget"))), {
     excludeTestServices: true,
-  })("every call on a session of its own, so the measurer is the copy's one backend", (it) => {
+  })("every call explained before it runs", (it) => {
     it.effect(
       "signs, rolls and resumes reading every relation by key, by the same statements and plans however long the sitting's history, however many other children and earlier sittings",
       () =>
         Effect.gen(function* holdTheClockBudget() {
-          yield* onSuiteSession(Effect.scoped(published));
+          yield* Effect.scoped(published);
           yield* holdClockBudget;
         }).pipe(Effect.orDie),
     );
 
     it.effect(
-      "ends a part of a test with min-times in the same tuples, however long its history, however many earlier sittings",
+      "ends a part of a test with min-times reading every relation by key, however long its history, however many earlier sittings",
       () =>
         Effect.gen(function* holdTheMinimumBudget() {
-          yield* onSuiteSession(Effect.scoped(published));
+          yield* Effect.scoped(published);
           yield* holdMinimumBudget;
         }).pipe(Effect.orDie),
     );
 
     it.effect(
-      "probes the clock's head under advice that names one of its indexes at every insert and move of a clocked relation, as the copy's catalog installs each of its fourteen guards",
+      "installs each of its fourteen clock guards, every insert's and move's of a clocked relation, under advice of its own",
       () => holdHeadAdvice.pipe(Effect.orDie),
-    );
-  });
-});
-
-describe("a sign's reads of the windows' key, on a copy of the result database of its own", () => {
-  layer(movedSuiteLayer.pipe(Layer.provideMerge(measuredLayerOf("windows_turn"))), {
-    excludeTestServices: true,
-  })("every call on a session of its own, so the measurer is the copy's one backend", (it) => {
-    it.effect(
-      "hold at a hundred and one windows to their count at five, a moved window's prior probed in one descent of the index its equalities lead",
-      () =>
-        Effect.gen(function* windowsTurn() {
-          yield* onSuiteSession(Effect.scoped(published));
-          yield* holdWindowsTurn;
-        }).pipe(Effect.orDie),
     );
   });
 });

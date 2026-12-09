@@ -1,7 +1,9 @@
 /**
- * The planning budget's command line, read once (#plan-budget/main.ts states its commands): the
- * command, then its options, each `--<name> <value>`; every value read here into what the command
- * runs on, so nothing past it reads an argument again.
+ * The planning budget's command lines, each read once: the bin's (#plan-budget/main.ts states its
+ * commands), the command, then its options; and a composition's first check's
+ * (#plan-budget/memory-main.ts states it), its options alone. Each option is `--<name> <value>`;
+ * every value is read here into what the command runs on, so nothing past it reads an argument
+ * again.
  *
  * @module
  */
@@ -24,7 +26,7 @@ class UsageRefused extends Schema.TaggedError<UsageRefused>()("UsageRefused", {
    * What is wrong with the command line, and where its commands are stated.
    */
   override get message(): string {
-    return `The command line is refused (${this.rule}): ${this.detail}. Run one of the commands the header of packages/plan-budget/src/main.ts states, with the options its line names.`;
+    return `The command line is refused (${this.rule}): ${this.detail}. Run one of the commands the header of packages/plan-budget/src/main.ts states, or a composition's first check with the options the header of packages/plan-budget/src/memory-main.ts states, with the options its line names.`;
   }
 }
 
@@ -40,13 +42,6 @@ export interface Keep {
 }
 
 /**
- * The logins a first check measures: every one its migrations serve, or those named.
- */
-type Logins =
-  | { readonly kind: "every" }
-  | { readonly kind: "named"; readonly logins: Arr.NonEmptyReadonlyArray<string> };
-
-/**
  * A command, read.
  */
 export type Command =
@@ -55,15 +50,6 @@ export type Command =
       readonly config: string;
       readonly env: Readonly<Record<string, string>>;
       readonly extensions: readonly Extension[];
-    }
-  | {
-      readonly kind: "memory";
-      readonly migrations: string;
-      readonly logins: Logins;
-      readonly watchMs: number;
-      readonly ceilingKb: number;
-      readonly out: Option.Option<string>;
-      readonly keep: Option.Option<Keep>;
     }
   | { readonly kind: "table"; readonly record: string; readonly out: string }
   | {
@@ -80,7 +66,18 @@ export type Command =
     };
 
 /**
- * The options that keep a run's summary, which `memory` and `verdicts` take.
+ * A composition's first check, read: the bar its watchdog holds each action's cold planning to,
+ * the ceiling, where it writes each action's record, if anywhere, and where its summary is kept.
+ */
+export interface MemoryOptions {
+  readonly watchMs: number;
+  readonly ceilingKb: number;
+  readonly out: Option.Option<string>;
+  readonly keep: Option.Option<Keep>;
+}
+
+/**
+ * The options that keep a run's summary, which the first check and `verdicts` take.
  */
 const keeping = ["--summaries", "--composition", "--subject", "--backlog"] as const;
 
@@ -90,10 +87,14 @@ const keeping = ["--summaries", "--composition", "--subject", "--backlog"] as co
 const optionsOf = {
   calibrate: ["--record", "--conditions", "--out"],
   install: ["--config", "--env", "--extension"],
-  memory: ["--migrations", "--login", "--watch-ms", "--ceiling-kb", "--out", ...keeping],
   table: ["--record", "--out"],
   verdicts: ["--record", "--bar", ...keeping],
 } as const;
+
+/**
+ * The first check's options, as its line in #plan-budget/memory-main.ts names them.
+ */
+const memoryOptions = ["--watch-ms", "--ceiling-kb", "--out", ...keeping] as const;
 
 /**
  * A command the planning budget runs.
@@ -124,18 +125,20 @@ const refused = (rule: UsageRefused["rule"], detail: string) =>
   Result.fail(new UsageRefused({ detail, rule }));
 
 /**
- * A command's options, each `--<name> <value>`.
+ * A command line's options, each `--<name> <value>`.
  *
- * @param command - The command.
- * @param words - The words after it.
+ * @param command - What the line runs, as a refusal names it.
+ * @param options - The options its line names.
+ * @param words - Its options' words.
  * @returns Each option given and its value, or the refusal of a word its line does not name or of
  *   an option given no value.
  */
 const givenOf = (
-  command: CommandName,
+  command: string,
+  options: readonly string[],
   words: readonly string[],
 ): Result.Result<Given, UsageRefused> => {
-  const named: ReadonlySet<string> = new Set(optionsOf[command]);
+  const named: ReadonlySet<string> = new Set(options);
 
   return Result.all(
     Arr.chunksOf(words, 2).map(([option, value]) =>
@@ -355,29 +358,6 @@ const readOf = (command: CommandName, given: Given): Result.Result<Command, Usag
         } as const;
       });
     }
-    case "memory": {
-      return Result.gen(function* memoryRead() {
-        const logins = yield* distinct(valuesOf(given, "--login"), "--login", (login) => login);
-        const watchMs = yield* atMostOnce(given, "--watch-ms");
-        const ceiling = yield* atMostOnce(given, "--ceiling-kb");
-
-        return {
-          ceilingKb: Option.isSome(ceiling)
-            ? yield* positiveOf("--ceiling-kb", ceiling.value)
-            : ceilingKb,
-          keep: yield* keepOf(given),
-          kind: "memory",
-          logins: Arr.isReadonlyArrayNonEmpty(logins)
-            ? { kind: "named", logins }
-            : { kind: "every" },
-          migrations: yield* once(given, "--migrations"),
-          out: yield* atMostOnce(given, "--out"),
-          watchMs: Option.isSome(watchMs)
-            ? yield* positiveOf("--watch-ms", watchMs.value)
-            : budgetMs,
-        } as const;
-      });
-    }
     case "table": {
       return Result.gen(function* tableRead() {
         return {
@@ -426,9 +406,34 @@ export const commandOf = (argv: readonly string[]): Result.Result<Command, Usage
   const [command, ...words] = argv;
 
   return command !== undefined && isCommand(command)
-    ? Result.flatMap(givenOf(command, words), (given) => readOf(command, given))
+    ? Result.flatMap(givenOf(command, optionsOf[command], words), (given) => readOf(command, given))
     : refused(
         "command",
         `${JSON.stringify(command)} is none of ${Object.keys(optionsOf).join(", ")}`,
       );
 };
+
+/**
+ * A composition's first check's options, as its entry script's command line states them.
+ *
+ * @param argv - The arguments after the entry script.
+ * @returns The options, or why they are refused.
+ */
+export const memoryOptionsOf = (
+  argv: readonly string[],
+): Result.Result<MemoryOptions, UsageRefused> =>
+  Result.flatMap(givenOf("the first check", memoryOptions, argv), (given) =>
+    Result.gen(function* memoryRead() {
+      const watchMs = yield* atMostOnce(given, "--watch-ms");
+      const ceiling = yield* atMostOnce(given, "--ceiling-kb");
+
+      return {
+        ceilingKb: Option.isSome(ceiling)
+          ? yield* positiveOf("--ceiling-kb", ceiling.value)
+          : ceilingKb,
+        keep: yield* keepOf(given),
+        out: yield* atMostOnce(given, "--out"),
+        watchMs: Option.isSome(watchMs) ? yield* positiveOf("--watch-ms", watchMs.value) : budgetMs,
+      };
+    }),
+  );

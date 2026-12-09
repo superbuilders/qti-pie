@@ -20,26 +20,32 @@ import { stepsMeasured } from "#plan-budget/plans.ts";
 const budgetMs = 100;
 
 /**
- * An action's steps: a stand-up run where it stands, two statements, each under its call's advice,
- * and a judge block, under none.
+ * An action's steps: SET CONSTRAINTS IMMEDIATE run where it stands, and three statements, each
+ * under its call's advice, one of them under none.
  */
 const steps = [
-  { bytes: 18, kind: "run", name: "stand-up", source: "statement", sql: "DO $$ BEGIN END $$" },
+  {
+    bytes: 29,
+    kind: "run",
+    name: "grizzle_i",
+    sent: "immediate",
+    sql: "SET CONSTRAINTS ALL IMMEDIATE",
+  },
   {
     advice: "SEQ_SCAN(a)",
     bytes: 8,
     kind: "plan",
     name: "grizzle_a",
-    source: "statement",
+    sent: "read",
     sql: "SELECT 1",
   },
-  { advice: "", bytes: 8, kind: "plan", name: "__judge_a#0", source: "judge", sql: "SELECT 2" },
+  { advice: "", bytes: 8, kind: "plan", name: "grizzle_c", sent: "check", sql: "SELECT 2" },
   {
     advice: "INDEX_SCAN(b b_key)",
     bytes: 8,
     kind: "plan",
     name: "grizzle_b",
-    source: "statement",
+    sent: "write",
     sql: "SELECT 3",
   },
 ] as const;
@@ -68,7 +74,7 @@ describe("an action's steps, measured", () => {
         ctx,
         exhaust(
           {
-            box: "a run step, two statements and a judge block, each cold planning of 10 or 45 ms of CPU, every planning answered, or one stopped or refused, cold or warm",
+            box: "a run step and three statements, each cold planning of 10 or 45 ms of CPU, every planning answered, or one stopped or refused, cold or warm",
             caseHang: Duration.seconds(60),
             coverage: requiredInSpace<
               "complete" | "past the bar" | "stopped cold" | "stopped warm"

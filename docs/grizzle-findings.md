@@ -4390,3 +4390,34 @@ Reproduction, needing nothing of this repository: in any grizzle installation, t
 `.read` read-back that reads it whole, and a law over it judged at COMMIT. Its `explain(input)` shows a `Seq Scan` of
 the read-back. It shows nothing of the law's probe however that probe is planned, and an index's full scan and its
 keyed probe print as the same node.
+
+## No public view of the locks a served write borrows (grizzle gap; at the pin `637e1533`, lane D-QTIPIE-BUDGET, 2026-12-10)
+
+The planning budget now reads every statement a call sends from grizzle's `statementsOf`
+(`@bjornpagen/grizzle/compile`), never by walking a served file. One reading of the served file is left: the ledger's
+`cat-sessions.db.test.ts` holds that exactly the writes `catAnswerGraded`, `catEndPartGraded`, `catOpen`, `catRecord`
+and `catStart` borrow `CatSectionEnd`'s derived unit at its primary key, and `statementsOf`'s `CallStatements` holds a
+change variant's advice and statements, none of the locks its program ranks. So `@qti-pie/plan-budget/borrows.ts`
+`borrowedLocksOf` decodes `served/<login>.json` with the engine's internal decoder (`internal/plan/serve.ts`
+servedFile, `ServedChange.program.ranks[].lock`), the one import of grizzle-engine internals left here. grizzle's lane
+P-BORROWS adds each change variant's borrowed locks, in rank order, to `CallStatements`; the module goes at the pin
+that carries it.
+
+## The result suite's budgets read grizzle's explain alone, and no explain states an index's condition (grizzle limit; at the pin `637e1533`, lane D-QTIPIE-BUDGET, 2026-12-10)
+
+The result suite's budgets are grizzle's own readings (`packages/ledger/src/test/scanned-rows.ts`): a read's rows by
+its handle's `explainAnalyze`, whose executed plan keeps each scan's removed rows, and the clock guards' advice by
+`installationMapOf`. The hand PREPARE under `force_generic_plan` and the set advice, `callTuplesOf`'s cumulative counts
+of a vacuumed copy (and the VACUUM that failed on a busy shared cluster), and the COMMENT lookups of the judge's log,
+its rows tables and the clocks' heads and guards are gone. The signs of presence and the end on a test with min-times
+are held by their flight's plans; a measure's hold of their whole transaction, COMMIT included, to no sequential scan
+joins at joint pin 4, where grizzle's rule judge clears its rows tables by a TID scan.
+
+Neither an explain nor a measure states an index scan's condition: a `Plan` drops "Index Cond", and a measure counts an
+index's searches and entries, so a range over a key prefix and a probe at the whole key read the same. The windows'
+turn budget (a sign's reads of `Presence`'s primary key held equal at five windows and at a hundred and one, the guard
+of grizzle `b83d37ac`'s fix of "A judge's read that ranges a key column beside its equalities lands on the key")
+compared cumulative entry counts, which move with the page layout, so it is deleted with `callTuplesOf`; that
+regression is now held by grizzle's own proof that fixes the probe's plan. The ask stands as in "An explain reaches
+neither a write's COMMIT nor an index's condition": an explain of the served generic plan of every statement a
+transaction runs, COMMIT's included, that keeps each scan's index condition.

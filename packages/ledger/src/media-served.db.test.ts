@@ -340,9 +340,9 @@ class UnreadUpkeep extends Schema.TaggedError<UnreadUpkeep>()("UnreadUpkeep", {
 /**
  * `ServedFile`'s upkeep as the copy installed it: the function of `qti` grizzle writes as the rule
  * judge's upkeep of stored relation ServedFile (`__upkeep_served_file_<digest>`), with its body
- * (`pg_proc.prosrc`, however the migration quoted it, as `@qti-pie/plan-budget/served.ts` reads a
- * judge's), the plan advice it is set to run under (its `pg_plan_advice.advice` setting) and its
- * parameters in order, each the delta of a relation it reads, by its name and its element's type.
+ * (`pg_proc.prosrc`, however the migration quoted it), the plan advice it is set to run under (its
+ * `pg_plan_advice.advice` setting) and its parameters in order, each the delta of a relation it
+ * reads, by its name and its element's type.
  */
 const upkeepQuery = `SELECT p.prosrc AS body,
   (SELECT substr(setting, length('pg_plan_advice.advice=') + 1) FROM unnest(p.proconfig) AS setting WHERE setting LIKE 'pg\\_plan\\_advice.advice=%') AS advice,

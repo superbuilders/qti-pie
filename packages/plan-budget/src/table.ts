@@ -1,6 +1,6 @@
 /**
  * The first check's records as one table a reader works from: a row for every planned step of every
- * action, its statement's prepared name or its judge block's name, its size, and its cold and warm
+ * action, its statement's kind and prepared name, its size, and its cold and warm
  * plannings (planner memory, the backend's CPU and PostgreSQL's planning time), with the action's
  * verdict and, where the watchdog or PostgreSQL stopped the action, a row for the step it stopped
  * at.
@@ -23,7 +23,7 @@ const columns = [
   "action",
   "verdict",
   "step",
-  "source",
+  "sent",
   "name",
   "bytes",
   "cold_mb",
@@ -50,7 +50,7 @@ const rowsOf = (record: MemoryRecord): readonly (readonly string[])[] => {
     record.action,
     verdict,
     String(plan.step),
-    plan.source,
+    plan.sent,
     plan.name,
     String(plan.bytes),
     (plan.cold.usedKb / kbPerMb).toFixed(3),
@@ -75,7 +75,7 @@ const rowsOf = (record: MemoryRecord): readonly (readonly string[])[] => {
           record.action,
           verdict,
           `stop at ${String(end.step)}`,
-          end.source,
+          end.sent,
           end.name,
           String(end.bytes),
           "",

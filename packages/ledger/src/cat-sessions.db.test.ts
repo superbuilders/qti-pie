@@ -18,7 +18,7 @@
  * the retry, reading it ended, ends the session `section` with no call (docs/cat/open-questions.md,
  * "The end read absent"). The served file states that lock: the writes that borrow it are exactly
  * the four that call an engine for a session and the registration's write, which writes the end
- * (`@qti-pie/plan-budget/served.ts` borrowedLocksOf).
+ * (`@qti-pie/plan-budget/borrows.ts` borrowedLocksOf).
  *
  * Where nothing follows the adaptive section, the write that leaves nothing to present ends the
  * test, its part by `event`, the sitting final in it (ruling C1): an answer whose submission the
@@ -74,7 +74,7 @@ import { writePnpDocument } from "@qti-pie/afa-pnp/write.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
-import { borrowedLocksOf } from "@qti-pie/plan-budget/served.ts";
+import { borrowedLocksOf } from "@qti-pie/plan-budget/borrows.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
 import { Array as Arr, Duration, Effect, FileSystem, Option, Ref, Result, Schema } from "effect";
 import { catSectionOf, registerSection, retireSection } from "#ledger/cat/registrations.ts";

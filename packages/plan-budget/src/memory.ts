@@ -1,7 +1,6 @@
 /**
- * The first check over a whole composition: every action of every login its migrations serve,
- * measured by {@link measurePlans} in a fresh backend each, and judged by the planner-memory
- * ceiling.
+ * The first check over a whole composition: every action of every login it names, measured by
+ * {@link measurePlans} in a fresh backend each, and judged by the planner-memory ceiling.
  *
  * An action's record keeps what was measured and the settings it was judged by, and nothing
  * derived from them: its cold sums and its verdict are read from its plans and its end wherever
@@ -13,9 +12,15 @@
 import { Array as Arr, Effect, Option, Schema } from "effect";
 import { loadNow } from "#plan-budget/backend.ts";
 import type { WatchFailed } from "#plan-budget/backend.ts";
-import { ActionPlans, installedActions, measurePlans } from "#plan-budget/plans.ts";
+import { ActionPlans, measurePlans } from "#plan-budget/plans.ts";
 import type { Connections, MeasureFailed } from "#plan-budget/plans.ts";
-import type { DeltaUncreated, ServedAction, ServedUnreadable } from "#plan-budget/served.ts";
+import { actionsOf } from "#plan-budget/served.ts";
+import type {
+  MeasuredLogin,
+  ServedAction,
+  SnapshotUnreadable,
+  StatementsRefused,
+} from "#plan-budget/served.ts";
 import { storeLine } from "#plan-budget/store.ts";
 import type { StoreFailed } from "#plan-budget/store.ts";
 
@@ -26,13 +31,12 @@ const kbPerMb = 1024;
 
 /**
  * One action's record under the first check: the action, the bar and ceiling it was judged by, its
- * statements, judge blocks and run steps, the machine's load, and its measurement.
+ * statements and how many of them it runs, the machine's load, and its measurement.
  */
 export const MemoryRecord = Schema.Struct({
   action: Schema.String,
   budgetMs: Schema.Number,
   ceilingKb: Schema.Number,
-  judges: Schema.Number,
   load: Schema.Number,
   measured: ActionPlans,
   run: Schema.Number,
@@ -51,13 +55,12 @@ export type MemoryRecord = typeof MemoryRecord.Type;
 type MemoryVerdict = "memory" | "overBudget" | "pass" | "refused";
 
 /**
- * What a run of the first check reads: the composition's migrations and the logins it measures, the
- * bar its watchdog holds each action's cold planning to, the ceiling, and where it writes each
- * action's record, if anywhere.
+ * What a run of the first check reads: the logins it measures, each with its snapshot, the bar its
+ * watchdog holds each action's cold planning to, the ceiling, and where it writes each action's
+ * record, if anywhere.
  */
 interface MemoryRun {
-  readonly migrations: string;
-  readonly logins: readonly string[];
+  readonly logins: readonly MeasuredLogin[];
   readonly budgetMs: number;
   readonly ceilingKb: number;
   readonly out: Option.Option<string>;
@@ -167,11 +170,10 @@ const memoryRecordOf = (
   action: served.action,
   budgetMs: run.budgetMs,
   ceilingKb: run.ceilingKb,
-  judges: served.steps.filter(({ kind, source }) => source === "judge" && kind === "plan").length,
   load,
   measured,
   run: served.steps.filter(({ kind }) => kind === "run").length,
-  statements: served.steps.filter(({ source }) => source === "statement").length,
+  statements: served.steps.length,
 });
 
 /**
@@ -186,9 +188,9 @@ const memoryLineOf = (record: MemoryRecord): string => {
   const stop =
     end.kind === "complete"
       ? ""
-      : ` ${end.kind === "overBudget" ? "OVER" : "REFUSED"} at step ${String(end.step)}, ${end.planning} (${end.source} ${end.name.slice(0, 24)}, ${String(end.bytes)} bytes)${end.kind === "refused" ? `: ${end.detail.slice(0, 160)}` : ""}`;
+      : ` ${end.kind === "overBudget" ? "OVER" : "REFUSED"} at step ${String(end.step)}, ${end.planning} (${end.sent} ${end.name.slice(0, 24)}, ${String(end.bytes)} bytes)${end.kind === "refused" ? `: ${end.detail.slice(0, 160)}` : ""}`;
 
-  return `${memoryVerdictOf(record) === "pass" ? "pass" : "FAIL"} ${record.action}: cold planner ${(sums.coldKb / kbPerMb).toFixed(1)} MB of ${(record.ceilingKb / kbPerMb).toFixed(1)} (peak ${(sums.peakKb / kbPerMb).toFixed(1)}), cold CPU ${sums.coldCpuMs.toFixed(1)} ms, cold ${sums.coldMs.toFixed(1)} ms, warm ${sums.warmMs.toFixed(1)} ms; ${String(record.statements)} statements, ${String(record.judges)} judge blocks${stop}`;
+  return `${memoryVerdictOf(record) === "pass" ? "pass" : "FAIL"} ${record.action}: cold planner ${(sums.coldKb / kbPerMb).toFixed(1)} MB of ${(record.ceilingKb / kbPerMb).toFixed(1)} (peak ${(sums.peakKb / kbPerMb).toFixed(1)}), cold CPU ${sums.coldCpuMs.toFixed(1)} ms, cold ${sums.coldMs.toFixed(1)} ms, warm ${sums.warmMs.toFixed(1)} ms; ${String(record.statements)} statements${stop}`;
 };
 
 /**
@@ -203,13 +205,13 @@ export const memoryReasonOf = (record: MemoryRecord): string => {
 
   switch (end.kind) {
     case "overBudget": {
-      return `${plannedAs(end.planning)} passed ${String(record.budgetMs)} ms of CPU at step ${String(end.step)} of ${String(record.statements)} statements and ${String(record.judges)} judge blocks, a ${end.source === "judge" ? `judge block (${end.name})` : `statement (${end.name})`} of ${end.bytes.toLocaleString("en-US")} bytes; ${(sums.coldKb / kbPerMb).toFixed(1)} MB of cold planner memory in the ${String(record.measured.plans.length)} steps before it`;
+      return `${plannedAs(end.planning)} passed ${String(record.budgetMs)} ms of CPU at step ${String(end.step)} of ${String(record.statements)} statements, a ${end.sent} statement (${end.name}) of ${end.bytes.toLocaleString("en-US")} bytes; ${(sums.coldKb / kbPerMb).toFixed(1)} MB of cold planner memory in the ${String(record.measured.plans.length)} steps before it`;
     }
     case "refused": {
-      return `PostgreSQL refused the ${end.planning} planning of step ${String(end.step)}, a ${end.source} of ${end.bytes.toLocaleString("en-US")} bytes: ${end.detail.slice(0, 200)}`;
+      return `PostgreSQL refused the ${end.planning} planning of step ${String(end.step)}, a ${end.sent} statement of ${end.bytes.toLocaleString("en-US")} bytes: ${end.detail.slice(0, 200)}`;
     }
     case "complete": {
-      return `cold planner memory ${(sums.coldKb / kbPerMb).toFixed(1)} MB over the ${(record.ceilingKb / kbPerMb).toFixed(1)} MB ceiling (peak statement ${(sums.peakKb / kbPerMb).toFixed(1)} MB; cold CPU ${sums.coldCpuMs.toFixed(0)} ms) over ${String(record.statements)} statements and ${String(record.judges)} judge blocks`;
+      return `cold planner memory ${(sums.coldKb / kbPerMb).toFixed(1)} MB over the ${(record.ceilingKb / kbPerMb).toFixed(1)} MB ceiling (peak statement ${(sums.peakKb / kbPerMb).toFixed(1)} MB; cold CPU ${sums.coldCpuMs.toFixed(0)} ms) over ${String(record.statements)} statements`;
     }
   }
 };
@@ -227,10 +229,10 @@ export const measureMemory = (
   run: MemoryRun,
 ): Effect.Effect<
   readonly MemoryRecord[],
-  DeltaUncreated | MeasureFailed | ServedUnreadable | StoreFailed | WatchFailed
+  MeasureFailed | SnapshotUnreadable | StatementsRefused | StoreFailed | WatchFailed
 > =>
   Effect.gen(function* measureMemoryOf() {
-    const served = yield* installedActions(connections, run.migrations, run.logins);
+    const served = (yield* Effect.forEach(run.logins, actionsOf)).flat();
     const records: MemoryRecord[] = [];
 
     for (const action of served) {
