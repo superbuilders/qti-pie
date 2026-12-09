@@ -55,7 +55,7 @@ import type {
   PageMessage,
 } from "#plate/ui/portable-custom/protocol.ts";
 import type { PciFailureCause } from "#plate/ui/portable-custom/failures.tsx";
-import type { PciDeclared } from "#plate/ui/portable-custom/response.ts";
+import type { BoundDeclaration } from "#plate/interactions/contract.ts";
 
 /**
  * Where the PCI runs, as the host told the server: the URL of its frame page and that page's
@@ -85,7 +85,7 @@ export interface HostedPci {
    * The language and direction it stands in, each empty when nothing names one.
    */
   readonly placed: { readonly dir: string; readonly lang: string };
-  readonly posted: PciDeclared;
+  readonly posted: BoundDeclaration;
   /**
    * The HTML of the markup, and of each `template`'s content, as the page rendered them.
    */

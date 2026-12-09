@@ -8,10 +8,10 @@
  * - **What the PCI is given.** Its `dom` holds the markup the server rendered, each `template` at its
  *   end, inert. Its configuration holds the author's `data-*` properties by dataset name, the
  *   response identifier, the status `interacting`, and `boundTo`, the response's value as the host
- *   holds it when the frame is instantiated, written by the JSON binding
- *   (`#plate/ui/portable-custom/response.ts`), so a PCI the child comes back to can show the
- *   answer. Its template and context variables are empty objects: the payload node carries their
- *   identifiers alone. It is handed no state: a stored state is the server's to restore.
+ *   holds it when the frame is instantiated, written by the JSON binding (`#plate/pci/json.ts`), so
+ *   a PCI the child comes back to can show the answer. Its template and context variables are empty
+ *   objects: the payload node carries their identifiers alone. It is handed no state: a stored
+ *   state is the server's to restore.
  * - **What it writes.** Each change the frame relays, the PCI's `qti-interaction-changed` or its
  *   `getResponse()` after each input event the frame sees, is read by the JSON binding against the
  *   response's declaration and held whole as the response's value through `useResponseValue`, a
@@ -78,7 +78,7 @@ import type { FrameFacts } from "#plate/ui/portable-custom/host.ts";
 import type { Labels } from "#plate/ui/item/interactions/labels.ts";
 import { failedPhase, statusText } from "#plate/ui/portable-custom/labels.ts";
 import type { PortableCustomPhase, portableCustomKeys } from "#plate/ui/portable-custom/labels.ts";
-import type { PciDeclared } from "#plate/ui/portable-custom/response.ts";
+import type { BoundDeclaration } from "#plate/interactions/contract.ts";
 import { usePresenceTouch } from "#plate/ui/presence/beacon.ts";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 import type { Prompt } from "#plate/ui/prompt.tsx";
@@ -105,7 +105,7 @@ export interface PortableCustomProps extends Authored<Group, ClassRoot> {
   /**
    * The response the PCI writes, as its declaration types it.
    */
-  readonly posted: PciDeclared;
+  readonly posted: BoundDeclaration;
   /**
    * The `qti-prompt`, server-rendered under its scoped id, which `naming` then names the group by;
    * undefined when the interaction has none.
@@ -146,7 +146,7 @@ const templateSelector = ':scope > [data-slot="plate-portable-custom-template"]'
  * @param declared The response's declaration.
  * @returns NULL of the declared type.
  */
-const nullOfDeclared = (declared: PciDeclared): Value =>
+const nullOfDeclared = (declared: BoundDeclaration): Value =>
   nullOf(
     declared.cardinality === "record"
       ? { cardinality: "record" }

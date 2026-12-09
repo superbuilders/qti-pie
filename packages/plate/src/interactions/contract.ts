@@ -82,11 +82,10 @@ import type {
 } from "#plate/model/item.ts";
 import type { AttributeReaders } from "#plate/model/reader.ts";
 import type { PackagePath } from "#plate/model/url.ts";
-import type { Value } from "@qti-pie/processing/value.ts";
+import type { ContainerCardinality, Value } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
 import type { HostFacts } from "#plate/pci/host.ts";
-import type { DeliveredBaseType } from "#plate/model/values.ts";
-import type { Cardinality } from "#plate/vocabulary.ts";
+import type { Declared, DeliveredBaseType, RecordDeclared } from "#plate/model/values.ts";
 
 /**
  * The module kinds, each once: the one place that names them. The table of modules in
@@ -255,32 +254,7 @@ export type Parsed<N> = N extends unknown
  * read once, from a document the database admitted: a `record` declaration has no base type of its
  * own, and every other one has both attributes, inside their vocabularies.
  */
-export type BoundDeclaration = BoundRecord | BoundTo<DeliveredBaseType, Exclude<Cardinality, "record">>;
-
-/**
- * A `record` response declaration, which has no base type of its own.
- */
-export interface BoundRecord {
-  readonly cardinality: "record";
-  readonly identifier: string;
-}
-
-/**
- * A response declaration of a base type, narrowed to the base types and cardinalities a module's
- * binding names.
- *
- * @template B The base types.
- * @template C The cardinalities.
- */
-export interface BoundTo<B extends DeliveredBaseType, C extends Exclude<Cardinality, "record">> {
-  /**
-   * The declaration's `base-type`, which every declaration of another cardinality than `record`
-   * carries in a checked document (the database's "AL3 required").
-   */
-  readonly baseType: B;
-  readonly cardinality: C;
-  readonly identifier: string;
-}
+export type BoundDeclaration = Declared | RecordDeclared;
 
 /**
  * A module's binding: the one parse of the declaration an interaction names into the declaration
@@ -318,10 +292,10 @@ export const anyBinding: Binding<BoundDeclaration> = Result.succeed;
  * @returns The binding.
  */
 export const bindingOf =
-  <const B extends DeliveredBaseType, const C extends Exclude<Cardinality, "record">>(table: {
+  <const B extends DeliveredBaseType, const C extends "single" | ContainerCardinality>(table: {
     readonly baseTypes: readonly B[];
     readonly cardinalities: readonly C[];
-  }): Binding<BoundTo<B, C>> =>
+  }): Binding<Declared<B, C>> =>
   (declaration) => {
     const cardinality = table.cardinalities.find((value) => value === declaration.cardinality);
     if (cardinality === undefined || declaration.cardinality === "record") {
@@ -344,7 +318,7 @@ export const bindingOf =
  * @returns The binding.
  */
 export const withRecords =
-  <D extends BoundDeclaration>(binding: Binding<D>): Binding<D | BoundRecord> =>
+  <D extends BoundDeclaration>(binding: Binding<D>): Binding<D | RecordDeclared> =>
   (declaration) =>
     declaration.cardinality === "record" ? Result.succeed(declaration) : binding(declaration);
 
