@@ -942,6 +942,34 @@ describe("the spoken structure of powers, roots and scripts", () => {
     );
   });
 
+  it("FN8: a pair of two empty scripts says nothing and counts as no pair: x with none none before it and two postscript pairs is said as x with the two postscript pairs alone", () => {
+    /**
+     * An empty script is unsaid (FN8), so a pair of two is no script beside the base at all: its
+     * words are the words of the same `mmultiscripts` without it.
+     */
+    const postscripts = [
+      token("mi", "a"),
+      token("mi", "b"),
+      token("mi", "c"),
+      token("mi", "d"),
+    ] as const;
+
+    assert.strictEqual(
+      formulaText(
+        mathOf(
+          el("mmultiscripts", [
+            token("mi", "x"),
+            ...postscripts,
+            el("mprescripts", []),
+            el("none", []),
+            el("none", []),
+          ]),
+        ),
+      ),
+      formulaText(mathOf(el("mmultiscripts", [token("mi", "x"), ...postscripts]))),
+    );
+  });
+
   it('FN9: a large operator with limits says its name, its limits and "of" before its term, by ClearSpeak\'s large-operator words', () => {
     const i = token("mi", "i");
     const lower = el("mrow", [i, token("mo", "="), token("mn", "1")]);

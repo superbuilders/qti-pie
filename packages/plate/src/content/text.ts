@@ -418,10 +418,19 @@ const scriptedTokens = (
     end: readonly string[],
   ): readonly string[] | undefined =>
     script.kind === "element" && script.local === "none" ? undefined : ended([script], end, false);
-  const pairOf = ([sub, sup]: readonly [MathChild<unknown>, MathChild<unknown>]): ScriptPair => [
-    scriptOf(sub, subscriptEndWords),
-    scriptOf(sup, superscriptEndWords),
-  ];
+  const pairsOf = (
+    pairs: readonly (readonly [MathChild<unknown>, MathChild<unknown>])[],
+  ): readonly ScriptPair[] =>
+    pairs.flatMap(([subscript, superscript]): readonly ScriptPair[] => {
+      const sub = scriptOf(subscript, subscriptEndWords);
+      const sup = scriptOf(superscript, superscriptEndWords);
+
+      if (sub !== undefined) {
+        return [[sub, sup]];
+      }
+
+      return sup === undefined ? [] : [[sub, sup]];
+    });
 
   if (element.local === "msqrt") {
     return [...rootWords({ kind: "whole", n: 2 }), ...ended(element.children, rootEndWords, true)];
@@ -453,7 +462,7 @@ const scriptedTokens = (
         ? undefined
         : [
             ...baseOf(base),
-            ...multiscriptWords({ post: pairs.post.map(pairOf), pre: pairs.pre.map(pairOf) }),
+            ...multiscriptWords({ post: pairsOf(pairs.post), pre: pairsOf(pairs.pre) }),
           ];
     },
     mover: ([base, over, ...rest]) =>

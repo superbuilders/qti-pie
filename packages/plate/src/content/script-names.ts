@@ -193,13 +193,14 @@ export const quantityWords: readonly string[] = ["the", "quantity"];
 export const superscriptEndWords: readonly string[] = ["end", "super"];
 
 /**
- * One pair of an `mmultiscripts`'s scripts, each its words with its end already said, none for an
- * empty script (`none`), which is said by no words.
+ * One pair of an `mmultiscripts`'s scripts that holds a script, each its words with its end already
+ * said, none for an empty script (`none`), which is said by no words. A pair of two empty scripts
+ * says nothing and is no pair the words count, so it is no `ScriptPair`: its reader leaves it out
+ * before it counts a side's pairs.
  */
-export type ScriptPair = readonly [
-  sub: readonly string[] | undefined,
-  sup: readonly string[] | undefined,
-];
+export type ScriptPair =
+  | readonly [sub: readonly string[], sup: readonly string[] | undefined]
+  | readonly [sub: undefined, sup: readonly string[]];
 
 /**
  * Give the words of one pair of scripts: its subscript, "and", its superscript, each after its
@@ -218,7 +219,8 @@ const pairWords = (prefix: readonly string[], [sub, sup]: ScriptPair): readonly 
 /**
  * Give the words of an `mmultiscripts`'s scripts, after its base: each prescript pair, then each
  * postscript pair, each pair's subscript then its superscript, "with 2 prescripts" or "with 2
- * postscripts" first where a side holds more than one pair.
+ * postscripts" first where a side holds more than one pair. Each pair holds a script
+ * ({@link ScriptPair}), so the counts are of the pairs said.
  *
  * @param scripts The scripts' pairs.
  * @param scripts.pre The prescript pairs.
