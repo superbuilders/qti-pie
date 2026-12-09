@@ -4,23 +4,23 @@
  * Q5.15; the W5 amendment's C19).
  *
  * The package is read whole (`readEntries`), under the name its caller gives it, the key its rows
- * are stored under (`PackageName`, `#pantry/qti/limits.ts`): a name that is none is refused before
- * anything is read ({@link BadPackageName}). Its manifest is decoded and shredded. Its `identifier`
- * is the package's data, which the database holds to its laws as it holds every attribute, never
- * its key. The documents it names are the (href, type) pairs of its resources whose type
- * `RootOfType` maps (spec reading `resource-href`, `namedDocuments`), and each path one names that
- * an entry holds is shredded once: the manifest's path is the manifest's alone, no resource's
- * document (reading `manifest-document`). A named href no entry holds is shredded as nothing: the
- * package's laws refuse it in the database (`entry-kind`). Each document's references are then
- * resolved as the import resolves them (`referenceRowsOf`), so the package names every path the
- * import writes a `ReferencePath` or a `TextReferencePath` of.
+ * are stored under, which arrives parsed (`StoredName`, `#pantry/qti/limits.ts`), so no row is
+ * built under a name the database would refuse. Its manifest is decoded and shredded. Its
+ * `identifier` is the package's data, which the database holds to its laws as it holds every
+ * attribute, never its key. The documents it names are the (href, type) pairs of its resources
+ * whose type `RootOfType` maps (spec reading `resource-href`, `namedDocuments`), and each path one
+ * names that an entry holds is shredded once: the manifest's path is the manifest's alone, no
+ * resource's document (reading `manifest-document`). A named href no entry holds is shredded as
+ * nothing: the package's laws refuse it in the database (`entry-kind`). Each document's references
+ * are then resolved as the import resolves them (`referenceRowsOf`), so the package names every
+ * path the import writes a `ReferencePath` or a `TextReferencePath` of.
  *
  * {@link readPackage} judges no law: what it refuses is what the reader, the container and the codec
  * refuse, and every law is the database's, met when `importPackage` (`#pantry/import/package.ts`)
  * writes the package. Nothing here reaches the author login (`#pantry/qti/logins.ts`), whose
  * workload grizzle builds when that module is evaluated.
  */
-import { Array as Arr, Brand, Effect, Option, Order, Schema } from "effect";
+import { Array as Arr, Brand, Effect, Option, Order } from "effect";
 import type { FileSystem, PlatformError } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { grammar } from "#pantry/grammar/install.ts";
@@ -35,12 +35,12 @@ import {
 import { ownViewOf } from "#pantry/import/fold.ts";
 import { ruleOfError } from "#pantry/import/rules.ts";
 import type { ImportRefused } from "#pantry/import/rules.ts";
-import type { ListedDocument, PackageName } from "#pantry/import/write.ts";
+import type { ListedDocument } from "#pantry/import/write.ts";
 import { shredGrammarOf } from "#pantry/model/composed.ts";
 import { shred } from "#pantry/model/shred.ts";
 import { PackageReadError, readEntries } from "#pantry/package/read.ts";
 import type { PackageFile } from "#pantry/package/read.ts";
-import { isPackageName } from "#pantry/qti/limits.ts";
+import type { StoredName } from "#pantry/qti/limits.ts";
 import { manifestPath } from "#pantry/vocab/terms/package.ts";
 
 /**
@@ -72,7 +72,7 @@ const packagePath = Brand.nominal<PackagePath>();
  * A package as the import writes it: what {@link readPackage} read, before the database.
  *
  * - `name`: the name its caller gives it, the key its `Package` row takes and every other row of it
- *   holds (`PackageName`); the manifest's `identifier` is no key, since IMS Content Packaging makes
+ *   holds (`StoredName`); the manifest's `identifier` is no key, since IMS Content Packaging makes
  *   it unique within its manifest alone, and two packages may share one.
  * - `manifest`: the manifest, `imsmanifest.xml` at the package root, shredded, of the document type
  *   `manifest`.
@@ -95,38 +95,9 @@ export interface QtiPackage {
   readonly documents: readonly ListedDocument[];
   readonly files: ReadonlyMap<PackagePath, File>;
   readonly manifest: ListedDocument;
-  readonly name: PackageName;
+  readonly name: StoredName;
   readonly referenced: ReadonlySet<PackagePath>;
 }
-
-/**
- * The name a caller gave a package is no name a package can be stored under: an NCName, an XML name
- * with no colon, of at most 255 UTF-8 bytes (`PackageName`, `#pantry/qti/limits.ts`).
- * Nothing was read.
- */
-export class BadPackageName extends Schema.TaggedError<BadPackageName>()("BadPackageName", {
-  name: Schema.String,
-}) {
-  /**
-   * The name, why no package can be stored under it, and what a name is.
-   */
-  override get message(): string {
-    return `No package can be stored under the name ${JSON.stringify(this.name)}: a package's name is an XML name with no colon and no space (an NCName) of at most 255 bytes, such as g3-science or MANIFEST-1. Name the package with one.`;
-  }
-}
-
-/**
- * Hold a caller's name for a package to `PackageName`'s language, an NCName of at most 255 UTF-8
- * bytes (`isPackageName`, `#pantry/qti/limits.ts`), before anything is read,
- * so no row is built under a name the database would refuse.
- *
- * @param name - The name the caller gave.
- * @returns The name. Fails with {@link BadPackageName} where no package can be stored under it.
- */
-export const requirePackageName = (
-  name: string,
-): Effect.Effect<QtiPackage["name"], BadPackageName> =>
-  isPackageName(name) ? Effect.succeed(name) : Effect.fail(new BadPackageName({ name }));
 
 /**
  * Read and shred one document of the package.
@@ -172,7 +143,7 @@ const documentTypeOf = <T extends string>(
  */
 const listDocuments = Effect.fn("import.listDocuments")(function* listDocuments(
   dir: string,
-  name: QtiPackage["name"],
+  name: StoredName,
 ) {
   const entries = yield* readEntries(dir);
   const manifestEntry = entries.find(({ kind }) => kind === "manifest");
@@ -253,7 +224,7 @@ const isReadRefusal = <E extends { readonly _tag: string }>(
  * @returns Every path a reference resolves to, each once.
  */
 const referencedOf = (
-  name: QtiPackage["name"],
+  name: StoredName,
   documents: readonly ListedDocument[],
 ): ReadonlySet<PackagePath> =>
   new Set(
@@ -275,26 +246,23 @@ const referencedOf = (
  * value it returns under that name, and reads nothing of the directory again.
  *
  * @param dir - The package directory or `.zip` file.
- * @param name - The package's name, the key it is stored under: an NCName of at most
- *   (`PackageName`).
- * @returns The package. Fails with `BadPackageName` before anything is read where no package can be
- *   stored under `name`; with `ImportRefused` naming the rule the reader, the container or the
- *   codec refused the package under; and with the platform's error when the package cannot be
+ * @param name - The package's name, the key it is stored under, as its boundary parsed it.
+ * @returns The package. Fails with `ImportRefused` naming the rule the reader, the container or
+ *   the codec refused the package under, and with the platform's error when the package cannot be
  *   read.
  */
 export const readPackage = Effect.fn("import.readPackage")(function* readPackage(
   dir: string,
-  name: string,
+  name: StoredName,
 ): Effect.fn.Return<
   QtiPackage,
-  BadPackageName | ImportRefused | PlatformError.PlatformError,
+  ImportRefused | PlatformError.PlatformError,
   FileSystem.FileSystem
 > {
-  const named = yield* requirePackageName(name);
-  const { documents, entries, manifest } = yield* listDocuments(dir, named).pipe(
+  const { documents, entries, manifest } = yield* listDocuments(dir, name).pipe(
     Effect.catchIf(isReadRefusal, (refusal) => Effect.fail(ruleOfError(refusal))),
   );
-  const referenced = referencedOf(named, [manifest, ...documents]);
+  const referenced = referencedOf(name, [manifest, ...documents]);
   const files = new Map(
     entries.map(
       ({ bytes, path }) => [packagePath(path), new File([blobPartOf(bytes)], path)] as const,
@@ -307,5 +275,5 @@ export const readPackage = Effect.fn("import.readPackage")(function* readPackage
     referenced: referenced.size,
   });
 
-  return { documents, files, manifest, name: named, referenced };
+  return { documents, files, manifest, name, referenced };
 });

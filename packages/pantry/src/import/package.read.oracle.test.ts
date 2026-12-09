@@ -44,9 +44,7 @@ const codecAgrees = Effect.fn("test.packageRead.codecAgrees")(function* codecAgr
   dir: string,
 ) {
   const expected = yield* oracleCodecRule(yield* readEntries(dir));
-  const read = yield* Effect.result(
-    readProgram(dir, nameOf(dir)).pipe(Effect.catchTag("BadPackageName", Effect.die)),
-  );
+  const read = yield* Effect.result(readProgram(dir, nameOf(dir)));
 
   assert.deepStrictEqual(
     Result.isFailure(read) ? Option.some(ruleOf(read.failure)) : Option.none(),

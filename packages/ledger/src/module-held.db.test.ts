@@ -56,6 +56,7 @@ import { mediaPolicy } from "@qti-pie/pantry/qti/media-policy.ts";
 import { Array as Arr, Duration, Effect, FileSystem, Formatter, Option, Result } from "effect";
 import { openServedItem, pciFactsOf } from "#ledger/served-item.ts";
 import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 
 /**
  * This run's own token, in every package name it publishes under, so no run meets a package an
@@ -987,7 +988,7 @@ const lawNamesOf = (broken: g.BrokenLaws): readonly string[] =>
  */
 const publishCase = Effect.fn("module-held.publish")(function* publishCase(
   c: DrawnCase,
-  name: string,
+  name: StoredName,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${name}-` });
@@ -1042,7 +1043,7 @@ const publishCase = Effect.fn("module-held.publish")(function* publishCase(
  */
 const routedCase = Effect.fn("module-held.routed")(function* routedCase(
   c: DrawnCase,
-  name: string,
+  name: StoredName,
 ) {
   const { suite } = yield* SuiteLogin;
   const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
@@ -1142,7 +1143,9 @@ describe.skipIf(Option.isNone(lease))("Module held, on the lease's result databa
               },
               (c, note) =>
                 Effect.gen(function* holdCase() {
-                  const name = `module-held-${run}-${sha256Hex(JSON.stringify(c)).slice(0, 16)}`;
+                  const name = StoredName.make(
+                    `module-held-${run}-${sha256Hex(JSON.stringify(c)).slice(0, 16)}`,
+                  );
                   const expected = verdictOf(c);
                   const served = servedIn(c);
                   const got = yield* Effect.scoped(publishCase(c, name));

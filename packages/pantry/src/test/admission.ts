@@ -20,6 +20,7 @@ import { vocabularyFacets } from "#pantry/grammar/facets.ts";
 import { fragmentType } from "#pantry/grammar/include.ts";
 import { importPackage } from "#pantry/import/package.ts";
 import { readPackage } from "#pantry/import/read.ts";
+import { StoredName } from "#pantry/qti/limits.ts";
 
 /**
  * The QTI 3.0.1 ASI namespace, the namespace of every root an admission package lists.
@@ -232,7 +233,7 @@ export const writePackageOf = Effect.fn("admission.packageOf")(function* writePa
     yield* writeEntries(out, [first, ...documents], plain);
 
     const listed = new Set([first, ...documents, ...plain].map(({ file }) => file));
-    const read = yield* Effect.option(readPackage(out, "admission"));
+    const read = yield* Effect.option(readPackage(out, StoredName.make("admission")));
     const missing = Option.match(read, {
       onNone: (): readonly string[] => [],
       onSome: ({ referenced }): readonly string[] =>
@@ -287,7 +288,7 @@ export const AdmissionVerdict = Schema.Union([
 const importOnce = Effect.fn("admission.importOnce")(function* importOnce(
   workload: Parameters<typeof importPackage>[0],
   folder: string,
-  name: string,
+  name: StoredName,
 ) {
   return yield* readPackage(folder, name).pipe(
     Effect.flatMap((pkg) => importPackage(workload, pkg)),
@@ -347,7 +348,7 @@ const turnstile = Semaphore.makeUnsafe(1);
 export const admitPackage = Effect.fn("admission.admit")(function* admitPackage(
   workload: Parameters<typeof importPackage>[0],
   folder: string,
-  name: string,
+  name: StoredName,
 ) {
   yield* Semaphore.withPermit(turnstile)(Effect.void);
 

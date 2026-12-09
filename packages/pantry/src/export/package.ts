@@ -24,6 +24,7 @@ import { MediaStore } from "#pantry/package/media.ts";
 import type { MediaMissing } from "#pantry/package/media.ts";
 import { writeZip } from "#pantry/package/zip.ts";
 import type { ZipEntry } from "#pantry/package/zip.ts";
+import type { StoredName } from "#pantry/qti/limits.ts";
 import type { AuthorRole } from "#pantry/qti/roles.ts";
 
 /**
@@ -71,7 +72,7 @@ type EntriesError = gRuntime.OpenError | gRuntime.CallError | PackageNotFound | 
  *   `PackageNotFound`, every one an export raises before it writes.
  */
 export const exportEntries = Effect.fn("export.exportEntries")(function* exportEntries(
-  name: string,
+  name: StoredName,
 ): Effect.fn.Return<
   readonly ZipEntry[],
   EntriesError,
@@ -130,7 +131,7 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
  *   store's or the file system's error.
  */
 export const exportPackage = Effect.fn("export.exportPackage")(function* exportPackage(
-  name: string,
+  name: StoredName,
   target: string,
 ): Effect.fn.Return<
   readonly ZipEntry[],

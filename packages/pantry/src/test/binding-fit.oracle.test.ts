@@ -83,6 +83,7 @@ import { laws } from "#pantry/test/installed-laws.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { viewedDeclarationsOf } from "#pantry/test/declaration-queries.ts";
 import { nodePlacesOf, placeKey } from "#pantry/test/places.ts";
+import { StoredName } from "#pantry/qti/limits.ts";
 
 /**
  * Every law the host judges, read once.
@@ -312,7 +313,7 @@ const holds = (site: BindingSite, state: BindingState) =>
     const label = `${site.kind} ${site.attribute} ${site.identifier} ${state}`;
     const expected = expectationOf(site, state);
     const entries = bindingCase(base, site, state);
-    const program = yield* readProgram(yield* scopedPackage(entries), "scoped");
+    const program = yield* readProgram(yield* scopedPackage(entries), StoredName.make("scoped"));
     const places = nodePlacesOf(program.inputs);
     const ofSite = <Row extends BindingRow>(rows: Iterable<Row>) =>
       [...rows].filter(

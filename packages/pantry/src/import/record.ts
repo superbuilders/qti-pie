@@ -10,6 +10,7 @@
 import type * as g from "@bjornpagen/grizzle";
 import { keyTextOf } from "#pantry/import/key-text.ts";
 import type { PackagePath } from "#pantry/import/read.ts";
+import type { StoredName } from "#pantry/qti/limits.ts";
 import type { Entry, Media, Package } from "#pantry/qti/package.ts";
 
 /**
@@ -48,7 +49,7 @@ export interface PackageRecord {
 export const packageRecordOf = (input: {
   readonly documents: readonly PackagePath[];
   readonly media: readonly MediaFile[];
-  readonly name: g.Addition<typeof Package>["package"];
+  readonly name: StoredName;
 }): PackageRecord => ({
   entries: new Map<string, g.Addition<typeof Entry>>([
     ...input.documents.map(

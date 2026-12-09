@@ -51,6 +51,7 @@ import { composed } from "#pantry/grammar/compose.ts";
 import { materialize, materializeSpec, materializeZip, zipMembers } from "#pantry/test/fixtures.ts";
 import { judge as judgeByOracle, lawNames, lawsOf } from "#pantry/test/oracle.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
+import { StoredName } from "#pantry/qti/limits.ts";
 
 /**
  * The file system and processes the fixtures' materializer and `readEntries` need.
@@ -63,7 +64,7 @@ const TestLayer = NodeChildProcessSpawner.layer.pipe(
  * The name the entries are built under: the property is over their paths, kinds and digests, which
  * the name only stamps.
  */
-const recordName: g.Addition<typeof Package>["package"] = "probe";
+const recordName = StoredName.make("probe");
 
 /**
  * The paths a listing draws from: the manifest, files at the root and below, and names with a

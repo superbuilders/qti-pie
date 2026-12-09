@@ -48,14 +48,9 @@ import type { Composed } from "#pantry/model/composed.ts";
 import { endsOf } from "#pantry/model/folds.ts";
 import type { FlatRows, NodeRow, XdmDocument } from "#pantry/model/xdm.ts";
 import type { Document } from "#pantry/qti/chardata.ts";
+import type { StoredName } from "#pantry/qti/limits.ts";
 import type { Node } from "#pantry/qti/node.ts";
 import type { Place, Qti } from "#pantry/qti/schema.ts";
-
-/**
- * A package's name as a row holds it: `Package`'s key, every row's `package`, read off the insert
- * row of `Qti`'s `Package`, so the XML side types it through the schema alone.
- */
-export type PackageName = InsertRow<"Package">["package"];
 
 /**
  * Where one document stands in its package, beside its view: every overlay builder's `ids` argument
@@ -85,7 +80,7 @@ export interface DocumentPlace {
   /**
    * The package's name, its key.
    */
-  readonly package: PackageName;
+  readonly package: StoredName;
   /**
    * The document's path in the package, its entry's.
    */
@@ -146,7 +141,7 @@ export interface PlacedDocument {
  * @returns Each document placed and viewed, in the order given.
  */
 export const nodeIdsOf = (
-  name: PackageName,
+  name: StoredName,
   documents: readonly ListedDocument[],
   entries: Iterable<string>,
 ): readonly PlacedDocument[] => {

@@ -40,6 +40,7 @@ import type { LedgerLawName } from "#ledger/laws.ts";
 import { gradedCalls, storedProgramsOf } from "#ledger/test/graded-calls.ts";
 import { ResultLevel } from "#ledger/test/result-level.ts";
 import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 
 /**
  * The file's copy of the result database (`#ledger/test/result-suite.ts` ResultFile).
@@ -49,7 +50,7 @@ const copy = "item_stage";
 /**
  * This run's package, so a replay of the file meets no package of an earlier run.
  */
-const name = `item-stage-${randomBytes(6).toString("hex")}`;
+const name = StoredName.make(`item-stage-${randomBytes(6).toString("hex")}`);
 
 /**
  * The item's document, at the package's root.

@@ -45,6 +45,7 @@ import { QtiBase } from "#pantry/qti/base.ts";
 import { Author, Uploader } from "#pantry/qti/roles.ts";
 import { migrationClientOf } from "#pantry/test/file-database.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
+import { StoredName } from "#pantry/qti/limits.ts";
 
 const fixtures = inject("fixtures");
 
@@ -248,9 +249,12 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
       "stores two packages that share a manifest identifier under their two names, and neither replaces the other (spec reading `package-name`)",
       () =>
         Effect.gen(function* sharedIdentifier() {
-          const stored = yield* importDir(fixtures.simple, "shared-identifier-a");
-          const second = yield* importDir(fixtures.simple, "shared-identifier-b");
-          const repeated = yield* importDir(fixtures.simple, "shared-identifier-a");
+          const stored = yield* importDir(fixtures.simple, StoredName.make("shared-identifier-a"));
+          const second = yield* importDir(fixtures.simple, StoredName.make("shared-identifier-b"));
+          const repeated = yield* importDir(
+            fixtures.simple,
+            StoredName.make("shared-identifier-a"),
+          );
 
           assert.deepStrictEqual(
             [stored.package, second.package, repeated.package],
@@ -258,8 +262,8 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
             "IMS Content Packaging 1.2 makes a manifest's identifier \"unique within the Manifest\" alone (section 6.11.4), so two packages may share one, and a package is the name its importer gives it: simple's bytes under two names, each imported, then the first again",
           );
           assert.strictEqual(repeated.outcome, "unchanged");
-          assert.isTrue(yield* packageStored("shared-identifier-a"));
-          assert.isTrue(yield* packageStored("shared-identifier-b"));
+          assert.isTrue(yield* packageStored(StoredName.make("shared-identifier-a")));
+          assert.isTrue(yield* packageStored(StoredName.make("shared-identifier-b")));
         }),
     );
 
@@ -292,7 +296,7 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
           /**
            * A name this run draws, stored nowhere before.
            */
-          const name = `transient-once-${randomUUID()}`;
+          const name = StoredName.make(`transient-once-${randomUUID()}`);
           const attempts = yield* Ref.make(0);
           const failed = yield* Effect.flip(
             importDir(fixtures.simple, name).pipe(
@@ -331,7 +335,7 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
            * A name this run draws, stored nowhere before the import, so only this apply's commit
            * can be what the second import finds, on a lease any run has used before.
            */
-          const name = `commit-unknown-again-${randomUUID()}`;
+          const name = StoredName.make(`commit-unknown-again-${randomUUID()}`);
           const attempts = yield* Ref.make(0);
 
           assert.isFalse(yield* packageStored(name), `${name} is stored before the import`);
@@ -369,7 +373,7 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
          * A name of its own, which no test stores and this one never writes, so no earlier import
          * leaves a package there.
          */
-        const name = "commit-unknown-never-stored";
+        const name = StoredName.make("commit-unknown-never-stored");
         const result = yield* Effect.result(
           importDir(fixtures.simple, name).pipe(
             Effect.provideService(WrapApply, () => Effect.fail(commitUnknown)),
@@ -390,7 +394,7 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
          * A name this run draws, which `simple` is stored under, then `utf16`, an accepted fixture
          * of other bytes.
          */
-        const name = `one-revision-${randomUUID()}`;
+        const name = StoredName.make(`one-revision-${randomUUID()}`);
         const stored = yield* importDir(fixtures.simple, name);
         const other = yield* Effect.flip(importDir(yield* materialize("utf16"), name));
         const again = yield* importDir(fixtures.simple, name);

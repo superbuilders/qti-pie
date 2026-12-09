@@ -34,13 +34,7 @@ import type { InstanceMember } from "#pantry/import/overlays/tests.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import type { ImportProgram } from "#pantry/import/program.ts";
 import { documentRowsOf, nodeIdsOf, rootInsertOf } from "#pantry/import/write.ts";
-import type {
-  DocumentLayerRows,
-  NodeFields,
-  DocumentPlace,
-  NodeMember,
-  NodeRoot,
-} from "#pantry/import/write.ts";
+import type { DocumentLayerRows, NodeFields, NodeMember, NodeRoot } from "#pantry/import/write.ts";
 import { assemble } from "#pantry/model/assemble.ts";
 import { foldGrammarOf } from "#pantry/model/composed.ts";
 import type { Composed } from "#pantry/model/composed.ts";
@@ -71,6 +65,7 @@ import type { XdmFeature } from "#pantry/test/gen/xdm.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { rowSetOf } from "#pantry/test/row-sets.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
+import { StoredName } from "#pantry/qti/limits.ts";
 
 const fixtures = inject("fixtures");
 
@@ -83,7 +78,7 @@ const documents = xdmDocument(grammar, new Set(), anyRoot);
 /**
  * The manifest identifier the rows of one generated document are written under.
  */
-const packageIdentifier: DocumentPlace["package"] = "MANIFEST-generated";
+const packageIdentifier = StoredName.make("MANIFEST-generated");
 
 /**
  * The path the rows of one generated document are written under.

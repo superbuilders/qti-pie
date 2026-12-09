@@ -66,6 +66,7 @@ import {
 import type { QueryResultRow } from "pg";
 import { resultDatabaseOf, resultSettingsOf } from "#ledger/test/result-database.ts";
 import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 
 /**
  * The file's copy of the result database (`#ledger/test/result-suite.ts` ResultFile).
@@ -490,7 +491,7 @@ const manifestXmlOf = (pkg: string, entries: readonly string[]) =>
  * @param entries - The paths of the files it names.
  * @returns The served and the withheld paths.
  */
-const publishedItemOf = (pkg: string, entries: readonly string[]) =>
+const publishedItemOf = (pkg: StoredName, entries: readonly string[]) =>
   Effect.scoped(
     Effect.gen(function* publishPackage() {
       const { suite } = yield* SuiteLogin;
@@ -554,7 +555,9 @@ describe.skipIf(Option.isNone(lease))("the files an item names that the delivery
                 },
                 (entries, c) =>
                   Effect.gen(function* oneCase() {
-                    const pkg = `${name}-${String(yield* Ref.getAndUpdate(runs, (k) => k + 1))}`;
+                    const pkg = StoredName.make(
+                      `${name}-${String(yield* Ref.getAndUpdate(runs, (k) => k + 1))}`,
+                    );
                     const item = yield* publishedItemOf(pkg, entries);
 
                     for (const entry of entries) {

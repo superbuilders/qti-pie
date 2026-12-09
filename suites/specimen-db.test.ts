@@ -33,6 +33,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { ImportLive, uploaderDb } from "@qti-pie/pantry/db/layer.ts";
 import { admitPackage, writeAdmissionPackage } from "@qti-pie/pantry/test/admission.ts";
 import { localMediaStore } from "@qti-pie/pantry/package/media.ts";
+import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { openAdmitted, unsupportedFeatures } from "@qti-pie/plate";
 import { everyCase } from "@qti-pie/specimen/specimen";
 import { Effect, FileSystem, Formatter, Layer, Option } from "effect";
@@ -97,7 +98,7 @@ layer(importer, { excludeTestServices: true })(
                       folder: Option.none(),
                     });
 
-                    const name = `sp-${run}-${digest}`;
+                    const name = StoredName.make(`sp-${run}-${digest}`);
                     const verdict = yield* admitPackage(db.workload, folder, name);
 
                     assert.deepStrictEqual(verdict, { _tag: "Admitted", name });

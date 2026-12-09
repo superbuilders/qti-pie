@@ -35,7 +35,7 @@ import { AuthorAppLayer, UploaderAppLayer, authorDb } from "#pantry/db/layer.ts"
 import { primedConnection } from "#pantry/db/connection.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { Node } from "#pantry/qti/node.ts";
-import { EntryPath, PackageName } from "#pantry/qti/limits.ts";
+import { EntryPath, PackageName, StoredName } from "#pantry/qti/limits.ts";
 import { LookupValue, MapKey } from "#pantry/qti/mapping.ts";
 import { CatalogId, CellTable, HeaderToken } from "#pantry/qti/names.ts";
 import { AssembledCatalog } from "#pantry/qti/overlay-queries/catalog.ts";
@@ -56,7 +56,7 @@ import { natural } from "#pantry/grammar/install.ts";
 /**
  * The package's name, which every view's row holds.
  */
-const packageName = "views";
+const packageName = StoredName.make("views");
 
 /**
  * The item's mapping's keys, as written: one key twice, and one with a tab, which a map key's
