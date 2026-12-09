@@ -70,7 +70,8 @@ const xmlSide = [
 /**
  * The PostgreSQL side, what pantry keeps once filling is split out, at today's paths, as globs
  * relative to `src`: the
- * schema, its roles and logins, the grammar's generators and installed constants, the inventory
+ * schema, its roles and logins, the grammar's generators, its stored composition and installed
+ * constants, the inventory
  * data and its offline derivers, the database layer, the scan and its paging, and the refusal
  * report with its law catalog.
  *
@@ -82,6 +83,7 @@ const databaseSide = [
   "export/pages.ts",
   "export/scan.ts",
   "grammar/*.ts",
+  "grammar/production.generated.json",
   "import/refusal.ts",
   "installations.ts",
   "package/refusal-origin.ts",
@@ -99,8 +101,9 @@ const databaseSide = [
  * does not list: a module is private by that map, not by its folder. S10 adds `ingest` when it
  * splits it out of `import/package.ts`. The terms the schema and the row builders both read
  * (`vocab/terms/`), the representation's stated limits (`qti/limits.ts`) and the node kinds'
- * rosters (`grammar/kinds.ts`) are here too: each builds no relation, so the row builders read them
- * without evaluating the schema.
+ * rosters (`grammar/kinds.ts`) are here too, and so is production's stored grammar
+ * (`grammar/production.ts`), which the row builders read as `install.ts` does: each builds no
+ * relation, so the row builders read them without evaluating the schema.
  *
  * `vocab/open.ts` is not here: S10 splits it into its generator and the reader that shred runs.
  * Nor is `vocab/derive/`, which runs offline.
@@ -110,6 +113,7 @@ const handoff = [
   "export/scan.ts",
   "grammar/install.ts",
   "grammar/kinds.ts",
+  "grammar/production.ts",
   "qti/limits.ts",
   "qti/schema.ts",
   "vocab/inventory/*.ts",

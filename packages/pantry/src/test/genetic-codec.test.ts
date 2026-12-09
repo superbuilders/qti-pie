@@ -58,7 +58,7 @@ import { anyRoot, xdmDocument } from "#pantry/test/gen/xdm.ts";
 import { fileScratchDirectory } from "#pantry/test/scratch.ts";
 import { searchWidth, settings } from "#pantry/test/settings.ts";
 import { OracleLayer, requireRecordsLibxml2 } from "#pantry/xml/oracle.ts";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 
 /**
  * A document a table keeps by value: its text and the charset it is encoded in.

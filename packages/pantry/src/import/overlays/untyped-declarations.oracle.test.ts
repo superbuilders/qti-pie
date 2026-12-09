@@ -30,7 +30,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Option } from "effect";
 import { baseTypes } from "#pantry/grammar/attributes.ts";
 import { recordCardinality, typedCardinalities } from "#pantry/grammar/compose.ts";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { boxHolds } from "#pantry/test/box.ts";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
 import { genomeOf } from "#pantry/test/gen/genetic/genome.ts";

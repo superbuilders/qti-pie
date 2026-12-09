@@ -29,7 +29,7 @@ import { assert, describe, layer } from "@effect/vitest";
 import { Console, Effect, FileSystem } from "effect";
 import { census, countsOf, readings, statuses } from "#pantry/test/alignment.ts";
 import type { Rule } from "#pantry/test/alignment.ts";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { liveRegister } from "#pantry/test/live-readings.ts";
 
 /**

@@ -23,6 +23,7 @@ import { Array as Arr, Effect, Equal, Formatter, Option, Record as Rec, Result }
 import { readXml } from "@qti-pie/crust/read.ts";
 import { followPairsOf, placedStep, placementOf, stepOf } from "#pantry/grammar/content.ts";
 import * as install from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { nonElementKinds } from "#pantry/grammar/kinds.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { foldGrammarOf, shredGrammarOf } from "#pantry/model/composed.ts";
@@ -55,11 +56,6 @@ import { Scratch, scratchSchema, StandInAttribute, written } from "#pantry/test/
 import { nameOf } from "#pantry/test/package-name.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
 import { PackageLocation } from "#pantry/package/read.ts";
-
-/**
- * The composed grammar `install.ts` declares its relations from, read once when it loads.
- */
-const { grammar } = install;
 
 /**
  * Spell a check's name as the oracle law it states: its underscores as spaces, the one change a

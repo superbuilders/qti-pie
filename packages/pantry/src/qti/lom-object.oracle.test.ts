@@ -30,7 +30,7 @@ import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect } from "effect";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { genomeOf } from "#pantry/test/gen/genetic/genome.ts";
 import { judgeOne } from "#pantry/test/gen/genetic/judge.ts";
 import { scratchDirectory } from "#pantry/test/scratch.ts";

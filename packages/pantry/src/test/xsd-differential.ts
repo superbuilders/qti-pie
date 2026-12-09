@@ -22,7 +22,7 @@ import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
 import { governorOf } from "#pantry/grammar/attributes.ts";
-import { composed } from "#pantry/grammar/compose.ts";
+import * as production from "#pantry/grammar/production.ts";
 import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
 import { fragmentRoots } from "#pantry/grammar/facets.ts";
 import { fallbackKind, includeKind } from "#pantry/grammar/include.ts";
@@ -707,7 +707,7 @@ export const fragmentRoot: Recorded = {
  * its root, the manifest aside.
  */
 export const fragmentOnlyKinds: ReadonlySet<string> = (() => {
-  const grammar = Result.getOrThrow(composed());
+  const grammar = production.grammar;
   const listed = new Set<string>(
     grammar.package.rootOfType.rows
       .filter(({ type }) => type !== "imsqti_fragment_xmlv3p0")
@@ -723,7 +723,7 @@ export const fragmentOnlyKinds: ReadonlySet<string> = (() => {
  * The expanded names of {@link fragmentOnlyKinds}, as `namespace}local`.
  */
 export const fragmentOnlyRoots: ReadonlySet<string> = (() => {
-  const grammar = Result.getOrThrow(composed());
+  const grammar = production.grammar;
 
   return new Set(
     [...fragmentOnlyKinds].flatMap((kind) =>

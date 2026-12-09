@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import type { PackageFile } from "#pantry/package/read.ts";
 import { judge, shownBreach } from "#pantry/test/oracle.ts";
 import type { Breach, Judgment, LawName } from "#pantry/test/oracle.ts";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { laws } from "#pantry/test/installed-laws.ts";
 import { PackagePath } from "#pantry/qti/limits.ts";
 

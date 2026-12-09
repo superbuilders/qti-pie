@@ -16,11 +16,11 @@ import { required } from "@bjornpagen/testing/features";
 import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Effect, Formatter, Order, Result } from "effect";
+import { Effect, Formatter, Order } from "effect";
 import { codePointOrder } from "@qti-pie/crust/charset.ts";
 import { treeElementOf } from "#pantry/export/element.ts";
 import type { RowAttribute, RowElement, RowNode } from "#pantry/export/element.ts";
-import { composed } from "#pantry/grammar/compose.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import { names } from "#pantry/model/names.ts";
 import { documentFamily } from "#pantry/model/xdm.ts";
@@ -31,7 +31,7 @@ import type { XdmFeature } from "#pantry/test/gen/xdm.ts";
 /**
  * The trees every case is drawn from, over the composed grammar.
  */
-const documents = xdmDocument(Result.getOrThrow(composed()), new Set(), () => true);
+const documents = xdmDocument(grammar, new Set(), () => true);
 
 /**
  * An attribute as the oracle names it.

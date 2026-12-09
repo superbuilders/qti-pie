@@ -31,8 +31,8 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Array as Arr, Duration, Effect, Formatter, Option, Result } from "effect";
-import { composed } from "#pantry/grammar/compose.ts";
+import { Array as Arr, Duration, Effect, Formatter, Option } from "effect";
+import { grammar } from "#pantry/grammar/production.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
@@ -45,7 +45,6 @@ import { nameOf } from "#pantry/test/package-name.ts";
 /**
  * The composed grammar every case is judged by.
  */
-const grammar = Result.getOrThrow(composed());
 
 /**
  * The tables the laws read, derived from {@link grammar} once.

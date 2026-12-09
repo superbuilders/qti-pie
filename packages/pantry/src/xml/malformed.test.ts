@@ -31,7 +31,7 @@ import { sample } from "@bjornpagen/testing/source";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, FileSystem, Layer, Option, Result } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
-import { composed } from "#pantry/grammar/compose.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { names as documentNames } from "#pantry/model/names.ts";
 import { toXmlDocument } from "#pantry/model/unshred.ts";
 import {
@@ -893,7 +893,6 @@ const faults: readonly Fault[] = [
 /**
  * The composed grammar the QTI and lawful seeds are built from.
  */
-const grammar = Result.getOrThrow(composed());
 
 /**
  * The root kinds whose lawful minimal documents are seeds.

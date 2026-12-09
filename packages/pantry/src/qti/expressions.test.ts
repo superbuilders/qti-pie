@@ -21,11 +21,11 @@ import {
   BaseType,
   builtInBaseTypes,
   BuiltInVariable,
-  grammar,
   OperatorArity,
   OperatorMax,
   ValueDomainOf,
 } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import {
   BaseTypePattern,
   booleanValuePattern,

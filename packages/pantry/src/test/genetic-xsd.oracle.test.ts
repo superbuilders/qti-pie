@@ -46,7 +46,7 @@ import type { Stream } from "@bjornpagen/testing/random";
 import { sample } from "@bjornpagen/testing/source";
 import { swarm } from "@bjornpagen/testing/swarm";
 import { runOfProcess } from "@bjornpagen/testing/vitest/run";
-import { composed } from "#pantry/grammar/compose.ts";
+import * as production from "#pantry/grammar/production.ts";
 import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
 import { names as documentNames } from "#pantry/model/names.ts";
 import { toXmlDocument } from "#pantry/model/unshred.ts";
@@ -718,7 +718,7 @@ describe("genetic-xsd.oracle.test.ts", () => {
           Effect.gen(function* replayAgainstXmllint() {
             yield* requireRecordsLibxml2();
 
-            const grammar = yield* Effect.fromResult(composed()).pipe(Effect.orDie);
+            const grammar = production.grammar;
             const laws = lawsOf(grammar);
             const { names: seedNames, seeds } = seedsOf(
               grammar,
@@ -797,7 +797,7 @@ describe("genetic-xsd.oracle.test.ts", () => {
           Effect.gen(function* breedAgainstXmllint() {
             yield* requireRecordsLibxml2();
 
-            const grammar = yield* Effect.fromResult(composed()).pipe(Effect.orDie);
+            const grammar = production.grammar;
             const laws = lawsOf(grammar);
             const run = yield* runOfProcess;
             const stream = rotatingSeed(run.seed, floorSeed("pantry/genetic-xsd"));

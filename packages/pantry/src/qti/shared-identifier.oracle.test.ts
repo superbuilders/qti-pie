@@ -26,7 +26,7 @@ import { int } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect } from "effect";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { ObjectIdentifier } from "#pantry/qti/queries.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";

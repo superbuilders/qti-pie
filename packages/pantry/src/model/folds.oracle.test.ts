@@ -5,9 +5,9 @@ import { required } from "@bjornpagen/testing/features";
 import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Effect, Formatter, Option, Result } from "effect";
+import { Effect, Formatter, Option } from "effect";
 import { UTF_8 } from "@qti-pie/crust/charset.ts";
-import { composed } from "#pantry/grammar/compose.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { foldGrammarOf } from "#pantry/model/composed.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import { fold } from "#pantry/model/folds.ts";
@@ -21,7 +21,6 @@ import type { LawName } from "#pantry/test/oracle.ts";
 /**
  * The composed grammar every property draws its trees over and folds them under.
  */
-const grammar = Result.getOrThrow(composed());
 
 /**
  * The relations the folds read, projected from the grammar once.

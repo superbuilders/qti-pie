@@ -8,7 +8,8 @@
  */
 import type { Kind } from "#pantry/grammar/compose.ts";
 import { includeKind as include } from "#pantry/grammar/include.ts";
-import { grammar, includeParentKinds, NodeKind } from "#pantry/grammar/install.ts";
+import { includeParentKinds, NodeKind } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import type { ResourceType } from "#pantry/grammar/install.ts";
 
 /**

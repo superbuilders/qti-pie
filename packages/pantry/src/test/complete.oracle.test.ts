@@ -66,7 +66,7 @@ import {
   shownBreach,
 } from "#pantry/test/oracle.ts";
 import type { Breach, LawName } from "#pantry/test/oracle.ts";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { laws } from "#pantry/test/installed-laws.ts";
 
 /**

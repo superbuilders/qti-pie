@@ -40,7 +40,7 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Option } from "effect";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { boxHolds } from "#pantry/test/box.ts";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
 import { genomeOf } from "#pantry/test/gen/genetic/genome.ts";

@@ -18,7 +18,8 @@
 import type * as g from "@bjornpagen/grizzle";
 import { Option } from "effect";
 import { collapsed } from "@qti-pie/crust/text.ts";
-import { attributeRows, grammar, TextDomain, ValueIdentity } from "#pantry/grammar/install.ts";
+import { attributeRows, TextDomain, ValueIdentity } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { keyTextOf, textDigestOf } from "#pantry/import/key-text.ts";
 import { attributeValueOf } from "#pantry/import/names.ts";
 import { stringValuesOf } from "#pantry/import/overlays/string-values.ts";

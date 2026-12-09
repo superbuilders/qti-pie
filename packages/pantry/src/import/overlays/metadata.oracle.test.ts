@@ -18,7 +18,7 @@ import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Effect, Formatter, Option } from "effect";
 import { inject } from "vitest";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import type { PackageFile } from "#pantry/package/read.ts";
 import { boxHolds } from "#pantry/test/box.ts";

@@ -17,7 +17,7 @@ import { materialize } from "#pantry/test/fixtures.ts";
 import { evaluatedKeys, keyBreachesOf } from "#pantry/test/key-breaches.ts";
 import { packagingFixtures } from "#pantry/test/packaging.dictionary.ts";
 import { judge } from "#pantry/test/oracle.ts";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { laws } from "#pantry/test/installed-laws.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 

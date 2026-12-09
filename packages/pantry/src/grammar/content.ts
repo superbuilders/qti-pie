@@ -158,7 +158,9 @@ type PositionKey<K extends string> = readonly [IdField<"parent", K>, DependentFi
 type FamilyKey<K extends string> = readonly [IdField<"parent", K>];
 
 /**
- * The content grammar's relations, and the host's view of each automaton.
+ * The content grammar's relations as data: what a stored composition holds
+ * (`#pantry/grammar/stored.ts`), which `contentViews` of
+ * `#pantry/grammar/views.ts` reads.
  *
  * `FollowSetOf` and `Last` are keyed by the automaton, not by the parent's family: two
  * families whose automata have the same positions, follow sets and `Last` are one content model
@@ -174,7 +176,7 @@ type FamilyKey<K extends string> = readonly [IdField<"parent", K>];
  * `K` is the `NodeKind` handles every kind field ranges over: the composition's (`compose.ts`), and
  * `string` for a reader that reads any composition's.
  */
-export interface ContentGrammar<K extends string = string> {
+export interface ContentFacts<K extends string = string> {
   /**
    * `AdmissionIn`: (map, child) → position, each admission map's children at their positions in
    * their parent's content model, 0 for character data, for a kind several positions name and for
@@ -274,30 +276,6 @@ export interface ContentGrammar<K extends string = string> {
    */
   readonly sharedModels: Roster<string>;
   /**
-   * Read a kind's symbol set in a family: the positions its shared model names it at
-   * (`SymbolMember` of its `SymbolSetOf` set), where several positions name it and the state
-   * decides; none for a kind one position names, or none does.
-   *
-   * @param key - The family and the kind.
-   * @returns The positions, ascending.
-   */
-  readonly sharedPositions: (key: {
-    readonly kind: string;
-    readonly parent: string;
-  }) => readonly number[];
-  /**
-   * Find where a family's position comes from: its particle in the XSD, or the
-   * reading or specification that states it; position 0 is the family's model as a whole. The tests
-   * read it, to name the particle a row of a family comes from.
-   *
-   * @param key - The family and the position.
-   * @returns The source, or none for a position the family's model has not.
-   */
-  readonly sourceOf: (key: {
-    readonly parent: string;
-    readonly position: string;
-  }) => Option.Option<Source>;
-  /**
    * `StrictlyHeld`: (parent, child) for each foreign kind only `strict` wildcards of the parent's
    * model admit, each sourced to the wildcard. Such a child has no declaration its document's
    * schema set gives it, so it stands only where its `xsi:type` names a type that set holds or a
@@ -330,6 +308,61 @@ export interface ContentGrammar<K extends string = string> {
    * `SharedModel` code order (rule 0: identical facts are one fact).
    */
   readonly symbolSets: Roster<string>;
+  /**
+   * Each installed family's sources: its model's as a whole, position 0's, and each of its
+   * positions' particle, in the order the models install, which {@link ContentGrammar.sourceOf}
+   * reads.
+   */
+  readonly positionSources: readonly {
+    readonly parent: string;
+    readonly positions: readonly { readonly number: number; readonly source: Source }[];
+    readonly source: Source;
+  }[];
+  /**
+   * The positions each shared model names each of its shared kinds at, ascending, which
+   * {@link ContentGrammar.sharedPositions} reads: a kind the model does not share has no row.
+   */
+  readonly sharedNumbers: readonly {
+    readonly kind: string;
+    readonly model: string;
+    readonly numbers: readonly number[];
+  }[];
+  /**
+   * The triples the vocabularies state beside their models, each with its source, which
+   * `Admission`'s `sourceOf` answers before a position's: production states none.
+   */
+  readonly stated: readonly (AdmittedChild & { readonly source: Source })[];
+}
+
+/**
+ * The content grammar's relations, and the host's views of each automaton's sources and shared
+ * positions, read off {@link ContentFacts} by `contentViews` (`#pantry/grammar/views.ts`).
+ */
+export interface ContentGrammar<K extends string = string> extends ContentFacts<K> {
+  /**
+   * Read a kind's symbol set in a family: the positions its shared model names it at
+   * (`SymbolMember` of its `SymbolSetOf` set), where several positions name it and the state
+   * decides; none for a kind one position names, or none does.
+   *
+   * @param key - The family and the kind.
+   * @returns The positions, ascending.
+   */
+  readonly sharedPositions: (key: {
+    readonly kind: string;
+    readonly parent: string;
+  }) => readonly number[];
+  /**
+   * Find where a family's position comes from: its particle in the XSD, or the
+   * reading or specification that states it; position 0 is the family's model as a whole. The tests
+   * read it, to name the particle a row of a family comes from.
+   *
+   * @param key - The family and the position.
+   * @returns The source, or none for a position the family's model has not.
+   */
+  readonly sourceOf: (key: {
+    readonly parent: string;
+    readonly position: string;
+  }) => Option.Option<Source>;
 }
 
 /**
@@ -956,7 +989,7 @@ export const maxOccursOf = (occurs: Occurs): number =>
  * @param input.namespaceOf - The namespace of each kind's elements.
  * @param input.stated - The triples the vocabularies state beside their models, each admitted at
  *   position 0 in its family's admission map.
- * @returns The content grammar and `Admission` read through its admission maps, or the first model
+ * @returns The content grammar as data, whose views `contentViews` reads, or the first model
  *   or reading that has none: an edit that names what its model does not hold, an ending that
  *   lists some of a position's kinds, a cap no position counts, or a second model of one family.
  */
@@ -968,13 +1001,7 @@ export const contentOf = (input: {
   readonly models: readonly ContentModel[];
   readonly namespaceOf: (kind: string) => NamespaceOfKind;
   readonly stated: readonly (AdmittedChild & { readonly source: Source })[];
-}): Result.Result<
-  {
-    readonly admission: Admission;
-    readonly content: ContentGrammar;
-  },
-  ContentError
-> =>
+}): Result.Result<ContentFacts, ContentError> =>
   Result.gen(function* installContent() {
     const edits = input.facets.flatMap((facet) => facet.edits);
     const rootsOf: ReadonlyMap<string, ReadonlySet<string>> = new Map(
@@ -1300,10 +1327,8 @@ export const contentOf = (input: {
      * The positions each shared model names each of its shared kinds at: none for a kind the model
      * does not share.
      */
-    const sharedNumbers = new Map(
-      sharedModels.models.flatMap(({ handle, value }) =>
-        value.map(({ kind, numbers }) => [tupleKey([handle, kind]), numbers] as const),
-      ),
+    const sharedNumbers = sharedModels.models.flatMap(({ handle, value }) =>
+      value.map(({ kind, numbers }) => ({ kind, model: handle, numbers })),
     );
     /**
      * A family's positions are 0, its start, then its model's own: the dependent sum Σ (P + 1).
@@ -1389,19 +1414,6 @@ export const contentOf = (input: {
         source: { _tag: "spec", cite: source } as const,
       })),
     );
-    const sourceOf = (key: {
-      readonly parent: string;
-      readonly position: string;
-    }): Option.Option<Source> =>
-      Option.flatMap(installedAt(key), (entry) => {
-        const number = Number(key.position);
-
-        return number === 0
-          ? Option.some(entry.source)
-          : Arr.findFirst(entry.automaton.positions, (held) => held.number === number).pipe(
-              Option.map(({ source }) => source),
-            );
-      });
     const symbolSetOf = indexed(
       closed({
         key: [sharedModel, idField("kind", input.kinds)],
@@ -1435,125 +1447,102 @@ export const contentOf = (input: {
         rows: familyModels,
       }),
     );
-    /**
-     * The sources the vocabularies state their triples with, by (parent, child): production
-     * states none.
-     */
-    const statedSources = new Map(
-      input.stated.map(({ child, parent, source }) => [tupleKey([parent, child]), source]),
-    );
-    const lookup = (key: AdmittedChild) =>
-      Option.flatMap(contentModelOf.lookup(key), ({ admission }) =>
-        admissionIn.lookup({ child: key.child, map: admission }),
-      );
-
     return {
-      admission: {
-        lookup,
-        sourceOf: (key) =>
-          Option.flatMap(lookup(key), ({ position: at }) =>
-            Option.orElse(
-              Option.fromUndefinedOr(statedSources.get(tupleKey([key.parent, key.child]))),
-              () => sourceOf({ parent: key.parent, position: at }),
-            ),
+      admissionIn,
+      admissionMaps: admissionMap.roster,
+      capped: sourced({
+        key: [parentField, position],
+        name: "Capped",
+        payload: [],
+        rows: cappedRows,
+      }),
+      contentModelOf,
+      counted: sourced({
+        key: [parentField, position],
+        name: "Counted",
+        payload: [
+          valueField(
+            "min",
+            countedRows.map(({ row }) => row.min),
           ),
-      },
-      content: {
-        admissionIn,
-        admissionMaps: admissionMap.roster,
-        capped: sourced({
+        ],
+        rows: countedRows.map(({ row, source }) => ({ row, source })),
+      }),
+      countedMax: indexed(
+        closed({
           key: [parentField, position],
-          name: "Capped",
-          payload: [],
-          rows: cappedRows,
-        }),
-        contentModelOf,
-        counted: sourced({
-          key: [parentField, position],
-          name: "Counted",
+          name: "CountedMax",
           payload: [
             valueField(
-              "min",
-              countedRows.map(({ row }) => row.min),
+              "max",
+              countedMaxRows.map(({ max }) => max),
             ),
           ],
-          rows: countedRows.map(({ row, source }) => ({ row, source })),
+          rows: countedMaxRows,
         }),
-        countedMax: indexed(
-          closed({
-            key: [parentField, position],
-            name: "CountedMax",
-            payload: [
-              valueField(
-                "max",
-                countedMaxRows.map(({ max }) => max),
-              ),
-            ],
-            rows: countedMaxRows,
-          }),
-        ),
-        followMember: indexed(
-          closed({
-            key: [followSet, idField("to", positions)],
-            name: "FollowMember",
-            payload: [],
-            rows: members,
-          }),
-        ),
-        followSetOf: indexed(
-          closed({
-            key: [model, modelPosition("from")],
-            name: "FollowSetOf",
-            payload: [followSet],
-            rows: statedSets,
-          }),
-        ),
-        followSets: followSet.roster,
-        last: closed({
-          key: [model, modelPosition("position")],
-          name: "Last",
+      ),
+      followMember: indexed(
+        closed({
+          key: [followSet, idField("to", positions)],
+          name: "FollowMember",
           payload: [],
-          rows: contentModels.models.flatMap(({ handle, value }) =>
-            [...value.automaton.ends].map((state) => ({ model: handle, position: String(state) })),
+          rows: members,
+        }),
+      ),
+      followSetOf: indexed(
+        closed({
+          key: [model, modelPosition("from")],
+          name: "FollowSetOf",
+          payload: [followSet],
+          rows: statedSets,
+        }),
+      ),
+      followSets: followSet.roster,
+      last: closed({
+        key: [model, modelPosition("position")],
+        name: "Last",
+        payload: [],
+        rows: contentModels.models.flatMap(({ handle, value }) =>
+          [...value.automaton.ends].map((state) => ({ model: handle, position: String(state) })),
+        ),
+      }),
+      modelPositions: closed({
+        key: [model],
+        name: "ModelPositions",
+        payload: [valueField("positions", modelSizes.values())],
+        rows: [...modelSizes].map(([handle, size]) => ({ model: handle, positions: size })),
+      }),
+      models: model.roster,
+      positionSources: installed.map(({ automaton, parent, source }) => ({
+        parent,
+        positions: automaton.positions.map(({ number, source: at }) => ({ number, source: at })),
+        source,
+      })),
+      positions,
+      sharedModelOf,
+      sharedModels: sharedModel.roster,
+      sharedNumbers,
+      stated: input.stated,
+      strictlyHeld: indexedSourced(
+        sourced({
+          key: [parentField, idField("child", input.kinds)],
+          name: "StrictlyHeld",
+          payload: [],
+          rows: admittedBy.flatMap(({ entry, rows }) =>
+            rows.flatMap(({ child, parent, source }) =>
+              entry.strictly.has(child) ? [{ row: { child, parent }, source }] : [],
+            ),
           ),
         }),
-        modelPositions: closed({
-          key: [model],
-          name: "ModelPositions",
-          payload: [valueField("positions", modelSizes.values())],
-          rows: [...modelSizes].map(([handle, size]) => ({ model: handle, positions: size })),
-        }),
-        models: model.roster,
-        positions,
-        sharedModelOf,
-        sharedModels: sharedModel.roster,
-        sharedPositions: ({ kind, parent }) =>
-          Option.match(sharedModelOf.lookup({ parent }), {
-            onNone: () => [],
-            onSome: ({ model: shared }) => sharedNumbers.get(tupleKey([shared, kind])) ?? [],
-          }),
-        sourceOf,
-        strictlyHeld: indexedSourced(
-          sourced({
-            key: [parentField, idField("child", input.kinds)],
-            name: "StrictlyHeld",
-            payload: [],
-            rows: admittedBy.flatMap(({ entry, rows }) =>
-              rows.flatMap(({ child, parent, source }) =>
-                entry.strictly.has(child) ? [{ row: { child, parent }, source }] : [],
-              ),
-            ),
-          }),
-        ),
-        symbolMember: closed({
-          key: [symbolSet, idField("position", positions)],
-          name: "SymbolMember",
-          payload: [],
-          rows: symbolMembers,
-        }),
-        symbolSetOf,
-        symbolSets: symbolSet.roster,
-      },
+      ),
+      symbolMember: closed({
+        key: [symbolSet, idField("position", positions)],
+        name: "SymbolMember",
+        payload: [],
+        rows: symbolMembers,
+      }),
+      symbolSetOf,
+      symbolSets: symbolSet.roster,
     };
   });
 

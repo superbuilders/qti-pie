@@ -22,7 +22,7 @@
 import { Array as Arr, Effect, Option, Order } from "effect";
 import type { FileSystem, PlatformError } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import {
   namedDocuments,
   resourceTypesOf,

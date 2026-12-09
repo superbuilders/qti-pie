@@ -7,7 +7,7 @@
  */
 import { assert } from "@effect/vitest";
 import { Effect, Option, Result } from "effect";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";

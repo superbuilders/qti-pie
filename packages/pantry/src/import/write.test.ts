@@ -27,7 +27,7 @@ import { Duration, Effect, Formatter, Option, Predicate, Result } from "effect";
 import { agree, exact, set } from "@bjornpagen/testing/oracle";
 import { inject } from "vitest";
 import { openClasses } from "#pantry/grammar/kinds.ts";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { ownViewOf } from "#pantry/import/fold.ts";
 import { unionOf } from "#pantry/import/overlays/index.ts";
 import type { InstanceMember } from "#pantry/import/overlays/tests.ts";

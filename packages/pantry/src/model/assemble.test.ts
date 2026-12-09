@@ -9,7 +9,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Effect, Equal, Formatter, Option, Result } from "effect";
 import { canonicalize } from "@qti-pie/crust/canonical.ts";
 import { classify, UTF_8 } from "@qti-pie/crust/charset.ts";
-import { composed } from "#pantry/grammar/compose.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { assemble } from "#pantry/model/assemble.ts";
 import type { AssembleError } from "#pantry/model/assemble.ts";
 import { foldGrammarOf } from "#pantry/model/composed.ts";
@@ -52,7 +52,6 @@ import { searchWidth } from "#pantry/test/settings.ts";
 /**
  * The composed grammar every property draws its trees over.
  */
-const grammar = Result.getOrThrow(composed());
 
 /**
  * The trees every property is checked over: the one generator's, over the composed grammar, up to

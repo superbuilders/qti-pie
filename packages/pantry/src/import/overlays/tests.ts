@@ -21,7 +21,8 @@
 import { Option } from "effect";
 import * as g from "@bjornpagen/grizzle";
 import type { Kind } from "#pantry/grammar/compose.ts";
-import { Flag, grammar } from "#pantry/grammar/install.ts";
+import { Flag } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { isAssembled, isSite as isReadSite } from "#pantry/import/context.ts";
 import { contextNearestOf, foldAt } from "#pantry/import/fold.ts";
 import type { AttributeIndex, DocumentView, FlagHandle, Folds } from "#pantry/import/fold.ts";

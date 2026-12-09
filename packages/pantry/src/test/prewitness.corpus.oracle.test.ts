@@ -12,7 +12,7 @@ import { explain, judge, ruleOf, verdictOf } from "#pantry/test/oracle.ts";
 import type { Breach, CodecRule, Judgment, OracleRule } from "#pantry/test/oracle.ts";
 import { settings } from "#pantry/test/settings.ts";
 import { parseVerdicts, verdictsPath } from "#pantry/test/verdicts.ts";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { laws } from "#pantry/test/installed-laws.ts";
 
 /**

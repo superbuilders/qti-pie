@@ -268,7 +268,10 @@ export const generate = <const V extends readonly Vocabulary[]>(source: {
  * The kind relations of a vocabulary list before the content grammar: every one but `resolve`,
  * which reads what each parent admits ({@link resolution}).
  */
-type KindRosters<Kind extends string, Name extends string> = Omit<Kinds<Kind, Name>, "resolve">;
+export type KindRosters<Kind extends string, Name extends string> = Omit<
+  Kinds<Kind, Name>,
+  "resolve"
+>;
 
 /**
  * Add name resolution to a composition's kinds: `resolve`, from an element's expanded name and its

@@ -14,7 +14,8 @@ import type {
   ValueBase,
   ValueCardinality,
 } from "#pantry/grammar/expression.ts";
-import { DeclarationKind, grammar } from "#pantry/grammar/install.ts";
+import { DeclarationKind } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { processingName } from "#pantry/grammar/references.ts";
 import type { CardinalityHandle } from "#pantry/grammar/install.ts";
 

@@ -19,7 +19,7 @@ import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { createHash } from "node:crypto";
-import { Duration, Effect, Formatter, Layer, Predicate, Record as Rec, Result } from "effect";
+import { Duration, Effect, Formatter, Layer, Predicate, Record as Rec } from "effect";
 import { readProgram } from "#pantry/import/program.ts";
 import { packageRecordOf } from "#pantry/import/record.ts";
 import type { MediaFile } from "#pantry/import/record.ts";
@@ -37,7 +37,7 @@ import {
   srcsetUrlPattern,
 } from "#pantry/qti/package.ts";
 import { qtiRelations } from "#pantry/qti/base.ts";
-import { composed } from "#pantry/grammar/compose.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { materialize, materializeSpec, materializeZip, zipMembers } from "#pantry/test/fixtures.ts";
 import { judge as judgeByOracle, lawNames, lawsOf } from "#pantry/test/oracle.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
@@ -516,7 +516,6 @@ layer(TestLayer, { excludeTestServices: true })(
 /**
  * The composed grammar the text-reference cases are judged by, and the tables its laws read.
  */
-const grammar = Result.getOrThrow(composed());
 
 const laws = lawsOf(grammar);
 

@@ -17,8 +17,8 @@
 import { regex } from "arkregex";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
-import { Array as Arr, Effect, Formatter, Option, Result } from "effect";
-import { composed } from "#pantry/grammar/compose.ts";
+import { Array as Arr, Effect, Formatter, Option } from "effect";
+import { grammar } from "#pantry/grammar/production.ts";
 import { resourceTypesOf, typedPathsOf } from "#pantry/import/overlays/package.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
@@ -33,7 +33,6 @@ import { manifestPath } from "#pantry/vocab/terms/package.ts";
 /**
  * The composed grammar every case is judged by.
  */
-const grammar = Result.getOrThrow(composed());
 
 /**
  * The tables the laws read, derived from {@link grammar} once.

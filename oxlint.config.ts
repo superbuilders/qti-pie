@@ -843,6 +843,16 @@ export default defineConfig(
          */
         rules: active({ "typescript/consistent-type-assertions": "off" }),
       },
+      {
+        files: ["packages/pantry/src/grammar/stored.ts"],
+        /**
+         * The stored composition's decoder states the data it decodes at the composition's type
+         * unchecked: the text is the generator's own output of `composeFacts(vocabularies)`, which
+         * `production.test.ts` holds byte for byte, and checking every row's type again at load
+         * would spend the load the stored text saves (lane PANTRY-LOAD, 2026-12-09).
+         */
+        rules: active({ "typescript/consistent-type-assertions": "off" }),
+      },
     ],
     ownPlugins: [ownPlugin({ names: {}, plugin: workspace, specifier: "./tools/lint-plugin.ts" })],
     plugin: {

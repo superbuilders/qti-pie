@@ -27,7 +27,7 @@ import { floorSeed, rotatingSeed } from "@bjornpagen/testing/random";
 import { sample } from "@bjornpagen/testing/source";
 import { runOfProcess } from "@bjornpagen/testing/vitest/run";
 import { Console, Effect, Option } from "effect";
-import { composed } from "#pantry/grammar/compose.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { evolve, reduce } from "#pantry/test/gen/genetic/engine.ts";
 import type { Budget } from "#pantry/test/gen/genetic/engine.ts";
 import {
@@ -88,7 +88,6 @@ describe("genetic-lexical.oracle.test.ts, bred values against xmllint", () => {
         Effect.gen(function* searchValues() {
           yield* requireRecordsLibxml2();
 
-          const grammar = yield* Effect.fromResult(composed()).pipe(Effect.orDie);
           const directory = yield* scratchDirectory("genetic-lexical-");
           const harness = yield* sitesOf(grammar);
           const oracle = yield* writeXsdOracle(`${directory}/oracle`, harness.declarations);
