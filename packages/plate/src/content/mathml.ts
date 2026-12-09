@@ -25,8 +25,8 @@
  *   reading `mathml-hexdouble` in `docs/spec-readings.md`).
  * - It substitutes a `math-variable` template variable into an `mi` or `ci` only, as the information
  *   model's section 2.3.3 asks: each that names one the values hold becomes an `mn` or a `cn`
- *   holding its value (reading `math-variable`, {@link redacted}). Every other element is given as
- *   the tree holds it.
+ *   holding its value (reading `math-variable`, {@link redacted}), at any depth, inside a `ci` that
+ *   holds presentation markup too. Every other element is given as the tree holds it.
  *
  * @module
  */
@@ -537,9 +537,9 @@ const contentOf = <C>(node: MathElement<C>): readonly C[] =>
   node.children.flatMap((child) => childContentOf(child));
 
 /**
- * The MathML module: `math` read as written, `mfenced` expanded, the tree checked against MathML
- * 3's structural rules. It adds no `aria-label` from `alttext`, and neither rewrites nor styles
- * `menclose`.
+ * The MathML module: `math` read as written, `mfenced` expanded, and judged by nothing here (the
+ * database admitted it, reading `mathml-validity`). It adds no `aria-label` from `alttext`, and
+ * neither rewrites nor styles `menclose`.
  */
 export const mathmlModule: BodyContentModule<
   typeof element,

@@ -562,8 +562,8 @@ export const itemContentNodes = (content: ItemPayloadsHeld): Nodes<RedactedLevel
  * The namespaces outside QTI's whose islands leave a document unchecked, each with its reason.
  * SSML's is the one: no module reads SSML, so the body walk gives an SSML element the notice it
  * gives any element of a namespace it does not read, and a document that holds one is left
- * unchecked rather than built. MathML's is not among them, since the MathML module checks each
- * `math` against MathML 3's structural rules as it parses it.
+ * unchecked rather than built. MathML's is not among them: the database judged each `math` by its
+ * MathML laws (reading `mathml-validity`), and the MathML module renders what it admitted.
  */
 const uncheckedNamespaces: ReadonlyMap<string, UncheckedReason["reason"]> = new Map([
   [ssmlNamespace, "ssml"],

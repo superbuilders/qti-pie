@@ -4722,6 +4722,78 @@ describe("redactItem spends the budget in a formula in document order", () => {
   });
 });
 
+describe("redactItem substitutes a math-variable inside a ci that holds presentation markup", () => {
+  it("replaces the mi naming X inside a ci holding an msub, as it replaces one anywhere else", () => {
+    /**
+     * The information model, section 2.3.3: "all instances of 'mi' and 'ci' that match the name of
+     * the template variable must be replaced". A `ci` may hold presentation markup (MathML 3,
+     * section 4.2.2.2, "a ci element ... may contain ... presentation markup"), here `msub`, whose
+     * `mi` naming `X` is such an instance.
+     */
+    const subscripted: Item = {
+      ...inFormula,
+      body: [
+        {
+          element: "math",
+          kind: "content",
+          node: {
+            attributes: [],
+            children: [
+              {
+                attributes: [],
+                children: [
+                  {
+                    attributes: [],
+                    children: [
+                      {
+                        attributes: [],
+                        children: [{ kind: "text", text: "X" }],
+                        kind: "element",
+                        local: "mi",
+                      },
+                      {
+                        attributes: [],
+                        children: [{ kind: "text", text: "n" }],
+                        kind: "element",
+                        local: "mi",
+                      },
+                    ],
+                    kind: "element",
+                    local: "msub",
+                  },
+                ],
+                kind: "element",
+                local: "ci",
+              },
+            ],
+            kind: "element",
+            local: "math",
+          },
+          path: formulaPath,
+        },
+      ],
+    };
+    const [formula] = Result.getOrThrow(
+      redactItem(
+        acceptForTest(subscripted),
+        shownToCandidate,
+        underRecord(holding({ X: textValue("string", "7") })),
+      ),
+    ).body;
+    const [ci] =
+      formula?.kind === "content" && formula.element === "math" ? formula.node.children : [];
+    const [msub] = ci?.kind === "element" ? ci.children : [];
+    const [base] = msub?.kind === "element" ? msub.children : [];
+
+    assert.deepStrictEqual(base, {
+      attributes: [],
+      children: [{ kind: "text", text: "7" }],
+      kind: "element",
+      local: "mn",
+    });
+  });
+});
+
 describe("redactItem names which limit a text passed", () => {
   it("names the budget when the budget runs out across several variables each under 1,000,000: 55 slots of 300,000 characters fit and the 56th fails with the bound 16,777,216 and the limit budget", () => {
     const redaction = redactItem(
