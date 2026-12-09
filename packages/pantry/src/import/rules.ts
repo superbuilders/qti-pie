@@ -1,14 +1,19 @@
 /**
  * The rules a refused import names, and how a refusal before any row exists names its own (plan W5,
  * Q5.17; the W5 amendment's C22): the reader's, the ZIP container's, the package reader's and the
- * codec's ({@link ruleOfError}), and the one error every refusal is, {@link ImportRefused}. The
- * import's read reaches only this half: it builds no schema and names no law, so a refusal by the
- * database, which `#pantry/import/refusal.ts` names by its laws, is never on the dry run's path.
+ * codec's ({@link containerRefusalOf}, {@link codecRefusalOf}), and the one error every refusal is,
+ * {@link ImportRefused}. The import's read reaches only this half: it builds no schema and names no
+ * law, so a refusal by the database, which `#pantry/import/refusal.ts` names by its laws, is never
+ * on the dry run's path.
  */
 import { Match, Option, Order, Schema } from "effect";
 import type { ReaderRefusal, WellFormednessError } from "@qti-pie/crust/errors.ts";
-import type { UnmodeledVocabulary, XmlVersionRefused } from "#pantry/model/shred.ts";
-import { readerOrigin, RefusalOrigin } from "#pantry/package/refusal-origin.ts";
+import type {
+  UnmodeledVocabulary,
+  unmodeledReasons,
+  XmlVersionRefused,
+} from "#pantry/model/shred.ts";
+import { readerOriginOf, RefusalOrigin } from "#pantry/package/refusal-origin.ts";
 import type { PackageReadError } from "#pantry/package/read.ts";
 import type { PackageTooLarge, ZipRefusal } from "#pantry/package/zip.ts";
 import { precedence } from "#pantry/vocab/laws.ts";
@@ -28,7 +33,29 @@ const codecRules = [
   "manifest-root",
   "href-path",
   "package-budget",
-] as const;
+] as const satisfies readonly DisjointFromLaws<CodecRule>[];
+
+/**
+ * The names {@link codecRules} lists.
+ */
+type CodecRule =
+  | "href-path"
+  | "manifest-root"
+  | "package-budget"
+  | "reader-refusal"
+  | "xml-version"
+  | "zip-format";
+
+/**
+ * `Rules` where none of them is a law's rule ({@link precedence}), and `never` where one is, so
+ * {@link codecRules} fails to compile the moment it names a rule a law keeps: the two rosters stay
+ * disjoint, and {@link ImportRule} lists each name once.
+ */
+type DisjointFromLaws<Rules extends string> = [
+  Extract<Rules, (typeof precedence)[number]>,
+] extends [never]
+  ? Rules
+  : never;
 
 /**
  * The rules that name a stated limit of the representation, never a law of the specification:
@@ -115,77 +142,125 @@ export class ImportRefused extends Schema.TaggedError<ImportRefused>()("ImportRe
 }
 
 /**
- * Every error that refuses a package before the database does: the reader's, the ZIP container's,
- * the package reader's and the codec's, and an `ImportRefused` the importer raised itself.
+ * The errors the package's container and reader refuse it with, each naming its own entry: the
+ * package reader's, the ZIP container's, and the budget either form is read under.
  */
-export type ReadRefusal =
-  | ImportRefused
-  | PackageReadError
-  | PackageTooLarge
+export type ContainerRefusal = PackageReadError | PackageTooLarge | ZipRefusal;
+
+/**
+ * The errors the codec refuses one document with: crust's reader, its well-formedness, the XML
+ * declaration's version and shred's vocabulary. None names the document, so its refusal is built
+ * where the document is read ({@link codecRefusalOf}).
+ */
+export type CodecRefusal =
   | ReaderRefusal
   | UnmodeledVocabulary
   | WellFormednessError
-  | XmlVersionRefused
-  | ZipRefusal;
+  | XmlVersionRefused;
 
 /**
- * Build the refusal of an error the reader, the container or the codec raised.
- *
- * Shred's `UnmodeledVocabulary` is `attribute-admission` for an attribute its element admits
- * under no name or open class (reason `unadmitted`, AL1's rule) and `unmodeled-vocabulary` for
- * every other name it cannot represent; `PackageReadError` is `manifest-root` for a missing
- * manifest and `href-path` for an entry outside the package; a `ZipRefusal` names its own rule.
- * A `ReaderRefusal`'s detail starts with its own rule and, when it has a position, ends with its
- * line and column, as a `WellFormednessError`'s does.
+ * Every error that refuses a package before the database does.
+ */
+export type ReadRefusal = CodecRefusal | ContainerRefusal;
+
+/**
+ * The rule of each of the package reader's own refusals: a package with no manifest at its root,
+ * and an entry path that is none or leads outside the package, which an href names
+ * (`href-path`). Total over its rules, so a rule it gains fails to compile here until it is named.
+ */
+const packageReadRules = {
+  "entry-path": "href-path",
+  "manifest-root": "manifest-root",
+} as const satisfies Readonly<Record<PackageReadError["rule"], Rule>>;
+
+/**
+ * The rule of each of shred's reasons for an unmodeled name: `attribute-admission` for an
+ * attribute its element admits under no name or open class (AL1's rule), `unmodeled-vocabulary` for
+ * every other. Total over the reasons, so a reason shred gains fails to compile here until it is
+ * named.
+ */
+const unmodeledRules = {
+  "data-name": "unmodeled-vocabulary",
+  declared: "unmodeled-vocabulary",
+  "mathml-foreign": "unmodeled-vocabulary",
+  "namespace-entity": "unmodeled-vocabulary",
+  "prefix-unbound": "unmodeled-vocabulary",
+  "strict-undeclared": "unmodeled-vocabulary",
+  "type-unknown": "unmodeled-vocabulary",
+  "type-unresolved": "unmodeled-vocabulary",
+  unadmitted: "attribute-admission",
+  unnamed: "unmodeled-vocabulary",
+} as const satisfies Readonly<Record<(typeof unmodeledReasons)[number], Rule>>;
+
+/**
+ * Build the refusal of an error the package's container or reader raised, under the entry the
+ * error names: a `PackageReadError` by its rule ({@link packageReadRules}), a `ZipRefusal` by its
+ * own, and a `PackageTooLarge` under `package-budget`.
  *
  * @param e - The error raised.
- * @returns The refusal naming its rule.
+ * @returns The refusal naming its rule and its entry.
  */
-export const ruleOfError = (e: ReadRefusal): ImportRefused =>
+export const containerRefusalOf = (e: ContainerRefusal): ImportRefused =>
   Match.value(e).pipe(
     Match.tagsExhaustive({
-      ImportRefused: (refused) => refused,
       PackageReadError: (refused) =>
         new ImportRefused({
           detail: refused.message,
-          origin: readerOrigin,
-          rules: [refused.rule === "manifest-root" ? "manifest-root" : "href-path"],
+          origin: readerOriginOf(refused.path),
+          rules: [packageReadRules[refused.rule]],
         }),
       PackageTooLarge: (refused) =>
         new ImportRefused({
           detail: refused.message,
-          origin: readerOrigin,
+          origin: readerOriginOf(refused.entry),
           rules: ["package-budget"],
         }),
-      ReaderRefusal: (refused) =>
+      ZipRefusal: (refused) =>
         new ImportRefused({
-          detail: Option.match(refused.position, {
+          detail: refused.message,
+          origin: readerOriginOf(refused.entry),
+          rules: [refused.rule],
+        }),
+    }),
+  );
+
+/**
+ * Build the refusal of an error the codec raised reading one document, under that document's path.
+ * Shred's `UnmodeledVocabulary` takes its reason's rule ({@link unmodeledRules}). A
+ * `ReaderRefusal`'s detail starts with its own rule and, when it has a position, ends with its
+ * line and column, as a `WellFormednessError`'s does. Every detail starts with the document's
+ * path.
+ *
+ * @param e - The error raised.
+ * @param entry - The path of the document it was raised reading.
+ * @returns The refusal naming its rule and the document.
+ */
+export const codecRefusalOf = (e: CodecRefusal, entry: string): ImportRefused => {
+  const refusal = (detail: string, rule: Rule) =>
+    new ImportRefused({
+      detail: `${entry}: ${detail}`,
+      origin: readerOriginOf(entry),
+      rules: [rule],
+    });
+
+  return Match.value(e).pipe(
+    Match.tagsExhaustive({
+      ReaderRefusal: (refused) =>
+        refusal(
+          Option.match(refused.position, {
             onNone: () => `${refused.rule}: ${refused.detail}`,
             onSome: ({ column, line }) =>
               `${refused.rule}: ${refused.detail} at line ${String(line)}, column ${String(column)}`,
           }),
-          origin: readerOrigin,
-          rules: ["reader-refusal"],
-        }),
-      UnmodeledVocabulary: (refused) =>
-        new ImportRefused({
-          detail: refused.message,
-          origin: readerOrigin,
-          rules: [refused.reason === "unadmitted" ? "attribute-admission" : "unmodeled-vocabulary"],
-        }),
+          "reader-refusal",
+        ),
+      UnmodeledVocabulary: (refused) => refusal(refused.message, unmodeledRules[refused.reason]),
       WellFormednessError: (refused) =>
-        new ImportRefused({
-          detail: `${refused.message} at line ${String(refused.line)}, column ${String(refused.column)}`,
-          origin: readerOrigin,
-          rules: ["well-formedness"],
-        }),
-      XmlVersionRefused: (refused) =>
-        new ImportRefused({
-          detail: refused.message,
-          origin: readerOrigin,
-          rules: ["xml-version"],
-        }),
-      ZipRefusal: (refused) =>
-        new ImportRefused({ detail: refused.message, origin: readerOrigin, rules: [refused.rule] }),
+        refusal(
+          `${refused.message} at line ${String(refused.line)}, column ${String(refused.column)}`,
+          "well-formedness",
+        ),
+      XmlVersionRefused: (refused) => refusal(refused.message, "xml-version"),
     }),
   );
+};

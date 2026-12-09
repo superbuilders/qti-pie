@@ -25,7 +25,6 @@
 
 import type * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Formatter, Option, pipe, Predicate } from "effect";
-import type { Types } from "effect";
 
 import type { RefusedLaw, RefusalDecision } from "#pantry/package/refusal-origin.ts";
 
@@ -39,11 +38,17 @@ import { lawTable } from "#pantry/vocab/laws.ts";
 export type LawName = keyof typeof lawTable;
 
 /**
+ * Whether a name is a row of {@link lawTable}, by the table's own key, once.
+ *
+ * @param name - A name as a law's entry writes it.
+ * @returns Whether the table holds it.
+ */
+const isLawName = (name: string): name is LawName => Object.hasOwn(lawTable, name);
+
+/**
  * Every law name, in the table's order.
  */
-export const lawNames: readonly LawName[] = Object.keys(lawTable).filter((name): name is LawName =>
-  Object.hasOwn(lawTable, name),
-);
+export const lawNames: readonly LawName[] = Object.keys(lawTable).filter((name) => isLawName(name));
 
 /**
  * One law of a refusal, as the importer names it: the law as the schema states it, the login's own
@@ -123,15 +128,6 @@ const decisionOf = (refused: RefusalOf): RefusalDecision<RefusalOf> =>
   refused.kind === "above" ? `above ${refused.own}` : refused.kind;
 
 /**
- * Read a name of {@link lawTable}.
- *
- * @param name - A name as a law's entry writes it.
- * @returns The law name, or none for a name the table lacks.
- */
-const lawNamed = (name: string): Option.Option<LawName> =>
-  Option.fromUndefinedOr(lawNames.find((known) => known === name));
-
-/**
  * Name a law an outcome refused by the catalog entry it carries. A law is named as the level that
  * states it states it: the login's own law as it is, and the law of a level above the login's, the
  * first law of an `above` refusal, such as a LOM check (`QtiLom` of `#pantry/qti/lom.ts`) refusing
@@ -148,7 +144,7 @@ const lawNamed = (name: string): Option.Option<LawName> =>
 export const lawNameOf = (law: g.Law): Option.Option<LawName> => {
   const { entry }: g.OwnLaw = law.kind === "above" ? law.law : law;
 
-  return lawNamed(entry.name);
+  return isLawName(entry.name) ? Option.some(entry.name) : Option.none();
 };
 
 /**
@@ -275,21 +271,19 @@ export const explain = (
 };
 
 /**
- * One law of a refusal as the refusal carries it: its display text, and the name and rule the law
- * table gives it.
+ * One law of a refusal as the refusal carries it: its display text, with the name and rule the law
+ * table gives it where the table names it (`Named`), alone where it does not (`Unnamed`).
  *
- * @param law - A law of an `invariant-rejected` outcome.
+ * @param refused - A law of an `invariant-rejected` outcome.
  * @returns Its facts.
  */
 const lawFactOf = (refused: RefusalLaw): typeof RefusedLaw.Type => {
-  const fact: Types.Mutable<typeof RefusedLaw.Type> = { text: Formatter.format(refused.law) };
-  const name = lawNameOf(refused.law);
-  if (Option.isSome(name)) {
-    fact.name = name.value;
-    fact.rule = lawTable[name.value].rule;
-  }
+  const text = Formatter.format(refused.law);
 
-  return fact;
+  return Option.match(lawNameOf(refused.law), {
+    onNone: () => ({ _tag: "Unnamed", text }),
+    onSome: (name) => ({ _tag: "Named", name, rule: lawTable[name].rule, text }),
+  });
 };
 
 /**

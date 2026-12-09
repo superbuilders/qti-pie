@@ -22,7 +22,6 @@ import {
 import { ReaderRefusal, WellFormednessError } from "@qti-pie/crust/errors.ts";
 import { lawNameOf, refusalOf, ruleOfLaw, rulesOf } from "#pantry/import/refusal.ts";
 import type { LawName } from "#pantry/import/refusal.ts";
-import { readerOrigin } from "#pantry/package/refusal-origin.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import { entryOf, lawTable, precedence } from "#pantry/vocab/laws.ts";
 import { beginsWith, mergedAxes } from "#pantry/test/merged-axes.ts";
@@ -30,7 +29,13 @@ import type { Axis } from "#pantry/test/merged-axes.ts";
 import { UnmodeledVocabulary, unmodeledReasons, XmlVersionRefused } from "#pantry/model/shred.ts";
 import { PackageReadError } from "#pantry/package/read.ts";
 import { PackageTooLarge, ZipRefusal } from "#pantry/package/zip.ts";
-import { ImportRefused, ImportRule, limitRules, ruleOfError } from "#pantry/import/rules.ts";
+import {
+  codecRefusalOf,
+  containerRefusalOf,
+  ImportRefused,
+  ImportRule,
+  limitRules,
+} from "#pantry/import/rules.ts";
 import type { ReadRefusal, Rule } from "#pantry/import/rules.ts";
 import { plantedLaw, refusedOf, schemaLawsOf, statedLaws } from "#pantry/test/law-namer.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
@@ -735,7 +740,7 @@ describe("the merged axes and the laws no row states", () => {
     assert.deepStrictEqual(refused.origin, {
       _tag: "Database",
       kind: "every",
-      laws: [{ text: Formatter.format(law) }],
+      laws: [{ _tag: "Unnamed", text: Formatter.format(law) }],
       sources: [],
       witness: "unreported",
     });
@@ -1322,7 +1327,7 @@ const readRefusals: Gen<ReadError> = oneOf<ReadError>([
 const READ_REFUSALS = 2 * unmodeledReasons.length + 2 + 3 + 1 + readerRules.length + 1 + 1;
 
 /**
- * The rule ruleOfError's reading gives an error the reader, the container or the codec raised:
+ * The rule the read gives an error the reader, the container or the codec raised:
  * shred's UnmodeledVocabulary attribute-admission for an attribute its element admits under no
  * name or open class (reason `unadmitted`, AL1's rule) and unmodeled-vocabulary for every other
  * name it cannot represent; a PackageReadError manifest-root for a missing manifest and href-path
@@ -1358,9 +1363,62 @@ const ruleStated = (error: ReadError): Rule => {
   }
 };
 
+/**
+ * The document every codec refusal of the box is raised reading.
+ */
+const boxDocument = "items/doc.xml";
+
+/**
+ * The refusal the read builds of an error of the box: a container's or the reader's by the entry
+ * it names, the codec's under {@link boxDocument}, as `readPackage` reads the document.
+ *
+ * @param error - The error.
+ * @returns The refusal.
+ */
+const refusalOfRead = (error: ReadError): ImportRefused => {
+  switch (error._tag) {
+    case "PackageReadError":
+    case "PackageTooLarge":
+    case "ZipRefusal": {
+      return containerRefusalOf(error);
+    }
+    case "ReaderRefusal":
+    case "UnmodeledVocabulary":
+    case "WellFormednessError":
+    case "XmlVersionRefused": {
+      return codecRefusalOf(error, boxDocument);
+    }
+  }
+};
+
+/**
+ * The entry a refusal of the box names: the path a PackageReadError names, the entry a
+ * ZipRefusal or a PackageTooLarge names, and the document a codec error was raised reading.
+ *
+ * @param error - The error.
+ * @returns The entry.
+ */
+const entryStated = (error: ReadError): string => {
+  switch (error._tag) {
+    case "PackageReadError": {
+      return error.path;
+    }
+    case "PackageTooLarge":
+    case "ZipRefusal": {
+      return error.entry;
+    }
+    case "ReaderRefusal":
+    case "UnmodeledVocabulary":
+    case "WellFormednessError":
+    case "XmlVersionRefused": {
+      return boxDocument;
+    }
+  }
+};
+
 describe("the refusals made before the database", () => {
   it.effect(
-    `names each reader, container and codec refusal by the rule ruleOfError states for it, for every form of each: ${String(READ_REFUSALS)} refusals`,
+    `names each reader, container and codec refusal by the rule the read states for it, under the entry it names, for every form of each: ${String(READ_REFUSALS)} refusals`,
     (ctx) =>
       Effect.andThen(
         boxHolds(readRefusals, READ_REFUSALS),
@@ -1383,40 +1441,44 @@ describe("the refusals made before the database", () => {
               literal: Formatter.format,
               oracle: {
                 kind: "specification",
-                name: "ruleOfError's stated reading: an unadmitted attribute attribute-admission (AL1's rule) and every other name shred cannot represent unmodeled-vocabulary; a missing manifest manifest-root and an entry outside the package href-path; a ZipRefusal its own rule; a ReaderRefusal reader-refusal, a WellFormednessError well-formedness and an XML version xml-version",
+                name: "the read's stated reading: an unadmitted attribute attribute-admission (AL1's rule) and every other name shred cannot represent unmodeled-vocabulary; a missing manifest manifest-root and an entry outside the package href-path; a ZipRefusal its own rule; a ReaderRefusal reader-refusal, a WellFormednessError well-formedness and an XML version xml-version",
               },
               suite: "import/refusal/read-refusals",
             },
             (refusal, c) =>
               Effect.sync(() => {
                 c.note(refusal._tag);
+                const refused = refusalOfRead(refusal);
+
                 assert.deepStrictEqual(
-                  ruleOfError(refusal).rules,
+                  refused.rules,
                   [ruleStated(refusal)],
                   Formatter.format(refusal),
                 );
+                assert.deepStrictEqual(
+                  refused.origin,
+                  { _tag: "Reader", entry: entryStated(refusal) },
+                  `${Formatter.format(refusal)}: the refusal names the entry it refused`,
+                );
+                assert.include(refused.detail, entryStated(refusal), Formatter.format(refusal));
               }),
           ),
         ),
       ),
   );
 
-  it("hands an ImportRefused the importer raised back as it is", () => {
-    const refused = new ImportRefused({ detail: "x", origin: readerOrigin, rules: ["admission"] });
-
-    assert.strictEqual(ruleOfError(refused), refused);
-  });
-
   it("names a reader refusal's line and column when it has a position, as a well-formedness error's", () => {
-    const placed = ruleOfError(
+    const placed = codecRefusalOf(
       new ReaderRefusal({
         detail: "d",
         position: Option.some({ column: 7, line: 3 }),
         rule: "element-depth",
       }),
+      boxDocument,
     );
-    const unplaced = ruleOfError(
+    const unplaced = codecRefusalOf(
       new ReaderRefusal({ detail: "d", position: Option.none(), rule: "element-depth" }),
+      boxDocument,
     );
 
     assert.deepStrictEqual(placed.rules, ["reader-refusal"]);

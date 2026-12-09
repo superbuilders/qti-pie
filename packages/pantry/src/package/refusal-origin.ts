@@ -80,28 +80,30 @@ export const RefusedKind = Schema.Literals(Object.values(refusalDecisions));
 
 /**
  * One law a database refusal names: its `text`, the law as grizzle's outcome names it, written by
- * Effect's `Formatter.format` for a person to read; and the `name` and `rule` the law table gives
- * it, absent for a law the table does not hold. A program reads which law broke by its `name`.
+ * Effect's `Formatter.format` for a person to read; and, for a law the table holds (`Named`), the
+ * `name` and `rule` the law table gives it, both or neither, never one alone (`Unnamed`). A program
+ * reads which law broke by its `name`.
  *
  * The text is no JSON: `Formatter.format` writes a bigint as `1n`. The law stays display text
  * because grizzle has no encoder or decoder of its `Law` or its IR, and will never have one, as its
  * owner ruled on 2026-11-08: the database is the whole constraint engine, so a refusal prints what
  * the database states, each law's display text.
  */
-export const RefusedLaw = Schema.Struct({
-  name: Schema.optionalKey(Schema.String),
-  rule: Schema.optionalKey(Schema.String),
-  text: Schema.String,
-});
+export const RefusedLaw = Schema.Union([
+  Schema.TaggedStruct("Named", { name: Schema.String, rule: Schema.String, text: Schema.String }),
+  Schema.TaggedStruct("Unnamed", { text: Schema.String }),
+]);
 
 /**
  * Where a refusal comes from: `Reader`, the reader, the ZIP container, the package reader or the
- * codec, before any row exists; or `Database`, an `invariant-rejected` outcome, with how grizzle
+ * codec, before any row exists, with the `entry` it refused, the document it could not read, the
+ * entry the container or the reader named, or the package itself for a refusal of the whole; or
+ * `Database`, an `invariant-rejected` outcome, with how grizzle
  * decided its laws, every law it named, the source of every law the table holds (none where it
  * holds none of them) and its witness's kind.
  */
 export const RefusalOrigin = Schema.Union([
-  Schema.TaggedStruct("Reader", {}),
+  Schema.TaggedStruct("Reader", { entry: Schema.String }),
   Schema.TaggedStruct("Database", {
     kind: RefusedKind,
     laws: Schema.NonEmptyArray(RefusedLaw),
@@ -111,6 +113,12 @@ export const RefusalOrigin = Schema.Union([
 ]);
 
 /**
- * The origin of a refusal the reader, the container or the codec made.
+ * The origin of a refusal the reader, the container or the codec made of one entry.
+ *
+ * @param entry - The entry refused, or the package for a refusal of the whole.
+ * @returns The origin.
  */
-export const readerOrigin: typeof RefusalOrigin.Type = { _tag: "Reader" };
+export const readerOriginOf = (entry: string): typeof RefusalOrigin.Type => ({
+  _tag: "Reader",
+  entry,
+});
