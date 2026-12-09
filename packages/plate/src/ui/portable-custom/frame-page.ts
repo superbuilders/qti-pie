@@ -64,7 +64,7 @@
  * @see https://www.w3.org/TR/css-color-adjust-1/#color-scheme-effect
  * @see https://html.spec.whatwg.org/multipage/semantics.html#meta-color-scheme
  */
-import { Brand, Effect } from "effect";
+import { Brand, Data, Effect } from "effect";
 import { Digest } from "effect/crypto";
 import { Base64 } from "effect/encoding";
 import { frameDigestHexOf, frameScriptOf } from "#plate/ui/portable-custom/frame-boot.ts";
@@ -78,6 +78,31 @@ export type { FrameDigest } from "#plate/ui/portable-custom/protocol.ts";
 const frameDigest = Brand.nominal<FrameDigest>();
 
 /**
+ * The bytes of a SHA-256 digest: 256 bits.
+ *
+ * @see https://csrc.nist.gov/pubs/fips/180-4/upd1/final
+ */
+const sha256Bytes = 32;
+
+/**
+ * A host handed {@link frameDigestOf} bytes that are no SHA-256 digest, which is 32 bytes: the
+ * digest of another algorithm, or a slice of one. A host's defect, thrown at its call.
+ */
+export class FrameDigestLength extends Data.TaggedError("FrameDigestLength")<{
+  /**
+   * The bytes it was handed.
+   */
+  readonly bytes: number;
+}> {
+  /**
+   * How many bytes, and what to hand instead.
+   */
+  override get message(): string {
+    return `frameDigestOf was handed ${String(this.bytes)} bytes, and a SHA-256 digest is ${String(sha256Bytes)}: hand it the SHA-256 of the frame page's HTML, its own digest written empty.`;
+  }
+}
+
+/**
  * Give a frame page's digest, the one rule every host's page and the island it hands it to follow:
  * the SHA-256 of the page's HTML with its boot written by `frameScriptOf("")`, in lowercase
  * hexadecimal as `frameDigestHexOf` writes it (the boot's, import-free, so a host that cannot load
@@ -88,9 +113,15 @@ const frameDigest = Brand.nominal<FrameDigest>();
  *
  * @param sha256 The SHA-256 of the page's HTML, its own digest written empty.
  * @returns The digest.
+ * @throws {FrameDigestLength} When the bytes are not 32, so no SHA-256.
  */
-export const frameDigestOf = (sha256: Uint8Array): FrameDigest =>
-  frameDigest(frameDigestHexOf(sha256));
+export const frameDigestOf = (sha256: Uint8Array): FrameDigest => {
+  if (sha256.length !== sha256Bytes) {
+    throw new FrameDigestLength({ bytes: sha256.length });
+  }
+
+  return frameDigest(frameDigestHexOf(sha256));
+};
 
 export { landHeight } from "#plate/ui/portable-custom/landing.ts";
 

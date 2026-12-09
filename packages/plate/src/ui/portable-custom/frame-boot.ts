@@ -92,7 +92,11 @@ import type {
   ThrewFailure,
   UnpinnedFailure,
 } from "#plate/pci/frame-protocol.ts";
-import type { BoundConfiguration, PageMessage } from "#plate/ui/portable-custom/protocol.ts";
+import type {
+  BoundConfiguration,
+  FrameDigest,
+  PageMessage,
+} from "#plate/ui/portable-custom/protocol.ts";
 import type { presenceBeaconPeriodMillis } from "#plate/ui/presence/beacon.ts";
 
 /**
@@ -4354,14 +4358,15 @@ export const bootFrame = (own: string): void => {
  * Write the boot as a frame page writes it, the one way every host's page does: the function's
  * source text, run once in strict mode, as the PCI contract asks of the context a PCI's code runs
  * in, handed the page's digest. The text holds no `</script` and no `<!--`, which would end or bend
- * the script element: the boot's source has neither, and a digest is hexadecimal. A page written
+ * the script element: the boot's source has neither, and a digest is hexadecimal, as its type
+ * holds: only `frameDigestOf` makes one. A page written
  * with `frameScriptOf("")` is the page with its own digest written empty, whose SHA-256 is the
  * page's digest (`frameDigestOf` in `#plate/ui/portable-custom/frame-page.ts`).
  *
  * @param digest The page's digest, or the empty string for the page its digest is taken of.
  * @returns The script's text.
  */
-export const frameScriptOf = (digest: string): string =>
+export const frameScriptOf = (digest: FrameDigest | ""): string =>
   `"use strict";(${String(bootFrame)})(${JSON.stringify(digest)});`;
 
 /**
