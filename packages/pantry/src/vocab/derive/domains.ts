@@ -45,6 +45,7 @@ import type {
   ValueType,
   XsdBuiltin,
 } from "#pantry/vocab/inventory/types.ts";
+import { nameKey } from "#pantry/vocab/inventory/types.ts";
 import { xsNamespace } from "#pantry/vocab/namespaces.ts";
 
 /**
@@ -708,7 +709,7 @@ export const domainOf = (
         return yield* builtinDomainOf(name.local);
       }
 
-      const key = `{${name.namespace}}${name.local}`;
+      const key = nameKey(name);
 
       if (seen.has(key)) {
         return yield* refuse(`the simple type ${ref.lexical} derives from itself`);

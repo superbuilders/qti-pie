@@ -86,7 +86,7 @@ import type {
   Source,
   TypeDerivation,
 } from "#pantry/vocab/inventory/types.ts";
-import { contentParticle } from "#pantry/vocab/inventory/types.ts";
+import { contentParticle, nameKey } from "#pantry/vocab/inventory/types.ts";
 import {
   handlePrefixOf,
   noNamespace,
@@ -411,7 +411,7 @@ export const handleOf = (
     onNone: () =>
       isDecided(namespace, local)
         ? refuse(
-            `the element {${namespace}}${local} of type ${type} has no handle in src/vocab/derive/naming.ts, which names its other types`,
+            `the element ${nameKey({ local, namespace })} of type ${type} has no handle in src/vocab/derive/naming.ts, which names its other types`,
           )
         : Option.match(handlePrefixOf(namespace), {
             onNone: () => refuse(`no vocabulary is in the namespace "${namespace}" of ${local}`),
@@ -448,7 +448,7 @@ const substitutesOf = (
 
     if (Option.isNone(declared)) {
       return yield* refuse(
-        `a reference names {${schema.targetNamespace}}${local}, which its schema declares no top-level element of`,
+        `a reference names ${nameKey({ local, namespace: schema.targetNamespace })}, which its schema declares no top-level element of`,
       );
     }
 
@@ -799,7 +799,7 @@ export const modelsOf = (
 
         if (holdsWildcard(content) && namespace !== view.schema.targetNamespace) {
           return yield* refuse(
-            `the element {${namespace}}${local} holds a wildcard written in a schema whose target namespace is ${view.schema.targetNamespace === noNamespace ? "absent" : view.schema.targetNamespace}, but the IR reads a wildcard's target namespace as its element's`,
+            `the element ${nameKey({ local, namespace })} holds a wildcard written in a schema whose target namespace is ${view.schema.targetNamespace === noNamespace ? "absent" : view.schema.targetNamespace}, but the IR reads a wildcard's target namespace as its element's`,
           );
         }
 
@@ -827,14 +827,6 @@ export const modelsOf = (
 
     return models;
   });
-
-/**
- * The key of an expanded name in a map.
- *
- * @param name - The name.
- * @returns `{namespace}local`.
- */
-const nameKey = ({ local, namespace }: ExpandedName): string => `{${namespace}}${local}`;
 
 /**
  * The models as the leaf's rows, by kind in code-point order.

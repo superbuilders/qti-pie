@@ -46,6 +46,7 @@ import { readPlaced, sourcePaths, sources } from "#pantry/vocab/derive/sources.t
 import type { Placed, SourcePath } from "#pantry/vocab/derive/sources.ts";
 import type {
   AttributeWildcard,
+  ExpandedName,
   Facet,
   FacetName,
   InlineType,
@@ -226,16 +227,6 @@ export const groupedBy = <A, K>(
 };
 
 /**
- * A resolved QName: a namespace name and a local name.
- *
- * Public, and stable while the vocabularies are derived: other vocabularies' readings share it.
- */
-export interface QName {
-  readonly local: string;
-  readonly namespace: string;
-}
-
-/**
  * Resolve a QName-valued attribute through the namespaces a schema element declares.
  *
  * @param namespaces - The prefixes the `xs:schema` element declares, with `xml`.
@@ -246,7 +237,7 @@ export interface QName {
 const resolveIn = (
   namespaces: ReadonlyMap<string, string>,
   lexical: string,
-): Result.Result<QName, XsdReadingError> => {
+): Result.Result<ExpandedName, XsdReadingError> => {
   const colon = lexical.indexOf(":");
   const prefix = colon === -1 ? "" : lexical.slice(0, colon);
   const local = lexical.slice(colon + 1);
@@ -631,7 +622,7 @@ export const indexSchema = (document: XmlDocument): Result.Result<XsdSchema, Xsd
 export const resolve = (
   schema: XsdSchema,
   lexical: string,
-): Result.Result<QName, XsdReadingError> => resolveIn(schema.namespaces, lexical);
+): Result.Result<ExpandedName, XsdReadingError> => resolveIn(schema.namespaces, lexical);
 
 /**
  * The component a resolved name names, when it is a top-level component of this schema.
@@ -644,7 +635,7 @@ export const resolve = (
 const componentOf = (
   schema: XsdSchema,
   components: ReadonlyMap<string, Element>,
-  name: QName,
+  name: ExpandedName,
 ): Option.Option<Element> =>
   name.namespace === schema.targetNamespace
     ? Option.fromNullishOr(components.get(name.local))
