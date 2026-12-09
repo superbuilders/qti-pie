@@ -21,7 +21,7 @@
  */
 import { Option } from "effect";
 import type { MathfieldElement } from "mathlive";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { fieldSettings, keyboardLayout, setUpField } from "#plate/alpha/math-entry/field.ts";
 import type { Authored, Named } from "#plate/ui/attributes.ts";
 import { asTyped } from "#plate/model/typed-text.ts";
@@ -67,18 +67,22 @@ interface FieldHooks {
 /**
  * Make the field in its place once MathLive's module has loaded, unless the island has gone by
  * then: set it up as plate's field, holding the response's text, named as a Text Entry's input
- * is, and writing its LaTeX on every change. The field goes with the island.
+ * is, and writing its LaTeX on every change. The field goes with the island. What it opens holding
+ * and its names are read once the module has loaded, not before, so a restore while it loads is
+ * the text it opens with.
  *
  * @param place The span the field stands in.
  * @param gone Aborted when the island unmounts.
- * @param hooks What the field opens holding, its names, and where its LaTeX goes.
- * @param made Told the field once it stands in the page, so the island keeps it in step.
+ * @param hooksNow Give what the field opens holding, its names, and where its LaTeX goes, as they
+ *   are now.
+ * @param made Told the field and the text it opened with once it stands in the page, so the island
+ *   keeps it in step.
  */
 const makeField = async (
   place: HTMLElement,
   gone: AbortSignal,
-  hooks: FieldHooks,
-  made: (field: MathfieldElement) => void,
+  hooksNow: () => FieldHooks,
+  made: (field: MathfieldElement, opened: string) => void,
 ): Promise<void> => {
   const { madeField } = await import("#plate/alpha/math-entry/mathlive.ts");
 
@@ -86,6 +90,7 @@ const makeField = async (
     return;
   }
 
+  const hooks = hooksNow();
   const field = madeField();
 
   field.value = hooks.opened;
@@ -113,7 +118,7 @@ const makeField = async (
   gone.addEventListener("abort", () => {
     field.remove();
   });
-  made(field);
+  made(field, hooks.opened);
 };
 
 /**
@@ -138,7 +143,10 @@ const makeField = async (
  * text the field then shows. A host's state that lags the field, giving back a change after the
  * child has typed past it, is the field's own and never written over a newer keystroke.
  *
- * The island makes its field once, and the field goes with it.
+ * The island makes its field once, and the field goes with it. A field it cannot make (MathLive's
+ * module failing to load, or a page built under a server's conditions, `MathFieldOffPage` in
+ * `#plate/alpha/math-entry/no-mathlive.ts`) is a defect thrown while the island renders next, so
+ * React's nearest error boundary shows it rather than an empty field.
  *
  * @param props The interaction, its response and its names ({@link MathEntryProps}).
  * @returns The math entry, its field bound to the response.
@@ -156,6 +164,11 @@ export const MathEntry = (props: MathEntryProps) => {
   const place = useRef<HTMLSpanElement>(null);
   const field = useRef<MathfieldElement | null>(null);
   const taken = useRef("");
+  const [unmade, setUnmade] = useState<{ readonly cause: unknown }>();
+
+  if (unmade !== undefined) {
+    throw unmade.cause;
+  }
 
   /**
    * Write the field's LaTeX to the response, through the boxes as they are when it changes, or put
@@ -209,11 +222,14 @@ export const MathEntry = (props: MathEntryProps) => {
     }
 
     const gone = new AbortController();
-    const opening = hooks();
 
-    void makeField(at, gone.signal, opening, (made) => {
+    makeField(at, gone.signal, hooks, (made, opened) => {
       field.current = made;
-      taken.current = opening.opened;
+      taken.current = opened;
+    }).catch((cause: unknown) => {
+      if (!gone.signal.aborted) {
+        setUnmade({ cause });
+      }
     });
 
     return () => {
