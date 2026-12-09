@@ -31,7 +31,8 @@
  *   that carries it is refused as `base-type-mismatch`.
  * - **J3** Appendix C writes a `file` as `{ "data", "mime", "name" }`. No delivered item declares a
  *   file (`DeliveredBaseType` in `#plate/model/values.ts`), so JSON keyed `file` names no base type
- *   a declaration can hold, and is refused as `base-type-mismatch`, as an unknown name is.
+ *   a declaration can hold, and is refused as `base-type-mismatch`, as an unknown name is; and
+ *   {@link toPciJson} takes a `DeliveredValue`, which holds no file to write.
  * - **J4** `undefined` and every NULL form read as NULL: a `base` of `null`, a `list` of `null` or of
  *   an empty array, and a `record` of `null` or of an empty array. A NULL value is written as its
  *   cardinality's NULL form: `base`, `list` or `record`, each `null`.
@@ -67,14 +68,8 @@ import type {
   Value,
 } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
-import {
-  deliveredBaseTypes,
-  fromSingles,
-  isXmlText,
-  singlesIn,
-  writable,
-} from "#plate/model/values.ts";
-import type { DeliveredBaseType } from "#plate/model/values.ts";
+import { deliveredBaseTypes, fromSingles, isXmlText, singlesIn } from "#plate/model/values.ts";
+import type { DeliveredBaseType, DeliveredValue } from "#plate/model/values.ts";
 
 /**
  * What Appendix C's `base` and `list` carry under a base type's name: a boolean, a number, a
@@ -247,27 +242,27 @@ const nullJson = (value: Null): PciJson => {
  * clones, but for the numbers JSON has none of: a float or duration of `INF`, `-INF` or `NaN`, and
  * an integer past the safe range, which is written as its nearest double.
  *
- * @param value The value of a response, a template variable or a context variable. Its values are
- *   of its base type, as `ValueSchema` requires.
+ * @param value The value of a response, a template variable or a context variable, of the base
+ *   types a delivered item declares, so no file (J3). Its values are of its base type, as
+ *   `ValueSchema` requires.
  * @returns The JSON that {@link fromPciJson} reads back to `value` under the same declaration,
  *   with the exceptions above.
  */
-export const toPciJson = (value: Value): PciJson => {
+export const toPciJson = (value: DeliveredValue): PciJson => {
   switch (value.kind) {
     case "null": {
       return nullJson(value);
     }
     case "record": {
       return {
-        record: value.fields.flatMap(({ name, value: field }) =>
-          writable(field).map((member) => ({ base: keyed(member.base, written(member)), name })),
-        ),
+        record: value.fields.map(({ name, value: field }) => ({
+          base: keyed(field.base, written(field)),
+          name,
+        })),
       };
     }
     case "single": {
-      const [member] = writable(value);
-
-      return { base: member === undefined ? null : keyed(member.base, written(member)) };
+      return { base: keyed(value.base, written(value)) };
     }
     case "multiple":
     case "ordered": {

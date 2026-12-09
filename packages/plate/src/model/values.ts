@@ -13,13 +13,16 @@ import type {
   BaseType,
   Container,
   ContainerCardinality,
+  ContainerOf,
+  NonEmpty,
+  Null,
   Scalars,
   Single,
   SingleOf,
   Value,
 } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
-import { Option } from "effect";
+import { Array as Arr, Option } from "effect";
 
 /**
  * A base type a delivered item declares: every QTI base type but `file`. No file value reaches
@@ -311,6 +314,57 @@ export const singleAt = (value: Container, at: number): Writable | undefined => 
     }
     case "file": {
       return undefined;
+    }
+  }
+};
+
+/**
+ * A container whose members are of a base type a delivered item declares: no file.
+ */
+export type DeliveredContainer = Exclude<
+  Container,
+  ContainerOf<"file", "multiple"> | ContainerOf<"file", "ordered">
+>;
+
+/**
+ * A record whose fields are each of a base type a delivered item declares: no file field.
+ */
+export interface DeliveredRecord {
+  readonly fields: NonEmpty<{ readonly name: string; readonly value: Writable }>;
+  readonly kind: "record";
+}
+
+/**
+ * A value of a delivered item: NULL, or a single, a container or a record of the base types it
+ * declares ({@link DeliveredBaseType}), so no file anywhere in it.
+ */
+export type DeliveredValue = Null | Writable | DeliveredContainer | DeliveredRecord;
+
+/**
+ * Read a value as a delivered item's: itself where it holds no file, none where it does, which no
+ * delivered item declares.
+ *
+ * @param value The value.
+ * @returns The value as a {@link DeliveredValue}, none where a file stands in it.
+ */
+export const deliveredOf = (value: Value): Option.Option<DeliveredValue> => {
+  switch (value.kind) {
+    case "null": {
+      return Option.some(value);
+    }
+    case "single":
+    case "multiple":
+    case "ordered": {
+      return value.base === "file" ? Option.none() : Option.some(value);
+    }
+    case "record": {
+      const fields = value.fields.flatMap(({ name, value: field }) =>
+        writable(field).map((member) => ({ name, value: member })),
+      );
+
+      return Arr.isReadonlyArrayNonEmpty(fields) && fields.length === value.fields.length
+        ? Option.some({ fields, kind: "record" })
+        : Option.none();
     }
   }
 };

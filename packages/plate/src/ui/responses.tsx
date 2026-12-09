@@ -15,8 +15,13 @@ import { createContext, use, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { isText, sameValueType, single, valueTypeOf } from "@qti-pie/processing/value.ts";
 import type { Single, Value } from "@qti-pie/processing/value.ts";
-import { fromSingles, singlesIn } from "#plate/model/values.ts";
-import type { Declared, DeliveredBaseType, RecordDeclared } from "#plate/model/values.ts";
+import { deliveredOf, fromSingles, singlesIn } from "#plate/model/values.ts";
+import type {
+  Declared,
+  DeliveredBaseType,
+  DeliveredValue,
+  RecordDeclared,
+} from "#plate/model/values.ts";
 import { ResponseMistyped, ResponsesMissing, ResponseUnheld } from "#plate/ui/defects.ts";
 import type { Change, Held, Typed } from "#plate/held.ts";
 import type { Key } from "#plate/ui/text-entry/keypad.ts";
@@ -348,15 +353,19 @@ export const useResponsesOf = <B extends DeliveredBaseType, V>(
  * Interaction's, whose module speaks QTI values of whatever type its response declares.
  *
  * @param declared The response's declaration.
- * @returns The response's value, and a setter for it.
+ * @returns The response's value, of the base types a delivered item declares, and a setter for it.
  * @throws {ResponsesMissing} Outside a `<Responses>`.
  * @throws {ResponseUnheld} When the state holds no value of the response.
+ * @throws {ResponseMistyped} When the value holds a file, which no delivered item declares.
  */
 export const useResponseValue = (
   declared: Declared | RecordDeclared,
-): readonly [value: Value, set: (next: Value) => void] => {
+): readonly [value: DeliveredValue, set: (next: Value) => void] => {
   const { held, onChange } = useResponses();
-  const value = heldValue(held, declared.identifier);
+  const value = Option.getOrThrowWith(
+    deliveredOf(heldValue(held, declared.identifier)),
+    () => new ResponseMistyped({ response: declared.identifier }),
+  );
 
   const set = (next: Value) => {
     onChange({ responses: { [declared.identifier]: next }, typed: {} });
