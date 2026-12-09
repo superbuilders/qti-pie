@@ -33,7 +33,7 @@
  * @see https://url.spec.whatwg.org/#concept-basic-url-parser
  */
 import { regex } from "arkregex";
-import { Option, Result } from "effect";
+import { Array as Arr, Option, Result } from "effect";
 import type { Brand } from "effect";
 import { elementAttributes } from "#plate/content/mathml-attributes.ts";
 import { resolveIn, withoutQuery } from "#plate/document/href.ts";
@@ -337,7 +337,7 @@ interface SrcsetCandidate {
  * with invalid descriptors, which a browser skips, is classified but left out.
  */
 interface SrcsetUrl {
-  readonly candidates: readonly SrcsetCandidate[];
+  readonly candidates: Arr.NonEmptyReadonlyArray<SrcsetCandidate>;
   readonly kind: "srcset";
 }
 
@@ -697,8 +697,9 @@ const floatingPoint = regex("^-?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)(?:[Ee][+-]?[0
 
 /**
  * Report whether a candidate's descriptors pass the HTML descriptor parser: at most one width
- * (`480w`, above zero) or one density (`2x`, not negative), and a height (`200h`, above zero)
- * only beside a width. A browser skips a candidate that fails.
+ * (`480w`, above zero) or one density (`2x`, not negative and finite: HTML's rules for parsing
+ * floating-point numbers make a value that rounds to 2^1024 an error, so `1e999x` is none), and a
+ * height (`200h`, above zero) only beside a width. A browser skips a candidate that fails.
  *
  * @param descriptors The candidate's descriptors, as tokenized.
  * @returns Whether the browser keeps the candidate.
@@ -717,7 +718,8 @@ const validDescriptors = (descriptors: readonly string[]): boolean => {
         return false;
       }
     } else if (unit === "x" && floatingPoint.test(number) && !width && !density && !height) {
-      density = Number(number) >= 0;
+      const value = Number(number);
+      density = Number.isFinite(value) && value >= 0;
       if (!density) {
         return false;
       }
@@ -1020,7 +1022,9 @@ const classifySrcset = (value: string): DroppedUrl | SrcsetUrl => {
     }
   }
 
-  return candidates.length === 0 ? dropped(invalidUrlFeature) : { candidates, kind: "srcset" };
+  return Arr.isReadonlyArrayNonEmpty(candidates)
+    ? { candidates, kind: "srcset" }
+    : dropped(invalidUrlFeature);
 };
 
 /**
