@@ -479,7 +479,10 @@ const xmlSpaces = regex("[ \\t\\n\\r]+", "gu");
 
 /**
  * Collapse a part's whitespace as the page shows it: every run of spaces, tabs and line breaks one
- * space, none at either end.
+ * space, and at either end none, nor any other space JavaScript's `trim` removes. It is not XML
+ * Schema's `collapse` (crust's `collapsed`), which keeps a no-break space at an end: a paragraph
+ * that holds one no-break space alone, an authoring tool's spacer, shows as an empty line, and a
+ * voice has nothing of it to say.
  *
  * @param text The text as gathered.
  * @returns The text as shown.
