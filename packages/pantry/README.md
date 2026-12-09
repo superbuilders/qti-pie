@@ -23,7 +23,7 @@ around them. There is no pantry runtime: the application opens its own connectio
 | `qti/media-policy.ts` | `mediaPolicy`, the player's media policy as data alone (each extension and its media type), importing nothing |
 | `qti/roles.ts`, `qti/logins.ts` | `Uploader` and `UploaderApp`, whose one program is `insertWrite`, the import's insert-only publish (a package is never changed or removed), and `uploaderWrites`; `Author` and `AuthorApp`, which read and write nothing |
 | `package/read.ts` | `locatePackage(path)`: a path parsed once into a `PackageLocation`, a `Directory` or a `Zip`, which the reader and the export take |
-| `import/read.ts` | `readPackage(location, name)`: one read under the name the package is stored by, bytes to documents, files by path and referenced paths |
+| `import/read.ts` | `readPackage(location, name)`: one read under the name the package is stored by, bytes to documents, and every file's bytes by its path |
 | `import/program.ts` | `importRowsOf`: the rows a read package is written as, for `insertWrite`, and its media files with their digests |
 | `import/package.ts` | `importPackage(db.workload, pkg)`: its media put in the `MediaStore`, then `importRowsOf` applied once through an uploader `Db`'s `insertWrite` |
 | `package/media.ts` | `MediaStore`, the content-addressed store media bytes live in, whose `put(bytes)` returns the digest it computes, and its folder and in-memory layers |

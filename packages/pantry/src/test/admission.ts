@@ -1,7 +1,8 @@
 /**
  * Admission: a document judged alone by the database, as a one-document package. The package holds
- * the document at its own path, every file it names as pantry's reader resolves its references
- * (`readPackage`'s `referenced`), copied from the document's own package where that holds it and a
+ * the document at its own path, every file it names as the import resolves its references (its
+ * `ReferencePath`, `TextReferencePath` and `CandidatePath` rows), copied from the document's own
+ * package where that holds it and a
  * placeholder of the file's kind where it does not, and the manifest that lists them; so a document
  * is judged by the laws over it, never refused for a test or a document it sits beside. The
  * admission run (`scripts/admit.ts`) and qti-pie's specimen database suite admit documents so.
@@ -19,6 +20,7 @@ import { readXml } from "@qti-pie/crust/read.ts";
 import { vocabularyFacets } from "#pantry/grammar/facets.ts";
 import { fragmentType } from "#pantry/grammar/include.ts";
 import { importPackage } from "#pantry/import/package.ts";
+import { readProgram } from "#pantry/import/program.ts";
 import { readPackage } from "#pantry/import/read.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
 import { PackageLocation } from "#pantry/package/read.ts";
@@ -194,8 +196,9 @@ export interface AdmissionDocument {
 /**
  * Write a package of several documents, each a resource of its own, as an admission package is
  * written ({@link writeAdmissionPackage}): every document at its own path, then, round by round,
- * every file the package's documents name as pantry's reader resolves their references
- * (`readPackage`'s `referenced`), each copied from its document's own package where that holds it
+ * every file the package's documents name as the import resolves their references (the targets of
+ * `readProgram`'s `ReferencePath`, `TextReferencePath` and `CandidatePath` rows), each copied from
+ * its document's own package where that holds it
  * and a placeholder of its kind where it does not, until the documents name no file the package
  * lacks. Specimen's floor package, the floor's cases the lab plays through the database, is
  * written so.
@@ -235,12 +238,21 @@ export const writePackageOf = Effect.fn("admission.packageOf")(function* writePa
 
     const listed = new Set([first, ...documents, ...plain].map(({ file }) => file));
     const read = yield* Effect.option(
-      readPackage(PackageLocation.Directory({ path: out }), StoredName.make("admission")),
+      readProgram(PackageLocation.Directory({ path: out }), StoredName.make("admission")),
     );
     const missing = Option.match(read, {
       onNone: (): readonly string[] => [],
-      onSome: ({ referenced }): readonly string[] =>
-        [...referenced].filter((file) => !listed.has(file)),
+      onSome: ({ inputs }): readonly string[] => [
+        ...new Set(
+          [
+            ...inputs.ReferencePath.values(),
+            ...inputs.TextReferencePath.values(),
+            ...inputs.CandidatePath.values(),
+          ]
+            .map(({ target }) => target)
+            .filter((file) => !listed.has(file)),
+        ),
+      ],
     });
     const added = yield* Effect.forEach(missing, (file) => entryOf(file));
 
@@ -253,8 +265,9 @@ export const writePackageOf = Effect.fn("admission.packageOf")(function* writePa
 
 /**
  * Write one document's admission package: its document, then, round by round, every file the
- * package's documents name as pantry's reader resolves their references (`readPackage`'s
- * `referenced`), each copied from the candidate's own package where it holds the file and a
+ * package's documents name as the import resolves their references (the targets of its
+ * `ReferencePath`, `TextReferencePath` and `CandidatePath` rows), each copied from the candidate's
+ * own package where it holds the file and a
  * placeholder of its kind where it does not, until the documents name no file the package lacks
  * ({@link writePackageOf} of the one document).
  *

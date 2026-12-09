@@ -125,14 +125,6 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
       const db = yield* uploaderDb;
       const pkg = yield* readPackage(location, named);
       const imported = yield* importPackage(db.workload, pkg);
-      const source = new Map(
-        yield* Effect.forEach([...pkg.files], ([entryPath, file]) =>
-          Effect.map(
-            Effect.promise(() => file.bytes()),
-            (bytes) => [entryPath, bytes] as const,
-          ),
-        ),
-      );
       const compared = yield* replaceWith(exportDir, (written) =>
         Effect.flatMap(
           exportPackage(
@@ -141,7 +133,7 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
               ? PackageLocation.Zip({ path: written })
               : PackageLocation.Directory({ path: written }),
           ),
-          (entries) => compareSource(source, byPath(entries)),
+          (entries) => compareSource(pkg.files, byPath(entries)),
         ),
       );
 
