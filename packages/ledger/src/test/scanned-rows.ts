@@ -39,7 +39,8 @@ import { runDatabase } from "#ledger/test/result-suite.ts";
  * A node of PostgreSQL's EXPLAIN (ANALYZE, FORMAT JSON), as far as the count reads it: the relation
  * a scan names, what it returned a loop and how many loops it ran, and its children.
  */
-interface PlanNode {
+export interface PlanNode {
+  readonly "Node Type": string;
   readonly "Relation Name"?: string;
   readonly "Actual Rows": number;
   readonly "Actual Loops": number;
@@ -54,6 +55,7 @@ interface PlanNode {
 const PlanNodeSchema: Schema.Codec<PlanNode> = Schema.Struct({
   "Actual Loops": Schema.Number,
   "Actual Rows": Schema.Number,
+  "Node Type": Schema.String,
   Plans: Schema.optionalKey(
     Schema.Array(Schema.suspend((): Schema.Codec<PlanNode> => PlanNodeSchema)),
   ),
@@ -71,21 +73,36 @@ const ExplainRow = Schema.Struct({
 });
 
 /**
- * The rows every scan of a relation under `node` read, over all its loops: the rows it returned
+ * The rows a node reads itself, over all its loops: a scan of a relation's, the rows it returned
  * and the rows it read and dropped, by its filter (a join clause a parameterized loop applies to
- * its inner scan among them) or its index's recheck, each a row read however few it keeps.
+ * its inner scan among them) or its index's recheck, each a row read however few it keeps; and a
+ * bitmap index scan's, which names no relation, the entries it read into its bitmap, every one of
+ * them, however few rows the bitmap's AND keeps for the heap scan above it.
  *
  * @param node - A plan's node.
- * @returns The rows its scans and its descendants' read.
+ * @returns The rows it reads.
  */
-const scannedRows = (node: PlanNode): number =>
-  (node["Relation Name"] === undefined
+const ownRows = (node: PlanNode): number => {
+  if (node["Node Type"] === "Bitmap Index Scan") {
+    return node["Actual Rows"] * node["Actual Loops"];
+  }
+
+  return node["Relation Name"] === undefined
     ? 0
     : (node["Actual Rows"] +
         (node["Rows Removed by Filter"] ?? 0) +
         (node["Rows Removed by Index Recheck"] ?? 0)) *
-      node["Actual Loops"]) +
-  (node.Plans ?? []).reduce((sum, child) => sum + scannedRows(child), 0);
+        node["Actual Loops"];
+};
+
+/**
+ * The rows every scan under `node` read, over all its loops ({@link ownRows}).
+ *
+ * @param node - A plan's node.
+ * @returns The rows its scans and its descendants' read.
+ */
+export const scannedRows = (node: PlanNode): number =>
+  ownRows(node) + (node.Plans ?? []).reduce((sum, child) => sum + scannedRows(child), 0);
 
 /**
  * A read as the result suite's served file holds it: its one statement, and the plan advice grizzle
@@ -372,6 +389,35 @@ const countsOf = async (client: Client) => {
 };
 
 /**
+ * The tables of the copy {@link judgeLog} takes for the rule judge's log, and its unlogged tables,
+ * each by its name: grizzle keeps one log an installation, an UNLOGGED table (grizzle
+ * `core/identity.ts` ruleLog, `sql/ast.ts` CreateJudgeLog), so the two are one table, and a
+ * comment grizzle words otherwise leaves the first empty and fails the measurement, never counting
+ * the log's reads as `rest`'s.
+ *
+ * @param client - A migration client of the copy.
+ * @returns Both, each sorted.
+ */
+const judgeLogsOf = async (client: Client) => {
+  const { rows } = await client.query<QueryResultRow>(
+    `SELECT coalesce(array_agg(c.oid::regclass::text ORDER BY 1) FILTER (WHERE ${judgeLog("c.oid")}), '{}') AS "commented",
+            coalesce(array_agg(c.oid::regclass::text ORDER BY 1) FILTER (WHERE c.relpersistence = 'u'), '{}') AS "unlogged"
+       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema')`,
+  );
+
+  return rows;
+};
+
+/**
+ * The row {@link judgeLogsOf} reads, decoded once here.
+ */
+const JudgeLogsRow = Schema.Struct({
+  commented: Schema.Array(Schema.String),
+  unlogged: Schema.Array(Schema.String),
+});
+
+/**
  * The backends of the copy other than the client's own that can add to the counts
  * {@link countsOf} sums, each by its pid and its type (`pg_stat_activity`): client backends and
  * their parallel workers. Those counts are a table's and an index's `tuples_returned`, which only
@@ -501,6 +547,19 @@ export const callTuplesOf = <A, E, R>(file: string, call: Effect.Effect<A, E, R>
         Schema.decodeUnknownEffect(Schema.Tuple([CountsRow]))(rows).pipe(
           Effect.map(([row]) => row),
         );
+      const [logs] = yield* Schema.decodeUnknownEffect(Schema.Tuple([JudgeLogsRow]))(
+        yield* Effect.promise(() => judgeLogsOf(client)),
+      );
+      assert.strictEqual(
+        logs.commented.length,
+        1,
+        "the measurer finds the installation's one rule judge's log by its comment",
+      );
+      assert.deepStrictEqual(
+        logs.commented,
+        logs.unlogged,
+        "the table the measurer counts as the rule judge's log is the copy's one unlogged table",
+      );
       yield* Effect.promise(() => aloneOn(client, "before"));
       assert.strictEqual(
         yield* Effect.promise(() => vacuumed(client)),

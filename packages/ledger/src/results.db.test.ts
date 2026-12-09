@@ -7375,7 +7375,8 @@ const assertHeld = ({ at, bound, call, first, history }: Held) => {
  *   `rest` counts them; each guard's advice is read off the copy's catalog once both budgets are
  *   measured ({@link holdHeadAdvice}).
  * - A sitting's part clocks read as every application reads them (`partClockOf`) and a sign's reads
- *   (`childSignOf`) scan no more rows at fifty stretches a part than at two.
+ *   (`signOf`), each by the sitting's child and stage as parameters, as the statements an
+ *   application runs take them, scan no more rows at fifty stretches a part than at two.
  * - The beacon sends the same statements at either history and reads no sitting relation whole at
  *   fifty stretches a part, nor any stored anonymous relation ({@link wholeReadsOf}), by their
  *   plans, grizzle's explain of its flight, which plans the flight's guard over the locks of none
@@ -7449,20 +7450,20 @@ const holdClockBudget = Effect.gen(function* clockBudget() {
     });
   }
 
-  const smallRows = yield* scannedRowsOf("clock_budget", "childPartClocksOf", [
-    small.sitting.child,
-  ]);
-  const largeRows = yield* scannedRowsOf("clock_budget", "childPartClocksOf", [
-    large.sitting.child,
-  ]);
+  const sittingParams = (history: typeof small) => [
+    history.sitting.child,
+    String(history.sitting.stage),
+  ];
+  const smallRows = yield* scannedRowsOf("clock_budget", "partClocksOf", sittingParams(small));
+  const largeRows = yield* scannedRowsOf("clock_budget", "partClocksOf", sittingParams(large));
   assert.isAtMost(
     largeRows,
     smallRows,
     `the part clocks' rows: ${String(largeRows)} at fifty stretches a part, ${String(smallRows)} at two`,
   );
 
-  const smallSign = yield* scannedRowsOf("clock_budget", "childSignOf", [small.sitting.child]);
-  const largeSign = yield* scannedRowsOf("clock_budget", "childSignOf", [large.sitting.child]);
+  const smallSign = yield* scannedRowsOf("clock_budget", "signOf", sittingParams(small));
+  const largeSign = yield* scannedRowsOf("clock_budget", "signOf", sittingParams(large));
   assert.isAtMost(
     largeSign,
     smallSign,
@@ -7495,10 +7496,7 @@ const holdClockBudget = Effect.gen(function* clockBudget() {
     Effect.gen(function* explained() {
       const { db } = yield* clockedDb;
 
-      return yield* db.workload.childPartClocksOf.explain({
-        facts: {},
-        params: { child: large.sitting.child },
-      });
+      return yield* db.workload.partClocksOf.explain({ facts: {}, params: large.sitting });
     }),
   );
   assert.isTrue(

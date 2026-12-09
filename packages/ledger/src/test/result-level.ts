@@ -52,7 +52,7 @@ import {
   itemAnswerGradedOf,
   presentGradedOf,
 } from "#ledger/grading/writes.ts";
-import { LearnerId, SittingKey, toSittingKey } from "#ledger/keys.ts";
+import { LearnerId, SittingKey } from "#ledger/keys.ts";
 import { ledgerOf, sessionWrites } from "#ledger/ledger.ts";
 import { Moment, Reading, readingKey } from "#ledger/sittings.ts";
 import type { GraderVersion } from "#ledger/registry/contract.ts";
@@ -669,27 +669,20 @@ const partClocksOf = g
   .attach("parts", partClockOf(ResultLevel), "array");
 
 /**
- * The child's first sitting, by the child alone: what the reads the suite counts the rows of bind
- * as their `sittings`.
- */
-const childSitting = g.query(ResultLevel).rule((r) =>
-  r.find({
-    child: r.param("child", LearnerId),
-    stage: g.Type.literal(SittingKey, toSittingKey(1n)),
-  }),
-);
-
-/**
- * What a sign of presence reads of the child's first sitting at the database's instant, the
- * clocks it moves by the window it puts (`#ledger/sitting-programs.ts` presenceClocks, which reads
+ * What a sign of presence reads of the sitting a call names at the database's instant, the clocks
+ * it moves by the window it puts (`#ledger/sitting-programs.ts` presenceClocks, which reads
  * signWindows), one statement: the read the suite counts the rows of, the one every sign, a
- * beacon's and a save's alike, makes before it writes.
+ * beacon's and a save's alike, makes before it writes, by the sitting's child and stage as
+ * parameters, as the sign's own statement takes them.
  */
-const childSignOf = g.clocked(
+const signOf = g.clocked(
   g.query(ResultLevel).rule((r) => {
     const clocks = sittingPrograms.presenceClocks.bind({
       now: r.param("now", Reading),
-      sittings: childSitting.bind({ child: r.param("child", LearnerId) }),
+      sittings: namedSitting.bind({
+        child: r.param("child", LearnerId),
+        stage: r.param("stage", SittingKey),
+      }),
     });
     const { banked, child, during, n, part, stage, window } = g.v(clocks, "signClock");
 
@@ -700,20 +693,6 @@ const childSignOf = g.clocked(
   { now: "micros" },
   { now: readingKey },
 );
-
-/**
- * The parts of the child's sittings with their clocks ({@link partClocksOf}), by the child alone,
- * the read the suite counts the rows of.
- */
-const childPartClocksOf = g
-  .query(ResultLevel)
-  .rule((r) =>
-    r.find({
-      child: r.param("child", LearnerId),
-      stage: g.Type.literal(SittingKey, toSittingKey(1n)),
-    }),
-  )
-  .attach("parts", partClockOf(ResultLevel), "array");
 
 /**
  * The parts of the test the call names (`TestPart`), each by its identifier with its element's
@@ -1111,8 +1090,6 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       applicationsOf,
       attemptsOf,
       awaitingEvaluationsOf,
-      childPartClocksOf,
-      childSignOf,
       completionsOf,
       creditsOf,
       deliveredTestsOf,
@@ -1155,6 +1132,7 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       servedTestOf,
       sessionsOf,
       settledSittingsOf,
+      signOf,
       snapshotMultiplesOf,
       snapshotSinglesOf,
       stageFacts,
