@@ -77,7 +77,7 @@ import { slotsDrawnIn, slotsOf } from "#plate/content/math-slots.ts";
 import type { SlotStep, SlotTree } from "#plate/content/math-slots.ts";
 import { hottextTag } from "#plate/interactions/hottext.ts";
 import { containerFor, readerFor } from "#plate/model/interactions.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 import {
   choiceKey,
   containerKey,
@@ -2879,10 +2879,7 @@ const seatingOf = (
     return {
       below: { ...at, run: "inside" },
       seat: [
-        choiceKey(
-          { path: at.interactionPath },
-          trimXmlSpace(attributeOf(element, "identifier") ?? ""),
-        ),
+        choiceKey({ path: at.interactionPath }, trimmed(attributeOf(element, "identifier") ?? "")),
         { inline: at.interaction.local === "qti-inline-choice-interaction", kind: "choice" },
       ],
     };

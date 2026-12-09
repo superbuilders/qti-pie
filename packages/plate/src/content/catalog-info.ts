@@ -50,7 +50,8 @@ import type { ContentRedactKit, ItemContentModule } from "#plate/content/contrac
 import { qtiNamespace } from "#plate/document/source.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import type { ReaderKit } from "#plate/interactions/contract.ts";
-import { bodyAttributeOf, collapseXmlSpace } from "#plate/model/attributes.ts";
+import { bodyAttributeOf } from "#plate/model/attributes.ts";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import type { BodyAttribute, BodyNode, Nodes, RedactedLevel } from "#plate/model/item.ts";
 import { catalogSupports } from "@qti-pie/afa-pnp/supports.ts";
 import type { CatalogSupport, ExtensionSupport, Supports } from "@qti-pie/afa-pnp/supports.ts";
@@ -164,14 +165,14 @@ export interface CatalogInfoPayload {
 
 /**
  * Give the key a catalog is found by: its `id`, or a body element's `data-catalog-idref`, collapsed
- * ({@link collapseXmlSpace}), as a `support`, an `id`, an `idref` and each matched parameter
+ * ({@link collapsed}), as a `support`, an `id`, an `idref` and each matched parameter
  * compare by their collapsed values (reading R9-a), so a reference names a catalog exactly when the
  * two keys are equal.
  *
  * @param value The `id` or the `data-catalog-idref` as written.
  * @returns The key.
  */
-export const catalogKey = (value: string): string => collapseXmlSpace(value);
+export const catalogKey = (value: string): string => collapsed(value);
 
 /**
  * The support whose cards hold what a candidate hears read aloud: "the alternative content is to be
@@ -345,7 +346,7 @@ const isSupportName = (support: string): support is CatalogSupport | ExtensionSu
  * @returns Whether the card's collapsed support is among the enabled.
  */
 const isEnabled = (supports: Supports, support: string): boolean => {
-  const name = collapseXmlSpace(support);
+  const name = collapsed(support);
 
   return isSupportName(name) && supports.catalog.has(name);
 };
@@ -358,7 +359,7 @@ const isEnabled = (supports: Supports, support: string): boolean => {
  * @returns The collapsed value.
  */
 const parameterOf = (entry: CatalogEntryNode, name: string): Option.Option<string> =>
-  Option.map(bodyAttributeOf(entry.attributes, name), collapseXmlSpace);
+  Option.map(bodyAttributeOf(entry.attributes, name), collapsed);
 
 /**
  * The parameter of one support a card entry is chosen by (step 5): where the candidate's value
@@ -429,16 +430,16 @@ const matchingEntry = (
   card: EntriesCardNode,
   supports: Supports,
 ): Option.Option<CatalogEntryNode> =>
-  Option.fromUndefinedOr(parameters.get(collapseXmlSpace(card.support))).pipe(
+  Option.fromUndefinedOr(parameters.get(collapsed(card.support))).pipe(
     Option.flatMap((parameter) =>
       parameter.candidate(supports).pipe(
-        Option.map(collapseXmlSpace),
+        Option.map(collapsed),
         Option.flatMap((value) =>
           Option.fromUndefinedOr(
             card.entries.find((entry) =>
               parameter
                 .written(entry)
-                .pipe(Option.exists((written) => collapseXmlSpace(written) === value)),
+                .pipe(Option.exists((written) => collapsed(written) === value)),
             ),
           ),
         ),
@@ -556,9 +557,9 @@ const activeCard = (card: CatalogCardNode, kit: ContentRedactKit): Option.Option
  * @returns The count.
  */
 const referencesTo = (references: readonly string[], catalog: Pick<CatalogNode, "id">): number => {
-  const id = collapseXmlSpace(catalog.id);
+  const id = collapsed(catalog.id);
 
-  return references.filter((idref) => collapseXmlSpace(idref) === id).length;
+  return references.filter((idref) => collapsed(idref) === id).length;
 };
 
 /**

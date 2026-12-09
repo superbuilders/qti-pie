@@ -35,11 +35,11 @@ import {
   nameOf,
   pathOf,
   inadmissible,
-  replaceXmlSpace,
   requiredAttribute,
   valueOf,
   xsBoolean,
 } from "#plate/model/attributes.ts";
+import { replaced, trimmed } from "@qti-pie/crust/text.ts";
 import {
   controlNotices,
   holds,
@@ -70,7 +70,6 @@ import type {
 } from "#plate/model/item.ts";
 import { readersOf } from "#plate/model/reader.ts";
 import { deliveredBaseTypes } from "#plate/model/values.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
 import { cardinalities, isAuthorData } from "#plate/vocabulary.ts";
 
 /**
@@ -225,10 +224,10 @@ const printedVariable = (build: Build, element: SourceElement): PrintedVariable 
    * Read one of the printed variable's `xs:normalizedString` attributes.
    *
    * @param name The attribute's name.
-   * @returns Its value as XSD reads it ({@link replaceXmlSpace}), none when it is absent.
+   * @returns Its value as XSD reads it ({@link replaced}), none when it is absent.
    */
   const normalized = (name: string): Option.Option<string> =>
-    Option.map(valueOf(element, name), replaceXmlSpace);
+    Option.map(valueOf(element, name), replaced);
 
   return {
     base: Option.match(valueOf(element, "base"), {
@@ -414,7 +413,7 @@ export const modalFeedbackOf = (build: Build, element: SourceElement): ModalFeed
     feedbackVisibility,
     identifier,
     path: pathOf(build, element),
-    title: Option.map(valueOf(element, "title"), replaceXmlSpace),
+    title: Option.map(valueOf(element, "title"), replaced),
   };
 };
 
@@ -824,7 +823,7 @@ const stimulusOf = (element: SourceElement): Option.Option<string> =>
       element.attributes,
       (attribute) => attribute.namespace === "" && attribute.local === "data-stimulus-idref",
     ),
-    (attribute) => trimXmlSpace(attribute.value),
+    (attribute) => trimmed(attribute.value),
   );
 
 /**

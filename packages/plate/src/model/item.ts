@@ -41,10 +41,10 @@ import {
   identifierAttribute,
   inQti,
   pathOf,
-  replaceXmlSpace,
   requiredValue,
   valueOf,
 } from "#plate/model/attributes.ts";
+import { replaced } from "@qti-pie/crust/text.ts";
 import {
   bodyNodes,
   collectItemPart,
@@ -839,7 +839,7 @@ export const buildStimulus = (source: AdmittedDocument): Stimulus => {
   markElement(build, root, false);
 
   const identifier = identifierAttribute(build, root, "identifier");
-  const title = replaceXmlSpace(requiredValue(build, root, "title"));
+  const title = replaced(requiredValue(build, root, "title"));
   const body: BodyNode[] = [];
   const { content } = build;
 
@@ -1020,7 +1020,7 @@ export const buildTestRubrics = (source: AdmittedDocument): TestRubrics => {
   markElement(build, root, false);
 
   const identifier = identifierAttribute(build, root, "identifier");
-  const title = replaceXmlSpace(requiredValue(build, root, "title"));
+  const title = replaced(requiredValue(build, root, "title"));
   const rubrics: StructureRubric[] = [
     ...Option.toArray(structureRubric(build, root, { kind: "test" })),
   ];
@@ -1080,7 +1080,7 @@ export const buildItem = (source: AdmittedDocument): Item => {
   markElement(build, root, false);
 
   const identifier = identifierAttribute(build, root, "identifier");
-  const title = replaceXmlSpace(requiredValue(build, root, "title"));
+  const title = replaced(requiredValue(build, root, "title"));
   const responses = new Map<string, ResponseDeclaration>();
   const outcomes = new Map<string, OutcomeDeclaration>();
   const templateDeclarations = new Map<string, TemplateDeclaration>();

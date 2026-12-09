@@ -228,8 +228,8 @@ describe("the modules a page loads, derived from the islands' closure", () => {
  * plate's sources, with the responses context that holds its response: UI SDK, effect, arkregex
  * and React, and processing's value model, the one home of a QTI value (6fb43548), through its
  * entry that imports nothing (`@qti-pie/processing/value.ts`); never crust, nor grizzle-text and
- * qti-pie's grizzle submodule, which only the lexical reader and writer load
- * (`@qti-pie/processing/lexical.ts`, `#plate/model/xml-space.ts`).
+ * qti-pie's grizzle submodule, which only the lexical reader and writer and XML's whitespace rules
+ * load (`@qti-pie/processing/lexical.ts`, `@qti-pie/crust/text.ts`).
  */
 const hotspotHostPackages: readonly string[] = [
   "@qti-pie/processing",
@@ -328,11 +328,11 @@ describe("the Hotspot's island and the responses context, as a host outside qti-
     );
   });
 
-  it("load crust once the responses context imports XML's whitespace module by import() (the plant)", () => {
+  it("load crust once the responses context imports a model module that reads XML's whitespace by import() (the plant)", () => {
     assert.includeMembers(
       [
         ...packagesLoaded(
-          planted("src/ui/responses.tsx", 'void import("#plate/model/xml-space.ts");'),
+          planted("src/ui/responses.tsx", 'void import("#plate/model/integer-ref.ts");'),
           hotspotHostRoots(),
         ),
       ],
@@ -355,13 +355,13 @@ describe("the Hotspot's island and the responses context, as a host outside qti-
     );
   });
 
-  it("load crust once the responses context reads XML's whitespace module again (the plant)", () => {
+  it("load crust once the responses context imports a model module that reads XML's whitespace (the plant)", () => {
     assert.includeMembers(
       [
         ...packagesLoaded(
           planted(
             "src/ui/responses.tsx",
-            'import { trimXmlSpace } from "#plate/model/xml-space.ts";\ntrimXmlSpace;',
+            'import { integerOrRefOf } from "#plate/model/integer-ref.ts";\nintegerOrRefOf;',
           ),
           hotspotHostRoots(),
         ),

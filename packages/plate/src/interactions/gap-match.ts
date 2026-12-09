@@ -59,7 +59,7 @@ import type {
   RedactedLevel,
   ReferencingChoice,
 } from "#plate/model/item.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 import type { Declared } from "#plate/model/values.ts";
 import { presentedOrder } from "#plate/shuffle.ts";
 
@@ -363,7 +363,7 @@ const readChoice = (read: ReaderKit, choice: SourceElement): GapMatchChoice => {
  * @returns Whether it is a text of white space only.
  */
 const isBlank = (child: SourceChild): boolean =>
-  child.kind === "text" && trimXmlSpace(child.text) === "";
+  child.kind === "text" && trimmed(child.text) === "";
 
 /**
  * Read a `qti-gap-match-interaction` into {@link gapMatchModule}'s model node, through the kit.

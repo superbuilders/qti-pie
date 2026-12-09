@@ -25,7 +25,7 @@ import type { ItemContentModule } from "#plate/content/contract.ts";
 import { qtiNamespace } from "#plate/document/source.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import type { ReaderKit } from "#plate/interactions/contract.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 import { calculatorTypes } from "@qti-pie/afa-pnp/supports.ts";
 import type { CalculatorType } from "@qti-pie/afa-pnp/supports.ts";
 
@@ -156,7 +156,7 @@ export interface CompanionMaterialsNode {
  */
 const childText = (read: ReaderKit, parent: SourceElement, local: string): Option.Option<string> =>
   Option.map(Option.fromUndefinedOr(read.childrenNamed(parent, local)[0]), (child) =>
-    trimXmlSpace(read.textOf(child)),
+    trimmed(read.textOf(child)),
   );
 
 /**
@@ -168,7 +168,7 @@ const childText = (read: ReaderKit, parent: SourceElement, local: string): Optio
  * @returns The child's text without its outer XML whitespace.
  */
 const requiredText = (read: ReaderKit, parent: SourceElement, local: string): string =>
-  pipe(read.requiredChild(parent, local), (child) => trimXmlSpace(read.textOf(child)));
+  pipe(read.requiredChild(parent, local), (child) => trimmed(read.textOf(child)));
 
 /**
  * Read a calculator's `qti-calculator-type` as written: an `xs:string` enumeration, which keeps its
@@ -208,7 +208,7 @@ const attributeText = (
   source: SourceElement,
   name: string,
 ): Option.Option<string> =>
-  Option.filter(Option.map(read.valueOf(source, name), trimXmlSpace), (value) => value !== "");
+  Option.filter(Option.map(read.valueOf(source, name), trimmed), (value) => value !== "");
 
 /**
  * Read one increment: its value and its required `unit`, each without its outer XML whitespace.
@@ -219,8 +219,8 @@ const attributeText = (
  */
 const incrementOf = (read: ReaderKit, increment: SourceElement): MaterialIncrement =>
   pipe(read.requiredValue(increment, "unit"), (unit) => ({
-    unit: trimXmlSpace(unit),
-    value: trimXmlSpace(read.textOf(increment)),
+    unit: trimmed(unit),
+    value: trimmed(read.textOf(increment)),
   }));
 
 /**
@@ -340,7 +340,7 @@ const materialOf = (read: ReaderKit, child: SourceElement): Option.Option<Materi
     }
 
     case "qti-physical-material": {
-      return Option.some({ kind: "physical", text: trimXmlSpace(read.textOf(child)) });
+      return Option.some({ kind: "physical", text: trimmed(read.textOf(child)) });
     }
 
     case "qti-protractor": {

@@ -74,8 +74,6 @@ export { configure, InvalidConfiguration } from "#plate/configuration.ts";
 
 export { blockElements, textOfXhtml } from "#plate/interactions/xhtml-text.ts";
 
-export { collapseXmlSpace } from "#plate/model/attributes.ts";
-
 export {
   asTyped,
   readRecord,

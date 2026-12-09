@@ -16,7 +16,7 @@ import { message, messageText, numeral } from "#plate/messages.ts";
 import type { Locale, MessageKey } from "#plate/messages.ts";
 import { redactedInteractionsIn } from "#plate/model/interactions.ts";
 import type { ModelOf } from "#plate/model/interactions.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 import { elementsIn } from "#plate/ui/item/reach.ts";
 import type { ClassRoot, DataRoot, Named, NameAttributes } from "#plate/ui/attributes.ts";
 import type { IslandContext } from "#plate/ui/item/context.ts";
@@ -41,7 +41,7 @@ import { asciiTokens } from "#plate/model/whitespace.ts";
  * @returns The author's text, or the catalog's.
  */
 const authorsOr = (written: Option.Option<string>, catalog: string): string =>
-  Option.getOrElse(written.pipe(Option.filter((text) => trimXmlSpace(text) !== "")), () => catalog);
+  Option.getOrElse(written.pipe(Option.filter((text) => trimmed(text) !== "")), () => catalog);
 
 /**
  * The catalog's message for each label a kind's island writes, by the label's field: a kind's
@@ -91,7 +91,7 @@ export const labelsOf = <K extends string>(
  * @see https://www.w3.org/TR/accname-1.2/#comp_label
  */
 const authorsLabel = (written: Option.Option<string>): string | undefined =>
-  Option.getOrUndefined(written.pipe(Option.filter((text) => trimXmlSpace(text) !== "")));
+  Option.getOrUndefined(written.pipe(Option.filter((text) => trimmed(text) !== "")));
 
 /**
  * Each redacted body's ids, the `id`s its elements carry as the shell writes them, read once per

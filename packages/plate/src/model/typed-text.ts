@@ -42,7 +42,7 @@ import type {
 } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
 import { fromSingles, isXmlText } from "#plate/model/values.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 import type { Declared, RecordDeclared } from "#plate/model/values.ts";
 
 /**
@@ -92,7 +92,7 @@ export type UnreadReason = "character" | "number";
  * @returns The number's lexical form, none for blank text.
  */
 const typedNumber = (text: string): Option.Option<string> =>
-  Option.liftPredicate(trimXmlSpace(text), (lexical) => lexical !== "");
+  Option.liftPredicate(trimmed(text), (lexical) => lexical !== "");
 
 /**
  * Read the lexical form a box's text holds, none where it is no answer: a number's
@@ -109,7 +109,7 @@ export const typedLexical = (text: string, reading: TypedReading): Option.Option
     return typedNumber(text);
   }
 
-  return text === "" || (reading.blankIsEmpty && trimXmlSpace(text) === "")
+  return text === "" || (reading.blankIsEmpty && trimmed(text) === "")
     ? Option.none()
     : Option.some(text);
 };
@@ -307,8 +307,8 @@ const integerField = (name: string, value: bigint): RecordField => ({
  * @returns The fields, or none when the trimmed text is not a number.
  */
 const numberFields = (text: string): readonly RecordField[] => {
-  const trimmed = trimXmlSpace(text);
-  const parts = recordNumber.exec(trimmed)?.groups;
+  const lexical = trimmed(text);
+  const parts = recordNumber.exec(lexical)?.groups;
   const sign = parts?.["sign"] ?? "";
   const whole = parts?.["whole"] ?? "";
   const fraction = parts?.["fraction"] ?? "";
@@ -325,7 +325,7 @@ const numberFields = (text: string): readonly RecordField[] => {
   const integer = isInteger
     ? Option.map(readInteger(sign + whole, 10), (value) => single("integer", value))
     : Option.none();
-  const float = floatOf(trimmed);
+  const float = floatOf(lexical);
 
   return [
     ...Option.toArray(float.pipe(Option.map((value) => ({ name: "floatValue", value })))),

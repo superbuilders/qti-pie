@@ -38,7 +38,7 @@ import type { Brand } from "effect";
 import { elementAttributes } from "#plate/content/mathml-attributes.ts";
 import { resolveIn, withoutQuery } from "#plate/document/href.ts";
 import { mathmlNamespace, qtiNamespace } from "#plate/document/source.ts";
-import { collapseXmlSpace, replaceXmlSpace } from "#plate/model/attributes.ts";
+import { collapsed, replaced } from "@qti-pie/crust/text.ts";
 import type { SourceAttribute, SourceElement } from "#plate/document/source.ts";
 
 /**
@@ -244,10 +244,10 @@ export const urlValueOf = (
 
   switch (whiteSpace) {
     case "collapse": {
-      return collapseXmlSpace(lexical);
+      return collapsed(lexical);
     }
     case "replace": {
-      return replaceXmlSpace(lexical);
+      return replaced(lexical);
     }
     case "preserve": {
       return lexical;

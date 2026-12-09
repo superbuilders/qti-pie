@@ -14,7 +14,7 @@ import { Option, Result } from "effect";
 import { qtiNamespace } from "#plate/document/source.ts";
 import { addressUrl, classifyUrl, missingPathOf, urlContextOf } from "#plate/model/url.ts";
 import type { Asset, KeptUrl, PackagePath } from "#plate/model/url.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 import { feedbackBlockTag } from "#plate/redact/walk.ts";
 import { authoredId, authoredIdrefs } from "#plate/ui/item/ids.ts";
 import { isAuthorData } from "#plate/vocabulary.ts";
@@ -445,11 +445,11 @@ const propFor = (
   }
 
   if (ariaBooleans.has(name)) {
-    return [[name, falseValues.has(trimXmlSpace(value)) ? "false" : "true"]];
+    return [[name, falseValues.has(trimmed(value)) ? "false" : "true"]];
   }
 
   if (booleanAttributes.has(name)) {
-    return falseValues.has(trimXmlSpace(value)) ? [] : [[propNames.get(name) ?? name, true]];
+    return falseValues.has(trimmed(value)) ? [] : [[propNames.get(name) ?? name, true]];
   }
 
   const prop = propNames.get(name) ?? name;

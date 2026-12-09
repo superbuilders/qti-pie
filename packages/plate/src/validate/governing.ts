@@ -29,8 +29,7 @@ import {
   xsiNamespace,
 } from "#plate/document/source.ts";
 import type { SourceAttribute, SourceDocument, SourceElement } from "#plate/document/source.ts";
-import { collapseXmlSpace } from "#plate/model/attributes.ts";
-import { isNcName } from "@qti-pie/crust/text.ts";
+import { collapsed, isNcName } from "@qti-pie/crust/text.ts";
 import { manifestNamespace } from "#plate/vocabulary.ts";
 
 /**
@@ -344,7 +343,7 @@ const resolveQName = (
   element: SourceElement,
   parents: ReadonlyMap<SourceElement, SourceElement>,
 ): Option.Option<QualifiedName> => {
-  const lexical = collapseXmlSpace(value);
+  const lexical = collapsed(value);
   const colon = lexical.indexOf(":");
   const prefix = colon === -1 ? "" : lexical.slice(0, colon);
   const local = lexical.slice(colon + 1);

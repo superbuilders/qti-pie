@@ -6,8 +6,8 @@
  * being read, and no reader returns it.
  *
  * It is a leaf of the model. Its imports are only `#plate/document/source.ts`,
- * `#plate/model/values.ts`, `#plate/xs-boolean.ts`, `@qti-pie/processing` and `effect`, and it
- * imports nothing from `item.ts`, so the item model and each expression family's reader
+ * `#plate/xs-boolean.ts`, `@qti-pie/processing`, `@qti-pie/crust/text.ts`, `arkregex` and
+ * `effect`, and from `item.ts` only a type, so the item model and each expression family's reader
  * value-import it without a cycle.
  *
  * @module
@@ -20,7 +20,7 @@ import type { BodyAttribute } from "#plate/model/item.ts";
 import { readDouble, readInteger } from "@qti-pie/processing/lexical.ts";
 import type { Null, Single } from "@qti-pie/processing/value.ts";
 import type { LexicalRead } from "@qti-pie/processing/lexical.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 import { xsBooleanValueOf } from "#plate/xs-boolean.ts";
 
 /**
@@ -239,7 +239,7 @@ export const typed = (build: ModelWalk, path: string, read: LexicalRead): Null |
  * @throws {InadmissibleDocument} When the text is outside `xs:double`'s lexical space.
  */
 export const floatOf = (build: ModelWalk, path: string, written: string): number => {
-  const read = readDouble(trimXmlSpace(written));
+  const read = readDouble(trimmed(written));
 
   return (
     read ??
@@ -264,7 +264,7 @@ export const floatOf = (build: ModelWalk, path: string, written: string): number
  * @throws {InadmissibleDocument} When the text is outside `xs:integer`'s lexical space.
  */
 const integerOf = (build: ModelWalk, path: string, written: string): bigint => {
-  const read = readInteger(trimXmlSpace(written));
+  const read = readInteger(trimmed(written));
 
   return (
     read ??
@@ -349,28 +349,13 @@ export const requiredValue = (build: ModelWalk, element: SourceElement, name: st
  * @param written The attribute's value as written.
  * @returns The identifier it names.
  */
-export const identifierOf = (written: string): string => trimXmlSpace(written);
+export const identifierOf = (written: string): string => trimmed(written);
 
 /**
  * A run of XML whitespace, which separates the tokens of an XSD list and which a collapsed value
  * reads as one space. It is global, as `replaceAll` requires; `split` ignores the flag.
  */
 export const xmlWhitespaceRun = regex("[\t\n\r ]+", "gu");
-
-/**
- * Collapse a value's XML whitespace, as XSD's `whiteSpace="collapse"` facet reads it: the XML
- * whitespace at either end removed and each inner run of it one space. An `xs:anyURI`, an `xs:ID`,
- * an `xs:IDREF` and an `xs:token` are read this way. It is grizzle-text's `collapsed`, the one
- * implementation crust re-exports.
- */
-export { collapsed as collapseXmlSpace } from "@qti-pie/crust/text.ts";
-
-/**
- * Replace a value's XML whitespace, as XSD's `whiteSpace="replace"` facet reads it: each tab, line
- * feed and carriage return becomes a space, and nothing is trimmed. An `xs:normalizedString` is
- * read this way ({@link replaceXmlSpace} of `#plate/model/xml-space.ts`, the same function).
- */
-export { replaceXmlSpace } from "#plate/model/xml-space.ts";
 
 /**
  * Read an identifier attribute the element must carry, as `identifierOf` reads it.

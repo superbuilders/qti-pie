@@ -6,7 +6,7 @@
  * @module
  */
 import { readInteger } from "@qti-pie/processing/lexical.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 
 /**
  * An integer attribute that may name a variable: a `literal`, an exact integer at any size (reading
@@ -34,7 +34,7 @@ export type IntegerOrRef =
  * @returns The literal or the reference it holds.
  */
 export const integerOrRefOf = (written: string): IntegerOrRef => {
-  const lexical = trimXmlSpace(written);
+  const lexical = trimmed(written);
   const literal = readInteger(lexical);
 
   return literal === undefined

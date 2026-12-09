@@ -47,7 +47,7 @@ import type {
   OwnRegion,
   ReaderKit,
 } from "#plate/interactions/contract.ts";
-import { collapseXmlSpace } from "#plate/model/attributes.ts";
+import { collapsed } from "@qti-pie/crust/text.ts";
 import type { BodyNode, Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
 import type { PciHostFacts, PciModuleRoute } from "#plate/pci/host.ts";
 import type { FrameDigest } from "#plate/ui/portable-custom/protocol.ts";
@@ -305,20 +305,20 @@ const modulesOf = (read: ReaderKit, pci: SourceElement): PortableCustomModules =
       for (const moduleElement of read.childrenNamed(modules, "qti-interaction-module")) {
         read.markElement(moduleElement);
         listed.push({
-          fallbackPath: Option.map(read.valueOf(moduleElement, "fallback-path"), collapseXmlSpace),
+          fallbackPath: Option.map(read.valueOf(moduleElement, "fallback-path"), collapsed),
           id: read.identifierOf(read.requiredValue(moduleElement, "id")),
-          primaryPath: Option.map(read.valueOf(moduleElement, "primary-path"), collapseXmlSpace),
+          primaryPath: Option.map(read.valueOf(moduleElement, "primary-path"), collapsed),
         });
       }
 
       return {
         modules: listed,
         primaryConfiguration: Option.getOrElse(
-          Option.map(read.valueOf(modules, "primary-configuration"), collapseXmlSpace),
+          Option.map(read.valueOf(modules, "primary-configuration"), collapsed),
           () => defaultPrimaryConfiguration,
         ),
         secondaryConfiguration: Option.getOrElse(
-          Option.map(read.valueOf(modules, "secondary-configuration"), collapseXmlSpace),
+          Option.map(read.valueOf(modules, "secondary-configuration"), collapsed),
           () => defaultSecondaryConfiguration,
         ),
       };

@@ -71,7 +71,7 @@ import type {
 } from "#plate/interactions/contract.ts";
 import { authoredSizeOf, imageElementOf, imageElements } from "#plate/interactions/image-size.ts";
 import type { AuthoredSize, ImageSize } from "#plate/interactions/image-size.ts";
-import { collapseXmlSpace } from "#plate/model/attributes.ts";
+import { collapsed, trimmed } from "@qti-pie/crust/text.ts";
 import type {
   BodyNode,
   ContainerNode,
@@ -81,7 +81,6 @@ import type {
   RedactedLevel,
 } from "#plate/model/item.ts";
 import type { Single } from "@qti-pie/processing/value.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
 import type { Declared } from "#plate/model/values.ts";
 
 /**
@@ -311,16 +310,14 @@ const textIn = (source: SourceElement): string =>
  */
 const namedImage = (read: ReaderKit, image: SourceElement): boolean => {
   if (read.isQti(image, "object")) {
-    return trimXmlSpace(textIn(image)) !== "";
+    return trimmed(textIn(image)) !== "";
   }
 
   const img = read.isQti(image, "picture")
     ? read.elementsOf(image).find((child) => read.isQti(child, "img"))
     : image;
 
-  return (
-    img !== undefined && Option.exists(read.valueOf(img, "alt"), (alt) => trimXmlSpace(alt) !== "")
-  );
+  return img !== undefined && Option.exists(read.valueOf(img, "alt"), (alt) => trimmed(alt) !== "");
 };
 
 /**
@@ -353,7 +350,7 @@ const centerPointOf = (
   Option.match(read.attributeOf(source, "center-point"), {
     onNone: () => Option.none(),
     onSome: (attribute) => {
-      const [x, y, ...beyond] = collapseXmlSpace(attribute.value).split(" ");
+      const [x, y, ...beyond] = collapsed(attribute.value).split(" ");
       const point =
         x !== undefined && y !== undefined && beyond.length === 0
           ? Option.all([wholeOf(x), wholeOf(y)])

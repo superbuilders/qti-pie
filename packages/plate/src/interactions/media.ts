@@ -57,7 +57,7 @@ import type {
 } from "#plate/interactions/contract.ts";
 import type { BodyNode, Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 import type { Declared } from "#plate/model/values.ts";
 
 /**
@@ -173,7 +173,7 @@ interface MediaPayload {
  */
 const countOf = (candidates: readonly string[]): Option.Option<string> =>
   Option.fromUndefinedOr(
-    candidates.map(trimXmlSpace).find((candidate) => regex("^[0-9]+$", "u").test(candidate)),
+    candidates.map(trimmed).find((candidate) => regex("^[0-9]+$", "u").test(candidate)),
   ).pipe(Option.map((digits) => String(BigInt(digits))));
 
 /**

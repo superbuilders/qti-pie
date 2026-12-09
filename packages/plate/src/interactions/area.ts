@@ -12,7 +12,7 @@ import type { SourceElement } from "#plate/document/source.ts";
 import type { ReaderKit } from "#plate/interactions/contract.ts";
 import { message, numeral } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 import { carriesRendererClass } from "#plate/vocabulary.ts";
 
 /**
@@ -89,7 +89,7 @@ const unlabelledArea = "hotspot-label:missing";
  */
 export const areaLabel = (read: ReaderKit, area: SourceElement): Option.Option<string> => {
   const written = (attribute: string): Option.Option<string> =>
-    read.valueOf(area, attribute).pipe(Option.filter((value) => trimXmlSpace(value) !== ""));
+    read.valueOf(area, attribute).pipe(Option.filter((value) => trimmed(value) !== ""));
   const label = Option.orElse(written("hotspot-label"), () => written("aria-label"));
 
   if (Option.isNone(label)) {
@@ -129,7 +129,7 @@ export const areaNames = (
     areas.map((area, index) => [
       area.identifier,
       area.label.pipe(
-        Option.filter((written) => trimXmlSpace(written) !== ""),
+        Option.filter((written) => trimmed(written) !== ""),
         Option.getOrElse(() =>
           message(locale, "graphicAreaOf", {
             count: numeral(locale, areas.length),

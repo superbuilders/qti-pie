@@ -21,7 +21,7 @@ import { Option } from "effect";
 import type { ReactNode } from "react";
 import { scopedId } from "#plate/instance.ts";
 import { countsOf } from "#plate/interactions/counts.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 import type { PayloadOf } from "#plate/model/interactions.ts";
 import type { Paired } from "#plate/payload.ts";
 import { flag } from "#plate/ui/attributes.ts";
@@ -97,7 +97,7 @@ const headerOf = (
 ): MatchHeader | undefined =>
   Option.getOrUndefined(
     node.firstColumnHeader.pipe(
-      Option.filter((written) => trimXmlSpace(written) !== ""),
+      Option.filter((written) => trimmed(written) !== ""),
       Option.map((text) => ({ id: scopedId(context.instance, node.response, "header"), text })),
     ),
   );

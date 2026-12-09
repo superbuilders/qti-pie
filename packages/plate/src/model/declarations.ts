@@ -22,7 +22,6 @@ import type { SourceElement } from "#plate/document/source.ts";
 import {
   attributeOf,
   childrenNamed,
-  collapseXmlSpace,
   coordsOf,
   enumerated,
   floatAttribute,
@@ -38,6 +37,7 @@ import {
   xmlWhitespaceRun,
   xsBoolean,
 } from "#plate/model/attributes.ts";
+import { collapsed, replaced } from "@qti-pie/crust/text.ts";
 import type { ModelWalk } from "#plate/model/attributes.ts";
 import type { Build } from "#plate/model/build.ts";
 import type {
@@ -54,7 +54,6 @@ import type {
   UnheldDeclaration,
 } from "#plate/model/item.ts";
 import { deliveredBaseTypes, fromSingles } from "#plate/model/values.ts";
-import { replaceXmlSpace } from "#plate/model/xml-space.ts";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
 import {
   areaGeometries,
@@ -81,9 +80,7 @@ const valueIn = (
 ): Value => {
   const parsed: (Null | Single)[] = [];
   for (const value of childrenNamed(container, "qti-value")) {
-    parsed.push(
-      typed(build, pathOf(build, value), readValue(baseType, replaceXmlSpace(textOf(value)))),
-    );
+    parsed.push(typed(build, pathOf(build, value), readValue(baseType, replaced(textOf(value)))));
   }
 
   return fromSingles(
@@ -200,7 +197,7 @@ export const unheldDeclaration = (
  * @returns The text its base type's lexical space is read over.
  */
 const typedLexicalOf = (baseType: DeliveredBaseType, value: string): string =>
-  baseType === "string" ? value : collapseXmlSpace(value);
+  baseType === "string" ? value : collapsed(value);
 
 /**
  * Read a `qti-mapping` under its response's base type.
@@ -322,11 +319,7 @@ const writtenField = (build: ModelWalk, value: SourceElement): WrittenField => {
   const baseType = pipe(requiredAttribute(build, value, "base-type"), (attribute) =>
     listed(build, value, "base-type", attribute, deliveredBaseTypes),
   );
-  const single = typed(
-    build,
-    pathOf(build, value),
-    readValue(baseType, replaceXmlSpace(textOf(value))),
-  );
+  const single = typed(build, pathOf(build, value), readValue(baseType, replaced(textOf(value))));
 
   return { name, value: single };
 };
@@ -490,7 +483,7 @@ const outcomeReporting = (build: ModelWalk, declaration: SourceElement): Outcome
 
   return {
     interpretation: valueOf(declaration, "interpretation"),
-    longInterpretation: Option.map(valueOf(declaration, "long-interpretation"), collapseXmlSpace),
+    longInterpretation: Option.map(valueOf(declaration, "long-interpretation"), collapsed),
     masteryValue,
     normalMaximum,
     normalMinimum,

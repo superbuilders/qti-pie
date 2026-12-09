@@ -1,7 +1,7 @@
 /**
  * HTML's ASCII whitespace, tab, line feed, form feed, carriage return and space: the one
  * definition the shell splits a token list and collapses a name by. It is not XML's white space
- * (`trimXmlSpace` in `#plate/model/values.ts`), which holds no form feed: an author's value is
+ * (`trimmed` in `@qti-pie/crust/text.ts`), which holds no form feed: an author's value is
  * XML, a page's tokens and names are HTML's.
  *
  * @module

@@ -20,7 +20,7 @@ import { regex } from "arkregex";
 import { Array as Arr, Option } from "effect";
 import type { SourceElement } from "#plate/document/source.ts";
 import type { ReaderKit } from "#plate/interactions/contract.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 
 /**
  * The elements a graphic interaction's image may be, in the QTI namespace: `img`, `picture`, or the
@@ -99,7 +99,7 @@ const dimensionOf = (
   name: "height" | "width",
 ): Option.Option<number> =>
   read.valueOf(carrier, name).pipe(
-    Option.map(trimXmlSpace),
+    Option.map(trimmed),
     Option.filter((written) => pixels.test(written)),
     Option.map(Number),
     Option.filter((value) => value > 0),

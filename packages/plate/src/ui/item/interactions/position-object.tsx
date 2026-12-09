@@ -30,7 +30,7 @@ import { message, messageText, numeral } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
 import type { ModelOf, PayloadOf } from "#plate/model/interactions.ts";
 import { addressUrl, classifyUrl, urlContextOf } from "#plate/model/url.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 import { pairedAt } from "#plate/payload.ts";
 import type { Paired, RenderMode, View } from "#plate/payload.ts";
 import type { Labelled } from "#plate/ui/attributes.ts";
@@ -415,7 +415,7 @@ export const container = (
   const rendered = walk.children();
   const { addressing, locale } = walk.walk;
   const shown = (child: RedactedNode): boolean =>
-    !isPositionObject(child) && !(child.kind === "text" && trimXmlSpace(child.text) === "");
+    !isPositionObject(child) && !(child.kind === "text" && trimmed(child.text) === "");
   const image = node.children.flatMap((child, index) => (shown(child) ? [rendered[index]] : []));
   const interactions = node.children.flatMap((child, index) =>
     isPositionObject(child) ? [rendered[index]] : [],

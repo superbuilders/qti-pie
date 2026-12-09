@@ -51,7 +51,7 @@ import type {
   UnsupportedFeature,
 } from "#plate/model/item.ts";
 import { classifyUrlAt, formatUrl, urlContextOf, urlValueOf } from "#plate/model/url.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 import { saidSentences } from "#plate/speech/voiced.ts";
 import type { Sentences } from "#plate/speech/voiced.ts";
 import {
@@ -863,7 +863,7 @@ const rootMarkOf = (source: SourceDocument, mark: RootMark): UnsupportedFeature 
  */
 const summariseSection = (source: SourceDocument): SectionSummary => ({
   document: source.location,
-  identifier: trimXmlSpace(rootAttribute(source, "identifier")),
+  identifier: trimmed(rootAttribute(source, "identifier")),
   title: rootAttribute(source, "title"),
   unsupported: [rootMarkOf(source, "root:qti-assessment-section")],
 });

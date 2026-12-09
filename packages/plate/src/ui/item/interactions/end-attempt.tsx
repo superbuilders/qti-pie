@@ -18,7 +18,7 @@
  */
 import type { ReactNode } from "react";
 import { messageText } from "#plate/messages.ts";
-import { trimXmlSpace } from "#plate/model/xml-space.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 import type { Paired } from "#plate/payload.ts";
 import { EndAttempt } from "#plate/ui/end-attempt/end-attempt.tsx";
 import type { Face } from "#plate/ui/end-attempt/end-attempt.tsx";
@@ -39,7 +39,7 @@ const faceOf = (
   payload: Paired<"end-attempt">["payload"],
   context: Pick<IslandContext, "body" | "instance" | "locale">,
 ): Face =>
-  trimXmlSpace(payload.title) === ""
+  trimmed(payload.title) === ""
     ? {
         kind: "named",
         naming: controlNameOf(
