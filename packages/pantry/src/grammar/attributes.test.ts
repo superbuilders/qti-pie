@@ -1584,10 +1584,6 @@ describe("The spec readings", () => {
       read.filter(({ use }, at) => use !== bdo[at]?.use).map(({ name, use }) => `${name} ${use}`),
       ["dir required"],
     );
-    assert.deepStrictEqual(
-      read.filter(({ name }) => name === "dir").map((declared) => declared.default),
-      [Option.none()],
-    );
     assert.deepStrictEqual(readingUses, [{ kind: "bdo", name: "dir", reading: "bdo-dir" }]);
 
     const dir = Option.getOrThrow(domainAt("bdo", "dir"));

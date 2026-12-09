@@ -58,8 +58,8 @@ import type {
 import {
   boundFacets,
   domainPrimitives,
+  compile,
   identities,
-  openCompiled,
   whiteSpaceClasses,
 } from "#pantry/grammar/domains.ts";
 import type {
@@ -103,10 +103,15 @@ export interface ValueDomain extends CompiledDomain {
 /**
  * The domain every open name's lexical form is read under (fin.md, D2): `xs:anySimpleType`, every
  * value, whitespace preserved. No declaration governs an open name, so its value is kept as
- * written and no typed value is derived from it.
+ * written and no typed value is derived from it. It is compiled as every declaration's domain is,
+ * so a declaration of that type and an open name share one compiled domain. The leaf's
+ * `xs:anySimpleType` is a defect of the leaf where it does not compile, thrown where this module
+ * loads, as the composition's refusals are (`#pantry/grammar/install.ts`'s `grammar`).
+ *
+ * @throws {UnreadDomain} When the leaf's `xs:anySimpleType` does not compile.
  */
 export const openDomain: ValueDomain = {
-  ...openCompiled,
+  ...Result.getOrThrowWith(compile(openAttribute.domain, "xsd"), (unread) => unread),
   definition: openAttribute.domain,
   handle: openAttribute.type.type,
 };
@@ -1227,28 +1232,32 @@ export const readingUses: readonly ReadingUse[] = [
 /**
  * Apply the spec readings that change which attributes a kind admits, or must carry, to a
  * vocabulary's declarations: drop each one {@link readingRefusals} refuses, and make each one
- * {@link readingUses} requires required, with no default, since a required attribute has none (XML
- * Schema Part 1, §3.2.3, src-attribute.2). Every name a kind admits is one its XSD declares:
+ * {@link readingUses} requires required. A declaration is read as {@link Declared}, which states no
+ * default, so the XSD's default of an attribute made required (a required attribute has none, XML
+ * Schema Part 1, §3.2.3, src-attribute.2) is not carried. Every name a kind admits is one its XSD
+ * declares:
  * reading `aria-keyshorts` admits `aria-keyshorts` alone where the binding names it, never ARIA's
  * `aria-keyshortcuts` beside it.
  *
  * @param declarations - The declarations, each of a kind of the vocabulary.
  * @returns The declarations the attribute grammar admits, in their order.
  */
-export const readDeclarations = <D extends Declared>(declarations: readonly D[]): readonly D[] =>
+export const readDeclarations = (declarations: readonly Declared[]): readonly Declared[] =>
   declarations
     .values()
     .filter(
       ({ kind, name }) =>
         !readingRefusals.some((refused) => refused.kind === kind && refused.name === name),
     )
-    .map((declared) =>
-      readingUses.some(
-        (required) => required.kind === declared.kind && required.name === declared.name,
-      )
-        ? { ...declared, default: Option.none(), use: "required" as const }
-        : declared,
-    )
+    .map(({ domain, kind, name, type, use }): Declared => ({
+      domain,
+      kind,
+      name,
+      type,
+      use: readingUses.some((required) => required.kind === kind && required.name === name)
+        ? "required"
+        : use,
+    }))
     .toArray();
 
 /**
@@ -1257,16 +1266,22 @@ export const readDeclarations = <D extends Declared>(declarations: readonly D[])
  */
 export class UncompiledDomain extends Schema.TaggedError<UncompiledDomain>()("UncompiledDomain", {
   detail: Schema.String,
+  governs: Schema.Option(Schema.String),
   kind: Schema.String,
   name: Schema.Option(Schema.String),
 }) {
   /**
-   * The declaration, the reason, and the repair.
+   * The declaration, the governing type it is declared under where an `xsi:type` names one, the
+   * reason, and the repair.
    */
   override get message(): string {
-    const subject = Option.match(this.name, {
+    const declared = Option.match(this.name, {
       onNone: () => `the text of ${this.kind}`,
       onSome: (name) => `${this.kind}@${name}`,
+    });
+    const subject = Option.match(this.governs, {
+      onNone: () => declared,
+      onSome: (governs) => `${declared} under the governing type ${governs}`,
     });
 
     return `The domain of ${subject} does not compile: ${this.detail} Give it a spec reading in the attribute grammar, or extend the domain compiler.`;
@@ -1759,6 +1774,8 @@ const handleOf = (type: ValueType, anonymous: string, readings: readonly SpecRea
  * @param declared - The declaring kind, the attribute's name, and the type with its domain.
  * @param read - The declaration's readings and its compiled domain.
  * @param anonymous - The handle an anonymous type's domain would take.
+ * @param governs - The governing type the declaration is its attribute under, none for a kind's
+ *   own.
  * @returns The domain, or the declaration's compile failure.
  */
 const domainOf = (
@@ -1766,6 +1783,7 @@ const domainOf = (
   declared: DomainDeclaration,
   read: DeclarationDomain,
   anonymous: string,
+  governs: Option.Option<string>,
 ): Result.Result<ValueDomain, UncompiledDomain> => {
   const handle = handleOf(declared.type, anonymous, read.readings);
 
@@ -1775,6 +1793,7 @@ const domainOf = (
       (cause) =>
         new UncompiledDomain({
           detail: cause.message,
+          governs,
           kind: declared.kind,
           name: attributeOf(declared),
         }),
@@ -1894,7 +1913,13 @@ export const generate = (
     });
     const admitted: Admitted[] = [];
     for (const { declared, read } of declarations) {
-      const domain = domainOf(domains, declared, read, `${declared.kind}@${declared.name}`);
+      const domain = domainOf(
+        domains,
+        declared,
+        read,
+        `${declared.kind}@${declared.name}`,
+        Option.none(),
+      );
       if (Result.isFailure(domain)) {
         return yield* Result.fail(domain.failure);
       }
@@ -1909,7 +1934,7 @@ export const generate = (
 
     const texts: { readonly domain: ValueDomain; readonly kind: string }[] = [];
     for (const { declared, read, text } of textsRead) {
-      const domain = domainOf(domains, declared, read, `${text.kind} text`);
+      const domain = domainOf(domains, declared, read, `${text.kind} text`, Option.none());
       if (Result.isFailure(domain)) {
         return yield* Result.fail(domain.failure);
       }
@@ -1923,7 +1948,13 @@ export const generate = (
      */
     const governed: (Admitted & { readonly governor: string })[] = [];
     for (const { declared, read } of governedRead) {
-      const domain = domainOf(domains, declared, read, `${declared.governs}@${declared.name}`);
+      const domain = domainOf(
+        domains,
+        declared,
+        read,
+        `${declared.governs}@${declared.name}`,
+        Option.some(declared.governs),
+      );
       if (Result.isFailure(domain)) {
         return yield* Result.fail(domain.failure);
       }
@@ -1939,7 +1970,7 @@ export const generate = (
 
     const typeTexts: { readonly domain: ValueDomain; readonly governs: string }[] = [];
     for (const { declared, read, typeText } of typeTextsRead) {
-      const domain = domainOf(domains, declared, read, `${typeText.owner} text`);
+      const domain = domainOf(domains, declared, read, `${typeText.owner} text`, Option.none());
       if (Result.isFailure(domain)) {
         return yield* Result.fail(domain.failure);
       }
