@@ -382,7 +382,7 @@ const awayCandidates = (
           fromSingles(
             head.base,
             correct.kind,
-            Arr.zipWith(pairs, turned, (pair, second): Single =>
+            Arr.zipWith(pairs, turned, (pair, second): Writable =>
               pair.base === "pair"
                 ? single("pair", { first: pair.value.first, second })
                 : single("directedPair", { source: pair.value.source, target: second }),

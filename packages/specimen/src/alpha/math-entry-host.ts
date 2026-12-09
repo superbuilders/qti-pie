@@ -14,10 +14,11 @@
  *
  * @module
  */
+import { Option } from "effect";
 import { createElement, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { MathEntry } from "@qti-pie/plate/alpha/math-entry/island";
-import { heldOf } from "@qti-pie/plate/ui/client";
+import { heldOf, radixOf } from "@qti-pie/plate/ui/client";
 import type { Held } from "@qti-pie/plate/ui/client";
 import type { MathfieldElement } from "mathlive";
 import { nullOf, single, textValue } from "@qti-pie/processing/value.ts";
@@ -198,8 +199,7 @@ export const host = (baseType: MathHostBaseType): void => {
 
     return answering(
       createElement(MathEntry, {
-        base: 10,
-        baseType,
+        base: Option.getOrUndefined(radixOf(10)),
         naming: { "aria-label": "Answer" },
         response: { baseType, cardinality: "single", identifier },
         root: { className: "alpha-math-entry" },
