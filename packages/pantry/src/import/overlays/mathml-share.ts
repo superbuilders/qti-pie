@@ -204,11 +204,10 @@ export const placedShareRowsOf = (input: {
     const resolved = seats.some(({ document }) => sharesOf.has(document))
       ? resolvedOf(seats, idsOf, sharesOf)
       : [];
-    const { assembly, assemblyKind } = root;
+    const { assembly } = root;
     for (const { seat, share, target } of resolved) {
       targets.set(keyTextOf(root.package, assembly, seat.instance, share.start), {
         assembly,
-        assemblyKind,
         id: share.id,
         idDigest: share.idDigest,
         instance: seat.instance,

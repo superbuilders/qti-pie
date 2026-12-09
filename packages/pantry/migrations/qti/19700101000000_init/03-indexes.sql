@@ -82,7 +82,7 @@ CREATE INDEX "__placed_expression_ix_package_path_start_5zxaoolb7y" ON "qti"."pl
 
 CREATE INDEX "__placed_hottext_ix_identifier_package_path_start_6mrbhc7y7h" ON "qti"."placed_hottext" USING btree ("identifier", "package", "path", "start");
 
-CREATE INDEX "__placed_share_target_ix_assembly_assembly_kind_aq6uuxrfxp" ON "qti"."placed_share_target" USING btree ("assembly", "assembly_kind", "instance", "package", "path");
+CREATE INDEX "__placed_share_target_ix_assembly_instance_package_d4p3i7alej" ON "qti"."placed_share_target" USING btree ("assembly", "instance", "package", "path");
 
 CREATE INDEX "__placed_share_target_ix_assembly_package_target_l6gfxbsrsm" ON "qti"."placed_share_target" USING btree ("assembly", "package", "target", "target_instance");
 
@@ -370,7 +370,7 @@ COMMENT ON INDEX "qti"."__placed_expression_ix_package_path_start_5zxaoolb7y" IS
 
 COMMENT ON INDEX "qti"."__placed_hottext_ix_identifier_package_path_start_6mrbhc7y7h" IS 'btree index PlacedHottext(identifier, package, path, start)';
 
-COMMENT ON INDEX "qti"."__placed_share_target_ix_assembly_assembly_kind_aq6uuxrfxp" IS 'btree index PlacedShareTarget(assembly, assemblyKind, instance, package, path)';
+COMMENT ON INDEX "qti"."__placed_share_target_ix_assembly_instance_package_d4p3i7alej" IS 'btree index PlacedShareTarget(assembly, instance, package, path)';
 
 COMMENT ON INDEX "qti"."__placed_share_target_ix_assembly_package_target_l6gfxbsrsm" IS 'btree index PlacedShareTarget(assembly, package, target, targetInstance)';
 
