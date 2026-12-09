@@ -34,7 +34,8 @@ import type { Attribute, Child, Element, Misc, XmlDocument } from "#crust/tree.t
 const xmlnsNamespace = "http://www.w3.org/2000/xmlns/";
 
 /**
- * The namespace declarations in scope.
+ * The namespace declarations in scope, each prefix's value written as Canonical XML 1.0 section 2.3
+ * writes a namespace node's, escaped as an attribute's value is.
  */
 type Scope = ReadonlyMap<string, string>;
 
@@ -103,7 +104,7 @@ const scopeOf = (element: Element, parent: Scope): Scope => {
 
   for (const attribute of element.attributes) {
     if (attribute.namespace === xmlnsNamespace) {
-      declared.set(attribute.prefix === "xmlns" ? attribute.local : "", attribute.value);
+      declared.set(attribute.prefix === "xmlns" ? attribute.local : "", renderValue(attribute));
     }
   }
 

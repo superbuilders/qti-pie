@@ -135,6 +135,12 @@ const NAMES = ["a", "b", "c"] as const;
 const WILD_NAMES = ["é", "ā"] as const;
 
 /**
+ * A namespace name holding `&`, which a URI reference may hold (RFC 3986 section 2.2) and a written
+ * declaration must escape as `&amp;`, as every attribute value does (XML 1.0 section 2.4).
+ */
+const ESCAPED_NAMESPACE = "urn:a?x=1&y=2";
+
+/**
  * Draw a case's bounds within a suite's, each from its least to the suite's, so a case meets a
  * bound small as often as large.
  *
@@ -226,7 +232,9 @@ const declarationsOf =
         return [];
       }
 
-      const value = source.draw(element(["urn:a", "urn:b", prefix === "" ? "" : "urn:c"]));
+      const value = source.draw(
+        element(["urn:a", "urn:b", ESCAPED_NAMESPACE, prefix === "" ? "" : "urn:c"]),
+      );
 
       return [
         prefix === ""
@@ -525,8 +533,9 @@ export const generatedDocument =
 
 /**
  * The situations a generated tree reached, read off the value, never the swarm it was drawn under:
- * each kind of child it holds, an attribute, a namespace declaration, an unexpanded entity
- * reference in a value, a wild character, a bare root, and a tree three or more elements deep.
+ * each kind of child it holds, an attribute, a namespace declaration, one whose name holds `&`, an
+ * unexpanded entity reference in a value, a wild character, a bare root, and a tree three or more
+ * elements deep.
  */
 const treeSituations = [
   ...CHILD_KINDS,
@@ -534,6 +543,7 @@ const treeSituations = [
   "bare root",
   "declaration",
   "deep",
+  "escaped declaration",
   "reference",
   "wild",
 ] as const;
@@ -590,6 +600,10 @@ export const situationsOf = (root: Element): ReadonlySet<TreeSituation> => {
 
     for (const attribute of held.attributes) {
       reached.add(attribute.namespace === XMLNS_NAMESPACE ? "declaration" : "attribute");
+      if (attribute.namespace === XMLNS_NAMESPACE && attribute.value.includes("&")) {
+        reached.add("escaped declaration");
+      }
+
       if (attribute.references.length > 0) {
         reached.add("reference");
       }

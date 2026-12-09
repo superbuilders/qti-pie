@@ -132,6 +132,12 @@ const recorded: readonly Recorded[] = [
       "XML 1.0 (Fifth Edition) section 2.1, [1] document ::= prolog element Misc*, and section 4.3.3, which makes bytes not legal in the entity's encoding a fatal error; xml:id 1.0 section 6: an xml:id error is non-fatal, so it leaves both rules standing",
     why: "after an xml:id that is no NCName, libxml2 2.15.2 never checks the end of the document: the xml:id error (SAX2.c xmlErrId) sets the parser's errNo, and xmlParserCheckEOF returns while errNo holds an error (parserInternals.c:664-669), so content after the root element, a second root and an input that ends inside a character all pass with exit 0; crust refuses each, as the WFC and section 4.3.3 require",
   },
+  {
+    signature: regex.as("^O3 namespace value unescaped by libxml2$", "u"),
+    source:
+      'Canonical XML 1.0 section 2.3: a namespace node is processed "in the same way as an attribute node", whose string value is modified "by replacing all ampersands (&) with &amp;"',
+    why: "libxml2 2.15.2 writes a namespace node's value through xmlOutputBufferWriteQuotedString (c14n.c xmlC14NPrintNamespaces), which only quotes, its comment saying it is for system IDs, so a namespace name holding & is written raw, and the form reads back as another namespace name or not at all; crust escapes it (canonical.ts). O3 escapes libxml2's namespace values before it compares, so the class is only a document whose canonical forms differ in nothing else",
+  },
 ];
 
 /**
