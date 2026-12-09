@@ -186,22 +186,32 @@ export const modeOfArguments = (args: readonly string[]): Option.Option<OutputMo
 };
 
 /**
- * The mode `QTI_OUTPUT`, `QTI_JSON` and `QTI_JSONL` name, none when none is set. A value
- * that is malformed names no mode here; the settings report it when a handler reads them.
+ * The mode `QTI_OUTPUT`, `QTI_JSON` and `QTI_JSONL` name, none when none is set. Each is read on
+ * its own: a malformed one names no mode here and leaves the others' (the settings report it when a
+ * handler reads them), so `QTI_OUTPUT=bogus QTI_JSON=true` still fails in JSON.
  */
 export const modeOfEnvironment = Effect.gen(function* resolveEnvironmentMode() {
-  const output = yield* Config.schema(Schema.Literals(outputModes), "QTI_OUTPUT").pipe(
-    Config.option,
+  const wellFormed = <A>(config: Config.Config<A>, fallback: A) =>
+    config.pipe(Effect.catchTag("ConfigError", () => Effect.succeed(fallback)));
+  const output = yield* wellFormed(
+    Config.schema(Schema.Literals(outputModes), "QTI_OUTPUT").pipe(Config.option),
+    Option.none(),
   );
-  const json = yield* Config.Boolean("QTI_JSON").pipe(Config.withDefault(shorthandDefault));
-  const jsonl = yield* Config.Boolean("QTI_JSONL").pipe(Config.withDefault(shorthandDefault));
+  const json = yield* wellFormed(
+    Config.Boolean("QTI_JSON").pipe(Config.withDefault(shorthandDefault)),
+    false,
+  );
+  const jsonl = yield* wellFormed(
+    Config.Boolean("QTI_JSONL").pipe(Config.withDefault(shorthandDefault)),
+    false,
+  );
 
   return pickMode([
     ...Option.toArray(output),
     ...(json ? (["json"] as const) : []),
     ...(jsonl ? (["jsonl"] as const) : []),
   ]);
-}).pipe(Effect.catchTag("ConfigError", () => Effect.succeedNone));
+});
 
 /**
  * Every kind a failure of this program has, the `kind` its error object prints; the exit code of
