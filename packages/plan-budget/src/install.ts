@@ -18,7 +18,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Effect, Schema } from "effect";
 import { Client } from "pg";
@@ -202,8 +202,10 @@ const secretWritten = (
 const quoted = (name: string): string => `"${name.replaceAll('"', '""')}"`;
 
 /**
- * The installation, made fresh: any database and roles of its prefix a run before left are dropped
- * first.
+ * The installation, made fresh: its secrets folder is made anew, so nothing a run before kept in it
+ * outlives the installation it was of (its passwords, and a composition's population state where
+ * the composition keeps it there, as the ledger's `population.json`), and any database and roles of
+ * its prefix a run before left are dropped.
  *
  * @param install - The installation.
  * @returns Completes once every login can sign in.
@@ -215,7 +217,10 @@ export const installFresh = (install: Installation) =>
 
     yield* Effect.try({
       catch: (cause) => new InstallFailed({ detail: String(cause), step: "secrets folder" }),
-      try: () => mkdirSync(install.secrets, { mode: 0o700, recursive: true }),
+      try: () => {
+        rmSync(install.secrets, { force: true, recursive: true });
+        mkdirSync(install.secrets, { mode: 0o700, recursive: true });
+      },
     });
     yield* runAsSuperuser(
       install,
