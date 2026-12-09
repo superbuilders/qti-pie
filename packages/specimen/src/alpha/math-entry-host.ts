@@ -18,8 +18,8 @@ import { Option } from "effect";
 import { createElement, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { MathEntry } from "@qti-pie/plate/alpha/math-entry/island";
-import { heldOf, radixOf } from "@qti-pie/plate/ui/client";
-import type { Held } from "@qti-pie/plate/ui/client";
+import { changed, heldOf, radixOf } from "@qti-pie/plate/ui/client";
+import type { Change, Held } from "@qti-pie/plate/ui/client";
 import type { MathfieldElement } from "mathlive";
 import { nullOf, single, textValue } from "@qti-pie/processing/value.ts";
 import { answering } from "#specimen/ui/answering.tsx";
@@ -99,14 +99,14 @@ const heldWith = (baseType: MathHostBaseType, text: string): Held =>
   });
 
 /**
- * The text of the value a state holds for the response, as the host would post it: a string's
- * text, an integer's decimal numeral, and empty for no value.
+ * The text of the value a change wrote for the response, as the host would post it after it: a
+ * string's text, an integer's decimal numeral, and empty for no value.
  *
- * @param held The state.
+ * @param change The change.
  * @returns The text.
  */
-const postedOf = (held: Held): string => {
-  const value = held.responses[identifier];
+const postedOf = (change: Change): string => {
+  const value = change.responses[identifier];
 
   if (value?.kind !== "single") {
     return "";
@@ -128,6 +128,13 @@ interface Inputs {
 }
 
 /**
+ * The state the host last committed, which a release or a restore is applied to.
+ */
+interface Latest {
+  latest: Held;
+}
+
+/**
  * Render the page's host around plate's island, `MathEntry`, under its root (`#root`), keeping
  * {@link MathHost} on `window`.
  *
@@ -142,40 +149,45 @@ export const host = (baseType: MathHostBaseType): void => {
     throw new Error("The math entry island's page holds no #root to render its host in.");
   }
 
-  const held: Held[] = [];
+  const held: Change[] = [];
   const changes: string[] = [];
   const commits = new Map<Held, () => void>();
   const inputs: Inputs = { count: 0, waits: new Map() };
   const appeared = Promise.withResolvers<Element>();
   const mounted = Promise.withResolvers<(next: Held) => void>();
+  const setter: Latest = { latest: heldWith(baseType, "") };
 
   /**
-   * Set the host's state, resolving once the host has committed it.
+   * Set the host's state to what an update gives of the state it last committed, resolving once
+   * the host has committed it. The harness waits for each commit before the next, so the state
+   * last committed is the host's latest.
    *
-   * @param next The state.
+   * @param update The update.
    * @returns The commit.
    */
-  const committed = async (next: Held): Promise<void> => {
-    const commit = Promise.withResolvers<Held>();
+  const committed = async (update: (latest: Held) => Held): Promise<void> => {
+    const next = update(setter.latest);
+    const commit = Promise.withResolvers<null>();
 
     commits.set(next, () => {
-      commit.resolve(next);
+      commit.resolve(null);
     });
     (await mounted.promise)(next);
     await commit.promise;
   };
 
   /**
-   * Commit changes the host held, one at a time, each once the one before is committed.
+   * Apply changes the host held to its state, one at a time, each once the one before is
+   * committed.
    *
    * @param releases The changes, oldest first.
    * @returns The commits.
    */
-  const releasing = async (releases: readonly Held[]): Promise<void> => {
+  const releasing = async (releases: readonly Change[]): Promise<void> => {
     const [next, ...rest] = releases;
 
     if (next !== undefined) {
-      await committed(next);
+      await committed((latest) => changed(latest, next));
       await releasing(rest);
     }
   };
@@ -186,13 +198,14 @@ export const host = (baseType: MathHostBaseType): void => {
    * @returns The island, held.
    */
   const Host = () => {
-    const [state, setState] = useState(() => heldWith(baseType, ""));
+    const [state, setState] = useState(() => setter.latest);
 
     useEffect(() => {
       mounted.resolve(setState);
     }, []);
 
     useEffect(() => {
+      setter.latest = state;
       commits.get(state)?.();
       commits.delete(state);
     }, [state]);
@@ -205,9 +218,9 @@ export const host = (baseType: MathHostBaseType): void => {
         root: { className: "alpha-math-entry" },
       }),
       state,
-      (next: Held) => {
-        held.push(next);
-        changes.push(postedOf(next));
+      (change: Change) => {
+        held.push(change);
+        changes.push(postedOf(change));
       },
     );
   };
@@ -244,7 +257,7 @@ export const host = (baseType: MathHostBaseType): void => {
     },
     made: Promise.all([appeared.promise, mounted.promise]).then(([field]) => field),
     release: (count) => releasing(held.splice(0, count)),
-    restore: (text) => committed(heldWith(baseType, text)),
+    restore: (text) => committed(() => heldWith(baseType, text)),
   };
 
   createRoot(root).render(createElement(Host));

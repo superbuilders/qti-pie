@@ -21,8 +21,8 @@ import { StrictMode, useEffect, useState } from "react";
 import type { ElementType, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { hydrateRoot } from "react-dom/client";
-import { heldOf } from "@qti-pie/plate/ui/client";
-import type { Held } from "@qti-pie/plate/ui/client";
+import { changed, heldOf } from "@qti-pie/plate/ui/client";
+import type { Change, Held } from "@qti-pie/plate/ui/client";
 import { PostedResponses } from "@qti-pie/plate/codec";
 import { answering, hideable } from "#specimen/ui/answering.tsx";
 import { WireSchema, treeFromWire } from "#specimen/ui/wire.ts";
@@ -274,7 +274,7 @@ export const hydrate = (
    * Keep an item's responses after a change one of its islands wrote.
    *
    * @param key The item's key.
-   * @param next Its responses.
+   * @param next Its state after the change.
    */
   const keep = (key: string, next: Held): void => {
     const posted = Schema.encodeSync(PostedResponses)(next.responses);
@@ -288,6 +288,14 @@ export const hydrate = (
   };
 
   /**
+   * Each item's state as the host holds it, every change applied to the latest as an island hands
+   * it over, so two islands' changes in one event keep both.
+   */
+  const states = new Map(
+    Object.entries(data.shows).map(([key, show]) => [key, heldOf(show.responses)]),
+  );
+
+  /**
    * The host: each item of the scene in a `section` of its own, or a frame's, under an
    * `<Activity>` it may hide, with `<Responses>` around it, holding the state an island's change
    * writes.
@@ -296,9 +304,7 @@ export const hydrate = (
    */
   const Host = () => {
     const [scene, setScene] = useState(data.scene);
-    const [held, setHeld] = useState<ReadonlyMap<string, Held>>(
-      () => new Map(Object.entries(data.shows).map(([key, show]) => [key, heldOf(show.responses)])),
-    );
+    const [held, setHeld] = useState<ReadonlyMap<string, Held>>(() => new Map(states));
 
     useEffect(() => {
       page.scene = setScene;
@@ -320,9 +326,12 @@ export const hydrate = (
 
           const shown = hideable(
             hidden,
-            answering(tree, responses, (next: Held) => {
+            answering(tree, responses, (change: Change) => {
+              const next = changed(states.get(key) ?? responses, change);
+
+              states.set(key, next);
               keep(key, next);
-              setHeld((before) => new Map([...before, [key, next]]));
+              setHeld(new Map(states));
             }),
           );
 

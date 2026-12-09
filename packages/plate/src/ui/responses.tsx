@@ -15,21 +15,18 @@ import { createContext, use, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { isText, sameValueType, single, valueTypeOf } from "@qti-pie/processing/value.ts";
 import type { Single, Value } from "@qti-pie/processing/value.ts";
-import type { Writable } from "@qti-pie/processing/lexical.ts";
 import { fromSingles, singlesIn } from "#plate/model/values.ts";
-import type { Declared, RecordDeclared, Responses as ResponsesOf } from "#plate/model/values.ts";
+import type { Declared, DeliveredBaseType, RecordDeclared } from "#plate/model/values.ts";
 import { ResponseMistyped, ResponsesMissing, ResponseUnheld } from "#plate/ui/defects.ts";
-import type { Held, Typed } from "#plate/held.ts";
+import type { Change, Held, Typed } from "#plate/held.ts";
 import type { Key } from "#plate/ui/text-entry/keypad.ts";
 
 /**
- * What a host's `onChange` is called with: the state after a child's change, and the responses the
- * change wrote, by identifier. A write names its response even when it leaves the response's value
- * as it was, so a host tells a response the child has changed from one still at the value it
- * started at, as a default the child never touched (QTI 3.0 information model 2.2.2.2; spec reading
- * `response-default`).
+ * What a host's `onChange` is called with: what one island's change wrote ({@link Change}), and
+ * nothing it did not, which the host applies to the latest state it holds with `changed`
+ * (`#plate/held.ts`).
  */
-type OnChange = (next: Held, written: readonly string[]) => void;
+type OnChange = (change: Change) => void;
 
 /**
  * Type a key into a box, as the box's own keyboard types it.
@@ -37,17 +34,17 @@ type OnChange = (next: Held, written: readonly string[]) => void;
 type Typer = (key: Key) => void;
 
 /**
- * What the context carries: the host's state and its setter, the state the host last restored, and
- * the typers of the boxes mounted, by response, which a keypad types through, plate's own or the
- * host's ({@link useTyping}).
+ * What the context carries: the host's state and what a change is handed to, the state the host
+ * last restored, and the typers of the boxes mounted, by response, which a keypad types through,
+ * plate's own or the host's ({@link useTyping}).
  */
 interface ResponsesValue {
   readonly held: Held;
   readonly onChange: OnChange;
   /**
-   * The state the host last gave that no island wrote: the state it started from, or the one it
-   * replaced the islands' with, a save restored or another origin's. It is another object exactly
-   * when the host has replaced the state since.
+   * The state the host last restored: the first it gave under its restore (`from` in
+   * `#plate/held.ts`), the one it started from or replaced the islands' with, a save restored or
+   * a fresh start. It is another object exactly when the host has restored since.
    */
   readonly restored: Held;
   readonly typers: Map<string, Typer>;
@@ -60,19 +57,18 @@ const ResponsesContext = createContext<ResponsesValue | undefined>(undefined);
 
 /**
  * Hold an item's responses for its islands. The host owns the state, and keeps the contract of
- * `#plate/held.ts`: it starts from `heldOf` of the server's start, saves `savedOf`, and answers
- * only what `answerOf` gives, with the End Attempt `endedOf` reads from its form's entries.
+ * `#plate/held.ts`: it starts from `heldOf` of the server's start, applies each change with
+ * `changed` to the latest state it holds, saves `savedOf`, and answers only what `answerOf` gives,
+ * with the End Attempt `endedOf` reads from its form's entries.
  *
- * The state's origin is told by the object, never by what it holds: a state an island wrote, which
- * `onChange` handed the host, is the islands' own, whenever the host gives it back, and any other
- * the host gives is a restore, which replaces what every island shows. A host hands back the very
- * state `onChange` gave it, and gives another only to replace the islands' state: so a host whose
- * state lags the islands', giving back a change after the child has typed past it, never writes an
- * older text over a newer one.
+ * A restore is told by the state's `from` alone, never by what it holds: a state `changed` gives
+ * keeps the restore it descends from, and is the islands' own whenever the host gives it, and a
+ * state under another restore, which only `heldOf` makes, replaces what every island shows. So a
+ * host whose state lags the islands', giving back a change after the child has typed past it, never
+ * writes an older text over a newer one.
  *
  * @param props.value The state the item holds now.
- * @param props.onChange Called with the state after a child's change, and the responses that change
- *   wrote ({@link OnChange}).
+ * @param props.onChange Called with what each change wrote ({@link OnChange}).
  * @param props.children The item, with its islands, and any host part that types into its boxes.
  * @returns The item.
  */
@@ -86,26 +82,17 @@ export const Responses = ({
   children: ReactNode;
 }>) => {
   const [typers] = useState(() => new Map<string, Typer>());
-  const [written] = useState(() => new WeakSet<Held>());
   const [restoredBefore, setRestored] = useState(value);
   let restored = restoredBefore;
 
-  if (value !== restoredBefore && !written.has(value)) {
+  if (value.from !== restoredBefore.from) {
     restored = value;
     setRestored(value);
   }
 
   const responses = useMemo(
-    () => ({
-      held: value,
-      onChange: (next: Held, names: readonly string[]) => {
-        written.add(next);
-        onChange(next, names);
-      },
-      restored,
-      typers,
-    }),
-    [value, onChange, restored, typers, written],
+    () => ({ held: value, onChange, restored, typers }),
+    [value, onChange, restored, typers],
   );
 
   return <ResponsesContext value={responses}>{children}</ResponsesContext>;
@@ -147,23 +134,30 @@ const heldValue = (held: Held, identifier: string): Value => {
 };
 
 /**
+ * A single of each delivered base type, by its base type.
+ */
+type SinglesByBase = { readonly [K in DeliveredBaseType]: Extract<Single, { readonly base: K }> };
+
+/**
  * How an island reads its response's singles and writes them back: the value one single holds of
- * the island's kind, none for a single of another base type, and the single a value is, none for a
- * value no single holds, such as an empty identifier, which is NULL (§2.2.2). Plate's islands read
- * through the codecs below, one per kind of value they write.
+ * the island's kind, none for a single of another base type, and the single of its base type a
+ * value is, none for a value no single holds, such as an empty identifier, which is NULL (§2.2.2).
+ * Plate's islands read through the codecs below, one per kind of value they write, and a codec
+ * reads and writes only a response of the base type it writes, which the hooks below hold it to.
  *
+ * @template B The base type it writes.
  * @template V The value an island holds of one single.
  */
-export interface SingleCodec<V> {
+export interface SingleCodec<out B extends DeliveredBaseType, V> {
   readonly read: (single: Single) => Option.Option<V>;
-  readonly write: (value: V) => readonly Writable[];
+  readonly write: (value: V) => readonly SinglesByBase[B][];
 }
 
 /**
  * An identifier's text: a Choice's, an Inline Choice's, a Hotspot's, a Hottext's, an Order's and a
  * Graphic Order's choices.
  */
-export const identifierSingles: SingleCodec<string> = {
+export const identifierSingles: SingleCodec<"identifier", string> = {
   read: (held) => (held.base === "identifier" ? Option.some(held.value) : Option.none()),
   write: (value) => (isText(value) ? [single("identifier", value)] : []),
 };
@@ -171,7 +165,7 @@ export const identifierSingles: SingleCodec<string> = {
 /**
  * A pair's two identifiers, as written: an Associate's and a Graphic Associate's boxes.
  */
-export const pairSingles: SingleCodec<readonly [string, string]> = {
+export const pairSingles: SingleCodec<"pair", readonly [string, string]> = {
   read: (held) =>
     held.base === "pair" ? Option.some([held.value.first, held.value.second]) : Option.none(),
   write: ([first, second]) =>
@@ -182,7 +176,7 @@ export const pairSingles: SingleCodec<readonly [string, string]> = {
  * A directed pair's source and target: a Match's, a Gap Match's and a Graphic Gap Match's
  * placements.
  */
-export const directedPairSingles: SingleCodec<readonly [string, string]> = {
+export const directedPairSingles: SingleCodec<"directedPair", readonly [string, string]> = {
   read: (held) =>
     held.base === "directedPair"
       ? Option.some([held.value.source, held.value.target])
@@ -194,7 +188,7 @@ export const directedPairSingles: SingleCodec<readonly [string, string]> = {
 /**
  * A point's two coordinates, x then y: a Select Point's and a Position Object's points.
  */
-export const pointSingles: SingleCodec<readonly [bigint, bigint]> = {
+export const pointSingles: SingleCodec<"point", readonly [bigint, bigint]> = {
   read: (held) =>
     held.base === "point" ? Option.some([held.value.x, held.value.y]) : Option.none(),
   write: ([x, y]) => [single("point", { x, y })],
@@ -203,7 +197,7 @@ export const pointSingles: SingleCodec<readonly [bigint, bigint]> = {
 /**
  * An integer: a Media's count of plays.
  */
-export const integerSingles: SingleCodec<bigint> = {
+export const integerSingles: SingleCodec<"integer", bigint> = {
   read: (held) => (held.base === "integer" ? Option.some(held.value) : Option.none()),
   write: (value) => [single("integer", value)],
 };
@@ -217,7 +211,11 @@ export const integerSingles: SingleCodec<bigint> = {
  * @returns Its singles' values, in order.
  * @throws {ResponseMistyped} When the state holds a value of another type than the declaration's.
  */
-const valuesIn = <V,>(value: Value, declared: Declared, codec: SingleCodec<V>): readonly V[] => {
+const valuesIn = <B extends DeliveredBaseType, V>(
+  value: Value,
+  declared: Declared<B>,
+  codec: SingleCodec<B, V>,
+): readonly V[] => {
   if (
     !sameValueType(valueTypeOf(value), {
       base: declared.baseType,
@@ -238,30 +236,17 @@ const valuesIn = <V,>(value: Value, declared: Declared, codec: SingleCodec<V>): 
  * @param values The singles' values, in order.
  * @returns The value.
  */
-const valueOf = <V,>(declared: Declared, codec: SingleCodec<V>, values: readonly V[]): Value =>
-  fromSingles(declared.baseType, declared.cardinality, values.flatMap(codec.write));
-
-/**
- * Give the state with some responses written, every other response and every box kept as it was.
- *
- * @param held The state.
- * @param written The values written, by identifier.
- * @param typed The boxes written, by identifier, for a typed response; `{}` for none.
- * @returns The next state.
- */
-const writtenInto = (
-  held: Held,
-  written: ResponsesOf,
-  typed: Readonly<Record<string, Typed>>,
-): Held => ({
-  responses: { ...held.responses, ...written },
-  typed: { ...held.typed, ...typed },
-});
+const valueOf = <B extends DeliveredBaseType, V>(
+  declared: Declared<B>,
+  codec: SingleCodec<B, V>,
+  values: readonly V[],
+): Value => fromSingles(declared.baseType, declared.cardinality, values.flatMap(codec.write));
 
 /**
  * Read and write the values one response holds, through the island's codec: an identifier's text,
  * a pair's two identifiers, a point's two coordinates. Writing replaces the response's value whole,
- * typed as its declaration types it, and keeps every other response as it is.
+ * typed as its declaration types it, and hands the host that response alone, so a write another
+ * island made before the host rendered again is kept.
  *
  * The values keep their identity while the response's value does: another response changing leaves
  * this one's array as it was, so an island's memos over it hold.
@@ -273,18 +258,16 @@ const writtenInto = (
  * @throws {ResponseUnheld} When the state holds no value of the response.
  * @throws {ResponseMistyped} When it holds a value of another type.
  */
-export const useResponse = <V,>(
-  declared: Declared,
-  codec: SingleCodec<V>,
+export const useResponse = <B extends DeliveredBaseType, V>(
+  declared: Declared<B>,
+  codec: SingleCodec<NoInfer<B>, V>,
 ): readonly [values: readonly V[], set: (next: readonly V[]) => void] => {
   const { held, onChange } = useResponses();
   const value = heldValue(held, declared.identifier);
   const values = useMemo(() => valuesIn(value, declared, codec), [value, declared, codec]);
 
   const set = (next: readonly V[]) => {
-    onChange(writtenInto(held, { [declared.identifier]: valueOf(declared, codec, next) }, {}), [
-      declared.identifier,
-    ]);
+    onChange({ responses: { [declared.identifier]: valueOf(declared, codec, next) }, typed: {} });
   };
 
   return [values, set];
@@ -300,26 +283,27 @@ interface Kept<V> {
 
 /**
  * Read and write, together, the values several responses of one kind hold: an island holding
- * several interactions writes all of theirs at once, so two of them never overwrite each other, as
- * two {@link useResponse} setters called in one event would: each builds the host's state from the
- * same render.
+ * several interactions writes the ones a change moved in one change, naming those alone as written,
+ * so a sibling the child never touched keeps its default untouched (spec reading
+ * `response-default`).
  *
  * The values keep their identity while every response's value does, as {@link useResponse}'s do.
  *
  * @param declared The responses' declarations.
  * @param codec How the island reads and writes their singles.
- * @returns Each response's values by identifier, and a setter for all of them.
+ * @returns Each response's values by identifier, and a setter of the responses a change wrote,
+ *   by identifier, every other left as it is.
  * @throws {ResponsesMissing} Outside a `<Responses>`.
  * @throws {ResponseUnheld} When the state holds no value of one of them.
  * @throws {ResponseMistyped} When it holds a value of another type.
  * @see https://react.dev/reference/react/useState#storing-information-from-previous-renders
  */
-export const useResponsesOf = <V,>(
-  declared: readonly Declared[],
-  codec: SingleCodec<V>,
+export const useResponsesOf = <B extends DeliveredBaseType, V>(
+  declared: readonly Declared<B>[],
+  codec: SingleCodec<NoInfer<B>, V>,
 ): readonly [
   values: ReadonlyMap<string, readonly V[]>,
-  set: (next: ReadonlyMap<string, readonly V[]>) => void,
+  set: (written: ReadonlyMap<string, readonly V[]>) => void,
 ] => {
   const { held, onChange } = useResponses();
   const sources = declared.map((each) => heldValue(held, each.identifier));
@@ -343,20 +327,17 @@ export const useResponsesOf = <V,>(
     keep(current);
   }
 
-  const set = (next: ReadonlyMap<string, readonly V[]>) => {
-    onChange(
-      writtenInto(
-        held,
-        Object.fromEntries(
-          declared.map((each) => [
-            each.identifier,
-            valueOf(each, codec, next.get(each.identifier) ?? []),
-          ]),
-        ),
-        {},
+  const set = (written: ReadonlyMap<string, readonly V[]>) => {
+    onChange({
+      responses: Object.fromEntries(
+        declared.flatMap((each) => {
+          const values = written.get(each.identifier);
+
+          return values === undefined ? [] : [[each.identifier, valueOf(each, codec, values)]];
+        }),
       ),
-      declared.map((each) => each.identifier),
-    );
+      typed: {},
+    });
   };
 
   return [current.values, set];
@@ -378,7 +359,7 @@ export const useResponseValue = (
   const value = heldValue(held, declared.identifier);
 
   const set = (next: Value) => {
-    onChange(writtenInto(held, { [declared.identifier]: next }, {}), [declared.identifier]);
+    onChange({ responses: { [declared.identifier]: next }, typed: {} });
   };
 
   return [value, set];
@@ -408,35 +389,30 @@ const typedIn = (held: Held, identifier: string): TypedResponse => ({
 });
 
 /**
- * Read and write a typed response, a Text Entry's or an Extended Text's: its boxes' texts as the
- * child typed them and the value read from them, written together, so the state holds what each box
- * shows and the value it posts. Its `type` registers the box's typer under the response for
- * {@link useTyping}, a host keypad's keys typing as the box's own keyboard does.
+ * Write a typed response, a Text Entry's or an Extended Text's: its boxes' texts as the child typed
+ * them and the value read from them, written together, so the state holds what each box shows and
+ * the value it posts. Its `typer` is registered under the response for {@link useTyping}, a host
+ * keypad's keys typing as the box's own keyboard does.
  *
- * It also gives the response as the host last restored it, from the state it started from or the
- * one it replaced the islands' with ({@link Responses}): another object at each restore, and the
- * same one across every change an island writes, so a box that owns its text takes a restore, and
- * nothing else, from outside.
+ * The boxes own their text, so what it reads is the response as the host last restored it, from
+ * the state it started from or the one it replaced the islands' with ({@link Responses}): another
+ * object at each restore, and the same one across every change an island writes, so the boxes take
+ * a restore, and nothing else, from outside.
  *
  * @param declared The response's declaration.
  * @param typer How the island types a key into its box, none for an Extended Text, whose boxes no
  *   host keypad types into.
- * @returns What the response holds, a setter of its boxes and the value read from them, and what it
- *   held as the host last restored it.
+ * @returns A setter of its boxes and the value read from them, and what the response held as the
+ *   host last restored it.
  * @throws {ResponsesMissing} Outside a `<Responses>`.
  * @throws {ResponseUnheld} When the state holds no value of the response.
  */
 export const useTypedResponse = (
   declared: Declared | RecordDeclared,
   typer: Typer | undefined,
-): readonly [
-  held: TypedResponse,
-  set: (typed: Typed, value: Value) => void,
-  restored: TypedResponse,
-] => {
-  const { held, onChange, restored, typers } = useResponses();
+): readonly [set: (typed: Typed, value: Value) => void, restored: TypedResponse] => {
+  const { onChange, restored, typers } = useResponses();
   const { identifier } = declared;
-  const { typed, value } = typedIn(held, identifier);
 
   useEffect((): (() => void) | undefined => {
     if (typer === undefined) {
@@ -453,14 +429,10 @@ export const useTypedResponse = (
   }, [identifier, typer, typers]);
 
   const set = (next: Typed, read: Value) => {
-    onChange(writtenInto(held, { [identifier]: read }, { [identifier]: next }), [identifier]);
+    onChange({ responses: { [identifier]: read }, typed: { [identifier]: next } });
   };
 
-  return [
-    useMemo(() => ({ typed, value }), [typed, value]),
-    set,
-    useMemo(() => typedIn(restored, identifier), [restored, identifier]),
-  ];
+  return [set, useMemo(() => typedIn(restored, identifier), [restored, identifier])];
 };
 
 /**

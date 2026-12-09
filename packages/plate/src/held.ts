@@ -21,6 +21,14 @@
  *   server gives the attempt (`startingOf` in `@qti-pie/ledger/served-item.ts`): every response the
  *   page shows, and every End Attempt response at `false`. An island whose response the state does
  *   not hold is a defect.
+ * - **A change is applied to the latest state.** `<Responses>` hands the host each change an island
+ *   writes as a {@link Change}, only what it wrote, and the host applies it with {@link changed} to
+ *   the state it holds by then (React's updater form), so two islands writing before the host
+ *   renders again keep both writes.
+ * - **A restore is a fresh start.** A host replaces what the islands show, restoring a save or
+ *   starting afresh, only by a state {@link heldOf} makes; a state {@link changed} gives keeps the
+ *   restore it descends from, so `<Responses>` tells the islands' own writes from a restore by that
+ *   alone, and a host whose state lags the islands' never writes older text over newer.
  *
  * Nothing here renders, and nothing here loads more of `effect` than a page may, so a host's client
  * and its server read it alike.
@@ -49,24 +57,58 @@ export interface Typed {
 
 /**
  * An item's responses as the host holds them while the child answers: `responses`, each response
- * the page shows by identifier, its value as its island holds it, an unread one NULL; and `typed`,
- * the boxes of each typed response the child has typed into ({@link Typed}). A typed response with
- * no `typed` entry shows its value written back into its boxes.
+ * the page shows by identifier, its value as its island holds it, an unread one NULL; `typed`, the
+ * boxes of each typed response the child has typed into ({@link Typed}); and `from`, the restore
+ * it descends from: a symbol {@link heldOf} alone mints, one per call, and every {@link changed}
+ * keeps, so another one is exactly a state the host restored. A typed response with no `typed`
+ * entry shows its value written back into its boxes.
  */
 export interface Held {
+  readonly from: symbol;
   readonly responses: Responses;
   readonly typed: Readonly<Record<string, Typed>>;
 }
 
 /**
- * Give the state an item starts from: the responses the server gives the attempt, and no box typed
- * into yet.
+ * Give the state an item starts from, or a host restores: the responses the server gives the
+ * attempt, or a save's, and no box typed into yet, under a restore of its own, so every island
+ * shows it in place of what it showed.
  *
  * @param responses The responses the attempt starts from, the server's `startingOf`, or a save's
  *   responses laid over it.
  * @returns The state.
  */
-export const heldOf = (responses: Responses): Held => ({ responses, typed: {} });
+export const heldOf = (responses: Responses): Held => ({
+  from: Symbol("restore"),
+  responses,
+  typed: {},
+});
+
+/**
+ * What one island's change wrote: the responses it wrote, by identifier, and the boxes it wrote of
+ * a typed response, `{}` for none. A write names its response even when it leaves the response's
+ * value as it was, so a host tells a response the child has changed from one still at the value
+ * it started at, as a default the child never touched (QTI 3.0 information model 2.2.2.2; spec
+ * reading `response-default`): the responses a change wrote are its `responses`' keys.
+ */
+export interface Change {
+  readonly responses: Responses;
+  readonly typed: Readonly<Record<string, Typed>>;
+}
+
+/**
+ * Apply a change to a state: the responses and boxes it wrote replace the state's, every other
+ * kept as it was, under the same restore.
+ *
+ * @param held The state, the latest the host holds.
+ * @param change What an island wrote.
+ * @returns The next state.
+ */
+export const changed = (held: Held, change: Change): Held => ({
+  from: held.from,
+  responses: { ...held.responses, ...change.responses },
+  typed: { ...held.typed, ...change.typed },
+});
 
 /**
  * Give the responses a save posts, and the submit a timed deadline forces: every response as its

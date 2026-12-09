@@ -231,9 +231,25 @@ const Copies = (props: {
 };
 
 /**
+ * Tell whether two lists of placed copies hold the same points in the same order: a response the
+ * stage's change left as it was, which the change does not write.
+ *
+ * @param left One response's points.
+ * @param right The other's.
+ * @returns Whether they are the same.
+ */
+const samePoints = (left: readonly ImagePoint[], right: readonly ImagePoint[]): boolean =>
+  left.length === right.length &&
+  left.every((point, index) => {
+    const other = right[index];
+
+    return other !== undefined && other.x === point.x && other.y === point.y;
+  });
+
+/**
  * Render a Position Object stage for the child to answer, holding every response of its
  * interactions in the item's `<Responses>`, each point one value of its interaction's response, and
- * writing all of them at once.
+ * writing, at each change, the responses whose copies it moved and no other.
  *
  * The parts:
  *
@@ -275,7 +291,17 @@ export const PositionObjectStage = (props: PositionObjectStageProps) => {
     labels,
     objects,
     onPlacementsChange: (next) => {
-      set(new Map([...next].map(([identifier, points]) => [identifier, valuesOf(points)])));
+      set(
+        new Map(
+          [...next].flatMap(([identifier, points]) => {
+            const held = placements.get(identifier);
+
+            return held !== undefined && samePoints(held, points)
+              ? []
+              : [[identifier, valuesOf(points)]];
+          }),
+        ),
+      );
     },
     placements,
     size,

@@ -15,7 +15,7 @@ import type { SingleCodec } from "#plate/ui/responses.tsx";
  * number, written back as it is. A single of any other base type, or a float that is not finite,
  * which no slider sets, reads as no number.
  */
-export const numberSingles: Readonly<Record<"float" | "integer", SingleCodec<number>>> = {
+export const numberSingles: { readonly [B in "float" | "integer"]: SingleCodec<B, number> } = {
   float: {
     read: (held) =>
       held.base === "float" && Number.isFinite(held.value)

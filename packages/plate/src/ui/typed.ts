@@ -33,7 +33,6 @@ import type { BoxReading, TypedDeclared, TypedReading, Written } from "#plate/mo
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { singlesIn, writable } from "#plate/model/values.ts";
-import type { Typed } from "#plate/held.ts";
 import { useTypedResponse } from "#plate/ui/responses.tsx";
 import type { TypedResponse } from "#plate/ui/responses.tsx";
 import type { Key } from "#plate/ui/text-entry/keypad.ts";
@@ -119,12 +118,13 @@ export interface BoxCounts {
 }
 
 /**
- * The boxes, and what of the state they were last laid out from or wrote: the boxes the state
- * holds, or the value they were laid out from before the child typed.
+ * The boxes as the island holds them, and the restore they were last laid out from: what the
+ * response held as the host last restored it, and the boxes that restore laid out.
  */
 interface Laid {
   readonly boxes: Boxes;
-  readonly seen: Value | Typed;
+  readonly from: TypedResponse;
+  readonly restored: Boxes;
 }
 
 /**
@@ -188,24 +188,28 @@ const textsOf = (value: Value, reading: TypedReading, written: Written): string[
 };
 
 /**
- * Lay out a typed response's boxes from what the state holds: the boxes the child typed into, as
+ * Lay out a typed response's boxes from what a restore holds: the boxes the child typed into, as
  * typed, or before that the value's texts.
  *
- * @param held What the response holds.
+ * @param from What the response held as the host last restored it.
  * @param counts How many boxes the interaction shows.
  * @param reading How a box's text is read.
  * @param written How a box's text stands in its response.
- * @returns The boxes, and what they were laid out from.
+ * @returns The boxes, shown and as restored, and the restore they were laid out from.
  */
 const layoutOf = (
-  held: TypedResponse,
+  from: TypedResponse,
   counts: BoxCounts,
   reading: TypedReading,
   written: Written,
-): Laid =>
-  held.typed === undefined
-    ? { boxes: laid(textsOf(held.value, reading, written), counts), seen: held.value }
-    : { boxes: laid(held.typed.texts, counts), seen: held.typed };
+): Laid => {
+  const boxes = laid(
+    from.typed === undefined ? textsOf(from.value, reading, written) : from.typed.texts,
+    counts,
+  );
+
+  return { boxes, from, restored: boxes };
+};
 
 /**
  * Hold the text of an interaction's boxes in the item's state beside its response, write both on
@@ -213,16 +217,16 @@ const layoutOf = (
  *
  * The state holds every box's text as typed, empty boxes among them, and the value read from the
  * texts that are answers, in the boxes' order (`typedResponseOf` in `#plate/model/typed-text.ts`):
- * a box the child empties is no answer, and the boxes after it keep their places. When the state
- * changes from outside, the host restoring a save or starting the item afresh, the boxes are laid
- * out again from what it holds, and none shows its hint. That is detected while rendering, by the
- * state holding another `Typed` or value than the one last laid out or written; the same render
- * shows the new layout and stores it, so no frame shows the old text.
+ * a box the child empties is no answer, and the boxes after it keep their places. The boxes are the
+ * island's own: it lays them out from what the state holds only at a restore, the host restoring a
+ * save or starting the item afresh (`useTypedResponse` in `#plate/ui/responses.tsx`), and then none
+ * shows its hint. That is detected while rendering, by the restore being another object than the
+ * one last laid out; the same render shows the new layout and stores it, so no frame shows the old
+ * text. A host whose state lags the boxes', handing back an older text, lays out nothing.
  *
- * It also gives the boxes as the host last restored them (`useTypedResponse` in
- * `#plate/ui/responses.tsx`): the same boxes across every change an island writes, and new ones at
- * each restore only, for a box that owns its text once it shows it, as Alpha's math field does,
- * and takes nothing else from outside.
+ * It also gives the boxes as the host last restored them: the same boxes across every change an
+ * island writes, and new ones at each restore only, for a box that owns its text once it shows it,
+ * as Alpha's math field does, and takes nothing else from outside.
  *
  * A box takes a keystroke only where it leaves a text the box takes (`typedEntry` in
  * `#plate/model/typed-text.ts`): `write` refuses any other, and the box keeps its text. The entry
@@ -266,12 +270,10 @@ export const useBoxes = (options: {
   const reading = readingOf(declared, boxReading);
   const { baseType } = reading;
   const radix = Option.getOrUndefined(reading.base);
-  const [held, set, restoredHeld] = useTypedResponse(declared, typer);
-  const [layout, setLayout] = useState<Laid>(() => layoutOf(held, counts, reading, written));
-  const [restoredLayout, setRestored] = useState(() => ({
-    boxes: layoutOf(restoredHeld, counts, reading, written).boxes,
-    from: restoredHeld,
-  }));
+  const [set, restoredHeld] = useTypedResponse(declared, typer);
+  const [layout, setLayout] = useState<Laid>(() =>
+    layoutOf(restoredHeld, counts, reading, written),
+  );
   const matcher = useMemo(
     () => Option.fromUndefinedOr(patternMask).pipe(Option.flatMap(compile)),
     [patternMask],
@@ -283,18 +285,9 @@ export const useBoxes = (options: {
   const failing = (text: string) =>
     Option.exists(matcher, (compiled) => fails(compiled, text, reading));
   let current = layout;
-  if (layout.seen !== (held.typed ?? held.value)) {
-    current = layoutOf(held, counts, reading, written);
+  if (layout.from !== restoredHeld) {
+    current = layoutOf(restoredHeld, counts, reading, written);
     setLayout(current);
-  }
-
-  let restored = restoredLayout;
-  if (restoredLayout.from !== restoredHeld) {
-    restored = {
-      boxes: layoutOf(restoredHeld, counts, reading, written).boxes,
-      from: restoredHeld,
-    };
-    setRestored(restored);
   }
 
   const write = (index: number, text: string): boolean => {
@@ -313,7 +306,7 @@ export const useBoxes = (options: {
       written,
     );
 
-    setLayout({ boxes, seen: typed });
+    setLayout({ ...current, boxes });
     set(typed, value);
 
     return true;
@@ -326,5 +319,5 @@ export const useBoxes = (options: {
     }));
   };
 
-  return [current.boxes, write, leave, restored.boxes];
+  return [current.boxes, write, leave, current.restored];
 };

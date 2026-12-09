@@ -80,10 +80,11 @@ export { InvalidInstance, parseInstance } from "#plate/instance.ts";
 
 export type { Instance, InstanceBreach, InstanceRequirement } from "#plate/instance.ts";
 
-export type { Held, Typed } from "#plate/held.ts";
+export type { Change, Held, Typed } from "#plate/held.ts";
 
 export {
   answerOf,
+  changed,
   EndedUnheld,
   endedOf,
   heldOf,
