@@ -19,7 +19,7 @@
  * writes the package. Nothing here reaches the author login (`#pantry/qti/logins.ts`), whose
  * workload grizzle builds when that module is evaluated.
  */
-import { Array as Arr, Brand, Effect, Option, Order } from "effect";
+import { Array as Arr, Effect, Option, Order } from "effect";
 import type { FileSystem, PlatformError } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { grammar } from "#pantry/grammar/install.ts";
@@ -37,33 +37,8 @@ import { shredGrammarOf } from "#pantry/model/composed.ts";
 import { shred } from "#pantry/model/shred.ts";
 import { PackageReadError, readEntries } from "#pantry/package/read.ts";
 import type { PackageFile, PackageLocation } from "#pantry/package/read.ts";
-import type { StoredName } from "#pantry/qti/limits.ts";
+import type { PackagePath, StoredName } from "#pantry/qti/limits.ts";
 import { manifestPath } from "#pantry/vocab/terms/package.ts";
-
-/**
- * A file's path from the package root, `/`-separated, as the reader names an entry
- * (`imsmanifest.xml`, `items/media/a b.png`).
- *
- * The brand is plate's `PackagePath` (`#plate/model/url.ts`), `Brand.Branded<string,
- * "PackagePath">`, stated here because pantry depends on no plate: one Effect brand of one key is
- * one type, so a path of a {@link QtiPackage} keys plate's `assets` as it is. plate's
- * `isPackagePath` holds a path to no empty first or last segment and no `.` or `..` segment, and
- * admits an empty segment between two others (`media//a.png`), as RFC 3986 §3.3 does; every path
- * of a package the import accepted meets it, so the two agree on every file a package holds: the
- * reader refuses an absolute path and a `..` segment (`#pantry/package/zip.ts` `unsafeEntryPath`)
- * and keeps no directory entry, a name ending with `/`, among the files; a resolved path holds no
- * dot segment ("E1 derived", `resolvedPathPattern` of `#pantry/qti/package.ts`), its empty interior
- * segments kept; and every entry but the manifest is the resolved path of a file the manifest
- * lists ("File listed"). A zip may name an entry with a `.` segment, which no href resolves to, so
- * a package that holds one is refused there.
- */
-export type PackagePath = Brand.Branded<string, "PackagePath">;
-
-/**
- * Brand an entry's path or a resolved path as a {@link PackagePath}, with no check of its own: the
- * reader and the resolver give the path, and the database holds it ({@link PackagePath}).
- */
-const packagePath = Brand.nominal<PackagePath>();
 
 /**
  * A package as the import writes it: what {@link readPackage} read, before the database.
@@ -153,7 +128,7 @@ const listDocuments = Effect.fn("import.listDocuments")(function* listDocuments(
 
   const manifestXml = yield* readXml(manifestEntry.bytes);
   const manifestTree = yield* shred(manifestXml, shredGrammarOf(grammar));
-  const byPath = new Map(entries.map((entry) => [entry.path, entry] as const));
+  const byPath = new Map<string, PackageFile>(entries.map((entry) => [entry.path, entry] as const));
   const manifestView = ownViewOf(manifestTree);
   const named = namedDocuments(
     typedPathsOf(packageRowsOf(manifestView, { package: name }), resourceTypesOf(manifestView)),
@@ -171,18 +146,18 @@ const listDocuments = Effect.fn("import.listDocuments")(function* listDocuments(
     path: manifestEntry.path,
     tree: manifestTree,
   };
-  const documents = new Map<string, ListedDocument>();
+  const documents = new Map<PackagePath, ListedDocument>();
   for (const [at, { path, type }] of pairs.entries()) {
     const entry = byPath.get(path);
-    if (!(entry !== undefined && path !== manifest.path && !documents.has(path))) {
+    if (!(entry !== undefined && entry.path !== manifest.path && !documents.has(entry.path))) {
       continue;
     }
 
     const tree = yield* shredFile(entry);
     const others = pairs.slice(at + 1).flatMap((pair) => (pair.path === path ? [pair.type] : []));
-    documents.set(path, {
+    documents.set(entry.path, {
       documentType: documentTypeOf([type, ...others], tree.root.kind),
-      path,
+      path: entry.path,
       tree,
     });
   }
@@ -223,7 +198,7 @@ export const readPackage = Effect.fn("import.readPackage")(function* readPackage
   const { documents, entries, manifest } = yield* listDocuments(location, name).pipe(
     Effect.catchIf(isReadRefusal, (refusal) => Effect.fail(ruleOfError(refusal))),
   );
-  const files = new Map(entries.map(({ bytes, path }) => [packagePath(path), bytes] as const));
+  const files = new Map(entries.map(({ bytes, path }) => [path, bytes] as const));
 
   yield* Effect.annotateCurrentSpan({ documents: documents.length + 1, entries: files.size });
 

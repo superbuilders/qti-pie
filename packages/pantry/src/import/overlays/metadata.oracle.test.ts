@@ -24,6 +24,7 @@ import type { PackageFile } from "#pantry/package/read.ts";
 import { boxHolds } from "#pantry/test/box.ts";
 import { judge, lawsOf } from "#pantry/test/oracle.ts";
 import { caseHang } from "#pantry/test/gen/xdm.ts";
+import { PackagePath } from "#pantry/qti/limits.ts";
 
 /**
  * The fixtures the global setup materializes: `metaData` among them.
@@ -361,14 +362,18 @@ const filesOf = (sketch: PackageSketch): readonly PackageFile[] => {
   const encoder = new TextEncoder();
 
   return [
-    { bytes: encoder.encode(manifest), kind: "manifest" as const, path: "imsmanifest.xml" },
+    {
+      bytes: encoder.encode(manifest),
+      kind: "manifest" as const,
+      path: PackagePath.make("imsmanifest.xml"),
+    },
     ...sketch.resources.flatMap((resource, at) =>
       resource.href
         ? [
             {
               bytes: encoder.encode(roots[resource.kind]),
               kind: "file" as const,
-              path: pathOf(resource, at),
+              path: PackagePath.make(pathOf(resource, at)),
             },
           ]
         : [],

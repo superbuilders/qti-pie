@@ -13,7 +13,7 @@
  * (`#pantry/package/media.ts`) holds under its digest. No tree is walked and no query recurses.
  */
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { Effect, FileSystem, Option, Path, Schema } from "effect";
+import { Effect, FileSystem, Option, Path, Result, Schema } from "effect";
 import type { PlatformError } from "effect";
 import { AuthorLogin } from "#pantry/db/served.ts";
 
@@ -25,7 +25,8 @@ import type { MediaMissing } from "#pantry/package/media.ts";
 import type { PackageLocation } from "#pantry/package/read.ts";
 import { writeZip } from "#pantry/package/zip.ts";
 import type { ZipEntry } from "#pantry/package/zip.ts";
-import type { StoredName } from "#pantry/qti/limits.ts";
+import { parsePackagePath } from "#pantry/qti/limits.ts";
+import type { PackagePath, StoredName } from "#pantry/qti/limits.ts";
 import type { AuthorRole } from "#pantry/qti/roles.ts";
 
 /**
@@ -50,6 +51,22 @@ export class PackageNotFound extends Schema.TaggedError<PackageNotFound>()("Pack
  * the store does not hold.
  */
 type EntriesError = gRuntime.OpenError | gRuntime.CallError | PackageNotFound | MediaMissing;
+
+/**
+ * A stored entry's path as the export writes it, a {@link PackagePath}: the database held every
+ * `Entry.path` to `EntryPath`'s language when it was written (`#pantry/qti/limits.ts`), the
+ * language `parsePackagePath` reads, so a path that is none is a defect of the store, never of the
+ * package, and no path the export joins to its folder leaves it.
+ *
+ * @param path - An `Entry` row's path.
+ * @returns It, parsed.
+ */
+const storedPathOf = (path: string): PackagePath =>
+  Result.getOrThrowWith(
+    parsePackagePath(path),
+    (fault) =>
+      new Error(`The store holds the entry path ${path}, which EntryPath refuses: ${fault}`),
+  );
 
 /**
  * The entries an export of the package `name` names writes, by path, without writing any.
@@ -96,7 +113,8 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
   const listed = [...(yield* db.workload.entriesOf.once({ facts: {}, params: { package: name } }))];
   const entries = yield* Effect.all(
     listed.map((entry): Effect.Effect<ZipEntry, EntriesError> => {
-      const { media, path } = entry;
+      const { media } = entry;
+      const path = storedPathOf(entry.path);
 
       if (Option.isSome(media)) {
         return Effect.map(store.get(media.value.digest), (bytes) => ({ bytes, path }));

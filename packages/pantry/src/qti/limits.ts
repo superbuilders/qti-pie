@@ -17,7 +17,7 @@
  * parse guards its own operand by ({@link parsedNumericBytes}).
  */
 import { regex } from "arkregex";
-import { Array as Arr, Schema } from "effect";
+import { Array as Arr, Option, Result, Schema } from "effect";
 import * as g from "@bjornpagen/grizzle";
 import { anyText, Chars } from "#pantry/grammar/install.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
@@ -100,23 +100,143 @@ export const PackageName = g.law(
 export const entryPathBytes = 790;
 
 /**
- * A package entry's path, relative to the package root, as the package reader gives it: no leading
- * `/`, its segments `/`-separated, any other character allowed, of at most {@link entryPathBytes}
- * UTF-8 bytes, so every key holds it as itself. IMS Content Packaging puts no bound on an entry's
- * path, so a longer one is refused at import under "Key text bound": a known deviation from the
- * specification until the path's digest re-key ({@link entryPathBytes}), not a limit of QTI. No
- * index orders by one (a package's entries are read as a set, `#pantry/export/scan.ts`
- * `entriesOf`, and ordered on the host).
+ * One segment of an entry path after the first, as a pattern: a nonempty name that is neither `.`
+ * nor `..` and holds no `/` and no backslash, written without a lookahead as
+ * `resolvedPathPattern` of `#pantry/qti/package.ts` is, so PostgreSQL's regex engine and a host's
+ * read it alike.
+ */
+const laterSegment = "(?:[^/\\\\.][^/\\\\]*|\\.[^/\\\\.][^/\\\\]*|\\.\\.[^/\\\\]+)";
+
+/**
+ * An entry path's first segment, as a pattern: a {@link laterSegment} that does not begin with a
+ * drive prefix, a letter and a colon (`C:`), which RFC 3986 reads as a scheme and a host's file
+ * system as a drive.
+ */
+const firstSegment =
+  "(?:[A-Za-z](?:[^/\\\\:][^/\\\\]*)?|[^/\\\\.A-Za-z][^/\\\\]*|\\.[^/\\\\.][^/\\\\]*|\\.\\.[^/\\\\]+)";
+
+/**
+ * The language of an entry path, one pattern the database holds {@link EntryPath} to and a host
+ * parses a {@link PackagePath} by: `/`-separated segments, each nonempty and neither `.` nor `..`,
+ * none holding a backslash, the first beginning with no drive prefix. So a path is relative to the
+ * package root, names one file and is the only spelling of it (`a/./b`, `a//b` and `a/b/` are no
+ * spellings of `a/b`), and stays inside the folder an export writes it under.
+ */
+const entryPathSource = `^${firstSegment}(?:/${laterSegment})*$`;
+
+/**
+ * A package entry's path, relative to the package root, the one form every path of a package takes
+ * ({@link entryPathSource}): what the package reader admits as an entry's name ({@link
+ * PackagePath}) and every resolved reference names its target by, of at most {@link entryPathBytes}
+ * UTF-8 bytes, so every key holds it as itself. A row's path that breaks the form is refused, so no
+ * stored path leaves the folder an export writes it under (`exportPackage` of
+ * `#pantry/export/package.ts` joins it to that folder). IMS Content Packaging puts no bound on an
+ * entry's path, so a longer one is refused at import under "Key text bound": a known deviation from
+ * the specification until the path's digest re-key ({@link entryPathBytes}), not a limit of QTI. No
+ * index orders by one (a package's entries are read as a set, `#pantry/export/scan.ts` `entriesOf`,
+ * and ordered on the host).
  *
- * The reader refuses an absolute path, a backslash and a `..` segment (`#pantry/package/zip.ts`,
- * `#pantry/package/read.ts`); the pattern restates none of that. A file's identity in its package:
- * `Entry`, `Document` and every row of a document hold it as their `path`, and a reference resolved
- * in the package names its target by one.
+ * A file's identity in its package: `Entry`, `Document` and every row of a document hold it as
+ * their `path`, and a reference resolved in the package names its target by one.
  */
 export const EntryPath = g.law(
   entryOf("Key text bound"),
-  g.str.bytes(entryPathBytes, g.str.regex("^[^/].*$", "su")),
+  g.str.bytes(entryPathBytes, g.str.regex(entryPathSource, "u")),
 );
+
+/**
+ * {@link entryPathSource} as a JavaScript host reads it, with the `u` flag as PostgreSQL reads it.
+ */
+const entryPathForm = regex.as(entryPathSource, "u");
+
+/**
+ * A drive prefix at a path's start, a letter and a colon (`C:`).
+ */
+const drivePrefix = regex("^[A-Za-z]:", "u");
+
+/**
+ * Why a text is no entry path, or none where it is one: the one judgment of an entry's name, which
+ * a zip's entry names and a package directory's file paths both meet (`readZip` of
+ * `#pantry/package/zip.ts`, `readEntries` of `#pantry/package/read.ts`; reading
+ * `entry-path-backslash`), and {@link PackagePath} brands by. A path is one when
+ * {@link entryPathForm} matches it and it holds no U+0000, which no text grizzle stores holds.
+ *
+ * The ZIP format's stored path "MUST NOT contain a drive or device letter, or a leading slash", and
+ * its slashes "MUST be forward slashes" (APPNOTE 6.3.10, section 4.4.17.1); a manifest names an
+ * entry by an RFC 3986 URI reference, which holds no `\` and in which a leading `C:` is a scheme,
+ * and whose resolution removes every dot segment (RFC 3986, section 5.2.4), so no href names a
+ * path with a `.` or `..` segment, and a `..` segment would leave the package root. An empty
+ * segment spells, in a directory, the file its neighbours' join names, so two entries `a//b` and
+ * `a/b` would be one file on export.
+ *
+ * @param text - A decoded entry name, or a file's path relative to the package directory.
+ * @returns The refused feature, as a sentence fragment, or none.
+ * @see {@link https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT | APPNOTE 6.3.10, section 4.4.17.1}
+ * @see {@link https://www.rfc-editor.org/rfc/rfc3986#section-5.2.4 | RFC 3986, section 5.2.4}
+ */
+export const entryPathFault = (text: string): Option.Option<string> => {
+  if (entryPathForm.test(text) && !text.includes("\u0000")) {
+    return Option.none();
+  }
+
+  const segments = text.split("/");
+
+  if (text.startsWith("/") || drivePrefix.test(text)) {
+    return Option.some(
+      "the name is an absolute path, and a package entry's path is relative to the package root",
+    );
+  }
+
+  if (text.includes("\\")) {
+    return Option.some(
+      "the name holds a backslash, which a package path does not use as a separator",
+    );
+  }
+
+  if (text.includes("\u0000")) {
+    return Option.some("the name holds U+0000, which no stored text holds");
+  }
+
+  if (segments.includes("..")) {
+    return Option.some("the name holds a .. segment, which would leave the package root");
+  }
+
+  return Option.some(
+    "the name holds an empty or a . segment, so it is no one spelling of a file's path",
+  );
+};
+
+/**
+ * A package entry's path as a host holds it once judged ({@link entryPathFault}): the one parse
+ * of an entry's name, where it enters (the package reader's listing of a zip or a directory), and
+ * of a stored path where the export reads it back. Its brand is plate's `PackagePath`
+ * (`#plate/model/url.ts`), `Brand.Branded<string, "PackagePath">`, stated here because pantry
+ * depends on no plate: one Effect brand of one key is one type, so a path of a package keys plate's
+ * `assets` as it is, and its language is within plate's `isPackagePath` (no empty first or last
+ * segment, no `.` or `..` segment), which admits an empty segment between two others where this
+ * one does not.
+ */
+export const PackagePath = Schema.String.check(
+  Schema.makeFilter((text: string) => Option.getOrUndefined(entryPathFault(text))),
+).pipe(Schema.brand("PackagePath"));
+
+/**
+ * A package entry's path past the boundary that parsed it, {@link PackagePath}'s type.
+ */
+export type PackagePath = typeof PackagePath.Type;
+
+/**
+ * Parse a text as a {@link PackagePath}, judging it once.
+ *
+ * @param text - A decoded entry name, a file's path relative to the package directory, or a path
+ *   the database holds.
+ * @returns The path, or why it is none ({@link entryPathFault}).
+ */
+export const parsePackagePath = (text: string): Result.Result<PackagePath, string> =>
+  Option.match(entryPathFault(text), {
+    onNone: () => Result.succeed(PackagePath.make(text, { disableChecks: true })),
+    onSome: Result.fail,
+  });
 
 /**
  * A text a query reads where it stands, as a view casts it into a key text: a plain text term of

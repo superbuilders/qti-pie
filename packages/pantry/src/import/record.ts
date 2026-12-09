@@ -9,8 +9,7 @@
  */
 import type * as g from "@bjornpagen/grizzle";
 import { keyTextOf } from "#pantry/import/key-text.ts";
-import type { PackagePath } from "#pantry/import/read.ts";
-import type { StoredName } from "#pantry/qti/limits.ts";
+import type { PackagePath, StoredName } from "#pantry/qti/limits.ts";
 import type { Entry, Media, Package } from "#pantry/qti/package.ts";
 
 /**

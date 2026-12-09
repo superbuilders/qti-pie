@@ -19,18 +19,8 @@ import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { createHash } from "node:crypto";
-import {
-  Brand,
-  Duration,
-  Effect,
-  Formatter,
-  Layer,
-  Predicate,
-  Record as Rec,
-  Result,
-} from "effect";
+import { Duration, Effect, Formatter, Layer, Predicate, Record as Rec, Result } from "effect";
 import { readProgram } from "#pantry/import/program.ts";
-import type { PackagePath } from "#pantry/import/read.ts";
 import { packageRecordOf } from "#pantry/import/record.ts";
 import type { MediaFile } from "#pantry/import/record.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
@@ -51,7 +41,7 @@ import { composed } from "#pantry/grammar/compose.ts";
 import { materialize, materializeSpec, materializeZip, zipMembers } from "#pantry/test/fixtures.ts";
 import { judge as judgeByOracle, lawNames, lawsOf } from "#pantry/test/oracle.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
-import { StoredName } from "#pantry/qti/limits.ts";
+import { PackagePath, StoredName } from "#pantry/qti/limits.ts";
 
 /**
  * The file system and processes the fixtures' materializer and `readEntries` need.
@@ -92,7 +82,7 @@ const listings: Gen<readonly PackageFile[]> = (source) => {
   return paths.map((at, index) => ({
     bytes: contents[index] ?? new Uint8Array(),
     kind: at === "imsmanifest.xml" ? "manifest" : "file",
-    path: at,
+    path: PackagePath.make(at),
   }));
 };
 
@@ -269,12 +259,6 @@ const RecordProbe = g.schema(
 );
 
 /**
- * Brand a listed path as the package path the record builder takes: the listing's paths are
- * package paths by construction.
- */
-const packagePath = Brand.nominal<PackagePath>();
-
-/**
  * The SHA-256 of bytes as lowercase hex, by Node's own hash: the second implementation the media
  * rows' digests, written in hex ({@link hexOf}), are held to.
  *
@@ -300,7 +284,7 @@ const hexOf = (digest: g.Sha256): string => digest.toHex();
  * @returns Its documents' paths and its media files.
  */
 const splitOf = (files: readonly PackageFile[]) => ({
-  documents: files.flatMap(({ kind, path }) => (kind === "manifest" ? [packagePath(path)] : [])),
+  documents: files.flatMap(({ kind, path }) => (kind === "manifest" ? [path] : [])),
   media: files.flatMap(({ bytes: content, kind, path }) =>
     kind === "manifest"
       ? []
@@ -308,7 +292,7 @@ const splitOf = (files: readonly PackageFile[]) => ({
           {
             bytes: content,
             digest: g.Sha256.ofBytes(content),
-            path: packagePath(path),
+            path,
           } satisfies MediaFile,
         ],
   ),
@@ -463,8 +447,12 @@ describe("qti/package.ts", () => {
      */
     const record = packageRecordOf({
       ...splitOf([
-        { bytes: new Uint8Array([1, 2]), kind: "manifest", path: "imsmanifest.xml" },
-        { bytes: new Uint8Array([3]), kind: "file", path: "a.png" },
+        {
+          bytes: new Uint8Array([1, 2]),
+          kind: "manifest",
+          path: PackagePath.make("imsmanifest.xml"),
+        },
+        { bytes: new Uint8Array([3]), kind: "file", path: PackagePath.make("a.png") },
       ]),
       name: recordName,
     });

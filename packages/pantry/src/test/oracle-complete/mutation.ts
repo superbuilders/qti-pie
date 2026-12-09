@@ -31,6 +31,7 @@ import type { PackageFile } from "#pantry/package/read.ts";
 import { everyRelationPackage } from "#pantry/test/gen/every-relation.ts";
 import type { MemberCounts, PackageEntries } from "#pantry/test/gen/every-relation.ts";
 import type { LawName } from "#pantry/test/oracle.ts";
+import { PackagePath } from "#pantry/qti/limits.ts";
 
 /**
  * A base package a mutation breaks: its entries, which the oracle accepts, and the member counts
@@ -369,7 +370,7 @@ export const filesOf = (entries: PackageEntries): readonly PackageFile[] =>
     .map(([path, bytes]): PackageFile => ({
       bytes,
       kind: path === "imsmanifest.xml" ? "manifest" : "file",
-      path,
+      path: PackagePath.make(path),
     }))
     .toSorted((left, right) => Order.String(left.path, right.path));
 

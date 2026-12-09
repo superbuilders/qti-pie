@@ -48,7 +48,7 @@ import type { Composed } from "#pantry/model/composed.ts";
 import { endsOf } from "#pantry/model/folds.ts";
 import type { FlatRows, NodeRow, XdmDocument } from "#pantry/model/xdm.ts";
 import type { Document } from "#pantry/qti/chardata.ts";
-import type { StoredName } from "#pantry/qti/limits.ts";
+import type { PackagePath, StoredName } from "#pantry/qti/limits.ts";
 import type { Node } from "#pantry/qti/node.ts";
 import type { Place, Qti } from "#pantry/qti/schema.ts";
 
@@ -108,7 +108,7 @@ export interface DocumentPlace {
  */
 export interface ListedDocument {
   readonly documentType: g.Addition<typeof Document>["documentType"];
-  readonly path: string;
+  readonly path: PackagePath;
   readonly tree: XdmDocument<Composed>;
 }
 

@@ -43,6 +43,7 @@ import {
   Option,
   Path,
   pipe,
+  Result,
   Schema,
 } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
@@ -56,7 +57,7 @@ import {
   writeAdmissionPackage,
 } from "#pantry/test/admission.ts";
 import type { AdmissionDocument } from "#pantry/test/admission.ts";
-import { StoredName } from "#pantry/qti/limits.ts";
+import { parsePackagePath, StoredName } from "#pantry/qti/limits.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
 
 /**
@@ -140,7 +141,7 @@ const collectedIn = Effect.fn("admit.collected")(function* collectedIn(directory
       const written = path.normalize(first.location);
 
       return {
-        at: written.startsWith("../") || path.isAbsolute(written) ? "doc.xml" : written,
+        at: Result.getOrElse(parsePackagePath(written), () => "doc.xml"),
         bytes,
         digest,
         folder: Option.none(),
