@@ -861,7 +861,10 @@ const printBody = (
 
   const content = redactItemContent(item.content, {
     ...walk.contentKit(true, root),
-    catalogReferences: catalogReferencesIn(body),
+    catalogReferences: [
+      ...catalogReferencesIn(body),
+      ...modalFeedback.flatMap((feedback) => catalogReferencesIn(feedback.content)),
+    ],
   });
 
   const hiddenOnly = new Set([...unseenBound].filter((response) => !shownBound.has(response)));

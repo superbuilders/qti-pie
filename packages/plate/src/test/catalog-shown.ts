@@ -54,9 +54,10 @@ export const cardText = (catalog: string, support: CatalogSupport): string =>
 /**
  * Each catalog of the item, by `id`, with the showing that gives the page the part naming it:
  * `always` for a paragraph, a choice with no template visibility, the interaction's root and its
- * prompt; `shown` for a feedback block, a feedback inline, a template block and a choice a template
- * variable shows, which the page is given only when the record shows them; `never` for a rubric
- * block whose view is the scorer's alone, which the candidate's page is never given.
+ * prompt; `shown` for a feedback block, a feedback inline, a modal feedback, a template block and a
+ * choice a template variable shows, which the page is given only when the record shows them;
+ * `never` for a rubric block whose view is the scorer's alone, which the candidate's page is never
+ * given.
  */
 const catalogs: ReadonlyMap<string, "always" | "never" | "shown"> = new Map([
   ["block", "shown"],
@@ -64,6 +65,7 @@ const catalogs: ReadonlyMap<string, "always" | "never" | "shown"> = new Map([
   ["hidden", "shown"],
   ["inline", "shown"],
   ["interaction", "always"],
+  ["modal", "shown"],
   ["paragraph", "always"],
   ["prompt", "always"],
   ["rubric", "never"],
@@ -95,9 +97,10 @@ const catalogXml = (id: string): string =>
 
 /**
  * The item: a Choice whose root, prompt and first choice each name a catalog, a paragraph that
- * names one, and five parts the page may not be given that each name one of their own: a feedback
- * block and a feedback inline shown when `FEEDBACK` is `B`, a template block and a choice shown
- * when `VARIANT` is `C`, and a rubric block for the scorer alone.
+ * names one, and six parts the page may not be given that each name one of their own: a feedback
+ * block, a feedback inline and a modal feedback shown when `FEEDBACK` is `B` (the modal feedback
+ * once response processing has run), a template block and a choice shown when `VARIANT` is `C`,
+ * and a rubric block for the scorer alone.
  */
 export const shownCatalogsXml = [
   '<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="catalog-shown" title="Catalogs the page is given" adaptive="false" time-dependent="false" xml:lang="en">',
@@ -122,6 +125,7 @@ export const shownCatalogsXml = [
   ...catalogIds.map(catalogXml),
   "</qti-catalog-info>",
   '<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/>',
+  '<qti-modal-feedback outcome-identifier="FEEDBACK" identifier="B" show-hide="show"><qti-content-body><p>White light <span data-catalog-idref="modal">refracts</span>.</p></qti-content-body></qti-modal-feedback>',
   "</qti-assessment-item>",
 ].join("");
 

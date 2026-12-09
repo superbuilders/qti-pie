@@ -14,10 +14,11 @@
  * in the information model's steps:
  *
  * 1. Supports: `Supports.catalog` names each enabled support, predefined or `ext:`.
- * 2. Reference: a catalog that no part of the redacted body names by `data-catalog-idref`
- *    (`ItemRedactKit.catalogReferences` in `#plate/content/contract.ts`) is dropped, so a catalog
- *    named only by content the page is not given, a feedback the values hide among it, never
- *    reaches the page or the redacted copy, and neither does one named only by a card's content.
+ * 2. Reference: a catalog that no part of the redacted body or of a modal feedback the page shows
+ *    names by `data-catalog-idref` (`ItemRedactKit.catalogReferences` in
+ *    `#plate/content/contract.ts`) is dropped, so a catalog named only by content the page is not
+ *    given, a feedback the values hide among it, never reaches the page or the redacted copy, and
+ *    neither does one named only by a card's content.
  * 3. Card: for each enabled support, the catalog's card with that `support` (one at most; the database
  *    refuses a second).
  * 4. Direct content: a card with no entries gives its `qti-html-content` and its `qti-file-href`s.
