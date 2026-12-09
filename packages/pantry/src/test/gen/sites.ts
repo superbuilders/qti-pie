@@ -8,14 +8,17 @@
  * names a file the package does not hold (`absent`), names an entry the package holds but lists as
  * no document (`unlisted`, the package's image), names a file outside the package (`external`), or
  * writes no href (`missing`). XInclude lets an include write none (§3.1, its href "absent when
- * parse="xml""), and it names no document then. Every other entry of the package stands as
- * written, so the only laws a case can break are the sites' own and the absent file's.
+ * parse="xml""), and it names no document then. The item body's fragment is written
+ * self-contained ({@link selfContainedFragment}), naming nothing of the item that includes it, so
+ * a fragment no include places breaks no law of its own; every other entry of the package stands
+ * as written, so the only laws a case can break are the sites' own and the absent file's.
  */
 import { element } from "@bjornpagen/testing/gen";
 import { Option } from "effect";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { everyRelationPackage } from "#pantry/test/gen/every-relation.ts";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
+import type { Rule } from "#pantry/import/rules.ts";
 
 /**
  * How a site writes its href: as the package writes it, naming a file the package does not hold,
@@ -70,6 +73,17 @@ export const sites: Readonly<
   },
   rules: { href: "rules.xml", image: "media/pic.png", kind: "xi:include", path: "items/item3.xml" },
 };
+
+/**
+ * The fragment the item body's site includes, in place of the every-relation package's: a division
+ * of text, which names no declaration, catalog or ID of the item that includes it, so it is
+ * judged alike placed and alone (reading `fragment-placement`).
+ */
+const selfContainedFragment = [
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  '<div xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"><p>A fragment of its own.</p></div>',
+  "",
+].join("\n");
 
 /**
  * The href an `absent` site writes: a path beside its document that no entry holds.
@@ -138,6 +152,14 @@ export const sitePackage = (box: SiteBox): PackageEntries => {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
   const entries = new Map(everyRelationPackage({ choices: 2, hotspots: 1, hottexts: 1 }));
+  const fragment = `${sites.fragment.path.slice(0, sites.fragment.path.lastIndexOf("/") + 1)}${sites.fragment.href}`;
+  if (!entries.has(fragment)) {
+    throw new Error(
+      `The every-relation package writes no ${fragment}. Point the site generator's fragment at the package's own.`,
+    );
+  }
+
+  entries.set(fragment, encoder.encode(selfContainedFragment));
   for (const name of siteNames) {
     const { path } = sites[name];
     const bytes = entries.get(path);
@@ -162,7 +184,7 @@ export const sitePackage = (box: SiteBox): PackageEntries => {
  * @param href - Its case.
  * @returns The rule, or none.
  */
-export const ruleOfCase = (href: HrefCase): string | undefined => {
+export const ruleOfCase = (href: HrefCase): Rule | undefined => {
   if (href === "listed" || href === "external") {
     return undefined;
   }
@@ -171,26 +193,10 @@ export const ruleOfCase = (href: HrefCase): string | undefined => {
 };
 
 /**
- * The rules a package of the box breaks outside the site laws: where no include places
- * `fragment.xml` (the fragment's file is absent, listed as no document, outside the package, or its
- * include writes no href), the fragment is judged as written, and its text entry's
- * `response-identifier`, its context variable's `identifier` and its `data-catalog-idref` name
- * declarations or catalogs only the item holds, none of its own document ("Idref target" and
- * "Catalog reference"). PostgreSQL reports whichever deferred key it checks first; for an absent
- * file it meets `File_exists` at INSERT before any of them. The other sites' documents hold no such
- * reference.
- *
- * @param box - The package.
- * @returns The rules.
- */
-export const outsideRulesOfBox = (box: SiteBox): ReadonlySet<string> =>
-  new Set(box.fragment === "listed" ? [] : ["idref-target"]);
-
-/**
  * The rules a package of the box breaks, one per site whose case breaks one.
  *
  * @param box - The package.
  * @returns The rules.
  */
-export const rulesOfBox = (box: SiteBox): ReadonlySet<string> =>
+export const rulesOfBox = (box: SiteBox): ReadonlySet<Rule> =>
   new Set(siteNames.flatMap((name) => Option.toArray(Option.fromNullishOr(ruleOfCase(box[name])))));
