@@ -133,7 +133,7 @@ describe("DR-F2 typed-number-reading", () => {
     ),
   );
 
-  it("binds every declared response, NULL where not posted, and a blank text as no answer", () => {
+  it("binds every declared response, NULL where not posted, and a blank text as no answer, zero-width characters blank as the old service deletes them", () => {
     const item = itemOf("integer", "1");
     const kinds = (posted: Readonly<Record<string, string>>) => {
       const bound = timeBackResponses(item, posted);
@@ -150,6 +150,8 @@ describe("DR-F2 typed-number-reading", () => {
       ["P", "null"],
     ];
     assert.deepStrictEqual<unknown>(kinds({ RESPONSE: " \u25A2 " }), unanswered);
+    assert.deepStrictEqual<unknown>(kinds({ RESPONSE: "\u200B" }), unanswered);
+    assert.deepStrictEqual<unknown>(kinds({ RESPONSE: "\uFEFF \u25A2\u200C\u200D" }), unanswered);
     assert.deepStrictEqual<unknown>(kinds({}), unanswered);
   });
 });
