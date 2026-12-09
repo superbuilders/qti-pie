@@ -2741,64 +2741,62 @@ const tracked = (tree: Regex, dfa: Dfa): Regex => {
   const loops = dfa.moves.map((moves, state) =>
     setOf(moves.filter(([, target]) => target === state).flatMap(([set]) => set)),
   );
+  /**
+   * What a subtree some character of which moves the automaton does from a state.
+   */
+  const moved = (node: Regex, state: number): Reads => {
+    switch (node._tag) {
+      case "chars": {
+        const out = new Map<number, Regex>();
+        for (const [set, to] of entryAt(dfa.moves, state)) {
+          joinAt(out, to, chars(intersect(node.set, set)));
+        }
+
+        return out;
+      }
+      case "alt": {
+        const out = new Map<number, Regex>();
+        for (const arm of node.arms) {
+          for (const [to, piece] of after(arm, state)) {
+            joinAt(out, to, piece);
+          }
+        }
+
+        return out;
+      }
+      case "seq": {
+        return sequenceFrom(node.parts, state, after);
+      }
+      case "repeat": {
+        if (node.min === 0 && Option.isNone(node.max)) {
+          return closureFrom(node.body, state, after);
+        }
+
+        const tail = tails.getOrInsertComputed(node, () =>
+          repeat(
+            node.body,
+            Math.max(node.min - 1, 0),
+            node.max.pipe(Option.map((most) => most - 1)),
+          ),
+        );
+        const out = sequenceFrom([node.body, tail], state, after);
+        if (node.min === 0) {
+          joinAt(out, state, empty);
+        }
+
+        return out;
+      }
+    }
+  };
   const after = (node: Regex, state: number): Reads =>
     memo
       .getOrInsertComputed(node, () => new Map())
       .getOrInsertComputed(state, () => {
         const alphabet = alphabetOf(node);
-        let read: Reads = new Map([[state, node]]);
-        if (!sameSet(intersect(alphabet, entryAt(loops, state)), alphabet)) {
-          switch (node._tag) {
-            case "chars": {
-              const out = new Map<number, Regex>();
-              for (const [set, to] of entryAt(dfa.moves, state)) {
-                joinAt(out, to, chars(intersect(node.set, set)));
-              }
 
-              read = out;
-              break;
-            }
-            case "alt": {
-              const out = new Map<number, Regex>();
-              for (const arm of node.arms) {
-                for (const [to, piece] of after(arm, state)) {
-                  joinAt(out, to, piece);
-                }
-              }
-
-              read = out;
-              break;
-            }
-            case "seq": {
-              read = sequenceFrom(node.parts, state, after);
-              break;
-            }
-            case "repeat": {
-              if (node.min === 0 && Option.isNone(node.max)) {
-                read = closureFrom(node.body, state, after);
-                break;
-              }
-
-              const tail = tails.getOrInsertComputed(node, () =>
-                repeat(
-                  node.body,
-                  Math.max(node.min - 1, 0),
-                  node.max.pipe(Option.map((most) => most - 1)),
-                ),
-              );
-
-              const out = sequenceFrom([node.body, tail], state, after);
-              if (node.min === 0) {
-                joinAt(out, state, empty);
-              }
-
-              read = out;
-              break;
-            }
-          }
-        }
-
-        return read;
+        return sameSet(intersect(alphabet, entryAt(loops, state)), alphabet)
+          ? new Map([[state, node]])
+          : moved(node, state);
       });
 
   return alt(
