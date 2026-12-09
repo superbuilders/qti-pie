@@ -45,6 +45,6 @@ export const rulesPackages = ["arkregex@0.0.15", "effect@4.1.4", "saxes@6.0.0"] 
  * The closure's hash, 32 bytes: its files, packages, built-ins and Node runtime.
  */
 export const rulesDigest: readonly number[] = [
-  192, 125, 100, 78, 47, 37, 131, 70, 254, 146, 237, 248, 243, 200, 171, 142, 184, 44, 178, 193,
-  205, 89, 240, 67, 54, 43, 14, 57, 12, 135, 240, 96,
+  163, 177, 244, 138, 120, 185, 199, 107, 21, 85, 214, 213, 229, 64, 46, 196, 211, 223, 4, 80, 159,
+  211, 227, 54, 38, 127, 154, 79, 196, 223, 249, 160,
 ];
