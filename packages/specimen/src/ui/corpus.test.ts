@@ -8,9 +8,15 @@
  * (`#specimen/ui/corpus.ts`); an item with template processing, which the QTI database runs at the
  * take, is shown with no record of it, since the suite holds no database.
  *
+ * The corpus reader shows every admitted item, as a host that opens the database's admitted set
+ * does: CI1, an item whose stimulus ref names a document it holds no accepted stimulus at is
+ * refused, naming the ref, not shown without its stimulus.
+ *
  * @module
  */
-import { describe, it } from "@effect/vitest";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { assert, describe, it } from "@effect/vitest";
 import { PropertyFalsified, exhaust } from "@bjornpagen/testing/explore";
 import type { Case } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
@@ -18,8 +24,9 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { element, int } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Cause, Duration, Effect, Option, Record as Rec } from "effect";
+import { configure, openAdmitted } from "@qti-pie/plate";
 import { clientExports } from "#specimen/ui/clients.ts";
-import { corpusItems } from "#specimen/ui/corpus.ts";
+import { corpusItems, corpusRoot, itemAt } from "#specimen/ui/corpus.ts";
 import { findings, holds, known, sourceName } from "#specimen/ui/findings.ts";
 import type { InteractionKind } from "#specimen/ui/rendered.ts";
 import { rules, see } from "#specimen/ui/rules.ts";
@@ -295,6 +302,24 @@ const stillBreaks = <A, E, R>(
   );
 
 describe("plate's UI over the corpus", () => {
+  it.effect(
+    "CI1: an item whose stimulus ref names no accepted stimulus is refused, not shown",
+    () =>
+      Effect.gen(function* unnamed() {
+        const location = "QTI3_BPIG_Examples/items/unbelievable_night_item1.xml";
+        const root = yield* corpusRoot;
+        const bytes = yield* Effect.promise(() => readFile(path.join(root, location)));
+        const verdict = yield* openAdmitted(location, bytes);
+        const configuration = yield* configure({ seed: "" });
+        const refused = yield* Effect.flip(
+          itemAt({ bytes, location, verdict }, configuration, new Map(), new Map()),
+        );
+
+        assert.strictEqual(refused._tag, "CorpusItemUnshown");
+        assert.include(refused.message, "passages/unbelievableNight.xml");
+      }).pipe(Effect.orDie),
+  );
+
   const seenCases: SeenCases = new Map();
 
   for (const name of Rec.keys(rules)) {

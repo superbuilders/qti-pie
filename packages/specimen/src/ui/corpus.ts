@@ -60,7 +60,7 @@ const corpusDigest = "3ee408912ab0b1d6fd7edbbc19ba9085fad26e0f394de1d1368fa1c166
 /**
  * The corpus root: the extraction directory in the cache, under `.cache/qti-pie` in `HOME`.
  */
-const corpusRoot: Config.Config<string> = inCache(examplesCorpus.path);
+export const corpusRoot: Config.Config<string> = inCache(examplesCorpus.path);
 
 /**
  * The command that fetches the suite's inputs by itself, as its global setup does before the first
@@ -97,6 +97,23 @@ class CorpusUnpinned extends Data.TaggedError("CorpusUnpinned")<{
    */
   override get message(): string {
     return `The corpus at ${this.root} has the digest ${this.digest}, and plate's UI suite is pinned to ${corpusDigest}. Delete that folder and run \`${inputsCommand}\` to extract commit ${examplesCommit} of 1EdTech's QTI 3 examples there afresh, or, to move the suite to another corpus, change the examples' pin (@qti-pie/inputs's src/examples.ts) and corpusDigest in this module together.`;
+  }
+}
+
+/**
+ * An accepted corpus item the suite cannot show as a host shows it: its stimulus ref names a
+ * document the corpus holds no accepted stimulus at, so the page would stand without the stimulus
+ * the item's question reads.
+ */
+class CorpusItemUnshown extends Data.TaggedError("CorpusItemUnshown")<{
+  readonly detail: string;
+  readonly location: string;
+}> {
+  /**
+   * The document, and what keeps it from the suite.
+   */
+  override get message(): string {
+    return `The corpus item ${this.location} cannot be shown as a host shows it: ${this.detail}. The database admitted it and plate accepts it, so every stimulus it names must be one plate accepts; fix plate's reading of that stimulus, or the admission that let the item in.`;
   }
 }
 
@@ -180,7 +197,8 @@ const takenOf = (accepted: Accepted, bytes: Uint8Array): Option.Option<Option.Op
 
 /**
  * Give one opened corpus document as the suite shows it: its verdict's accepted item, none for a
- * refused or unchecked one, a document that is no item, or a templated item no host shows
+ * document that is no item, an item plate leaves unchecked (an XInclude or SSML it does not read,
+ * whose page a host shows as plate's refusal, never the item), or a templated item no host shows
  * ({@link takenOf}), with the record the database's take gives an item with template processing,
  * the stimuli its refs name, and what the suite reads of its XML.
  *
@@ -190,9 +208,10 @@ const takenOf = (accepted: Accepted, bytes: Uint8Array): Option.Option<Option.Op
  * @param opened.verdict Its verdict.
  * @param configuration The configuration every corpus item renders under.
  * @param stimuli The corpus's accepted stimuli, by their paths from the root.
- * @returns The item, or none.
+ * @returns The item, or none; it fails for an item whose stimulus ref names a document the corpus
+ *   holds no accepted stimulus at.
  */
-const itemAt = (
+export const itemAt = (
   {
     bytes,
     location,
@@ -200,26 +219,41 @@ const itemAt = (
   }: { readonly bytes: Uint8Array; readonly location: string; readonly verdict: Verdict },
   configuration: Configuration,
   stimuli: ReadonlyMap<string, AcceptedStimulus>,
-): Option.Option<SourceItem> =>
-  Option.flatMap(acceptedItem(verdict), (accepted: Accepted) =>
-    Option.map(takenOf(accepted, bytes), (taken): SourceItem => {
-      const facts = itemFactsOf(new TextDecoder().decode(bytes));
-
-      return {
-        accepted,
-        configuration,
-        given: Option.none(),
-        host: Option.none(),
-        kinds: facts.kinds,
-        location,
-        offered: facts.offered,
-        stimuli: accepted.item.content["qti-assessment-stimulus-ref"].flatMap(({ target }) =>
-          Option.toArray(Option.fromUndefinedOr(stimuli.get(target))),
+): Effect.Effect<Option.Option<SourceItem>, CorpusItemUnshown> =>
+  Option.match(acceptedItem(verdict), {
+    onNone: () => Effect.succeedNone,
+    onSome: (accepted: Accepted) =>
+      Effect.map(
+        Effect.forEach(accepted.item.content["qti-assessment-stimulus-ref"], ({ target }) =>
+          Option.match(Option.fromUndefinedOr(stimuli.get(target)), {
+            onNone: () =>
+              Effect.fail(
+                new CorpusItemUnshown({
+                  detail: `its stimulus ref names ${target}, where the corpus holds no accepted stimulus`,
+                  location,
+                }),
+              ),
+            onSome: Effect.succeed,
+          }),
         ),
-        taken,
-      };
-    }),
-  );
+        (named): Option.Option<SourceItem> =>
+          Option.map(takenOf(accepted, bytes), (taken): SourceItem => {
+            const facts = itemFactsOf(new TextDecoder().decode(bytes));
+
+            return {
+              accepted,
+              configuration,
+              given: Option.none(),
+              host: Option.none(),
+              kinds: facts.kinds,
+              location,
+              offered: facts.offered,
+              stimuli: named,
+              taken,
+            };
+          }),
+      ),
+  });
 
 /**
  * Give the digest of a corpus's files: SHA-256 over each file's path from the root and its own
@@ -301,7 +335,9 @@ export const corpusItems = Effect.runSync(
       ].filter((file) => !held.has(file));
       const configuration = yield* configurationOf(paths, placeholders);
 
-      return opened.flatMap((each) => Option.toArray(itemAt(each, configuration, stimuli)));
+      const items = yield* Effect.forEach(opened, (each) => itemAt(each, configuration, stimuli));
+
+      return items.flatMap(Option.toArray);
     }),
   ),
 );
