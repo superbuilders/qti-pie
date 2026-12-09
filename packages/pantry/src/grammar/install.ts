@@ -56,7 +56,6 @@
  * - Variables and references (O2 to O7, `references.ts`).
  * - Lexical forms of coded enumerations (C17).
  */
-import { regex } from "arkregex";
 import * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Option, pipe, Result } from "effect";
 import { attributeCounts, openDomain } from "#pantry/grammar/attributes.ts";
@@ -145,19 +144,6 @@ const charsPattern = "^[\\t\\n\\r\\u{20}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-
  * `src/import/refusal.ts`, which names its pattern law.
  */
 export const Chars = g.law(entryOf("XML production"), g.str.regex(charsPattern));
-
-/**
- * {@link Chars}' pattern as a JavaScript host reads it, under `u`.
- */
-const charsForm = regex.as(charsPattern, "u");
-
-/**
- * Whether a text is a run of XML `Char`s, a text of {@link Chars}, as a host reads it.
- *
- * @param text - The text.
- * @returns Whether every character of it is an XML `Char`.
- */
-export const isChars = (text: string): boolean => charsForm.test(text);
 
 /**
  * The kinds that are no element: the document node, character data, comments, instructions,

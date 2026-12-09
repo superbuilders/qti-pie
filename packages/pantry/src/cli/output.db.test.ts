@@ -13,6 +13,7 @@ import { exportEntries } from "#pantry/export/package.ts";
 import { readEntries } from "#pantry/package/read.ts";
 import { qtiImport } from "#pantry/qti-import.ts";
 import { qtiRoundtrip } from "#pantry/qti-roundtrip.ts";
+import { StoredName } from "#pantry/qti/limits.ts";
 import { captureCli, packageCopy } from "#pantry/test/cli.ts";
 import { hasLease } from "#pantry/test/settings.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
@@ -28,7 +29,7 @@ const fixtures = inject("fixtures");
  * @param name - The name it is stored under.
  * @returns The report.
  */
-const sourceReport = (source: string, name: string) =>
+const sourceReport = (source: string, name: StoredName) =>
   Effect.gen(function* reportsSource() {
     return yield* compareSource(
       byPath(yield* readEntries(source)),
@@ -146,7 +147,7 @@ describe.skipIf(!hasLease)("output.db.test.ts, on the lease", () => {
           assert.strictEqual(envelope.data.differing, 0);
           assert.deepStrictEqual(
             envelope.data.entries,
-            [...(yield* sourceReport(copy, envelope.data.package))],
+            [...(yield* sourceReport(copy, StoredName.make(envelope.data.package)))],
             "the entries are the exporter's comparison of the package's source with an export of the package the envelope names, read again from the database",
           );
         }),
@@ -175,7 +176,7 @@ describe.skipIf(!hasLease)("output.db.test.ts, on the lease", () => {
 
           const lines = stdout.split("\n");
           const summary = Schema.decodeUnknownSync(summaryEnvelope)(lines.at(-1));
-          const report = yield* sourceReport(copy, summary.data.package);
+          const report = yield* sourceReport(copy, StoredName.make(summary.data.package));
 
           assert.strictEqual(lines.length, report.length + 1);
           assert.deepStrictEqual(

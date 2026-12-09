@@ -99,6 +99,7 @@ import { rowsOf } from "#ledger/value-cells.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
 import { ResultPublisher, ResultSuite } from "#ledger/test/result-level.ts";
+import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 
 const { values } = parseArgs({
   options: {
@@ -213,6 +214,11 @@ type PresenceDb = Effect.Success<ReturnType<typeof openPresenceDb>>;
 const sittingOf = (child: string) => ({ child, stage: toSittingKey(1n) });
 
 /**
+ * The package's name as pantry reads it under.
+ */
+const choiceName = StoredName.make(choicePackage);
+
+/**
  * The package's documents, written once where the publish reads them and the grade's programs
  * compile from, by their path.
  */
@@ -234,7 +240,7 @@ class UnlistedDocument extends Schema.TaggedError<UnlistedDocument>()("UnlistedD
  * one program is `#ledger/programs.db.test.ts`'s to hold.
  */
 const programs = programCache().over(({ path: document }) =>
-  Effect.flatMap(Effect.orDie(readPackage(packageDir, choicePackage)), (listed) =>
+  Effect.flatMap(Effect.orDie(readPackage(packageDir, choiceName)), (listed) =>
     Option.match(
       Arr.findFirst(listed.documents, (each) => each.path === document),
       {
@@ -624,7 +630,7 @@ const drilled = (child: string) =>
  */
 const publish = Effect.scoped(
   Effect.gen(function* publishPackage() {
-    const { input } = yield* publishInputOf(yield* readPackage(packageDir, choicePackage));
+    const { input } = yield* publishInputOf(yield* readPackage(packageDir, choiceName));
     const connection = yield* installationConnection;
     const context = yield* Layer.build(
       gRuntime.DbLayer.make({ ...connection, login: publisher, pool: { max: 1 } }),

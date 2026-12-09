@@ -51,15 +51,15 @@ media file is its `Media` row, the SHA-256 of its bytes, which a content-address
 import through `insertWrite`, in its own transaction:
 
 ```ts
-const pkg = yield* readPackage(dir, "g3-science")
+const pkg = yield* readPackage(dir, yield* Schema.decodeUnknownEffect(StoredName)("g3-science"))
 const { insert, media } = yield* importRowsOf(pkg)
 yield* Effect.forEach(media, ({ bytes, digest }) => upload(digest, bytes))
 const db = yield* Db.open(UploaderServed.roles.uploader, {})
 const outcome = yield* db.workload.insertWrite.once({ facts: { insert }, params: { package: pkg.name } })
 ```
 
-A package is stored under the name `readPackage` is given (an NCName of any length, refused as `BadPackageName`
-before anything is read where it is no NCName), never under its manifest's identifier, which IMS Content Packaging makes
+A package is stored under the name `readPackage` is given, a `StoredName` (`qti/limits.ts`): an NCName of at most 255
+UTF-8 bytes, which the caller parses before anything is read, never under its manifest's identifier, which IMS Content Packaging makes
 unique within one manifest alone (spec reading `package-name`). A name is one revision for as long as it stands: a package under a
 new name is `accepted`, the same package again under its name is `unchanged`, and another package under a stored name
 is refused on the keys the two share. A refusal is grizzle's `refused` call error; `rulesOf(error.refused.laws)` names

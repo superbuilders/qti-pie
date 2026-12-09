@@ -22,7 +22,7 @@ import type { FileSystem, PlatformError } from "effect";
 import { keyTextOf } from "#pantry/import/key-text.ts";
 import { overlayRowsOf, unionsOf } from "#pantry/import/overlays/index.ts";
 import { readPackage } from "#pantry/import/read.ts";
-import type { BadPackageName, QtiPackage } from "#pantry/import/read.ts";
+import type { QtiPackage } from "#pantry/import/read.ts";
 import { packageRecordOf } from "#pantry/import/record.ts";
 import { digestOf } from "#pantry/package/media.ts";
 import type { MediaFile } from "#pantry/import/record.ts";
@@ -30,6 +30,7 @@ import { documentLayer } from "#pantry/import/roster.ts";
 import type { ImportRefused } from "#pantry/import/rules.ts";
 import { documentRowsOf, nodeIdsOf, rootInsertOf, writtenFactsOf } from "#pantry/import/write.ts";
 import type { NodeRoot, PackageInputs, PlacedDocument } from "#pantry/import/write.ts";
+import type { StoredName } from "#pantry/qti/limits.ts";
 
 /**
  * Everything one import writes, before the database: the package's documents, each as listed,
@@ -163,16 +164,16 @@ export const importRowsOf = Effect.fn("import.importRowsOf")(function* importRow
  *
  * @param dir - The package directory or `.zip` file.
  * @param name - The package's name (`readPackage`).
- * @returns The program. Fails with `BadPackageName` where no package can be stored under `name`,
- *   with `ImportRefused` naming the rule the reader, the container or the codec refused the
- *   package under, and with the platform's error when the package cannot be read.
+ * @returns The program. Fails with `ImportRefused` naming the rule the reader, the container or
+ *   the codec refused the package under, and with the platform's error when the package cannot be
+ *   read.
  */
 export const readProgram = Effect.fn("import.readProgram")(function* readProgram(
   dir: string,
-  name: string,
+  name: StoredName,
 ): Effect.fn.Return<
   ImportProgram,
-  BadPackageName | ImportRefused | PlatformError.PlatformError,
+  ImportRefused | PlatformError.PlatformError,
   FileSystem.FileSystem
 > {
   return yield* programOf(yield* readPackage(dir, name));

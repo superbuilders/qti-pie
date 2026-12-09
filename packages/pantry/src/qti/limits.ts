@@ -17,9 +17,9 @@
  * parse guards its own operand by ({@link parsedNumericBytes}).
  */
 import { regex } from "arkregex";
-import { Array as Arr } from "effect";
+import { Array as Arr, Schema } from "effect";
 import * as g from "@bjornpagen/grizzle";
-import { anyText, Chars, isChars } from "#pantry/grammar/install.ts";
+import { anyText, Chars } from "#pantry/grammar/install.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 import { publishedTemplates, urisOf } from "#pantry/qti/templates.ts";
 
@@ -401,17 +401,6 @@ const utf8 = new TextEncoder();
 export const utf8Length = (text: string): number => utf8.encode(text).length;
 
 /**
- * Whether a text is a {@link LomText}, as a host reads it: a run of XML `Char`s of at most
- * {@link lomTextBytes} UTF-8 bytes. A LOM view keys no other text, so a text that is none names no
- * catalog, lesson or package a LOM view holds.
- *
- * @param text - The text.
- * @returns Whether it is one.
- */
-export const isLomText = (text: string): boolean =>
-  isChars(text) && utf8Length(text) <= lomTextBytes;
-
-/**
  * The most UTF-8 bytes a published response processing template's URI holds: the longest of the
  * spellings that name one (`urisOf` of `#pantry/qti/templates.ts`, spec reading
  * `built-in-templates`), the only `template` values `TemplateProcessing` holds
@@ -447,16 +436,29 @@ export const keyedTemplateUri = (uri: TextTerm) => keyedAs(uri, TemplateUri, tem
 const packageNameForm = regex.as(`^${ncName}$`, "u");
 
 /**
- * Decide whether a text is a name a package can be stored under: {@link PackageName}'s language,
- * an NCName, read by the pattern the database holds `Package.name` to, of at most
- * {@link nameMaxBytes} UTF-8 bytes, so a caller's name is judged before anything reads the
- * package or opens the database, and never by a second statement of the language.
- *
- * @param name - The text.
- * @returns Whether a package can be stored under it.
+ * A package's name as a host holds it once judged, the one parse of a caller's name, where it
+ * enters (the command line's argument, an application's call to the import or the export):
+ * {@link PackageName}'s language, an NCName of at most {@link nameMaxBytes} UTF-8 bytes, read by the
+ * pattern the database holds `Package.package` to ({@link packageNameForm}), branded, so every
+ * reader past that boundary takes the proof and never judges the name again, and no row is built
+ * under a name the database would refuse.
  */
-export const isPackageName = (name: string): boolean =>
-  packageNameForm.test(name) && utf8Length(name) <= nameMaxBytes;
+export const StoredName = Schema.String.check(
+  Schema.isPattern(packageNameForm, {
+    message:
+      "A package's name is an XML name with no colon and no space (an NCName), such as g3-science or MANIFEST-1. Name the package with one.",
+  }),
+  Schema.makeFilter((name: string) =>
+    utf8Length(name) <= nameMaxBytes
+      ? undefined
+      : `A package's name is at most ${nameMaxBytes} UTF-8 bytes, a directory entry's name, and this one is ${utf8Length(name)}. Name the package with a shorter one.`,
+  ),
+).pipe(Schema.brand("StoredName"));
+
+/**
+ * A package's name past the boundary that parsed it, {@link StoredName}'s type.
+ */
+export type StoredName = typeof StoredName.Type;
 
 /**
  * The lexical form of an integer `Type.cast` reads exactly: `xs:integer`'s, within PostgreSQL's

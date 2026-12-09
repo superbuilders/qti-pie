@@ -11,6 +11,7 @@
  */
 import { Effect } from "effect";
 import { readProgram, rowCountsOf } from "#pantry/import/program.ts";
+import type { StoredName } from "#pantry/qti/limits.ts";
 
 /**
  * How much a package holds: the rows it would write and the relations they fall in, and that no
@@ -37,13 +38,13 @@ interface Preview {
  *
  * @param dir - The package directory or `.zip` file.
  * @param name - The name the package would be stored under (`readPackage`).
- * @returns The counts. Fails with `BadPackageName` where no package can be stored under `name`,
- *   with `ImportRefused` naming the rule the reader, the container or the codec refused the package
- *   under, and with the platform's error when the package cannot be read.
+ * @returns The counts. Fails with `ImportRefused` naming the rule the reader, the container or the
+ *   codec refused the package under, and with the platform's error when the package cannot be
+ *   read.
  */
 export const previewPackage = Effect.fn("import.previewPackage")(function* previewPackage(
   dir: string,
-  name: string,
+  name: StoredName,
 ) {
   const counts = [...rowCountsOf(yield* readProgram(dir, name)).values()];
   const preview: Preview = {

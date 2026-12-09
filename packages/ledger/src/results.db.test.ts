@@ -166,6 +166,7 @@ import type { Reads } from "#ledger/test/scanned-rows.ts";
 import { grader, ResultLevel, rubricUse } from "#ledger/test/result-level.ts";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import { Digest as DigestService } from "effect/crypto";
+import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 
 /**
  * How long one case of any search here may run before it is stopped and reported, the suite's one
@@ -181,7 +182,7 @@ const mostCases = 128;
 
 const asi = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 
-const PACKAGE = "ledger-result-proof";
+const PACKAGE = StoredName.make("ledger-result-proof");
 
 const SHORT = "items/short.xml";
 

@@ -47,7 +47,7 @@ import {
   TaxonEntry,
   LomKeyTextBytes,
 } from "#pantry/qti/lom.ts";
-import { lomTextBytes } from "#pantry/qti/limits.ts";
+import { lomTextBytes, StoredName } from "#pantry/qti/limits.ts";
 import { RecordNode } from "#pantry/qti/names.ts";
 import { previewRowsOf } from "#pantry/test/host-judge.ts";
 import { evaluatorOf, insideDomains } from "#pantry/test/row-evaluation.ts";
@@ -853,7 +853,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("the producers' manifes
         yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifest);
         yield* fs.writeFileString(`${dir}/pool.xml`, pool);
 
-        const program = yield* readProgram(dir, "lom-probe");
+        const program = yield* readProgram(dir, StoredName.make("lom-probe"));
         const nodes = previewRowsOf(program.inputs).Node.filter(
           (row) => row.path === "imsmanifest.xml",
         );

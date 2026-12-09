@@ -56,6 +56,7 @@ import {
   writeAdmissionPackage,
 } from "#pantry/test/admission.ts";
 import type { AdmissionDocument } from "#pantry/test/admission.ts";
+import { StoredName } from "#pantry/qti/limits.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
 
 /**
@@ -220,7 +221,7 @@ const PackagedDocument = Schema.Struct({
 const Packaged = Schema.Struct({
   documents: Schema.Array(PackagedDocument),
   folder: Schema.String,
-  name: Schema.String,
+  name: StoredName,
   scopes: Schema.Array(Schema.Literals(["snapshot", "suite"])),
 });
 
@@ -298,7 +299,7 @@ const packagesCommand = Command.make(
           Packaged.make({
             documents: [{ digest, opened, path: at }],
             folder: packageFolder(path, directory, digest),
-            name: `a-${digest}`,
+            name: StoredName.make(`a-${digest}`),
             scopes,
           }),
         )
@@ -537,7 +538,7 @@ ${admitted.map(({ digest, marks: held }) => `  ["${digest}", ${JSON.stringify(he
 ]);
 `;
     const target = path.join(import.meta.dirname, "../../plate/src/test/admitted-digests.ts");
-    const scoped = new Set(admitted.map(({ name }) => name));
+    const scoped = new Set<string>(admitted.map(({ name }) => name));
     const dumps = [
       {
         file: "documents.jsonl",

@@ -7,6 +7,7 @@ import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { UploaderLogin } from "#pantry/db/served.ts";
 import { importPackage } from "#pantry/import/package.ts";
 import { readPackage } from "#pantry/import/read.ts";
+import type { StoredName } from "#pantry/qti/limits.ts";
 
 /**
  * Read the package at `dir` under `name` and import what was read: `readPackage`, then
@@ -18,7 +19,7 @@ import { readPackage } from "#pantry/import/read.ts";
  * @returns The name of the committed package and what the import did. Fails as the read fails, then
  *   as the import fails.
  */
-export const importDir = (dir: string, name: string) =>
+export const importDir = (dir: string, name: StoredName) =>
   Effect.gen(function* importDirectory() {
     const db = yield* gRuntime.Db.open((yield* UploaderLogin).roles.uploader, {});
 

@@ -6,26 +6,24 @@
  * @module
  */
 import * as NodePath from "@effect/platform-node/NodePath";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { BadName } from "#pantry/cli/args.ts";
 import { ExportLive, ImportLive } from "#pantry/db/layer.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
-import { isPackageName } from "#pantry/qti/limits.ts";
+import { StoredName } from "#pantry/qti/limits.ts";
 
 /**
- * Parse the package name the person gave, once, before anything opens the database: an NCName of
- * at most 255 UTF-8 bytes, `PackageName`'s language (`isPackageName`, `#pantry/qti/limits.ts`), so
- * every text it accepts is one a package can be stored under.
+ * Parse the package name the person gave, once, before anything opens the database, into the
+ * `StoredName` every reader past this boundary takes (`#pantry/qti/limits.ts`): an NCName of at
+ * most 255 UTF-8 bytes, so every text it accepts is one a package can be stored under.
  *
  * @param name - The name the person gave.
  * @returns The name. Fails with `BadName` when no package can be stored under the text.
  */
 export const requireName = Effect.fn("cli.requireName")(function* requireName(name: string) {
-  if (!isPackageName(name)) {
-    return yield* new BadName({ name });
-  }
-
-  return name;
+  return yield* Schema.decodeUnknownEffect(StoredName)(name).pipe(
+    Effect.mapError(() => new BadName({ name })),
+  );
 });
 
 /**
