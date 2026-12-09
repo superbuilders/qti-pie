@@ -3,11 +3,11 @@
  * `import/program.oracle.db.test.ts` holds PostgreSQL to it.
  *
  * A package takes its document's frozen verdict (`fixtures/processing/verdicts.tsv`, the old
- * processing checker run once over every document and frozen): a checker's rule or `accepted`, or a
- * guard's, which the guard's law gives today. A package with no frozen row (`processing-item`,
- * `rptemplates`, `template-item` and the two padded ones) has no stated verdict: the lookup answers
- * `None` for it, and `import/program.oracle.db.test.ts` holds PostgreSQL to the law oracle's
- * verdict on it instead.
+ * processing checker run once over every document and frozen): a checker's rule, read under the
+ * name the law table gives it today, or `accepted`, or a guard's, which the guard's law gives
+ * today. A package with no frozen row (`processing-item`, `rptemplates`, `template-item` and the
+ * two padded ones) has no stated verdict: the lookup answers `None` for it, and
+ * `import/program.oracle.db.test.ts` holds PostgreSQL to the law oracle's verdict on it instead.
  */
 import { regex } from "arkregex";
 import path from "node:path";
@@ -26,6 +26,24 @@ interface ProcessingVerdict {
    */
   readonly source: "checker" | "guard";
 }
+
+/**
+ * The rule the law table names today for each code the old processing checker froze, which the law
+ * table's expression rules replaced (`#pantry/vocab/laws.ts`): its codes stay in the frozen file
+ * as the checker wrote them, and a checker's verdict is read under today's name. `P8` names
+ * "Variable declared"'s rule, the one the checker's undeclared reference breaks.
+ */
+const checkerRules: Readonly<Record<string, string>> = {
+  P20: "set-type",
+  P21: "condition-type",
+  P22: "lookup-type",
+  P23: "operand-type",
+  P24: "reference-type",
+  P25: "outcome-only",
+  P26: "template-reads",
+  P27: "mapped-response",
+  P8: "variable-declared",
+};
 
 /**
  * The frozen verdicts' file.
@@ -55,9 +73,11 @@ export const processingVerdicts = Effect.gen(function* processingVerdicts() {
         return [];
       }
 
+      const source = yield* Schema.decodeUnknownEffect(FrozenSource)(fields[5]);
+      const frozen = fields[2] ?? "";
       const verdict: ProcessingVerdict = {
-        rule: fields[2] ?? "",
-        source: yield* Schema.decodeUnknownEffect(FrozenSource)(fields[5]),
+        rule: source === "checker" ? (checkerRules[frozen] ?? frozen) : frozen,
+        source,
       };
 
       return [[name, verdict] as const];
