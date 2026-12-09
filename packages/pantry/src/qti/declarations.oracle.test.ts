@@ -36,7 +36,7 @@ import { sessionVariableNames } from "#pantry/qti/declarations.dictionary.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import { boxHolds } from "#pantry/test/box.ts";
 import { declarationQueryLawsOf } from "#pantry/test/declaration-queries.ts";
-import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
+import { everyRelationPackage, scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
 import { previewRowsOf, judge as judgeHost, judgedLaws } from "#pantry/test/host-judge.ts";
 import { lawNamesOf } from "#pantry/test/host-law-names.ts";
@@ -563,6 +563,63 @@ describe("qti/declarations.ts, Declaration not reserved", () => {
                 [...broken],
                 multisetOf([...oracle]),
                 `${JSON.stringify(drawn)}: the import's rows and the oracle break one set`,
+              );
+            }),
+          );
+        }
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "refuses a test's declaration of duration alone of the session variables, the oracle and the import's rows alike (reading `test-reserved-names`)",
+    () =>
+      Effect.gen(function* byTest() {
+        const oracleLaws = lawsOf(grammar);
+        const declared =
+          '<qti-outcome-declaration identifier="TOTAL" cardinality="single" base-type="float"/>';
+        /**
+         * The every-relation package's test declaring each of the three session variables beside
+         * its own outcome, 3 packages: reading `test-reserved-names`, by hand, reserves `duration`
+         * alone in a test.
+         */
+        const cases = sessionVariables.map((identifier) => ({
+          identifier,
+          refused: identifier === "duration",
+        }));
+
+        for (const drawn of cases) {
+          yield* Effect.scoped(
+            Effect.gen(function* oneCase() {
+              const base = everyRelationPackage({ choices: 2, hotspots: 1, hottexts: 1 });
+              const text = new TextDecoder().decode(base.get("assembly.xml"));
+              assert.lengthOf(text.split(declared), 2, "the test's own declaration");
+              const dir = yield* scopedPackage(
+                new Map([
+                  ...base,
+                  [
+                    "assembly.xml",
+                    new TextEncoder().encode(
+                      text.replace(
+                        declared,
+                        `${declared}<qti-outcome-declaration identifier="${drawn.identifier}" cardinality="single" base-type="integer"/>`,
+                      ),
+                    ),
+                  ],
+                ]),
+              );
+              const judgment = yield* judgeOracle(yield* readEntries(dir), grammar, oracleLaws);
+              assert.strictEqual(judgment._tag, "Judged", JSON.stringify(drawn));
+
+              const oracle =
+                judgment._tag === "Judged" &&
+                judgment.breaches.some(({ law }) => law === "Declaration not reserved");
+              const rows = previewRowsOf((yield* readProgram(dir, nameOf(dir))).inputs);
+
+              assert.strictEqual(oracle, drawn.refused, `${JSON.stringify(drawn)}: the law oracle`);
+              assert.strictEqual(
+                declarationQueryLawsOf(rows).includes("Declaration not reserved"),
+                drawn.refused,
+                `${JSON.stringify(drawn)}: the declaration queries over the import's rows`,
               );
             }),
           );
