@@ -9,11 +9,8 @@
  * shape is the store's, their text made up.
  */
 import { assert, describe, it } from "@effect/vitest";
-import {
-  compileTimeBackItem,
-  timeBackResponses,
-  timeBackTree,
-} from "#processing/alpha/timeback.ts";
+import { compileTimeBackItem, timeBackResponses } from "#processing/alpha/timeback.ts";
+import { timeBackTree } from "#processing/alpha/timeback/stored-tree.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { summaryOf } from "#processing/summary.ts";
 import { compiledFrom, gradedOnce, rootOf } from "#processing/test/xml.ts";

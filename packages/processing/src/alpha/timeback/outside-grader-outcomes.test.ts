@@ -22,7 +22,8 @@ import {
   outsideGraderRecordField,
   outsideGraderUnreadDefault,
 } from "#processing/alpha/timeback/outside-grader-outcomes.ts";
-import { timeBackSummary, timeBackTree } from "#processing/alpha/timeback.ts";
+import { timeBackSummary } from "#processing/alpha/timeback.ts";
+import { timeBackTree } from "#processing/alpha/timeback/stored-tree.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import type { CompiledItem } from "#processing/program.ts";
