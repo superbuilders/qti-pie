@@ -126,15 +126,10 @@ const nonElements: ReadonlySet<string> = new Set(nonElementKinds);
 const documentStart = 0n;
 
 /**
- * The context of a document no site names, its fold's seed: no ancestry, and its own document node
- * as its nearest, of kind `document`.
+ * The context of a document no site names, its fold's seed: no ancestry, and no interaction, so its
+ * own document node is its nearest ({@link contextNearestOf}).
  */
-export const ownContext: DocumentContext = {
-  ancestry: new Set(),
-  nearest: documentStart,
-  nearestKind: "document",
-  nearestPath: Option.none(),
-};
+export const ownContext: DocumentContext = { ancestry: new Set(), interaction: Option.none() };
 
 /**
  * The key a document's folds are held under in {@link Folds}: this module's alone, so no reader but
@@ -238,7 +233,8 @@ export const foldOf = (nodes: readonly NodeRow<Composed>[]): Folds => {
 /**
  * A node's nearest interaction as the laws read it (spec reading `fragment-placement`): its fold's,
  * in its own document, where an interaction of its document encloses it, else its document's
- * context's, in the document at `nearestPath` (its own, where the context names none).
+ * context's, in the document at `nearestPath` (its own document node, where the context names no
+ * interaction).
  */
 export interface Nearest {
   readonly nearest: bigint;
@@ -247,8 +243,24 @@ export interface Nearest {
 }
 
 /**
+ * Read a document's nearest interaction under its context, as its `Document` row states it
+ * (`contextNearest`, `contextNearestKind`, `contextPath`): the interaction a site that names it
+ * stands in, else its own document node, the position 0 of kind `document` in its own document.
+ *
+ * @param context - The document's context.
+ * @param path - The document's path.
+ * @returns Its nearest interaction.
+ */
+export const contextNearestOf = (context: DocumentContext, path: string): Nearest =>
+  Option.getOrElse(context.interaction, (): Nearest => ({
+    nearest: documentStart,
+    nearestKind: "document",
+    nearestPath: path,
+  }));
+
+/**
  * Read a node's nearest interaction under its document's context: its fold's where its document
- * holds one above it, else the context's.
+ * holds one above it, else the context's ({@link contextNearestOf}).
  *
  * @param folded - The node's fold, within its document.
  * @param context - Its document's context.
@@ -257,11 +269,7 @@ export interface Nearest {
  */
 export const nearestUnder = (folded: Folded, context: DocumentContext, path: string): Nearest =>
   folded.nearestKind === "document"
-    ? {
-        nearest: context.nearest,
-        nearestKind: context.nearestKind,
-        nearestPath: Option.getOrElse(context.nearestPath, () => path),
-      }
+    ? contextNearestOf(context, path)
     : { nearest: folded.nearest, nearestKind: folded.nearestKind, nearestPath: path };
 
 /**

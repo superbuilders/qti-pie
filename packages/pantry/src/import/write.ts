@@ -39,7 +39,7 @@ import {
   openElementClasses,
 } from "#pantry/grammar/install.ts";
 import { contextsOf } from "#pantry/import/context.ts";
-import { flatDocumentOf, governorOf, viewOf } from "#pantry/import/fold.ts";
+import { contextNearestOf, flatDocumentOf, governorOf, viewOf } from "#pantry/import/fold.ts";
 import type { DocumentView } from "#pantry/import/fold.ts";
 import type { ListedTarget } from "#pantry/import/context.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
@@ -543,6 +543,7 @@ export const documentRowsOf = (document: {
   const { context, rows } = view;
   const { package: pkg } = ids;
   const { path } = listed;
+  const contextNearest = contextNearestOf(context, path);
   const at = { package: pkg, path };
   const byStart = new Map(rows.nodes.map((node) => [node.start, node] as const));
   const openPlaces = openPlacesOf(rows.openAttributes);
@@ -615,9 +616,9 @@ export const documentRowsOf = (document: {
           ...rows.document,
           ...at,
           assembled: ids.assembled,
-          contextNearest: context.nearest,
-          contextNearestKind: context.nearestKind,
-          contextPath: Option.getOrElse(context.nearestPath, () => path),
+          contextNearest: contextNearest.nearest,
+          contextNearestKind: contextNearest.nearestKind,
+          contextPath: contextNearest.nearestPath,
           documentType: listed.documentType,
           nodeChildren: BigInt(
             rows.nodes.filter((node) => node.parent === 0n && node.start !== 0n).length,
