@@ -619,7 +619,11 @@ export const planOf = (
   const byHost = new Map<string, RecordedPart[]>();
 
   for (const sentence of sentences) {
-    byHost.set(sentence.host, [...(byHost.get(sentence.host) ?? []), sentence]);
+    if (Option.isSome(sentence.host)) {
+      const host = sentence.host.value;
+
+      byHost.set(host, [...(byHost.get(host) ?? []), sentence]);
+    }
   }
 
   const given = new Set<RecordedPart>();

@@ -118,9 +118,9 @@ export interface WalkedPart {
    * The key of the part's host (`referenceKey` in `#plate/read-aloud/placement.ts`): the nearest
    * seat of the page at or above the part that holds a control, by the one rule of seats
    * (`placeAt`), or, for a conditional the page shows in place with none above, the first in its
-   * content; empty for a part no seat holds, which the QC level refuses (`host`).
+   * content; none for a part no seat holds, which the QC level refuses (`host`).
    */
-  readonly host: string;
+  readonly host: Option.Option<string>;
   readonly identifier: string | undefined;
   readonly lang: string | undefined;
   readonly path: string;
@@ -2308,7 +2308,7 @@ const seatBefore = (path: string, gathered: Gathered): string | undefined => {
  * own children hold, the seat its first element is, its control standing before the run
  * ({@link seatBefore}), as a formula there, its own part, holds its own; or, for a conditional the
  * page shows in place, the first seat in its content ({@link seatBelow}). A part no seat holds, a
- * run that begins with text where no seat is above it, is a `host` finding, and its host empty.
+ * run that begins with text where no seat is above it, is a `host` finding, and has no host.
  *
  * @param path The part's path.
  * @param lead The path of the element a run's words begin with, none for a whole part or a run
@@ -2316,7 +2316,11 @@ const seatBefore = (path: string, gathered: Gathered): string | undefined => {
  * @param gathered The walk's state.
  * @returns The host's key.
  */
-const hostFound = (path: string, lead: string | undefined, gathered: Gathered): string => {
+const hostFound = (
+  path: string,
+  lead: string | undefined,
+  gathered: Gathered,
+): Option.Option<string> => {
   const above = seatAbove(path, gathered);
   const seats = seatsTo(path, gathered);
   const host =
@@ -2327,11 +2331,9 @@ const hostFound = (path: string, lead: string | undefined, gathered: Gathered): 
       : undefined);
   if (host === undefined) {
     gathered.findings.push({ kind: "host", path });
-
-    return "";
   }
 
-  return host;
+  return Option.fromUndefinedOr(host);
 };
 
 /**
