@@ -566,10 +566,9 @@ const childText = (child: MathChild<unknown>, sizes: ReadonlyMap<string, SlotSiz
  * `annotation-xml` with no content; inside an `menclose` of notation `box` when it carries
  * `qti-bordered` ({@link bordered}), an ordinary atom as TeX's `\boxed` is (MathJax's own
  * `data-mjx-texclass`, which its MathML input reads), so the operators beside it keep TeX's spaces.
- * An `maction` is written as the child its `selection` names (MathML 3 §3.7.1, from 1, the first
- * by default), which is what a page with no script shows: MathJax's SVG output wires a toggle's or
- * a tooltip's action to the DOM it draws in, which the lite DOM has none of; an empty `mrow` where
- * it names none. A slot's `mspace` ({@link slotMark}) is as wide, high and deep as its size, an
+ * The tree holds no `maction`, only its selected child (`selectedOf` in
+ * `#plate/content/mathml.ts`), so no action MathJax's SVG output would wire to a DOM is drawn. A
+ * slot's `mspace` ({@link slotMark}) is as wide, high and deep as its size, an
  * ordinary atom as AlphaTest's `\cssId` group around its box was, so the operators beside it keep
  * TeX's spaces.
  *
@@ -586,17 +585,6 @@ const elementText = (
 
   if (element.local === "mspace" && slot !== undefined && size !== undefined) {
     return `<mrow data-mjx-texclass="ORD"><mspace width="${fixedText(size.width)}em" height="${fixedText(size.height)}em" depth="${fixedText(size.depth)}em" ${slotMark}="${escapedText(slot).replaceAll('"', "&quot;")}"></mspace></mrow>`;
-  }
-
-  if (element.local === "maction") {
-    const selection = Number(
-      element.attributes.find(({ name }) => name === "selection")?.value ?? "1",
-    );
-    const selected = element.children.filter(
-      (child): child is MathElement<unknown> => child.kind === "element",
-    )[selection - 1];
-
-    return selected === undefined ? "<mrow></mrow>" : elementText(selected, sizes);
   }
 
   const attributes = element.attributes

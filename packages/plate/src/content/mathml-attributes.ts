@@ -151,10 +151,6 @@ const attributeRows: readonly AttributeRow[] = [
     elements: words("munder"),
   },
   {
-    attributes: words("actiontype mathbackground mathcolor selection"),
-    elements: words("maction"),
-  },
-  {
     attributes: words(`
       align alignmentscope columnalign columnlines columnspacing columnwidth displaystyle
       equalcolumns equalrows frame framespacing groupalign mathbackground mathcolor

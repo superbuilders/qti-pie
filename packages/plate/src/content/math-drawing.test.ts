@@ -263,15 +263,6 @@ const part = (chance: Chance, depth: number): Child => {
     () => el("mphantom", none, row()),
     () => el("mn", [["mathcolor", "red"]], [tx("4")]),
     () => table(chance, inner),
-    () =>
-      el(
-        "maction",
-        [
-          ["actiontype", "toggle"],
-          ["selection", chance.pick(["1", "2"])],
-        ],
-        [inner(), inner()],
-      ),
   ])();
 };
 
@@ -668,7 +659,7 @@ const unbordered = (children: readonly Child[]): readonly Child[] =>
 
 /**
  * The children of an element that MathJax draws: none of an `mphantom`, which takes its content's
- * room and draws none of it; only the selected one of an `maction`; all of any other.
+ * room and draws none of it; all of any other (the tree holds no `maction`).
  *
  * @param element The element.
  * @returns The children it draws.
@@ -676,15 +667,6 @@ const unbordered = (children: readonly Child[]): readonly Child[] =>
 const drawnChildren = (element: Extract<Child, { readonly kind: "element" }>): readonly Child[] => {
   if (element.local === "mphantom") {
     return [];
-  }
-
-  if (element.local === "maction") {
-    const selection = Number(
-      element.attributes.find(({ name }) => name === "selection")?.value ?? "1",
-    );
-    const selected = element.children.filter((child) => child.kind === "element")[selection - 1];
-
-    return selected === undefined ? [] : [selected];
   }
 
   return element.children;

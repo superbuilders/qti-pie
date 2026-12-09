@@ -281,6 +281,44 @@ const attributesOf = (attributes: readonly SourceAttribute[]): readonly MathAttr
   );
 
 /**
+ * The attributes of an `maction` that choose among its children, which the `mrow` that holds its
+ * selected child does not keep.
+ */
+const actionAttributes: ReadonlySet<string> = new Set(["actiontype", "selection"]);
+
+/**
+ * Read an `maction` as the sub-expression MathML renders of it: its selected element child, the
+ * one its `selection` numbers from 1, 1 when absent (MathML 3, section 3.7.1.1), alone in an `mrow`
+ * that keeps the `maction`'s other attributes. MathML Core displays only an `maction`'s first child
+ * (section 3.1.1) and plate's speech and drawing would follow `selection`, so the tree holds the
+ * selected child alone, and every reader of it shows the one sub-expression. The database refuses
+ * a `selection` that is no positive integer or names no child ("MathML maction selection"), so
+ * such a document is refused here as inadmissible.
+ *
+ * @param source The `maction`.
+ * @param context The parse context of the `math` element.
+ * @returns The `mrow` holding its selected child.
+ * @see https://www.w3.org/TR/MathML3/chapter3.html#presm.maction
+ */
+const selectedOf = (source: SourceElement, context: ParseContext): MathChild<BodyNode> => {
+  const { read } = context;
+  const selection = Option.getOrElse(read.countAttribute(source, "selection"), () => 1n);
+  const selected = source.children.filter(isElement)[Number(selection) - 1];
+  if (selected === undefined) {
+    return read.inadmissible("maction-selection", read.pathOf(source), {
+      selection: String(selection),
+    });
+  }
+
+  return {
+    attributes: attributesOf(source.attributes).filter(({ name }) => !actionAttributes.has(name)),
+    children: readChildren({ ...source, children: [selected] }, context),
+    kind: "element",
+    local: "mrow",
+  };
+};
+
+/**
  * Read the children of a MathML element into the tree: text as itself, an `annotation-xml` with
  * its content read as body nodes through the kit, any other element with its own children read
  * the same way. An entity reference the reader kept unexpanded has no place in the tree and is
@@ -302,6 +340,10 @@ const readChildren = (
 
     if (child.kind === "entity") {
       return [];
+    }
+
+    if (isMathml(child, "maction")) {
+      return [selectedOf(child, context)];
     }
 
     if (isMathml(child, "annotation-xml")) {

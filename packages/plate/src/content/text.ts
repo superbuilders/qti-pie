@@ -497,9 +497,9 @@ const scriptedTokens = (
 /**
  * Give the words of a formula's tokens, in document order, which is the order MathML reads them in:
  * each text collapsed, one of spaces alone dropped, a no-break space among them (TeX's `\ `). An
- * `annotation` and an `annotation-xml` are another encoding of the formula, never read, an
- * `maction` says the child its `selection` names (MathML 3 §3.7.1, from 1, the first by default),
- * the child it draws, a common fraction says its name ({@link fractionNameOf}), and, among the
+ * `annotation` and an `annotation-xml` are another encoding of the formula, never read (an
+ * `maction` the tree holds as its selected child, `selectedOf` in `#plate/content/mathml.ts`), a
+ * common fraction says its name ({@link fractionNameOf}), and, among the
  * terms of a row alone ({@link rowElements}), a whole number right before one says a mixed number's
  * ({@link mixedAt}): never among a schema's positional operands, where 2 and one half below an
  * `msup` are a base and its exponent, "2 to the one half", and below an `mfrac` a numerator and its
@@ -546,16 +546,7 @@ const tokensOf = (children: readonly MathChild<unknown>[], row: boolean): readon
       return scripted;
     }
 
-    if (child.local !== "maction") {
-      return tokensOf(child.children, rowElements.has(child.local));
-    }
-
-    const selection = Number(
-      child.attributes.find(({ name }) => name === "selection")?.value ?? "1",
-    );
-    const selected = child.children.filter((each) => each.kind === "element")[selection - 1];
-
-    return selected === undefined ? [] : tokensOf([selected], row);
+    return tokensOf(child.children, rowElements.has(child.local));
   })();
   const operand =
     row &&

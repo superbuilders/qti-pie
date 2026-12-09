@@ -1,16 +1,17 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Option, Result } from "effect";
+import { readFileSync } from "node:fs";
+import { Effect, Option, Result } from "effect";
 import type { MathChild, MathNode } from "#plate/content/mathml.ts";
 import { mathmlNamespace } from "#plate/document/source.ts";
 import type { SourceChild, SourceElement } from "#plate/document/source.ts";
-import { admittedItem } from "#plate/test/admitted.ts";
+import { admitted, admittedItem } from "#plate/test/admitted.ts";
 import type { BodyNode } from "#plate/model/item.ts";
 import { redactItem } from "#plate/redact/walk.ts";
 import { integer } from "#plate/test/fixtures.ts";
 import { shownToCandidate, underRecord } from "#plate/test/page.ts";
 import { recordOf } from "#plate/test/records.ts";
 import { attr, doc, el, elIn, text } from "#plate/test/source.ts";
-import { acceptForTest } from "#plate/validate/verdict.ts";
+import { acceptForTest, acceptedItem } from "#plate/validate/verdict.ts";
 
 /**
  * Construct a MathML element.
@@ -154,4 +155,41 @@ describe("MathML's template variables", () => {
       ],
     );
   });
+});
+
+describe("MathML's maction", () => {
+  it.effect("holds an maction as its selected sub-expression alone, in an mrow", () =>
+    Effect.gen(function* selectedAlone() {
+      /**
+       * MathML 3, section 3.7.1: MathML applications "should render the selected subexpression",
+       * and section 3.7.1.1: the `selection` "should be a positive integer that indicates one of
+       * the subexpressions of the maction element, numbered from 1 to the number of children of the
+       * element", 1 by default. The fixture's `maction actiontype="toggle" selection="1"` holds
+       * `s` then `w`: the tree holds `s` alone, so the page, its drawing and its speech show the
+       * one sub-expression MathML selects, whatever MathML Core displays of an `maction` (its
+       * first child, section 3.1.1).
+       */
+      const location = "fixtures/m3e/items/mathml-valid.xml";
+      const verdict = yield* admitted(location, readFileSync(location));
+      const accepted = Option.getOrElse(acceptedItem(verdict), () =>
+        assert.fail(`${location} is not accepted: ${verdict.kind}`),
+      );
+      const trees = mathIn(
+        Result.getOrThrow(redactItem(accepted, shownToCandidate, underRecord(recordOf({})))).body,
+      );
+      const elementsOf = (children: readonly MathChild<BodyNode>[]) =>
+        children.flatMap((child) => (child.kind === "element" ? [child] : []));
+      const styled = trees
+        .flatMap((tree) => elementsOf(tree.children))
+        .filter((child) => child.local === "mstyle")
+        .flatMap((style) => elementsOf(style.children));
+
+      assert.deepStrictEqual(styled[0], {
+        attributes: [],
+        children: [token("mi", "s")],
+        kind: "element",
+        local: "mrow",
+      });
+    }),
+  );
 });
