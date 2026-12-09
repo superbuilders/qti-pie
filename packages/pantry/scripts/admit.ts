@@ -30,7 +30,7 @@
  * @module
  */
 import { createHash } from "node:crypto";
-import { homedir } from "node:os";
+import { availableParallelism, homedir } from "node:os";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
@@ -60,6 +60,11 @@ import type { AdmissionDocument } from "#pantry/test/admission.ts";
 import { parsePackagePath, StoredName } from "#pantry/qti/limits.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
 
+/**
+ * How many files the admission reads, and packages it writes and imports, at once: one for each CPU
+ * the machine reports, never a number of its own, as the package reader does.
+ */
+const ADMIT_CONCURRENCY = availableParallelism();
 /**
  * Where an admitted document's digest goes: `suite`, plate's committed admitted set, for a document
  * a free suite or a harness reads; `snapshot`, a local file beside the QTI database snapshot the
@@ -145,7 +150,7 @@ const collectedIn = Effect.fn("admit.collected")(function* collectedIn(directory
         bytes,
         digest,
         folder: Option.none(),
-        opened: Arr.dedupe([first, ...rest].map(({ test }) => test)),
+        opened: Arr.dedupe([first, ...rest].map(({ test }) => test).toSorted(compareText)),
         scopes: ["suite"],
       };
     }),
@@ -163,9 +168,9 @@ const collectedIn = Effect.fn("admit.collected")(function* collectedIn(directory
 const treeDocuments = Effect.fn("admit.tree")(function* treeDocuments(root: string, scope: Scope) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const files = (yield* fs.readDirectory(root, { recursive: true })).filter((file) =>
-    file.endsWith(".xml"),
-  );
+  const files = (yield* fs.readDirectory(root, { recursive: true }))
+    .filter((file) => file.endsWith(".xml"))
+    .toSorted(compareText);
   const listed = new Set(files);
   const packageOf = (file: string): string => {
     for (let folder = path.dirname(file); folder !== "." && folder !== "/";) {
@@ -181,7 +186,7 @@ const treeDocuments = Effect.fn("admit.tree")(function* treeDocuments(root: stri
   const read = yield* Effect.forEach(
     files,
     (file) => Effect.map(fs.readFile(path.join(root, file)), (bytes) => ({ bytes, file })),
-    { concurrency: "unbounded" },
+    { concurrency: ADMIT_CONCURRENCY },
   );
 
   const rooted = yield* Effect.forEach(read, ({ bytes, file }) =>
@@ -274,8 +279,8 @@ const packagesCommand = Command.make(
       ),
     ).map(([first, ...rest]): Candidate => ({
       ...first,
-      opened: Arr.dedupe([first, ...rest].flatMap(({ opened }) => opened)),
-      scopes: Arr.dedupe([first, ...rest].flatMap(({ scopes }) => scopes)),
+      opened: Arr.dedupe([first, ...rest].flatMap(({ opened }) => opened).toSorted(compareText)),
+      scopes: Arr.dedupe([first, ...rest].flatMap(({ scopes }) => scopes).toSorted(compareText)),
     }));
 
     yield* fs.makeDirectory(path.join(directory, "packages"), { recursive: true });
@@ -283,7 +288,7 @@ const packagesCommand = Command.make(
       candidates,
       (candidate) =>
         writeAdmissionPackage(packageFolder(path, directory, candidate.digest), candidate),
-      { concurrency: "unbounded", discard: true },
+      { concurrency: ADMIT_CONCURRENCY, discard: true },
     );
     yield* fs.writeFileString(
       path.join(directory, "packages.jsonl"),
@@ -322,7 +327,7 @@ const importCommand = Command.make(
     const verdicts = yield* Effect.forEach(
       packages,
       ({ folder, name }) => admitPackage(db.workload, folder, name),
-      { concurrency: "unbounded" },
+      { concurrency: ADMIT_CONCURRENCY },
     );
 
     yield* fs.writeFileString(
@@ -418,6 +423,28 @@ const keyOf = (row: { readonly package: string; readonly path: string }): string
   `${row.package}\0${row.path}`;
 
 /**
+ * An exported `OpenAttribute` row whose element is no `Node` row of its document: the rows were not
+ * exported from one database, since `OpenAttribute`'s key holds its element's.
+ */
+class UnplacedOpenAttribute extends Schema.TaggedError<UnplacedOpenAttribute>()(
+  "UnplacedOpenAttribute",
+  {
+    local: Schema.String,
+    package: Schema.String,
+    path: Schema.String,
+    start: Schema.Number,
+    uri: Schema.String,
+  },
+) {
+  /**
+   * The row, and what to do.
+   */
+  override get message(): string {
+    return `The open attribute {${this.uri}}${this.local} of ${this.package} ${this.path} stands on the node at ${String(this.start)}, which no exported Node row of that document is. Export nodes.raw.jsonl and open-attributes.raw.jsonl from one database with admit-rows.sql, then run this again.`;
+  }
+}
+
+/**
  * Give each document of an admitted package its open marks, from the rows the database holds of
  * it: each open attribute at its element's ordinal among the document's elements, in order. The
  * rows come as `admit-rows.sql` exports them, each file in its key's order, so the nodes are each
@@ -426,12 +453,14 @@ const keyOf = (row: { readonly package: string; readonly path: string }): string
  *
  * @param nodes The packages' `Node` rows, in key order.
  * @param attributes The packages' `OpenAttribute` rows, in key order.
- * @returns Each document's marks, by `package` and `path` joined with a NUL.
+ * @returns Each document's marks, by `package` and `path` joined with a NUL; an
+ *   {@link UnplacedOpenAttribute} for an attribute whose element no `Node` row of its document is,
+ *   which the database's keys rule out, so the export it was read from is not the database's.
  */
-const marksOf = (
+const marksOf = Effect.fn("admit.marks")(function* marksOf(
   nodes: readonly (typeof NodeRow.Type)[],
   attributes: readonly (typeof OpenAttributeRow.Type)[],
-): ReadonlyMap<string, readonly OpenMark[]> => {
+): Effect.fn.Return<ReadonlyMap<string, readonly OpenMark[]>, UnplacedOpenAttribute> {
   const ordinals = new Map<string, Map<number, number>>();
   for (const row of nodes.filter(({ kind }) => !nonElements.has(kind))) {
     const held = ordinals.get(keyOf(row)) ?? new Map<number, number>();
@@ -442,13 +471,21 @@ const marksOf = (
   const marks = new Map<string, OpenMark[]>();
   for (const row of attributes) {
     const element = ordinals.get(keyOf(row))?.get(row.start);
-    if (element !== undefined) {
-      marks.set(keyOf(row), [...(marks.get(keyOf(row)) ?? []), [element, row.uri, row.local]]);
+    if (element === undefined) {
+      return yield* new UnplacedOpenAttribute({
+        local: row.local,
+        package: row.package,
+        path: row.path,
+        start: row.start,
+        uri: row.uri,
+      });
     }
+
+    marks.set(keyOf(row), [...(marks.get(keyOf(row)) ?? []), [element, row.uri, row.local]]);
   }
 
   return marks;
-};
+});
 
 /**
  * Write plate's admitted set from a run's verdicts and the rows `admit-rows.sql` exported: every
@@ -480,7 +517,7 @@ const writeCommand = Command.make(
     const admittedNames = new Set(
       verdicts.flatMap((verdict) => (verdict._tag === "Admitted" ? [verdict.name] : [])),
     );
-    const marks = marksOf(nodes, attributes);
+    const marks = yield* marksOf(nodes, attributes);
     const documentsOf = (scope: Scope) =>
       packages
         .filter((packaged) => packaged.scopes.includes(scope) && admittedNames.has(packaged.name))
