@@ -21,7 +21,7 @@ import { outcomeRulesOf, responseRulesOf, templateRulesOf } from "#processing/co
 import { testLawsOf } from "#processing/compile/test-laws.ts";
 import { scoreReadMappings } from "#processing/compile/score-reads.ts";
 import type { RulesContext } from "#processing/compile/rules.ts";
-import { readBoolean } from "#processing/lexical.ts";
+import { readBoolean, readDouble } from "#processing/lexical.ts";
 import { markingOf } from "#processing/marking.ts";
 import { checked, refused } from "#processing/operators/operator.ts";
 import type {
@@ -1290,10 +1290,12 @@ export const compileTestWith = <K extends ExpressionKind>(
 
     const weights = new Map<string, number>();
     for (const weight of childrenNamed(element, "qti-weight")) {
-      weights.set(
-        collapsed(attributeOf(weight, "identifier") ?? ""),
-        Number(collapsed(attributeOf(weight, "value") ?? "1")),
-      );
+      const factor = readDouble(collapsed(attributeOf(weight, "value") ?? ""));
+      if (factor === undefined) {
+        return refused("attribute", placeAtStart(weight), "write each weight's value as a float");
+      }
+
+      weights.set(collapsed(attributeOf(weight, "identifier") ?? ""), factor);
     }
 
     itemRefs.push({

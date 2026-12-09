@@ -371,6 +371,7 @@ describe("the document compiler", () => {
         ? [rule.expression.variable]
         : [],
     );
+    assert.deepStrictEqual(itemRefs[0]?.weights, new Map([["W", 2]]));
     assert.deepStrictEqual(reads, [
       {
         item: "q1",
@@ -391,6 +392,42 @@ describe("the document compiler", () => {
         weight: undefined,
       },
     ]);
+  });
+
+  it("reads a weight's value as an xs:double, INF and -INF its infinities (XML Schema 1.0 part 2 §3.2.5.1, QTI 3.0.1 §7.47.2)", () => {
+    const q1 = compileItemWith(item(declarations), digest, table);
+    const compiledItem: CompiledItem = q1.ok ? q1.value : assert.fail(q1.refusal.detail);
+    const written = [
+      ["HALF", "0.5"],
+      ["E", "25E-1"],
+      ["UP", "INF"],
+      ["DOWN", "-INF"],
+    ] as const;
+    const test = element("qti-assessment-test", { identifier: "t" }, [
+      element("qti-test-part", { identifier: "p" }, [
+        element("qti-assessment-section", { identifier: "s" }, [
+          element(
+            "qti-assessment-item-ref",
+            { href: "q1.xml", identifier: "q1" },
+            written.map(([identifier, weight]) =>
+              element("qti-weight", { identifier, value: weight }, []),
+            ),
+          ),
+        ]),
+      ]),
+    ]);
+
+    const compiled = compileTestWith(test, digest, new Map([["q1", compiledItem]]), table);
+    assert.isTrue(compiled.ok, compiled.ok ? "" : compiled.refusal.detail);
+    assert.deepStrictEqual(
+      compiled.value.itemRefs[0]?.weights,
+      new Map([
+        ["HALF", 0.5],
+        ["E", 2.5],
+        ["UP", Number.POSITIVE_INFINITY],
+        ["DOWN", Number.NEGATIVE_INFINITY],
+      ]),
+    );
   });
 });
 
