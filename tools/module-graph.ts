@@ -886,6 +886,15 @@ const manifestIn = (folder: string): typeof ManifestSchema.Type =>
   );
 
 /**
+ * Name the package a folder holds, as its manifest does: the name a module of the package may
+ * import it by.
+ *
+ * @param folder The package's folder.
+ * @returns Its name, none where its package.json states none.
+ */
+export const packageNameIn = (folder: string): Option.Option<string> => manifestIn(folder).name;
+
+/**
  * Give a package's exports as a map by subpath: the map it writes, or the one entry it writes for
  * `.` (a path, a null that exports nothing, or a condition object whose keys are no subpaths).
  *
