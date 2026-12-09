@@ -67,6 +67,10 @@ export const stimulusRefModule: ItemContentModule<
   content: () => [],
   copy: (node) => node,
   element,
+  /**
+   * The node itself: it holds no body nodes.
+   */
+  mapNodes: (node) => node,
   namespace: qtiNamespace,
   normalise: (source) => source,
   /**

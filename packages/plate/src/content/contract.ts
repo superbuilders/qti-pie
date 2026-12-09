@@ -159,6 +159,13 @@ interface ContentModuleBase<E extends string, N, R, P, K extends ContentRedactKi
    */
   readonly element: E;
   /**
+   * Rebuild the model node with each list of body nodes it holds replaced by what `map` gives for
+   * it, in document order, every other field as it was; the node itself for a module whose node
+   * holds none. Securing places each dropped URL's notice through it, inside the module's content
+   * as in the body's.
+   */
+  readonly mapNodes: (node: N, map: (nodes: Nodes) => Nodes) => N;
+  /**
    * The element's namespace: QTI's, or MathML's for `math`.
    */
   readonly namespace: string;

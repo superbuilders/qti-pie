@@ -23,7 +23,8 @@
  */
 import { regex } from "arkregex";
 import { Array as Arr, Brand, Option, Result } from "effect";
-import { checkIsland } from "#plate/content/modules.ts";
+import { checkIsland, mapContentNodes, mapItemContentNodes } from "#plate/content/modules.ts";
+import type { ItemNodesHeld } from "#plate/content/modules.ts";
 import {
   attributePath,
   qtiNamespace,
@@ -573,12 +574,18 @@ const noticesAt = (
 };
 
 /**
- * Place the URL notices among a list of body nodes and inside them.
+ * Place the URL notices among a list of body nodes and inside them, a content module's nodes
+ * included (a rubric block's content, an `annotation-xml`'s).
  *
  * A notice follows its element as its next sibling. A link the drop leaves bare, with no element
  * and no text, is replaced by its notice. A `source` or `track` inside an `audio`, `picture` or
  * `video` lifts its notice to just after that media element, where a reader sees it; inside, it
- * would be fallback content.
+ * would be fallback content, which a browser hides while it plays. No media element holds another:
+ * the ASI XSD gives `audio` and `video` only `source` and `track` children, and `picture` only
+ * `source` and `img`, so the database refuses an `audio` inside a `video`.
+ *
+ * A node whose subtree places nothing is given back as it is, and a list none of whose nodes
+ * changes is the list itself, so a body with no drop is shared whole.
  *
  * @param nodes The nodes.
  * @param drops The dropped URLs' features, by element path.
@@ -593,6 +600,37 @@ const placeNodes = (
   inMedia: boolean,
 ): Placed => {
   /**
+   * Place the notices inside every list of body nodes a node that is no element holds, an
+   * interaction's regions, a block's content or a content module's nodes, collecting what they
+   * lift: the node itself where no list changes.
+   *
+   * @param node The node.
+   * @returns The node with its lists placed, and the notices lifted out of them.
+   */
+  const placeWithin = (node: Exclude<BodyNode, { readonly kind: "element" }>): Placed => {
+    const lifted: Unsupported[] = [];
+    /**
+     * The lists that placing changed, a list only when its nodes are not the list it was handed.
+     */
+    const changed: (readonly BodyNode[])[] = [];
+    const map = (children: readonly BodyNode[]): readonly BodyNode[] => {
+      const inner = placeNodes(children, drops, placed, inMedia);
+      for (const each of inner.lifted) {
+        lifted.push(each);
+      }
+
+      if (inner.nodes !== children) {
+        changed.push(inner.nodes);
+      }
+
+      return inner.nodes;
+    };
+    const rebuilt = node.kind === "content" ? mapContentNodes(node, map) : mapChildNodes(node, map);
+
+    return { lifted, nodes: [changed.length > 0 ? rebuilt : node] };
+  };
+
+  /**
    * Place the URL notices of one of the nodes and of its subtree.
    *
    * @param node The node.
@@ -602,7 +640,8 @@ const placeNodes = (
     if (node.kind === "element") {
       const media = mediaElements.has(node.tag);
       const inner = placeNodes(node.children, drops, placed, inMedia || media);
-      const element: BodyNode = { ...node, children: inner.nodes };
+      const element: BodyNode =
+        inner.nodes === node.children ? node : { ...node, children: inner.nodes };
       const own = noticesAt(drops, placed, node.path);
       if (media) {
         return { lifted: [], nodes: [element, ...own, ...inner.lifted] };
@@ -616,29 +655,73 @@ const placeNodes = (
         return { lifted: inner.lifted, nodes: own };
       }
 
-      return { lifted: inner.lifted, nodes: [element, ...own] };
+      return { lifted: inner.lifted, nodes: own.length === 0 ? [element] : [element, ...own] };
     }
 
-    const lifted: Unsupported[] = [];
-    const rebuilt = mapChildNodes(node, (children) => {
-      const inner = placeNodes(children, drops, placed, inMedia);
-      for (const each of inner.lifted) {
-        lifted.push(each);
-      }
-
-      return inner.nodes;
-    });
-
-    return { lifted, nodes: [rebuilt] };
+    return placeWithin(node);
   };
 
   const results = nodes.map(placeNode);
+  const unchanged = results.every(
+    (result, index) =>
+      result.lifted.length === 0 && result.nodes.length === 1 && result.nodes[0] === nodes[index],
+  );
 
-  return {
-    lifted: results.flatMap((result) => result.lifted),
-    nodes: results.flatMap((result) => result.nodes),
-  };
+  return unchanged
+    ? { lifted: [], nodes }
+    : {
+        lifted: results.flatMap((result) => result.lifted),
+        nodes: results.flatMap((result) => result.nodes),
+      };
 };
+
+/**
+ * Place the URL notices in a list of body nodes that stands alone, a body, a modal feedback's
+ * content, a test rubric block's or a catalog card's: the notices lifted to its end. With no URL
+ * dropped, the list itself.
+ *
+ * @param nodes The nodes.
+ * @param drops The dropped URLs' features, by element path.
+ * @param placed The paths whose notices are in the body, added to as they are placed.
+ * @returns The nodes with their notices.
+ */
+const placeIn = (
+  nodes: readonly BodyNode[],
+  drops: ReadonlyMap<string, readonly string[]>,
+  placed: Set<string>,
+): readonly BodyNode[] => {
+  if (drops.size === 0) {
+    return nodes;
+  }
+
+  const result = placeNodes(nodes, drops, placed, false);
+
+  return result.lifted.length === 0 ? result.nodes : [...result.nodes, ...result.lifted];
+};
+
+/**
+ * Place the URL notices in a document's catalogs, each card's content ({@link placeIn}): a
+ * stimulus's or a test's, which holds no item content but its catalogs.
+ *
+ * @param content The document's catalogs.
+ * @param drops The dropped URLs' features, by element path.
+ * @param placed The paths whose notices are placed, added to as they are placed.
+ * @returns The catalogs with their notices.
+ */
+const placedCatalogs = (
+  content: Pick<ItemNodesHeld, "qti-catalog-info">,
+  drops: ReadonlyMap<string, readonly string[]>,
+  placed: Set<string>,
+): Pick<ItemNodesHeld, "qti-catalog-info"> => ({
+  "qti-catalog-info": mapItemContentNodes(
+    {
+      "qti-assessment-stimulus-ref": [],
+      "qti-catalog-info": content["qti-catalog-info"],
+      "qti-companion-materials-info": [],
+    },
+    (nodes) => placeIn(nodes, drops, placed),
+  )["qti-catalog-info"],
+});
 
 /**
  * Put every unsupported feature of an accepted document in document order, each once per feature
@@ -701,9 +784,10 @@ const droppedFeatures = (
 /**
  * Give the item its URL notices and the accepted document's unsupported features.
  *
- * A dropped URL whose element the body or a modal feedback's content holds is a notice beside it.
- * One inside a part the page already shows as a notice, or outside both, has no place to show, so
- * it is a mark.
+ * A dropped URL whose element the body, a modal feedback's content, a content module's nodes (a
+ * rubric block's, an `annotation-xml`'s) or a catalog card's content holds is a notice beside it.
+ * One inside a part the page already shows as a notice, or outside all of them, has no place to
+ * show, so it is a mark.
  *
  * @param built The item built from the secured source.
  * @param secured The secured source and what securing it removed.
@@ -712,16 +796,19 @@ const droppedFeatures = (
  */
 const complete = (built: Item, secured: Secured, visits: readonly Visit[]): Item => {
   const placed = new Set<string>();
-  const result = placeNodes(built.body, secured.drops, placed, false);
-  const modalFeedback = built.modalFeedback.map((feedback) => {
-    const content = placeNodes(feedback.content, secured.drops, placed, false);
-
-    return { ...feedback, content: [...content.nodes, ...content.lifted] };
-  });
+  const body = placeIn(built.body, secured.drops, placed);
+  const modalFeedback = built.modalFeedback.map((feedback) => ({
+    ...feedback,
+    content: placeIn(feedback.content, secured.drops, placed),
+  }));
+  const content = mapItemContentNodes(built.content, (nodes) =>
+    placeIn(nodes, secured.drops, placed),
+  );
 
   return {
     ...built,
-    body: [...result.nodes, ...result.lifted],
+    body,
+    content,
     modalFeedback,
     unsupported: inDocumentOrder(
       [...built.unsupported, ...secured.marks, ...droppedFeatures(secured, placed)],
@@ -898,7 +985,7 @@ const checkStimulus = (
   const secured = secure(source, visits, tables);
   const built = buildStimulus(admittedDocument(secured.source));
   const placed = new Set<string>();
-  const result = placeNodes(built.body, secured.drops, placed, false);
+  const body = placeIn(built.body, secured.drops, placed);
 
   return acceptStimulus({
     document: source.location,
@@ -906,7 +993,8 @@ const checkStimulus = (
     said: saidSentences(source),
     stimulus: {
       ...built,
-      body: [...result.nodes, ...result.lifted],
+      body,
+      content: placedCatalogs(built.content, secured.drops, placed),
       unsupported: inDocumentOrder(
         [
           rootMarkOf(source, "root:qti-assessment-stimulus"),
@@ -941,11 +1029,10 @@ const checkTest = (
   const placed = new Set<string>();
   const rubrics = built.rubrics.map((rubric) => ({
     ...rubric,
-    blocks: Arr.map(rubric.blocks, (block) => {
-      const result = placeNodes(block.node.content, secured.drops, placed, false);
-
-      return { ...block, node: { ...block.node, content: [...result.nodes, ...result.lifted] } };
-    }),
+    blocks: Arr.map(rubric.blocks, (block) => ({
+      ...block,
+      node: { ...block.node, content: placeIn(block.node.content, secured.drops, placed) },
+    })),
   }));
 
   return acceptTest({
@@ -954,6 +1041,7 @@ const checkTest = (
     said: saidSentences(source),
     test: {
       ...built,
+      content: placedCatalogs(built.content, secured.drops, placed),
       rubrics,
       unsupported: inDocumentOrder(
         [
