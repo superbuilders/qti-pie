@@ -1,6 +1,7 @@
 /**
- * The counts the interactions that associate choices judge a response by: how often each
- * identifier, or each pair's key, occurs in a bag of them.
+ * The counts the interactions judge a response by: how often each identifier, or each pair's key,
+ * occurs in a bag of them, an associable choice's `match-max` and `match-min`, and the bounds an
+ * Order's or a Graphic Order's response is held to.
  *
  * @module
  */
@@ -50,3 +51,47 @@ export const matchMaxOf = (read: AttributeReaders, choice: SourceElement): bigin
  */
 export const matchMinOf = (read: AttributeReaders, choice: SourceElement): bigint =>
   Option.getOrElse(read.countAttribute(choice, "match-min"), () => 0n);
+
+/**
+ * The fewest and the most choices an Order's or a Graphic Order's response places (reading
+ * `order-min-choices`): each from 0 to the number of its choices, the most not below the fewest.
+ * Each is a number, as the number of choices is, which it never exceeds.
+ */
+export interface OrderBounds {
+  readonly least: number;
+  readonly most: number;
+}
+
+/**
+ * Read the bounds an Order or a Graphic Order holds its response to, from its `min-choices` and
+ * `max-choices` and the number of its choices (reading `order-min-choices`): without `min-choices`
+ * every choice must be ordered and `max-choices` is ignored, so both are the number of choices;
+ * with it, the least is `min-choices` and the most `max-choices`, the number of choices when it is
+ * not written, neither above the number of choices nor the most below the least, which the
+ * database already requires.
+ *
+ * @param read The reader kit.
+ * @param interaction The interaction element.
+ * @param choices How many choices, or hotspots, it orders.
+ * @returns The bounds.
+ */
+export const orderBoundsOf = (
+  read: AttributeReaders,
+  interaction: SourceElement,
+  choices: number,
+): OrderBounds => {
+  const atMostTotal = (written: bigint): number =>
+    written < BigInt(choices) ? Number(written) : choices;
+  const minChoices = read.countAttribute(interaction, "min-choices");
+  const maxChoices = read.countAttribute(interaction, "max-choices");
+
+  return Option.match(minChoices, {
+    onNone: () => ({ least: choices, most: choices }),
+    onSome: (written) => {
+      const least = atMostTotal(written);
+      const most = Option.match(maxChoices, { onNone: () => choices, onSome: atMostTotal });
+
+      return { least, most: most < least ? least : most };
+    },
+  });
+};

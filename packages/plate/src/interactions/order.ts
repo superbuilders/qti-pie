@@ -42,6 +42,8 @@ import type {
   RedactKit,
 } from "#plate/interactions/contract.ts";
 import { presented } from "#plate/interactions/choice.ts";
+import { orderBoundsOf } from "#plate/interactions/counts.ts";
+import type { OrderBounds } from "#plate/interactions/counts.ts";
 import type {
   BodyNode,
   Level,
@@ -77,13 +79,18 @@ type Bound = BoundOf<typeof binding>;
 
 /**
  * The model node of an Order: the fields every module's node shares, its Prompt, its choices in
- * document order whatever `shuffle` says, `min-choices` and `max-choices` as written, and the
- * authored hints a render reads. Each choice's template visibility is none, since the redacted
+ * document order whatever `shuffle` says, the bounds its response is held to, and the authored
+ * hints a render reads. Each choice's template visibility is none, since the redacted
  * codec holds none (`read.mark` records one the choice carried as not rendered).
  *
  * @template L The level of its content.
  */
 interface OrderInteraction<L extends Level = ModelLevel> extends ModuleInteraction<"order"> {
+  /**
+   * The fewest and the most choices its response places, from `min-choices`, `max-choices` and the
+   * number of its choices ({@link orderBoundsOf}).
+   */
+  readonly bounds: OrderBounds;
   readonly choices: readonly SimpleChoice<L>[];
   /**
    * `data-choices-container-width`, "The ordering choices container width in pixels" (QTI 3.0
@@ -93,18 +100,10 @@ interface OrderInteraction<L extends Level = ModelLevel> extends ModuleInteracti
   readonly choicesContainerWidth: Option.Option<bigint>;
   readonly class: Option.Option<string>;
   /**
-   * `max-choices`, none when it is not written; ignored when `min-choices` is not written.
-   */
-  readonly maxChoices: Option.Option<bigint>;
-  /**
    * The author's replacements for the too-many and too-few messages,
    * `data-max-selections-message` and `data-min-selections-message`.
    */
   readonly messages: { readonly max: Option.Option<string>; readonly min: Option.Option<string> };
-  /**
-   * `min-choices`, none when it is not written, which asks for every choice to be ordered.
-   */
-  readonly minChoices: Option.Option<bigint>;
   /**
    * `orientation`, a rendering hint, none when absent, which the XSD gives no default
    * (`OrderInteractionDType`).
@@ -176,62 +175,6 @@ interface OrderPayload {
 }
 
 /**
- * Give the smaller of two counts.
- *
- * @param left One count.
- * @param right The other.
- * @returns The smaller.
- */
-const smaller = (left: bigint, right: bigint): bigint => (left < right ? left : right);
-
-/**
- * Give the larger of two counts.
- *
- * @param left One count.
- * @param right The other.
- * @returns The larger.
- */
-const larger = (left: bigint, right: bigint): bigint => (left > right ? left : right);
-
-/**
- * The fewest and the most choices a response to an Order places (reading `order-min-choices`).
- */
-interface Bounds {
-  readonly least: bigint;
-  readonly most: bigint;
-}
-
-/**
- * Give the bounds on the choices an Order's response places: without `min-choices` every choice
- * must be ordered and `max-choices` is ignored, so both are the number of choices; with it, the
- * least is `min-choices` and the most `max-choices`, the number of choices when it is not written,
- * neither above the number of choices nor the most below the least.
- *
- * @param interaction The Order.
- * @returns The bounds.
- */
-const boundsOf = (interaction: OrderInteraction): Bounds => {
-  const total = BigInt(interaction.choices.length);
-
-  if (Option.isNone(interaction.minChoices)) {
-    return { least: total, most: total };
-  }
-
-  const least = smaller(interaction.minChoices.value, total);
-
-  return {
-    least,
-    most: larger(
-      least,
-      Option.match(interaction.maxChoices, {
-        onNone: () => total,
-        onSome: (written) => smaller(written, total),
-      }),
-    ),
-  };
-};
-
-/**
  * Read an Order from its element, which the body walk has bound to an ordered identifier response
  * (reading `order-binding`, {@link binding}): `shuffle`, `min-choices` and `max-choices`, its
  * Prompt, its choices and its authored hints, `data-choices-container-width` among them.
@@ -255,12 +198,10 @@ const parseOrder = (
   read.markElement(source);
 
   const shuffle = read.xsBoolean(source, "shuffle", false);
-  const minChoices = read.countAttribute(source, "min-choices");
-  const maxChoices = read.countAttribute(source, "max-choices");
+  const elements = read.childrenNamed(source, "qti-simple-choice");
+  const bounds = orderBoundsOf(read, source, elements.length);
   const prompt = read.content(source, "qti-prompt");
-  const choices: SimpleChoice[] = [];
-
-  for (const choice of read.childrenNamed(source, "qti-simple-choice")) {
+  const choices = elements.map((choice): SimpleChoice => {
     read.markElement(choice);
 
     markTemplate(read, choice);
@@ -269,28 +210,27 @@ const parseOrder = (
     const fixed = read.xsBoolean(choice, "fixed", false);
     const catalog = read.catalog(choice);
 
-    choices.push({
+    return {
       catalog,
       content: read.nodes(choice, {}),
       fixed,
       identifier,
       templateVisibility: Option.none(),
-    });
-  }
+    };
+  });
 
   return {
     ariaLabel: read.valueOf(source, "aria-label"),
     ariaLabelledby: read.valueOf(source, "aria-labelledby"),
+    bounds,
     choices,
     choicesContainerWidth: read.countAttribute(source, "data-choices-container-width"),
     class: read.valueOf(source, "class"),
     kind: "order",
-    maxChoices,
     messages: {
       max: read.valueOf(source, "data-max-selections-message"),
       min: read.valueOf(source, "data-min-selections-message"),
     },
-    minChoices,
     orientation: read.enumerated(source, "orientation", ["horizontal", "vertical"]),
     path,
     prompt,
@@ -340,7 +280,6 @@ const redactOrder = (
 ): OrderPayload => {
   const known = new Set(interaction.choices.map((choice) => choice.identifier));
   const wanted = kit.shown(interaction.response).map(writeValue);
-  const { least, most } = boundsOf(interaction);
 
   return {
     ariaLabel: interaction.ariaLabel,
@@ -353,8 +292,8 @@ const redactOrder = (
     choicesContainerWidth: interaction.choicesContainerWidth,
     class: interaction.class,
     declared: { baseType: "identifier", cardinality: "ordered", identifier: interaction.response },
-    maxChoices: Number(most),
-    minChoices: Number(least),
+    maxChoices: interaction.bounds.most,
+    minChoices: interaction.bounds.least,
     orientation: interaction.orientation,
     placed: [...new Set(wanted)].filter((identifier) => known.has(identifier)),
     prompt: interaction.prompt,

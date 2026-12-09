@@ -102,30 +102,24 @@ interface SliderInteraction<L extends Level = ModelLevel> extends ModuleInteract
    */
   readonly class: Option.Option<string>;
   /**
-   * `lower-bound`, as written.
-   */
-  readonly lowerBound: number;
-  /**
    * `orientation`, a hint, none when the author wrote none.
    */
   readonly orientation: Option.Option<Orientation>;
   readonly prompt: Option.Option<Nodes<L>>;
   /**
+   * The range it moves in, worked out from `lower-bound`, `upper-bound` and `step` under its base
+   * type ({@link rangeOf}).
+   */
+  readonly range: Range;
+  /**
    * `reverse`, a hint, false when absent.
    */
   readonly reverse: boolean;
   /**
-   * `step`, as written, none when absent.
+   * The steps `step-label` labels ({@link stepsOf}), none when it asks for none or they cannot be
+   * listed.
    */
-  readonly step: Option.Option<number>;
-  /**
-   * `step-label`, false when absent.
-   */
-  readonly stepLabel: boolean;
-  /**
-   * `upper-bound`, as written.
-   */
-  readonly upperBound: number;
+  readonly steps: readonly number[];
 }
 
 /**
@@ -204,21 +198,20 @@ interface Range {
  * has no step; a `float` binding keeps the bounds, and has no step to count by when it has none. A
  * step that is not above 0 constrains nothing, so it counts as none.
  *
- * @param interaction The Slider's binding, bounds and step.
+ * @param baseType The base type of the response the Slider binds.
+ * @param written `lower-bound`, `upper-bound` and `step`, as written.
  * @returns The range the slider moves in.
  */
-const rangeOf = (
-  interaction: Pick<SliderInteraction, "baseType" | "lowerBound" | "step" | "upperBound">,
-): Range => {
-  const written = interaction.step.pipe(Option.filter((step) => step > 0));
+const rangeOf = (baseType: SliderBaseType, written: Range): Range => {
+  const step = written.step.pipe(Option.filter((value) => value > 0));
 
-  return interaction.baseType === "integer"
+  return baseType === "integer"
     ? {
-        lower: Math.floor(interaction.lowerBound),
-        step: Option.orElse(written, () => Option.some(1)),
-        upper: Math.ceil(interaction.upperBound),
+        lower: Math.floor(written.lower),
+        step: Option.orElse(step, () => Option.some(1)),
+        upper: Math.ceil(written.upper),
       }
-    : { lower: interaction.lowerBound, step: written, upper: interaction.upperBound };
+    : { lower: written.lower, step, upper: written.upper };
 };
 
 /**
@@ -312,56 +305,51 @@ export const sliderModule: InteractionModule<"slider", SliderByLevel, SliderPayl
     const stepLabel = read.xsBoolean(source, "step-label", false);
     const reverse = read.xsBoolean(source, "reverse", false);
     const orientation = read.enumerated(source, "orientation", ["horizontal", "vertical"]);
+    const range = rangeOf(baseType, { lower: lowerBound, step, upper: upperBound });
     const interaction: Parsed<SliderInteraction> = {
       ariaLabel: read.valueOf(source, "aria-label"),
       ariaLabelledby: read.valueOf(source, "aria-labelledby"),
       baseType,
       class: read.valueOf(source, "class"),
       kind: "slider",
-      lowerBound,
       orientation,
       path,
       prompt: read.content(source, "qti-prompt"),
+      range,
       response: declaration.identifier,
       reverse,
-      step,
-      stepLabel,
-      upperBound,
+      steps: stepLabel ? stepsOf(range) : [],
     };
-    if (stepLabel && stepsOf(rangeOf(interaction)).length === 0) {
+    if (stepLabel && interaction.steps.length === 0) {
       read.mark(source, "step-label");
     }
 
     return interaction;
   }),
   /**
-   * Copy the model node into its payload node: the Prompt through the kit, the range worked out,
+   * Copy the model node into its payload node: the Prompt through the kit, its range and steps,
    * the orientation decided, the response's declaration, and the number it starts at, the first
    * value it shows that is one ({@link numberOf}), else none.
    */
-  redact: (interaction, kit) => {
-    const range = rangeOf(interaction);
-
-    return {
-      ariaLabel: interaction.ariaLabel,
-      ariaLabelledby: interaction.ariaLabelledby,
-      class: interaction.class,
-      declared: {
-        baseType: interaction.baseType,
-        cardinality: "single",
-        identifier: interaction.response,
-      },
-      lower: range.lower,
-      orientation: Option.getOrElse(interaction.orientation, (): Orientation => "horizontal"),
-      prompt: interaction.prompt,
-      response: interaction.response,
-      reverse: interaction.reverse,
-      start: Arr.findFirst(kit.shown(interaction.response), numberOf),
-      step: range.step,
-      steps: interaction.stepLabel ? stepsOf(range) : [],
-      upper: range.upper,
-    };
-  },
+  redact: (interaction, kit) => ({
+    ariaLabel: interaction.ariaLabel,
+    ariaLabelledby: interaction.ariaLabelledby,
+    class: interaction.class,
+    declared: {
+      baseType: interaction.baseType,
+      cardinality: "single",
+      identifier: interaction.response,
+    },
+    lower: interaction.range.lower,
+    orientation: Option.getOrElse(interaction.orientation, (): Orientation => "horizontal"),
+    prompt: interaction.prompt,
+    response: interaction.response,
+    reverse: interaction.reverse,
+    start: Arr.findFirst(kit.shown(interaction.response), numberOf),
+    step: interaction.range.step,
+    steps: interaction.steps,
+    upper: interaction.range.upper,
+  }),
   /**
    * The Prompt, the one content a Slider holds.
    */

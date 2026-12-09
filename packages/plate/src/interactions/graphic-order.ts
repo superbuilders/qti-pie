@@ -15,7 +15,7 @@
  *   choices, and a `max-choices` written beside it is from `min-choices` to its number of choices."
  *   the database refuses the bounds that break it. With no `min-choices` every hotspot must be
  *   ordered and `max-choices` is ignored, so the effective bounds are the number of hotspots twice
- *   ({@link boundsOf}), which the payload carries.
+ *   ({@link orderBoundsOf}), which the model node holds and the payload carries.
  * - "A default hotspot is the last hotspot choice of its interaction, and a graphic gap match
  *   interaction has none." the database refuses one that is not last; a default hotspot is ordered
  *   like any other.
@@ -54,6 +54,8 @@ import type {
   ReaderKit,
   RedactKit,
 } from "#plate/interactions/contract.ts";
+import { orderBoundsOf } from "#plate/interactions/counts.ts";
+import type { OrderBounds } from "#plate/interactions/counts.ts";
 import { authoredSizeOf, imageElementOf } from "#plate/interactions/image-size.ts";
 import type { AuthoredSize } from "#plate/interactions/image-size.ts";
 import type {
@@ -104,12 +106,9 @@ interface GraphicOrderHotspot extends ReferencingChoice {
 
 /**
  * A `qti-graphic-order-interaction` as the item model holds it (Q-9, `graphic-order`): its Prompt,
- * its image and the size written on it, its hotspots in document order, and the bounds it wrote.
- *
- * `minChoices` and `maxChoices` are the counts as written, none when absent; the bounds the
- * interaction enforces are {@link boundsOf}'s, never these alone. `image` holds the author's image
- * element (`img`, `picture` or `object`) as body nodes, none when the document has no such element,
- * which the database refuses first.
+ * its image and the size written on it, its hotspots in document order, and the bounds it enforces
+ * ({@link orderBoundsOf}). `image` holds the author's image element (`img`, `picture` or `object`)
+ * as body nodes, none when the document has no such element, which the database refuses first.
  *
  * @template L The level of its content.
  */
@@ -117,13 +116,16 @@ interface GraphicOrderInteraction<
   L extends Level = ModelLevel,
 > extends ModuleInteraction<"graphic-order"> {
   /**
+   * The fewest and the most hotspots its response orders, from `min-choices`, `max-choices` and
+   * the number of hotspots ({@link orderBoundsOf}).
+   */
+  readonly bounds: OrderBounds;
+  /**
    * The author's `class`, as written, none when absent.
    */
   readonly class: Option.Option<string>;
   readonly hotspots: readonly GraphicOrderHotspot[];
   readonly image: Nodes<L>;
-  readonly maxChoices: Option.Option<bigint>;
-  readonly minChoices: Option.Option<bigint>;
   readonly prompt: Option.Option<Nodes<L>>;
   /**
    * The size the author wrote on the image, the pixel space the hotspots are drawn in; `neither`
@@ -157,12 +159,12 @@ interface GraphicOrderPayload {
   readonly hotspots: readonly GraphicOrderHotspot[];
   readonly image: Nodes<RedactedLevel>;
   /**
-   * The effective `max-choices` ({@link boundsOf}): the most hotspots the order holds, as the
+   * The effective `max-choices`, the model node's most: the most hotspots the order holds, as the
    * number the island counts its positions with, as an Order's payload holds it.
    */
   readonly maxChoices: number;
   /**
-   * The effective `min-choices` ({@link boundsOf}), as a number.
+   * The effective `min-choices`, the model node's least.
    */
   readonly minChoices: number;
   /**
@@ -179,62 +181,22 @@ interface GraphicOrderPayload {
 }
 
 /**
- * The least and the most hotspots an interaction orders.
- */
-interface Bounds {
-  readonly max: bigint;
-  readonly min: bigint;
-}
-
-/**
- * Give the bounds an interaction enforces: with no `min-choices` every hotspot must be ordered and
- * `max-choices` is ignored, so both are the number of hotspots; with `min-choices` written, it is
- * the least, and `max-choices` the most, the number of hotspots when absent. Each is held to the
- * number of hotspots, and the most to the least, which the database already requires.
- *
- * @param interaction What the interaction wrote and how many hotspots it holds.
- * @param interaction.hotspots The hotspots.
- * @param interaction.maxChoices The `max-choices` as written, none when absent.
- * @param interaction.minChoices The `min-choices` as written, none when absent.
- * @returns The least and the most hotspots to order.
- */
-const boundsOf = (interaction: {
-  readonly hotspots: readonly unknown[];
-  readonly maxChoices: Option.Option<bigint>;
-  readonly minChoices: Option.Option<bigint>;
-}): Bounds => {
-  const count = BigInt(interaction.hotspots.length);
-  const atMostCount = (written: bigint): bigint => (written < count ? written : count);
-  const min = Option.match(interaction.minChoices, {
-    onNone: () => count,
-    onSome: atMostCount,
-  });
-  const max = Option.isNone(interaction.minChoices)
-    ? count
-    : atMostCount(Option.getOrElse(interaction.maxChoices, () => count));
-
-  return { max: max < min ? min : max, min };
-};
-
-/**
  * Keep the identifiers that name a hotspot, each once at its first place, and at most as many as
  * the interaction can order.
  *
- * @param interaction The hotspots and the effective most.
- * @param interaction.hotspots The hotspots.
- * @param interaction.max The most hotspots to order, from {@link boundsOf}.
+ * @param interaction The hotspots and the bounds.
  * @param identifiers The identifiers, in the order shown.
  * @returns The identifiers the page can show as ordered, in order.
  */
 const keptOf = (
-  interaction: { readonly hotspots: readonly GraphicOrderHotspot[]; readonly max: bigint },
+  interaction: Pick<GraphicOrderInteraction, "bounds" | "hotspots">,
   identifiers: readonly string[],
 ): readonly string[] => {
   const known = new Set(interaction.hotspots.map((hotspot) => hotspot.identifier));
 
   return [...new Set(identifiers)]
     .filter((identifier) => known.has(identifier))
-    .slice(0, Number(interaction.max));
+    .slice(0, interaction.bounds.most);
 };
 
 /**
@@ -251,10 +213,7 @@ const shownValue = (interaction: GraphicOrderInteraction, stored: Value): Value 
     return stored;
   }
 
-  const kept = keptOf(
-    { hotspots: interaction.hotspots, max: boundsOf(interaction).max },
-    stored.values,
-  );
+  const kept = keptOf(interaction, stored.values);
 
   return fromSingles(
     "identifier",
@@ -331,7 +290,7 @@ const redactGraphicOrder = (
   interaction: GraphicOrderInteraction<RedactedLevel>,
   kit: RedactKit,
 ): GraphicOrderPayload => {
-  const { max, min } = boundsOf(interaction);
+  const { least, most } = interaction.bounds;
 
   return {
     ariaLabel: interaction.ariaLabel,
@@ -340,12 +299,9 @@ const redactGraphicOrder = (
     declared: { baseType: "identifier", cardinality: "ordered", identifier: interaction.response },
     hotspots: interaction.hotspots,
     image: interaction.image,
-    maxChoices: Number(max),
-    minChoices: Number(min),
-    ordered: keptOf(
-      { hotspots: interaction.hotspots, max },
-      kit.shown(interaction.response).map(writeValue),
-    ),
+    maxChoices: most,
+    minChoices: least,
+    ordered: keptOf(interaction, kit.shown(interaction.response).map(writeValue)),
     prompt: interaction.prompt,
     response: interaction.response,
     size: interaction.size,
@@ -377,43 +333,35 @@ export const graphicOrderModule: InteractionModule<
    * `identifier` response ({@link binding}): its Prompt, its image, its `qti-hotspot-choice`
    * children and the counts it wrote.
    */
-  read: boundRead(binding, (source, context) => {
-    const { read } = context;
+  read: boundRead(binding, (source, { bound, path, read }) => {
+    read.markElement(source);
 
-    return (() => {
-      read.markElement(source);
+    const elements = read.childrenNamed(source, "qti-hotspot-choice");
+    const bounds = orderBoundsOf(read, source, elements.length);
+    const prompt = read.content(source, "qti-prompt");
+    const imageElement = imageElementOf(read, source);
+    const image = Option.match(imageElement, {
+      onNone: (): readonly BodyNode[] => [],
+      onSome: (child) => read.nodes(source, { children: [child] }),
+    });
+    const hotspots = elements.map((choice) => hotspotOf(read, choice));
 
-      const minChoices = read.countAttribute(source, "min-choices");
-      const maxChoices = read.countAttribute(source, "max-choices");
-      const prompt = read.content(source, "qti-prompt");
-      const imageElement = imageElementOf(read, source);
-      const image = Option.match(imageElement, {
-        onNone: (): readonly BodyNode[] => [],
-        onSome: (child) => read.nodes(source, { children: [child] }),
-      });
-      const hotspots: GraphicOrderHotspot[] = [];
-      for (const choice of read.childrenNamed(source, "qti-hotspot-choice")) {
-        hotspots.push(hotspotOf(read, choice));
-      }
-
-      return {
-        ariaLabel: read.valueOf(source, "aria-label"),
-        ariaLabelledby: read.valueOf(source, "aria-labelledby"),
-        class: read.valueOf(source, "class"),
-        hotspots,
-        image,
-        kind: "graphic-order" as const,
-        maxChoices,
-        minChoices,
-        path: context.path,
-        prompt,
-        response: context.bound.identifier,
-        size: Option.match(imageElement, {
-          onNone: (): AuthoredSize => ({ kind: "neither" }),
-          onSome: (child) => authoredSizeOf(read, child),
-        }),
-      };
-    })();
+    return {
+      ariaLabel: read.valueOf(source, "aria-label"),
+      ariaLabelledby: read.valueOf(source, "aria-labelledby"),
+      bounds,
+      class: read.valueOf(source, "class"),
+      hotspots,
+      image,
+      kind: "graphic-order",
+      path,
+      prompt,
+      response: bound.identifier,
+      size: Option.match(imageElement, {
+        onNone: (): AuthoredSize => ({ kind: "neither" }),
+        onSome: (child) => authoredSizeOf(read, child),
+      }),
+    };
   }),
   /**
    * Graphic Order's payload copy: {@link redactGraphicOrder}.
