@@ -17,14 +17,14 @@ import checkReader from "#migrations/checks/served/check_reader.ts";
 import type { closeOf, PageFacts, pullOf } from "#checks/pull.ts";
 
 /**
- * A pull's open facts, as `pullOf` admits them.
+ * A pull's open facts, as `pullOf` gives them.
  */
-type PullFacts = Extract<ReturnType<typeof pullOf>, { readonly kind: "admitted" }>["facts"];
+type PullFacts = ReturnType<typeof pullOf>;
 
 /**
- * A pull's done facts, as `closeOf` admits them.
+ * A pull's done facts, as `closeOf` gives them.
  */
-type CloseFacts = Extract<ReturnType<typeof closeOf>, { readonly kind: "admitted" }>["facts"];
+type CloseFacts = ReturnType<typeof closeOf>;
 
 /**
  * A pull the level's laws refused, naming each broken law and the row that broke it.

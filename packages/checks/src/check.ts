@@ -20,30 +20,53 @@ import type {
 import { customKeyPlaces, customRecordKeys } from "@qti-pie/plate/alpha/record-keys";
 import { gateGradeOfStoreCode, gateGrades } from "@qti-pie/plate/alpha/mastery-gate";
 import { regex } from "arkregex";
-import { Effect, Option, Schema } from "effect";
+import { Brand, Effect, Option, Schema } from "effect";
 import { identifierMaxBytes, identifierPattern } from "#checks/identifier.ts";
 
 /**
- * A record as the rules read it: its identifier, its test document as stored, its record's metadata
- * object, absent where the record holds none, and its record's own fields: every top-level field
- * of the stored record but its metadata and its document, required, so a host that forgets them is
- * a type error rather than a record whose own custom keys go unread; `{}` only where the record
- * holds no other field.
+ * A record as a host read it, before the boundary: its identifier as written, its test document's
+ * bytes as stored (a store's text is its UTF-8), its record's metadata, none where the record holds
+ * none, and its record's own fields: every top-level field of the stored record but its metadata
+ * and its document, required, so a host that forgets them is a type error rather than a record
+ * whose own custom keys go unread; `{}` only where the record holds no other field.
  */
 export interface RecordRead {
-  readonly document: string | Uint8Array;
+  readonly document: Uint8Array;
   readonly fields: Readonly<Record<string, Schema.Json>>;
-  readonly metadata?: Schema.Json;
+  readonly metadata: Option.Option<Schema.Json>;
   readonly test: string;
 }
 
 /**
- * Why a record is kept apart.
+ * A test identifier the test column holds (`#checks/identifier.ts`), minted only by
+ * {@link identifierOf}.
  */
-export type RecordRefusalReason =
-  | "identifier-characters"
-  | "identifier-empty"
-  | "identifier-too-long";
+export type TestIdentifier = Brand.Branded<string, "TestIdentifier">;
+
+/**
+ * Brands a text {@link identifierOf} admitted.
+ */
+const testIdentifier = Brand.nominal<TestIdentifier>();
+
+/**
+ * A record's metadata, read once at the boundary: none, a JSON object, or a JSON value that is no
+ * object, which `record-readable` refuses.
+ */
+export type RecordMetadata =
+  | { readonly kind: "none" }
+  | { readonly kind: "not-object"; readonly value: Schema.Json }
+  | { readonly kind: "object"; readonly object: Readonly<Record<string, Schema.Json>> };
+
+/**
+ * A record whose identifier the test column holds, read at the boundary: what the checks and the
+ * subject's digest read, and nothing they would have to read again.
+ */
+export interface SubjectRecord {
+  readonly document: Uint8Array;
+  readonly fields: Readonly<Record<string, Schema.Json>>;
+  readonly metadata: RecordMetadata;
+  readonly test: TestIdentifier;
+}
 
 /**
  * An admitted identifier's characters.
@@ -53,7 +76,7 @@ const admittedCharacters = regex(identifierPattern);
 /**
  * A JSON object.
  */
-export const JsonObject = Schema.Record(Schema.String, Schema.Json);
+const JsonObject = Schema.Record(Schema.String, Schema.Json);
 
 /**
  * A text's UTF-8.
@@ -85,9 +108,9 @@ export const canonicalOf = (value: Schema.Json): string => {
   }
 
   if (value !== null && Schema.is(JsonObject)(value)) {
-    return `{${Object.keys(value)
-      .toSorted(byCodePoint)
-      .map((key) => `${JSON.stringify(key)}:${canonicalOf(value[key] ?? null)}`)
+    return `{${Object.entries(value)
+      .toSorted(([left], [right]) => byCodePoint(left, right))
+      .map(([key, member]) => `${JSON.stringify(key)}:${canonicalOf(member)}`)
       .join(",")}}`;
   }
 
@@ -106,7 +129,7 @@ const everyKey = <const Keys extends readonly CustomRecordKey[]>(
  * `CustomRecordKey`s: what of a record is checked, in each place plate reads it (its metadata
  * object and its own fields), which the subject's digest projects by.
  */
-export const recordMetadataKeys = everyKey(customRecordKeys);
+const recordMetadataKeys = everyKey(customRecordKeys);
 
 /**
  * The read keys present in an object, canonical.
@@ -123,20 +146,31 @@ const projectionOf = (object: Readonly<Record<string, Schema.Json>>): string =>
   );
 
 /**
- * What of a record the checks read, as canonical text: for each of plate's places, its metadata
- * object's read keys (or the whole value where it is no object; `{}` where it holds none) and its
- * own fields' read keys (`{}` where the host reads none).
+ * A record's metadata as the digest reads it: its object's read keys, the whole value where it is
+ * no object, `{}` where it holds none.
  */
-export const readKeysOf = (record: Pick<RecordRead, "fields" | "metadata">): string => {
-  const { metadata } = record;
-  let metadataText = "{}";
-
-  if (metadata !== undefined) {
-    metadataText = Schema.is(JsonObject)(metadata) ? projectionOf(metadata) : canonicalOf(metadata);
+const metadataTextOf = (metadata: RecordMetadata): string => {
+  switch (metadata.kind) {
+    case "none": {
+      return "{}";
+    }
+    case "not-object": {
+      return canonicalOf(metadata.value);
+    }
+    case "object": {
+      return projectionOf(metadata.object);
+    }
   }
+};
 
+/**
+ * What of a record the checks read, as canonical text: for each of plate's places, its metadata
+ * object's read keys (the whole value where it is no object; `{}` where it holds none) and its own
+ * fields' read keys (`{}` where the host reads none).
+ */
+export const readKeysOf = (record: Pick<SubjectRecord, "fields" | "metadata">): string => {
   const places: Readonly<Record<CustomKeyPlace, string>> = {
-    metadata: metadataText,
+    metadata: metadataTextOf(record.metadata),
     record: projectionOf(record.fields),
   };
 
@@ -178,32 +212,41 @@ const placeKeysOf = (
  * A record's custom keys the checks read, in each of plate's places: its metadata object's and its
  * own fields'.
  */
-export const recordKeysOf = (
+const recordKeysOf = (
   metadata: Readonly<Record<string, Schema.Json>>,
   fields: Readonly<Record<string, Schema.Json>>,
 ): RecordCustomKeys => ({ metadata: placeKeysOf(metadata), record: placeKeysOf(fields) });
 
 /**
  * A declared grade, admitted: metis's name ({@link gateGrades}), or the store's code read through
- * plate's one table; `undefined` for neither.
+ * plate's one table; none for neither.
  */
-export const declaredGradeOf = (text: string): GateGrade | undefined =>
-  Schema.is(Schema.Literals(gateGrades))(text) ? text : gateGradeOfStoreCode(text);
+export const declaredGradeOf = (text: string): Option.Option<GateGrade> =>
+  Schema.is(Schema.Literals(gateGrades))(text)
+    ? Option.some(text)
+    : Option.fromUndefinedOr(gateGradeOfStoreCode(text));
 
 /**
- * Why the test column cannot hold an identifier, or `undefined` where it can.
+ * An identifier the test column holds, branded; none where it is empty, of other characters or
+ * longer than the column. Why the column refuses one is the database's to say (`RefusedRecord`'s
+ * generated `reason`), never computed here.
  */
-export const identifierRefusalOf = (test: string): RecordRefusalReason | undefined => {
-  if (test === "") {
-    return "identifier-empty";
-  }
+export const identifierOf = (test: string): Option.Option<TestIdentifier> =>
+  admittedCharacters.test(test) && utf8(test).length <= identifierMaxBytes
+    ? Option.some(testIdentifier(test))
+    : Option.none();
 
-  if (!admittedCharacters.test(test)) {
-    return "identifier-characters";
-  }
-
-  return utf8(test).length > identifierMaxBytes ? "identifier-too-long" : undefined;
-};
+/**
+ * A record's metadata, read once: none, an object, or a value that is no object.
+ */
+export const metadataOf = (metadata: Option.Option<Schema.Json>): RecordMetadata =>
+  Option.match(metadata, {
+    onNone: () => ({ kind: "none" }),
+    onSome: (value) =>
+      value !== null && Schema.is(JsonObject)(value)
+        ? { kind: "object", object: value }
+        : { kind: "not-object", value },
+  });
 
 /**
  * A record's checks run and their rows.
@@ -214,24 +257,29 @@ export interface Checked {
 }
 
 /**
- * A record whose identifier the column holds, checked: read at the boundary, its document parsed
- * by crust, and plate's checks run; or refused by `record-readable` with its reason.
+ * A record's metadata as plate's checks read its custom keys: its object, `{}` where it holds none.
  */
-export const checkedOf = (record: RecordRead, grade: Option.Option<GateGrade>) =>
+const metadataObjectOf = (
+  metadata: Exclude<RecordMetadata, { readonly kind: "not-object" }>,
+): Readonly<Record<string, Schema.Json>> => (metadata.kind === "object" ? metadata.object : {});
+
+/**
+ * A subject checked: its document parsed by crust and plate's checks run; or refused by
+ * `record-readable` with its reason, metadata that is no object or a document crust cannot read.
+ */
+export const checkedOf = (record: SubjectRecord, grade: Option.Option<GateGrade>) =>
   Effect.gen(function* checkRecord() {
     const refusedAs = (unreadable: Unreadable): Checked => ({
       ran: ["record-readable"],
       rows: [recordReadableRowOf(record.test, unreadable)],
     });
+    const { metadata } = record;
 
-    if (record.metadata !== undefined && !Schema.is(JsonObject)(record.metadata)) {
-      return refusedAs({ code: "metadata-not-object", json: canonicalOf(record.metadata) });
+    if (metadata.kind === "not-object") {
+      return refusedAs({ code: "metadata-not-object", json: canonicalOf(metadata.value) });
     }
 
-    const bytes = Schema.is(Schema.String)(record.document)
-      ? utf8(record.document)
-      : record.document;
-    const read = yield* Effect.result(readXml(bytes));
+    const read = yield* Effect.result(readXml(record.document));
 
     if (read._tag === "Failure") {
       return refusedAs({ code: "document-unreadable", reason: read.failure.message });
@@ -239,10 +287,7 @@ export const checkedOf = (record: RecordRead, grade: Option.Option<GateGrade>) =
 
     const subject = {
       gate: Option.getOrUndefined(Option.map(grade, (declared) => ({ grade: declared }))),
-      keys: recordKeysOf(
-        Schema.is(JsonObject)(record.metadata) ? record.metadata : {},
-        record.fields,
-      ),
+      keys: recordKeysOf(metadataObjectOf(metadata), record.fields),
       root: read.success.root,
       test: record.test,
     };

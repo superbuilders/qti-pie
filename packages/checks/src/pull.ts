@@ -1,17 +1,19 @@
 /**
  * A pull, admitted: the pure steps between a host's read of a content store and the Checks level's
- * three writes. {@link pullOf} gives a pull's open fact, stating what it is; {@link loadOf} gives
- * one page's facts, its records checked; {@link closeOf} gives its done fact, stating the tests and
- * records kept apart its pages held. None reads a file or
- * the database, and each refuses, as data, what no row can hold.
+ * three writes. {@link pullNameOf} reads a pull's name once, at the boundary, refusing as data
+ * what no row can hold; {@link pullOf} gives its open fact, stating what it is; {@link loadOf}
+ * reads one page once and gives its facts, its records checked, or refuses it as data;
+ * {@link countedWith} counts each page's facts as it is loaded, and {@link closeOf} gives the done
+ * fact stating those counts. None reads a file or the database, and none re-checks what the name's
+ * or a page's reading proved.
  *
  * A record the boundary cannot read is no refusal of its page. One whose document crust cannot
  * read, or whose metadata is no JSON object, is its subject refused by `record-readable` (plate's
  * `recordReadableRowOf`) with a named reason, and no other check runs on it. One whose identifier
  * the test column cannot hold (`#checks/identifier.ts`) is no subject: the page keeps it apart, a
  * `RefusedRecord` of its place in the pull and its identifier as written, whose SHA-256 and why the
- * database computes. An identifier holding U+0000, which no PostgreSQL text holds, or a lone UTF-16
- * surrogate, which no Unicode text holds, refuses its page, as data, naming its line.
+ * database alone computes. An identifier holding U+0000, which no PostgreSQL text holds, or a lone
+ * UTF-16 surrogate, which no Unicode text holds, refuses its page, as data, naming its line.
  *
  * **The registry version** (`registryVersion`) is the SHA-256 of the framed rules' closure hash
  * (`#checks/registry.generated.ts`: the toolchain's closure of `#checks/check.ts`, the boundary,
@@ -25,9 +27,9 @@
  * **The digest** is the SHA-256 of a framed encoding (`#checks/framing.ts`) of everything the
  * checks read, in this order: the registry version, the identifier's UTF-8, the document's bytes (a
  * string's UTF-8), the canonical JSON of the metadata the registry reads (`#checks/check.ts`
- * readMetadataOf: its keys of `recordMetadataKeys`, absent keys left out; the whole value where it
- * is no object) and the declared gate's grade, empty for none. The length prefix makes the encoding
- * injective: no two field lists frame to the same bytes.
+ * readKeysOf: its keys of plate's `customRecordKeys` in each place, absent keys left out; the whole
+ * value where it is no object) and the declared gate's grade, empty for none. The length prefix
+ * makes the encoding injective: no two field lists frame to the same bytes.
  *
  * @module
  */
@@ -35,12 +37,13 @@ import * as g from "@bjornpagen/grizzle";
 import type { CheckId, CheckRow } from "@qti-pie/plate/alpha/checks";
 import type { GateGrade } from "@qti-pie/plate/alpha/mastery-gate";
 import { regex } from "arkregex";
-import { Effect, Option, Schema } from "effect";
-import type { RecordRead } from "#checks/check.ts";
+import { Brand, Effect, Option, Result } from "effect";
+import type { RecordRead, SubjectRecord, TestIdentifier } from "#checks/check.ts";
 import {
   checkedOf,
   declaredGradeOf,
-  identifierRefusalOf,
+  identifierOf,
+  metadataOf,
   readKeysOf,
   utf8,
 } from "#checks/check.ts";
@@ -49,25 +52,39 @@ import { framed } from "#checks/framing.ts";
 import { rulesDigest } from "#checks/registry.generated.ts";
 
 /**
- * A pull's name: its store and the instant its source was read, microseconds since the Unix epoch,
- * the host's own fact.
+ * A pull's name, read once by {@link pullNameOf}: its store, an admitted store name, and the
+ * instant its source was read, microseconds since the Unix epoch, the host's own fact, never
+ * negative.
  */
-export interface PullName {
-  readonly source: bigint;
-  readonly store: string;
-}
+export type PullName = Brand.Branded<
+  { readonly source: bigint; readonly store: string },
+  "PullName"
+>;
+
+/**
+ * Brands a name {@link pullNameOf} admitted.
+ */
+const pullName = Brand.nominal<PullName>();
+
+/**
+ * Why a pull's name is refused: nothing of the pull is written.
+ */
+export type NameRefusal =
+  | { readonly code: "source-negative"; readonly source: bigint }
+  | { readonly code: "store-unadmitted"; readonly store: string };
 
 /**
  * What a pull is: its name, and a reading of the whole store, a reading of a declared subset of
  * it, or a plan of it.
  */
-export interface PullStatement extends PullName {
+export interface PullStatement {
   readonly kind: "plan" | "subset-reading" | "whole-reading";
+  readonly name: PullName;
 }
 
 /**
- * A record as the host read it: its place in the pull (from 0), its identifier, its test document
- * as stored, and its record's metadata, absent where the record holds none.
+ * A record as the host read it: its place in the pull (from 0), and the record (`#checks/check.ts`
+ * RecordRead).
  */
 export interface PageRecord extends RecordRead {
   readonly line: bigint;
@@ -92,10 +109,9 @@ export interface Page {
 }
 
 /**
- * A pull's name, statement or page refused, as data: nothing of it is written.
+ * Why a page is refused, as data: nothing of it is written.
  */
-export type PullRefusal =
-  | { readonly code: "count-negative"; readonly count: bigint }
+export type PageRefusal =
   | { readonly code: "duplicate-gate"; readonly test: string }
   | { readonly code: "duplicate-line"; readonly line: bigint }
   | { readonly code: "duplicate-test"; readonly test: string }
@@ -103,9 +119,7 @@ export type PullRefusal =
   | { readonly code: "gate-without-test"; readonly test: string }
   | { readonly code: "identifier-holds-nul"; readonly line: bigint }
   | { readonly code: "identifier-not-unicode"; readonly line: bigint }
-  | { readonly code: "line-negative"; readonly line: bigint }
-  | { readonly code: "source-negative"; readonly source: bigint }
-  | { readonly code: "store-unadmitted"; readonly store: string };
+  | { readonly code: "line-negative"; readonly line: bigint };
 
 /**
  * The facts of one `loadPullPage` call, as the loader's ChangeSet takes them.
@@ -116,7 +130,7 @@ export interface PageFacts {
     readonly registry: g.Sha256;
     readonly source: bigint;
     readonly store: string;
-    readonly test: string;
+    readonly test: TestIdentifier;
   }[];
   readonly Ran: readonly { readonly check: CheckId; readonly digest: g.Sha256 }[];
   readonly RefusedRecord: readonly {
@@ -135,17 +149,17 @@ export interface PageFacts {
   readonly Subject: readonly {
     readonly digest: g.Sha256;
     readonly registry: g.Sha256;
-    readonly test: string;
+    readonly test: TestIdentifier;
   }[];
   readonly SubjectGate: readonly { readonly digest: g.Sha256; readonly grade: GateGrade }[];
 }
 
 /**
- * Facts admitted, or refused with every reason.
+ * A page's facts, or the page refused with every reason.
  */
-export type Admitted<Facts> =
-  | { readonly facts: Facts; readonly kind: "admitted" }
-  | { readonly kind: "refused"; readonly reasons: readonly PullRefusal[] };
+export type LoadedPage =
+  | { readonly facts: PageFacts; readonly kind: "admitted" }
+  | { readonly kind: "refused"; readonly reasons: readonly PageRefusal[] };
 
 /**
  * An admitted store.
@@ -163,12 +177,12 @@ export const registryVersion: g.Sha256 = g.Sha256.ofBytes(framed([Uint8Array.fro
  */
 export const subjectFieldsOf = (
   version: g.Sha256,
-  record: Pick<PageRecord, "document" | "fields" | "metadata" | "test">,
+  record: SubjectRecord,
   grade: Option.Option<GateGrade>,
 ): readonly Uint8Array[] => [
   version,
   utf8(record.test),
-  Schema.is(Schema.String)(record.document) ? utf8(record.document) : record.document,
+  record.document,
   utf8(readKeysOf(record)),
   utf8(Option.getOrElse(grade, () => "")),
 ];
@@ -178,7 +192,7 @@ export const subjectFieldsOf = (
  */
 export const subjectDigestOf = (
   version: g.Sha256,
-  record: Pick<PageRecord, "document" | "fields" | "metadata" | "test">,
+  record: SubjectRecord,
   grade: Option.Option<GateGrade>,
 ): g.Sha256 => g.Sha256.ofBytes(framed(subjectFieldsOf(version, record, grade)));
 
@@ -190,87 +204,94 @@ const repeatedOf = <Value>(values: readonly Value[]): readonly Value[] => [
 ];
 
 /**
- * Why a pull's name is refused.
+ * A pull's name, read once: its store and source admitted, or refused with every reason.
  */
-const nameRefusalsOf = ({ source, store }: PullName): readonly PullRefusal[] => [
-  ...(admittedStore.test(store) ? [] : [{ code: "store-unadmitted", store } as const]),
-  ...(source < 0n ? [{ code: "source-negative", source } as const] : []),
-];
-
-/**
- * A pull's open fact: what it states, the registry this build runs among it; or its name refused.
- */
-export const pullOf = (
-  statement: PullStatement,
-): Admitted<{
-  readonly Pull: readonly (PullStatement & { readonly registry: g.Sha256 })[];
-}> => {
-  const reasons = nameRefusalsOf(statement);
-
-  return reasons.length > 0
-    ? { kind: "refused", reasons }
-    : {
-        facts: {
-          Pull: [
-            {
-              kind: statement.kind,
-              registry: registryVersion,
-              source: statement.source,
-              store: statement.store,
-            },
-          ],
-        },
-        kind: "admitted",
-      };
-};
-
-/**
- * What a pull's pages held, as the host counted them while it loaded them: its tests and its
- * records kept apart. The level holds a close to them (`CheckPulls`).
- */
-export interface PullCounts {
-  readonly refused: bigint;
-  readonly tests: bigint;
-}
-
-/**
- * A pull's done fact, stating its counts; or its name or a count refused.
- */
-export const closeOf = (
-  name: PullName,
-  counts: PullCounts,
-): Admitted<{ readonly PullDone: readonly (PullCounts & PullName)[] }> => {
-  const reasons: readonly PullRefusal[] = [
-    ...nameRefusalsOf(name),
-    ...(counts.tests < 0n ? [{ code: "count-negative", count: counts.tests } as const] : []),
-    ...(counts.refused < 0n ? [{ code: "count-negative", count: counts.refused } as const] : []),
+export const pullNameOf = (name: {
+  readonly source: bigint;
+  readonly store: string;
+}): Result.Result<PullName, readonly NameRefusal[]> => {
+  const { source, store } = name;
+  const reasons: readonly NameRefusal[] = [
+    ...(admittedStore.test(store) ? [] : [{ code: "store-unadmitted", store } as const]),
+    ...(source < 0n ? [{ code: "source-negative", source } as const] : []),
   ];
 
-  return reasons.length > 0
-    ? { kind: "refused", reasons }
-    : {
-        facts: {
-          PullDone: [
-            {
-              refused: counts.refused,
-              source: name.source,
-              store: name.store,
-              tests: counts.tests,
-            },
-          ],
-        },
-        kind: "admitted",
-      };
+  return reasons.length > 0 ? Result.fail(reasons) : Result.succeed(pullName({ source, store }));
 };
 
 /**
- * Why a page is refused before any record is checked.
+ * A pull's open fact: what it states, and the registry this build runs.
  */
-const pageRefusalsOf = (page: Page): readonly PullRefusal[] => {
-  const tests = new Set(page.records.map(({ test }) => test));
+export const pullOf = ({ kind, name }: PullStatement) => ({
+  Pull: [{ kind, registry: registryVersion, source: name.source, store: name.store }],
+});
 
-  return [
-    ...nameRefusalsOf(page.pull),
+/**
+ * What a pull's loaded pages held: its tests and its records kept apart, counted from each page's
+ * facts as {@link loadOf} gave them ({@link countedWith}), never a number a host states. The level
+ * holds a close to them (`CheckPulls`).
+ */
+export type PullCounts = Brand.Branded<
+  { readonly refused: bigint; readonly tests: bigint },
+  "PullCounts"
+>;
+
+/**
+ * Brands counts {@link countedWith} summed.
+ */
+const pullCounts = Brand.nominal<PullCounts>();
+
+/**
+ * A pull's counts before any page is loaded.
+ */
+export const noCounts: PullCounts = pullCounts({ refused: 0n, tests: 0n });
+
+/**
+ * A pull's counts with one more loaded page's facts.
+ */
+export const countedWith = (counts: PullCounts, facts: PageFacts): PullCounts =>
+  pullCounts({
+    refused: counts.refused + BigInt(facts.RefusedRecord.length),
+    tests: counts.tests + BigInt(facts.PullTest.length),
+  });
+
+/**
+ * A pull's done fact, stating its counts.
+ */
+export const closeOf = (name: PullName, counts: PullCounts) => ({
+  PullDone: [
+    { refused: counts.refused, source: name.source, store: name.store, tests: counts.tests },
+  ],
+});
+
+/**
+ * A page's record, read once: a subject, whose identifier the test column holds, or a record kept
+ * apart by its identifier as written.
+ */
+type ReadRecord =
+  | { readonly identifier: string; readonly kind: "kept-apart"; readonly line: bigint }
+  | { readonly kind: "subject"; readonly subject: SubjectRecord };
+
+/**
+ * A page, read once: its records, each a subject or kept apart, and each declared gate's grade by
+ * its test; or refused with every reason.
+ */
+const readPageOf = (
+  page: Page,
+): Result.Result<
+  {
+    readonly grades: ReadonlyMap<string, GateGrade>;
+    readonly records: readonly ReadRecord[];
+  },
+  readonly PageRefusal[]
+> => {
+  const tests = new Set(page.records.map(({ test }) => test));
+  const gates = page.gates.map(({ grade, test }) => ({
+    declared: declaredGradeOf(grade),
+    grade,
+    test,
+  }));
+  const reasons: readonly PageRefusal[] = [
     ...page.records.flatMap(({ line }) =>
       line < 0n ? [{ code: "line-negative", line } as const] : [],
     ),
@@ -289,80 +310,84 @@ const pageRefusalsOf = (page: Page): readonly PullRefusal[] => {
     ...repeatedOf(page.gates.map(({ test }) => test)).map(
       (test) => ({ code: "duplicate-gate", test }) as const,
     ),
-    ...page.gates.flatMap(({ grade, test }) => [
+    ...gates.flatMap(({ declared, grade, test }) => [
       ...(tests.has(test) ? [] : [{ code: "gate-without-test", test } as const]),
-      ...(declaredGradeOf(grade) === undefined
-        ? [{ code: "gate-grade-unknown", grade, test } as const]
-        : []),
+      ...(Option.isNone(declared) ? [{ code: "gate-grade-unknown", grade, test } as const] : []),
     ]),
   ];
+
+  return reasons.length > 0
+    ? Result.fail(reasons)
+    : Result.succeed({
+        grades: new Map(
+          gates.flatMap(({ declared, test }) =>
+            Option.match(declared, {
+              onNone: () => [],
+              onSome: (grade) => [[test, grade] as const],
+            }),
+          ),
+        ),
+        records: page.records.map(({ document, fields, line, metadata, test }) =>
+          Option.match(identifierOf(test), {
+            onNone: (): ReadRecord => ({ identifier: test, kind: "kept-apart", line }),
+            onSome: (identifier): ReadRecord => ({
+              kind: "subject",
+              subject: { document, fields, metadata: metadataOf(metadata), test: identifier },
+            }),
+          }),
+        ),
+      });
 };
 
 /**
- * One page's facts, or the page refused with every reason (see the module's words).
+ * One page's facts, the page read once (see the module's words), or the page refused with every
+ * reason.
  */
 export const loadOf = (page: Page) =>
   Effect.gen(function* admitPage() {
-    const reasons = pageRefusalsOf(page);
+    const read = readPageOf(page);
 
-    if (reasons.length > 0) {
-      return { kind: "refused", reasons } satisfies Admitted<PageFacts>;
+    if (Result.isFailure(read)) {
+      return { kind: "refused", reasons: read.failure } satisfies LoadedPage;
     }
 
     const { source, store } = page.pull;
-    const grades = new Map(
-      page.gates.flatMap(({ grade, test }) => {
-        const declared = declaredGradeOf(grade);
-
-        return declared === undefined ? [] : [[test, declared] as const];
-      }),
-    );
-    const kept = page.records.flatMap((record) => {
-      const reason = identifierRefusalOf(record.test);
-
-      return reason === undefined
-        ? []
-        : [{ identifier: record.test, line: record.line, source, store }];
-    });
+    const { grades, records } = read.success;
     const checked = yield* Effect.forEach(
-      page.records.filter(({ test }) => identifierRefusalOf(test) === undefined),
-      (record) => {
-        const grade = Option.fromUndefinedOr(grades.get(record.test));
+      records.flatMap((record) => (record.kind === "subject" ? [record.subject] : [])),
+      (subject) => {
+        const grade = Option.fromUndefinedOr(grades.get(subject.test));
 
-        return Effect.map(checkedOf(record, grade), ({ ran, rows }) => ({
-          facts: {
-            digest: subjectDigestOf(registryVersion, record, grade),
-            ran,
-            rows,
-            test: record.test,
-          },
+        return Effect.map(checkedOf(subject, grade), ({ ran, rows }) => ({
+          digest: subjectDigestOf(registryVersion, subject, grade),
           grade,
+          ran,
+          rows,
+          test: subject.test,
         }));
       },
     );
 
     return {
       facts: {
-        PullTest: checked.map(({ facts: { digest, test } }) => ({
+        PullTest: checked.map(({ digest, test }) => ({
           digest,
           registry: registryVersion,
           source,
           store,
           test,
         })),
-        Ran: checked.flatMap(({ facts: { digest, ran } }) =>
-          ran.map((check) => ({ check, digest })),
-        ),
-        Refusal: checked.flatMap(({ facts: { digest, rows } }) =>
+        Ran: checked.flatMap(({ digest, ran }) => ran.map((check) => ({ check, digest }))),
+        Refusal: checked.flatMap(({ digest, rows }) =>
           rows.map(({ check, code, path, why }) => ({ check, code, digest, path, why })),
         ),
-        RefusedRecord: kept,
-        Subject: checked.map(({ facts: { digest, test } }) => ({
-          digest,
-          registry: registryVersion,
-          test,
-        })),
-        SubjectGate: checked.flatMap(({ facts: { digest }, grade }) =>
+        RefusedRecord: records.flatMap((record) =>
+          record.kind === "kept-apart"
+            ? [{ identifier: record.identifier, line: record.line, source, store }]
+            : [],
+        ),
+        Subject: checked.map(({ digest, test }) => ({ digest, registry: registryVersion, test })),
+        SubjectGate: checked.flatMap(({ digest, grade }) =>
           Option.match(grade, {
             onNone: () => [],
             onSome: (declared) => [{ digest, grade: declared }],
@@ -370,5 +395,5 @@ export const loadOf = (page: Page) =>
         ),
       },
       kind: "admitted",
-    } satisfies Admitted<PageFacts>;
+    } satisfies LoadedPage;
   });

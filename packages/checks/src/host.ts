@@ -7,7 +7,9 @@
  *
  * @module
  */
+import { Option } from "effect";
 import type { Schema } from "effect";
+import { utf8 } from "#checks/check.ts";
 import type { PageRecord } from "#checks/pull.ts";
 
 /**
@@ -42,30 +44,33 @@ export const ownFieldsOf = (record: StoredRecord): Readonly<Record<string, Schem
   Object.fromEntries(Object.entries(record).filter(([field]) => !notOwn.has(field)));
 
 /**
- * A store's record, read at a line of its pull, as the rules read it.
+ * A store's record, read at a line of its pull, as the rules read it: its document's UTF-8, its
+ * metadata where it holds any, and its own fields.
  */
-export const readingOf = (line: bigint, test: string, record: StoredRecord): PageRecord => {
-  const { metadata } = record;
-
-  return metadata === undefined
-    ? { document: record.rawXml, fields: ownFieldsOf(record), line, test }
-    : { document: record.rawXml, fields: ownFieldsOf(record), line, metadata, test };
-};
+export const readingOf = (line: bigint, test: string, record: StoredRecord): PageRecord => ({
+  document: utf8(record.rawXml),
+  fields: ownFieldsOf(record),
+  line,
+  metadata: Option.fromUndefinedOr(record["metadata"]),
+  test,
+});
 
 /**
- * A plan's entry over its base record, at a line of its pull, as the rules read it: the document
- * the entry writes, the metadata it writes or else its base's, and its base's own fields, which the
- * plan leaves in place.
+ * A plan's entry over its base record, at a line of its pull, as the rules read it: the UTF-8 of
+ * the document the entry writes, the metadata it writes or else its base's, and its base's own
+ * fields, which the plan leaves in place.
  */
 export const plannedOf = (
   line: bigint,
   test: string,
   entry: PlanEntry,
   base: StoredRecord,
-): PageRecord => {
-  const metadata = entry.after.metadata ?? base["metadata"];
-
-  return metadata === undefined
-    ? { document: entry.xml, fields: ownFieldsOf(base), line, test }
-    : { document: entry.xml, fields: ownFieldsOf(base), line, metadata, test };
-};
+): PageRecord => ({
+  document: utf8(entry.xml),
+  fields: ownFieldsOf(base),
+  line,
+  metadata: Option.orElse(Option.fromUndefinedOr(entry.after.metadata), () =>
+    Option.fromUndefinedOr(base["metadata"]),
+  ),
+  test,
+});

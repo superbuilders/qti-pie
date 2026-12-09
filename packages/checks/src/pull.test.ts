@@ -2,8 +2,8 @@
  * A pull admitted (`#checks/pull.ts`): the framing injective, so two subjects whose fields
  * concatenate alike keep two digests; canonical JSON in code point order; the registry version the
  * rules' own; every name and page refusal as data; every record whose identifier the column cannot
- * hold kept apart by its identifier's raw SHA-256; and every unreadable record refused by
- * `record-readable`, never dropped.
+ * hold kept apart, as written; a pull's counts its pages' own; and every unreadable record refused
+ * by `record-readable`, never dropped.
  *
  * @module
  */
@@ -15,18 +15,23 @@ import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Duration, Effect, Formatter, Option, Schema } from "effect";
-import type { Page, PageRecord } from "#checks/pull.ts";
+import { Duration, Effect, Formatter, Option, Result, Schema } from "effect";
+import type { Page, PageRecord, PullName } from "#checks/pull.ts";
 import {
   closeOf,
+  countedWith,
   loadOf,
+  noCounts,
+  pullNameOf,
   pullOf,
   registryVersion,
   subjectDigestOf,
   subjectFieldsOf,
 } from "#checks/pull.ts";
-import { canonicalOf, declaredGradeOf, identifierRefusalOf } from "#checks/check.ts";
+import type { SubjectRecord } from "#checks/check.ts";
+import { canonicalOf, declaredGradeOf, identifierOf, metadataOf, utf8 } from "#checks/check.ts";
 import { framed } from "#checks/framing.ts";
+import { gateGrades, gateGradeStoreCodes } from "@qti-pie/plate/alpha/mastery-gate";
 import { customKeyPlaces, customRecordKeys } from "@qti-pie/plate/alpha/record-keys";
 import { rulesDigest } from "#checks/registry.generated.ts";
 
@@ -52,9 +57,11 @@ const forwardShut = documentOf(
 );
 
 /**
- * The pull every page here belongs to.
+ * The pull every page here belongs to, its name read as a host reads it.
  */
-const pull = { source: 1_700_000_000_000_000n, store: "alphatest" } as const;
+const pull: PullName = Result.getOrThrow(
+  pullNameOf({ source: 1_700_000_000_000_000n, store: "alphatest" }),
+);
 
 /**
  * A page of the records and gates given.
@@ -66,9 +73,41 @@ const pageOf = (records: readonly PageRecord[], gates: Page["gates"]): Page => (
 });
 
 /**
+ * What of a record a case sets beside its identifier and document: its own fields, `{}` where it
+ * sets none, and its metadata, none where it sets none.
+ */
+interface Shape {
+  readonly fields?: Readonly<Record<string, Schema.Json>>;
+  readonly metadata?: Schema.Json;
+}
+
+/**
+ * A record at a line as a host reads it: its document's UTF-8, its metadata where it holds any, and
+ * its own fields.
+ */
+const recordOf = (line: bigint, test: string, document: string, shape: Shape): PageRecord => ({
+  document: utf8(document),
+  fields: shape.fields ?? {},
+  line,
+  metadata: Option.fromUndefinedOr(shape.metadata),
+  test,
+});
+
+/**
+ * A subject read through the boundary's own reading, for a digest; the test fails where its
+ * identifier is no subject's.
+ */
+const subjectOf = (test: string, document: string | Uint8Array, shape: Shape): SubjectRecord => ({
+  document: Schema.is(Schema.String)(document) ? utf8(document) : document,
+  fields: shape.fields ?? {},
+  metadata: metadataOf(Option.fromUndefinedOr(shape.metadata)),
+  test: Option.getOrThrow(identifierOf(test)),
+});
+
+/**
  * A digest as hex, for comparing in a test.
  */
-const hexOf = (record: Pick<PageRecord, "document" | "fields" | "metadata" | "test">): string =>
+const hexOf = (record: SubjectRecord): string =>
   subjectDigestOf(registryVersion, record, Option.none()).toHex();
 
 /**
@@ -79,8 +118,8 @@ const concatenated = (fields: readonly Uint8Array[]): string =>
 
 describe("the digest's framing", () => {
   it("keeps two digests for two subjects whose fields concatenate to the same bytes", () => {
-    const first = { document: "c", fields: {}, test: "ab" } as const;
-    const second = { document: "bc", fields: {}, test: "a" } as const;
+    const first = subjectOf("ab", "c", {});
+    const second = subjectOf("a", "bc", {});
 
     assert.strictEqual(
       concatenated(subjectFieldsOf(registryVersion, first, Option.none())),
@@ -93,35 +132,28 @@ describe("the digest's framing", () => {
     );
   });
 
-  it("keeps two digests where only the field lengths tell the subjects apart", () => {
+  it("frames two field lists apart where only the field lengths tell them apart", () => {
     const zeros = new Uint8Array(8);
-    const document = new Uint8Array([...zeros, ...new TextEncoder().encode("b")]);
 
-    assert.notStrictEqual(
-      hexOf({ document, fields: {}, test: "a" }),
-      hexOf({ document: "b", fields: {}, test: `a${"\u0000".repeat(8)}` }),
+    assert.notDeepEqual(
+      framed([utf8("a"), new Uint8Array([...zeros, ...utf8("b")])]),
+      framed([new Uint8Array([...utf8("a"), ...zeros]), utf8("b")]),
     );
   });
 
   it("covers the identifier, the document, the metadata read and the gate", () => {
-    const base = hexOf({ document: free, fields: {}, metadata: { notepad: "false" }, test: "t" });
+    const base = hexOf(subjectOf("t", free, { metadata: { notepad: "false" } }));
 
+    assert.notStrictEqual(hexOf(subjectOf("u", free, { metadata: { notepad: "false" } })), base);
     assert.notStrictEqual(
-      hexOf({ document: free, fields: {}, metadata: { notepad: "false" }, test: "u" }),
+      hexOf(subjectOf("t", `${free} `, { metadata: { notepad: "false" } })),
       base,
     );
-    assert.notStrictEqual(
-      hexOf({ document: `${free} `, fields: {}, metadata: { notepad: "false" }, test: "t" }),
-      base,
-    );
-    assert.notStrictEqual(
-      hexOf({ document: free, fields: {}, metadata: { notepad: false }, test: "t" }),
-      base,
-    );
+    assert.notStrictEqual(hexOf(subjectOf("t", free, { metadata: { notepad: false } })), base);
     assert.notStrictEqual(
       subjectDigestOf(
         registryVersion,
-        { document: free, fields: {}, metadata: { notepad: "false" }, test: "t" },
+        subjectOf("t", free, { metadata: { notepad: "false" } }),
         Option.some("4"),
       ).toHex(),
       base,
@@ -131,33 +163,24 @@ describe("the digest's framing", () => {
   for (const place of customKeyPlaces) {
     for (const key of customRecordKeys) {
       it(`tells two readings apart by ${place}.${key} alone`, () => {
-        const at = (value: string): Pick<PageRecord, "document" | "fields" | "metadata" | "test"> =>
+        const at = (value: string): SubjectRecord =>
           place === "metadata"
-            ? { document: free, fields: {}, metadata: { [key]: value }, test: "t" }
-            : { document: free, fields: { [key]: value }, test: "t" };
+            ? subjectOf("t", free, { metadata: { [key]: value } })
+            : subjectOf("t", free, { fields: { [key]: value } });
 
         assert.notStrictEqual(hexOf(at("a")), hexOf(at("b")));
       });
     }
   }
 
-  it("reads only the metadata the registry reads, no metadata as none of it, a string as its UTF-8", () => {
+  it("reads only the metadata the registry reads, and no metadata as none of it", () => {
     assert.strictEqual(
-      hexOf({
-        document: free,
-        fields: {},
-        metadata: { grade: "4", notepad: "false", title: "x" },
-        test: "t",
-      }),
-      hexOf({ document: free, fields: {}, metadata: { notepad: "false" }, test: "t" }),
+      hexOf(subjectOf("t", free, { metadata: { grade: "4", notepad: "false", title: "x" } })),
+      hexOf(subjectOf("t", free, { metadata: { notepad: "false" } })),
     );
     assert.strictEqual(
-      hexOf({ document: free, fields: {}, test: "t" }),
-      hexOf({ document: free, fields: {}, metadata: {}, test: "t" }),
-    );
-    assert.strictEqual(
-      hexOf({ document: free, fields: {}, test: "t" }),
-      hexOf({ document: new TextEncoder().encode(free), fields: {}, test: "t" }),
+      hexOf(subjectOf("t", free, {})),
+      hexOf(subjectOf("t", free, { metadata: {} })),
     );
   });
 });
@@ -189,46 +212,93 @@ describe("canonical JSON", () => {
 
 describe("a declared grade", () => {
   it("is metis's name, or the store's code read through plate's table, else none", () => {
-    assert.strictEqual(declaredGradeOf("K"), "K");
-    assert.strictEqual(declaredGradeOf("0"), "K");
-    assert.strictEqual(declaredGradeOf("4"), "4");
-    assert.isUndefined(declaredGradeOf("9"));
+    for (const grade of gateGrades) {
+      assert.deepStrictEqual(declaredGradeOf(grade), Option.some(grade), `${grade} by its name`);
+      assert.deepStrictEqual(
+        declaredGradeOf(gateGradeStoreCodes[grade]),
+        Option.some(grade),
+        `${grade} by its store code`,
+      );
+    }
+
+    assert.deepStrictEqual(declaredGradeOf("9"), Option.none(), "no grade's name or code");
   });
 });
 
-describe("a pull's open and done facts", () => {
+describe("a pull's name, open and done facts", () => {
   it("state what the pull is and the registry this build runs, or refuse its name", () => {
-    assert.deepStrictEqual(pullOf({ ...pull, kind: "plan" }), {
-      facts: {
-        Pull: [{ ...pull, kind: "plan", registry: registryVersion }],
-      },
-      kind: "admitted",
+    assert.deepStrictEqual(pullOf({ kind: "plan", name: pull }), {
+      Pull: [{ ...pull, kind: "plan", registry: registryVersion }],
     });
-    assert.deepStrictEqual(closeOf(pull, { refused: 2n, tests: 5n }), {
-      facts: { PullDone: [{ ...pull, refused: 2n, tests: 5n }] },
-      kind: "admitted",
-    });
-    assert.deepStrictEqual(closeOf(pull, { refused: 0n, tests: -1n }), {
-      kind: "refused",
-      reasons: [{ code: "count-negative", count: -1n }],
-    });
-    assert.deepStrictEqual(pullOf({ kind: "whole-reading", source: -1n, store: "A b" }), {
-      kind: "refused",
-      reasons: [
+    assert.deepStrictEqual(
+      pullNameOf({ source: -1n, store: "A b" }),
+      Result.fail([
         { code: "store-unadmitted", store: "A b" },
         { code: "source-negative", source: -1n },
-      ],
-    });
+      ]),
+    );
   });
+
+  it.effect(
+    "close on the counts the loaded pages' facts hold, wherever the pages split the records",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "every split of five records, three subjects and two kept apart, into two pages",
+            caseHang: Duration.seconds(30),
+            coverage: requiredInSpace<"counted">(["counted"] as const),
+            generator: (source) => source.draw(element([0, 1, 2, 3, 4, 5] as const)),
+            literal: Formatter.format,
+            oracle: {
+              kind: "universal",
+              name: "a pull's counts are its pages' subjects and records kept apart, however paged",
+            },
+            suite: "checks/pull-counts",
+          },
+          (split, c) =>
+            Effect.gen(function* counted() {
+              const records = [
+                recordOf(0n, "a", free, {}),
+                recordOf(1n, "a b", free, {}),
+                recordOf(2n, "b", free, {}),
+                recordOf(3n, "", free, {}),
+                recordOf(4n, "c", free, {}),
+              ];
+              const counts = yield* Effect.reduce(
+                [records.slice(0, split), records.slice(split)],
+                () => noCounts,
+                (sofar, page) =>
+                  Effect.map(loadOf(pageOf(page, [])), (loaded) => {
+                    assert.strictEqual(loaded.kind, "admitted");
+
+                    return loaded.kind === "admitted" ? countedWith(sofar, loaded.facts) : sofar;
+                  }),
+              );
+
+              c.note("counted");
+              assert.deepStrictEqual(closeOf(pull, counts), {
+                PullDone: [{ ...pull, refused: 2n, tests: 3n }],
+              });
+            }),
+        ),
+      ),
+  );
 });
 
 describe("an identifier the column cannot hold", () => {
   it("is empty, of other characters, or past 256 bytes; 256 of them are held", () => {
-    assert.strictEqual(identifierRefusalOf(""), "identifier-empty");
-    assert.strictEqual(identifierRefusalOf("a b"), "identifier-characters");
-    assert.strictEqual(identifierRefusalOf("é"), "identifier-characters");
-    assert.strictEqual(identifierRefusalOf("x".repeat(257)), "identifier-too-long");
-    assert.isUndefined(identifierRefusalOf("x".repeat(256)));
+    const held = (test: string): Option.Option<string> =>
+      Option.map(identifierOf(test), (identifier): string => identifier);
+
+    assert.deepStrictEqual(["", "a b", "é", "x".repeat(257)].map(held), [
+      Option.none(),
+      Option.none(),
+      Option.none(),
+      Option.none(),
+    ]);
+    assert.deepStrictEqual(held("x".repeat(256)), Option.some("x".repeat(256)));
   });
 });
 
@@ -241,11 +311,11 @@ describe("a page refused, as data", () => {
           yield* loadOf(
             pageOf(
               [
-                { document: free, fields: {}, line: 0n, test: "a" },
-                { document: free, fields: {}, line: 0n, test: "a" },
-                { document: free, fields: {}, line: -1n, test: "b" },
-                { document: free, fields: {}, line: 3n, test: "n\u0000" },
-                { document: free, fields: {}, line: 4n, test: "s\uD800" },
+                recordOf(0n, "a", free, {}),
+                recordOf(0n, "a", free, {}),
+                recordOf(-1n, "b", free, {}),
+                recordOf(3n, "n\u0000", free, {}),
+                recordOf(4n, "s\uD800", free, {}),
               ],
               [
                 { grade: "4", test: "a" },
@@ -279,10 +349,10 @@ describe("a page's facts", () => {
       const loaded = yield* loadOf(
         pageOf(
           [
-            { document: free, fields: {}, line: 0n, test: "" },
-            { document: free, fields: {}, line: 1n, test: "a b" },
-            { document: free, fields: {}, line: 2n, test: "x".repeat(257) },
-            { document: free, fields: {}, line: 3n, test: "fine" },
+            recordOf(0n, "", free, {}),
+            recordOf(1n, "a b", free, {}),
+            recordOf(2n, "x".repeat(257), free, {}),
+            recordOf(3n, "fine", free, {}),
           ],
           [],
         ),
@@ -310,8 +380,8 @@ describe("a page's facts", () => {
       const loaded = yield* loadOf(
         pageOf(
           [
-            { document: "<qti-assessment-test", fields: {}, line: 0n, test: "broken" },
-            { document: free, fields: {}, line: 1n, metadata: [1], test: "listed" },
+            recordOf(0n, "broken", "<qti-assessment-test", {}),
+            recordOf(1n, "listed", free, { metadata: [1] }),
           ],
           [],
         ),
@@ -347,19 +417,8 @@ describe("a page's facts", () => {
         const loaded = yield* loadOf(
           pageOf(
             [
-              {
-                document: forwardShut,
-                fields: {},
-                line: 0n,
-                metadata: { navigation: "navigation-mode" },
-                test: "gate",
-              },
-              {
-                document: free,
-                fields: { toolsEnabled: ["calculator"] },
-                line: 1n,
-                test: "plain",
-              },
+              recordOf(0n, "gate", forwardShut, { metadata: { navigation: "navigation-mode" } }),
+              recordOf(1n, "plain", free, { fields: { toolsEnabled: ["calculator"] } }),
             ],
             [{ grade: "0", test: "gate" }],
           ),

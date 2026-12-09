@@ -14,7 +14,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as g from "@bjornpagen/grizzle";
 import { clusterDatabase } from "@qti-pie/pantry/db/connection.ts";
-import { ConfigProvider, Effect, Layer, Schema } from "effect";
+import { ConfigProvider, Effect, Layer, Option, Result, Schema } from "effect";
 import {
   closePull,
   LoaderLayer,
@@ -24,8 +24,9 @@ import {
   readerDb,
   ReaderLayer,
 } from "#checks/load.ts";
-import type { PageRecord, PullStatement } from "#checks/pull.ts";
-import { closeOf, loadOf, pullOf } from "#checks/pull.ts";
+import { utf8 } from "#checks/check.ts";
+import type { PageRecord, PullName, PullStatement } from "#checks/pull.ts";
+import { closeOf, countedWith, loadOf, noCounts, pullNameOf, pullOf } from "#checks/pull.ts";
 import { checksSettingsOf } from "#checks/test/install.ts";
 
 /**
@@ -55,7 +56,14 @@ const fixed = documentOf('navigation-mode="linear" submission-mode="individual"'
 const free = documentOf('navigation-mode="nonlinear" submission-mode="simultaneous"');
 
 /**
- * One pull opened, its pages loaded, and closed unless `open` is set: the host's steps.
+ * A pull's name, read as a host reads it.
+ */
+const nameOf = (store: string, source: bigint): PullName =>
+  Result.getOrThrow(pullNameOf({ source, store }));
+
+/**
+ * One pull opened, its pages loaded, each counted, and closed on those counts unless left open: the
+ * host's steps.
  */
 const pulled = (
   statement: PullStatement,
@@ -63,41 +71,34 @@ const pulled = (
   close: "close" | "leave-open",
 ) =>
   Effect.gen(function* pullSteps() {
-    const opened = pullOf(statement);
+    yield* openPull(pullOf(statement));
 
-    if (opened.kind === "admitted") {
-      yield* openPull(opened.facts);
-    }
-
-    let tests = 0n;
-    let refused = 0n;
+    let counts = noCounts;
 
     for (const records of pages) {
-      const page = yield* loadOf({ gates: [], pull: statement, records });
+      const page = yield* loadOf({ gates: [], pull: statement.name, records });
 
       if (page.kind !== "admitted") {
         continue;
       }
 
       yield* loadPullPage(page.facts);
-      tests += BigInt(page.facts.PullTest.length);
-      refused += BigInt(page.facts.RefusedRecord.length);
+      counts = countedWith(counts, page.facts);
     }
 
-    const closed = closeOf(statement, { refused, tests });
-
-    if (close === "close" && closed.kind === "admitted") {
-      yield* closePull(closed.facts);
+    if (close === "close") {
+      yield* closePull(closeOf(statement.name, counts));
     }
   });
 
 /**
- * A record at a line.
+ * A record at a line, with no metadata and no own fields.
  */
 const at = (line: bigint, test: string, document: string): PageRecord => ({
-  document,
+  document: utf8(document),
   fields: {},
   line,
+  metadata: Option.none(),
   test,
 });
 
@@ -155,8 +156,7 @@ const lawNamesOf = (laws: string): ReadonlySet<string> =>
  */
 const whole = (source: bigint): PullStatement => ({
   kind: "whole-reading",
-  source,
-  store: "s",
+  name: nameOf("s", source),
 });
 
 describe("the Checks level, pull after pull", () => {
@@ -197,7 +197,7 @@ describe("the Checks level, pull after pull", () => {
       assert.deepStrictEqual((yield* currentOf("s")).refusals, []);
 
       yield* pulled(
-        { kind: "subset-reading", source: 30n, store: "s" },
+        { kind: "subset-reading", name: nameOf("s", 30n) },
         [[at(0n, "t2", bad)]],
         "close",
       );
@@ -213,12 +213,12 @@ describe("the Checks level, pull after pull", () => {
       });
 
       yield* pulled(
-        { kind: "subset-reading", source: 15n, store: "s" },
+        { kind: "subset-reading", name: nameOf("s", 15n) },
         [[at(0n, "t1", bad)]],
         "close",
       );
       yield* pulled(
-        { kind: "plan", source: 40n, store: "s" },
+        { kind: "plan", name: nameOf("s", 40n) },
         [[at(0n, "t1", bad), at(1n, "t2", bad)]],
         "close",
       );
@@ -247,7 +247,7 @@ describe("the Checks level, pull after pull", () => {
     "keeps a record apart by its identifier, its digest and reason the database's, current with its reading, and names a test repeated across pages",
     () =>
       Effect.gen(function* apart() {
-        const statement = { kind: "whole-reading", source: 1n, store: "apart" } as const;
+        const statement: PullStatement = { kind: "whole-reading", name: nameOf("apart", 1n) };
 
         yield* pulled(
           statement,
@@ -284,7 +284,11 @@ describe("the Checks level, pull after pull", () => {
           ],
         );
 
-        const again = yield* loadOf({ gates: [], pull: statement, records: [at(2n, "t1", bad)] });
+        const again = yield* loadOf({
+          gates: [],
+          pull: statement.name,
+          records: [at(2n, "t1", bad)],
+        });
 
         if (again.kind === "admitted") {
           const laws = yield* loadPullPage(again.facts).pipe(
@@ -309,11 +313,7 @@ describe("the Checks level, pull after pull", () => {
 
         assert.include(admittedApart, "RefusedRecordIsRefused");
 
-        const closed = closeOf(statement, { refused: 3n, tests: 1n });
-
-        if (closed.kind === "admitted") {
-          yield* closePull(closed.facts);
-        }
+        yield* closePull({ PullDone: [{ refused: 3n, source: 1n, store: "apart", tests: 1n }] });
 
         const current = yield* db.workload.currentRefusedRecords.once({ facts: {}, params: {} });
 
@@ -336,7 +336,7 @@ describe("the Checks level, pull after pull", () => {
         at(BigInt(index), `b${String(index)}`, bad),
       );
 
-      yield* pulled({ kind: "whole-reading", source: 1n, store: "bulk" }, [records], "close");
+      yield* pulled({ kind: "whole-reading", name: nameOf("bulk", 1n) }, [records], "close");
       assert.deepStrictEqual(yield* testsOf("bulk"), [5000n]);
     }).pipe(Effect.provide(layer)),
   );
@@ -357,34 +357,28 @@ describe("the Checks level, pull after pull", () => {
           "PullDone(store, source, refused) in RefusalTally(store, source, n)",
         ]);
 
-        yield* pulled({ kind: "whole-reading", source: 1n, store: "empty" }, [], "close");
+        yield* pulled({ kind: "whole-reading", name: nameOf("empty", 1n) }, [], "close");
         assert.deepStrictEqual(yield* testsOf("empty"), []);
 
-        const statement = { kind: "whole-reading", source: 1n, store: "counted" } as const;
+        const statement: PullStatement = { kind: "whole-reading", name: nameOf("counted", 1n) };
 
         yield* pulled(statement, [[at(0n, "c1", fixed), at(1n, "c2", fixed)]], "leave-open");
 
-        const closeWith = (counts: { readonly refused: bigint; readonly tests: bigint }) => {
-          const close = closeOf(statement, counts);
-
-          return close.kind === "admitted"
-            ? lawsOf(closePull(close.facts))
-            : Effect.succeed(new Set(close.reasons.map(({ code }) => code)));
-        };
+        const closeWith = (counts: { readonly refused: bigint; readonly tests: bigint }) =>
+          lawsOf(closePull({ PullDone: [{ ...counts, source: 1n, store: "counted" }] }));
 
         assert.deepStrictEqual(yield* closeWith({ refused: 0n, tests: 1n }), tally);
         assert.deepStrictEqual(yield* closeWith({ refused: 0n, tests: 3n }), tally);
         assert.deepStrictEqual(yield* closeWith({ refused: 1n, tests: 2n }), keptTally);
-
-        const close = closeOf(statement, { refused: 0n, tests: 2n });
-
-        if (close.kind === "admitted") {
-          assert.deepStrictEqual(yield* lawsOf(closePull(close.facts)), new Set());
-        }
+        assert.deepStrictEqual(yield* closeWith({ refused: 0n, tests: 2n }), new Set());
 
         assert.deepStrictEqual(yield* testsOf("counted"), [2n]);
 
-        const late = yield* loadOf({ gates: [], pull: statement, records: [at(2n, "c3", fixed)] });
+        const late = yield* loadOf({
+          gates: [],
+          pull: statement.name,
+          records: [at(2n, "c3", fixed)],
+        });
 
         if (late.kind === "admitted") {
           assert.deepStrictEqual(yield* lawsOf(loadPullPage(late.facts)), tally);
@@ -392,7 +386,7 @@ describe("the Checks level, pull after pull", () => {
 
         const lateApart = yield* loadOf({
           gates: [],
-          pull: statement,
+          pull: statement.name,
           records: [at(3n, "a b", fixed)],
         });
 
