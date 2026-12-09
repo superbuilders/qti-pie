@@ -287,7 +287,7 @@ interface PasswordCommand {
 
 /**
  * The executable that gives each role its password, `QTI_PIE_PG_PASSWORD_COMMAND`, none where it is
- * unset or empty, as scripts/db.sh reads it,
+ * unset or empty (Effect's providers read an empty variable as unset), as scripts/db.sh reads it,
  * with the bound of one run of it, `QTI_PIE_PG_PASSWORD_COMMAND_TIMEOUT`, 60 seconds
  * ({@link passwordCommandTimeoutSeconds}) where it is unset or empty. Where the command is set, it
  * replaces both local sources: the migration identity's `QTI_PIE_PG_MIGRATION_PASSWORD` and each
@@ -303,10 +303,7 @@ const passwordCommandSetting: Config.Config<Option.Option<PasswordCommand>> = Co
   ),
 }).pipe(
   Config.map(({ command, timeout }) =>
-    command.pipe(
-      Option.filter((executable) => executable !== ""),
-      Option.map((executable) => ({ command: executable, timeout })),
-    ),
+    Option.map(command, (executable) => ({ command: executable, timeout })),
   ),
 );
 
