@@ -23,29 +23,80 @@ import type {
   SupportStatement,
 } from "@mdn/browser-compat-data";
 import { regex } from "arkregex";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import nodePath from "node:path";
-import { Predicate } from "effect";
+import { Predicate, Schema } from "effect";
 import { parseSync, Visitor } from "oxc-parser/src-js";
-import type { Node } from "oxc-parser/src-js";
+import type { Node, Program } from "oxc-parser/src-js";
 import { browserFloor } from "#plate/browser-floor.ts";
 import { cssUsesIn } from "#plate/test/css-features.ts";
 
 /**
+ * A browser's release, as the data numbers it: its major version and its minor one, `0` where the
+ * data writes none (`131` is `131.0`).
+ */
+export interface Release {
+  readonly major: number;
+  readonly minor: number;
+}
+
+/**
+ * A version as the data writes one for a release: a major version, a minor one or none, and `≤`
+ * before it where the feature came by that release at the latest.
+ */
+const releaseWritten = regex("^≤?(?<major>\\d+)(?:\\.(?<minor>\\d+))?$", "u");
+
+/**
  * Read a version the data writes: a release (`18.1`), or the last release a feature came by at the
- * latest (`≤83`, read as that release); `undefined` for none, a preview or an unknown version.
+ * latest (`≤83`, read as that release), each part a whole number, so `18.10` is a later release
+ * than `18.2`; `undefined` for none or a preview. Any other shape (`18.4.1`) is refused, since no
+ * order of releases is known for it.
  *
  * @param written The version, as the data writes it.
  * @returns The release.
+ * @throws {Error} Where the version has no shape a release is written in.
  */
-const releaseOf = (written: string | false | undefined): number | undefined => {
-  if (written === undefined || written === false) {
+export const releaseOf = (written: string | false | undefined): Release | undefined => {
+  if (written === undefined || written === false || written === "preview") {
     return undefined;
   }
 
-  const release = Number(written.startsWith("≤") ? written.slice(1) : written);
+  const parts = releaseWritten.exec(written)?.groups;
 
-  return Number.isFinite(release) ? release : undefined;
+  if (parts === undefined) {
+    throw new Error(
+      `The data writes the version "${written}", which is no release (a major version, a minor one or none, after an optional ≤): read its shape in browser-floor.ts's releaseOf.`,
+    );
+  }
+
+  return { major: Number(parts.major), minor: Number(parts.minor ?? "0") };
+};
+
+/**
+ * Whether a release comes before another: an earlier major version, or the same one and an earlier
+ * minor one.
+ *
+ * @param release The release.
+ * @param other The other.
+ * @returns Whether it does.
+ */
+export const before = (release: Release, other: Release): boolean =>
+  release.major < other.major || (release.major === other.major && release.minor < other.minor);
+
+/**
+ * Give a browser's floor release, as a release.
+ *
+ * @param browser The browser.
+ * @returns Its floor's release.
+ */
+export const floorReleaseOf = (browser: keyof typeof browserFloor): Release => {
+  const release = releaseOf(String(browserFloor[browser]));
+
+  if (release === undefined) {
+    throw new Error(`The floor names no release of ${browser}: write one in browser-floor.ts.`);
+  }
+
+  return release;
 };
 
 /**
@@ -57,7 +108,7 @@ const releaseOf = (written: string | false | undefined): number | undefined => {
  * @param release The release.
  * @returns Whether it does.
  */
-const shippedIn = (statement: SimpleSupportStatement, release: number): boolean => {
+const shippedIn = (statement: SimpleSupportStatement, release: Release): boolean => {
   const added = releaseOf(statement.version_added);
   const removed = releaseOf(statement.version_removed);
 
@@ -66,8 +117,8 @@ const shippedIn = (statement: SimpleSupportStatement, release: number): boolean 
     statement.prefix === undefined &&
     statement.alternative_name === undefined &&
     added !== undefined &&
-    added <= release &&
-    (removed === undefined || removed > release)
+    !before(release, added) &&
+    (removed === undefined || before(release, removed))
   );
 };
 
@@ -79,7 +130,7 @@ const shippedIn = (statement: SimpleSupportStatement, release: number): boolean 
  * @param release The release.
  * @returns Whether it is.
  */
-const fullIn = (statement: SimpleSupportStatement, release: number): boolean =>
+const fullIn = (statement: SimpleSupportStatement, release: Release): boolean =>
   shippedIn(statement, release) && statement.partial_implementation !== true;
 
 /**
@@ -89,7 +140,7 @@ const fullIn = (statement: SimpleSupportStatement, release: number): boolean =>
  * @param release The release.
  * @returns Whether it does.
  */
-const fullAt = (support: SupportStatement | undefined, release: number): boolean => {
+const fullAt = (support: SupportStatement | undefined, release: Release): boolean => {
   if (support === undefined) {
     return false;
   }
@@ -105,10 +156,10 @@ const fullAt = (support: SupportStatement | undefined, release: number): boolean
  */
 const floorTests: Readonly<Record<keyof typeof browserFloor, (support: SupportBlock) => boolean>> =
   {
-    chrome: (support) => fullAt(support.chrome, browserFloor.chrome),
-    firefox: (support) => fullAt(support.firefox, browserFloor.firefox),
-    safari: (support) => fullAt(support.safari, browserFloor.safari),
-    safari_ios: (support) => fullAt(support.safari_ios, browserFloor.safari_ios),
+    chrome: (support) => fullAt(support.chrome, floorReleaseOf("chrome")),
+    firefox: (support) => fullAt(support.firefox, floorReleaseOf("firefox")),
+    safari: (support) => fullAt(support.safari, floorReleaseOf("safari")),
+    safari_ios: (support) => fullAt(support.safari_ios, floorReleaseOf("safari_ios")),
   };
 
 /**
@@ -117,8 +168,8 @@ const floorTests: Readonly<Record<keyof typeof browserFloor, (support: SupportBl
  * @param support The browser's support, `undefined` where the data gives none.
  * @returns The release, `undefined` where the browser has none.
  */
-export const firstFullRelease = (support: SupportStatement | undefined): number | undefined => {
-  let first: number | undefined;
+export const firstFullRelease = (support: SupportStatement | undefined): Release | undefined => {
+  let first: Release | undefined;
 
   for (const statement of support === undefined || Array.isArray(support)
     ? (support ?? [])
@@ -129,7 +180,7 @@ export const firstFullRelease = (support: SupportStatement | undefined): number 
       added !== undefined &&
       statement.version_removed === undefined &&
       fullIn(statement, added) &&
-      (first === undefined || added < first)
+      (first === undefined || before(added, first))
     ) {
       first = added;
     }
@@ -146,7 +197,7 @@ export const firstFullRelease = (support: SupportStatement | undefined): number 
  * @param release The release.
  * @returns Whether it does.
  */
-const shippedAt = (support: SupportStatement | undefined, release: number): boolean =>
+const shippedAt = (support: SupportStatement | undefined, release: Release): boolean =>
   support !== undefined &&
   (Array.isArray(support) ? support : [support]).some((statement) => shippedIn(statement, release));
 
@@ -157,10 +208,10 @@ const shippedAt = (support: SupportStatement | undefined, release: number): bool
 const presentTests: Readonly<
   Record<keyof typeof browserFloor, (support: SupportBlock) => boolean>
 > = {
-  chrome: (support) => shippedAt(support.chrome, browserFloor.chrome),
-  firefox: (support) => shippedAt(support.firefox, browserFloor.firefox),
-  safari: (support) => shippedAt(support.safari, browserFloor.safari),
-  safari_ios: (support) => shippedAt(support.safari_ios, browserFloor.safari_ios),
+  chrome: (support) => shippedAt(support.chrome, floorReleaseOf("chrome")),
+  firefox: (support) => shippedAt(support.firefox, floorReleaseOf("firefox")),
+  safari: (support) => shippedAt(support.safari, floorReleaseOf("safari")),
+  safari_ios: (support) => shippedAt(support.safari_ios, floorReleaseOf("safari_ios")),
 };
 
 /**
@@ -413,37 +464,217 @@ const nameOf = (node: Node): string | undefined =>
   node.type === "Identifier" ? node.name : stringOf(node);
 
 /**
- * Give the static text of a stylesheet a module writes: a string literal's value, a template's
- * text with each expression read as the identifier `x`, the elements of an array its `join` joins,
- * or what a `const` bound to one of those holds.
+ * What a reading of a module's values knows of its source: each `const`, by name, and its
+ * initializer, less those the reading has followed already, so a reading ends; and each function's
+ * returned expressions, `null` for a bare `return`, its own and not a function's inside it.
+ */
+interface Bound {
+  readonly consts: ReadonlyMap<string, Node>;
+  readonly returns: ReadonlyMap<Node, readonly (Node | null)[]>;
+}
+
+/**
+ * Give the bindings less one name, once a reading has followed it.
+ *
+ * @param bound The bindings.
+ * @param name The name followed.
+ * @returns The bindings left.
+ */
+const followed = (bound: Bound, name: string): Bound => ({
+  consts: new Map([...bound.consts].filter(([other]) => other !== name)),
+  returns: bound.returns,
+});
+
+/**
+ * Give the expressions a function returns: a concise body's, and each `return`'s of a block body.
+ *
+ * @param node The function.
+ * @param bound What the reading knows of the source.
+ * @returns The expressions, `undefined` where the node is no function or a `return` returns none.
+ */
+const returnedBy = (node: Node, bound: Bound): readonly Node[] | undefined => {
+  if (node.type !== "ArrowFunctionExpression" && node.type !== "FunctionExpression") {
+    return undefined;
+  }
+
+  if (node.body !== null && node.body.type !== "BlockStatement") {
+    return [node.body];
+  }
+
+  const returned = bound.returns.get(node) ?? [];
+
+  return returned.every(Predicate.isNotNull) ? returned : undefined;
+};
+
+/**
+ * Read what a module's source binds: each `const` by name, and each function's returns.
+ *
+ * @param program The source's program.
+ * @returns What a reading knows of it.
+ */
+const boundIn = (program: Program): Bound => {
+  const consts = new Map<string, Node>();
+  const returns = new Map<Node, (Node | null)[]>();
+  const functions: Node[] = [];
+  const entered = (node: Node): void => {
+    functions.push(node);
+    returns.set(node, []);
+  };
+  const left = (): void => {
+    functions.pop();
+  };
+
+  new Visitor({
+    ArrowFunctionExpression: entered,
+    "ArrowFunctionExpression:exit": left,
+    FunctionDeclaration: entered,
+    "FunctionDeclaration:exit": left,
+    FunctionExpression: entered,
+    "FunctionExpression:exit": left,
+    ReturnStatement: (node) => {
+      const within = functions.at(-1);
+
+      if (within !== undefined) {
+        returns.get(within)?.push(node.argument);
+      }
+    },
+    VariableDeclarator: (node) => {
+      if (node.id.type === "Identifier" && node.init !== null) {
+        consts.set(node.id.name, node.init);
+      }
+    },
+  }).visit(program);
+
+  return { consts, returns };
+};
+
+/**
+ * Give every text a value a module writes may hold, so a reading of them reads more than the module
+ * writes, never less: a string literal's value; a template's text with each expression read as the
+ * identifier `x`; both arms of a choice (`a ? b : c`); each element of an array, a spread's too;
+ * what a `.join(…)` of one joins, what a `.map(…)`'s function returns, what a call of a function a
+ * `const` holds returns; or what a `const` bound to one of those holds, through any number of
+ * `const`s.
  *
  * @param node The value written.
- * @param bound Each `const` of the source, by name, and its initializer.
- * @returns The text, `undefined` where the value is none of those.
+ * @param bound The `const`s of the source not yet followed.
+ * @returns The texts, `undefined` where the value is none of those.
  */
-const sheetTextOf = (node: Node, bound: ReadonlyMap<string, Node>): string | undefined => {
+const textsOf = (node: Node, bound: Bound): readonly string[] | undefined => {
+  const all = (nodes: readonly (Node | null)[], within: Bound): readonly string[] | undefined => {
+    const texts: string[] = [];
+
+    for (const each of nodes) {
+      const read =
+        each === null
+          ? []
+          : each.type === "SpreadElement"
+            ? textsOf(each.argument, within)
+            : textsOf(each, within);
+
+      if (read === undefined) {
+        return undefined;
+      }
+
+      for (const text of read) {
+        texts.push(text);
+      }
+    }
+
+    return texts;
+  };
+
   if (node.type === "TemplateLiteral") {
-    return node.quasis.map((quasi) => quasi.value.cooked ?? quasi.value.raw).join("x");
+    return [node.quasis.map((quasi) => quasi.value.cooked ?? quasi.value.raw).join("x")];
   }
 
   if (node.type === "Identifier") {
-    const init = bound.get(node.name);
+    const init = bound.consts.get(node.name);
 
-    return init === undefined ? undefined : sheetTextOf(init, new Map());
+    return init === undefined ? undefined : textsOf(init, followed(bound, node.name));
   }
 
-  if (
-    node.type === "CallExpression" &&
-    node.callee.type === "MemberExpression" &&
-    nameOf(node.callee.property) === "join" &&
-    node.callee.object.type === "ArrayExpression"
-  ) {
-    return node.callee.object.elements
-      .map((element) => (element === null ? "" : (sheetTextOf(element, bound) ?? "")))
-      .join("");
+  if (node.type === "ConditionalExpression") {
+    return all([node.consequent, node.alternate], bound);
   }
 
-  return stringOf(node);
+  if (node.type === "ArrayExpression") {
+    return all(node.elements, bound);
+  }
+
+  if (node.type !== "CallExpression") {
+    const text = stringOf(node);
+
+    return text === undefined ? undefined : [text];
+  }
+
+  const { callee } = node;
+  const method =
+    callee.type === "MemberExpression" && !callee.computed ? nameOf(callee.property) : undefined;
+
+  if (callee.type === "MemberExpression" && method === "join") {
+    return textsOf(callee.object, bound);
+  }
+
+  if (callee.type === "MemberExpression" && method === "map") {
+    const [mapper] = node.arguments;
+    const returned = mapper === undefined ? undefined : returnedBy(mapper, bound);
+
+    return returned === undefined ? undefined : all(returned, bound);
+  }
+
+  if (callee.type !== "Identifier") {
+    return undefined;
+  }
+
+  const init = bound.consts.get(callee.name);
+  const returned = init === undefined ? undefined : returnedBy(init, bound);
+
+  return returned === undefined ? undefined : all(returned, followed(bound, callee.name));
+};
+
+/**
+ * Whether a value a module writes is made of text of its own: a string literal or a template, a `+`
+ * of which either side is, a choice (`a ? b : c`, `a || b`, `a ?? b`) of which either arm is, or a
+ * `const` bound to one, through any number of `const`s. A call's or a member's value is the value
+ * it computes, not the text it reads (`String(n)`, `map.get("k")`), so it is none.
+ *
+ * @param node The value.
+ * @param bound What the reading knows of the source.
+ * @returns Whether it is.
+ */
+const madeOfText = (node: Node, bound: Bound): boolean => {
+  const value = bare(node);
+
+  if (value.type === "TemplateLiteral") {
+    return true;
+  }
+
+  if (value.type === "Literal") {
+    return Predicate.isString(value.value);
+  }
+
+  if (value.type === "BinaryExpression") {
+    return (
+      value.operator === "+" && (madeOfText(value.left, bound) || madeOfText(value.right, bound))
+    );
+  }
+
+  if (value.type === "ConditionalExpression") {
+    return madeOfText(value.consequent, bound) || madeOfText(value.alternate, bound);
+  }
+
+  if (value.type === "LogicalExpression") {
+    return madeOfText(value.left, bound) || madeOfText(value.right, bound);
+  }
+
+  if (value.type !== "Identifier") {
+    return false;
+  }
+
+  const init = bound.consts.get(value.name);
+
+  return init !== undefined && madeOfText(init, followed(bound, value.name));
 };
 
 /**
@@ -472,15 +703,38 @@ export interface ModuleCss {
 }
 
 /**
- * Give a style value as a module writes it: a literal's or a template's text, each expression read
- * as the identifier `x`; anything else, a value the module computes, as `x`.
+ * Give each value a style property may be given as a module writes it: each text {@link textsOf}
+ * reads in it, each expression read as the identifier `x`; a value the module computes from values
+ * alone, with no text of its own (a number, a size it measured), as `x`, since it is no feature;
+ * `undefined` for a value made of text the reader cannot read (`"oklch(" + v + ")"`), which is
+ * refused, since its text could hold a feature.
  *
  * @param node The value.
- * @param bound Each `const` of the source, by name, and its initializer.
- * @returns The value's text.
+ * @param bound The `const`s of the source.
+ * @returns The values, `undefined` where they cannot be read.
  */
-const styleValueOf = (node: Node | undefined, bound: ReadonlyMap<string, Node>): string =>
-  node === undefined ? "x" : (sheetTextOf(node, bound) ?? "x");
+const styleValuesOf = (node: Node | undefined, bound: Bound): readonly string[] | undefined => {
+  if (node === undefined) {
+    return ["x"];
+  }
+
+  return textsOf(node, bound) ?? (madeOfText(node, bound) ? undefined : ["x"]);
+};
+
+/**
+ * Each method that puts a node or text into an element, which a module may not call on a `style`
+ * element it makes: its text is written through `textContent` alone.
+ */
+const childWriters: ReadonlySet<string> = new Set([
+  "append",
+  "appendChild",
+  "insertAdjacentElement",
+  "insertAdjacentText",
+  "insertBefore",
+  "prepend",
+  "replaceChild",
+  "replaceChildren",
+]);
 
 /**
  * Whether an expression is an element's `style`: `<expression>.style`.
@@ -565,19 +819,33 @@ const htmlCssOf = (html: string): readonly string[] => [
  * grammar is the only one a module styles in: a computed property name, `cssText`, `style` written
  * whole, an alias of `style` or a destructuring of it, `Object.assign` onto it,
  * `setAttribute("style", …)`, HTML from anything but a string literal, any other reach of
- * `attributeStyleMap`, and every name of {@link cssomNames}.
+ * `attributeStyleMap`, every name of {@link cssomNames}, a source the parser cannot read, a style
+ * element's text from a value the reader cannot read or written but by `textContent =` (`+=`,
+ * `innerText`, `innerHTML`, `append` and the other {@link childWriters}), and a style value that
+ * holds text the reader cannot read whole.
  *
  * @param file The source's name, which the parser reads its language from.
  * @param source The source, a script.
  * @returns The stylesheet, and what is refused.
  */
 export const moduleCssIn = (file: string, source: string): ModuleCss => {
-  const { program } = parseSync(file, source, { lang: "js" });
-  const bound = new Map<string, Node>();
+  const { errors, program } = parseSync(file, source, { lang: "js" });
+  const bound = boundIn(program);
   const sheets = new Set<string>();
   const written: string[] = [];
   const declarations: string[] = [];
-  const refused: string[] = [];
+  const refused: string[] = errors.map((error) => `${file}: parse error: ${error.message}`);
+  const declared = (name: string, value: Node | undefined): void => {
+    const values = styleValuesOf(value, bound);
+
+    if (values === undefined) {
+      refused.push(`${file}: the value of ${name} computed from text the reader cannot read`);
+    } else {
+      for (const each of values) {
+        declarations.push(`${name}:${each}`);
+      }
+    }
+  };
   const typedStyles = new WeakSet<Node>();
   const htmlWritten = (method: string, html: Node | undefined): void => {
     const text = stringOf(html);
@@ -609,7 +877,7 @@ export const moduleCssIn = (file: string, source: string): ModuleCss => {
     if (name === undefined) {
       refused.push(`${file}: style written through ${method} with a computed property`);
     } else {
-      declarations.push(`${name}:${styleValueOf(value, bound)}`);
+      declared(name, value);
     }
   };
 
@@ -623,21 +891,29 @@ export const moduleCssIn = (file: string, source: string): ModuleCss => {
 
       const member = target.computed ? stringOf(target.property) : nameOf(target.property);
 
-      if (member === "style") {
+      if (target.object.type === "Identifier" && sheets.has(target.object.name)) {
+        const texts = textsOf(node.right, bound);
+
+        if (member !== "textContent" || node.operator !== "=") {
+          refused.push(
+            `${file}: a style element's ${member ?? "computed property"} written with ${node.operator}`,
+          );
+        } else if (texts === undefined) {
+          refused.push(`${file}: a style element's text from a value the reader cannot read`);
+        } else {
+          for (const text of texts) {
+            written.push(text);
+          }
+        }
+      } else if (member === "style") {
         refused.push(`${file}: an element's style written whole`);
       } else if (member !== undefined && htmlProperties.has(member)) {
         htmlWritten(member, node.right);
-      } else if (
-        member === "textContent" &&
-        target.object.type === "Identifier" &&
-        sheets.has(target.object.name)
-      ) {
-        written.push(sheetTextOf(node.right, bound) ?? "");
       } else if (styleObject(target.object)) {
         if (member === undefined || member === "cssText") {
           refused.push(`${file}: style written as ${member ?? "a computed property"}`);
         } else {
-          declarations.push(`${kebabOf(member)}:${styleValueOf(node.right, bound)}`);
+          declared(kebabOf(member), node.right);
         }
       }
     },
@@ -661,7 +937,14 @@ export const moduleCssIn = (file: string, source: string): ModuleCss => {
         typedStyles.add(callee.object);
       }
 
-      if (htmlAt !== undefined) {
+      if (
+        method !== undefined &&
+        childWriters.has(method) &&
+        callee.object.type === "Identifier" &&
+        sheets.has(callee.object.name)
+      ) {
+        refused.push(`${file}: a style element's text written through ${method}`);
+      } else if (htmlAt !== undefined) {
         htmlWritten(method ?? "", node.arguments[htmlAt]);
       } else if (typedStyle || (method === "setProperty" && styleObject(callee.object))) {
         propertySet(method, first, second);
@@ -698,8 +981,6 @@ export const moduleCssIn = (file: string, source: string): ModuleCss => {
       if (node.id.type !== "Identifier" || node.init === null) {
         return;
       }
-
-      bound.set(node.id.name, node.init);
 
       const { init } = node;
 
@@ -839,21 +1120,24 @@ const globalObjects: ReadonlySet<string> = new Set(["frames", "globalThis", "sel
  * Give the features a script's source uses that the data holds by key: its syntax (a class's
  * private names and static parts, a logical assignment, optional chaining and `??`, a `using`
  * declaration, a numeric separator, a regular expression's lookbehind, modifiers, named groups and
- * flags; a brand check, `#x in o`, is a binary expression whose left is a private name, which the
- * parser's `BinaryExpression` type leaves out, as its `PrivateInExpression`), and each global it
- * names that it does not declare itself, a JavaScript built-in, a DOM interface or function, or a
- * member of `Window`, with each static member it reads of one; and each name the data has no entry
- * for, under `unknown`, so a key this function writes is one the data has. A prototype's member,
- * which the source does not say the owner of, is held by the runs the suites drive the code in, in
- * a realm without the members the floor lacks. A global is reached by its name or as a member of
- * the global object (`window.fetch`, `globalThis["Promise"]`), through any cast or parentheses;
- * a `const` the source declares once, bound to a global's own name or member chain (`const P =
- * Promise`, `const w = window`), is that global, so each use through it (`P.try`, `new P`,
- * `instanceof P`, `w.fetch`) is judged as the global's; every other reach of a global with members
- * of its own is refused, so no static member escapes the check: a destructuring of it, a computed
- * member of it, its binding to any other name (a `let` or a `var`, an assignment, a name the source
- * declares more than once), a member read of an expression that may be it (`(0, Promise).try`,
- * `(a || Promise).try`), and its reach through `Reflect` or `Object.getOwnPropertyDescriptor`.
+ * flags, whether it is a literal or made from a pattern's text by `new RegExp`, `RegExp(…)` or a
+ * maker arkregex exports (`regex(…)`, `regex.as(…)`), each of which compiles its text as `new
+ * RegExp` does; a brand check, `#x in o`, is a binary expression whose left is a private name,
+ * which the parser's `BinaryExpression` type leaves out, as its `PrivateInExpression`), and each
+ * global it names that it does not declare itself, a JavaScript built-in, a DOM interface or
+ * function, or a member of `Window`, with each static member it reads of one; and each name the
+ * data has no entry for, under `unknown`, so a key this function writes is one the data has. A
+ * prototype's member, which the source does not say the owner of, is held by the runs the suites
+ * drive the code in, in a realm without the members the floor lacks. A global is reached by its
+ * name or as a member of the global object (`window.fetch`, `globalThis["Promise"]`), through any
+ * cast or parentheses; a `const` the source declares once, bound to a global's own name or member
+ * chain (`const P = Promise`, `const w = window`), is that global, so each use through it (`P.try`,
+ * `new P`, `instanceof P`, `w.fetch`) is judged as the global's; every other reach of a global with
+ * members of its own is refused, so no static member escapes the check: a destructuring of it, a
+ * computed member of it, its binding to any other name (a `let` or a `var`, an assignment, a name
+ * the source declares more than once), a member read of an expression that may be it (`(0,
+ * Promise).try`, `(a || Promise).try`), and its reach through `Reflect` or
+ * `Object.getOwnPropertyDescriptor`.
  *
  * @param file The source's name, which the parser reads its language from.
  * @param source The source, a script or a module.
@@ -913,6 +1197,25 @@ export const keysIn = (file: string, source: string): readonly string[] => {
     declared.add(name);
     declarations.set(name, (declarations.get(name) ?? 0) + 1);
   };
+  const patternMakers = new Set<string>();
+  const patternMade = (callee: Node, written: readonly Node[]): void => {
+    const maker = bare(callee);
+    const named =
+      maker.type === "MemberExpression" && !maker.computed && nameOf(maker.property) === "as"
+        ? bare(maker.object)
+        : maker;
+
+    if (
+      named.type === "Identifier" &&
+      (patternMakers.has(named.name) || (named.name === "RegExp" && !declared.has("RegExp")))
+    ) {
+      const [text, flags] = written;
+
+      for (const key of patternKeys(stringOf(text) ?? "", stringOf(flags) ?? "")) {
+        found.add(key);
+      }
+    }
+  };
 
   new Visitor({
     ArrowFunctionExpression: (node) => {
@@ -946,6 +1249,13 @@ export const keysIn = (file: string, source: string): readonly string[] => {
         ...node.params.flatMap((parameter) => boundBy(parameter)),
       ]) {
         declare(name);
+      }
+    },
+    ImportDeclaration: (node) => {
+      if (node.source.value === "arkregex") {
+        for (const specifier of node.specifiers) {
+          patternMakers.add(specifier.local.name);
+        }
       }
     },
     ImportSpecifier: (node) => {
@@ -1007,6 +1317,8 @@ export const keysIn = (file: string, source: string): readonly string[] => {
     CallExpression: (node) => {
       const callee = bare(node.callee);
       const [first] = node.arguments;
+
+      patternMade(callee, node.arguments);
       const via =
         callee.type === "MemberExpression" && !callee.computed
           ? `${globalNamed(callee.object) ?? ""}.${nameOf(callee.property) ?? ""}`
@@ -1108,13 +1420,7 @@ export const keysIn = (file: string, source: string): readonly string[] => {
       }
     },
     NewExpression: (node) => {
-      if (node.callee.type === "Identifier" && node.callee.name === "RegExp") {
-        const [text, flags] = node.arguments;
-
-        for (const key of patternKeys(stringOf(text) ?? "", stringOf(flags) ?? "")) {
-          found.add(key);
-        }
-      }
+      patternMade(node.callee, node.arguments);
     },
     Property: (node) => {
       if (!node.computed) {
@@ -1368,17 +1674,165 @@ export const lackedCssIn = (css: string): readonly string[] => {
 };
 
 /**
- * Give every module of plate's source some modules reach, the modules themselves among them: each
- * one a module imports or re-exports by plate's own specifier (`#plate/…`), its value imports
- * alone, since a type-only import or export runs nothing, and so on until none is new.
- *
- * @param entries The modules to start from, by their paths.
- * @param root Plate's source folder, which `#plate/` names.
- * @returns The modules reached, by their paths, sorted.
+ * A package of the workspace, as the closure reads it: its folder and its two maps.
  */
-export const importClosure = (entries: readonly string[], root: string): readonly string[] => {
+interface WorkspacePackage {
+  readonly folder: string;
+  readonly imports: Readonly<Record<string, unknown>>;
+  readonly exports: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * A package's manifest, as the closure reads it: its name, and its `"imports"` and `"exports"`
+ * maps, each target a path or the targets of conditions, by condition.
+ */
+const Manifest = Schema.Struct({
+  exports: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+  imports: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+  name: Schema.String,
+});
+
+/**
+ * The conditions a module the island runs is resolved under, in the order a browser's bundler tries
+ * them: the island runs in a page, so `browser` before `default`.
+ */
+const islandConditions: readonly string[] = ["browser", "import", "default"];
+
+/**
+ * Give the path a map's target names under the island's conditions.
+ *
+ * @param target The target.
+ * @returns The path, `undefined` where no condition the island meets is written.
+ */
+const targetPathOf = (target: unknown): string | undefined => {
+  if (Predicate.isString(target)) {
+    return target;
+  }
+
+  const condition = islandConditions.find((each) => Predicate.hasProperty(target, each));
+
+  return condition === undefined || !Predicate.hasProperty(target, condition)
+    ? undefined
+    : targetPathOf(target[condition]);
+};
+
+/**
+ * Give the target a map gives a specifier: its own key's, or a `*` key's whose prefix and suffix
+ * hold it, with the part `*` stands for put into the target's `*`.
+ *
+ * @param map The map.
+ * @param specifier The specifier, as the map's keys write it.
+ * @returns The path, relative to the package's folder, `undefined` where the map names none.
+ */
+const mappedPathOf = (
+  map: Readonly<Record<string, unknown>>,
+  specifier: string,
+): string | undefined => {
+  const own = map[specifier];
+
+  if (own !== undefined) {
+    return targetPathOf(own);
+  }
+
+  for (const [key, target] of Object.entries(map)) {
+    const [prefix, suffix, ...more] = key.split("*");
+
+    if (
+      prefix !== undefined &&
+      suffix !== undefined &&
+      more.length === 0 &&
+      specifier.startsWith(prefix) &&
+      specifier.endsWith(suffix) &&
+      specifier.length >= prefix.length + suffix.length
+    ) {
+      const path = targetPathOf(target);
+
+      return path?.replace("*", specifier.slice(prefix.length, specifier.length - suffix.length));
+    }
+  }
+
+  return undefined;
+};
+
+/**
+ * The prefix of the specifier of a package of qti-pie's workspace.
+ */
+const workspaceScope = "@qti-pie/";
+
+/**
+ * Read the packages of qti-pie's workspace, each a folder of the folder plate's sits in, by name.
+ *
+ * @param packages The folder of the workspace's packages.
+ * @returns Each package, by its name.
+ */
+const workspacePackagesIn = (packages: string): ReadonlyMap<string, WorkspacePackage> =>
+  new Map(
+    readdirSync(packages, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .flatMap((entry) => {
+        const folder = nodePath.join(packages, entry.name);
+        const manifest = nodePath.join(folder, "package.json");
+
+        if (!existsSync(manifest)) {
+          return [];
+        }
+
+        const read = Schema.decodeUnknownSync(Schema.fromJsonString(Manifest))(
+          readFileSync(manifest, "utf-8"),
+        );
+
+        return [
+          [
+            read.name,
+            { exports: read.exports ?? {}, folder, imports: read.imports ?? {} },
+          ] as const,
+        ];
+      }),
+  );
+
+/**
+ * Give every module of qti-pie's workspace some modules reach, the modules themselves among them:
+ * each one a module imports or re-exports by a specifier its own package's `"imports"` map names
+ * (`#plate/…`, `#crust/…`) or by a workspace package's name and a subpath its `"exports"` map names
+ * (`@qti-pie/processing/value.ts`), resolved under the conditions a browser's bundler meets, its
+ * value imports alone, since a type-only import or export runs nothing, and so on until none is
+ * new. A dependency outside the workspace is not followed; a specifier of the workspace's that no
+ * map names is refused, since its module could not be checked.
+ *
+ * @param entries The modules to start from, by their paths, each in a package of the workspace.
+ * @param packages The folder of the workspace's packages.
+ * @returns The modules reached, by their paths, sorted.
+ * @throws {Error} Where a module imports a specifier of the workspace's that no map names.
+ */
+export const importClosure = (entries: readonly string[], packages: string): readonly string[] => {
+  const workspace = workspacePackagesIn(packages);
+  const owners = [...workspace.values()];
+  const ownerOf = (file: string): WorkspacePackage | undefined =>
+    owners.find(({ folder }) => file.startsWith(`${folder}${nodePath.sep}`));
   const reached = new Set<string>();
   const waiting = [...entries];
+  const resolved = (file: string, specifier: string): string | undefined => {
+    const owner = ownerOf(file);
+
+    if (specifier.startsWith("#") && owner !== undefined) {
+      const path = mappedPathOf(owner.imports, specifier);
+
+      return path === undefined ? undefined : nodePath.join(owner.folder, path);
+    }
+
+    const named = [...workspace.entries()].find(
+      ([name]) => specifier === name || specifier.startsWith(`${name}/`),
+    );
+
+    if (named === undefined) {
+      return undefined;
+    }
+
+    const [name, target] = named;
+    const path = mappedPathOf(target.exports, `.${specifier.slice(name.length)}`);
+
+    return path === undefined ? undefined : nodePath.join(target.folder, path);
+  };
 
   for (let file = waiting.pop(); file !== undefined; file = waiting.pop()) {
     if (reached.has(file)) {
@@ -1398,8 +1852,18 @@ export const importClosure = (entries: readonly string[], root: string): readonl
           ? statement.source?.value
           : undefined;
 
-      if (specifier?.startsWith("#plate/") === true) {
-        waiting.push(nodePath.join(root, specifier.slice("#plate/".length)));
+      if (specifier === undefined) {
+        continue;
+      }
+
+      const path = resolved(file, specifier);
+
+      if (path !== undefined) {
+        waiting.push(path);
+      } else if (specifier.startsWith("#") || specifier.startsWith(workspaceScope)) {
+        throw new Error(
+          `${file} imports ${specifier}, which no "imports" or "exports" map of qti-pie's workspace names: name it in its package's map, so the closure can follow it.`,
+        );
       }
     }
   }

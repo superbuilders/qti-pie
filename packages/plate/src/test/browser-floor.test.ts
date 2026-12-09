@@ -31,17 +31,21 @@ import { assert, describe, it } from "@effect/vitest";
 import { browserFloor } from "#plate/browser-floor.ts";
 import {
   atFloor,
+  before,
   compatOf,
   cssKeyOf,
   firstFullRelease,
+  floorReleaseOf,
   importClosure,
   keysIn,
   lackedIn,
   moduleCssIn,
   partialMembers,
   partialReachedIn,
+  releaseOf,
   removeLaterMembers,
 } from "#plate/test/browser-floor.ts";
+import type { Release } from "#plate/test/browser-floor.ts";
 import { cssImportsIn, cssUsesIn } from "#plate/test/css-features.ts";
 
 /**
@@ -228,7 +232,9 @@ const reviewedPartialMembers: readonly string[] = [
  * of it: Chrome 38, Safari 8, Firefox 13), never the custom element registry's: count-placements
  * reads the counter or zone a press passes through from its map of the board's buttons, and the
  * PCI island's reader of a frame message reads its kind's reader from a map built of
- * `Object.entries`, never a font set's.
+ * `Object.entries`, never a font set's. The processing modules the island imports name `length`
+ * of a string or an array, `values` of a container value's members and `type` of a tagged value,
+ * none a DOM member.
  */
 const reviewedPartialReach: readonly string[] = [
   "held.ts: CustomElementRegistry.get",
@@ -260,6 +266,10 @@ const reviewedPartialReach: readonly string[] = [
   "ui/responses.tsx: CustomElementRegistry.get",
   "ui/responses.tsx: FontFaceSet.values",
   "ui/responses.tsx: SourceBufferList.length",
+  "../../processing/src/lexical.ts: SourceBufferList.length",
+  "../../processing/src/value.ts: FontFaceSet.values",
+  "../../processing/src/value.ts: SourceBufferList.length",
+  "../../processing/src/value.ts: WakeLockSentinel.type",
   "ui/portable-custom/frame-boot.ts: CustomElementRegistry.get",
   "ui/portable-custom/frame-boot.ts: SourceBufferList.length",
   "ui/portable-custom/frame-boot.ts: WakeLockSentinel.type",
@@ -347,8 +357,8 @@ const unguardedFindings: readonly string[] = [
 
 /**
  * Give the source of each module the island runs in a host's page: the island's own modules (the
- * folder's, but its tests and the frame's page and boot) and every module of plate's they import,
- * by value, as `importClosure` follows them, each by its path in `src/`.
+ * folder's, but its tests and the frame's page and boot) and every module of qti-pie's workspace
+ * they import, by value, as `importClosure` follows them, each by its path from plate's `src/`.
  *
  * @returns Each module's name and text.
  */
@@ -362,7 +372,7 @@ const islandFiles = (): readonly { readonly name: string; readonly text: string 
           !name.startsWith("frame-"),
       )
       .map((name) => path.join(islandFolder, name)),
-    source,
+    path.join(source, "..", ".."),
   ).map((file) => ({ name: path.relative(source, file), text: readFileSync(file, "utf-8") }));
 
 /**
@@ -468,6 +478,26 @@ describe("the hosts' browser floor", () => {
   });
 });
 
+describe("a release the data writes", () => {
+  it("is ordered by its major version, then by its minor one, each a whole number, and refused in any other shape", () => {
+    const ordered = ["17.4", "≤18", "18.2", "18.10", "131"];
+    const pairs = ordered.slice(1).map((later, index) => {
+      const a = releaseOf(ordered[index]);
+      const b = releaseOf(later);
+
+      return a !== undefined && b !== undefined && before(a, b) && !before(b, a);
+    });
+
+    assert.deepStrictEqual(
+      pairs,
+      [true, true, true, true],
+      "Semantic Versioning 2.0.0 §11 orders versions numerically part by part, so a minor version 10 follows 2",
+    );
+    assert.throws(() => releaseOf("18.4.1"));
+    assert.strictEqual(releaseOf("preview"), undefined);
+  });
+});
+
 describe("the realm's removal", () => {
   it("takes a member out of its owner's prototype where it takes the owner out too, so an instance lacks it", () => {
     assert.strictEqual(
@@ -544,7 +574,7 @@ describe("the floor's Firefox", () => {
     named(bootFiles());
     named(moduleFiles());
 
-    let derived = 0;
+    let derived: Release = { major: 0, minor: 0 };
     const none: string[] = [];
 
     for (const [key, name] of used) {
@@ -553,13 +583,13 @@ describe("the floor's Firefox", () => {
       if (release === undefined) {
         none.push(`${name}: ${key}`);
       } else {
-        derived = Math.max(derived, release);
+        derived = before(derived, release) ? release : derived;
       }
     }
 
     assert.deepStrictEqual(
       { derived, none },
-      { derived: browserFloor.firefox, none: [] },
+      { derived: floorReleaseOf("firefox"), none: [] },
       "The floor's Firefox is derived, never picked: the latest of the first full releases of every feature plate's stylesheets, the boot, the island and Alpha's PCI modules use, but the findings, which the floor's other browsers lack too. A feature Firefox never fully supports has no release to derive from.",
     );
   });
@@ -652,6 +682,25 @@ describe("the source reader", () => {
     );
   });
 
+  it("reads the pattern of a regular expression made from text, by `new RegExp`, `RegExp(…)` or arkregex's `regex`, as the literal's", () => {
+    assert.deepStrictEqual(
+      keysIn(
+        "m.ts",
+        'import { regex as r } from "arkregex"; r("(?<=a)b", "u"); r.as("(?<n>c)", "d"); RegExp("x", "s"); new RegExp("y", "v");',
+      ).filter(
+        (key) => key.startsWith("javascript.regular_expressions") || key.includes("RegExp."),
+      ),
+      [
+        "javascript.builtins.RegExp.dotAll",
+        "javascript.builtins.RegExp.hasIndices",
+        "javascript.builtins.RegExp.unicodeSets",
+        "javascript.regular_expressions.lookbehind_assertion",
+        "javascript.regular_expressions.named_capturing_group",
+      ],
+      "ECMA-262 §22.2.4.1: RegExp called as a function makes a RegExp as `new RegExp` does, and arkregex's `regex` returns `new RegExp(text, flags)`",
+    );
+  });
+
   it("judges each use through a const bound once to a global as the global's own", () => {
     assert.deepStrictEqual(
       keysIn(
@@ -695,5 +744,37 @@ describe("the source reader", () => {
         ],
       },
     );
+  });
+
+  it("refuses a style element's text written but by `textContent =`, from a value it cannot read, a value made of text it cannot read, and a source it cannot parse", () => {
+    assert.deepStrictEqual(
+      moduleCssIn(
+        "m.js",
+        `const a = (el, v, t) => {
+          const sheet = document.createElement("style");
+          const rule = ".b { zoom: 2 }";
+          const named = rule;
+          sheet.textContent = named;
+          sheet.textContent += ".c{}";
+          sheet.textContent = t;
+          sheet.innerText = ".d{}";
+          sheet.append(".e{}");
+          el.style.color = "oklch(" + v + ")";
+          el.style.width = v;
+          el.style.height = \`\${v}px\`;
+        };`,
+      ),
+      {
+        css: ".b { zoom: 2 }\nx{width:x;height:xpx}",
+        refused: [
+          "m.js: a style element's textContent written with +=",
+          "m.js: a style element's text from a value the reader cannot read",
+          "m.js: a style element's innerText written with =",
+          "m.js: a style element's text written through append",
+          "m.js: the value of color computed from text the reader cannot read",
+        ],
+      },
+    );
+    assert.isNotEmpty(moduleCssIn("m.js", "const = ;").refused);
   });
 });
