@@ -61,7 +61,7 @@ import { asMicros, Micros, Moment, toMicros } from "#ledger/sittings.ts";
  * - `endedAt`, its end's instant; `endedBy` (`PartEndedBy`), `time` where its time ran out by its
  *   end, else who ended it (`PartEnd.by`): a list of at most one, its three rules disjoint (an end
  *   by time, or one by its writer with no run-out by it), which grizzle's evidence proves no option
- *   of.
+ *   of (docs/grizzle-findings.md, "A union of disjoint rules proves no option").
  *
  * @param delivery The delivery level.
  * @returns The read of a sitting's parts, by the sitting's key.

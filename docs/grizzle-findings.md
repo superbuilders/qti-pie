@@ -4061,3 +4061,28 @@ Fixed in grizzle `c8c04752` ("read an escaped `}` as the engine does") and `991d
 vendored at `64da76fa`. qti-pie met it at `69e4d879`, the pin's first target, and wrote pantry's `Affix`
 (`src/qti/expressions.ts`) with the braces as the class `[{}]` until the pin moved to `64da76fa`; `Affix` writes
 `\{|\}` again, and no workaround is left.
+
+## A union of disjoint rules proves no option (grizzle limit; at the pin `ba267d2a`, unchanged on trunk `8cb57481`, lane FX-LEDGER, 2026-12-09)
+
+Neon round 3, ledger-core a7, asked why three of the ledger's attachments of at most one row are delivered as
+`"array"`. Triaged against grizzle's evidence at the pin:
+
+- **Our misuse, fixed here.** `sessionControlOf`'s `counted` (`packages/ledger/src/session-control.ts`) is an
+  aggregate grouped by the session's key, which grizzle keys by its group terms
+  (`vendor/grizzle/packages/engine/src/types/evidence/evidence.ts:54`), matched by the parent's key. It was refused
+  as `"option"` only because the ledger typed the parent's fields as `Term<…, unknown, unknown, …>`: an origin of
+  `unknown` states nothing, and the reads-and-writes guide asks for `Term<T, unknown, InputOrigin, Sql, V>` ("grizzle
+  knows each result's keys", `vendor/grizzle/docs/reads-and-writes.md:87`). Typed so, `counted` is an `"option"`.
+- **A limit, recorded here.** `sessionControlOf`'s `left` (two rules: one under `not(CountedAttempt)`, one matching
+  the session's count) and `partClockOf`'s `endedBy` (`packages/ledger/src/part-clock.ts`, three rules: an end by
+  time, and the writer's two labels each under `not(endedByTime)`) are disjoint only through a negation. grizzle
+  proves a union at most one row only "when every arm fixes every field to one value", and otherwise keys it "by each
+  arm's keys joined with the field the engine keeps of those the arms fix to different literals" (`evidence.ts:52`):
+  `endedBy` is keyed by `by`, at most one row a label, and `left`, whose arms fix no field, by its heading. No proof
+  reads a negation as disjointness, so `"option"` is a type error (TS2719) for both. They stay `"array"` attachments
+  of at most one row, read once by their decoders (`#ledger/served-item.ts` `sessionFactsOf`, the part clock's
+  readers). Reproduction, needing nothing of this repository: a relation `R(k, flag: bool)` keyed by `k`, a parent
+  query over `R`, and a child of two rules `match(R, { k: p.k, flag: true }).find({ x: literal(1) })` and
+  `match(R, { k: p.k, flag: false }).find({ x: literal(2) })`, attached `"option"`: refused, though `flag` is fixed
+  by `R`'s key and the two rules cannot both hold. Asked of grizzle: read two arms that bind one keyed match's field
+  to different constants, or one that negates the other's match, as disjoint.
