@@ -392,14 +392,19 @@ const isKept = (
   Option.exists(table, (declared) => declares(declared, attribute.namespace, attribute.local));
 
 /**
- * Secure one element's attributes: remove each one only a wildcard admits and pass each URL
- * attribute through `url.ts`, its value read under its type's whiteSpace facet (`urlValueOf`),
- * which resolves a package path against the document's location.
+ * Secure one element's attributes: remove each one only a wildcard admits from a QTI-namespace
+ * element, and pass each URL attribute of every element through `url.ts`, its value read under its
+ * type's whiteSpace facet (`urlValueOf`), which resolves a package path against the document's
+ * location.
  *
- * An element is read by the table that governs it ({@link governingTables}): a valid `xsi:type`'s
- * type, or the declaration that admitted it, a local one included, so an attribute that type or
- * declaration declares is kept. An element the walk passed over in wildcard content, which no
- * declaration governs, has no table, so only what {@link isKept} keeps on every element stays.
+ * A QTI-namespace element is read by the table that governs it ({@link governingTables}): a valid
+ * `xsi:type`'s type, or the declaration that admitted it, a local one included, so an attribute
+ * that type or declaration declares is kept. One the walk passed over in wildcard content, which no
+ * declaration governs, has no table, so only what {@link isKept} keeps on every element stays. An
+ * element of another namespace keeps its attributes here, and no foreign attribute reaches the
+ * page: a MathML element is a content module whose writer writes only its own allow-list
+ * (`#plate/content/mathml-attributes.ts`), and any other element reaches the page only as a
+ * notice, its attributes gone (`#plate/model/body.ts`).
  *
  * @param location The document's location as the host named it.
  * @param visit The element's visit.
