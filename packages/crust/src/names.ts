@@ -5,7 +5,7 @@ import { Option } from "effect";
  * The characters that may start an XML name (XML 1.0 section 2.3, `NameStartChar`), as the inside
  * of a `u`-mode character class.
  */
-export const NAME_START = String.raw`:A-Z_a-zÀ-ÖØ-öø-˿Ͱ-ͽͿ-῿‌‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�\u{10000}-\u{EFFFF}`;
+const NAME_START = String.raw`:A-Z_a-zÀ-ÖØ-öø-˿Ͱ-ͽͿ-῿‌‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�\u{10000}-\u{EFFFF}`;
 
 /**
  * The characters that may continue an XML name (`NameChar`), as the inside of a `u`-mode character
