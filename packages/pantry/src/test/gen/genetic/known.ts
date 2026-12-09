@@ -137,27 +137,6 @@ export const known: readonly Known[] = [
       [
         "imsmanifest.xml",
         "xml",
-        '<?xml version="1.0" encoding="UTF-8"?>\n<manifest identifier="MANIFEST" xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"><metadata><schemaversion>3.0.1</schemaversion></metadata><resources><resource type="imsqti_fragment_xmlv3p0" href="rtest01/rtest01-fragment.xml"/></resources></manifest>',
-      ],
-      [
-        "rtest01/rtest01-fragment.xml",
-        "xml",
-        '<?xml version="1.0" encoding="UTF-8"?>\n<div xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xi="http://www.w3.org/2001/XInclude"><xi:include href="rtest01-fragment.xml"/><qti-hottext-interaction><p><qti-hottext identifier="-0"/></p></qti-hottext-interaction></div>',
-      ],
-    ],
-    fix: "a stated limit (spec reading `nothing-valid-refused`): in a fragment that includes itself the import still judges an attribute's value domain, while the law oracle reads no value domain there (decision 451's kin); Inclusion cycle refuses it on both sides; lifted by judging no value domain in a document an inclusion cycle refuses",
-    owner: "decision 463",
-    signature: {
-      kind: "import-only-law",
-      law: { kind: "check", name: "value_domain", relation: "Attribute" },
-      limit: "an inclusion cycle",
-    },
-  },
-  {
-    files: [
-      [
-        "imsmanifest.xml",
-        "xml",
         '<?xml version="1.0" encoding="UTF-8"?>\n<manifest identifier="MANIFEST" xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"><metadata><schemaversion>3.0.1</schemaversion></metadata><resources><resource type="imsqti_fragment_xmlv3p0" href="items/media/pic.png"/><resource type="imsqti_test_xmlv3p0" href="test.xml"/></resources></manifest>',
       ],
       [
@@ -200,6 +179,27 @@ export const known: readonly Known[] = [
  * dictionary whatever {@link known} holds.
  */
 export const fixed: Arr.NonEmptyReadonlyArray<Known> = [
+  {
+    files: [
+      [
+        "imsmanifest.xml",
+        "xml",
+        '<?xml version="1.0" encoding="UTF-8"?>\n<manifest identifier="MANIFEST" xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"><metadata><schemaversion>3.0.1</schemaversion></metadata><resources><resource type="imsqti_fragment_xmlv3p0" href="rtest01/rtest01-fragment.xml"/></resources></manifest>',
+      ],
+      [
+        "rtest01/rtest01-fragment.xml",
+        "xml",
+        '<?xml version="1.0" encoding="UTF-8"?>\n<div xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xi="http://www.w3.org/2001/XInclude"><xi:include href="rtest01-fragment.xml"/><qti-hottext-interaction><p><qti-hottext identifier="-0"/></p></qti-hottext-interaction></div>',
+      ],
+    ],
+    fix: "the law oracle judges a document no root places as its own (placedFromRoots in src/test/oracle.ts, Neon round 3 pantry-tests-1 5a), so it reads the attribute value domains of a fragment only an inclusion cycle reaches, as the import does; Inclusion cycle refuses it on both sides",
+    owner: "lane FX-PANTRY-TESTS",
+    signature: {
+      kind: "import-only-law",
+      law: { kind: "check", name: "value_domain", relation: "Attribute" },
+      limit: "an inclusion cycle",
+    },
+  },
   {
     files: [
       [
