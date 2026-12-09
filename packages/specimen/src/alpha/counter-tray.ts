@@ -257,7 +257,9 @@ export type Given =
 
 /**
  * The frame's messages the harness reads, by kind: the factories registered, the PCI ready, the
- * frame's failure, each change it relays, and its completion; any other message is passed over.
+ * frame's failure, each change it relays, and its completion. A message of one of these kinds is
+ * read whole, and one that is not as its kind is written fails the read; a message of any other
+ * kind (the frame's height, its boot, the harness's own posts the window hears too) is passed over.
  */
 const FrameMessageJson = Schema.Union([
   Schema.Struct({
@@ -276,13 +278,43 @@ const FrameMessageJson = Schema.Union([
 type FrameMessage = typeof FrameMessageJson.Type;
 
 /**
- * Read the frame's messages the page heard, in order, each one the harness reads.
+ * A message of one of the kinds the harness reads ({@link FrameMessageJson}), its kind alone.
+ */
+const ReadKind = Schema.Struct({
+  kind: Schema.Literals(["registered", "ready", "failed", "changed", "completed"]),
+});
+
+/**
+ * Read one message the page heard, where its kind is one the harness reads.
+ *
+ * @param heard The message, as the page holds it.
+ * @returns The message, none for a kind the harness passes over; a failure for one of the kinds
+ *   it reads not as that kind is written, a change of a float among them.
+ */
+const messageOf = (
+  heard: unknown,
+): Effect.Effect<Option.Option<FrameMessage>, CounterTrayFailure> =>
+  Option.isNone(Schema.decodeUnknownOption(ReadKind)(heard))
+    ? Effect.succeedNone
+    : Effect.map(
+        Effect.mapError(
+          Schema.decodeUnknownEffect(FrameMessageJson)(heard),
+          (cause) => new CounterTrayFailure({ cause, step: "read the frame's message" }),
+        ),
+        Option.some,
+      );
+
+/**
+ * Read the frame's messages the page heard, in order, each one the harness reads ({@link
+ * messageOf}).
  *
  * @param heard What the page heard, as it holds it.
  * @returns The messages the harness reads.
  */
-const messagesOf = (heard: readonly unknown[]): readonly FrameMessage[] =>
-  heard.flatMap((each) => Option.toArray(Schema.decodeUnknownOption(FrameMessageJson)(each)));
+const messagesOf = (
+  heard: readonly unknown[],
+): Effect.Effect<readonly FrameMessage[], CounterTrayFailure> =>
+  Effect.map(Effect.forEach(heard, messageOf), (read) => read.flatMap(Option.toArray));
 
 /**
  * The nonce the harness's frame page reads from its URL's fragment.
@@ -458,7 +490,10 @@ const openItem = (
   files: ReadonlyMap<string, Uint8Array>,
 ): Effect.Effect<TrayItem, CounterTrayFailure> =>
   Effect.gen(function* opened() {
-    const bytes = files.get(location) ?? new Uint8Array();
+    const bytes = yield* Option.match(Option.fromUndefinedOr(files.get(location)), {
+      onNone: () => failed(`found ${location} among the fixtures`, [...files.keys()]),
+      onSome: Effect.succeed,
+    });
     const verdict = yield* openAdmitted(location, bytes);
     const accepted = yield* Option.match(acceptedItem(verdict), {
       onNone: () => failed(`opened ${location}`, verdict),
@@ -578,32 +613,36 @@ const hostIn = (
       return yield* failed(`resolved ${item.id}'s modules`, resolution);
     }
 
-    const urlOf = (file: string): string => {
-      const text = files.get(file) ?? "";
+    const urlOf = (text: string): string => {
       const key = keyOf(text);
 
       modules.set(key, text);
 
       return `${base}/modules/${key}.js`;
     };
+    const served = (file: string) =>
+      Option.match(Option.fromUndefinedOr(files.get(file)), {
+        onNone: () => failed(`found ${file}, which ${item.id}'s route names`, [...files.keys()]),
+        onSome: (text) => Effect.succeed(urlOf(text)),
+      });
+    const routes = yield* Effect.forEach(resolution.routes, (route) =>
+      Effect.all({
+        fallback: Effect.transposeOption(
+          Option.map(route.fallback, (fallback) =>
+            Effect.map(served(fallback.location), (location) => ({
+              location,
+              primaryWaitSeconds: unboundedPrimaryWait,
+            })),
+          ),
+        ),
+        id: Effect.succeed(route.id),
+        primary: Effect.transposeOption(Option.map(route.primary, served)),
+      }),
+    );
     const host: PciHostFacts = {
       digest: frameDigest,
       loader: `${base}/frame`,
-      modules: new Map([
-        [
-          item.pci.response,
-          resolution.routes.map((route) => ({
-            fallback: route.fallback.pipe(
-              Option.map((fallback) => ({
-                location: urlOf(fallback.location),
-                primaryWaitSeconds: unboundedPrimaryWait,
-              })),
-            ),
-            id: route.id,
-            primary: route.primary.pipe(Option.map(urlOf)),
-          })),
-        ],
-      ]),
+      modules: new Map([[item.pci.response, routes]]),
     };
     const configuration: Configuration = yield* Effect.mapError(
       configure({
@@ -648,8 +687,17 @@ const hostIn = (
     const stage = root?.querySelector('[data-slot="plate-portable-custom-stage"]');
     const markup = root?.querySelector('[data-slot="plate-portable-custom-markup"]');
 
-    if (root === null || stage === null || stage === undefined) {
-      return yield* failed(`found ${item.id}'s PCI on its page`, document.body.innerHTML);
+    if (
+      root === null ||
+      stage === null ||
+      stage === undefined ||
+      markup === null ||
+      markup === undefined
+    ) {
+      return yield* failed(
+        `found ${item.id}'s PCI and its markup on its page`,
+        document.body.innerHTML,
+      );
     }
 
     const labelledby = root.getAttribute("aria-labelledby") ?? "";
@@ -665,7 +713,7 @@ const hostIn = (
       dir: inherited(stage, "dir"),
       entry: Option.fromUndefinedOr(given.frame.entry),
       lang: inherited(stage, "lang"),
-      markup: markup?.innerHTML ?? "",
+      markup: markup.innerHTML,
       properties: Object.fromEntries(given.properties.map(({ name, value }) => [name, value])),
       responseIdentifier: given.responseIdentifier,
       routes: given.frame.routes,
@@ -1317,49 +1365,53 @@ export interface Look {
 }
 
 /**
- * What {@link framedIn} reads of a look: the board's width, its column's, and the zones'
- * rectangles.
+ * What the screen shows, as the page reads it at once ({@link lookIn}): the look, or what the board
+ * lacks that a look reads.
  */
-type Framed = Pick<Look, "boardWidth" | "columnWidth" | "zones">;
+type Read =
+  | { readonly kind: "look"; readonly look: Look }
+  | { readonly kind: "unread"; readonly why: string };
 
 /**
- * Read the board's frame, in the page: its drawn width, its column's, and each zone's rectangle in
- * board units.
+ * Read what the screen shows, in the page, in one task, so every part of the look is of one layout
+ * ({@link Look}). The text is every text node's but the frame's own `style` element's and the
+ * boot's `script`'s, which the child never sees. A tab stop is an element whose `tabIndex` is 0 or
+ * more, as the browser's focus order reads it, never its `tabindex` attribute's text, which an
+ * element that writes none lacks.
  *
- * @returns The frame.
+ * @returns The look; or why it could not be read: no board, a zone with no rectangle, or a counter
+ *   placed by no translation.
  */
-const framedIn = (): Framed => {
+const lookIn = (): Read => {
   const board = document.querySelector("svg[data-board]");
-  const boardBox = board === null ? { height: 0, width: 0 } : board.getBoundingClientRect();
-  const column = board?.parentElement ?? document.body;
-  const noBox: Box = { height: 0, width: 0, x: 0, y: 0 };
-  const [matZone, trayZone] = (["mat", "tray"] as const).map((zone): Box => {
+
+  if (board === null) {
+    return { kind: "unread", why: "the frame draws no board" };
+  }
+
+  const rectOf = (rect: Element): Box | undefined => {
+    const read = ["height", "width", "x", "y"].map((name) => rect.getAttribute(name));
+    const [height, width, x, y] = read.map(Number);
+
+    return read.includes(null) ||
+      height === undefined ||
+      width === undefined ||
+      x === undefined ||
+      y === undefined ||
+      [height, width, x, y].some(Number.isNaN)
+      ? undefined
+      : { height, width, x, y };
+  };
+  const [matZone, trayZone] = (["mat", "tray"] as const).map((zone) => {
     const rect = document.querySelector(`[data-zone="${zone}"]`);
 
-    return {
-      height: Number(rect?.getAttribute("height")),
-      width: Number(rect?.getAttribute("width")),
-      x: Number(rect?.getAttribute("x")),
-      y: Number(rect?.getAttribute("y")),
-    };
+    return rect === null ? undefined : rectOf(rect);
   });
 
-  return {
-    boardWidth: boardBox.width,
-    columnWidth: column.getBoundingClientRect().width,
-    zones: { mat: matZone ?? noBox, tray: trayZone ?? noBox },
-  };
-};
+  if (matZone === undefined || trayZone === undefined) {
+    return { kind: "unread", why: "a zone has no rectangle" };
+  }
 
-/**
- * Read what the screen shows, in the page ({@link Look}) but its frame ({@link framedIn}). The text
- * is every text node's but the frame's own `style` element's and the boot's `script`'s, which the
- * child never sees.
- *
- * @returns The look.
- */
-const lookIn = (): Omit<Look, keyof Framed> => {
-  const board = document.querySelector("svg[data-board]");
   const named = [...document.querySelectorAll("[aria-label], [title], [alt]")].flatMap(
     (element) => [
       element.getAttribute("aria-label") ?? "",
@@ -1376,13 +1428,14 @@ const lookIn = (): Omit<Look, keyof Framed> => {
     }
   }
 
-  const cells = [...(board?.querySelectorAll('g[aria-hidden="true"] > rect') ?? [])]
-    .map((rect) => ({
-      height: Number(rect.getAttribute("height")),
-      width: Number(rect.getAttribute("width")),
-      x: Number(rect.getAttribute("x")),
-      y: Number(rect.getAttribute("y")),
-    }))
+  const frames = [...board.querySelectorAll('g[aria-hidden="true"] > rect')].map(rectOf);
+
+  if (frames.includes(undefined)) {
+    return { kind: "unread", why: "a frame of the mat has no rectangle" };
+  }
+
+  const cells = frames
+    .flatMap((frame) => (frame === undefined ? [] : [frame]))
     .toSorted((a, b) => a.x - b.x)
     .flatMap((frame) =>
       Array.from({ length: 10 }, (_, at) => ({
@@ -1390,60 +1443,75 @@ const lookIn = (): Omit<Look, keyof Framed> => {
         y: frame.y + (Math.floor(at / 5) + 0.5) * (frame.height / 2),
       })),
     );
-  const [matCentres = [], trayCentres = []] = (["mat", "tray"] as const).map((zone) =>
+  const centresOf = (zone: Zone): readonly (Point | undefined)[] =>
     [...document.querySelectorAll(`[data-zone-of="${zone}"][display="inline"]`)].map((counter) => {
       const transform = counter.getAttribute("transform") ?? "";
-      const [x, y] =
+      const [x, y, ...more] =
         transform.startsWith("translate(") && transform.endsWith(")")
-          ? transform.slice("translate(".length, -")".length).split(" ")
+          ? transform.slice("translate(".length, -")".length).split(" ").map(Number)
           : [];
 
-      return { x: Number(x), y: Number(y) };
-    }),
-  );
+      return x === undefined ||
+        y === undefined ||
+        more.length > 0 ||
+        Number.isNaN(x) ||
+        Number.isNaN(y)
+        ? undefined
+        : { x, y };
+    });
+  const matCentres = centresOf("mat");
+  const trayCentres = centresOf("tray");
+  const placed = (centres: readonly (Point | undefined)[]): readonly Point[] =>
+    centres.flatMap((centre) => (centre === undefined ? [] : [centre]));
+
+  if (matCentres.includes(undefined) || trayCentres.includes(undefined)) {
+    return { kind: "unread", why: "a counter is placed by no translation" };
+  }
 
   const shown = [...document.querySelectorAll('[data-zone-of][display="inline"] image')];
+  const parts = [...document.querySelectorAll('[data-zone], [data-zone-of][display="inline"]')];
+  const boardBox = board.getBoundingClientRect();
+  const isFocusable = (element: Element): element is HTMLElement | MathMLElement | SVGElement =>
+    element instanceof HTMLElement ||
+    element instanceof SVGElement ||
+    element instanceof MathMLElement;
 
   return {
-    boardHeight: board === null ? 0 : board.getBoundingClientRect().height,
-    boardTouchAction: board === null ? "" : getComputedStyle(board).touchAction,
-    carried: board?.querySelector('g[aria-hidden="true"][visibility="visible"]') !== null,
-    cells,
-    counterSide: shown[0]?.getBoundingClientRect().width ?? 0,
-    cursors: [
-      ...new Set(
-        [...document.querySelectorAll('[data-zone], [data-zone-of][display="inline"]')].map(
-          (part) => getComputedStyle(part).cursor,
-        ),
-      ),
-    ].toSorted(),
-    disabled: document.querySelector('svg[data-board][aria-disabled="true"]') !== null,
-    faces: [...new Set(shown.map((image) => image.getAttribute("href") ?? ""))],
-    fired: window.trayFired,
-    mat: matCentres.length,
-    matCentres,
-    matDrawing: [
-      document.querySelector('[data-zone="mat"]')?.outerHTML ?? "",
-      board?.querySelector('g[aria-hidden="true"]')?.outerHTML ?? "",
-    ].join(""),
-    rings: [...document.querySelectorAll("[data-ring]")].filter(
-      (ring) => getComputedStyle(ring).visibility === "visible",
-    ).length,
-    strayTabStops: [...document.querySelectorAll("*")].filter(
-      (element) =>
-        (element instanceof HTMLElement ||
-          element instanceof SVGElement ||
-          element instanceof MathMLElement) &&
-        element.tabIndex >= 0 &&
-        element.getClientRects().length > 0 &&
-        !element.matches('[data-zone], [data-zone-of][display="inline"]'),
-    ).length,
-    tabStops: [
-      ...document.querySelectorAll('[data-zone], [data-zone-of][display="inline"]'),
-    ].filter((part) => Number(part.getAttribute("tabindex")) >= 0).length,
-    texts: [texts.join(""), ...named],
-    tray: document.querySelectorAll('[data-zone-of="tray"][display="inline"]').length,
-    trayCentres,
+    kind: "look",
+    look: {
+      boardHeight: boardBox.height,
+      boardTouchAction: getComputedStyle(board).touchAction,
+      boardWidth: boardBox.width,
+      carried: board.querySelector('g[aria-hidden="true"][visibility="visible"]') !== null,
+      cells,
+      columnWidth: (board.parentElement ?? document.body).getBoundingClientRect().width,
+      counterSide: shown[0]?.getBoundingClientRect().width ?? 0,
+      cursors: [...new Set(parts.map((part) => getComputedStyle(part).cursor))].toSorted(),
+      disabled: board.getAttribute("aria-disabled") === "true",
+      faces: [...new Set(shown.map((image) => image.getAttribute("href") ?? ""))],
+      fired: window.trayFired,
+      mat: matCentres.length,
+      matCentres: placed(matCentres),
+      matDrawing: [
+        document.querySelector('[data-zone="mat"]')?.outerHTML ?? "",
+        board.querySelector('g[aria-hidden="true"]')?.outerHTML ?? "",
+      ].join(""),
+      rings: [...document.querySelectorAll("[data-ring]")].filter(
+        (ring) => getComputedStyle(ring).visibility === "visible",
+      ).length,
+      strayTabStops: [...document.querySelectorAll("*")].filter(
+        (element) =>
+          isFocusable(element) &&
+          element.tabIndex >= 0 &&
+          element.getClientRects().length > 0 &&
+          !element.matches('[data-zone], [data-zone-of][display="inline"]'),
+      ).length,
+      tabStops: parts.filter((part) => isFocusable(part) && part.tabIndex >= 0).length,
+      texts: [texts.join(""), ...named],
+      tray: trayCentres.length,
+      trayCentres: placed(trayCentres),
+      zones: { mat: matZone, tray: trayZone },
+    },
   };
 };
 
@@ -1544,7 +1612,7 @@ const post = (message: PageMessage): void => {
  * @returns The messages the harness reads.
  */
 const heardIn = (page: Page): Effect.Effect<readonly FrameMessage[], CounterTrayFailure> =>
-  Effect.map(
+  Effect.flatMap(
     attempt("read the frame's messages", () =>
       page.evaluate((): readonly unknown[] => window.trayMessages),
     ),
@@ -1552,50 +1620,82 @@ const heardIn = (page: Page): Effect.Effect<readonly FrameMessage[], CounterTray
   );
 
 /**
- * Wait until the page has heard a message of one of some kinds, and give the first. The wait is a
- * promise in the page that each message the window hears checks, after {@link listen}'s listener,
- * registered first, has kept it: never a clock and never a poll, so a busy machine only lengthens
- * it. A frame that never answers is stopped by the rule's hang guard alone.
+ * How many messages the page has heard, the place a wait for the next one starts from.
+ *
+ * @param page The page.
+ * @returns The count.
+ */
+const heardCount = (page: Page): Effect.Effect<number, CounterTrayFailure> =>
+  attempt("count the frame's messages", () => page.evaluate(() => window.trayMessages.length));
+
+/**
+ * Wait until the page has heard a message of one of some kinds at or past a place among the
+ * messages it heard, and give the first, with its place. The wait is a promise in the page that
+ * each message the window hears checks, after {@link listen}'s listener, registered first, has kept
+ * it: never a clock and never a poll, so a busy machine only lengthens it. A message heard before
+ * the place, an earlier completion among them, never ends it. A frame that never answers is
+ * stopped by the rule's hang guard alone.
  *
  * @param page The page.
  * @param kinds The kinds.
- * @returns The first message of one of them.
+ * @param after The place the wait starts from: the count of messages heard before what it waits
+ *   for was asked.
+ * @returns The first message of one of them from the place on, and its place; a failure where it is
+ *   not as its kind is written.
  */
 const awaited = <K extends FrameMessage["kind"]>(
   page: Page,
   kinds: readonly K[],
-): Effect.Effect<Extract<FrameMessage, { readonly kind: K }>, CounterTrayFailure> =>
+  after: number,
+): Effect.Effect<
+  { readonly at: number; readonly message: Extract<FrameMessage, { readonly kind: K }> },
+  CounterTrayFailure
+> =>
   Effect.gen(function* waited() {
-    yield* attempt(`heard ${kinds.join(" or ")}`, () =>
-      page.evaluate((wanted: readonly string[]) => {
-        const { promise, resolve } = Promise.withResolvers<true>();
-        const heard = (): boolean =>
-          window.trayMessages.some(
-            (message) =>
-              message instanceof Object &&
-              "kind" in message &&
-              wanted.includes(String(message.kind)),
-          );
-        const check = (): void => {
-          if (heard()) {
-            window.removeEventListener("message", check);
-            resolve(true);
-          }
-        };
+    const named: readonly string[] = kinds;
+    const at = yield* attempt(`heard ${kinds.join(" or ")}`, () =>
+      page.evaluate(
+        ([wanted, from]) => {
+          const { promise, resolve } = Promise.withResolvers<number>();
+          const check = (): void => {
+            const found = window.trayMessages.findIndex(
+              (message, place) =>
+                place >= from &&
+                message instanceof Object &&
+                "kind" in message &&
+                wanted.includes(String(message.kind)),
+            );
 
-        window.addEventListener("message", check);
-        check();
+            if (found !== -1) {
+              window.removeEventListener("message", check);
+              resolve(found);
+            }
+          };
 
-        return promise;
-      }, kinds),
+          window.addEventListener("message", check);
+          check();
+
+          return promise;
+        },
+        [named, after] as const,
+      ),
+    );
+    const message = yield* Effect.flatMap(
+      attempt(`read ${kinds.join(" or ")}`, () =>
+        page.evaluate((place): unknown => window.trayMessages[place], at),
+      ),
+      messageOf,
     );
 
-    const heard = yield* heardIn(page);
-    const found = heard.find((message): message is Extract<FrameMessage, { readonly kind: K }> =>
-      kinds.some((kind) => kind === message.kind),
+    return yield* Option.match(
+      Option.filter(message, (read): read is Extract<FrameMessage, { readonly kind: K }> =>
+        kinds.some((kind) => kind === read.kind),
+      ),
+      {
+        onNone: () => failed(`read ${kinds.join(" or ")}`, message),
+        onSome: (found) => Effect.succeed({ at, message: found }),
+      },
     );
-
-    return found ?? (yield* failed(`read ${kinds.join(" or ")}`, heard));
   });
 
 /**
@@ -1981,7 +2081,11 @@ const startIn = (
 
     yield* attempt("posted the module's routes", () => page.evaluate(post, load));
 
-    const registered = yield* awaited(page, ["registered", "failed"]);
+    const { at: registeredAt, message: registered } = yield* awaited(
+      page,
+      ["registered", "failed"],
+      0,
+    );
 
     if (registered.kind === "failed") {
       return { failure: registered.failure, kind: "failed", thrown } satisfies Started;
@@ -2003,19 +2107,19 @@ const startIn = (
 
     yield* attempt("posted the configuration", () => page.evaluate(post, instantiate));
 
-    const ready = yield* awaited(page, ["ready", "failed"]);
+    const { message: ready } = yield* awaited(page, ["ready", "failed"], registeredAt + 1);
 
     if (ready.kind === "failed") {
       return { failure: ready.failure, kind: "failed", thrown } satisfies Started;
     }
 
     const complete: PageMessage = { kind: "complete", nonce };
-    const completion = Effect.asVoid(
-      Effect.andThen(
-        attempt("posted the completion", () => page.evaluate(post, complete)),
-        awaited(page, ["completed"]),
-      ),
-    );
+    const completion = Effect.gen(function* completed() {
+      const asked = yield* heardCount(page);
+
+      yield* attempt("posted the completion", () => page.evaluate(post, complete));
+      yield* awaited(page, ["completed"], asked);
+    });
     const dragWith =
       (midway: Effect.Effect<void, CounterTrayFailure>) =>
       (from: Spot, to: Spot, by: "mouse" | "touch") =>
@@ -2027,10 +2131,11 @@ const startIn = (
             yield* settle(page);
           }),
         );
-    const lookNow = attempt("read the screen", async (): Promise<Look> => ({
-      ...(await page.evaluate(lookIn)),
-      ...(await page.evaluate(framedIn)),
-    }));
+    const lookNow = Effect.flatMap(
+      attempt("read the screen", () => page.evaluate(lookIn)),
+      (read) =>
+        read.kind === "look" ? Effect.succeed(read.look) : failed("read the screen", read.why),
+    );
     const running: Running = {
       act: (gesture, from, way) => act(page, gesture, from, way),
       complete: completion,
