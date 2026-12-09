@@ -20,6 +20,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { Config, Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
+import type { PlatformError } from "effect";
 
 /**
  * The store holds no file under a digest a `Media` row states: the bytes were never put there, or
@@ -56,12 +57,15 @@ export class MediaUnstored extends Schema.TaggedError<MediaUnstored>()("MediaUns
 /**
  * The content-addressed store of media bytes: `put` holds bytes under their digest, the SHA-256 it
  * computes from them ({@link digestOf}), and returns that digest; `get` gives the bytes a digest
- * names.
+ * names, `MediaMissing` where the store holds none under it, and the platform's error where it
+ * holds them and could not read them.
  */
 export class MediaStore extends Context.Service<
   MediaStore,
   {
-    readonly get: (digest: g.Sha256) => Effect.Effect<Uint8Array, MediaMissing>;
+    readonly get: (
+      digest: g.Sha256,
+    ) => Effect.Effect<Uint8Array, MediaMissing | PlatformError.PlatformError>;
     readonly put: (bytes: Uint8Array) => Effect.Effect<g.Sha256, MediaUnstored>;
   }
 >()("pantry/package/MediaStore") {}
@@ -107,9 +111,11 @@ export const memoryMediaStore = Layer.sync(MediaStore, () => {
 /**
  * A store in a folder: each file at `<root>/sha256/<hex>`, its digest's 64 lowercase hexadecimal
  * digits, the key the media CDN gives it
- * (`cdnKeyOf` of `@edullm/qti-database/cdn`). A put writes the bytes to a file of its own in the
- * same folder and renames it into place, so the digest's path holds the whole file or none, and a
- * file already there is kept as it is.
+ * (`cdnKeyOf` of `@edullm/qti-database/cdn`). A put writes the bytes to a file in a staging
+ * folder of its own in the same folder and renames it into place, so the digest's path holds the
+ * whole file or none, and a file already there is kept as it is; the staging folder is removed when
+ * the put ends, however it ends. A get of a digest no file is named by is `MediaMissing`; any other
+ * failure to read the file is the platform's own error, which no import again would repair.
  *
  * @param root - The folder.
  * @returns The store's layer, over the file system and its paths.
@@ -127,11 +133,13 @@ export const directoryMediaStore = (root: string) =>
           const file = path.join(folder, digest.toHex());
 
           return fs.readFile(file).pipe(
-            Effect.mapError(
-              (failure) =>
+            Effect.catchReason(
+              "PlatformError",
+              "NotFound",
+              () =>
                 new MediaMissing({
                   digest: digest.toHex(),
-                  reason: `${file}: ${failure.message}`,
+                  reason: `${file} does not exist`,
                 }),
             ),
           );
@@ -144,11 +152,15 @@ export const directoryMediaStore = (root: string) =>
           return Effect.gen(function* putsFile() {
             if (!(yield* fs.exists(file))) {
               yield* fs.makeDirectory(folder, { recursive: true });
+              yield* Effect.acquireUseRelease(
+                fs.makeTempDirectory({ directory: folder, prefix: `${hex}.` }),
+                (staging) => {
+                  const staged = path.join(staging, hex);
 
-              const staged = yield* fs.makeTempFile({ directory: folder, prefix: `${hex}.` });
-
-              yield* fs.writeFile(staged, bytes);
-              yield* fs.rename(staged, file);
+                  return Effect.andThen(fs.writeFile(staged, bytes), fs.rename(staged, file));
+                },
+                (staging) => Effect.ignore(fs.remove(staging, { force: true, recursive: true })),
+              );
             }
 
             return digest;

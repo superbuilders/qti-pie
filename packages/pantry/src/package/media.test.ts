@@ -13,11 +13,16 @@ import { boundedShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import * as g from "@bjornpagen/grizzle";
-import { Duration, Effect, FileSystem, Layer, Path } from "effect";
+import { Duration, Effect, FileSystem, Layer, Path, PlatformError } from "effect";
 import { importRowsOf } from "#pantry/import/program.ts";
 import { readPackage } from "#pantry/import/read.ts";
 import { mediaStoreBreaches } from "#pantry/package/media-laws.ts";
-import { directoryMediaStore, MediaStore, memoryMediaStore } from "#pantry/package/media.ts";
+import {
+  digestOf,
+  directoryMediaStore,
+  MediaStore,
+  memoryMediaStore,
+} from "#pantry/package/media.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { PackageLocation } from "#pantry/package/read.ts";
@@ -147,8 +152,9 @@ describe("a media store", () => {
         mediaStoreBreaches(new Uint8Array([1, 2, 3])).pipe(Effect.provide(constantStore)),
         (breaches) => {
           assert.deepStrictEqual(
-            breaches.map((breach) => breach.startsWith("put returned")),
-            [true],
+            breaches.map((breach) => breach.split(" ")[0]),
+            ["put", "get"],
+            "it names every file by one digest, so it answers a digest no put returned too",
           );
         },
       ),
@@ -206,6 +212,96 @@ describe("a media store", () => {
                 ),
             ),
           ),
+        ),
+    );
+
+    it.effect(
+      "in a folder fails a get of a file it cannot read with the platform's error, and names only an absent file missing",
+      () =>
+        Effect.scoped(
+          Effect.gen(function* unreadable() {
+            const fs = yield* FileSystem.FileSystem;
+            const path = yield* Path.Path;
+            const root = path.join(import.meta.dirname, "..", "..", "work", "media-store");
+            yield* fs.makeDirectory(root, { recursive: true });
+            const folder = yield* fs.makeTempDirectoryScoped({ directory: root });
+            const held = new Uint8Array([9, 8, 7]);
+            yield* fs.makeDirectory(path.join(folder, "sha256", digestOf(held).toHex()), {
+              recursive: true,
+            });
+            const store = yield* Effect.provide(
+              Effect.gen(function* opened() {
+                return yield* MediaStore;
+              }),
+              directoryMediaStore(folder).pipe(Layer.provide(NodeServices.layer)),
+            );
+            const failed = yield* Effect.flip(store.get(digestOf(held)));
+            const absent = yield* Effect.flip(store.get(digestOf(new Uint8Array([1]))));
+
+            assert.strictEqual(
+              failed._tag,
+              "PlatformError",
+              "a folder where the file should be is no file the store lacks: reading it fails as the platform says",
+            );
+            assert.strictEqual(absent._tag, "MediaMissing");
+          }),
+        ),
+    );
+
+    it.effect(
+      "in a folder leaves nothing staged behind a put, whether it fails or holds the file",
+      () =>
+        Effect.scoped(
+          Effect.gen(function* stagedRemoved() {
+            const fs = yield* FileSystem.FileSystem;
+            const path = yield* Path.Path;
+            const root = path.join(import.meta.dirname, "..", "..", "work", "media-store");
+            yield* fs.makeDirectory(root, { recursive: true });
+            const folder = yield* fs.makeTempDirectoryScoped({ directory: root });
+            const renameFails = Layer.succeed(FileSystem.FileSystem, {
+              ...fs,
+              rename: (from: string) =>
+                Effect.fail(
+                  PlatformError.systemError({
+                    _tag: "PermissionDenied",
+                    method: "rename",
+                    module: "FileSystem",
+                    pathOrDescriptor: from,
+                  }),
+                ),
+            });
+            const store = yield* Effect.provide(
+              Effect.gen(function* opened() {
+                return yield* MediaStore;
+              }),
+              directoryMediaStore(folder).pipe(
+                Layer.provide(renameFails),
+                Layer.provide(NodeServices.layer),
+              ),
+            );
+            const failed = yield* Effect.flip(store.put(new Uint8Array([4, 5, 6])));
+
+            assert.strictEqual(failed._tag, "MediaUnstored");
+            assert.deepStrictEqual(
+              yield* fs.readDirectory(path.join(folder, "sha256")),
+              [],
+              "the put staged a file of its own to rename into place, so its failure removes it",
+            );
+
+            const live = yield* Effect.provide(
+              Effect.gen(function* opened() {
+                return yield* MediaStore;
+              }),
+              directoryMediaStore(folder).pipe(Layer.provide(NodeServices.layer)),
+            );
+            const digest = yield* live.put(new Uint8Array([4, 5, 6]));
+
+            assert.deepStrictEqual(
+              yield* fs.readDirectory(path.join(folder, "sha256")),
+              [digest.toHex()],
+              "a put that holds the file leaves the file alone, named by its digest",
+            );
+          }),
         ),
     );
   });
