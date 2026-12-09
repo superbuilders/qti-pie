@@ -2389,6 +2389,25 @@ describe("Alpha's Writing essay: its scorer rubric is neither said nor shown, an
     );
   });
 
+  it("refuses no scorer rubric for text the player's formula processing would decode into markup", () => {
+    assert.deepStrictEqual(
+      essayKeys(essayWith("Student response:", "Score &lt;3 or &gt;0. &lt;b&gt;Student response:")),
+      [],
+    );
+  });
+
+  it("refuses the same text once the rubric's view names the candidate", () => {
+    assert.deepStrictEqual(
+      essayKeys(
+        essayWith("Student response:", "Score &lt;3 or &gt;0. &lt;b&gt;Student response:").replace(
+          'view="scorer"',
+          'view="scorer candidate"',
+        ),
+      ),
+      [`form-ambiguous ${essayIdentifier}`],
+    );
+  });
+
   it("refuses no scorer rubric for an attribute whose text the player would show", () => {
     assert.deepStrictEqual(
       essayKeys(

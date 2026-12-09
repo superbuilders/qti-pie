@@ -164,8 +164,9 @@
  *   HTML reading reads them; and no attribute is a `data-catalog-idref` written in another case,
  *   which that reading takes for it. Beside the tags: no comment, CDATA section or instruction
  *   holding a `<`; no `style` or `link` element and no attribute named `on…`, case aside, in an
- *   item's body, its modal feedback or a passage's (QTI's content model holds none, and any may
- *   hide every play control); no text of an item's body, its modal feedback or a passage's holding,
+ *   item's body, its modal feedback or a passage's, outside a rubric block whose `view` leaves out
+ *   the candidate, which the serve never delivers (QTI's content model holds none, and any may hide
+ *   every play control); no such text of an item's body, its modal feedback or a passage's holding,
  *   its character references decoded once (`&lt;`, `&#60;`, `&#x3C;` alike), a `<` before a tag
  *   name's letter, `/`, `!` or `?`, which the player's formula processing decodes into live markup
  *   (a `&lt;style&gt;` written as text becomes a stylesheet hiding every play control); every card
@@ -1064,6 +1065,7 @@ function plainForm(
   const ids = new Map<string, number>();
   const keys: Array<readonly ["identifier" | "id", string, string, number]> = [];
   const bodies: Array<readonly [number, number]> = [];
+  const candidate: ReadonlySet<Piece> = new Set(candidatePieces(work, pieces));
   let bodyFrom = 0;
   for (const piece of pieces) {
     count(work, 1);
@@ -1080,7 +1082,8 @@ function plainForm(
       }
     }
     const cause =
-      inside("qti-item-body") || inside("qti-stimulus-body") || inside("qti-modal-feedback")
+      candidate.has(piece) &&
+      (inside("qti-item-body") || inside("qti-stimulus-body") || inside("qti-modal-feedback"))
         ? pageWideCause(work, piece)
         : undefined;
     if (cause !== undefined) {
