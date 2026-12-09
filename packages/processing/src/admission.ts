@@ -80,11 +80,13 @@ export const alwaysCodes = [
 ] as const;
 
 /**
- * The tier (b) codes: refused only under `validate-responses`.
+ * The tier (b) codes that say a response is short of what a valid response needs (QTI 3.0.1
+ * `min-choices`, `min-strings`, `min-associations` and their kin, and an order or gap match left
+ * incomplete): refused only under `validate-responses`, and never a reason a key is unenterable,
+ * since a candidate can post a response short of a minimum.
  */
-export const validatedCodes = [
+export const minimumCodes = [
   "atLeast",
-  "patternMismatch",
   "atLeastStrings",
   "matchChoiceAtLeast",
   "gapMatchChoiceAtLeast",
@@ -98,17 +100,30 @@ export const validatedCodes = [
   "graphicGapMatchAreaAtLeast",
   "graphicGapMatchChoiceAtLeast",
   "graphicOrderAtLeast",
-  "positionObjectOffStage",
   "positionObjectAtLeast",
-  "selectPointBeyond",
   "selectPointAtLeast",
   "mediaAtLeast",
 ] as const;
 
 /**
- * An admission code: the closed roster, tier (a)'s then tier (b)'s.
+ * The tier (b) codes that say a response has no form the interaction's controls let a candidate
+ * give: a text past its `pattern-mask`, a point past the image or stage it is placed on. Refused
+ * only under `validate-responses`, like {@link minimumCodes}, but a key that breaks one is
+ * unenterable.
  */
-export type AdmissionCode = (typeof alwaysCodes)[number] | (typeof validatedCodes)[number];
+export const formCodes = [
+  "patternMismatch",
+  "positionObjectOffStage",
+  "selectPointBeyond",
+] as const;
+
+/**
+ * An admission code: the closed roster, tier (a)'s, then tier (b)'s minimums and forms.
+ */
+export type AdmissionCode =
+  | (typeof alwaysCodes)[number]
+  | (typeof formCodes)[number]
+  | (typeof minimumCodes)[number];
 
 /**
  * A reason an answer breaks, at its place in plate's order (`ord`, from 1): its code, the

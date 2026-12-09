@@ -16,7 +16,7 @@
  *
  * @module
  */
-import { admit, alwaysCodes } from "#processing/admission.ts";
+import { admit, minimumCodes } from "#processing/admission.ts";
 import { containerOfSingles } from "#processing/compile/declarations.ts";
 import type { AdmissionCode } from "#processing/admission.ts";
 import { checked, refused } from "#processing/operators/operator.ts";
@@ -32,15 +32,14 @@ import type { CompiledItem, ResponseDeclaration } from "#processing/program.ts";
 import type { Single, Value } from "#processing/value.ts";
 
 /**
- * The admission codes that make a key unenterable: tier (a)'s (`alwaysCodes`), and the pattern
- * mask's. Every other tier (b) code is what a valid response needs, refused only under
- * `validate-responses`, so a key short of a minimum is still an answer a candidate can post.
+ * Whether an admission code makes a key unenterable: every code but a minimum's
+ * (`minimumCodes`), since a key short of a minimum is still an answer a candidate can post, and a
+ * key past a limit (tier (a)) or of no form the controls give (`formCodes`) is none.
  *
  * @param code - The code.
  * @returns Whether it refuses a key.
  */
-const refusesKey = (code: AdmissionCode): boolean =>
-  code === "patternMismatch" || alwaysCodes.some((each) => each === code);
+const refusesKey = (code: AdmissionCode): boolean => !minimumCodes.some((each) => each === code);
 
 /**
  * A credited value as an answer posts it: the single itself for a single response, a container of

@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { writeValue } from "#processing/lexical.ts";
 import { validatingMember } from "#processing/test/members.ts";
-import { admit, alwaysCodes, validatedCodes } from "#processing/admission.ts";
+import { admit, alwaysCodes, formCodes, minimumCodes } from "#processing/admission.ts";
 import type { AdmissionCode } from "#processing/admission.ts";
 import { compileItemWith } from "#processing/compile/document.ts";
 import { gradeAnswerWith, proofOf } from "#processing/grade.ts";
@@ -283,10 +283,11 @@ const sliderItem = (base: BaseType, attributes: Readonly<Record<string, string>>
   );
 
 describe("the closed roster", () => {
-  it("holds 60 codes once each, tier (a)'s 40 then tier (b)'s 20, as plate's roster orders them (reading `response-limits`)", () => {
-    const all = [...alwaysCodes, ...validatedCodes];
+  it("holds 60 codes once each, tier (a)'s 40, then tier (b)'s 17 minimums and 3 forms (reading `response-limits`)", () => {
+    const all = [...alwaysCodes, ...minimumCodes, ...formCodes];
     assert.strictEqual(alwaysCodes.length, 40);
-    assert.strictEqual(validatedCodes.length, 20);
+    assert.strictEqual(minimumCodes.length, 17);
+    assert.strictEqual(formCodes.length, 3);
     assert.strictEqual(new Set(all).size, all.length);
   });
 });

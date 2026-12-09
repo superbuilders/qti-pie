@@ -115,6 +115,17 @@ const masked = (mask: string): XmlElement =>
   ]);
 
 /**
+ * A select point interaction on an image 200 wide and 100 high, at least `minimum` points.
+ *
+ * @param minimum - Its `min-choices`.
+ * @returns The element.
+ */
+const pointed = (minimum: string): XmlElement =>
+  element("qti-select-point-interaction", { "min-choices": minimum, "response-identifier": "R" }, [
+    element("img", { height: "100", src: "a.png", width: "200" }, []),
+  ]);
+
+/**
  * Each case: a key, the interaction it is entered in, and whether no candidate can enter it.
  */
 const cases: readonly {
@@ -212,6 +223,24 @@ const cases: readonly {
       ],
     ),
     unenterable: true,
+  },
+  {
+    body: pointed("0"),
+    name: "a select point key on the image",
+    response: response("single", "point", ["50 50"], []),
+    unenterable: false,
+  },
+  {
+    body: pointed("0"),
+    name: "a select point key past the image's width, where no candidate can click (§5.128)",
+    response: response("single", "point", ["250 50"], []),
+    unenterable: true,
+  },
+  {
+    body: pointed("2"),
+    name: "a select point key of one point under min-choices 2, short of a minimum, which a candidate can post",
+    response: response("multiple", "point", ["50 50"], []),
+    unenterable: false,
   },
 ];
 
