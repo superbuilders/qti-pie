@@ -501,8 +501,8 @@ export type TypedEntry = Option.Option<Array.NonEmptyReadonlyArray<Matcher>>;
  * own matcher, built from the language's shape and run once over a text, so no mask, however great
  * its counts, makes a box's entry costly to build or to check: no automaton of the two is ever
  * made. In any other base the mask matches the value's decimal digits, no text the box shows, so it
- * narrows nothing here. A box whose mask matches no text takes no text at all, and one whose mask's
- * texts begin no integer takes the empty text alone.
+ * narrows nothing here. A box whose mask matches no text, or whose mask's texts begin no integer,
+ * takes the empty text alone, which {@link takesTyped} takes in every box.
  *
  * @param reading How the box's text is read: its base type, and the base an integer is typed in.
  * @param patternMask The interaction's `pattern-mask`, none where the author wrote none; one outside
@@ -532,14 +532,17 @@ export const typedEntry = (
 
 /**
  * Decide whether a box takes the text a keystroke would leave in it, a key of a keypad or of the
- * keyboard ({@link typedEntry}): where every one of its matchers matches it. A box that does not
- * take it keeps its text, so what it shows is always a text it may hold.
+ * keyboard ({@link typedEntry}): the empty text always, no answer ({@link typedLexical}), so a
+ * child can clear any box, whatever its base or mask; any other text where every one of its
+ * matchers matches it. A box that does not take it keeps its text, so what it shows is always a
+ * text it may hold.
  *
  * @param entry The box's entry.
  * @param text The text the box would hold.
  * @returns Whether the box takes it.
  */
 export const takesTyped = (entry: TypedEntry, text: string): boolean =>
+  text === "" ||
   Option.match(entry, {
     onNone: () => true,
     onSome: (matchers) => matchers.every((matcher) => matcher.matches(text)),

@@ -20,8 +20,8 @@ import { array, element, map } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { growthFactor, growthLimit, growthRatio } from "@qti-pie/crust/test/growth.ts";
-import { Array as Arr, Duration, Effect, Option, Result } from "effect";
-import { radixOf, readRecord, readTyped } from "#plate/model/typed-text.ts";
+import { Array as Arr, Duration, Effect, Formatter, Option, Result } from "effect";
+import { radixOf, readRecord, readTyped, takesTyped, typedEntry } from "#plate/model/typed-text.ts";
 import type { TypedReading, UnreadReason } from "#plate/model/typed-text.ts";
 import { nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
 import type { Null, RecordField, RecordValue, Single, Value } from "@qti-pie/processing/value.ts";
@@ -478,5 +478,74 @@ describe("readRecord", () => {
         Option.some(single("float", Number.POSITIVE_INFINITY)),
       );
     }),
+  );
+});
+
+/**
+ * A box of the clearing box: its base type, its interaction's `base` and its `pattern-mask`.
+ */
+interface ClearedBox {
+  readonly base: number;
+  readonly baseType: TypedReading["baseType"];
+  readonly patternMask: string | undefined;
+}
+
+/**
+ * Draw a box of the clearing box: an `integer`, a `float` or a `string` box, its `base` 10, 16, 2,
+ * 36 or one outside 2 to 36 (1, 37), under no mask, one matching no text (`[a-[a]]`), two-digit
+ * numbers, any digits or a signed integer.
+ */
+const clearedBox: Gen<ClearedBox> = (source) => ({
+  base: source.draw(element([10, 16, 2, 36, 1, 37] as const)),
+  baseType: source.draw(element(["integer", "float", "string"] as const)),
+  patternMask: source.draw(element([undefined, "[a-[a]]", "[1-9][0-9]", "[0-9]+", "-?[0-9]+"])),
+});
+
+/**
+ * How many boxes {@link clearedBox} draws.
+ */
+const CLEARED_BOXES = 6 * 3 * 5;
+
+describe("takesTyped", () => {
+  it.effect(
+    `takes the empty text in every box, so a child can clear one: ${String(CLEARED_BOXES)} boxes`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(clearedBox, CLEARED_BOXES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "every integer, float and string box of base 10, 16, 2, 36, 1 and 37 under no mask, [a-[a]], [1-9][0-9], [0-9]+ and -?[0-9]+",
+              caseHang,
+              coverage: requiredInSpace<"an integer box" | "another box">([
+                "an integer box",
+                "another box",
+              ]),
+              generator: clearedBox,
+              literal: Formatter.format,
+              oracle: {
+                kind: "specification",
+                name: "an empty box is no answer, NULL (QTI's TextFormatEnum, readTyped), and clearing it is how a child withdraws one, so every box takes the empty text, a base no integer is written in and a mask that matches no text included",
+              },
+              suite: "plate/typed-text/clear",
+            },
+            (box, c) =>
+              Effect.sync(() => {
+                c.note(box.baseType === "integer" ? "an integer box" : "another box");
+
+                assert.isTrue(
+                  takesTyped(
+                    typedEntry(
+                      { base: radixOf(box.base), baseType: box.baseType },
+                      box.patternMask,
+                    ),
+                    "",
+                  ),
+                );
+              }),
+          ),
+        ),
+      ),
   );
 });
