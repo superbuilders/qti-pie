@@ -172,80 +172,15 @@ export interface ResponseDeclaration {
 }
 
 /**
- * One `qti-match-table-entry`: the integer a lookup matches and the value it then gives.
- */
-export interface MatchTableEntry {
-  /**
-   * `source-value`, an `xs:int`, held exact as every integer is (reading `integer-unbounded`).
-   */
-  readonly sourceValue: bigint;
-  /**
-   * `target-value`, a value of the outcome's base type (reading `match-table-target-value`), read
-   * as written for `string` and collapsed for every other base type (reading
-   * `typed-value-whitespace`).
-   */
-  readonly targetValue: Null | Single;
-}
-
-/**
- * An outcome's `qti-match-table`, its entries in document order.
- */
-interface MatchTable {
-  /**
-   * `default-value`, a value of the outcome's base type, read as written for `string` and
-   * collapsed for every other base type (reading `typed-value-whitespace`), when the table has one.
-   */
-  readonly defaultValue: Option.Option<Null | Single>;
-  readonly entries: readonly MatchTableEntry[];
-  readonly kind: "match";
-}
-
-/**
- * One `qti-interpolation-table-entry`: the least number a lookup maps to its value.
- */
-export interface InterpolationTableEntry {
-  /**
-   * `include-boundary`, an `xs:boolean` that is true when absent: whether a number equal to
-   * `sourceValue` maps to this entry.
-   */
-  readonly includeBoundary: boolean;
-  /**
-   * `source-value`, an `xs:double` read as the XSD reads it, outer whitespace collapsed (reading
-   * `typed-value-whitespace`).
-   */
-  readonly sourceValue: number;
-  /**
-   * `target-value`, a value of the outcome's base type, read as written for `string` and
-   * collapsed for every other base type (reading `typed-value-whitespace`).
-   */
-  readonly targetValue: Null | Single;
-}
-
-/**
- * An outcome's `qti-interpolation-table`, its entries in document order.
- */
-interface InterpolationTable {
-  /**
-   * `default-value`, a value of the outcome's base type, read as written for `string` and
-   * collapsed for every other base type (reading `typed-value-whitespace`), when the table has one.
-   */
-  readonly defaultValue: Option.Option<Null | Single>;
-  readonly entries: readonly InterpolationTableEntry[];
-  readonly kind: "interpolation";
-}
-
-/**
- * The table a `qti-lookup-outcome-value` maps its value through: the outcome's match table or its
- * interpolation table.
- */
-export type LookupTable = InterpolationTable | MatchTable;
-
-/**
  * A `qti-outcome-declaration` of a modelled base type and cardinality (I-2).
  *
  * Its last six fields are the attributes Results Reporting mirrors on an `outcomeVariable`, each
  * read as the XSD types it and none when the declaration does not carry it. No XSD default is
  * filled in, so an absent `normal-minimum` is none, not 0. Nothing renders them.
+ *
+ * It holds no `qti-match-table` or `qti-interpolation-table`: only `qti-lookup-outcome-value`
+ * reads one, in processing, which plate never runs (the ledger grades through
+ * `@qti-pie/processing`, which reads the table from the stored document).
  */
 export interface OutcomeDeclaration {
   readonly baseType: DeliveredBaseType;
@@ -270,10 +205,6 @@ export interface OutcomeDeclaration {
    * into a result, never rendered or fetched, so it does not pass through `#plate/model/url.ts`.
    */
   readonly longInterpretation: Option.Option<string>;
-  /**
-   * The `qti-match-table` or `qti-interpolation-table`, when the declaration has one.
-   */
-  readonly lookupTable: Option.Option<LookupTable>;
   /**
    * `mastery-value`, an `xs:double`.
    */

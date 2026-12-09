@@ -568,7 +568,7 @@ describe("buildItem", () => {
     assert.deepStrictEqual(inline.unsupported, []);
   });
 
-  it("reads a padded xs:double mapped-value and source-value with its whitespace collapsed, as the XSD does (reading `typed-value-whitespace`)", () => {
+  it("reads a padded xs:double mapped-value with its whitespace collapsed, as the XSD does (reading `typed-value-whitespace`)", () => {
     /**
      * XML Schema 1.0 Part 2 §4.3.6: xs:double's whiteSpace facet is collapse, fixed.
      */
@@ -616,16 +616,6 @@ describe("buildItem", () => {
           Option.map((mapping) => mapping.entries.map((entry) => entry.mappedValue)),
         ),
       Option.some([0.5]),
-    );
-    assert.deepStrictEqual(
-      built.outcomes
-        .get("BAND")
-        ?.lookupTable.pipe(
-          Option.map((table) =>
-            table.kind === "interpolation" ? table.entries.map((entry) => entry.sourceValue) : [],
-          ),
-        ),
-      Option.some([2.5]),
     );
   });
 
@@ -2069,113 +2059,7 @@ describe("buildItem", () => {
     );
   });
 
-  it("reads a match table's entries and default-value into its outcome's declaration (readings `typed-value-whitespace` and `match-table-target-value`)", () => {
-    const built = admittedItem(
-      item({
-        body: [paragraph],
-        declarations: [
-          declaration("qti-outcome-declaration", "GRADE", "float", "single", [
-            el(
-              "qti-match-table",
-              [attr("default-value", "0")],
-              [
-                el(
-                  "qti-match-table-entry",
-                  [attr("source-value", "1"), attr("target-value", "0.5")],
-                  [],
-                ),
-                el(
-                  "qti-match-table-entry",
-                  [attr("source-value", " -2 "), attr("target-value", "1e1")],
-                  [],
-                ),
-              ],
-            ),
-          ]),
-        ],
-      }),
-    );
-
-    assert.deepStrictEqual(
-      built.outcomes.get("GRADE")?.lookupTable,
-      Option.some({
-        defaultValue: Option.some(single("float", 0)),
-        entries: [
-          { sourceValue: 1n, targetValue: single("float", 0.5) },
-          { sourceValue: -2n, targetValue: single("float", 10) },
-        ],
-        kind: "match",
-      }),
-    );
-  });
-
-  it("reads an interpolation table's include-boundary, true when absent, and no default-value as none", () => {
-    const built = admittedItem(
-      item({
-        body: [paragraph],
-        declarations: [
-          declaration("qti-outcome-declaration", "BAND", "identifier", "single", [
-            el(
-              "qti-interpolation-table",
-              [],
-              [
-                el(
-                  "qti-interpolation-table-entry",
-                  [attr("source-value", "7.5"), attr("target-value", "HIGH")],
-                  [],
-                ),
-                el(
-                  "qti-interpolation-table-entry",
-                  [
-                    attr("include-boundary", "false"),
-                    attr("source-value", "2"),
-                    attr("target-value", "MID"),
-                  ],
-                  [],
-                ),
-                el(
-                  "qti-interpolation-table-entry",
-                  [
-                    attr("include-boundary", "true"),
-                    attr("source-value", "0"),
-                    attr("target-value", "LOW"),
-                  ],
-                  [],
-                ),
-              ],
-            ),
-          ]),
-        ],
-      }),
-    );
-
-    assert.deepStrictEqual(
-      built.outcomes.get("BAND")?.lookupTable,
-      Option.some({
-        defaultValue: Option.none(),
-        entries: [
-          {
-            includeBoundary: true,
-            sourceValue: 7.5,
-            targetValue: textValue("identifier", "HIGH"),
-          },
-          {
-            includeBoundary: false,
-            sourceValue: 2,
-            targetValue: textValue("identifier", "MID"),
-          },
-          {
-            includeBoundary: true,
-            sourceValue: 0,
-            targetValue: textValue("identifier", "LOW"),
-          },
-        ],
-        kind: "interpolation",
-      }),
-    );
-  });
-
-  it("marks nothing for an outcome declaration's lookup table, which the model reads", () => {
+  it("marks nothing for an outcome declaration's lookup table, which processing alone reads", () => {
     const built = admittedItem(
       item({
         body: [paragraph],
@@ -2212,12 +2096,6 @@ describe("buildItem", () => {
     );
 
     assert.deepStrictEqual(built.unsupported, []);
-    assert.deepStrictEqual(
-      [...built.outcomes.values()].map((outcome) =>
-        outcome.lookupTable.pipe(Option.map((table) => table.kind)),
-      ),
-      [Option.some("match"), Option.some("interpolation")],
-    );
   });
 
   it('reads base="-2147483648", the least xs:int', () => {

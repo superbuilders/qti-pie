@@ -1,8 +1,8 @@
 /**
  * The item model's declaration readers: a response, outcome, template or context declaration read
- * into the declaration the model holds, its mappings, area mappings and lookup tables included, and
- * a declaration of a type the value model holds no value of. `buildItem` (`#plate/model/item.ts`)
- * reads an item's through them.
+ * into the declaration the model holds, its mappings and area mappings included, and a declaration
+ * of a type the value model holds no value of. `buildItem` (`#plate/model/item.ts`) reads an item's
+ * through them.
  *
  * @module
  */
@@ -29,7 +29,6 @@ import {
   floatAttribute,
   floatOf,
   identifierAttribute,
-  integerOf,
   listed,
   pathOf,
   inadmissible,
@@ -46,11 +45,8 @@ import type {
   AreaMapEntry,
   AreaMapping,
   ContextDeclaration,
-  InterpolationTableEntry,
-  LookupTable,
   MapEntry,
   Mapping,
-  MatchTableEntry,
   OutcomeDeclaration,
   OutcomeReporting,
   RecordDeclaration,
@@ -59,7 +55,7 @@ import type {
   UnheldDeclaration,
 } from "#plate/model/item.ts";
 import { deliveredBaseTypes, fromSingles } from "#plate/model/values.ts";
-import { replaceXmlSpace, trimXmlSpace } from "#plate/model/xml-space.ts";
+import { replaceXmlSpace } from "#plate/model/xml-space.ts";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
 import {
   areaGeometries,
@@ -502,138 +498,6 @@ const outcomeReporting = (declaration: SourceElement, refuse: AttributeFault): O
 };
 
 /**
- * Read a lookup table's optional `default-value` in its outcome's base type (reading
- * `typed-value-whitespace`).
- *
- * @param build The build.
- * @param table The `qti-match-table` or `qti-interpolation-table`.
- * @param baseType The outcome's base type, which the value is read in.
- * @returns The value, none when absent.
- */
-const tableDefault = (
-  build: ModelWalk,
-  table: SourceElement,
-  baseType: DeliveredBaseType,
-): Option.Option<Null | Single> =>
-  Option.map(attributeOf(table, "default-value"), (attribute) =>
-    typed(
-      build,
-      attributePath(pathOf(build, table), attribute),
-      readValue(baseType, typedLexicalOf(baseType, attribute.value)),
-    ),
-  );
-
-/**
- * Read a lookup table entry's `target-value` in its outcome's base type (readings
- * `typed-value-whitespace` and `match-table-target-value`).
- *
- * @param build The build.
- * @param entry The entry.
- * @param baseType The outcome's base type.
- * @returns The value.
- */
-const targetValue = (
-  build: ModelWalk,
-  entry: SourceElement,
-  baseType: DeliveredBaseType,
-): Null | Single =>
-  pipe(requiredAttribute(build, entry, "target-value"), (attribute) =>
-    typed(
-      build,
-      attributePath(pathOf(build, entry), attribute),
-      readValue(baseType, typedLexicalOf(baseType, attribute.value)),
-    ),
-  );
-
-/**
- * Read a `qti-match-table-entry`. Its `source-value`, an `xs:int`, is read as the XSD reads it:
- * outer whitespace goes, then the integer is held exactly and refused outside -2^31 to 2^31-1.
- *
- * @param build The build.
- * @param entry The entry.
- * @param baseType The outcome's base type.
- * @returns The entry.
- */
-const matchEntryOf = (
-  build: ModelWalk,
-  entry: SourceElement,
-  baseType: DeliveredBaseType,
-): MatchTableEntry => {
-  const source = requiredAttribute(build, entry, "source-value");
-  const path = attributePath(pathOf(build, entry), source);
-  const lexical = trimXmlSpace(source.value);
-  const sourceValue = integerOf(typed(build, path, readValue("integer", lexical)));
-
-  return { sourceValue, targetValue: targetValue(build, entry, baseType) };
-};
-
-/**
- * Read a `qti-interpolation-table-entry`. Its `source-value`, an `xs:double`, is read as the XSD
- * reads it, outer whitespace collapsed (reading `typed-value-whitespace`), and its
- * `include-boundary` is true when absent, the XSD's default.
- *
- * @param build The build.
- * @param entry The entry.
- * @param baseType The outcome's base type.
- * @returns The entry.
- */
-const interpolationEntryOf = (
-  build: ModelWalk,
-  entry: SourceElement,
-  baseType: DeliveredBaseType,
-): InterpolationTableEntry => {
-  const source = requiredAttribute(build, entry, "source-value");
-  const sourceValue = floatOf(
-    typed(build, attributePath(pathOf(build, entry), source), readValue("float", source.value)),
-  );
-
-  return {
-    includeBoundary: xsBoolean(build, entry, "include-boundary", true),
-    sourceValue,
-    targetValue: targetValue(build, entry, baseType),
-  };
-};
-
-/**
- * Read an outcome declaration's lookup table, its `qti-match-table` or its
- * `qti-interpolation-table` (the XSD admits at most one of the two), in the outcome's base type.
- *
- * @param build The build.
- * @param declaration The declaration.
- * @param baseType The outcome's base type.
- * @returns The table, none when the declaration has none.
- */
-const lookupTableOf = (
-  build: ModelWalk,
-  declaration: SourceElement,
-  baseType: DeliveredBaseType,
-): Option.Option<LookupTable> =>
-  Option.orElse(
-    Option.map(Arr.head(childrenNamed(declaration, "qti-match-table")), (table): LookupTable => {
-      const defaultValue = tableDefault(build, table, baseType);
-      const entries: MatchTableEntry[] = [];
-      for (const entry of childrenNamed(table, "qti-match-table-entry")) {
-        entries.push(matchEntryOf(build, entry, baseType));
-      }
-
-      return { defaultValue, entries, kind: "match" as const };
-    }),
-    () =>
-      Option.map(
-        Arr.head(childrenNamed(declaration, "qti-interpolation-table")),
-        (table): LookupTable => {
-          const defaultValue = tableDefault(build, table, baseType);
-          const entries: InterpolationTableEntry[] = [];
-          for (const entry of childrenNamed(table, "qti-interpolation-table-entry")) {
-            entries.push(interpolationEntryOf(build, entry, baseType));
-          }
-
-          return { defaultValue, entries, kind: "interpolation" as const };
-        },
-      ),
-  );
-
-/**
  * Read a `qti-outcome-declaration`.
  *
  * @param build The build.
@@ -654,10 +518,9 @@ export const outcomeDeclaration = (
     inadmissible(build, rule, attributePath(pathOf(build, declaration), attribute), detail),
   );
   const defaultValue = optionalValue(build, declaration, "qti-default-value", read.value);
-  const lookupTable = lookupTableOf(build, declaration, read.value.baseType);
   const externalScored = enumerated(build, declaration, "external-scored", externalScorings);
 
-  return Option.some({ ...read.value, ...reporting, defaultValue, externalScored, lookupTable });
+  return Option.some({ ...read.value, ...reporting, defaultValue, externalScored });
 };
 
 /**
