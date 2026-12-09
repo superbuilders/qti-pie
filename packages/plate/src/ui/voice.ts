@@ -42,16 +42,31 @@
 const joinedMark = "data-plate-voice";
 
 /**
- * Tell whether an event's target is a media element, by its own local name, which holds in every
- * page's realm: a frame's elements are no instances of this realm's `HTMLMediaElement`.
+ * Tell whether an event's target, or an element a query found, is a media element of its own
+ * page's realm: an instance of the `HTMLMediaElement` of the window its document is shown in, so a
+ * frame's `audio` is one, as this realm's class would not say, and an `audio` of another
+ * namespace, an SVG document's, is none, as its local name alone would say it is.
  *
  * @param target The target.
- * @returns Whether it is an `audio` or a `video`.
+ * @returns Whether it is an HTML `audio` or `video`.
  */
-const isMedia = (target: EventTarget | null): target is HTMLMediaElement =>
-  target !== null &&
-  "localName" in target &&
-  (target.localName === "audio" || target.localName === "video");
+const isMedia = (target: EventTarget | null): target is HTMLMediaElement => {
+  if (target === null || !("ownerDocument" in target)) {
+    return false;
+  }
+
+  const document: unknown = target.ownerDocument;
+  const view: unknown =
+    typeof document === "object" && document !== null && "defaultView" in document
+      ? document.defaultView
+      : null;
+  const media: unknown =
+    typeof view === "object" && view !== null && "HTMLMediaElement" in view
+      ? view.HTMLMediaElement
+      : null;
+
+  return typeof media === "function" && target instanceof media;
+};
 
 /**
  * Tell whether a media element is heard: it is neither muted nor at volume 0.
@@ -72,8 +87,8 @@ export const speak = (element: HTMLMediaElement): void => {
     return;
   }
 
-  for (const other of element.ownerDocument.querySelectorAll<HTMLMediaElement>("audio, video")) {
-    if (other !== element && !other.paused && heard(other)) {
+  for (const other of element.ownerDocument.querySelectorAll("audio, video")) {
+    if (isMedia(other) && other !== element && !other.paused && heard(other)) {
       other.pause();
     }
   }
