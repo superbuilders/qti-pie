@@ -5,6 +5,7 @@
  *
  * @module
  */
+import { Option } from "effect";
 import type { Array as Arr } from "effect";
 import type { Where } from "#specimen/ui/rendered.ts";
 import type { Offence, RuleName } from "#specimen/ui/rules.ts";
@@ -20,12 +21,13 @@ export type Source =
   | { readonly issue: string; readonly kind: "upstream"; readonly library: string };
 
 /**
- * A reference UI SDK writes before it binds to a part the page may not render: the attribute, and
- * the part the id it names is for. UI SDK names a part `ui-sdk-<id>-<part>`
- * (https://github.com/vercel-labs/ui/issues/788).
+ * A reference UI SDK writes before it binds to a part the page may not render: the attribute, the
+ * element that carries it, by its tag and `data-slot`, and the part the id it names is for. UI SDK
+ * names a part `ui-sdk-<id>-<part>` (https://github.com/vercel-labs/ui/issues/788).
  */
 interface PartReference {
   readonly attribute: "aria-describedby" | "aria-labelledby";
+  readonly element: { readonly slot: string; readonly tag: string };
   readonly part: "description" | "label";
 }
 
@@ -54,14 +56,24 @@ export interface Finding {
 }
 
 /**
+ * A Text Entry's input, as UI SDK's Field writes it.
+ */
+const textEntryInput = { slot: "input", tag: "input" } as const;
+
+/**
+ * An Extended Text's textarea, as UI SDK's Field writes it.
+ */
+const extendedTextArea = { slot: "textarea", tag: "textarea" } as const;
+
+/**
  * Every known finding, found by this suite's first run on 2026-11-16.
  */
 export const findings: readonly Finding[] = [
   {
     modes: ["answering"],
     references: [
-      { attribute: "aria-labelledby", part: "label" },
-      { attribute: "aria-describedby", part: "description" },
+      { attribute: "aria-labelledby", element: textEntryInput, part: "label" },
+      { attribute: "aria-describedby", element: textEntryInput, part: "description" },
     ],
     rule: "I2",
     says: "a Text Entry's input names, by aria-labelledby and aria-describedby, the UI SDK Field label and description the page does not render",
@@ -75,8 +87,8 @@ export const findings: readonly Finding[] = [
   {
     modes: ["answering"],
     references: [
-      { attribute: "aria-labelledby", part: "label" },
-      { attribute: "aria-describedby", part: "description" },
+      { attribute: "aria-labelledby", element: extendedTextArea, part: "label" },
+      { attribute: "aria-describedby", element: extendedTextArea, part: "description" },
     ],
     rule: "I2",
     says: "an Extended Text's textarea names, by aria-labelledby and aria-describedby, the UI SDK Field label and description the page does not render",
@@ -89,7 +101,13 @@ export const findings: readonly Finding[] = [
   },
   {
     modes: ["answering"],
-    references: [{ attribute: "aria-labelledby", part: "label" }],
+    references: [
+      {
+        attribute: "aria-labelledby",
+        element: { slot: "select-trigger", tag: "button" },
+        part: "label",
+      },
+    ],
     rule: "I2",
     says: "an Inline Choice's trigger names, by aria-labelledby, a UI SDK Select label the page does not render",
     source: {
@@ -103,7 +121,8 @@ export const findings: readonly Finding[] = [
 
 /**
  * Tell whether an offence is a finding's: its rule breaks where the finding says, in a mode it
- * says, by a reference it names, a UI SDK part's id under one of its attributes.
+ * says, by a reference it names, a UI SDK part's id under one of its attributes on the element it
+ * names, so a dangling UI SDK reference on any other element of the interaction is no finding's.
  *
  * @param finding The finding.
  * @param rule The rule the offence breaks.
@@ -122,8 +141,10 @@ export const holds = (
   finding.modes.includes(mode) &&
   offence.kind === "dangling" &&
   finding.references.some(
-    ({ attribute, part }) =>
+    ({ attribute, element, part }) =>
       offence.reference.attribute === attribute &&
+      offence.reference.carrier.tag === element.tag &&
+      Option.contains(offence.reference.carrier.slot, element.slot) &&
       offence.reference.id.startsWith("ui-sdk-") &&
       offence.reference.id.endsWith(`-${part}`),
   );

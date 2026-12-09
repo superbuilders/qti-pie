@@ -145,11 +145,21 @@ interface DrawnMark {
 }
 
 /**
- * An IDREF the page writes: the attribute, the element that carries it, the id it names, and where
- * it stands.
+ * The element that carries an IDREF, as a known finding names it: its tag and its `data-slot`, none
+ * where it has none.
+ */
+export interface Carrier {
+  readonly slot: Option.Option<string>;
+  readonly tag: string;
+}
+
+/**
+ * An IDREF the page writes: the attribute, the element that carries it, described as a failure
+ * names it and by its tag and `data-slot`, the id it names, and where it stands.
  */
 export interface Reference {
   readonly attribute: string;
+  readonly carrier: Carrier;
   readonly element: string;
   readonly id: string;
   readonly where: Where;
@@ -893,6 +903,10 @@ export const factsOf = (html: string): PageFacts => {
     references: elements.flatMap((element) =>
       referencesOf(element).map((reference) => ({
         ...reference,
+        carrier: {
+          slot: Option.fromNullOr(element.getAttribute("data-slot")),
+          tag: element.localName,
+        },
         element: describe(element),
         where: whereOf(element),
       })),
