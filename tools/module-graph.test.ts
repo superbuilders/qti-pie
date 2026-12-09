@@ -8,9 +8,13 @@
  * - The modules a page loads are what the page builds' walks from the islands reach outside
  *   `src/ui/`, derived, not kept, MathLive's page module, which the math field's island loads by
  *   `import()` through plate's imports map, among them: a declaration or an `import()` planted in
- *   an island adds its module, a planted load of a module plate lacks or of a computed specifier
- *   refuses the derivation, naming what the walk could not follow, and an island's import taken out
- *   drops the module only it reached.
+ *   an island adds its module and a type-only declaration none, a planted load of a module plate
+ *   lacks or of a computed specifier refuses the derivation, naming what the walk could not follow,
+ *   and an island's import taken out drops the module only it reached.
+ * - The modules the UI's data entry (`./ui/props`) reaches are what a program's walks from it reach
+ *   through every load, a type-only import among them, derived, not kept: its item context, reach
+ *   and the custom interaction's frame protocol among them, no rendering module; a planted load
+ *   adds its module, a type-only one too, and one the walk cannot follow refuses the derivation.
  * - The Hotspot's island and the responses context, the entries a host outside qti-pie's workspace
  *   imports from plate's sources (`./ui/hotspot`, `./ui/responses`), load no module of crust's and
  *   so none of grizzle-text's: such a host installs UI SDK, effect, arkregex and React, and needs
@@ -62,7 +66,7 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { closuresAt, repoPathOf } from "@bjornpagen/testing/closure";
 import { Array as Arr, Duration, Effect, Formatter, Option, Result, Schema } from "effect";
 import { mediaPolicy } from "@qti-pie/pantry/qti/media-policy.ts";
-import type { Closure } from "#tools/module-graph.ts";
+import type { Closure, ClosureUnread } from "#tools/module-graph.ts";
 import {
   dataLeafOf,
   recordRowsIn,
@@ -74,6 +78,7 @@ import {
   scopeOf,
   packagesLoaded,
   plateClientModulesOf,
+  plateDataEntryModulesOf,
   plateModules,
   serverBuilds,
   valueClosure,
@@ -181,59 +186,72 @@ describe("plate's serving entries", () => {
 });
 
 /**
- * Lines an island may come to stand on, by how each loads a module: a declaration and an `import()`
- * of a plate module the islands did not reach, which the modules a page loads gain; and a load of a
- * plate module plate does not hold and one of a specifier the code computes, which refuse the
- * derivation.
+ * The ways a planted line loads a module: a declaration, a type-only one and an `import()` of a
+ * plate module, an `import()` of a module plate lacks, and one of a specifier the code computes.
  */
-const islandLoads = {
-  "a computed import()": {
-    derived: "unreadable",
-    line: 'const at = ["#plate", "digest.ts"].join("/");\nvoid import(at);',
-  },
-  "a declaration": {
-    derived: "gains",
-    line: 'import { sha256Hex } from "#plate/digest.ts";\nsha256Hex;',
-  },
-  "an import()": { derived: "gains", line: 'void import("#plate/digest.ts");' },
-  "an import() of a module plate lacks": {
-    derived: "unresolved",
-    line: 'void import("#plate/absent.ts");',
-  },
-} as const;
-
-/**
- * The ways an island's new line loads a module.
- */
-const islandLoadForms = [
+const plantedLoadForms = [
   "a declaration",
+  "a type-only declaration",
   "an import()",
   "an import() of a module plate lacks",
   "a computed import()",
 ] as const;
 
 /**
- * The island a case plants a load in.
+ * A way a planted line loads a module.
  */
-const plantedIsland = "src/ui/graphic-gap-match/graphic-gap-match.tsx";
+type PlantedLoadForm = (typeof plantedLoadForms)[number];
 
 /**
- * The modules a page loads, derived from some of plate's sources, or the walks' refusal of them
- * as the case reads it: what they could not read or follow.
+ * Write a line that loads a plate module in one of the ways a planted line may.
  *
- * @param sources The modules' sources, by path under the package (`src/<x>`).
- * @returns The paths, or what the walks could not read or follow.
+ * @param form How it loads.
+ * @param target The module it loads where the form names one plate holds, by path under `src/`.
+ * @returns The line, two where the load's binding is used.
  */
-const pageModulesOf = (
-  sources: ReadonlyMap<string, string>,
-):
-  | { readonly kind: "derived"; readonly paths: readonly string[] }
+const plantedLoad = (form: PlantedLoadForm, target: string): string => {
+  switch (form) {
+    case "a computed import()":
+      return `const at = ["#plate", "${target}"].join("/");\nvoid import(at);`;
+    case "a declaration":
+      return `import { planted } from "#plate/${target}";\nplanted;`;
+    case "a type-only declaration":
+      return `import type { Planted } from "#plate/${target}";\nexport type { Planted };`;
+    case "an import()":
+      return `void import("#plate/${target}");`;
+    case "an import() of a module plate lacks":
+      return 'void import("#plate/absent.ts");';
+  }
+};
+
+/**
+ * What a derivation reads of a planted line: the modules it gains, or what it could not read or
+ * follow.
+ */
+type PlantedReading =
+  | { readonly gained: readonly string[]; readonly kind: "derived" }
   | {
       readonly kind: "refused";
       readonly unreadable: readonly { readonly line: number; readonly module: string }[];
       readonly unresolved: readonly { readonly module: string; readonly specifier: string }[];
-    } =>
-  Result.match(plateClientModulesOf(sources), {
+    };
+
+/**
+ * A list of plate's modules as a case reads it: the paths, or what the walks could not read or
+ * follow.
+ */
+type Derived =
+  | { readonly kind: "derived"; readonly paths: readonly string[] }
+  | Extract<PlantedReading, { readonly kind: "refused" }>;
+
+/**
+ * Read a derivation's result as a case does.
+ *
+ * @param derived The derivation's result.
+ * @returns The paths, or what the walks could not read or follow.
+ */
+const derivedOf = (derived: Result.Result<readonly string[], ClosureUnread>): Derived =>
+  Result.match(derived, {
     onFailure: ({ unreadable, unresolved }) => ({
       kind: "refused" as const,
       unreadable,
@@ -241,6 +259,93 @@ const pageModulesOf = (
     }),
     onSuccess: (paths) => ({ kind: "derived" as const, paths }),
   });
+
+/**
+ * Read what a derivation makes of a line planted at the end of one of plate's modules.
+ *
+ * @param derive The derivation.
+ * @param module The module, by path under the package.
+ * @param line The line.
+ * @returns The modules the derivation gains, or what its walks could not read or follow.
+ */
+const plantedReading = (
+  derive: (sources: ReadonlyMap<string, string>) => Result.Result<readonly string[], ClosureUnread>,
+  module: string,
+  line: string,
+): PlantedReading => {
+  const before = derivedOf(derive(modules));
+  const known = new Set(before.kind === "derived" ? before.paths : []);
+  const after = derivedOf(derive(planted(module, line)));
+
+  return after.kind === "derived"
+    ? { gained: after.paths.filter((reached) => !known.has(reached)), kind: "derived" }
+    : after;
+};
+
+/**
+ * State what a derivation's documentation gives a planted line: the target gained, nothing gained,
+ * or the line or specifier its walks could not follow.
+ *
+ * @param reading What the documentation gives.
+ * @param module The module the line is planted in, by path under the package.
+ * @param line The line.
+ * @param target The module the line loads, by path under `src/`.
+ * @returns What a case reads of it.
+ */
+const statedReading = (
+  reading: "gains" | "keeps" | "unreadable" | "unresolved",
+  module: string,
+  line: string,
+  target: string,
+): PlantedReading => {
+  switch (reading) {
+    case "gains":
+      return { gained: [`packages/plate/src/${target}`], kind: "derived" };
+    case "keeps":
+      return { gained: [], kind: "derived" };
+    case "unreadable":
+      return {
+        kind: "refused",
+        unreadable: [{ line: `${modules.get(module) ?? ""}\n${line}`.split("\n").length, module }],
+        unresolved: [],
+      };
+    case "unresolved":
+      return {
+        kind: "refused",
+        unreadable: [],
+        unresolved: [{ module, specifier: "#plate/absent.ts" }],
+      };
+  }
+};
+
+/**
+ * What the modules a page loads make of each planted load in an island: a type-only declaration
+ * loads nothing.
+ */
+const pageReadings = {
+  "a computed import()": "unreadable",
+  "a declaration": "gains",
+  "a type-only declaration": "keeps",
+  "an import()": "gains",
+  "an import() of a module plate lacks": "unresolved",
+} as const;
+
+/**
+ * The island a case plants a load in, and the module the load names, which no island reaches.
+ */
+const plantedIsland = {
+  module: "src/ui/graphic-gap-match/graphic-gap-match.tsx",
+  target: "digest.ts",
+} as const;
+
+/**
+ * The modules a page loads, derived from some of plate's sources, as a case reads them.
+ *
+ * @param sources The modules' sources, by path under the package (`src/<x>`).
+ * @returns The paths, or what the walks could not read or follow.
+ */
+const pageModulesOf = (sources: ReadonlyMap<string, string>): Derived =>
+  derivedOf(plateClientModulesOf(sources));
 
 describe("the modules a page loads, derived from the islands' closure", () => {
   it("are plate's modules outside the UI that an island loads, the placement machine, the area geometry, Alpha's math field and MathLive's page module the field's island loads by import() among them, and no UI module nor Alpha React module", () => {
@@ -270,16 +375,16 @@ describe("the modules a page loads, derived from the islands' closure", () => {
   });
 
   it.effect(
-    "gain a module an island starts to load by a declaration or an import(), and are refused, naming the line, once an island loads what the walk cannot follow (the plant)",
+    "gain a module an island starts to load by a declaration or an import() and none it imports by a type-only declaration, and are refused, naming the line, once an island loads what the walk cannot follow (the plant)",
     (ctx) =>
       searched(
         ctx,
         exhaust(
           {
-            box: "one line planted in one island: a declaration or an import() of a plate module no island reached, an import() of a module plate lacks, or an import() of a computed specifier",
+            box: "one line planted in one island: a declaration, a type-only declaration or an import() of a plate module no island reached, an import() of a module plate lacks, or an import() of a computed specifier",
             caseHang: Duration.seconds(60),
-            coverage: requiredInSpace<(typeof islandLoadForms)[number]>(islandLoadForms),
-            generator: (source) => ({ form: source.draw(element(islandLoadForms)) }),
+            coverage: requiredInSpace<PlantedLoadForm>(plantedLoadForms),
+            generator: (source) => ({ form: source.draw(element(plantedLoadForms)) }),
             literal: Formatter.format,
             oracle: {
               kind: "specification",
@@ -289,34 +394,14 @@ describe("the modules a page loads, derived from the islands' closure", () => {
           },
           ({ form }, c) =>
             Effect.sync(() => {
-              const { derived, line } = islandLoads[form];
-              const before = pageModulesOf(modules);
-              const known = new Set(before.kind === "derived" ? before.paths : []);
-              const after = pageModulesOf(planted(plantedIsland, line));
-              const lastLine = `${modules.get(plantedIsland) ?? ""}\n${line}`.split("\n").length;
+              const { module, target } = plantedIsland;
+              const line = plantedLoad(form, target);
 
               c.note(form);
-              assert.include(modules.get(plantedIsland) ?? "", '"use client"');
+              assert.include(modules.get(module) ?? "", '"use client"');
               assert.deepStrictEqual(
-                after.kind === "derived"
-                  ? {
-                      gained: after.paths.filter((module) => !known.has(module)),
-                      kind: "derived" as const,
-                    }
-                  : after,
-                {
-                  gains: { gained: ["packages/plate/src/digest.ts"], kind: "derived" as const },
-                  unreadable: {
-                    kind: "refused" as const,
-                    unreadable: [{ line: lastLine, module: plantedIsland }],
-                    unresolved: [],
-                  },
-                  unresolved: {
-                    kind: "refused" as const,
-                    unreadable: [],
-                    unresolved: [{ module: plantedIsland, specifier: "#plate/absent.ts" }],
-                  },
-                }[derived],
+                plantedReading(plateClientModulesOf, module, line),
+                statedReading(pageReadings[form], module, line, target),
               );
             }),
         ),
@@ -342,6 +427,84 @@ describe("the modules a page loads, derived from the islands' closure", () => {
       [[board], []],
     );
   });
+});
+
+/**
+ * What the modules the UI's data entry reaches make of each planted load in it: a type-only
+ * declaration is compiled as any other.
+ */
+const entryReadings = {
+  "a computed import()": "unreadable",
+  "a declaration": "gains",
+  "a type-only declaration": "gains",
+  "an import()": "gains",
+  "an import() of a module plate lacks": "unresolved",
+} as const;
+
+/**
+ * The UI's data entry, the module a case plants a load in, and the module the load names, a leaf
+ * the entry does not reach.
+ */
+const plantedEntry = { module: "src/ui/props.ts", target: "placement/limit.ts" } as const;
+
+describe("the modules the UI's data entry reaches, derived from its closure", () => {
+  it("are every module the exports map's ./ui/props reaches through every load, a type-only import among them, the UI's item context, its reach and the custom interaction's frame protocol among them, and no rendering module", () => {
+    const derived = derivedOf(plateDataEntryModulesOf(modules));
+    const paths = derived.kind === "derived" ? derived.paths : [];
+
+    assert.strictEqual(plateExports()["./ui/props"], `./${plantedEntry.module}`);
+    assert.deepStrictEqual(derived.kind === "refused" ? derived : "derived", "derived");
+    assert.includeMembers(
+      [...paths],
+      [
+        "packages/plate/src/ui/props.ts",
+        "packages/plate/src/ui/item/context.ts",
+        "packages/plate/src/ui/item/html.ts",
+        "packages/plate/src/ui/item/ids.ts",
+        "packages/plate/src/ui/item/interactions/marks.ts",
+        "packages/plate/src/ui/item/reach.ts",
+        "packages/plate/src/ui/portable-custom/protocol.ts",
+        "packages/plate/src/vocabulary.ts",
+      ],
+    );
+    assert.deepStrictEqual(
+      paths.filter((module) => module.endsWith(".tsx")),
+      [],
+    );
+  });
+
+  it.effect(
+    "gain a module the entry starts to load by a declaration, a type-only declaration or an import(), and are refused, naming the line, once it loads what the walk cannot follow (the plant)",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "one line planted in the UI's data entry: a declaration, a type-only declaration or an import() of a plate module it did not reach, an import() of a module plate lacks, or an import() of a computed specifier",
+            caseHang: Duration.seconds(60),
+            coverage: requiredInSpace<PlantedLoadForm>(plantedLoadForms),
+            generator: (source) => ({ form: source.draw(element(plantedLoadForms)) }),
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "plateDataEntryModulesOf's documentation: every module a program's walk from the entry reaches under any build's conditions, through every load, a type-only declaration among them, and refused where a walk cannot read a line or follow a specifier",
+            },
+            suite: "tools/module-graph/data-entry-modules",
+          },
+          ({ form }, c) =>
+            Effect.sync(() => {
+              const { module, target } = plantedEntry;
+              const line = plantedLoad(form, target);
+
+              c.note(form);
+              assert.deepStrictEqual(
+                plantedReading(plateDataEntryModulesOf, module, line),
+                statedReading(entryReadings[form], module, line, target),
+              );
+            }),
+        ),
+      ),
+  );
 });
 
 /**

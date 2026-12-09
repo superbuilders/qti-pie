@@ -10,7 +10,11 @@ import type {
 import { CASE_LISTS } from "@bjornpagen/testing/oxlint";
 import { defineConfig } from "oxlint";
 import { Result } from "effect";
-import { plateClientModulesOf, plateModules } from "#tools/module-graph.ts";
+import {
+  plateClientModulesOf,
+  plateDataEntryModulesOf,
+  plateModules,
+} from "#tools/module-graph.ts";
 import workspace from "#tools/lint-plugin.ts";
 import toolchain from "#toolchain.config.ts";
 
@@ -328,6 +332,12 @@ const bootWaitProperties: ReadonlyArray<RestrictedProperty> = [
 ];
 
 /**
+ * Plate's modules, tests included, read once as the configuration loads, for the lists it derives
+ * from plate's module graph.
+ */
+const plateSources: ReadonlyMap<string, string> = plateModules();
+
+/**
  * Plate's modules outside `src/ui/` that a `"use client"` module loads, and so a page, by path from
  * the repository's root, derived as the configuration loads by the root's one reader of plate's
  * module graph (`plateClientModulesOf`): every module a page build's walk from the `"use client"`
@@ -337,8 +347,35 @@ const bootWaitProperties: ReadonlyArray<RestrictedProperty> = [
  * configuration's load, naming each, so the list is never shorter than what a page loads.
  */
 const plateClientModules: ReadonlyArray<string> = Result.getOrThrow(
-  plateClientModulesOf(plateModules()),
+  plateClientModulesOf(plateSources),
 );
+
+/**
+ * Plate's modules the UI's data entry (`@qti-pie/plate/ui/props`) reaches, and so a server's
+ * program that imports the UI's types compiles, by path from the repository's root, derived as the
+ * configuration loads (`plateDataEntryModulesOf`): every module the entry reaches through every
+ * load, a type-only import among them, under any build's conditions. A walk that cannot read a line
+ * or follow a specifier fails the configuration's load, naming each.
+ */
+const dataEntryModules: ReadonlySet<string> = new Set(
+  Result.getOrThrow(plateDataEntryModulesOf(plateSources)),
+);
+
+/**
+ * What a module the UI's data entry reaches refuses beside its place's lists: a rendering module,
+ * whose program compiles the islands, a type-only import included, since TypeScript compiles what
+ * it names.
+ */
+const entryRefusesRendering: RestrictedImports = {
+  paths: [],
+  patterns: [
+    {
+      group: ["**/*.tsx"],
+      message:
+        "The UI's data entry (`@qti-pie/plate/ui/props`) reaches this module, and so no rendering module: move the type into a `.ts` module.",
+    },
+  ],
+};
 
 /**
  * What a module a page loads may load beside its place's lists: from `effect` only what costs a
@@ -480,9 +517,10 @@ const processingTests: ReadonlyArray<string> = [
  * Alpha's check registry and keeps the server's UI ban, and last the places inside them, each
  * restating its package's lists: processing's leaves keep the effect-free globals, plate's core
  * leaves keep the `alpha/` ban, and Alpha's modules a page loads keep a page's lists, the math
- * field's page module loading MathLive beside them.
+ * field's page module loading MathLive beside them. The UI's data entry's ban on rendering modules
+ * is joined after them all ({@link refusingRendering}).
  */
-const restrictions: ReadonlyArray<Restriction> = [
+const placed: ReadonlyArray<Restriction> = [
   importsOn(["./"], coreRefusesAlpha),
   importsOn(
     ["packages/crust/"],
@@ -517,25 +555,6 @@ const restrictions: ReadonlyArray<Restriction> = [
   importsOn(
     ["packages/plate/src/ui/define-primitive.ts"],
     joined(coreRefusesAlpha, plateRefusesNode, plateRefusesHostless),
-  ),
-  importsOn(
-    [
-      "packages/plate/src/ui/item/context.ts",
-      "packages/plate/src/ui/item/html.ts",
-      "packages/plate/src/ui/item/ids.ts",
-      "packages/plate/src/ui/item/interactions/marks.ts",
-      "packages/plate/src/ui/props.ts",
-    ],
-    joined(coreRefusesAlpha, plateCore, {
-      paths: [],
-      patterns: [
-        {
-          group: ["**/*.tsx"],
-          message:
-            "The UI's data entry (`@qti-pie/plate/ui/props`) reaches no rendering module: move the type into a `.ts` module.",
-        },
-      ],
-    }),
   ),
   importsOn(
     ["packages/plate/src/digest.ts"],
@@ -639,6 +658,54 @@ const restrictions: ReadonlyArray<Restriction> = [
     ],
   }),
 ];
+
+/**
+ * Tell whether a restriction's path names a file: the root's `./` every file, a directory's every
+ * file beneath it, a file's itself.
+ *
+ * @param restrictionPath The restriction's path.
+ * @param file The file, by path from the repository's root.
+ * @returns Whether the path names it.
+ */
+const pathNames = (restrictionPath: string, file: string): boolean =>
+  restrictionPath === "./" ||
+  (restrictionPath.endsWith("/") ? file.startsWith(restrictionPath) : file === restrictionPath);
+
+/**
+ * The restrictions that hold every module the UI's data entry reaches ({@link dataEntryModules}) to
+ * refusing a rendering module, after every other: each module keeps the lists of the last
+ * restriction that names it, its place's, with {@link entryRefusesRendering} joined, so a narrower
+ * place a module joins, a page's or a leaf's, keeps the ban.
+ *
+ * @param restrictions The restrictions in order, every module named by the root's at least.
+ * @returns One restriction per restriction that is the last to name some such module, on those
+ *   modules, in order.
+ */
+const refusingRendering = (restrictions: ReadonlyArray<Restriction>): ReadonlyArray<Restriction> =>
+  restrictions.flatMap((restriction, index) => {
+    const modules = [...dataEntryModules].filter(
+      (module) =>
+        restrictions.findLastIndex((named) =>
+          named.paths.some((restrictionPath) => pathNames(restrictionPath, module)),
+        ) === index,
+    );
+
+    return modules.length === 0
+      ? []
+      : [
+          {
+            ...restriction,
+            paths: modules,
+            restrictedImports: joined(restriction.restrictedImports, entryRefusesRendering),
+          },
+        ];
+  });
+
+/**
+ * Qti-pie's restrictions: those of each place ({@link placed}), then the UI's data entry's ban
+ * joined to the lists of each module it reaches ({@link refusingRendering}).
+ */
+const restrictions: ReadonlyArray<Restriction> = [...placed, ...refusingRendering(placed)];
 
 /**
  * Plate's UI and Alpha's renderers, whose look is plate's separate stylesheets: they write no class
