@@ -927,16 +927,21 @@ const mathmlXrefReading: SpecReading = on(
  * content of the cn is to be interpreted" (§4.2.1.3), the `positive-integer` notation over the
  * XSD's `m:positive-integer` ({@link mathmlNotations}), collapsed as that type collapses it, and
  * its domain is named after that type. The definition is the one the leaf resolves for an attribute
- * of that type, so the two share a domain; none where no attribute of the leaf has it.
+ * of that type, so the two share a domain. Where no attribute of the leaf has that type, the
+ * reading reads `base` as declared, an entry that alters nothing, which attributes.test.ts's
+ * "hold no entry that reads nothing" refuses, so the reading is never dropped unseen.
  *
  * @see {@link https://www.w3.org/TR/MathML3/chapter4.html#contm.cn | MathML 3, 4.2.1 Numbers <cn>}
  */
-const cnBaseReadings: readonly SpecReading[] = Option.toArray(
-  Arr.findFirst(attributeDeclarations, ({ type }) => type.type === "m:positive-integer"),
-).map(({ domain }) => ({
-  ...on("mathml-validity", ["m:cn"], "base", "xsd", () => withPattern(domain, positiveInteger)),
+const cnBaseReading: SpecReading = {
+  ...on("mathml-validity", ["m:cn"], "base", "xsd", (declared) =>
+    Option.match(
+      Arr.findFirst(attributeDeclarations, ({ type }) => type.type === "m:positive-integer"),
+      { onNone: () => declared, onSome: ({ domain }) => withPattern(domain, positiveInteger) },
+    ),
+  ),
   readAs: Option.some("m:positive-integer"),
-}));
+};
 
 /**
  * The attribute readings of `docs/spec-readings.md`, the only places the grammar departs from the
@@ -946,16 +951,17 @@ const cnBaseReadings: readonly SpecReading[] = Option.toArray(
  *   §2.1.5.1): `length` digits only, `columnspan`, `rowspan` and `selection` digits not all zero,
  *   `position`, `shift` and `index` an optional `-` and digits, `scriptsizemultiplier` a `number`
  *   with no `+` ({@link mathmlNotationReadings}); a content `cn`'s `base` is a positive integer
- *   ({@link cnBaseReadings}); and every MathML kind's `xref` is an `xs:IDREF`, naming an `id` of
- *   its document ({@link mathmlXrefReading}).
+ *   ({@link cnBaseReading}); and every MathML kind's `xref` is an `xs:IDREF`, naming an `id` of its
+ *   document ({@link mathmlXrefReading}).
  * - `typed-value-whitespace`: a typed QTI value in an attribute the XSD types as a string is read in
  *   the string's class, outer whitespace invalid for a type but `string`: a map entry's `map-key`,
  *   an `xs:normalizedString`, reads its class, each tab, line feed and carriage return a space (XML
- *   Schema 1.0 Part 2, §4.3.6), so its value is the key; a match table's and an interpolation
- *   table's `default-value`, and an interpolation table entry's `target-value`, each an
- *   `xs:string`, read no whitespace class. The typed-value attributes the XSD types `xs:double`
- *   (`mapped-value`, the mappings' bounds and `default-value`, `source-value`, and the usage-data
- *   mapping's four) state nothing here: they read as the XSD reads them, collapsed.
+ *   Schema 1.0 Part 2, §4.3.6), so its value is the key, as the XSD reads it, and states nothing
+ *   here; a match table's and an interpolation table's `default-value`, and an interpolation table
+ *   entry's `target-value`, each an `xs:string`, read no whitespace class. The typed-value
+ *   attributes the XSD types `xs:double` (`mapped-value`, the mappings' bounds and `default-value`,
+ *   `source-value`, and the usage-data mapping's four) state nothing here either: they read as the
+ *   XSD reads them, collapsed.
  * - `match-table-target-value`: a match table entry's `target-value` is a value of the outcome's base
  *   type, not a base-type name: any text, typed by the overlay.
  * - `schematron-intent`: an `h1`'s `role` is `heading`, `tab` or `presentation`, the Schematron's
@@ -1002,7 +1008,6 @@ const cnBaseReadings: readonly SpecReading[] = Option.toArray(
  * attribute away from a kind or require one are {@link readingRefusals} and {@link readingUses}.
  */
 export const specReadings: readonly SpecReading[] = [
-  on("typed-value-whitespace", ["qti-map-entry"], "map-key", "xsd", asDeclared),
   on(
     "typed-value-whitespace",
     ["qti-match-table", "qti-interpolation-table"],
@@ -1062,7 +1067,7 @@ export const specReadings: readonly SpecReading[] = [
   ...counts.map((name) => everywhere("count-range", name, toInt64)),
   on("count-range", ["qti-round-to", "qti-equal-rounded"], "figures", "xsd", toInt64),
   ...mathmlNotationReadings,
-  ...cnBaseReadings,
+  cnBaseReading,
   mathmlXrefReading,
   on("index-n-positive", ["qti-index"], "n", "xsd", positiveIndex),
   on("bdo-dir", ["bdo"], "dir", "xsd", overrideDirection),
