@@ -68,8 +68,9 @@ const reportRoundtrip = Effect.fnUntraced(function* reportRoundtrip(
 /**
  * Import the package in `dir` under `name`, export it to `work/export/<name>` and compare the two,
  * or under `--dry-run` read and check it and say where the export would go
- * ({@link roundtripDefinition} says what each does). The import runs through the
- * uploader login's pool and the export through the author login's (`withUploaderAndAuthorApps`).
+ * ({@link roundtripDefinition} says what each does). The package is read first, before any setting
+ * of the database is read; the import then runs through the uploader login's pool and the export
+ * through the author login's (`withUploaderAndAuthorApps`).
  */
 const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
   dir,
@@ -115,10 +116,10 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
     return;
   }
 
+  const pkg = yield* readPackage(location, named);
   const { report, stored } = yield* withUploaderAndAuthorApps(
     Effect.gen(function* roundtripOnPool() {
       const db = yield* uploaderDb;
-      const pkg = yield* readPackage(location, named);
       const imported = yield* importPackage(db.workload, pkg);
       const compared = yield* replaceWith(target, (staged) =>
         Effect.flatMap(exportPackage(imported.package, staged), (entries) =>

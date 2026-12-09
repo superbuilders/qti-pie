@@ -12,7 +12,16 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
 import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { Cause, Config, ConfigProvider, Effect, Exit, Option, PlatformError } from "effect";
+import {
+  Cause,
+  Config,
+  ConfigProvider,
+  Effect,
+  Exit,
+  FileSystem,
+  Option,
+  PlatformError,
+} from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import {
   describeFailure,
@@ -28,6 +37,7 @@ import { NoPackageAt } from "#pantry/package/read.ts";
 import { qtiExport } from "#pantry/qti-export.ts";
 import { qtiImport } from "#pantry/qti-import.ts";
 import { captureCli, spawnCli } from "#pantry/test/cli.ts";
+import { scratchDirectory } from "#pantry/test/scratch.ts";
 
 /**
  * Grizzle's three public errors a command meets, each with the tag its class declares.
@@ -168,6 +178,28 @@ layer(NodeServices.layer, { excludeTestServices: true })("the run's exit code", 
         assert.include(help.stdout, "--verbose, -v");
         assert.include(both.stderr, "--quiet and --verbose ask for opposite things");
       }),
+  );
+
+  live.effect(
+    "a package the reader refuses is refused as itself, exit 1, before any database setting is read",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* readFirst() {
+          const fs = yield* FileSystem.FileSystem;
+          const dir = yield* scratchDirectory("read-first-");
+          yield* fs.writeFileString(`${dir}/item.xml`, "<x/>");
+
+          const { exit, stderr } = yield* captureCli(
+            qtiImport,
+            ["--json", dir, "simple"],
+            Option.some({}),
+          );
+
+          assert.strictEqual(exitCodeOf(exit), 1, stderr);
+          assert.include(stderr, '"kind":"import-refused"');
+          assert.include(stderr, "manifest-root");
+        }),
+      ),
   );
 
   live.effect("bare qti, with or without --json, exits 0 with its help on stdout alone", () =>
