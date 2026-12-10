@@ -28,7 +28,7 @@ import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, layer } from "@effect/vitest";
-import { readPackage } from "@qti-pie/pantry/import/read.ts";
+import { readPackage } from "@qti-pie/pantry/import/admit.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { textValue } from "@qti-pie/processing/value.ts";

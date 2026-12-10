@@ -72,7 +72,7 @@ import { assert, describe, layer } from "@effect/vitest";
 import { profileStating } from "@qti-pie/afa-pnp/model.ts";
 import type { AccessForAllPnp } from "@qti-pie/afa-pnp/model.ts";
 import { writePnpDocument } from "@qti-pie/afa-pnp/write.ts";
-import { readPackage } from "@qti-pie/pantry/import/read.ts";
+import { readPackage } from "@qti-pie/pantry/import/admit.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { snapshotIn } from "@qti-pie/plan-budget/served.ts";

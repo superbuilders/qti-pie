@@ -1,19 +1,16 @@
 /**
  * The compiled programs a grade runs (M2): each published document compiled in memory from the
- * rows it is stored as, each element at its `Node.start` (`@qti-pie/pantry/export/element.ts`), so
- * every place a program names, a demand's operator and an evaluation's key among them, is the
- * ledger's own numbering of the document, by construction. A package is sealed at founding
- * ("Package sealed"), so a document's key, its package and path, names one program forever, and
- * the cache keys on it alone, for the life of the process.
+ * canonical text it is stored as, each element at the `start` pantry's facts number it by
+ * (`@qti-pie/pantry/export/text.ts` elementOfText), so every place a program names, a demand's
+ * operator and an evaluation's key among them, is the ledger's own numbering of the document, by
+ * construction. A package is sealed at founding ("Package sealed"), so a document's key, its
+ * package and path, names one program forever, and the cache keys on it alone, for the life of the
+ * process.
  *
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
-import type { EncodeError } from "@qti-pie/crust/errors.ts";
-import { treeElementOf, xmlElementOf } from "@qti-pie/pantry/export/element.ts";
-import { addRow, emptyScan } from "@qti-pie/pantry/export/pages.ts";
-import { documentXml, treeXml } from "@qti-pie/pantry/export/render.ts";
-import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
+import { elementOfText } from "@qti-pie/pantry/export/text.ts";
 import { acceptedItem, openAdmitted } from "@qti-pie/plate";
 import { compileItem, compileTest } from "@qti-pie/processing";
 import type { CompiledItem, CompiledTest, Digest, XmlElement } from "@qti-pie/processing";
@@ -32,14 +29,14 @@ export interface DocumentKey {
 }
 
 /**
- * The rows of one document's scan, as an application's read carries them (pantry's
- * `documentScanOf`).
+ * A stored document's text as an application's read carries it, the one row of pantry's
+ * `documentTextOf`: its canonical XML.
  */
-export type DocumentRows = Parameters<typeof documentXml>[1];
+export type DocumentText = readonly { readonly text: string }[];
 
 /**
- * A document as the compiler reads it: its root element, each element at its `start`, the bytes
- * the export writes it as, which plate opens it from, and their SHA-256, which its program's proof
+ * A document as the compiler reads it: its root element, each element at its `start`, the bytes of
+ * its canonical text, which plate opens it from, and their SHA-256, which its program's proof
  * names.
  */
 export interface DocumentTree {
@@ -85,55 +82,51 @@ export const digestOf = (bytes: Uint8Array): Digest => ({
 });
 
 /**
- * A stored document as the compiler reads it, from the rows its scan read, with the rubric
- * versions its package's publication carried (`#ledger/rubrics.ts` rubricRowsOf).
+ * A document as the compiler reads it from its canonical text: its root element, each element at
+ * its `start`, the text's UTF-8 bytes and their SHA-256. A publication's input and a stored
+ * document's text alike, so a grade compiles the program its publication compiled.
  *
- * @param key - The document's key, which its scan was filtered by.
- * @param rows - Every row of its scan.
- * @param rubrics - Its package's rubric versions, as the read delivered them.
- * @returns Its root, digest and rubric versions. The rows are the database's own, so a read that
- *   fails is a defect.
+ * @param text - The document's canonical text.
+ * @returns Its tree. The text is pantry's canonical form, so one that does not parse is a defect.
  */
-export const scannedInputOf = (
-  key: DocumentKey,
-  rows: DocumentRows,
-  rubrics: RubricRows,
-): Effect.Effect<ProgramInput> => {
-  const scanned = Arr.fromIterable(rows);
+export const textInputOf = (text: string): Effect.Effect<DocumentTree> => {
+  const bytes = new TextEncoder().encode(text);
 
-  return Effect.map(documentXml(key, scanned), (bytes) => ({
-    bytes,
-    digest: digestOf(bytes),
-    root: xmlElementOf(Arr.reduce(scanned, emptyScan(), addRow)),
-    rubrics: rubricsFromRows(rubrics),
-  }));
+  return Effect.map(elementOfText(text), (root) => ({ bytes, digest: digestOf(bytes), root }));
 };
 
 /**
- * A document as the compiler reads it from its tree as the import read it, before it is stored:
- * a publication's, each element at the `start` it is stored at.
+ * A stored document as the compiler reads it, from the text its read carried, with the rubric
+ * versions its package's publication carried (`#ledger/rubrics.ts` rubricRowsOf).
  *
- * @param tree - The document's tree.
- * @returns Its root and digest, a publication's and a grade's alike, or crust's `EncodeError` where
- *   the export cannot write it (pantry's `treeXml`), which a publication names its document by.
+ * @param key - The document's key, which its read was filtered by.
+ * @param document - Its read's text, pantry's `documentTextOf`'s one row.
+ * @param rubrics - Its package's rubric versions, as the read delivered them.
+ * @returns Its root, digest and rubric versions. The text is the database's own, so a document
+ *   whose read holds no text is a defect.
  */
-export const treeInputOf = (
-  tree: QtiPackage["documents"][number]["tree"],
-): Effect.Effect<DocumentTree, EncodeError> =>
-  Effect.map(treeXml(tree), (bytes) => ({
-    bytes,
-    digest: digestOf(bytes),
-    root: treeElementOf(tree),
-  }));
+export const storedInputOf = (
+  key: DocumentKey,
+  document: DocumentText,
+  rubrics: RubricRows,
+): Effect.Effect<ProgramInput> =>
+  Effect.flatMap(
+    Effect.fromOption(Arr.head(document)).pipe(
+      Effect.mapError(() => new ProgramRefused({ ...key, reason: "no stored text" })),
+      Effect.orDie,
+    ),
+    ({ text }) =>
+      Effect.map(textInputOf(text), (tree) => ({ ...tree, rubrics: rubricsFromRows(rubrics) })),
+  );
 
 /**
  * A process's compiled programs, one cache a process: each document compiled once, whichever
  * reader gave it, since a document's key names one program forever.
  *
  * @returns The cache: `over` reads through one reader, a call's own (its login's read of a
- *   published document, {@link scannedInputOf} over its scan's rows), and gives the item and test
- *   programs by document key, and each item as plate accepts it (`openAdmitted` of the bytes the
- *   export writes, `acceptedItem`), `unchecked` where plate leaves it unchecked: what a CAT 1.0
+ *   published document, {@link storedInputOf} over its read's text), and gives the item and test
+ *   programs by document key, and each item as plate accepts it (`openAdmitted` of its canonical
+ *   text's bytes, `acceptedItem`), `unchecked` where plate leaves it unchecked: what a CAT 1.0
  *   report reads a shuffled interaction's presented order from (`#ledger/cat-step.ts`).
  */
 export const programCache = () => {

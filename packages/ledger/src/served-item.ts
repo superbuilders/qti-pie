@@ -1,6 +1,6 @@
 /**
  * An item opened for serving, `@qti-pie/ledger/served-item.ts`: an item document of the database,
- * written back as XML by pantry from the rows an application's read carries (`documentXml`), opened
+ * its canonical XML text as an application's read carries it (pantry's `documentTextOf`), opened
  * by plate as admitted content (`openAdmitted`) with the stimuli its refs name, and what plate's
  * `<Item>` is handed for it in each mode, and a delivered test's rubric blocks, what plate's
  * `<Rubric>` is handed for each structure that shows the candidate one ({@link openTestRubrics}).
@@ -25,7 +25,6 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
-import { documentXml } from "@qti-pie/pantry/export/render.ts";
 import { MediaStore } from "@qti-pie/pantry/package/media.ts";
 import {
   acceptedItem,
@@ -82,10 +81,10 @@ import {
 import type { CompiledItem, Take } from "@qti-pie/processing";
 import { nullOf, textValue } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
-import { Effect, Option, Schema } from "effect";
-import { scannedInputOf } from "#ledger/grading/programs.ts";
+import { Array as Arr, Effect, Option, Schema } from "effect";
+import { storedInputOf } from "#ledger/grading/programs.ts";
 import type { RubricRows } from "#ledger/rubrics.ts";
-import type { DocumentRows } from "#ledger/grading/programs.ts";
+import type { DocumentText } from "#ledger/grading/programs.ts";
 import { declaredOf } from "#ledger/grading/sitting-input.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
 import { declaredSingleOf, isCellBase, valuesOf } from "#ledger/value-cells.ts";
@@ -407,6 +406,15 @@ class TestNotRenderable extends Schema.TaggedError<TestNotRenderable>()("TestNot
 }) {}
 
 /**
+ * A document's read carried no text, though pantry stores one for every document it holds: a
+ * defect, named by the document's package and path.
+ */
+class DocumentTextMissing extends Schema.TaggedError<DocumentTextMissing>()("DocumentTextMissing", {
+  package: Schema.String,
+  path: Schema.String,
+}) {}
+
+/**
  * Plate gave no stimulus of a document an item's ref names, which the database holds as a stimulus
  * document (its law "Stimulus ref target"): a defect, named by the document's package and path.
  */
@@ -417,13 +425,12 @@ class StimulusNotRenderable extends Schema.TaggedError<StimulusNotRenderable>()(
 
 /**
  * A document as a read carries it, an item's or a stimulus's an item's refs name, the row
- * `@qti-pie/ledger/served-reads.ts` delivers: its package and its path, the files it names that the
- * application serves (pantry's `ServedFile`), each by its path, the SHA-256 of its bytes and the
- * media type it is served as, the files it names that the install withholds (pantry's
- * `WithheldFile`), and its rows, pantry's `documentScanOf`.
+ * `@qti-pie/ledger/served-reads.ts` delivers: its package and its path, the files it names
+ * (pantry's `MediaReference` and `Media`), each by its path, the SHA-256 of its bytes and the media
+ * type it is served as, and its text, pantry's `documentTextOf`.
  */
 export interface DocumentRead {
-  readonly document: DocumentRows;
+  readonly document: DocumentText;
   readonly files: readonly {
     readonly digest: g.Sha256;
     readonly path: string;
@@ -431,7 +438,6 @@ export interface DocumentRead {
   }[];
   readonly package: string;
   readonly path: string;
-  readonly withheld: readonly { readonly path: string }[];
 }
 
 /**
@@ -451,14 +457,20 @@ export interface ItemRows extends DocumentRead {
 }
 
 /**
- * Write a document's XML, an item's or a stimulus's, from the rows its scan read, as pantry exports
- * it. The rows are the database's own, so a refusal is a defect.
+ * A document's XML, an item's, a stimulus's or a test's, the UTF-8 bytes of the canonical text its
+ * read carried. The text is the database's own, so a read that carries none is a defect.
  *
  * @param read The document's read.
  * @returns The document's bytes.
  */
 const xmlOf = (read: DocumentRead) =>
-  Effect.orDie(documentXml({ package: read.package, path: read.path }, read.document));
+  Effect.map(
+    Effect.fromOption(Arr.head(read.document)).pipe(
+      Effect.mapError(() => DocumentTextMissing.make({ package: read.package, path: read.path })),
+      Effect.orDie,
+    ),
+    ({ text }) => new TextEncoder().encode(text),
+  );
 
 /**
  * Give the path in the package that a location of a PCI's module facts names, as plate's resolution
@@ -569,14 +581,14 @@ const servedAt = (
  * the item references is read from the store by its digest, for the primary's wait before a
  * fallback and plate's notices alone: plate's resolution routes a module only from its own
  * `primary-path` and `fallback-path`, never from a configuration's `paths` (plate's R2, reading
- * `pci-configuration-waits`), the locations "Module held" holds to files the delivery serves, and
- * the law holds every configuration a PCI writes to one too, so a stated wait is always read; one
+ * `pci-configuration-waits`), the locations pantry holds at admission to files of the package
+ * (rules `pci-module-location` and `pci-configuration-location`), every configuration a PCI writes
+ * among them, so a stated wait is always read; one
  * the item references no file at, the schema's default, is absent and waits 7. The manifest lists
  * each file the item references, the only files whose digest the application holds, so those are
  * the files it calls listed. Each of the resolution's notices is logged as a warning, naming the
  * item and the response. An item with no PCI reads nothing. Exported as the one routing of an
- * item's PCIs, which the delivery level's "Module held" is held to by its test
- * (`#ledger/module-held.db.test.ts`).
+ * item's PCIs, which pantry's PCI admission rules are held to.
  *
  * @param host The application's addresses.
  * @param accepted The item, accepted.
@@ -644,8 +656,8 @@ export const pciFactsOf = Effect.fnUntraced(function* pciFactsOf(
 });
 
 /**
- * Open a stimulus an item's ref names, by plate from its XML, which pantry writes back from its
- * document's rows, at its own path in its package, as the item is.
+ * Open a stimulus an item's ref names, by plate from its XML, its document's stored text, at its
+ * own path in its package, as the item is.
  *
  * @param stimulus The stimulus's read.
  * @returns The stimulus, accepted; one plate gives no stimulus of dies as
@@ -684,16 +696,15 @@ interface Opening {
 }
 
 /**
- * Open an item, by plate from its XML, which pantry writes back from the document's rows, at its
- * own path in its package, with the stimuli its refs name, each opened from its own document
- * (`openStimulus`). pantry admitted that XML at import, so plate opens it as admitted content and
- * loads none of its XSD tables. Each package file the item references is addressed by the digest of
- * its bytes, so plate writes every picture's address, writes none for a file the install withholds
- * and renders the item without it, and fails, naming the path, on one the item names that neither
- * list holds.
+ * Open an item, by plate from its XML, the document's stored text, at its own path in its package,
+ * with the stimuli its refs name, each opened from its own document (`openStimulus`). pantry
+ * admitted that XML at import, so plate opens it as admitted content and loads none of its XSD
+ * tables. Each package file the item references is addressed by the digest of its bytes, so plate
+ * writes every picture's address, and fails, naming the path, on one the item names that the list
+ * does not hold.
  *
  * @param rows The item's read.
- * @param xml Its XML, as pantry writes it back from its rows ({@link xmlOf}).
+ * @param xml Its XML, its stored text's bytes ({@link xmlOf}).
  * @param opening How it is opened.
  * @param host The application's addresses.
  * @returns The served item; one plate does not render dies as {@link ItemNotRenderable}, and an
@@ -718,16 +729,8 @@ const openItem = Effect.fn("qti.item.open")(function* openItem(
       ({ digest, path }) => [path, digest] as const,
     ),
   );
-  const withheld = new Set(
-    [...rows.withheld, ...rows.stimuli.flatMap((stimulus) => stimulus.withheld)].map(
-      ({ path }) => path,
-    ),
-  );
   const configuration = yield* configure({
-    assets: [
-      ...[...files].map(([path, digest]) => [path, host.mediaUrlOf(digest)] as const),
-      ...[...withheld].map((path) => [path, null] as const),
-    ],
+    assets: [...files].map(([path, digest]) => [path, host.mediaUrlOf(digest)] as const),
     seed: opening.seed,
   }).pipe(Effect.orDie);
   const instance = yield* Effect.fromResult(parseInstance(opening.instance)).pipe(Effect.orDie);
@@ -817,13 +820,13 @@ export type ServedRubric = RubricProps & { readonly supports: Supports };
  * initial presentation, but must remain available to candidates" (implementation guide §4.6.1):
  * when the host shows each, and keeps it within reach, is the host's, and none is a fact this
  * reads. Each is `<Rubric>`'s props (`RubricProps`): the test plate's `openAdmitted` accepts from
- * the XML pantry writes back from the document's rows, at its path, opened once for every
- * structure, whose own walk (`acceptedTest`'s `test.rubrics`) lists the structures in document
- * order, so the ledger keeps no second list of them; the configuration every package file the test
- * references is addressed in by the digest of its bytes, the recorded cards' files of its rubric
- * blocks among them; the supports enabled for the candidate;
- * the instance `rubric.<n>`, the structure's place in that order (no other instance of a page is
- * one, and no two extend each other after a `-`); and the test's outcome values, none.
+ * the document's stored text, at its path, opened once for every structure, whose own walk
+ * (`acceptedTest`'s `test.rubrics`) lists the structures in document order, so the ledger keeps no
+ * second list of them; the configuration every package file the test references is addressed in by
+ * the digest of its bytes, the recorded cards' files of its rubric blocks among them; the supports
+ * enabled for the candidate; the instance `rubric.<n>`, the structure's place in that order (no
+ * other instance of a page is one, and no two extend each other after a `-`); and the test's
+ * outcome values, none.
  *
  * The outcomes are none because a delivered test prints no variable (`#ledger/delivery.ts`
  * DeliveredTest, reading `test-rubric-on-entry`): a printed test outcome is a reader of it during
@@ -853,10 +856,7 @@ export const openTestRubrics = Effect.fn("qti.test.rubrics.open")(function* open
     Effect.orDie,
   );
   const configuration = yield* configure({
-    assets: [
-      ...rows.files.map(({ digest, path }) => [path, host.mediaUrlOf(digest)] as const),
-      ...rows.withheld.map(({ path }) => [path, null] as const),
-    ],
+    assets: rows.files.map(({ digest, path }) => [path, host.mediaUrlOf(digest)] as const),
     seed: rubricSeed,
   }).pipe(Effect.orDie);
   const supports = supportsOf(settings.readAloud);
@@ -938,14 +938,14 @@ const begunOf = (item: CompiledItem, take: Take): ItemRecord => ({
 });
 
 /**
- * Compile an item from the rows its read carries, each element at its `start`, as publication
+ * Compile an item from the text its read carries, each element at its `start`, as publication
  * compiled it (`#ledger/publication.ts`).
  *
  * @param rows The item's read.
  * @returns Its program; a refusal dies as {@link ItemNotCompiled}.
  */
 const compiledOf = (rows: ItemRows) =>
-  Effect.flatMap(scannedInputOf(rows, rows.document, rows.rubrics), ({ digest, root, rubrics }) => {
+  Effect.flatMap(storedInputOf(rows, rows.document, rows.rubrics), ({ digest, root, rubrics }) => {
     const checked = compileItem(root, digest, rubrics);
 
     return checked.ok

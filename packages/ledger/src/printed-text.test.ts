@@ -22,7 +22,7 @@ import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { acceptedItem, openAdmitted, redact } from "@qti-pie/plate";
 import type { Redacted } from "@qti-pie/plate";
-import { readPackage } from "@qti-pie/pantry/import/read.ts";
+import { readPackage } from "@qti-pie/pantry/import/admit.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import {

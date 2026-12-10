@@ -36,9 +36,9 @@ import { evaluationRowsOf } from "#ledger/evaluation-programs.ts";
 import type { RubricReply } from "#ledger/evaluation-programs.ts";
 import { completeSitting } from "#ledger/grading/completion.ts";
 import type { CatAnswerParams, Posted } from "#ledger/grading/answer.ts";
-import { programCache, scannedInputOf } from "#ledger/grading/programs.ts";
+import { programCache, storedInputOf as compiledInputOf } from "#ledger/grading/programs.ts";
 import type { DocumentKey } from "#ledger/grading/programs.ts";
-import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
+import type { QtiPackage } from "@qti-pie/pantry/import/admit.ts";
 import { endPartGraded } from "#ledger/grading/end.ts";
 import { absent, foundFirst, foundRow } from "#ledger/grading/shell.ts";
 import type { Found } from "#ledger/grading/shell.ts";
@@ -136,13 +136,13 @@ const openRunner = Effect.gen(function* openRunner() {
 type RunnerDb = Effect.Success<typeof openRunner>;
 
 /**
- * A published document as the compiler reads it from the rows it is stored as, as every
- * application's grade reads it: its scan as the runner reads it (`storedDocumentOf`, pantry's
- * `documentScanOf`), read as the compiler reads it (`#ledger/grading/programs.ts` scannedInputOf).
+ * A published document as the compiler reads it from the text it is stored as, as every
+ * application's grade reads it: its text as the runner reads it (`storedDocumentOf`, pantry's
+ * `documentTextOf`), read as the compiler reads it (`#ledger/grading/programs.ts` storedInputOf).
  *
  * @param db - The suite's runner, which reads the document's rows.
  * @param key - The document.
- * @returns Its root and digest; a document the scan reads no row of dies, the suite's defect.
+ * @returns Its root and digest; a document the read finds no text of dies, the suite's defect.
  */
 export const storedInputOf = (db: RunnerDb, key: DocumentKey) =>
   Effect.flatMap(db.workload.storedDocumentOf.once({ facts: {}, params: key }), (rows) =>
@@ -152,22 +152,22 @@ export const storedInputOf = (db: RunnerDb, key: DocumentKey) =>
       ),
       {
         onNone: () => Effect.die(new UnpublishedDocument({ path: key.path })),
-        onSome: ({ document, rubrics }) => scannedInputOf(key, document, rubrics),
+        onSome: ({ document, rubrics }) => compiledInputOf(key, document, rubrics),
       },
     ),
   );
 
 /**
- * A file of a package, its bytes as the package holds them.
+ * A media file of a package, its bytes as the package holds them.
  *
- * @param read - The package, as the import read it.
+ * @param read - The package, as admission read it.
  * @param path - The file's path.
- * @returns Its bytes, or none where the package holds no file at the path.
+ * @returns Its bytes, or none where the package holds no media file at the path.
  */
 const fileBytesOf = (read: QtiPackage, path: string) =>
   Option.map(
-    Arr.findFirst([...read.files], ([listed]) => listed === path),
-    ([, bytes]) => bytes,
+    Arr.findFirst(read.media, (entry) => entry.path === path),
+    ({ bytes }) => bytes,
   );
 
 /**

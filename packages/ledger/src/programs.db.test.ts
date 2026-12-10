@@ -1,27 +1,25 @@
 /**
  * Publication and grading compile one program of each document: the input a publication's compile
- * reads of an item or a test, from its tree as the import read it before any row of it is stored
- * (`#ledger/grading/programs.ts` treeInputOf, which `#ledger/publication.ts` verdictsOf compiles
- * the stored `CompileVerdict` from), is the input every grade's compile reads of it from the rows
- * it is stored as (scannedInputOf, over the scan an application's read attaches, pantry's
- * `documentScanOf`): the same root, each element at the same `start`, and the same digest. The
- * delivery serves an item for credit by the publication's verdict (`#ledger/servable.ts`) and
- * grades it by the stored rows' program, whose proof names its digest; were the two inputs to
- * differ, a verdict of `compiled` could stand over rows the grade's compile refuses, or the other
+ * reads of an item or a test, from the canonical text pantry's admission gave it before any row of
+ * it is stored (`#ledger/grading/programs.ts` textInputOf, which `#ledger/publication.ts`
+ * verdictsOf compiles the stored `CompileVerdict` from), is the input every grade's compile reads
+ * of it from the text it is stored as (storedInputOf, over the text an application's read attaches,
+ * pantry's `documentTextOf`): the same root, each element at the same `start`, and the same digest.
+ * The delivery serves an item for credit by the publication's verdict (`#ledger/servable.ts`) and
+ * grades it by the stored text's program, whose proof names its digest; were the two inputs to
+ * differ, a verdict of `compiled` could stand over a text the grade's compile refuses, or the other
  * way round, and a proof could name a digest no publication compiled.
  *
- * The oracle is a second implementation: the two readers share no step between a document's tree
- * and its input but pantry's writer (`unshred`) and its reader of a scan (`xmlElementOf`). One
- * reads the tree in memory, and the rows the import writes of it (`flatten`); the other reads the
- * rows PostgreSQL returns of them, through pantry's write, the database, the scan, its fold
- * (`addRow`) and its assembly (`assembleScan`).
+ * The oracle is a second implementation of the text's path: one side reads the admitted text in
+ * memory; the other reads what PostgreSQL returns of it, through pantry's write program, the
+ * `Content` row its generated SHA-256 keys, its compressed storage and the read's two key probes.
  *
  * The content is pantry's named fixtures (`@qti-pie/pantry/test/fixtures.ts`), real QTI 3.0.1
  * packages cut and edited from 1EdTech's examples, each published as an application publishes it,
  * through the publisher's login (`publishedOf`): every fixture the result composition admits whole,
  * each manifest's LOM terms written in LOM's own tokens ({@link lomWritten}). They hold every
  * interaction but the slider and the portable custom interaction, a custom interaction, the
- * declared encodings, a document type and an external entity, padded attributes and text, HTML's
+ * declared encodings, a document type, padded attributes and text, HTML's
  * elements, feedback, rubric and template blocks, response processing and its templates, tests with
  * selection, ordering, branching and adaptive items, shared stimuli, catalogs, companion materials,
  * custom operators and foreign content, SSML and custom `data-*` attributes.
@@ -35,13 +33,13 @@ import { dictionary, word } from "@bjornpagen/testing/dictionary";
 import { finite } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
-import { readPackage } from "@qti-pie/pantry/import/read.ts";
+import { readPackage } from "@qti-pie/pantry/import/admit.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { materialize } from "@qti-pie/pantry/test/fixtures.ts";
 import type { FixtureName } from "@qti-pie/pantry/test/fixtures.ts";
 import { Duration, Effect, FileSystem } from "effect";
-import { treeInputOf } from "#ledger/grading/programs.ts";
+import { textInputOf } from "#ledger/grading/programs.ts";
 import { storedInputOf } from "#ledger/test/graded-calls.ts";
 import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
@@ -57,13 +55,15 @@ type Compiled = "item" | "test";
 
 /**
  * The fixtures, each published under its own name: every one of pantry's named fixtures the result
- * composition publishes whole once its manifest's LOM terms are LOM's own tokens, 143 of its 301.
+ * composition publishes whole once its manifest's LOM terms are LOM's own tokens, 129 of its 301.
+ * Admission refuses 14 of the 143 it published before design T, each under a strict-subset rule
+ * (`reader-refusal` for an external entity, `media-policy-type`, `xi-include`,
+ * `digital-material-mime-type`), so none is listed.
  */
 const fixtures = dictionary<FixtureName>([
   "simple",
   "doctype",
   "latin1",
-  "external",
   "utf16",
   "windows-1252",
   "padded-attributes",
@@ -82,9 +82,7 @@ const fixtures = dictionary<FixtureName>([
   "cut-graphic-order",
   "cut-hotspot",
   "cut-hottext",
-  "cut-inline-choice",
   "cut-match",
-  "cut-media",
   "cut-order",
   "cut-position-object",
   "cut-select-point",
@@ -141,10 +139,6 @@ const fixtures = dictionary<FixtureName>([
   "rubric-template-kinds",
   "test-linear",
   "test-selection",
-  "test-adaptive",
-  "stimulus-shared",
-  "stimulus-301",
-  "test-lti",
   "lang-case-mismatch",
   "pattern-unresolved-item",
   "pattern-unresolved-test",
@@ -154,7 +148,6 @@ const fixtures = dictionary<FixtureName>([
   "cut-catalog-multiple",
   "cut-catalog-nodes",
   "cut-catalog-reference",
-  "cut-catalog-rubric",
   "catalog-hosts",
   "card-files",
   "catalog-padded",
@@ -163,9 +156,6 @@ const fixtures = dictionary<FixtureName>([
   "card-gap-inside",
   "card-empty",
   "entry-empty",
-  "cut-companion",
-  "companion-full",
-  "companion-padded",
   "custom-3-0-1",
   "csm",
   "filelom",
@@ -180,15 +170,12 @@ const fixtures = dictionary<FixtureName>([
   "bytes-webcontent-item",
   "resproc",
   "resproc-webcontent",
-  "rtest01",
-  "rtest01-fragment-context",
   "usage3",
   "usage3-typed",
   "usage3-padded",
   "usage3-integer-float",
   "usage3-float-padded",
   "cut-custom-operator",
-  "fallback-3-0-1",
   "test-selection-foreign",
   "ssml-corpus-sub",
   "ssml-hooks",
@@ -248,10 +235,10 @@ const packageOf = (name: FixtureName) =>
 
 describe("one program of a document, published and graded", () => {
   layer(suiteLayerOf(copy), { excludeTestServices: true })(
-    "a document's compile reads one input from its tree and from its stored rows",
+    "a document's compile reads one input from its admitted text and from its stored text",
     (it) => {
       it.effect(
-        "reads each item and test of every fixture published to the root and digest it read from its tree",
+        "reads each item and test of every fixture published to the root and digest it read from its admitted text",
         (ctx) =>
           Effect.gen(function* holdPrograms() {
             const { suite } = yield* SuiteLogin;
@@ -268,7 +255,7 @@ describe("one program of a document, published and graded", () => {
                   literal: (name) => name,
                   oracle: {
                     kind: "second-implementation",
-                    name: "each document's tree as the import read it, before any row of it is stored (treeInputOf), against the rows PostgreSQL stores of it (scannedInputOf over documentScanOf)",
+                    name: "each document's canonical text as admission gave it, before any row of it is stored (textInputOf), against the text PostgreSQL stores of it (storedInputOf over documentTextOf)",
                   },
                   suite: "ledger/programs",
                 },
@@ -279,13 +266,13 @@ describe("one program of a document, published and graded", () => {
                     assert.include(["accepted", "unchanged"], published._tag, `${name}: published`);
 
                     for (const document of listed.documents) {
-                      const kind = document.tree.root.kind;
+                      const kind = document.root;
 
-                      if (kind !== "qti-assessment-item" && kind !== "qti-assessment-test") {
+                      if (kind !== "item" && kind !== "test") {
                         continue;
                       }
 
-                      c.note(kind === "qti-assessment-item" ? "item" : "test");
+                      c.note(kind);
                       const { bytes, digest, root, rubrics } = yield* storedInputOf(db, {
                         package: name,
                         path: document.path,
@@ -293,7 +280,7 @@ describe("one program of a document, published and graded", () => {
                       assert.strictEqual(rubrics.size, 0, `${name}: carries no rubric version`);
                       assert.deepStrictEqual(
                         { bytes, digest, root },
-                        yield* treeInputOf(document.tree),
+                        yield* textInputOf(document.text),
                         `${name} ${document.path}: the grade's compile reads the root and digest the publication's compiled`,
                       );
                     }
