@@ -278,7 +278,7 @@ const opened = Effect.fn("speech-served.open")(function* opened(readAloud: boole
   const session: SessionItem = {
     ...served,
     control: { allowReview: true, maxAttempts: 1n, showFeedback: false, showSolution: false },
-    session: { attempts: 0n, closed: false, during: false, left: Option.some(1n) },
+    session: { attempts: 0n, closed: false, during: false, left: { kind: "limited", left: 1n } },
   };
   const page = yield* answeringOf(session, rows, begun, host).pipe(
     Effect.provide(memoryMediaStore),

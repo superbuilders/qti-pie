@@ -100,6 +100,9 @@ import { answerItem } from "#ledger/grading/answer.ts";
 import { programCache, treeInputOf } from "#ledger/grading/programs.ts";
 import { saveAnchorOf } from "#ledger/test/graded-calls.ts";
 import { endPartGraded } from "#ledger/grading/end.ts";
+import { nextRowsOf } from "#ledger/cat-step.ts";
+import type { NextMember } from "#ledger/cat-step.ts";
+import { absent, foundFirst, foundRow } from "#ledger/grading/shell.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
@@ -456,17 +459,18 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
     item: string,
     ending: Effect.Effect<Iterable<unknown>, E, R>,
   ) =>
-    Effect.flatMap(ending, (parts) =>
-      Arr.isReadonlyArrayEmpty(Arr.fromIterable(parts))
-        ? Effect.succeed(Option.none())
-        : Effect.map(
-            Effect.flatMap(
-              db.workload.moveInputs.once({ facts: {}, params: { ...sittingOf(child), item } }),
-              (rows) => theRow(child, rows),
-            ),
-            Option.some,
-          ),
-    );
+    Effect.gen(function* movedRead() {
+      if (Arr.isReadonlyArrayEmpty(Arr.fromIterable(yield* ending))) {
+        return absent;
+      }
+
+      return foundRow(
+        yield* theRow(
+          child,
+          yield* db.workload.moveInputs.once({ facts: {}, params: { ...sittingOf(child), item } }),
+        ),
+      );
+    });
 
   /**
    * An individual part's answer, graded (`answerItem`): its clocked read, the pure grade and its
@@ -477,7 +481,7 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
     child: string,
     item: string,
     value: string,
-    next: readonly { readonly item: string }[],
+    next: NextMember,
   ) =>
     accepted(
       "answerGraded",
@@ -491,7 +495,7 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
                 params: { ...sittingOf(child), catPriorDataOf: [] },
               }),
             ),
-            (rows) => Arr.head(Arr.fromIterable(rows)),
+            foundFirst,
           ),
           catWrite: (params) =>
             db.workload.catAnswerGraded.once({
@@ -514,12 +518,18 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
           next,
           read: Effect.map(
             db.workload.answerInputs.once({ facts: {}, params: { ...sittingOf(child), item } }),
-            (rows) => Arr.head(Arr.fromIterable(rows)),
+            foundFirst,
           ),
           write: (params) =>
             db.workload.answerGraded.once({
               facts: {},
-              params: { ...sittingOf(child), ...params, given: toBrowserReading(1n), item, next },
+              params: {
+                ...sittingOf(child),
+                ...params,
+                given: toBrowserReading(1n),
+                item,
+                next: nextRowsOf(next),
+              },
             }),
         },
         choice(value),
@@ -548,7 +558,7 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
         {
           read: Effect.flatMap(
             db.workload.endInputs.once({ facts: {}, params: { ...sittingOf(child), part } }),
-            (rows) => Effect.map(theRow(child, rows), Option.some),
+            (rows) => Effect.map(theRow(child, rows), foundRow),
           ),
           write: (params) =>
             db.workload.endPartGraded.once({
@@ -660,7 +670,10 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
         onSome: (first) =>
           Effect.succeed({
             first,
-            second: Arr.take(Arr.drop(places, 1), 1).map((item) => ({ item })),
+            second: Option.match(Arr.get(places, 1), {
+              onNone: (): NextMember => ({ kind: "last" }),
+              onSome: (item): NextMember => ({ item, kind: "next" }),
+            }),
           }),
       }),
     );
@@ -668,12 +681,8 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
   /**
    * A drill's member answered, `next` the member its sitting places after it.
    */
-  const answerPlaced = (
-    db: SuiteDb,
-    child: string,
-    item: string,
-    next: readonly { readonly item: string }[],
-  ) => gradedAnswer(db, child, item, "C", next);
+  const answerPlaced = (db: SuiteDb, child: string, item: string, next: NextMember) =>
+    gradedAnswer(db, child, item, "C", next);
 
   /**
    * The drill's first member answered, its next the member its sitting places second, both read

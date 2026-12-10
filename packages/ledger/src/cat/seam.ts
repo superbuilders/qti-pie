@@ -9,7 +9,14 @@
  *
  * Every class is its IM attributes at its IM multiplicities (IM §7.1), but for `Session`'s
  * `demographics` and `KeyValuePair`'s `glossaryURI`, which qti-pie never sends (reading
- * `cat-pnp-demographics-prior`), each primitive the
+ * `cat-pnp-demographics-prior`), and no attribute is optional (Bjorn, 2026-12-09: no optional in
+ * what a host sees or implements): a [0..1] attribute is a closed union decided where its value
+ * is made, `Stated` or a union naming what its absence means; a [0..*] attribute is a list, empty
+ * where it is absent; an attribute the IM ties to another (a variable's `baseType` and its values'
+ * `fieldIdentifier` and `baseType`, by its cardinality; a `submitResults` answer's `sessionState`,
+ * by whether it ends the session; an answer's out parameters, by its code major) is a union over
+ * its class, so no combination the IM forbids is written. `#ledger/cat/json.ts` reads and writes
+ * these classes as CAT 1.0's JSON, an absent attribute omitted. Each primitive the
  * TypeScript value its XML Schema type reads as (reading `cat-primitive-types`): a `Boolean` a
  * boolean, a `NonNegativeInteger` and a `Double` a number, every text type a string (a `DateTime`
  * in `xs:dateTime`'s form), a vocabulary its terms. A `LUID` (IM §7.2.2) is a string: an engine's
@@ -260,31 +267,74 @@ export const codeMinorTerms = [
 export type CodeMinorTerm = (typeof codeMinorTerms)[number];
 
 /**
+ * An IM attribute of multiplicity [0..1] that only annotates its class, as a host states it:
+ * `stated`, with its value, or `unstated`, the attribute absent (the IG's "omitted, null or empty",
+ * reading `cat-binding-out-of-scope`). An attribute whose absence means something of its own has a
+ * union of its own ({@link StageLength}, {@link SessionState}, {@link SectionUsagedata},
+ * {@link SectionMetadata}, {@link SessionPnp}, {@link DeclaredCorrectResponse},
+ * {@link Reported}); a [0..*] attribute is a list, empty where it is absent.
+ */
+export type Stated<T> =
+  | { readonly kind: "stated"; readonly value: T }
+  | { readonly kind: "unstated" };
+
+/**
+ * An attribute stated with its value.
+ *
+ * @param value - The value.
+ * @returns The attribute.
+ */
+export const stated = <T>(value: T): Stated<T> => ({ kind: "stated", value });
+
+/**
+ * An attribute left unstated.
+ */
+export const unstated: Stated<never> = { kind: "unstated" };
+
+/**
  * `PCIContext` (IM §7.1.10).
  */
 export interface PciContext {
-  readonly customTypeIdentifier?: string;
-  readonly interactionKind?: string;
+  readonly customTypeIdentifier: Stated<string>;
+  readonly interactionKind: Stated<string>;
 }
 
 /**
  * `QTIMetadata` (IM §7.1.11): QTI 3.0 Metadata's `QTIMetadataDType` (reading
  * `cat-metadata-file`). `toolName`, `toolVersion` and `toolVendor` are `String256`s, at most 256
- * code points (IM §7.2.4).
+ * code points (IM §7.2.4). A boolean stated `false` is not one left unstated.
  */
 export interface QtiMetadata {
-  readonly itemTemplate?: boolean;
-  readonly timeDependent?: boolean;
-  readonly composite?: boolean;
-  readonly interactionType?: ReadonlyArray<InteractionTypeTerm>;
-  readonly portableCustomInteractionContext?: PciContext;
-  readonly feedbackType?: FeedbackTypeTerm;
-  readonly solutionAvailable?: boolean;
-  readonly scoringMode?: ReadonlyArray<ScoringModeTerm>;
-  readonly toolName?: string;
-  readonly toolVersion?: string;
-  readonly toolVendor?: string;
+  readonly itemTemplate: Stated<boolean>;
+  readonly timeDependent: Stated<boolean>;
+  readonly composite: Stated<boolean>;
+  readonly interactionType: ReadonlyArray<InteractionTypeTerm>;
+  readonly portableCustomInteractionContext: Stated<PciContext>;
+  readonly feedbackType: Stated<FeedbackTypeTerm>;
+  readonly solutionAvailable: Stated<boolean>;
+  readonly scoringMode: ReadonlyArray<ScoringModeTerm>;
+  readonly toolName: Stated<string>;
+  readonly toolVersion: Stated<string>;
+  readonly toolVendor: Stated<string>;
 }
+
+/**
+ * A `Section`'s `qtiUsagedata` (IM §7.1.14.2; reading `cat-usagedata`): `referenced`, the Base64
+ * of the usage data file the adaptive section references, or `unreferenced`, where it references
+ * none.
+ */
+export type SectionUsagedata =
+  | { readonly kind: "referenced"; readonly usagedata: string }
+  | { readonly kind: "unreferenced" };
+
+/**
+ * A `Section`'s `qtiMetadata` (IM §7.1.14.3; reading `cat-metadata-file`): `referenced`, the
+ * record of the metadata file the adaptive section references, or `unreferenced`, where it
+ * references none.
+ */
+export type SectionMetadata =
+  | { readonly kind: "referenced"; readonly metadata: QtiMetadata }
+  | { readonly kind: "unreferenced" };
 
 /**
  * `Section` (IM §7.1.14): what `createSection` sends and `getSection` returns, aligned to the QTI
@@ -294,8 +344,8 @@ export interface QtiMetadata {
  */
 export interface Section {
   readonly sectionConfiguration: string;
-  readonly qtiUsagedata?: string;
-  readonly qtiMetadata?: QtiMetadata;
+  readonly qtiUsagedata: SectionUsagedata;
+  readonly qtiMetadata: SectionMetadata;
 }
 
 /**
@@ -308,92 +358,145 @@ export interface KeyValuePair {
 }
 
 /**
- * `Session` (IM §7.1.15): the candidate data `createSession` carries, every attribute optional:
- * `personalNeedsAndPreferences` the Base64 of the child's PNP as afa-pnp writes it, where the
- * application gives one, and the prior data it gives; no `demographics`, which qti-pie never sends
- * (reading `cat-pnp-demographics-prior`, Bjorn's decision D1).
+ * A `Session`'s `personalNeedsAndPreferences` (IM §7.1.15.1; reading
+ * `cat-pnp-demographics-prior`): `stated`, the Base64 of the child's PNP as afa-pnp writes it, or
+ * `unstated`, where the application holds none for the child (`#ledger/cat-step.ts` ChildPnp).
+ */
+export type SessionPnp =
+  | { readonly kind: "stated"; readonly pnp: string }
+  | { readonly kind: "unstated" };
+
+/**
+ * `Session` (IM §7.1.15): the candidate data `createSession` carries: the child's PNP and the
+ * prior data the application gives, none an empty list; no `demographics`, which qti-pie never
+ * sends (reading `cat-pnp-demographics-prior`, Bjorn's decision D1).
  */
 export interface Session {
-  readonly personalNeedsAndPreferences?: string;
-  readonly priorData?: ReadonlyArray<KeyValuePair>;
+  readonly personalNeedsAndPreferences: SessionPnp;
+  readonly priorData: ReadonlyArray<KeyValuePair>;
 }
 
 /**
- * `Value` (IM §7.1.19): one value in its base type's lexical form (reading `cat-value-forms`),
- * a record field's with its field identifier and base type.
+ * A `Value` (IM §7.1.19) of a variable whose cardinality is not `record`: its text in its
+ * variable's base type's lexical form (reading `cat-value-forms`), with no field identifier and no
+ * base type of its own, which the IM gives a record's field alone.
  */
-export interface Value {
-  readonly fieldIdentifier?: string;
-  readonly baseType?: BaseTypeTerm;
+export interface ScalarValue {
   readonly value: string;
 }
 
 /**
- * `CandidateResponse` (IM §7.1.2).
+ * A `Value` (IM §7.1.19) of a `record` variable: one field's, its field identifier, its base type
+ * and its text in that type's lexical form (reading `cat-value-forms`).
  */
-export interface CandidateResponse {
-  readonly value?: ReadonlyArray<Value>;
+export interface FieldValue {
+  readonly fieldIdentifier: string;
+  readonly baseType: BaseTypeTerm;
+  readonly value: string;
+}
+
+/**
+ * A cardinality a variable with a base type of its own has: every one but `record`.
+ */
+export type ScalarCardinalityTerm = Exclude<CardinalityTerm, "record">;
+
+/**
+ * `CandidateResponse` (IM §7.1.2): its values, none for a NULL response (IM §7.1.2.1).
+ */
+export interface CandidateResponse<V> {
+  readonly value: ReadonlyArray<V>;
 }
 
 /**
  * `CorrectResponse` (IM §7.1.4).
  */
-export interface CorrectResponse {
-  readonly interpretation?: string;
-  readonly value?: ReadonlyArray<Value>;
+export interface CorrectResponse<V> {
+  readonly interpretation: Stated<string>;
+  readonly value: ReadonlyArray<V>;
 }
 
 /**
- * `ResponseVariable` (IM §7.1.12). `choiceSequence` is `IdentifierList`s, each identifiers
- * separated by a space (IM §7.2.1, reading `cat-clerical`).
+ * A `ResponseVariable`'s `correctResponse` (IM §7.1.12.5): `declared`, the correct response its
+ * item declares, or `undeclared`.
  */
-export interface ResponseVariable {
+export type DeclaredCorrectResponse<V> =
+  | { readonly kind: "declared"; readonly response: CorrectResponse<V> }
+  | { readonly kind: "undeclared" };
+
+/**
+ * What a `ResponseVariable` holds beside its type (IM §7.1.12). `choiceSequence` is
+ * `IdentifierList`s, each identifiers separated by a space (IM §7.2.1, reading `cat-clerical`).
+ */
+interface ResponseVariableOf<V> {
   readonly identifier: string;
-  readonly cardinality: CardinalityTerm;
-  readonly baseType?: BaseTypeTerm;
-  readonly choiceSequence?: ReadonlyArray<string>;
-  readonly correctResponse?: CorrectResponse;
-  readonly candidateResponse: CandidateResponse;
+  readonly choiceSequence: ReadonlyArray<string>;
+  readonly correctResponse: DeclaredCorrectResponse<V>;
+  readonly candidateResponse: CandidateResponse<V>;
 }
 
 /**
- * `TemplateVariable` (IM §7.1.17).
+ * `ResponseVariable` (IM §7.1.12), by its cardinality: a base type of its own and plain values
+ * where the cardinality is not `record`, field values where it is (reading `cat-value-forms`).
  */
-export interface TemplateVariable {
+export type ResponseVariable =
+  | (ResponseVariableOf<ScalarValue> & {
+      readonly cardinality: ScalarCardinalityTerm;
+      readonly baseType: BaseTypeTerm;
+    })
+  | (ResponseVariableOf<FieldValue> & { readonly cardinality: "record" });
+
+/**
+ * `TemplateVariable` (IM §7.1.17), by its cardinality, as a {@link ResponseVariable}.
+ */
+export type TemplateVariable =
+  | {
+      readonly identifier: string;
+      readonly cardinality: ScalarCardinalityTerm;
+      readonly baseType: BaseTypeTerm;
+      readonly value: ReadonlyArray<ScalarValue>;
+    }
+  | {
+      readonly identifier: string;
+      readonly cardinality: "record";
+      readonly value: ReadonlyArray<FieldValue>;
+    };
+
+/**
+ * What an `OutcomeVariable` holds beside its type (IM §7.1.9).
+ */
+interface OutcomeVariableOf<V> {
   readonly identifier: string;
-  readonly cardinality: CardinalityTerm;
-  readonly baseType?: BaseTypeTerm;
-  readonly value?: ReadonlyArray<Value>;
+  readonly view: ReadonlyArray<ViewTerm>;
+  readonly interpretation: Stated<string>;
+  readonly longInterpretation: Stated<string>;
+  readonly normalMaximum: Stated<number>;
+  readonly normalMinimum: Stated<number>;
+  readonly masteryValue: Stated<number>;
+  readonly value: ReadonlyArray<V>;
 }
 
 /**
- * `OutcomeVariable` (IM §7.1.9).
+ * `OutcomeVariable` (IM §7.1.9), by its cardinality, as a {@link ResponseVariable}.
  */
-export interface OutcomeVariable {
-  readonly identifier: string;
-  readonly cardinality: CardinalityTerm;
-  readonly baseType?: BaseTypeTerm;
-  readonly view?: ReadonlyArray<ViewTerm>;
-  readonly interpretation?: string;
-  readonly longInterpretation?: string;
-  readonly normalMaximum?: number;
-  readonly normalMinimum?: number;
-  readonly masteryValue?: number;
-  readonly value?: ReadonlyArray<Value>;
-}
+export type OutcomeVariable =
+  | (OutcomeVariableOf<ScalarValue> & {
+      readonly cardinality: ScalarCardinalityTerm;
+      readonly baseType: BaseTypeTerm;
+    })
+  | (OutcomeVariableOf<FieldValue> & { readonly cardinality: "record" });
 
 /**
  * `ItemResult` (IM §7.1.5). `datestamp` is an `xs:dateTime`.
  */
 export interface ItemResult {
   readonly identifier: string;
-  readonly sequenceIndex?: number;
+  readonly sequenceIndex: Stated<number>;
   readonly datestamp: string;
   readonly sessionStatus: SessionStatusTerm;
-  readonly responseVariables?: ReadonlyArray<ResponseVariable>;
-  readonly templateVariables?: ReadonlyArray<TemplateVariable>;
-  readonly outcomeVariables?: ReadonlyArray<OutcomeVariable>;
-  readonly candidateComment?: string;
+  readonly responseVariables: ReadonlyArray<ResponseVariable>;
+  readonly templateVariables: ReadonlyArray<TemplateVariable>;
+  readonly outcomeVariables: ReadonlyArray<OutcomeVariable>;
+  readonly candidateComment: Stated<string>;
 }
 
 /**
@@ -402,9 +505,9 @@ export interface ItemResult {
 export interface TestResult {
   readonly identifier: string;
   readonly datestamp: string;
-  readonly responseVariables?: ReadonlyArray<ResponseVariable>;
-  readonly templateVariables?: ReadonlyArray<TemplateVariable>;
-  readonly outcomeVariables?: ReadonlyArray<OutcomeVariable>;
+  readonly responseVariables: ReadonlyArray<ResponseVariable>;
+  readonly templateVariables: ReadonlyArray<TemplateVariable>;
+  readonly outcomeVariables: ReadonlyArray<OutcomeVariable>;
 }
 
 /**
@@ -420,43 +523,68 @@ export interface SessionIdentifier {
  * `Context` (IM §7.1.3).
  */
 export interface ResultContext {
-  readonly sourcedId?: string;
-  readonly sessionIdentifiers?: ReadonlyArray<SessionIdentifier>;
+  readonly sourcedId: Stated<string>;
+  readonly sessionIdentifiers: ReadonlyArray<SessionIdentifier>;
 }
+
+/**
+ * A result a report may carry or leave out: `reported`, with it, or `unreported`.
+ */
+export type Reported<R> =
+  | { readonly kind: "reported"; readonly result: R }
+  | { readonly kind: "unreported" };
 
 /**
  * `AssessmentResult` (IM §7.1.1): QTI Results Reporting's, as `submitResults` sends it and an
  * engine returns it (reading `cat-results-reference`).
  */
 export interface AssessmentResult {
-  readonly context?: ResultContext;
-  readonly testResult?: TestResult;
-  readonly itemResult?: ReadonlyArray<ItemResult>;
+  readonly context: Stated<ResultContext>;
+  readonly testResult: Reported<TestResult>;
+  readonly itemResult: ReadonlyArray<ItemResult>;
 }
+
+/**
+ * A `sessionState` (IM §7.2.3; reading `cat-session-state`): `carried`, the engine's opaque state,
+ * kept verbatim and returned in the next `submitResults`, or `stateless`, where the engine gave
+ * none.
+ */
+export type SessionState =
+  | { readonly kind: "carried"; readonly state: string }
+  | { readonly kind: "stateless" };
 
 /**
  * `Results` (IM §7.1.13): `submitResults`' `resultSet`.
  */
 export interface Results {
   readonly assessmentResult: AssessmentResult;
-  readonly sessionState?: string;
+  readonly sessionState: SessionState;
 }
 
 /**
- * `ItemSet` (IM §7.1.6): the pool as the engine holds it.
+ * `ItemSet` (IM §6.2, §7.1.6): the pool as the engine holds it, at least one identifier.
  */
 export interface ItemSet {
-  readonly itemIdentifiers: ReadonlyArray<string>;
+  readonly itemIdentifiers: readonly [string, ...string[]];
 }
 
 /**
- * `NextItemSet` (IM §7.1.8): a stage. One with no identifiers and a `stageLength` absent or 0 is
- * the session's end (reading `cat-session-end`); a valid answer's stage is
- * `#ledger/cat/validate.ts`'s `ValidStage`.
+ * A stage's `stageLength` (IM §7.1.8.2; reading `cat-stage-length`): `whole`, qti-pie presents
+ * the whole effective stage (the IG's absent, null or 0), or `count`, the first `count` of it, at
+ * least 1 and at most the items the stage lists.
+ */
+export type StageLength =
+  | { readonly kind: "whole" }
+  | { readonly kind: "count"; readonly count: number };
+
+/**
+ * `NextItemSet` (IM §7.1.8): a stage, at least one item (IM §7.1.8.1, [1..unbounded]). The
+ * session's end is no stage ({@link SubmitResultsOut}, reading `cat-session-end`); a valid
+ * answer's stage is `#ledger/cat/validate.ts`'s `ValidStage`.
  */
 export interface NextItemSet {
-  readonly itemIdentifiers: ReadonlyArray<string>;
-  readonly stageLength?: number;
+  readonly itemIdentifiers: readonly [string, ...string[]];
+  readonly stageLength: StageLength;
 }
 
 /**
@@ -469,23 +597,38 @@ export interface CodeMinorField {
 }
 
 /**
- * `imsx_StatusInfo` (IM §7.1.22): a code minor holds at least one field (IM §7.1.20,
- * [1..unbounded]).
+ * `imsx_StatusInfo` (IM §7.1.22): `codeMinor` its `imsx_CodeMinor`'s fields (IM §7.1.20,
+ * [1..unbounded]), none where the status carries no code minor.
  */
 export interface StatusInfo {
   readonly codeMajor: CodeMajorTerm;
   readonly severity: SeverityTerm;
-  readonly description?: string;
-  readonly codeMinor?: { readonly fields: readonly [CodeMinorField, ...CodeMinorField[]] };
+  readonly description: Stated<string>;
+  readonly codeMinor: ReadonlyArray<CodeMinorField>;
 }
 
 /**
- * An engine's answer: its status and, where the status is a success, the operation's out
- * parameters. qti-pie checks it whole before reading any of it (`#ledger/cat/validate.ts`).
+ * A status beside the code major an answer is discriminated by.
  */
-export interface RawAnswer<Out> {
-  readonly status: StatusInfo;
-  readonly out?: Out;
+export type StatusDetail = Omit<StatusInfo, "codeMajor">;
+
+/**
+ * An engine's answer to an operation with out parameters, by its code major: a `success` with the
+ * operation's out parameters, or a `failure`, `processing` or `unsupported` with none (reading
+ * `cat-all-parameters`). qti-pie checks it whole before reading any of it
+ * (`#ledger/cat/validate.ts`).
+ */
+export type EngineAnswer<Out> =
+  | { readonly kind: "success"; readonly status: StatusDetail; readonly out: Out }
+  | { readonly kind: Exclude<CodeMajorTerm, "success">; readonly status: StatusDetail };
+
+/**
+ * An engine's answer to an operation with no out parameter (`endSection`, `endSession`), by its
+ * code major.
+ */
+export interface AckAnswer {
+  readonly kind: CodeMajorTerm;
+  readonly status: StatusDetail;
 }
 
 /**
@@ -504,40 +647,40 @@ export interface GetSectionOut {
 }
 
 /**
- * `createSession`'s out parameters on success (IM §5.3.1; reading `cat-all-parameters`).
+ * `createSession`'s out parameters on success (IM §5.3.1; reading `cat-all-parameters`): a first
+ * stage, which no end can stand for (reading `cat-session-end`).
  */
 export interface CreateSessionOut {
   readonly sessionIdentifier: string;
   readonly nextItems: NextItemSet;
-  readonly sessionState?: string;
+  readonly sessionState: SessionState;
 }
 
 /**
- * `submitResults`' out parameters on success (IM §5.3.3; reading `cat-all-parameters`): an
- * absent `nextItems` ends the session. A valid answer's are `#ledger/cat/validate.ts`'s
- * `ValidSubmitResultsOut`, a stage or the session's end.
+ * `submitResults`' out parameters on success (IM §5.3.3; readings `cat-all-parameters`,
+ * `cat-session-end`): a next `stage`, with the engine's state, or the session's `end`, which
+ * carries none; either with the engine's `AssessmentResult` where it reports one. A valid answer's
+ * are `#ledger/cat/validate.ts`'s `ValidSubmitResultsOut`.
  */
-export interface SubmitResultsOut {
-  readonly nextItems?: NextItemSet;
-  readonly assessmentResult?: AssessmentResult;
-  readonly sessionState?: string;
-}
+export type SubmitResultsOut =
+  | {
+      readonly kind: "stage";
+      readonly nextItems: NextItemSet;
+      readonly assessmentResult: Reported<AssessmentResult>;
+      readonly sessionState: SessionState;
+    }
+  | { readonly kind: "end"; readonly assessmentResult: Reported<AssessmentResult> };
 
 /**
- * The out parameters of an operation that has none (`endSection`, `endSession`).
+ * Every operation's answer, by its `CatOperation` term.
  */
-export type NoOut = { readonly [key: string]: never };
-
-/**
- * Every operation's out parameters, by its `CatOperation` term.
- */
-export interface OutOf extends Readonly<Record<CatOperationTerm, unknown>> {
-  readonly createSection: CreateSectionOut;
-  readonly getSection: GetSectionOut;
-  readonly endSection: NoOut;
-  readonly createSession: CreateSessionOut;
-  readonly submitResults: SubmitResultsOut;
-  readonly endSession: NoOut;
+export interface AnswerOf extends Readonly<Record<CatOperationTerm, unknown>> {
+  readonly createSection: EngineAnswer<CreateSectionOut>;
+  readonly getSection: EngineAnswer<GetSectionOut>;
+  readonly endSection: AckAnswer;
+  readonly createSession: EngineAnswer<CreateSessionOut>;
+  readonly submitResults: EngineAnswer<SubmitResultsOut>;
+  readonly endSession: AckAnswer;
 }
 
 /**
@@ -561,16 +704,16 @@ export interface SessionCall extends SectionCall {
  * (IM §5.2, §5.3), its answer an engine's answer in IM terms.
  */
 export interface CatEngine {
-  readonly createSection: (input: { readonly section: Section }) => RawAnswer<CreateSectionOut>;
-  readonly getSection: (input: SectionCall) => RawAnswer<GetSectionOut>;
-  readonly endSection: (input: SectionCall) => RawAnswer<NoOut>;
+  readonly createSection: (input: { readonly section: Section }) => AnswerOf["createSection"];
+  readonly getSection: (input: SectionCall) => AnswerOf["getSection"];
+  readonly endSection: (input: SectionCall) => AnswerOf["endSection"];
   readonly createSession: (
     input: SectionCall & { readonly session: Session },
-  ) => RawAnswer<CreateSessionOut>;
+  ) => AnswerOf["createSession"];
   readonly submitResults: (
     input: SessionCall & { readonly resultSet: Results },
-  ) => RawAnswer<SubmitResultsOut>;
-  readonly endSession: (input: SessionCall) => RawAnswer<NoOut>;
+  ) => AnswerOf["submitResults"];
+  readonly endSession: (input: SessionCall) => AnswerOf["endSession"];
 }
 
 /**

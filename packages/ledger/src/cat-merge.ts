@@ -166,18 +166,24 @@ export const mergedOf = (scope: MergeScope, reported: Reported): Merged => {
 };
 
 /**
- * One outcome of an answer, its number `o` and its item, by its package and document (none for the
- * test's), merged.
+ * Whose an engine's outcome is: an `item`'s, by its package and document, or the `test`'s.
+ */
+export type OutcomeOwner =
+  | { readonly kind: "item"; readonly item: ItemOf }
+  | { readonly kind: "test" };
+
+/**
+ * One outcome of an answer, its number `o` and its owner, merged.
  */
 export interface MergedOutcome {
-  readonly item: ItemOf | undefined;
   readonly merged: Merged;
   readonly o: bigint;
+  readonly owner: OutcomeOwner;
 }
 
 /**
  * The facts an answer's merges give: each outcome's feeds and causes, and the last of its outcomes
- * to feed each variable, by its item (none for the test's) and its identifier, which
+ * to feed each variable, by its owner and its identifier, which
  * the answer's write puts as that variable's latest feed, since no earlier answer's is later.
  */
 export interface MergedRows {
@@ -187,8 +193,8 @@ export interface MergedRows {
     readonly o: bigint;
   }[];
   readonly latest: readonly {
-    readonly item: ItemOf | undefined;
     readonly o: bigint;
+    readonly owner: OutcomeOwner;
     readonly target: string;
   }[];
 }
@@ -201,20 +207,20 @@ export interface MergedRows {
  */
 export const mergedRowsOf = (outcomes: readonly MergedOutcome[]): MergedRows => {
   const latest = new Map<
-    string | undefined,
-    { readonly item: ItemOf | undefined; readonly scope: Map<string, bigint> }
+    string,
+    { readonly owner: OutcomeOwner; readonly scope: Map<string, bigint> }
   >();
   const feeds: { readonly o: bigint; readonly target: string }[] = [];
   const causes: { readonly cause: CatOutcomeIgnoreCauseTerm; readonly o: bigint }[] = [];
-  for (const { item, merged, o } of outcomes) {
+  for (const { merged, o, owner } of outcomes) {
     if (merged._tag === "ignored") {
       causes.push({ cause: merged.cause, o });
       continue;
     }
 
-    const key = item === undefined ? undefined : itemKeyOf(item);
+    const key = owner.kind === "test" ? "" : `item ${itemKeyOf(owner.item)}`;
     const scope = latest.get(key)?.scope ?? new Map<string, bigint>();
-    latest.set(key, { item, scope });
+    latest.set(key, { owner, scope });
     for (const target of merged.targets) {
       feeds.push({ o, target });
       const prior = scope.get(target);
@@ -227,8 +233,8 @@ export const mergedRowsOf = (outcomes: readonly MergedOutcome[]): MergedRows => 
   return {
     feeds,
     ignored: causes,
-    latest: [...latest.values()].flatMap(({ item, scope }) =>
-      [...scope].map(([target, o]) => ({ item, o, target })),
+    latest: [...latest.values()].flatMap(({ owner, scope }) =>
+      [...scope].map(([target, o]) => ({ o, owner, target })),
     ),
   };
 };

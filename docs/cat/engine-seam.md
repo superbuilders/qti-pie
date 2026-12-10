@@ -12,6 +12,19 @@ folder does not specify (reading `cat-binding-out-of-scope`).
 The seam is six functions, one per operation, each taking the operation's in parameters and returning an answer. The
 parameter and class names are the IM's (IM §5.2, §5.3, §6, §7); a class is its IM attributes at its IM multiplicities.
 
+No attribute is optional in what an engine is handed or returns (Bjorn, 2026-12-09: no optional in what a host sees or
+implements). A [0..1] attribute is a closed union decided where its value is made: `Stated` (`stated` with its value,
+or `unstated`) where its absence only leaves it unsaid, and a union naming what its absence means elsewhere (a
+`sessionState` `carried` or `stateless`, a `stageLength` `whole` or a `count`, a section's usage data and metadata
+`referenced` or `unreferenced`, a session's PNP `stated` or `unstated`, a correct response `declared` or
+`undeclared`, a result `reported` or `unreported`). A [0..*] attribute is a list, empty where it is absent. An
+attribute the IM ties to another is a union over its class, so no combination the IM forbids can be written: a
+variable is a `record`, with field values that carry their identifier and base type, or of another cardinality, with
+its base type and plain values; a `submitResults` answer is a next `stage`, with its state, or the session's `end`,
+which carries none; an answer is discriminated by its code major, out parameters on a `success` alone. CAT 1.0's JSON
+form of these classes (an absent attribute omitted, the IG's "omitted, null or empty" read as absent) is
+`#ledger/cat/json.ts`'s, for an adapter.
+
 | Operation       | In parameters                                                                                  | Out parameters on success                                                                                         | IM     |
 | --------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------ |
 | `createSection` | `section: Section`                                                                             | `sectionIdentifier: LUID`                                                                                         | §5.2.1 |
@@ -22,7 +35,8 @@ parameter and class names are the IM's (IM §5.2, §5.3, §6, §7); a class is i
 | `endSession`    | `sectionIdentifier: LUID`, `section: Section`, `sessionIdentifier: LUID`                       | none                                                                                                              | §5.3.2 |
 
 The multiplicities of out parameters are reading `cat-all-parameters`'s. `createSession` always carries a
-`Session`, every attribute of which is optional (IM §7.1.15): one with no candidate data is an empty `Session`. It
+`Session`, every attribute of which is optional in the IM (IM §7.1.15): one with no candidate data states no PNP and
+no prior data. It
 carries the child's PNP (`personalNeedsAndPreferences`, the Base64 of afa-pnp's canonical text) where the application
 gives one, through the step's environment (`CatEnv.pnpOf`), and the prior data the application gives the section, each
 pair with no `glossaryURI`; it never carries `demographics`, by Bjorn's decision D1 (reading

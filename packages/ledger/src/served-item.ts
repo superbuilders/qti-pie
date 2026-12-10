@@ -142,19 +142,26 @@ export interface SessionControl {
 
 /**
  * An item session's state, as the database derives it: `attempts`, the attempts QTI's `numAttempts`
- * counts; `left`, the attempts its max-attempts leaves it, none under max-attempts 0 and for an
- * adaptive item, whose attempts its completion status limits; `closed`, whether it takes no further
- * attempt (`ItemSessionOpen`): its last attempt made, an adaptive item completed, or its part
- * ended; and `during`, whether it is a member of a simultaneous part of a test sitting whose last
- * part has not ended, its results waiting for the end of the test. A host draws "try again" or
- * "done" from it, never by itself.
+ * counts; `left`, the attempts its max-attempts leaves it ({@link AttemptsLeft}); `closed`, whether
+ * it takes no further attempt (`ItemSessionOpen`): its last attempt made, an adaptive item
+ * completed, or its part ended; and `during`, whether it is a member of a simultaneous part of a
+ * test sitting whose last part has not ended, its results waiting for the end of the test. A host
+ * draws "try again" or "done" from it, never by itself.
  */
 export interface Session {
   readonly attempts: bigint;
   readonly closed: boolean;
   readonly during: boolean;
-  readonly left: Option.Option<bigint>;
+  readonly left: AttemptsLeft;
 }
+
+/**
+ * The attempts an item session's max-attempts leaves it: `limited`, how many, or `unlimited`,
+ * under max-attempts 0 and for an adaptive item, whose attempts its completion status limits.
+ */
+export type AttemptsLeft =
+  | { readonly kind: "limited"; readonly left: bigint }
+  | { readonly kind: "unlimited" };
 
 /**
  * What the database states of an item session as it is served: the control it is delivered under
@@ -202,7 +209,10 @@ export const sessionFactsOf = (rows: readonly SessionRow[]) =>
         attempts: row.attempts,
         closed: !row.open,
         during: row.during,
-        left: Option.map(Option.fromUndefinedOr(row.left[0]), ({ left }) => left),
+        left:
+          row.left[0] === undefined
+            ? { kind: "unlimited" }
+            : { kind: "limited", left: row.left[0].left },
       },
     }),
   );
@@ -254,36 +264,39 @@ const solutionShows = (facts: SessionFacts): boolean =>
   resultsMayShow(facts) && facts.session.closed && facts.control.showSolution;
 
 /**
- * Give what a review of an item session shows, none where it serves no review: once the session
- * closed under allow-review false, the candidate "can not review the qti-item-body or their
+ * Give what a review of an item session shows, `withheld` where it serves no review: once the
+ * session closed under allow-review false, the candidate "can not review the qti-item-body or their
  * responses", so nothing of the attempt is shown again, while between attempts, the constraint
  * applying "only after the end of the last attempt", a review is served as under true. Where it
  * serves one: its feedback where {@link feedbackShows}; its marks and verdict where its results may
  * show ({@link resultsMayShow}) and its feedback shows or the session closed, since QTI's
- * show-feedback and show-solution govern the item's feedback and its solution, not the marks on
- * the candidate's own answers (edullm-bd, 2026-11-23: a test that leaves show-feedback at its
- * default still shows the child's marks after the last attempt); and its solution where
+ * show-feedback and show-solution govern the item's feedback and its solution, not the marks on the
+ * candidate's own answers (edullm-bd, 2026-11-23: a test that leaves show-feedback at its default
+ * still shows the child's marks after the last attempt); and its solution where
  * {@link solutionShows}.
  *
  * @param facts The item session's control and state.
- * @returns What the review shows, or none where no review is served.
+ * @returns What the review shows, `served`, or `withheld` where no review is served.
  * @see QTI 3.0.1 information model Table 7.19.3, allow-review: "This constraint also applies only
  *   after the end of the last attempt. ... If set to 'false' the candidate can not review the
  *   qti-item-body or their responses once they have submitted their last attempt. The default is
  *   'true'".
  */
-export const reviewShowsOf = (facts: SessionFacts): Option.Option<ReviewShows> => {
+export const reviewShowsOf = (facts: SessionFacts): ReviewServing => {
   if (facts.session.closed && !facts.control.allowReview) {
-    return Option.none();
+    return { kind: "withheld" };
   }
 
   const feedback = feedbackShows(facts);
 
-  return Option.some({
-    feedback,
-    marks: resultsMayShow(facts) && (feedback || facts.session.closed),
-    solution: solutionShows(facts),
-  });
+  return {
+    kind: "served",
+    shows: {
+      feedback,
+      marks: resultsMayShow(facts) && (feedback || facts.session.closed),
+      solution: solutionShows(facts),
+    },
+  };
 };
 
 /**
@@ -326,6 +339,30 @@ export type SessionProps = ItemProps & { readonly session: Session };
  * what the review shows ({@link reviewShowsOf}), where the session serves one.
  */
 export type Review = SessionProps & { readonly shows: ReviewShows };
+
+/**
+ * Whether an item session serves a review: `served`, with what it shows, or `withheld`, a session
+ * closed under allow-review false ({@link reviewShowsOf}).
+ */
+export type ReviewServing =
+  | { readonly kind: "served"; readonly shows: ReviewShows }
+  | { readonly kind: "withheld" };
+
+/**
+ * A review of an item session's attempt as {@link reviewOf} gives it: `served`, its props, or
+ * `withheld`, where the session serves no review.
+ */
+export type ReviewOf =
+  | { readonly kind: "served"; readonly review: Review }
+  | { readonly kind: "withheld" };
+
+/**
+ * What a candidate is given of a session's solution: `shown`, the value, where the session's
+ * solution shows, or `hidden`.
+ */
+export type SolutionShown<A> =
+  | { readonly kind: "shown"; readonly value: A }
+  | { readonly kind: "hidden" };
 
 /**
  * Give the supports an item session enables for its candidate, from whether it reads aloud (the
@@ -1052,14 +1089,22 @@ export interface JudgedRows {
 }
 
 /**
- * What the database judged of an attempt, as a review is handed it: its credit, none while its
- * score is pending or where its scores say none, and every mark of its responses' parts, by
- * response, missed ones among them, which plate's review draws as what it reveals says.
+ * What the database judged of an attempt, as a review is handed it: its credit ({@link
+ * JudgedCredit}), and every mark of its responses' parts, by response, missed ones among them,
+ * which plate's review draws as what it reveals says.
  */
 export interface Judged {
-  readonly credit: Option.Option<Credit>;
+  readonly credit: JudgedCredit;
   readonly marks: Readonly<Record<string, readonly PartMark[]>>;
 }
+
+/**
+ * An attempt's credit as the database judged it: `credited`, its `AttemptCredit`'s kind, or
+ * `uncredited`, while its score is pending or where its scores say none.
+ */
+export type JudgedCredit =
+  | { readonly kind: "credited"; readonly credit: Credit }
+  | { readonly kind: "uncredited" };
 
 /**
  * A mark of a value of no response the item declares of a base type a cell holds: the grade marks
@@ -1117,7 +1162,10 @@ export const judgedOf = Effect.fnUntraced(function* judgedOf(
   }
 
   return {
-    credit: Option.map(Option.fromUndefinedOr(attempt.credit[0]), ({ kind }) => kind),
+    credit:
+      attempt.credit[0] === undefined
+        ? { kind: "uncredited" }
+        : { credit: attempt.credit[0].kind, kind: "credited" },
     marks: Object.fromEntries(byResponse),
   } satisfies Judged;
 });
@@ -1236,8 +1284,8 @@ export const staffSolutionOf = (served: SessionItem, record: ItemRecord): Sessio
  * @param staff The staff value.
  * @returns The value where the review shows the solution, else none.
  */
-const whereSolutionShows = <A>(served: SessionItem, staff: () => A): Option.Option<A> =>
-  solutionShows(served) ? Option.some(staff()) : Option.none();
+const whereSolutionShows = <A>(served: SessionItem, staff: () => A): SolutionShown<A> =>
+  solutionShows(served) ? { kind: "shown", value: staff() } : { kind: "hidden" };
 
 /**
  * Give a candidate the responses that answer the item rightly: {@link staffCorrectOf}, only where
@@ -1245,9 +1293,9 @@ const whereSolutionShows = <A>(served: SessionItem, staff: () => A): Option.Opti
  *
  * @param served The session's item.
  * @param record The database's record of the item session.
- * @returns The responses, or none where the session's solution does not show.
+ * @returns The responses `shown`, or `hidden` where the session's solution does not show.
  */
-export const correctOf = (served: SessionItem, record: ItemRecord): Option.Option<Responses> =>
+export const correctOf = (served: SessionItem, record: ItemRecord): SolutionShown<Responses> =>
   whereSolutionShows(served, () => staffCorrectOf(served, record));
 
 /**
@@ -1256,9 +1304,9 @@ export const correctOf = (served: SessionItem, record: ItemRecord): Option.Optio
  *
  * @param served The session's item.
  * @param record The database's record of the item session.
- * @returns `<Item>`'s props, or none where the session's solution does not show.
+ * @returns `<Item>`'s props `shown`, or `hidden` where the session's solution does not show.
  */
-export const solutionOf = (served: SessionItem, record: ItemRecord): Option.Option<SessionProps> =>
+export const solutionOf = (served: SessionItem, record: ItemRecord): SolutionShown<SessionProps> =>
   whereSolutionShows(served, () => staffSolutionOf(served, record));
 
 /**
@@ -1321,7 +1369,7 @@ export const answeringOf = Effect.fn("qti.item.answering")(function* answeringOf
  * @returns What `<Item>` is handed as `graded`.
  */
 const gradedOf = (shows: ReviewShows, judged: Judged): Graded => {
-  const credit = shows.marks ? judged.credit : Option.none();
+  const credit: JudgedCredit = shows.marks ? judged.credit : { kind: "uncredited" };
   const marks: Option.Option<NonNullable<Graded["marks"]>> = shows.solution
     ? Option.some({ parts: judged.marks, reveals: "solution" })
     : Option.map(Option.liftPredicate(shows.marks, Boolean), () => ({
@@ -1330,22 +1378,22 @@ const gradedOf = (shows: ReviewShows, judged: Judged): Graded => {
       }));
 
   return {
-    ...Option.match(credit, { onNone: () => ({}), onSome: (kind) => ({ credit: kind }) }),
+    ...(credit.kind === "credited" ? { credit: credit.credit } : {}),
     ...Option.match(marks, { onNone: () => ({}), onSome: (marked) => ({ marks: marked }) }),
   };
 };
 
 /**
  * Give the item as the child answered it, in plate's review mode, as the item session's control and
- * its state after the attempt show it ({@link reviewShowsOf}), none where they serve no review,
- * a session closed under allow-review false: every interaction as server markup
- * showing the responses the attempt ended with, the database's record of it, as plate's `restore`
- * shows each, through its interaction's own reading of a stored value, with what the database
- * judged of it where the review shows marks or the solution ({@link gradedOf}). Where the review
- * shows feedback, the item's feedback follows the outcomes the database's response processing set.
- * Where it hides it, no feedback shows (plate's `showFeedback` `false`), and the item as `begun`,
- * its record before the first attempt, shows the rest, its template values kept, so nothing says
- * how the answer did; the marks and the verdict, where it shows them, are the review's own.
+ * its state after the attempt show it ({@link reviewShowsOf}), `withheld` where they serve no
+ * review, a session closed under allow-review false: every interaction as server markup showing the
+ * responses the attempt ended with, the database's record of it, as plate's `restore` shows each,
+ * through its interaction's own reading of a stored value, with what the database judged of it
+ * where the review shows marks or the solution ({@link gradedOf}). Where the review shows feedback,
+ * the item's feedback follows the outcomes the database's response processing set. Where it hides
+ * it, no feedback shows (plate's `showFeedback` `false`), and the item as `begun`, its record
+ * before the first attempt, shows the rest, its template values kept, so nothing says how the
+ * answer did; the marks and the verdict, where it shows them, are the review's own.
  *
  * @param served The served item.
  * @param records The item session's records.
@@ -1354,8 +1402,8 @@ const gradedOf = (shows: ReviewShows, judged: Judged): Graded => {
  * @param judged What the database judged of the attempt ({@link judgedOf}).
  * @param facts The item session's control and its state after the attempt, as the write that
  *   recorded it reads them back ({@link sessionFactsOf}).
- * @returns `<Item>`'s props, with the session's state and what the review shows, or none where the
- *   session serves no review.
+ * @returns `<Item>`'s props `served`, with the session's state and what the review shows, or
+ *   `withheld` where the session serves no review.
  * @see QTI 3.0.1 information model 7.19.2: "feedback is not shown. This includes both Modal Feedback and Integrated
  *   Feedback even if the candidate has access to the review state"; 7.19.3: its absence "is defined to be the version
  *   of the qti-item-body displayed to the candidate at the start of each attempt".
@@ -1365,15 +1413,26 @@ export const reviewOf = (
   records: { readonly after: ItemRecord; readonly begun: ItemRecord },
   judged: Judged,
   facts: SessionFacts,
-): Option.Option<Review> =>
-  Option.map(reviewShowsOf(facts), (shows): Review => ({
-    ...served,
-    graded: gradedOf(shows, judged),
-    mode: "review",
-    ...(shows.feedback
-      ? { record: records.after, showFeedback: true }
-      : { record: Option.some(records.begun), showFeedback: false }),
-    session: facts.session,
-    shows,
-    values: restore(served.item, records.after).values,
-  }));
+): ReviewOf => {
+  const serving = reviewShowsOf(facts);
+  if (serving.kind === "withheld") {
+    return serving;
+  }
+
+  const { shows } = serving;
+
+  return {
+    kind: "served",
+    review: {
+      ...served,
+      graded: gradedOf(shows, judged),
+      mode: "review",
+      ...(shows.feedback
+        ? { record: records.after, showFeedback: true }
+        : { record: Option.some(records.begun), showFeedback: false }),
+      session: facts.session,
+      shows,
+      values: restore(served.item, records.after).values,
+    },
+  };
+};

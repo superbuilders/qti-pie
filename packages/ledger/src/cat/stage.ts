@@ -35,13 +35,12 @@ export const effectiveStage = (
 
 /**
  * How many of a stage's effective items qti-pie presents before it submits (reading
- * `cat-stage-length`): the stage's `stageLength`, but no more than the effective stage holds; the
- * whole effective stage where it has none. A valid stage carries no `stageLength` of 0, which names
- * the whole stage as an absent one does ({@link ValidStage}).
+ * `cat-stage-length`): the stage's `count`, but no more than the effective stage holds; the whole
+ * effective stage where its `stageLength` is `whole` ({@link ValidStage}).
  *
  * @param effective - How many effective items the stage has.
  * @param stage - The stage.
  * @returns The number of items to present, the first that many of the effective stage.
  */
 export const stageCount = (effective: number, stage: ValidStage): number =>
-  stage.stageLength === undefined ? effective : Math.min(stage.stageLength, effective);
+  stage.stageLength.kind === "whole" ? effective : Math.min(stage.stageLength.count, effective);

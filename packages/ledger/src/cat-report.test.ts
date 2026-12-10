@@ -60,7 +60,21 @@ import type {
   ValueType,
 } from "@qti-pie/processing/value.ts";
 import { compareInstants, readDateTime } from "#ledger/cat/validate.ts";
+import type { DateTimeInstant } from "#ledger/cat/validate.ts";
 import { catValuesOf, datestampOf } from "#ledger/cat-report.ts";
+
+/**
+ * A `DateTime` read (`readDateTime`), its instant, or `undefined` for text outside the lexical
+ * space, as the oracle states it.
+ *
+ * @param text - The text.
+ * @returns The instant.
+ */
+const instantRead = (text: string): DateTimeInstant | undefined => {
+  const read = readDateTime(text);
+
+  return read.kind === "instant" ? read.instant : undefined;
+};
 
 /**
  * How long one case may run: a case writes and reads two datestamps or one value's texts, which
@@ -456,8 +470,8 @@ describe("a submission's report", () => {
                 x.length === 27 && x.charAt(19) === "." && x.endsWith("Z"),
                 `${x}: six fraction digits, in UTC`,
               );
-              const read = readDateTime(x);
-              const other = readDateTime(y);
+              const read = instantRead(x);
+              const other = instantRead(y);
               assert.deepStrictEqual(read, instantOf(a), x);
               assert.isTrue(read !== undefined && other !== undefined, `${x} and ${y} read back`);
               assert.strictEqual(
@@ -503,7 +517,25 @@ describe("a submission's report", () => {
               c.noteAll(situationsOf(value));
 
               const members = membersOf(value);
-              const texts = catValuesOf(value);
+              const typed = catValuesOf(value);
+              assert.strictEqual(
+                typed.cardinality === "record",
+                value.kind === "record" ||
+                  (value.kind === "null" && value.type.cardinality === "record"),
+                "a record's values are a record variable's, every other's a variable's with its base type",
+              );
+              const texts: readonly {
+                readonly baseType: string | undefined;
+                readonly fieldIdentifier: string | undefined;
+                readonly value: string;
+              }[] =
+                typed.cardinality === "record"
+                  ? typed.value
+                  : typed.value.map((each) => ({
+                      baseType: undefined,
+                      fieldIdentifier: undefined,
+                      value: each.value,
+                    }));
               assert.strictEqual(texts.length, members.length, "a text for each member");
               for (const [at, { base, field, scalar }] of members.entries()) {
                 const written = texts[at];

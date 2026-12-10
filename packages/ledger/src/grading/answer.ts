@@ -28,9 +28,16 @@ import type {
   Take,
 } from "@qti-pie/processing";
 import type { Value } from "@qti-pie/processing/value.ts";
-import { Array as Arr, Effect, Option, Schema } from "effect";
-import { catAnswerStep, finishParamsOf, noFinish, withFed } from "#ledger/cat-step.ts";
-import type { CatEnv, CatMove, CatRows, FinishParams } from "#ledger/cat-step.ts";
+import { Effect, Option, Schema } from "effect";
+import {
+  catAnswerStep,
+  finishParamsOf,
+  nextRowsOf,
+  noFinish,
+  undecided,
+  withFed,
+} from "#ledger/cat-step.ts";
+import type { CatEnv, CatRows, CatStep, FinishParams, NextMember } from "#ledger/cat-step.ts";
 import type { CatParams } from "#ledger/cat-writes.ts";
 import type { CatEngineUnbound } from "#ledger/cat/registrations.ts";
 import type { CatEngines } from "#ledger/cat/seam.ts";
@@ -38,7 +45,8 @@ import { endParamsOf, noEnd } from "#ledger/grading/end.ts";
 import type { EndParams } from "#ledger/grading/end.ts";
 import { bothGrades, digestOf, gradeParamsOf } from "#ledger/grading/params.ts";
 import type { GradeParams } from "#ledger/grading/params.ts";
-import { gradedWrite } from "#ledger/grading/shell.ts";
+import { absent, gradedWrite } from "#ledger/grading/shell.ts";
+import type { Found } from "#ledger/grading/shell.ts";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import {
   contextOf,
@@ -49,7 +57,7 @@ import {
   stageTakeOf,
   takeOf,
 } from "#ledger/grading/sitting-input.ts";
-import type { Programs, SubmitRows } from "#ledger/grading/sitting-input.ts";
+import type { CurrentValues, Programs, SubmitRows } from "#ledger/grading/sitting-input.ts";
 import { rowsOf, valuesOf } from "#ledger/value-cells.ts";
 import type { CellRows, ValueRows } from "#ledger/value-cells.ts";
 import type { AttemptProcessingValue } from "#ledger/ledger.ts";
@@ -181,7 +189,10 @@ const sessionOf = Effect.fnUntraced(function* sessionOf(
   });
 
   return {
-    current: Option.as(latest, values),
+    current: Option.match(latest, {
+      onNone: (): CurrentValues => ({ kind: "unattempted" }),
+      onSome: (): CurrentValues => ({ kind: "attempted", values }),
+    }),
     session: {
       duration: Number(rows.duration[0]?.micros ?? 0n) / 1_000_000,
       numAttempts: rows.count[0]?.count ?? 0n,
@@ -265,7 +276,7 @@ export const stageSessionOf = Effect.fnUntraced(function* stageSessionOf<E, R>(
 const responsesOf = (
   posted: Posted,
   item: CompiledItem,
-  current: Option.Option<ReadonlyMap<string, Value>>,
+  current: CurrentValues,
   take: Take,
 ): AnswerInput["responses"] =>
   posted.kind === "posted"
@@ -443,29 +454,31 @@ type AnswerBuilt =
  * over the step's read with the answered member as the answer graded it (`finishParamsOf`).
  *
  * @param call - The application's reads and writes, each a call of its own served members: its
- *   read of the answer (served clocked, its `readAt` the database's), its one row or none; its CAT
- *   read of the sitting, its one row or none where its test has no adaptive section; the member
- *   the candidate named next; its read of the move to a member (`moveInputsOf` at the member,
- *   behind the parts it would end), none where it ends none; and its writes, the answer's and the
- *   answer's with a CAT step's, over the grade's parameters.
+ *   read of the answer (served clocked, its `readAt` the database's), its one row `found`, or
+ *   `absent` where no item session is open; its CAT read of the sitting, its one row `found`, or
+ *   `absent` where its test has no adaptive section; the member the candidate named next
+ *   (`NextMember`: `next`, or `last` where the candidate named none); its read
+ *   of the move to a member (`moveInputsOf` at the member, behind the parts it would end), `absent`
+ *   where it ends none; and its writes, the answer's and the answer's with a CAT step's, over the
+ *   grade's parameters.
  * @param posted - What the candidate submitted.
  * @param env - The compiled programs and what a CAT step reads beside its row.
  * @returns The write's outcome, or the refusal or the closed session, which wrote nothing.
  */
 export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
   call: {
-    readonly cat: Effect.Effect<Option.Option<CatRows>, E, RR>;
+    readonly cat: Effect.Effect<Found<CatRows>, E, RR>;
     readonly catWrite: (params: CatAnswerParams) => Effect.Effect<Outcome, W, WR>;
-    readonly move: (item: string) => Effect.Effect<Option.Option<SubmitRows>, E, PR>;
-    readonly next: readonly { readonly item: string }[];
-    readonly read: Effect.Effect<Option.Option<AnswerRows>, E, RR>;
+    readonly move: (item: string) => Effect.Effect<Found<SubmitRows>, E, PR>;
+    readonly next: NextMember;
+    readonly read: Effect.Effect<Found<AnswerRows>, E, RR>;
     readonly write: (params: AnswerParams) => Effect.Effect<Outcome, W, WR>;
   },
   posted: Posted,
   env: CatEnv<E, PR>,
 ) =>
   gradedWrite<
-    { readonly answer: Option.Option<AnswerRows>; readonly cat: Option.Option<CatRows> },
+    { readonly answer: Found<AnswerRows>; readonly cat: Found<CatRows> },
     AnswerBuilt,
     AnswerRefused | Closed | Outcome,
     E | CatEngineUnbound,
@@ -492,10 +505,10 @@ export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>
       },
     },
     ({ answer, cat }) =>
-      Option.match(answer, {
-        onNone: (): Effect.Effect<Closed> => Effect.succeed({ _tag: "closed" }),
-        onSome: (rows) =>
-          Effect.gen(function* answerGrade() {
+      answer.kind === "absent"
+        ? Effect.succeed<Closed>({ _tag: "closed" })
+        : Effect.gen(function* answerGrade() {
+            const { rows } = answer;
             const input = yield* answerInputOf(rows, posted, env.programs);
             const grade = gradeAnswer(input);
             if ("failure" in grade) {
@@ -507,21 +520,22 @@ export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>
               return { _tag: "refused", admission: result.admission } as const;
             }
 
-            const step: Option.Option<CatMove> = Option.isSome(cat)
-              ? yield* catAnswerStep(env, cat.value, {
-                  duration: rows.duration[0]?.micros ?? 0n,
-                  next: call.next,
-                  package: rows.package,
-                  path: rows.path,
-                  readAt: rows.readAt,
-                  responses: grade.responses,
-                  result,
-                  submitted: posted.kind,
-                })
-              : Option.none();
-            if (Option.isSome(step) && Option.isSome(step.value.finish)) {
+            const step: CatStep =
+              cat.kind === "found"
+                ? yield* catAnswerStep(env, cat.rows, {
+                    duration: rows.duration[0]?.micros ?? 0n,
+                    next: call.next,
+                    package: rows.package,
+                    path: rows.path,
+                    readAt: rows.readAt,
+                    responses: grade.responses,
+                    result,
+                    submitted: posted.kind,
+                  })
+                : undecided;
+            if (step.kind === "decided" && step.move.finish.kind === "finished") {
               const item = yield* env.programs.item({ package: rows.package, path: rows.path });
-              const finished = yield* finishParamsOf(env.programs, step.value.finish.value, [
+              const finished = yield* finishParamsOf(env.programs, step.move.finish.finish, [
                 {
                   member: {
                     evaluations: new Map(),
@@ -541,47 +555,41 @@ export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>
                 _tag: "cat",
                 params: {
                   ...params,
-                  ...step.value.params,
+                  ...step.move.params,
                   finish: finished.finish.finish,
                   finishPending: finished.finish.finishPending,
-                  next: step.value.next,
+                  next: nextRowsOf(step.move.next),
                 },
               } as const;
             }
 
-            const next = Option.isSome(step) ? step.value.next : call.next;
-            const moved = yield* Option.match(Arr.head(next), {
-              onNone: () => Effect.succeed(Option.none<SubmitRows>()),
-              onSome: ({ item }) => call.move(item),
-            });
-            const ends = yield* Option.match(moved, {
-              onNone: () => Effect.succeed(noEnd),
-              onSome: (rowsMoved) =>
-                endParamsOf(
-                  Option.match(step, {
-                    onNone: () => withoutMember(rowsMoved, rows),
-                    onSome: ({ params: stepParams }) =>
-                      withFed(withoutMember(rowsMoved, rows), stepParams),
-                  }),
-                  env.programs,
-                ),
-            });
+            const next = step.kind === "decided" ? step.move.next : call.next;
+            const moved: Found<SubmitRows> =
+              next.kind === "last" ? absent : yield* call.move(next.item);
+            const ends =
+              moved.kind === "absent"
+                ? noEnd
+                : yield* endParamsOf(
+                    step.kind === "decided"
+                      ? withFed(withoutMember(moved.rows, rows), step.move.params)
+                      : withoutMember(moved.rows, rows),
+                    env.programs,
+                  );
             const params = yield* answerParamsOf(grade, result, rows, ends);
 
-            return Option.isSome(step)
+            return step.kind === "decided"
               ? ({
                   _tag: "cat",
                   params: {
                     ...params,
-                    ...step.value.params,
+                    ...step.move.params,
                     finish: noFinish.finish,
                     finishPending: noFinish.finishPending,
-                    next,
+                    next: nextRowsOf(next),
                   },
                 } as const)
               : ({ _tag: "answer", params } as const);
           }),
-      }),
   );
 
 /**
@@ -593,21 +601,22 @@ export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>
  * that refuses the answer writes nothing.
  *
  * @param call - The application's item-stage answer read (served clocked, its `readAt` the
- *   database's), its one row or none, and its write, over the grade's parameters.
+ *   database's), its one row `found`, or `absent` where no item session is open, and its write,
+ *   over the grade's parameters.
  * @param posted - What the candidate submitted.
  * @param programs - The compiled programs.
  * @returns The write's outcome, or the refusal or the closed session, which wrote nothing.
  */
 export const answerStageItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
   call: {
-    readonly read: Effect.Effect<Option.Option<ItemAnswerRows>, E, RR>;
+    readonly read: Effect.Effect<Found<ItemAnswerRows>, E, RR>;
     readonly write: (params: ItemAnswerParams) => Effect.Effect<Outcome, W, WR>;
   },
   posted: Posted,
   programs: Programs<E, PR>,
 ) =>
   gradedWrite<
-    Option.Option<ItemAnswerRows>,
+    Found<ItemAnswerRows>,
     ItemAnswerParams | AnswerRefused | Closed,
     AnswerRefused | Closed | Outcome,
     E,
@@ -620,27 +629,27 @@ export const answerStageItem = <Outcome, E, W extends gRuntime.CallError, RR, WR
       read: call.read,
       write: (params) => ("_tag" in params ? Effect.succeed(params) : call.write(params)),
     },
-    Option.match({
-      onNone: (): Effect.Effect<Closed> => Effect.succeed({ _tag: "closed" }),
-      onSome: (rows) =>
-        Effect.gen(function* stageGrade() {
-          const input = yield* itemAnswerInputOf(rows, posted, programs);
-          const grade = gradeAnswer(input);
-          if ("failure" in grade) {
-            return yield* Effect.die(new AnswerFailed({ reason: grade.failure.kind }));
-          }
+    (found) =>
+      found.kind === "absent"
+        ? Effect.succeed<Closed>({ _tag: "closed" })
+        : Effect.gen(function* stageGrade() {
+            const { rows } = found;
+            const input = yield* itemAnswerInputOf(rows, posted, programs);
+            const grade = gradeAnswer(input);
+            if ("failure" in grade) {
+              return yield* Effect.die(new AnswerFailed({ reason: grade.failure.kind }));
+            }
 
-          const { result } = grade;
-          if (result.kind === "refused") {
-            return { _tag: "refused", admission: result.admission } as const;
-          }
+            const { result } = grade;
+            if (result.kind === "refused") {
+              return { _tag: "refused", admission: result.admission } as const;
+            }
 
-          return yield* attemptParamsOf(grade, result, {
-            duration: rows.duration,
-            identifier: input.answered.item.identifier,
-            package: rows.package,
-            path: rows.path,
-          });
-        }),
-    }),
+            return yield* attemptParamsOf(grade, result, {
+              duration: rows.duration,
+              identifier: input.answered.item.identifier,
+              package: rows.package,
+              path: rows.path,
+            });
+          }),
   );

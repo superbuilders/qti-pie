@@ -25,10 +25,11 @@ import type { AccessForAllPnp } from "@qti-pie/afa-pnp/model.ts";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Array as Arr, Effect, Option, Schema } from "effect";
 import { catSectionOf, retireSection } from "#ledger/cat/registrations.ts";
+import type { CatUsagedataFile } from "#ledger/cat/registrations.ts";
 import { CatEngines } from "#ledger/cat/seam.ts";
 import type { CatEngine } from "#ledger/cat/seam.ts";
-import { catEndPart, catOpen, catStart } from "#ledger/cat-step.ts";
-import type { CatEnv, ChildPnp, SectionRef } from "#ledger/cat-step.ts";
+import { catEndPart, catOpen, catStart, nextRowsOf } from "#ledger/cat-step.ts";
+import type { CatEnv, ChildPnp, NextMember, SectionRef } from "#ledger/cat-step.ts";
 import { answerItem, answerStageItem } from "#ledger/grading/answer.ts";
 import type { DeclineReason } from "#ledger/evaluations.ts";
 import { evaluationRowsOf } from "#ledger/evaluation-programs.ts";
@@ -39,6 +40,9 @@ import { programCache, scannedInputOf } from "#ledger/grading/programs.ts";
 import type { DocumentKey } from "#ledger/grading/programs.ts";
 import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
 import { endPartGraded } from "#ledger/grading/end.ts";
+import { absent, foundFirst, foundRow } from "#ledger/grading/shell.ts";
+import type { Found } from "#ledger/grading/shell.ts";
+import type { SubmitRows } from "#ledger/grading/sitting-input.ts";
 import type { BrowserReadingValue } from "#ledger/sittings.ts";
 import { registrationCall } from "#ledger/test/cat-registrations.ts";
 import { SuiteLogin } from "#ledger/test/result-suite.ts";
@@ -114,7 +118,7 @@ export interface SittingCall {
 interface AnswerCall extends SittingCall {
   readonly given: BrowserReadingValue;
   readonly item: string;
-  readonly next: readonly { readonly item: string }[];
+  readonly next: NextMember;
 }
 
 /**
@@ -238,11 +242,11 @@ const gradedCallsOver = (
         ).filter((each) => each.section === registration.section);
         const bytesOf = (role: "settings" | "usagedata") =>
           Option.match(Option.fromNullishOr(files.find((each) => each.role === role)), {
-            onNone: () => Effect.succeed(Option.none<Uint8Array>()),
+            onNone: () => Effect.succeed<CatUsagedataFile>({ kind: "unreferenced" }),
             onSome: ({ target }) =>
               Option.match(fileOf(target), {
                 onNone: () => unsent,
-                onSome: (bytes) => Effect.succeed(Option.some(bytes)),
+                onSome: (bytes) => Effect.succeed<CatUsagedataFile>({ bytes, kind: "referenced" }),
               }),
           });
         if (files.some((each) => each.role === "metadata")) {
@@ -250,14 +254,14 @@ const gradedCallsOver = (
         }
 
         const settings = yield* bytesOf("settings");
-        const usagedata = yield* bytesOf("usagedata");
-        if (Option.isNone(settings)) {
+        if (settings.kind === "unreferenced") {
           return yield* unsent;
         }
 
         return catSectionOf({
-          settings: settings.value,
-          ...(Option.isSome(usagedata) ? { usagedata: usagedata.value } : {}),
+          metadata: { kind: "unreferenced" },
+          settings: settings.bytes,
+          usagedata: yield* bytesOf("usagedata"),
         });
       });
 
@@ -283,8 +287,8 @@ const gradedCallsOver = (
     } satisfies CatEnv<unknown, unknown>;
 
     /**
-     * The CAT read of the sitting the call names (`catInputs`), its one row, none where its test
-     * has no adaptive section; the application gives no section prior data.
+     * The CAT read of the sitting the call names (`catInputs`), its one row, `absent` where its
+     * test has no adaptive section; the application gives no section prior data.
      *
      * @param call - The sitting.
      * @returns The read.
@@ -295,7 +299,7 @@ const gradedCallsOver = (
           facts: {},
           params: { catPriorDataOf: [], child: call.child, stage: call.stage },
         }),
-        (rows) => Arr.head(Arr.fromIterable(rows)),
+        foundFirst,
       );
 
     /**
@@ -319,7 +323,7 @@ const gradedCallsOver = (
      * @param call - The sitting.
      * @param item - The member's item ref.
      * @param ending - The parts the move would end, read first.
-     * @returns The read's row, or none where the move ends no part.
+     * @returns The read's row, `absent` where the move ends no part.
      */
     const moveRead = <E, R>(
       call: SittingCall,
@@ -328,7 +332,7 @@ const gradedCallsOver = (
     ) =>
       Effect.flatMap(ending, (parts) =>
         Arr.isReadonlyArrayEmpty(Arr.fromIterable(parts))
-          ? Effect.succeed(Option.none())
+          ? Effect.succeed<Found<SubmitRows>>(absent)
           : Effect.map(
               Effect.flatMap(
                 db.workload.moveInputs.once({
@@ -337,7 +341,7 @@ const gradedCallsOver = (
                 }),
                 (rows) => theRow(call.child, rows),
               ),
-              Option.some,
+              (rows): Found<SubmitRows> => foundRow(rows),
             ),
       );
 
@@ -416,10 +420,13 @@ const gradedCallsOver = (
               facts: {},
               params: { child: call.child, item: call.item, stage: call.stage },
             }),
-            (rows) => Arr.head(Arr.fromIterable(rows)),
+            foundFirst,
           ),
           write: (params) =>
-            db.workload.answerGraded.once({ facts: {}, params: { ...call, ...params } }),
+            db.workload.answerGraded.once({
+              facts: {},
+              params: { ...call, ...params, next: nextRowsOf(call.next) },
+            }),
         },
         posted,
         env,
@@ -517,7 +524,7 @@ const gradedCallsOver = (
               facts: {},
               params: { ...call, catPriorDataOf: [] },
             }),
-            (rows) => Arr.head(Arr.fromIterable(rows)),
+            foundFirst,
           ),
           write: (params) =>
             db.workload.catOpen.once({ facts: {}, params: { ...call, ...params } }),
@@ -543,8 +550,9 @@ const gradedCallsOver = (
     ) =>
       answerStageItem(
         {
-          read: Effect.map(db.workload.itemAnswerInputs.once({ facts: {}, params: call }), (rows) =>
-            Arr.head(Arr.fromIterable(rows)),
+          read: Effect.map(
+            db.workload.itemAnswerInputs.once({ facts: {}, params: call }),
+            foundFirst,
           ),
           write: (params) =>
             db.workload.itemAnswerGraded.once({ facts: {}, params: { ...call, ...params } }),
@@ -580,7 +588,8 @@ const gradedCallsOver = (
               facts: {},
               params: { child: call.child, part: call.part, stage: call.stage },
             }),
-            (rows) => Effect.map(theRow(call.child, rows), Option.some),
+            (rows) =>
+              Effect.map(theRow(call.child, rows), (row): Found<SubmitRows> => foundRow(row)),
           ),
           write: (params) =>
             db.workload.endPartGraded.once({ facts: {}, params: { ...call, ...params, next: [] } }),

@@ -126,7 +126,7 @@ const opened = Effect.gen(function* opened() {
  */
 const openAdaptive: SessionFacts = {
   control: { allowReview: true, maxAttempts: 1n, showFeedback: false, showSolution: false },
-  session: { attempts: 0n, closed: false, during: false, left: Option.none() },
+  session: { attempts: 0n, closed: false, during: false, left: { kind: "unlimited" } },
 };
 
 /**
@@ -182,7 +182,7 @@ const revealed: ItemRecord = {
  * right.
  */
 const judged: Judged = {
-  credit: Option.some("partial"),
+  credit: { credit: "partial", kind: "credited" },
   marks: {
     RESPONSE: [{ copies: 1n, mark: "right", place: 0, value: identifier("c1") }],
   },
@@ -243,8 +243,8 @@ const factsOf = (control: SessionControl, state: Attempted): SessionFacts => ({
     during: state.stage === "taking",
     left:
       state.adaptive || control.maxAttempts === 0n
-        ? Option.none()
-        : Option.some(control.maxAttempts - state.attempts),
+        ? { kind: "unlimited" }
+        : { kind: "limited", left: control.maxAttempts - state.attempts },
   },
 });
 
@@ -389,7 +389,12 @@ describe("what an item session shows is derived from its control and its state",
       Effect.gen(function* everyReview() {
         const served = yield* opened;
         const records = { after: answered, begun: revealed };
-        const { values } = Option.getOrThrow(reviewOf(served, records, judged, openAdaptive));
+        const opening = reviewOf(served, records, judged, openAdaptive);
+        if (opening.kind === "withheld") {
+          assert.fail("an open session serves its review");
+        }
+
+        const { values } = opening.review;
 
         yield* searched(
           ctx,
@@ -422,27 +427,36 @@ describe("what an item session shows is derived from its control and its state",
                 const session = { ...served, ...facts };
                 assert.deepStrictEqual(
                   solutionOf(session, records.after),
-                  solution ? Option.some(staffSolutionOf(session, records.after)) : Option.none(),
+                  solution
+                    ? { kind: "shown", value: staffSolutionOf(session, records.after) }
+                    : { kind: "hidden" },
                   `${named}: the candidate's solution mode is the staff one exactly where the rule shows the solution, and none otherwise`,
                 );
                 assert.deepStrictEqual(
                   correctOf(session, records.after),
-                  solution ? Option.some(staffCorrectOf(session, records.after)) : Option.none(),
+                  solution
+                    ? { kind: "shown", value: staffCorrectOf(session, records.after) }
+                    : { kind: "hidden" },
                   `${named}: the candidate's correct responses are the staff ones exactly where the rule shows the solution, and none otherwise`,
                 );
 
                 const review = reviewOf(served, records, judged, facts);
                 if (Option.isNone(showsByRule(control, state))) {
                   c.note(solution ? "no review, solution" : "no review");
-                  assert.isTrue(
-                    Option.isNone(review),
+                  assert.strictEqual(
+                    review.kind,
+                    "withheld",
                     `${named}: no review once the last attempt is submitted under allow-review false`,
                   );
                   return;
                 }
 
                 const shows = Option.getOrThrow(showsByRule(control, state));
-                const props = Option.getOrThrow(review);
+                if (review.kind === "withheld") {
+                  assert.fail(`${named}: the rule shows a review, and none was served`);
+                }
+
+                const props = review.review;
 
                 c.note(reachedOf(shows));
                 assert.strictEqual(props.mode, "review", named);

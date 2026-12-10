@@ -50,7 +50,14 @@ import type {
   CatSectionKey,
 } from "#ledger/cat/registrations.ts";
 import { CatEngines } from "#ledger/cat/seam.ts";
-import type { GetSectionOut, RawAnswer, Section } from "#ledger/cat/seam.ts";
+import { stated, unstated } from "#ledger/cat/seam.ts";
+import type {
+  EngineAnswer,
+  GetSectionOut,
+  QtiMetadata,
+  Section,
+  StatusDetail,
+} from "#ledger/cat/seam.ts";
 import type { LedgerLawName } from "#ledger/laws.ts";
 import {
   catStateOf,
@@ -222,7 +229,11 @@ const publish = Effect.scoped(
  * The `Section` every section's registration sends: its settings file's and its usage data's
  * content.
  */
-const section: Section = catSectionOf({ settings, usagedata: usage });
+const section: Section = catSectionOf({
+  metadata: { kind: "unreferenced" },
+  settings,
+  usagedata: { bytes: usage, kind: "referenced" },
+});
 
 /**
  * The SHA-256 of a file's Base64 text, node:crypto's, as hex: the digest the ledger keeps of a file
@@ -265,7 +276,11 @@ const keyOf = (path: TestPath) =>
 /**
  * A success's status.
  */
-const success = { codeMajor: "success", severity: "status" } as const;
+const success = {
+  codeMinor: [],
+  description: unstated,
+  severity: "status",
+} as const satisfies StatusDetail;
 
 /**
  * `getSection`'s answer: a success, or a warning, returning the section sent and `items`.
@@ -275,11 +290,12 @@ const success = { codeMajor: "success", severity: "status" } as const;
  * @returns The answer.
  */
 const gotten = (
-  items: readonly string[],
+  items: readonly [string, ...string[]],
   severity: "status" | "warning",
-): RawAnswer<GetSectionOut> => ({
+): EngineAnswer<GetSectionOut> => ({
+  kind: "success",
   out: { items: { itemIdentifiers: items }, section },
-  status: { codeMajor: "success", severity },
+  status: { codeMinor: [], description: unstated, severity },
 });
 
 /**
@@ -459,6 +475,23 @@ const resentCases: Gen<ResentCase> = finite((source): ResentCase => {
 });
 
 /**
+ * A metadata record stating its `toolName` alone.
+ */
+const toolMetadata: QtiMetadata = {
+  composite: unstated,
+  feedbackType: unstated,
+  interactionType: [],
+  itemTemplate: unstated,
+  portableCustomInteractionContext: unstated,
+  scoringMode: [],
+  solutionAvailable: unstated,
+  timeDependent: unstated,
+  toolName: stated("t"),
+  toolVendor: unstated,
+  toolVersion: unstated,
+};
+
+/**
  * A case's `Section`: the settings and usage data sent, or each the other's content, and metadata
  * of a `toolName` where it has some.
  *
@@ -467,11 +500,15 @@ const resentCases: Gen<ResentCase> = finite((source): ResentCase => {
  */
 const resentOf = (value: ResentCase): Section =>
   catSectionOf({
+    metadata:
+      value.metadata === "none"
+        ? { kind: "unreferenced" }
+        : { kind: "referenced", metadata: toolMetadata },
     settings: value.settings === "sent" ? settings : usage,
-    ...(value.usagedata === "none"
-      ? {}
-      : { usagedata: value.usagedata === "sent" ? usage : settings }),
-    ...(value.metadata === "none" ? {} : { metadata: { toolName: "t" } }),
+    usagedata:
+      value.usagedata === "none"
+        ? { kind: "unreferenced" }
+        : { bytes: value.usagedata === "sent" ? usage : settings, kind: "referenced" },
   });
 
 describe("CAT 1.0's registrations", () => {
@@ -488,7 +525,9 @@ describe("CAT 1.0's registrations", () => {
               new Map([["scripted", engine]]);
 
             const first = scriptedEngine({
-              createSection: [{ out: { sectionIdentifier: "sec-1" }, status: success }],
+              createSection: [
+                { kind: "success", out: { sectionIdentifier: "sec-1" }, status: success },
+              ],
               getSection: [gotten(["b", "a"], "status")],
             });
             const one = yield* registrationCall(
@@ -645,7 +684,7 @@ describe("CAT 1.0's registrations", () => {
               ),
             );
 
-            const verify = (answer: RawAnswer<GetSectionOut>) =>
+            const verify = (answer: EngineAnswer<GetSectionOut>) =>
               registrationCall(
                 engines(scriptedEngine({ getSection: [answer] }).engine),
                 (state) => verifySection({ key, section, state }),
@@ -688,7 +727,9 @@ describe("CAT 1.0's registrations", () => {
             assert.deepStrictEqual((yield* catStateOf(key)).incidents, [{ i: 1n, n: 1n }]);
 
             const retired = yield* registrationCall(
-              engines(scriptedEngine({ endSection: [{ out: {}, status: success }] }).engine),
+              engines(
+                scriptedEngine({ endSection: [{ kind: "success", status: success }] }).engine,
+              ),
               (state) => retireSection({ key, section, state }),
               key,
             );
@@ -723,7 +764,9 @@ describe("CAT 1.0's registrations", () => {
             assertRefusedBy(late, "Nothing after a registration's end", "a read after the end");
 
             const reused = scriptedEngine({
-              createSection: [{ out: { sectionIdentifier: "sec-1" }, status: success }],
+              createSection: [
+                { kind: "success", out: { sectionIdentifier: "sec-1" }, status: success },
+              ],
             });
             const two = yield* registrationCall(
               engines(reused.engine),
@@ -754,7 +797,9 @@ describe("CAT 1.0's registrations", () => {
             const three = yield* registrationCall(
               engines(
                 scriptedEngine({
-                  createSection: [{ out: { sectionIdentifier: "sec-2" }, status: success }],
+                  createSection: [
+                    { kind: "success", out: { sectionIdentifier: "sec-2" }, status: success },
+                  ],
                   getSection: [gotten(["a", "b"], "status")],
                 }).engine,
               ),
@@ -805,13 +850,16 @@ describe("CAT 1.0's registrations", () => {
             yield* publish;
             const unknownKey = yield* keyOf("unknown.xml");
             const scripted = scriptedEngine({
-              createSection: [{ out: { sectionIdentifier: "u-1" }, status: success }],
+              createSection: [
+                { kind: "success", out: { sectionIdentifier: "u-1" }, status: success },
+              ],
               getSection: [
                 gotten(["a", "b"], "status"),
                 {
+                  kind: "failure",
                   status: {
-                    codeMajor: "failure",
-                    codeMinor: { fields: [{ name: "engine", value: "unknownobject" }] },
+                    codeMinor: [{ name: "engine", value: "unknownobject" }],
+                    description: unstated,
                     severity: "error",
                   },
                 },
@@ -846,8 +894,15 @@ describe("CAT 1.0's registrations", () => {
                 [
                   "scripted",
                   scriptedEngine({
-                    createSection: [{ out: { sectionIdentifier: "u-2" }, status: success }],
-                    getSection: [{ status: { codeMajor: "failure", severity: "error" } }],
+                    createSection: [
+                      { kind: "success", out: { sectionIdentifier: "u-2" }, status: success },
+                    ],
+                    getSection: [
+                      {
+                        kind: "failure",
+                        status: { codeMinor: [], description: unstated, severity: "error" },
+                      },
+                    ],
                   }).engine,
                 ],
               ]),
@@ -881,15 +936,13 @@ describe("CAT 1.0's registrations", () => {
                   scriptedEngine({
                     createSection: [
                       {
+                        kind: "failure",
                         status: {
-                          codeMajor: "failure",
-                          codeMinor: {
-                            fields: [
-                              { name: "engine", value: "invaliddata" },
-                              { name: "store", value: "internal_server_error" },
-                            ],
-                          },
-                          description: "settings unreadable",
+                          codeMinor: [
+                            { name: "engine", value: "invaliddata" },
+                            { name: "store", value: "internal_server_error" },
+                          ],
+                          description: stated("settings unreadable"),
                           severity: "error",
                         },
                       },

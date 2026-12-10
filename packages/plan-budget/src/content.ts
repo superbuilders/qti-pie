@@ -144,16 +144,19 @@ export const itemPathOf = (item: string): string => `items/${item}.xml`;
 const successors: ReadonlyMap<string, string> = new Map(Arr.zip(choiceItems, choiceItems.slice(1)));
 
 /**
- * The item after `item` in both tests, as an answer's `next` names it: none after the last, and
- * none for an item neither test holds.
+ * The item after `item` in both tests, as an answer's `next` names it (the ledger's
+ * `NextMember`): `next`, the one after it, or `last`, after the last item and for an item neither
+ * test holds.
  *
  * @param item - The item.
- * @returns The one after it, or none.
+ * @returns The one after it, or `last`.
  */
-export const nextOf = (item: string): readonly { readonly item: string }[] => {
+export const nextOf = (
+  item: string,
+): { readonly kind: "next"; readonly item: string } | { readonly kind: "last" } => {
   const following = successors.get(item);
 
-  return following === undefined ? [] : [{ item: following }];
+  return following === undefined ? { kind: "last" } : { item: following, kind: "next" };
 };
 
 /**

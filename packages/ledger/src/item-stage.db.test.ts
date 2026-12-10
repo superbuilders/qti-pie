@@ -35,6 +35,7 @@ import { textValue } from "@qti-pie/processing/value.ts";
 import { Array as Arr, Duration, Effect, FileSystem, Option, Predicate, Ref, Result } from "effect";
 import { answerStageItem } from "#ledger/grading/answer.ts";
 import type { Posted } from "#ledger/grading/answer.ts";
+import { foundFirst } from "#ledger/grading/shell.ts";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import type { LedgerLawName } from "#ledger/laws.ts";
 import { gradedCalls, storedProgramsOf } from "#ledger/test/graded-calls.ts";
@@ -293,7 +294,7 @@ describe("an item stage's answer, graded", () => {
                 const reads = yield* Ref.make(0);
                 const stageRead = Effect.map(
                   db.workload.itemAnswerInputs.once({ facts: {}, params: unlimited }),
-                  (rows) => Arr.head(Arr.fromIterable(rows)),
+                  foundFirst,
                 );
                 const outcome = yield* drive(
                   {
@@ -365,7 +366,7 @@ describe("an item stage's answer, graded", () => {
                 {
                   read: Effect.map(
                     db.workload.itemAnswerInputs.once({ facts: {}, params: ungraded }),
-                    (rows) => Arr.head(Arr.fromIterable(rows)),
+                    foundFirst,
                   ),
                   write: (params) =>
                     db.workload.itemAnswerGraded.once({

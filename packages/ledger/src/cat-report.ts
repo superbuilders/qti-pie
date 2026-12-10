@@ -39,16 +39,18 @@
 import { declaredAs } from "@qti-pie/processing";
 import type { CompiledItem, Declaration, OutcomeDeclaration } from "@qti-pie/processing";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
-import { single, singlesOf } from "@qti-pie/processing/value.ts";
+import { single, singlesOf, valueTypeOf } from "@qti-pie/processing/value.ts";
 import type { Single, Value, ValueType } from "@qti-pie/processing/value.ts";
 import type {
   BaseTypeTerm,
-  CardinalityTerm,
+  FieldValue,
   ItemResult,
   OutcomeVariable,
   ResponseVariable,
+  ScalarCardinalityTerm,
+  ScalarValue,
+  Stated,
   TestResult,
-  Value as CatValue,
 } from "#ledger/cat/seam.ts";
 
 /**
@@ -129,18 +131,19 @@ export const datestampOf = (micros: bigint): string => {
 };
 
 /**
- * The type of a value a declaration's type gives, as a `Value` carries it: its base type where its
- * cardinality is not `record`.
- *
- * @param type - The declared type.
- * @returns Its cardinality and base type.
+ * A variable's type and values as a CAT report carries them (reading `cat-value-forms`): a
+ * variable whose cardinality is not `record` with its base type and its values' texts, one each in
+ * order for a container, none for NULL; a `record` with no base type of its own and its fields'
+ * values, each with its field's identifier and base type. A value of base type `file` has no
+ * lexical form here, so a file member reports no text.
  */
-const typeOf = (
-  type: ValueType,
-): { readonly baseType?: BaseTypeTerm; readonly cardinality: CardinalityTerm } =>
-  type.cardinality === "record"
-    ? { cardinality: "record" }
-    : { baseType: type.base, cardinality: type.cardinality };
+export type TypedValues =
+  | {
+      readonly cardinality: ScalarCardinalityTerm;
+      readonly baseType: BaseTypeTerm;
+      readonly value: readonly ScalarValue[];
+    }
+  | { readonly cardinality: "record"; readonly value: readonly FieldValue[] };
 
 /**
  * Single values' texts, none for a file's.
@@ -148,54 +151,77 @@ const typeOf = (
  * @param values - The values.
  * @returns Their lexical forms, in order.
  */
-const textsOf = (values: readonly Single[]): readonly CatValue[] =>
+const textsOf = (values: readonly Single[]): readonly ScalarValue[] =>
   values.flatMap((each) => (each.base === "file" ? [] : [{ value: writeValue(each) }]));
 
 /**
- * A value's texts as a CAT `Value` list holds them (reading `cat-value-forms`): none for NULL,
- * one for a single, one each in order for a container, and one each for a record's fields, each
- * with its field's identifier and base type.
+ * A value's texts of a type, as a CAT variable of that type holds them ({@link TypedValues}).
  *
- * @param value - The value.
- * @returns Its texts.
+ * @param type - The variable's type.
+ * @param value - Its value, of the type.
+ * @returns The variable's type and texts.
  */
-export const catValuesOf = (value: Value): readonly CatValue[] => {
-  switch (value.kind) {
-    case "null": {
-      return [];
-    }
-    case "single": {
-      return textsOf([value]);
-    }
-    case "multiple":
-    case "ordered": {
-      return textsOf(singlesOf(value));
-    }
-    case "record": {
-      return value.fields.flatMap((field) =>
-        field.value.base === "file"
-          ? []
-          : [
-              {
-                baseType: field.value.base,
-                fieldIdentifier: field.name,
-                value: writeValue(field.value),
-              },
-            ],
-      );
-    }
+const typedValuesOf = (type: ValueType, value: Value): TypedValues => {
+  if (type.cardinality === "record") {
+    return {
+      cardinality: "record",
+      value:
+        value.kind === "record"
+          ? value.fields.flatMap((field) =>
+              field.value.base === "file"
+                ? []
+                : [
+                    {
+                      baseType: field.value.base,
+                      fieldIdentifier: field.name,
+                      value: writeValue(field.value),
+                    },
+                  ],
+            )
+          : [],
+    };
   }
+
+  const members =
+    value.kind === "single"
+      ? [value]
+      : value.kind === "multiple" || value.kind === "ordered"
+        ? singlesOf(value)
+        : [];
+
+  return { baseType: type.base, cardinality: type.cardinality, value: textsOf(members) };
 };
 
 /**
- * The value a declaration's variable holds in the closing attempt, NULL where it holds none.
+ * A value's type and texts as a CAT variable holds them ({@link TypedValues}), its type its own.
+ *
+ * @param value - The value.
+ * @returns Its type and texts.
+ */
+export const catValuesOf = (value: Value): TypedValues => typedValuesOf(valueTypeOf(value), value);
+
+/**
+ * The value a declaration's variable holds in the closing attempt, NULL where it holds none, as a
+ * CAT variable of its declared type holds it.
  *
  * @param declaration - The declaration.
  * @param values - The attempt's values.
- * @returns Its texts.
+ * @returns Its type and texts.
  */
-const heldOf = (declaration: Declaration, values: ReadonlyMap<string, Value>) =>
-  catValuesOf(values.get(declaration.identifier) ?? { kind: "null", type: declaration.type });
+const heldOf = (declaration: Declaration, values: ReadonlyMap<string, Value>): TypedValues =>
+  typedValuesOf(
+    declaration.type,
+    values.get(declaration.identifier) ?? { kind: "null", type: declaration.type },
+  );
+
+/**
+ * A text an item or test declares, as an attribute a report states or leaves unstated.
+ *
+ * @param value - The declared value, where it declares one.
+ * @returns The attribute.
+ */
+const statedOf = <T>(value: T | undefined): Stated<T> =>
+  value === undefined ? { kind: "unstated" } : { kind: "stated", value };
 
 /**
  * Each response variable an answered item declares, in declaration order, each bound to a shuffled
@@ -209,15 +235,22 @@ const declaredResponsesOf = (reported: AnsweredItem): readonly ResponseVariable[
   [...reported.item.declarations.values()]
     .filter((declaration) => declaration.role === "response")
     .map((declaration) => {
-      const values = heldOf(declaration, reported.responses);
+      const held = heldOf(declaration, reported.responses);
       const sequence = reported.choiceSequences.get(declaration.identifier);
-
-      return {
-        ...typeOf(declaration.type),
-        candidateResponse: values.length === 0 ? {} : { value: values },
-        ...(sequence === undefined ? {} : { choiceSequence: [sequence.join(" ")] }),
+      const shared = {
+        choiceSequence: sequence === undefined ? [] : [sequence.join(" ")],
+        correctResponse: { kind: "undeclared" },
         identifier: declaration.identifier,
-      };
+      } as const;
+
+      return held.cardinality === "record"
+        ? { ...shared, candidateResponse: { value: held.value }, cardinality: "record" }
+        : {
+            ...shared,
+            baseType: held.baseType,
+            candidateResponse: { value: held.value },
+            cardinality: held.cardinality,
+          };
     });
 
 /**
@@ -251,12 +284,16 @@ const responsesOf = (reported: ReportedItem): readonly ResponseVariable[] => [
     baseType: "float",
     candidateResponse: { value: textsOf([single("float", reported.duration)]) },
     cardinality: "single",
+    choiceSequence: [],
+    correctResponse: { kind: "undeclared" },
     identifier: "duration",
   },
   {
     baseType: "integer",
     candidateResponse: { value: textsOf([single("integer", reported.numAttempts)]) },
     cardinality: "single",
+    choiceSequence: [],
+    correctResponse: { kind: "undeclared" },
     identifier: "numAttempts",
   },
 ];
@@ -274,23 +311,19 @@ const declaredOutcomeOf = (
   values: ReadonlyMap<string, Value>,
 ): OutcomeVariable => {
   const held = heldOf(declaration, values);
-
-  return {
-    ...typeOf(declaration.type),
+  const shared = {
     identifier: declaration.identifier,
-    ...(declaration.interpretation === undefined
-      ? {}
-      : { interpretation: declaration.interpretation }),
-    ...(declaration.masteryValue === undefined ? {} : { masteryValue: declaration.masteryValue }),
-    ...(declaration.normalMaximum === undefined
-      ? {}
-      : { normalMaximum: declaration.normalMaximum }),
-    ...(declaration.normalMinimum === undefined
-      ? {}
-      : { normalMinimum: declaration.normalMinimum }),
-    ...(held.length === 0 ? {} : { value: held }),
+    interpretation: statedOf(declaration.interpretation),
+    longInterpretation: { kind: "unstated" },
+    masteryValue: statedOf(declaration.masteryValue),
+    normalMaximum: statedOf(declaration.normalMaximum),
+    normalMinimum: statedOf(declaration.normalMinimum),
     view: declaration.views,
-  };
+  } as const;
+
+  return held.cardinality === "record"
+    ? { ...shared, cardinality: "record", value: held.value }
+    : { ...shared, baseType: held.baseType, cardinality: held.cardinality, value: held.value };
 };
 
 /**
@@ -329,7 +362,13 @@ const outcomesOf = (reported: ReportedItem): readonly OutcomeVariable[] => [
     baseType: "identifier",
     cardinality: "single",
     identifier: "completionStatus",
+    interpretation: { kind: "unstated" },
+    longInterpretation: { kind: "unstated" },
+    masteryValue: { kind: "unstated" },
+    normalMaximum: { kind: "unstated" },
+    normalMinimum: { kind: "unstated" },
     value: [{ value: reported.completionStatus }],
+    view: [],
   },
   ...reported.undeclared.filter((variable) => reportsOutcome(reported, variable.identifier)),
 ];
@@ -341,12 +380,14 @@ const outcomesOf = (reported: ReportedItem): readonly OutcomeVariable[] => [
  * @returns Its result.
  */
 export const itemResultOf = (reported: ReportedItem): ItemResult => ({
+  candidateComment: { kind: "unstated" },
   datestamp: datestampOf(reported.takenAt),
   identifier: reported.identifier,
   outcomeVariables: outcomesOf(reported),
   responseVariables: responsesOf(reported),
-  sequenceIndex: Number(reported.place),
+  sequenceIndex: { kind: "stated", value: Number(reported.place) },
   sessionStatus: "final",
+  templateVariables: [],
 });
 
 /**
@@ -363,4 +404,6 @@ export const testResultOf = (reported: ReportedTest): TestResult => ({
     ...reported.declarations.map((declaration) => declaredOutcomeOf(declaration, reported.values)),
     ...reported.undeclared,
   ],
+  responseVariables: [],
+  templateVariables: [],
 });

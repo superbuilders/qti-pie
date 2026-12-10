@@ -206,11 +206,19 @@ class TakeFailed extends Schema.TaggedError<TakeFailed>()("TakeFailed", {
 }) {}
 
 /**
- * The compiled programs a grade reads, by document key, and each item as plate accepts it, none
- * where plate leaves it unchecked (`#ledger/grading/programs.ts` programCache).
+ * An item as plate holds it (`acceptedItem` of the verdict of its exported bytes): `accepted`,
+ * plate's accepted item, or `unchecked`, an item plate leaves unchecked.
+ */
+export type ItemAcceptance =
+  | { readonly kind: "accepted"; readonly accepted: Accepted }
+  | { readonly kind: "unchecked" };
+
+/**
+ * The compiled programs a grade reads, by document key, and each item as plate holds it
+ * ({@link ItemAcceptance}; `#ledger/grading/programs.ts` programCache).
  */
 export interface Programs<E, R> {
-  readonly accepted: (key: DocumentKey) => Effect.Effect<Option.Option<Accepted>, E, R>;
+  readonly accepted: (key: DocumentKey) => Effect.Effect<ItemAcceptance, E, R>;
   readonly item: (key: DocumentKey) => Effect.Effect<CompiledItem, E, R>;
   readonly test: (
     key: DocumentKey,
@@ -244,27 +252,32 @@ export const declaredOf = (
  *
  * @param item - The item's program.
  * @param values - The values given, by response.
- * @param current - The session's current values: its latest attempt's, else none.
+ * @param current - The session's current values ({@link CurrentValues}).
  * @param take - The session's take, whose defaults a first attempt's responses start at.
  * @returns Every response's value.
  */
 export const everyResponse = (
   item: CompiledItem,
   values: ReadonlyMap<string, Value>,
-  current: Option.Option<ReadonlyMap<string, Value>>,
+  current: CurrentValues,
   take: Take,
 ): ReadonlyMap<string, Value> =>
   new Map(
     declaredAs(item.declarations, "response").map((declaration) => [
       declaration.identifier,
       values.get(declaration.identifier) ??
-        Option.match(current, {
-          onNone: () => orDeclared(take.defaults, declaration),
-          onSome: (held) =>
-            held.get(declaration.identifier) ?? orDeclared(take.defaults, declaration),
-        }),
+        (current.kind === "attempted" ? current.values.get(declaration.identifier) : undefined) ??
+        orDeclared(take.defaults, declaration),
     ]),
   );
+
+/**
+ * An item session's current values: `attempted`, its latest attempt's, or `unattempted`, before
+ * its first attempt.
+ */
+export type CurrentValues =
+  | { readonly kind: "attempted"; readonly values: ReadonlyMap<string, Value> }
+  | { readonly kind: "unattempted" };
 
 /**
  * The rows of one item session, by its item.
@@ -528,7 +541,7 @@ export const carriedResponsesOf = (
 ): Effect.Effect<ReadonlyMap<string, Value>> => {
   switch (attempt.submission.tag) {
     case "default": {
-      return Effect.succeed(everyResponse(item, new Map(), Option.none(), take));
+      return Effect.succeed(everyResponse(item, new Map(), { kind: "unattempted" }, take));
     }
     case "posted": {
       return Effect.succeed(
@@ -555,7 +568,7 @@ export const submittedResponsesOf = (member: ClosingMember): ReadonlyMap<string,
   const { responses } = member;
   switch (responses.kind) {
     case "default": {
-      return everyResponse(member.item, new Map(), Option.none(), member.session.take);
+      return everyResponse(member.item, new Map(), { kind: "unattempted" }, member.session.take);
     }
     case "posted":
     case "save": {

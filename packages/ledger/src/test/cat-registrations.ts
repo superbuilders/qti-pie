@@ -25,9 +25,9 @@ import type {
   CatOperationTerm,
   CreateSectionOut,
   CreateSessionOut,
+  AckAnswer,
+  EngineAnswer,
   GetSectionOut,
-  NoOut,
-  RawAnswer,
   SubmitResultsOut,
 } from "#ledger/cat/seam.ts";
 import { SuiteLogin } from "#ledger/test/result-suite.ts";
@@ -37,12 +37,12 @@ import { SuiteLogin } from "#ledger/test/result-suite.ts";
  * answer for is answered `failure` with `unscripted` as its description.
  */
 export interface Script {
-  readonly createSection?: ReadonlyArray<RawAnswer<CreateSectionOut>>;
-  readonly getSection?: ReadonlyArray<RawAnswer<GetSectionOut>>;
-  readonly endSection?: ReadonlyArray<RawAnswer<NoOut>>;
-  readonly createSession?: ReadonlyArray<RawAnswer<CreateSessionOut>>;
-  readonly submitResults?: ReadonlyArray<RawAnswer<SubmitResultsOut>>;
-  readonly endSession?: ReadonlyArray<RawAnswer<NoOut>>;
+  readonly createSection?: ReadonlyArray<EngineAnswer<CreateSectionOut>>;
+  readonly getSection?: ReadonlyArray<EngineAnswer<GetSectionOut>>;
+  readonly endSection?: ReadonlyArray<AckAnswer>;
+  readonly createSession?: ReadonlyArray<EngineAnswer<CreateSessionOut>>;
+  readonly submitResults?: ReadonlyArray<EngineAnswer<SubmitResultsOut>>;
+  readonly endSession?: ReadonlyArray<AckAnswer>;
 }
 
 /**
@@ -57,8 +57,13 @@ export interface ScriptedCall {
  * The answer to a call a script holds none for.
  */
 const unscripted = {
-  status: { codeMajor: "failure", description: "unscripted", severity: "error" },
-} as const satisfies RawAnswer<never>;
+  kind: "failure",
+  status: {
+    codeMinor: [],
+    description: { kind: "stated", value: "unscripted" },
+    severity: "error",
+  },
+} as const satisfies EngineAnswer<never> & AckAnswer;
 
 /**
  * An engine that answers each operation with its script's next answer for it, recording every call

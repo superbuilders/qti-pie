@@ -36,6 +36,7 @@ import { Effect, Option, Schema } from "effect";
 import { digestOf, GradeMismatch, gradeParamsOf } from "#ledger/grading/params.ts";
 import type { GradedAttempt, GradeParams } from "#ledger/grading/params.ts";
 import { gradedWrite } from "#ledger/grading/shell.ts";
+import type { Found } from "#ledger/grading/shell.ts";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import {
   builtInStatus,
@@ -139,7 +140,7 @@ export const noEnd: EndParams = {
  * @param ref - The member.
  * @returns The part's identifier, or `undefined` for a ref the test holds none of.
  */
-export const partOfRef = (test: CompiledTest, ref: MemberRef): string | undefined =>
+const partOfRef = (test: CompiledTest, ref: MemberRef): string | undefined =>
   test.itemRefs.find((each) => each.identifier === ref.identifier)?.part;
 
 /**
@@ -512,23 +513,20 @@ export const endParamsOf = <E, R>(rows: SubmitRows, programs: Programs<E, R>) =>
  * so an end is never refused: its grades have no refused arm.
  *
  * @param call - The application's read and write.
- * @param call.read - Its end or move read (`#ledger/grading/reads.ts`), served clocked, or none
- *   where a move ends no part (`moveEndingOf` read first), whose write is then the move alone.
+ * @param call.read - Its end or move read (`#ledger/grading/reads.ts`), served clocked, its one row
+ *   `found`, or `absent` where a move ends no part (`moveEndingOf` read first), whose write is
+ *   then the move alone.
  * @param call.write - Its write, given the grades' parameters.
  * @param programs - The compiled programs (`#ledger/grading/programs.ts` programCache).
  * @returns The write's outcome.
  */
 export const endPartGraded = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
   call: {
-    readonly read: Effect.Effect<Option.Option<SubmitRows>, E, RR>;
+    readonly read: Effect.Effect<Found<SubmitRows>, E, RR>;
     readonly write: (params: EndParams) => Effect.Effect<Outcome, W, WR>;
   },
   programs: Programs<E, PR>,
 ) =>
-  gradedWrite<Option.Option<SubmitRows>, EndParams, Outcome, E, W, RR, WR, PR>(
-    call,
-    Option.match({
-      onNone: () => Effect.succeed(noEnd),
-      onSome: (rows) => endParamsOf(rows, programs),
-    }),
+  gradedWrite<Found<SubmitRows>, EndParams, Outcome, E, W, RR, WR, PR>(call, (found) =>
+    found.kind === "absent" ? Effect.succeed(noEnd) : endParamsOf(found.rows, programs),
   );

@@ -7,12 +7,14 @@
  * oracle"):
  *
  * - Every status pair of `imsx_codeMajor` and `imsx_severity`, in and outside their vocabularies,
- *   with no code minor, each alone, two in either order, one outside the vocabulary and one with no
- *   field, is the outcome IM App. B Table B1.1 and the seam's outcomes make of it, its status kept
- *   as given, and a status that is no success is read alone, its out parameters unread;
+ *   with no code minor, each alone, two in either order and one outside the vocabulary, is the
+ *   outcome IM App. B Table B1.1 and the seam's outcomes make of it, its status kept as given, and
+ *   a status that is no success is read alone, its out parameters unread;
  * - An answer breaking one rule alone is invalid under that rule, one breaking two under the earlier
  *   in the rules' order, and a valid one is given back as its clean copy, every attribute the IM
- *   defines and nothing else;
+ *   defines and nothing else, an absent [0..1] attribute its union's absent arm and an absent
+ *   [0..*] one an empty list; an IM attribute present where its arm forbids it (a record's base
+ *   type, an end's state) breaks the rule that governs it;
  * - LUIDs, QTI identifiers, `String256`s and values at the edges of their types land on the right
  *   side of their rules, and a LUID the engine mints is looked up exactly where the verdict waits
  *   on it;
@@ -46,7 +48,7 @@ import {
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
-import { Array as Arr, Duration, Effect, Formatter } from "effect";
+import { Array as Arr, Duration, Effect, Formatter, Predicate } from "effect";
 
 import { readValue } from "@qti-pie/processing/lexical.ts";
 
@@ -65,7 +67,20 @@ import {
   draftCreateSession,
   readDateTime,
 } from "#ledger/cat/validate.ts";
-import type { Checked, Draft } from "#ledger/cat/validate.ts";
+import type { Checked, DateTimeInstant, Draft } from "#ledger/cat/validate.ts";
+
+/**
+ * A `DateTime` read (`readDateTime`), its instant, or `undefined` for text outside the lexical
+ * space, as the oracle states it.
+ *
+ * @param text - The text.
+ * @returns The instant.
+ */
+const instantRead = (text: string): DateTimeInstant | undefined => {
+  const read = readDateTime(text);
+
+  return read.kind === "instant" ? read.instant : undefined;
+};
 
 /**
  * How long one case may run: a case checks one answer, which takes microseconds.
@@ -153,9 +168,74 @@ const present = (entries: Raw): Raw =>
   Object.fromEntries(Object.entries(entries).filter(([, value]) => value !== absent));
 
 /**
+ * An unstated [0..1] attribute (IM §7.1, an attribute absent).
+ */
+const unstated = { kind: "unstated" } as const;
+
+/**
+ * A stated [0..1] attribute.
+ *
+ * @param value - Its value.
+ * @returns The attribute.
+ */
+const statedOf = (value: unknown): Raw => ({ kind: "stated", value });
+
+/**
+ * A stage's `stageLength` of a count.
+ *
+ * @param count - The count.
+ * @returns The length.
+ */
+const countOf = (count: unknown): Raw => ({ count, kind: "count" });
+
+/**
+ * A `sessionState` carried.
+ *
+ * @param state - The state.
+ * @returns The state.
+ */
+const carried = (state: unknown): Raw => ({ kind: "carried", state });
+
+/**
+ * A section's metadata file's record, referenced.
+ *
+ * @param metadata - The record as a script writes it.
+ * @returns The `qtiMetadata`.
+ */
+const referencedMetadata = (metadata: Raw): Raw => ({ kind: "referenced", metadata });
+
+/**
+ * An answer as the seam holds it, from a status as a script writes it (`imsx_StatusInfo`'s
+ * attributes, IM §7.1.22): its code major the answer's `kind`, the rest its `status`.
+ *
+ * @param status - The status.
+ * @param rest - The answer's other attributes, those valued `absent` left out.
+ * @returns The answer.
+ */
+const wired = (status: unknown, rest: Raw): Raw => {
+  if (!Predicate.isReadonlyObject(status)) {
+    return assert.fail("a status of no object");
+  }
+
+  const { codeMajor, ...detail } = status;
+
+  return present({ ...rest, kind: codeMajor, status: detail });
+};
+
+/**
  * A status as a script writes it, with a field IM §7.1.22 does not define.
  */
 const okStatus: Raw = { codeMajor: "success", severity: "status", vendor: 1 };
+
+/**
+ * `success`/`status` with no description and no code minor, as a check gives it back.
+ */
+const cleanStatus = {
+  codeMajor: "success",
+  codeMinor: [],
+  description: unstated,
+  severity: "status",
+} as const;
 
 /**
  * One way an answer departs from its operation's valid answer: the slots it writes, and the rule
@@ -223,7 +303,7 @@ const plant = (rule: Rule, name: string, slots: Raw): Plant => ({ name, rule, sl
  * @returns The answer.
  */
 const answerOf = (slots: Raw, out: Raw): Raw =>
-  present({ out: slots["out"] === built ? out : slots["out"], status: slots["status"] });
+  wired(slots["status"], { out: slots["out"] === built ? out : slots["out"] });
 
 /**
  * The `out` slot's default: built from the other slots.
@@ -274,9 +354,26 @@ const createSectionScript: Script = {
 
 const metadata: Raw = {
   interactionType: ["choiceInteraction"],
-  toolName: "t",
+  toolName: statedOf("t"),
   vendor: true,
 };
+
+/**
+ * `metadata`'s clean copy: every attribute it leaves out unstated or an empty list.
+ */
+const cleanMetadata = {
+  composite: unstated,
+  feedbackType: unstated,
+  interactionType: ["choiceInteraction"],
+  itemTemplate: unstated,
+  portableCustomInteractionContext: unstated,
+  scoringMode: [],
+  solutionAvailable: unstated,
+  timeDependent: unstated,
+  toolName: statedOf("t"),
+  toolVendor: unstated,
+  toolVersion: unstated,
+} as const;
 
 const getSectionScript: Script = {
   build: (slots) =>
@@ -284,8 +381,8 @@ const getSectionScript: Script = {
   clean: {
     items: { itemIdentifiers: ["a", "b", "c", "d"] },
     section: {
-      qtiMetadata: { interactionType: ["choiceInteraction"], toolName: "t" },
-      qtiUsagedata: "dXM=",
+      qtiMetadata: referencedMetadata(cleanMetadata),
+      qtiUsagedata: { kind: "referenced", usagedata: "dXM=" },
       sectionConfiguration: "Zm9v",
     },
   },
@@ -293,8 +390,8 @@ const getSectionScript: Script = {
     items: { itemIdentifiers: ["a", "b", "c", "d"], vendor: 1 },
     out: built,
     section: {
-      qtiMetadata: metadata,
-      qtiUsagedata: "dXM=",
+      qtiMetadata: { ...referencedMetadata(metadata), vendor: 1 },
+      qtiUsagedata: { kind: "referenced", usagedata: "dXM=" },
       sectionConfiguration: "Zm9v",
       vendor: 1,
     },
@@ -311,15 +408,38 @@ const getSectionScript: Script = {
       items: { itemIdentifiers: ["1a"] },
     }),
     plant("itemSetForm", "an item set that is a string", { items: "a" }),
-    plant("sectionForm", "no sectionConfiguration", { section: { qtiUsagedata: "dXM=" } }),
+    plant("sectionForm", "no sectionConfiguration", {
+      section: { qtiUsagedata: { kind: "referenced", usagedata: "dXM=" } },
+    }),
     plant("sectionForm", "a toolName of 257 code points", {
-      section: { qtiMetadata: { toolName: "😀".repeat(257) }, sectionConfiguration: "Zm9v" },
+      section: {
+        qtiMetadata: referencedMetadata({ toolName: statedOf("😀".repeat(257)) }),
+        sectionConfiguration: "Zm9v",
+      },
     }),
     plant("sectionForm", "an interaction type outside its vocabulary", {
-      section: { qtiMetadata: { interactionType: ["sliderWidget"] }, sectionConfiguration: "Zm9v" },
+      section: {
+        qtiMetadata: referencedMetadata({ interactionType: ["sliderWidget"] }),
+        sectionConfiguration: "Zm9v",
+      },
     }),
     plant("sectionForm", "an itemTemplate that is no boolean", {
-      section: { qtiMetadata: { itemTemplate: "yes" }, sectionConfiguration: "Zm9v" },
+      section: {
+        qtiMetadata: referencedMetadata({ itemTemplate: statedOf("yes") }),
+        sectionConfiguration: "Zm9v",
+      },
+    }),
+    plant("sectionForm", "an itemTemplate written bare, outside its union", {
+      section: {
+        qtiMetadata: referencedMetadata({ itemTemplate: true }),
+        sectionConfiguration: "Zm9v",
+      },
+    }),
+    plant("sectionForm", "a usage data union of no arm it names", {
+      section: {
+        qtiUsagedata: { kind: "inline", usagedata: "dXM=" },
+        sectionConfiguration: "Zm9v",
+      },
     }),
     plant("sectionForm", "a configuration holding U+0000", {
       section: { sectionConfiguration: "\u0000" },
@@ -339,15 +459,15 @@ const createSessionScript: Script = {
       }),
     ),
   clean: {
-    nextItems: { itemIdentifiers: ["b", "a"], stageLength: 1 },
+    nextItems: { itemIdentifiers: ["b", "a"], stageLength: countOf(1) },
     sessionIdentifier: "s-1",
-    sessionState: "st",
+    sessionState: carried("st"),
   },
   defaults: {
-    nextItems: { itemIdentifiers: ["b", "a"], stageLength: 1, vendor: 1 },
+    nextItems: { itemIdentifiers: ["b", "a"], stageLength: countOf(1), vendor: 1 },
     out: built,
     sessionIdentifier: "s-1",
-    sessionState: "st",
+    sessionState: carried("st"),
     status: okStatus,
   },
   plants: [
@@ -360,11 +480,11 @@ const createSessionScript: Script = {
     plant("luidReused", "a sessionIdentifier returned before", { sessionIdentifier: taken }),
     plant("stageMissing", "a stage of no item", { nextItems: { itemIdentifiers: [] } }),
     plant("stageMissing", "an empty nextItems", { nextItems: {} }),
-    plant("stageMissing", "the IG's end form", {
+    plant("stageMissing", "a stage of null identifiers and a null stageLength", {
       nextItems: { itemIdentifiers: null, stageLength: null },
     }),
-    plant("stageMissing", "a stage of no item and a positive stageLength", {
-      nextItems: { itemIdentifiers: [], stageLength: 2 },
+    plant("stageMissing", "a stage of no item and a positive count", {
+      nextItems: { itemIdentifiers: [], stageLength: countOf(2) },
     }),
     plant("stageItemForm", "a stage item that is no QTI identifier", {
       nextItems: { itemIdentifiers: ["a", "1x"] },
@@ -377,19 +497,25 @@ const createSessionScript: Script = {
     plant("stageOutsidePool", "a stage item outside the pool", {
       nextItems: { itemIdentifiers: ["a", "z"] },
     }),
-    plant("stageOutsidePool", "an item outside the pool and a stageLength past the list", {
-      nextItems: { itemIdentifiers: ["z"], stageLength: 2 },
+    plant("stageOutsidePool", "an item outside the pool and a count past the list", {
+      nextItems: { itemIdentifiers: ["z"], stageLength: countOf(2) },
     }),
-    plant("stageLength", "a stageLength past the list", {
-      nextItems: { itemIdentifiers: ["a"], stageLength: 2 },
+    plant("stageLength", "a count past the list", {
+      nextItems: { itemIdentifiers: ["a"], stageLength: countOf(2) },
     }),
-    plant("stageLength", "a negative stageLength", {
-      nextItems: { itemIdentifiers: ["a"], stageLength: -1 },
+    plant("stageLength", "a negative count", {
+      nextItems: { itemIdentifiers: ["a"], stageLength: countOf(-1) },
     }),
-    plant("stageLength", "a fractional stageLength", {
-      nextItems: { itemIdentifiers: ["a"], stageLength: 1.5 },
+    plant("stageLength", "a fractional count", {
+      nextItems: { itemIdentifiers: ["a"], stageLength: countOf(1.5) },
     }),
-    plant("stateForm", "a state holding a line feed", { sessionState: "a\nb" }),
+    plant("stageLength", "a count of 0, the whole stage being `whole`", {
+      nextItems: { itemIdentifiers: ["a"], stageLength: countOf(0) },
+    }),
+    plant("stageLength", "a stageLength written bare, outside its union", {
+      nextItems: { itemIdentifiers: ["a"], stageLength: 1 },
+    }),
+    plant("stateForm", "a state holding a line feed", { sessionState: carried("a\nb") }),
     plant("stateForm", "a state that is a number", { sessionState: 5 }),
   ],
 };
@@ -421,10 +547,11 @@ const itemA: Raw = {
       candidateResponse: { value: [{ value: "c1" }, { value: "c2" }] },
       cardinality: "multiple",
       choiceSequence: ["c1 c2"],
+      correctResponse: { kind: "declared", response: { value: [{ value: "c1" }] } },
       identifier: "RESPONSE",
     },
   ],
-  sequenceIndex: 1,
+  sequenceIndex: statedOf(1),
   sessionStatus: "final",
 };
 
@@ -452,8 +579,39 @@ const itemC: Raw = {
 
 const context: Raw = {
   sessionIdentifiers: [{ identifier: "x y", sourceID: "p", vendor: 1 }],
-  sourcedId: "src",
+  sourcedId: statedOf("src"),
 };
+
+/**
+ * What an `OutcomeVariable` that states none of its annotations gives back beside its type and
+ * values (IM §7.1.9): no view, every annotation and bound unstated.
+ */
+const unannotated = {
+  interpretation: unstated,
+  longInterpretation: unstated,
+  masteryValue: unstated,
+  normalMaximum: unstated,
+  normalMinimum: unstated,
+  view: [],
+} as const;
+
+/**
+ * What an `ItemResult` that states none of its optional attributes gives back beside its
+ * identifier, datestamp and status (IM §7.1.5): no sequence index, no comment, no variable.
+ */
+const unremarked = {
+  candidateComment: unstated,
+  outcomeVariables: [],
+  responseVariables: [],
+  sequenceIndex: unstated,
+  templateVariables: [],
+} as const;
+
+/**
+ * The value standing for the `nextItems` slot where the answer is the session's end, which has no
+ * stage (reading `cat-session-end`).
+ */
+const ending = Symbol("ending");
 
 /**
  * An `ItemResult` of an item, closed at an instant, with no variable.
@@ -502,69 +660,119 @@ const submitResultsScript: Script = {
     ].filter((item) => item !== absent);
     const assessmentResult =
       slots["result"] === built
-        ? present({
-            context: slots["context"],
-            itemResult: items,
-            testResult: slots["test"],
-            vendor: 1,
-          })
+        ? {
+            kind: "reported",
+            result: present({
+              context: slots["context"] === absent ? absent : statedOf(slots["context"]),
+              itemResult: items,
+              testResult:
+                slots["test"] === absent ? absent : { kind: "reported", result: slots["test"] },
+              vendor: 1,
+            }),
+          }
         : slots["result"];
+    const ended = slots["nextItems"] === ending;
 
     return answerOf(
       slots,
       present({
         assessmentResult,
-        nextItems: slots["nextItems"],
+        kind: ended ? "end" : "stage",
+        nextItems: ended ? absent : slots["nextItems"],
         sessionState: slots["sessionState"],
       }),
     );
   },
   clean: {
-    _tag: "stage",
     assessmentResult: {
-      context: { sessionIdentifiers: [{ identifier: "x y", sourceID: "p" }], sourcedId: "src" },
-      itemResult: [
-        {
-          datestamp: stampAt("2026-12-08T10:00:00Z", 0, ""),
-          identifier: "a",
-          outcomeVariables: [
-            {
-              baseType: "float",
-              cardinality: "single",
-              identifier: "SE",
-              value: [{ value: "0.3" }],
-            },
-          ],
-          responseVariables: [
-            {
-              baseType: "identifier",
-              candidateResponse: { value: [{ value: "c1" }, { value: "c2" }] },
-              cardinality: "multiple",
-              choiceSequence: ["c1 c2"],
-              identifier: "RESPONSE",
-            },
-          ],
-          sequenceIndex: 1,
-          sessionStatus: "final",
-        },
-        { ...itemB, datestamp: stampAt("2026-12-08T10:00:00.5Z", 0, "5") },
-        { ...itemC, datestamp: stampAt("2026-12-08T10:00:01Z", 1, "") },
-      ],
-      testResult: {
-        datestamp: stampAt("2026-12-08T10:00:00Z", 0, ""),
-        identifier: "T",
-        outcomeVariables: [
+      kind: "reported",
+      result: {
+        context: statedOf({
+          sessionIdentifiers: [{ identifier: "x y", sourceID: "p" }],
+          sourcedId: statedOf("src"),
+        }),
+        itemResult: [
           {
-            baseType: "float",
-            cardinality: "single",
-            identifier: "THETA",
-            value: [{ value: "0.5" }],
+            ...unremarked,
+            datestamp: stampAt("2026-12-08T10:00:00Z", 0, ""),
+            identifier: "a",
+            outcomeVariables: [
+              {
+                ...unannotated,
+                baseType: "float",
+                cardinality: "single",
+                identifier: "SE",
+                value: [{ value: "0.3" }],
+              },
+            ],
+            responseVariables: [
+              {
+                baseType: "identifier",
+                candidateResponse: { value: [{ value: "c1" }, { value: "c2" }] },
+                cardinality: "multiple",
+                choiceSequence: ["c1 c2"],
+                correctResponse: {
+                  kind: "declared",
+                  response: { interpretation: unstated, value: [{ value: "c1" }] },
+                },
+                identifier: "RESPONSE",
+              },
+            ],
+            sequenceIndex: statedOf(1),
+            sessionStatus: "final",
+          },
+          {
+            ...unremarked,
+            datestamp: stampAt("2026-12-08T10:00:00.5Z", 0, "5"),
+            identifier: "b",
+            outcomeVariables: [
+              {
+                ...unannotated,
+                cardinality: "record",
+                identifier: "OUT",
+                value: [{ baseType: "integer", fieldIdentifier: "x", value: "1" }],
+              },
+            ],
+            sessionStatus: "final",
+            templateVariables: [
+              {
+                baseType: "integer",
+                cardinality: "single",
+                identifier: "T1",
+                value: [{ value: "3" }],
+              },
+            ],
+          },
+          {
+            ...unremarked,
+            datestamp: stampAt("2026-12-08T10:00:01Z", 1, ""),
+            identifier: "c",
+            sessionStatus: "final",
           },
         ],
+        testResult: {
+          kind: "reported",
+          result: {
+            datestamp: stampAt("2026-12-08T10:00:00Z", 0, ""),
+            identifier: "T",
+            outcomeVariables: [
+              {
+                ...unannotated,
+                baseType: "float",
+                cardinality: "single",
+                identifier: "THETA",
+                value: [{ value: "0.5" }],
+              },
+            ],
+            responseVariables: [],
+            templateVariables: [],
+          },
+        },
       },
     },
-    nextItems: { itemIdentifiers: ["b", "c"], stageLength: 2 },
-    sessionState: "st2",
+    kind: "stage",
+    nextItems: { itemIdentifiers: ["b", "c"], stageLength: countOf(2) },
+    sessionState: carried("st2"),
   },
   defaults: {
     context,
@@ -572,10 +780,10 @@ const submitResultsScript: Script = {
     extraZ: absent,
     itemA,
     itemB,
-    nextItems: { itemIdentifiers: ["b", "c"], stageLength: 2 },
+    nextItems: { itemIdentifiers: ["b", "c"], stageLength: countOf(2) },
     out: built,
     result: built,
-    sessionState: "st2",
+    sessionState: carried("st2"),
     status: okStatus,
     test: testResult,
     tieA: absent,
@@ -583,6 +791,7 @@ const submitResultsScript: Script = {
   plants: [
     ...statusPlants,
     plant("outMissing", "out parameters that are a number", { out: 5 }),
+    plant("outMissing", "a stage of no nextItems", { nextItems: absent }),
     plant("stageItemForm", "a nextItems that is a number", { nextItems: 7 }),
     plant("stageItemForm", "an empty stage identifier", {
       nextItems: { itemIdentifiers: ["b", ""] },
@@ -591,29 +800,28 @@ const submitResultsScript: Script = {
     plant("stageOutsidePool", "a stage item outside the pool", {
       nextItems: { itemIdentifiers: ["b", "z"] },
     }),
-    plant("stageLength", "a stageLength past the list", {
-      nextItems: { itemIdentifiers: ["b"], stageLength: 2 },
+    plant("stageLength", "a count past the list", {
+      nextItems: { itemIdentifiers: ["b"], stageLength: countOf(2) },
     }),
     plant("stageLength", "a stageLength that is a string", {
       nextItems: { itemIdentifiers: ["b"], stageLength: "1" },
     }),
-    plant("stageLength", "an end with a positive stageLength", {
-      nextItems: { itemIdentifiers: [], stageLength: 1 },
+    plant("stageLength", "a count of 0", {
+      nextItems: { itemIdentifiers: ["b"], stageLength: countOf(0) },
     }),
+    plant("stageLength", "a stage of no item and a positive count", {
+      nextItems: { itemIdentifiers: [], stageLength: countOf(1) },
+    }),
+    plant("stageLength", "a stage of no item", { nextItems: { itemIdentifiers: [] } }),
     plant("stageNothingNew", "a stage of a presented item", {
       nextItems: { itemIdentifiers: ["a"] },
     }),
     plant("stageNothingNew", "a stage of a presented item twice", {
-      nextItems: { itemIdentifiers: ["a", "a"], stageLength: 1 },
+      nextItems: { itemIdentifiers: ["a", "a"], stageLength: countOf(1) },
     }),
-    plant("stateForm", "a state holding a tab", { sessionState: "a\tb" }),
+    plant("stateForm", "a state holding a tab", { sessionState: carried("a\tb") }),
     plant("stateForm", "a state that is a number", { sessionState: 5 }),
-    plant("stateAtEnd", "a state with no nextItems", { nextItems: absent }),
-    plant("stateAtEnd", "a state with a null nextItems", { nextItems: null }),
-    plant("stateAtEnd", "a state with an empty nextItems", { nextItems: {} }),
-    plant("stateAtEnd", "a state with the IG's end form", {
-      nextItems: { itemIdentifiers: null, stageLength: 0 },
-    }),
+    plant("stateAtEnd", "the session's end carrying a state", { nextItems: ending }),
     plant("resultForm", "a result that is a number", { result: 5 }),
     plant("resultForm", "a test result with no datestamp", {
       test: { identifier: "T" },
@@ -624,7 +832,12 @@ const submitResultsScript: Script = {
     plant("resultForm", "a session status outside its vocabulary", {
       itemA: { ...itemA, sessionStatus: "done" },
     }),
-    plant("resultForm", "a negative sequence index", { itemA: { ...itemA, sequenceIndex: -1 } }),
+    plant("resultForm", "a negative sequence index", {
+      itemA: { ...itemA, sequenceIndex: statedOf(-1) },
+    }),
+    plant("resultForm", "a sequence index written bare, outside its union", {
+      itemA: { ...itemA, sequenceIndex: 1 },
+    }),
     plant("resultForm", "a value holding a tab", {
       itemA: withOutcome(itemA, {
         baseType: "string",
@@ -646,7 +859,7 @@ const submitResultsScript: Script = {
         baseType: "float",
         cardinality: "single",
         identifier: "S",
-        normalMaximum: 0,
+        normalMaximum: statedOf(0),
       }),
     }),
     plant("resultForm", "a response variable with no candidateResponse", {
@@ -656,12 +869,15 @@ const submitResultsScript: Script = {
       },
     }),
     plant("resultForm", "a candidate comment that is a number", {
-      itemB: { ...itemB, candidateComment: 5 },
+      itemB: { ...itemB, candidateComment: statedOf(5) },
     }),
     plant("resultForm", "a session identifier with no sourceID", {
       context: { sessionIdentifiers: [{ identifier: "x" }] },
     }),
-    plant("resultForm", "an empty sourcedId", { context: { sourcedId: "" } }),
+    plant("resultForm", "an empty sourcedId", { context: { sourcedId: statedOf("") } }),
+    plant("resultForm", "an assessment result union of no arm it names", {
+      result: { kind: "given", result: {} },
+    }),
     plant("resultItemOutsidePool", "a result of an item outside the pool", {
       extraZ: bareResult("z", "2026-12-08T10:00:02Z"),
     }),
@@ -747,6 +963,20 @@ const submitResultsScript: Script = {
         identifier: "OUT",
         value: [{ fieldIdentifier: "x", value: "1" }],
       }),
+    }),
+    plant("valueForm", "a correct response outside its base type's lexical space", {
+      itemA: {
+        ...itemA,
+        responseVariables: [
+          {
+            baseType: "float",
+            candidateResponse: { value: [{ value: "1.5" }] },
+            cardinality: "single",
+            correctResponse: { kind: "declared", response: { value: [{ value: "x" }] } },
+            identifier: "RESPONSE",
+          },
+        ],
+      },
     }),
     plant("valueForm", "a test outcome outside its lexical space", {
       test: {
@@ -961,22 +1191,21 @@ const minorTerms = dictionary([
 ] as const);
 
 /**
- * A status's code minor: none, its fields' values, or one with no field.
+ * A status's code minor: none, or its fields' values (an `imsx_CodeMinor` holds at least one
+ * field, IM §7.1.20, so none is a list of none).
  */
 type Minors =
   | { readonly kind: "none" }
-  | { readonly kind: "empty" }
   | { readonly kind: "fields"; readonly values: ReadonlyArray<string> };
 
 /**
  * Every code minor of the box: none, each term alone, two distinct terms in either order, one
- * outside the vocabulary, one of no field.
+ * outside the vocabulary.
  */
 const minors: Gen<Minors> = oneOf<Minors>([
   constant({ kind: "none" }),
   map(shuffled(minorTerms, { max: 2, min: 1 }), (values): Minors => ({ kind: "fields", values })),
   constant({ kind: "fields", values: ["retry_later"] }),
-  constant({ kind: "empty" }),
 ]);
 
 /**
@@ -1024,16 +1253,18 @@ const brokenOuts: {
     out: { items: { itemIdentifiers: [] }, section: { sectionConfiguration: "Zm9v" } },
     rule: "itemSetForm",
   },
-  submitResults: { out: { nextItems: { itemIdentifiers: ["z"] } }, rule: "stageOutsidePool" },
+  submitResults: {
+    out: { kind: "stage", nextItems: { itemIdentifiers: ["z"] } },
+    rule: "stageOutsidePool",
+  },
 };
 
 /**
  * The status oracle's own statement of a status (IM §7.1.20–22, §7.3.8–10; App. B Table B1.1;
- * engine-seam.md's "Outcomes"): a term outside a vocabulary, or a code minor of no field, is
- * `statusTerm`; `processing`, `success`/`error`, `failure`/`warning`, `unsupported`/`warning` are
- * `statusPair`; `success`/`status` a success, `success`/`warning` a success with a warning; a
- * `failure` or `unsupported` is `unknownobject` where a code minor field is `unknownobject`, else a
- * failure.
+ * engine-seam.md's "Outcomes"): a term outside a vocabulary is `statusTerm`; `processing`,
+ * `success`/`error`, `failure`/`warning`, `unsupported`/`warning` are `statusPair`;
+ * `success`/`status` a success, `success`/`warning` a success with a warning; a `failure` or
+ * `unsupported` is `unknownobject` where a code minor field is `unknownobject`, else a failure.
  *
  * @param status - The case.
  * @returns The outcome, or the status rule broken.
@@ -1045,7 +1276,6 @@ const statusVerdictOf = (
   const inVocabulary =
     ["success", "processing", "failure", "unsupported"].includes(status.codeMajor) &&
     ["status", "warning", "error"].includes(status.severity) &&
-    status.minors.kind !== "empty" &&
     values.every((value) => minorTerms.some((term) => term === value));
   if (!inVocabulary) {
     return "statusTerm";
@@ -1087,7 +1317,7 @@ type StatusSituation =
  * @returns The written status and the one a valid answer gives back.
  */
 const statusOf = (status: StatusCase): { readonly raw: Raw; readonly clean: Raw } => {
-  const description = status.description ? { description: "why" } : {};
+  const description = status.description ? { description: statedOf("why") } : {};
   const fields =
     status.minors.kind === "fields"
       ? status.minors.values.map((value) => ({ name: "TargetEndSystem", value }))
@@ -1095,15 +1325,14 @@ const statusOf = (status: StatusCase): { readonly raw: Raw; readonly clean: Raw 
   const codeMinor =
     status.minors.kind === "none"
       ? {}
-      : { codeMinor: { fields: fields.map((field) => ({ ...field, vendor: 1 })), vendor: 1 } };
-  const cleanMinor = status.minors.kind === "none" ? {} : { codeMinor: { fields } };
+      : { codeMinor: fields.map((field) => ({ ...field, vendor: 1 })) };
 
   return {
     clean: {
       codeMajor: status.codeMajor,
+      codeMinor: fields,
+      description: status.description ? statedOf("why") : unstated,
       severity: status.severity,
-      ...description,
-      ...cleanMinor,
     },
     raw: {
       codeMajor: status.codeMajor,
@@ -1123,7 +1352,7 @@ describe("an engine's status", () => {
         ctx,
         exhaust(
           {
-            box: "every operation, every code major and severity of the IM's and one outside each vocabulary, no code minor, each of the seven alone, two in either order, one outside the vocabulary and one of no field, a description or none, and out parameters valid or breaking a rule",
+            box: "every operation, every code major and severity of the IM's and one outside each vocabulary, no code minor, each of the seven alone, two in either order and one outside the vocabulary, a description or none, and out parameters valid or breaking a rule",
             caseHang,
             coverage: requiredInSpace<StatusSituation>([
               "statusTerm",
@@ -1149,7 +1378,7 @@ describe("an engine's status", () => {
               const { clean, raw } = statusOf(status);
               const broken = brokenOuts[status.operation];
               const answer = status.brokenOut
-                ? { out: broken.out, status: raw }
+                ? wired(raw, { out: broken.out })
                 : script.build({ ...script.defaults, status: raw });
               const checked = checks[status.operation](answer);
               const verdict = statusVerdictOf(status);
@@ -1221,10 +1450,8 @@ describe("an engine's status", () => {
  * @param sectionIdentifier - The identifier.
  * @returns The answer.
  */
-const sectionAnswer = (sectionIdentifier: string): Raw => ({
-  out: { sectionIdentifier },
-  status: okStatus,
-});
+const sectionAnswer = (sectionIdentifier: string): Raw =>
+  wired(okStatus, { out: { sectionIdentifier } });
 
 /**
  * `getSection`'s answer returning an item set of one item and a section's metadata.
@@ -1233,13 +1460,16 @@ const sectionAnswer = (sectionIdentifier: string): Raw => ({
  * @param toolName - The metadata's `toolName`.
  * @returns The answer.
  */
-const itemsAnswer = (item: string, toolName: string): Raw => ({
-  out: {
-    items: { itemIdentifiers: [item] },
-    section: { qtiMetadata: { toolName }, sectionConfiguration: "Zm9v" },
-  },
-  status: okStatus,
-});
+const itemsAnswer = (item: string, toolName: string): Raw =>
+  wired(okStatus, {
+    out: {
+      items: { itemIdentifiers: [item] },
+      section: {
+        qtiMetadata: referencedMetadata({ toolName: statedOf(toolName) }),
+        sectionConfiguration: "Zm9v",
+      },
+    },
+  });
 
 /**
  * `submitResults`' answer ending the session and reporting one outcome of the test, and a
@@ -1249,15 +1479,21 @@ const itemsAnswer = (item: string, toolName: string): Raw => ({
  * @param sessionIdentifier - The context's session identifier.
  * @returns The answer.
  */
-const resultAnswer = (variable: Raw, sessionIdentifier: string): Raw => ({
-  out: {
-    assessmentResult: {
-      context: { sessionIdentifiers: [{ identifier: sessionIdentifier, sourceID: "p" }] },
-      testResult: { ...testResult, outcomeVariables: [variable] },
+const resultAnswer = (variable: Raw, sessionIdentifier: string): Raw =>
+  wired(okStatus, {
+    out: {
+      assessmentResult: {
+        kind: "reported",
+        result: {
+          context: statedOf({
+            sessionIdentifiers: [{ identifier: sessionIdentifier, sourceID: "p" }],
+          }),
+          testResult: { kind: "reported", result: { ...testResult, outcomeVariables: [variable] } },
+        },
+      },
+      kind: "end",
     },
-  },
-  status: okStatus,
-});
+  });
 
 /**
  * Where a LUID is returned: `createSection`'s `sectionIdentifier`, `createSession`'s
@@ -1571,7 +1807,8 @@ interface DraftCase {
 
 /**
  * Each status of a draft's case as a script writes it but for its vendor field, which is a status
- * of the IM's vocabularies as a check gives it back.
+ * of the IM's vocabularies as a check gives it back but for its unstated description and its code
+ * minor of no field.
  */
 const draftStatuses: { readonly [S in DraftCase["status"]]: Raw } = {
   failure: { codeMajor: "failure", severity: "error" },
@@ -1615,18 +1852,17 @@ const draftCases: Gen<DraftCase> = finite((source): DraftCase => {
 const draftAnswerOf = (value: DraftCase, luid: string): Raw => {
   const status = { ...draftStatuses[value.status], vendor: 1 };
   if (!value.object) {
-    return { out: luid, status };
+    return wired(status, { out: luid });
   }
 
   return value.operation === "createSection"
-    ? { out: { sectionIdentifier: luid }, status }
-    : {
+    ? wired(status, { out: { sectionIdentifier: luid } })
+    : wired(status, {
         out: {
           nextItems: { itemIdentifiers: [value.outsidePool ? "z" : "a"] },
           sessionIdentifier: luid,
         },
-        status,
-      };
+      });
 };
 
 describe("a value at the edge of its type", () => {
@@ -1817,7 +2053,10 @@ describe("a value at the edge of its type", () => {
         (state, c) =>
           Effect.sync(() => {
             const checked = checks.createSession(
-              createSessionScript.build({ ...createSessionScript.defaults, sessionState: state }),
+              createSessionScript.build({
+                ...createSessionScript.defaults,
+                sessionState: carried(state),
+              }),
             );
             const expected =
               allXmlChars(state) && !["\t", "\n", "\r"].some((white) => state.includes(white))
@@ -1890,7 +2129,11 @@ describe("a value at the edge of its type", () => {
               assert.strictEqual(draft.luid, luid, named);
               assert.deepStrictEqual<unknown>(
                 draft.finish(true),
-                { outcome: "invalid", rule: "luidReused", status: draftStatuses[value.status] },
+                {
+                  outcome: "invalid",
+                  rule: "luidReused",
+                  status: { ...draftStatuses[value.status], codeMinor: [], description: unstated },
+                },
                 named,
               );
               assert.strictEqual(
@@ -2204,7 +2447,7 @@ describe("a DateTime", () => {
           Effect.sync(() => {
             const text = `${yearText(date.year)}-${pad2(date.month)}-${pad2(date.day)}T${pad2(date.hour)}:${pad2(date.minuteSecond)}:${pad2(date.minuteSecond)}${date.zone}`;
             const expected = instantByDate(date);
-            const read = readDateTime(text);
+            const read = instantRead(text);
 
             c.note(
               expected === undefined
@@ -2250,7 +2493,7 @@ describe("a DateTime", () => {
                 (separatorForms[value.separator] ?? false) &&
                 (timeForms[value.time] ?? false) &&
                 (zoneForms[value.zone] ?? false);
-              const read = readDateTime(text);
+              const read = instantRead(text);
 
               c.note(admitted ? "admitted" : "refused");
               assert.strictEqual(read !== undefined, admitted, text);
@@ -2282,8 +2525,8 @@ describe("a DateTime", () => {
           Effect.sync(() => {
             const expected = Math.sign(hundredthsOf(a) - hundredthsOf(b));
             const named = `${stampText(a)} against ${stampText(b)}`;
-            const first = readDateTime(stampText(a));
-            const second = readDateTime(stampText(b));
+            const first = instantRead(stampText(a));
+            const second = instantRead(stampText(b));
 
             c.note(expected < 0 ? "earlier" : expected > 0 ? "later" : "same");
             assert.isDefined(first, named);
@@ -2323,7 +2566,8 @@ type StageSituation =
 
 /**
  * Every stage case: a listing of one to three of the pool's items, repeats allowed, every set of
- * the pool presented, and a `stageLength` absent or from 0 to the listing's length plus one.
+ * the pool presented, and a `stageLength` absent (`whole`) or a count from 0 to the listing's
+ * length plus one.
  */
 const stageCases: Gen<StageCase> = finite((source): StageCase => {
   const listed = source.draw(array(word(stageItems), { max: 3, min: 1 }));
@@ -2334,13 +2578,19 @@ const stageCases: Gen<StageCase> = finite((source): StageCase => {
 });
 
 /**
- * A `submitResults` answer that ends its session: its out parameters, whether its stage has a
- * positive `stageLength`, and its state.
+ * What a `submitResults` answer of no stage reaches (reading `cat-session-end`): the session's end;
+ * `outMissing`, a success with no out parameter or a stage with no `nextItems`; `stageLength`, a
+ * stage listing no item, the end having an arm of its own; `stateAtEnd`, an end carrying a
+ * non-empty state.
+ */
+type EndSituation = "an end" | "outMissing" | "stageLength" | "stateAtEnd";
+
+/**
+ * A `submitResults` answer of no stage: its out parameters, and what it reaches.
  */
 interface EndCase {
   readonly out: unknown;
-  readonly positiveLength: boolean;
-  readonly state: unknown;
+  readonly expected: EndSituation;
 }
 
 /**
@@ -2353,40 +2603,46 @@ const optional = <A>(others: Gen<A>): Gen<A | typeof absent | null> =>
   oneOf<A | typeof absent | null>([constant(absent), constant(null), others]);
 
 /**
- * The session states an end branches on beside absent and null: an empty one and one not.
+ * The states an end branches on beside absent and null: `stateless`, and a carried state empty or
+ * not.
  */
-const endStates = optional(word(dictionary(["", "x"] as const)));
+const endStates = dictionary(["stateless", "", "x"] as const);
 
 /**
- * Every end case: out parameters absent or null; else a `nextItems` absent, null or empty beside a
- * state; else one whose item identifiers are absent, null or empty and whose `stageLength` is
- * absent, null, 0 or 1, beside a state.
+ * Every end case: out parameters absent or null; an end with a state absent, null, `stateless`, or
+ * carried empty or not; a stage with a `nextItems` absent or null; a stage whose item identifiers
+ * are absent, null or empty and whose `stageLength` is absent, null, `whole` or a count of 1.
  */
 const endCases: Gen<EndCase> = finite(
   oneOf<EndCase>([
-    map(boolean, (isNull): EndCase => ({
-      out: isNull ? null : absent,
-      positiveLength: false,
-      state: absent,
-    })),
+    map(boolean, (isNull): EndCase => ({ expected: "outMissing", out: isNull ? null : absent })),
     (source): EndCase => {
-      const nextItems = source.draw(optional(constant({})));
-      const state = source.draw(endStates);
-
-      return { out: present({ nextItems, sessionState: state }), positiveLength: false, state };
-    },
-    (source): EndCase => {
-      const itemIdentifiers = source.draw(optional(constant([])));
-      const stageLength = source.draw(optional(word(dictionary([0, 1] as const))));
-      const state = source.draw(endStates);
+      const state = source.draw(optional(word(endStates)));
+      const sessionState =
+        state === absent || state === null || state === "stateless"
+          ? state === "stateless"
+            ? { kind: "stateless" }
+            : state
+          : carried(state);
 
       return {
-        out: present({
-          nextItems: present({ itemIdentifiers, stageLength }),
-          sessionState: state,
-        }),
-        positiveLength: stageLength === 1,
-        state,
+        expected: state === "x" ? "stateAtEnd" : "an end",
+        out: present({ kind: "end", sessionState }),
+      };
+    },
+    map(boolean, (isNull): EndCase => ({
+      expected: "outMissing",
+      out: { kind: "stage", ...(isNull ? { nextItems: null } : {}) },
+    })),
+    (source): EndCase => {
+      const itemIdentifiers = source.draw(optional(constant([])));
+      const stageLength = source.draw(
+        optional(oneOf<Raw>([constant({ kind: "whole" }), constant(countOf(1))])),
+      );
+
+      return {
+        expected: "stageLength",
+        out: { kind: "stage", nextItems: present({ itemIdentifiers, stageLength }) },
       };
     },
   ]),
@@ -2400,7 +2656,7 @@ describe("a stage", () => {
         ctx,
         exhaust(
           {
-            box: "every stage of one to three listings of a pool of three, every set of the pool presented, and a stageLength absent or 0 to the list's length plus one",
+            box: "every stage of one to three listings of a pool of three, every set of the pool presented, and a stageLength absent or a count of 0 to the list's length plus one",
             caseHang,
             coverage: requiredInSpace<StageSituation>([
               "whole stage",
@@ -2425,20 +2681,21 @@ describe("a stage", () => {
                 (item, k) => !done.has(item) && stage.listed.indexOf(item) === k,
               );
               const count =
-                stage.stageLength !== undefined && stage.stageLength >= 1
-                  ? Math.min(stage.stageLength, effective.length)
-                  : effective.length;
-              const nextItems = {
-                itemIdentifiers: stage.listed,
-                ...(stage.stageLength === undefined ? {} : { stageLength: stage.stageLength }),
-              };
+                stage.stageLength === undefined
+                  ? effective.length
+                  : Math.min(stage.stageLength, effective.length);
+              const stageLength =
+                stage.stageLength === undefined ? { kind: "whole" } : countOf(stage.stageLength);
               const checked = checkSubmitResults(
-                { out: { nextItems }, status: okStatus },
+                wired(okStatus, {
+                  out: { kind: "stage", nextItems: { itemIdentifiers: stage.listed, stageLength } },
+                }),
                 { pool: new Set(stageItems), presented: done, staged: done },
               );
               const named = Formatter.format(stage);
               const rule =
-                stage.stageLength !== undefined && stage.stageLength > stage.listed.length
+                stage.stageLength !== undefined &&
+                (stage.stageLength === 0 || stage.stageLength > stage.listed.length)
                   ? "stageLength"
                   : effective.length === 0
                     ? "stageNothingNew"
@@ -2448,11 +2705,7 @@ describe("a stage", () => {
                 c.note(rule);
                 assert.deepStrictEqual<unknown>(
                   checked,
-                  {
-                    outcome: "invalid",
-                    rule,
-                    status: { codeMajor: "success", severity: "status" },
-                  },
+                  { outcome: "invalid", rule, status: cleanStatus },
                   named,
                 );
 
@@ -2473,20 +2726,17 @@ describe("a stage", () => {
                 checked,
                 {
                   out: {
-                    _tag: "stage",
-                    nextItems: {
-                      itemIdentifiers: stage.listed,
-                      ...(stage.stageLength === undefined || stage.stageLength === 0
-                        ? {}
-                        : { stageLength: stage.stageLength }),
-                    },
+                    assessmentResult: { kind: "unreported" },
+                    kind: "stage",
+                    nextItems: { itemIdentifiers: stage.listed, stageLength },
+                    sessionState: { kind: "stateless" },
                   },
                   outcome: "success",
-                  status: { codeMajor: "success", severity: "status" },
+                  status: cleanStatus,
                 },
                 named,
               );
-              if (checked.outcome !== "success" || checked.out._tag !== "stage") {
+              if (checked.outcome !== "success" || checked.out.kind !== "stage") {
                 assert.fail(named);
               }
 
@@ -2497,16 +2747,17 @@ describe("a stage", () => {
   );
 
   it.effect(
-    "ends the session in each of the IG's end forms, its state dropped where empty, refused where its stageLength is positive or its state is not empty",
+    "ends the session in its end arm, its state dropped where empty, refused where it carries a state that is not empty, where it has no out parameter, or where a stage stands in for it",
     (ctx) =>
       searched(
         ctx,
         exhaust(
           {
-            box: "no out parameters or null ones; else a nextItems absent, null, empty, or with item identifiers absent, null or empty and a stageLength absent, null, 0 or 1, beside a session state absent, null, empty or not",
+            box: "no out parameters or null ones; an end with a session state absent, null, stateless, or carried empty or not; a stage with a nextItems absent or null, or with item identifiers absent, null or empty and a stageLength absent, null, whole or a count of 1",
             caseHang,
-            coverage: requiredInSpace<"an end" | "stageLength" | "stateAtEnd">([
+            coverage: requiredInSpace<EndSituation>([
               "an end",
+              "outMissing",
               "stageLength",
               "stateAtEnd",
             ]),
@@ -2514,22 +2765,19 @@ describe("a stage", () => {
             literal: (value) => Formatter.format(value),
             oracle: {
               kind: "specification",
-              name: "IG §4.2's session-end forms and reading `cat-session-end`, by hand",
+              name: "reading `cat-session-end`, IM §7.1.8.1's [1..unbounded] stage and reading `cat-all-parameters`, by hand",
             },
             suite: "ledger/cat/stage/end",
           },
           (end, c) =>
             Effect.sync(() => {
-              const checked = checkSubmitResults(
-                end.out === absent ? { status: okStatus } : { out: end.out, status: okStatus },
-                { pool, presented, staged },
-              );
-              const expected = end.positiveLength
-                ? "stageLength"
-                : end.state === "x"
-                  ? "stateAtEnd"
-                  : "an end";
-              const status = { codeMajor: "success", severity: "status" };
+              const checked = checkSubmitResults(wired(okStatus, { out: end.out }), {
+                pool,
+                presented,
+                staged,
+              });
+              const { expected } = end;
+              const status = cleanStatus;
 
               c.note(expected);
               if (expected !== "an end") {
@@ -2544,7 +2792,11 @@ describe("a stage", () => {
 
               assert.deepStrictEqual<unknown>(
                 checked,
-                { out: { _tag: "end" }, outcome: "success", status },
+                {
+                  out: { assessmentResult: { kind: "unreported" }, kind: "end" },
+                  outcome: "success",
+                  status,
+                },
                 Formatter.format(end),
               );
             }),

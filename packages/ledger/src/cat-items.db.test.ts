@@ -35,7 +35,16 @@ import { textValue } from "@qti-pie/processing/value.ts";
 import { Array as Arr, Effect, FileSystem, Result, Schema } from "effect";
 import { catSectionOf, registerSection } from "#ledger/cat/registrations.ts";
 import type { CatSectionKey } from "#ledger/cat/registrations.ts";
-import type { CatEngine, GetSectionOut, RawAnswer, Section } from "#ledger/cat/seam.ts";
+import { unstated } from "#ledger/cat/seam.ts";
+import type {
+  CatEngine,
+  CreateSessionOut,
+  EngineAnswer,
+  GetSectionOut,
+  Section,
+  StatusDetail,
+  SubmitResultsOut,
+} from "#ledger/cat/seam.ts";
 import type { Posted } from "#ledger/grading/answer.ts";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
@@ -143,7 +152,7 @@ const tests = {
     {
       readonly after: readonly string[];
       readonly before: readonly string[];
-      readonly pool: readonly string[];
+      readonly pool: readonly [string, ...string[]];
     }
   >
 >;
@@ -281,12 +290,69 @@ const publish = Effect.gen(function* publishPackages() {
 /**
  * The `Section` every registration and every session call sends.
  */
-const section: Section = catSectionOf({ settings, usagedata: usage });
+const section: Section = catSectionOf({
+  metadata: { kind: "unreferenced" },
+  settings,
+  usagedata: { bytes: usage, kind: "referenced" },
+});
 
 /**
  * A success's status.
  */
-const success = { codeMajor: "success", severity: "status" } as const;
+const success = {
+  codeMinor: [],
+  description: unstated,
+  severity: "status",
+} as const satisfies StatusDetail;
+
+/**
+ * A `submitResults` answer that ends the session and reports nothing.
+ */
+const sessionEnd = {
+  kind: "success",
+  out: { assessmentResult: { kind: "unreported" }, kind: "end" },
+  status: success,
+} as const satisfies EngineAnswer<SubmitResultsOut>;
+
+/**
+ * A `submitResults` answer that stages `items`, the whole stage, at the state `state`, and reports
+ * nothing.
+ *
+ * @param items - The stage's items.
+ * @param state - The engine's state.
+ * @returns The answer.
+ */
+const stagedAs = (items: readonly [string, ...string[]], state: string) =>
+  ({
+    kind: "success",
+    out: {
+      assessmentResult: { kind: "unreported" },
+      kind: "stage",
+      nextItems: { itemIdentifiers: items, stageLength: { kind: "whole" } },
+      sessionState: { kind: "carried", state },
+    },
+    status: success,
+  }) satisfies EngineAnswer<SubmitResultsOut>;
+
+/**
+ * A `createSession` answer of the session `identifier`: its first stage `items`, the whole stage,
+ * at the state `state`.
+ *
+ * @param identifier - The session's identifier.
+ * @param items - The first stage's items.
+ * @param state - The engine's state.
+ * @returns The answer.
+ */
+const openedOf = (identifier: string, items: readonly [string, ...string[]], state: string) =>
+  ({
+    kind: "success",
+    out: {
+      nextItems: { itemIdentifiers: items, stageLength: { kind: "whole" } },
+      sessionIdentifier: identifier,
+      sessionState: { kind: "carried", state },
+    },
+    status: success,
+  }) satisfies EngineAnswer<CreateSessionOut>;
 
 /**
  * A test's section registered, as an application registers it: `createSection` answered with
@@ -306,12 +372,13 @@ const registered = (path: TestPath, identifier: string) =>
     assert.isDefined(files, `${path}: its adaptive section's files`);
     const key = { path, section: files.section, testPackage } satisfies CatSectionKey;
     const registrar = scriptedEngine({
-      createSection: [{ out: { sectionIdentifier: identifier }, status: success }],
+      createSection: [{ kind: "success", out: { sectionIdentifier: identifier }, status: success }],
       getSection: [
         {
+          kind: "success",
           out: { items: { itemIdentifiers: [...tests[path].pool] }, section },
           status: success,
-        } satisfies RawAnswer<GetSectionOut>,
+        } satisfies EngineAnswer<GetSectionOut>,
       ],
     });
     const call = yield* registrationCall(
@@ -461,7 +528,7 @@ const Submitted = Schema.Struct({
               identifier: Schema.String,
             }),
           ),
-          sequenceIndex: Schema.Number,
+          sequenceIndex: Schema.Struct({ value: Schema.Number }),
           sessionStatus: Schema.String,
         }),
       ),
@@ -486,7 +553,7 @@ const reportOf = (input: unknown) =>
       score: (
         each.outcomeVariables.find(({ identifier }) => identifier === "SCORE")?.value ?? []
       ).map(({ value }) => value),
-      sequenceIndex: each.sequenceIndex,
+      sequenceIndex: each.sequenceIndex.value,
       sessionStatus: each.sessionStatus,
     })),
   );
@@ -522,23 +589,8 @@ describe("an adaptive section of another package's items", () => {
             yield* publish;
             yield* registered("flow.xml", "sec-flow");
             const scripted = scriptedEngine({
-              createSession: [
-                {
-                  out: {
-                    nextItems: { itemIdentifiers: ["a"] },
-                    sessionIdentifier: "ses-flow",
-                    sessionState: "st-0",
-                  },
-                  status: success,
-                },
-              ],
-              submitResults: [
-                {
-                  out: { nextItems: { itemIdentifiers: ["b"] }, sessionState: "st-1" },
-                  status: success,
-                },
-                { out: {}, status: success },
-              ],
+              createSession: [openedOf("ses-flow", ["a"], "st-0")],
+              submitResults: [stagedAs(["b"], "st-1"), sessionEnd],
             });
             const { calls, sitting, take } = yield* sittingOf("flow", "flow.xml", scripted.engine);
             assert.strictEqual(
@@ -552,17 +604,17 @@ describe("an adaptive section of another package's items", () => {
 
             const given = toBrowserReading(0n);
             const answeredA = yield* calls.answer(
-              { ...sitting, given, item: "a", next: [] },
+              { ...sitting, given, item: "a", next: { kind: "last" } },
               correct,
             );
             assert.strictEqual(answeredA._tag, "accepted", "a: answered, submitting stage 0");
             const answeredB = yield* calls.answer(
-              { ...sitting, given, item: "b", next: [] },
+              { ...sitting, given, item: "b", next: { kind: "last" } },
               correct,
             );
             assert.strictEqual(answeredB._tag, "accepted", "b: answered, submitting stage 1");
             const answeredS = yield* calls.answer(
-              { ...sitting, given, item: "s", next: [] },
+              { ...sitting, given, item: "s", next: { kind: "last" } },
               correct,
             );
             assert.strictEqual(answeredS._tag, "accepted", "s: answered, after the section");
@@ -615,16 +667,7 @@ describe("an adaptive section of another package's items", () => {
             yield* publish;
             yield* registered("machine.xml", "sec-machine");
             const scripted = scriptedEngine({
-              createSession: [
-                {
-                  out: {
-                    nextItems: { itemIdentifiers: ["m"] },
-                    sessionIdentifier: "ses-machine",
-                    sessionState: "st-0",
-                  },
-                  status: success,
-                },
-              ],
+              createSession: [openedOf("ses-machine", ["m"], "st-0")],
             });
             const pooled = yield* sittingOf("machine", "machine.xml", scripted.engine);
             assert.strictEqual(

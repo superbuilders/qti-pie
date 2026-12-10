@@ -131,10 +131,17 @@ import {
   reviewShowsOf,
   sessionFactsOf,
 } from "#ledger/served-item.ts";
-import type { ReviewShows, ServedRubric, SessionControl } from "#ledger/served-item.ts";
+import type {
+  AttemptsLeft,
+  ReviewServing,
+  ServedRubric,
+  SessionControl,
+} from "#ledger/served-item.ts";
+import type { NextMember } from "#ledger/cat-step.ts";
 import { saveSitting } from "#ledger/grading/save.ts";
 import { gradedCalls, saveAnchorOf, storedProgramsOf } from "#ledger/test/graded-calls.ts";
 import { endPartGraded } from "#ledger/grading/end.ts";
+import { absent, foundFirst, foundRow } from "#ledger/grading/shell.ts";
 import { rowsOf as cellRowsOf, valuesOf } from "#ledger/value-cells.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
@@ -1548,7 +1555,7 @@ const holdEssay = (c: EssayCase, child: string, note: (situation: EssaySituation
     const response = stringResponse(c.response);
     if (c.mode === "answer") {
       const answered = yield* calls.answer(
-        { ...sitting, given, item: ESSAY_ITEM, next: [] },
+        { ...sitting, given, item: ESSAY_ITEM, next: { kind: "last" } },
         { kind: "posted", values: response },
       );
       assert.strictEqual(answered._tag, "accepted", `${c.name}: the answer, graded`);
@@ -1779,7 +1786,7 @@ const movedEndPart = (
         (rows) =>
           Option.match(Arr.head(Arr.fromIterable(rows)), {
             onNone: () => Effect.die(`no sitting of ${sitting.child}`),
-            onSome: (row) => Effect.succeed(Option.some(row)),
+            onSome: (row) => Effect.succeed(foundRow(row)),
           }),
       ),
       write: (params) =>
@@ -1806,11 +1813,11 @@ const movedPresent = (
     {
       read: Effect.flatMap(db.workload.moveEnding.once({ facts: {}, params: sitting }), (ending) =>
         Arr.isReadonlyArrayEmpty(Arr.fromIterable(ending))
-          ? Effect.succeed(Option.none())
+          ? Effect.succeed(absent)
           : Effect.flatMap(db.workload.moveInputs.once({ facts: {}, params: sitting }), (rows) =>
               Option.match(Arr.head(Arr.fromIterable(rows)), {
                 onNone: () => Effect.die(`no sitting of ${sitting.child}`),
-                onSome: (row) => Effect.succeed(Option.some(row)),
+                onSome: (row) => Effect.succeed(foundRow(row)),
               }),
             ),
       ),
@@ -2976,7 +2983,7 @@ const holdControls = (
                 },
               })
             : yield* calls.answer(
-                { ...sitting, given, item: move.ref, next: [] },
+                { ...sitting, given, item: move.ref, next: { kind: "last" } },
                 { kind: "posted", values: responses },
               );
         if (want === "signed") {
@@ -4054,7 +4061,7 @@ type SessionWant = Readonly<{
   attempts: bigint;
   closed: boolean;
   during: boolean;
-  left: Option.Option<bigint>;
+  left: AttemptsLeft;
 }>;
 
 /**
@@ -4279,7 +4286,9 @@ const sessionWantOf = (
     closed: session.ended || spent,
     control: session.control,
     during: session.simultaneous && !session.ended,
-    left: limits ? Option.some(session.control.maxAttempts - session.attempts) : Option.none(),
+    left: limits
+      ? { kind: "limited", left: session.control.maxAttempts - session.attempts }
+      : { kind: "unlimited" },
   };
 };
 
@@ -4461,20 +4470,23 @@ const showingSituationsOf = (
  * qti-item-body or their responses once they have submitted their last attempt" (Table 7.19.3).
  *
  * @param want - The session's want.
- * @returns What its review shows, none where it serves none.
+ * @returns What its review shows, `withheld` where it serves none.
  */
-const showsOfWant = ({ closed, control, during }: SessionWant): Option.Option<ReviewShows> => {
+const showsOfWant = ({ closed, control, during }: SessionWant): ReviewServing => {
   if (closed && !control.allowReview) {
-    return Option.none();
+    return { kind: "withheld" };
   }
 
   const feedback = !during && (!closed || control.showFeedback);
 
-  return Option.some({
-    feedback,
-    marks: !during && (feedback || closed),
-    solution: !during && closed && control.showSolution,
-  });
+  return {
+    kind: "served",
+    shows: {
+      feedback,
+      marks: !during && (feedback || closed),
+      solution: !during && closed && control.showSolution,
+    },
+  };
 };
 
 /**
@@ -4567,7 +4579,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
       }
 
       const answered = yield* calls.answer(
-        { ...sitting, given: toBrowserReading(began), item, next: [] },
+        { ...sitting, given: toBrowserReading(began), item, next: { kind: "last" } },
         { kind: "posted", values: stringResponse(controlTexts.long) },
       );
       assert.strictEqual(answered._tag, "accepted", `${c.name}: the answer of ${item}`);
@@ -9761,10 +9773,10 @@ const holdParts = (run: PartsRun, child: string, note: (situation: PartsSituatio
     const moveOf = (move: PartsMove, s: PartsState) =>
       Effect.gen(function* moved() {
         const shown = shownOf(s) ?? 0;
-        const next =
+        const next: NextMember =
           (move.kind === "answer" || move.kind === "skip") && move.moveOn && shown + 1 < partPlaces
-            ? [{ item: partRefAt(shown + 1) }]
-            : [];
+            ? { item: partRefAt(shown + 1), kind: "next" }
+            : { kind: "last" };
         switch (move.kind) {
           case "start": {
             return yield* db.workload.startTest.once({
@@ -10476,7 +10488,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
             );
             assert.deepStrictEqual(
               open === undefined ? undefined : reviewShowsOf(open),
-              Option.some({ feedback: false, marks: false, solution: false }),
+              { kind: "served", shows: { feedback: false, marks: false, solution: false } },
               "nothing of part-a's results, not even feedback, while its part is open",
             );
             accepted(
@@ -10497,7 +10509,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                 assert.isTrue(facts.session.closed, `${path}: closed by its part's end`);
                 assert.deepStrictEqual(
                   reviewShowsOf(facts),
-                  Option.some({ feedback: false, marks: false, solution: false }),
+                  { kind: "served", shows: { feedback: false, marks: false, solution: false } },
                   `${path}: nothing of its results while the second part is still to come`,
                 );
               }
@@ -10545,7 +10557,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
             );
             assert.deepStrictEqual(
               stagedFacts === undefined ? undefined : reviewShowsOf(stagedFacts),
-              Option.some({ feedback: true, marks: true, solution: false }),
+              { kind: "served", shows: { feedback: true, marks: true, solution: false } },
               "the item stage, open before its first attempt, shows its feedback and marks as its control says (Table 7.19.1), none withheld",
             );
 
@@ -10559,8 +10571,9 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
             for (const [path, facts] of after) {
               assert.isFalse(facts.session.during, `${path}: the sitting has ended`);
               assert.isTrue(facts.session.closed, `${path}: closed by the end`);
+              const serving = reviewShowsOf(facts);
               assert.isTrue(
-                Option.exists(reviewShowsOf(facts), (shows) => shows.marks),
+                serving.kind === "served" && serving.shows.marks,
                 `${path}: its marks show once the sitting's last part has ended`,
               );
             }
@@ -10635,7 +10648,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
               (rows) =>
                 Option.match(Arr.head(Arr.fromIterable(rows)), {
                   onNone: () => Effect.die("no sitting of user_ledgerunfinal"),
-                  onSome: (row) => Effect.succeed(Option.some(row)),
+                  onSome: (row) => Effect.succeed(foundRow(row)),
                 }),
             );
             const unfinal = yield* Effect.flip(
@@ -11093,7 +11106,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                     facts: {},
                     params: { ...sitting, item: ESSAY_REF },
                   }),
-                  (rows) => Arr.head(Arr.fromIterable(rows)),
+                  foundFirst,
                 );
                 const saved = yield* saveSitting(
                   {
@@ -11104,7 +11117,7 @@ describe("an AI-graded essay's result relations, a templated item's take and an 
                           k === 0
                             ? Effect.map(
                                 calls.answer(
-                                  { ...sitting, given, item: ESSAY_REF, next: [] },
+                                  { ...sitting, given, item: ESSAY_REF, next: { kind: "last" } },
                                   {
                                     kind: "posted",
                                     values: stringResponse("an answer of three words"),

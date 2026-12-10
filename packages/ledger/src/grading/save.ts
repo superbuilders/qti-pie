@@ -16,13 +16,14 @@
 import { admitSave } from "@qti-pie/processing";
 import type { Admission } from "@qti-pie/processing";
 import type { Value } from "@qti-pie/processing/value.ts";
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 import { memberSessionOf } from "#ledger/grading/answer.ts";
 import type { AnswerRows } from "#ledger/grading/answer.ts";
 import type { Programs } from "#ledger/grading/sitting-input.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 import type { CellRows } from "#ledger/value-cells.ts";
 import { gradedWrite } from "#ledger/grading/shell.ts";
+import type { Found } from "#ledger/grading/shell.ts";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 
 /**
@@ -81,22 +82,23 @@ export const saveParamsOf = Effect.fnUntraced(function* saveParamsOf<E, R>(
  * on its session's latest attempt" and answered as stale (`Stale`), never admitted again here. A
  * refused save and a save of no open session write nothing.
  *
- * @param call - The application's read of the member's item session (the answer read, its one row
- *   or none) and its save write, over the admitted map's rows.
+ * @param call - The application's read of the member's item session (the answer read: its one row
+ *   `found`, or `absent` where no item session is open) and its save write, over the admitted map's
+ *   rows.
  * @param values - The responses saved, by identifier.
  * @param programs - The compiled programs.
  * @returns What the save did.
  */
 export const saveSitting = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
   call: {
-    readonly read: Effect.Effect<Option.Option<AnswerRows>, E, RR>;
+    readonly read: Effect.Effect<Found<AnswerRows>, E, RR>;
     readonly write: (params: SaveParams) => Effect.Effect<Outcome, W, WR>;
   },
   values: ReadonlyMap<string, Value>,
   programs: Programs<E, PR>,
 ) =>
   gradedWrite<
-    Option.Option<AnswerRows>,
+    Found<AnswerRows>,
     SaveParams | SaveOutcome<never>,
     SaveOutcome<Outcome>,
     E,
@@ -116,9 +118,9 @@ export const saveSitting = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR
             })),
     },
     (found) =>
-      Option.isNone(found)
+      found.kind === "absent"
         ? Effect.succeed({ _tag: "closed" } as const)
-        : Effect.map(saveParamsOf(found.value, values, programs), (judged) =>
+        : Effect.map(saveParamsOf(found.rows, values, programs), (judged) =>
             judged._tag === "refused" ? judged : judged.params,
           ),
   );

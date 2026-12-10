@@ -594,9 +594,9 @@ const itemAnswerHolds = (
 ): void => {
   const item = { level: "item", presented: true } as const;
   const outcomes = [first, second].map((reported, index) => ({
-    item: { package: "p", path: "q.xml" },
     merged: checked(scope, item, reported, c),
     o: BigInt(index + 1),
+    owner: { item: { package: "p", path: "q.xml" }, kind: "item" } as const,
   }));
   const rows = mergedRowsOf(outcomes);
   const expected = new Map<string, bigint>();
@@ -612,8 +612,8 @@ const itemAnswerHolds = (
   }
 
   const latest: MergedRows["latest"] = [...expected].map(([target, o]) => ({
-    item: { package: "p", path: "q.xml" },
     o,
+    owner: { item: { package: "p", path: "q.xml" }, kind: "item" },
     target,
   }));
   assertThat(rows.latest, setOf(latest), "each variable's latest feed");
@@ -668,10 +668,10 @@ const testAnswersHold = (
   const stored = new Map<string, Feed>();
   const put = (section: bigint, outcome: Merged | undefined): void => {
     const rows = mergedRowsOf(
-      outcome === undefined ? [] : [{ item: undefined, merged: outcome, o: 1n }],
+      outcome === undefined ? [] : [{ merged: outcome, o: 1n, owner: { kind: "test" } }],
     );
     for (const row of rows.latest) {
-      assert.strictEqual(row.item, undefined, "a test-level feed has no item");
+      assert.deepStrictEqual(row.owner, { kind: "test" }, "a test-level feed is the test's");
       stored.set(row.target, { o: row.o, s: 1n, section });
     }
   };

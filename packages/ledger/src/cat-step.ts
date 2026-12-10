@@ -79,12 +79,16 @@ import { Effect, Option, Schema } from "effect";
 import { Base64 } from "effect/encoding";
 import { CatEngineUnbound } from "#ledger/cat/registrations.ts";
 import type { CatIncidentKindTerm, CatSessionEndBy } from "#ledger/cat/rosters.ts";
-import { baseTypeTerms, CatEngines } from "#ledger/cat/seam.ts";
+import { baseTypeTerms, CatEngines, stated, unstated } from "#ledger/cat/seam.ts";
 import type {
+  BaseTypeTerm,
   CardinalityTerm,
   CatSessionOperationTerm,
   OutcomeVariable,
+  Reported,
   Section,
+  SessionState,
+  Stated,
   ViewTerm,
 } from "#ledger/cat/seam.ts";
 import { effectiveStage, stageCount } from "#ledger/cat/stage.ts";
@@ -117,6 +121,7 @@ import type { CatParams } from "#ledger/cat-writes.ts";
 import { endGradesOf, endGradesWith, noEnd } from "#ledger/grading/end.ts";
 import type { EndClosed, EndParams, OwnMember } from "#ledger/grading/end.ts";
 import { gradedWrite } from "#ledger/grading/shell.ts";
+import type { Found } from "#ledger/grading/shell.ts";
 import {
   builtInStatus,
   declaredOf,
@@ -327,6 +332,25 @@ const closedItemOf = (
 export type Admitted = Exclude<AnswerGrade["result"], { readonly kind: "refused" }>;
 
 /**
+ * The member a write presents next, by its item ref: `next`, that member, or `last`, where none
+ * follows (the candidate named none, nothing follows a section, or a start presents the member the
+ * take places first). Decided where the next member is read.
+ */
+export type NextMember =
+  | { readonly kind: "next"; readonly item: string }
+  | { readonly kind: "last" };
+
+/**
+ * A write's `next` relation, the rows its served statement takes (`#ledger/grading/writes.ts`):
+ * the member's one row, or none where it is the last.
+ *
+ * @param next - The next member.
+ * @returns The rows.
+ */
+export const nextRowsOf = (next: NextMember): readonly { readonly item: string }[] =>
+  next.kind === "last" ? [] : [{ item: next.item }];
+
+/**
  * The answer a step follows, as its write records it: the answered member's item document, its
  * presented time in microseconds, the responses graded and the grade's result, what the candidate
  * submitted (`default`, a skip, reading `cat-skipped-item`, or `posted`), the instant the answer
@@ -334,7 +358,7 @@ export type Admitted = Exclude<AnswerGrade["result"], { readonly kind: "refused"
  */
 export interface CatAnswered extends ItemOf {
   readonly duration: bigint;
-  readonly next: readonly { readonly item: string }[];
+  readonly next: NextMember;
   readonly readAt: bigint;
   readonly responses: ReadonlyMap<string, Value>;
   readonly result: Admitted;
@@ -354,14 +378,52 @@ export interface CatFinish {
 }
 
 /**
+ * Whether a step finished the test: `finished`, with the test's end ({@link CatFinish}), or
+ * `unfinished`, the sitting going on.
+ */
+export type CatFinishing =
+  | { readonly kind: "finished"; readonly finish: CatFinish }
+  | { readonly kind: "unfinished" };
+
+/**
  * A step's move: the member its write presents next, by its item ref, none where nothing follows,
- * the rows of the write's CAT strata, and the test's end, where the step finished it.
+ * the rows of the write's CAT strata, and whether it finished the test.
  */
 export interface CatMove {
-  readonly finish: Option.Option<CatFinish>;
-  readonly next: readonly { readonly item: string }[];
+  readonly finish: CatFinishing;
+  readonly next: NextMember;
   readonly params: CatParams;
 }
+
+/**
+ * What a CAT step makes of an answer or a start: `decided`, the engine's move, or `undecided`,
+ * the step not the engine's, so the answer moves as the candidate named and a start presents the
+ * take's first member.
+ */
+export type CatStep =
+  | { readonly kind: "decided"; readonly move: CatMove }
+  | { readonly kind: "undecided" };
+
+/**
+ * The step that decides nothing.
+ */
+export const undecided: CatStep = { kind: "undecided" };
+
+/**
+ * A step's move as the step's decision, `undecided` where the step names no next member.
+ *
+ * @param next - The next member, none where the step is not the engine's.
+ * @param moveOf - The move to the next member.
+ * @returns The step.
+ */
+const stepOfNext = (
+  next: Option.Option<NextMember>,
+  moveOf: (next: NextMember) => CatMove,
+): CatStep =>
+  Option.match(next, {
+    onNone: () => undecided,
+    onSome: (each) => ({ kind: "decided", move: moveOf(each) }),
+  });
 
 /**
  * A sitting's CAT rows that break its laws (a stage its presented items do not follow, a pool
@@ -384,11 +446,6 @@ export class ClaimRunFailed extends Schema.TaggedError<ClaimRunFailed>()("ClaimR
  * The CAT strata's rows as a step accumulates them.
  */
 type StepParams = { -readonly [K in keyof CatParams]: CatParams[K][number][] };
-
-/**
- * The member a write presents next, by its item ref: one, or none.
- */
-type Next = readonly { readonly item: string }[];
 
 /**
  * A finish's parameters (`#ledger/grading/writes.ts` finishEndOf): the end strata's rows of the
@@ -435,7 +492,8 @@ export const noFinish: FinishParams = {
  * presents the member the take places first, which no step decides, or where nothing follows the
  * section it failed to enter.
  */
-export type CatStartParams = CatParams & FinishParams & { readonly next: Next };
+export type CatStartParams = CatParams &
+  FinishParams & { readonly next: readonly { readonly item: string }[] };
 
 /**
  * A step's rows before any call.
@@ -593,21 +651,15 @@ export const withFed = (rows: SubmitRows, params: CatParams): SubmitRows => {
 
 /**
  * A reported outcome variable's type, as its merge reads it (IM §7.1.9): its cardinality, and its
- * base type where it is no record; none where a non-record variable has no base type, which no
- * valid answer gives (rule `valueForm`).
+ * base type where it is no record.
  *
  * @param variable - The outcome variable.
  * @returns Its type.
  */
-const reportedTypeOf = (variable: OutcomeVariable): ValueType | undefined => {
-  if (variable.cardinality === "record") {
-    return { cardinality: "record" };
-  }
-
-  return variable.baseType === undefined
-    ? undefined
+const reportedTypeOf = (variable: OutcomeVariable): ValueType =>
+  variable.cardinality === "record"
+    ? { cardinality: "record" }
     : { base: variable.baseType, cardinality: variable.cardinality };
-};
 
 /**
  * A step over a sitting's CAT row: its state as the write's earlier calls leave it, and the calls
@@ -706,14 +758,14 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
    * @param item - The item's identifier, as its engine staged it.
    * @returns The next member.
    */
-  const present = (section: bigint, item: string | undefined): Effect.Effect<Next> => {
+  const present = (section: bigint, item: string | undefined): Effect.Effect<NextMember> => {
     const member = poolOf(section).find((each) => each.item === item);
     if (member === undefined) {
       return broken(`section ${section} presents ${String(item)}, which is none of its pool`);
     }
 
     place(member);
-    return Effect.succeed([{ item: member.item }]);
+    return Effect.succeed({ item: member.item, kind: "next" });
   };
 
   /**
@@ -747,7 +799,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         codeMajor: status.codeMajor,
         severity: status.severity,
       });
-      for (const [index, field] of (status.codeMinor?.fields ?? []).entries()) {
+      for (const [index, field] of status.codeMinor.entries()) {
         params.catIncidentMinors.push({
           ...at,
           field: field.name,
@@ -756,8 +808,8 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         });
       }
 
-      if (status.description !== undefined) {
-        params.catIncidentDescriptions.push({ ...at, text: status.description });
+      if (status.description.kind === "stated") {
+        params.catIncidentDescriptions.push({ ...at, text: status.description.value });
       }
     }
   };
@@ -782,20 +834,20 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
    * @param section - The section's place.
    * @param s - The stage's number.
    * @param stage - The stage.
-   * @param state - The state, where the answer carried one.
+   * @param state - The state the answer carried, or none.
    */
-  const staged = (section: bigint, s: bigint, stage: ValidStage, state: string | undefined) => {
+  const staged = (section: bigint, s: bigint, stage: ValidStage, state: SessionState) => {
     params.catStages.push({ s, section });
     for (const [index, item] of stage.itemIdentifiers.entries()) {
       params.catStageItems.push({ i: BigInt(index + 1), item, s, section });
     }
 
-    if (stage.stageLength !== undefined) {
-      params.catStageLengths.push({ length: BigInt(stage.stageLength), s, section });
+    if (stage.stageLength.kind === "count") {
+      params.catStageLengths.push({ length: BigInt(stage.stageLength.count), s, section });
     }
 
-    if (state !== undefined) {
-      params.catStates.push({ s, section, state });
+    if (state.kind === "carried") {
+      params.catStates.push({ s, section, state: state.state });
     }
   };
 
@@ -883,7 +935,9 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
    * @param section - The section's place.
    * @returns The next member.
    */
-  const movePast = (section: bigint): Effect.Effect<Next, E | CatEngineUnbound, R | CatEngines> =>
+  const movePast = (
+    section: bigint,
+  ): Effect.Effect<NextMember, E | CatEngineUnbound, R | CatEngines> =>
     Effect.suspend(() => {
       const following = adaptive.find((each) => each > section);
       const run = rows.members
@@ -901,16 +955,16 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
 
       const [first] = run;
       if (first !== undefined) {
-        return Effect.succeed([{ item: first.item }]);
+        return Effect.succeed({ item: first.item, kind: "next" });
       }
 
       if (following === undefined && !rows.parts.some(({ start }) => start > section)) {
         finished = section;
-        return Effect.succeed([]);
+        return Effect.succeed({ kind: "last" });
       }
 
       return following === undefined || entered.has(following)
-        ? Effect.succeed([])
+        ? Effect.succeed<NextMember>({ kind: "last" })
         : enter(following);
     });
 
@@ -925,7 +979,9 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
    * @param section - The section's place.
    * @returns The next member.
    */
-  const enter = (section: bigint): Effect.Effect<Next, E | CatEngineUnbound, R | CatEngines> =>
+  const enter = (
+    section: bigint,
+  ): Effect.Effect<NextMember, E | CatEngineUnbound, R | CatEngines> =>
     Effect.gen(function* entering() {
       entered.add(section);
       if (!usable.has(section)) {
@@ -963,10 +1019,9 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         section: yield* env.sectionOf(registration),
         sectionIdentifier: registration.identifier,
         session: {
-          ...("text" in sent ? { personalNeedsAndPreferences: sent.text } : {}),
-          ...(prior.length === 0
-            ? {}
-            : { priorData: prior.map(({ key, value }) => ({ key, value })) }),
+          personalNeedsAndPreferences:
+            "text" in sent ? { kind: "stated", pnp: sent.text } : { kind: "unstated" },
+          priorData: prior.map(({ key, value }) => ({ key, value })),
         },
       });
       const draft = draftCreateSession(raw, {
@@ -1052,7 +1107,10 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         const effective = effectiveStage(listed, shown);
         const count = stageCount(effective.length, {
           itemIdentifiers: [head, ...rest],
-          ...(length === undefined ? {} : { stageLength: Number(length.length) }),
+          stageLength:
+            length === undefined
+              ? { kind: "whole" }
+              : { count: Number(length.length), kind: "count" },
         });
         const lastStage = index === numbers.length - 1;
         const here = lastStage ? presented.length - taken : count;
@@ -1156,45 +1214,60 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       params.catOutcomeItems.push({ ...at, package: item.package, path: item.path });
     }
 
-    if (variable.baseType !== undefined) {
+    if (variable.cardinality !== "record") {
       params.catOutcomeBaseTypes.push({ ...at, baseType: variable.baseType });
     }
 
-    for (const view of new Set(variable.view ?? [])) {
+    for (const view of new Set(variable.view)) {
       params.catOutcomeViews.push({ ...at, view });
     }
 
-    if (variable.interpretation !== undefined) {
-      params.catOutcomeInterpretations.push({ ...at, text: variable.interpretation });
+    if (variable.interpretation.kind === "stated") {
+      params.catOutcomeInterpretations.push({ ...at, text: variable.interpretation.value });
     }
 
-    if (variable.longInterpretation !== undefined) {
-      params.catOutcomeLongInterpretations.push({ ...at, uri: variable.longInterpretation });
+    if (variable.longInterpretation.kind === "stated") {
+      params.catOutcomeLongInterpretations.push({ ...at, uri: variable.longInterpretation.value });
     }
 
-    if (variable.masteryValue !== undefined) {
-      params.catOutcomeMasteryValues.push({ ...at, value: variable.masteryValue });
+    if (variable.masteryValue.kind === "stated") {
+      params.catOutcomeMasteryValues.push({ ...at, value: variable.masteryValue.value });
     }
 
-    if (variable.normalMaximum !== undefined) {
-      params.catOutcomeNormalMaximums.push({ ...at, value: variable.normalMaximum });
+    if (variable.normalMaximum.kind === "stated") {
+      params.catOutcomeNormalMaximums.push({ ...at, value: variable.normalMaximum.value });
     }
 
-    if (variable.normalMinimum !== undefined) {
-      params.catOutcomeNormalMinimums.push({ ...at, value: variable.normalMinimum });
+    if (variable.normalMinimum.kind === "stated") {
+      params.catOutcomeNormalMinimums.push({ ...at, value: variable.normalMinimum.value });
     }
 
+    const texts: readonly {
+      readonly base: BaseTypeTerm;
+      readonly field: Stated<string>;
+      readonly text: string;
+    }[] =
+      variable.cardinality === "record"
+        ? variable.value.map((value) => ({
+            base: value.baseType,
+            field: stated(value.fieldIdentifier),
+            text: value.value,
+          }))
+        : variable.value.map((value) => ({
+            base: variable.baseType,
+            field: unstated,
+            text: value.value,
+          }));
     let v = 0n;
-    for (const value of variable.value ?? []) {
-      const base = value.baseType ?? variable.baseType;
-      const read = base === undefined ? undefined : readValue(base, value.value);
-      if (read?.kind !== "read" || read.value.kind !== "single" || read.value.base === "file") {
+    for (const { base, field, text } of texts) {
+      const read = readValue(base, text);
+      if (read.kind !== "read" || read.value.kind !== "single" || read.value.base === "file") {
         continue;
       }
 
       params.catOutcomeValues.push({ ...at, v, value: cellOf(read.value) });
-      if (value.fieldIdentifier !== undefined) {
-        params.catOutcomeValueFields.push({ ...at, field: value.fieldIdentifier, v });
+      if (field.kind === "stated") {
+        params.catOutcomeValueFields.push({ ...at, field: field.value, v });
       }
 
       v += 1n;
@@ -1283,8 +1356,8 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       params.catOutcomeIgnored.push({ cause, o, s, section });
     }
 
-    for (const { item, o, target } of merged.latest) {
-      if (item === undefined) {
+    for (const { o, owner, target } of merged.latest) {
+      if (owner.kind === "test") {
         params.catTestOutcomeLatest = [
           ...params.catTestOutcomeLatest.filter((each) => each.target !== target),
           { o, s, section, target },
@@ -1296,6 +1369,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         continue;
       }
 
+      const { item } = owner;
       params.catItemOutcomeLatest = [
         ...params.catItemOutcomeLatest.filter(
           (each) => !sameItem(each, item) || each.target !== target,
@@ -1313,7 +1387,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
    *
    * @param section - The section's place.
    * @param s - The submission.
-   * @param result - The answer's `AssessmentResult`, where it carried one.
+   * @param reported - The answer's `AssessmentResult`, where it reported one.
    * @param engine - The answering session's engine.
    * @param presented - The pool items the session presented at the submission's claim, by
    *   identifier.
@@ -1322,15 +1396,16 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
   const reportedOutcomes = (
     section: bigint,
     s: bigint,
-    result: ValidAssessmentResult | undefined,
+    reported: Reported<ValidAssessmentResult>,
     engine: string,
     presented: ReadonlySet<string>,
   ) =>
     Effect.gen(function* outcomes() {
-      if (result === undefined) {
+      if (reported.kind === "unreported") {
         return;
       }
 
+      const { result } = reported;
       const pool = poolOf(section);
       const scoped: {
         readonly datestamp: Datestamp;
@@ -1338,16 +1413,17 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         readonly item: ItemOf | undefined;
         readonly variables: readonly OutcomeVariable[];
       }[] = [];
-      if (result.testResult !== undefined) {
+      if (result.testResult.kind === "reported") {
+        const test = result.testResult.result;
         scoped.push({
-          datestamp: result.testResult.datestamp,
-          identifier: result.testResult.identifier,
+          datestamp: test.datestamp,
+          identifier: test.identifier,
           item: undefined,
-          variables: result.testResult.outcomeVariables ?? [],
+          variables: test.outcomeVariables,
         });
       }
 
-      for (const item of result.itemResult ?? []) {
+      for (const item of result.itemResult) {
         const member = pool.find((each) => each.item === item.identifier);
         if (member === undefined) {
           return yield* broken(`an answer reports ${item.identifier}, none of section ${section}`);
@@ -1357,7 +1433,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
           datestamp: item.datestamp,
           identifier: item.identifier,
           item: { package: member.package, path: member.path },
-          variables: item.outcomeVariables ?? [],
+          variables: item.outcomeVariables,
         });
       }
 
@@ -1372,27 +1448,24 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
           o += 1n;
           outcome({ o, s, section }, variable, each.item);
           const type = reportedTypeOf(variable);
-          if (type === undefined) {
-            return yield* broken(`${variable.identifier} was reported with no base type`);
-          }
-
           merges.push({
-            item: each.item,
             merged: mergedOf(scope, { identifier: variable.identifier, type }),
             o,
+            owner: each.item === undefined ? { kind: "test" } : { item: each.item, kind: "item" },
           });
         }
       }
 
       putMerged(section, s, engine, merges);
 
-      for (const [index, held] of (result.context?.sessionIdentifiers ?? []).entries()) {
+      const held = result.context.kind === "stated" ? result.context.value.sessionIdentifiers : [];
+      for (const [index, identified] of held.entries()) {
         params.catContexts.push({
-          identifier: held.identifier,
+          identifier: identified.identifier,
           j: BigInt(index + 1),
           s,
           section,
-          sourceId: held.sourceID,
+          sourceId: identified.sourceID,
         });
       }
     });
@@ -1518,10 +1591,10 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
    */
   const undeclaredOf = (kept: KeptRows) =>
     Effect.gen(function* undeclared() {
-      const stated = kept.baseType;
+      const keptBase = kept.baseType;
       const baseType =
-        stated.tag === "stated"
-          ? Option.fromNullishOr(baseTypeTerms.find((term) => term === stated.baseType))
+        keptBase.tag === "stated"
+          ? Option.fromNullishOr(baseTypeTerms.find((term) => term === keptBase.baseType))
           : Option.none();
       const type: ValueType | undefined =
         kept.cardinality === "record"
@@ -1533,24 +1606,32 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         return yield* broken(`${kept.target} was kept with no base type`);
       }
 
-      const value = catValuesOf(yield* fedValueOf(type, kept));
-
-      return {
-        cardinality: kept.cardinality,
+      const typed = catValuesOf(yield* fedValueOf(type, kept));
+      const shared = {
         identifier: kept.target,
-        ...Option.match(baseType, { onNone: () => ({}), onSome: (each) => ({ baseType: each }) }),
-        ...(kept.interpretation.tag === "stated"
-          ? { interpretation: kept.interpretation.text }
-          : {}),
-        ...(kept.longInterpretation.tag === "stated"
-          ? { longInterpretation: kept.longInterpretation.uri }
-          : {}),
-        ...(kept.masteryValue.tag === "stated" ? { masteryValue: kept.masteryValue.value } : {}),
-        ...(kept.normalMaximum.tag === "stated" ? { normalMaximum: kept.normalMaximum.value } : {}),
-        ...(kept.normalMinimum.tag === "stated" ? { normalMinimum: kept.normalMinimum.value } : {}),
-        ...(value.length === 0 ? {} : { value }),
-        ...(kept.views.length === 0 ? {} : { view: kept.views.map(({ view }) => view) }),
-      } satisfies OutcomeVariable;
+        interpretation:
+          kept.interpretation.tag === "stated" ? stated(kept.interpretation.text) : unstated,
+        longInterpretation:
+          kept.longInterpretation.tag === "stated" ? stated(kept.longInterpretation.uri) : unstated,
+        masteryValue:
+          kept.masteryValue.tag === "stated" ? stated(kept.masteryValue.value) : unstated,
+        normalMaximum:
+          kept.normalMaximum.tag === "stated" ? stated(kept.normalMaximum.value) : unstated,
+        normalMinimum:
+          kept.normalMinimum.tag === "stated" ? stated(kept.normalMinimum.value) : unstated,
+        view: kept.views.map(({ view }) => view),
+      };
+
+      return (
+        typed.cardinality === "record"
+          ? { ...shared, cardinality: "record", value: typed.value }
+          : {
+              ...shared,
+              baseType: typed.baseType,
+              cardinality: typed.cardinality,
+              value: typed.value,
+            }
+      ) satisfies OutcomeVariable;
     });
 
   /**
@@ -1582,17 +1663,16 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       switch (reported.kind) {
         case "answered": {
           const opened = yield* env.programs.accepted({ package: of.package, path: of.path });
-          const sequences = Option.match(opened, {
-            onNone: (): ReadonlyMap<string, readonly string[]> => new Map(),
-            onSome: (accepted) =>
-              choiceSequences(
-                accepted,
-                shuffleSeed(rows.seed, {
-                  identifier: reported.item.identifier,
-                  package: of.package,
-                }),
-              ),
-          });
+          const sequences: ReadonlyMap<string, readonly string[]> =
+            opened.kind === "unchecked"
+              ? new Map()
+              : choiceSequences(
+                  opened.accepted,
+                  shuffleSeed(rows.seed, {
+                    identifier: reported.item.identifier,
+                    package: of.package,
+                  }),
+                );
 
           return {
             ...reported,
@@ -1813,8 +1893,13 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       const testResult = yield* testReportOf(session.engine, claim.now);
       const raw = engine.submitResults({
         resultSet: {
-          assessmentResult: { itemResult: reportedItems.map(itemResultOf), testResult },
-          ...(state === undefined ? {} : { sessionState: state.state }),
+          assessmentResult: {
+            context: { kind: "unstated" },
+            itemResult: reportedItems.map(itemResultOf),
+            testResult: { kind: "reported", result: testResult },
+          },
+          sessionState:
+            state === undefined ? { kind: "stateless" } : { kind: "carried", state: state.state },
         },
         section: yield* env.sectionOf(registration),
         sectionIdentifier: registration.identifier,
@@ -1837,7 +1922,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
           params.catAnswers.push({ s, section });
           const { out } = checked;
           yield* reportedOutcomes(section, s, out.assessmentResult, session.engine, at.shown);
-          if (out._tag === "end") {
+          if (out.kind === "end") {
             end(section, "engine", s);
             return Option.none<ValidStage>();
           }
@@ -1926,7 +2011,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       const items: ClosedItem[] = [];
       for (const each of presentedOf(section)) {
         if (sameItem(each.member, member)) {
-          const [completion] = catValuesOf(result.completionStatus);
+          const [completion] = catValuesOf(result.completionStatus).value;
           if (completion === undefined) {
             return yield* broken(`${member.path}'s grade holds no completion status`);
           }
@@ -2028,7 +2113,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
             return yield* broken(`${closed.path}'s closing attempt awaits its processing`);
           }
 
-          const [completion] = catValuesOf(result.completionStatus);
+          const [completion] = catValuesOf(result.completionStatus).value;
           if (completion === undefined) {
             return yield* broken(`${closed.path}'s grade holds no completion status`);
           }
@@ -2092,16 +2177,16 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       }
 
       const stays =
-        rows.unlimited.some(({ start }) => start === member.start) && answered.next.length === 0;
+        rows.unlimited.some(({ start }) => start === member.start) && answered.next.kind === "last";
       if (placed.get(itemKeyOf(member)) !== last || stays) {
-        return Option.none<Next>();
+        return Option.none<NextMember>();
       }
 
       if (adaptiveSet.has(member.section)) {
         const session = rows.sessions.find((each) => each.section === member.section);
 
         return session === undefined || ended.has(member.section)
-          ? Option.none<Next>()
+          ? Option.none<NextMember>()
           : Option.some(yield* within(member.section, session, member, answered));
       }
 
@@ -2117,7 +2202,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         entered.has(following) ||
         between ||
         !rows.linear.some(({ start }) => start === member.part)
-        ? Option.none<Next>()
+        ? Option.none<NextMember>()
         : Option.some(yield* enter(following));
     });
 
@@ -2135,7 +2220,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       return first === undefined ||
         entered.has(first) ||
         rows.members.some((member) => member.start < first)
-        ? Option.none<Next>()
+        ? Option.none<NextMember>()
         : Option.some(yield* enter(first));
     });
 
@@ -2148,29 +2233,32 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
    *
    * @param now - The step's instant: its answer's read's, or its start's.
    * @param durations - Each item session's presented time.
-   * @returns The finish, none where the step finished nothing.
+   * @returns The finish, `unfinished` where the step finished nothing.
    */
-  const finishOf = (now: bigint, durations: SubmitRows["durations"]): Option.Option<CatFinish> => {
+  const finishOf = (now: bigint, durations: SubmitRows["durations"]): CatFinishing => {
     if (finished === undefined) {
-      return Option.none();
+      return { kind: "unfinished" };
     }
 
     const partsEnded = new Set(rows.partEnds.map(({ part }) => part));
 
-    return Option.some({
-      rows: withFed(
-        {
-          ...sittingRowsOf(now, rows.started[0]?.at ?? now),
-          durations,
-          ending: rows.parts
-            .filter((each) => !partsEnded.has(each.start))
-            .map((each) => ({ part: each.start })),
-          parts: rows.parts,
-        },
-        params,
-      ),
-      section: finished,
-    });
+    return {
+      finish: {
+        rows: withFed(
+          {
+            ...sittingRowsOf(now, rows.started[0]?.at ?? now),
+            durations,
+            ending: rows.parts
+              .filter((each) => !partsEnded.has(each.start))
+              .map((each) => ({ part: each.start })),
+            parts: rows.parts,
+          },
+          params,
+        ),
+        section: finished,
+      },
+      kind: "finished",
+    };
   };
 
   return { answer, endParts, finishOf, params, start };
@@ -2179,19 +2267,19 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
 /**
  * The CAT step an answer makes (the module's "An answer in a section", and an answer to the last
  * member before a section): the member its write presents next and the rows of its CAT strata,
- * or none where the step is not the engine's and the answer moves as the candidate named.
+ * or `undecided` where the step is not the engine's and the answer moves as the candidate named.
  *
  * @param env - What the step reads beside its row.
  * @param rows - The CAT read's row, at the answer's read.
  * @param answered - The answer, graded and admitted.
- * @returns The move, or none.
+ * @returns The step.
  */
 export const catAnswerStep = <E, R>(env: CatEnv<E, R>, rows: CatRows, answered: CatAnswered) =>
   Effect.gen(function* catAnswer() {
     const step = stepOf(env, rows);
     const next = yield* step.answer(answered);
 
-    return Option.map(next, (each): CatMove => ({
+    return stepOfNext(next, (each) => ({
       finish: step.finishOf(answered.readAt, [
         ...rows.durations.filter((duration) => !sameItem(duration, answered)),
         { micros: answered.duration, package: answered.package, path: answered.path },
@@ -2204,18 +2292,18 @@ export const catAnswerStep = <E, R>(env: CatEnv<E, R>, rows: CatRows, answered: 
 /**
  * The CAT step a start makes (the module's "Entering a section"): where the test begins with an
  * adaptive section, its entry, the member the start presents and the rows of its CAT strata; or
- * none where the start presents the take's first member.
+ * `undecided` where the start presents the take's first member.
  *
  * @param env - What the step reads beside its row.
  * @param rows - The CAT read's row, at the start's read.
- * @returns The move, or none.
+ * @returns The step.
  */
 export const catStartStep = <E, R>(env: CatEnv<E, R>, rows: CatRows) =>
   Effect.gen(function* catStart() {
     const step = stepOf(env, rows);
     const next = yield* step.start();
 
-    return Option.map(next, (each): CatMove => ({
+    return stepOfNext(next, (each) => ({
       finish: step.finishOf(rows.readAt, rows.durations),
       next: each,
       params: step.params,
@@ -2272,8 +2360,9 @@ type EndBuilt =
  * (`#ledger/grading/shell.ts` gradedWrite).
  *
  * @param call - The application's reads and writes: who ends the part (`PartEnd.by`), its CAT read
- *   of the sitting, its one row or none where its test has no adaptive section, its end read
- *   (`#ledger/grading/reads.ts` endInputsOf), and its writes, the end's and the end's with a CAT
+ *   of the sitting, its one row `found`, or `absent` where its test has no adaptive section, its
+ *   end read (`#ledger/grading/reads.ts` endInputsOf), its one row `found` or `absent`, and its
+ *   writes, the end's and the end's with a CAT
  *   step's, over the parameters.
  * @param env - What the step reads beside its row.
  * @returns The write's outcome.
@@ -2281,15 +2370,15 @@ type EndBuilt =
 export const catEndPart = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
   call: {
     readonly by: CatEnded["by"];
-    readonly cat: Effect.Effect<Option.Option<CatRows>, E, RR>;
+    readonly cat: Effect.Effect<Found<CatRows>, E, RR>;
     readonly catWrite: (params: EndParams & CatParams) => Effect.Effect<Outcome, W, WR>;
-    readonly read: Effect.Effect<Option.Option<SubmitRows>, E, RR>;
+    readonly read: Effect.Effect<Found<SubmitRows>, E, RR>;
     readonly write: (params: EndParams) => Effect.Effect<Outcome, W, WR>;
   },
   env: CatEnv<E, PR>,
 ) =>
   gradedWrite<
-    { readonly cat: Option.Option<CatRows>; readonly end: Option.Option<SubmitRows> },
+    { readonly cat: Found<CatRows>; readonly end: Found<SubmitRows> },
     EndBuilt,
     Outcome,
     E | CatEngineUnbound,
@@ -2305,23 +2394,23 @@ export const catEndPart = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>
     },
     ({ cat, end }) =>
       Effect.gen(function* catEnding() {
-        if (Option.isNone(end)) {
+        if (end.kind === "absent") {
           return { _tag: "end", params: noEnd } as const;
         }
 
-        const graded = yield* endGradesOf(end.value, env.programs);
-        if (Option.isNone(cat)) {
+        const graded = yield* endGradesOf(end.rows, env.programs);
+        if (cat.kind === "absent") {
           return { _tag: "end", params: graded.params } as const;
         }
 
-        const params = yield* catEndStep(env, cat.value, {
+        const params = yield* catEndStep(env, cat.rows, {
           by: call.by,
           closed: graded.closed,
-          parts: end.value.ending.map(({ part }) => part),
-          readAt: end.value.readAt,
+          parts: end.rows.ending.map(({ part }) => part),
+          readAt: end.rows.readAt,
         });
         const fed = params.catTestOutcomeLatest.length + params.catItemOutcomeLatest.length > 0;
-        const ended = fed ? yield* endGradesOf(withFed(end.value, params), env.programs) : graded;
+        const ended = fed ? yield* endGradesOf(withFed(end.rows, params), env.programs) : graded;
 
         return { _tag: "cat", params: { ...ended.params, ...params } } as const;
       }),
@@ -2373,12 +2462,10 @@ export const finishParamsOf = Effect.fnUntraced(function* finishParamsOf<E, R>(
  */
 const startParamsOf = <E, R>(env: CatEnv<E, R>, move: CatMove) =>
   Effect.map(
-    Option.match(move.finish, {
-      onNone: () => Effect.succeed(noFinish),
-      onSome: (finish) =>
-        Effect.map(finishParamsOf(env.programs, finish, []), (built) => built.finish),
-    }),
-    (finish): CatStartParams => ({ ...move.params, ...finish, next: move.next }),
+    move.finish.kind === "unfinished"
+      ? Effect.succeed(noFinish)
+      : Effect.map(finishParamsOf(env.programs, move.finish.finish, []), (built) => built.finish),
+    (finish): CatStartParams => ({ ...move.params, ...finish, next: nextRowsOf(move.next) }),
   );
 
 /**
@@ -2402,20 +2489,20 @@ const staticStart: StaticStart = { _tag: "static" };
  * a stale read answered as its own arm (`#ledger/grading/shell.ts` gradedWrite). Where no step
  * decides the start it writes nothing and answers {@link StaticStart}.
  *
- * @param call - The application's CAT read of the sitting, its one row or none where its test has
- *   no adaptive section, and its write of the start, over the step's parameters.
+ * @param call - The application's CAT read of the sitting, its one row `found`, or `absent` where
+ *   its test has no adaptive section, and its write of the start, over the step's parameters.
  * @param env - What the step reads beside its row.
  * @returns The write's outcome, or the static start, which wrote nothing.
  */
 export const catStart = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
   call: {
-    readonly read: Effect.Effect<Option.Option<CatRows>, E, RR>;
+    readonly read: Effect.Effect<Found<CatRows>, E, RR>;
     readonly write: (params: CatStartParams) => Effect.Effect<Outcome, W, WR>;
   },
   env: CatEnv<E, PR>,
 ) =>
   gradedWrite<
-    Option.Option<CatRows>,
+    Found<CatRows>,
     CatStartParams | StaticStart,
     Outcome | StaticStart,
     E | CatEngineUnbound,
@@ -2428,19 +2515,14 @@ export const catStart = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
       read: call.read,
       write: (built) => ("_tag" in built ? Effect.succeed(built) : call.write(built)),
     },
-    (rows) =>
-      Option.match(rows, {
-        onNone: (): Effect.Effect<CatStartParams | StaticStart> => Effect.succeed(staticStart),
-        onSome: (found) =>
-          Effect.flatMap(
-            catStartStep(env, found),
-            Option.match({
-              onNone: (): Effect.Effect<CatStartParams | StaticStart> =>
-                Effect.succeed(staticStart),
-              onSome: (move) => startParamsOf(env, move),
-            }),
+    (found) =>
+      found.kind === "absent"
+        ? Effect.succeed<CatStartParams | StaticStart>(staticStart)
+        : Effect.flatMap(catStartStep(env, found.rows), (step) =>
+            step.kind === "undecided"
+              ? Effect.succeed<CatStartParams | StaticStart>(staticStart)
+              : startParamsOf(env, step.move),
           ),
-      }),
   );
 
 /**
@@ -2453,20 +2535,17 @@ export const catStart = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
  * take places first (`#ledger/grading/writes.ts` catStartGradedOf).
  *
  * @param env - What the step reads beside its row.
- * @param rows - The CAT read's row before the take, none where the test has no adaptive section or
- *   the sitting was taken before.
+ * @param rows - The CAT read's row before the take, `found`, or `absent` where the test has no
+ *   adaptive section or the sitting was taken before.
  * @returns The start's parameters.
  */
-export const catOpenParamsOf = <E, R>(env: CatEnv<E, R>, rows: Option.Option<CatRows>) =>
+export const catOpenParamsOf = <E, R>(env: CatEnv<E, R>, rows: Found<CatRows>) =>
   Effect.gen(function* catOpening() {
-    const move = Option.isNone(rows)
-      ? Option.none<CatMove>()
-      : yield* catStartStep(env, rows.value);
+    const step = rows.kind === "absent" ? undecided : yield* catStartStep(env, rows.rows);
 
-    return yield* Option.match(move, {
-      onNone: () => Effect.succeed<CatStartParams>({ ...noCat, ...noFinish, next: [] }),
-      onSome: (each) => startParamsOf(env, each),
-    });
+    return step.kind === "undecided"
+      ? ({ ...noCat, ...noFinish, next: [] } satisfies CatStartParams)
+      : yield* startParamsOf(env, step.move);
   });
 
 /**
@@ -2476,20 +2555,20 @@ export const catOpenParamsOf = <E, R>(env: CatEnv<E, R>, rows: Option.Option<Cat
  * (`#ledger/grading/writes.ts` catStartGradedOf), once, a stale write answered as its own arm
  * (`#ledger/grading/shell.ts` gradedWrite).
  *
- * @param call - The application's CAT read of the sitting before its take, its one row or none,
- *   and its write of the take and the start, over the start's parameters.
+ * @param call - The application's CAT read of the sitting before its take, its one row `found`
+ *   or `absent`, and its write of the take and the start, over the start's parameters.
  * @param env - What the step reads beside its row.
  * @returns The write's outcome.
  */
 export const catOpen = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
   call: {
-    readonly read: Effect.Effect<Option.Option<CatRows>, E, RR>;
+    readonly read: Effect.Effect<Found<CatRows>, E, RR>;
     readonly write: (params: CatStartParams) => Effect.Effect<Outcome, W, WR>;
   },
   env: CatEnv<E, PR>,
 ) =>
   gradedWrite<
-    Option.Option<CatRows>,
+    Found<CatRows>,
     CatStartParams,
     Outcome,
     E | CatEngineUnbound,

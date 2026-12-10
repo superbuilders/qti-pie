@@ -21,7 +21,7 @@ import type { CompiledItem, Take } from "@qti-pie/processing";
 import { numbered } from "@qti-pie/processing/testing.ts";
 import { nullOf, textValue } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
-import { Duration, Effect, Option } from "effect";
+import { Duration, Effect } from "effect";
 import { digestOf } from "#ledger/grading/programs.ts";
 import { everyResponse } from "#ledger/grading/sitting-input.ts";
 
@@ -184,7 +184,7 @@ describe("an omitted response is submitted at its current value", () => {
                 everyResponse(
                   item satisfies CompiledItem,
                   posted,
-                  later ? Option.some(latest) : Option.none(),
+                  later ? { kind: "attempted", values: latest } : { kind: "unattempted" },
                   take,
                 ),
                 expectedOf(given, later ? latest : starts),

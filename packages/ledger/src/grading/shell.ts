@@ -72,6 +72,44 @@ export interface Stale {
 }
 
 /**
+ * What an application's read of one row gives a graded write: `found`, the row, or `absent`, the
+ * read found none. Each read that may find none says what its absence means (an item session no
+ * longer open, a test with no adaptive section, a move that ends no part), and the write it feeds
+ * decides what follows: an application decides it where it reads, never as an optional.
+ */
+export type Found<Rows> =
+  | { readonly kind: "found"; readonly rows: Rows }
+  | { readonly kind: "absent" };
+
+/**
+ * A read that found its row.
+ *
+ * @param rows - The row.
+ * @returns What the read found.
+ */
+export const foundRow = <Rows>(rows: Rows): Found<Rows> => ({ kind: "found", rows });
+
+/**
+ * A read that found no row.
+ */
+export const absent: Found<never> = { kind: "absent" };
+
+/**
+ * A read of at most one row as a graded write takes it: its first row `found`, or `absent` where
+ * it read none.
+ *
+ * @param rows - The read's rows.
+ * @returns What the read found.
+ */
+export const foundFirst = <Rows>(rows: Iterable<Rows>): Found<Rows> => {
+  for (const row of rows) {
+    return foundRow(row);
+  }
+
+  return absent;
+};
+
+/**
  * The stale laws a refusal names.
  *
  * @param refused - The refusal's broken laws.

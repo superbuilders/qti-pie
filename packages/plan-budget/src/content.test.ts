@@ -102,9 +102,10 @@ describe("an item's next", () => {
                           : "middle",
                   );
                   assert.deepStrictEqual(afterIn(std), afterIn(rate));
+                  const [following] = afterIn(std);
                   assert.deepStrictEqual(
                     nextOf(item),
-                    afterIn(std).map((following) => ({ item: following })),
+                    following === undefined ? { kind: "last" } : { item: following, kind: "next" },
                   );
                 }),
             ),

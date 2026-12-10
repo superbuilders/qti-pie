@@ -2,7 +2,9 @@
  * An engine's answer, checked whole before qti-pie keeps any of it (docs/cat/engine-seam.md,
  * "Validation"; reading `cat-status`). An answer is data whatever its type claims: an engine in
  * process is code qti-pie does not own, and an adapter's answer is a binding's message read into
- * the seam's classes, so every check reads it as `unknown`.
+ * the seam's classes (`#ledger/cat/json.ts`), so every check reads it as `unknown`, in the seam's
+ * shape (`#ledger/cat/seam.ts`): its code major as its `kind`, the rest of its status beside it,
+ * and, on a success, its out parameters.
  *
  * Each `check…` function reads one operation's answer: its status first, through IM App. B's matrix
  * (`statusTerm`, `statusPair`); a status that is not a success ends the reading there, its out
@@ -14,13 +16,21 @@
  * that returns a LUID the engine mints is read first as a {@link Draft}, and the caller looks the
  * LUID up only where whether the engine returned it before can change the verdict (`luidReused`).
  *
+ * An attribute the IM makes [0..1] is read as its closed union, by its `kind`, an absent one as the
+ * union's absent arm (`unstated`, `unreferenced`, `undeclared`, `unreported`, `stateless`,
+ * `whole`); one the IM makes [0..*] as a list, an absent one empty. A union of no arm it names is
+ * the attribute out of its type. An IM attribute present where its arm forbids it breaks the rule
+ * that governs it, so every rule stays reachable from data a cast, a script or a binding's message
+ * writes: a `record` variable's `baseType`, a field value's missing field identifier or base type,
+ * a plain value's own ones (`valueForm`); a session's end carrying a non-empty state
+ * (`stateAtEnd`); a stage listing no item (`stageMissing` for a first stage, `stageLength` for a
+ * next one, as a listing of none with a positive length was before the end had an arm of its own).
+ *
  * A valid answer is given back as a clean copy: every attribute the IM defines, of its type, and
  * nothing else (IG §6.2, "Must ignore unrecognized response fields"; reading `cat-extensions`).
  * The copy is in the seam's classes, but where the check proved more than a class says, its type
- * says it: a stage lists at least one item and carries no `stageLength` of 0 ({@link ValidStage}),
- * a `submitResults` answer is a next stage or the session's end, an end with no `sessionState`
- * whichever of the IG's end forms it spelled ({@link ValidSubmitResultsOut}; reading
- * `cat-session-end`), and a result's datestamp carries the instant it names ({@link Datestamp}).
+ * says it: a stage's `count` is at most the items listed ({@link ValidStage}), and a result's
+ * datestamp carries the instant it names ({@link Datestamp}).
  *
  * The IM's primitive types are read as XML Schema's (reading `cat-primitive-types`): a `String`
  * is a run of XML characters, a `NormalizedString` one with no carriage return, line feed or tab,
@@ -62,27 +72,35 @@ import {
 import type {
   AssessmentResult,
   BaseTypeTerm,
-  CandidateResponse,
   CardinalityTerm,
   CatInvalidRuleTerm,
   CodeMinorField,
-  CorrectResponse,
   CreateSectionOut,
   CreateSessionOut,
+  DeclaredCorrectResponse,
+  FieldValue,
   GetSectionOut,
   ItemResult,
-  NoOut,
+  ItemSet,
   OutcomeVariable,
   PciContext,
   QtiMetadata,
+  Reported,
   ResponseVariable,
   ResultContext,
+  ScalarCardinalityTerm,
+  ScalarValue,
   Section,
+  SectionMetadata,
+  SectionUsagedata,
   SessionIdentifier,
+  SessionState,
+  StageLength,
+  Stated,
+  StatusDetail,
   StatusInfo,
   TemplateVariable,
   TestResult,
-  Value,
 } from "#ledger/cat/seam.ts";
 import { effectiveStage } from "#ledger/cat/stage.ts";
 
@@ -165,13 +183,12 @@ export interface SubmitResultsContext {
 
 /**
  * A stage of a valid answer (IM §7.1.8; readings `cat-stage-length`, `cat-session-end`): at least
- * one item, each a pool item's QTI identifier, and a `stageLength` of at least 1 and at most the
- * items listed where the answer gave one. A `stageLength` of 0 names the whole stage as an absent
- * one does, so a valid stage carries none.
+ * one item, each a pool item's QTI identifier, and its `stageLength` `whole`, or a `count` of at
+ * least 1 and at most the items listed.
  */
 export interface ValidStage {
   readonly itemIdentifiers: readonly [string, ...string[]];
-  readonly stageLength?: number;
+  readonly stageLength: StageLength;
 }
 
 /**
@@ -209,26 +226,32 @@ export interface ValidTestResult extends Omit<TestResult, "datestamp"> {
  * An `AssessmentResult` of a valid answer: its results' datestamps {@link Datestamp}s.
  */
 export interface ValidAssessmentResult extends Omit<AssessmentResult, "itemResult" | "testResult"> {
-  readonly testResult?: ValidTestResult;
-  readonly itemResult?: ReadonlyArray<ValidItemResult>;
+  readonly testResult: Reported<ValidTestResult>;
+  readonly itemResult: ReadonlyArray<ValidItemResult>;
 }
 
 /**
  * `submitResults`' out parameters in a valid answer (IM §5.3.3; readings `cat-all-parameters`,
- * `cat-session-end`): a next stage, with the answer's `sessionState` where it gave one, or the
- * session's end, with none; either with the answer's `AssessmentResult` where it gave one.
+ * `cat-session-end`): a next `stage`, with the engine's state, or the session's `end`, with none;
+ * either with the engine's `AssessmentResult` where it reported one.
  */
 export type ValidSubmitResultsOut =
   | {
-      readonly _tag: "stage";
+      readonly kind: "stage";
       readonly nextItems: ValidStage;
-      readonly assessmentResult?: ValidAssessmentResult;
-      readonly sessionState?: string;
+      readonly assessmentResult: Reported<ValidAssessmentResult>;
+      readonly sessionState: SessionState;
     }
   | {
-      readonly _tag: "end";
-      readonly assessmentResult?: ValidAssessmentResult;
+      readonly kind: "end";
+      readonly assessmentResult: Reported<ValidAssessmentResult>;
     };
+
+/**
+ * The out parameters of a valid answer to an operation that has none (`endSection`,
+ * `endSession`): an empty object, whatever the answer held beside its status.
+ */
+export type NoOut = { readonly [key: string]: never };
 
 /**
  * A rule an answer's out parameters can break: every rule but the status's two.
@@ -457,9 +480,10 @@ const readBaseType = termOf(baseTypeTerms);
 const readCardinality = termOf(cardinalityTerms);
 
 /**
- * One object of an answer, read attribute by attribute at its multiplicity: each reader gives the
- * attribute's clean value, and an attribute absent where it is required, or present and not of its
- * type, makes the object wrong.
+ * One object of an answer, read attribute by attribute: each reader gives the attribute's clean
+ * value, and an attribute absent where it is required, or present and not of its type, makes the
+ * object wrong. A reader of a [0..1] attribute ({@link stated}, {@link union}) or a [0..*] one
+ * ({@link list}) reads an absent attribute as the union's absent arm or an empty list.
  */
 class Shape {
   readonly #fields: Fields;
@@ -482,11 +506,11 @@ class Shape {
   }
 
   /**
-   * A [1] attribute.
+   * An attribute, by its reader, which is given `undefined` where the attribute is absent.
    *
    * @param key - The attribute's name.
    * @param read - The reader of its type.
-   * @returns Its value, or `undefined` where it is absent or not of its type.
+   * @returns Its value, or `undefined` where it is not of its type.
    */
   one<T>(key: string, read: (value: unknown) => T | undefined): T | undefined {
     const value = read(this.#fields[key]);
@@ -498,25 +522,23 @@ class Shape {
   }
 
   /**
-   * A [0..1] attribute.
+   * An attribute the object's arm may lack, its absence kept as such: what decides the arm's form
+   * (a variable's `baseType`, a value's field identifier and base type), read where it is
+   * present.
    *
    * @param key - The attribute's name.
    * @param read - The reader of its type.
-   * @returns Its value, or `undefined` where it is absent or not of its type.
+   * @returns `stated` with its value, `unstated` where it is absent, or `undefined` where it is
+   *   present and not of its type.
    */
-  maybe<T>(key: string, read: (value: unknown) => T | undefined): T | undefined {
-    return this.#fields[key] === undefined ? undefined : this.one(key, read);
-  }
+  given<T>(key: string, read: (value: unknown) => T | undefined): Stated<T> | undefined {
+    if (this.#fields[key] === undefined) {
+      return { kind: "unstated" };
+    }
 
-  /**
-   * A [0..*] attribute: an array, each of its entries of the type.
-   *
-   * @param key - The attribute's name.
-   * @param read - The reader of its entries' type.
-   * @returns Its entries, or `undefined` where it is absent or not of its type.
-   */
-  many<T>(key: string, read: (value: unknown) => T | undefined): ReadonlyArray<T> | undefined {
-    return this.maybe(key, (value) => readArray(value, read));
+    const value = this.one(key, read);
+
+    return value === undefined ? undefined : { kind: "stated", value };
   }
 }
 
@@ -673,7 +695,7 @@ const zoneOffset = (zone: string): number | undefined => {
  * @param text - The text.
  * @returns The instant it names, or `undefined` for text outside the lexical space.
  */
-export const readDateTime = (text: string): DateTimeInstant | undefined => {
+const instantOfText = (text: string): DateTimeInstant | undefined => {
   const start = text.startsWith("-") ? 1 : 0;
   const yearEnd = text.indexOf("-", start);
   if (
@@ -774,9 +796,106 @@ const readDatestamp = (value: unknown): Datestamp | undefined => {
     return undefined;
   }
 
-  const instant = readDateTime(value);
+  const instant = instantOfText(value);
 
   return instant === undefined ? undefined : { instant, lexical: value };
+};
+
+/**
+ * The absent arm of a {@link Stated} attribute.
+ */
+const unstated: Stated<never> = { kind: "unstated" };
+
+/**
+ * A reader of a [0..1] attribute's closed union: the arm its `kind` names, read by that arm's
+ * reader; the union's absent arm where the attribute is absent.
+ *
+ * @param absent - The union's absent arm.
+ * @param arms - The reader of each arm, by its `kind`, given the union's object.
+ * @returns The reader: the arm's clean copy, or `undefined` where the value is no object, names no
+ *   arm of the union, or its arm is not of its type.
+ */
+const union =
+  <T>(absent: T, arms: { readonly [kind: string]: (fields: Fields) => T | undefined }) =>
+  (value: unknown): T | undefined => {
+    if (value === undefined) {
+      return absent;
+    }
+
+    if (!Predicate.isReadonlyObject(value)) {
+      return undefined;
+    }
+
+    const kind = value["kind"];
+
+    return Predicate.isString(kind) && Object.hasOwn(arms, kind) ? arms[kind]?.(value) : undefined;
+  };
+
+/**
+ * A reader of a {@link Stated} attribute.
+ *
+ * @param read - The reader of its value's type.
+ * @returns The reader.
+ */
+const stated = <T>(read: (value: unknown) => T | undefined) =>
+  union<Stated<T>>(unstated, {
+    stated: (fields) => {
+      const value = read(fields["value"]);
+
+      return value === undefined ? undefined : { kind: "stated", value };
+    },
+    unstated: () => unstated,
+  });
+
+/**
+ * A reader of a [0..*] attribute: an array, each of its entries of the type, none where the
+ * attribute is absent.
+ *
+ * @param read - The reader of its entries' type.
+ * @returns The reader.
+ */
+const list =
+  <T>(read: (value: unknown) => T | undefined) =>
+  (value: unknown): ReadonlyArray<T> | undefined =>
+    value === undefined ? [] : readArray(value, read);
+
+/**
+ * A reader of a {@link Reported} result.
+ *
+ * @param read - The reader of the result.
+ * @returns The reader.
+ */
+const reported = <R>(read: (value: unknown) => R | undefined) =>
+  union<Reported<R>>(
+    { kind: "unreported" },
+    {
+      reported: (fields) => {
+        const result = read(fields["result"]);
+
+        return result === undefined ? undefined : { kind: "reported", result };
+      },
+      unreported: () => ({ kind: "unreported" }),
+    },
+  );
+
+/**
+ * A `DateTime` as {@link readDateTime} reads it: `instant`, the instant it names, or `outside`,
+ * text outside the lexical space.
+ */
+export type DateTimeRead =
+  | { readonly kind: "instant"; readonly instant: DateTimeInstant }
+  | { readonly kind: "outside" };
+
+/**
+ * Read a `DateTime` (reading `cat-primitive-types`; {@link instantOfText}).
+ *
+ * @param text - The text.
+ * @returns The instant it names, or `outside`.
+ */
+export const readDateTime = (text: string): DateTimeRead => {
+  const instant = instantOfText(text);
+
+  return instant === undefined ? { kind: "outside" } : { instant, kind: "instant" };
 };
 
 /**
@@ -785,7 +904,7 @@ const readDatestamp = (value: unknown): Datestamp | undefined => {
  * @param status - A status in the IM's vocabularies.
  * @returns Its outcome, or `undefined` for a pair IM App. B Table B1.1 forbids (`statusPair`).
  */
-export const outcomeOf = (status: StatusInfo): CatOutcomeTerm | undefined => {
+const outcomeOf = (status: StatusInfo): CatOutcomeTerm | undefined => {
   switch (status.codeMajor) {
     case "success": {
       if (status.severity === "error") {
@@ -800,9 +919,9 @@ export const outcomeOf = (status: StatusInfo): CatOutcomeTerm | undefined => {
         return undefined;
       }
 
-      const unknown = status.codeMinor?.fields.some((field) => field.value === "unknownobject");
-
-      return unknown === true ? "unknownobject" : "failure";
+      return status.codeMinor.some((field) => field.value === "unknownobject")
+        ? "unknownobject"
+        : "failure";
     }
     case "processing": {
       return undefined;
@@ -821,133 +940,164 @@ const readMinorField = object((shape): CodeMinorField | undefined => {
 });
 
 /**
- * An `imsx_CodeMinor` (IM §7.1.20): at least one field.
+ * An `imsx_StatusInfo` (IM §7.1.22) but for its code major, the answer's `kind`: its code minor's
+ * fields (IM §7.1.20), none where it carries no code minor.
  */
-const readCodeMinor = object((shape): StatusInfo["codeMinor"] => {
-  const fields = shape.one("fields", (value) => readArray(value, readMinorField));
-
-  return fields !== undefined && Arr.isReadonlyArrayNonEmpty(fields) ? { fields } : undefined;
-});
-
-/**
- * An `imsx_StatusInfo` (IM §7.1.22).
- */
-const readStatusInfo = object((shape): StatusInfo | undefined => {
-  const codeMajor = shape.one("codeMajor", termOf(codeMajorTerms));
+const readStatusDetail = object((shape): StatusDetail | undefined => {
   const severity = shape.one("severity", termOf(severityTerms));
-  const description = shape.maybe("description", readText);
-  const codeMinor = shape.maybe("codeMinor", readCodeMinor);
-  if (codeMajor === undefined || severity === undefined) {
-    return undefined;
-  }
+  const description = shape.one("description", stated(readText));
+  const codeMinor = shape.one("codeMinor", list(readMinorField));
 
-  return {
-    codeMajor,
-    severity,
-    ...(description === undefined ? {} : { description }),
-    ...(codeMinor === undefined ? {} : { codeMinor }),
-  };
+  return severity === undefined || description === undefined || codeMinor === undefined
+    ? undefined
+    : { codeMinor, description, severity };
 });
 
 /**
  * A `PCIContext` (IM §7.1.10).
  */
-const readPciContext = object((shape): PciContext => {
-  const customTypeIdentifier = shape.maybe("customTypeIdentifier", readNormalized);
-  const interactionKind = shape.maybe("interactionKind", readNormalized);
+const readPciContext = object((shape): PciContext | undefined => {
+  const customTypeIdentifier = shape.one("customTypeIdentifier", stated(readNormalized));
+  const interactionKind = shape.one("interactionKind", stated(readNormalized));
 
-  return {
-    ...(customTypeIdentifier === undefined ? {} : { customTypeIdentifier }),
-    ...(interactionKind === undefined ? {} : { interactionKind }),
-  };
+  return customTypeIdentifier === undefined || interactionKind === undefined
+    ? undefined
+    : { customTypeIdentifier, interactionKind };
 });
 
 /**
  * A `QTIMetadata` (IM §7.1.11): each attribute of its type or vocabulary, a `String256` of at most
  * 256 code points.
  */
-const readQtiMetadata = object((shape): QtiMetadata => {
-  const itemTemplate = shape.maybe("itemTemplate", readBoolean);
-  const timeDependent = shape.maybe("timeDependent", readBoolean);
-  const composite = shape.maybe("composite", readBoolean);
-  const interactionType = shape.many("interactionType", termOf(interactionTypeTerms));
-  const portableCustomInteractionContext = shape.maybe(
+const readQtiMetadata = object((shape): QtiMetadata | undefined => {
+  const itemTemplate = shape.one("itemTemplate", stated(readBoolean));
+  const timeDependent = shape.one("timeDependent", stated(readBoolean));
+  const composite = shape.one("composite", stated(readBoolean));
+  const interactionType = shape.one("interactionType", list(termOf(interactionTypeTerms)));
+  const portableCustomInteractionContext = shape.one(
     "portableCustomInteractionContext",
-    readPciContext,
+    stated(readPciContext),
   );
-  const feedbackType = shape.maybe("feedbackType", termOf(feedbackTypeTerms));
-  const solutionAvailable = shape.maybe("solutionAvailable", readBoolean);
-  const scoringMode = shape.many("scoringMode", termOf(scoringModeTerms));
-  const toolName = shape.maybe("toolName", readString256);
-  const toolVersion = shape.maybe("toolVersion", readString256);
-  const toolVendor = shape.maybe("toolVendor", readString256);
+  const feedbackType = shape.one("feedbackType", stated(termOf(feedbackTypeTerms)));
+  const solutionAvailable = shape.one("solutionAvailable", stated(readBoolean));
+  const scoringMode = shape.one("scoringMode", list(termOf(scoringModeTerms)));
+  const toolName = shape.one("toolName", stated(readString256));
+  const toolVersion = shape.one("toolVersion", stated(readString256));
+  const toolVendor = shape.one("toolVendor", stated(readString256));
+  if (
+    itemTemplate === undefined ||
+    timeDependent === undefined ||
+    composite === undefined ||
+    interactionType === undefined ||
+    portableCustomInteractionContext === undefined ||
+    feedbackType === undefined ||
+    solutionAvailable === undefined ||
+    scoringMode === undefined ||
+    toolName === undefined ||
+    toolVersion === undefined ||
+    toolVendor === undefined
+  ) {
+    return undefined;
+  }
 
   return {
-    ...(itemTemplate === undefined ? {} : { itemTemplate }),
-    ...(timeDependent === undefined ? {} : { timeDependent }),
-    ...(composite === undefined ? {} : { composite }),
-    ...(interactionType === undefined ? {} : { interactionType }),
-    ...(portableCustomInteractionContext === undefined ? {} : { portableCustomInteractionContext }),
-    ...(feedbackType === undefined ? {} : { feedbackType }),
-    ...(solutionAvailable === undefined ? {} : { solutionAvailable }),
-    ...(scoringMode === undefined ? {} : { scoringMode }),
-    ...(toolName === undefined ? {} : { toolName }),
-    ...(toolVersion === undefined ? {} : { toolVersion }),
-    ...(toolVendor === undefined ? {} : { toolVendor }),
+    composite,
+    feedbackType,
+    interactionType,
+    itemTemplate,
+    portableCustomInteractionContext,
+    scoringMode,
+    solutionAvailable,
+    timeDependent,
+    toolName,
+    toolVendor,
+    toolVersion,
   };
 });
+
+/**
+ * A `Section`'s `qtiUsagedata` (IM §7.1.14.2).
+ */
+const readSectionUsagedata = union<SectionUsagedata>(
+  { kind: "unreferenced" },
+  {
+    referenced: (fields) => {
+      const usagedata = readText(fields["usagedata"]);
+
+      return usagedata === undefined ? undefined : { kind: "referenced", usagedata };
+    },
+    unreferenced: () => ({ kind: "unreferenced" }),
+  },
+);
+
+/**
+ * A `Section`'s `qtiMetadata` (IM §7.1.14.3).
+ */
+const readSectionMetadata = union<SectionMetadata>(
+  { kind: "unreferenced" },
+  {
+    referenced: (fields) => {
+      const metadata = readQtiMetadata(fields["metadata"]);
+
+      return metadata === undefined ? undefined : { kind: "referenced", metadata };
+    },
+    unreferenced: () => ({ kind: "unreferenced" }),
+  },
+);
 
 /**
  * A `Section` (IM §7.1.14): `sectionConfiguration` required.
  */
 const readSection = object((shape): Section | undefined => {
   const sectionConfiguration = shape.one("sectionConfiguration", readText);
-  const qtiUsagedata = shape.maybe("qtiUsagedata", readText);
-  const qtiMetadata = shape.maybe("qtiMetadata", readQtiMetadata);
-  if (sectionConfiguration === undefined) {
-    return undefined;
-  }
+  const qtiUsagedata = shape.one("qtiUsagedata", readSectionUsagedata);
+  const qtiMetadata = shape.one("qtiMetadata", readSectionMetadata);
 
-  return {
-    sectionConfiguration,
-    ...(qtiUsagedata === undefined ? {} : { qtiUsagedata }),
-    ...(qtiMetadata === undefined ? {} : { qtiMetadata }),
-  };
+  return sectionConfiguration === undefined ||
+    qtiUsagedata === undefined ||
+    qtiMetadata === undefined
+    ? undefined
+    : { qtiMetadata, qtiUsagedata, sectionConfiguration };
 });
 
 /**
- * An `ItemSet` (IM §7.1.6): at least one identifier, each a QTI identifier, none twice (reading
- * `cat-pool-agreement`).
+ * An `ItemSet` (IM §6.2, §7.1.6): at least one identifier, each a QTI identifier, none twice
+ * (reading `cat-pool-agreement`).
  */
-const readItemSet = object((shape) => {
+const readItemSet = object((shape): ItemSet | undefined => {
   const itemIdentifiers = shape.one("itemIdentifiers", (value) =>
     readArray(value, readQtiIdentifier),
   );
 
   return itemIdentifiers === undefined ||
-    itemIdentifiers.length === 0 ||
+    !Arr.isReadonlyArrayNonEmpty(itemIdentifiers) ||
     new Set(itemIdentifiers).size !== itemIdentifiers.length
     ? undefined
     : { itemIdentifiers };
 });
 
 /**
- * A `Value` (IM §7.1.19), its shape: `value` a `NormalizedString`, `fieldIdentifier` a QTI
- * identifier, `baseType` a term. Its lexical form is `valueForm`'s ({@link valuesInForm}).
+ * A `Value` (IM §7.1.19) as an answer holds it, before its variable's form decides which of its
+ * attributes it may carry: `value` a `NormalizedString`, `fieldIdentifier` a QTI identifier and
+ * `baseType` a term where present. Its form is `valueForm`'s ({@link formOf}).
  */
-const readValueShape = object((shape): Value | undefined => {
-  const fieldIdentifier = shape.maybe("fieldIdentifier", readQtiIdentifier);
-  const baseType = shape.maybe("baseType", readBaseType);
-  const value = shape.one("value", readNormalized);
-  if (value === undefined) {
-    return undefined;
-  }
+interface ValueShape {
+  readonly fieldIdentifier: Stated<string>;
+  readonly baseType: Stated<BaseTypeTerm>;
+  readonly value: string;
+}
 
-  return {
-    ...(fieldIdentifier === undefined ? {} : { fieldIdentifier }),
-    ...(baseType === undefined ? {} : { baseType }),
-    value,
-  };
+/**
+ * A value's shape.
+ */
+const readValueShape = object((shape): ValueShape | undefined => {
+  const fieldIdentifier = shape.given("fieldIdentifier", readQtiIdentifier);
+  const baseType = shape.given("baseType", readBaseType);
+  const value = shape.one("value", readNormalized);
+
+  return fieldIdentifier === undefined || baseType === undefined || value === undefined
+    ? undefined
+    : { baseType, fieldIdentifier, value };
 });
 
 /**
@@ -970,103 +1120,163 @@ type Form =
   | { readonly kind: "record" }
   | {
       readonly kind: "plain";
-      readonly cardinality: Exclude<CardinalityTerm, "record">;
+      readonly cardinality: ScalarCardinalityTerm;
       readonly baseType: BaseTypeTerm;
     };
 
 /**
- * A variable's form, from its cardinality and base type: a non-record variable with no base type,
- * or a record with one, has none, whatever values it holds (`valueForm`).
- *
- * @param cardinality - The variable's cardinality.
- * @param baseType - Its base type, where it has one.
- * @returns Its form, or `undefined` where it has none.
- */
-const formOf = (
-  cardinality: CardinalityTerm,
-  baseType: BaseTypeTerm | undefined,
-): Form | undefined => {
-  if (cardinality === "record") {
-    return baseType === undefined ? { kind: "record" } : undefined;
-  }
-
-  return baseType === undefined ? undefined : { baseType, cardinality, kind: "plain" };
-};
-
-/**
- * Whether a variable's values are in its form (`valueForm`; reading `cat-value-forms`): a record's
- * each carry their field identifier and base type; any other's carry neither, and a `single` holds
- * at most one; every value's text is in its base type's lexical space.
- *
- * @param form - The variable's form.
- * @param values - Its values.
- * @returns Whether every value is in its form.
- */
-const valuesInForm = (form: Form, values: ReadonlyArray<Value>): boolean => {
-  if (form.kind === "record") {
-    return values.every(
-      (value) =>
-        value.fieldIdentifier !== undefined &&
-        value.baseType !== undefined &&
-        inLexicalSpace(value.baseType, value.value),
-    );
-  }
-
-  return (
-    (form.cardinality !== "single" || values.length <= 1) &&
-    values.every(
-      (value) =>
-        value.fieldIdentifier === undefined &&
-        value.baseType === undefined &&
-        inLexicalSpace(form.baseType, value.value),
-    )
-  );
-};
-
-/**
- * Note `valueForm` where a variable has no form, or values out of it.
+ * A variable's form, from its cardinality and the base type it carries, its values checked against
+ * it, `valueForm` noted where they are out of it: a record carries no base type of its own and
+ * each of its values carries its field identifier and base type; any other cardinality carries its
+ * base type, its values neither, and a `single` holds at most one; every value's text is in its
+ * base type's lexical space. A variable of no cardinality but `record` that carries no base type
+ * has no form, and is given one of base type `string` that is never given back, the rule noted
+ * making the verdict invalid.
  *
  * @param rules - The rules broken so far.
  * @param cardinality - The variable's cardinality.
- * @param baseType - Its base type, where it has one.
- * @param values - Its values, every list of them it holds.
+ * @param baseType - The base type it carries.
+ * @param lists - Every list of values it holds.
+ * @returns Its form.
  */
-const checkValues = (
+const formOf = (
   rules: Rules,
   cardinality: CardinalityTerm,
-  baseType: BaseTypeTerm | undefined,
-  ...values: ReadonlyArray<ReadonlyArray<Value> | undefined>
-): void => {
-  const form = formOf(cardinality, baseType);
-  if (
-    form === undefined ||
-    !values.every((list) => list === undefined || valuesInForm(form, list))
-  ) {
+  baseType: Stated<BaseTypeTerm>,
+  lists: ReadonlyArray<ReadonlyArray<ValueShape>>,
+): Form => {
+  if (cardinality === "record") {
+    const inForm = lists.every((values) =>
+      values.every(
+        (value) =>
+          value.fieldIdentifier.kind === "stated" &&
+          value.baseType.kind === "stated" &&
+          inLexicalSpace(value.baseType.value, value.value),
+      ),
+    );
+    if (baseType.kind === "stated" || !inForm) {
+      rules.note("valueForm");
+    }
+
+    return { kind: "record" };
+  }
+
+  if (baseType.kind === "unstated") {
+    rules.note("valueForm");
+
+    return { baseType: "string", cardinality, kind: "plain" };
+  }
+
+  const inForm = lists.every(
+    (values) =>
+      (cardinality !== "single" || values.length <= 1) &&
+      values.every(
+        (value) =>
+          value.fieldIdentifier.kind === "unstated" &&
+          value.baseType.kind === "unstated" &&
+          inLexicalSpace(baseType.value, value.value),
+      ),
+  );
+  if (!inForm) {
     rules.note("valueForm");
   }
+
+  return { baseType: baseType.value, cardinality, kind: "plain" };
 };
 
 /**
- * A `CandidateResponse` (IM §7.1.2).
+ * A record's values in their form: each carrying its field identifier and base type (one that
+ * does not is noted, {@link formOf}, and dropped).
+ *
+ * @param values - The values.
+ * @returns Their clean copies.
  */
-const readCandidateResponse = object((shape): CandidateResponse => {
-  const value = shape.many("value", readValueShape);
-
-  return value === undefined ? {} : { value };
-});
+const fieldsOf = (values: ReadonlyArray<ValueShape>): ReadonlyArray<FieldValue> =>
+  values.flatMap((value) =>
+    value.fieldIdentifier.kind === "stated" && value.baseType.kind === "stated"
+      ? [
+          {
+            baseType: value.baseType.value,
+            fieldIdentifier: value.fieldIdentifier.value,
+            value: value.value,
+          },
+        ]
+      : [],
+  );
 
 /**
- * A `CorrectResponse` (IM §7.1.4).
+ * Any other variable's values in their form: their texts.
+ *
+ * @param values - The values.
+ * @returns Their clean copies.
  */
-const readCorrectResponse = object((shape): CorrectResponse => {
-  const interpretation = shape.maybe("interpretation", readText);
-  const value = shape.many("value", readValueShape);
+const plainsOf = (values: ReadonlyArray<ValueShape>): ReadonlyArray<ScalarValue> =>
+  values.map(({ value }) => ({ value }));
 
-  return {
-    ...(interpretation === undefined ? {} : { interpretation }),
-    ...(value === undefined ? {} : { value }),
-  };
-});
+/**
+ * A `CandidateResponse` (IM §7.1.2), its values' shapes.
+ */
+const readCandidateResponse = object(
+  (shape): { readonly value: ReadonlyArray<ValueShape> } | undefined => {
+    const value = shape.one("value", list(readValueShape));
+
+    return value === undefined ? undefined : { value };
+  },
+);
+
+/**
+ * A `CorrectResponse` (IM §7.1.4), its values' shapes.
+ */
+const readCorrectResponse = object(
+  (
+    shape,
+  ):
+    | { readonly interpretation: Stated<string>; readonly value: ReadonlyArray<ValueShape> }
+    | undefined => {
+    const interpretation = shape.one("interpretation", stated(readText));
+    const value = shape.one("value", list(readValueShape));
+
+    return interpretation === undefined || value === undefined
+      ? undefined
+      : { interpretation, value };
+  },
+);
+
+/**
+ * A `ResponseVariable`'s `correctResponse` (IM §7.1.12.5), its values' shapes.
+ */
+const readDeclaredCorrectResponse = union<DeclaredCorrectResponse<ValueShape>>(
+  { kind: "undeclared" },
+  {
+    declared: (fields) => {
+      const response = readCorrectResponse(fields["response"]);
+
+      return response === undefined ? undefined : { kind: "declared", response };
+    },
+    undeclared: () => ({ kind: "undeclared" }),
+  },
+);
+
+/**
+ * A declared correct response's values in their form.
+ *
+ * @param declared - The correct response, its values' shapes.
+ * @param inForm - The values in their form.
+ * @returns Its clean copy.
+ */
+const declaredOf = <V>(
+  declared: DeclaredCorrectResponse<ValueShape>,
+  inForm: (values: ReadonlyArray<ValueShape>) => ReadonlyArray<V>,
+): DeclaredCorrectResponse<V> =>
+  declared.kind === "undeclared"
+    ? declared
+    : {
+        kind: "declared",
+        response: {
+          interpretation: declared.response.interpretation,
+          value: inForm(declared.response.value),
+        },
+      };
 
 /**
  * A `ResponseVariable` (IM §7.1.12), `candidateResponse` required; its values checked for
@@ -1079,24 +1289,42 @@ const readResponseVariable = (rules: Rules) =>
   object((shape): ResponseVariable | undefined => {
     const identifier = shape.one("identifier", readQtiIdentifier);
     const cardinality = shape.one("cardinality", readCardinality);
-    const baseType = shape.maybe("baseType", readBaseType);
-    const choiceSequence = shape.many("choiceSequence", readIdentifierList);
-    const correctResponse = shape.maybe("correctResponse", readCorrectResponse);
+    const baseType = shape.given("baseType", readBaseType);
+    const choiceSequence = shape.one("choiceSequence", list(readIdentifierList));
+    const correctResponse = shape.one("correctResponse", readDeclaredCorrectResponse);
     const candidateResponse = shape.one("candidateResponse", readCandidateResponse);
-    if (identifier === undefined || cardinality === undefined || candidateResponse === undefined) {
+    if (
+      identifier === undefined ||
+      cardinality === undefined ||
+      baseType === undefined ||
+      choiceSequence === undefined ||
+      correctResponse === undefined ||
+      candidateResponse === undefined
+    ) {
       return undefined;
     }
 
-    checkValues(rules, cardinality, baseType, candidateResponse.value, correctResponse?.value);
+    const form = formOf(rules, cardinality, baseType, [
+      candidateResponse.value,
+      ...(correctResponse.kind === "declared" ? [correctResponse.response.value] : []),
+    ]);
 
-    return {
-      cardinality,
-      identifier,
-      ...(baseType === undefined ? {} : { baseType }),
-      ...(choiceSequence === undefined ? {} : { choiceSequence }),
-      ...(correctResponse === undefined ? {} : { correctResponse }),
-      candidateResponse,
-    };
+    return form.kind === "record"
+      ? {
+          candidateResponse: { value: fieldsOf(candidateResponse.value) },
+          cardinality: "record",
+          choiceSequence,
+          correctResponse: declaredOf(correctResponse, fieldsOf),
+          identifier,
+        }
+      : {
+          baseType: form.baseType,
+          candidateResponse: { value: plainsOf(candidateResponse.value) },
+          cardinality: form.cardinality,
+          choiceSequence,
+          correctResponse: declaredOf(correctResponse, plainsOf),
+          identifier,
+        };
   });
 
 /**
@@ -1109,20 +1337,27 @@ const readTemplateVariable = (rules: Rules) =>
   object((shape): TemplateVariable | undefined => {
     const identifier = shape.one("identifier", readQtiIdentifier);
     const cardinality = shape.one("cardinality", readCardinality);
-    const baseType = shape.maybe("baseType", readBaseType);
-    const value = shape.many("value", readValueShape);
-    if (identifier === undefined || cardinality === undefined) {
+    const baseType = shape.given("baseType", readBaseType);
+    const value = shape.one("value", list(readValueShape));
+    if (
+      identifier === undefined ||
+      cardinality === undefined ||
+      baseType === undefined ||
+      value === undefined
+    ) {
       return undefined;
     }
 
-    checkValues(rules, cardinality, baseType, value);
+    const form = formOf(rules, cardinality, baseType, [value]);
 
-    return {
-      cardinality,
-      identifier,
-      ...(baseType === undefined ? {} : { baseType }),
-      ...(value === undefined ? {} : { value }),
-    };
+    return form.kind === "record"
+      ? { cardinality: "record", identifier, value: fieldsOf(value) }
+      : {
+          baseType: form.baseType,
+          cardinality: form.cardinality,
+          identifier,
+          value: plainsOf(value),
+        };
   });
 
 /**
@@ -1145,61 +1380,72 @@ const readOutcomeVariable = (rules: Rules) =>
   object((shape): OutcomeVariable | undefined => {
     const identifier = shape.one("identifier", readQtiIdentifier);
     const cardinality = shape.one("cardinality", readCardinality);
-    const baseType = shape.maybe("baseType", readBaseType);
-    const view = shape.many("view", termOf(viewTerms));
-    const interpretation = shape.maybe("interpretation", readText);
-    const longInterpretation = shape.maybe("longInterpretation", readText);
-    const normalMaximum = shape.maybe("normalMaximum", readPositive);
-    const normalMinimum = shape.maybe("normalMinimum", readDouble);
-    const masteryValue = shape.maybe("masteryValue", readDouble);
-    const value = shape.many("value", readValueShape);
-    if (identifier === undefined || cardinality === undefined) {
+    const baseType = shape.given("baseType", readBaseType);
+    const view = shape.one("view", list(termOf(viewTerms)));
+    const interpretation = shape.one("interpretation", stated(readText));
+    const longInterpretation = shape.one("longInterpretation", stated(readText));
+    const normalMaximum = shape.one("normalMaximum", stated(readPositive));
+    const normalMinimum = shape.one("normalMinimum", stated(readDouble));
+    const masteryValue = shape.one("masteryValue", stated(readDouble));
+    const value = shape.one("value", list(readValueShape));
+    if (
+      identifier === undefined ||
+      cardinality === undefined ||
+      baseType === undefined ||
+      view === undefined ||
+      interpretation === undefined ||
+      longInterpretation === undefined ||
+      normalMaximum === undefined ||
+      normalMinimum === undefined ||
+      masteryValue === undefined ||
+      value === undefined
+    ) {
       return undefined;
     }
 
-    checkValues(rules, cardinality, baseType, value);
-
-    return {
-      cardinality,
+    const form = formOf(rules, cardinality, baseType, [value]);
+    const annotations = {
       identifier,
-      ...(baseType === undefined ? {} : { baseType }),
-      ...(view === undefined ? {} : { view }),
-      ...(interpretation === undefined ? {} : { interpretation }),
-      ...(longInterpretation === undefined ? {} : { longInterpretation }),
-      ...(normalMaximum === undefined ? {} : { normalMaximum }),
-      ...(normalMinimum === undefined ? {} : { normalMinimum }),
-      ...(masteryValue === undefined ? {} : { masteryValue }),
-      ...(value === undefined ? {} : { value }),
+      interpretation,
+      longInterpretation,
+      masteryValue,
+      normalMaximum,
+      normalMinimum,
+      view,
     };
+
+    return form.kind === "record"
+      ? { ...annotations, cardinality: "record", value: fieldsOf(value) }
+      : {
+          ...annotations,
+          baseType: form.baseType,
+          cardinality: form.cardinality,
+          value: plainsOf(value),
+        };
   });
 
 /**
  * The variables of an `ItemResult` or a `TestResult`.
  */
 interface Variables {
-  readonly responseVariables?: ReadonlyArray<ResponseVariable>;
-  readonly templateVariables?: ReadonlyArray<TemplateVariable>;
-  readonly outcomeVariables?: ReadonlyArray<OutcomeVariable>;
+  readonly responseVariables: ReadonlyArray<ResponseVariable>;
+  readonly templateVariables: ReadonlyArray<TemplateVariable>;
+  readonly outcomeVariables: ReadonlyArray<OutcomeVariable>;
 }
 
 /**
- * The variables of a result, read from its shape.
+ * The variables of a result, read from its shape; a list not of its type makes the shape wrong,
+ * which drops the result whatever this gives back for it.
  *
  * @param shape - The result's shape.
  * @param rules - The rules broken so far.
  * @returns The variables it holds.
  */
-const readVariables = (shape: Shape, rules: Rules): Variables => {
-  const responseVariables = shape.many("responseVariables", readResponseVariable(rules));
-  const templateVariables = shape.many("templateVariables", readTemplateVariable(rules));
-  const outcomeVariables = shape.many("outcomeVariables", readOutcomeVariable(rules));
-
-  return {
-    ...(responseVariables === undefined ? {} : { responseVariables }),
-    ...(templateVariables === undefined ? {} : { templateVariables }),
-    ...(outcomeVariables === undefined ? {} : { outcomeVariables }),
-  };
-};
+const readVariables = (shape: Shape, rules: Rules): Variables => ({
+  outcomeVariables: shape.one("outcomeVariables", list(readOutcomeVariable(rules))) ?? [],
+  responseVariables: shape.one("responseVariables", list(readResponseVariable(rules))) ?? [],
+  templateVariables: shape.one("templateVariables", list(readTemplateVariable(rules))) ?? [],
+});
 
 /**
  * Whether one variable name appears twice in one result, over its response, template and outcome
@@ -1210,9 +1456,9 @@ const readVariables = (shape: Shape, rules: Rules): Variables => {
  */
 const nameTwice = (variables: Variables): boolean => {
   const names = [
-    ...(variables.responseVariables ?? []),
-    ...(variables.templateVariables ?? []),
-    ...(variables.outcomeVariables ?? []),
+    ...variables.responseVariables,
+    ...variables.templateVariables,
+    ...variables.outcomeVariables,
   ].map((variable) => variable.identifier);
 
   return new Set(names).size !== names.length;
@@ -1227,23 +1473,22 @@ const nameTwice = (variables: Variables): boolean => {
 const readItemResult = (rules: Rules) =>
   object((shape): ValidItemResult | undefined => {
     const identifier = shape.one("identifier", readQtiIdentifier);
-    const sequenceIndex = shape.maybe("sequenceIndex", readNonNegativeInteger);
+    const sequenceIndex = shape.one("sequenceIndex", stated(readNonNegativeInteger));
     const datestamp = shape.one("datestamp", readDatestamp);
     const sessionStatus = shape.one("sessionStatus", termOf(sessionStatusTerms));
     const variables = readVariables(shape, rules);
-    const candidateComment = shape.maybe("candidateComment", readText);
-    if (identifier === undefined || datestamp === undefined || sessionStatus === undefined) {
+    const candidateComment = shape.one("candidateComment", stated(readText));
+    if (
+      identifier === undefined ||
+      sequenceIndex === undefined ||
+      datestamp === undefined ||
+      sessionStatus === undefined ||
+      candidateComment === undefined
+    ) {
       return undefined;
     }
 
-    return {
-      identifier,
-      ...(sequenceIndex === undefined ? {} : { sequenceIndex }),
-      datestamp,
-      sessionStatus,
-      ...variables,
-      ...(candidateComment === undefined ? {} : { candidateComment }),
-    };
+    return { candidateComment, datestamp, identifier, sequenceIndex, sessionStatus, ...variables };
   });
 
 /**
@@ -1277,14 +1522,13 @@ const readSessionIdentifier = object((shape): SessionIdentifier | undefined => {
 /**
  * A `Context` (IM §7.1.3).
  */
-const readContext = object((shape): ResultContext => {
-  const sourcedId = shape.maybe("sourcedId", readLuid);
-  const sessionIdentifiers = shape.many("sessionIdentifiers", readSessionIdentifier);
+const readContext = object((shape): ResultContext | undefined => {
+  const sourcedId = shape.one("sourcedId", stated(readLuid));
+  const sessionIdentifiers = shape.one("sessionIdentifiers", list(readSessionIdentifier));
 
-  return {
-    ...(sourcedId === undefined ? {} : { sourcedId }),
-    ...(sessionIdentifiers === undefined ? {} : { sessionIdentifiers }),
-  };
+  return sourcedId === undefined || sessionIdentifiers === undefined
+    ? undefined
+    : { sessionIdentifiers, sourcedId };
 });
 
 /**
@@ -1304,28 +1548,26 @@ const checkAssessmentResult = (
   staged: ReadonlyArray<string>,
   rules: Rules,
 ): ValidAssessmentResult | Breach => {
-  const result = object((shape): ValidAssessmentResult => {
-    const resultContext = shape.maybe("context", readContext);
-    const testResult = shape.maybe("testResult", readTestResult(rules));
-    const itemResult = shape.many("itemResult", readItemResult(rules));
+  const result = object((shape): ValidAssessmentResult | undefined => {
+    const resultContext = shape.one("context", stated(readContext));
+    const testResult = shape.one("testResult", reported(readTestResult(rules)));
+    const itemResult = shape.one("itemResult", list(readItemResult(rules)));
 
-    return {
-      ...(resultContext === undefined ? {} : { context: resultContext }),
-      ...(testResult === undefined ? {} : { testResult }),
-      ...(itemResult === undefined ? {} : { itemResult }),
-    };
+    return resultContext === undefined || testResult === undefined || itemResult === undefined
+      ? undefined
+      : { context: resultContext, itemResult, testResult };
   })(value);
   if (result === undefined) {
     return rules.breach("resultForm");
   }
 
-  const items = result.itemResult ?? [];
+  const items = result.itemResult;
   if (items.some((item) => !context.pool.has(item.identifier))) {
     rules.note("resultItemOutsidePool");
   }
 
   if (
-    result.testResult !== undefined &&
+    result.testResult.kind === "reported" &&
     items.some(
       (item) =>
         context.pool.has(item.identifier) &&
@@ -1344,7 +1586,10 @@ const checkAssessmentResult = (
     rules.note("resultDatestampTie");
   }
 
-  if (items.some(nameTwice) || (result.testResult !== undefined && nameTwice(result.testResult))) {
+  if (
+    items.some(nameTwice) ||
+    (result.testResult.kind === "reported" && nameTwice(result.testResult.result))
+  ) {
     rules.note("resultNameTwice");
   }
 
@@ -1352,14 +1597,82 @@ const checkAssessmentResult = (
 };
 
 /**
+ * A `submitResults` answer's `assessmentResult` (readings `cat-all-parameters`,
+ * `cat-engine-outcomes`): `unreported` where it is absent or null, else its union, a reported
+ * result checked whole ({@link checkAssessmentResult}); a union of no arm it names is `resultForm`.
+ *
+ * @param value - The attribute as the answer holds it.
+ * @param context - The pool and the session's stages.
+ * @param staged - The items the answer's own stage names.
+ * @param rules - The rules broken so far.
+ * @returns The clean copy, or a breach.
+ */
+const checkReported = (
+  value: unknown,
+  context: SubmitResultsContext,
+  staged: ReadonlyArray<string>,
+  rules: Rules,
+): Reported<ValidAssessmentResult> | Breach => {
+  if (value === undefined || value === null) {
+    return { kind: "unreported" };
+  }
+
+  if (!Predicate.isReadonlyObject(value)) {
+    return rules.breach("resultForm");
+  }
+
+  switch (value["kind"]) {
+    case "unreported": {
+      return { kind: "unreported" };
+    }
+    case "reported": {
+      const result = checkAssessmentResult(value["result"], context, staged, rules);
+
+      return result instanceof Breach ? result : { kind: "reported", result };
+    }
+    default: {
+      return rules.breach("resultForm");
+    }
+  }
+};
+
+/**
+ * A stage's `stageLength` as an answer holds it (IM §7.1.8.2; reading `cat-stage-length`):
+ * `whole` where it is absent or null, else its union; a `count` that is no `NonNegativeInteger`,
+ * a count of 0 (the whole stage being `whole`), or a union of no arm it names is `stageLength`.
+ *
+ * @param value - The attribute as the answer holds it.
+ * @param rules - The rules broken so far.
+ * @returns The length, or the breach of `stageLength`.
+ */
+const readStageLength = (value: unknown, rules: Rules): StageLength | Breach => {
+  if (value === undefined || value === null) {
+    return { kind: "whole" };
+  }
+
+  if (Predicate.isReadonlyObject(value) && value["kind"] === "whole") {
+    return { kind: "whole" };
+  }
+
+  if (Predicate.isReadonlyObject(value) && value["kind"] === "count") {
+    const count = value["count"];
+
+    return isNonNegativeInteger(count) && count > 0
+      ? { count, kind: "count" }
+      : rules.breach("stageLength");
+  }
+
+  return rules.breach("stageLength");
+};
+
+/**
  * A stage as an answer lists it (IM §7.1.8), read before its identifiers: an object
- * (`stageItemForm`), its `itemIdentifiers` an array (`stageItemForm`) and its `stageLength` a
- * `NonNegativeInteger` (`stageLength`), either of them null as absent (IG §4.2), absent
- * identifiers none.
+ * (`stageItemForm`), its `itemIdentifiers` an array (`stageItemForm`), absent or null none, and
+ * its `stageLength` ({@link readStageLength}).
  */
 interface Listing {
   readonly identifiers: ReadonlyArray<unknown>;
-  readonly stageLength: number | undefined | Breach;
+  readonly stageLength: StageLength | Breach;
 }
 
 /**
@@ -1374,11 +1687,7 @@ const readListing = (value: unknown, rules: Rules): Listing | Breach => {
     return rules.breach("stageItemForm");
   }
 
-  const lengthValue = value["stageLength"] ?? undefined;
-  const stageLength =
-    lengthValue === undefined
-      ? undefined
-      : (readNonNegativeInteger(lengthValue) ?? rules.breach("stageLength"));
+  const stageLength = readStageLength(value["stageLength"], rules);
   const identifiers = value["itemIdentifiers"] ?? [];
 
   return Arr.isArray(identifiers) ? { identifiers, stageLength } : rules.breach("stageItemForm");
@@ -1386,9 +1695,8 @@ const readListing = (value: unknown, rules: Rules): Listing | Breach => {
 
 /**
  * A stage that lists items, checked against the pool and what the session has presented: its
- * identifiers QTI identifiers (`stageItemForm`) of pool items (`stageOutsidePool`), a
- * `stageLength` no greater than the list (`stageLength`), and an effective item
- * (`stageNothingNew`).
+ * identifiers QTI identifiers (`stageItemForm`) of pool items (`stageOutsidePool`), a `count`
+ * no greater than the list (`stageLength`), and an effective item (`stageNothingNew`).
  *
  * @param listing - The stage's listing, at least one identifier.
  * @param pool - The section's pool items.
@@ -1415,7 +1723,11 @@ const readListed = (
     rules.note("stageOutsidePool");
   }
 
-  if (Predicate.isNumber(stageLength) && stageLength > itemIdentifiers.length) {
+  if (
+    !(stageLength instanceof Breach) &&
+    stageLength.kind === "count" &&
+    stageLength.count > itemIdentifiers.length
+  ) {
     rules.note("stageLength");
   }
 
@@ -1423,14 +1735,7 @@ const readListed = (
     rules.note("stageNothingNew");
   }
 
-  if (stageLength instanceof Breach) {
-    return stageLength;
-  }
-
-  return {
-    itemIdentifiers,
-    ...(stageLength === undefined || stageLength === 0 ? {} : { stageLength }),
-  };
+  return stageLength instanceof Breach ? stageLength : { itemIdentifiers, stageLength };
 };
 
 /**
@@ -1459,24 +1764,22 @@ const checkFirstStage = (
 };
 
 /**
- * `submitResults`' next stage, or the session's end (reading `cat-session-end`): a `nextItems`
- * absent or null, or one listing no item with no `stageLength` above 0 (`stageLength`).
+ * `submitResults`' next stage (reading `cat-session-end`): required (`outMissing`), and listing at
+ * least one item; one listing none is no stage, the end having an arm of its own (`stageLength`,
+ * the rule a listing of none with a positive length broke before).
  *
- * @param value - The `nextItems` as the answer holds it.
+ * @param value - The `nextItems` as the answer's `stage` holds it.
  * @param context - The pool, and the session's presented items.
  * @param rules - The rules broken so far.
- * @returns The stage's clean copy, `"end"` for an end, or a breach.
+ * @returns The stage's clean copy, or a breach.
  */
 const checkNextStage = (
   value: unknown,
   context: SubmitResultsContext,
   rules: Rules,
-): ValidStage | "end" | Breach => {
-  if (value === undefined || value === null) {
-    return "end";
-  }
-
-  const listing = readListing(value, rules);
+): ValidStage | Breach => {
+  const present = required(value, rules);
+  const listing = present instanceof Breach ? present : readListing(present, rules);
   if (listing instanceof Breach) {
     return listing;
   }
@@ -1485,27 +1788,34 @@ const checkNextStage = (
     return readListed(listing, context.pool, context.presented, rules);
   }
 
-  if (listing.stageLength instanceof Breach) {
-    return listing.stageLength;
-  }
-
-  return (listing.stageLength ?? 0) > 0 ? rules.breach("stageLength") : "end";
+  return listing.stageLength instanceof Breach ? listing.stageLength : rules.breach("stageLength");
 };
 
 /**
- * A `sessionState` an answer returned (IM §7.2.3): a `NormalizedString` (`stateForm`), or none
- * where it is absent or null (IG §3.3, §3.4).
+ * A `sessionState` an answer returned (IM §7.2.3; reading `cat-session-state`): `stateless` where
+ * it is absent or null, else its union, a `carried` state a `NormalizedString`; any other value is
+ * `stateForm`.
  *
  * @param value - The value.
  * @param rules - The rules broken so far.
- * @returns The state, `undefined` where it is none, or the breach of `stateForm`.
+ * @returns The state, or the breach of `stateForm`.
  */
-const checkState = (value: unknown, rules: Rules): string | undefined | Breach => {
+const checkState = (value: unknown, rules: Rules): SessionState | Breach => {
   if (value === undefined || value === null) {
-    return undefined;
+    return { kind: "stateless" };
   }
 
-  return isNormalized(value) ? value : rules.breach("stateForm");
+  if (Predicate.isReadonlyObject(value) && value["kind"] === "stateless") {
+    return { kind: "stateless" };
+  }
+
+  if (Predicate.isReadonlyObject(value) && value["kind"] === "carried") {
+    const state = value["state"];
+
+    return isNormalized(state) ? { kind: "carried", state } : rules.breach("stateForm");
+  }
+
+  return rules.breach("stateForm");
 };
 
 /**
@@ -1558,17 +1868,21 @@ type StatusRead =
     };
 
 /**
- * Read an answer's status.
+ * Read an answer's status: its `kind` a code major and its `status` the rest of an
+ * `imsx_StatusInfo` (`statusTerm`), the pair IM App. B allows (`statusPair`).
  *
  * @param raw - The answer.
  * @returns What its status makes of it.
  */
 const readStatus = (raw: unknown): StatusRead => {
-  const status = Predicate.isReadonlyObject(raw) ? readStatusInfo(raw["status"]) : undefined;
-  if (status === undefined) {
+  const fields: Fields = Predicate.isReadonlyObject(raw) ? raw : {};
+  const codeMajor = termOf(codeMajorTerms)(fields["kind"]);
+  const detail = readStatusDetail(fields["status"]);
+  if (codeMajor === undefined || detail === undefined) {
     return { _tag: "settled", checked: { outcome: "invalid", rule: "statusTerm" } };
   }
 
+  const status: StatusInfo = { codeMajor, ...detail };
   const outcome = outcomeOf(status);
   if (outcome === undefined) {
     return { _tag: "settled", checked: { outcome: "invalid", rule: "statusPair", status } };
@@ -1578,9 +1892,7 @@ const readStatus = (raw: unknown): StatusRead => {
     return { _tag: "settled", checked: { outcome, status } };
   }
 
-  const out = Predicate.isReadonlyObject(raw) ? raw["out"] : undefined;
-
-  return { _tag: "success", out, outcome, status };
+  return { _tag: "success", out: fields["out"], outcome, status };
 };
 
 /**
@@ -1740,7 +2052,8 @@ export const checkGetSection = (raw: unknown): Checked<GetSectionOut> =>
   });
 
 /**
- * Check `endSection`'s answer (IM §5.2.3): no out parameter.
+ * Check `endSection`'s answer (IM §5.2.3): no out parameter, whatever the answer holds beside its
+ * status ignored.
  *
  * @param raw - The answer.
  * @returns The checked answer.
@@ -1750,8 +2063,8 @@ export const checkEndSection = (raw: unknown): Checked<NoOut> =>
 
 /**
  * Draft `createSession`'s answer (IM §5.3.1; readings `cat-all-parameters`, `cat-session-end`): a
- * success returns a `sessionIdentifier`, a LUID the engine never returned before, and a first stage
- * of at least one item, and may return a `sessionState`.
+ * success returns a `sessionIdentifier`, a LUID the engine never returned before, a first stage of
+ * at least one item, and its `sessionState`.
  *
  * @param raw - The answer.
  * @param context - The section's pool items.
@@ -1782,14 +2095,7 @@ export const draftCreateSession = (
       return { luid, out: sessionState };
     }
 
-    return {
-      luid,
-      out: {
-        nextItems: stage,
-        sessionIdentifier: luid,
-        ...(sessionState === undefined ? {} : { sessionState }),
-      },
-    };
+    return { luid, out: { nextItems: stage, sessionIdentifier: luid, sessionState } };
   });
 
 /**
@@ -1806,10 +2112,9 @@ export const checkCreateSession = (
 
 /**
  * Check `submitResults`' answer (IM §5.3.3; readings `cat-all-parameters`, `cat-session-end`,
- * `cat-engine-outcomes`): a success may return a next stage, an `AssessmentResult` and a
- * `sessionState`, and so may return no out parameter at all, absent or null. An absent or null
- * `nextItems`, or one of the IG's end forms, ends the session, and then a non-empty `sessionState`
- * is `stateAtEnd`.
+ * `cat-engine-outcomes`): a success returns a next `stage`, with its `sessionState`, or the
+ * session's `end`, either with its `assessmentResult`; an end carrying a non-empty state is
+ * `stateAtEnd`, and an out parameter that is neither arm `stageItemForm`.
  *
  * @param raw - The answer.
  * @param context - The pool, and the session's presented and staged items.
@@ -1820,49 +2125,57 @@ export const checkSubmitResults = (
   context: SubmitResultsContext,
 ): Checked<ValidSubmitResultsOut> =>
   checkAnswer<ValidSubmitResultsOut>(raw, (out, rules) => {
-    const fields = outObject(out ?? {}, rules);
+    const fields = outObject(out, rules);
     if (fields instanceof Breach) {
       return fields;
     }
 
-    const stage = checkNextStage(fields["nextItems"], context, rules);
-    const sessionState = checkState(fields["sessionState"], rules);
-    if (stage === "end" && Predicate.isString(sessionState) && sessionState !== "") {
-      rules.note("stateAtEnd");
+    switch (fields["kind"]) {
+      case "end": {
+        const sessionState = checkState(fields["sessionState"], rules);
+        if (
+          !(sessionState instanceof Breach) &&
+          sessionState.kind === "carried" &&
+          sessionState.state !== ""
+        ) {
+          rules.note("stateAtEnd");
+        }
+
+        const assessmentResult = checkReported(fields["assessmentResult"], context, [], rules);
+        if (sessionState instanceof Breach) {
+          return sessionState;
+        }
+
+        return assessmentResult instanceof Breach
+          ? assessmentResult
+          : { assessmentResult, kind: "end" };
+      }
+      case "stage": {
+        const stage = checkNextStage(fields["nextItems"], context, rules);
+        const sessionState = checkState(fields["sessionState"], rules);
+        const staged = stage instanceof Breach ? [] : stage.itemIdentifiers;
+        const assessmentResult = checkReported(fields["assessmentResult"], context, staged, rules);
+        if (stage instanceof Breach) {
+          return stage;
+        }
+
+        if (sessionState instanceof Breach) {
+          return sessionState;
+        }
+
+        return assessmentResult instanceof Breach
+          ? assessmentResult
+          : { assessmentResult, kind: "stage", nextItems: stage, sessionState };
+      }
+      default: {
+        return rules.breach("stageItemForm");
+      }
     }
-
-    const resultValue = fields["assessmentResult"] ?? undefined;
-    const staged = stage === "end" || stage instanceof Breach ? [] : stage.itemIdentifiers;
-    const assessmentResult =
-      resultValue === undefined
-        ? undefined
-        : checkAssessmentResult(resultValue, context, staged, rules);
-    if (stage instanceof Breach) {
-      return stage;
-    }
-
-    if (sessionState instanceof Breach) {
-      return sessionState;
-    }
-
-    if (assessmentResult instanceof Breach) {
-      return assessmentResult;
-    }
-
-    const result = assessmentResult === undefined ? {} : { assessmentResult };
-
-    return stage === "end"
-      ? { _tag: "end", ...result }
-      : {
-          _tag: "stage",
-          nextItems: stage,
-          ...result,
-          ...(sessionState === undefined ? {} : { sessionState }),
-        };
   });
 
 /**
- * Check `endSession`'s answer (IM §5.3.2): no out parameter.
+ * Check `endSession`'s answer (IM §5.3.2): no out parameter, whatever the answer holds beside its
+ * status ignored.
  *
  * @param raw - The answer.
  * @returns The checked answer.

@@ -15,11 +15,11 @@ import { addRow, emptyScan } from "@qti-pie/pantry/export/pages.ts";
 import { documentXml, treeXml } from "@qti-pie/pantry/export/render.ts";
 import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
 import { acceptedItem, openAdmitted } from "@qti-pie/plate";
-import type { Accepted } from "@qti-pie/plate";
 import { compileItem, compileTest } from "@qti-pie/processing";
 import type { CompiledItem, CompiledTest, Digest, XmlElement } from "@qti-pie/processing";
 import type { Rubrics } from "@qti-pie/processing";
 import { Array as Arr, Effect, Option, Schema } from "effect";
+import type { ItemAcceptance } from "#ledger/grading/sitting-input.ts";
 import { rubricsFromRows } from "#ledger/rubrics.ts";
 import type { RubricRows } from "#ledger/rubrics.ts";
 
@@ -133,11 +133,11 @@ export const treeInputOf = (
  * @returns The cache: `over` reads through one reader, a call's own (its login's read of a
  *   published document, {@link scannedInputOf} over its scan's rows), and gives the item and test
  *   programs by document key, and each item as plate accepts it (`openAdmitted` of the bytes the
- *   export writes, `acceptedItem`), none where plate leaves it unchecked: what a CAT 1.0 report
- *   reads a shuffled interaction's presented order from (`#ledger/cat-step.ts`).
+ *   export writes, `acceptedItem`), `unchecked` where plate leaves it unchecked: what a CAT 1.0
+ *   report reads a shuffled interaction's presented order from (`#ledger/cat-step.ts`).
  */
 export const programCache = () => {
-  const accepted = new Map<string, Option.Option<Accepted>>();
+  const accepted = new Map<string, ItemAcceptance>();
   const items = new Map<string, CompiledItem>();
   const tests = new Map<string, CompiledTest>();
 
@@ -181,13 +181,16 @@ export const programCache = () => {
         : Effect.succeed(cached);
     };
 
-    const acceptedOf = (key: DocumentKey): Effect.Effect<Option.Option<Accepted>, E, R> => {
+    const acceptedOf = (key: DocumentKey): Effect.Effect<ItemAcceptance, E, R> => {
       const cached = accepted.get(cacheKeyOf(key));
 
       return cached === undefined
         ? Effect.flatMap(inputOf(key), ({ bytes }) =>
             Effect.map(openAdmitted(key.path, bytes), (verdict) => {
-              const opened = acceptedItem(verdict);
+              const opened = Option.match(acceptedItem(verdict), {
+                onNone: (): ItemAcceptance => ({ kind: "unchecked" }),
+                onSome: (each): ItemAcceptance => ({ accepted: each, kind: "accepted" }),
+              });
               accepted.set(cacheKeyOf(key), opened);
 
               return opened;

@@ -70,9 +70,11 @@ import type {
   CatEngine,
   CatSectionOperationTerm,
   GetSectionOut,
-  QtiMetadata,
   Section,
+  SectionMetadata,
 } from "#ledger/cat/seam.ts";
+import { qtiMetadataJson } from "#ledger/cat/json.ts";
+import type { CatJson } from "#ledger/cat/json.ts";
 import { checkEndSection, checkGetSection, draftCreateSection } from "#ledger/cat/validate.ts";
 import type { CheckedIncident } from "#ledger/cat/validate.ts";
 import { anyText, someText } from "#ledger/keys.ts";
@@ -1190,20 +1192,18 @@ const digestOf = (text: string): g.Sha256 => g.Sha256.ofBytes(new TextEncoder().
 /**
  * A JSON value with its object members in code-point order of their names, at every depth: the one
  * text of a `QTIMetadata` record whose digest the ledger keeps, since the record has no text of its
- * own (reading `cat-metadata-file`).
+ * own (reading `cat-metadata-file`), the record as CAT 1.0's JSON writes it (`qtiMetadataJson`).
  *
  * @param value - The value.
  * @returns Its canonical JSON.
  */
-const canonicalJson = (value: unknown): string => {
+const canonicalJson = (value: CatJson): string => {
   if (Array.isArray(value)) {
     return `[${value.map(canonicalJson).join(",")}]`;
   }
 
   if (typeof value === "object" && value !== null) {
-    const entries = Object.entries(value)
-      .filter(([, member]) => member !== undefined)
-      .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    const entries = Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
     return `{${entries.map(([name, member]) => `${JSON.stringify(name)}:${canonicalJson(member)}`).join(",")}}`;
   }
@@ -1212,13 +1212,22 @@ const canonicalJson = (value: unknown): string => {
 };
 
 /**
- * The files an adaptive section's `Section` is made of: its settings file's content, and its usage
- * data file's and its metadata file's record where it references them.
+ * An adaptive section's usage data file as its `Section` is made of it: `referenced`, its content,
+ * or `unreferenced`, where the section references none.
+ */
+export type CatUsagedataFile =
+  | { readonly kind: "referenced"; readonly bytes: Uint8Array }
+  | { readonly kind: "unreferenced" };
+
+/**
+ * The files an adaptive section's `Section` is made of: its settings file's content, its usage
+ * data file ({@link CatUsagedataFile}) and its metadata file's record (`SectionMetadata`), each
+ * referenced or not.
  */
 export interface CatSectionFiles {
   readonly settings: Uint8Array;
-  readonly usagedata?: Uint8Array;
-  readonly metadata?: QtiMetadata;
+  readonly usagedata: CatUsagedataFile;
+  readonly metadata: SectionMetadata;
 }
 
 /**
@@ -1231,10 +1240,20 @@ export interface CatSectionFiles {
  * @returns The `Section`.
  */
 export const catSectionOf = (files: CatSectionFiles): Section => ({
+  qtiMetadata: files.metadata,
+  qtiUsagedata:
+    files.usagedata.kind === "unreferenced"
+      ? { kind: "unreferenced" }
+      : { kind: "referenced", usagedata: Base64.encode(files.usagedata.bytes) },
   sectionConfiguration: Base64.encode(files.settings),
-  ...(files.usagedata === undefined ? {} : { qtiUsagedata: Base64.encode(files.usagedata) }),
-  ...(files.metadata === undefined ? {} : { qtiMetadata: files.metadata }),
 });
+
+/**
+ * The digest of a file a `Section` may reference: `referenced`, its digest, or `unreferenced`.
+ */
+export type CatFileDigest =
+  | { readonly kind: "referenced"; readonly digest: g.Sha256 }
+  | { readonly kind: "unreferenced" };
 
 /**
  * The digests of a `Section` as the ledger keeps them: its configuration's, of the Base64 text
@@ -1242,8 +1261,8 @@ export const catSectionOf = (files: CatSectionFiles): Section => ({
  */
 export interface CatSectionDigests {
   readonly configuration: g.Sha256;
-  readonly usagedata?: g.Sha256;
-  readonly metadata?: g.Sha256;
+  readonly usagedata: CatFileDigest;
+  readonly metadata: CatFileDigest;
 }
 
 /**
@@ -1254,10 +1273,17 @@ export interface CatSectionDigests {
  */
 export const catSectionDigestsOf = (section: Section): CatSectionDigests => ({
   configuration: digestOf(section.sectionConfiguration),
-  ...(section.qtiUsagedata === undefined ? {} : { usagedata: digestOf(section.qtiUsagedata) }),
-  ...(section.qtiMetadata === undefined
-    ? {}
-    : { metadata: digestOf(canonicalJson(section.qtiMetadata)) }),
+  metadata:
+    section.qtiMetadata.kind === "unreferenced"
+      ? { kind: "unreferenced" }
+      : {
+          digest: digestOf(canonicalJson(qtiMetadataJson(section.qtiMetadata.metadata))),
+          kind: "referenced",
+        },
+  usagedata:
+    section.qtiUsagedata.kind === "unreferenced"
+      ? { kind: "unreferenced" }
+      : { digest: digestOf(section.qtiUsagedata.usagedata), kind: "referenced" },
 });
 
 /**
@@ -1459,12 +1485,12 @@ class RegistrationRows {
       created,
       engine,
     });
-    if (digests.usagedata !== undefined) {
-      this.rows.CatSectionRequestUsagedata.push({ ...at, digest: digests.usagedata });
+    if (digests.usagedata.kind === "referenced") {
+      this.rows.CatSectionRequestUsagedata.push({ ...at, digest: digests.usagedata.digest });
     }
 
-    if (digests.metadata !== undefined) {
-      this.rows.CatSectionRequestMetadata.push({ ...at, digest: digests.metadata });
+    if (digests.metadata.kind === "referenced") {
+      this.rows.CatSectionRequestMetadata.push({ ...at, digest: digests.metadata.digest });
     }
   }
 
@@ -1495,7 +1521,7 @@ class RegistrationRows {
         codeMajor: status.codeMajor,
         severity: status.severity,
       });
-      for (const [place, field] of (status.codeMinor?.fields ?? []).entries()) {
+      for (const [place, field] of status.codeMinor.entries()) {
         this.rows.CatSectionIncidentMinor.push({
           ...at,
           field: field.name,
@@ -1504,8 +1530,8 @@ class RegistrationRows {
         });
       }
 
-      if (status.description !== undefined) {
-        this.rows.CatSectionIncidentDescription.push({ ...at, text: status.description });
+      if (status.description.kind === "stated") {
+        this.rows.CatSectionIncidentDescription.push({ ...at, text: status.description.value });
       }
     }
   }
@@ -1526,12 +1552,12 @@ class RegistrationRows {
     }
 
     this.rows.CatSectionReadSection.push({ ...at, configuration: digests.configuration });
-    if (digests.usagedata !== undefined) {
-      this.rows.CatSectionReadUsagedata.push({ ...at, digest: digests.usagedata });
+    if (digests.usagedata.kind === "referenced") {
+      this.rows.CatSectionReadUsagedata.push({ ...at, digest: digests.usagedata.digest });
     }
 
-    if (digests.metadata !== undefined) {
-      this.rows.CatSectionReadMetadata.push({ ...at, digest: digests.metadata });
+    if (digests.metadata.kind === "referenced") {
+      this.rows.CatSectionReadMetadata.push({ ...at, digest: digests.metadata.digest });
     }
   }
 
@@ -1596,26 +1622,33 @@ const liveOf = (state: CatRegistrationState) => {
     return;
   }
 
-  const usagedata = state.usagedata.find(({ n }) => n === request.n)?.digest;
-  const metadata = state.metadata.find(({ n }) => n === request.n)?.digest;
+  const digestAt = (rows: CatRegistrationState["usagedata"]): CatFileDigest => {
+    const row = rows.find(({ n }) => n === request.n);
+
+    return row === undefined
+      ? { kind: "unreferenced" }
+      : { digest: row.digest, kind: "referenced" };
+  };
   const sent: CatSectionDigests = {
     configuration: request.configuration,
-    ...(usagedata === undefined ? {} : { usagedata }),
-    ...(metadata === undefined ? {} : { metadata }),
+    metadata: digestAt(state.metadata),
+    usagedata: digestAt(state.usagedata),
   };
 
   return { engine: request.engine, identifier: answered.identifier, n: request.n, sent };
 };
 
 /**
- * Whether two digests are one, or both none.
+ * Whether two file digests agree: both referenced with one digest, or both unreferenced.
  *
- * @param a - The first, where there is one.
- * @param b - The second, where there is one.
+ * @param a - The first.
+ * @param b - The second.
  * @returns Whether they agree.
  */
-const sameDigest = (a: g.Sha256 | undefined, b: g.Sha256 | undefined): boolean =>
-  a === undefined || b === undefined ? a === b : g.Sha256.equals(a, b);
+const sameDigest = (a: CatFileDigest, b: CatFileDigest): boolean =>
+  a.kind === "referenced" && b.kind === "referenced"
+    ? g.Sha256.equals(a.digest, b.digest)
+    : a.kind === b.kind;
 
 /**
  * Whether two `Section`s' digests agree: configuration, usage data and metadata, each present in

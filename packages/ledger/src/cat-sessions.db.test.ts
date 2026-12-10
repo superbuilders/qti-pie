@@ -79,12 +79,16 @@ import { textValue } from "@qti-pie/processing/value.ts";
 import { Array as Arr, Duration, Effect, FileSystem, Option, Ref, Result, Schema } from "effect";
 import { catSectionOf, registerSection, retireSection } from "#ledger/cat/registrations.ts";
 import type { CatSectionKey } from "#ledger/cat/registrations.ts";
+import { stated, unstated } from "#ledger/cat/seam.ts";
 import type {
+  AckAnswer,
   CatEngine,
   CreateSessionOut,
+  EngineAnswer,
   GetSectionOut,
-  RawAnswer,
   Section,
+  StatusDetail,
+  SubmitResultsOut,
 } from "#ledger/cat/seam.ts";
 import { datestampOf } from "#ledger/cat-report.ts";
 import { noFinish } from "#ledger/cat-step.ts";
@@ -376,24 +380,87 @@ const publish = Effect.gen(function* publishPackage() {
  * The `Section` every registration and every session call sends: the settings file's and the
  * usage data's content.
  */
-const section: Section = catSectionOf({ settings, usagedata: usage });
+const section: Section = catSectionOf({
+  metadata: { kind: "unreferenced" },
+  settings,
+  usagedata: { bytes: usage, kind: "referenced" },
+});
 
 /**
  * A success's status.
  */
-const success = { codeMajor: "success", severity: "status" } as const;
+const success = {
+  codeMinor: [],
+  description: unstated,
+  severity: "status",
+} as const satisfies StatusDetail;
+
+/**
+ * A success of an operation with no out parameter (`endSection`, `endSession`).
+ */
+const acked = { kind: "success", status: success } as const satisfies AckAnswer;
+
+/**
+ * A `submitResults` answer that ends the session and reports nothing.
+ */
+const sessionEnd = {
+  kind: "success",
+  out: { assessmentResult: { kind: "unreported" }, kind: "end" },
+  status: success,
+} as const satisfies EngineAnswer<SubmitResultsOut>;
+
+/**
+ * A `submitResults` answer that stages `listed`, the whole stage, at the state `state`, and reports
+ * nothing.
+ *
+ * @param listed - The stage's items.
+ * @param state - The engine's state.
+ * @returns The answer.
+ */
+const stagedAs = (listed: readonly [string, ...string[]], state: string) =>
+  ({
+    kind: "success",
+    out: {
+      assessmentResult: { kind: "unreported" },
+      kind: "stage",
+      nextItems: { itemIdentifiers: listed, stageLength: { kind: "whole" } },
+      sessionState: { kind: "carried", state },
+    },
+    status: success,
+  }) satisfies EngineAnswer<SubmitResultsOut>;
+
+/**
+ * A `createSession` answer of the session `identifier`: its first stage `listed`, the whole stage,
+ * at the state `state`.
+ *
+ * @param identifier - The session's identifier.
+ * @param listed - The first stage's items.
+ * @param state - The engine's state.
+ * @returns The answer.
+ */
+const openedOf = (identifier: string, listed: readonly [string, ...string[]], state: string) =>
+  ({
+    kind: "success",
+    out: {
+      nextItems: { itemIdentifiers: listed, stageLength: { kind: "whole" } },
+      sessionIdentifier: identifier,
+      sessionState: { kind: "carried", state },
+    },
+    status: success,
+  }) satisfies EngineAnswer<CreateSessionOut>;
 
 /**
  * An answer that the engine holds no such object (IM §7.3.9 `unknownobject`): a failure whose code
  * minor fields name it.
  */
 const unknownObject = {
+  kind: "failure",
   status: {
-    codeMajor: "failure",
-    codeMinor: { fields: [{ name: "engine", value: "unknownobject" }] },
+    codeMinor: [{ name: "engine", value: "unknownobject" }],
+    description: unstated,
     severity: "error",
   },
-} as const satisfies RawAnswer<never>;
+} as const satisfies EngineAnswer<never> & AckAnswer;
 
 /**
  * A test's adaptive section's key, by its place pantry's `AdaptiveRefTarget` reads.
@@ -426,12 +493,13 @@ const registered = (path: TestPath, identifier: string) =>
   Effect.gen(function* register() {
     const key = yield* keyOf(path);
     const registrar = scriptedEngine({
-      createSection: [{ out: { sectionIdentifier: identifier }, status: success }],
+      createSection: [{ kind: "success", out: { sectionIdentifier: identifier }, status: success }],
       getSection: [
         {
+          kind: "success",
           out: { items: { itemIdentifiers: ["a", "b", "c"] }, section },
           status: success,
-        } satisfies RawAnswer<GetSectionOut>,
+        } satisfies EngineAnswer<GetSectionOut>,
       ],
     });
     const call = yield* registrationCall(
@@ -616,12 +684,15 @@ const Submitted = Schema.Struct({
               identifier: Schema.String,
             }),
           ),
-          sequenceIndex: Schema.Number,
+          sequenceIndex: Schema.Struct({ value: Schema.Number }),
           sessionStatus: Schema.String,
         }),
       ),
     }),
-    sessionState: Schema.optional(Schema.String),
+    sessionState: Schema.Union([
+      Schema.Struct({ kind: Schema.Literal("carried"), state: Schema.String }),
+      Schema.Struct({ kind: Schema.Literal("stateless") }),
+    ]),
   }),
   sectionIdentifier: Schema.String,
   sessionIdentifier: Schema.String,
@@ -645,10 +716,10 @@ const reportOf = (input: unknown) =>
       score: (
         each.outcomeVariables.find(({ identifier }) => identifier === "SCORE")?.value ?? []
       ).map(({ value }) => value),
-      sequenceIndex: each.sequenceIndex,
+      sequenceIndex: each.sequenceIndex.value,
       sessionStatus: each.sessionStatus,
     })),
-    sessionState: resultSet.sessionState ?? "",
+    sessionState: resultSet.sessionState.kind === "carried" ? resultSet.sessionState.state : "",
   }));
 
 /**
@@ -708,7 +779,7 @@ const Dated = Schema.Struct({
       itemResult: Schema.Array(
         Schema.Struct({ datestamp: Schema.String, identifier: Schema.String }),
       ),
-      testResult: Schema.Struct({ datestamp: Schema.String }),
+      testResult: Schema.Struct({ result: Schema.Struct({ datestamp: Schema.String }) }),
     }),
   }),
 });
@@ -724,7 +795,7 @@ const datestampsOf = (input: unknown) =>
     items: new Map(
       resultSet.assessmentResult.itemResult.map((each) => [each.identifier, each.datestamp]),
     ),
-    test: resultSet.assessmentResult.testResult.datestamp,
+    test: resultSet.assessmentResult.testResult.result.datestamp,
   }));
 
 /**
@@ -739,7 +810,7 @@ const Sequenced = Schema.Struct({
           identifier: Schema.String,
           responseVariables: Schema.Array(
             Schema.Struct({
-              choiceSequence: Schema.optional(Schema.Array(Schema.String)),
+              choiceSequence: Schema.Array(Schema.String),
               identifier: Schema.String,
             }),
           ),
@@ -761,7 +832,7 @@ const sequencesOf = (input: unknown) =>
     resultSet.assessmentResult.itemResult.map((each) => ({
       identifier: each.identifier,
       sequences: each.responseVariables.flatMap(({ choiceSequence, identifier }) =>
-        choiceSequence === undefined ? [] : [{ choiceSequence, identifier }],
+        choiceSequence.length === 0 ? [] : [{ choiceSequence, identifier }],
       ),
     })),
   );
@@ -813,12 +884,14 @@ const SubmittedTest = Schema.Struct({
   resultSet: Schema.Struct({
     assessmentResult: Schema.Struct({
       testResult: Schema.Struct({
-        outcomeVariables: Schema.Array(
-          Schema.Struct({
-            identifier: Schema.String,
-            value: Schema.optional(Schema.Array(Schema.Struct({ value: Schema.String }))),
-          }),
-        ),
+        result: Schema.Struct({
+          outcomeVariables: Schema.Array(
+            Schema.Struct({
+              identifier: Schema.String,
+              value: Schema.optional(Schema.Array(Schema.Struct({ value: Schema.String }))),
+            }),
+          ),
+        }),
       }),
     }),
   }),
@@ -834,7 +907,7 @@ const SubmittedTest = Schema.Struct({
  */
 const testReportOf = (input: unknown, names: readonly string[]) =>
   Effect.map(Schema.decodeUnknownEffect(SubmittedTest)(input), ({ resultSet }) =>
-    resultSet.assessmentResult.testResult.outcomeVariables
+    resultSet.assessmentResult.testResult.result.outcomeVariables
       .filter(({ identifier }) => names.includes(identifier))
       .map(({ identifier, value }) => ({
         identifier,
@@ -850,15 +923,7 @@ const testReportOf = (input: unknown, names: readonly string[]) =>
  * @param identifier - The session's identifier.
  * @returns The answer.
  */
-const openedAs = (identifier: string) =>
-  ({
-    out: {
-      nextItems: { itemIdentifiers: ["a"] },
-      sessionIdentifier: identifier,
-      sessionState: "st-0",
-    },
-    status: success,
-  }) satisfies RawAnswer<CreateSessionOut>;
+const openedAs = (identifier: string) => openedOf(identifier, ["a"], "st-0");
 
 /**
  * A child's PNP: flashing content avoided, the glossary prohibited, every other feature unlisted.
@@ -879,8 +944,9 @@ const profile: AccessForAllPnp = {
  * A `createSession` answer that fails.
  */
 const nothingToDraw = {
-  status: { codeMajor: "failure", description: "nothing to draw", severity: "error" },
-} as const satisfies RawAnswer<never>;
+  kind: "failure",
+  status: { codeMinor: [], description: stated("nothing to draw"), severity: "error" },
+} as const satisfies EngineAnswer<never>;
 
 /**
  * A section's registration retired, as an application retires it: `endSection` answered with
@@ -891,7 +957,7 @@ const nothingToDraw = {
  */
 const retire = (key: CatSectionKey) =>
   Effect.gen(function* retiring() {
-    const retirer = scriptedEngine({ endSection: [{ out: {}, status: success }] });
+    const retirer = scriptedEngine({ endSection: [acked] });
     const retired = yield* registrationCall(
       new Map([["scripted", retirer.engine]]),
       (state) => retireSection({ key, section, state }),
@@ -950,7 +1016,7 @@ const notLiveOf = (way: NotLive, session: string) => {
         s: 1n,
         script: {
           createSession: [openedAs(session)],
-          submitResults: [{ out: {}, status: success }],
+          submitResults: [sessionEnd],
         },
       } as const satisfies NotLiveSitting;
     }
@@ -1016,23 +1082,8 @@ describe("CAT 1.0's candidate sessions", () => {
             yield* publish;
             yield* registered("flow.xml", "sec-1");
             const scripted = scriptedEngine({
-              createSession: [
-                {
-                  out: {
-                    nextItems: { itemIdentifiers: ["a"] },
-                    sessionIdentifier: "ses-1",
-                    sessionState: "st-0",
-                  },
-                  status: success,
-                },
-              ],
-              submitResults: [
-                {
-                  out: { nextItems: { itemIdentifiers: ["b"] }, sessionState: "st-1" },
-                  status: success,
-                },
-                { out: {}, status: success },
-              ],
+              createSession: [openedOf("ses-1", ["a"], "st-0")],
+              submitResults: [stagedAs(["b"], "st-1"), sessionEnd],
             });
             const { calls, sitting } = yield* sittingOf("flow.xml", scripted.engine);
 
@@ -1045,7 +1096,11 @@ describe("CAT 1.0's candidate sessions", () => {
             );
             assert.deepStrictEqual(
               scripted.calls[0]?.input,
-              { section, sectionIdentifier: "sec-1", session: {} },
+              {
+                section,
+                sectionIdentifier: "sec-1",
+                session: { personalNeedsAndPreferences: unstated, priorData: [] },
+              },
               "the session requested of the section's registration, with no prior data",
             );
             assert.deepStrictEqual(
@@ -1066,7 +1121,10 @@ describe("CAT 1.0's candidate sessions", () => {
             );
 
             const given = toBrowserReading(0n);
-            const first = yield* calls.answer({ ...sitting, given, item: "a", next: [] }, correct);
+            const first = yield* calls.answer(
+              { ...sitting, given, item: "a", next: { kind: "last" } },
+              correct,
+            );
             assert.strictEqual(first._tag, "accepted", "a's answer submits stage 0");
             assert.deepStrictEqual(
               scripted.calls.map(({ operation }) => operation),
@@ -1084,7 +1142,10 @@ describe("CAT 1.0's candidate sessions", () => {
               "submission 1 reports a, with stage 0's state",
             );
 
-            const second = yield* calls.answer({ ...sitting, given, item: "b", next: [] }, correct);
+            const second = yield* calls.answer(
+              { ...sitting, given, item: "b", next: { kind: "last" } },
+              correct,
+            );
             assert.strictEqual(second._tag, "accepted", "b's answer submits stage 1");
             assert.deepStrictEqual(
               scripted.calls.map(({ operation }) => operation),
@@ -1169,7 +1230,10 @@ describe("CAT 1.0's candidate sessions", () => {
               "stage 1 from submission 1's answer, the session ended by the engine after submission 2, c never presented, and s placed after the section",
             );
 
-            const last = yield* calls.answer({ ...sitting, given, item: "s", next: [] }, correct);
+            const last = yield* calls.answer(
+              { ...sitting, given, item: "s", next: { kind: "last" } },
+              correct,
+            );
             assert.strictEqual(last._tag, "accepted", "s, after the section, is answered");
             const ended = yield* calls.endPart({ ...sitting, by: "candidate", part: "P" });
             assert.strictEqual(ended._tag, "accepted", "the part ends");
@@ -1185,31 +1249,27 @@ describe("CAT 1.0's candidate sessions", () => {
             yield* registered("skipped.xml", "sec-17");
             const scripted = scriptedEngine({
               createSession: [openedAs("ses-17")],
-              submitResults: [
-                {
-                  out: { nextItems: { itemIdentifiers: ["b"] }, sessionState: "st-1" },
-                  status: success,
-                },
-                {
-                  out: { nextItems: { itemIdentifiers: ["c"] }, sessionState: "st-2" },
-                  status: success,
-                },
-                { out: {}, status: success },
-              ],
+              submitResults: [stagedAs(["b"], "st-1"), stagedAs(["c"], "st-2"), sessionEnd],
             });
             const { calls, sitting } = yield* sittingOf("skipped.xml", scripted.engine);
             const started = yield* calls.startCat(sitting);
             assert.strictEqual(started._tag, "accepted", "the start enters the section");
 
             const given = toBrowserReading(0n);
-            const first = yield* calls.answer({ ...sitting, given, item: "a", next: [] }, correct);
+            const first = yield* calls.answer(
+              { ...sitting, given, item: "a", next: { kind: "last" } },
+              correct,
+            );
             assert.strictEqual(first._tag, "accepted", "a's answer submits stage 0");
             const skip = yield* calls.answer(
-              { ...sitting, given, item: "b", next: [] },
+              { ...sitting, given, item: "b", next: { kind: "last" } },
               { kind: "default" },
             );
             assert.strictEqual(skip._tag, "accepted", "b's skip submits stage 1");
-            const last = yield* calls.answer({ ...sitting, given, item: "c", next: [] }, correct);
+            const last = yield* calls.answer(
+              { ...sitting, given, item: "c", next: { kind: "last" } },
+              correct,
+            );
             assert.strictEqual(last._tag, "accepted", "c's answer submits stage 2");
             assert.deepStrictEqual(
               scripted.calls.map(({ operation }) => operation),
@@ -1274,7 +1334,7 @@ describe("CAT 1.0's candidate sessions", () => {
             );
 
             const answered = yield* calls.answer(
-              { ...sitting, given: toBrowserReading(0n), item: "s", next: [] },
+              { ...sitting, given: toBrowserReading(0n), item: "s", next: { kind: "last" } },
               correct,
             );
             assert.strictEqual(answered._tag, "accepted", "s is answered");
@@ -1290,15 +1350,7 @@ describe("CAT 1.0's candidate sessions", () => {
             yield* publish;
             yield* registered("failed.xml", "sec-2");
             const scripted = scriptedEngine({
-              createSession: [
-                {
-                  status: {
-                    codeMajor: "failure",
-                    description: "nothing to draw",
-                    severity: "error",
-                  },
-                },
-              ],
+              createSession: [nothingToDraw],
             });
             const { calls, sitting } = yield* sittingOf("failed.xml", scripted.engine);
 
@@ -1327,7 +1379,7 @@ describe("CAT 1.0's candidate sessions", () => {
             );
 
             const answered = yield* calls.answer(
-              { ...sitting, given: toBrowserReading(0n), item: "s", next: [] },
+              { ...sitting, given: toBrowserReading(0n), item: "s", next: { kind: "last" } },
               correct,
             );
             assert.strictEqual(answered._tag, "accepted", "s is answered");
@@ -1342,16 +1394,7 @@ describe("CAT 1.0's candidate sessions", () => {
             yield* publish;
             yield* registered("open.xml", "sec-3");
             const scripted = scriptedEngine({
-              createSession: [
-                {
-                  out: {
-                    nextItems: { itemIdentifiers: ["b"] },
-                    sessionIdentifier: "ses-3",
-                    sessionState: "st-0",
-                  },
-                  status: success,
-                },
-              ],
+              createSession: [openedOf("ses-3", ["b"], "st-0")],
             });
             const calls = yield* gradedCallsWith(
               yield* packageRead,
@@ -1371,7 +1414,11 @@ describe("CAT 1.0's candidate sessions", () => {
               scripted.calls,
               [
                 {
-                  input: { section, sectionIdentifier: "sec-3", session: {} },
+                  input: {
+                    section,
+                    sectionIdentifier: "sec-3",
+                    session: { personalNeedsAndPreferences: unstated, priorData: [] },
+                  },
                   operation: "createSession",
                 },
               ],
@@ -1446,7 +1493,11 @@ describe("CAT 1.0's candidate sessions", () => {
                     section,
                     sectionIdentifier: "sec-16",
                     session: {
-                      personalNeedsAndPreferences: Buffer.from(written).toString("base64"),
+                      personalNeedsAndPreferences: {
+                        kind: "stated",
+                        pnp: Buffer.from(written).toString("base64"),
+                      },
+                      priorData: [],
                     },
                   },
                   operation: "createSession",
@@ -1467,7 +1518,11 @@ describe("CAT 1.0's candidate sessions", () => {
             assert.deepStrictEqual(
               scripted.calls[1],
               {
-                input: { section, sectionIdentifier: "sec-16", session: {} },
+                input: {
+                  section,
+                  sectionIdentifier: "sec-16",
+                  session: { personalNeedsAndPreferences: unstated, priorData: [] },
+                },
                 operation: "createSession",
               },
               "the request of a child with no PNP carries no candidate data",
@@ -1486,28 +1541,19 @@ describe("CAT 1.0's candidate sessions", () => {
             yield* publish;
             const key = yield* registered("race.xml", "sec-4");
             const scripted = scriptedEngine({
-              createSession: [
-                {
-                  out: {
-                    nextItems: { itemIdentifiers: ["a"] },
-                    sessionIdentifier: "ses-4",
-                    sessionState: "st-0",
-                  },
-                  status: success,
-                },
-              ],
-              submitResults: [
-                {
-                  out: { nextItems: { itemIdentifiers: ["b"] }, sessionState: "st-1" },
-                  status: success,
-                },
-              ],
+              createSession: [openedOf("ses-4", ["a"], "st-0")],
+              submitResults: [stagedAs(["b"], "st-1")],
             });
             const { calls, sitting } = yield* sittingOf("race.xml", scripted.engine);
             const started = yield* calls.startCat(sitting);
             assert.strictEqual(started._tag, "accepted", "the start enters the section");
 
-            const answered = { ...sitting, given: toBrowserReading(0n), item: "a", next: [] };
+            const answered = {
+              ...sitting,
+              given: toBrowserReading(0n),
+              item: "a",
+              next: { kind: "last" },
+            } as const;
             assert.deepStrictEqual(
               yield* calls.answerAfter(answered, correct, retire(key)),
               { _tag: "stale", keys: [], laws: ["Nothing after a registration's end"] },
@@ -1550,24 +1596,15 @@ describe("CAT 1.0's candidate sessions", () => {
             yield* publish;
             yield* registered("last.xml", "sec-5");
             const scripted = scriptedEngine({
-              createSession: [
-                {
-                  out: {
-                    nextItems: { itemIdentifiers: ["a"] },
-                    sessionIdentifier: "ses-5",
-                    sessionState: "st-0",
-                  },
-                  status: success,
-                },
-              ],
-              submitResults: [{ out: {}, status: success }],
+              createSession: [openedOf("ses-5", ["a"], "st-0")],
+              submitResults: [sessionEnd],
             });
             const { calls, sitting } = yield* sittingOf("last.xml", scripted.engine);
             const started = yield* calls.startCat(sitting);
             assert.strictEqual(started._tag, "accepted", "the start enters the section");
 
             const answered = yield* calls.answer(
-              { ...sitting, given: toBrowserReading(0n), item: "a", next: [] },
+              { ...sitting, given: toBrowserReading(0n), item: "a", next: { kind: "last" } },
               correct,
             );
             assert.strictEqual(
@@ -1658,15 +1695,7 @@ describe("CAT 1.0's candidate sessions", () => {
             yield* publish;
             yield* registered("lastFailed.xml", "sec-6");
             const scripted = scriptedEngine({
-              createSession: [
-                {
-                  status: {
-                    codeMajor: "failure",
-                    description: "nothing to draw",
-                    severity: "error",
-                  },
-                },
-              ],
+              createSession: [nothingToDraw],
             });
             const { calls, sitting } = yield* sittingOf("lastFailed.xml", scripted.engine);
 
@@ -1707,17 +1736,8 @@ describe("CAT 1.0's candidate sessions", () => {
             yield* publish;
             const key = yield* registered("withdrawn.xml", "sec-7");
             const scripted = scriptedEngine({
-              createSession: [
-                {
-                  out: {
-                    nextItems: { itemIdentifiers: ["a"] },
-                    sessionIdentifier: "ses-7",
-                    sessionState: "st-0",
-                  },
-                  status: success,
-                },
-              ],
-              endSession: [{ out: {}, status: success }],
+              createSession: [openedOf("ses-7", ["a"], "st-0")],
+              endSession: [acked],
             });
             const { calls, sitting } = yield* sittingOf("withdrawn.xml", scripted.engine);
             const started = yield* calls.startCat(sitting);
@@ -1800,30 +1820,16 @@ describe("CAT 1.0's candidate sessions", () => {
             yield* publish;
             const key = yield* registered("closing.xml", "sec-9");
             const scripted = scriptedEngine({
-              createSession: [
-                {
-                  out: {
-                    nextItems: { itemIdentifiers: ["a", "b"] },
-                    sessionIdentifier: "ses-9",
-                    sessionState: "st-0",
-                  },
-                  status: success,
-                },
-              ],
-              endSession: [{ out: {}, status: success }],
-              submitResults: [
-                {
-                  out: { nextItems: { itemIdentifiers: ["c"] }, sessionState: "st-1" },
-                  status: success,
-                },
-              ],
+              createSession: [openedOf("ses-9", ["a", "b"], "st-0")],
+              endSession: [acked],
+              submitResults: [stagedAs(["c"], "st-1")],
             });
             const { calls, sitting } = yield* sittingOf("closing.xml", scripted.engine);
             const started = yield* calls.startCat(sitting);
             assert.strictEqual(started._tag, "accepted", "the start enters the section");
 
             const answered = yield* calls.answer(
-              { ...sitting, given: toBrowserReading(0n), item: "a", next: [] },
+              { ...sitting, given: toBrowserReading(0n), item: "a", next: { kind: "last" } },
               correct,
             );
             assert.strictEqual(
@@ -1902,27 +1908,45 @@ describe("CAT 1.0's candidate sessions", () => {
               createSession: [openedAs("ses-10")],
               submitResults: [
                 {
+                  kind: "success",
                   out: {
                     assessmentResult: {
-                      testResult: {
-                        datestamp: "2026-01-01T00:00:00Z",
-                        identifier: testIdentifierOf("merged.xml"),
-                        outcomeVariables: [
-                          {
-                            baseType: "identifier",
-                            cardinality: "single",
-                            identifier: "GATE",
-                            value: [{ value: "pass" }],
+                      kind: "reported",
+                      result: {
+                        context: unstated,
+                        itemResult: [],
+                        testResult: {
+                          kind: "reported",
+                          result: {
+                            datestamp: "2026-01-01T00:00:00Z",
+                            identifier: testIdentifierOf("merged.xml"),
+                            outcomeVariables: [
+                              {
+                                baseType: "identifier",
+                                cardinality: "single",
+                                identifier: "GATE",
+                                interpretation: unstated,
+                                longInterpretation: unstated,
+                                masteryValue: unstated,
+                                normalMaximum: unstated,
+                                normalMinimum: unstated,
+                                value: [{ value: "pass" }],
+                                view: [],
+                              },
+                            ],
+                            responseVariables: [],
+                            templateVariables: [],
                           },
-                        ],
+                        },
                       },
                     },
-                    nextItems: { itemIdentifiers: ["b"] },
-                    sessionState: "st-1",
+                    kind: "stage",
+                    nextItems: { itemIdentifiers: ["b"], stageLength: { kind: "whole" } },
+                    sessionState: { kind: "carried", state: "st-1" },
                   },
                   status: success,
                 },
-                { out: {}, status: success },
+                sessionEnd,
               ],
             });
             const { calls, sitting } = yield* sittingOf("merged.xml", scripted.engine);
@@ -1930,9 +1954,15 @@ describe("CAT 1.0's candidate sessions", () => {
             assert.strictEqual(started._tag, "accepted", "the start enters the section");
 
             const given = toBrowserReading(0n);
-            const first = yield* calls.answer({ ...sitting, given, item: "a", next: [] }, correct);
+            const first = yield* calls.answer(
+              { ...sitting, given, item: "a", next: { kind: "last" } },
+              correct,
+            );
             assert.strictEqual(first._tag, "accepted", "a's answer submits stage 0");
-            const second = yield* calls.answer({ ...sitting, given, item: "b", next: [] }, correct);
+            const second = yield* calls.answer(
+              { ...sitting, given, item: "b", next: { kind: "last" } },
+              correct,
+            );
             assert.strictEqual(second._tag, "accepted", "b's answer submits stage 1");
             assert.deepStrictEqual(
               scripted.calls.map(({ operation }) => operation),
@@ -1981,22 +2011,18 @@ describe("CAT 1.0's candidate sessions", () => {
             yield* registered("doubled.xml", "sec-11");
             const scripted = scriptedEngine({
               createSession: [openedAs("ses-11")],
-              submitResults: [
-                {
-                  out: { nextItems: { itemIdentifiers: ["b"] }, sessionState: "st-1" },
-                  status: success,
-                },
-                {
-                  out: { nextItems: { itemIdentifiers: ["c"] }, sessionState: "st-2" },
-                  status: success,
-                },
-              ],
+              submitResults: [stagedAs(["b"], "st-1"), stagedAs(["c"], "st-2")],
             });
             const { calls, sitting } = yield* sittingOf("doubled.xml", scripted.engine);
             const started = yield* calls.startCat(sitting);
             assert.strictEqual(started._tag, "accepted", "the start enters the section");
 
-            const answered = { ...sitting, given: toBrowserReading(0n), item: "a", next: [] };
+            const answered = {
+              ...sitting,
+              given: toBrowserReading(0n),
+              item: "a",
+              next: { kind: "last" },
+            } as const;
             const first = Effect.map(calls.answer(answered, correct), (inner) => {
               assert.strictEqual(inner._tag, "accepted", "the first answer to a submits stage 0");
             });
@@ -2049,7 +2075,7 @@ describe("CAT 1.0's candidate sessions", () => {
             yield* registered("broken.xml", "sec-12");
             const scripted = scriptedEngine({
               createSession: [openedAs("ses-12")],
-              submitResults: [{ out: {}, status: success }],
+              submitResults: [sessionEnd],
             });
             const { calls, sitting } = yield* sittingOf("broken.xml", scripted.engine);
             const started = yield* calls.startCat(sitting);
@@ -2057,7 +2083,7 @@ describe("CAT 1.0's candidate sessions", () => {
 
             const refused = yield* Effect.result(
               calls.answerEdited(
-                { ...sitting, given: toBrowserReading(0n), item: "a", next: [] },
+                { ...sitting, given: toBrowserReading(0n), item: "a", next: { kind: "last" } },
                 correct,
                 (params) => ({ ...params, ...noFinish }),
               ),
@@ -2125,7 +2151,12 @@ describe("CAT 1.0's candidate sessions", () => {
                     assert.strictEqual(started._tag, "accepted", `${way}: the start`);
                     if (expected.reach === "answer") {
                       const answered = yield* calls.answer(
-                        { ...sitting, given: toBrowserReading(0n), item: "a", next: [] },
+                        {
+                          ...sitting,
+                          given: toBrowserReading(0n),
+                          item: "a",
+                          next: { kind: "last" },
+                        },
                         correct,
                       );
                       assert.strictEqual(answered._tag, "accepted", `${way}: a's answer submits`);
@@ -2171,7 +2202,7 @@ describe("CAT 1.0's candidate sessions", () => {
             const key = yield* registered("pending.xml", "sec-15");
             const scripted = scriptedEngine({
               createSession: [openedAs("ses-16")],
-              endSession: [{ out: {}, status: success }],
+              endSession: [acked],
             });
             const { calls, sitting } = yield* sittingOf("pending.xml", scripted.engine);
             const { suite } = yield* SuiteLogin;
@@ -2182,7 +2213,7 @@ describe("CAT 1.0's candidate sessions", () => {
             assert.strictEqual(entered._tag, "accepted", "the start at e");
 
             const answered = yield* calls.answer(
-              { ...sitting, given: toBrowserReading(0n), item: "e", next: [] },
+              { ...sitting, given: toBrowserReading(0n), item: "e", next: { kind: "last" } },
               { kind: "posted", values: new Map([["RESPONSE", textValue("string", "gravity")]]) },
             );
             assert.strictEqual(
