@@ -59,7 +59,7 @@ describe("import/package.packaging.test.ts, on the run's database", () => {
       ),
     );
 
-    it.effect(`refuses ${danglingIncludeName} by the law its dangling include breaks`, () =>
+    it.effect(`refuses ${danglingIncludeName} under xi-include, as every include`, () =>
       Effect.gen(function* includeTarget() {
         const dir = yield* materializeProcessing(danglingIncludeName);
         const refused = yield* Effect.flip(importDir(dir, nameOf(dir)));
@@ -68,8 +68,8 @@ describe("import/package.packaging.test.ts, on the run's database", () => {
 
         assert.include(
           named,
-          "include-target",
-          `${danglingIncludeName}: refused under ${named.join(", ")}, where reading \`include-target\` refuses an include whose href names no document the manifest lists under "Include target", the import's own ChangeSet writing its site with no SiteTarget, never by an engine refusal of a write to a document the change does not insert; the fixture names a file only a resource's file entry lists, so include-target alone refuses it`,
+          "xi-include",
+          `${danglingIncludeName}: refused under ${named.join(", ")}, where design T stores a document alone and performs no include, so an xi:include element is refused under xi-include (0 of 3,474,331 TimeBack items hold one)`,
         );
       }),
     );

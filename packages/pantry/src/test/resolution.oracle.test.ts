@@ -33,10 +33,10 @@ import {
   hrefTextOf,
   packageItemRefOf,
   resolveIn,
-} from "#pantry/import/overlays/package.ts";
+} from "#pantry/import/href.ts";
 import { normalizedIn } from "#pantry/grammar/domains.ts";
 import type { WhiteSpaceClass } from "#pantry/grammar/domains.ts";
-import type { HrefResolution, PackageItemResolution } from "#pantry/import/overlays/package.ts";
+import type { HrefResolution, PackageItemResolution } from "#pantry/import/href.ts";
 import { ncNameForm } from "#pantry/test/oracle-laws/typed.ts";
 import { oraclePackageItemOf, oracleValueOf, resolve } from "#pantry/test/resolution.ts";
 import type { OracleHrefResolution, OraclePackageItem } from "#pantry/test/resolution.ts";

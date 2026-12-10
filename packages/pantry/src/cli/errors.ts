@@ -12,8 +12,7 @@ import { BadName, TargetNotEmpty, TargetProtected } from "#pantry/cli/args.ts";
 import { ConflictingOutputModes } from "#pantry/cli/output.ts";
 import type { Kind } from "#pantry/cli/output.ts";
 import { ConflictingVerbosity } from "#pantry/cli/verbosity.ts";
-import type { OverlayConflict } from "#pantry/import/overlays/index.ts";
-import type { importPackage } from "#pantry/import/package.ts";
+import type { importPackages } from "#pantry/import/package.ts";
 import { NoPackageAt } from "#pantry/package/read.ts";
 import { RefusalOrigin } from "#pantry/package/refusal-origin.ts";
 import type { qtiExport } from "#pantry/qti-export.ts";
@@ -267,13 +266,18 @@ type TagOf<E> = Extract<E, { readonly _tag: string }>["_tag"];
 
 /**
  * Every other way the import ends (`#pantry/import/package.ts`), besides a refusal
- * ({@link ImportRefusedFields}), a kinded tag, a media failure and a call error: the defect it dies
- * with, two builders that disagree on a row. It is a defect of qti, never of the package; the codec
- * refusing a value the builders wrote is grizzle's `input` call error, `internal` by its kind.
+ * ({@link ImportRefusedFields}, a batch's `PackagesRefused` read as the refusal it carries), a
+ * kinded tag, a media failure and a call error: a batch naming one package twice, which the command
+ * line, importing one package, never sends. It is a defect of qti, never of the package; the codec
+ * refusing a value the extractor wrote is grizzle's `input` call error, `internal` by its kind.
  */
 export type ImportDefectTag = Exclude<
-  TagOf<Effect.Error<ReturnType<typeof importPackage>> | OverlayConflict>,
-  KindedTag | MediaTag | (typeof ImportRefusedFields.Type)["_tag"] | gRuntime.CallErrorKind
+  TagOf<Effect.Error<ReturnType<typeof importPackages>>>,
+  | KindedTag
+  | MediaTag
+  | (typeof ImportRefusedFields.Type)["_tag"]
+  | "PackagesRefused"
+  | gRuntime.CallErrorKind
 >;
 
 /**
@@ -288,7 +292,7 @@ const importDefectHelp =
  * is named, and one it loses until its row goes. Each such failure's kind is `internal`.
  */
 const importDefectHelps = {
-  OverlayConflict: importDefectHelp,
+  RepeatedPackageNames: importDefectHelp,
 } as const satisfies Readonly<Record<ImportDefectTag, string>>;
 
 /**
@@ -453,7 +457,27 @@ const UncompiledFields = Schema.Struct({
 const tagOf = Schema.decodeUnknownOption(Tagged);
 const callErrorOf = Schema.decodeUnknownOption(CallErrorFields);
 const uncompiledOf = Schema.decodeUnknownOption(UncompiledFields);
-const refusalOf = Schema.decodeUnknownOption(ImportRefusedFields);
+const importRefusedOf = Schema.decodeUnknownOption(ImportRefusedFields);
+
+/**
+ * The fields of a batch's refusal (`PackagesRefused` of `#pantry/import/package.ts`) the command
+ * line reads: the refusal it carries.
+ */
+const packagesRefusedOf = Schema.decodeUnknownOption(
+  Schema.Struct({ _tag: Schema.Literal("PackagesRefused"), refusal: Schema.Unknown }),
+);
+
+/**
+ * Read a refused import's fields from a failure: an `ImportRefused`, or the one a batch's
+ * `PackagesRefused` carries.
+ *
+ * @param failure - The failure.
+ * @returns The refusal's fields, none for any other failure.
+ */
+const refusalOf = (failure: unknown) =>
+  Option.orElse(importRefusedOf(failure), () =>
+    Option.flatMap(packagesRefusedOf(failure), ({ refusal }) => importRefusedOf(refusal)),
+  );
 
 /**
  * What a failure is, read once, at the one place a run's failure enters the command line's

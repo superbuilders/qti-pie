@@ -20,13 +20,14 @@ import {
 } from "#pantry/cli/roundtrip.ts";
 import { asProgram, runMain } from "#pantry/cli/run.ts";
 import { uploaderDb } from "#pantry/db/layer.ts";
-import { byPath, compareSource, renderReport } from "#pantry/export/compare.ts";
+import { byPath, comparedEntriesOf, compareSource, renderReport } from "#pantry/export/compare.ts";
 import type { Report } from "#pantry/export/compare.ts";
 import { exportEntries, writePackage } from "#pantry/export/package.ts";
-import { importPackage } from "#pantry/import/package.ts";
+import { admitEntries } from "#pantry/import/admit.ts";
+import { importPackages } from "#pantry/import/package.ts";
 import { previewPackage } from "#pantry/import/preview.ts";
-import { readPackage } from "#pantry/import/read.ts";
-import { locatePackage } from "#pantry/package/read.ts";
+import { containerRefusalOf } from "#pantry/import/rules.ts";
+import { locatePackage, readEntries } from "#pantry/package/read.ts";
 
 /**
  * Print how the export of a stored package compares with it, then fail with
@@ -116,15 +117,35 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
     return;
   }
 
-  const pkg = yield* readPackage(location, named);
+  const source = yield* readEntries(location).pipe(
+    Effect.catchTags({
+      PackageReadError: (refused) => Effect.fail(containerRefusalOf(refused)),
+      PackageTooLarge: (refused) => Effect.fail(containerRefusalOf(refused)),
+      ZipRefusal: (refused) => Effect.fail(containerRefusalOf(refused)),
+    }),
+  );
+  const pkg = yield* admitEntries(source, named);
   const { report, stored } = yield* withUploaderAndAuthorApps(
     Effect.gen(function* roundtripOnPool() {
       const db = yield* uploaderDb;
-      const imported = yield* importPackage(db.workload, pkg);
+      const [imported] = yield* importPackages(db.workload, [pkg]).pipe(
+        Effect.catchTags({
+          PackagesRefused: ({ refusal }) => Effect.fail(refusal),
+          RepeatedPackageNames: (repeated) => Effect.die(repeated),
+        }),
+      );
       const entries = yield* exportEntries(imported.package);
+      /**
+       * A one-document package stores no manifest, its export's is derived from what is stored
+       * (design T), so the two manifests are compared by nothing but the package they list: every
+       * other entry is held to its source.
+       */
       const compared = yield* replaceWith(target, (staged) =>
         Effect.flatMap(writePackage(entries, staged), (written) =>
-          compareSource(pkg.files, byPath(written)),
+          compareSource(
+            byPath(comparedEntriesOf(pkg.documents.length, source)),
+            byPath(comparedEntriesOf(pkg.documents.length, written)),
+          ),
         ),
       );
 

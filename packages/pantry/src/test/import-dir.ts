@@ -3,23 +3,22 @@
  * read imported, as `qti-import` runs them (`#pantry/qti-import.ts`).
  */
 import { Effect } from "effect";
-import type { insertWrite } from "#pantry/qti/logins.ts";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { UploaderLogin } from "#pantry/db/served.ts";
-import { importPackage } from "#pantry/import/package.ts";
-import { readPackage } from "#pantry/import/read.ts";
+import { readPackage } from "#pantry/import/admit.ts";
+import { importPackages } from "#pantry/import/package.ts";
 import type { StoredName } from "#pantry/qti/limits.ts";
 import { PackageLocation } from "#pantry/package/read.ts";
 
 /**
  * Read the package at `dir` under `name` and import what was read: `readPackage`, then
- * `importPackage`, through the uploader login.
+ * `importPackages` of the one package, through the uploader login.
  *
  * @param dir - The package directory.
  * @param name - The name it is stored under, most often its directory's base name
  *   (`#pantry/test/package-name.ts` `nameOf`).
- * @returns The name of the committed package and what the import did. Fails as the read fails, then
- *   as the import fails.
+ * @returns What the import did with the package. Fails as the read fails, then as the import
+ * fails.
  */
 export const importDir = (dir: string, name: StoredName) =>
   importDirThrough(dir, name, (apply) => apply);
@@ -35,7 +34,7 @@ export type ApplyThrough = <A>(
 
 /**
  * Import the package at `dir` under `name` as {@link importDir} does, through a workload whose
- * `insertWrite` runs each call through `through`.
+ * four writes run each call through `through`.
  *
  * @param dir - The package directory.
  * @param name - The name it is stored under.
@@ -45,13 +44,31 @@ export type ApplyThrough = <A>(
 export const importDirThrough = (dir: string, name: StoredName, through: ApplyThrough) =>
   Effect.gen(function* importDirectory() {
     const db = yield* gRuntime.Db.open((yield* UploaderLogin).roles.uploader, {});
-    const member: gRuntime.MemberHandle<typeof insertWrite> = db.workload.insertWrite;
-
-    return yield* importPackage(
+    const { workload } = db;
+    const pkg = yield* readPackage(PackageLocation.Directory({ path: dir }), name);
+    const [imported] = yield* importPackages(
       {
-        insertWrite: { ...member, once: (input) => through(member.once(input)) },
-        itemTraitsOf: db.workload.itemTraitsOf,
+        insertItemWrite: {
+          ...workload.insertItemWrite,
+          once: (input) => through(workload.insertItemWrite.once(input)),
+        },
+        insertPackageWrite: {
+          ...workload.insertPackageWrite,
+          once: (input) => through(workload.insertPackageWrite.once(input)),
+        },
+        insertStimulusWrite: {
+          ...workload.insertStimulusWrite,
+          once: (input) => through(workload.insertStimulusWrite.once(input)),
+        },
+        insertTestWrite: {
+          ...workload.insertTestWrite,
+          once: (input) => through(workload.insertTestWrite.once(input)),
+        },
+        itemTraitsOf: workload.itemTraitsOf,
+        storedContentOf: workload.storedContentOf,
       },
-      yield* readPackage(PackageLocation.Directory({ path: dir }), name),
+      [pkg],
     );
+
+    return imported;
   });

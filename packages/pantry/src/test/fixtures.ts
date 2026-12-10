@@ -844,7 +844,7 @@ export const metadataVerdicts: readonly (readonly [FixtureName, readonly string[
  * `rtest01`, the examples' included fragment in place (spec reading `fragment-placement`), with one
  * negative per include law.
  */
-const fixtureNames = [
+export const fixtureNames = [
   "simple",
   "doctype",
   "latin1",

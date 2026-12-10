@@ -42,6 +42,16 @@
             {
               "type": "object",
               "properties": {
+                "_tag": { "type": "string", "enum": ["Judge"] },
+                "entry": { "type": "string" },
+                "laws": { "type": "array", "items": { "type": "string" } }
+              },
+              "required": ["_tag", "entry", "laws"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
                 "_tag": { "type": "string", "enum": ["Database"] },
                 "kind": {
                   "type": "string",

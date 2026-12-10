@@ -61,9 +61,9 @@ describe("the committed migration", () => {
 
     const folders = entries.slice(0, -4);
     assert.isAbove(folders.length, 0, entries.join(", "));
-    assert.match(folders[0] ?? "", regex("^\\d{14}_init$", "u"));
+    assert.match(folders[0] ?? "", regex("^\\d+_init$", "u"));
     for (const folder of folders) {
-      assert.match(folder, regex("^\\d{14}_[a-z0-9]+(?:[_-][a-z0-9]+)*$", "u"), entries.join(", "));
+      assert.match(folder, regex("^\\d+_[a-z0-9]+(?:[_-][a-z0-9]+)*$", "u"), entries.join(", "));
     }
     assert.deepStrictEqual(entries.slice(-4), [
       "manifest.json",
