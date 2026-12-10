@@ -37,9 +37,10 @@ export const Chars = g.law(entryOf("XML production"), g.str.regex(charsPattern))
 /**
  * What a document's root element is: an assessment item, a stimulus or an assessment test. A
  * manifest is no document of `Document`: a multi-document package's manifest is a
- * `PackageManifest` text alone.
+ * `PackageManifest` text alone. Ordered, though nothing compares roots: a derived relation over a
+ * key that holds one (Timeback's current version, keyed by its document's kind) needs an order.
  */
-export const DocumentRoot = g.closed.unordered("DocumentRoot", ["item", "stimulus", "test"]);
+export const DocumentRoot = g.closed.ordered("DocumentRoot", ["item", "stimulus", "test"]);
 
 /**
  * The roots whose documents declare variables and hold processing: items and tests (QTI 3.0.1
@@ -305,10 +306,11 @@ export const RefKindRoot = g.closed.relation(
 );
 
 /**
- * What a scope-owning element of a test is: the test itself, a part, a section, or a member (an
- * item reference). Every time limit, session control and test rubric names one.
+ * What a scope-owning element is: an item's root, a test itself, a test part, a section, or a test
+ * member (an item reference). Every time limit, session control and rubric block names one.
  */
-export const TestScopeKind = g.closed.ordered("TestScopeKind", [
+export const ScopeKind = g.closed.ordered("ScopeKind", [
+  "item",
   "test",
   "part",
   "section",
@@ -371,7 +373,7 @@ export const qtiRosters = [
   ReferenceKind,
   ReferenceScope,
   RefKindRoot,
-  TestScopeKind,
+  ScopeKind,
   UndeliveredRule,
   ExternalScored,
   ReferenceAttribute,

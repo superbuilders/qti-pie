@@ -22,14 +22,16 @@ import {
   ReferenceKind,
   SessionSetting,
   SubmissionMode,
-  TestScopeKind,
+  ScopeKind,
   UndeliveredRule,
 } from "#pantry/qti/rosters.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 
 /**
- * Each test document's root, by the document: the root element's position, `start`, and its
- * `identifier`, `test`, which is its document's. Every test document has one, and only a test's.
+ * Each test document's root, by the document: the root element's position, `start`, its
+ * `identifier`, `test`, which is its document's, and its count of parts, `parts`, at least one
+ * (QTI 3.0.1 §5.98), so its last part is the one of ordinal `parts - 1`. Every test document has
+ * one, and only a test's.
  */
 export const TestRoot = g.law(
   entryOf("Test facts"),
@@ -37,6 +39,7 @@ export const TestRoot = g.law(
     "TestRoot",
     {
       package: PackageName,
+      parts: natural,
       path: EntryPath,
       root: g.closedId(DocumentRoot, { only: ["test"] }),
       start: natural,
@@ -47,14 +50,15 @@ export const TestRoot = g.law(
 );
 
 /**
- * Each scope-owning element of a test, by its position, with its one role: the test, a part, a
- * section or a member. Time limits, session controls and test rubrics name a scope here.
+ * Each scope-owning element of a document, by its position, with its one role: an item's root, a
+ * test, a part, a section or a member. Time limits, session controls and rubric blocks name a
+ * scope here, each by one plain containment.
  */
-export const TestScope = g.law(
+export const Scope = g.law(
   entryOf("Test facts"),
   g.relation(
-    "TestScope",
-    { package: PackageName, path: EntryPath, scopeKind: g.closedId(TestScopeKind), start: natural },
+    "Scope",
+    { package: PackageName, path: EntryPath, scopeKind: g.closedId(ScopeKind), start: natural },
     ["package", "path", "start"],
   ),
 );
@@ -73,7 +77,7 @@ export const TestPart = g.law(
       package: PackageName,
       part: QtiIdentifier,
       path: EntryPath,
-      scopeKind: g.closedId(TestScopeKind, { only: ["part"] }),
+      scopeKind: g.closedId(ScopeKind, { only: ["part"] }),
       start: natural,
       submission: g.closedId(SubmissionMode),
     },
@@ -99,18 +103,6 @@ export const TestPartTitle = g.law(
 );
 
 /**
- * Each test's last part: its position and its ordinal, the greatest of the test's parts.
- */
-export const LastPart = g.law(
-  entryOf("Test facts"),
-  g.relation(
-    "LastPart",
-    { ordinal: natural, package: PackageName, path: EntryPath, start: natural },
-    ["package", "path"],
-  ),
-);
-
-/**
  * Each section of a test, by its position: the position of the part that holds it, its
  * `identifier`, unique in the test, and its ordinal among its parent's sections.
  */
@@ -124,7 +116,7 @@ export const Section = g.law(
       package: PackageName,
       part: natural,
       path: EntryPath,
-      scopeKind: g.closedId(TestScopeKind, { only: ["section"] }),
+      scopeKind: g.closedId(ScopeKind, { only: ["section"] }),
       start: natural,
     },
     ["package", "path", "start"],
@@ -133,13 +125,13 @@ export const Section = g.law(
 
 /**
  * Each section nested in another, by the nested section's position: its parent section's
- * position, before its own, so nesting is acyclic by construction, and the part both are in.
+ * position, before its own, so nesting is acyclic by construction.
  */
 export const Subsection = g.law(
   entryOf("Test facts"),
   g.relation(
     "Subsection",
-    { package: PackageName, parent: natural, part: natural, path: EntryPath, section: natural },
+    { package: PackageName, parent: natural, path: EntryPath, section: natural },
     ["package", "path", "section"],
   ),
 );
@@ -179,7 +171,7 @@ export const TestMember = g.law(
       part: natural,
       path: EntryPath,
       root: g.closedId(DocumentRoot, { only: ["item"] }),
-      scopeKind: g.closedId(TestScopeKind, { only: ["member"] }),
+      scopeKind: g.closedId(ScopeKind, { only: ["member"] }),
       section: natural,
       start: natural,
     },
@@ -336,7 +328,8 @@ export const MinTime = g.law(
 );
 
 /**
- * A scope's item session control's `max-attempts` (QTI 3.0.1 §5.80), 0 meaning unlimited.
+ * A scope's item session control's `max-attempts` (QTI 3.0.1 §5.80), at least 1: a scope whose
+ * attempts are unlimited (`max-attempts="0"`, or none written) has no row.
  */
 export const MaxAttempts = g.law(
   entryOf("Test facts"),
@@ -395,10 +388,9 @@ export const UndeliverableTest = g.law(
  */
 export const testRelations = [
   TestRoot,
-  TestScope,
+  Scope,
   TestPart,
   TestPartTitle,
-  LastPart,
   Section,
   Subsection,
   SectionShuffle,
@@ -434,10 +426,10 @@ export const testLawsByName = {
       ),
       g.on(TestRoot, "package", "path"),
     ),
-    g.contained(g.on(TestScope, "package", "path"), g.on(TestRoot, "package", "path")),
+    g.contained(g.on(Scope, "package", "path"), g.on(Document, "package", "path")),
     g.contained(
       g.on(TestPart, "package", "path", "start", "scopeKind"),
-      g.on(TestScope, "package", "path", "start", "scopeKind"),
+      g.on(Scope, "package", "path", "start", "scopeKind"),
     ),
     g.key(g.on(TestPart, "package", "path", "ordinal")),
     g.key(g.on(TestPart, "package", "path", "part")),
@@ -455,13 +447,12 @@ export const testLawsByName = {
       g.on(TestPart, "package", "path", "start"),
     ),
     g.contained(
-      g.on(LastPart, "package", "path", "start", "ordinal"),
-      g.on(TestPart, "package", "path", "start", "ordinal"),
+      g.on(TestRoot, "package", "path", g.pred("parts")),
+      g.on(TestPart, "package", "path", "ordinal"),
     ),
-    g.contained(g.on(TestRoot, "package", "path"), g.on(LastPart, "package", "path")),
     g.contained(
       g.on(Section, "package", "path", "start", "scopeKind"),
-      g.on(TestScope, "package", "path", "start", "scopeKind"),
+      g.on(Scope, "package", "path", "start", "scopeKind"),
     ),
     g.contained(
       g.on(Section, "package", "path", "part"),
@@ -469,12 +460,12 @@ export const testLawsByName = {
     ),
     g.key(g.on(Section, "package", "path", "identifier")),
     g.contained(
-      g.on(Subsection, "package", "path", "section", "part"),
-      g.on(Section, "package", "path", "start", "part"),
+      g.on(Subsection, "package", "path", "section"),
+      g.on(Section, "package", "path", "start"),
     ),
     g.contained(
-      g.on(Subsection, "package", "path", "parent", "part"),
-      g.on(Section, "package", "path", "start", "part"),
+      g.on(Subsection, "package", "path", "parent"),
+      g.on(Section, "package", "path", "start"),
     ),
     g.check("Subsection_after_parent", Subsection, (s) => s.lt(s.parent, s.section)),
     g.contained(
@@ -491,7 +482,7 @@ export const testLawsByName = {
     ),
     g.contained(
       g.on(TestMember, "package", "path", "start", "scopeKind"),
-      g.on(TestScope, "package", "path", "start", "scopeKind"),
+      g.on(Scope, "package", "path", "start", "scopeKind"),
     ),
     g.contained(
       g.on(TestMember, "package", "path", "section", "part"),
@@ -549,32 +540,26 @@ export const testLawsByName = {
       ),
       g.on(TestMember, "package", "path", "start", "section", "item", "itemPackage", "document"),
     ),
-    g.contained(
-      g.on(MaxTime, "package", "path", "scope"),
-      g.on(TestScope, "package", "path", "start"),
-    ),
+    g.contained(g.on(MaxTime, "package", "path", "scope"), g.on(Scope, "package", "path", "start")),
     g.check("Max_time_finite", MaxTime, (t) =>
       t.and([t.ge(t.seconds, 0), t.le(t.seconds, Number.MAX_VALUE)]),
     ),
-    g.contained(
-      g.on(MinTime, "package", "path", "scope"),
-      g.on(TestScope, "package", "path", "start"),
-    ),
+    g.contained(g.on(MinTime, "package", "path", "scope"), g.on(Scope, "package", "path", "start")),
     g.check("Min_time_finite", MinTime, (t) =>
       t.and([t.ge(t.seconds, 0), t.le(t.seconds, Number.MAX_VALUE)]),
     ),
     g.contained(
       g.on(MaxAttempts, "package", "path", "scope"),
-      g.on(TestScope, "package", "path", "start"),
+      g.on(Scope, "package", "path", "start"),
     ),
-    g.check("Max_attempts_counted", MaxAttempts, (a) => a.ge(a.attempts, 0)),
+    g.check("Max_attempts_counted", MaxAttempts, (a) => a.ge(a.attempts, 1)),
     g.contained(
       g.on(LateSubmission, "package", "path", "scope"),
-      g.on(TestScope, "package", "path", "start"),
+      g.on(Scope, "package", "path", "start"),
     ),
     g.contained(
       g.on(SessionControl, "package", "path", "scope"),
-      g.on(TestScope, "package", "path", "start"),
+      g.on(Scope, "package", "path", "start"),
     ),
   ]),
   "Undelivered test": declared("Undelivered test", [
