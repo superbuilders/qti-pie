@@ -1,473 +1,400 @@
 /**
- * The importer's front door (`#pantry/import/package.ts`), in the run's database: its verdicts,
- * its one attempt, which a transient refusal fails with the refusal itself, and a `commitUnknown`,
- * which fails the import and which importing the package again settles, the write being
- * insert-only, with the failures injected through the workload the import is handed
- * (`importDirThrough`).
+ * `importPackages` and the export on a copy of the run's database (design T): a batch stored whole
+ * and found stored again, the export giving back each stored text and media file with the manifest
+ * derived for a one-document package, which admission takes back to the same texts; a package
+ * stored under a name another holds refused naming it; and the bytes one item costs the database,
+ * held to a ratchet.
  *
- * A verdict there is judged against the law oracle (`#pantry/test/oracle-verdict.ts`
- * `oracleVerdict`, a second implementation): a package the oracle accepts commits, and one it
- * refuses is refused under one of the rules its breaches keep. A disagreement is a finding of the
- * schema or the oracle, never of the package.
+ * Oracles: the packages' own texts (the export of an admitted package is admitted to the same
+ * canonical texts and media digests), PostgreSQL's own sizes of `Qti`'s tables, their indexes and
+ * TOAST (`pg_total_relation_size`), and design T's estimate of an item's bytes.
  *
- * Every import here runs through the uploader login (`#pantry/test/import-dir.ts`), and every read
- * back through the author login. Who may write is judged against PostgreSQL itself, not grizzle's
- * compile: its privilege check (`has_table_privilege`) over every table and view of the file's
- * database, and its answer to a session of each login that sets its own role or the other's and
- * inserts into the package relation's table, answered by the SQLSTATEs grizzle's direct SQL access
- * documents (42501 for a table outside the role and for `SET ROLE` to another login's role, 23502
- * for a column an INSERT leaves out).
- *
- * @see https://github.com/bjornpagen/grizzle/blob/ba267d2a60aa526167e00b2395cbe17d9dc12b68/docs/access.md#direct-sql-access
+ * @module
  */
-import { randomUUID } from "node:crypto";
-import * as g from "@bjornpagen/grizzle";
-import * as gRuntime from "@bjornpagen/grizzle/runtime";
+import { readFileSync } from "node:fs";
+import nodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, layer } from "@effect/vitest";
-import { Array as Arr, Effect, Layer, Redacted, Ref, Result } from "effect";
-import { Client, DatabaseError, escapeIdentifier } from "pg";
-import { describe, inject } from "vitest";
-import { installationConnection, migrationConnection } from "#pantry/db/connection.ts";
+import { Array as Arr, Effect, Exit, Layer, Option } from "effect";
+import type { Client } from "pg";
+import { describe } from "vitest";
+import { FileDatabase } from "#pantry/db/connection.ts";
 import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
-import { digestOf, MediaStore, memoryMediaStore } from "#pantry/package/media.ts";
-import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
-import { importDir, importDirThrough } from "#pantry/test/import-dir.ts";
-import { nameOf } from "#pantry/test/package-name.ts";
-import { packageStored } from "#pantry/test/apply-edited.ts";
-
-import { brokenBeyondOracle, materialize, oracleAgreedNames } from "#pantry/test/fixtures.ts";
-import { importAgreesWithOracle } from "#pantry/test/oracle-verdict.ts";
-import { ImportRefused } from "#pantry/import/rules.ts";
-import { AuthorLogin, UploaderLogin } from "#pantry/db/served.ts";
-import { QtiBase } from "#pantry/qti/base.ts";
-import { Author, Uploader } from "#pantry/qti/roles.ts";
-import { migrationClientOf } from "#pantry/test/file-database.ts";
-import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
+import { UploaderLogin } from "#pantry/db/served.ts";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
+import { exportEntries } from "#pantry/export/package.ts";
+import { admitEntries } from "#pantry/import/admit.ts";
+import type { QtiPackage } from "#pantry/import/admit.ts";
+import { importPackages, PackagesRefused } from "#pantry/import/package.ts";
+import { memoryMediaStore } from "#pantry/package/media.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
+import type { PackageFile } from "#pantry/package/read.ts";
+import { PackagePath } from "#pantry/qti/limits.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
-
-const fixtures = inject("fixtures");
+import { migrationClientOf } from "#pantry/test/file-database.ts";
+import { fixtureNames, materializeCorpus, materializeSpec, specOf } from "#pantry/test/fixtures.ts";
+import { asi, base, item, manifestOf, packageOf } from "#pantry/test/probe.ts";
+import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
 /**
- * The call error a deadlock ends a call with, SQLSTATE 40P01 read by grizzle: `transient`, with
- * the server's report as its message and its reason, the one transient refusal of every write's
- * own locks, since every write runs READ COMMITTED and none meets a serialization failure
- * (grizzle d0ee5806).
+ * The most bytes one stored item may cost the database, heap, indexes and TOAST of every relation
+ * of `Qti` together, over the items of this suite's corpus: design T's estimate is 4.3 to 4.8 KB
+ * per TimeBack item (design.md §(b)), against 322 KB under the shredded store (DB-SIZING). Measured
+ * 3,920 B per item over this suite's 140 fixture items at grizzle 79943d0c (lane T-ADMIT), every
+ * relation's pages included; the ratchet is the design's upper estimate.
  */
-const deadlock: gRuntime.CallError = {
-  _tag: "transient",
-  message: "deadlock detected",
-  reason: { _tag: "Deadlock" },
-  retry: "safe",
-};
+const itemBytesBudget = 4800;
 
 /**
- * The call error of a write whose COMMIT got no answer: it may have committed.
+ * The most bytes one more stored item's facts and grizzle's bookkeeping may cost the database, at
+ * the margin, its text aside: the second load of this suite's items under new names, whose texts
+ * the store already holds, compacted first (`VACUUM (FULL)`), so no empty page and no dead row
+ * counts. Measured 3,620 B per TimeBack item at the margin (lane T-ADMIT, 4,000 items after 1,000,
+ * grizzle 79943d0c), most of it the facts' indexes (`declaration_name`'s four), which grizzle's
+ * INDEX-BYTES lowers; a ratchet over this suite's measure.
  */
-const commitUnknown: gRuntime.CallError = {
-  _tag: "commitUnknown",
-  message: "the COMMIT was sent and no answer came",
-  retry: "never",
-};
+const marginalFactBytesBudget = 4000;
 
 /**
- * The PostgreSQL roles of the file's database's installation, as grizzle names them
- * (`roleNameOf`) under the installation's role prefix: the uploader's and the author's, which a
- * session sets, and the logins', which sign in, each a NOINHERIT member of its one role.
+ * The bytes every table of `Qti` holds but `content`'s, compacted first, so the measure counts
+ * live rows and their indexes alone.
  */
-const installedRoles = Effect.gen(function* installedRolesOf() {
-  const space = (yield* installationConnection).roleSpace;
-
-  return {
-    author: gRuntime.roleNameOf(Author, space),
-    authorApp: gRuntime.roleNameOf(yield* AuthorLogin, space),
-    uploader: gRuntime.roleNameOf(Uploader, space),
-    uploaderApp: gRuntime.roleNameOf(yield* UploaderLogin, space),
-  };
-});
+const factBytes = Effect.flatMap(
+  Effect.suspend(() => asOwner("VACUUM (FULL)")),
+  () =>
+    Effect.map(
+      asOwner<{ readonly bytes: string }>(
+        "SELECT sum(pg_total_relation_size(c.oid))::text AS bytes FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'qti' AND c.relkind = 'r' AND c.relname <> 'content'",
+      ),
+      (rows) => Number(rows[0]?.bytes ?? "0"),
+    ),
+);
 
 /**
- * What PostgreSQL's privilege check (`has_table_privilege`, which counts what a role inherits)
- * lets each of `roles` do to the tables and views of the file's database, every schema the
- * installation made and none of PostgreSQL's own: how many it may insert into, and how many it may
- * update, delete from or truncate. Read as the run's owner.
+ * The bytes every table of `Qti` holds, heap, indexes and TOAST (`pg_total_relation_size`).
+ */
+const qtiBytes =
+  "SELECT sum(pg_total_relation_size(c.oid))::text AS bytes FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'qti' AND c.relkind = 'r'";
+
+/**
+ * Run `statement` as the owner of the file's database.
  *
- * @param roles - The PostgreSQL roles.
- * @returns The counts, by role.
+ * @param statement - The SQL.
+ * @returns Its rows.
  */
-const writableBy = (roles: readonly string[]) =>
-  Effect.gen(function* writableByRole() {
-    const { database } = yield* installationConnection;
+const asOwner = <Row extends object>(statement: string) =>
+  Effect.gen(function* ownerQuery() {
+    const database = Option.getOrThrow(yield* FileDatabase);
 
     return yield* Effect.acquireUseRelease(
       migrationClientOf(database).pipe(
         Effect.tap((client) => Effect.promise(() => client.connect())),
       ),
-      (client) =>
+      (client: Client) =>
         Effect.map(
-          Effect.promise(() =>
-            client.query<{ changes: number; inserts: number; name: string }>(
-              "SELECT r.name, count(*) FILTER (WHERE has_table_privilege(r.name, c.oid, 'INSERT'))::integer AS inserts, count(*) FILTER (WHERE has_table_privilege(r.name, c.oid, 'UPDATE, DELETE, TRUNCATE'))::integer AS changes FROM unnest($1::text[]) AS r (name) CROSS JOIN pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND n.nspname <> 'information_schema' AND NOT starts_with(n.nspname, 'pg_') GROUP BY r.name",
-              [[...roles]],
-            ),
-          ),
-          ({ rows }) =>
-            Object.fromEntries(
-              rows.map(({ changes, inserts, name }) => [name, { changes, inserts }]),
-            ),
+          Effect.promise(() => client.query<Row>(statement)),
+          ({ rows }) => rows,
         ),
       (client) => Effect.promise(() => client.end()),
     );
   });
 
 /**
- * The SQLSTATE PostgreSQL refuses the first statement of `statements` it refuses with, each run in
- * order in one transaction on a session of the file's database signed in as `login`, by the
- * password `scripts/db.sh migrate` gave it ({@link installationConnection}'s); none where every one
- * runs. The session ends with its transaction open, which PostgreSQL rolls back, so nothing stays.
- *
- * @param login - The login's PostgreSQL role.
- * @param statements - The statements.
- * @returns The SQLSTATE, or `undefined`.
+ * The run's uploader workload, opened once per call.
  */
-const refusalAs = (login: string, statements: readonly string[]) =>
-  Effect.gen(function* refusedAs() {
-    const connection = yield* installationConnection;
-    const { transport } = yield* migrationConnection;
-    const secret = yield* connection.transport.credential.password(login);
-    const client = new Client({
-      database: connection.database,
-      host: transport.host,
-      password: Redacted.value(secret),
-      port: transport.port,
-      ssl: { ca: Arr.ensure(transport.ca), servername: transport.servername },
-      user: login,
-    });
+const uploader = Effect.gen(function* open() {
+  const db = yield* gRuntime.Db.open((yield* UploaderLogin).roles.uploader, {});
 
-    return yield* Effect.acquireUseRelease(
-      Effect.as(
-        Effect.promise(() => client.connect()),
-        client,
-      ),
-      (session) =>
-        Effect.map(
-          Effect.result(
-            Effect.forEach(
-              ["BEGIN", ...statements],
-              (statement) => Effect.tryPromise(() => session.query(statement)),
-              { discard: true },
-            ),
-          ),
-          (ran) =>
-            Result.isFailure(ran) && ran.failure.cause instanceof DatabaseError
-              ? ran.failure.cause.code
-              : undefined,
-        ),
-      (session) => Effect.promise(() => session.end()),
-    );
+  return db.workload;
+});
+
+/**
+ * Admit the packages a directory list holds, each under a name of its own, keeping those admission
+ * admits.
+ *
+ * @param directories - The packages' directories.
+ * @param prefix - The names' prefix, so two tests' packages never share a name.
+ * @returns The admitted packages, each with its directory.
+ */
+const admittedOf = (directories: readonly string[], prefix: string) =>
+  Effect.gen(function* admitted() {
+    const packages: { readonly dir: string; readonly pkg: QtiPackage }[] = [];
+    for (const [index, dir] of directories.entries()) {
+      const entries = yield* readEntries(PackageLocation.Directory({ path: dir }));
+      const exit = yield* Effect.exit(
+        admitEntries(entries, StoredName.make(`${prefix}${String(index).padStart(7, "0")}`)),
+      );
+      if (Exit.isSuccess(exit)) {
+        packages.push({ dir, pkg: exit.value });
+      }
+    }
+
+    return packages;
   });
 
 /**
- * The statement that sets a session's role to `role`.
+ * The corpus's and the fixtures' packages that admission admits and the database stores alone,
+ * each stored once under the prefix `a`: a fixture that breaks a law of the facts (a binding to an
+ * undeclared response, a choice identifier twice) is refused by the database, which a batch holding
+ * it would be too.
  *
- * @param role - The PostgreSQL role.
- * @returns The statement.
+ * @returns The directories of the packages stored alone.
  */
-const setRole = (role: string) => `SET ROLE ${escapeIdentifier(role)}`;
+const storableDirectories = Effect.gen(function* storable() {
+  const directories = [
+    ...(yield* materializeCorpus()).map(({ dir }) => dir),
+    ...(yield* Effect.forEach(fixtureNames, (fixture) => materializeSpec(specOf(fixture)))),
+  ];
+  const workload = yield* uploader;
+  const kept: string[] = [];
+  for (const { dir, pkg } of yield* admittedOf(directories, "a")) {
+    if (Exit.isSuccess(yield* Effect.exit(importPackages(workload, [pkg])))) {
+      kept.push(dir);
+    }
+  }
+
+  return kept;
+});
 
 /**
- * An insert of no values into the package relation's table, `"qti"."package"`, whose one column,
- * its key, is NOT NULL: PostgreSQL refuses it with 42501 (`insufficient_privilege`) for a role with
- * no INSERT on the table, before it builds a row, and with 23502 (`not_null_violation`) for one
- * with INSERT, so it never writes a row.
+ * A package's stored texts and media, as admission keeps them: each document's path and canonical
+ * text, each media entry's path and digest.
+ *
+ * @param pkg - The package.
+ * @returns Its texts and media, sorted by path.
  */
-const insertNoPackage = `INSERT INTO ${escapeIdentifier(g.schemaNameOf(QtiBase))}.${escapeIdentifier("package")} DEFAULT VALUES`;
-describe("import/package.db.test.ts, on the run's database", () => {
+const storedOf = (pkg: QtiPackage) => ({
+  documents: pkg.documents
+    .map(({ path, text }): readonly [string, string] => [path, text])
+    .toSorted(([left], [right]) => (left < right ? -1 : 1)),
+  media: pkg.media
+    .map(({ digest, path }): readonly [string, string] => [path, digest.toHex()])
+    .toSorted(([left], [right]) => (left < right ? -1 : 1)),
+});
+
+/**
+ * Hold a list to having a member, as a batch needs one.
+ *
+ * @param items - The list.
+ * @returns It, held non-empty; the test fails where it is empty.
+ */
+const nonEmptyOf = <A>(items: readonly A[]): Arr.NonEmptyReadonlyArray<A> =>
+  Arr.isReadonlyArrayNonEmpty(items) ? items : assert.fail("the corpus admits nothing to store");
+
+/**
+ * The packages a refused import names: a `PackagesRefused`'s, or the test fails naming what else
+ * the import did.
+ *
+ * @param exit - The import's exit.
+ * @returns The packages the refusal names.
+ */
+const refusedPackagesOf = <A, E extends { readonly _tag: string }>(
+  exit: Exit.Exit<A, E>,
+): readonly string[] => {
+  if (Exit.isSuccess(exit)) {
+    return assert.fail("the import stored the batch");
+  }
+
+  const failure = exit.cause.reasons.find((reason) => reason._tag === "Fail");
+  if (failure?._tag !== "Fail" || !(failure.error instanceof PackagesRefused)) {
+    return assert.fail(String(exit));
+  }
+
+  return failure.error.packages;
+};
+
+describe("import/package.db.test.ts, on a copy of the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("package")),
     ),
-    {
-      excludeTestServices: true,
-    },
-  )("importPackage on the run's database", (it) => {
-    it.effect(
-      "puts two media files of one content in the content-addressed store once, under their one digest",
+    { excludeTestServices: true },
+  )("importPackages and the export", (suite) => {
+    suite.effect(
+      "stores a batch whole, finds it stored again, and exports each package back to the texts and media it stored",
       () =>
-        Effect.scoped(
-          Effect.gen(function* oncePerDigest() {
-            const encode = (text: string) => new TextEncoder().encode(text);
-            const media = new Uint8Array([1, 2, 3, 4]);
-            const dir = yield* scopedPackage(
-              new Map([
-                [
-                  "imsmanifest.xml",
-                  encode(
-                    `<?xml version="1.0" encoding="UTF-8"?>\n<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="M"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="R0" type="imsqti_item_xmlv3p0" href="item.xml"><file href="item.xml"/><file href="media/a.bin"/><file href="media/b.bin"/></resource></resources></manifest>\n`,
-                  ),
-                ],
-                [
-                  "item.xml",
-                  encode(
-                    `<?xml version="1.0" encoding="UTF-8"?>\n<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="item" title="Item" adaptive="false" time-dependent="false"><qti-item-body><p>x</p></qti-item-body></qti-assessment-item>\n`,
-                  ),
-                ],
-                ["media/a.bin", media],
-                ["media/b.bin", media],
-              ]),
-            );
-            const puts = yield* Ref.make<readonly string[]>([]);
-            const imported = yield* importDir(dir, nameOf(dir)).pipe(
-              Effect.provideService(MediaStore, {
-                get: () => Effect.die("the import reads no media"),
-                put: (bytes) =>
-                  Effect.as(
-                    Ref.update(puts, (held) => [...held, digestOf(bytes).toHex()]),
-                    digestOf(bytes),
-                  ),
-              }),
-            );
+        Effect.gen(function* roundTrip() {
+          const packages = (yield* admittedOf(yield* storableDirectories, "q")).map(
+            ({ pkg }) => pkg,
+          );
+          assert.isAbove(packages.length, 20, "the corpus admits packages to store");
+          const batch = nonEmptyOf(packages);
+          const workload = yield* uploader;
 
-            assert.include(["accepted", "unchanged"], imported.outcome);
-            assert.deepStrictEqual(
-              yield* Ref.get(puts),
-              [digestOf(media).toHex()],
-              "a content-addressed store holds one file per digest, so two files of one content are one put",
-            );
-          }),
-        ),
+          const first = yield* importPackages(workload, batch);
+          assert.deepStrictEqual(
+            first.map(({ outcome }) => outcome),
+            batch.map(() => "accepted"),
+          );
+          const again = yield* importPackages(workload, batch);
+          assert.deepStrictEqual(
+            again.map(({ outcome }) => outcome),
+            batch.map(() => "unchanged"),
+          );
+
+          for (const pkg of packages) {
+            const entries = yield* exportEntries(pkg.name);
+            const files: PackageFile[] = entries.map(({ bytes, path }) => ({
+              bytes,
+              kind: path === "imsmanifest.xml" ? "manifest" : "file",
+              path: PackagePath.make(path),
+            }));
+            const back = yield* admitEntries(files, pkg.name);
+            assert.deepStrictEqual(storedOf(back), storedOf(pkg), pkg.name);
+          }
+        }),
     );
 
-    it.effect("stores simple under its name, and again is no change", () =>
-      Effect.gen(function* acceptsSimple() {
-        const first = yield* importDir(fixtures.simple, nameOf(fixtures.simple));
-        const again = yield* importDir(fixtures.simple, nameOf(fixtures.simple));
-        const db = yield* gRuntime.Db.open((yield* AuthorLogin).roles.author, {});
+    suite.effect(
+      "stores a test with the items it names by qti-package: in one batch, stating each member's traits as its item's, and refuses a batch with one broken package, naming it and storing none",
+      () =>
+        Effect.gen(function* batched() {
+          const workload = yield* uploader;
+          const fixture = (file: string) =>
+            readFileSync(
+              nodePath.join(
+                import.meta.dirname,
+                "..",
+                "test",
+                "fixtures",
+                "processing",
+                "valid",
+                file,
+              ),
+              "utf8",
+            );
+          const items = yield* Effect.forEach(
+            [
+              ["b0000001", "response-mapped.xml"],
+              ["b0000002", "template.xml"],
+            ] as const,
+            ([name, file]) =>
+              admitEntries(
+                packageOf({ ...base, "images/sign.png": "png", "item.xml": fixture(file) }),
+                StoredName.make(name),
+              ),
+          );
+          const refs = items.map(
+            (pkg, at) =>
+              `<qti-assessment-item-ref identifier="i${String(at)}" href="qti-package:${pkg.name}/item.xml"/>`,
+          );
+          const testPackage = yield* admitEntries(
+            packageOf({
+              "imsmanifest.xml": manifestOf(
+                '<resource identifier="RT" type="imsqti_test_xmlv3p0" href="test.xml"><file href="test.xml"/></resource>',
+              ),
+              "test.xml": `<qti-assessment-test xmlns="${asi}" identifier="T" title="T"><qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="S" title="S" visible="true">${refs.join("")}</qti-assessment-section></qti-test-part></qti-assessment-test>`,
+            }),
+            StoredName.make("b0000003"),
+          );
+          const stated = yield* importPackages(workload, [testPackage, ...items]);
+          assertThat(
+            stated.map(({ outcome, package: pkg }) => `${pkg} ${outcome}`),
+            multisetOf(["b0000001 accepted", "b0000002 accepted", "b0000003 accepted"]),
+          );
 
-        assert.strictEqual(
-          again.outcome,
-          "unchanged",
-          "grizzle's unchanged for the same rows a second time",
+          const broken = yield* admitEntries(
+            packageOf({
+              ...base,
+              "item.xml": item.replace(
+                'response-identifier="RESPONSE"',
+                'response-identifier="UNDECLARED"',
+              ),
+            }),
+            StoredName.make("b0000004"),
+          );
+          const sound = yield* admitEntries(
+            packageOf({ ...base, "item.xml": item.replace("Pick one.", "Pick one now.") }),
+            StoredName.make("b0000005"),
+          );
+          const exit = yield* Effect.exit(importPackages(workload, [sound, broken]));
+          assert.deepStrictEqual(refusedPackagesOf(exit), ["b0000004"]);
+
+          const alone = yield* importPackages(workload, [sound]);
+          assert.deepStrictEqual(
+            alone.map(({ outcome }) => outcome),
+            ["accepted"],
+            "the refused batch stored none of its packages",
+          );
+        }),
+    );
+
+    suite.effect("refuses another package under a stored name, naming it", () =>
+      Effect.gen(function* refused() {
+        const workload = yield* uploader;
+        const stored = yield* admitEntries(packageOf(base), StoredName.make("r0000001"));
+        yield* importPackages(workload, [stored]);
+        const other = yield* admitEntries(
+          packageOf({ ...base, "item.xml": item.replace("Pick one.", "Pick another.") }),
+          StoredName.make("r0000001"),
         );
-        assert.strictEqual(again.package, first.package);
-        assert.isAbove(
-          (yield* db.workload.packageOf.once({ facts: {}, params: { package: first.package } }))
-            .size,
-          0,
-          `${first.package}: PostgreSQL holds every law over simple, and the package reads back by its name`,
-        );
+        const exit = yield* Effect.exit(importPackages(workload, [other]));
+        assert.deepStrictEqual(refusedPackagesOf(exit), ["r0000001"]);
       }),
     );
 
-    it.effect(
-      "stores two packages that share a manifest identifier under their two names, and neither replaces the other (spec reading `package-name`)",
+    suite.effect(
+      "stores a custom operator of two operands, ranked 1 and 2, with no misfit of the operand laws",
       () =>
-        Effect.gen(function* sharedIdentifier() {
-          const stored = yield* importDir(fixtures.simple, StoredName.make("shared-identifier-a"));
-          const second = yield* importDir(fixtures.simple, StoredName.make("shared-identifier-b"));
-          const repeated = yield* importDir(
-            fixtures.simple,
-            StoredName.make("shared-identifier-a"),
+        Effect.gen(function* twoOperands() {
+          const workload = yield* uploader;
+          const operated = item.replace(
+            "<qti-response-processing>",
+            '<qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="c" definition="https://example.org/operators/c"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="float">1</qti-base-value></qti-custom-operator></qti-set-outcome-value>',
           );
-
+          const pkg = yield* admitEntries(
+            packageOf({ ...base, "item.xml": operated }),
+            StoredName.make("o0000001"),
+          );
+          const stored = yield* importPackages(workload, [pkg]);
           assert.deepStrictEqual(
-            [stored.package, second.package, repeated.package],
-            ["shared-identifier-a", "shared-identifier-b", "shared-identifier-a"],
-            "IMS Content Packaging 1.2 makes a manifest's identifier \"unique within the Manifest\" alone (section 6.11.4), so two packages may share one, and a package is the name its importer gives it: simple's bytes under two names, each imported, then the first again",
+            stored.map(({ outcome }) => outcome),
+            ["accepted"],
           );
-          assert.strictEqual(repeated.outcome, "unchanged");
-          assert.isTrue(yield* packageStored(StoredName.make("shared-identifier-a")));
-          assert.isTrue(yield* packageStored(StoredName.make("shared-identifier-b")));
-        }),
-    );
-
-    for (const name of oracleAgreedNames) {
-      it.effect(`gives ${name} the law oracle's verdict over the same entries`, () =>
-        Effect.gen(function* oracleAgrees() {
-          yield* importAgreesWithOracle(yield* materialize(name), name);
-        }),
-      );
-    }
-
-    for (const [name, rules] of brokenBeyondOracle) {
-      it.effect(`refuses ${name} under rules that meet ${rules.join(", ")}`, () =>
-        Effect.gen(function* refusedBeyondOracle() {
-          const dir = yield* materialize(name);
-          const refused = yield* Effect.flip(importDir(dir, nameOf(dir)));
-
-          assert.isTrue(
-            refused instanceof ImportRefused && refused.rules.some((rule) => rules.includes(rule)),
-            `${name}: refused under the rule Q5.08's law keeps (the retired guard's, value-single and value-lexical, as the refusal table maps them): ${refused.message}`,
+          const ranks = yield* asOwner<{ readonly rank: string }>(
+            "SELECT rank::text FROM qti.custom_operator_operand WHERE package = 'o0000001' ORDER BY rank",
           );
-        }),
-      );
-    }
-
-    it.effect(
-      "fails with the transient refusal itself after one attempt, and writes nothing; importing again stores the package",
-      () =>
-        Effect.gen(function* failsOnTransient() {
-          /**
-           * A name this run draws, stored nowhere before.
-           */
-          const name = StoredName.make(`transient-once-${randomUUID()}`);
-          const attempts = yield* Ref.make(0);
-          const failed = yield* Effect.flip(
-            importDirThrough(
-              fixtures.simple,
-              name,
-              <A>(_apply: Effect.Effect<A, gRuntime.CallError>) =>
-                Effect.andThen(
-                  Ref.update(attempts, (n) => n + 1),
-                  Effect.fail(deadlock),
-                ),
-            ),
-          );
-
-          assert.strictEqual(
-            failed,
-            deadlock,
-            "a transient refusal changed nothing, so the call fails with grizzle's typed transient CallError",
-          );
-          assert.strictEqual(
-            yield* Ref.get(attempts),
-            1,
-            "the importer makes its apply once; running it again is the caller's",
-          );
-          assert.isFalse(yield* packageStored(name), `${name}: no package is there`);
-
-          const again = yield* importDir(fixtures.simple, name);
-
-          assert.strictEqual(again.outcome, "accepted");
-        }),
-    );
-
-    it.effect(
-      "fails with commitUnknown when the commit's outcome is unknown, and importing again finds the package stored",
-      () =>
-        Effect.gen(function* settlesByImportingAgain() {
-          /**
-           * A name this run draws, stored nowhere before the import, so only this apply's commit
-           * can be what the second import finds, on a copy the file's other tests import into.
-           */
-          const name = StoredName.make(`commit-unknown-again-${randomUUID()}`);
-          const attempts = yield* Ref.make(0);
-
-          assert.isFalse(yield* packageStored(name), `${name} is stored before the import`);
-
-          const failed = yield* Effect.flip(
-            importDirThrough(
-              fixtures.simple,
-              name,
-              <A>(apply: Effect.Effect<A, gRuntime.CallError>) =>
-                Effect.andThen(
-                  Ref.update(attempts, (n) => n + 1),
-                  Effect.andThen(apply, Effect.fail(commitUnknown)),
-                ),
-            ),
-          );
-          const again = yield* importDir(fixtures.simple, name);
-
-          assert.strictEqual(
-            failed,
-            commitUnknown,
-            "commitUnknown's resolution: the importer runs nothing again, so the call fails with it",
-          );
-          assert.strictEqual(yield* Ref.get(attempts), 1);
-          assert.strictEqual(
-            again.outcome,
-            "unchanged",
-            "the first apply committed and the write only inserts, so importing the package again answers unchanged",
-          );
-          assert.isTrue(yield* packageStored(name), name);
-        }),
-    );
-
-    it.effect("fails with commitUnknown when no apply ran, and writes nothing", () =>
-      Effect.gen(function* notThere() {
-        /**
-         * A name of its own, which no test stores and this one never writes, so no earlier import
-         * leaves a package there.
-         */
-        const name = StoredName.make("commit-unknown-never-stored");
-        const result = yield* Effect.result(
-          importDirThrough(fixtures.simple, name, () => Effect.fail(commitUnknown)),
-        );
-
-        assert.isTrue(
-          Result.isFailure(result) && result.failure === commitUnknown,
-          "commitUnknown's resolution: the commit got no answer and the apply never ran, so the call fails with it",
-        );
-        assert.isFalse(yield* packageStored(name), "no package is there");
-      }),
-    );
-
-    it.effect("refuses another package under a stored name, and keeps the stored one", () =>
-      Effect.gen(function* refusesReplace() {
-        /**
-         * A name this run draws, which `simple` is stored under, then `utf16`, an accepted fixture
-         * of other bytes.
-         */
-        const name = StoredName.make(`one-revision-${randomUUID()}`);
-        const stored = yield* importDir(fixtures.simple, name);
-        const other = yield* Effect.flip(importDir(yield* materialize("utf16"), name));
-        const again = yield* importDir(fixtures.simple, name);
-
-        assert.strictEqual(stored.outcome, "accepted");
-        assert.instanceOf(
-          other,
-          ImportRefused,
-          `a name is one revision: another package's rows under a stored name meet the keys the two share, so the write is refused: ${other.message}`,
-        );
-        assert.strictEqual(again.outcome, "unchanged", "the stored package stays");
-      }),
-    );
-
-    it.effect(
-      "PostgreSQL lets the uploader's role insert into each table of a relation it inserts and change no table, and the author's role and both logins write nothing",
-      () =>
-        Effect.gen(function* privileges() {
-          const roles = yield* installedRoles;
-
           assert.deepStrictEqual(
-            yield* writableBy(Object.values(roles)),
-            {
-              [roles.author]: { changes: 0, inserts: 0 },
-              [roles.authorApp]: { changes: 0, inserts: 0 },
-              [roles.uploader]: { changes: 0, inserts: Uploader.insert.length },
-              [roles.uploaderApp]: { changes: 0, inserts: 0 },
-            },
-            "the uploader's role holds INSERT on one table per relation of its insert list and no UPDATE, DELETE or TRUNCATE anywhere; the author's role holds no write, and a login holds none of its own, being a NOINHERIT member of its role",
+            ranks.map(({ rank }) => rank),
+            ["1", "2"],
+            "QTI 3.0.1 §5.37: the operator's two expressions, ranked from 1 as the registry numbers its slots",
           );
         }),
     );
-
-    it.effect(
-      "PostgreSQL refuses the author login an insert and the uploader's role, and lets the uploader login's insert past its privilege, and not into the author's role",
+    suite.effect(
+      "stores an item in at most the bytes the ratchet allows, heap, indexes and TOAST",
       () =>
-        Effect.gen(function* sessions() {
-          const roles = yield* installedRoles;
-
-          assert.deepStrictEqual(
-            {
-              authorAsAuthorInserts: yield* refusalAs(roles.authorApp, [
-                setRole(roles.author),
-                insertNoPackage,
-              ]),
-              authorAsUploader: yield* refusalAs(roles.authorApp, [setRole(roles.uploader)]),
-              uploaderAsAuthor: yield* refusalAs(roles.uploaderApp, [setRole(roles.author)]),
-              uploaderAsUploaderInserts: yield* refusalAs(roles.uploaderApp, [
-                setRole(roles.uploader),
-                insertNoPackage,
-              ]),
-            },
-            {
-              authorAsAuthorInserts: "42501",
-              authorAsUploader: "42501",
-              uploaderAsAuthor: "42501",
-              uploaderAsUploaderInserts: "23502",
-            },
-            "each login sets its own role alone (42501, permission denied to set role), the author's role may not insert (42501), and the uploader's may, so its insert of no values meets the table's NOT NULL key (23502)",
+        Effect.gen(function* bytes() {
+          const sizeOf = () =>
+            asOwner<{ readonly bytes: string }>(qtiBytes).pipe(
+              Effect.map((rows) => Number(rows[0]?.bytes ?? "0")),
+            );
+          const before = yield* sizeOf();
+          const items = (yield* admittedOf(yield* storableDirectories, "s"))
+            .map(({ pkg }) => pkg)
+            .filter((pkg) => pkg.documents.every(({ root }) => root === "item"));
+          const count = items.reduce((sum, pkg) => sum + pkg.documents.length, 0);
+          assert.isAbove(count, 5, "the corpus admits items to size");
+          yield* importPackages(yield* uploader, nonEmptyOf(items));
+          const perItem = ((yield* sizeOf()) - before) / count;
+          yield* Effect.logInfo("bytes per item", { count, perItem });
+          assert.isAtMost(
+            perItem,
+            itemBytesBudget,
+            `${String(count)} items cost ${perItem.toFixed(0)} B each`,
+          );
+          const facts = yield* factBytes;
+          const again = (yield* admittedOf(yield* storableDirectories, "t"))
+            .map(({ pkg }) => pkg)
+            .filter((pkg) => pkg.documents.every(({ root }) => root === "item"));
+          yield* importPackages(yield* uploader, nonEmptyOf(again));
+          const marginal = ((yield* factBytes) - facts) / count;
+          yield* Effect.logInfo("marginal fact bytes per item", { count, marginal });
+          assert.isAtMost(
+            marginal,
+            marginalFactBytesBudget,
+            `${String(count)} items' facts cost ${marginal.toFixed(0)} B each at the margin`,
           );
         }),
     );

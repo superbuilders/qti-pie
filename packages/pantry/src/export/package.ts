@@ -1,25 +1,19 @@
 /**
- * The export of a package, named by the name it was imported under: every document the database
- * holds for it rebuilt from its scan and written in its charset, and every media file's bytes read
- * from the content-addressed store by the digest its `Media` row states (fin.md D6, §4.6). The
- * database is no document store: a document's one representation is its tree, so the export
- * writes it as canonical XML, and a media file's bytes are the store's alone.
+ * The export of a package, named by the name it was imported under (design T, section (e)): each
+ * stored document's canonical text, its media entries' bytes from the content-addressed store by
+ * the digest each `Media` row states, and its manifest: the stored one (`PackageManifest`) of a
+ * package that holds no document or several, and for a one-document package, which stores none, the
+ * manifest derived from what is stored ({@link derivedManifestOf}): one resource of the document's
+ * type listing the document and every media entry.
  *
- * A package's entries are its `Entry` rows, by path, each read with its media digest where it is
- * media (`#pantry/export/scan.ts` `entriesOf`). A document is read by one ordered scan of its nodes
- * at its key, the package and its path, in one answered read (`documentScan`,
- * `#pantry/export/pages.ts`), assembled with one stack (`#pantry/model/assemble.ts`) and written by
- * `unshred` in its export charset; a media file is the bytes `MediaStore`
- * (`#pantry/package/media.ts`) holds under its digest. No tree is walked and no query recurses.
+ * Every read is one of the author login's answered reads (`#pantry/qti/logins.ts`): the package's
+ * documents, each text by its key, the media and the manifest. No tree is walked and no row is
+ * rebuilt: the stored text is the document.
  */
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect, FileSystem, Path, Result, Schema } from "effect";
 import type { PlatformError } from "effect";
 import { AuthorLogin, AuthorPool } from "#pantry/db/served.ts";
-
-import { addRow, emptyScan } from "#pantry/export/pages.ts";
-import { scanXml } from "#pantry/export/render.ts";
-import type { Composed } from "#pantry/model/composed.ts";
 import { MediaStore } from "#pantry/package/media.ts";
 import type { MediaMissing } from "#pantry/package/media.ts";
 import type { PackageLocation } from "#pantry/package/read.ts";
@@ -28,6 +22,7 @@ import type { ZipEntry } from "#pantry/package/zip.ts";
 import { parsePackagePath } from "#pantry/qti/limits.ts";
 import type { PackagePath, StoredName } from "#pantry/qti/limits.ts";
 import type { AuthorRole } from "#pantry/qti/roles.ts";
+import { manifestPath } from "#pantry/vocab/terms/package.ts";
 
 /**
  * An export of a name that no imported package has.
@@ -74,25 +69,81 @@ const storedPathOf = (path: string): PackagePath =>
   );
 
 /**
- * The entries an export of the package `name` names writes, by path, without writing any.
+ * The resource type each stored root is listed under (QTI 3.0.1 packaging, §3.1).
+ */
+const resourceTypes = {
+  item: "imsqti_item_xmlv3p0",
+  stimulus: "imsqti_stimulus_xmlv3p0",
+  test: "imsqti_test_xmlv3p0",
+} as const;
+
+/**
+ * Escape a value for an XML attribute written between double quotes.
  *
- * The entries are read once, each media entry with its digest. Each document is scanned in one
- * answered read, assembled, and written by `unshred` in its export charset, which the
- * import chose as one that writes it (`scanXml` of `#pantry/export/render.ts`). Each media
- * entry is the bytes the store holds under its digest. Every document is an entry of kind
- * `document` and every media row one of kind `media`: the database holds it, as the law "Entry
- * kind" states (`#pantry/qti/package.ts`), and refused every write that broke it, so the export
- * reads each entry by its kind and checks the law again nowhere.
+ * @param value - The value.
+ * @returns Its text.
+ */
+const attributeText = (value: string): string =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll(">", "&gt;");
+
+/**
+ * Escape a path for an `href`: each segment percent-encoded but its unreserved characters (RFC
+ * 3986 §2.3), a `:` among the encoded, so no first segment reads as a scheme (§4.2, Neon r1 C2),
+ * and the href resolves back to the entry (`resolveIn` of `#pantry/import/href.ts` decodes each
+ * segment).
  *
- * The entries and each document's scan are separate reads, each in a snapshot of its own. They
- * agree because a package is written once, in one transaction, and never changed: no relation of
- * the schema is mutable, and an immutable owner's family is fixed when it is inserted.
+ * @param path - An entry's path.
+ * @returns The href.
+ */
+const hrefOf = (path: string): string =>
+  path
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+
+/**
+ * Derive the manifest of a one-document package (design T, "PackageManifest": a one-document
+ * package stores none, STORAGE-ARCH, PROVED): IMS Content Packaging 1.2's manifest declaring
+ * QTI 3.0.1, named by the package, with one resource of the document's root's type whose href and
+ * first file are the document, and one file for each media entry.
  *
- * Fails with `PackageNotFound` when no imported package has the name, before any scan.
+ * @param pkg - The package's name, an NCName, the manifest's identifier.
+ * @param document - The document's path and root.
+ * @param document.path - Its path.
+ * @param document.root - Its root.
+ * @param media - Every media entry's path, in order.
+ * @returns The manifest's text.
+ */
+export const derivedManifestOf = (
+  pkg: string,
+  document: { readonly path: string; readonly root: keyof typeof resourceTypes },
+  media: readonly string[],
+): string =>
+  `<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${attributeText(pkg)}">
+  <metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="${attributeText(`R-${pkg}`)}" type="${resourceTypes[document.root]}" href="${attributeText(hrefOf(document.path))}">
+${[document.path, ...media].map((path) => `      <file href="${attributeText(hrefOf(path))}"/>`).join("\n")}
+    </resource>
+  </resources>
+</manifest>
+`;
+
+/**
+ * The entries an export of the package `name` writes, by path, without writing any: every stored
+ * document's text in UTF-8, every media entry's bytes, and the manifest, stored or derived
+ * ({@link derivedManifestOf}). The reads are separate, each in a snapshot of its own, and agree
+ * because a package is written once, in one transaction, and never changed. Fails with
+ * `PackageNotFound` when no imported package has the name, before any other read.
  *
  * @param name - The imported package's name, its key.
- * @returns The path and bytes of every entry. Fails with the database's or the store's error, or
- *   `PackageNotFound`, every one an export raises before it writes.
+ * @returns The path and bytes of every entry, sorted by path. Fails with the database's or the
+ *   store's error, or `PackageNotFound`, every one raised before anything is written.
  */
 export const exportEntries = Effect.fn("export.exportEntries")(function* exportEntries(
   name: StoredName,
@@ -111,38 +162,68 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
     return yield* new PackageNotFound({ package: name });
   }
 
-  /**
-   * The package's entries, a set the database delivers in no order it promises (`entriesOf`),
-   * ordered here by path in UTF-16 code units, the order the package readers list a package in
-   * (`readEntries` of `#pantry/package/read.ts`), so an export of one package is one zip, byte for
-   * byte, and a package read back lists its entries in the order they were written.
-   */
-  const listed = [
-    ...(yield* db.workload.entriesOf.once({ facts: {}, params: { package: name } })),
+  const encoder = new TextEncoder();
+  const documents = [
+    ...(yield* db.workload.documentsOf.once({ facts: {}, params: { package: name } })),
+  ];
+  const media = [
+    ...(yield* db.workload.mediaOf.once({ facts: {}, params: { package: name } })),
   ].toSorted((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
-  const entries = yield* Effect.forEach(
-    listed,
-    (entry): Effect.Effect<ZipEntry, EntriesError> => {
-      const path = storedPathOf(entry.path);
+  const texts = yield* Effect.forEach(
+    documents,
+    ({ path }) =>
+      Effect.map(
+        db.workload.documentTextOf.once({ facts: {}, params: { package: name, path } }),
+        (rows): ZipEntry => {
+          const [row] = rows;
+          if (row === undefined) {
+            throw new Error(
+              `The store holds the document ${path} of ${name} and no text of it, which "Stored document" forbids. Report it as a defect of the store.`,
+            );
+          }
 
-      switch (entry.body.tag) {
-        case "media":
-          return Effect.map(store.get(entry.body.digest), (bytes) => ({ bytes, path }));
-        case "document":
-          return db.workload.documentScan.once({ facts: {}, params: { package: name, path } }).pipe(
-            Effect.map((rows) => [...rows].reduce(addRow, emptyScan<Composed>())),
-            Effect.flatMap((scan) => scanXml({ package: name, path }, scan)),
-            Effect.map((bytes) => ({ bytes, path })),
-            Effect.withSpan("export.scanDocument", { attributes: { package: name, path } }),
-          );
-      }
-    },
+          return { bytes: encoder.encode(row.text), path: storedPathOf(path) };
+        },
+      ),
     { concurrency: pool.max },
   );
-  yield* Effect.annotateCurrentSpan({
-    documents: listed.filter(({ body }) => body.tag === "document").length,
-    entries: entries.length,
-  });
+  const files = yield* Effect.forEach(
+    media,
+    ({ mediaDigest, path }) =>
+      Effect.map(store.get(mediaDigest), (bytes): ZipEntry => ({
+        bytes,
+        path: storedPathOf(path),
+      })),
+    { concurrency: pool.max },
+  );
+  const [only, ...more] = documents;
+  const manifest =
+    only !== undefined && more.length === 0
+      ? derivedManifestOf(
+          name,
+          only,
+          media.map(({ path }) => path),
+        )
+      : yield* Effect.map(
+          db.workload.manifestOf.once({ facts: {}, params: { package: name } }),
+          (rows) => {
+            const [row] = rows;
+            if (row === undefined) {
+              throw new Error(
+                `The store holds ${name} with ${String(documents.length)} documents and no manifest, which admission writes for every package but a one-document one. Report it as a defect of the store.`,
+              );
+            }
+
+            return row.text;
+          },
+        );
+  const entries = [
+    { bytes: encoder.encode(manifest), path: storedPathOf(manifestPath) },
+    ...texts,
+    ...files,
+  ].toSorted((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
+
+  yield* Effect.annotateCurrentSpan({ documents: documents.length, entries: entries.length });
 
   return entries;
 });
