@@ -57,7 +57,7 @@ const ProbeRoot = g.schema("ConnectionProbe", [g.relation("Probe", { id: g.natur
  * The scratch installation's login, whose connection the cases build.
  */
 const rootLogin = g.login(ProbeRoot, "app", [
-  g.role(ProbeRoot, "reader", g.wholeEntriesOf(ProbeRoot)),
+  g.role(ProbeRoot, "reader", g.wholeEntriesOf(ProbeRoot), { contexts: [], scope: {}, writes: {} }),
 ]);
 
 /**
@@ -559,16 +559,16 @@ const isPasswordCommandError = (cause: unknown): cause is PasswordCommandError =
   cause instanceof PasswordCommandTimedOut;
 
 /**
- * The cause of a connection attempt's failure, which must be grizzle's `CredentialError`.
+ * The cause of a connection attempt's failure, which must be grizzle's `CredentialRefused`.
  *
  * @param failure - What the attempt failed with: a side's build's failure or a password's, or
  *   nothing where the attempt succeeded.
- * @returns The `CredentialError`'s cause where it is a password command's error, else nothing.
+ * @returns The `CredentialRefused`'s cause where it is a password command's error, else nothing.
  */
 const attemptCause = (
-  failure: gRuntime.CredentialError | Effect.Error<SideBuild> | undefined,
+  failure: g.CredentialFailure | Effect.Error<SideBuild> | undefined,
 ): PasswordCommandError | undefined => {
-  assert.instanceOf(failure, gRuntime.CredentialError);
+  assert.instanceOf(failure, g.CredentialRefused);
 
   return isPasswordCommandError(failure.cause) ? failure.cause : undefined;
 };
@@ -844,7 +844,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
   );
 
   it.effect(
-    "fail a login's connection attempt, never its build, with grizzle's CredentialError when its password file is blank, naming it, or absent, and refuse the migration identity's build, naming QTI_PIE_PG_MIGRATION_PASSWORD, where that password is empty or unset: every combination, exhausted",
+    "fail a login's connection attempt, never its build, with grizzle's CredentialRefused when its password file is blank, naming it, or absent, and refuse the migration identity's build, naming QTI_PIE_PG_MIGRATION_PASSWORD, where that password is empty or unset: every combination, exhausted",
     (ctx) =>
       Effect.gen(function* missingPasswords() {
         const scratch = yield* scratchFolders;
@@ -908,7 +908,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
                   );
                   assert.strictEqual(
                     Result.isFailure(loginPassword) ? loginPassword.failure._tag : undefined,
-                    "CredentialError",
+                    "CredentialRefused",
                   );
 
                   const cause = Result.isFailure(loginPassword)
@@ -1059,7 +1059,7 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
   );
 
   it.effect(
-    "runs QTI_PIE_PG_PASSWORD_COMMAND, never a shell, with the role as its one argument, its output trimmed the password, in place of both local passwords, and refuses a run that exits otherwise than 0, whatever it printed, prints no password or names no executable, with the command's own error, whose message names the command, the role and the setting: the cause of the attempt's CredentialError, or the failure of the runtime's build, which runs it first; every variant, exhausted",
+    "runs QTI_PIE_PG_PASSWORD_COMMAND, never a shell, with the role as its one argument, its output trimmed the password, in place of both local passwords, and refuses a run that exits otherwise than 0, whatever it printed, prints no password or names no executable, with the command's own error, whose message names the command, the role and the setting: the cause of the attempt's CredentialRefused, or the failure of the runtime's build, which runs it first; every variant, exhausted",
     (ctx) =>
       Effect.gen(function* passwordCommands() {
         const fs = yield* FileSystem.FileSystem;

@@ -55,9 +55,10 @@
  *   `cat-datestamps`);
  * - `keptTest` and `keptItems`: each variable an engine fed, the test's (with the engine of the
  *   session that fed it, its owner) and its items' (by item document), at its latest feed
- *   (`CatTestOutcomeLatest`, `CatItemOutcomeLatest`): the outcome that fed it, with its name,
- *   cardinality and what else the engine gave it, and its values, the value in force a report
- *   carries (reading `cat-results-reporting`);
+ *   (`CatTestOutcomeLatest`, `CatItemOutcomeLatest`): the outcome that fed it, with its name and
+ *   cardinality, its base type, interpretation, long interpretation, normal range and mastery value
+ *   each stated or unstated ({@link OutcomeBaseType} and its kin), its views, and its values, the
+ *   value in force a report carries (reading `cat-results-reporting`);
  * - `priorData`: the prior data the application gives each section's request, the relation parameter
  *   `catPriorDataOf` ({@link catPriorDataHeading}), which an application binds to its own query of
  *   the candidate (SERVE-needs 12) or passes as rows.
@@ -66,6 +67,14 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { endReadsOf, sittingReadsOf } from "#ledger/grading/reads.ts";
+import {
+  OutcomeBaseType,
+  OutcomeInterpretation,
+  OutcomeLongInterpretation,
+  OutcomeMasteryValue,
+  OutcomeNormalMaximum,
+  OutcomeNormalMinimum,
+} from "#ledger/cat-sessions.ts";
 import { anyText, LearnerId, SittingKey } from "#ledger/keys.ts";
 import type { DecisionSeed } from "#ledger/keys.ts";
 import { orderingRank } from "#ledger/ordering.ts";
@@ -100,9 +109,7 @@ type CatSittingTerms = SittingTerms &
   }>;
 
 /**
- * A natural number as a parent row carries it to the reads attached to it, an input of theirs: a
- * read that matches a relation's whole key at inputs holds at most one row of it, which an
- * `"option"` attachment needs proved.
+ * A natural number as a parent row carries it to the reads attached to it, an input of theirs.
  */
 type NaturalTerm = g.Term<
   g.DomainOf<typeof g.natural>,
@@ -135,13 +142,19 @@ type ReportedTerms = Readonly<{
 }>;
 
 /**
- * The reads of what an engine gave a reported outcome, each attached under a row that carries the
- * outcome's key ({@link ReportedTerms}): its base type, views, interpretation, long
- * interpretation, normal range and mastery value where it gave them, and its values, each by its
- * place `v` from 0, with the field of each a record holds.
+ * The reads of what an engine gave a reported outcome.
+ *
+ * - Attached under a row that carries the outcome's key ({@link ReportedTerms}): its views, and its
+ *   values, each by its place `v` from 0, with the field of each a record holds.
+ * - Matched in the parent row's rule at the outcome's key, each total over `CatOutcome`, one row an
+ *   outcome, two rules apart by the negation of its attribute's relation: `baseTypes`
+ *   ({@link OutcomeBaseType}), `interpretations` ({@link OutcomeInterpretation}),
+ *   `longInterpretations` ({@link OutcomeLongInterpretation}), `normalMaximums`
+ *   ({@link OutcomeNormalMaximum}), `normalMinimums` ({@link OutcomeNormalMinimum}) and
+ *   `masteryValues` ({@link OutcomeMasteryValue}).
  *
  * @param delivery - The Delivery level.
- * @returns The reads, by the name each is attached under.
+ * @returns The reads, by name.
  */
 const reportedReadsOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
@@ -154,11 +167,31 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
   });
 
   return {
-    baseType: (at: ReportedTerms) =>
-      g.query(delivery).rule((r) => {
-        const { baseType } = g.v(f.CatOutcomeBaseType, "reportedBaseType");
+    baseTypes: g
+      .query(delivery)
+      .rule((r) => {
+        const { child, o, s, section, stage } = g.v(f.CatOutcome, "statedBaseTypeOutcome");
+        const { baseType } = g.v(f.CatOutcomeBaseType, "statedBaseType");
 
-        return r.match(f.CatOutcomeBaseType, { ...keyOf(at), baseType }).find({ baseType });
+        return r
+          .match(f.CatOutcome, { child, o, s, section, stage })
+          .match(f.CatOutcomeBaseType, { baseType, child, o, s, section, stage })
+          .find({
+            attribute: OutcomeBaseType.make("stated", { baseType }),
+            child,
+            o,
+            s,
+            section,
+            stage,
+          });
+      })
+      .rule((r) => {
+        const { child, o, s, section, stage } = g.v(f.CatOutcome, "unstatedBaseTypeOutcome");
+
+        return r
+          .match(f.CatOutcome, { child, o, s, section, stage })
+          .where(r.not(f.CatOutcomeBaseType, { child, o, s, section, stage }))
+          .find({ attribute: OutcomeBaseType.make("unstated", {}), child, o, s, section, stage });
       }),
     fields: (at: ReportedTerms) =>
       g.query(delivery).rule((r) => {
@@ -166,35 +199,176 @@ const reportedReadsOf = (delivery: DeliveryLevel) => {
 
         return r.match(f.CatOutcomeValueField, { ...keyOf(at), field, v }).find({ field, v });
       }),
-    interpretation: (at: ReportedTerms) =>
-      g.query(delivery).rule((r) => {
-        const { text } = g.v(f.CatOutcomeInterpretation, "reportedInterpretation");
+    interpretations: g
+      .query(delivery)
+      .rule((r) => {
+        const { child, o, s, section, stage } = g.v(f.CatOutcome, "statedInterpretationOutcome");
+        const { text } = g.v(f.CatOutcomeInterpretation, "statedInterpretation");
 
-        return r.match(f.CatOutcomeInterpretation, { ...keyOf(at), text }).find({ text });
+        return r
+          .match(f.CatOutcome, { child, o, s, section, stage })
+          .match(f.CatOutcomeInterpretation, { child, o, s, section, stage, text })
+          .find({
+            attribute: OutcomeInterpretation.make("stated", { text }),
+            child,
+            o,
+            s,
+            section,
+            stage,
+          });
+      })
+      .rule((r) => {
+        const { child, o, s, section, stage } = g.v(f.CatOutcome, "unstatedInterpretationOutcome");
+
+        return r
+          .match(f.CatOutcome, { child, o, s, section, stage })
+          .where(r.not(f.CatOutcomeInterpretation, { child, o, s, section, stage }))
+          .find({
+            attribute: OutcomeInterpretation.make("unstated", {}),
+            child,
+            o,
+            s,
+            section,
+            stage,
+          });
       }),
-    longInterpretation: (at: ReportedTerms) =>
-      g.query(delivery).rule((r) => {
-        const { uri } = g.v(f.CatOutcomeLongInterpretation, "reportedLongInterpretation");
+    longInterpretations: g
+      .query(delivery)
+      .rule((r) => {
+        const { child, o, s, section, stage } = g.v(
+          f.CatOutcome,
+          "statedLongInterpretationOutcome",
+        );
+        const { uri } = g.v(f.CatOutcomeLongInterpretation, "statedLongInterpretation");
 
-        return r.match(f.CatOutcomeLongInterpretation, { ...keyOf(at), uri }).find({ uri });
+        return r
+          .match(f.CatOutcome, { child, o, s, section, stage })
+          .match(f.CatOutcomeLongInterpretation, { child, o, s, section, stage, uri })
+          .find({
+            attribute: OutcomeLongInterpretation.make("stated", { uri }),
+            child,
+            o,
+            s,
+            section,
+            stage,
+          });
+      })
+      .rule((r) => {
+        const { child, o, s, section, stage } = g.v(
+          f.CatOutcome,
+          "unstatedLongInterpretationOutcome",
+        );
+
+        return r
+          .match(f.CatOutcome, { child, o, s, section, stage })
+          .where(r.not(f.CatOutcomeLongInterpretation, { child, o, s, section, stage }))
+          .find({
+            attribute: OutcomeLongInterpretation.make("unstated", {}),
+            child,
+            o,
+            s,
+            section,
+            stage,
+          });
       }),
-    masteryValue: (at: ReportedTerms) =>
-      g.query(delivery).rule((r) => {
-        const { value } = g.v(f.CatOutcomeMasteryValue, "reportedMastery");
+    masteryValues: g
+      .query(delivery)
+      .rule((r) => {
+        const { child, o, s, section, stage } = g.v(f.CatOutcome, "statedMasteryValueOutcome");
+        const { value } = g.v(f.CatOutcomeMasteryValue, "statedMasteryValue");
 
-        return r.match(f.CatOutcomeMasteryValue, { ...keyOf(at), value }).find({ value });
+        return r
+          .match(f.CatOutcome, { child, o, s, section, stage })
+          .match(f.CatOutcomeMasteryValue, { child, o, s, section, stage, value })
+          .find({
+            attribute: OutcomeMasteryValue.make("stated", { value }),
+            child,
+            o,
+            s,
+            section,
+            stage,
+          });
+      })
+      .rule((r) => {
+        const { child, o, s, section, stage } = g.v(f.CatOutcome, "unstatedMasteryValueOutcome");
+
+        return r
+          .match(f.CatOutcome, { child, o, s, section, stage })
+          .where(r.not(f.CatOutcomeMasteryValue, { child, o, s, section, stage }))
+          .find({
+            attribute: OutcomeMasteryValue.make("unstated", {}),
+            child,
+            o,
+            s,
+            section,
+            stage,
+          });
       }),
-    normalMaximum: (at: ReportedTerms) =>
-      g.query(delivery).rule((r) => {
-        const { value } = g.v(f.CatOutcomeNormalMaximum, "reportedMaximum");
+    normalMaximums: g
+      .query(delivery)
+      .rule((r) => {
+        const { child, o, s, section, stage } = g.v(f.CatOutcome, "statedNormalMaximumOutcome");
+        const { value } = g.v(f.CatOutcomeNormalMaximum, "statedNormalMaximum");
 
-        return r.match(f.CatOutcomeNormalMaximum, { ...keyOf(at), value }).find({ value });
+        return r
+          .match(f.CatOutcome, { child, o, s, section, stage })
+          .match(f.CatOutcomeNormalMaximum, { child, o, s, section, stage, value })
+          .find({
+            attribute: OutcomeNormalMaximum.make("stated", { value }),
+            child,
+            o,
+            s,
+            section,
+            stage,
+          });
+      })
+      .rule((r) => {
+        const { child, o, s, section, stage } = g.v(f.CatOutcome, "unstatedNormalMaximumOutcome");
+
+        return r
+          .match(f.CatOutcome, { child, o, s, section, stage })
+          .where(r.not(f.CatOutcomeNormalMaximum, { child, o, s, section, stage }))
+          .find({
+            attribute: OutcomeNormalMaximum.make("unstated", {}),
+            child,
+            o,
+            s,
+            section,
+            stage,
+          });
       }),
-    normalMinimum: (at: ReportedTerms) =>
-      g.query(delivery).rule((r) => {
-        const { value } = g.v(f.CatOutcomeNormalMinimum, "reportedMinimum");
+    normalMinimums: g
+      .query(delivery)
+      .rule((r) => {
+        const { child, o, s, section, stage } = g.v(f.CatOutcome, "statedNormalMinimumOutcome");
+        const { value } = g.v(f.CatOutcomeNormalMinimum, "statedNormalMinimum");
 
-        return r.match(f.CatOutcomeNormalMinimum, { ...keyOf(at), value }).find({ value });
+        return r
+          .match(f.CatOutcome, { child, o, s, section, stage })
+          .match(f.CatOutcomeNormalMinimum, { child, o, s, section, stage, value })
+          .find({
+            attribute: OutcomeNormalMinimum.make("stated", { value }),
+            child,
+            o,
+            s,
+            section,
+            stage,
+          });
+      })
+      .rule((r) => {
+        const { child, o, s, section, stage } = g.v(f.CatOutcome, "unstatedNormalMinimumOutcome");
+
+        return r
+          .match(f.CatOutcome, { child, o, s, section, stage })
+          .where(r.not(f.CatOutcomeNormalMinimum, { child, o, s, section, stage }))
+          .find({
+            attribute: OutcomeNormalMinimum.make("unstated", {}),
+            child,
+            o,
+            s,
+            section,
+            stage,
+          });
       }),
     values: (at: ReportedTerms) =>
       g.query(delivery).rule((r) => {
@@ -290,6 +464,27 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
             target,
           } = g.v(f.CatItemOutcomeLatest, "catKeptItem");
           const { cardinality, identifier } = g.v(f.CatOutcome, "catKeptItemOutcome");
+          const { attribute: baseType } = g.v(reported.baseTypes, "catKeptItemBaseType");
+          const { attribute: interpretation } = g.v(
+            reported.interpretations,
+            "catKeptItemInterpretation",
+          );
+          const { attribute: longInterpretation } = g.v(
+            reported.longInterpretations,
+            "catKeptItemLongInterpretation",
+          );
+          const { attribute: masteryValue } = g.v(
+            reported.masteryValues,
+            "catKeptItemMasteryValue",
+          );
+          const { attribute: normalMaximum } = g.v(
+            reported.normalMaximums,
+            "catKeptItemNormalMaximum",
+          );
+          const { attribute: normalMinimum } = g.v(
+            reported.normalMinimums,
+            "catKeptItemNormalMinimum",
+          );
 
           return r
             .match(f.CatItemOutcomeLatest, {
@@ -303,11 +498,51 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
               target,
             })
             .match(f.CatOutcome, { cardinality, child, identifier, o, s, section, stage })
+            .match(reported.baseTypes, { attribute: baseType, child, o, s, section, stage })
+            .match(reported.interpretations, {
+              attribute: interpretation,
+              child,
+              o,
+              s,
+              section,
+              stage,
+            })
+            .match(reported.longInterpretations, {
+              attribute: longInterpretation,
+              child,
+              o,
+              s,
+              section,
+              stage,
+            })
+            .match(reported.masteryValues, { attribute: masteryValue, child, o, s, section, stage })
+            .match(reported.normalMaximums, {
+              attribute: normalMaximum,
+              child,
+              o,
+              s,
+              section,
+              stage,
+            })
+            .match(reported.normalMinimums, {
+              attribute: normalMinimum,
+              child,
+              o,
+              s,
+              section,
+              stage,
+            })
             .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
             .find({
+              baseType,
               cardinality,
               child,
               identifier,
+              interpretation,
+              longInterpretation,
+              masteryValue,
+              normalMaximum,
+              normalMinimum,
               o,
               package: pkg,
               path,
@@ -317,13 +552,7 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
               target,
             });
         })
-        .attach("baseType", reported.baseType, "option")
         .attach("views", reported.views, "array")
-        .attach("interpretation", reported.interpretation, "option")
-        .attach("longInterpretation", reported.longInterpretation, "option")
-        .attach("normalMaximum", reported.normalMaximum, "option")
-        .attach("normalMinimum", reported.normalMinimum, "option")
-        .attach("masteryValue", reported.masteryValue, "option")
         .attach("values", reported.values, "array")
         .attach("fields", reported.fields, "array"),
     keptTest: (sitting: CatSittingTerms) =>
@@ -336,21 +565,86 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
           );
           const { engine } = g.v(f.CatSession, "catKeptTestSession");
           const { cardinality, identifier } = g.v(f.CatOutcome, "catKeptTestOutcome");
+          const { attribute: baseType } = g.v(reported.baseTypes, "catKeptTestBaseType");
+          const { attribute: interpretation } = g.v(
+            reported.interpretations,
+            "catKeptTestInterpretation",
+          );
+          const { attribute: longInterpretation } = g.v(
+            reported.longInterpretations,
+            "catKeptTestLongInterpretation",
+          );
+          const { attribute: masteryValue } = g.v(
+            reported.masteryValues,
+            "catKeptTestMasteryValue",
+          );
+          const { attribute: normalMaximum } = g.v(
+            reported.normalMaximums,
+            "catKeptTestNormalMaximum",
+          );
+          const { attribute: normalMinimum } = g.v(
+            reported.normalMinimums,
+            "catKeptTestNormalMinimum",
+          );
 
           return r
             .match(f.CatTestOutcomeLatest, { child, o, s, section, stage, target })
             .match(f.CatSession, { child, engine, section, stage })
             .match(f.CatOutcome, { cardinality, child, identifier, o, s, section, stage })
+            .match(reported.baseTypes, { attribute: baseType, child, o, s, section, stage })
+            .match(reported.interpretations, {
+              attribute: interpretation,
+              child,
+              o,
+              s,
+              section,
+              stage,
+            })
+            .match(reported.longInterpretations, {
+              attribute: longInterpretation,
+              child,
+              o,
+              s,
+              section,
+              stage,
+            })
+            .match(reported.masteryValues, { attribute: masteryValue, child, o, s, section, stage })
+            .match(reported.normalMaximums, {
+              attribute: normalMaximum,
+              child,
+              o,
+              s,
+              section,
+              stage,
+            })
+            .match(reported.normalMinimums, {
+              attribute: normalMinimum,
+              child,
+              o,
+              s,
+              section,
+              stage,
+            })
             .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
-            .find({ cardinality, child, engine, identifier, o, s, section, stage, target });
+            .find({
+              baseType,
+              cardinality,
+              child,
+              engine,
+              identifier,
+              interpretation,
+              longInterpretation,
+              masteryValue,
+              normalMaximum,
+              normalMinimum,
+              o,
+              s,
+              section,
+              stage,
+              target,
+            });
         })
-        .attach("baseType", reported.baseType, "option")
         .attach("views", reported.views, "array")
-        .attach("interpretation", reported.interpretation, "option")
-        .attach("longInterpretation", reported.longInterpretation, "option")
-        .attach("normalMaximum", reported.normalMaximum, "option")
-        .attach("normalMinimum", reported.normalMinimum, "option")
-        .attach("masteryValue", reported.masteryValue, "option")
         .attach("values", reported.values, "array")
         .attach("fields", reported.fields, "array"),
     linear: (sitting: CatSittingTerms) =>

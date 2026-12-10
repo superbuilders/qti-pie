@@ -5,9 +5,10 @@
  * grizzle check holds it to the compile.
  */
 import * as gRuntime from "@bjornpagen/grizzle/runtime"
+import { Result } from "effect"
 import type config from "../../../grizzle.config.ts"
 import file from "./check_loader.json.mjs"
 
 const login = "check_loader"
 
-export default gRuntime.servedLogin<typeof config, typeof login>(file, login)
+export default Result.getOrThrow(gRuntime.servedLogin<typeof config, typeof login>(file, login))

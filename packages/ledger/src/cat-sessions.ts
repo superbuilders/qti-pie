@@ -74,6 +74,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
+import { BaseType } from "@qti-pie/pantry/grammar/install.ts";
 import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 import type { catRegistrationsOf } from "#ledger/cat/registrations.ts";
 import {
@@ -108,6 +109,119 @@ export const CatView = g.closed.ordered("CatView", [
 ]);
 
 /**
+ * The arms of {@link OutcomeBaseType}.
+ */
+export const OutcomeBaseTypeKind = g.closed.unordered("OutcomeBaseTypeKind", [
+  "unstated",
+  "stated",
+]);
+
+/**
+ * A reported CAT outcome's base type as the CAT read gives it: `stated` with the `baseType` the
+ * engine gave it (`CatOutcomeBaseType`), or `unstated` where the engine's outcome declaration
+ * states no `base-type` (the attribute is optional, QTI 3.0.1 outcome declaration).
+ */
+export const OutcomeBaseType = g.variant("OutcomeBaseType", OutcomeBaseTypeKind, {
+  stated: { baseType: g.closedId(BaseType) },
+  unstated: {},
+});
+
+/**
+ * The arms of {@link OutcomeInterpretation}.
+ */
+export const OutcomeInterpretationKind = g.closed.unordered("OutcomeInterpretationKind", [
+  "unstated",
+  "stated",
+]);
+
+/**
+ * A reported CAT outcome's interpretation as the CAT read gives it: `stated` with the `text` the
+ * engine gave it (`CatOutcomeInterpretation`), or `unstated` where the engine's outcome declaration
+ * states no `interpretation` (the attribute is optional, QTI 3.0.1 outcome declaration).
+ */
+export const OutcomeInterpretation = g.variant("OutcomeInterpretation", OutcomeInterpretationKind, {
+  stated: { text: anyText },
+  unstated: {},
+});
+
+/**
+ * The arms of {@link OutcomeLongInterpretation}.
+ */
+export const OutcomeLongInterpretationKind = g.closed.unordered("OutcomeLongInterpretationKind", [
+  "unstated",
+  "stated",
+]);
+
+/**
+ * A reported CAT outcome's long interpretation as the CAT read gives it: `stated` with the `uri`
+ * the engine gave it (`CatOutcomeLongInterpretation`), or `unstated` where the engine's outcome
+ * declaration states no `long-interpretation` (the attribute is optional, QTI 3.0.1 outcome
+ * declaration).
+ */
+export const OutcomeLongInterpretation = g.variant(
+  "OutcomeLongInterpretation",
+  OutcomeLongInterpretationKind,
+  {
+    stated: { uri: anyText },
+    unstated: {},
+  },
+);
+
+/**
+ * The arms of {@link OutcomeNormalMaximum}.
+ */
+export const OutcomeNormalMaximumKind = g.closed.unordered("OutcomeNormalMaximumKind", [
+  "unstated",
+  "stated",
+]);
+
+/**
+ * A reported CAT outcome's normal maximum as the CAT read gives it: `stated` with the `value` the
+ * engine gave it (`CatOutcomeNormalMaximum`), or `unstated` where the engine's outcome declaration
+ * states no `normal-maximum` (the attribute is optional, QTI 3.0.1 outcome declaration).
+ */
+export const OutcomeNormalMaximum = g.variant("OutcomeNormalMaximum", OutcomeNormalMaximumKind, {
+  stated: { value: QtiFloat },
+  unstated: {},
+});
+
+/**
+ * The arms of {@link OutcomeNormalMinimum}.
+ */
+export const OutcomeNormalMinimumKind = g.closed.unordered("OutcomeNormalMinimumKind", [
+  "unstated",
+  "stated",
+]);
+
+/**
+ * A reported CAT outcome's normal minimum as the CAT read gives it: `stated` with the `value` the
+ * engine gave it (`CatOutcomeNormalMinimum`), or `unstated` where the engine's outcome declaration
+ * states no `normal-minimum` (the attribute is optional, QTI 3.0.1 outcome declaration).
+ */
+export const OutcomeNormalMinimum = g.variant("OutcomeNormalMinimum", OutcomeNormalMinimumKind, {
+  stated: { value: QtiFloat },
+  unstated: {},
+});
+
+/**
+ * The arms of {@link OutcomeMasteryValue}.
+ */
+export const OutcomeMasteryValueKind = g.closed.unordered("OutcomeMasteryValueKind", [
+  "unstated",
+  "stated",
+]);
+
+/**
+ * A reported CAT outcome's mastery value as the CAT read gives it: `stated` with the `value` the
+ * engine gave it (`CatOutcomeMasteryValue`), or `unstated` where the engine's outcome declaration
+ * states no `mastery-value` (the attribute is optional, QTI 3.0.1 outcome declaration).
+ */
+export const OutcomeMasteryValue = g.variant("OutcomeMasteryValue", OutcomeMasteryValueKind, {
+  stated: { value: QtiFloat },
+  unstated: {},
+});
+
+/**
  * The candidate session relations and the laws their own rows state.
  *
  * @param qti - The registry level, pantry's views beneath it.
@@ -122,7 +236,7 @@ export const catSessionsOf = (
   registrations: ReturnType<typeof catRegistrationsOf>,
   sittings: ReturnType<typeof sittingTablesOf>["tables"],
 ) => {
-  const { BaseType, Cardinality, Document, Package } = qti.relations;
+  const { Cardinality, Document, Package } = qti.relations;
   const { CatSection, CatSectionRequest } = registrations.tables;
   const { TestMoment } = sittings;
 

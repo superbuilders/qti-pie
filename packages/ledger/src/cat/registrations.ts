@@ -906,31 +906,28 @@ export const catRegistrationViewsOf = (ledger: StoredLevel) => {
  * them.
  */
 export const catRegistrationWrites = {
-  insert: [
-    "CatSectionMoment",
-    "CatSectionRequest",
-    "CatSectionRequestUsagedata",
-    "CatSectionRequestMetadata",
-    "CatSection",
-    "CatSectionRead",
-    "CatSectionReadItem",
-    "CatSectionReadSection",
-    "CatSectionReadUsagedata",
-    "CatSectionReadMetadata",
-    "CatSectionEnd",
-    "CatSectionIncident",
-    "CatSectionIncidentStatus",
-    "CatSectionIncidentMinor",
-    "CatSectionIncidentDescription",
-    "CatSectionIncidentInvalid",
-  ],
-  write: [],
+  CatSection: "insert",
+  CatSectionEnd: "insert",
+  CatSectionIncident: "insert",
+  CatSectionIncidentDescription: "insert",
+  CatSectionIncidentInvalid: "insert",
+  CatSectionIncidentMinor: "insert",
+  CatSectionIncidentStatus: "insert",
+  CatSectionMoment: "insert",
+  CatSectionRead: "insert",
+  CatSectionReadItem: "insert",
+  CatSectionReadMetadata: "insert",
+  CatSectionReadSection: "insert",
+  CatSectionReadUsagedata: "insert",
+  CatSectionRequest: "insert",
+  CatSectionRequestMetadata: "insert",
+  CatSectionRequestUsagedata: "insert",
 } as const;
 
 /**
  * The name of a relation a registration's write inserts.
  */
-export type CatRegistrationName = (typeof catRegistrationWrites.insert)[number];
+export type CatRegistrationName = keyof typeof catRegistrationWrites;
 
 /**
  * A registration's write's rows, under each relation's name, as a host holds them: every instant

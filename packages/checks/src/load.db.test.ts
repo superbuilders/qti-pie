@@ -117,9 +117,8 @@ const at = (line: bigint, test: string, document: string): PageRecord => ({
 const currentOf = (store: string) =>
   Effect.gen(function* current() {
     const db = yield* readerDb;
-    const input = { facts: {}, params: {} };
-    const refusals = yield* db.workload.currentRefusals.once(input);
-    const passes = yield* db.workload.currentPasses.once(input);
+    const refusals = yield* db.workload.currentRefusals.once();
+    const passes = yield* db.workload.currentPasses.once();
 
     return {
       passes: [...passes]
@@ -137,7 +136,7 @@ const currentOf = (store: string) =>
 const testsOf = (store: string) =>
   Effect.gen(function* tests() {
     const db = yield* readerDb;
-    const counts = yield* db.workload.currentTestCounts.once({ facts: {}, params: {} });
+    const counts = yield* db.workload.currentTestCounts.once();
 
     return [...counts].filter((row) => row.store === store).map((row) => row.tests);
   });
@@ -261,7 +260,7 @@ describe("the Checks level, pull after pull", () => {
       assert.deepStrictEqual(yield* testsOf("s"), [2n]);
 
       const db = yield* readerDb;
-      const plan = yield* db.workload.pullRefusedCounts.once({ facts: {}, params: {} });
+      const plan = yield* db.workload.pullRefusedCounts.once();
 
       assert.deepStrictEqual(
         [...plan]
@@ -295,7 +294,7 @@ describe("the Checks level, pull after pull", () => {
         );
 
         const db = yield* readerDb;
-        const kept = yield* db.workload.refusedRecords.once({ facts: {}, params: {} });
+        const kept = yield* db.workload.refusedRecords.once();
 
         assert.deepStrictEqual(
           [...kept]
@@ -347,7 +346,7 @@ describe("the Checks level, pull after pull", () => {
 
         yield* closePull({ PullDone: [{ refused: 3n, source: 1n, store: "apart", tests: 1n }] });
 
-        const current = yield* db.workload.currentRefusedRecords.once({ facts: {}, params: {} });
+        const current = yield* db.workload.currentRefusedRecords.once();
 
         assert.deepStrictEqual(
           [...current]

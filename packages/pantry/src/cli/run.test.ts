@@ -45,7 +45,7 @@ import { scratchDirectory } from "#pantry/test/scratch.ts";
  * read from the prototype's name without constructing an error. A tag grizzle renames fails the
  * roster test below instead of silently mapping to `internal`.
  */
-const grizzleErrors = [g.CredentialError, gRuntime.OpenError, gRuntime.TokenRefused].map(
+const grizzleErrors = [g.CredentialRefused, gRuntime.OpenError, gRuntime.TokenRefused].map(
   (error) => ({
     name: error.name,
     tag: error.prototype.name,
@@ -97,8 +97,8 @@ describe("describeFailure and exitCodeOf", () => {
     assert.strictEqual(exitCodeOf(Exit.fail(readFailed)), 74);
   });
 
-  it("a bare CredentialError, the role name primedConnection's prefix cannot make, exits 78 as config", () => {
-    const unmade = new g.CredentialError({ cause: "the role name passes PostgreSQL's 63 bytes" });
+  it("a bare CredentialRefused, the role name primedConnection's prefix cannot make, exits 78 as config", () => {
+    const unmade = new g.CredentialRefused({ cause: "the role name passes PostgreSQL's 63 bytes" });
 
     assert.strictEqual(describeFailure(unmade).kind, "config");
     assert.strictEqual(exitCodeOf(Exit.fail(unmade)), 78);

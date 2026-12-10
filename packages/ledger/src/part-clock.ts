@@ -26,7 +26,7 @@ import * as g from "@bjornpagen/grizzle";
 import { Chars } from "@qti-pie/pantry/grammar/install.ts";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
-import { asMicros, Micros, Moment, PartEndedBy, toMicros } from "#ledger/sittings.ts";
+import { asMicros, Micros, PartEndedBy, toMicros } from "#ledger/sittings.ts";
 
 /**
  * The arms of {@link PartTitle}.
@@ -242,7 +242,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
     return r
       .match(PartStop, { at, child, part, stage })
       .match(PartRunOut, { at: ranOut, child, part, stage })
-      .where(r.le(ranOut, g.Num.numeric(at)))
+      .where(r.le(ranOut, g.Type.cast(at, g.numeric)))
       .find({ child, part, stage });
   });
 
@@ -326,14 +326,12 @@ export const partClockOf = (delivery: DeliveryLevel) => {
           counted: asMicros(
             g.Num.add(
               g.Type.base(banked),
-              g.Num.numeric(
+              g.Type.cast(
                 g.Num.sub(
-                  g.Num.sub(
-                    g.Type.base(g.Range.upper(during, Moment)),
-                    g.Type.base(g.Range.lower(during, Moment)),
-                  ),
+                  g.Num.sub(g.Type.base(g.Range.upper(during)), g.Type.base(g.Range.lower(during))),
                   1n,
                 ),
+                g.numeric,
               ),
             ),
           ),
@@ -356,20 +354,18 @@ export const partClockOf = (delivery: DeliveryLevel) => {
           counted: asMicros(
             g.Num.add(
               g.Type.base(banked),
-              g.Num.numeric(
+              g.Type.cast(
                 g.Num.sub(
-                  g.Num.sub(
-                    g.Type.base(g.Range.upper(during, Moment)),
-                    g.Type.base(g.Range.lower(during, Moment)),
-                  ),
+                  g.Num.sub(g.Type.base(g.Range.upper(during)), g.Type.base(g.Range.lower(during))),
                   1n,
                 ),
+                g.numeric,
               ),
             ),
           ),
           standing: PartStanding.make("openFloored", {
             unlockAt: g.Num.add(
-              g.Num.numeric(g.Type.base(g.Range.lower(during, Moment))),
+              g.Type.cast(g.Type.base(g.Range.lower(during)), g.numeric),
               g.Num.sub(floor, g.Type.base(banked)),
             ),
           }),
@@ -392,22 +388,23 @@ export const partClockOf = (delivery: DeliveryLevel) => {
             g.Logic.least(
               g.Num.add(
                 g.Type.base(banked),
-                g.Num.numeric(
+                g.Type.cast(
                   g.Num.sub(
                     g.Num.sub(
-                      g.Type.base(g.Range.upper(during, Moment)),
-                      g.Type.base(g.Range.lower(during, Moment)),
+                      g.Type.base(g.Range.upper(during)),
+                      g.Type.base(g.Range.lower(during)),
                     ),
                     1n,
                   ),
+                  g.numeric,
                 ),
               ),
-              g.Num.numeric(g.Type.base(micros)),
+              g.Type.cast(g.Type.base(micros), g.numeric),
             ),
           ),
           standing: PartStanding.make("openTimed", {
             endsAt: g.Num.add(
-              g.Num.numeric(g.Type.base(g.Range.lower(during, Moment))),
+              g.Type.cast(g.Type.base(g.Range.lower(during)), g.numeric),
               g.Num.sub(g.Type.base(micros), g.Type.base(banked)),
             ),
           }),
@@ -432,26 +429,27 @@ export const partClockOf = (delivery: DeliveryLevel) => {
             g.Logic.least(
               g.Num.add(
                 g.Type.base(banked),
-                g.Num.numeric(
+                g.Type.cast(
                   g.Num.sub(
                     g.Num.sub(
-                      g.Type.base(g.Range.upper(during, Moment)),
-                      g.Type.base(g.Range.lower(during, Moment)),
+                      g.Type.base(g.Range.upper(during)),
+                      g.Type.base(g.Range.lower(during)),
                     ),
                     1n,
                   ),
+                  g.numeric,
                 ),
               ),
-              g.Num.numeric(g.Type.base(micros)),
+              g.Type.cast(g.Type.base(micros), g.numeric),
             ),
           ),
           standing: PartStanding.make("openTimedFloored", {
             endsAt: g.Num.add(
-              g.Num.numeric(g.Type.base(g.Range.lower(during, Moment))),
+              g.Type.cast(g.Type.base(g.Range.lower(during)), g.numeric),
               g.Num.sub(g.Type.base(micros), g.Type.base(banked)),
             ),
             unlockAt: g.Num.add(
-              g.Num.numeric(g.Type.base(g.Range.lower(during, Moment))),
+              g.Type.cast(g.Type.base(g.Range.lower(during)), g.numeric),
               g.Num.sub(floor, g.Type.base(banked)),
             ),
           }),
@@ -488,14 +486,12 @@ export const partClockOf = (delivery: DeliveryLevel) => {
           counted: asMicros(
             g.Num.add(
               g.Type.base(banked),
-              g.Num.numeric(
+              g.Type.cast(
                 g.Num.sub(
-                  g.Num.sub(
-                    g.Type.base(g.Range.upper(during, Moment)),
-                    g.Type.base(g.Range.lower(during, Moment)),
-                  ),
+                  g.Num.sub(g.Type.base(g.Range.upper(during)), g.Type.base(g.Range.lower(during))),
                   1n,
                 ),
+                g.numeric,
               ),
             ),
           ),
@@ -520,17 +516,18 @@ export const partClockOf = (delivery: DeliveryLevel) => {
             g.Logic.least(
               g.Num.add(
                 g.Type.base(banked),
-                g.Num.numeric(
+                g.Type.cast(
                   g.Num.sub(
                     g.Num.sub(
-                      g.Type.base(g.Range.upper(during, Moment)),
-                      g.Type.base(g.Range.lower(during, Moment)),
+                      g.Type.base(g.Range.upper(during)),
+                      g.Type.base(g.Range.lower(during)),
                     ),
                     1n,
                   ),
+                  g.numeric,
                 ),
               ),
-              g.Num.numeric(g.Type.base(micros)),
+              g.Type.cast(g.Type.base(micros), g.numeric),
             ),
           ),
           standing: PartStanding.make("ended", { at, by }),

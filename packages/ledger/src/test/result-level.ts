@@ -86,7 +86,7 @@ import {
 } from "#ledger/grading/writes.ts";
 import { LearnerId, SittingKey } from "#ledger/keys.ts";
 import { ledgerOf, sessionWrites } from "#ledger/ledger.ts";
-import { Moment, Reading, readingKey } from "#ledger/sittings.ts";
+import { Reading, readingKey } from "#ledger/sittings.ts";
 import type { GraderVersion, Roster } from "#ledger/registry/contract.ts";
 import { registryOf } from "#ledger/registry/levels.ts";
 import { customOperators } from "#ledger/registry/operators.ts";
@@ -192,24 +192,17 @@ const {
  * recording.
  */
 const Suite = g.role(ResultLevel, "result_runner", g.wholeEntriesOf(ResultLevel), {
-  insert: [
-    ...sessionWrites.insert,
-    ...evaluationWrites.insert,
-    ...gradeWrites.insert,
-    ...sittingWrites.insert,
-    ...speechWrites.insert,
-    ...catRegistrationWrites.insert,
-    ...catWrites.insert,
-  ],
-  write: [
-    ...sessionWrites.write,
-    ...evaluationWrites.write,
-    ...gradeWrites.write,
-    ...sittingWrites.write,
-    ...speechWrites.write,
-    ...catRegistrationWrites.write,
-    ...catWrites.write,
-  ],
+  contexts: [],
+  scope: {},
+  writes: {
+    ...sessionWrites,
+    ...evaluationWrites,
+    ...gradeWrites,
+    ...sittingWrites,
+    ...speechWrites,
+    ...catRegistrationWrites,
+    ...catWrites,
+  },
 });
 
 /**
@@ -225,12 +218,11 @@ export const ResultPublisher = publisherOf(ResultLevel).PublisherApp;
  * put under the child's exclusive borrow, as {@link Suite}'s entries, starts, saves and
  * presentations, signs of presence too, put them.
  */
-const PresenceRunner = g.role(
-  ResultLevel,
-  "presence_runner",
-  g.wholeEntriesOf(ResultLevel),
-  presenceWrites,
-);
+const PresenceRunner = g.role(ResultLevel, "presence_runner", g.wholeEntriesOf(ResultLevel), {
+  contexts: [],
+  scope: {},
+  writes: presenceWrites,
+});
 
 /**
  * The test runtime's programs over the composition.
@@ -591,13 +583,13 @@ const windowsOf = g.query(ResultLevel).rule((r) => {
     })
     .find({
       began,
-      from: g.Range.lower(during, Moment),
+      from: g.Range.lower(during),
       k,
       n,
       priorEnd,
       priorK,
       stage,
-      to: g.Range.upper(during, Moment),
+      to: g.Range.upper(during),
     });
 });
 
@@ -1335,8 +1327,9 @@ const seatedSitting = g.query(Seating).rule((r) => {
  * accounts.
  */
 const SeatRunner = g.role(Seating, "seat_runner", g.wholeEntriesOf(Seating), {
-  insert: [...sittingWrites.insert],
-  write: ["Seat", ...sittingWrites.write],
+  contexts: [],
+  scope: {},
+  writes: { ...sittingWrites, Seat: "write" },
 });
 
 /**

@@ -87,6 +87,20 @@ import { gradedLawsOf } from "#ledger/graded-laws.ts";
 import { itemSessionsOf } from "#ledger/item-sessions.ts";
 import { named } from "#ledger/laws.ts";
 import type { ledgerOf } from "#ledger/ledger.ts";
+import {
+  OutcomeBaseType,
+  OutcomeBaseTypeKind,
+  OutcomeInterpretation,
+  OutcomeInterpretationKind,
+  OutcomeLongInterpretation,
+  OutcomeLongInterpretationKind,
+  OutcomeMasteryValue,
+  OutcomeMasteryValueKind,
+  OutcomeNormalMaximum,
+  OutcomeNormalMaximumKind,
+  OutcomeNormalMinimum,
+  OutcomeNormalMinimumKind,
+} from "#ledger/cat-sessions.ts";
 import { moduleHeldOf } from "#ledger/module-held.ts";
 import {
   PartFloor,
@@ -106,7 +120,7 @@ import { resultRelationsOf } from "#ledger/results.ts";
 import { servableOf } from "#ledger/servable.ts";
 import { sessionAttemptsOf } from "#ledger/session-attempts.ts";
 import { sessionControlsOf } from "#ledger/session-control.ts";
-import { asMicros, clockTop, Moment } from "#ledger/sittings.ts";
+import { asMicros, clockTop } from "#ledger/sittings.ts";
 import { testLawsOf } from "#ledger/test-laws.ts";
 
 /**
@@ -198,7 +212,7 @@ const dayMicros = 86_400_000_000n;
 /**
  * A sitting's last beacon ({@link LastPresence}): the last microsecond of a window, one before its
  * end, so never past the last microsecond of the clock's top; its lower end the one before a
- * window's earliest end ({@link Moment}).
+ * window's earliest end (`Moment`, `#ledger/sittings.ts`).
  */
 const lastBeaconKey = Symbol("LastBeacon");
 
@@ -210,7 +224,7 @@ const LastBeacon = named(
 /**
  * The first microsecond of a piece of a sitting's presence ({@link presentPieces}): the later of
  * its window's first beacon and its presentation's instant, so never before the clock's 0, which a
- * window's start is not ({@link Moment}).
+ * window's start is not (`Moment`, `#ledger/sittings.ts`).
  */
 const pieceStartKey = Symbol("PieceStart");
 
@@ -222,7 +236,8 @@ const PieceStart = named(
 /**
  * The end of a piece of a sitting's presence ({@link presentPieces}), one past its last
  * microsecond: the earlier of its window's last beacon and its presentation's end, so never past
- * the last microsecond of the clock's top, which a window's end is not ({@link Moment}).
+ * the last microsecond of the clock's top, which a window's end is not (`Moment`,
+ * `#ledger/sittings.ts`).
  */
 const pieceEndKey = Symbol("PieceEnd");
 
@@ -794,7 +809,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(PresenceSessionLast, { child, k, n, stage })
         .match(Presence, { child, during, n, stage })
         .find({
-          at: g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8),
+          at: g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during)), 1n), g.int8),
           child,
           k,
           stage,
@@ -915,7 +930,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
       .match(minimumParts, { package: pkg, part, path, seconds })
       .find({
         child,
-        micros: r.max(g.Num.mul(g.Num.numeric(seconds), 1_000_000n)),
+        micros: r.max(g.Num.mul(g.Type.cast(seconds, g.numeric), 1_000_000n)),
         part,
         stage,
       });
@@ -975,7 +990,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(timedSittingParts, { child, part, seconds, stage })
         .find({
           child,
-          floor: g.Num.mul(g.Num.numeric(seconds), 1_000_000n),
+          floor: g.Num.mul(g.Type.cast(seconds, g.numeric), 1_000_000n),
           micros,
           part,
           stage,
@@ -1064,8 +1079,8 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     .rule((r) => {
       const { at: start, child, part, stage } = g.v(partStarts, "openPieceStart");
       const { during } = g.v(Presence, "openPieceWindow");
-      const from = g.Logic.greatest(g.Type.base(g.Range.lower(during, Moment)), start);
-      const to = g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8);
+      const from = g.Logic.greatest(g.Type.base(g.Range.lower(during)), start);
+      const to = g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during)), 1n), g.int8);
 
       return r
         .match(partStarts, { at: start, child, part, stage })
@@ -1077,9 +1092,9 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
       const { at: start, child, part, stage } = g.v(partStarts, "endedPieceStart");
       const { at: ended } = g.v(partStops, "endedPieceStop");
       const { during } = g.v(Presence, "endedPieceWindow");
-      const from = g.Logic.greatest(g.Type.base(g.Range.lower(during, Moment)), start);
+      const from = g.Logic.greatest(g.Type.base(g.Range.lower(during)), start);
       const to = g.Logic.least(
-        g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8),
+        g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during)), 1n), g.int8),
         ended,
       );
 
@@ -1118,14 +1133,14 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
           from,
           part,
           stage,
-          through: s.sum(g.Num.numeric(g.Num.sub(earlier.to, earlier.from))),
+          through: s.sum(g.Type.cast(g.Num.sub(earlier.to, earlier.from), g.numeric)),
           to,
         });
     });
     const { child, stage, part, during, from, to, through: sum } = g.v(through, "pieceThrough");
 
     return r.match(through, { child, during, from, part, stage, through: sum, to }).find({
-      before: g.Num.sub(sum, g.Num.numeric(g.Num.sub(to, from))),
+      before: g.Num.sub(sum, g.Type.cast(g.Num.sub(to, from), g.numeric)),
       child,
       during,
       from,
@@ -1176,7 +1191,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(PartBudget, { child, micros, part, stage })
         .where(r.lt(before, g.Type.base(micros)), r.le(g.Type.base(micros), through))
         .find({
-          at: g.Num.add(g.Num.numeric(from), g.Num.sub(g.Type.base(micros), before)),
+          at: g.Num.add(g.Type.cast(from, g.numeric), g.Num.sub(g.Type.base(micros), before)),
           child,
           part,
           stage,
@@ -1196,8 +1211,8 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   const clockRunOuts = g.query(ledger).rule((r) => {
     const { child, stage, part, banked, during } = g.v(PartClock, "runOutClock");
     const { micros } = g.v(PartBudget, "runOutClockBudget");
-    const lower = g.Type.base(g.Range.lower(during, Moment));
-    const last = g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n);
+    const lower = g.Type.base(g.Range.lower(during));
+    const last = g.Num.sub(g.Type.base(g.Range.upper(during)), 1n);
 
     return r
       .match(PartClock, { banked, child, during, part, stage })
@@ -1205,11 +1220,14 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
       .where(
         r.le(
           g.Type.base(micros),
-          g.Num.add(g.Type.base(banked), g.Num.numeric(g.Num.sub(last, lower))),
+          g.Num.add(g.Type.base(banked), g.Type.cast(g.Num.sub(last, lower), g.numeric)),
         ),
       )
       .find({
-        at: g.Num.add(g.Num.numeric(lower), g.Num.sub(g.Type.base(micros), g.Type.base(banked))),
+        at: g.Num.add(
+          g.Type.cast(lower, g.numeric),
+          g.Num.sub(g.Type.base(micros), g.Type.base(banked)),
+        ),
         child,
         part,
         stage,
@@ -1287,7 +1305,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .find({
           child,
           k,
-          last: g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8),
+          last: g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during)), 1n), g.int8),
           stage,
           suspended: g.Type.base(suspended),
         });
@@ -1412,12 +1430,12 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
           .where(r.not(PartEnd, { child, part, stage }))
           .find({
             child,
-            from: g.Logic.greatest(g.Type.base(g.Range.lower(window, Moment)), start),
-            lower: g.Type.base(g.Range.lower(during, Moment)),
+            from: g.Logic.greatest(g.Type.base(g.Range.lower(window)), start),
+            lower: g.Type.base(g.Range.lower(during)),
             part,
             stage,
-            to: g.Type.base(g.Range.upper(window, Moment)),
-            upper: g.Type.base(g.Range.upper(during, Moment)),
+            to: g.Type.base(g.Range.upper(window)),
+            upper: g.Type.base(g.Range.upper(during)),
           });
       })
       .rule((r) => {
@@ -1433,19 +1451,19 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
           .match(partStops, { at: stop, child, part, stage })
           .find({
             child,
-            from: g.Logic.greatest(g.Type.base(g.Range.lower(window, Moment)), start),
-            lower: g.Type.base(g.Range.lower(during, Moment)),
+            from: g.Logic.greatest(g.Type.base(g.Range.lower(window)), start),
+            lower: g.Type.base(g.Range.lower(during)),
             part,
             stage,
             to: g.Logic.least(
-              g.Type.base(g.Range.upper(window, Moment)),
+              g.Type.base(g.Range.upper(window)),
               g.Logic.when(
                 g.Num.within(g.Num.add(stop, 1n), 0n, clockTop),
                 (next) => g.Type.cast(next, g.int8),
                 stop,
               ),
             ),
-            upper: g.Type.base(g.Range.upper(during, Moment)),
+            upper: g.Type.base(g.Range.upper(during)),
           });
       }),
   );
@@ -1473,8 +1491,8 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(Presence, { child, during: window, n: w, stage })
         .find({
           child,
-          from: g.Logic.greatest(g.Type.base(g.Range.lower(window, Moment)), start),
-          lower: g.Type.base(g.Range.lower(during, Moment)),
+          from: g.Logic.greatest(g.Type.base(g.Range.lower(window)), start),
+          lower: g.Type.base(g.Range.lower(during)),
           part,
           stage,
         });
@@ -1506,10 +1524,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
           .match(Presence, { child, during, n: anchor, stage })
           .find({
             anchor,
-            anchorLast: g.Type.cast(
-              g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n),
-              g.int8,
-            ),
+            anchorLast: g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during)), 1n), g.int8),
             child,
             first,
             part,
@@ -1530,10 +1545,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
           .match(partStarts, { at: start, child, part, stage })
           .find({
             anchor,
-            anchorLast: g.Type.cast(
-              g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n),
-              g.int8,
-            ),
+            anchorLast: g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during)), 1n), g.int8),
             child,
             first,
             part,
@@ -1572,14 +1584,12 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
             child,
             counted: g.Num.add(
               g.Type.base(banked),
-              g.Num.numeric(
+              g.Type.cast(
                 g.Num.sub(
-                  g.Num.sub(
-                    g.Type.base(g.Range.upper(during, Moment)),
-                    g.Type.base(g.Range.lower(during, Moment)),
-                  ),
+                  g.Num.sub(g.Type.base(g.Range.upper(during)), g.Type.base(g.Range.lower(during))),
                   1n,
                 ),
+                g.numeric,
               ),
             ),
             micros,
@@ -1597,7 +1607,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
           .where(r.not(PartClock, { child, part, stage }))
           .find({
             child,
-            counted: g.Num.numeric(g.Type.literal(g.int8, 0n)),
+            counted: g.Type.cast(g.Type.literal(g.int8, 0n), g.numeric),
             micros,
             part,
             stage,
@@ -1643,7 +1653,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(partStops, { at: stop, child, part, stage })
         .match(Presence, { child, during, prior, stage })
         .where(r.eq(g.Type.base(window), prior), r.not(clockRunOuts, { child, part, stage }))
-        .find({ child, from: g.Type.base(g.Range.lower(during, Moment)), part, stage, stop });
+        .find({ child, from: g.Type.base(g.Range.lower(during)), part, stage, stop });
     }),
   );
 
@@ -1670,10 +1680,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .where(r.not(PartClock, { child, part, stage }), r.not(PartEnd, { child, part, stage }))
         .find({
           anchor,
-          anchorLast: g.Type.cast(
-            g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n),
-            g.int8,
-          ),
+          anchorLast: g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during)), 1n), g.int8),
           child,
           latest,
           part,
@@ -1709,12 +1716,12 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
           .where(r.not(PartClock, { child, part, stage }))
           .find({
             child,
-            from: g.Logic.greatest(g.Type.base(g.Range.lower(during, Moment)), start),
+            from: g.Logic.greatest(g.Type.base(g.Range.lower(during)), start),
             n,
             part,
             stage,
             to: g.Logic.least(
-              g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8),
+              g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during)), 1n), g.int8),
               stop,
             ),
           });
@@ -1733,7 +1740,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
           .where(r.not(PartClock, { child, part, stage }), r.eq(g.Type.base(anchor), prior))
           .find({
             child,
-            from: g.Logic.greatest(g.Type.base(g.Range.lower(during, Moment)), start),
+            from: g.Logic.greatest(g.Type.base(g.Range.lower(during)), start),
             n,
             part,
             stage,
@@ -1760,9 +1767,9 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(PartBudget, { child, micros, part, stage })
         .where(r.gt(n, 0n))
         .find({
-          banked: g.Num.numeric(g.Type.base(banked)),
+          banked: g.Type.cast(g.Type.base(banked), g.numeric),
           child,
-          micros: g.Num.numeric(g.Type.base(micros)),
+          micros: g.Type.cast(g.Type.base(micros), g.numeric),
           part,
           stage,
         });
@@ -1872,7 +1879,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(clockRunOuts, { at: ranOut, child, part, stage })
         .where(r.not(LatePart, { package: testPackage, part, path: test }))
         .find({
-          arrived: g.Num.numeric(g.Num.sub(g.Type.base(at), inFlightGraceMicros)),
+          arrived: g.Type.cast(g.Num.sub(g.Type.base(at), inFlightGraceMicros), g.numeric),
           at,
           child,
           package: pkg,
@@ -1912,7 +1919,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(clockRunOuts, { at: ranOut, child, part, stage })
         .where(r.not(LatePart, { package: testPackage, part, path: test }))
         .find({
-          arrived: g.Num.numeric(g.Num.sub(g.Type.base(at), inFlightGraceMicros)),
+          arrived: g.Type.cast(g.Num.sub(g.Type.base(at), inFlightGraceMicros), g.numeric),
           at,
           child,
           ranOut,
@@ -1997,11 +2004,11 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
               micros: s.sum(
                 g.Logic.greatest(
                   g.Logic.least(
-                    g.Num.numeric(g.Num.sub(g.Type.base(end), from)),
-                    g.Num.sub(out, g.Num.numeric(from)),
-                    g.Num.numeric(g.Num.sub(last, from)),
+                    g.Type.cast(g.Num.sub(g.Type.base(end), from), g.numeric),
+                    g.Num.sub(out, g.Type.cast(from, g.numeric)),
+                    g.Type.cast(g.Num.sub(last, from), g.numeric),
                   ),
-                  g.Num.numeric(g.Type.literal(g.int8, 0n)),
+                  g.Type.cast(g.Type.literal(g.int8, 0n), g.numeric),
                 ),
               ),
               package: pkg,
@@ -2050,10 +2057,10 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
               micros: s.sum(
                 g.Logic.greatest(
                   g.Logic.least(
-                    g.Num.numeric(g.Num.sub(g.Type.base(end), from)),
-                    g.Num.numeric(g.Num.sub(last, from)),
+                    g.Type.cast(g.Num.sub(g.Type.base(end), from), g.numeric),
+                    g.Type.cast(g.Num.sub(last, from), g.numeric),
                   ),
-                  g.Num.numeric(g.Type.literal(g.int8, 0n)),
+                  g.Type.cast(g.Type.literal(g.int8, 0n), g.numeric),
                 ),
               ),
               package: pkg,
@@ -2092,9 +2099,9 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     .rule((r) => {
       const { child, stage, at, k, package: pkg, path, end } = g.v(presentedSpans, "pieceSpan");
       const { during } = g.v(Presence, "pieceWindow");
-      const from = g.Logic.greatest(g.Type.base(g.Range.lower(during, Moment)), g.Type.base(at));
+      const from = g.Logic.greatest(g.Type.base(g.Range.lower(during)), g.Type.base(at));
       const to = g.Logic.least(
-        g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8),
+        g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during)), 1n), g.int8),
         g.Type.base(end),
       );
 
@@ -2116,8 +2123,8 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     .rule((r) => {
       const { child, stage, at, k, package: pkg, path } = g.v(TestPresented, "onScreen");
       const { during } = g.v(Presence, "onScreenWindow");
-      const from = g.Logic.greatest(g.Type.base(g.Range.lower(during, Moment)), g.Type.base(at));
-      const to = g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8);
+      const from = g.Logic.greatest(g.Type.base(g.Range.lower(during)), g.Type.base(at));
+      const to = g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during)), 1n), g.int8);
 
       return r
         .match(TestPresented, { at, child, k, package: pkg, path, stage })
@@ -2167,8 +2174,11 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
           k,
           micros: r.sum(
             g.Num.sub(
-              g.Logic.least(g.Num.numeric(to), g.Num.numeric(g.Num.add(dayStart, dayMicros))),
-              g.Logic.greatest(g.Num.numeric(from), g.Num.numeric(dayStart)),
+              g.Logic.least(
+                g.Type.cast(to, g.numeric),
+                g.Type.cast(g.Num.add(dayStart, dayMicros), g.numeric),
+              ),
+              g.Logic.greatest(g.Type.cast(from, g.numeric), g.Type.cast(dayStart, g.numeric)),
             ),
           ),
           package: pkg,
@@ -2194,7 +2204,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(Presence, { child, during, n, stage })
         .find({
           at: g.Type.cast(
-            g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n),
+            g.Num.sub(g.Type.base(g.Range.upper(during)), 1n),
             LastBeacon,
             lastBeaconKey,
           ),
@@ -2473,6 +2483,18 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     PartFloor,
     PartStandingKind,
     PartStanding,
+    OutcomeBaseTypeKind,
+    OutcomeBaseType,
+    OutcomeInterpretationKind,
+    OutcomeInterpretation,
+    OutcomeLongInterpretationKind,
+    OutcomeLongInterpretation,
+    OutcomeMasteryValueKind,
+    OutcomeMasteryValue,
+    OutcomeNormalMaximumKind,
+    OutcomeNormalMaximum,
+    OutcomeNormalMinimumKind,
+    OutcomeNormalMinimum,
     ...parts.relations,
     ...testLaws.relations,
     ...catLaws.relations,

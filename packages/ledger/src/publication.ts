@@ -91,8 +91,10 @@ import type { SpeechRefused } from "#ledger/speech.ts";
  * list names them.
  */
 const publicationWrites = {
-  insert: ["CompileVerdict", "RecordedItemRef", "SaidDocument", "SaidSentence"],
-  write: [],
+  CompileVerdict: "insert",
+  RecordedItemRef: "insert",
+  SaidDocument: "insert",
+  SaidSentence: "insert",
 } as const;
 
 /**
@@ -400,10 +402,7 @@ export const publisherOf = (delivery: DeliveryLevel) => {
       SaidDocument: delivery.relations.SaidDocument,
       SaidSentence: delivery.relations.SaidSentence,
     },
-    {
-      insert: [...uploaderWrites.insert, ...publicationWrites.insert],
-      write: [...uploaderWrites.write, ...publicationWrites.write],
-    },
+    { contexts: [], scope: {}, writes: { ...uploaderWrites, ...publicationWrites } },
   );
   const { ItemRefDocument, RecordedApplication } = delivery.relations;
   const written = g.param("package", PackageName);

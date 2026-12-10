@@ -59,7 +59,7 @@ export const pantryPool: gRuntime.PoolBounds = { max: pgPoolMaxDefault };
  * `PasswordCommandError` where `QTI_PIE_PG_PASSWORD_COMMAND` names one, which the build runs once
  * for the login's role before any connection attempt, and with grizzle's `OpenError` at stage
  * `config` for a file of another login. A missing password file is not found here: it fails each
- * connection attempt with grizzle's `CredentialError`.
+ * connection attempt with grizzle's `CredentialRefused`.
  */
 export const UploaderAppLayer = Layer.unwrap(
   Effect.gen(function* UploaderAppLayer() {

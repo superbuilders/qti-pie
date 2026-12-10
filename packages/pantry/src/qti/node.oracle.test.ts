@@ -208,9 +208,7 @@ describe("Node's declarations", () => {
       built,
       "author",
       { Node, StandInAttribute },
-      {
-        insert: ["Node", "StandInAttribute"],
-      },
+      { contexts: [], scope: {}, writes: { Node: "insert", StandInAttribute: "insert" } },
     );
 
     assert.strictEqual(built.name, "NodeScratch");

@@ -411,8 +411,8 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
       },
       ["child", "stage", "n"],
       (r) => ({
-        end: g.generated(Moment, g.Range.upper(r.during, Moment)),
-        from: g.generated(Moment, g.Range.lower(r.during, Moment)),
+        end: g.generated(Moment, g.Range.upper(r.during)),
+        from: g.generated(Moment, g.Range.lower(r.during)),
         prior: g.generated(g.int8, g.Type.cast(g.Num.sub(g.Type.base(r.n), 1n), g.int8)),
       }),
     ),
@@ -470,8 +470,8 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
       },
       ["child", "stage", "part", "n"],
       (r) => ({
-        end: g.generated(Moment, g.Range.upper(r.during, Moment)),
-        from: g.generated(Moment, g.Range.lower(r.during, Moment)),
+        end: g.generated(Moment, g.Range.upper(r.during)),
+        from: g.generated(Moment, g.Range.lower(r.during)),
         prior: g.generated(g.int8, g.Type.cast(g.Num.sub(g.Type.base(r.n), 1n), g.int8)),
         priorWindow: g.generated(g.int8, g.Type.cast(g.Num.sub(g.Type.base(r.window), 1n), g.int8)),
         reached: g.generated(
@@ -482,8 +482,8 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
               g.Type.cast(
                 g.Num.sub(
                   g.Num.sub(
-                    g.Type.base(g.Range.upper(r.during, Moment)),
-                    g.Type.base(g.Range.lower(r.during, Moment)),
+                    g.Type.base(g.Range.upper(r.during)),
+                    g.Type.base(g.Range.lower(r.during)),
                   ),
                   1n,
                 ),
@@ -644,8 +644,8 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
       "Windows in turn",
       g.check("Window_after_window", Presence, (p) =>
         p.and([
-          p.ge(g.Type.base(g.Range.lower(p.during, Moment)), g.Type.base(p.priorEnd)),
-          p.or([p.gt(p.n, 0n), p.eq(p.priorEnd, g.Range.lower(p.during, Moment))]),
+          p.ge(g.Type.base(g.Range.lower(p.during)), g.Type.base(p.priorEnd)),
+          p.or([p.gt(p.n, 0n), p.eq(p.priorEnd, g.Range.lower(p.during))]),
         ]),
       ),
     ),
@@ -665,7 +665,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
     named(
       "Window in its session",
       g.check("Window_from_its_session", Presence, (p) =>
-        p.ge(g.Type.base(g.Range.lower(p.during, Moment)), g.Type.base(p.began)),
+        p.ge(g.Type.base(g.Range.lower(p.during)), g.Type.base(p.began)),
       ),
     ),
     named(

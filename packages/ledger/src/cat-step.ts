@@ -101,6 +101,14 @@ import type {
   ValidStage,
 } from "#ledger/cat/validate.ts";
 import { mergedOf, mergedRowsOf } from "#ledger/cat-merge.ts";
+import type {
+  OutcomeBaseType,
+  OutcomeInterpretation,
+  OutcomeLongInterpretation,
+  OutcomeMasteryValue,
+  OutcomeNormalMaximum,
+  OutcomeNormalMinimum,
+} from "#ledger/cat-sessions.ts";
 import type { MergedOutcome, MergeScope } from "#ledger/cat-merge.ts";
 import { catValuesOf, itemResultOf, testResultOf } from "#ledger/cat-report.ts";
 import type { AnsweredItem, ReportedItem, SkippedItem } from "#ledger/cat-report.ts";
@@ -135,14 +143,14 @@ type EndBy = (typeof CatSessionEndBy.handles)[number];
  * a `variable-identifier-ref` maps), its cardinality and what else the engine gave it.
  */
 export interface KeptRows extends FedRows {
-  readonly baseType: Option.Option<{ readonly baseType: string }>;
+  readonly baseType: g.VariantValueOf<typeof OutcomeBaseType.arms>;
   readonly cardinality: CardinalityTerm;
   readonly identifier: string;
-  readonly interpretation: Option.Option<{ readonly text: string }>;
-  readonly longInterpretation: Option.Option<{ readonly uri: string }>;
-  readonly masteryValue: Option.Option<{ readonly value: number }>;
-  readonly normalMaximum: Option.Option<{ readonly value: number }>;
-  readonly normalMinimum: Option.Option<{ readonly value: number }>;
+  readonly interpretation: g.VariantValueOf<typeof OutcomeInterpretation.arms>;
+  readonly longInterpretation: g.VariantValueOf<typeof OutcomeLongInterpretation.arms>;
+  readonly masteryValue: g.VariantValueOf<typeof OutcomeMasteryValue.arms>;
+  readonly normalMaximum: g.VariantValueOf<typeof OutcomeNormalMaximum.arms>;
+  readonly normalMinimum: g.VariantValueOf<typeof OutcomeNormalMinimum.arms>;
   readonly o: bigint;
   readonly s: bigint;
   readonly section: bigint;
@@ -1398,27 +1406,41 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       return broken(`section ${at.section}'s outcome ${at.o} of ${at.s} feeds and was never kept`);
     }
 
-    const scalar = <T extends OutcomeAt>(kept: readonly T[]) =>
-      Option.fromNullishOr(kept.find(here));
+    const baseType = params.catOutcomeBaseTypes.find(here);
+    const interpretation = params.catOutcomeInterpretations.find(here);
+    const longInterpretation = params.catOutcomeLongInterpretations.find(here);
+    const masteryValue = params.catOutcomeMasteryValues.find(here);
+    const normalMaximum = params.catOutcomeNormalMaximums.find(here);
+    const normalMinimum = params.catOutcomeNormalMinimums.find(here);
 
     return Effect.succeed<KeptRows>({
-      baseType: Option.map(scalar(params.catOutcomeBaseTypes), ({ baseType }) => ({ baseType })),
+      baseType:
+        baseType === undefined
+          ? { tag: "unstated" }
+          : { baseType: baseType.baseType, tag: "stated" },
       cardinality: found.cardinality,
       fields: params.catOutcomeValueFields.filter(here).map(({ field, v }) => ({ field, v })),
       identifier: found.identifier,
-      interpretation: Option.map(scalar(params.catOutcomeInterpretations), ({ text }) => ({
-        text,
-      })),
-      longInterpretation: Option.map(scalar(params.catOutcomeLongInterpretations), ({ uri }) => ({
-        uri,
-      })),
-      masteryValue: Option.map(scalar(params.catOutcomeMasteryValues), ({ value }) => ({ value })),
-      normalMaximum: Option.map(scalar(params.catOutcomeNormalMaximums), ({ value }) => ({
-        value,
-      })),
-      normalMinimum: Option.map(scalar(params.catOutcomeNormalMinimums), ({ value }) => ({
-        value,
-      })),
+      interpretation:
+        interpretation === undefined
+          ? { tag: "unstated" }
+          : { tag: "stated", text: interpretation.text },
+      longInterpretation:
+        longInterpretation === undefined
+          ? { tag: "unstated" }
+          : { tag: "stated", uri: longInterpretation.uri },
+      masteryValue:
+        masteryValue === undefined
+          ? { tag: "unstated" }
+          : { tag: "stated", value: masteryValue.value },
+      normalMaximum:
+        normalMaximum === undefined
+          ? { tag: "unstated" }
+          : { tag: "stated", value: normalMaximum.value },
+      normalMinimum:
+        normalMinimum === undefined
+          ? { tag: "unstated" }
+          : { tag: "stated", value: normalMinimum.value },
       o: at.o,
       s: at.s,
       section: at.section,
@@ -1486,9 +1508,11 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
    */
   const undeclaredOf = (kept: KeptRows) =>
     Effect.gen(function* undeclared() {
-      const baseType = Option.flatMap(kept.baseType, (each) =>
-        Option.fromNullishOr(baseTypeTerms.find((term) => term === each.baseType)),
-      );
+      const stated = kept.baseType;
+      const baseType =
+        stated.tag === "stated"
+          ? Option.fromNullishOr(baseTypeTerms.find((term) => term === stated.baseType))
+          : Option.none();
       const type: ValueType | undefined =
         kept.cardinality === "record"
           ? { cardinality: "record" }
@@ -1505,26 +1529,15 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         cardinality: kept.cardinality,
         identifier: kept.target,
         ...Option.match(baseType, { onNone: () => ({}), onSome: (each) => ({ baseType: each }) }),
-        ...Option.match(kept.interpretation, {
-          onNone: () => ({}),
-          onSome: ({ text }) => ({ interpretation: text }),
-        }),
-        ...Option.match(kept.longInterpretation, {
-          onNone: () => ({}),
-          onSome: ({ uri }) => ({ longInterpretation: uri }),
-        }),
-        ...Option.match(kept.masteryValue, {
-          onNone: () => ({}),
-          onSome: (each) => ({ masteryValue: each.value }),
-        }),
-        ...Option.match(kept.normalMaximum, {
-          onNone: () => ({}),
-          onSome: (each) => ({ normalMaximum: each.value }),
-        }),
-        ...Option.match(kept.normalMinimum, {
-          onNone: () => ({}),
-          onSome: (each) => ({ normalMinimum: each.value }),
-        }),
+        ...(kept.interpretation.tag === "stated"
+          ? { interpretation: kept.interpretation.text }
+          : {}),
+        ...(kept.longInterpretation.tag === "stated"
+          ? { longInterpretation: kept.longInterpretation.uri }
+          : {}),
+        ...(kept.masteryValue.tag === "stated" ? { masteryValue: kept.masteryValue.value } : {}),
+        ...(kept.normalMaximum.tag === "stated" ? { normalMaximum: kept.normalMaximum.value } : {}),
+        ...(kept.normalMinimum.tag === "stated" ? { normalMinimum: kept.normalMinimum.value } : {}),
         ...(value.length === 0 ? {} : { value }),
         ...(kept.views.length === 0 ? {} : { view: kept.views.map(({ view }) => view) }),
       } satisfies OutcomeVariable;
