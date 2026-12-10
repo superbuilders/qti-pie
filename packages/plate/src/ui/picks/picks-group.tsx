@@ -42,6 +42,20 @@ type PicksSlot = "plate-choice" | "plate-hotspot" | "plate-hottext";
 export type PicksRoot = DataRoot & { readonly "data-slot": PicksSlot };
 
 /**
+ * What a press on an option already picked does, a fact of each kind that picks: `takes back`
+ * unpicks it, so one pick's response is NULL again and several lose that one; `keeps` leaves it
+ * picked. Checkboxes take a pick back on their own, so the two differ only for one pick, a radio
+ * group: a Hot Text's hottexts, runs of the author's text pressed in place as a Hotspot's areas are
+ * pressed on its image, take back, as QTI's candidate may leave a hottext unselected (QTI 3.0
+ * information model 5.66) and AlphaTest's player does at a second press; a Choice's list and a
+ * Hotspot's list of areas keep, as ARIA's radio group pattern governs a list, where the Hotspot's
+ * image is the way back to no answer.
+ *
+ * @see https://www.w3.org/WAI/ARIA/apg/patterns/radio/
+ */
+export type PressAgain = "keeps" | "takes back";
+
+/**
  * What a {@link PicksGroup} gives the parts inside it.
  */
 interface PicksValue {
@@ -52,6 +66,10 @@ interface PicksValue {
   readonly eliminated: { readonly described: string; readonly identifiers: ReadonlySet<string> };
   readonly picked: ReadonlySet<string>;
   readonly picks: Picks;
+  /**
+   * What a press on an option already picked does ({@link PressAgain}).
+   */
+  readonly pressAgain: PressAgain;
   /**
    * Press an area of a Hotspot's image: pick it, or take it back where it is picked, the one pick
    * as one of several (`pressedOf` in `#plate/interactions/picks.ts`), through the same refusal as
@@ -117,6 +135,7 @@ export const usePicks = (): PicksValue => {
  *   limit: plate's catalog's, or the author's `data-max-selections-message`.
  * @param props.naming The attributes that name the group.
  * @param props.picks How many options the child picks.
+ * @param props.pressAgain What a press on an option already picked does ({@link PressAgain}).
  * @param props.readOnly Whether the group only shows the response, as a host's review or a
  *   completed attempt does, and takes no change.
  * @param props.response The response, as its declaration types it: an identifier response.
@@ -132,6 +151,7 @@ export const PicksGroup = ({
   limit,
   naming,
   picks,
+  pressAgain,
   readOnly,
   response,
   root,
@@ -142,6 +162,7 @@ export const PicksGroup = ({
   limit: string;
   naming: Named;
   picks: Picks;
+  pressAgain: PressAgain;
   readOnly: boolean;
   response: Declared<"identifier">;
   root: PicksRoot;
@@ -184,7 +205,7 @@ export const PicksGroup = ({
     picked: new Set(texts),
     picks,
     press: (identifier) => {
-      if (struck.has(identifier)) {
+      if (readOnly || struck.has(identifier)) {
         return;
       }
 
@@ -198,6 +219,7 @@ export const PicksGroup = ({
 
       choose(next);
     },
+    pressAgain,
   };
 
   return (
@@ -240,7 +262,10 @@ export const PicksGroup = ({
  * `slot`, `data-selected` while it is picked and `data-eliminated` while the host has eliminated
  * it, around UI SDK's `radio` or `checkbox` with its indicator and the option's content, so a press
  * anywhere on it presses the control and the content names it. The whole option is the hit target.
- * An eliminated option's control is disabled and described as eliminated.
+ * An eliminated option's control is disabled and described as eliminated. In a group whose press
+ * on a picked option takes it back ({@link PressAgain}), a press on the checked radio, a click or
+ * Space, unpicks it, which the radio group, never clearing its one checked radio itself, leaves
+ * to the option.
  *
  * @param props The option.
  * @param props.children The option's content, inside the `label`, so it holds no `label` of its
@@ -269,7 +294,7 @@ export const PickOption = ({
   onFocus?: FocusEventHandler<HTMLButtonElement>;
   slot: "plate-choice-option" | "plate-hotspot-option" | "plate-hottext-choice";
 }>) => {
-  const { eliminated, picked, picks } = usePicks();
+  const { eliminated, picked, picks, press, pressAgain } = usePicks();
   const struck = eliminated.identifiers.has(identifier);
   const described = struck ? eliminated.described : undefined;
 
@@ -286,6 +311,13 @@ export const PickOption = ({
           disabled={struck}
           value={identifier}
           onBlur={onBlur}
+          onClick={
+            pressAgain === "takes back" && picked.has(identifier)
+              ? () => {
+                  press(identifier);
+                }
+              : undefined
+          }
           onFocus={onFocus}
         >
           <RadioIndicator />

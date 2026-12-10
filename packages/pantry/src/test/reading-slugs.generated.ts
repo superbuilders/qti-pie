@@ -371,6 +371,7 @@ export const readingSlugs = [
   "trigonometry-of-a-variable",
   "read-aloud-recorded-cards",
   "baked-audio-only",
+  "hottext-take-back",
 ] as const;
 
 /**

@@ -8052,3 +8052,19 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
        This amends reading `read-aloud-recorded-cards`. This binds plate's read-aloud and Media and ledger's
        publication. This is not a case of documents in conflict. (Stated 2026-12-09 by lane QC-SPOKEN, on Bjorn's
        rulings as relayed.)
+
+369. [`hottext-take-back`] **A second press on a picked hottext takes it back, for one pick as for several; a hottext
+     response with no pick is NULL.** The information model says a Hot Text's "candidate's task is to select one or
+     more of the choices, up to a maximum of max-choices" (5.66), "Like choiceInteraction", and never that a pick, once
+     made, must stand; the implementation guide's own example shows a vendor's `data-deselection-allowed` on a
+     `qti-hottext-interaction` (section 2.3.1), so whether a candidate may deselect is the delivery's to decide.
+     Plate's Hot Text takes a pick back at a second press of the hottext, a click or Space on its control, as its
+     several picks' checkboxes already do and as a Hotspot's image takes back a ringed area, and as AlphaTest's player
+     does; a Choice's list and a Hotspot's list of areas, radio groups that ARIA's radio group pattern governs, keep
+     their one pick, as AlphaTest's list does (`PressAgain`, `#plate/ui/picks/picks-group.tsx`). One pick taken back
+     leaves the response with no value: the island writes none, so the posted response is NULL, which "Empty
+     containers and empty strings are always treated as NULL values" (section 4, item variables) makes the same
+     value as AlphaTest's posted `[""]`, an empty string: under `qti-is-null` both are NULL, and a response
+     processing that guards on it, or matches the correct response, or maps the response through a mapping whose
+     `default-value` stands for no entry, scores the two alike. This binds plate's Hot Text island alone: pantry
+     stores no response. This is not a case of documents in conflict. (Stated 2026-12-10 by lane PLATE-UX.)

@@ -19,6 +19,10 @@
  * "unselectable" (5.65): the server writes its content in the passage with no `PickOption`, so it
  * is text here and no choice.
  *
+ * A second press on a picked hottext takes it back (`PressAgain` in
+ * `#plate/ui/picks/picks-group.tsx`), for one pick as for several: one pick's response is NULL
+ * again, QTI's response for no selection (plate's reading `hottext-take-back`).
+ *
  * @module
  */
 import type { ReactNode } from "react";
@@ -98,6 +102,7 @@ export const Hottext = (props: HottextProps) => {
       limit={labels.limit}
       naming={naming}
       picks={picks}
+      pressAgain="takes back"
       readOnly={false}
       response={response}
       root={{ ...root, "data-slot": "plate-hottext" }}

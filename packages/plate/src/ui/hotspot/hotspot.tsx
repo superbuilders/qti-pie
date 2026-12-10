@@ -245,6 +245,7 @@ export const Hotspot = (props: HotspotProps) => {
       limit={labels.limit}
       naming={naming}
       picks={picks}
+      pressAgain="keeps"
       readOnly={readOnly}
       response={response}
       root={{ ...root, "data-slot": "plate-hotspot" }}

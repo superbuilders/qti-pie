@@ -809,6 +809,11 @@ const readingEntries = {
       "`@qti-pie/processing`'s case folding and math functions, the host's JavaScript ones directly (`src/operators/strings.ts`, `src/operators/functions.ts`); pantry runs no processing",
     status: "G",
   },
+  "hottext-take-back": {
+    owner:
+      "plate's Hot Text island, whose second press on a picked hottext takes it back and posts NULL for no pick (`PressAgain`, `#plate/ui/picks/picks-group.tsx`); pantry stores no response",
+    status: "G",
+  },
   "href-resolution": {
     owner:
       "P's resolution at import (`src/import/overlays/package.ts` `resolveIn`, `baseIn`, `hrefResolverOf`; RFC 3986 §2.1 and §5.2, each value read by its whitespace class, `xml:base` and the manifest's Base resolved, dot segments removed, segments percent-decoded); `HrefScope` on `File`, `ResourceHref` and `Reference`, each of the first two beside the arm its scope names (`FilePath` and `ResourceHrefPath`, an entry path; `FileOutside` and `ResourceHrefOutside`, the path as written and its `targetDigest`; grizzle's `alternatives` under Manifest overlay), read through the queries `EntryFileTarget`, `ResourceFilePath`, `ResourceFileOutside` and `ResourceFileDocument` (`src/qti/overlay-queries/package.ts`), their resolved `path`, `Reference` `lead ‖ target ‖ params ‖ trail` and its scope's written-form implications (`E1_derived`), `resolvedPathPattern` (`E1_derived`), href-listed over each arm (entry paths, outside paths by digest then text, same-document headers), `Document_entry` on a document-typed href, the stated limit `Href_form` (`scope <> unresolved`, a reference's and a `srcset` candidate's), and a `srcset`'s image candidates, `Srcset`, `SrcsetCandidate` and `CandidatePath`, split by `srcsetCandidatesOf` (`src/import/pieces.ts`) and proved by their concatenation fold (`src/qti/package.ts`) against the attribute's form (`SrcsetForm`, `src/qti/overlay-queries/package.ts`); the oracle's own resolver `src/test/resolution.ts`, its candidate reading `oracleSrcsetOf`, and its Href form, Href listed, Document entry and File exists",
