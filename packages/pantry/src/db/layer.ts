@@ -39,7 +39,7 @@ const pgPoolMaxDefault = 10;
  * @see https://github.com/bjornpagen/grizzle/blob/fd4d93011825d9a9e00f99791bea52c131371212/packages/grizzle/src/adapter/types/layer.ts#L104-L107
  * @see https://github.com/bjornpagen/grizzle/blob/fd4d93011825d9a9e00f99791bea52c131371212/README.md#connecting
  */
-export const pantryPool: gRuntime.PoolBounds = { max: pgPoolMaxDefault };
+export const pantryPool: gRuntime.PoolBounds = { kind: "kept", max: pgPoolMaxDefault };
 
 /**
  * The uploader application's pool on the server its `QTI_PIE_PG_*` settings name: the

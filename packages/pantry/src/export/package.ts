@@ -100,7 +100,7 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
 ): Effect.fn.Return<
   readonly ZipEntry[],
   EntriesError,
-  AuthorLogin | gRuntime.DbLayer<AuthorRole> | MediaStore
+  AuthorLogin | gRuntime.DbLayer<AuthorRole, "transaction"> | MediaStore
 > {
   yield* Effect.annotateCurrentSpan({ package: name });
 

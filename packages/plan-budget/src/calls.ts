@@ -75,15 +75,17 @@ export const acceptedOrHeld = <A extends { readonly _tag: string }, E, R>(
  * @param counts - The outcome's counts.
  * @returns Each relation's added, put and deleted rows.
  */
-const countsText = (counts: readonly gClient.RelationCounts[]): string =>
-  counts.length === 0
+const countsText = (counts: gClient.WrittenCounts<string>): string => {
+  const entries = Object.entries(counts);
+  return entries.length === 0
     ? "none"
-    : counts
+    : entries
         .map(
-          ({ added, deleted, put, relation }) =>
+          ([relation, { added, deleted, put }]) =>
             `${relation} +${String(added)} ~${String(put)} -${String(deleted)}`,
         )
         .join(", ");
+};
 
 /**
  * A write accepted with its effect: a row of `relation` added or put, the fact the write exists to
@@ -96,14 +98,14 @@ const countsText = (counts: readonly gClient.RelationCounts[]): string =>
  * @param effect - The call.
  * @returns The write's outcome.
  */
-export const wrote = <Reads, E, R>(
+export const wrote = <Reads, W extends string, E, R>(
   call: string,
-  relation: string,
-  effect: Effect.Effect<gClient.WriteOutcome<Reads>, E, R>,
+  relation: NoInfer<W>,
+  effect: Effect.Effect<gClient.WriteOutcome<Reads, W>, E, R>,
 ) =>
   Effect.flatMap(read(call, effect), (outcome) =>
     outcome._tag === "accepted" &&
-    outcome.counts.some((count) => count.relation === relation && count.added + count.put > 0n)
+    outcome.counts[relation].added + outcome.counts[relation].put > 0n
       ? Effect.succeed(outcome)
       : Effect.fail(
           StudentCallFailed.make({

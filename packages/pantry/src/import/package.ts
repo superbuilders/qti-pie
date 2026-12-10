@@ -30,7 +30,7 @@
  */
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { availableParallelism } from "node:os";
-import { Duration, Effect } from "effect";
+import { Duration, Effect, Record as Rec } from "effect";
 import { foreignTraitsOf, importRowsOf } from "#pantry/import/program.ts";
 import type { QtiPackage } from "#pantry/import/read.ts";
 import { lawsOfRefusal, refusalOf } from "#pantry/import/refusal.ts";
@@ -167,7 +167,7 @@ export const importPackage = Effect.fn("import.importPackage")(function* importP
   if (outcome._tag === "accepted") {
     yield* Effect.logDebug(
       "import applied",
-      Object.fromEntries(outcome.counts.map((c) => [c.relation, `+${c.added}`] as const)),
+      Rec.map(outcome.counts, (c) => `+${c.added}`),
     );
   }
 

@@ -247,7 +247,7 @@ export const Rubrics = g.schema.extend(
       ),
     ),
     named("Use of a package", g.contained(g.on(RubricUse, "package"), g.on(Package, "package"))),
-    g.sealed(g.unit("RubricVersion", versionFields)),
+    g.unit.sealed("RubricVersion", versionFields),
     named(
       "Use of its version",
       g.contained(

@@ -430,7 +430,7 @@ export const ModelPositions = g.closed.relation(
 /**
  * A content position of an automaton, a slot of its model's `ModelPositions` count.
  */
-const familyPosition = g.slot(g.closedId(Position), g.fin(ModelPositions, "positions"));
+const familyPosition = g.slot(g.closedId(Position), g.slots(ModelPositions, "positions"));
 
 /**
  * `AdmissionIn`: (map, child) → position, each admission map's children at their positions in
@@ -811,7 +811,7 @@ export const AttributeSlots = g.closed.relation(
 /**
  * A slot of an attribute model, a slot of its `AttributeSlots` count.
  */
-const modelSlot = g.slot(g.closedId(AttributeSlot), g.fin(AttributeSlots, "slots"));
+const modelSlot = g.slot(g.closedId(AttributeSlot), g.slots(AttributeSlots, "slots"));
 
 /**
  * `AttributeGrammar`: (model, name) → (slot, domain, use), each attribute a model admits: its slot
@@ -1256,7 +1256,7 @@ export const CnForm = g.closed.relation(
   "CnForm",
   {
     form: g.closedId(CnPartForm),
-    part: g.slot(g.closedId(CnPart), g.fin(CnParts, "parts")),
+    part: g.slot(g.closedId(CnPart), g.slots(CnParts, "parts")),
     type: g.closedId(CnType),
   },
   ["type", "part"],
