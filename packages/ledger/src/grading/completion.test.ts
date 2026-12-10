@@ -16,7 +16,7 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { finite, subset } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
-import { Duration, Effect, Option } from "effect";
+import { Duration, Effect } from "effect";
 import { withReplies } from "#ledger/grading/completion.ts";
 import type { Reply } from "#ledger/grading/completion.ts";
 import { latestReplies } from "#ledger/grading/sitting-input.ts";
@@ -29,8 +29,8 @@ const attemptOf = (recorded: readonly Reply[]): PendingRows => ({
   at: 10n,
   count: [],
   declines: [],
-  defaulted: Option.none(),
   demands: [],
+  duration: 0n,
   ends: [],
   evaluations: recorded.map(({ operator, score }, place) => ({
     evaluated: BigInt(place + 1),
@@ -40,18 +40,27 @@ const attemptOf = (recorded: readonly Reply[]): PendingRows => ({
   feedbacks: recorded.flatMap(({ feedback, operator }, place) =>
     feedback === "" ? [] : [{ evaluated: BigInt(place + 1), feedback, operator }],
   ),
+  inputDigest: new Uint8Array(32),
   maximums: [],
   multiple: [],
   ordered: [],
   package: "pkg",
   path: "items/essay.xml",
   pendingIn: [],
-  prior: Option.none(),
-  processed: Option.none(),
-  read: Option.none(),
+  prior: { tag: "first" },
+  priorMultiple: [],
+  priorOrdered: [],
+  priorRecord: [],
+  priorSingle: [],
+  processing: { tag: "pending" },
+  readAt: 10n,
   record: [],
-  save: Option.none(),
+  savedMultiple: [],
+  savedOrdered: [],
+  savedRecord: [],
+  savedSingle: [],
   single: [],
+  submission: { tag: "posted" },
 });
 
 /**

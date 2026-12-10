@@ -273,10 +273,11 @@ const keyOf = (key: SessionKey) => ({
  * Give an item session's control and its state, as a read to attach under an application's read of
  * one item session, by the session's key its parent row carries (edullm's `servedItem`,
  * `decideStage`'s read-back, `sittingItem` and an answer's read-back; metis's member reads): its
- * `ItemSessionControl`, with `open`, some exactly where it takes another attempt
- * (`ItemSessionOpen`), `counted`, its attempts `numAttempts` counts, some where it has one,
- * `during`, some exactly where it is a member of a simultaneous part of a test sitting whose last
- * part has not ended, and `left`, the attempts its max-attempts leaves it, one row but under
+ * `ItemSessionControl`, with its facts in the head, each total: `open`, whether it takes another
+ * attempt (`ItemSessionOpen` holds its key, `r.exists`), `attempts`, the attempts `numAttempts`
+ * counts, 0 before its first, matched at its key, and `during`, whether it is a member of a
+ * simultaneous part of a test sitting whose last part has not ended (`r.exists`); and `left`, the
+ * attempts its max-attempts leaves it, one row but under
  * max-attempts 0 and for an adaptive item: an `"array"` of at most one, its two rules disjoint by a
  * negation, which grizzle's evidence proves no option of (docs/grizzle-findings.md, "A union of
  * disjoint rules proves no option"). What
@@ -306,34 +307,30 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
    * item-session-control settings in force", and an item stage's session, which has no test
    * session, have none.
    */
-  const duringOf = (session: SessionKey) =>
-    g.query(delivery).rule((r) => {
-      const { package: testPackage, path: test } = g.v(TestSession, "duringSitting");
-      const { part } = g.v(TestMember, "duringMember");
+  const duringSessions = g.query(delivery).rule((r) => {
+    const { child, package: pkg, path, stage } = g.v(ItemSessionControl, "duringSession");
+    const { package: testPackage, path: test } = g.v(TestSession, "duringSitting");
+    const { part } = g.v(TestMember, "duringMember");
 
-      return r
-        .match(TestSession, {
-          child: session.child,
-          package: testPackage,
-          path: test,
-          stage: session.stage,
-        })
-        .match(TestMember, {
-          document: session.path,
-          itemPackage: session.package,
-          package: testPackage,
-          part,
-          path: test,
-        })
-        .match(TestPart, {
-          package: testPackage,
-          path: test,
-          start: part,
-          submission: SubmissionMode.handle("simultaneous"),
-        })
-        .where(r.not(SittingEnd, { child: session.child, stage: session.stage }))
-        .find({});
-    });
+    return r
+      .match(ItemSessionControl, { child, package: pkg, path, stage })
+      .match(TestSession, { child, package: testPackage, path: test, stage })
+      .match(TestMember, {
+        document: path,
+        itemPackage: pkg,
+        package: testPackage,
+        part,
+        path: test,
+      })
+      .match(TestPart, {
+        package: testPackage,
+        path: test,
+        start: part,
+        submission: SubmissionMode.handle("simultaneous"),
+      })
+      .where(r.not(SittingEnd, { child, stage }))
+      .find({ child, package: pkg, path, stage });
+  });
 
   /**
    * Each item session's counted attempts, where it has one.
@@ -347,13 +344,25 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * The session's counted attempts, where it has one.
+   * Each item session's counted attempts, one row a session, its two rules apart by a negation:
+   * the attempts `numAttempts` counts, 0 before its first.
    */
-  const countedOf = (session: SessionKey) =>
-    g.query(delivery).rule((r) => {
-      const { attempts } = g.v(counts, "sessionCount");
+  const attemptCounts = g
+    .query(delivery)
+    .rule((r) => {
+      const { attempts, child, package: pkg, path, stage } = g.v(counts, "triedSession");
 
-      return r.match(counts, { ...keyOf(session), attempts }).find({ attempts });
+      return r
+        .match(counts, { attempts, child, package: pkg, path, stage })
+        .find({ attempts: g.Type.base(attempts), child, package: pkg, path, stage });
+    })
+    .rule((r) => {
+      const { child, package: pkg, path, stage } = g.v(ItemSessionControl, "untriedSession");
+
+      return r
+        .match(ItemSessionControl, { child, package: pkg, path, stage })
+        .where(r.not(CountedAttempt, { child, package: pkg, path, stage }))
+        .find({ attempts: g.Type.literal(g.int8, 0n), child, package: pkg, path, stage });
     });
 
   /**
@@ -397,6 +406,7 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
           ItemSessionControl,
           "control",
         );
+        const { attempts } = g.v(attemptCounts, "controlCounted");
 
         return r
           .match(ItemSessionControl, {
@@ -406,15 +416,17 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
             showFeedback,
             showSolution,
           })
-          .find({ ...keyOf(session), allowReview, maxAttempts, showFeedback, showSolution });
+          .match(attemptCounts, { ...keyOf(session), attempts })
+          .find({
+            ...keyOf(session),
+            allowReview,
+            attempts,
+            during: r.exists(duringSessions, keyOf(session)),
+            maxAttempts,
+            open: r.exists(ItemSessionOpen, keyOf(session)),
+            showFeedback,
+            showSolution,
+          });
       })
-      .attach(
-        "open",
-        (control) =>
-          g.query(delivery).rule((r) => r.match(ItemSessionOpen, keyOf(control)).find({})),
-        "option",
-      )
-      .attach("counted", (control) => countedOf(control), "option")
-      .attach("during", (control) => duringOf(control), "option")
       .attach("left", (control) => leftOf(control), "array");
 };

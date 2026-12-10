@@ -81,7 +81,7 @@ export interface CompletionRows extends Pick<
   readonly carried: readonly (ValueRows &
     SubmissionRows & {
       readonly at: bigint;
-      readonly processed: Option.Option<{ readonly completionStatus: string }>;
+      readonly completionStatus: string;
       readonly count: readonly { readonly count: bigint }[];
       readonly package: string;
       readonly path: string;
@@ -337,7 +337,7 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
 
   const endOf = (part: bigint) => Option.fromNullishOr(rows.ends.find((end) => end.part === part));
   const readBy = (each: PendingRows, end: CompletionRows["ends"][number]) =>
-    Option.isSome(each.read) && sameBytes(each.read.value.inputDigest, end.inputDigest);
+    sameBytes(each.inputDigest, end.inputDigest);
   const endedBy = (each: PendingRows, part: bigint) => each.ends.some((end) => end.part === part);
   const pendingIn = (each: PendingRows, part: bigint) =>
     each.pendingIn.some((end) => end.part === part);
@@ -406,7 +406,7 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
         const covered = new Set<string>();
         for (const end of rows.ends) {
           const members = yield* endMembersOf(end);
-          if (members.rows.every((each) => Option.isSome(each.processed))) {
+          if (members.rows.every((each) => each.processing.tag === "processed")) {
             continue;
           }
 
@@ -440,20 +440,16 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
         }
 
         for (const each of pending) {
-          if (Option.isSome(each.processed) || covered.has(keyOf(each))) {
+          if (each.processing.tag === "processed" || covered.has(keyOf(each))) {
             continue;
           }
 
           const { built, ref } = yield* rebuilt(each);
-          const read = yield* Option.match(each.read, {
-            onNone: () => Effect.die(new CompletionDrift({ scope: scopeOf(each) })),
-            onSome: Effect.succeed,
-          });
           const grade = gradeAnswer({
             answered: { kind: "member", ref: ref.identifier, test },
             context,
             evaluations: built.evaluations,
-            readAt: { microseconds: read.readAt },
+            readAt: { microseconds: each.readAt },
             responses: built.responses,
             session: built.session,
           });
@@ -462,16 +458,16 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
           }
 
           const proof = proofOf(grade);
-          yield* sameDigest(scopeOf(each), proof.inputDigest, read.inputDigest);
+          yield* sameDigest(scopeOf(each), proof.inputDigest, each.inputDigest);
           if (grade.result.kind !== "refused") {
             graded.push({
-              duration: read.duration,
+              duration: each.duration,
               identifier: ref.identifier,
               inputDigest: yield* digestOf(proof.inputDigest),
               package: each.package,
               path: each.path,
               prior: proof.prior,
-              readAt: read.readAt,
+              readAt: each.readAt,
               result: grade.result,
             });
           }
@@ -522,7 +518,7 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
               1_000_000,
             item,
             numAttempts: each.count[0]?.count ?? 0n,
-            outcomes: outcomesOf(item, values, each.processed),
+            outcomes: outcomesOf(item, values, each.completionStatus),
             ref: { identifier: member.item, occurrence: 1n },
             responses: yield* carriedResponsesOf(item, each, values, take),
             take,

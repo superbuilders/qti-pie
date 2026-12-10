@@ -153,6 +153,23 @@ export const resultRelationsOf = (
   );
 
   /**
+   * Each item session's latest processed attempt, with its item session's stage: the greatest
+   * instant of its `ProcessedAttempt` rows, read as {@link LatestAttempt} is. What a part's end
+   * carries of a member it does not close or rebuild (`#ledger/grading/reads.ts`'s `carried`),
+   * whose latest attempt may still be pending.
+   */
+  const LatestProcessed = g.derived(
+    "LatestProcessed",
+    g.query(ledger).rule((r) => {
+      const { child, package: pkg, path, stage, at } = g.v(ProcessedAttempt, "latestProcessed");
+
+      return r
+        .match(ProcessedAttempt, { at, child, package: pkg, path, stage })
+        .find({ at: r.max(at), child, package: pkg, path, stage });
+    }),
+  );
+
+  /**
    * Each attempt's status (Results Reporting, Table 2.7.7), exactly one:
    * `pendingResponseProcessing` until its response processing has run, which its grade runs once no
    * application waits for its evaluation ({@link PendingApplication}); else `final`.
@@ -286,6 +303,7 @@ export const resultRelationsOf = (
     PendingApplication,
     ItemSessionStatus,
     LatestAttempt,
+    LatestProcessed,
     SettledSitting,
     AwaitingEvaluation,
     TestRunInForce,

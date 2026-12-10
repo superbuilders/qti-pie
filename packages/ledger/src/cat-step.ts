@@ -1078,7 +1078,8 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         return yield* broken(`${member.path} was presented and has no attempt`);
       }
 
-      if (Option.isNone(attempt.processed)) {
+      const { processing } = attempt;
+      if (processing.tag === "pending") {
         return yield* broken(`${member.path}'s closing attempt awaits its processing`);
       }
 
@@ -1091,15 +1092,11 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       const outcomes = yield* valuesOf(declaredOf(item, ["outcome"]), attempt);
       const responses = yield* valuesOf(declaredOf(item, ["response"]), attempt);
       const micros = rows.durations.find((each) => sameItem(each, member))?.micros ?? 0n;
-      const submitted: Submitted["kind"] = Option.isSome(attempt.defaulted)
-        ? "default"
-        : Option.isSome(attempt.save)
-          ? "save"
-          : "posted";
+      const submitted: Submitted["kind"] = attempt.submission.tag;
 
       return closedItemOf(
         {
-          completionStatus: attempt.processed.value.completionStatus,
+          completionStatus: processing.completionStatus,
           duration: Number(micros) / 1_000_000,
           identifier: member.item,
           item,

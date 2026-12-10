@@ -171,18 +171,17 @@ export interface SessionFacts {
 
 /**
  * An item session's control as a read carries it, `#ledger/session-control.ts`
- * `sessionControlOf`'s row: the control, `open`, some exactly where the session takes another
- * attempt, `counted`, its counted attempts, some where it has one, `during`, some exactly where
- * it is a member of a simultaneous part of a test sitting whose last part has not ended, and
- * `left`, one row where its max-attempts leaves it a number of attempts (a list of at most one,
- * which grizzle's evidence proves no option of: docs/grizzle-findings.md, "A union of disjoint
- * rules proves no option").
+ * `sessionControlOf`'s row: the control, `open`, whether the session takes another attempt,
+ * `attempts`, its counted attempts, `during`, whether it is a member of a simultaneous part of a
+ * test sitting whose last part has not ended, and `left`, one row where its max-attempts leaves it
+ * a number of attempts (a list of at most one, which grizzle's evidence proves no option of:
+ * docs/grizzle-findings.md, "A union of disjoint rules proves no option").
  */
 export interface SessionRow extends SessionControl {
-  readonly counted: Option.Option<{ readonly attempts: bigint }>;
-  readonly during: Option.Option<unknown>;
+  readonly attempts: bigint;
+  readonly during: boolean;
   readonly left: readonly { readonly left: bigint }[];
-  readonly open: Option.Option<unknown>;
+  readonly open: boolean;
 }
 
 /**
@@ -204,12 +203,9 @@ export const sessionFactsOf = (rows: readonly SessionRow[]) =>
         showSolution: row.showSolution,
       },
       session: {
-        attempts: Option.match(row.counted, {
-          onNone: () => 0n,
-          onSome: ({ attempts }) => attempts,
-        }),
-        closed: Option.isNone(row.open),
-        during: Option.isSome(row.during),
+        attempts: row.attempts,
+        closed: !row.open,
+        during: row.during,
         left: Option.map(Option.fromUndefinedOr(row.left[0]), ({ left }) => left),
       },
     }),
