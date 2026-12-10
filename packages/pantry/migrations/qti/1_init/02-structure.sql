@@ -58,7 +58,6 @@ CREATE TABLE "qti"."content" (
 
 CREATE TABLE "qti"."custom_operator_call" (
   "class_name" "qti"."__text_tyirqatj7j" NOT NULL,
-  "definition" "qti"."__text_r4xjke3ypi" NOT NULL,
   "element_children" "qti"."__domain_4rhue24ldm" NOT NULL,
   "has_open_attribute" boolean NOT NULL,
   "language" "qti"."expression_language" NOT NULL,
@@ -66,6 +65,14 @@ CREATE TABLE "qti"."custom_operator_call" (
   "path" "qti"."__text_viybvx6n34" NOT NULL,
   "start" "qti"."__domain_4rhue24ldm" NOT NULL,
   CONSTRAINT "__custom_operator_call_pk_irg4nv7a3b" PRIMARY KEY ("package", "path", "start")
+);
+
+CREATE TABLE "qti"."custom_operator_definition" (
+  "definition" "qti"."__text_r4xjke3ypi" NOT NULL,
+  "package" "qti"."__text_223td4tbse" NOT NULL,
+  "path" "qti"."__text_viybvx6n34" NOT NULL,
+  "start" "qti"."__domain_4rhue24ldm" NOT NULL,
+  CONSTRAINT "__custom_operator_definition_pk_kgofkkpsq2" PRIMARY KEY ("package", "path", "start")
 );
 
 CREATE TABLE "qti"."custom_operator_operand" (
@@ -190,14 +197,6 @@ CREATE TABLE "qti"."item_ref_trait" (
   CONSTRAINT "__item_ref_trait_pk_cxyxdyjh2o" PRIMARY KEY ("package", "path", "start", "trait")
 );
 
-CREATE TABLE "qti"."last_part" (
-  "ordinal" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "package" "qti"."__text_223td4tbse" NOT NULL,
-  "path" "qti"."__text_viybvx6n34" NOT NULL,
-  "start" "qti"."__domain_4rhue24ldm" NOT NULL,
-  CONSTRAINT "__last_part_pk_ievldq75iu" PRIMARY KEY ("package", "path")
-);
-
 CREATE TABLE "qti"."late_submission" (
   "package" "qti"."__text_223td4tbse" NOT NULL,
   "path" "qti"."__text_viybvx6n34" NOT NULL,
@@ -211,7 +210,7 @@ CREATE TABLE "qti"."max_attempts" (
   "path" "qti"."__text_viybvx6n34" NOT NULL,
   "scope" "qti"."__domain_4rhue24ldm" NOT NULL,
   CONSTRAINT "__max_attempts_pk_knevuon7o4" PRIMARY KEY ("package", "path", "scope"),
-  CONSTRAINT "max_attempts_counted" CHECK (("attempts" >= 0) IS TRUE)
+  CONSTRAINT "max_attempts_counted" CHECK (("attempts" >= 1) IS TRUE)
 );
 
 CREATE TABLE "qti"."max_time" (
@@ -335,15 +334,25 @@ CREATE TABLE "qti"."rubric_block_view" (
   CONSTRAINT "__rubric_block_view_pk_x6fcqoam6a" PRIMARY KEY ("package", "path", "start", "view")
 );
 
+CREATE TABLE "qti"."scope" (
+  "package" "qti"."__text_223td4tbse" NOT NULL,
+  "path" "qti"."__text_viybvx6n34" NOT NULL,
+  "scope_kind" "qti"."scope_kind" NOT NULL,
+  "start" "qti"."__domain_4rhue24ldm" NOT NULL,
+  CONSTRAINT "__scope_pk_w7pzyk6tic" PRIMARY KEY ("package", "path", "start"),
+  CONSTRAINT "__scope_key_package_path_start_scope_kind_erimpcssfj" UNIQUE NULLS DISTINCT ("package", "path", "start", "scope_kind")
+);
+
 CREATE TABLE "qti"."scorer_rubric" (
-  "id" "qti"."__text_jxk56jn7en" NOT NULL,
+  "id" "qti"."__text_m67ef6lq5w" NOT NULL,
   "package" "qti"."__text_223td4tbse" NOT NULL,
   "path" "qti"."__text_viybvx6n34" NOT NULL,
   "start" "qti"."__domain_4rhue24ldm" NOT NULL,
   "use" "qti"."__text_tyirqatj7j" NOT NULL,
-  "id_digest" "qti"."__sha256" GENERATED ALWAYS AS ("qti"."__text_digest_t4dd2q37je"("id")) STORED NOT NULL,
+  "view" "qti"."rubric_view" NOT NULL,
   CONSTRAINT "__scorer_rubric_pk_lf2p6qpdlq" PRIMARY KEY ("package", "path", "start"),
-  CONSTRAINT "__scorer_rubric_key_package_path_id_digest_ihirnas5ur" UNIQUE NULLS DISTINCT ("package", "path", "id_digest")
+  CONSTRAINT "__scorer_rubric_key_package_path_id_ipftwpdeu3" UNIQUE NULLS DISTINCT ("package", "path", "id"),
+  CONSTRAINT "__scorer_rubric_subset_view_ilkbyipdut" CHECK (("view" = 3::smallint) IS TRUE)
 );
 
 CREATE TABLE "qti"."section" (
@@ -352,14 +361,14 @@ CREATE TABLE "qti"."section" (
   "package" "qti"."__text_223td4tbse" NOT NULL,
   "part" "qti"."__domain_4rhue24ldm" NOT NULL,
   "path" "qti"."__text_viybvx6n34" NOT NULL,
-  "scope_kind" "qti"."test_scope_kind" NOT NULL,
+  "scope_kind" "qti"."scope_kind" NOT NULL,
   "start" "qti"."__domain_4rhue24ldm" NOT NULL,
   CONSTRAINT "__section_pk_z4zr6k2j4z" PRIMARY KEY ("package", "path", "start"),
   CONSTRAINT "__section_key_package_path_identifier_yp5labf3dm" UNIQUE NULLS DISTINCT ("package", "path", "identifier"),
   CONSTRAINT "__section_key_package_path_start_part_ugjfrqdtmq" UNIQUE NULLS DISTINCT ("package", "path", "start", "part"),
   CONSTRAINT "__section_key_package_path_start_identifier_part_dn65bco4kl" UNIQUE NULLS DISTINCT ("package", "path", "start", "identifier", "part"),
   CONSTRAINT "__section_key_package_path_start_identifier_noztdixwas" UNIQUE NULLS DISTINCT ("package", "path", "start", "identifier"),
-  CONSTRAINT "__section_subset_scope_kind_4pmk3ftdc7" CHECK (("scope_kind" = 2::smallint) IS TRUE)
+  CONSTRAINT "__section_subset_scope_kind_4pmk3ftdc7" CHECK (("scope_kind" = 3::smallint) IS TRUE)
 );
 
 CREATE TABLE "qti"."section_shuffle" (
@@ -381,7 +390,6 @@ CREATE TABLE "qti"."session_control" (
 CREATE TABLE "qti"."subsection" (
   "package" "qti"."__text_223td4tbse" NOT NULL,
   "parent" "qti"."__domain_4rhue24ldm" NOT NULL,
-  "part" "qti"."__domain_4rhue24ldm" NOT NULL,
   "path" "qti"."__text_viybvx6n34" NOT NULL,
   "section" "qti"."__domain_4rhue24ldm" NOT NULL,
   CONSTRAINT "__subsection_pk_tnmoghuj7s" PRIMARY KEY ("package", "path", "section"),
@@ -399,7 +407,7 @@ CREATE TABLE "qti"."test_member" (
   "part" "qti"."__domain_4rhue24ldm" NOT NULL,
   "path" "qti"."__text_viybvx6n34" NOT NULL,
   "root" "qti"."document_root" NOT NULL,
-  "scope_kind" "qti"."test_scope_kind" NOT NULL,
+  "scope_kind" "qti"."scope_kind" NOT NULL,
   "section" "qti"."__domain_4rhue24ldm" NOT NULL,
   "start" "qti"."__domain_4rhue24ldm" NOT NULL,
   "__package_4niaq2gkuk" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" GENERATED ALWAYS AS (CASE WHEN "k" > 0::bigint THEN "package" END) STORED,
@@ -410,7 +418,7 @@ CREATE TABLE "qti"."test_member" (
   CONSTRAINT "__test_member_key_package_path_start_section_item_m344wl3kxu" UNIQUE NULLS DISTINCT ("package", "path", "start", "section", "item", "item_package", "document"),
   CONSTRAINT "__test_member_subset_kind_emkkbxb5ri" CHECK (("kind" = 0::smallint) IS TRUE),
   CONSTRAINT "__test_member_subset_root_c525qvkcwp" CHECK (("root" = 0::smallint) IS TRUE),
-  CONSTRAINT "__test_member_subset_scope_kind_rr4mt3ceng" CHECK (("scope_kind" = 3::smallint) IS TRUE)
+  CONSTRAINT "__test_member_subset_scope_kind_rr4mt3ceng" CHECK (("scope_kind" = 4::smallint) IS TRUE)
 );
 
 CREATE TABLE "qti"."test_part" (
@@ -419,7 +427,7 @@ CREATE TABLE "qti"."test_part" (
   "package" "qti"."__text_223td4tbse" NOT NULL,
   "part" "qti"."__text_m67ef6lq5w" NOT NULL,
   "path" "qti"."__text_viybvx6n34" NOT NULL,
-  "scope_kind" "qti"."test_scope_kind" NOT NULL,
+  "scope_kind" "qti"."scope_kind" NOT NULL,
   "start" "qti"."__domain_4rhue24ldm" NOT NULL,
   "submission" "qti"."submission_mode" NOT NULL,
   "__package_d76bdvvcwx" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" GENERATED ALWAYS AS (CASE WHEN "ordinal" > 0::bigint THEN "package" END) STORED,
@@ -427,8 +435,7 @@ CREATE TABLE "qti"."test_part" (
   CONSTRAINT "__test_part_pk_i7s6pcqhin" PRIMARY KEY ("package", "path", "start"),
   CONSTRAINT "__test_part_key_package_path_ordinal_mnnchhgp5w" UNIQUE NULLS DISTINCT ("package", "path", "ordinal"),
   CONSTRAINT "__test_part_key_package_path_part_lpmcohsi22" UNIQUE NULLS DISTINCT ("package", "path", "part"),
-  CONSTRAINT "__test_part_key_package_path_start_ordinal_b5avolo6no" UNIQUE NULLS DISTINCT ("package", "path", "start", "ordinal"),
-  CONSTRAINT "__test_part_subset_scope_kind_2u7xmb77ap" CHECK (("scope_kind" = 1::smallint) IS TRUE)
+  CONSTRAINT "__test_part_subset_scope_kind_2u7xmb77ap" CHECK (("scope_kind" = 2::smallint) IS TRUE)
 );
 
 CREATE TABLE "qti"."test_part_title" (
@@ -441,21 +448,14 @@ CREATE TABLE "qti"."test_part_title" (
 
 CREATE TABLE "qti"."test_root" (
   "package" "qti"."__text_223td4tbse" NOT NULL,
+  "parts" "qti"."__domain_4rhue24ldm" NOT NULL,
   "path" "qti"."__text_viybvx6n34" NOT NULL,
   "root" "qti"."document_root" NOT NULL,
   "start" "qti"."__domain_4rhue24ldm" NOT NULL,
   "test" "qti"."__text_m67ef6lq5w" NOT NULL,
+  "__pred_parts_32uebfen7t" bigint GENERATED ALWAYS AS (CASE WHEN "parts" > 0::bigint THEN "parts"::numeric - (1::bigint)::numeric END) STORED,
   CONSTRAINT "__test_root_pk_vsvtyf23xf" PRIMARY KEY ("package", "path"),
   CONSTRAINT "__test_root_subset_root_hv3kqzexvb" CHECK (("root" = 2::smallint) IS TRUE)
-);
-
-CREATE TABLE "qti"."test_scope" (
-  "package" "qti"."__text_223td4tbse" NOT NULL,
-  "path" "qti"."__text_viybvx6n34" NOT NULL,
-  "scope_kind" "qti"."test_scope_kind" NOT NULL,
-  "start" "qti"."__domain_4rhue24ldm" NOT NULL,
-  CONSTRAINT "__test_scope_pk_ugvxcfn5ll" PRIMARY KEY ("package", "path", "start"),
-  CONSTRAINT "__test_scope_key_package_path_start_scope_kind_el2ci4o6tq" UNIQUE NULLS DISTINCT ("package", "path", "start", "scope_kind")
 );
 
 CREATE TABLE "qti"."typed_declaration_name" (
@@ -508,36 +508,36 @@ ALTER TABLE "qti"."__stored_wyciv4xk6w" ADD CONSTRAINT "__canonical_232_fa_50_ba
 
 REVOKE ALL ON TABLE "qti"."__stored_wyciv4xk6w" FROM PUBLIC;
 
-CREATE TABLE "qti_traits"."__stored_gtia2e2bzi" ("document", "item_package", "package", "path", "start", "trait") AS
+CREATE TABLE "qti_traits"."__stored_777g3rfdw5" ("document", "item_package", "package", "path", "start", "trait") AS
 SELECT "r4"."c5" AS "document", "r4"."c6" AS "itemPackage", "r1"."package" AS "package", "r1"."path" AS "path", "r1"."start" AS "start", "r1"."trait" AS "trait"
 FROM "qti"."item_ref_trait" AS "r1", LATERAL (SELECT "r3"."document", "r3"."item_package" FROM "qti"."test_member" AS "r3" WHERE "r1"."package" = "r3"."package" AND "r1"."path" = "r3"."path" AND "r1"."start" = "r3"."start" OFFSET 0) AS "r4"("c5", "c6")
 WITH NO DATA;
 
-ALTER TABLE "qti_traits"."__stored_gtia2e2bzi"
-  ADD CONSTRAINT "__item_ref_trait_item_key_package_path_start_trait_s53loiagoa" PRIMARY KEY ("package", "path", "start", "trait"),
+ALTER TABLE "qti_traits"."__stored_777g3rfdw5"
+  ADD CONSTRAINT "__item_ref_trait_item_key_package_path_start_trait_sgwb7if5zc" PRIMARY KEY ("package", "path", "start", "trait"),
   ALTER COLUMN "document" SET NOT NULL,
   ALTER COLUMN "item_package" SET NOT NULL;
 
-REVOKE ALL ON TABLE "qti_traits"."__stored_gtia2e2bzi" FROM PUBLIC;
+REVOKE ALL ON TABLE "qti_traits"."__stored_777g3rfdw5" FROM PUBLIC;
 
-CREATE TABLE "qti_traits"."__stored_zhqhixrj6e" ("package", "path", "trait") AS
+CREATE TABLE "qti_traits"."__stored_tptoirumbk" ("package", "path", "trait") AS
 SELECT "r26"."c52" AS "package", "r26"."c53" AS "path", "r26"."c54"::"qti"."item_trait_kind" AS "trait"
 FROM ((SELECT "r1"."package" AS "c52", "r1"."path" AS "c53", 0::smallint AS "c54" FROM "qti"."item_mode" AS "r1" WHERE "r1"."adaptive" = true UNION SELECT "r5"."package" AS "c52", "r5"."path" AS "c53", 2::smallint AS "c54" FROM "qti"."item_mode" AS "r5" WHERE "r5"."has_template_processing" = true UNION SELECT "r9"."package" AS "c52", "r9"."path" AS "c53", 4::smallint AS "c54" FROM "qti"."interaction" AS "r9" WHERE "r9"."kind" = 21::smallint UNION SELECT "r13"."package" AS "c52", "r13"."path" AS "c53", 1::smallint AS "c54" FROM "qti"."typed_declaration_name" AS "r13" WHERE "r13"."base_type" = 10::smallint UNION SELECT "r17"."package" AS "c52", "r17"."path" AS "c53", 3::smallint AS "c54" FROM "qti"."document" AS "r17" WHERE "r17"."root" = 0::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r21"."package" FROM "qti"."__stored_wyciv4xk6w" AS "r21" WHERE "r21"."package" = "r17"."package" AND "r21"."path" = "r17"."path" OFFSET 0) AS "r24"("c47")))) AS "r26"("c52", "c53", "c54")
 WITH NO DATA;
 
-ALTER TABLE "qti_traits"."__stored_zhqhixrj6e" ADD CONSTRAINT "__item_trait_key_package_path_trait_qvktrb5y3u" PRIMARY KEY ("package", "path", "trait");
+ALTER TABLE "qti_traits"."__stored_tptoirumbk" ADD CONSTRAINT "__item_trait_key_package_path_trait_yw2zdrcbbq" PRIMARY KEY ("package", "path", "trait");
 
-REVOKE ALL ON TABLE "qti_traits"."__stored_zhqhixrj6e" FROM PUBLIC;
+REVOKE ALL ON TABLE "qti_traits"."__stored_tptoirumbk" FROM PUBLIC;
 
 INSERT INTO "qti"."__stored_wyciv4xk6w" ("package", "path")
 SELECT "r1"."c23" AS "package", "r1"."c24" AS "path"
 FROM (SELECT DISTINCT "r2"."package", "r2"."path" FROM "qti"."typed_declaration_name" AS "r2" WHERE "r2"."base_type" = 2::smallint AND EXISTS (SELECT 1 FROM (SELECT "r4"."package" FROM "qti"."declaration_name" AS "r4" WHERE "r4"."cardinality" = 0::smallint AND "r4"."declaration_kind" = 3::smallint AND "r4"."identifier" = 'SCORE'::"pg_catalog"."text" AND "r4"."package" = "r2"."package" AND "r4"."path" = "r2"."path" AND "r4"."start" = "r2"."start" OFFSET 0) AS "r3"("c17"))) AS "r1"("c23", "c24");
 
-INSERT INTO "qti_traits"."__stored_gtia2e2bzi" ("document", "item_package", "package", "path", "start", "trait")
+INSERT INTO "qti_traits"."__stored_777g3rfdw5" ("document", "item_package", "package", "path", "start", "trait")
 SELECT "r6"."c5" AS "document", "r6"."c6" AS "itemPackage", "r5"."package" AS "package", "r5"."path" AS "path", "r5"."start" AS "start", "r5"."trait" AS "trait"
 FROM "qti"."item_ref_trait" AS "r5" CROSS JOIN LATERAL (SELECT "r7"."document", "r7"."item_package" FROM "qti"."test_member" AS "r7" WHERE "r5"."package" = "r7"."package" AND "r5"."path" = "r7"."path" AND "r5"."start" = "r7"."start" OFFSET 0) AS "r6"("c5", "c6");
 
-INSERT INTO "qti_traits"."__stored_zhqhixrj6e" ("package", "path", "trait")
+INSERT INTO "qti_traits"."__stored_tptoirumbk" ("package", "path", "trait")
 SELECT "r8"."c52" AS "package", "r8"."c53" AS "path", "r8"."c54"::"qti"."item_trait_kind" AS "trait"
 FROM ((SELECT "r9"."c52", "r9"."c53", "r9"."c54" FROM (SELECT "r10"."package", "r10"."path", 0::smallint FROM "qti"."item_mode" AS "r10" WHERE "r10"."adaptive" = true OFFSET 0) AS "r9"("c52", "c53", "c54") UNION SELECT "r11"."c52", "r11"."c53", "r11"."c54" FROM (SELECT "r12"."package", "r12"."path", 2::smallint FROM "qti"."item_mode" AS "r12" WHERE "r12"."has_template_processing" = true OFFSET 0) AS "r11"("c52", "c53", "c54") UNION SELECT "r13"."c52", "r13"."c53", "r13"."c54" FROM (SELECT "r14"."package", "r14"."path", 4::smallint FROM "qti"."interaction" AS "r14" WHERE "r14"."kind" = 21::smallint OFFSET 0) AS "r13"("c52", "c53", "c54") UNION SELECT "r15"."c52", "r15"."c53", "r15"."c54" FROM (SELECT "r16"."package", "r16"."path", 1::smallint FROM "qti"."typed_declaration_name" AS "r16" WHERE "r16"."base_type" = 10::smallint OFFSET 0) AS "r15"("c52", "c53", "c54") UNION SELECT "r17"."c52", "r17"."c53", "r17"."c54" FROM (SELECT "r18"."package", "r18"."path", 3::smallint FROM "qti"."document" AS "r18" WHERE "r18"."root" = 0::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r20"."package" FROM "qti"."__stored_wyciv4xk6w" AS "r20" WHERE "r20"."package" = "r18"."package" AND "r20"."path" = "r18"."path" OFFSET 0) AS "r19"("c47")) OFFSET 0) AS "r17"("c52", "c53", "c54"))) AS "r8"("c52", "c53", "c54");
 
@@ -562,6 +562,8 @@ ALTER TABLE "qti"."adaptive_section" ADD CONSTRAINT "__adaptive_section_fk_packa
 ALTER TABLE "qti"."choice" ADD CONSTRAINT "__choice_fk_package_path_interaction_response_wqu3ze4y63" FOREIGN KEY ("package", "path", "interaction", "response_identifier") REFERENCES "qti"."interaction" ("package", "path", "start", "response_identifier") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."custom_operator_call" ADD CONSTRAINT "__custom_operator_call_fk_package_path_5y36vgob4s" FOREIGN KEY ("package", "path") REFERENCES "qti"."document" ("package", "path") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "qti"."custom_operator_definition" ADD CONSTRAINT "__custom_operator_definition_fk_package_path_start_zmhtgptxac" FOREIGN KEY ("package", "path", "start") REFERENCES "qti"."custom_operator_call" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."custom_operator_operand"
   ADD CONSTRAINT "__custom_operator_operand_fk_package_path_operator_4wc56kwndl" FOREIGN KEY ("package", "path", "operator") REFERENCES "qti"."custom_operator_call" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
@@ -593,13 +595,11 @@ ALTER TABLE "qti"."item_ref_section"
 
 ALTER TABLE "qti"."item_ref_trait" ADD CONSTRAINT "__item_ref_trait_fk_package_path_start_gjjstlzj5r" FOREIGN KEY ("package", "path", "start") REFERENCES "qti"."test_member" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "qti"."last_part" ADD CONSTRAINT "__last_part_fk_package_path_start_ordinal_gygyh7gap5" FOREIGN KEY ("package", "path", "start", "ordinal") REFERENCES "qti"."test_part" ("package", "path", "start", "ordinal") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE "qti"."late_submission" ADD CONSTRAINT "__late_submission_fk_package_path_scope_rwe7nuy2wa" FOREIGN KEY ("package", "path", "scope") REFERENCES "qti"."scope" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "qti"."late_submission" ADD CONSTRAINT "__late_submission_fk_package_path_scope_bxfnolvzxu" FOREIGN KEY ("package", "path", "scope") REFERENCES "qti"."test_scope" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE "qti"."max_attempts" ADD CONSTRAINT "__max_attempts_fk_package_path_scope_3onwbrgosk" FOREIGN KEY ("package", "path", "scope") REFERENCES "qti"."scope" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "qti"."max_attempts" ADD CONSTRAINT "__max_attempts_fk_package_path_scope_mm6kljoiup" FOREIGN KEY ("package", "path", "scope") REFERENCES "qti"."test_scope" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "qti"."max_time" ADD CONSTRAINT "__max_time_fk_package_path_scope_nwvipzr4f4" FOREIGN KEY ("package", "path", "scope") REFERENCES "qti"."test_scope" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE "qti"."max_time" ADD CONSTRAINT "__max_time_fk_package_path_scope_navxqxqqff" FOREIGN KEY ("package", "path", "scope") REFERENCES "qti"."scope" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."media" ADD CONSTRAINT "__media_fk_package_tk3i6jhyqa" FOREIGN KEY ("package") REFERENCES "qti"."package" ("package") MATCH SIMPLE;
 
@@ -607,7 +607,7 @@ ALTER TABLE "qti"."media_reference"
   ADD CONSTRAINT "__media_reference_fk_package_path_p3y2jab3i6" FOREIGN KEY ("package", "path") REFERENCES "qti"."document" ("package", "path") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__media_reference_fk_package_target_fngqunnyzd" FOREIGN KEY ("package", "target") REFERENCES "qti"."media" ("package", "path") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "qti"."min_time" ADD CONSTRAINT "__min_time_fk_package_path_scope_nurhbu5pwu" FOREIGN KEY ("package", "path", "scope") REFERENCES "qti"."test_scope" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE "qti"."min_time" ADD CONSTRAINT "__min_time_fk_package_path_scope_woogeeppyi" FOREIGN KEY ("package", "path", "scope") REFERENCES "qti"."scope" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."normal_maximum" ADD CONSTRAINT "__normal_maximum_fk_package_path_start_declaration_3ybaqrvj4m" FOREIGN KEY ("package", "path", "start", "declaration_kind") REFERENCES "qti"."declaration_name" ("package", "path", "start", "declaration_kind") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
@@ -627,40 +627,40 @@ ALTER TABLE "qti"."packaged_reference"
   ADD CONSTRAINT "__packaged_reference_fk_package_path_start_name_4p26764ezc" FOREIGN KEY ("package", "path", "start", "name", "kind", "scope") REFERENCES "qti"."document_reference" ("package", "path", "start", "name", "kind", "scope") MATCH SIMPLE,
   ADD CONSTRAINT "__packaged_reference_fk_package_target_target_root_wuezhzldgc" FOREIGN KEY ("package", "target", "target_root") REFERENCES "qti"."document" ("package", "path", "root") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "qti"."rubric_block_view" ADD CONSTRAINT "__rubric_block_view_fk_package_path_ljuk2zao3n" FOREIGN KEY ("package", "path") REFERENCES "qti"."document" ("package", "path") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE "qti"."rubric_block_view" ADD CONSTRAINT "__rubric_block_view_fk_package_path_scope_clzztl5g7j" FOREIGN KEY ("package", "path", "scope") REFERENCES "qti"."scope" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "qti"."scorer_rubric" ADD CONSTRAINT "__scorer_rubric_fk_package_path_4ruyaigrif" FOREIGN KEY ("package", "path") REFERENCES "qti"."document" ("package", "path") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE "qti"."scope" ADD CONSTRAINT "__scope_fk_package_path_52brlbvins" FOREIGN KEY ("package", "path") REFERENCES "qti"."document" ("package", "path") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "qti"."scorer_rubric" ADD CONSTRAINT "__scorer_rubric_fk_package_path_start_view_3jnjqivtj5" FOREIGN KEY ("package", "path", "start", "view") REFERENCES "qti"."rubric_block_view" ("package", "path", "start", "view") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."section"
   ADD CONSTRAINT "__section_fk_package_path_part_4caewbr42v" FOREIGN KEY ("package", "path", "part") REFERENCES "qti"."test_part" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
-  ADD CONSTRAINT "__section_fk_package_path_start_scope_kind_fl52ztsfod" FOREIGN KEY ("package", "path", "start", "scope_kind") REFERENCES "qti"."test_scope" ("package", "path", "start", "scope_kind") MATCH SIMPLE;
+  ADD CONSTRAINT "__section_fk_package_path_start_scope_kind_rdtuknzcax" FOREIGN KEY ("package", "path", "start", "scope_kind") REFERENCES "qti"."scope" ("package", "path", "start", "scope_kind") MATCH SIMPLE;
 
 ALTER TABLE "qti"."section_shuffle" ADD CONSTRAINT "__section_shuffle_fk_package_path_section_yok5334x3t" FOREIGN KEY ("package", "path", "section") REFERENCES "qti"."section" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "qti"."session_control" ADD CONSTRAINT "__session_control_fk_package_path_scope_uehmn23nam" FOREIGN KEY ("package", "path", "scope") REFERENCES "qti"."test_scope" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE "qti"."session_control" ADD CONSTRAINT "__session_control_fk_package_path_scope_bjodcip5ff" FOREIGN KEY ("package", "path", "scope") REFERENCES "qti"."scope" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."subsection"
-  ADD CONSTRAINT "__subsection_fk_package_path_parent_part_7ncnzhevon" FOREIGN KEY ("package", "path", "parent", "part") REFERENCES "qti"."section" ("package", "path", "start", "part") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
-  ADD CONSTRAINT "__subsection_fk_package_path_section_part_qfjenxjn3i" FOREIGN KEY ("package", "path", "section", "part") REFERENCES "qti"."section" ("package", "path", "start", "part") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+  ADD CONSTRAINT "__subsection_fk_package_path_parent_oew7kxgra3" FOREIGN KEY ("package", "path", "parent") REFERENCES "qti"."section" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT "__subsection_fk_package_path_section_epmixysfjc" FOREIGN KEY ("package", "path", "section") REFERENCES "qti"."section" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."test_member"
   ADD CONSTRAINT "__test_member_fk_item_package_document_root_nmrhfg5tgx" FOREIGN KEY ("item_package", "document", "root") REFERENCES "qti"."document" ("package", "path", "root") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__test_member_fk_package_path_section_part_yqid5enw35" FOREIGN KEY ("package", "path", "section", "part") REFERENCES "qti"."section" ("package", "path", "start", "part") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__test_member_fk_package_path_start_name_kind_yu4wuujcfx" FOREIGN KEY ("package", "path", "start", "name", "kind") REFERENCES "qti"."document_reference" ("package", "path", "start", "name", "kind") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
-  ADD CONSTRAINT "__test_member_fk_package_path_start_scope_kind_htfur7rjwq" FOREIGN KEY ("package", "path", "start", "scope_kind") REFERENCES "qti"."test_scope" ("package", "path", "start", "scope_kind") MATCH SIMPLE,
+  ADD CONSTRAINT "__test_member_fk_package_path_start_scope_kind_iqyottf6kf" FOREIGN KEY ("package", "path", "start", "scope_kind") REFERENCES "qti"."scope" ("package", "path", "start", "scope_kind") MATCH SIMPLE,
   ADD CONSTRAINT "__test_member_fk_package_path_pred_k_ecnwpzto76" FOREIGN KEY ("__package_4niaq2gkuk", "path", "__pred_k_og7hj4mata") REFERENCES "qti"."test_member" ("package", "path", "k") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."test_part"
-  ADD CONSTRAINT "__test_part_fk_package_path_start_scope_kind_lhwq2qdcxx" FOREIGN KEY ("package", "path", "start", "scope_kind") REFERENCES "qti"."test_scope" ("package", "path", "start", "scope_kind") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT "__test_part_fk_package_path_start_scope_kind_yosmtsogx4" FOREIGN KEY ("package", "path", "start", "scope_kind") REFERENCES "qti"."scope" ("package", "path", "start", "scope_kind") MATCH SIMPLE,
   ADD CONSTRAINT "__test_part_fk_package_path_pred_ordinal_6r66w4wdzc" FOREIGN KEY ("__package_d76bdvvcwx", "path", "__pred_ordinal_e545zctcav") REFERENCES "qti"."test_part" ("package", "path", "ordinal") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."test_part_title" ADD CONSTRAINT "__test_part_title_fk_package_path_start_oay54eyqlg" FOREIGN KEY ("package", "path", "start") REFERENCES "qti"."test_part" ("package", "path", "start") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."test_root"
-  ADD CONSTRAINT "__test_root_fk_package_path_6bnny46pff" FOREIGN KEY ("package", "path") REFERENCES "qti"."last_part" ("package", "path") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
-  ADD CONSTRAINT "__test_root_fk_package_path_test_root_hl35lzar7h" FOREIGN KEY ("package", "path", "test", "root") REFERENCES "qti"."document" ("package", "path", "identifier", "root") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
-
-ALTER TABLE "qti"."test_scope" ADD CONSTRAINT "__test_scope_fk_package_path_ablabgcrqp" FOREIGN KEY ("package", "path") REFERENCES "qti"."test_root" ("package", "path") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+  ADD CONSTRAINT "__test_root_fk_package_path_test_root_hl35lzar7h" FOREIGN KEY ("package", "path", "test", "root") REFERENCES "qti"."document" ("package", "path", "identifier", "root") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT "__test_root_fk_package_path_pred_parts_lo7qri3itv" FOREIGN KEY ("package", "path", "__pred_parts_32uebfen7t") REFERENCES "qti"."test_part" ("package", "path", "ordinal") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."typed_declaration_name" ADD CONSTRAINT "__typed_declaration_name_fk_package_path_start_uqqdbhbjbn" FOREIGN KEY ("package", "path", "start", "identifier", "declaration_kind", "cardinality") REFERENCES "qti"."declaration_name" ("package", "path", "start", "identifier", "declaration_kind", "cardinality") MATCH SIMPLE;
 
@@ -685,6 +685,8 @@ COMMENT ON CONSTRAINT "__content_pk_adlxdbxsih" ON "qti"."content" IS 'primary k
 COMMENT ON CONSTRAINT "__content_check_content_pk_digest_kmemxx44om" ON "qti"."content" IS 'check of Content for law primary key Content(digest)';
 
 COMMENT ON CONSTRAINT "__custom_operator_call_pk_irg4nv7a3b" ON "qti"."custom_operator_call" IS 'primary key of CustomOperatorCall';
+
+COMMENT ON CONSTRAINT "__custom_operator_definition_pk_kgofkkpsq2" ON "qti"."custom_operator_definition" IS 'primary key of CustomOperatorDefinition';
 
 COMMENT ON CONSTRAINT "__custom_operator_operand_pk_u7clxtqcs3" ON "qti"."custom_operator_operand" IS 'primary key of CustomOperatorOperand';
 
@@ -736,8 +738,6 @@ COMMENT ON CONSTRAINT "__item_ref_section_pk_hvikzxwy35" ON "qti"."item_ref_sect
 
 COMMENT ON CONSTRAINT "__item_ref_trait_pk_cxyxdyjh2o" ON "qti"."item_ref_trait" IS 'primary key of ItemRefTrait';
 
-COMMENT ON CONSTRAINT "__last_part_pk_ievldq75iu" ON "qti"."last_part" IS 'primary key of LastPart';
-
 COMMENT ON CONSTRAINT "__late_submission_pk_titaod5ytj" ON "qti"."late_submission" IS 'primary key of LateSubmission';
 
 COMMENT ON CONSTRAINT "__max_attempts_pk_knevuon7o4" ON "qti"."max_attempts" IS 'primary key of MaxAttempts';
@@ -782,9 +782,15 @@ COMMENT ON CONSTRAINT "__packaged_reference_subset_scope_lh366aljkc" ON "qti"."p
 
 COMMENT ON CONSTRAINT "__rubric_block_view_pk_x6fcqoam6a" ON "qti"."rubric_block_view" IS 'primary key of RubricBlockView';
 
+COMMENT ON CONSTRAINT "__scope_pk_w7pzyk6tic" ON "qti"."scope" IS 'primary key of Scope';
+
+COMMENT ON CONSTRAINT "__scope_key_package_path_start_scope_kind_erimpcssfj" ON "qti"."scope" IS 'key Scope(package, path, start, scopeKind)';
+
 COMMENT ON CONSTRAINT "__scorer_rubric_pk_lf2p6qpdlq" ON "qti"."scorer_rubric" IS 'primary key of ScorerRubric';
 
-COMMENT ON CONSTRAINT "__scorer_rubric_key_package_path_id_digest_ihirnas5ur" ON "qti"."scorer_rubric" IS 'key ScorerRubric(package, path, idDigest)';
+COMMENT ON CONSTRAINT "__scorer_rubric_key_package_path_id_ipftwpdeu3" ON "qti"."scorer_rubric" IS 'key ScorerRubric(package, path, id)';
+
+COMMENT ON CONSTRAINT "__scorer_rubric_subset_view_ilkbyipdut" ON "qti"."scorer_rubric" IS 'closed id subset check of ScorerRubric.view';
 
 COMMENT ON CONSTRAINT "__section_pk_z4zr6k2j4z" ON "qti"."section" IS 'primary key of Section';
 
@@ -824,8 +830,6 @@ COMMENT ON CONSTRAINT "__test_part_key_package_path_ordinal_mnnchhgp5w" ON "qti"
 
 COMMENT ON CONSTRAINT "__test_part_key_package_path_part_lpmcohsi22" ON "qti"."test_part" IS 'key TestPart(package, path, part)';
 
-COMMENT ON CONSTRAINT "__test_part_key_package_path_start_ordinal_b5avolo6no" ON "qti"."test_part" IS 'key TestPart(package, path, start, ordinal)';
-
 COMMENT ON CONSTRAINT "__test_part_subset_scope_kind_2u7xmb77ap" ON "qti"."test_part" IS 'closed id subset check of TestPart.scopeKind';
 
 COMMENT ON CONSTRAINT "__test_part_title_pk_ke3qn3yv23" ON "qti"."test_part_title" IS 'primary key of TestPartTitle';
@@ -833,10 +837,6 @@ COMMENT ON CONSTRAINT "__test_part_title_pk_ke3qn3yv23" ON "qti"."test_part_titl
 COMMENT ON CONSTRAINT "__test_root_pk_vsvtyf23xf" ON "qti"."test_root" IS 'primary key of TestRoot';
 
 COMMENT ON CONSTRAINT "__test_root_subset_root_hv3kqzexvb" ON "qti"."test_root" IS 'closed id subset check of TestRoot.root';
-
-COMMENT ON CONSTRAINT "__test_scope_pk_ugvxcfn5ll" ON "qti"."test_scope" IS 'primary key of TestScope';
-
-COMMENT ON CONSTRAINT "__test_scope_key_package_path_start_scope_kind_el2ci4o6tq" ON "qti"."test_scope" IS 'key TestScope(package, path, start, scopeKind)';
 
 COMMENT ON CONSTRAINT "__typed_declaration_name_pk_eu2ynlgh72" ON "qti"."typed_declaration_name" IS 'primary key of TypedDeclarationName';
 
@@ -860,6 +860,8 @@ COMMENT ON COLUMN "qti"."test_part"."__package_d76bdvvcwx" IS 'package where Log
 
 COMMENT ON COLUMN "qti"."test_part"."__pred_ordinal_e545zctcav" IS 'pred(ordinal)';
 
+COMMENT ON COLUMN "qti"."test_root"."__pred_parts_32uebfen7t" IS 'pred(parts)';
+
 COMMENT ON CONSTRAINT "__adaptive_pool_item_fk_package_path_section_xcozvyc3h6" ON "qti"."adaptive_pool_item" IS 'foreign key AdaptivePoolItem(package, path, section) to AdaptiveSection(package, path, section)';
 
 COMMENT ON CONSTRAINT "__adaptive_pool_item_fk_package_path_start_section_w3sin6fvce" ON "qti"."adaptive_pool_item" IS 'foreign key AdaptivePoolItem(package, path, start, section, item, itemPackage, document) to TestMember(package, path, start, section, item, itemPackage, document)';
@@ -873,6 +875,8 @@ COMMENT ON CONSTRAINT "__adaptive_section_fk_package_path_section_ei4drv4cwy" ON
 COMMENT ON CONSTRAINT "__choice_fk_package_path_interaction_response_wqu3ze4y63" ON "qti"."choice" IS 'foreign key Choice(package, path, interaction, responseIdentifier) to Interaction(package, path, start, responseIdentifier)';
 
 COMMENT ON CONSTRAINT "__custom_operator_call_fk_package_path_5y36vgob4s" ON "qti"."custom_operator_call" IS 'foreign key CustomOperatorCall(package, path) to Document(package, path)';
+
+COMMENT ON CONSTRAINT "__custom_operator_definition_fk_package_path_start_zmhtgptxac" ON "qti"."custom_operator_definition" IS 'foreign key CustomOperatorDefinition(package, path, start) to CustomOperatorCall(package, path, start)';
 
 COMMENT ON CONSTRAINT "__custom_operator_operand_fk_package_path_operator_4wc56kwndl" ON "qti"."custom_operator_operand" IS 'foreign key CustomOperatorOperand(package, path, operator) to CustomOperatorCall(package, path, start)';
 
@@ -904,13 +908,11 @@ COMMENT ON CONSTRAINT "__item_ref_section_fk_package_path_start_a4bqyxrgmc" ON "
 
 COMMENT ON CONSTRAINT "__item_ref_trait_fk_package_path_start_gjjstlzj5r" ON "qti"."item_ref_trait" IS 'foreign key ItemRefTrait(package, path, start) to TestMember(package, path, start)';
 
-COMMENT ON CONSTRAINT "__last_part_fk_package_path_start_ordinal_gygyh7gap5" ON "qti"."last_part" IS 'foreign key LastPart(package, path, start, ordinal) to TestPart(package, path, start, ordinal)';
+COMMENT ON CONSTRAINT "__late_submission_fk_package_path_scope_rwe7nuy2wa" ON "qti"."late_submission" IS 'foreign key LateSubmission(package, path, scope) to Scope(package, path, start)';
 
-COMMENT ON CONSTRAINT "__late_submission_fk_package_path_scope_bxfnolvzxu" ON "qti"."late_submission" IS 'foreign key LateSubmission(package, path, scope) to TestScope(package, path, start)';
+COMMENT ON CONSTRAINT "__max_attempts_fk_package_path_scope_3onwbrgosk" ON "qti"."max_attempts" IS 'foreign key MaxAttempts(package, path, scope) to Scope(package, path, start)';
 
-COMMENT ON CONSTRAINT "__max_attempts_fk_package_path_scope_mm6kljoiup" ON "qti"."max_attempts" IS 'foreign key MaxAttempts(package, path, scope) to TestScope(package, path, start)';
-
-COMMENT ON CONSTRAINT "__max_time_fk_package_path_scope_nwvipzr4f4" ON "qti"."max_time" IS 'foreign key MaxTime(package, path, scope) to TestScope(package, path, start)';
+COMMENT ON CONSTRAINT "__max_time_fk_package_path_scope_navxqxqqff" ON "qti"."max_time" IS 'foreign key MaxTime(package, path, scope) to Scope(package, path, start)';
 
 COMMENT ON CONSTRAINT "__media_fk_package_tk3i6jhyqa" ON "qti"."media" IS 'foreign key Media(package) to Package(package)';
 
@@ -918,7 +920,7 @@ COMMENT ON CONSTRAINT "__media_reference_fk_package_path_p3y2jab3i6" ON "qti"."m
 
 COMMENT ON CONSTRAINT "__media_reference_fk_package_target_fngqunnyzd" ON "qti"."media_reference" IS 'foreign key MediaReference(package, target) to Media(package, path)';
 
-COMMENT ON CONSTRAINT "__min_time_fk_package_path_scope_nurhbu5pwu" ON "qti"."min_time" IS 'foreign key MinTime(package, path, scope) to TestScope(package, path, start)';
+COMMENT ON CONSTRAINT "__min_time_fk_package_path_scope_woogeeppyi" ON "qti"."min_time" IS 'foreign key MinTime(package, path, scope) to Scope(package, path, start)';
 
 COMMENT ON CONSTRAINT "__normal_maximum_fk_package_path_start_declaration_3ybaqrvj4m" ON "qti"."normal_maximum" IS 'foreign key NormalMaximum(package, path, start, declarationKind) to DeclarationName(package, path, start, declarationKind)';
 
@@ -938,21 +940,23 @@ COMMENT ON CONSTRAINT "__packaged_reference_fk_package_path_start_name_4p26764ez
 
 COMMENT ON CONSTRAINT "__packaged_reference_fk_package_target_target_root_wuezhzldgc" ON "qti"."packaged_reference" IS 'foreign key PackagedReference(package, target, targetRoot) to Document(package, path, root)';
 
-COMMENT ON CONSTRAINT "__rubric_block_view_fk_package_path_ljuk2zao3n" ON "qti"."rubric_block_view" IS 'foreign key RubricBlockView(package, path) to Document(package, path)';
+COMMENT ON CONSTRAINT "__rubric_block_view_fk_package_path_scope_clzztl5g7j" ON "qti"."rubric_block_view" IS 'foreign key RubricBlockView(package, path, scope) to Scope(package, path, start)';
 
-COMMENT ON CONSTRAINT "__scorer_rubric_fk_package_path_4ruyaigrif" ON "qti"."scorer_rubric" IS 'foreign key ScorerRubric(package, path) to Document(package, path)';
+COMMENT ON CONSTRAINT "__scope_fk_package_path_52brlbvins" ON "qti"."scope" IS 'foreign key Scope(package, path) to Document(package, path)';
+
+COMMENT ON CONSTRAINT "__scorer_rubric_fk_package_path_start_view_3jnjqivtj5" ON "qti"."scorer_rubric" IS 'foreign key ScorerRubric(package, path, start, view) to RubricBlockView(package, path, start, view)';
 
 COMMENT ON CONSTRAINT "__section_fk_package_path_part_4caewbr42v" ON "qti"."section" IS 'foreign key Section(package, path, part) to TestPart(package, path, start)';
 
-COMMENT ON CONSTRAINT "__section_fk_package_path_start_scope_kind_fl52ztsfod" ON "qti"."section" IS 'foreign key Section(package, path, start, scopeKind) to TestScope(package, path, start, scopeKind)';
+COMMENT ON CONSTRAINT "__section_fk_package_path_start_scope_kind_rdtuknzcax" ON "qti"."section" IS 'foreign key Section(package, path, start, scopeKind) to Scope(package, path, start, scopeKind)';
 
 COMMENT ON CONSTRAINT "__section_shuffle_fk_package_path_section_yok5334x3t" ON "qti"."section_shuffle" IS 'foreign key SectionShuffle(package, path, section) to Section(package, path, start)';
 
-COMMENT ON CONSTRAINT "__session_control_fk_package_path_scope_uehmn23nam" ON "qti"."session_control" IS 'foreign key SessionControl(package, path, scope) to TestScope(package, path, start)';
+COMMENT ON CONSTRAINT "__session_control_fk_package_path_scope_bjodcip5ff" ON "qti"."session_control" IS 'foreign key SessionControl(package, path, scope) to Scope(package, path, start)';
 
-COMMENT ON CONSTRAINT "__subsection_fk_package_path_parent_part_7ncnzhevon" ON "qti"."subsection" IS 'foreign key Subsection(package, path, parent, part) to Section(package, path, start, part)';
+COMMENT ON CONSTRAINT "__subsection_fk_package_path_parent_oew7kxgra3" ON "qti"."subsection" IS 'foreign key Subsection(package, path, parent) to Section(package, path, start)';
 
-COMMENT ON CONSTRAINT "__subsection_fk_package_path_section_part_qfjenxjn3i" ON "qti"."subsection" IS 'foreign key Subsection(package, path, section, part) to Section(package, path, start, part)';
+COMMENT ON CONSTRAINT "__subsection_fk_package_path_section_epmixysfjc" ON "qti"."subsection" IS 'foreign key Subsection(package, path, section) to Section(package, path, start)';
 
 COMMENT ON CONSTRAINT "__test_member_fk_item_package_document_root_nmrhfg5tgx" ON "qti"."test_member" IS 'foreign key TestMember(itemPackage, document, root) to Document(package, path, root)';
 
@@ -960,21 +964,19 @@ COMMENT ON CONSTRAINT "__test_member_fk_package_path_section_part_yqid5enw35" ON
 
 COMMENT ON CONSTRAINT "__test_member_fk_package_path_start_name_kind_yu4wuujcfx" ON "qti"."test_member" IS 'foreign key TestMember(package, path, start, name, kind) to DocumentReference(package, path, start, name, kind)';
 
-COMMENT ON CONSTRAINT "__test_member_fk_package_path_start_scope_kind_htfur7rjwq" ON "qti"."test_member" IS 'foreign key TestMember(package, path, start, scopeKind) to TestScope(package, path, start, scopeKind)';
+COMMENT ON CONSTRAINT "__test_member_fk_package_path_start_scope_kind_iqyottf6kf" ON "qti"."test_member" IS 'foreign key TestMember(package, path, start, scopeKind) to Scope(package, path, start, scopeKind)';
 
 COMMENT ON CONSTRAINT "__test_member_fk_package_path_pred_k_ecnwpzto76" ON "qti"."test_member" IS 'foreign key TestMember(package where Logic.gt(k, 0n), path, pred(k)) to TestMember(package, path, k)';
 
-COMMENT ON CONSTRAINT "__test_part_fk_package_path_start_scope_kind_lhwq2qdcxx" ON "qti"."test_part" IS 'foreign key TestPart(package, path, start, scopeKind) to TestScope(package, path, start, scopeKind)';
+COMMENT ON CONSTRAINT "__test_part_fk_package_path_start_scope_kind_yosmtsogx4" ON "qti"."test_part" IS 'foreign key TestPart(package, path, start, scopeKind) to Scope(package, path, start, scopeKind)';
 
 COMMENT ON CONSTRAINT "__test_part_fk_package_path_pred_ordinal_6r66w4wdzc" ON "qti"."test_part" IS 'foreign key TestPart(package where Logic.gt(ordinal, 0n), path, pred(ordinal)) to TestPart(package, path, ordinal)';
 
 COMMENT ON CONSTRAINT "__test_part_title_fk_package_path_start_oay54eyqlg" ON "qti"."test_part_title" IS 'foreign key TestPartTitle(package, path, start) to TestPart(package, path, start)';
 
-COMMENT ON CONSTRAINT "__test_root_fk_package_path_6bnny46pff" ON "qti"."test_root" IS 'foreign key TestRoot(package, path) to LastPart(package, path)';
-
 COMMENT ON CONSTRAINT "__test_root_fk_package_path_test_root_hl35lzar7h" ON "qti"."test_root" IS 'foreign key TestRoot(package, path, test, root) to Document(package, path, identifier, root)';
 
-COMMENT ON CONSTRAINT "__test_scope_fk_package_path_ablabgcrqp" ON "qti"."test_scope" IS 'foreign key TestScope(package, path) to TestRoot(package, path)';
+COMMENT ON CONSTRAINT "__test_root_fk_package_path_pred_parts_lo7qri3itv" ON "qti"."test_root" IS 'foreign key TestRoot(package, path, pred(parts)) to TestPart(package, path, ordinal)';
 
 COMMENT ON CONSTRAINT "__typed_declaration_name_fk_package_path_start_uqqdbhbjbn" ON "qti"."typed_declaration_name" IS 'foreign key TypedDeclarationName(package, path, start, identifier, declarationKind, cardinality) to DeclarationName(package, path, start, identifier, declarationKind, cardinality)';
 
@@ -986,13 +988,13 @@ COMMENT ON TABLE "qti"."__stored_wyciv4xk6w" IS 'stored canonical relation 232fa
 
 COMMENT ON CONSTRAINT "__canonical_232_fa_50_baa_3182_ee_key_package_path_g5nsr2c26n" ON "qti"."__stored_wyciv4xk6w" IS 'key __canonical_232fa50baa3182ee(package, path)';
 
-COMMENT ON TABLE "qti_traits"."__stored_gtia2e2bzi" IS 'stored canonical relation 7220ddb11b94171f92568ebc11937488872b5e26993ae44c587674cc912d0ed5';
+COMMENT ON TABLE "qti_traits"."__stored_777g3rfdw5" IS 'stored canonical relation a4302c89ff2eacd9482d48b169bce98c7b3c3b233127e0943635bd846daafd73';
 
-COMMENT ON CONSTRAINT "__item_ref_trait_item_key_package_path_start_trait_s53loiagoa" ON "qti_traits"."__stored_gtia2e2bzi" IS 'key ItemRefTraitItem(package, path, start, trait)';
+COMMENT ON CONSTRAINT "__item_ref_trait_item_key_package_path_start_trait_sgwb7if5zc" ON "qti_traits"."__stored_777g3rfdw5" IS 'key ItemRefTraitItem(package, path, start, trait)';
 
-COMMENT ON TABLE "qti_traits"."__stored_zhqhixrj6e" IS 'stored canonical relation c96db4cc0c259f7e70e3b1dccd9a0ceb00c6854e6b590717211423abc914a97f';
+COMMENT ON TABLE "qti_traits"."__stored_tptoirumbk" IS 'stored canonical relation e2e8bce2a4d5808844f9473865a4a75f19f2cb1c8dd72172217cd6af92a6b65d';
 
-COMMENT ON CONSTRAINT "__item_trait_key_package_path_trait_qvktrb5y3u" ON "qti_traits"."__stored_zhqhixrj6e" IS 'key ItemTrait(package, path, trait)';
+COMMENT ON CONSTRAINT "__item_trait_key_package_path_trait_yw2zdrcbbq" ON "qti_traits"."__stored_tptoirumbk" IS 'key ItemTrait(package, path, trait)';
 
 COMMENT ON TABLE "qti"."__package_founding_uhrajutine" IS 'founding of unit Package';
 
