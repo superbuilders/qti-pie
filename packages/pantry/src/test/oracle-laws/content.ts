@@ -9,9 +9,9 @@
  * `fragment-placement` and `spliced-fragment`):
  *
  * - An item's or a test's own references, a fragment it splices among them, resolve in its own
- *   declarations (`referringRoots`, `#pantry/vocab/terms/interactions.ts`): a test's feedback names
- *   "an outcome variable" (information model §5.157.2), and a printed variable in its rubric "The
- *   outcome variable or template variable [that] must have been defined" (§7.30.6);
+ *   declarations (an item and a test are the referring roots): a test's feedback names "an outcome
+ *   variable" (information model §5.157.2), and a printed variable in its rubric "The outcome
+ *   variable or template variable [that] must have been defined" (§7.30.6);
  * - A document a test places whole, a section document a section ref places or a fragment a section
  *   includes, resolves once for each test that places it, in that test's declarations
  *   ({@link contentPackageBreaches});

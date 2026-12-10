@@ -133,17 +133,15 @@ import type { PackageFile } from "#pantry/package/read.ts";
 import { builtinDomainOf } from "#pantry/vocab/derive/domains.ts";
 import { attributeDeclarations } from "#pantry/vocab/inventory/attributes.ts";
 import type { Domain, WhiteSpace } from "#pantry/vocab/inventory/types.ts";
+import { entryPathBytes, identifierBytes, utf8Length } from "#pantry/qti/limits.ts";
 import {
-  entryPathBytes,
   foreignNameBytes,
-  identifierBytes,
   langTextBytes,
   literalTextBytes,
   matchedTextBytes,
   namespaceNameBytes,
   parsedNumericBytes,
-  utf8Length,
-} from "#pantry/qti/limits.ts";
+} from "#pantry/test/legacy-limits.ts";
 import {
   admittedOf as admittedChildrenOf,
   arityOf,
@@ -153,8 +151,6 @@ import {
   symbolRowsOf,
   withinArity,
 } from "#pantry/test/indexes.ts";
-import { keyCopies } from "#pantry/test/key-copies.ts";
-import type { DocumentRows, KeyCopy } from "#pantry/test/key-copies.ts";
 import { isNamespaceName } from "#pantry/test/uri-reference.ts";
 import {
   addedLaws,
@@ -2872,24 +2868,6 @@ const attributeBreaches = (
 const overKeyText = (value: string): boolean => utf8Length(value) > matchedTextBytes;
 
 /**
- * Read the characters a node row holds, `Node.chars`: a text or whitespace node's, an entity
- * reference's `&name;`, as its `E1_derived` check states them, and empty for every other node.
- *
- * @param view - The node's document.
- * @param node - The node.
- * @returns Its characters.
- */
-const charsOf = (view: View, node: FoldedNode<Composed>): string => {
-  if (node.kind === "text" || node.kind === "ws") {
-    return view.textOf.get(node.start) ?? "";
-  }
-
-  const entity = node.kind === "entityRef" ? view.entityOf.get(node.start) : undefined;
-
-  return entity === undefined ? "" : `&${entity};`;
-};
-
-/**
  * The package's manifest's path: its one `imsmanifest.xml`, at its root (IMS Content Packaging
  * 1.2).
  */
@@ -2918,86 +2896,6 @@ const documentTypeOf = (view: View, laws: Laws): string => {
     laws.grammar.package.rootOfType.rows.find(({ root }) => roots.some(({ kind }) => kind === root))
       ?.type ?? ""
   );
-};
-
-/**
- * Read a node's governor, `Node.governor`: what its attributes and text are read under, the
- * grammar's governor of its (kind, governing type) (`governorOf`), and its kind's own
- * where the grammar gives none (`KindGovernor`): no named type governs it, or its declared type,
- * a complex type a foreign element is not checked against, or a type its declared type does not
- * derive.
- *
- * @param laws - The grammar's tables.
- * @param node - The node's kind and governing type.
- * @returns The governor's `Governor` handle.
- */
-const nodeGovernorOf = (laws: Laws, node: Pick<FoldedNode<Composed>, "governs" | "kind">): string =>
-  Option.match(governorOf(laws.grammar.attributes, node), {
-    onNone: () => node.kind,
-    onSome: (governor) => governor,
-  });
-
-/**
- * Read the fields of a node row a key copy's selection or check reads
- * (`#pantry/test/key-copies.ts` `nodeFields`), its parent's from the parent's row: a root's parent
- * is the document node, which is governed by its own kind and is its own parent's kind.
- *
- * @param view - The node's document.
- * @param node - The node.
- * @param laws - The grammar's tables.
- * @returns Its fields.
- */
-const nodeFieldsOf = (view: View, node: FoldedNode<Composed>, laws: Laws): DocumentRows["Node"] => {
-  const parent = view.byStart.get(node.parent);
-
-  return {
-    chars: charsOf(view, node),
-    governor: nodeGovernorOf(laws, node),
-    kind: node.kind,
-    parentGovernor: parent === undefined ? "document" : nodeGovernorOf(laws, parent),
-    parentKind: node.parentKind,
-    parentParentKind: parent?.parentKind ?? "document",
-    start: node.start,
-    stringValue: node.stringValue,
-  };
-};
-
-/**
- * Collect the texts one copy of the schema holds of a document (`#pantry/test/key-copies.ts`
- * `keyCopies`): each attribute or node its selection or check holds, by the field it reads, and for
- * a fold each owner of a member its step selects, by the owner's end.
- *
- * @param copy - The copy.
- * @param rows - The document's attributes and nodes, each with the fields a copy reads.
- * @param rows.attributes - Each attribute's node and fields.
- * @param rows.children - Each node's children's fields, by the node's `start`.
- * @param rows.nodes - Each node's `start` and fields.
- * @returns The texts, each with its node, in document order.
- */
-const copiedTexts = (
-  copy: KeyCopy,
-  rows: {
-    readonly attributes: readonly {
-      readonly fields: DocumentRows["Attribute"];
-      readonly node: bigint;
-    }[];
-    readonly children: ReadonlyMap<bigint, readonly DocumentRows["Node"][]>;
-    readonly nodes: readonly { readonly fields: DocumentRows["Node"]; readonly node: bigint }[];
-  },
-): readonly { readonly node: bigint; readonly value: string }[] => {
-  if (copy.source === "Attribute") {
-    return rows.attributes
-      .filter(({ fields }) => copy.holds(fields))
-      .map(({ fields, node }) => ({ node, value: fields[copy.reads] }));
-  }
-
-  return rows.nodes
-    .filter(({ fields, node }) =>
-      copy.by === "fold"
-        ? (rows.children.get(node) ?? []).some((child) => copy.holds(child))
-        : copy.holds(fields),
-    )
-    .map(({ fields, node }) => ({ node, value: fields[copy.reads] }));
 };
 
 /**
@@ -3144,11 +3042,6 @@ const checkedIdentifiers: readonly {
  * Collect the texts of a document the schema holds in a key, each with the field that holds it, its
  * node, and the bound of that field's type (`#pantry/qti/limits.ts`):
  *
- * - Every text a copy of the schema writes into a field of a narrower bound than the one it is read
- *   from (`#pantry/test/key-copies.ts` `keyCopies`, read from the schema's statements: an IDREF's,
- *   a manifest's, a declaration's, an `m:cn`'s `type` and `base` and every other attribute a
- *   containment or a check copies, and the string value of each element whose text is checked or
- *   copied), at the narrower field's bound;
  * - The texts the host writes from the document where they stand, each at its type's bound (a
  *   namespace prefix and an open attribute's names are held by their SHA-256s, of any length): each
  *   choice's and hottext's identifier (`Choice.identifier`, `Hottext.identifier`,
@@ -3186,40 +3079,7 @@ const keyTexts = (
   readonly node?: bigint;
   readonly value: string;
 }[] => {
-  const nodes = view.rows.nodes.map((node) => ({
-    fields: nodeFieldsOf(view, node, laws),
-    node: node.start,
-  }));
-  const fieldsOf = new Map(nodes.map(({ fields, node }) => [node, fields]));
-  const rows = {
-    attributes: view.rows.attributes.map((attribute) => ({
-      fields: {
-        governor: nodeGovernorOf(laws, attribute),
-        kind: attribute.kind,
-        lexical: attribute.lexical,
-        name: attribute.name,
-        path: view.path,
-      },
-      node: attribute.start,
-    })),
-    children: new Map(
-      [...view.childrenOf].map(([parent, children]) => [
-        parent,
-        children.flatMap(({ start }) => Option.toArray(Option.fromNullishOr(fieldsOf.get(start)))),
-      ]),
-    ),
-    nodes,
-  };
-
   return [
-    ...keyCopies.flatMap((copy) =>
-      copiedTexts(copy, rows).map(({ node, value }) => ({
-        bound: copy.bound,
-        field: copy.field,
-        node,
-        value,
-      })),
-    ),
     ...view.members.flatMap((node) => [
       ...(choiceClasses.has(node.kind)
         ? Option.toArray(valueOf(view, node.start, "identifier")).map((lexical) => ({

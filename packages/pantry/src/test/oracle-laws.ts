@@ -232,12 +232,20 @@ export const policyLaws = {
 } as const satisfies Readonly<Record<string, string>>;
 
 /**
+ * Why the oracle states no law of design T's facts: each is a row the extractor writes from a
+ * document's canonical text, judged by the database alone.
+ */
+const factLaw =
+  "design T's facts (src/qti/*.ts) are rows the extractor writes from a document's canonical text (src/import/extract.ts), judged by the database's keys, containments and declared types; the markup is the host judge's (src/grammar/judge.ts), so the oracle states no law of them, and a package's text breaks one only where the extractor is wrong";
+
+/**
  * The laws the schema states that no host predicate over a package's rows can judge, each with
  * why. None is a rule of the specification a package can break: each is a law over rows the
  * importer writes beside the tree, copied from it, which the host writes none of. Only an importer
  * that writes rows its tree does not give breaks one, so the database tier is its judge.
  */
 export const hostlessLaws = {
+  "Declaration facts": factLaw,
   Document:
     "its rows (Document, XmlDecl, EncodingDecl, SdDecl) are the document layer's copies of each document's tree, which the importer writes from it (documentRowsOf, src/import/write.ts): one Document row keyed by the document node's package and path, its rootKind its root element's kind, and the XML declaration's rows under that document alone; the host writes no such row, and a package's text can make no copy disagree with the tree it copies",
   "Entry family":
@@ -246,23 +254,34 @@ export const hostlessLaws = {
     "its rows are the package's entries, each of the kind the importer reads its file as (src/import/record.ts): a document where it shreds one, which is that Document row's, and media, with the digest of the bytes it read, everywhere else; the host writes no such row, and a package's text can make no entry's kind disagree with the documents the importer reads from it",
   "Every trait stated":
     "its rows (ItemRefTrait) are each item ref's item's traits, which the publish's resolution derives and inserts from the rows the import wrote and, for another package's item, from that sealed package (logins.ts insertWrite); the host writes no such row, and a package's text can make no stored trait disagree with the item it is of",
+  "Fact position": `every fact's start is a natural, the preorder position the extractor numbers (src/grammar/judge.ts walk); ${factLaw}`,
   "Foreign item ref resolved":
     "its rows (ItemRefTarget) are each item ref's item, which the publish's resolution derives and inserts from each PackageItemRef (logins.ts insertWrite); the host writes no such row, and a package's text can make no stored item disagree with the href it resolves; the law a package can break over such an href is the oracle's Package item ref target",
+  "Interaction facts": factLaw,
   "Item ref target named":
     "its rows (ItemRefTarget) are inserted by the publish's resolution only for an item ref with an ItemRefDocument or a PackageItemRef (logins.ts insertWrite); the host writes no such row, and a package's text can make none stand without its source",
   "Manifest overlay":
     "its rows (ResourceHref, File, each beside the arm its scope names: ResourceHrefPath and FilePath in the package, ResourceHrefOutside and FileOutside outside it) are each href's resolution, at its element's node, and the manifest's identifier is its attribute's value, the query manifestIdentifiers (plan §1.6, C18); the host writes no such row, and a package's text can make no row disagree with the attributes it stands at",
+  "Operator facts": factLaw,
   "Own item ref resolved":
     "its rows (ItemRefTarget) are each item ref's item, which the publish's resolution derives and inserts from each ItemRefDocument (logins.ts insertWrite); the host writes no such row, and a package's text can make no stored item disagree with the document its href names; the law a package can break over such an href is the oracle's Item ref target",
   "Package key":
     "its one row per package is keyed by the name its importer's caller gives it, which every row of the package holds; no package's text states it, so no package text can repeat or omit it, and an import of another package under a stored name is refused on the rows the two packages share, whatever their text",
   "Package sealed":
     "it holds of the transactions that write a package's rows, never of the rows: the one import that founds a package writes all of them in its one ChangeSet, so no package's text can break it, and only a second write of a founded package's rows, which no import makes, is refused",
+  "Reference facts": factLaw,
   "Reference overlay":
     "its rows (DocumentDirectory, XmlBase, Reference, ReferencePath, PackageItemRef) are each document's directory and each reference's split, which the importer writes and resolves from the tree (CP 1.2 (b) and (d), readings `href-resolution` and `package-item-ref`); the host writes no such row, and the laws a package can break over its references are the oracle's Href form, File exists, Stimulus ref target and Package item ref target",
+  "Rubric facts": factLaw,
+  "Stored content": `Content's digest and units are generated from its text by PostgreSQL; ${factLaw}`,
+  "Stored document": factLaw,
+  "Stored manifest": factLaw,
+  "Stored media": factLaw,
+  "Test facts": factLaw,
   "Test overlay":
     "its rows (AssembledDocument, TestFlag, Named, Section, SectionMember, SectionSelection, SectionOrdering, Site, BranchRule) are copies the importer writes of each test element's node and attributes, collapsed (plan §1.7 O7, C15, C18); the host writes no such row, and a package's text can make no copy disagree with what it copies",
 
   "Trait of its item":
     "its rows (ItemRefTrait) are each item ref's item's traits, which the publish's resolution derives and inserts from the item's own rows (logins.ts insertWrite); the host writes no such row, and a package's text can make no stored trait stand without its item holding it",
+  "Undelivered test": factLaw,
 } as const satisfies Readonly<Record<string, string>>;
