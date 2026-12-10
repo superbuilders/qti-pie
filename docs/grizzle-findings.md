@@ -4415,7 +4415,8 @@ its handle's `explainAnalyze`, whose executed plan keeps each scan's removed row
 of a vacuumed copy (and the VACUUM that failed on a busy shared cluster), and the COMMENT lookups of the judge's log,
 its rows tables and the clocks' heads and guards are gone. The signs of presence and the end on a test with min-times
 are held by their flight's plans; a measure's hold of their whole transaction, COMMIT included, to no sequential scan
-joins at joint pin 4, where grizzle's rule judge clears its rows tables by a TID scan.
+joins at joint pin 4, where grizzle's rule judge clears its rows tables by a TID scan (J-JUDGELOG `4ac35ddf`): it
+holds there, unexempted (`results.db.test.ts` `sequentialScansOf`, lane REPIN-4).
 
 Neither an explain nor a measure states an index scan's condition: a `Plan` drops "Index Cond", and a measure counts an
 index's searches and entries, so a range over a key prefix and a probe at the whole key read the same. The windows'
