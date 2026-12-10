@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased: one admission run admits any number of documents in one heap
+
+- `test/admission.ts` `admitPackage` reserves each package's memory before it reads it: `heapPerXmlByte` (128, a new
+  export, held by `src/test/admission.db.test.ts`) for each byte of its XML files and a byte for each byte of every
+  other file, against half the heap its process has when the module loads, beside one lane of `availableParallelism()`;
+  a package past that runs alone, as a write judged alone does. Both are taken through one turnstile, so no admission
+  overtakes another. It admitted one package for each CPU at once, so a process held that many of the largest
+  packages and ran out of a 4 GiB heap on a roster of forms.
+
 ## Unreleased: a WebM file's type is the kind its references fix, never its extension
 
 - `qti/media-policy.ts` exports `extensionMediaTypes` in place of `mediaPolicy`, without `webm`: an extension that

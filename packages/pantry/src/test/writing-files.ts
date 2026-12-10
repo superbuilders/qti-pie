@@ -14,6 +14,7 @@ import { fileDatabaseLayer } from "#pantry/test/file-database.ts";
  */
 export type WritingFile =
   | "adaptive"
+  | "admission"
   | "export"
   | "export_order"
   | "output"

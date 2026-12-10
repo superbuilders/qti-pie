@@ -1,13 +1,14 @@
 /**
  * Admission: a document judged alone by the database, as a one-document package
  * (`#pantry/package/admission.ts` writes one). The admission run (`scripts/admit.ts`) and qti-pie's
- * specimen database suite admit documents so, each package's import at full width beside every
- * other of the process, and again alone where it met a concurrent one.
+ * specimen database suite admit documents so, as many packages' imports at once as the process's
+ * memory and CPUs hold, and each again alone where it met a concurrent one.
  *
  * @module
  */
 import { availableParallelism } from "node:os";
-import { Effect, Schema, Semaphore } from "effect";
+import { getHeapStatistics } from "node:v8";
+import { Effect, FileSystem, Path, Schema, Semaphore } from "effect";
 import { importPackage } from "#pantry/import/package.ts";
 import { readPackage } from "#pantry/import/read.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
@@ -74,33 +75,127 @@ const importOnce = Effect.fn("admission.importOnce")(function* importOnce(
 });
 
 /**
- * The writes this process's admissions hold: one each, as many at once as the machine runs, and
- * all of them for a write judged alone.
+ * The most heap an import holds for each byte of its package's XML files, a package's whole
+ * read, shredded and built into its rows for its one transaction (`#pantry/import/package.ts`):
+ * the budget `admission.db.test.ts` holds the importer to, by admitting packages at full width in
+ * a process whose heap is too small to hold them all at once. Measured on metis-box (2026-12-10,
+ * lane ADMIT-STREAM): 32 forms of 32 documents each, 160 to 220 KB of XML, in flight at once held
+ * at most 780 MiB of live heap (collected every quarter second), about 22 MiB a form, 115 bytes
+ * for each byte of XML; the budget is that with an eighth again its margin.
+ */
+export const heapPerXmlByte = 128;
+
+/**
+ * The CPUs this process's admissions write on: one import each, as many at once as the machine
+ * runs.
  */
 const width = availableParallelism();
 
 /**
- * The lanes every admission of this process shares, so a write judged alone waits until no other
- * admission writes.
+ * The bytes this process's admissions may hold at once: half the heap V8 leaves the process when
+ * this module loads, the other half the collector's room for the garbage the imports make between
+ * collections. Derived from the process's own heap limit, so it follows `--max-old-space-size` and
+ * any limit Node takes from the machine.
+ */
+const capacity = Math.floor(
+  (getHeapStatistics().heap_size_limit - getHeapStatistics().used_heap_size) / 2,
+);
+
+/**
+ * The lanes every admission of this process shares, a CPU each, so a write judged alone waits
+ * until no other admission writes.
  */
 const lanes = Semaphore.makeUnsafe(width);
 
 /**
- * The turnstile every admission passes before it queues for a lane, and a write judged alone holds
- * for as long as it waits and writes. A semaphore lets a smaller take overtake a larger one waiting
- * (Effect's `Semaphore.take`), so without it the writes that keep arriving would hold the lanes
- * from a write judged alone until they stop; with it, that write waits only for the writes already
- * past the turnstile.
+ * The memory every admission of this process shares, in bytes: an admission holds its package's
+ * reservation ({@link reservationOf}) while it imports, so the imports in flight hold at most
+ * {@link capacity} whatever their number, the machine's CPUs and the size of each package.
+ */
+const memory = Semaphore.makeUnsafe(capacity);
+
+/**
+ * The turnstile every admission holds while it takes its lane and its memory, the one queue: a
+ * semaphore lets a smaller take overtake a larger one waiting (Effect's `Semaphore.take`), so
+ * without it the small packages that keep arriving would hold the memory from a large one, and
+ * the lanes from a write judged alone, until they stop; with it, the admissions take in the order
+ * they came, none waits behind another for more than the imports already in flight, and a write
+ * judged alone waits only for those.
  */
 const turnstile = Semaphore.makeUnsafe(1);
 
 /**
- * Give the database's verdict on one admission package: its import at full width beside every other
- * admission of the process, and, where that import met a concurrent one (a serialization failure,
- * the lock table full) and so was not judged, its import again alone. The verdict is the package's
- * own, never its neighbours': `Admitted`, `Refused` by the database's laws, or `Unjudged` only for
- * a failure that recurs alone. The admission run and qti-pie's specimen database suite both judge
- * through it.
+ * What one import of a package reserves: its lane and the memory it holds, {@link heapPerXmlByte}
+ * for each byte of its XML files and a byte for each byte of every other file, whose bytes it
+ * holds as read (outside the heap, so this over-counts the heap and bounds the process's memory
+ * whole). A package that needs more than {@link capacity} takes every lane and all of it, and runs
+ * alone; so does a write judged alone.
+ */
+interface Reservation {
+  readonly lanes: number;
+  readonly memory: number;
+}
+
+/**
+ * The reservation of an import that runs alone: every lane and all the memory.
+ */
+const alone: Reservation = { lanes: width, memory: capacity };
+
+/**
+ * The reservation of the package in a folder, from the sizes of its files, before any is read; a
+ * folder that cannot be listed reserves a lane and a byte, and its import fails as it reads it.
+ *
+ * @param folder The package's folder.
+ * @returns The reservation.
+ */
+const reservationOf = Effect.fnUntraced(
+  function* reservationOf(folder: string) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const files = yield* fs.readDirectory(folder, { recursive: true });
+    const sizes = yield* Effect.forEach(files, (file) =>
+      Effect.map(fs.stat(path.join(folder, file)), ({ size, type }) =>
+        type !== "File" ? 0 : Number(size) * (file.endsWith(".xml") ? heapPerXmlByte : 1),
+      ),
+    );
+    const bytes = Math.max(
+      1,
+      sizes.reduce((total, size) => total + size, 0),
+    );
+
+    return bytes >= capacity ? alone : { lanes: 1, memory: bytes };
+  },
+  Effect.orElseSucceed((): Reservation => ({ lanes: 1, memory: 1 })),
+);
+
+/**
+ * Run an import under its reservation: take the lanes and the memory through the turnstile, in
+ * the order the admissions came, and hold them until the import ends, however it ends.
+ *
+ * @param reservation What it reserves.
+ * @param effect The import.
+ * @returns The import's result.
+ */
+const reserved = <A, E, R>(reservation: Reservation, effect: Effect.Effect<A, E, R>) =>
+  Effect.scoped(
+    Effect.andThen(
+      Semaphore.withPermit(turnstile)(
+        Effect.andThen(
+          Semaphore.takeScoped(lanes, reservation.lanes),
+          Semaphore.takeScoped(memory, reservation.memory),
+        ),
+      ),
+      effect,
+    ),
+  );
+
+/**
+ * Give the database's verdict on one admission package: its import under its reservation beside
+ * every other admission of the process that its memory and CPUs hold, and, where that import met a
+ * concurrent one (a serialization failure, the lock table full) and so was not judged, its import
+ * again alone. The verdict is the package's own, never its neighbours': `Admitted`, `Refused` by
+ * the database's laws, or `Unjudged` only for a failure that recurs alone. The admission run and
+ * qti-pie's specimen database suite both judge through it.
  *
  * @param workload The uploader role's workload (`uploaderDb`'s).
  * @param folder The package's folder.
@@ -112,13 +207,9 @@ export const admitPackage = Effect.fn("admission.admit")(function* admitPackage(
   folder: string,
   name: StoredName,
 ) {
-  yield* Semaphore.withPermit(turnstile)(Effect.void);
-
-  const first = yield* Semaphore.withPermit(lanes)(importOnce(workload, folder, name));
+  const first = yield* reserved(yield* reservationOf(folder), importOnce(workload, folder, name));
 
   return first._tag === "Unjudged"
-    ? yield* Semaphore.withPermit(turnstile)(
-        Semaphore.withPermits(lanes, width)(importOnce(workload, folder, name)),
-      )
+    ? yield* reserved(alone, importOnce(workload, folder, name))
     : first;
 });
