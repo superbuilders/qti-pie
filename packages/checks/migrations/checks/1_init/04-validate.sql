@@ -2108,11 +2108,22 @@ CREATE TRIGGER "__capture_update"
   REFERENCING OLD TABLE AS "olds" NEW TABLE AS "news"
   FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__capture_canonical_0631_b_953083033_b_5_update_myru4frinl"();
 
+CREATE OR REPLACE FUNCTION "checks"."__truncate_guard"() RETURNS "pg_catalog"."trigger"
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
+AS $$
+BEGIN
+  RAISE EXCEPTION 'a TRUNCATE of a relation removes its rows past every law and stored relation over them' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'delete its rows: a DELETE is judged'::"pg_catalog"."text";
+  RETURN NEW;
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION "checks"."__truncate_guard"() FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION "checks"."__immutable_pull_gburni5gum"() RETURNS "pg_catalog"."trigger"
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
 AS $$
 BEGIN
-  IF TG_OP = 'TRUNCATE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a TRUNCATE of an immutable relation removes its rows' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Pull) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; ELSIF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Pull) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
+  IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Pull) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
   IF "pg_catalog"."record_image_ne"((OLD."kind", OLD."registry", OLD."source", OLD."store"), (NEW."kind", NEW."registry", NEW."source", NEW."store")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Pull) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
   RETURN NEW;
 END
@@ -2124,7 +2135,7 @@ CREATE OR REPLACE FUNCTION "checks"."__immutable_pull_done_rt4fwkwfok"() RETURNS
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
 AS $$
 BEGIN
-  IF TG_OP = 'TRUNCATE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a TRUNCATE of an immutable relation removes its rows' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(PullDone) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; ELSIF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(PullDone) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
+  IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(PullDone) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
   IF "pg_catalog"."record_image_ne"((OLD."refused", OLD."source", OLD."store", OLD."tests"), (NEW."refused", NEW."source", NEW."store", NEW."tests")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(PullDone) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
   RETURN NEW;
 END
@@ -2136,7 +2147,7 @@ CREATE OR REPLACE FUNCTION "checks"."__immutable_pull_test_x27had43pi"() RETURNS
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
 AS $$
 BEGIN
-  IF TG_OP = 'TRUNCATE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a TRUNCATE of an immutable relation removes its rows' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(PullTest) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; ELSIF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(PullTest) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
+  IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(PullTest) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
   IF "pg_catalog"."record_image_ne"((OLD."digest", OLD."registry", OLD."source", OLD."store", OLD."test"), (NEW."digest", NEW."registry", NEW."source", NEW."store", NEW."test")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(PullTest) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
   RETURN NEW;
 END
@@ -2148,7 +2159,7 @@ CREATE OR REPLACE FUNCTION "checks"."__immutable_ran_pkvsy2ltvu"() RETURNS "pg_c
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
 AS $$
 BEGIN
-  IF TG_OP = 'TRUNCATE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a TRUNCATE of an immutable relation removes its rows' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Ran) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; ELSIF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Ran) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
+  IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Ran) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
   IF "pg_catalog"."record_image_ne"((OLD."check", OLD."digest"), (NEW."check", NEW."digest")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Ran) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
   RETURN NEW;
 END
@@ -2160,7 +2171,7 @@ CREATE OR REPLACE FUNCTION "checks"."__immutable_refusal_wi74baehbo"() RETURNS "
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
 AS $$
 BEGIN
-  IF TG_OP = 'TRUNCATE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a TRUNCATE of an immutable relation removes its rows' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Refusal) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; ELSIF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Refusal) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
+  IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Refusal) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
   IF "pg_catalog"."record_image_ne"((OLD."check", OLD."code", OLD."digest", OLD."path", OLD."why"), (NEW."check", NEW."code", NEW."digest", NEW."path", NEW."why")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Refusal) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
   RETURN NEW;
 END
@@ -2172,7 +2183,7 @@ CREATE OR REPLACE FUNCTION "checks"."__immutable_refused_record_snt36vhdvt"() RE
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
 AS $$
 BEGIN
-  IF TG_OP = 'TRUNCATE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a TRUNCATE of an immutable relation removes its rows' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(RefusedRecord) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; ELSIF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(RefusedRecord) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
+  IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(RefusedRecord) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
   IF "pg_catalog"."record_image_ne"((OLD."identifier", OLD."line", OLD."source", OLD."store"), (NEW."identifier", NEW."line", NEW."source", NEW."store")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(RefusedRecord) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
   RETURN NEW;
 END
@@ -2184,7 +2195,7 @@ CREATE OR REPLACE FUNCTION "checks"."__immutable_subject_ar2dhlnvec"() RETURNS "
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
 AS $$
 BEGIN
-  IF TG_OP = 'TRUNCATE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a TRUNCATE of an immutable relation removes its rows' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Subject) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; ELSIF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Subject) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
+  IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Subject) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
   IF "pg_catalog"."record_image_ne"((OLD."digest", OLD."gated", OLD."ran", OLD."refusals", OLD."registry", OLD."test"), (NEW."digest", NEW."gated", NEW."ran", NEW."refusals", NEW."registry", NEW."test")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Subject) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
   RETURN NEW;
 END
@@ -2196,7 +2207,7 @@ CREATE OR REPLACE FUNCTION "checks"."__immutable_subject_gate_k4joufpku3"() RETU
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
 AS $$
 BEGIN
-  IF TG_OP = 'TRUNCATE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a TRUNCATE of an immutable relation removes its rows' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(SubjectGate) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; ELSIF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(SubjectGate) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
+  IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(SubjectGate) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
   IF "pg_catalog"."record_image_ne"((OLD."digest", OLD."grade"), (NEW."digest", NEW."grade")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(SubjectGate) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
   RETURN NEW;
 END
@@ -2204,69 +2215,101 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION "checks"."__immutable_subject_gate_k4joufpku3"() FROM PUBLIC;
 
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "check_pulls"."__stored_s5a2oxz5d2"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "check_pulls"."__stored_rdvee62xwf"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "check_pulls"."__stored_wbziovqxhw"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "check_pulls"."__stored_woa4twhhcv"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "check_pulls"."__stored_orjelfr7bu"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
 CREATE TRIGGER "__immutable"
   BEFORE UPDATE OR DELETE ON "checks"."pull"
   FOR EACH ROW EXECUTE FUNCTION "checks"."__immutable_pull_gburni5gum"();
 
-CREATE TRIGGER "__immutable_truncate"
+CREATE TRIGGER "__truncate"
   BEFORE TRUNCATE ON "checks"."pull"
-  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__immutable_pull_gburni5gum"();
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
 
 CREATE TRIGGER "__immutable"
   BEFORE UPDATE OR DELETE ON "checks"."pull_done"
   FOR EACH ROW EXECUTE FUNCTION "checks"."__immutable_pull_done_rt4fwkwfok"();
 
-CREATE TRIGGER "__immutable_truncate"
+CREATE TRIGGER "__truncate"
   BEFORE TRUNCATE ON "checks"."pull_done"
-  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__immutable_pull_done_rt4fwkwfok"();
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
 
 CREATE TRIGGER "__immutable"
   BEFORE UPDATE OR DELETE ON "checks"."pull_test"
   FOR EACH ROW EXECUTE FUNCTION "checks"."__immutable_pull_test_x27had43pi"();
 
-CREATE TRIGGER "__immutable_truncate"
+CREATE TRIGGER "__truncate"
   BEFORE TRUNCATE ON "checks"."pull_test"
-  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__immutable_pull_test_x27had43pi"();
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
 
 CREATE TRIGGER "__immutable"
   BEFORE UPDATE OR DELETE ON "checks"."ran"
   FOR EACH ROW EXECUTE FUNCTION "checks"."__immutable_ran_pkvsy2ltvu"();
 
-CREATE TRIGGER "__immutable_truncate"
+CREATE TRIGGER "__truncate"
   BEFORE TRUNCATE ON "checks"."ran"
-  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__immutable_ran_pkvsy2ltvu"();
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
 
 CREATE TRIGGER "__immutable"
   BEFORE UPDATE OR DELETE ON "checks"."refusal"
   FOR EACH ROW EXECUTE FUNCTION "checks"."__immutable_refusal_wi74baehbo"();
 
-CREATE TRIGGER "__immutable_truncate"
+CREATE TRIGGER "__truncate"
   BEFORE TRUNCATE ON "checks"."refusal"
-  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__immutable_refusal_wi74baehbo"();
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
 
 CREATE TRIGGER "__immutable"
   BEFORE UPDATE OR DELETE ON "checks"."refused_record"
   FOR EACH ROW EXECUTE FUNCTION "checks"."__immutable_refused_record_snt36vhdvt"();
 
-CREATE TRIGGER "__immutable_truncate"
+CREATE TRIGGER "__truncate"
   BEFORE TRUNCATE ON "checks"."refused_record"
-  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__immutable_refused_record_snt36vhdvt"();
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
 
 CREATE TRIGGER "__immutable"
   BEFORE UPDATE OR DELETE ON "checks"."subject"
   FOR EACH ROW EXECUTE FUNCTION "checks"."__immutable_subject_ar2dhlnvec"();
 
-CREATE TRIGGER "__immutable_truncate"
+CREATE TRIGGER "__truncate"
   BEFORE TRUNCATE ON "checks"."subject"
-  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__immutable_subject_ar2dhlnvec"();
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
 
 CREATE TRIGGER "__immutable"
   BEFORE UPDATE OR DELETE ON "checks"."subject_gate"
   FOR EACH ROW EXECUTE FUNCTION "checks"."__immutable_subject_gate_k4joufpku3"();
 
-CREATE TRIGGER "__immutable_truncate"
+CREATE TRIGGER "__truncate"
   BEFORE TRUNCATE ON "checks"."subject_gate"
-  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__immutable_subject_gate_k4joufpku3"();
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "checks"."__stored_rhlvzxu36g"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "checks"."__stored_x62if4urh7"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "checks"."__stored_4buqg2mj2c"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__truncate_guard"();
 
 -- The full violation query of law __subject_in_subject_gate_tally_wubb7rbuwv.
 DO $$

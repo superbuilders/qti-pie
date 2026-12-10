@@ -2491,16 +2491,6 @@ $$;
 
 REVOKE ALL ON FUNCTION "qti"."__row_vmkj5yzwka"("qti"."node_kind", "qti"."node_kind") FROM PUBLIC;
 
-CREATE FUNCTION "qti"."__row_zinmdmci4k"("p1" "qti"."node_kind", "p2" "qti"."attribute_name") RETURNS boolean
-LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
-AS $$
-BEGIN
-  RETURN "pg_catalog"."width_bucket"($1::"qti"."node_kind" * 413::bigint + $2::"qti"."attribute_name", "qti"."__constant_seswjzdd5k"()) % 2 = 0 AND NULLIF(("qti"."__constant_o22zavrrtl"())["pg_catalog"."width_bucket"($1::"qti"."node_kind" * 413::bigint + $2::"qti"."attribute_name", "qti"."__constant_seswjzdd5k"())], (-1)::bigint)::smallint = 1::smallint;
-END
-$$;
-
-REVOKE ALL ON FUNCTION "qti"."__row_zinmdmci4k"("qti"."node_kind", "qti"."attribute_name") FROM PUBLIC;
-
 CREATE FUNCTION "qti"."__row_zwnigjk3ur"("p1" "qti"."node_kind", "p2" "qti"."node_kind", "p3" "qti"."language") RETURNS "qti"."language"
 LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
 AS $$
@@ -5257,14 +5247,6 @@ CREATE TYPE "qti"."__delta_news_placed_share_target_u6476ooapq" AS ("assembly" "
 
 REVOKE ALL ON TYPE "qti"."__delta_news_placed_share_target_u6476ooapq" FROM PUBLIC;
 
-CREATE TYPE "qti"."__delta_news_placed_test_reference_h5hb3egmaq" AS ("assembly" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "attribute" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "__count" smallint);
-
-REVOKE ALL ON TYPE "qti"."__delta_news_placed_test_reference_h5hb3egmaq" FROM PUBLIC;
-
-CREATE TYPE "qti"."__delta_olds_placed_test_reference_7sdodbgagq" AS ("assembly" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "attribute" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint);
-
-REVOKE ALL ON TYPE "qti"."__delta_olds_placed_test_reference_7sdodbgagq" FROM PUBLIC;
-
 CREATE TYPE "qti"."__delta_news_placed_variable_declaration_uywye2ezet" AS ("base_type" smallint, "decl_path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "decl_start" bigint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
 REVOKE ALL ON TYPE "qti"."__delta_news_placed_variable_declaration_uywye2ezet" FROM PUBLIC;
@@ -7456,8 +7438,6 @@ COMMENT ON FUNCTION "qti"."__row_o2emyodzhp"("qti"."node_kind", bigint, bigint, 
 
 COMMENT ON FUNCTION "qti"."__row_vmkj5yzwka"("qti"."node_kind", "qti"."node_kind") IS 'row function 2f767a0ca6652a4dd9c525ed9db63f7304e5cffcaea22c88df836d9b953cb260';
 
-COMMENT ON FUNCTION "qti"."__row_zinmdmci4k"("qti"."node_kind", "qti"."attribute_name") IS 'row function 4602a1f57871beae9a0db3381909cdd6a72cbc02be326b90b875fb84e2a065bd';
-
 COMMENT ON FUNCTION "qti"."__row_zwnigjk3ur"("qti"."node_kind", "qti"."node_kind", "qti"."language") IS 'row function 8d49c7c291abb992765d5fbafa2cc3f6d6c0697acaba61eacc59332585a6dc12';
 
 COMMENT ON FUNCTION "qti"."__row_moz7cawngm"("pg_catalog"."text", "qti"."node_kind", "qti"."attribute_name", "qti"."href_scope") IS 'row function deeddce7a2313caeb085ff9817e0061081d634ededee29562003e00d458ecc21';
@@ -8633,10 +8613,6 @@ COMMENT ON TYPE "qti"."__delta_news_placed_reference_site_cxjaomtvlj" IS 'delta 
 COMMENT ON TYPE "qti"."__delta_olds_placed_reference_site_l5ksxdsttp" IS 'delta of olds of PlacedReferenceSite';
 
 COMMENT ON TYPE "qti"."__delta_news_placed_share_target_u6476ooapq" IS 'delta of news of PlacedShareTarget';
-
-COMMENT ON TYPE "qti"."__delta_news_placed_test_reference_h5hb3egmaq" IS 'delta of news of PlacedTestReference';
-
-COMMENT ON TYPE "qti"."__delta_olds_placed_test_reference_7sdodbgagq" IS 'delta of olds of PlacedTestReference';
 
 COMMENT ON TYPE "qti"."__delta_news_placed_variable_declaration_uywye2ezet" IS 'delta of news of PlacedVariableDeclaration';
 
