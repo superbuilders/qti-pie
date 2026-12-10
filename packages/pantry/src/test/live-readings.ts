@@ -1,9 +1,9 @@
 /**
  * The spec readings as `docs/spec-readings.md` states them today: each reading by its slug, the
- * permanent name every citation names it by. A reading's list number is only its position, which
- * nothing cites, so a reading added elsewhere at the same time never renumbers one a lane or a host
- * already cites. A test that records a disagreement against a reading holds the record to the
- * reading's own words, so a reading rewritten or withdrawn so that it no longer says what the
+ * permanent name every citation names it by. A reading bears no number, so two lanes that add a
+ * reading at once never fight over one, and a reading added elsewhere never renumbers one a lane or
+ * a host already cites. A test that records a disagreement against a reading holds the record to
+ * the reading's own words, so a reading rewritten or withdrawn so that it no longer says what the
  * record cites turns the record stale, where its slug alone would still resolve.
  */
 import { regex } from "arkregex";
@@ -24,19 +24,18 @@ const readingsPath = path.resolve(
 );
 
 /**
- * One reading of the register: its slug, its position (the number its list item shows), and its
- * text, every run of whitespace written as one space, so a sentence the document wraps across lines
- * reads as written.
+ * One reading of the register: its slug, and its text, every run of whitespace written as one
+ * space, so a sentence the document wraps across lines reads as written.
  */
 export interface Reading {
-  readonly position: number;
   readonly slug: string;
   readonly text: string;
 }
 
 /**
  * The register as a test reads it: its readings in document order, and each top-level list item
- * that is no reading head, which pantry's census refuses.
+ * that is no reading head, which the root's reading census (`tools/reading-census.test.ts`)
+ * refuses.
  */
 export interface Register {
   readonly malformed: readonly string[];
@@ -44,18 +43,24 @@ export interface Register {
 }
 
 /**
- * The digits that start a line, as many as there are.
+ * Whether a line starts a top-level list item: a bullet (`-`, `*` or `+`), or digits then `.` or
+ * `)`, then a space, at its first column. A numbered item is malformed in the register, whose
+ * readings bear no number.
  *
  * @param line - The line.
- * @returns How many characters of digits it starts with.
+ * @returns Whether it does.
  */
-const digitsAt = (line: string): number => {
-  let end = 0;
-  while (end < line.length && "0123456789".includes(line.charAt(end))) {
-    end += 1;
+const startsItem = (line: string): boolean => {
+  let digits = 0;
+  while (digits < line.length && "0123456789".includes(line.charAt(digits))) {
+    digits += 1;
   }
 
-  return end;
+  const marker = line.charAt(digits);
+  const bullet = digits === 0 && (marker === "-" || marker === "*" || marker === "+");
+  const numbered = digits > 0 && (marker === "." || marker === ")");
+
+  return (bullet || numbered) && line.charAt(digits + 1) === " ";
 };
 
 /**
@@ -84,54 +89,37 @@ const isSlug = (text: string): boolean =>
   text.split("").every(slugCharacter);
 
 /**
- * A top-level list item's head: its position, and its slug where it is a reading's.
- */
-interface Head {
-  readonly position: number;
-  readonly slug: Option.Option<string>;
-}
-
-/**
- * Read a top-level list item's head: its position, then `. `, and, for a reading, its slug in
- * brackets, then its bold headline (`N. [`slug`] **…`). A slug is lower-case letters and digits in
- * hyphen-joined runs, a letter first.
+ * Read a reading's head: `- `, its slug in backticks inside brackets, then its bold headline (`-
+ * [`slug`] **…`). A slug is lower-case letters and digits in hyphen-joined runs, a letter first.
  *
  * @param line - The line.
- * @returns None for a line that is no top-level list item; else the item's head.
+ * @returns None for a line that is no reading's head; else the reading's slug.
  */
-const headOf = (line: string): Option.Option<Head> => {
-  const digits = digitsAt(line);
-  if (digits === 0 || !line.startsWith(". ", digits)) {
-    return Option.none();
-  }
+const headOf = (line: string): Option.Option<string> => {
+  const close = line.indexOf("`] **", 4);
+  const slug = line.startsWith("- [`") && close > 4 ? line.slice(4, close) : "";
 
-  const position = Number(line.slice(0, digits));
-  const open = digits + 2;
-  const close = line.indexOf("`] **", open + 2);
-  const slug = line.startsWith("[`", open) && close > open + 2 ? line.slice(open + 2, close) : "";
-
-  return Option.some({ position, slug: Option.liftPredicate(slug, isSlug) });
+  return Option.liftPredicate(slug, isSlug);
 };
 
 /**
  * Split the readings document into its readings, in document order: each list item from its head
- * ({@link headOf}) to the next reading or heading. A top-level list item whose head is no reading's
- * is no reading of this form, which {@link registerOf}'s caller refuses.
+ * ({@link headOf}) to the next reading or heading. A top-level list item ({@link startsItem}) whose
+ * head is no reading's is no reading of this form, which {@link registerOf}'s caller refuses.
  *
  * @param text - The document.
  * @returns Each reading, and each top-level list item that is not a reading head.
  */
 export const registerOf = (text: string): Register => {
-  const readings: { position: number; slug: string; lines: string[] }[] = [];
+  const readings: { slug: string; lines: string[] }[] = [];
   const malformed: string[] = [];
   let current: string[] | undefined;
   for (const line of text.split("\n")) {
-    const head = headOf(line);
-    const slug = head.pipe(Option.flatMap(({ slug: named }) => named));
-    if (Option.isSome(head) && Option.isSome(slug)) {
+    const slug = headOf(line);
+    if (Option.isSome(slug)) {
       current = [line];
-      readings.push({ lines: current, position: head.value.position, slug: slug.value });
-    } else if (Option.isSome(head)) {
+      readings.push({ lines: current, slug: slug.value });
+    } else if (startsItem(line)) {
       malformed.push(line);
       current = undefined;
     } else if (line.startsWith("#")) {
@@ -143,8 +131,7 @@ export const registerOf = (text: string): Register => {
 
   return {
     malformed,
-    readings: readings.map(({ lines, position, slug }) => ({
-      position,
+    readings: readings.map(({ lines, slug }) => ({
       slug,
       text: lines.join(" ").replaceAll(regex("\\s+", "gu"), " "),
     })),

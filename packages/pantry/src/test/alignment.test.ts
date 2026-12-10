@@ -12,25 +12,24 @@
  * - No rule is contradicted (`X`): a rule the grammar breaks is either aligned or recorded as a spec
  *   reading (`reading`) or a ruled gap (`R`: reading `mathml-validity`'s recorded MathML limits and
  *   reading `unchecked-xsi-type`), never left;
- * - The census holds every spec reading the readings file states, by its slug, and no other; the file
- *   names each reading once, by a slug no other reading bears, numbers its readings by position
- *   alone, from 1 in order, and holds no list item that is not a reading's;
+ * - The census holds every spec reading the readings file states, by its slug, and no other, and the
+ *   file names each reading once: the root's reading census (`tools/reading-census.test.ts`) holds
+ *   that, in the tools suite every gate runs, so a lane that touches no pantry file still meets
+ *   it;
  * - The unowned count (`U`, XSD-invalid content accepted with no owner) is a ratchet: the goal is
  *   zero, and the number recorded here only goes down, recorded anew each time it moves.
  *
  * It reads no cache: the IR is committed, and its fidelity to the pinned XSDs is the deriver's
  * cache-gated tests'. It writes `work/alignment/rules.tsv`, every rule with its status and owner.
  */
-import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
 import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, layer } from "@effect/vitest";
 import { Console, Effect, FileSystem } from "effect";
-import { census, countsOf, readings, statuses } from "#pantry/test/alignment.ts";
+import { census, countsOf, statuses } from "#pantry/test/alignment.ts";
 import type { Rule } from "#pantry/test/alignment.ts";
 import { grammar } from "#pantry/grammar/production.ts";
-import { liveRegister } from "#pantry/test/live-readings.ts";
 
 /**
  * The folder this test writes to, `packages/pantry/work/alignment`.
@@ -59,13 +58,11 @@ const ruleLine = (rule: Rule): string =>
 
 describe("alignment.test.ts, the census", () => {
   layer(NodeServices.layer, { excludeTestServices: true })("every XSD rule and reading", (it) => {
-    it.effect("no rule is contradicted, every reading is held, and the unowned count holds", () =>
+    it.effect("no rule is contradicted, and the unowned count holds", () =>
       Effect.gen(function* takeCensus() {
         const fs = yield* FileSystem.FileSystem;
         const rules = census(grammar);
         const counts = countsOf(rules);
-        const register = yield* liveRegister();
-        const slugs = register.readings.map(({ slug }) => slug);
 
         yield* fs.makeDirectory(outputRoot, { recursive: true });
         yield* fs.writeFileString(
@@ -99,26 +96,6 @@ describe("alignment.test.ts, the census", () => {
           rules.filter(({ status }) => status === "X").map(ruleLine),
           [],
           "no rule is contradicted without a recorded reading or a ruled gap",
-        );
-        assert.deepStrictEqual(
-          register.malformed,
-          [],
-          "every list item of docs/spec-readings.md is a reading: its position, its slug in brackets, its headline",
-        );
-        assert.deepStrictEqual(
-          slugs.filter((slug, at) => slugs.indexOf(slug) !== at),
-          [],
-          "no two readings of docs/spec-readings.md share a slug",
-        );
-        assert.deepStrictEqual(
-          register.readings.map(({ position }) => position),
-          slugs.map((_, at) => at + 1),
-          "docs/spec-readings.md numbers its readings by position alone, from 1 in order",
-        );
-        assertThat(
-          [...readings.keys()],
-          multisetOf(slugs),
-          "the census holds exactly the readings docs/spec-readings.md states, by slug",
         );
         assert.isAtMost(counts.unowned, unownedCeiling, "the unowned count only goes down");
         assert.strictEqual(

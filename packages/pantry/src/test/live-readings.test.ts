@@ -12,7 +12,7 @@ import { readingsOf, stillSays } from "#pantry/test/live-readings.ts";
  * A register of one reading, its sentence wrapped across two lines.
  */
 const register = readingsOf(
-  ["## Readings", "", "1. [`kept`] **Kept.** The value is", "   read as written."].join("\n"),
+  ["## Readings", "", "- [`kept`] **Kept.** The value is", "  read as written."].join("\n"),
 );
 
 describe("stillSays", () => {

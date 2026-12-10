@@ -1,9 +1,9 @@
 /**
  * The spec readings are cited by slug alone. Each reading of `docs/spec-readings.md` bears a
- * permanent slug, and its list number is only its position: two lanes that add a reading at once
- * once took the same number, and a ruling a lane or a host had cited by number was renumbered under
- * them. So no file git tracks cites a reading by a number, and every slug a citation's own form
- * names is one the register holds.
+ * permanent slug and no number: two lanes that add a reading at once once took the same number,
+ * and a ruling a lane or a host had cited by number was renumbered under them. So no file git
+ * tracks cites a reading by a number, and every slug a citation's own form names is one the
+ * register holds.
  *
  * A citation is the word, singular or plural and in either case, then what it names, past spaces,
  * tabs, and a line break with the next line's comment leader. A digit there is a citation by
@@ -17,9 +17,9 @@
  * The register is held to its own form: every entry past its section's first reading is a reading
  * its slug names, so no rule stands under a label the citations cannot name, and every path it
  * names in backticks, from the root (`packages/...`) or through a package's alias
- * (`#<package>/...`), is one the tree holds. pantry's census holds the rest of the register's
- * shape (`packages/pantry/src/test/alignment.test.ts`): each reading named once, by a slug no
- * other bears.
+ * (`#<package>/...`), is one the tree holds. The root's reading census
+ * (`tools/reading-census.test.ts`) holds the rest of the register's shape: each reading named once,
+ * by a slug no other bears, and held by pantry's census.
  *
  * @module
  */
@@ -281,11 +281,11 @@ const citationsIn = (text: Text): readonly Located[] => {
  * What the register's own lines say of its readings: the slugs they bear, the ones whose headline
  * is **Withdrawn.**, and the lines, from 1, that start an entry no slug names.
  *
- * A reading is a line `N. [`slug`] **`, its headline the bold text there; a withdrawn one's is
- * `**Withdrawn.**`, and no citation may name it. An entry is a paragraph that starts at a line's
- * first column after a blank line, past its section's first reading: each is a reading, or a `## `
- * heading that opens the next section. A section's introduction, before its first reading, is
- * prose; a reading's further paragraphs are indented beneath it.
+ * A reading is a line `- [`slug`] **`, bearing no number, its headline the bold text there; a
+ * withdrawn one's is `**Withdrawn.**`, and no citation may name it. An entry is a paragraph that
+ * starts at a line's first column after a blank line, past its section's first reading: each is a
+ * reading, or a `## ` heading that opens the next section. A section's introduction, before its
+ * first reading, is prose; a reading's further paragraphs are indented beneath it.
  */
 interface Register {
   readonly slugs: ReadonlySet<string>;
@@ -307,15 +307,7 @@ const registerOf = (register: Text): Register => {
   let inReadings = false;
   for (let start = 0, line = 1; start !== -1; line += 1) {
     const first = register.charAt(start);
-    let digits = 0;
-    while (digit(register.charAt(start + digits))) {
-      digits += 1;
-    }
-
-    const named =
-      digits > 0 && register.startsWith(". [", start + digits)
-        ? tickedAt(register, start + digits + 3)
-        : undefined;
+    const named = register.startsWith("- [", start) ? tickedAt(register, start + 3) : undefined;
     const reading = named !== undefined && register.startsWith("] **", named.end);
     if (reading) {
       slugs.add(named.slug);
@@ -775,11 +767,11 @@ const searchesBound = (text: string, shape: Shape, register: boolean): number =>
  * the backtick's two checks 3, the slug's stop 2 and the closing checks 3, its characters charged
  * as a slug's), as a plural word is formal without either: at most 35.
  *
- * The register's lines cost 3 a character (its digits' and slug's checks) and 32 a line (its first
- * character 1, the digits' stop 1, `. [` 3, the backticks and stops 8, `] **` 4, `Withdrawn.**`
- * 12 and `## ` 3). Its paths cost 13 a backtick (the character after it 1, `packages/` 9 or an
- * alias's stop and slash 2, the path's first and last checks 2 and its form's 1) and 2 a character
- * of a path (its check and its slice), and no character is both: at most 13 a character.
+ * The register's lines cost 3 a character (its slug's checks) and 31 a line (its first character 1,
+ * `- [` 3, the backticks and stops 8, `] **` 4, `Withdrawn.**` 12 and `## ` 3). Its paths cost 13 a
+ * backtick (the character after it 1, `packages/` 9 or an alias's stop and slash 2, the path's
+ * first and last checks 2 and its form's 1) and 2 a character of a path (its check and its slice),
+ * and no character is both: at most 13 a character.
  *
  * It is the worst case of any text, so it holds the law to reads linear in each text: work that
  * grows with a line or a file breaks it, while a fixed amount more at each tail stays under it.
@@ -796,10 +788,10 @@ const searchesBound = (text: string, shape: Shape, register: boolean): number =>
  * @unit characters
  * @scope each text the law reads
  * @derivation from the code's own reads, itemized above: 11 a character and 35 a tail, and 16 a
- *   character and 32 a line more for the register
+ *   character and 31 a line more for the register
  */
 const readsBound = (text: string, shape: Shape, register: boolean): number =>
-  11 * text.length + 35 * shape.tails + (register ? 16 * text.length + 32 * shape.lines : 0);
+  11 * text.length + 35 * shape.tails + (register ? 16 * text.length + 31 * shape.lines : 0);
 
 /**
  * Where each citation of a text stands, as the law reports it.
@@ -928,17 +920,17 @@ describe("reading citations", () => {
     write(
       "docs/spec-readings.md",
       [
-        "1. [`kept`] **Kept.**",
-        "2. [`two-words`] **Two words.**",
-        "- [`near`] **Near.**",
-        "3. [`almost`] Almost.",
+        "- [`kept`] **Kept.**",
+        "- [`two-words`] **Two words.**",
+        "1. [`near`] **Near.**",
+        "- [`almost`] Almost.",
         ". [`no-number`] **No number.**",
         "",
         "## Withdrawn and unslugged",
         "",
         "Prose before the section's first reading.",
         "",
-        "4. [`gone-away`] **Withdrawn.** It read `packages/real/src/a.ts`, `#real/a.ts`, `packages/real/`.",
+        "- [`gone-away`] **Withdrawn.** It read `packages/real/src/a.ts`, `#real/a.ts`, `packages/real/`.",
         "   Its paths: `#real/missing.ts`, `packages/none.ts`, `#FFF`, `#real`, `packages/real/src/a.ts::x`.",
         "",
         "R9-a. **A label.**",

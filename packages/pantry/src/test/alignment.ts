@@ -1,4 +1,3 @@
-import type { ReadingSlug } from "#pantry/test/reading-slugs.generated.ts";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
 /**
  * The spec-alignment census as code (slice A12): every XSD rule the pinned schemas state and every
@@ -120,6 +119,10 @@ interface ReadingEntry {
  * `pattern-mask-escapes`, `pattern-mask-braces`, `area-coords-fit`, `section-rubric-display`,
  * `results-duration` bind plate, which delivers, scores and reports;
  * pantry's part is to store the values they read as written, which the codec does.
+ *
+ * Its keys are exactly the slugs `docs/spec-readings.md` states, held by the root's reading census
+ * (`tools/reading-census.test.ts`), which every gate runs: a reading the register adds without its
+ * entry here fails it.
  */
 const readingEntries = {
   "absolute-hrefs": { owner: "AL1", status: "G" },
@@ -1795,7 +1798,12 @@ const readingEntries = {
       "the package reader: `locateDirectory` (`src/package/zip.ts`) requires the central directory's offset plus its size to be the end record's offset, refusing a gap under `zip-format` (ZIP64 records there are refused as ZIP64)",
     status: "G",
   },
-} as const satisfies { readonly [S in ReadingSlug]: ReadingEntry };
+} as const satisfies Readonly<Record<string, ReadingEntry>>;
+
+/**
+ * A spec reading's slug, as the census holds it.
+ */
+type ReadingSlug = keyof typeof readingEntries;
 
 /**
  * Every spec reading's entry, by slug, as the census reads it.
