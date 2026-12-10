@@ -1,271 +1,94 @@
 /**
- * The import's steps after its read and before the database: place each document of a package
- * `readPackage` read (`#pantry/import/read.ts`) and build every row it writes (plan W5, Q5.15; the
- * W5 amendment's C19).
+ * The import's program before the database (design T, section (e), step 2): a package admission
+ * kept (`#pantry/import/admit.ts`) in, every row it is stored as out, built once and minting
+ * nothing, so one package built twice is one set of rows and written twice is grizzle's
+ * `unchanged`.
  *
- * Nothing is minted: every row is keyed by the package's name, which its caller gives it, each
- * document's path and each node's position in its document. Each document is flattened and
- * folded once ({@link nodeIdsOf}); the rows are built from those views: each document's tree, its
- * document layer's flat rows, every overlay's, and the package's entries, each a document or a
- * media file whose row states the SHA-256 of the bytes the read holds. Nothing is read from the
- * package's directory again, and one package built twice is one set of rows.
+ * {@link admitPackage} gives an application the rows to write with its own grizzle `Db`, in its own
+ * transaction, once its store holds every media file: the ledger's publisher unions them with its
+ * own strata, and pantry's own import (`#pantry/import/package.ts`) writes them through the
+ * uploader login's write. Every row states its own `package`, so one write founds a batch.
  *
- * {@link importRowsOf} gives an application the rows to write with its own grizzle `Db`; the
- * import (`#pantry/import/package.ts`) writes them through it, and the dry run
- * (`#pantry/import/preview.ts`) counts them, both through {@link programOf}, so a dry run builds
- * exactly what an import writes. Nothing here reaches `Qti` or the author login
- * (`#pantry/qti/schema.ts`, `#pantry/qti/logins.ts`), which are built when their modules are
- * evaluated.
+ * @module
  */
 import { Effect } from "effect";
-import type { FileSystem, PlatformError } from "effect";
-import { keyTextOf } from "#pantry/import/key-text.ts";
-import { overlayRowsOf, unionsOf } from "#pantry/import/overlays/index.ts";
-import { readPackage } from "#pantry/import/read.ts";
-import type { QtiPackage } from "#pantry/import/read.ts";
-import { packageRecordOf } from "#pantry/import/record.ts";
-import { digestOf } from "#pantry/package/media.ts";
-import type { MediaFile } from "#pantry/import/record.ts";
-import { documentLayer } from "#pantry/import/roster.ts";
-import type { ImportRefused } from "#pantry/import/rules.ts";
-import { documentRowsOf, nodeIdsOf, rootInsertOf, writtenFactsOf } from "#pantry/import/write.ts";
-import type { NodeRoot, PackageInputs, PlacedDocument } from "#pantry/import/write.ts";
-import type { PackageLocation } from "#pantry/package/read.ts";
-import type { StoredName } from "#pantry/qti/limits.ts";
+import type { DocumentRoot, MediaEntry, QtiPackage } from "#pantry/import/admit.ts";
+import { factsOf } from "#pantry/import/extract.ts";
+import type { ForeignItemRef, Insert } from "#pantry/import/extract.ts";
+import type { PackagePath, StoredName } from "#pantry/qti/limits.ts";
 
 /**
- * Everything one import writes, before the database: the package's documents, each as listed,
- * where it stands in its package, and its view, every input of its ChangeSet, the media files whose
- * bytes the content-addressed store takes under the digests the `Media` rows state, and the
- * package's name, the key every row holds.
+ * Everything one package is written as: its name; every row of its insert, the facts of every
+ * relation of `insertPackageWrite` (`#pantry/qti/logins.ts`), `[]` where it has none; its media
+ * entries, whose bytes the store takes under the digests the `Media` rows state; its documents'
+ * canonical texts; and its foreign item refs, whose traits the caller reads from the other
+ * packages before it writes ({@link foreignTraitsOf}).
  */
-export interface ImportProgram {
-  readonly documents: readonly PlacedDocument[];
-  readonly inputs: PackageInputs;
-  readonly media: readonly MediaFile[];
-  readonly package: QtiPackage["name"];
+export interface PackageProgram {
+  readonly documents: readonly {
+    readonly path: PackagePath;
+    readonly root: DocumentRoot;
+    readonly text: string;
+  }[];
+  readonly foreign: readonly ForeignItemRef[];
+  readonly insert: Insert;
+  readonly media: readonly MediaEntry[];
+  readonly package: StoredName;
 }
 
 /**
- * Build what an import of a package writes: the manifest first and then each other document placed
- * in the package, and every input of its ChangeSet built, each a keyed set. It is deterministic:
- * one package built twice is one program.
+ * Build what a package is written as ({@link PackageProgram}): the extractor's rows of every
+ * document and entry (`factsOf` of `#pantry/import/extract.ts`). It opens no database and judges
+ * nothing more: the host judged the markup at admission, and the database judges the facts' keys,
+ * containments and declared types.
  *
- * A key two builders give two different rows is a defect of the builders, and dies as the
- * `OverlayConflict` that names it. Each media file's digest is grizzle's SHA-256 of its bytes, as
- * PostgreSQL's computes it.
- *
- * @param pkg - The package, as `readPackage` read it.
+ * @param pkg - The package, as admission kept it.
  * @returns The program.
  */
-export const programOf = Effect.fn("import.programOf")(function* programOf(
+export const admitPackage = Effect.fn("import.admitPackage")(function* admitPackage(
   pkg: QtiPackage,
-): Effect.fn.Return<ImportProgram> {
-  const placed = nodeIdsOf(pkg.name, [pkg.manifest, ...pkg.documents], pkg.files.keys());
-  const overlays = yield* Effect.orDie(Effect.fromResult(overlayRowsOf(placed)));
-  const layers = placed.map(documentRowsOf);
-  const layer = yield* Effect.orDie(Effect.fromResult(unionsOf(documentLayer, layers)));
-  const roots = new Map<string, NodeRoot>(
-    placed.map(
-      ({ ids, view }) => [keyTextOf(ids.package, ids.path), rootInsertOf(view, ids)] as const,
-    ),
-  );
-  const documents = new Set([pkg.manifest.path, ...pkg.documents.map(({ path }) => path)]);
-  const media = [...pkg.files]
-    .filter(([path]) => !documents.has(path))
-    .map(([path, bytes]) => ({ bytes, digest: digestOf(bytes), path }));
-  const record = packageRecordOf({
-    documents: [...pkg.files.keys()].filter((path) => documents.has(path)),
-    media,
-    name: pkg.name,
-  });
+): Effect.fn.Return<PackageProgram> {
+  const { foreign, insert } = factsOf(pkg);
 
-  yield* Effect.annotateCurrentSpan({ documents: placed.length, entries: pkg.files.size });
+  yield* Effect.annotateCurrentSpan({ documents: pkg.documents.length, media: pkg.media.length });
 
   return {
-    documents: placed,
-    inputs: {
-      ...overlays,
-      ...layer,
-      Entry: record.entries,
-      Media: record.media,
-      Node: roots,
-      Package: new Map([[keyTextOf(pkg.name), record.package]]),
-    },
-    media: record.mediaFiles,
+    documents: pkg.documents.map(({ path, root, text }) => ({ path, root, text })),
+    foreign,
+    insert,
+    media: pkg.media,
     package: pkg.name,
   };
 });
 
 /**
- * The rows one package is written as, in the shape the import's write program takes them
- * (`insertWrite` of `#pantry/qti/logins.ts`): `insert`, one array of rows per relation an import
- * writes; `media`, every media file with its bytes and the digest its `Media` row states, which the
- * writer puts in its content-addressed store under that digest before it writes the rows, so no
- * stored row names bytes the store lacks; and `package`, the name its `Package` row is keyed by.
- */
-export interface ImportRows {
-  readonly insert: ReturnType<typeof writtenFactsOf>;
-  readonly media: readonly MediaFile[];
-  readonly package: QtiPackage["name"];
-}
-
-/**
- * Build the rows a package `readPackage` read is written as ({@link programOf}), for an application
- * to write with its own grizzle `Db`, in its own transaction, once its store holds every media
- * file:
+ * The traits of the items of other packages a package's item refs name, as its write states them
+ * (`ItemRefTrait`): for each foreign item ref, each trait `traitsOf` reads of its item in the
+ * item's own package, at the item ref's element. A write reads no other package's rows, so its
+ * caller reads them before it (`itemTraitsOf` of the uploader workload, the item's package sealed,
+ * so they stand as read), and "Every trait stated" and "Trait of its item" hold what it states
+ * equal to the item's traits at the write's COMMIT: a trait read wrongly refuses the write, never
+ * stands. Each package is read once, however many item refs name its items.
  *
- * ```ts
- * const rows = yield * importRowsOf(pkg);
- * yield * Effect.forEach(rows.media, ({ bytes }) => store.put(bytes));
- * const outcome =
- *   yield *
- *   db.workload.insertWrite.once({
- *     facts: { insert: rows.insert },
- *     params: { package: rows.package },
- *   });
- * ```
- *
- * It opens no database and judges no law: every law is the database's, and a refusal is grizzle's
- * `refused` call error, whose laws the law table names (`lawNameOf` and `rulesOf` of
- * `#pantry/import/refusal.ts`). It mints nothing, so one package built twice is the same rows, and
- * written twice is grizzle's `unchanged`.
- *
- * @param pkg - The package, as `readPackage` read it under its name.
- * @returns The rows and the package's name.
- */
-export const importRowsOf = Effect.fn("import.importRowsOf")(function* importRowsOf(
-  pkg: QtiPackage,
-): Effect.fn.Return<ImportRows> {
-  const program = yield* programOf(pkg);
-
-  return {
-    insert: writtenFactsOf(program.inputs),
-    media: program.media,
-    package: program.package,
-  };
-});
-
-/**
- * Read the package at `location` under `name` and build what an import of it writes: `readPackage`,
- * then {@link programOf}. The dry run and the tests that judge the import's rows read a package this
- * way.
- *
- * @param location - The package's directory or `.zip` file.
- * @param name - The package's name (`readPackage`).
- * @returns The program. Fails with `ImportRefused` naming the rule the reader, the container or
- *   the codec refused the package under, and with the platform's error when the package cannot be
- *   read.
- */
-export const readProgram = Effect.fn("import.readProgram")(function* readProgram(
-  location: PackageLocation,
-  name: StoredName,
-): Effect.fn.Return<
-  ImportProgram,
-  ImportRefused | PlatformError.PlatformError,
-  FileSystem.FileSystem
-> {
-  return yield* programOf(yield* readPackage(location, name));
-});
-
-/**
- * A tree's row as an insert nests it: its children at its count field `children`.
- */
-interface Nested {
-  readonly children: readonly Nested[];
-}
-
-/**
- * Count the rows of trees as their inserts nest them: each root and every row below it.
- *
- * @param roots - The trees' roots.
- * @returns The number of rows.
- */
-const treeSizeOf = (roots: Iterable<Nested>): number => {
-  let size = 0;
-  const stack = [...roots];
-  for (let row = stack.pop(); row !== undefined; row = stack.pop()) {
-    size += 1;
-    for (const child of row.children) {
-      stack.push(child);
-    }
-  }
-
-  return size;
-};
-
-/**
- * Count the rows a program writes, relation by relation, each nested member under its own
- * relation: the three the inputs nest, a tree's nodes (`Node`), an assembly's instances
- * (`Instance`) and a `srcset`'s image candidates (`SrcsetCandidate`); every other relation is
- * flat, its rows its keyed set's.
- *
- * @param program - The program.
- * @returns Each relation's number of rows, every relation present, zero for one with no row.
- */
-export const rowCountsOf = (program: ImportProgram): ReadonlyMap<string, number> => {
-  const counted: (readonly [relation: string, n: number])[] = [];
-  const add = (relation: string, n: number): void => {
-    counted.push([relation, n]);
-  };
-  const { Instance, Node, ...flat } = program.inputs;
-
-  for (const [relation, rows] of Object.entries(flat)) {
-    add(relation, rows.size);
-  }
-
-  add("SrcsetCandidate", 0);
-  for (const srcset of flat.Srcset.values()) {
-    add("SrcsetCandidate", srcset.tokens.length);
-  }
-
-  add("Instance", treeSizeOf(Instance.values()));
-  add("Node", treeSizeOf(Node.values()));
-
-  return new Map(
-    [...Map.groupBy(counted, ([relation]) => relation)].map(
-      ([relation, ns]) => [relation, ns.reduce((sum, [, n]) => sum + n, 0)] as const,
-    ),
-  );
-};
-
-/**
- * An item ref that names another package's item, as the import writes it (`PackageItemRef`,
- * `#pantry/qti/package.ts`, without its `package`): its element, `(path, start)`, and the item's
- * package and path.
- */
-interface ForeignItemRef {
-  readonly itemPackage: string;
-  readonly itemPath: string;
-  readonly path: string;
-  readonly start: bigint;
-}
-
-/**
- * The traits of the items of other packages a package's item refs name, as its publish states them
- * (`facts.insert.ItemRefTrait` of `insertWrite`, `#pantry/qti/logins.ts`): for each item ref, each
- * trait `traitsOf` reads of its item in the item's own package, at the item ref's element. A write
- * that founds a package reads no other package's rows, so the publish's caller reads them before it
- * (`itemTraitsOf` of the login's workload, the item's package sealed, so they stand as read), and
- * "Every trait stated" and "Trait of its item" hold what it states equal to the item's traits at
- * the write's COMMIT: a trait read wrongly refuses the publish, never stands.
- *
- * Each package is read once, however many item refs name its items, one after another: a package
- * names few.
- *
- * @param refs - The package's item refs that name another package's item (its `PackageItemRef`
- *   rows).
+ * @param pkg - The package the item refs are of.
+ * @param refs - The package's foreign item refs.
  * @param traitsOf - Read the traits of one package's items, by the package's name: each item's
  *   path and trait.
- * @returns Each item ref's traits, at its element.
+ * @returns Each item ref's traits, at its element, as `ItemRefTrait` rows.
  */
-export const foreignTraitsOf = <Ref extends ForeignItemRef, Trait, E, R>(
-  refs: Iterable<Ref>,
+export const foreignTraitsOf = <Trait, E, R>(
+  pkg: string,
+  refs: Iterable<ForeignItemRef>,
   traitsOf: (
-    itemPackage: Ref["itemPackage"],
+    itemPackage: string,
   ) => Effect.Effect<Iterable<{ readonly path: string; readonly trait: Trait }>, E, R>,
 ): Effect.Effect<
-  readonly { readonly path: Ref["path"]; readonly start: Ref["start"]; readonly trait: Trait }[],
+  readonly {
+    readonly package: string;
+    readonly path: string;
+    readonly start: bigint;
+    readonly trait: Trait;
+  }[],
   E,
   R
 > =>
@@ -277,9 +100,73 @@ export const foreignTraitsOf = <Ref extends ForeignItemRef, Trait, E, R>(
           const byItem = Map.groupBy(traits, ({ path }) => path);
 
           return named.flatMap(({ itemPath, path, start }) =>
-            (byItem.get(itemPath) ?? []).map(({ trait }) => ({ path, start, trait })),
+            (byItem.get(itemPath) ?? []).map(({ trait }) => ({ package: pkg, path, start, trait })),
           );
         }),
     ),
     (each) => each.flat(),
+  );
+
+/**
+ * The traits of the items of a batch's own packages, by package, as `itemTraitsOf` reads a stored
+ * package's (`ItemTrait` of `#pantry/qti/traits.ts`): `adaptive` and `templateProcessing` from an
+ * item's `ItemMode`, `upload` where it holds an upload interaction, `fileDeclaration` where it
+ * declares a variable of base type `file`, and `unscored` where it declares no outcome `SCORE` of
+ * single cardinality and base type float. A test of the batch that names an item of another
+ * package of the batch states them before either is stored.
+ *
+ * @param programs - The batch's programs.
+ * @returns Each package's item traits, by its name.
+ */
+export const batchTraitsOf = (
+  programs: readonly PackageProgram[],
+): ReadonlyMap<
+  string,
+  readonly { readonly path: string; readonly trait: Insert["ItemRefTrait"][number]["trait"] }[]
+> =>
+  new Map<
+    string,
+    readonly { readonly path: string; readonly trait: Insert["ItemRefTrait"][number]["trait"] }[]
+  >(
+    programs.map((program) => {
+      const { insert } = program;
+      const modes = new Map<string, Insert["ItemMode"][number]>(
+        insert.ItemMode.map((row) => [row.path, row] as const),
+      );
+      const uploads = new Set<string>(
+        insert.Interaction.filter(({ kind }) => kind === "qti-upload-interaction").map(
+          ({ path }) => path,
+        ),
+      );
+      const files = new Set<string>(
+        insert.TypedDeclarationName.filter(({ baseType }) => baseType === "file").map(
+          ({ path }) => path,
+        ),
+      );
+      const scored = new Set<string>(
+        insert.TypedDeclarationName.filter(
+          (row) =>
+            row.identifier === "SCORE" &&
+            row.declarationKind === "outcome" &&
+            row.cardinality === "single" &&
+            row.baseType === "float",
+        ).map(({ path }) => path),
+      );
+      const traits = insert.Document.filter(({ root }) => root === "item").flatMap(({ path }) => {
+        const mode = modes.get(path);
+
+        return [
+          ...(mode?.adaptive === true ? (["adaptive"] as const) : []),
+          ...(mode?.hasTemplateProcessing === true ? (["templateProcessing"] as const) : []),
+          ...(uploads.has(path) ? (["upload"] as const) : []),
+          ...(files.has(path) ? (["fileDeclaration"] as const) : []),
+          ...(scored.has(path) ? [] : (["unscored"] as const)),
+        ].map((trait): { readonly path: string; readonly trait: typeof trait } => ({
+          path,
+          trait,
+        }));
+      });
+
+      return [program.package, traits] as const;
+    }),
   );

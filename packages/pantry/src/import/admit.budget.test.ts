@@ -1,0 +1,92 @@
+/**
+ * Admission's CPU budget (design T, finding H1): the host's cost of admitting a package, read,
+ * HTML5 entities written as characters, NFC, Canonical XML, shred, the grammar judge, the package
+ * laws and the extraction of every fact, per 5 KB of XML, held to a ratchet so a regression fails.
+ *
+ * - **Bound.** Reading and judging a 5 KB document is one linear pass: 50 to 200 µs.
+ * - **Target.** 0.5 ms per 5 KB TimeBack item, 2.5 to 10 times the bound, set by lane SCHEMA-AUDIT
+ *   from the bound, not by Bjorn.
+ * - **Measured** (lane T-ADMIT, 400 TimeBack items from 40 DEC31 shards, mean 5,286 B, one fork,
+ *   steady state): crust's `readXml` 0.23 ms, crust's `canonicalize` 0.25 ms, shred 0.36 ms, the
+ *   judge 0.15 ms, extraction 0.085 ms; the whole of `admitEntries` 0.93 ms, the whole publish's
+ *   host part 2.28 ms mean with its first sight of each kind. The gap above the target is open
+ *   defect H1-b (design.md, "Host admission CPU"): crust's reader and canonicalizer alone exceed
+ *   it.
+ * - **Ratchet.** {@link ratchetMsPer5KB}, the measured steady state of this suite's corpus with
+ *   headroom for a shared machine; tighten it as each stage improves.
+ *
+ * The cost is the process's CPU time (`process.cpuUsage`, user and system), not the wall clock, so
+ * a machine busy with other work slows the test's verdict less than it slows its run. Oracle: the
+ * clock. Bound: every package of the 1EdTech corpus and the fixture specs admission admits, each
+ * admitted once to warm, then {@link rounds} times measured.
+ */
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assert, layer } from "@effect/vitest";
+import { Effect, Exit } from "effect";
+import { admitEntries } from "#pantry/import/admit.ts";
+import { factsOf } from "#pantry/import/extract.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
+import type { PackageFile } from "#pantry/package/read.ts";
+import { fixtureNames, materializeCorpus, materializeSpec, specOf } from "#pantry/test/fixtures.ts";
+import { StoredName } from "#pantry/qti/limits.ts";
+
+/**
+ * The most CPU time admission may spend per 5 KB of XML, in milliseconds: the steady state measured
+ * on this corpus, 2.09 ms (lane T-ADMIT, 2026-12-11; the corpus's documents are smaller than
+ * TimeBack's, so each document's fixed costs weigh more per 5 KB than the 1.0 ms TimeBack's
+ * measure above), with a fifth of headroom for a shared machine. The target is 0.5 ms (above).
+ */
+const ratchetMsPer5KB = 2.5;
+
+/**
+ * How many times each package is admitted after its warming admission.
+ */
+const rounds = 3;
+
+/**
+ * The name every package is admitted under.
+ */
+const name = StoredName.make("p0000000");
+
+layer(NodeServices.layer, { excludeTestServices: true })(
+  "import/admit.ts, its CPU budget",
+  (suite) => {
+    suite.effect("admits a package within the ratchet's CPU time per 5 KB of XML", () =>
+      Effect.gen(function* budget() {
+        const directories = (yield* materializeCorpus())
+          .map(({ dir }) => dir)
+          .concat(
+            yield* Effect.forEach(fixtureNames, (fixture) => materializeSpec(specOf(fixture))),
+          );
+        const packages: (readonly PackageFile[])[] = [];
+        for (const dir of directories) {
+          const entries = yield* readEntries(PackageLocation.Directory({ path: dir }));
+          if (Exit.isSuccess(yield* Effect.exit(admitEntries(entries, name)))) {
+            packages.push(entries);
+          }
+        }
+
+        const bytes = packages
+          .flat()
+          .filter(({ path }) => path.endsWith(".xml"))
+          .reduce((sum, { bytes: held }) => sum + held.length, 0);
+        const before = process.cpuUsage();
+        for (let round = 0; round < rounds; round += 1) {
+          for (const entries of packages) {
+            factsOf(yield* admitEntries(entries, name));
+          }
+        }
+
+        const spent = process.cpuUsage(before);
+        const msPer5KB = ((spent.user + spent.system) / 1000 / rounds / bytes) * 5120;
+
+        assert.isAbove(packages.length, 20, "the corpus admits packages to measure");
+        assert.isAtMost(
+          msPer5KB,
+          ratchetMsPer5KB,
+          `admission spent ${msPer5KB.toFixed(3)} ms of CPU per 5 KB of XML over ${String(packages.length)} packages`,
+        );
+      }),
+    );
+  },
+);

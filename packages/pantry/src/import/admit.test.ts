@@ -1,0 +1,357 @@
+/**
+ * Admission (`#pantry/import/admit.ts`), held to independent oracles: Unicode's NFC
+ * (`String.prototype.normalize`, the Unicode Standard Annex #15 algorithm the runtime ships), a
+ * preorder count of the stored text's nodes written here by recursion over crust's tree of that
+ * text, and the strict-subset rules as design T states them, each on a package made to break it
+ * and one made to keep it.
+ */
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assert, describe, it, layer } from "@effect/vitest";
+import { Effect, Exit } from "effect";
+import { readXml } from "@qti-pie/crust/read.ts";
+import type { Child, Element } from "@qti-pie/crust/tree.ts";
+import { elementOfText } from "#pantry/export/text.ts";
+import type { RowElement } from "#pantry/export/text.ts";
+import { visitedOf } from "#pantry/grammar/judge.ts";
+import { admitEntries, canonicalOf } from "#pantry/import/admit.ts";
+import type { QtiPackage } from "#pantry/import/admit.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
+import {
+  materializeCorpus,
+  materializeSpec,
+  oracleAgreedNames,
+  specOf,
+} from "#pantry/test/fixtures.ts";
+import { base, item, manifestOf, packageOf } from "#pantry/test/probe.ts";
+import { StoredName } from "#pantry/qti/limits.ts";
+
+/**
+ * The name every package here is admitted under.
+ */
+const name = StoredName.make("p0000000");
+
+/**
+ * Admit a package built from its files' texts.
+ *
+ * @param files - Each file's text by path.
+ * @returns The admission's exit.
+ */
+const admitted = (files: Readonly<Record<string, string>>) =>
+  Effect.exit(admitEntries(packageOf(files), name));
+
+/**
+ * The rules a refused admission names, `[]` for one admitted.
+ *
+ * @param exit - The admission's exit.
+ * @returns Its rules.
+ */
+const rulesOf = (
+  exit: Exit.Exit<QtiPackage, { readonly rules: readonly string[] }>,
+): readonly string[] =>
+  Exit.isSuccess(exit)
+    ? []
+    : Exit.match(exit, {
+        onFailure: (cause) => {
+          const failure = cause.reasons.find((reason) => reason._tag === "Fail");
+
+          return failure?._tag === "Fail" ? failure.error.rules : ["defect"];
+        },
+        onSuccess: () => [],
+      });
+
+/**
+ * The base item with a passage replaced.
+ *
+ * @param passage - The text to replace, which the base item holds once.
+ * @param replacement - Its replacement.
+ * @returns The item's text.
+ */
+const itemWith = (passage: string, replacement: string): string => {
+  assert.isTrue(item.includes(passage), `the base item holds ${passage}`);
+
+  return item.replace(passage, replacement);
+};
+
+/**
+ * Number a text's elements in preorder by recursion, independently of the walk: the document node
+ * 0, each prolog node, then the root and every node below it, character data and comments each one
+ * node.
+ *
+ * @param text - A stored text.
+ * @returns Each element's local name at its position.
+ */
+const preorderOf = (text: string) =>
+  Effect.map(Effect.orDie(readXml(new TextEncoder().encode(text))), (document) => {
+    const elements: string[] = [];
+    let next = 1 + document.prolog.length;
+    const count = (node: Child | Element): void => {
+      const at = next;
+      next += 1;
+      if (node.kind === "element") {
+        elements.push(`${String(at)} ${node.local}`);
+        for (const child of node.children) {
+          count(child);
+        }
+      }
+    };
+    count(document.root);
+
+    return elements;
+  });
+
+/**
+ * Each element of a row tree in preorder, as `start local`.
+ *
+ * @param root - The root element.
+ * @returns Its elements.
+ */
+const rowElementsOf = (root: RowElement): readonly string[] => {
+  const out: string[] = [];
+  const visit = (element: RowElement): void => {
+    out.push(`${String(element.start)} ${element.local}`);
+    for (const child of element.children) {
+      if (child.kind === "element") {
+        visit(child);
+      }
+    }
+  };
+  visit(root);
+
+  return out;
+};
+
+describe("import/admit.ts, a document's text", () => {
+  it.effect("stores every text in NFC, a decomposed character composed", () =>
+    Effect.gen(function* nfc() {
+      const decomposed = "é";
+      const exit = yield* admitted({
+        ...base,
+        "item.xml": itemWith(
+          '<p id="intro">Pick one.</p>',
+          `<p id="intro" class="caf${decomposed}">Caf${decomposed}.</p>`,
+        ),
+      });
+      if (Exit.isFailure(exit)) {
+        return assert.fail(String(exit));
+      }
+
+      const [document] = exit.value.documents;
+      assert.isDefined(document);
+      const { text } = document;
+      assert.strictEqual(text, text.normalize("NFC"));
+      assert.notInclude(text, decomposed);
+      assert.include(text, 'class="caf\u00E9"');
+      assert.include(text, "Caf\u00E9.");
+    }),
+  );
+});
+
+layer(NodeServices.layer, { excludeTestServices: true })(
+  "import/admit.ts, the fixture corpus",
+  (suite) => {
+    suite.effect(
+      "numbers every element as its preorder position in the stored text, the tree admission judged the stored text's own",
+      () =>
+        Effect.gen(function* numbered() {
+          let documents = 0;
+          const corpus = yield* materializeCorpus();
+          const fixtures = yield* Effect.forEach(oracleAgreedNames, (fixture) =>
+            Effect.map(materializeSpec(specOf(fixture)), (dir) => ({ dir, name: fixture })),
+          );
+          for (const { dir, name: fixture } of corpus
+            .map(({ dir: held, name: named }) => ({ dir: held, name: named }))
+            .concat(fixtures)) {
+            const entries = yield* readEntries(PackageLocation.Directory({ path: dir }));
+            for (const entry of entries.filter(({ path }) => path.endsWith(".xml"))) {
+              const read = yield* Effect.exit(canonicalOf(entry));
+              if (Exit.isFailure(read)) {
+                continue;
+              }
+
+              const document = read.value;
+              const expected = yield* preorderOf(document.text);
+              assert.deepStrictEqual(
+                visitedOf(document.tree).map(({ start }) => String(start)),
+                expected.map((held) => held.slice(0, held.indexOf(" "))),
+                `${fixture}/${document.path}: the walk's positions`,
+              );
+              assert.deepStrictEqual(
+                rowElementsOf(yield* elementOfText(document.text)),
+                expected,
+                `${fixture}/${document.path}: the stored text's elements`,
+              );
+              documents += 1;
+            }
+          }
+
+          assert.isAbove(documents, 300, "the corpus holds documents to number");
+        }),
+    );
+  },
+);
+
+describe("import/admit.ts, File exists", () => {
+  it.effect(
+    "refuses a document's reference to no entry of its package, as IMS CP 1.2 InterchangePackage (d) asks",
+    () =>
+      Effect.gen(function* fileExists() {
+        const imaged = (src: string) =>
+          itemWith(
+            '<p id="intro">Pick one.</p>',
+            `<p id="intro">Pick one.<img src="${src}" alt="A"/></p>`,
+          );
+        assert.deepStrictEqual(
+          rulesOf(yield* admitted({ ...base, "a.png": "png", "item.xml": imaged("a.png") })),
+          [],
+        );
+        assert.deepStrictEqual(rulesOf(yield* admitted({ ...base, "item.xml": imaged("a.png") })), [
+          "file-exists",
+        ]);
+        assert.deepStrictEqual(
+          rulesOf(yield* admitted({ ...base, "item.xml": imaged("https://example.org/a.png") })),
+          [],
+          "an external reference names no entry, and none is asked for (reading `absolute-hrefs`)",
+        );
+      }),
+  );
+});
+
+describe("import/admit.ts, the strict subset", () => {
+  it.effect(
+    "refuses an xi:include element and admits XInclude's namespace declared with none",
+    () =>
+      Effect.gen(function* include() {
+        const declared = itemWith(
+          'identifier="item"',
+          'identifier="item" xmlns:xi="http://www.w3.org/2001/XInclude"',
+        );
+        assert.deepStrictEqual(rulesOf(yield* admitted({ ...base, "item.xml": declared })), []);
+        assert.deepStrictEqual(
+          rulesOf(
+            yield* admitted({
+              ...base,
+              "item.xml": declared.replace(
+                '<p id="intro">Pick one.</p>',
+                '<p id="intro">Pick one.</p><xi:include href="part.xml"/>',
+              ),
+            }),
+          ),
+          ["file-exists", "xi-include"],
+          "the include names part.xml, which the package does not hold",
+        );
+      }),
+  );
+
+  it.effect(
+    "refuses a referenced file the media policy serves no type of, and stores an unreferenced one withheld",
+    () =>
+      Effect.gen(function* media() {
+        const files = (extension: string, referenced: boolean) => ({
+          "imsmanifest.xml": manifestOf(
+            `<resource identifier="R" type="imsqti_item_xmlv3p0" href="item.xml"><file href="item.xml"/><file href="a.${extension}"/></resource>`,
+          ),
+          [`a.${extension}`]: "bytes",
+          "item.xml": referenced
+            ? itemWith(
+                '<p id="intro">Pick one.</p>',
+                `<p id="intro"><img src="a.${extension}" alt="A"/></p>`,
+              )
+            : item,
+        });
+        assert.deepStrictEqual(rulesOf(yield* admitted(files("bmp", true))), ["media-policy-type"]);
+        const withheld = yield* admitted(files("css", false));
+        assert.isTrue(Exit.isSuccess(withheld), String(withheld));
+        if (Exit.isSuccess(withheld)) {
+          assert.deepStrictEqual(
+            withheld.value.media.map(({ mediaType, path }) => [path, mediaType]),
+            [["a.css", "withheld"]],
+          );
+        }
+
+        const served = yield* admitted(files("png", true));
+        assert.isTrue(Exit.isSuccess(served), String(served));
+        if (Exit.isSuccess(served)) {
+          assert.deepStrictEqual(
+            served.value.media.map(({ mediaType }) => mediaType),
+            ["image/png"],
+          );
+        }
+      }),
+  );
+
+  it.effect("holds a PCI to its entry module, its module's location and its configuration", () =>
+    Effect.gen(function* pci() {
+      const pciItem = (modules: string, moduleName: string) =>
+        itemWith(
+          '<p id="intro">Pick one.</p>',
+          `<p id="intro">Pick one.</p><qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:x:pci" module="${moduleName}">${modules}<qti-interaction-markup/></qti-portable-custom-interaction>`,
+        );
+      const files = (
+        modules: string,
+        moduleName: string,
+        held: Readonly<Record<string, string>>,
+      ) => ({
+        "imsmanifest.xml": manifestOf(
+          `<resource identifier="R" type="imsqti_item_xmlv3p0" href="item.xml"><file href="item.xml"/>${Object.keys(
+            held,
+          )
+            .map((path) => `<file href="${path}"/>`)
+            .join("")}</resource>`,
+        ),
+        ...held,
+        "item.xml": pciItem(modules, moduleName),
+      });
+      const listed =
+        '<qti-interaction-modules><qti-interaction-module id="m" primary-path="modules/m"/></qti-interaction-modules>';
+      assert.deepStrictEqual(
+        rulesOf(yield* admitted(files(listed, "m", { "modules/m.js": "define([], () => ({}));" }))),
+        [],
+      );
+      assert.deepStrictEqual(
+        rulesOf(
+          yield* admitted(files(listed, "other", { "modules/m.js": "define([], () => ({}));" })),
+        ),
+        ["pci-entry-module"],
+      );
+      assert.deepStrictEqual(
+        rulesOf(yield* admitted(files(listed, "m", {}))),
+        ["file-exists", "pci-module-location"],
+        "a module the package does not hold is also a reference to no entry (File exists)",
+      );
+      assert.deepStrictEqual(
+        rulesOf(
+          yield* admitted(
+            files(
+              '<qti-interaction-modules primary-configuration="modules/cfg.json"><qti-interaction-module id="m" primary-path="modules/m"/></qti-interaction-modules>',
+              "m",
+              { "modules/cfg.json": "{}", "modules/m.js": "define([], () => ({}));" },
+            ),
+          ),
+        ),
+        ["media-policy-type", "pci-configuration-location"],
+      );
+    }),
+  );
+
+  it.effect("refuses a markup breach under the rule its law keeps, the judge its origin", () =>
+    Effect.gen(function* judged() {
+      const exit = yield* Effect.exit(
+        admitEntries(
+          packageOf({ ...base, "item.xml": itemWith('max-choices="1"', 'max-choices="many"') }),
+          name,
+        ),
+      );
+      if (Exit.isSuccess(exit)) {
+        return assert.fail("the breach was admitted");
+      }
+
+      const failure = exit.cause.reasons.find((reason) => reason._tag === "Fail");
+      if (failure?._tag !== "Fail") {
+        return assert.fail(String(exit));
+      }
+
+      assert.deepStrictEqual(failure.error.rules, ["attribute-lexical"]);
+      assert.strictEqual(failure.error.origin._tag, "Judge");
+    }),
+  );
+});
