@@ -276,6 +276,14 @@ CREATE INDEX "__canonical_deea_5584_bb_59_f_67_a_ix_package_77qv73wgpr" ON "qti_
 
 CREATE INDEX "__canonical_e_9_c_31_e_94789655_cf_ix_package_cmkhyuw6cb" ON "qti_views"."__stored_kiwqxc5f36" USING btree ("package", "variable");
 
+CREATE INDEX "__document_change_ix_identifier_kind_3_wovybxzhh_xxrmruw2pk" ON "timeback_stored"."document_change" USING btree ("identifier", "__kind_3wovybxzhh", "__pred_seq_jrs27cqvku");
+
+CREATE INDEX "__document_change_ix_identifier_kind_created_bams3dratj" ON "timeback_stored"."document_change" USING btree ("identifier", "kind", "created");
+
+CREATE INDEX "__document_change_ix_identifier_kind_metadata_seq_vn3t6lii5s" ON "timeback_stored"."document_change" USING btree ("identifier", "kind", "metadata_seq");
+
+CREATE INDEX "__document_change_ix_identifier_kind_owner_seq_bxlebjvfkh" ON "timeback_stored"."document_change" USING btree ("identifier", "kind", "owner_seq");
+
 CREATE INDEX "__document_version_ix_identifier_kind_6_vhk_4_vfunz_zvkuiqxgfy" ON "timeback_stored"."document_version" USING btree ("identifier", "__kind_6vhk4vfunz", "__pred_number_paviinjjsj");
 
 CREATE INDEX "__version_document_ix_package_path_root_7g5yj74wcw" ON "timeback_stored"."version_document" USING btree ("package", "path", "root");
@@ -605,6 +613,16 @@ COMMENT ON INDEX "qti_views"."__canonical_abe_9_a_06_fc_752_d_6_c_8_ix_assembly_
 COMMENT ON INDEX "qti_views"."__canonical_deea_5584_bb_59_f_67_a_ix_package_77qv73wgpr" IS 'btree index __canonical_deea5584bb59f67a(package, assembly, ("pg_catalog"."octet_length"("scope_name")::bigint + "pg_catalog"."octet_length"(''.''::"pg_catalog"."text")::bigint + "pg_catalog"."octet_length"("variable")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("scope_name")::bigint + "pg_catalog"."octet_length"(''.''::"pg_catalog"."text")::bigint + "pg_catalog"."octet_length"("variable")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "scope_name" || ''.''::"pg_catalog"."text" || "variable" END) filtered beside it, not indexed: no byte bound fits the entry';
 
 COMMENT ON INDEX "qti_views"."__canonical_e_9_c_31_e_94789655_cf_ix_package_cmkhyuw6cb" IS 'btree index __canonical_e9c31e94789655cf(package, variable)';
+
+COMMENT ON INDEX "timeback_stored"."__document_change_ix_identifier_kind_3_wovybxzhh_xxrmruw2pk" IS 'btree index DocumentChange(identifier, __kind_3wovybxzhh, __pred_seq_jrs27cqvku)';
+
+COMMENT ON INDEX "timeback_stored"."__document_change_ix_identifier_kind_created_bams3dratj" IS 'btree index DocumentChange(identifier, kind, created)';
+
+COMMENT ON INDEX "timeback_stored"."__document_change_ix_identifier_kind_metadata_seq_vn3t6lii5s" IS 'btree index DocumentChange(identifier, kind, metadataSeq)';
+
+COMMENT ON INDEX "timeback_stored"."__document_change_ix_identifier_kind_owner_seq_bxlebjvfkh" IS 'btree index DocumentChange(identifier, kind, ownerSeq)';
+
+COMMENT ON INDEX "timeback_stored"."__document_change_ix_identifier_kind_prior_5e23kd4khf" IS 'btree index DocumentChange(identifier, kind, prior)';
 
 COMMENT ON INDEX "timeback_stored"."__document_version_ix_identifier_kind_6_vhk_4_vfunz_zvkuiqxgfy" IS 'btree index DocumentVersion(identifier, __kind_6vhk4vfunz, __pred_number_paviinjjsj)';
 

@@ -15,11 +15,16 @@
  *   the revision a change of this store starts above (Timeback's `last_value` read at the freeze,
  *   or 0 for a key this store created), so no tag a caller read before the switch matches a
  *   document changed after it.
- * - **{@link DocumentState}** `(kind, identifier) → revision, created, updated`: open. Every change
- *   of the key (content, metadata, withdrawal, revival, owner) replaces it, by a delete of the row
- *   its writer read and an insert of its successor in one stratum: a writer that read a row another
- *   writer has since replaced meets the key, refused ("State read is current"), which is If-Match's
- *   412 and a lost race alike. The ETag is `"<revision>"` and `"<revision>-xml"`.
+ * - **{@link DocumentChange}** `(kind, identifier, at) → seq, revision, created, standing,
+ *   metadataSeq, ownerSeq`: closed, one row per change of the key (content, metadata, withdrawal,
+ *   revival, owner), its `at` the database's clock, stamped, strictly rising within the key. Its
+ *   `seq` is gapless from 0 and a key of the key's changes ("Changes gapless"): a write states the
+ *   seq after the one it read, so a write that read a change another write has since followed meets
+ *   that write's row at `(kind, identifier, seq)` and is refused whole, its package with it, which is
+ *   If-Match's 412 and a lost race alike. Its `revision` (the ETag) is unique within the key, so no
+ *   tag repeats. `created` is the instant of the change that created or revived the key, a reference
+ *   into the key's own changes; `updatedAt` is `at`. {@link CurrentChange}, derived and stored, is
+ *   its latest.
  * - **{@link DocumentVersion}** `(kind, identifier, number) → content`: every number the key's
  *   history holds, gapless from 0 ("Versions gapless"), `kept` or `lost` (a version the source
  *   store never kept, or whose content no conversion admits: `?version=` answers 404 there, as
@@ -30,14 +35,14 @@
  *   follows. grizzle keeps it at every COMMIT under the key's borrow, so the current pointer is
  *   never written by hand and never disagrees with the versions; it is always kept ("Current version
  *   kept").
- * - **{@link Withdrawn}** `(kind, identifier)`: open, a row only while the key is withdrawn
- *   (Timeback's delete). A withdrawn key keeps its versions, so `?version=` still reads and grades
- *   them; a create of its identifier revives it (its row goes) and continues its numbering.
- * - **{@link DocumentOwner}** `(kind, identifier) → owner`: open, a row only where an owner exists.
- * - **{@link DocumentMetadata}** `(kind, identifier)`: open, a row only where the key holds a
- *   metadata object, `{}` included, so absent and empty stay two facts. Each metadata key the
- *   census finds is a relation of its own keyed by the document key (Decision 10), added with the
- *   census; none is guessed here.
+ * - **{@link DocumentOwner}** `(kind, identifier, seq) → owner`: closed, the owner a change set,
+ *   a row only where that change left the key owned; each change names the change whose owner holds
+ *   (`ownerSeq`), so an owner read at a change is immutable.
+ * - **{@link DocumentMetadata}** `(kind, identifier, seq)`: closed, a row only where that change
+ *   wrote a metadata object, `{}` included, so absent and empty stay two facts; each change names the
+ *   change whose metadata holds (`metadataSeq`). Each metadata key the census finds is a relation of
+ *   its own keyed `(kind, identifier, seq)` beside it (Decision 10), added with the census; none is
+ *   guessed here. A read of a change's metadata is immutable, so a GET never tears.
  * - **{@link ChoiceRename}** `(kind, identifier, number, response, old) → new`: the conversion's
  *   renamed choice identifiers of one kept item version, injective per response.
  *
@@ -82,16 +87,30 @@ export const documentLaws = {
     source:
       "plan §3 and Neon round (d) 8: a kept version is a pantry document whose root element is its kind's",
   },
-  "Document state": {
+  "Changes gapless": {
     source:
-      "plan §3 (QtiRevision, QtiTimes) and §4 (ETag, If-Match): one state row a key, replaced by every change",
+      "plan §4 (ETag, If-Match) and Neon DOC-LEVEL review 1 and 3: every change of a key is a row at the next seq, so a stale writer meets the key",
+  },
+  "Created at a change": {
+    source: "plan §3 (QtiTimes): createdAt is the instant of the create or revival, on the database's clock",
+  },
+  "Current change": {
+    source: "every key has a latest change, derived and stored",
+  },
+  "Repair of a version": {
+    source:
+      "plan §2 and FALLBACK-CENSUS: each repair the converter writes into a kept version is recorded by its id",
+  },
+  "Revision once": {
+    source: "plan §3: no tag of a key repeats",
   },
   "Document unit": {
     source:
       "grizzle Units: every write of a key's facts holds that key alone, so no write waits on another key's",
   },
-  "Fact of a key": {
-    source: "plan §3: a withdrawal, an owner and metadata each describe a stored key",
+  "Fact of a change": {
+    source:
+      "Neon DOC-LEVEL review 2: an owner and a metadata object are facts a change set, named by the key's changes, immutable once read",
   },
   "Versions gapless": {
     source:
@@ -169,15 +188,6 @@ export const OwnerSub = g.str.bytes(256, g.str.regex("^[!-~]+$", "u"));
  */
 export const SourceChoice = g.str.bytes(255, g.str.regex("^[^\\u{1}-\\u{1F}\\u{7F}]*$", "u"));
 
-const unixMillisKey = Symbol("UnixMillis");
-
-/**
- * An instant as Timeback's API writes it, milliseconds since the Unix epoch.
- */
-export const UnixMillis = g.domain(unixMillisKey, "UnixMillis", g.int8, (n) =>
-  g.Num.within(n, 0n, 2n ** 63n - 1n),
-);
-
 /**
  * A document key's fields: every relation of the level leads its key with them.
  */
@@ -192,12 +202,29 @@ export const DocumentKey = named(
   ),
 );
 
-export const DocumentState = named(
-  "Document state",
-  g.relation(
-    "DocumentState",
-    { ...keyed, created: UnixMillis, revision: g.natural, updated: UnixMillis },
-    ["kind", "identifier"],
+/**
+ * A key's standing: live, or withdrawn (Timeback's delete).
+ */
+export const Standing = g.closed.ordered("Standing", ["live", "withdrawn"]);
+
+export const DocumentChange = named(
+  "Changes gapless",
+  g.relation.generated(
+    "DocumentChange",
+    {
+      ...keyed,
+      at: g.instant,
+      created: g.instant,
+      metadataSeq: g.natural,
+      ownerSeq: g.natural,
+      revision: g.natural,
+      seq: g.natural,
+      standing: g.closedId(Standing),
+    },
+    ["kind", "identifier", "at"],
+    (c) => ({
+      prior: g.generated(g.int8, g.Type.cast(g.Num.sub(g.Type.base(c.seq), 1n), g.int8)),
+    }),
   ),
 );
 
@@ -228,16 +255,18 @@ export const VersionDocument = named(
   ),
 );
 
-export const Withdrawn = named("Fact of a key", g.relation("Withdrawn", keyed, ["kind", "identifier"]));
-
 export const DocumentOwner = named(
-  "Fact of a key",
-  g.relation("DocumentOwner", { ...keyed, owner: OwnerSub }, ["kind", "identifier"]),
+  "Fact of a change",
+  g.relation("DocumentOwner", { ...keyed, owner: OwnerSub, seq: g.natural }, [
+    "kind",
+    "identifier",
+    "seq",
+  ]),
 );
 
 export const DocumentMetadata = named(
-  "Fact of a key",
-  g.relation("DocumentMetadata", keyed, ["kind", "identifier"]),
+  "Fact of a change",
+  g.relation("DocumentMetadata", { ...keyed, seq: g.natural }, ["kind", "identifier", "seq"]),
 );
 
 export const ChoiceRename = named(
@@ -256,6 +285,26 @@ export const ChoiceRename = named(
 );
 
 /**
+ * A repair's id, as the converter names it: a STORE-DECLARE content rule's (`fired`), a tree
+ * fallback's, or a shim's, written into content at conversion.
+ */
+export const RepairId = g.str.bytes(64, g.str.regex("^[a-z][a-z0-9-]*$", "u"));
+
+/**
+ * Each repair the conversion made to one kept version: the record that replaces every grading-time
+ * fallback, so the store's content stands on its own and the authors' list is a query.
+ */
+export const VersionRepair = named(
+  "Repair of a version",
+  g.relation("VersionRepair", { ...keyed, number: g.natural, repair: RepairId }, [
+    "kind",
+    "identifier",
+    "number",
+    "repair",
+  ]),
+);
+
+/**
  * The stored level: every relation above, the key's unit, and the laws over stored fields.
  */
 export const TimebackStored = g.schema.extend(
@@ -266,28 +315,71 @@ export const TimebackStored = g.schema.extend(
     KindRoot,
     VersionContent,
     DocumentKey,
-    DocumentState,
+    Standing,
+    DocumentChange,
     DocumentVersion,
     VersionDocument,
-    Withdrawn,
     DocumentOwner,
     DocumentMetadata,
     ChoiceRename,
+    VersionRepair,
   ],
   [
-    named("Document unit", g.unit("TimebackKey", keyed)),
-    g.mutable(DocumentState),
-    g.mutable(Withdrawn),
-    g.mutable(DocumentOwner),
-    g.mutable(DocumentMetadata),
+    named(
+      "Document unit",
+      // GRIZZLE-FINDING: a unit whose heading lists its fields in another order than the key of a
+      // clock's relation is a grizzle internal invariant (instants.ts headOf); stated in key order.
+      // eslint-disable-next-line sort-keys
+      g.unit("TimebackKey", { kind: g.closedId(DocumentKind), identifier: DocumentIdentifier }),
+    ),
     named("Document key", g.key(g.on(DocumentKey, "kind", "name"))),
     named(
-      "Document state",
-      g.contained(g.on(DocumentState, "kind", "identifier"), g.on(DocumentKey, "kind", "identifier")),
+      "Changes gapless",
+      g.contained(
+        g.on(DocumentChange, "kind", "identifier"),
+        g.on(DocumentKey, "kind", "identifier"),
+      ),
+    ),
+    named("Changes gapless", g.key(g.on(DocumentChange, "kind", "identifier", "seq"))),
+    named(
+      "Changes gapless",
+      g.contained(
+        g.on(
+          g.select(DocumentChange, (c) => c.gt(c.seq, 0n)),
+          "kind",
+          "identifier",
+          g.pred("seq"),
+        ),
+        g.on(DocumentChange, "kind", "identifier", "seq"),
+      ),
+    ),
+    named("Revision once", g.key(g.on(DocumentChange, "kind", "identifier", "revision"))),
+    named(
+      "Created at a change",
+      g.contained(
+        g.on(DocumentChange, "kind", "identifier", "created"),
+        g.on(DocumentChange, "kind", "identifier", "at"),
+      ),
     ),
     named(
-      "Document state",
-      g.contained(g.on(DocumentKey, "kind", "identifier"), g.on(DocumentState, "kind", "identifier")),
+      "Fact of a change",
+      g.contained(
+        g.on(DocumentChange, "kind", "identifier", "metadataSeq"),
+        g.on(DocumentChange, "kind", "identifier", "seq"),
+      ),
+    ),
+    named(
+      "Fact of a change",
+      g.contained(
+        g.on(DocumentChange, "kind", "identifier", "ownerSeq"),
+        g.on(DocumentChange, "kind", "identifier", "seq"),
+      ),
+    ),
+    named(
+      "Fact of a change",
+      g.check("Facts_before_the_change", DocumentChange, (c) =>
+        c.and([c.le(c.metadataSeq, c.seq), c.le(c.ownerSeq, c.seq)]),
+      ),
     ),
     named(
       "Versions gapless",
@@ -344,21 +436,17 @@ export const TimebackStored = g.schema.extend(
       ),
     ),
     named(
-      "Fact of a key",
-      g.contained(g.on(Withdrawn, "kind", "identifier"), g.on(DocumentKey, "kind", "identifier")),
-    ),
-    named(
-      "Fact of a key",
+      "Fact of a change",
       g.contained(
-        g.on(DocumentOwner, "kind", "identifier"),
-        g.on(DocumentKey, "kind", "identifier"),
+        g.on(DocumentOwner, "kind", "identifier", "seq"),
+        g.on(DocumentChange, "kind", "identifier", "seq"),
       ),
     ),
     named(
-      "Fact of a key",
+      "Fact of a change",
       g.contained(
-        g.on(DocumentMetadata, "kind", "identifier"),
-        g.on(DocumentKey, "kind", "identifier"),
+        g.on(DocumentMetadata, "kind", "identifier", "seq"),
+        g.on(DocumentChange, "kind", "identifier", "seq"),
       ),
     ),
     named(
@@ -371,6 +459,13 @@ export const TimebackStored = g.schema.extend(
           "identifier",
           "number",
         ),
+      ),
+    ),
+    named(
+      "Repair of a version",
+      g.contained(
+        g.on(VersionRepair, "kind", "identifier", "number"),
+        g.on(VersionDocument, "kind", "identifier", "number"),
       ),
     ),
     named(
@@ -401,14 +496,36 @@ export const CurrentVersion = g.derived(
 );
 
 /**
+ * Each key's latest change: the one no change follows. Derived and stored.
+ */
+export const CurrentChange = g.derived(
+  "CurrentChange",
+  g.query(TimebackStored).rule((r) => {
+    const { at, identifier, kind, seq } = g.v(DocumentChange, "currentChange");
+
+    return r
+      .match(DocumentChange, { at, identifier, kind, seq })
+      .where(r.not(DocumentChange, { identifier, kind, prior: g.Type.base(seq) }))
+      .find({ at, identifier, kind, seq });
+  }),
+);
+
+/**
  * The document level: the stored level, {@link CurrentVersion}, and the laws that read it: every
  * key has a current version, and it is kept.
  */
 export const Timeback = g.schema.extend(
   [TimebackStored],
   "Timeback",
-  [CurrentVersion],
+  [CurrentVersion, CurrentChange],
   [
+    named(
+      "Current change",
+      g.contained(
+        g.on(DocumentKey, "kind", "identifier"),
+        g.on(CurrentChange, "kind", "identifier"),
+      ),
+    ),
     named(
       "Current version kept",
       g.contained(

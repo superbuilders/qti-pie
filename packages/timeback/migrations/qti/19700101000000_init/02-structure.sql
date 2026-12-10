@@ -1252,6 +1252,25 @@ CREATE TABLE "timeback_stored"."choice_rename" (
   CONSTRAINT "choice_rename_renames" CHECK (("fresh" <> "old") IS TRUE)
 );
 
+CREATE TABLE "timeback_stored"."document_change" (
+  "identifier" "qti"."__text_gn5qhl6zrz" NOT NULL,
+  "kind" "timeback_stored"."document_kind" NOT NULL,
+  "at" "qti"."__domain_azhscbpabj" NOT NULL,
+  "created" "qti"."__domain_azhscbpabj" NOT NULL,
+  "metadata_seq" "qti"."__domain_azhscbpabj" NOT NULL,
+  "owner_seq" "qti"."__domain_azhscbpabj" NOT NULL,
+  "revision" "qti"."__domain_azhscbpabj" NOT NULL,
+  "seq" "qti"."__domain_azhscbpabj" NOT NULL,
+  "standing" "timeback_stored"."standing" NOT NULL,
+  "prior" bigint GENERATED ALWAYS AS (("seq"::numeric - (1::bigint)::numeric)::bigint) STORED NOT NULL,
+  "__kind_3wovybxzhh" smallint GENERATED ALWAYS AS (CASE WHEN "seq" > 0::bigint THEN "kind" END) STORED,
+  "__pred_seq_jrs27cqvku" bigint GENERATED ALWAYS AS (CASE WHEN "seq" > 0::bigint THEN "seq"::numeric - (1::bigint)::numeric END) STORED,
+  CONSTRAINT "__document_change_pk_iu7gnnkdmo" PRIMARY KEY ("kind", "identifier", "at"),
+  CONSTRAINT "__document_change_key_kind_identifier_seq_l64gqlbrv6" UNIQUE NULLS DISTINCT ("kind", "identifier", "seq"),
+  CONSTRAINT "__document_change_key_kind_identifier_revision_jysw5qw2ew" UNIQUE NULLS DISTINCT ("kind", "identifier", "revision"),
+  CONSTRAINT "facts_before_the_change" CHECK (("metadata_seq" <= "seq" AND "owner_seq" <= "seq") IS TRUE)
+);
+
 CREATE TABLE "timeback_stored"."document_key" (
   "identifier" "qti"."__text_gn5qhl6zrz" NOT NULL,
   "kind" "timeback_stored"."document_kind" NOT NULL,
@@ -1264,23 +1283,16 @@ CREATE TABLE "timeback_stored"."document_key" (
 CREATE TABLE "timeback_stored"."document_metadata" (
   "identifier" "qti"."__text_gn5qhl6zrz" NOT NULL,
   "kind" "timeback_stored"."document_kind" NOT NULL,
-  CONSTRAINT "__document_metadata_pk_e4n5xzsmzw" PRIMARY KEY ("kind", "identifier")
+  "seq" "qti"."__domain_azhscbpabj" NOT NULL,
+  CONSTRAINT "__document_metadata_pk_e4n5xzsmzw" PRIMARY KEY ("kind", "identifier", "seq")
 );
 
 CREATE TABLE "timeback_stored"."document_owner" (
   "identifier" "qti"."__text_gn5qhl6zrz" NOT NULL,
   "kind" "timeback_stored"."document_kind" NOT NULL,
   "owner" "qti"."__text_7sdipld2yb" NOT NULL,
-  CONSTRAINT "__document_owner_pk_z7vugvv2qr" PRIMARY KEY ("kind", "identifier")
-);
-
-CREATE TABLE "timeback_stored"."document_state" (
-  "identifier" "qti"."__text_gn5qhl6zrz" NOT NULL,
-  "kind" "timeback_stored"."document_kind" NOT NULL,
-  "created" "qti"."__domain_kcvkiq2rj3" NOT NULL,
-  "revision" "qti"."__domain_azhscbpabj" NOT NULL,
-  "updated" "qti"."__domain_kcvkiq2rj3" NOT NULL,
-  CONSTRAINT "__document_state_pk_rs3rqfpsvw" PRIMARY KEY ("kind", "identifier")
+  "seq" "qti"."__domain_azhscbpabj" NOT NULL,
+  CONSTRAINT "__document_owner_pk_z7vugvv2qr" PRIMARY KEY ("kind", "identifier", "seq")
 );
 
 CREATE TABLE "timeback_stored"."document_version" (
@@ -1305,10 +1317,12 @@ CREATE TABLE "timeback_stored"."version_document" (
   CONSTRAINT "__version_document_check_version_document_in_kind_qewwfdkebt" CHECK (("qti"."__row_apg4r2rhdt"("kind", "root")) IS TRUE)
 );
 
-CREATE TABLE "timeback_stored"."withdrawn" (
+CREATE TABLE "timeback_stored"."version_repair" (
   "identifier" "qti"."__text_gn5qhl6zrz" NOT NULL,
   "kind" "timeback_stored"."document_kind" NOT NULL,
-  CONSTRAINT "__withdrawn_pk_ucqbvckaap" PRIMARY KEY ("kind", "identifier")
+  "number" "qti"."__domain_azhscbpabj" NOT NULL,
+  "repair" "qti"."__text_7o7zdsysyt" NOT NULL,
+  CONSTRAINT "__version_repair_pk_kw4lz7t7jy" PRIMARY KEY ("kind", "identifier", "number", "repair")
 );
 
 CREATE TABLE "qti"."__live_secret" ("secret") AS SELECT "pg_catalog"."sha256"("pg_catalog"."uuid_send"("pg_catalog"."gen_random_uuid"()) || "pg_catalog"."uuid_send"("pg_catalog"."gen_random_uuid"()));
@@ -5908,6 +5922,18 @@ ALTER TABLE "qti_queries"."__stored_4uyzrbawal" ADD CONSTRAINT "__unassembled_re
 
 REVOKE ALL ON TABLE "qti_queries"."__stored_4uyzrbawal" FROM PUBLIC;
 
+CREATE TABLE "timeback"."__stored_v7ljsjwl6l" ("at", "identifier", "kind", "seq") AS
+SELECT "r1"."at" AS "at", "r1"."identifier" AS "identifier", "r1"."kind" AS "kind", "r1"."seq" AS "seq"
+FROM "timeback_stored"."document_change" AS "r1"
+WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r4"."identifier" FROM "timeback_stored"."document_change" AS "r4" WHERE "r4"."prior" = "r1"."seq" AND "r4"."identifier" = "r1"."identifier" AND "r4"."kind" = "r1"."kind" OFFSET 0) AS "r8"("c18"))
+WITH NO DATA;
+
+ALTER TABLE "timeback"."__stored_v7ljsjwl6l"
+  ADD CONSTRAINT "__current_change_key_at_identifier_kind_4rvvzgo45d" PRIMARY KEY ("kind", "identifier", "at"),
+  ALTER COLUMN "seq" SET NOT NULL;
+
+REVOKE ALL ON TABLE "timeback"."__stored_v7ljsjwl6l" FROM PUBLIC;
+
 CREATE TABLE "timeback"."__stored_meelvsgboi" ("identifier", "kind", "number") AS
 SELECT "r1"."identifier" AS "identifier", "r1"."kind" AS "kind", "r1"."number" AS "number"
 FROM "timeback_stored"."document_version" AS "r1"
@@ -5963,6 +5989,8 @@ CREATE UNIQUE INDEX "__trimmed_mark_key_package_path_fragment_value_ph5yyec5ja" 
 CREATE UNIQUE INDEX "__catalog_id_key_package_path_id_digest_mciepy4knc" ON "qti_views"."__stored_tko4k45qoa" USING btree ("package", "path", "id_digest");
 
 CREATE UNIQUE INDEX "__header_token_key_package_path_start_token_digest_t2bfemyied" ON "qti_views"."__stored_x6prmnza37" USING btree ("package", "path", "start", "token_digest");
+
+CREATE UNIQUE INDEX "__current_change_key_identifier_kind_seq_xz3imvw6jf" ON "timeback"."__stored_v7ljsjwl6l" USING btree ("identifier", "kind", "seq");
 
 INSERT INTO "qti"."__stored_xtny7qxye4" ("kind", "package", "path", "start", "value", "value_digest")
 SELECT "r1"."kind" AS "kind", "r1"."package" AS "package", "r1"."path" AS "path", "r1"."start" AS "start", "r1"."value" AS "value", "r1"."value_digest" AS "valueDigest"
@@ -7729,12 +7757,39 @@ INSERT INTO "qti_queries"."__stored_4uyzrbawal" ("package", "path", "token_diges
 SELECT "r2328"."c15"::"qti"."__text_aqc6inemva" AS "package", "r2328"."c16"::"qti"."__text_fcefjjlxtl" AS "path", "r2328"."c17"::"qti"."__sha256" AS "tokenDigest"
 FROM (SELECT DISTINCT "r2329"."package", "r2329"."path", "r2329"."token_digest" FROM "qti_views"."__stored_apsc6zecsv" AS "r2329" WHERE EXISTS (SELECT 1 FROM (SELECT "r2331"."package" FROM "qti"."document" AS "r2331" WHERE "r2331"."assembled" = false AND "r2331"."package" = "r2329"."package" AND "r2331"."path" = "r2329"."path" OFFSET 0) AS "r2330"("c13"))) AS "r2328"("c15", "c16", "c17");
 
+CREATE INDEX "__document_change_ix_identifier_kind_prior_5e23kd4khf" ON "timeback_stored"."document_change" USING btree ("identifier", "kind", "prior");
+
+INSERT INTO "timeback"."__stored_v7ljsjwl6l" ("at", "identifier", "kind", "seq")
+SELECT "r2332"."at" AS "at", "r2332"."identifier" AS "identifier", "r2332"."kind" AS "kind", "r2332"."seq" AS "seq"
+FROM "timeback_stored"."document_change" AS "r2332"
+WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r2334"."identifier" FROM "timeback_stored"."document_change" AS "r2334" WHERE "r2334"."prior" = "r2332"."seq" AND "r2334"."identifier" = "r2332"."identifier" AND "r2334"."kind" = "r2332"."kind" OFFSET 0) AS "r2333"("c18"));
+
 CREATE INDEX "__document_version_ix_identifier_kind_prior_eqpzgltfby" ON "timeback_stored"."document_version" USING btree ("identifier", "kind", "prior");
 
 INSERT INTO "timeback"."__stored_meelvsgboi" ("identifier", "kind", "number")
-SELECT "r2332"."identifier" AS "identifier", "r2332"."kind" AS "kind", "r2332"."number" AS "number"
-FROM "timeback_stored"."document_version" AS "r2332"
-WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r2334"."identifier" FROM "timeback_stored"."document_version" AS "r2334" WHERE "r2334"."prior" = "r2332"."number" AND "r2334"."identifier" = "r2332"."identifier" AND "r2334"."kind" = "r2332"."kind" OFFSET 0) AS "r2333"("c16"));
+SELECT "r2335"."identifier" AS "identifier", "r2335"."kind" AS "kind", "r2335"."number" AS "number"
+FROM "timeback_stored"."document_version" AS "r2335"
+WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r2337"."identifier" FROM "timeback_stored"."document_version" AS "r2337" WHERE "r2337"."prior" = "r2335"."number" AND "r2337"."identifier" = "r2335"."identifier" AND "r2337"."kind" = "r2335"."kind" OFFSET 0) AS "r2336"("c16"));
+
+CREATE TABLE "qti"."__timeback_key_head_2rcllqvhhn" (
+  "kind" "timeback_stored"."document_kind" NOT NULL,
+  "identifier" "qti"."__text_gn5qhl6zrz" NOT NULL,
+  "__instant" "qti"."__domain_azhscbpabj" NOT NULL,
+  "__stamper" "pg_catalog"."xid8" NOT NULL,
+  CONSTRAINT "__timeback_key_head_pk_w6r3fghaad" PRIMARY KEY ("kind", "identifier")
+);
+
+REVOKE ALL ON TABLE "qti"."__timeback_key_head_2rcllqvhhn" FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION "qti"."__stamp_timeback_key_ukjpa3ov2v"("__children_1" "timeback_stored"."document_kind"[], "__children_2" "qti"."__text_gn5qhl6zrz"[], "__clock" bigint) RETURNS SETOF "qti"."__timeback_key_head_2rcllqvhhn"
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
+AS $$
+BEGIN
+  RETURN QUERY WITH "r1"("c1", "c2", "c3", "c4") AS ( INSERT INTO "qti"."__timeback_key_head_2rcllqvhhn" AS "r2" ("kind", "identifier", "__instant", "__stamper") SELECT DISTINCT "r3"."c1", ("__children_2")["r3"."c2"], "__clock", "pg_catalog"."pg_current_xact_id"() FROM "pg_catalog"."unnest"("__children_1") WITH ORDINALITY AS "r3"("c1", "c2") ORDER BY "r3"."c1", ("__children_2")["r3"."c2"] ON CONFLICT ("kind", "identifier") DO UPDATE SET "__instant" = CASE WHEN "r2"."__stamper" = "pg_catalog"."pg_current_xact_id"() THEN "r2"."__instant" ELSE GREATEST(EXCLUDED."__instant", "r2"."__instant" + 1::bigint) END, "__stamper" = "pg_catalog"."pg_current_xact_id"() RETURNING "r2"."kind" AS "c1", "r2"."identifier" AS "c2", "r2"."__instant" AS "c3", "r2"."__stamper" AS "c4" ) SELECT "r4"."c1", "r4"."c2", "r4"."c3", "r4"."c4" FROM "r1" AS "r4" ;
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION "qti"."__stamp_timeback_key_ukjpa3ov2v"("timeback_stored"."document_kind"[], "qti"."__text_gn5qhl6zrz"[], bigint) FROM PUBLIC;
 
 CREATE TABLE "qti"."__package_founding_uhrajutine" (
   "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
@@ -7969,11 +8024,16 @@ ALTER TABLE "qti"."variable_ref"
 
 ALTER TABLE "qti"."xml_decl" ADD CONSTRAINT "__xml_decl_fk_package_path_ge2web3hon" FOREIGN KEY ("package", "path") REFERENCES "qti"."document" ("package", "path") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "timeback_stored"."document_metadata" ADD CONSTRAINT "__document_metadata_fk_kind_identifier_523y6lqqps" FOREIGN KEY ("kind", "identifier") REFERENCES "timeback_stored"."document_key" ("kind", "identifier") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE "timeback_stored"."document_change"
+  ADD CONSTRAINT "__document_change_fk_kind_identifier_b3d5gap3mx" FOREIGN KEY ("kind", "identifier") REFERENCES "timeback_stored"."document_key" ("kind", "identifier") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT "__document_change_fk_kind_identifier_created_yntqu466va" FOREIGN KEY ("kind", "identifier", "created") REFERENCES "timeback_stored"."document_change" ("kind", "identifier", "at") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT "__document_change_fk_kind_identifier_metadata_seq_qcp67ilp5t" FOREIGN KEY ("kind", "identifier", "metadata_seq") REFERENCES "timeback_stored"."document_change" ("kind", "identifier", "seq") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT "__document_change_fk_kind_identifier_owner_seq_letu4x5bcz" FOREIGN KEY ("kind", "identifier", "owner_seq") REFERENCES "timeback_stored"."document_change" ("kind", "identifier", "seq") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT "__document_change_fk_kind_identifier_pred_seq_pftzavlvi3" FOREIGN KEY ("__kind_3wovybxzhh", "identifier", "__pred_seq_jrs27cqvku") REFERENCES "timeback_stored"."document_change" ("kind", "identifier", "seq") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "timeback_stored"."document_owner" ADD CONSTRAINT "__document_owner_fk_kind_identifier_llynk5gbqv" FOREIGN KEY ("kind", "identifier") REFERENCES "timeback_stored"."document_key" ("kind", "identifier") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE "timeback_stored"."document_metadata" ADD CONSTRAINT "__document_metadata_fk_kind_identifier_seq_6xlgv567hf" FOREIGN KEY ("kind", "identifier", "seq") REFERENCES "timeback_stored"."document_change" ("kind", "identifier", "seq") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "timeback_stored"."document_state" ADD CONSTRAINT "__document_state_fk_kind_identifier_ymvhontbqf" FOREIGN KEY ("kind", "identifier") REFERENCES "timeback_stored"."document_key" ("kind", "identifier") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE "timeback_stored"."document_owner" ADD CONSTRAINT "__document_owner_fk_kind_identifier_seq_au47tyyph4" FOREIGN KEY ("kind", "identifier", "seq") REFERENCES "timeback_stored"."document_change" ("kind", "identifier", "seq") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "timeback_stored"."document_version"
   ADD CONSTRAINT "__document_version_fk_kind_identifier_swzgqbjztu" FOREIGN KEY ("kind", "identifier") REFERENCES "timeback_stored"."document_key" ("kind", "identifier") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
@@ -7981,7 +8041,7 @@ ALTER TABLE "timeback_stored"."document_version"
 
 ALTER TABLE "timeback_stored"."version_document" ADD CONSTRAINT "__version_document_fk_package_path_root_fn7k32suma" FOREIGN KEY ("package", "path", "root") REFERENCES "qti"."document" ("package", "path", "root_kind") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "timeback_stored"."withdrawn" ADD CONSTRAINT "__withdrawn_fk_kind_identifier_sf4hf4icbf" FOREIGN KEY ("kind", "identifier") REFERENCES "timeback_stored"."document_key" ("kind", "identifier") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE "timeback_stored"."version_repair" ADD CONSTRAINT "__version_repair_fk_kind_identifier_number_yksr3jhtp3" FOREIGN KEY ("kind", "identifier", "number") REFERENCES "timeback_stored"."version_document" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 COMMENT ON CONSTRAINT "__assembled_document_pk_j6e4uusicb" ON "qti"."assembled_document" IS 'primary key of AssembledDocument';
 
@@ -8235,6 +8295,12 @@ COMMENT ON CONSTRAINT "__choice_rename_pk_psondekmmx" ON "timeback_stored"."choi
 
 COMMENT ON CONSTRAINT "__choice_rename_key_kind_identifier_number_response_krigtqxiov" ON "timeback_stored"."choice_rename" IS 'key ChoiceRename(kind, identifier, number, response, fresh)';
 
+COMMENT ON CONSTRAINT "__document_change_pk_iu7gnnkdmo" ON "timeback_stored"."document_change" IS 'primary key of DocumentChange';
+
+COMMENT ON CONSTRAINT "__document_change_key_kind_identifier_seq_l64gqlbrv6" ON "timeback_stored"."document_change" IS 'key DocumentChange(kind, identifier, seq)';
+
+COMMENT ON CONSTRAINT "__document_change_key_kind_identifier_revision_jysw5qw2ew" ON "timeback_stored"."document_change" IS 'key DocumentChange(kind, identifier, revision)';
+
 COMMENT ON CONSTRAINT "__document_key_pk_jbvi6qx53q" ON "timeback_stored"."document_key" IS 'primary key of DocumentKey';
 
 COMMENT ON CONSTRAINT "__document_key_key_kind_name_wbrzqoyfkd" ON "timeback_stored"."document_key" IS 'key DocumentKey(kind, name)';
@@ -8243,15 +8309,13 @@ COMMENT ON CONSTRAINT "__document_metadata_pk_e4n5xzsmzw" ON "timeback_stored"."
 
 COMMENT ON CONSTRAINT "__document_owner_pk_z7vugvv2qr" ON "timeback_stored"."document_owner" IS 'primary key of DocumentOwner';
 
-COMMENT ON CONSTRAINT "__document_state_pk_rs3rqfpsvw" ON "timeback_stored"."document_state" IS 'primary key of DocumentState';
-
 COMMENT ON CONSTRAINT "__document_version_pk_7rubs2chdj" ON "timeback_stored"."document_version" IS 'primary key of DocumentVersion';
 
 COMMENT ON CONSTRAINT "__version_document_pk_4uybhwznhe" ON "timeback_stored"."version_document" IS 'primary key of VersionDocument';
 
 COMMENT ON CONSTRAINT "__version_document_check_version_document_in_kind_qewwfdkebt" ON "timeback_stored"."version_document" IS 'check of VersionDocument for law VersionDocument(kind, root) in KindRoot(kind, root)';
 
-COMMENT ON CONSTRAINT "__withdrawn_pk_ucqbvckaap" ON "timeback_stored"."withdrawn" IS 'primary key of Withdrawn';
+COMMENT ON CONSTRAINT "__version_repair_pk_kw4lz7t7jy" ON "timeback_stored"."version_repair" IS 'primary key of VersionRepair';
 
 COMMENT ON COLUMN "qti"."assembled_document"."__package_irgh3z6s3j" IS 'package where Logic.gt(instances, 0n)';
 
@@ -8568,6 +8632,10 @@ COMMENT ON COLUMN "qti"."srcset"."__pred_tokens_ip7mlgrtju" IS 'pred(tokens)';
 COMMENT ON COLUMN "qti"."srcset_candidate"."__next_tokens_23pzuimbbd" IS 'the successor of the family Srcset.tokens';
 
 COMMENT ON COLUMN "qti"."srcset_candidate"."__pred_at_xktcobhsti" IS 'pred(at)';
+
+COMMENT ON COLUMN "timeback_stored"."document_change"."__kind_3wovybxzhh" IS 'kind where Logic.gt(seq, 0n)';
+
+COMMENT ON COLUMN "timeback_stored"."document_change"."__pred_seq_jrs27cqvku" IS 'pred(seq)';
 
 COMMENT ON COLUMN "timeback_stored"."document_version"."__kind_6vhk4vfunz" IS 'kind where Logic.gt(number, 0n)';
 
@@ -9141,11 +9209,19 @@ COMMENT ON CONSTRAINT "__variable_ref_fk_package_path_start_attribute_mtdx46lozb
 
 COMMENT ON CONSTRAINT "__xml_decl_fk_package_path_ge2web3hon" ON "qti"."xml_decl" IS 'foreign key XmlDecl(package, path) to Document(package, path)';
 
-COMMENT ON CONSTRAINT "__document_metadata_fk_kind_identifier_523y6lqqps" ON "timeback_stored"."document_metadata" IS 'foreign key DocumentMetadata(kind, identifier) to DocumentKey(kind, identifier)';
+COMMENT ON CONSTRAINT "__document_change_fk_kind_identifier_b3d5gap3mx" ON "timeback_stored"."document_change" IS 'foreign key DocumentChange(kind, identifier) to DocumentKey(kind, identifier)';
 
-COMMENT ON CONSTRAINT "__document_owner_fk_kind_identifier_llynk5gbqv" ON "timeback_stored"."document_owner" IS 'foreign key DocumentOwner(kind, identifier) to DocumentKey(kind, identifier)';
+COMMENT ON CONSTRAINT "__document_change_fk_kind_identifier_created_yntqu466va" ON "timeback_stored"."document_change" IS 'foreign key DocumentChange(kind, identifier, created) to DocumentChange(kind, identifier, at)';
 
-COMMENT ON CONSTRAINT "__document_state_fk_kind_identifier_ymvhontbqf" ON "timeback_stored"."document_state" IS 'foreign key DocumentState(kind, identifier) to DocumentKey(kind, identifier)';
+COMMENT ON CONSTRAINT "__document_change_fk_kind_identifier_metadata_seq_qcp67ilp5t" ON "timeback_stored"."document_change" IS 'foreign key DocumentChange(kind, identifier, metadataSeq) to DocumentChange(kind, identifier, seq)';
+
+COMMENT ON CONSTRAINT "__document_change_fk_kind_identifier_owner_seq_letu4x5bcz" ON "timeback_stored"."document_change" IS 'foreign key DocumentChange(kind, identifier, ownerSeq) to DocumentChange(kind, identifier, seq)';
+
+COMMENT ON CONSTRAINT "__document_change_fk_kind_identifier_pred_seq_pftzavlvi3" ON "timeback_stored"."document_change" IS 'foreign key DocumentChange(kind where Logic.gt(seq, 0n), identifier, pred(seq)) to DocumentChange(kind, identifier, seq)';
+
+COMMENT ON CONSTRAINT "__document_metadata_fk_kind_identifier_seq_6xlgv567hf" ON "timeback_stored"."document_metadata" IS 'foreign key DocumentMetadata(kind, identifier, seq) to DocumentChange(kind, identifier, seq)';
+
+COMMENT ON CONSTRAINT "__document_owner_fk_kind_identifier_seq_au47tyyph4" ON "timeback_stored"."document_owner" IS 'foreign key DocumentOwner(kind, identifier, seq) to DocumentChange(kind, identifier, seq)';
 
 COMMENT ON CONSTRAINT "__document_version_fk_kind_identifier_swzgqbjztu" ON "timeback_stored"."document_version" IS 'foreign key DocumentVersion(kind, identifier) to DocumentKey(kind, identifier)';
 
@@ -9153,7 +9229,13 @@ COMMENT ON CONSTRAINT "__document_version_fk_kind_identifier_pred_number_bwmvgqw
 
 COMMENT ON CONSTRAINT "__version_document_fk_package_path_root_fn7k32suma" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(package, path, root) to Document(package, path, rootKind)';
 
-COMMENT ON CONSTRAINT "__withdrawn_fk_kind_identifier_sf4hf4icbf" ON "timeback_stored"."withdrawn" IS 'foreign key Withdrawn(kind, identifier) to DocumentKey(kind, identifier)';
+COMMENT ON CONSTRAINT "__version_repair_fk_kind_identifier_number_yksr3jhtp3" ON "timeback_stored"."version_repair" IS 'foreign key VersionRepair(kind, identifier, number) to VersionDocument(kind, identifier, number)';
+
+COMMENT ON TABLE "qti"."__timeback_key_head_2rcllqvhhn" IS 'head table of unit TimebackKey';
+
+COMMENT ON CONSTRAINT "__timeback_key_head_pk_w6r3fghaad" ON "qti"."__timeback_key_head_2rcllqvhhn" IS 'primary key of the head table of unit TimebackKey';
+
+COMMENT ON FUNCTION "qti"."__stamp_timeback_key_ukjpa3ov2v"("timeback_stored"."document_kind"[], "qti"."__text_gn5qhl6zrz"[], bigint) IS 'stamp function of unit TimebackKey';
 
 COMMENT ON TABLE "qti"."__stored_xtny7qxye4" IS 'stored canonical relation 0001c1cca79e9fc1fa5a57b11f9657aa720fc622f338a1c907e84a5650b12305';
 
@@ -10667,6 +10749,10 @@ COMMENT ON TABLE "qti_queries"."__stored_4uyzrbawal" IS 'stored canonical relati
 
 COMMENT ON CONSTRAINT "__unassembled_reference_key_package_path_token_3h3bhy736b" ON "qti_queries"."__stored_4uyzrbawal" IS 'key UnassembledReference(package, path, tokenDigest)';
 
+COMMENT ON TABLE "timeback"."__stored_v7ljsjwl6l" IS 'stored canonical relation 7657e5689c6012134810a85186d42e4b92d1d76babf1b4bc4518860e53a52ae2';
+
+COMMENT ON CONSTRAINT "__current_change_key_at_identifier_kind_4rvvzgo45d" ON "timeback"."__stored_v7ljsjwl6l" IS 'key CurrentChange(at, identifier, kind)';
+
 COMMENT ON TABLE "timeback"."__stored_meelvsgboi" IS 'stored canonical relation bc77c091bd600dd336b34c0388914ef964e794a202d6d37090301f9f1764a235';
 
 COMMENT ON CONSTRAINT "__current_version_key_identifier_kind_number_tqg54zj4qv" ON "timeback"."__stored_meelvsgboi" IS 'key CurrentVersion(identifier, kind, number)';
@@ -10716,6 +10802,8 @@ COMMENT ON INDEX "qti_queries"."__trimmed_mark_key_package_path_fragment_value_p
 COMMENT ON INDEX "qti_views"."__catalog_id_key_package_path_id_digest_mciepy4knc" IS 'key CatalogId(package, path, idDigest)';
 
 COMMENT ON INDEX "qti_views"."__header_token_key_package_path_start_token_digest_t2bfemyied" IS 'key HeaderToken(package, path, start, tokenDigest)';
+
+COMMENT ON INDEX "timeback"."__current_change_key_identifier_kind_seq_xz3imvw6jf" IS 'key CurrentChange(identifier, kind, seq)';
 
 COMMENT ON TABLE "qti"."__package_founding_uhrajutine" IS 'founding of unit Package';
 

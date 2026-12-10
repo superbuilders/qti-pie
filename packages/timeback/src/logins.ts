@@ -1,46 +1,51 @@
 /**
  * Timeback's two logins over its level (DRAFT, lane DOC-LEVEL) and their programs: the reader's,
  * which serves every GET's keyed reads, and the writer's, which serves every write as one keyed read
- * of the key's state, then one ChangeSet. The login is the trust boundary, so a process that serves
- * reads holds no write.
+ * of the key's latest change, then one ChangeSet. The login is the trust boundary, so a process that
+ * serves reads holds no write.
  *
- * **Every write is one call of one member** after one keyed read ({@link documentOf} and the owner
- * and withdrawal rows): the API decides 404, 403 and 412 from what it read, in RFC 9110's order,
- * then writes. Its ChangeSet replaces the key's {@link DocumentState} row by a delete of the row as
- * read and an insert of its successor, so a write that read a row another write has since replaced
- * meets `DocumentState`'s key and is refused whole, its package with it: a stale If-Match, or a lost
- * race the API reads again. Nothing is read or written outside the key's unit but pantry's new
- * package, under its own name.
+ * **Every write is one call of one member** after one keyed read ({@link documentOf}, then the
+ * owner its change names): the API decides 404, 403 and 412 from what it read, in RFC 9110's order,
+ * then writes. Every write inserts the key's next {@link DocumentChange}, at the seq after the one it
+ * read, stamped by the database's clock; a write that read a change another write has since
+ * followed meets that write's row at `(kind, identifier, seq)` and is refused whole, its package with
+ * it: a stale If-Match, or a lost race the API reads again. Every fact the read returns is a closed
+ * row, so nothing it read changes under it.
  *
- * - {@link publishedWrite}: a change of content (create, PUT of a changed document, a revival with
- *   new content): pantry's `insertWrite` of the one-document package, named by the converted
- *   document's digest, and {@link keyWrite} in its first stratum. The same content again is the
- *   current version's package, which the API sees in its read and writes no version for.
- * - {@link keyWrite}: every other change (metadata, withdrawal, revival with the same content, an
- *   owner's claim), the same ChangeSet with no package.
+ * - {@link continueWrite}: a change of a live key (a PUT, a metadata edit, an owner's claim, a
+ *   withdrawal), its `created` carried from the change it read.
+ * - {@link restartWrite}: a create, or the revival of a withdrawn key, its `created` stamped now.
+ * - {@link continuePublished} and {@link restartPublished}: each with pantry's `insertWrite` of the
+ *   one-document package of a new content, named by the converted document's digest. A content whose
+ *   package pantry already holds ({@link packageOf}; a revert, or AlphaTest's copy) is a version of
+ *   that package with no publish.
  *
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
 import { insertWrite } from "@qti-pie/pantry/qti/logins.ts";
+import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import {
-
+  ChoiceRename,
+  CurrentChange,
   CurrentVersion,
+  DocumentChange,
   DocumentIdentifier,
   DocumentKey,
   DocumentKind,
   DocumentMetadata,
+  DocumentName,
   DocumentOwner,
-  DocumentState,
   DocumentVersion,
+  Standing,
   Timeback,
   VersionDocument,
-  Withdrawn,
 } from "#timeback/schema.ts";
 
 /**
- * The writer role: `Qti` whole and Timeback's level whole, writing every relation by the mode its
- * level declares (closed ones by insert, the key's open facts by write).
+ * The writer role: `Qti` whole and Timeback's level whole, the least grizzle admits for a program
+ * over `Qti` (`insertWrite`) beside one over the level. Every relation is closed, so it inserts and
+ * never updates or deletes.
  */
 export const Writer = g.role(Timeback, "writer", g.wholeEntriesOf(Timeback), {
   contexts: [],
@@ -58,32 +63,78 @@ export const Reader = g.role(Timeback, "reader", g.wholeEntriesOf(Timeback), {
 });
 
 /**
- * One key's state as a read or a write needs it, by `(kind, identifier)`: its name and floor, its
- * revision and times (the ETag and `createdAt`, `updatedAt`), and its current version with that
- * version's document. One statement of key probes: `DocumentKey`, `DocumentState`, the stored
- * `CurrentVersion` and `VersionDocument`, each at the key.
+ * One key as a read or a write needs it, by `(kind, identifier)`: its name and floor; its latest
+ * change (seq, revision, `created`, `at` as `updatedAt`, standing, and the changes whose owner and
+ * metadata hold); and its current version with that version's document. One statement of key
+ * probes, the latest change and the current version each a stored derived row.
  */
 export const documentOf = g.answered(
   g.query(Timeback).rule((r) => {
     const kind = r.param("kind", g.closedId(DocumentKind));
     const identifier = r.param("identifier", DocumentIdentifier);
     const { floor, name } = g.v(DocumentKey, "key");
-    const { created, revision, updated } = g.v(DocumentState, "state");
+    const { at, seq } = g.v(CurrentChange, "latest");
+    const { created, metadataSeq, ownerSeq, revision, standing } = g.v(DocumentChange, "change");
     const { number } = g.v(CurrentVersion, "current");
     const { package: pkg, path } = g.v(VersionDocument, "document");
 
     return r
       .match(DocumentKey, { floor, identifier, kind, name })
-      .match(DocumentState, { created, identifier, kind, revision, updated })
+      .match(CurrentChange, { at, identifier, kind, seq })
+      .match(DocumentChange, {
+        at,
+        created,
+        identifier,
+        kind,
+        metadataSeq,
+        ownerSeq,
+        revision,
+        seq,
+        standing,
+      })
       .match(CurrentVersion, { identifier, kind, number })
       .match(VersionDocument, { identifier, kind, number, package: pkg, path })
-      .find({ created, floor, name, number, package: pkg, path, revision, updated });
+      .find({
+        at,
+        created,
+        floor,
+        metadataSeq,
+        name,
+        number,
+        ownerSeq,
+        package: pkg,
+        path,
+        revision,
+        seq,
+        standing,
+      });
   }),
 );
 
 /**
- * A key's version history, `(number, content)` for each number it holds: the list `?version=`
- * reads choose from, one range of the key's versions.
+ * `?version=N`: the version's document with the key's current revision and standing, one
+ * statement. No row: a lost version or none, 404.
+ */
+export const versionOf = g.answered(
+  g.query(Timeback).rule((r) => {
+    const kind = r.param("kind", g.closedId(DocumentKind));
+    const identifier = r.param("identifier", DocumentIdentifier);
+    const number = r.param("number", g.natural);
+    const { at, seq } = g.v(CurrentChange, "versionLatest");
+    const { revision, standing } = g.v(DocumentChange, "versionChange");
+    const { package: pkg, path } = g.v(VersionDocument, "versionDocument");
+
+    return r
+      .match(VersionDocument, { identifier, kind, number, package: pkg, path })
+      .match(CurrentChange, { at, identifier, kind, seq })
+      .match(DocumentChange, { at, identifier, kind, revision, seq, standing })
+      .find({ package: pkg, path, revision, standing });
+  }),
+);
+
+/**
+ * A key's version history, `(number, content)` for each number it holds: one range of the key's
+ * versions.
  */
 export const versionsOf = g.answered(
   g.query(Timeback).rule((r) => {
@@ -96,59 +147,145 @@ export const versionsOf = g.answered(
 );
 
 /**
- * The reads both logins serve as key members: a version's document by `(kind, identifier,
- * number)` (`?version=`: no row is 404), and the owner, withdrawal and metadata rows by key (no
- * row: none).
+ * The choice renames of one kept item version: what a grading and PowerPath's rewrite read.
  */
-const keyReads = {
-  metadataOf: DocumentMetadata,
-  ownerOf: DocumentOwner,
-  versionDocumentOf: VersionDocument,
-  withdrawnOf: Withdrawn,
-} as const;
+export const choiceRenamesOf = g.answered(
+  g.query(Timeback).rule((r) => {
+    const kind = r.param("kind", g.closedId(DocumentKind));
+    const identifier = r.param("identifier", DocumentIdentifier);
+    const number = r.param("number", g.natural);
+    const { fresh, old, response } = g.v(ChoiceRename, "rename");
+
+    return r
+      .match(ChoiceRename, { fresh, identifier, kind, number, old, response })
+      .find({ fresh, old, response });
+  }),
+);
 
 /**
- * Every change of a key's facts, one ChangeSet of array facts the API states after its read:
- * the key and its first state at a create; the state's replacement (the row as read deleted, its
- * successor inserted); the versions a change of content adds, each kept one's document and the
- * choice renames its conversion made; the withdrawal's row, inserted at a delete and deleted at a
- * revival; the owner's row; and the metadata's row with the census's key relations beside it.
+ * The key a name is taken by, within a kind: a create reads it to give a colliding `toNCName` the
+ * next free suffix before it converts.
  */
-export const keyWrite = g.ChangeSet.empty(Timeback)
-  .delete(DocumentState, [])
-  .delete(Withdrawn, [])
-  .delete(DocumentOwner, [])
-  .delete(DocumentMetadata, [])
-  .insertAll({
-    ChoiceRename: [],
-    DocumentKey: [],
-    DocumentMetadata: [],
-    DocumentOwner: [],
-    DocumentState: [],
-    DocumentVersion: [],
-    VersionDocument: [],
-    Withdrawn: [],
-  });
+export const keyOfName = g.answered(
+  g.query(Timeback).rule((r) => {
+    const kind = r.param("kind", g.closedId(DocumentKind));
+    const name = r.param("name", DocumentName);
+    const { identifier } = g.v(DocumentKey, "named");
+
+    return r.match(DocumentKey, { identifier, kind, name }).find({ identifier });
+  }),
+);
 
 /**
- * A change of content: pantry's publish of the one-document package (`insertWrite`, its name the
- * converted document's digest) beside {@link keyWrite}, in one transaction, so a refused write
- * leaves no package that no version names.
+ * The key members both logins serve: the owner and the metadata a change names, by `(kind,
+ * identifier, seq)` (no row: unowned, or no metadata object).
  */
-export const publishedWrite = g.ChangeSet.union(insertWrite, keyWrite);
+const keyReads = { metadataAt: DocumentMetadata, ownerAt: DocumentOwner } as const;
+
+/**
+ * The facts a change states beside its change row, each an array: a create's key, the versions a
+ * new content adds with each kept one's document and choice renames, and the owner and metadata
+ * object the change sets.
+ */
+const changeFacts = {
+  ChoiceRename: [],
+  DocumentKey: [],
+  DocumentMetadata: [],
+  DocumentOwner: [],
+  DocumentVersion: [],
+  VersionDocument: [],
+  VersionRepair: [],
+};
+
+/**
+ * A change of a live key: its next change at `seq`, `created` carried from the change it read at
+ * `read`, and its facts.
+ */
+export const continueWrite = g.ChangeSet.empty(Timeback)
+  .insert(
+    DocumentChange,
+    g.query(Timeback).rule((r) => {
+      const identifier = r.param("identifier", DocumentIdentifier);
+      const kind = r.param("kind", g.closedId(DocumentKind));
+      const { created } = g.v(DocumentChange, "read");
+
+      return r.match(DocumentChange, { created, identifier, kind, seq: r.param("read", g.natural) }).find({
+        created,
+        identifier,
+        kind,
+        metadataSeq: r.param("metadataSeq", g.natural),
+        ownerSeq: r.param("ownerSeq", g.natural),
+        revision: r.param("revision", g.natural),
+        seq: r.param("seq", g.natural),
+        standing: r.param("standing", g.closedId(Standing)),
+      });
+    }),
+  )
+  .insertAll(changeFacts);
+
+/**
+ * A create (seq 0) or a revival: its change, `created` stamped with the change's own instant, and
+ * its facts.
+ */
+export const restartWrite = g.ChangeSet.empty(Timeback)
+  .insert(
+    DocumentChange,
+    g.query(Timeback).rule((r) =>
+      r.find({
+        identifier: r.param("identifier", DocumentIdentifier),
+        kind: r.param("kind", g.closedId(DocumentKind)),
+        metadataSeq: r.param("metadataSeq", g.natural),
+        ownerSeq: r.param("ownerSeq", g.natural),
+        revision: r.param("revision", g.natural),
+        seq: r.param("seq", g.natural),
+        standing: r.param("standing", g.closedId(Standing)),
+      }),
+    ),
+  )
+  .insertAll(changeFacts);
+
+/**
+ * {@link continueWrite} with pantry's publish of the new content's package.
+ */
+export const continuePublished = g.ChangeSet.union(insertWrite, continueWrite);
+
+/**
+ * {@link restartWrite} with pantry's publish of the new content's package.
+ */
+export const restartPublished = g.ChangeSet.union(insertWrite, restartWrite);
+
+/**
+ * Whether pantry holds a package of a name: a content whose digest names a stored package is a
+ * version of it, with no publish.
+ */
+export const packageOf = Qti.relations.Package;
 
 /**
  * The reader's login: every GET's keyed reads.
  */
 export const TimebackReaderApp = g.login(Timeback, "timeback_reader_app", [Reader], {
-  workload: [g.workload(Reader, { documentOf, versionsOf, ...keyReads })],
+  workload: [
+    g.workload(Reader, { choiceRenamesOf, documentOf, versionOf, versionsOf, ...keyReads }),
+  ],
 });
 
 /**
  * The writer's login: every write, and the reads a write decides by.
  */
 export const TimebackWriterApp = g.login(Timeback, "timeback_writer_app", [Writer], {
-  workload: [g.workload(Writer, { documentOf, keyWrite, publishedWrite, ...keyReads })],
+  workload: [
+    g.workload(Writer, {
+      choiceRenamesOf,
+      continuePublished,
+      continueWrite,
+      documentOf,
+      keyOfName,
+      packageOf,
+      restartPublished,
+      restartWrite,
+      ...keyReads,
+    }),
+  ],
 });
 
 /**
