@@ -64,6 +64,7 @@
 import { Option, Result, Schema } from "effect";
 import { step as enter } from "#pantry/grammar/ancestry.ts";
 import type { Ancestry, AncestrySets } from "#pantry/grammar/ancestry.ts";
+import { entityRefCharacters } from "#pantry/model/characters.ts";
 import { documentFamily, flatten } from "#pantry/model/xdm.ts";
 import type {
   AttributeRow,
@@ -534,7 +535,7 @@ const charactersOf = <V extends XdmVocabulary>(
       return child.value;
     }
     case "entityRef": {
-      return `&${child.name};`;
+      return entityRefCharacters(child.name);
     }
     case "element":
     case "foreign-element":

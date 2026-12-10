@@ -42,7 +42,8 @@ import { keyTextOf } from "#pantry/import/key-text.ts";
 import type { documentLayer, WrittenName } from "#pantry/import/roster.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import { endsOf } from "#pantry/model/folds.ts";
-import type { FlatRows, NodeRow, XdmDocument } from "#pantry/model/xdm.ts";
+import { nodeCharactersOf } from "#pantry/model/characters.ts";
+import type { NodeRow, XdmDocument } from "#pantry/model/xdm.ts";
 import type { Document } from "#pantry/qti/chardata.ts";
 import type { PackagePath, StoredName } from "#pantry/qti/limits.ts";
 import type { Node } from "#pantry/qti/node.ts";
@@ -375,19 +376,6 @@ const elementNamespaceOf = (kind: string, foreign: Option.Option<string>): strin
   );
 
 /**
- * Read the characters of every node that holds some, by its position: a text or whitespace node's
- * own, and an entity reference's `&name;`. Every other node holds none.
- *
- * @param rows - The document's rows, as `flatten` writes them.
- * @returns Each such node's characters.
- */
-const charactersAt = (rows: FlatRows<Composed>): ReadonlyMap<bigint, string> =>
-  new Map([
-    ...[...rows.texts, ...rows.whitespace].map(({ start, value }) => [start, value] as const),
-    ...rows.entityRefs.map(({ name, start }) => [start, `&${name};`] as const),
-  ]);
-
-/**
  * A member as the walk writes it: its insert, and the list its children are nested in.
  */
 interface WrittenMember {
@@ -446,7 +434,7 @@ const memberOf = (node: NodeRow<Composed>, chars: string): WrittenMember => {
  */
 export const rootInsertOf = (view: DocumentView, ids: Place): NodeRoot => {
   const { rows } = view;
-  const chars = charactersAt(rows);
+  const chars = nodeCharactersOf(rows);
   const rootChildren: NodeMember[] = [];
   const root: NodeRoot = {
     chars: "",

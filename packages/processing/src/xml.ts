@@ -29,11 +29,12 @@ export interface XmlText {
 }
 
 /**
- * What an element holds that the compiler skips: a comment, a processing instruction, an
- * unexpanded entity reference.
+ * What an element holds that the compiler skips: a comment, a processing instruction. An unexpanded
+ * entity reference is character data, its reference as written (`&name;`), as the string value
+ * pantry's database judges reads it.
  */
 interface XmlOther {
-  readonly kind: "comment" | "entityRef" | "pi";
+  readonly kind: "comment" | "pi";
 }
 
 /**

@@ -3082,6 +3082,10 @@ against it. A reading that is not an information-model-over-XSD case says which 
   - The same scope decides an undeclared reference elsewhere: refused inside the WFC's scope, kept as an unexpanded
     reference outside it. A parameter-entity reference in the internal subset takes a document out of the scope, as
     an external subset does.
+  - A reference kept unexpanded is its reference as written, `&name;`, wherever an element's text is read: in the
+    string value the database judges and copies, and in the element tree the ledger grades from, both read from one
+    host function (pantry's `nodeCharactersOf`), so what is admitted of an element's text and what is scored of it
+    are one text.
 
   This binds pantry and plate alike. (Decided 2026-11-07 by the coordinator, under Bjorn's standing ruling of
   2026-11-05, from RV seat GEN-B/codec (`3fe6a888`, `bb71b197`; its guard `2e4d053b`).)

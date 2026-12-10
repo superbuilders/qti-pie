@@ -5,8 +5,9 @@
  * count over the document node's family (the document node at 0) gives each element its place;
  * an element is named by its kind through the vocabulary's names or by the name it carries, its
  * attributes by their names in Canonical XML's order with their lexical forms, its children in
- * document order, each text or whitespace node a text child and each comment, instruction and
- * entity reference a node of its kind.
+ * document order, each text or whitespace node a text child, each unexpanded entity reference a
+ * text child of the reference as written, `&name;` (XML 1.0, EntityRef), the characters the string
+ * value the database judges reads of it, and each comment and instruction a node of its kind.
  *
  * @module
  */
@@ -90,8 +91,12 @@ const expectedOf = (element: XdmElement<Composed>, at: number): Expected => {
         next += 1;
         break;
       }
+      case "entityRef": {
+        children.push({ kind: "text", value: `&${child.name};` });
+        next += 1;
+        break;
+      }
       case "comment":
-      case "entityRef":
       case "pi": {
         children.push({ kind: child._tag });
         next += 1;

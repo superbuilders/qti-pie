@@ -11,8 +11,12 @@
  * open and closed, the foreign elements' names and the character data. An element is named as the
  * export writes it (`#pantry/model/unshred.ts`), a closed kind through the vocabulary's names, a
  * foreign element by the name its row carries; its attributes in Canonical XML's order, its
- * namespace declarations, which no compiler reads, left out; each text or whitespace node its own
- * text child, which the compiler joins (`textOf`).
+ * namespace declarations, which no compiler reads, left out; each text, whitespace and entity
+ * reference node its own text child, of the characters `Node.chars` holds of it
+ * (`nodeCharactersOf`, `#pantry/model/characters.ts`), which the compiler joins (`textOf`): an
+ * unexpanded reference is `&name;` there as it is in the string value the database judges (spec
+ * reading `undetermined-infoset`), so what the database admits of an element's text and what a
+ * grader scores of it are one text.
  *
  * @module
  */
@@ -21,6 +25,7 @@ import { Option, Order } from "effect";
 import { isForeignKind, isNonElementKind } from "#pantry/grammar/kinds.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import { names } from "#pantry/model/names.ts";
+import { nodeCharactersOf } from "#pantry/model/characters.ts";
 import { flatten } from "#pantry/model/xdm.ts";
 import type { FlatRows, XdmDocument } from "#pantry/model/xdm.ts";
 
@@ -29,7 +34,13 @@ import type { FlatRows, XdmDocument } from "#pantry/model/xdm.ts";
  */
 export type ElementRows = Pick<
   FlatRows<Composed>,
-  "attributes" | "nodes" | "openAttributes" | "openElementNames" | "texts" | "whitespace"
+  | "attributes"
+  | "entityRefs"
+  | "nodes"
+  | "openAttributes"
+  | "openElementNames"
+  | "texts"
+  | "whitespace"
 >;
 
 /**
@@ -57,12 +68,12 @@ export interface RowElement {
 }
 
 /**
- * What an element holds: an element, character data, or a comment, processing instruction or
- * entity reference, which the compiler skips.
+ * What an element holds: an element, character data (a text, whitespace or entity reference node's
+ * characters), or a comment or processing instruction, which the compiler skips.
  */
 export type RowNode =
   | RowElement
-  | { readonly kind: "comment" | "entityRef" | "pi" }
+  | { readonly kind: "comment" | "pi" }
   | { readonly kind: "text"; readonly value: string };
 
 /**
@@ -134,7 +145,7 @@ export const xmlElementOf = (rows: ElementRows): RowElement => {
     local,
     namespace,
   }));
-  const texts = byStart([...rows.texts, ...rows.whitespace], ({ value }) => value);
+  const characters = nodeCharactersOf(rows);
   const children = new Map<bigint, RowNode[]>();
 
   const childrenOf = (start: bigint): RowNode[] => {
@@ -156,10 +167,10 @@ export const xmlElementOf = (rows: ElementRows): RowElement => {
       continue;
     }
 
-    if (kind === "text" || kind === "ws") {
+    if (kind === "text" || kind === "ws" || kind === "entityRef") {
       childrenOf(parent).push({
         kind: "text",
-        value: Option.getOrThrowWith(Option.fromNullishOr(texts.get(start)?.[0]), () =>
+        value: Option.getOrThrowWith(Option.fromNullishOr(characters.get(start)), () =>
           missing(start, "characters"),
         ),
       });

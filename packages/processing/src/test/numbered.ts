@@ -21,11 +21,13 @@ export interface UnnumberedElement {
 }
 
 /**
- * Anything an unnumbered element holds.
+ * Anything an unnumbered element holds: an unexpanded entity reference by its name, which the
+ * numbering gives as character data, the reference as written (`&name;`), as pantry's rows give it.
  */
 export type UnnumberedNode =
   | UnnumberedElement
-  | { readonly kind: "comment" | "entityRef" | "pi" }
+  | { readonly kind: "comment" | "pi" }
+  | { readonly kind: "entityRef"; readonly name: string }
   | { readonly kind: "text"; readonly value: string };
 
 /**
@@ -53,7 +55,11 @@ const numberedFrom = (element: UnnumberedElement, at: number): Numbered => {
       next = after;
     } else {
       children.push(
-        child.kind === "text" ? { kind: "text", value: child.value } : { kind: child.kind },
+        child.kind === "text"
+          ? { kind: "text", value: child.value }
+          : child.kind === "entityRef"
+            ? { kind: "text", value: `&${child.name};` }
+            : { kind: child.kind },
       );
       next += 1;
     }
