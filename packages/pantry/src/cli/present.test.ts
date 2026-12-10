@@ -33,7 +33,7 @@ import {
 import type { OutputMode } from "#pantry/cli/output.ts";
 import { RoundtripData } from "#pantry/cli/roundtrip.ts";
 import { asProgram, exitCodeOf } from "#pantry/cli/run.ts";
-import { OverlayConflict } from "#pantry/import/overlays/index.ts";
+import { RepeatedPackageNames } from "#pantry/import/package.ts";
 import { refusalOf } from "#pantry/import/refusal.ts";
 import type { RefusalLaw, RefusalOf } from "#pantry/import/refusal.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
@@ -601,7 +601,7 @@ const printedOf = (origin: OriginCase) =>
       },
       help: helpByOrigin[witness],
       printed: [al1.source],
-      refusal: refusalOf(refusalsByDecision[kind].refused, witnessesByKind[witness], Option.none()),
+      refusal: refusalOf(refusalsByDecision[kind].refused, witnessesByKind[witness]),
     }),
   });
 
@@ -672,11 +672,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("every origin of a refu
 layer(NodeServices.layer, { excludeTestServices: true })("a failure qti names", (it) => {
   it.effect("a defect the importer names prints its message, its tag, its help and its trace", () =>
     Effect.gen(function* conflict() {
-      const dying = ending(
-        "import",
-        () => new OverlayConflict({ first: "a", key: "k", relation: "Choice", second: "b" }),
-        true,
-      );
+      const dying = ending("import", () => new RepeatedPackageNames({ packages: ["a"] }), true);
       const text = yield* captureCli(dying, [], Option.none());
       const json = yield* captureCli(dying, ["--json"], Option.none());
       const error = errorLine(json.stderr.split("\n")[0] ?? "");
@@ -684,18 +680,18 @@ layer(NodeServices.layer, { excludeTestServices: true })("a failure qti names", 
       assert.strictEqual(exitCodeOf(text.exit), 70);
       assert.isTrue(
         text.stderr.startsWith(
-          "error[internal]: Two builders give Choice two different rows at the key k: a and b.",
+          "error[internal]: The batch names a more than once. Name each package once in a batch.",
         ),
         text.stderr,
       );
-      assert.include(text.stderr, "\n  failure: OverlayConflict\n");
+      assert.include(text.stderr, "\n  failure: RepeatedPackageNames\n");
       assert.include(
         text.stderr,
         "= help: This is a defect in qti, not in the package, and nothing was written.",
       );
-      assert.include(text.stderr.split("= help:")[1] ?? "", "OverlayConflict");
+      assert.include(text.stderr.split("= help:")[1] ?? "", "RepeatedPackageNames");
       assert.isTrue(matchesCommittedError(json.stderr), json.stderr);
-      assert.strictEqual(error.failure, "OverlayConflict");
+      assert.strictEqual(error.failure, "RepeatedPackageNames");
       assert.strictEqual(error.exit_code, 70);
     }),
   );

@@ -10,7 +10,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Option } from "effect";
-import { readPackage } from "#pantry/import/read.ts";
+import { readPackage } from "#pantry/import/admit.ts";
 import { writePackageOf } from "#pantry/package/admission.ts";
 import { PackageLocation } from "#pantry/package/read.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
@@ -40,7 +40,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("writePackageOf", (it) 
             "the listed documents",
           );
           assert.isTrue(
-            [...read.files.keys()].some((path) => path === "notes.txt"),
+            read.media.some(({ path }) => path === "notes.txt"),
             "notes.txt is a file of the package",
           );
         }),

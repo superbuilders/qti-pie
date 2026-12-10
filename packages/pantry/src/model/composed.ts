@@ -1,8 +1,7 @@
 /**
  * The composed grammar as the model reads it: the handle types of every roster `compose` generates
  * ({@link Composed}), and the one projection of the grammar each model function reads a document
- * through: shred's ({@link shredGrammarOf}) and the folds' ({@link foldGrammarOf}). Unshred's names
- * need no grammar: they are the vocabulary rosters' (`#pantry/model/names.ts`).
+ * through: shred's ({@link shredGrammarOf}) and the law oracle's folds' ({@link foldGrammarOf}).
  *
  * Each projection reads the grammar's closed relations as they are and computes no step of its
  * own, so the importer, the export and every test read a document through the same relations.

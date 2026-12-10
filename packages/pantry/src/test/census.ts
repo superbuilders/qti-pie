@@ -2,7 +2,7 @@ import { regex } from "arkregex";
 import path from "node:path";
 import * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Effect, FileSystem } from "effect";
-import { QtiBase } from "#pantry/qti/base.ts";
+import { QtiStored } from "#pantry/qti/stored.ts";
 
 /**
  * The folder of the Qti schema's committed migrations, one subfolder per migration: grizzle names
@@ -14,7 +14,7 @@ export const qtiMigrations = path.resolve(
   "..",
   "..",
   "migrations",
-  g.schemaNameOf(QtiBase),
+  g.schemaNameOf(QtiStored),
 );
 
 /**
@@ -167,7 +167,7 @@ export interface Census {
  *
  * @see https://github.com/bjornpagen/grizzle/blob/1685e15c8f245dace46ddf6a75765dd2e060b218/packages/engine/src/program/names.ts#L78-L100
  */
-const installed = `"${RegExp.escape(g.schemaNameOf(QtiBase))}"`;
+const installed = `"${RegExp.escape(g.schemaNameOf(QtiStored))}"`;
 
 /**
  * A `CREATE TABLE` in `Qti`'s schema with a column list: its name and the body between its

@@ -10,7 +10,7 @@
  */
 import { regex } from "arkregex";
 import { element, int } from "@bjornpagen/testing/gen";
-import { parsedNumericBytes } from "#pantry/qti/limits.ts";
+import { parsedNumericBytes } from "#pantry/test/legacy-limits.ts";
 import {
   passageAt,
   replaceDrawn,

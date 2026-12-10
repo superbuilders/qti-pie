@@ -10,7 +10,8 @@ import { ErrorObject, successEnvelope } from "#pantry/cli/output.ts";
 import { exitCodeOf } from "#pantry/cli/run.ts";
 import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
-import { byPath, compareSource } from "#pantry/export/compare.ts";
+import { byPath, comparedEntriesOf, compareSource } from "#pantry/export/compare.ts";
+import { admitEntries } from "#pantry/import/admit.ts";
 import { exportEntries } from "#pantry/export/package.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { qtiImport } from "#pantry/qti-import.ts";
@@ -32,9 +33,12 @@ const fixtures = inject("fixtures");
  */
 const sourceReport = (source: string, name: StoredName) =>
   Effect.gen(function* reportsSource() {
+    const entries = yield* readEntries(PackageLocation.Directory({ path: source }));
+    const { documents } = yield* admitEntries(entries, name);
+
     return yield* compareSource(
-      byPath(yield* readEntries(PackageLocation.Directory({ path: source }))),
-      byPath(yield* exportEntries(name)),
+      byPath(comparedEntriesOf(documents.length, entries)),
+      byPath(comparedEntriesOf(documents.length, yield* exportEntries(name))),
     );
   });
 

@@ -102,7 +102,7 @@ export const handlePrefixes = [
  * {@link handlePrefixes} and its colon names the attribute of the rest in that prefix's namespace,
  * written with that prefix; any other handle names itself in no namespace, unprefixed. The one
  * reading of a handle's spelling: the tree's own prefix (`XdmClosedName.prefix`) starts as this
- * one ({@link closedName}), and a document is written under this name (`#pantry/model/names.ts`).
+ * one ({@link closedName}).
  *
  * @param handle - The handle.
  * @returns Its local name, namespace name and prefix.

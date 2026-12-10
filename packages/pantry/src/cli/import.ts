@@ -1,16 +1,15 @@
 import { Schema, Struct } from "effect";
-import type { Effect } from "effect";
 import { Argument, Command } from "effect/cli";
 import { dryRunFlag } from "#pantry/cli/args.ts";
 import { emitSuccess } from "#pantry/cli/output.ts";
 import type { OutputMode } from "#pantry/cli/output.ts";
-import type { Imported, importPackage } from "#pantry/import/package.ts";
+import type { Imported } from "#pantry/import/package.ts";
 
 /**
  * What an import's write did: stored the package under its name, or found it stored already, the
- * same package under its name (`#pantry/import/package.ts` `importPackage`).
+ * same package under its name (`#pantry/import/package.ts` `importPackages`).
  */
-type ImportOutcome = Effect.Success<ReturnType<typeof importPackage>>["outcome"];
+type ImportOutcome = Imported["outcome"];
 
 /**
  * The text each outcome prints after the package's name, checked against the importer's
@@ -79,16 +78,17 @@ export const reportImported = (mode: OutputMode, stored: Imported) =>
  * (`localMediaStore` of `#pantry/package/media.ts`) before the package's rows are written. Under
  * `--dry-run` it reads and checks the package, prints how much it holds and stores nothing.
  *
- * A dry run is the import's own read (`previewPackage`): the package read, its documents shredded
- * and every row built, and nothing written. It does not open the database, so the database's laws
- * do not judge the rows: a package it accepts can still be refused by the real import.
+ * A dry run is the import's own read (`previewPackage`): the package read, its documents judged by
+ * the host's grammar and every row built, and nothing written. It does not open the database, so
+ * the database's laws over the facts do not run: a package it accepts can still be refused by the
+ * real import.
  *
  * A refusal prints its rule and explanation, and, when the database gave it, where each of its laws
  * is stated (`#pantry/cli/present.ts`), and the key of the row that broke them where grizzle's
  * witness names one; where it names none, as for a foreign key, the refusal says so.
  *
  * The import reads the package once (`readPackage`), a zip as it reads a directory, then writes
- * what it read (`importPackage`); the dry run reads it the same way. The definition holds no
+ * what it read (`importPackages`); the dry run reads it the same way. The definition holds no
  * handler: `qti-import` (`#pantry/qti-import.ts`) runs it on the engine, and `qti` holds it only
  * for its help and completions, so `qti` never loads the engine.
  *

@@ -152,9 +152,7 @@ const namesIn = <V extends readonly Vocabulary[]>(
  * Read the element kinds of a vocabulary list with the names they are written with: each kind with
  * a local name of a namespaced vocabulary, its local name and its namespace as crust's tree spells
  * it (`spelledNamespace`). A nameless vocabulary's kinds name no element. `ElementName`'s rows are
- * these. A document is written under the names its kinds' handles spell instead
- * (`elementNameOf` of `#pantry/model/names.ts`), which loads no vocabulary, and its test holds
- * every roster kind's handle to the row read here.
+ * these.
  *
  * @param vocabularies - The vocabularies, in composition order.
  * @returns Each element kind and its name, in the vocabularies' order.

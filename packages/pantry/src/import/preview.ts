@@ -1,16 +1,16 @@
 /**
- * What an import would write, without the database: the package read, shredded and built into its
- * rows as `importPackage` builds them, and nothing written (plan W5, Q5.15).
+ * What an import would write, without the database: the package read and admitted as the import
+ * admits it, judged by the host's grammar and the package laws, and built into its rows as
+ * `importPackages` builds them, and nothing written.
  *
- * The dry run is the import's own read and build ({@link readProgram} of
- * `#pantry/import/program.ts`, `readPackage` then `programOf`): the read, the shred and the overlay
- * builders. The database's laws do not run, so a package this accepts can still be refused by an
- * import, and the preview says so (`databaseChecked`). Nothing here reaches the author login
- * (`#pantry/qti/logins.ts`), whose workload grizzle builds when that module is evaluated, so a
- * dry run never pays for it.
+ * The dry run is the import's own read and build (`readPackage` of `#pantry/import/admit.ts`, then
+ * `admitPackage` of `#pantry/import/program.ts`). The database's laws over the facts (their keys,
+ * containments and declared types) do not run, so a package this accepts can still be refused by
+ * an import, and the preview says so (`databaseChecked`).
  */
 import { Effect } from "effect";
-import { readProgram, rowCountsOf } from "#pantry/import/program.ts";
+import { readPackage } from "#pantry/import/admit.ts";
+import { admitPackage } from "#pantry/import/program.ts";
 import type { PackageLocation } from "#pantry/package/read.ts";
 import type { StoredName } from "#pantry/qti/limits.ts";
 
@@ -24,30 +24,31 @@ export interface Preview {
    */
   readonly databaseChecked: false;
   /**
-   * The relations that would hold at least one row, nested members counted under their own.
+   * The relations that would hold at least one row.
    */
   readonly relations: number;
   /**
-   * The rows of every relation together: each node, attribute, declaration, entry and overlay row.
+   * The rows of every relation together: each text, document, media entry and fact.
    */
   readonly rows: number;
 }
 
 /**
- * Read the package at `location` under `name` as `importPackage` does and count what it would
- * write, without opening the database.
+ * Read the package at `location` under `name` as the import does and count what it would write,
+ * without opening the database.
  *
  * @param location - The package's directory or `.zip` file.
- * @param name - The name the package would be stored under (`readPackage`).
- * @returns The counts. Fails with `ImportRefused` naming the rule the reader, the container or the
- *   codec refused the package under, and with the platform's error when the package cannot be
- *   read.
+ * @param name - The name the package would be stored under.
+ * @returns The counts. Fails with `ImportRefused` naming the rule the reader, the container, the
+ *   codec or the host's judge refused the package under, and with the platform's error when the
+ *   package cannot be read.
  */
 export const previewPackage = Effect.fn("import.previewPackage")(function* previewPackage(
   location: PackageLocation,
   name: StoredName,
 ) {
-  const counts = [...rowCountsOf(yield* readProgram(location, name)).values()];
+  const program = yield* admitPackage(yield* readPackage(location, name));
+  const counts = Object.values(program.insert).map((rows: readonly unknown[]) => rows.length);
   const preview: Preview = {
     databaseChecked: false,
     relations: counts.filter((count) => count > 0).length,

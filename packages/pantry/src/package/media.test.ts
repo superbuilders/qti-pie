@@ -14,8 +14,8 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import * as g from "@bjornpagen/grizzle";
 import { Duration, Effect, FileSystem, Layer, Path, PlatformError } from "effect";
-import { importRowsOf } from "#pantry/import/program.ts";
-import { readPackage } from "#pantry/import/read.ts";
+import { readPackage } from "#pantry/import/admit.ts";
+import { admitPackage } from "#pantry/import/program.ts";
 import { mediaStoreBreaches } from "#pantry/package/media-laws.ts";
 import {
   digestOf,
@@ -183,7 +183,7 @@ describe("a media store", () => {
                 Effect.scoped(
                   Effect.gen(function* importDigests() {
                     const dir = yield* scopedPackage(packageOf(files));
-                    const rows = yield* importRowsOf(
+                    const rows = yield* admitPackage(
                       yield* readPackage(PackageLocation.Directory({ path: dir }), nameOf(dir)),
                     );
                     const stated = yield* Effect.forEach(files, (file, at) =>
@@ -201,7 +201,7 @@ describe("a media store", () => {
                             ).join(""),
                         );
 
-                        return row?.digest.toHex() === breaches;
+                        return row?.mediaDigest.toHex() === breaches;
                       }),
                     );
                     assert.deepStrictEqual(
