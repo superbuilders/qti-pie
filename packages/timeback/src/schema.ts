@@ -60,7 +60,7 @@ import { Qti } from "@qti-pie/pantry/qti/schema.ts";
  * Pantry's document relation, which a kept version names, and its references, which a test's item
  * refs and an item's stimulus refs are.
  */
-const { Document, Reference } = Qti.relations;
+const { Document, Package, Reference } = Qti.relations;
 
 /**
  * An NCName (Namespaces in XML 1.0, §3), the pattern pantry's `limits.ts` holds a package's name
@@ -116,6 +116,14 @@ export const documentLaws = {
   },
   "Revision once": {
     source: "plan §3: no tag of a key repeats",
+  },
+  "Stored content": {
+    source:
+      "lane READ-PATH (Neon: digest names cost 2.2x index bytes and random inserts): a package is named p and 7 base-36 digits, increasing; a stored content is keyed by its digest, so the same content is one package, and every version's package is one",
+  },
+  "Version source": {
+    source:
+      "lane READ-PATH (QTI-service's Neon review, finding 4): unchanged is judged on the source as written, never on the converted digest, so a converter release mints no version",
   },
   "Version kind": {
     source: "Neon round (d) 8: a version is kept or lost, and a kept one names its document",
@@ -342,6 +350,42 @@ export const ReferenceTarget = named(
 );
 
 /**
+ * A Timeback package's name: `p` and seven base-36 digits, lowercase, zero-padded, so every name
+ * is 8 bytes and text order is number order. Names are given in increasing order, one counter for
+ * every kind (a live write takes the greatest stored name's successor; a bulk load, each writer a
+ * disjoint ascending range), so a package's rows, every one of which leads its key with the name,
+ * are appended at the right edge of each index rather than at a random place, as a digest name
+ * would be: measured, a primary key over digest names was 2.2 times larger, its leaves about 65%
+ * full against 87%.
+ */
+export const ContentPackageName = g.str.regex("^p[0-9a-z]{7}$");
+
+/**
+ * A stored content: the converted document's digest, which QTI-service names its content by,
+ * raw (32 bytes), and the package that holds it, so a write of a content already stored points
+ * at its package and publishes nothing. Each package holds one content.
+ */
+export const StoredContent = named(
+  "Stored content",
+  g.relation("StoredContent", { digest: g.sha256, package: ContentPackageName }, ["digest"]),
+);
+
+/**
+ * The digest of the source a version was written from, as its writer sent it, raw: what a write
+ * compares with its own source's to answer "unchanged" without a new version, whatever the
+ * converter now makes of it. A version has one where the store saw its source; one written before
+ * the store, of a source it never read, has none.
+ */
+export const VersionSource = named(
+  "Version source",
+  g.relation("VersionSource", { ...keyed, digest: g.sha256, number: g.natural }, [
+    "kind",
+    "identifier",
+    "number",
+  ]),
+);
+
+/**
  * The stored level: every relation above, the key's unit, and the laws over stored fields.
  */
 export const TimebackStored = g.schema.extend(
@@ -361,6 +405,8 @@ export const TimebackStored = g.schema.extend(
     ChoiceRename,
     VersionRepair,
     ReferenceTarget,
+    StoredContent,
+    VersionSource,
   ],
   [
     timebackKey,
@@ -521,6 +567,19 @@ export const TimebackStored = g.schema.extend(
     named(
       "Choice rename",
       g.check("Choice_rename_renames", ChoiceRename, (c) => c.ne(c.old, c.fresh)),
+    ),
+    named("Stored content", g.key(g.on(StoredContent, "package"))),
+    named("Stored content", g.contained(g.on(StoredContent, "package"), g.on(Package, "package"))),
+    named(
+      "Stored content",
+      g.contained(g.on(VersionDocument, "package"), g.on(StoredContent, "package")),
+    ),
+    named(
+      "Version source",
+      g.contained(
+        g.on(VersionSource, "kind", "identifier", "number"),
+        g.on(DocumentVersion, "kind", "identifier", "number"),
+      ),
     ),
   ],
 );

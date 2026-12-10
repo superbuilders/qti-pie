@@ -1324,6 +1324,13 @@ CREATE TABLE "timeback_stored"."reference_target" (
   CONSTRAINT "__reference_target_pk_4y26a62n73" PRIMARY KEY ("package", "path", "start", "name")
 );
 
+CREATE TABLE "timeback_stored"."stored_content" (
+  "digest" "qti"."__sha256" NOT NULL,
+  "package" "qti"."__text_7jjymam5jm" NOT NULL,
+  CONSTRAINT "__stored_content_pk_tehwljizle" PRIMARY KEY ("digest"),
+  CONSTRAINT "__stored_content_key_package_6i3iaulutb" UNIQUE NULLS DISTINCT ("package")
+);
+
 CREATE TABLE "timeback_stored"."version_document" (
   "identifier" "qti"."__text_lnwt7qfxxr" NOT NULL,
   "kind" "timeback_stored"."document_kind" NOT NULL,
@@ -1341,6 +1348,14 @@ CREATE TABLE "timeback_stored"."version_repair" (
   "number" "qti"."__domain_4rhue24ldm" NOT NULL,
   "repair" "qti"."__text_3sdwaf7vmb" NOT NULL,
   CONSTRAINT "__version_repair_pk_kw4lz7t7jy" PRIMARY KEY ("kind", "identifier", "number", "repair")
+);
+
+CREATE TABLE "timeback_stored"."version_source" (
+  "identifier" "qti"."__text_lnwt7qfxxr" NOT NULL,
+  "kind" "timeback_stored"."document_kind" NOT NULL,
+  "digest" "qti"."__sha256" NOT NULL,
+  "number" "qti"."__domain_4rhue24ldm" NOT NULL,
+  CONSTRAINT "__version_source_pk_to6yg3yuyw" PRIMARY KEY ("kind", "identifier", "number")
 );
 
 CREATE TABLE "qti"."__live_secret" ("secret") AS SELECT "pg_catalog"."sha256"("pg_catalog"."uuid_send"("pg_catalog"."gen_random_uuid"()) || "pg_catalog"."uuid_send"("pg_catalog"."gen_random_uuid"()));
@@ -8061,9 +8076,15 @@ ALTER TABLE "timeback_stored"."reference_target"
   ADD CONSTRAINT "__reference_target_fk_kind_identifier_cyylbii47i" FOREIGN KEY ("kind", "identifier") REFERENCES "timeback_stored"."document_key" ("kind", "identifier") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__reference_target_fk_package_path_start_name_4euzl3jj5a" FOREIGN KEY ("package", "path", "start", "name") REFERENCES "qti"."reference" ("package", "path", "start", "name") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "timeback_stored"."version_document" ADD CONSTRAINT "__version_document_fk_package_path_root_fn7k32suma" FOREIGN KEY ("package", "path", "root") REFERENCES "qti"."document" ("package", "path", "root_kind") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE "timeback_stored"."stored_content" ADD CONSTRAINT "__stored_content_fk_package_qv5m6udrlw" FOREIGN KEY ("package") REFERENCES "qti"."package" ("package") MATCH SIMPLE;
+
+ALTER TABLE "timeback_stored"."version_document"
+  ADD CONSTRAINT "__version_document_fk_package_6z5e5rxbst" FOREIGN KEY ("package") REFERENCES "timeback_stored"."stored_content" ("package") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT "__version_document_fk_package_path_root_fn7k32suma" FOREIGN KEY ("package", "path", "root") REFERENCES "qti"."document" ("package", "path", "root_kind") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "timeback_stored"."version_repair" ADD CONSTRAINT "__version_repair_fk_kind_identifier_number_yksr3jhtp3" FOREIGN KEY ("kind", "identifier", "number") REFERENCES "timeback_stored"."version_document" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE "timeback_stored"."version_source" ADD CONSTRAINT "__version_source_fk_kind_identifier_number_ybjsnibhb7" FOREIGN KEY ("kind", "identifier", "number") REFERENCES "timeback_stored"."document_version" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 COMMENT ON CONSTRAINT "__assembled_document_pk_j6e4uusicb" ON "qti"."assembled_document" IS 'primary key of AssembledDocument';
 
@@ -8339,11 +8360,17 @@ COMMENT ON CONSTRAINT "__document_version_pk_7rubs2chdj" ON "timeback_stored"."d
 
 COMMENT ON CONSTRAINT "__reference_target_pk_4y26a62n73" ON "timeback_stored"."reference_target" IS 'primary key of ReferenceTarget';
 
+COMMENT ON CONSTRAINT "__stored_content_pk_tehwljizle" ON "timeback_stored"."stored_content" IS 'primary key of StoredContent';
+
+COMMENT ON CONSTRAINT "__stored_content_key_package_6i3iaulutb" ON "timeback_stored"."stored_content" IS 'key StoredContent(package)';
+
 COMMENT ON CONSTRAINT "__version_document_pk_4uybhwznhe" ON "timeback_stored"."version_document" IS 'primary key of VersionDocument';
 
 COMMENT ON CONSTRAINT "__version_document_check_version_document_in_kind_qewwfdkebt" ON "timeback_stored"."version_document" IS 'check of VersionDocument for law VersionDocument(kind, root) in KindRoot(kind, root)';
 
 COMMENT ON CONSTRAINT "__version_repair_pk_kw4lz7t7jy" ON "timeback_stored"."version_repair" IS 'primary key of VersionRepair';
+
+COMMENT ON CONSTRAINT "__version_source_pk_to6yg3yuyw" ON "timeback_stored"."version_source" IS 'primary key of VersionSource';
 
 COMMENT ON COLUMN "qti"."assembled_document"."__package_irgh3z6s3j" IS 'package where Logic.gt(instances, 0n)';
 
@@ -9283,9 +9310,15 @@ COMMENT ON CONSTRAINT "__reference_target_fk_kind_identifier_cyylbii47i" ON "tim
 
 COMMENT ON CONSTRAINT "__reference_target_fk_package_path_start_name_4euzl3jj5a" ON "timeback_stored"."reference_target" IS 'foreign key ReferenceTarget(package, path, start, name) to Reference(package, path, start, name)';
 
+COMMENT ON CONSTRAINT "__stored_content_fk_package_qv5m6udrlw" ON "timeback_stored"."stored_content" IS 'foreign key StoredContent(package) to Package(package)';
+
+COMMENT ON CONSTRAINT "__version_document_fk_package_6z5e5rxbst" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(package) to StoredContent(package)';
+
 COMMENT ON CONSTRAINT "__version_document_fk_package_path_root_fn7k32suma" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(package, path, root) to Document(package, path, rootKind)';
 
 COMMENT ON CONSTRAINT "__version_repair_fk_kind_identifier_number_yksr3jhtp3" ON "timeback_stored"."version_repair" IS 'foreign key VersionRepair(kind, identifier, number) to VersionDocument(kind, identifier, number)';
+
+COMMENT ON CONSTRAINT "__version_source_fk_kind_identifier_number_ybjsnibhb7" ON "timeback_stored"."version_source" IS 'foreign key VersionSource(kind, identifier, number) to DocumentVersion(kind, identifier, number)';
 
 COMMENT ON TABLE "qti"."__timeback_key_head_2rcllqvhhn" IS 'head table of unit TimebackKey';
 

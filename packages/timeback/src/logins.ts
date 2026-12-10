@@ -16,16 +16,17 @@
  *   withdrawal), its `created` carried from the change it read.
  * - {@link restartWrite}: a create, or the revival of a withdrawn key, its `created` stamped now.
  * - {@link continuePublished} and {@link restartPublished}: each with pantry's `insertWrite` of the
- *   one-document package of a new content, named by the converted document's digest. A content
- *   whose package pantry already holds ({@link packageOf}; a revert, or AlphaTest's copy) is a
- *   version of that package with no publish.
+ *   one-document package of a new content, named by the successor of the greatest stored name
+ *   ({@link lastPackage}, `#timeback/package-name.ts`), with its `StoredContent` row. A content
+ *   already stored, by the converted document's digest ({@link contentOf}; a revert, or AlphaTest's
+ *   copy), is a version of its package with no publish. A write whose source digest is the current
+ *   version's (`documentOf`'s `source`) is unchanged and writes nothing.
  *
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
 import type { LoginLimit } from "@qti-pie/pantry/qti/logins.ts";
 import { insertWrite } from "@qti-pie/pantry/qti/logins.ts";
-import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import {
   ChoiceRename,
   CurrentChange,
@@ -39,8 +40,10 @@ import {
   DocumentOwner,
   DocumentVersion,
   Standing,
+  StoredContent,
   Timeback,
   VersionDocument,
+  VersionSource,
 } from "#timeback/schema.ts";
 
 /**
@@ -64,52 +67,84 @@ export const Reader = g.role(Timeback, "reader", g.wholeEntriesOf(Timeback), {
 });
 
 /**
+ * Build the source digest of a key's version: one row, or none where the store never read its
+ * source.
+ *
+ * @param at - The key and the version.
+ * @returns The source's digest.
+ */
+const sourceOf = (at: {
+  readonly identifier: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOrigin>;
+  readonly kind: g.TermOf<ReturnType<typeof g.closedId<typeof DocumentKind>>, unknown, g.InputOrigin>;
+  readonly number: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
+}) =>
+  g.query(Timeback).rule((r) => {
+    const { digest } = g.v(VersionSource, "source");
+
+    return r
+      .match(VersionSource, {
+        digest,
+        identifier: at.identifier,
+        kind: at.kind,
+        number: at.number,
+      })
+      .find({ digest });
+  });
+
+/**
  * One key as a read or a write needs it, by `(kind, identifier)`: its name and floor; its latest
  * change (seq, revision, `created`, `at` as `updatedAt`, standing, and the changes whose owner and
- * metadata hold); and its current version with that version's document. One statement of key
+ * metadata hold); its current version with that version's document; and that version's source
+ * digest, a set of one row or none, which a write compares its own source's with to answer
+ * "unchanged" with no new version. One statement of key
  * probes, the latest change and the current version each a stored derived row.
  */
 export const documentOf = g.answered(
-  g.query(Timeback).rule((r) => {
-    const kind = r.param("kind", g.closedId(DocumentKind));
-    const identifier = r.param("identifier", DocumentIdentifier);
-    const { floor, name } = g.v(DocumentKey, "key");
-    const { at, seq } = g.v(CurrentChange, "latest");
-    const { created, metadataSeq, ownerSeq, revision, standing } = g.v(DocumentChange, "change");
-    const { number } = g.v(CurrentVersion, "current");
-    const { package: pkg, path } = g.v(VersionDocument, "document");
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const kind = r.param("kind", g.closedId(DocumentKind));
+      const identifier = r.param("identifier", DocumentIdentifier);
+      const { floor, name } = g.v(DocumentKey, "key");
+      const { at, seq } = g.v(CurrentChange, "latest");
+      const { created, metadataSeq, ownerSeq, revision, standing } = g.v(DocumentChange, "change");
+      const { number } = g.v(CurrentVersion, "current");
+      const { package: pkg, path } = g.v(VersionDocument, "document");
 
-    return r
-      .match(DocumentKey, { floor, identifier, kind, name })
-      .match(CurrentChange, { at, identifier, kind, seq })
-      .match(DocumentChange, {
-        at,
-        created,
-        identifier,
-        kind,
-        metadataSeq,
-        ownerSeq,
-        revision,
-        seq,
-        standing,
-      })
-      .match(CurrentVersion, { identifier, kind, number })
-      .match(VersionDocument, { identifier, kind, number, package: pkg, path })
-      .find({
-        at,
-        created,
-        floor,
-        metadataSeq,
-        name,
-        number,
-        ownerSeq,
-        package: pkg,
-        path,
-        revision,
-        seq,
-        standing,
-      });
-  }),
+      return r
+        .match(DocumentKey, { floor, identifier, kind, name })
+        .match(CurrentChange, { at, identifier, kind, seq })
+        .match(DocumentChange, {
+          at,
+          created,
+          identifier,
+          kind,
+          metadataSeq,
+          ownerSeq,
+          revision,
+          seq,
+          standing,
+        })
+        .match(CurrentVersion, { identifier, kind, number })
+        .match(VersionDocument, { identifier, kind, number, package: pkg, path })
+        .find({
+          at,
+          created,
+          floor,
+          identifier,
+          kind,
+          metadataSeq,
+          name,
+          number,
+          ownerSeq,
+          package: pkg,
+          path,
+          revision,
+          seq,
+          standing,
+        });
+    })
+    .attach("source", (key) => sourceOf(key), "array"),
 );
 
 /**
@@ -198,6 +233,7 @@ const changeFacts = {
   DocumentVersion: [],
   VersionDocument: [],
   VersionRepair: [],
+  VersionSource: [],
 } as const;
 
 /**
@@ -255,7 +291,7 @@ export const restartWrite = g.ChangeSet.empty(Timeback)
  */
 export const continuePublished = g.ChangeSet.union(
   g.ChangeSet.union(insertWrite, continueWrite),
-  g.ChangeSet.empty(Timeback).insertAll({ ReferenceTarget: [] }),
+  g.ChangeSet.empty(Timeback).insertAll({ ReferenceTarget: [], StoredContent: [] }),
 );
 
 /**
@@ -264,14 +300,31 @@ export const continuePublished = g.ChangeSet.union(
  */
 export const restartPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertWrite, restartWrite),
-  g.ChangeSet.empty(Timeback).insertAll({ ReferenceTarget: [] }),
+  g.ChangeSet.empty(Timeback).insertAll({ ReferenceTarget: [], StoredContent: [] }),
 );
 
 /**
- * Whether pantry holds a package of a name: a content whose digest names a stored package is a
- * version of it, with no publish.
+ * The package a content is stored in, by the converted document's digest: a write whose content
+ * is stored is a version of that package, with no publish.
  */
-export const packageOf = Qti.relations.Package;
+export const contentOf = StoredContent;
+
+/**
+ * The greatest package name stored: a live publish names its package by this name's successor
+ * in base 36, and a race to one name meets `StoredContent`'s key on `package` and reads again. One
+ * probe at the right edge of that key's index.
+ */
+export const lastPackage = g.answered(
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const { package: pkg } = g.v(StoredContent, "stored");
+
+      return r.match(StoredContent, { package: pkg }).find({ package: pkg });
+    })
+    .orderBy(["package", "desc"])
+    .take(1),
+);
 
 /**
  * The reader's login: every GET's keyed reads, at the connection limit its installation states
@@ -301,11 +354,12 @@ export const timebackWriterOf = (limit: LoginLimit) =>
     workload: [
       g.workload(Writer, {
         choiceRenamesOf,
+        contentOf,
         continuePublished,
         continueWrite,
         documentOf,
         keyOfName,
-        packageOf,
+        lastPackage,
         restartPublished,
         restartWrite,
         ...keyReads,

@@ -3071,6 +3071,8 @@ $$;
 
 REVOKE ALL ON FUNCTION "qti"."__row_le327wljep"("qti"."document_type", "qti"."__text_viybvx6n34") FROM PUBLIC;
 
+CREATE DOMAIN "qti"."__text_7jjymam5jm" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (VALUE ~ '\Ap[0-9a-z]{7}\Z'::"pg_catalog"."text") IS TRUE);
+
 CREATE DOMAIN "qti"."__text_jzxnpoi7tj" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (VALUE ~ '\A[A-Z\_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\U00010000-\U000EFFFF][\-\.0-9A-Z\_a-z\u00B7\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u037D\u037F-\u1FFF\u200C\u200D\u203F\u2040\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\U00010000-\U000EFFFF]*\Z'::"pg_catalog"."text") IS TRUE);
 
 CREATE FUNCTION "qti"."__row_r7mluypbez"("p1" "qti"."node_kind", "p2" "qti"."__text_jzxnpoi7tj", "p3" "qti"."attribute_name") RETURNS boolean
@@ -7688,6 +7690,8 @@ COMMENT ON DOMAIN "qti"."__text_viybvx6n34" IS 'text domain of definition 77c817
 COMMENT ON FUNCTION "qti"."__row_4q5iyew7xw"("qti"."__text_viybvx6n34") IS 'row function 1e6ba4480fd9cb6348a216762a06ddec68988a9e82604577b5884f95043c40c9';
 
 COMMENT ON FUNCTION "qti"."__row_le327wljep"("qti"."document_type", "qti"."__text_viybvx6n34") IS 'row function e1f9e1d111b8b8f965f1113b938fe11693a075741a603009dc8eda41592bbe74';
+
+COMMENT ON DOMAIN "qti"."__text_7jjymam5jm" IS 'text domain of definition 7c0a6244fc7f1f2aee107f72b13845ac002578cfa8e0eee6c252e539ebc60892';
 
 COMMENT ON DOMAIN "qti"."__text_jzxnpoi7tj" IS 'text domain of definition 7d1e7e570a7d03b07925e1fde3c6875ac5352256f4624f94c8fae78082c0f808';
 
