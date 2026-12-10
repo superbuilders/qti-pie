@@ -1636,11 +1636,12 @@
   }
 
   /*
-   * A bank's caption, where the host asks for one (`bankCaption`): over the bank, in the medium
-   * weight AlphaTest's player set its "DRAG & DROP THE ANSWER" in.
+   * A bank's caption, where the host asks for one (`bankCaption`): at the head of the bank, the
+   * bank's gap under it, in the medium weight AlphaTest's player set its "DRAG & DROP THE ANSWER"
+   * in.
    */
   [data-slot="plate-placement-caption"] {
-    margin-block: 0 0.5rem;
+    margin-block: 0;
     font-weight: 500;
   }
 

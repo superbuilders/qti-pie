@@ -1396,6 +1396,15 @@
   }
 
   /*
+   * A bank's caption, its first child: a row of its own at the tray's head, whether a theme lays the
+   * chips in a wrapping flex row or a grid, so the chips start under it.
+   */
+  [data-slot="plate-placement-bank"] > [data-slot="plate-placement-caption"] {
+    flex-basis: 100%;
+    grid-column: 1 / -1;
+  }
+
+  /*
    * The choices' container at the author's width (an Order's `data-choices-container-width`, QTI 3.0
    * shared vocabulary 1.2.9.4): a dock holding its width spacer, `plate-placement-width`, a
    * zero-height `svg` whose `width` attribute is the author's, takes its narrowest content's width,

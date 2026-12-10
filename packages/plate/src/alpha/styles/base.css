@@ -159,7 +159,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              ),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
               > :not(
@@ -288,7 +292,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              ),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
               > :not(
@@ -422,7 +430,11 @@
               > [data-slot="plate-placement"] > :not([data-slot], p),
               [data-slot="plate-placement-bank"] > [data-copies],
               [data-slot="plate-placement-bank"]
-                > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
+                > :not(
+                  [data-slot="plate-placement-chip"],
+                  [data-slot="plate-placement-slot"],
+                  [data-slot="plate-placement-caption"]
+                ),
               > [data-slot="plate-placement"]
                 > p:not([data-slot])
                 > :not(
@@ -534,7 +546,11 @@
               > [data-slot="plate-placement"] > :not([data-slot], p),
               [data-slot="plate-placement-bank"] > [data-copies],
               [data-slot="plate-placement-bank"]
-                > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
+                > :not(
+                  [data-slot="plate-placement-chip"],
+                  [data-slot="plate-placement-slot"],
+                  [data-slot="plate-placement-caption"]
+                ),
               > [data-slot="plate-placement"]
                 > p:not([data-slot])
                 > :not(
@@ -652,7 +668,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              ),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
               > :not(
@@ -769,7 +789,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              ),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
               > :not(
@@ -888,7 +912,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              ),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
               > :not(
@@ -1009,7 +1037,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              ),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
               > :not(
@@ -1129,7 +1161,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              ),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
               > :not(
@@ -1241,7 +1277,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              ),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
               > :not(
@@ -1361,7 +1401,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              ),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
               > :not(
@@ -1474,7 +1518,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              ),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
               > :not(
@@ -1592,7 +1640,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              ),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
               > :not(
@@ -1709,7 +1761,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              ),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
               > :not(
@@ -1830,7 +1886,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"])
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              )
           )
         )
     )
@@ -1851,7 +1911,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"])
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              )
           )
         )
     )
@@ -1882,7 +1946,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"])
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              )
           )
         )
     )
@@ -1907,7 +1975,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"])
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              )
           )
         )
     )
@@ -1933,7 +2005,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"])
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              )
           )
         )
     )
@@ -1966,7 +2042,11 @@
             > [data-slot="plate-placement"] > :not([data-slot], p),
             [data-slot="plate-placement-bank"] > [data-copies],
             [data-slot="plate-placement-bank"]
-              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"])
+              > :not(
+                [data-slot="plate-placement-chip"],
+                [data-slot="plate-placement-slot"],
+                [data-slot="plate-placement-caption"]
+              )
           )
         )
     )

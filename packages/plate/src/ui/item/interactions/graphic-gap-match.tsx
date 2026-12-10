@@ -283,10 +283,13 @@ export const review = (
       <PromptPart prompt={prompt} />
       <div data-slot="plate-placement">
         <div data-slot="plate-placement-dock">
-          <BankCaption
-            caption={bankCaptionOf(context, bankCaptionKeyOf(context.className, context.stimulus))}
-          />
           <div data-slot="plate-placement-bank">
+            <BankCaption
+              caption={bankCaptionOf(
+                context,
+                bankCaptionKeyOf(context.className, context.stimulus),
+              )}
+            />
             {node.choices.map((choice) =>
               bankChipPart(
                 contents.get(choice.identifier),
