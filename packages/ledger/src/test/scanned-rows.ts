@@ -58,17 +58,13 @@ export const scannedRows = (node: gRuntime.ExecutedPlan): number =>
   ownRows(node) + node.children.reduce((sum, child) => sum + scannedRows(child), 0);
 
 /**
- * The rows a read's scans read ({@link scannedRows}), over every statement its explain ran.
+ * The rows a read's scans read ({@link scannedRows}), over the one statement its explain ran.
  *
  * @param explained - A read handle's `explainAnalyze` of the call.
  * @returns The rows its scans read.
  */
-export const scannedRowsOf = <E, R>(
-  explained: Effect.Effect<readonly gRuntime.ExecutedStatement[], E, R>,
-) =>
-  Effect.map(explained, (statements) =>
-    statements.reduce((sum, { plan }) => sum + scannedRows(plan), 0),
-  );
+export const scannedRowsOf = <E, R>(explained: Effect.Effect<gRuntime.ExecutedStatement, E, R>) =>
+  Effect.map(explained, ({ plan }) => scannedRows(plan));
 
 /**
  * The result suite's installation as data (grizzle's installationMapOf of the composition every

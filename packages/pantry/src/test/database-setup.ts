@@ -7,11 +7,15 @@
  * @module
  */
 import path from "node:path";
+import { databaseProcesses } from "#pantry/test/database-workers.ts";
 import { runDatabaseSetup } from "#pantry/test/run-database.ts";
 
-export default runDatabaseSetup([
-  {
-    config: path.resolve(import.meta.dirname, "..", "..", "grizzle.config.ts"),
-    settingsOf: (run) => run,
-  },
-]);
+export default runDatabaseSetup(
+  [
+    {
+      config: path.resolve(import.meta.dirname, "..", "..", "grizzle.config.ts"),
+      settingsOf: (run) => run,
+    },
+  ],
+  databaseProcesses,
+);

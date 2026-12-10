@@ -1449,10 +1449,11 @@ const expressionLawsByName = {
       g.on(ExpressionOperand, "package", "path", "operator", "rank"),
     ),
     g.check("Arity", ExpressionOperand, (o) =>
-      o.or([
-        o.not(OperatorMax.has(o.operatorKind)),
-        o.le(o.rank, OperatorMax.at("max", o.operatorKind)),
-      ]),
+      g.Logic.whenHolds(
+        OperatorMax.has(o.operatorKind),
+        () => o.le(o.rank, OperatorMax.at("max", o.operatorKind)),
+        true,
+      ),
     ),
     g.contained(
       g.on(BinaryMathOperator, "package", "path", "start"),

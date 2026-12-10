@@ -1,9 +1,9 @@
 /**
  * The laws the host judge judges (`judgedLaws` of `#pantry/test/host-judge.ts`), and each
  * containment a test reads from one relation (`containmentsOf`), are named as the refusal names an
- * outcome's (`lawNameOf` of `#pantry/import/refusal.ts`, by grizzle's `sameLaw`), so a test
+ * outcome's (`lawNameOf` of `#pantry/import/refusal.ts`, by its id, grizzle's `lawIdOf`), so a test
  * that names the laws a package's rows break names each by its law, never by its shape. A law whose
- * sides' selections were left out was no law `sameLaw` knows, so every containment and key over a
+ * sides' selections were left out was no law `lawIdOf` knows, so every containment and key over a
  * selection went unnamed (6caa20ef).
  *
  * And both host judges, this one and the genetic search's (`evaluatedLaws` of
@@ -113,7 +113,7 @@ const judged = (law: g.Law): boolean =>
 describe("the host judge's laws", () => {
   it("names every law it judges as a refusal names an outcome's law", () => {
     /**
-     * Oracle: the refusal's own naming, grizzle's sameLaw against the laws lawsOf states. Bound:
+     * Oracle: the refusal's own naming, grizzle's lawIdOf against the laws lawsOf states. Bound:
      * every law of Qti the host judges.
      */
     const unnamed = judgedLaws(Qti).flatMap(({ law }) =>

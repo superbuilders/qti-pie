@@ -488,7 +488,9 @@ const aboveFact = { ...lawFact, text: Formatter.format(aboveLaw) } as const;
  * Each decision a database refusal makes, with the refusal that makes it and the facts it prints:
  * a `some` outcome names two laws, AL1's check and a check of no law, which `Qti` does not state
  * and which has its text alone, as grizzle's `Refused` requires; an `above` outcome names AL1's
- * check first as a level above states it, and `above every` the login's own AL1 check after it.
+ * check first as a level above states it, and `above every` the login's own AL1 check after it,
+ * with the row that breaks it as its own witness, which grizzle's `Refused` carries and the
+ * presenter does not print.
  */
 const refusalsByDecision = {
   "above every": {
@@ -498,6 +500,7 @@ const refusalsByDecision = {
       kind: "above",
       laws: [refusedLawOf(al1Law)],
       own: "every",
+      witness: witnessesByKind.key,
     },
   },
   "above none": {

@@ -64,7 +64,7 @@ import type { SelectedKinds } from "#pantry/qti/attributes.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
 import { Document } from "#pantry/qti/chardata.ts";
 import { EntryPath, keyedIdentifier, matchedTextBytes, PackageName } from "#pantry/qti/limits.ts";
-import { DocumentId, textIdentityOf } from "#pantry/qti/identity.ts";
+import { DocumentId, textIdentityIn } from "#pantry/qti/identity.ts";
 import { normalMinimumDefault } from "#pantry/vocab/terms/declarations.ts";
 import { idSpaceAttributes, ssmlReads } from "#pantry/vocab/terms/identity.ts";
 import { declarationKinds } from "#pantry/qti/declarations.ts";
@@ -124,17 +124,20 @@ export const namedIn = (
  * @returns The condition.
  */
 export const idTypedIn = (attribute: Pick<AttributeTerms, "governor" | "kind" | "name">) => {
-  const domain = AttributeGrammar.at(
-    "domain",
-    AttributeModelOf.at("model", attribute.governor),
-    attribute.name,
-  );
+  const model = AttributeModelOf.at("model", attribute.governor);
+  const domain = AttributeGrammar.at("domain", model, attribute.name);
 
   return g.Logic.or([
-    g.Logic.and([
-      ValueIdentity.has(domain),
-      g.Logic.eq(ValueIdentity.at("identity", domain), "ID"),
-    ]),
+    g.Logic.whenHolds(
+      AttributeGrammar.has(model, attribute.name),
+      () =>
+        g.Logic.whenHolds(
+          ValueIdentity.has(domain),
+          () => g.Logic.eq(ValueIdentity.at("identity", domain), "ID"),
+          false,
+        ),
+      false,
+    ),
     ...idSpaceAttributes.map(([name, kinds]) => namedIn(attribute, name, kinds)),
   ]);
 };
@@ -1040,21 +1043,29 @@ export const Idref = g.derived(
   "Idref",
   g.query(QtiBase).rule((r) => {
     const { governor, lexical, name, package: pkg, path, start } = g.v(Attribute, "attribute");
-    const domain = AttributeGrammar.at("domain", AttributeModelOf.at("model", governor), name);
+    const model = AttributeModelOf.at("model", governor);
+    const domain = AttributeGrammar.at("domain", model, name);
     const split = r.tokens(lexical);
     const { at, token } = g.v(split, "token");
 
     return r
       .match(Attribute, { governor, lexical, name, package: pkg, path, start })
       .where(
-        g.Logic.and([
-          ValueIdentity.has(domain),
-          g.Logic.or(
-            referenceIdentities.map((identity) =>
-              g.Logic.eq(ValueIdentity.at("identity", domain), identity),
+        g.Logic.whenHolds(
+          AttributeGrammar.has(model, name),
+          () =>
+            g.Logic.whenHolds(
+              ValueIdentity.has(domain),
+              () =>
+                g.Logic.or(
+                  referenceIdentities.map((identity) =>
+                    g.Logic.eq(ValueIdentity.at("identity", domain), identity),
+                  ),
+                ),
+              false,
             ),
-          ),
-        ]),
+          false,
+        ),
       )
       .match(split, { at, token })
       .find({ at, name, package: pkg, path, start, token, tokenDigest: g.Crypto.sha256(token) });
@@ -1066,7 +1077,7 @@ export const Idref = g.derived(
  * element's place and the token's place among them, `at`, from 0: its string value
  * (`Node.stringValue`, which the fold steps since TextDomain checks the text) collapsed and split
  * at its spaces (`r.tokens`), as {@link Idref} splits an attribute's form, its order the text's.
- * The identity is its governing type's text domain's (`textIdentityOf` of
+ * The identity is its governing type's text domain's (`textIdentityIn` of
  * `#pantry/qti/identity.ts`), which only an `xsi:type` gives an element in the pinned grammar.
  */
 export const TextIdref = g.derived(
@@ -1078,11 +1089,7 @@ export const TextIdref = g.derived(
 
     return r
       .match(Node, { governor, package: pkg, path, start, stringValue })
-      .where(
-        g.Logic.or(
-          referenceIdentities.map((identity) => g.Logic.eq(textIdentityOf(governor), identity)),
-        ),
-      )
+      .where(textIdentityIn(governor, referenceIdentities))
       .match(split, { at, token })
       .find({ at, package: pkg, path, start, token, tokenDigest: g.Crypto.sha256(token) });
   }),

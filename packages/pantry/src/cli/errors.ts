@@ -170,12 +170,12 @@ const isCallErrorKind = (tag: string): tag is gRuntime.CallErrorKind =>
 /**
  * The kind of each failure {@link classifyFailure} names by its tag alone, without importing the
  * module that defines it, so the program starts without loading grizzle, the layer or the engine:
- * grizzle's public errors as {@link grizzleKinds} gives them; the layer's own
- * (`db/connection.ts`'s cluster settings and the password command's four failures, and
+ * grizzle's public errors as {@link grizzleKinds} gives them; the layer's own (`db/connection.ts`'s
+ * cluster settings and the password command's four failures, `db/pool.ts`'s process share, and
  * `db/served.ts`'s) and Effect's `ConfigError`, which a missing or malformed setting raises, are
- * `config`, the set-up missing or unreadable; an absent package and
- * the file system's failure have a kind each. A refused import is not among them: every
- * `ImportRefused` reads as one, with its rules ({@link classifyFailure}).
+ * `config`, the set-up missing or unreadable; an absent package and the file system's failure have
+ * a kind each. A refused import is not among them: every `ImportRefused` reads as one, with its
+ * rules ({@link classifyFailure}).
  */
 const kindByTag = {
   ...grizzleKinds,
@@ -187,6 +187,7 @@ const kindByTag = {
   PasswordCommandSilent: "config",
   PasswordCommandTimedOut: "config",
   PlatformError: "io",
+  PoolShareRefused: "config",
 } as const satisfies Readonly<Record<string, Kind>>;
 
 /**

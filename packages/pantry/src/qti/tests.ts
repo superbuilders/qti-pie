@@ -543,9 +543,7 @@ const contextFold = g.fold(
  * The placements of every assembly, each `(package, assembly)` one tree, its root its own
  * document's instance, each row keyed by its pre-order `start` and its `parent` its parent's.
  */
-const instanceTree = g.tree(g.on(Instance, "parent", "at"), g.fin(Instance, "children"), {
-  root: ["package", "assembly"],
-});
+const instanceTree = g.tree(Instance, "parent", "at", "children");
 
 /**
  * Each assembled document's placements in every assembly, counted by `AssembledDocument.instances`.
@@ -607,10 +605,15 @@ type InclusionRow = g.RowScalars<typeof Inclusion>;
  * @returns The predicate.
  */
 const standsFor = (i: InclusionRow) =>
-  i.and([
+  g.Logic.whenHolds(
     IncludeSetOf.has(i.parentKind),
-    g.Bit.subset(g.Bit.singleton(i.root), IncludeMember.row(IncludeSetOf.at("set", i.parentKind))),
-  ]);
+    () =>
+      g.Bit.subset(
+        g.Bit.singleton(i.root),
+        IncludeMember.row(IncludeSetOf.at("set", i.parentKind)),
+      ),
+    false,
+  );
 
 /**
  * State that an include's target root is a kind the composition splits by context whose split kind
@@ -626,14 +629,20 @@ const standsFor = (i: InclusionRow) =>
  * @returns The predicate.
  */
 const standsSplit = (i: InclusionRow) =>
-  i.and([
+  g.Logic.whenHolds(
     SplitRoot.has(i.root),
-    IncludeSetOf.has(i.parentKind),
-    g.Bit.subset(
-      g.Bit.singleton(SplitRoot.at("split", i.root)),
-      IncludeMember.row(IncludeSetOf.at("set", i.parentKind)),
-    ),
-  ]);
+    () =>
+      g.Logic.whenHolds(
+        IncludeSetOf.has(i.parentKind),
+        () =>
+          g.Bit.subset(
+            g.Bit.singleton(SplitRoot.at("split", i.root)),
+            IncludeMember.row(IncludeSetOf.at("set", i.parentKind)),
+          ),
+        false,
+      ),
+    false,
+  );
 
 /**
  * Select the nodes of one kind, a constant selection, whose containments share `Node`'s one

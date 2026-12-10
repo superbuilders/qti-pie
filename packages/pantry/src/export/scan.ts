@@ -2,7 +2,7 @@
  * The export's reads (fin.md §4.6, trees.md §3, plan N11; the W5 amendment's C20): one scan per
  * document, and a package's entries, each with what its kind carries: plain grizzle queries over
  * `Qti`, which any role holding `Qti`'s relations whole runs. The author login's workload
- * (`#pantry/qti/logins.ts` `AuthorApp`) holds both, so `grizzle generate` compiles each into the
+ * (`#pantry/qti/logins.ts` `authorAppOf`) holds both, so `grizzle generate` compiles each into the
  * login's served file and plans its indexes; an application's own login may hold them, or read
  * `Qti`'s relations with queries of its own.
  *
@@ -54,15 +54,15 @@ import { Qti } from "#pantry/qti/schema.ts";
  * the scan's own attachments reads of the scan's row.
  */
 interface DocumentTerms {
-  readonly package: g.TermOf<typeof PackageName>;
-  readonly path: g.TermOf<typeof EntryPath>;
+  readonly package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
+  readonly path: g.TermOf<typeof EntryPath, unknown, g.InputOrigin>;
 }
 
 /**
  * A node's key as parent variables: its document's key and its `start`.
  */
 interface NodeInput extends DocumentTerms {
-  readonly start: g.TermOf<typeof natural>;
+  readonly start: g.TermOf<typeof natural, unknown, g.InputOrigin>;
 }
 
 /**

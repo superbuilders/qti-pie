@@ -471,13 +471,17 @@ export const runCleared = Effect.fn("runDatabase.runCleared")(function* runClear
 /**
  * Opens the run's database: takes its name, makes it and every installation, and names it in the
  * process's settings, in place of any `QTI_PIE_PG_*` or `QTI_PIE_MEDIA` the shell set. A step that
- * fails drops what the ones before made.
+ * fails drops what the ones before made. Its `QTI_PIE_PG_PROCESSES` is the processes the suite
+ * opens the installations' logins from at once, so each holds its share of every login's limit
+ * (`#pantry/db/pool.ts`).
  *
  * @param installations - The suite's installations.
+ * @param processes - The processes the suite opens their logins from at once.
  * @returns The run's database.
  */
 export const runOpened = Effect.fn("runDatabase.runOpened")(function* runOpened(
   installations: readonly Installation[],
+  processes: number,
 ) {
   const { ca, home } = yield* Config.all({
     ca: Config.NonEmptyString("PGSSLROOTCERT"),
@@ -496,6 +500,7 @@ export const runOpened = Effect.fn("runDatabase.runOpened")(function* runOpened(
     QTI_PIE_PG_MIGRATION_PASSWORD_FILE: path.join(secrets, "owner.password"),
     QTI_PIE_PG_MIGRATION_ROLE: owner,
     QTI_PIE_PG_PORT: String(server.port),
+    QTI_PIE_PG_PROCESSES: String(processes),
     QTI_PIE_PG_SECRETS: secrets,
   };
   const installed = installations.map(({ config, settingsOf }) => ({
@@ -535,12 +540,15 @@ export const runOpened = Effect.fn("runDatabase.runOpened")(function* runOpened(
  * ({@link runCleared}).
  *
  * @param installations - The suite's installations.
+ * @param processes - The processes the suite opens their logins from at once, its workers and
+ *   any child a worker spawns: within every login's connection limit.
  * @returns The setup, which rejects with the failed step's error, and runs no test file then.
  */
 export const runDatabaseSetup =
-  (installations: readonly Installation[]) => async (): Promise<() => Promise<void>> => {
+  (installations: readonly Installation[], processes: number) =>
+  async (): Promise<() => Promise<void>> => {
     const run = await Effect.runPromise(
-      runOpened(installations).pipe(Effect.provide(NodeServices.layer)),
+      runOpened(installations, processes).pipe(Effect.provide(NodeServices.layer)),
     );
 
     return () => Effect.runPromise(runCleared(run).pipe(Effect.provide(NodeServices.layer)));

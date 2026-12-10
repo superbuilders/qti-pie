@@ -146,7 +146,7 @@ export interface SubmitRows {
  */
 export interface PendingRows extends ValueRows, SubmissionRows {
   readonly at: bigint;
-  readonly count: readonly { readonly count: bigint }[];
+  readonly count: { readonly count: bigint };
   readonly demands: readonly { readonly operator: bigint }[];
   readonly ends: readonly { readonly part: bigint }[];
   readonly evaluations: readonly {
@@ -630,7 +630,7 @@ export const pendingMemberOf = Effect.fnUntraced(function* pendingMemberOf(
 
   const session = {
     duration: Number(pending.duration) / 1_000_000,
-    numAttempts: pending.count[0]?.count ?? 0n,
+    numAttempts: pending.count.count,
     prior,
     seed,
     take,

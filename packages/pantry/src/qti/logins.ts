@@ -1,11 +1,11 @@
 /**
- * Pantry's two logins over `Qti` and their programs, plain grizzle values: {@link UploaderApp}, the
- * import's, whose one workload is the publish ({@link insertWrite}) and the one read it needs
- * before it, the traits of the items of other packages its item refs name ({@link itemTraitsOf}),
- * and {@link AuthorApp}, the
- * export's, whose workloads are reads alone ({@link authorReads}, {@link cnPartsOf}). A login is
- * the trust boundary (whoever holds its password opens any of its roles), so a process that uploads
- * content holds no author read and a process that reads content can write nothing.
+ * Pantry's two logins over `Qti` and their programs, plain grizzle values: {@link uploaderAppOf}'s
+ * login, the import's, whose one workload is the publish ({@link insertWrite}) and the one read it
+ * needs before it, the traits of the items of other packages its item refs name
+ * ({@link itemTraitsOf}), and {@link authorAppOf}'s login, the export's, whose workloads are reads
+ * alone ({@link authorReads}, {@link cnPartsOf}). A login is the trust boundary (whoever holds its
+ * password opens any of its roles), so a process that uploads content holds no author read and a
+ * process that reads content can write nothing.
  *
  * Which login publishes a package depends on what is installed above `Qti`:
  *
@@ -13,15 +13,16 @@
  *   installation that grades), the one door is the ledger's login, `PublisherApp` (`publisher_app`,
  *   `publisherOf` of `@qti-pie/ledger/publication.ts`), whose one program, `publish`, writes a
  *   package's rows ({@link insertWrite}) and its compile's verdicts in one transaction.
- *   {@link UploaderApp} is no door there: its write founds a package with no verdict, which the
- *   ledger's "Compiled at publication" refuses as `refused` of kind `above`, and no application
- *   composes {@link insertWrite} with the verdicts' insert by hand.
- * - **Where no ledger is installed** (pantry's own tests and command line), {@link UploaderApp} is
- *   the door: its grizzle config's `logins` lists it, and {@link AuthorApp} if it serves the author
- *   reads, beside its own logins over its top level. grizzle installs a login over any level of a
- *   listed schema, and its PostgreSQL role carries its level (`qti__uploader_app`), so its process
- *   serves the committed `served/uploader_app.json` and compiles nothing of the levels above `Qti`,
- *   whose laws over a `Qti` write refuse it as `refused` of kind `above`.
+ *   {@link uploaderAppOf}'s login is no door there: its write founds a package with no verdict,
+ *   which the ledger's "Compiled at publication" refuses as `refused` of kind `above`, and no
+ *   application composes {@link insertWrite} with the verdicts' insert by hand.
+ * - **Where no ledger is installed** (pantry's own tests and command line), {@link uploaderAppOf}'s
+ *   login is the door: its grizzle config's `logins` lists it, and {@link authorAppOf}'s login if
+ *   it serves the author reads, beside its own logins over its top level. grizzle installs a login
+ *   over any level of a listed schema, and its PostgreSQL role carries its level
+ *   (`qti__uploader_app`), so its process serves the committed `served/uploader_app.json` and
+ *   compiles nothing of the levels above `Qti`, whose laws over a `Qti` write refuse it as
+ *   `refused` of kind `above`.
  *
  * A login that writes rows of its own level beside a package's, as the ledger's publisher writes
  * the verdicts, holds a role over that level that holds `Qti` whole and spreads
@@ -170,8 +171,8 @@ const resolvedTraits = g.query(Qti).rule((r) => {
  * packages that share a manifest identifier under two names are two packages.
  *
  * It is over the schema, so a workload of any role that holds `Qti` whole and inserts every
- * relation of it holds it: the uploader role's ({@link UploaderApp}), where no ledger is installed,
- * and the ledger's publisher's, which unions it with the compile's verdicts
+ * relation of it holds it: the uploader role's ({@link uploaderAppOf}'s login), where no ledger is
+ * installed, and the ledger's publisher's, which unions it with the compile's verdicts
  * (`@qti-pie/ledger/publication.ts` publisherOf), where one is.
  */
 export const insertWrite = g.ChangeSet.sequence(
@@ -258,6 +259,17 @@ export const cnPartsOf = g.answered(
 );
 
 /**
+ * A login's connection limit as its installation states it: the most sessions of the login
+ * PostgreSQL admits at once (grizzle's `connections`, its role's CONNECTION LIMIT), which the
+ * installation sizes as the sessions its own processes open, each process's pool times the
+ * processes, so no number is the library's. A positive integer: grizzle refuses 0 and any login
+ * unbounded.
+ */
+export interface LoginLimit {
+  readonly connections: number;
+}
+
+/**
  * The uploader application's login over `Qti`, over its uploader role (`#pantry/qti/roles.ts`
  * `Uploader`), with one workload, the import's write program, {@link insertWrite}, every insert of
  * the importer's rows an array member, and the one read the import makes before it,
@@ -280,19 +292,24 @@ export const cnPartsOf = g.answered(
  * (`@qti-pie/ledger/publication.ts` publisherOf) instead.
  *
  * Where it is installed, its PostgreSQL role is the one grizzle's `roleNameOf` gives it. A login
- * over `Qti` is a login of any installation whose levels include `Qti`.
+ * over `Qti` is a login of any installation whose levels include `Qti`. Its installation states its
+ * connection limit ({@link LoginLimit}).
  *
+ * @param limit - The installation's connection limit for the login.
+ * @returns The login.
  * @see https://github.com/bjornpagen/grizzle/blob/ba267d2a60aa526167e00b2395cbe17d9dc12b68/docs/access.md#security-model
  */
-export const UploaderApp = g.login(Qti, "uploader_app", [Uploader], {
-  workload: [g.workload(Uploader, { insertWrite, itemTraitsOf })],
-});
+export const uploaderAppOf = (limit: LoginLimit) =>
+  g.login(Qti, "uploader_app", [Uploader], {
+    connections: limit.connections,
+    workload: [g.workload(Uploader, { insertWrite, itemTraitsOf })],
+  });
 
 /**
- * The uploader application's login, the type of {@link UploaderApp}: the type the runtime serves
+ * The uploader application's login, the type of {@link uploaderAppOf}'s: the type the runtime serves
  * the login's committed workload as (`#pantry/db/served.ts`), read by `import type` alone.
  */
-export type UploaderAppLogin = typeof UploaderApp;
+export type UploaderAppLogin = ReturnType<typeof uploaderAppOf>;
 
 /**
  * The author application's login over `Qti`, over its author role (`#pantry/qti/roles.ts`
@@ -306,21 +323,25 @@ export type UploaderAppLogin = typeof UploaderApp;
  * - **the views suite's read**: {@link cnPartsOf}, each part of one document's judged `m:cn`s, in the
  *   workload only so that the installation holds the index its plan reads through.
  *
- * Packages are published through {@link UploaderApp}, or the ledger's `PublisherApp` where the
- * ledger is installed, never through this login.
+ * Packages are published through {@link uploaderAppOf}'s login, or the ledger's `PublisherApp`
+ * where the ledger is installed, never through this login.
  *
  * Where it is installed, its PostgreSQL role is the one grizzle's `roleNameOf` gives it. A login
  * over `Qti` is a login of any installation whose levels include `Qti`, so an application that
- * stacks levels over `Qti` lists it as it is.
+ * stacks levels over `Qti` lists it, with the connection limit it states ({@link LoginLimit}).
  *
+ * @param limit - The installation's connection limit for the login.
+ * @returns The login.
  * @see https://github.com/bjornpagen/grizzle/blob/eb56d58bb3191b6645f1334dc55f63c7a73c2dc4/packages/engine/src/program/names.ts#L61-L76
  */
-export const AuthorApp = g.login(Qti, "author_app", [Author], {
-  workload: [g.workload(Author, authorReads), g.workload(Author, { cnParts: cnPartsOf })],
-});
+export const authorAppOf = (limit: LoginLimit) =>
+  g.login(Qti, "author_app", [Author], {
+    connections: limit.connections,
+    workload: [g.workload(Author, authorReads), g.workload(Author, { cnParts: cnPartsOf })],
+  });
 
 /**
- * The author application's login, the type of {@link AuthorApp}: the type the runtime serves the
+ * The author application's login, the type of {@link authorAppOf}'s: the type the runtime serves the
  * login's committed workload as (`#pantry/db/served.ts`), read by `import type` alone.
  */
-export type AuthorAppLogin = typeof AuthorApp;
+export type AuthorAppLogin = ReturnType<typeof authorAppOf>;

@@ -36,7 +36,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 
-import { BuiltInVariable, DeclarationKind, NodeKind } from "#pantry/grammar/install.ts";
+import { anyText, BuiltInVariable, DeclarationKind, NodeKind } from "#pantry/grammar/install.ts";
 import type { Cardinality } from "#pantry/grammar/install.ts";
 import { ncNamePattern } from "#pantry/grammar/domains.ts";
 import { attributesOf } from "#pantry/qti/attributes.ts";
@@ -163,7 +163,7 @@ export const fieldBaseTypes = attributesOf("base-type", ["qti-value"]);
 /**
  * A text term a check reads: a row's text field, or a scalar term over one.
  */
-type TextTerm = g.Term<string, unknown, unknown, "text">;
+type TextTerm = g.TermOf<typeof anyText, unknown, unknown>;
 
 /**
  * State that one `xs:double` form is no greater than another, as `Slider_bounds` and

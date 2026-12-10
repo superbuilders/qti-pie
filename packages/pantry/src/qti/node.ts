@@ -199,103 +199,111 @@ export const Node = g.law(
     },
     ["package", "path", "start"],
     (n) => ({
-      ancestry: g.law(
-        entryOf("E1 derived"),
-        g.generated(g.bit(Flag), g.Bit.union(n.parentAncestry, Enters.row(n.kind))),
-      ),
-      charsAfterDigest: g.law(
-        entryOf("E1 derived"),
-        g.generated(g.sha256, g.Crypto.sha256(n.charsAfter)),
-      ),
-      charsWasDigest: g.law(
-        entryOf("E1 derived"),
-        g.generated(g.sha256, g.Crypto.sha256(n.charsWas)),
-      ),
-      language: g.law(
-        entryOf("E1 derived"),
-        g.generated(
-          g.closedId(Language),
+      ancestry: g.generated(g.bit(Flag), g.Bit.union(n.parentAncestry, Enters.row(n.kind))),
+      charsAfterDigest: g.generated(g.sha256, g.Crypto.sha256(n.charsAfter)),
+      charsWasDigest: g.generated(g.sha256, g.Crypto.sha256(n.charsWas)),
+      language: g.generated(
+        g.closedId(Language),
+        g.Logic.when(
+          RootLanguage.has(n.kind),
+          () => RootLanguage.at("language", n.kind),
           g.Logic.cond(
-            RootLanguage.has(n.kind),
-            RootLanguage.at("language", n.kind),
-            g.Logic.cond(
-              n.in(n.parentKind, languageCarriers),
-              n.parentLanguage,
-              Language.handle("none"),
-            ),
+            n.in(n.parentKind, languageCarriers),
+            n.parentLanguage,
+            Language.handle("none"),
           ),
         ),
       ),
-      nearest: g.law(
-        entryOf("N8 nearest"),
-        g.generated(
-          natural,
-          g.Logic.cond(n.in(n.parentKind, interactionKinds), n.parent, n.parentNearest),
-        ),
+      nearest: g.generated(
+        natural,
+        g.Logic.cond(n.in(n.parentKind, interactionKinds), n.parent, n.parentNearest),
       ),
-      nearestKind: g.law(
-        entryOf("N8 nearest"),
-        g.generated(
-          g.closedId(NodeKind),
-          g.Logic.cond(n.in(n.parentKind, interactionKinds), n.parentKind, n.parentNearestKind),
-        ),
+      nearestKind: g.generated(
+        g.closedId(NodeKind),
+        g.Logic.cond(n.in(n.parentKind, interactionKinds), n.parentKind, n.parentNearestKind),
       ),
-      state: g.law(
-        entryOf("N5 admitted"),
-        g.generated(
-          g.closedId(Position),
-          g.Logic.cond(
-            n.eq(n.start, 0n),
-            Position.handle("0"),
-            g.Logic.cond(
-              n.not(AdmissionIn.has(ContentModelOf.at("admission", n.parentKind), n.kind)),
-              n.was,
+      state: g.generated(
+        g.closedId(Position),
+        g.Logic.cond(
+          n.eq(n.start, 0n),
+          Position.handle("0"),
+          g.Logic.when(
+            AdmissionIn.has(ContentModelOf.at("admission", n.parentKind), n.kind),
+            () =>
               g.Logic.cond(
                 n.ne(
                   AdmissionIn.at("position", ContentModelOf.at("admission", n.parentKind), n.kind),
                   "0",
                 ),
                 AdmissionIn.at("position", ContentModelOf.at("admission", n.parentKind), n.kind),
-                g.Logic.cond(
-                  n.not(
-                    n.and([
-                      SharedModelOf.has(n.parentKind),
+                g.Logic.when(
+                  SharedModelOf.has(n.parentKind),
+                  () =>
+                    g.Logic.when(
                       SymbolSetOf.has(SharedModelOf.at("model", n.parentKind), n.kind),
-                    ]),
-                  ),
-                  n.was,
-                  g.Logic.cond(
-                    SharedStep.has(
-                      FollowSetOf.at("set", ContentModelOf.at("model", n.parentKind), n.was),
-                      SymbolSetOf.at("set", SharedModelOf.at("model", n.parentKind), n.kind),
-                    ),
-                    SharedStep.at(
-                      "to",
-                      FollowSetOf.at("set", ContentModelOf.at("model", n.parentKind), n.was),
-                      SymbolSetOf.at("set", SharedModelOf.at("model", n.parentKind), n.kind),
-                    ),
-                    g.Logic.cond(
-                      SymbolMember.has(
-                        SymbolSetOf.at("set", SharedModelOf.at("model", n.parentKind), n.kind),
-                        n.was,
-                      ),
+                      () => {
+                        /**
+                         * Where the predecessor's state is no position of the parent's model, a
+                         * key FollowSetOf lacks, the state is the symbol's: dead by law N5 fold,
+                         * which holds the predecessor's state to a position of its model.
+                         */
+                        const symbolState = g.Logic.cond(
+                          SymbolMember.has(
+                            SymbolSetOf.at("set", SharedModelOf.at("model", n.parentKind), n.kind),
+                            n.was,
+                          ),
+                          n.was,
+                          SymbolFirst.at(
+                            "position",
+                            SymbolSetOf.at("set", SharedModelOf.at("model", n.parentKind), n.kind),
+                          ),
+                        );
+
+                        return g.Logic.when(
+                          FollowSetOf.has(ContentModelOf.at("model", n.parentKind), n.was),
+                          () =>
+                            g.Logic.when(
+                              SharedStep.has(
+                                FollowSetOf.at(
+                                  "set",
+                                  ContentModelOf.at("model", n.parentKind),
+                                  n.was,
+                                ),
+                                SymbolSetOf.at(
+                                  "set",
+                                  SharedModelOf.at("model", n.parentKind),
+                                  n.kind,
+                                ),
+                              ),
+                              () =>
+                                SharedStep.at(
+                                  "to",
+                                  FollowSetOf.at(
+                                    "set",
+                                    ContentModelOf.at("model", n.parentKind),
+                                    n.was,
+                                  ),
+                                  SymbolSetOf.at(
+                                    "set",
+                                    SharedModelOf.at("model", n.parentKind),
+                                    n.kind,
+                                  ),
+                                ),
+                              symbolState,
+                            ),
+                          symbolState,
+                        );
+                      },
                       n.was,
-                      SymbolFirst.at(
-                        "position",
-                        SymbolSetOf.at("set", SharedModelOf.at("model", n.parentKind), n.kind),
-                      ),
                     ),
-                  ),
+                  n.was,
                 ),
               ),
-            ),
+            n.was,
           ),
         ),
       ),
-      stringValueDigest: g.law(
-        entryOf("E1 derived"),
-        g.generated(g.sha256, g.Crypto.sha256(n.stringValue)),
-      ),
+      stringValueDigest: g.generated(g.sha256, g.Crypto.sha256(n.stringValue)),
     }),
   ),
 );
@@ -348,9 +356,9 @@ export const typeGovernorOf = (
   kind: Parameters<typeof GoverningOf.has>[0],
   type: Parameters<typeof GoverningOf.has>[1],
 ) =>
-  g.Logic.cond(
+  g.Logic.when(
     GoverningOf.has(kind, type),
-    GoverningOf.at("governor", kind, type),
+    () => GoverningOf.at("governor", kind, type),
     KindGovernor.at("governor", kind),
   );
 
@@ -449,7 +457,7 @@ const positionOf = (n: NodeRow) => AdmissionIn.at("position", admissionOf(n), n.
  * @returns The predicate.
  */
 const positioned = (n: NodeRow) =>
-  n.and([admitsHere(n), n.or([element(n), n.ne(positionOf(n), "0")])]);
+  g.Logic.whenHolds(admitsHere(n), () => n.or([element(n), n.ne(positionOf(n), "0")]), false);
 
 /**
  * State that a row is an element whose text TextDomain checks: its governor is one of
@@ -570,9 +578,7 @@ const simplyGoverned = (n: NodeRow) => n.not(n.in(n.governor, openElementClasses
  *
  * Grizzle states its family over the members (φ₀), its intervals, T0 to T6 and the root pin.
  */
-export const nodeTree = g.tree(g.on(Node, "parent", "at"), g.fin(Node, "children"), {
-  root: ["package", "path"],
-});
+export const nodeTree = g.tree(Node, "parent", "at", "children");
 
 /**
  * The tree's members, every row but each document's root: the member side of every containment
@@ -642,8 +648,11 @@ const countedFold = g.fold(
       n.and([
         member(n),
         element(n),
-        CountedOf.has(n.parentKind),
-        n.eq(n.state, CountedOf.at("position", n.parentKind)),
+        g.Logic.whenHolds(
+          CountedOf.has(n.parentKind),
+          () => n.eq(n.state, CountedOf.at("position", n.parentKind)),
+          false,
+        ),
       ]),
     ),
     "package",
@@ -675,8 +684,11 @@ const barredFold = g.fold(
       n.and([
         member(n),
         element(n),
-        BarredOf.has(n.parentKind),
-        n.eq(n.state, BarredOf.at("position", n.parentKind)),
+        g.Logic.whenHolds(
+          BarredOf.has(n.parentKind),
+          () => n.eq(n.state, BarredOf.at("position", n.parentKind)),
+          false,
+        ),
       ]),
     ),
     "package",
@@ -832,9 +844,16 @@ export const nodeLawsByName = {
       n.or([
         n.not(member(n)),
         n.not(positioned(n)),
-        g.Bit.subset(
-          g.Bit.singleton(n.state),
-          FollowMember.row(FollowSetOf.at("set", ContentModelOf.at("model", n.parentKind), n.was)),
+        g.Logic.whenHolds(
+          FollowSetOf.has(ContentModelOf.at("model", n.parentKind), n.was),
+          () =>
+            g.Bit.subset(
+              g.Bit.singleton(n.state),
+              FollowMember.row(
+                FollowSetOf.at("set", ContentModelOf.at("model", n.parentKind), n.was),
+              ),
+            ),
+          false,
         ),
       ]),
     ),
@@ -843,20 +862,35 @@ export const nodeLawsByName = {
     g.check("N5_admitted", Node, (n) =>
       n.or([
         n.eq(n.start, 0n),
-        n.and([n.ne(positionOf(n), "0"), n.eq(n.state, positionOf(n))]),
-        n.and([n.eq(positionOf(n), "0"), n.not(element(n)), n.eq(n.state, n.was)]),
-        n.and([
-          n.eq(positionOf(n), "0"),
-          element(n),
-          SharedModelOf.has(n.parentKind),
-          SymbolSetOf.has(SharedModelOf.at("model", n.parentKind), n.kind),
-          g.Bit.subset(
-            g.Bit.singleton(n.state),
-            SymbolMember.row(
-              SymbolSetOf.at("set", SharedModelOf.at("model", n.parentKind), n.kind),
-            ),
-          ),
-        ]),
+        g.Logic.whenHolds(
+          admitsHere(n),
+          () =>
+            n.or([
+              n.and([n.ne(positionOf(n), "0"), n.eq(n.state, positionOf(n))]),
+              n.and([n.eq(positionOf(n), "0"), n.not(element(n)), n.eq(n.state, n.was)]),
+              n.and([
+                n.eq(positionOf(n), "0"),
+                element(n),
+                g.Logic.whenHolds(
+                  SharedModelOf.has(n.parentKind),
+                  () =>
+                    g.Logic.whenHolds(
+                      SymbolSetOf.has(SharedModelOf.at("model", n.parentKind), n.kind),
+                      () =>
+                        g.Bit.subset(
+                          g.Bit.singleton(n.state),
+                          SymbolMember.row(
+                            SymbolSetOf.at("set", SharedModelOf.at("model", n.parentKind), n.kind),
+                          ),
+                        ),
+                      false,
+                    ),
+                  false,
+                ),
+              ]),
+            ]),
+          false,
+        ),
       ]),
     ),
   ]),
@@ -872,14 +906,19 @@ export const nodeLawsByName = {
     g.check("N7_Counted", Node, (n) =>
       n.or([
         n.not(modeled(n)),
-        n.not(CountedOf.has(n.kind)),
-        n.and([
-          n.ge(n.countedChildren, CountedOf.at("min", n.kind)),
-          n.or([
-            n.not(CountedMax.has(n.kind)),
-            n.le(n.countedChildren, CountedMax.at("max", n.kind)),
-          ]),
-        ]),
+        g.Logic.whenHolds(
+          CountedOf.has(n.kind),
+          () =>
+            n.and([
+              n.ge(n.countedChildren, CountedOf.at("min", n.kind)),
+              g.Logic.whenHolds(
+                CountedMax.has(n.kind),
+                () => n.le(n.countedChildren, CountedMax.at("max", n.kind)),
+                true,
+              ),
+            ]),
+          true,
+        ),
       ]),
     ),
     g.key(g.on(cappedChildren, "package", "path", "parent", "state")),
@@ -888,7 +927,11 @@ export const nodeLawsByName = {
     g.check("N7_Last", Node, (n) =>
       n.or([
         n.not(modeled(n)),
-        FollowSetOf.at("ends", ContentModelOf.at("model", n.kind), n.lastState),
+        g.Logic.whenHolds(
+          FollowSetOf.has(ContentModelOf.at("model", n.kind), n.lastState),
+          () => FollowSetOf.at("ends", ContentModelOf.at("model", n.kind), n.lastState),
+          false,
+        ),
       ]),
     ),
   ]),
@@ -897,9 +940,15 @@ export const nodeLawsByName = {
     g.check("N7_barred_by", Node, (n) =>
       n.or([
         n.not(modeled(n)),
-        n.not(BarredOf.has(n.kind)),
-        g.Bit.disjoint(g.Bit.singleton(BarredOf.at("slot", n.kind)), n.attrs),
-        n.eq(n.barredChildren, 0n),
+        g.Logic.whenHolds(
+          BarredOf.has(n.kind),
+          () =>
+            n.or([
+              g.Bit.disjoint(g.Bit.singleton(BarredOf.at("slot", n.kind)), n.attrs),
+              n.eq(n.barredChildren, 0n),
+            ]),
+          true,
+        ),
       ]),
     ),
   ]),

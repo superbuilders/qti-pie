@@ -94,7 +94,7 @@ const rows: AnswerRows = {
   attempts: [],
   child: "child",
   contexts: [],
-  count: [],
+  count: { count: 0n },
   duration: [],
   item: "choice",
   members: [{ item: "choice", package: "package", path: "choice.xml", start: 1n }],

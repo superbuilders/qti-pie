@@ -76,7 +76,7 @@ export interface AnswerRows extends Pick<
     readonly path: string;
     readonly processing: AttemptProcessingValue;
   })[];
-  readonly count: readonly { readonly count: bigint }[];
+  readonly count: { readonly count: bigint };
   readonly duration: readonly { readonly micros: bigint }[];
   readonly item: string;
   /**
@@ -195,7 +195,7 @@ const sessionOf = Effect.fnUntraced(function* sessionOf(
     }),
     session: {
       duration: Number(rows.duration[0]?.micros ?? 0n) / 1_000_000,
-      numAttempts: rows.count[0]?.count ?? 0n,
+      numAttempts: rows.count.count,
       prior,
       seed,
       take,

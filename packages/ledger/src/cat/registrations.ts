@@ -88,7 +88,7 @@ import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
  * most {@link identifierBytes} UTF-8 bytes, the bound of every key text the ledger holds, which the
  * answer's check holds before any row is written (`#ledger/cat/validate.ts` `luidForm`).
  */
-export const catLuid = named("LUID bound", g.str.bytes(identifierBytes, someText));
+export const catLuid = named("LUID bound", g.str.and(g.str.bytes(identifierBytes), someText));
 
 /**
  * The key fields of a registration's section, the child of its clock: the test document's path,

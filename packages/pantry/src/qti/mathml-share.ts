@@ -61,7 +61,7 @@ export const ShareTarget = g.law(
     },
     ["package", "path", "start"],
     (t) => ({
-      idDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(t.id))),
+      idDigest: g.generated(g.sha256, g.Crypto.sha256(t.id)),
     }),
   ),
 );

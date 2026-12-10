@@ -18,11 +18,11 @@ CREATE FUNCTION "checks"."__constant_gstvxrlpel"() RETURNS bigint[] LANGUAGE sql
 
 REVOKE ALL ON FUNCTION "checks"."__constant_gstvxrlpel"() FROM PUBLIC;
 
-CREATE FUNCTION "checks"."__text_digest_2x5x4iwe4m"("text" "pg_catalog"."text") RETURNS "pg_catalog"."bytea"
+CREATE FUNCTION "checks"."__text_digest_t4dd2q37je"("text" "pg_catalog"."text") RETURNS "pg_catalog"."bytea"
 LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
 RETURN "pg_catalog"."sha256"("pg_catalog"."convert_to"($1::"pg_catalog"."text", 'UTF8'::"pg_catalog"."text"));
 
-REVOKE ALL ON FUNCTION "checks"."__text_digest_2x5x4iwe4m"("pg_catalog"."text") FROM PUBLIC;
+REVOKE ALL ON FUNCTION "checks"."__text_digest_t4dd2q37je"("pg_catalog"."text") FROM PUBLIC;
 
 CREATE FUNCTION "checks"."__check_names_ketpnmcchy"() RETURNS "pg_catalog"."name"[]
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
@@ -84,7 +84,7 @@ RETURN X'E0'::bit varying;
 
 REVOKE ALL ON FUNCTION "checks"."__record_refusal_live_anmys5y4zp"() FROM PUBLIC;
 
-CREATE FUNCTION "checks"."__row_4kaaiqgyvv"("p1" "pg_catalog"."text") RETURNS boolean
+CREATE FUNCTION "checks"."__row_ejux5no6ku"("p1" "pg_catalog"."text") RETURNS boolean
 LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
 AS $$
 BEGIN
@@ -92,11 +92,11 @@ BEGIN
 END
 $$;
 
-REVOKE ALL ON FUNCTION "checks"."__row_4kaaiqgyvv"("pg_catalog"."text") FROM PUBLIC;
+REVOKE ALL ON FUNCTION "checks"."__row_ejux5no6ku"("pg_catalog"."text") FROM PUBLIC;
 
-CREATE DOMAIN "checks"."__sha256" AS "pg_catalog"."bytea" CONSTRAINT "check" CHECK (VALUE IS NULL OR ("pg_catalog"."octet_length"(VALUE) = 32) IS TRUE);
+CREATE DOMAIN "checks"."__sha256" AS "pg_catalog"."bytea" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) = 32) IS TRUE);
 
-CREATE DOMAIN "checks"."__ledger_file_name" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NULL OR ("pg_catalog"."octet_length"(VALUE) <= 255) IS TRUE);
+CREATE DOMAIN "checks"."__ledger_file_name" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 255) IS TRUE);
 
 CREATE TABLE "checks"."__ledger" (
   "folder" "checks"."__ledger_file_name" NOT NULL,
@@ -147,11 +147,11 @@ CREATE TABLE "checks"."__drift_proofs" (
 
 REVOKE ALL ON TABLE "checks"."__drift_proofs" FROM PUBLIC;
 
-CREATE DOMAIN "checks"."check" AS smallint CONSTRAINT "check" CHECK (VALUE IS NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("checks"."__check_live_5s3pjckw3u"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
+CREATE DOMAIN "checks"."check" AS smallint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("checks"."__check_live_5s3pjckw3u"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
-CREATE DOMAIN "checks"."code" AS smallint CONSTRAINT "check" CHECK (VALUE IS NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 16 THEN "pg_catalog"."get_bit"("checks"."__code_live_f6yp6dx7tr"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
+CREATE DOMAIN "checks"."code" AS smallint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 16 THEN "pg_catalog"."get_bit"("checks"."__code_live_f6yp6dx7tr"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
-CREATE FUNCTION "checks"."__row_mz2kenomjq"("p1" "checks"."check", "p2" "checks"."code") RETURNS boolean
+CREATE FUNCTION "checks"."__row_w2wghk2wf5"("p1" "checks"."check", "p2" "checks"."code") RETURNS boolean
 LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
 AS $$
 BEGIN
@@ -159,15 +159,15 @@ BEGIN
 END
 $$;
 
-REVOKE ALL ON FUNCTION "checks"."__row_mz2kenomjq"("checks"."check", "checks"."code") FROM PUBLIC;
+REVOKE ALL ON FUNCTION "checks"."__row_w2wghk2wf5"("checks"."check", "checks"."code") FROM PUBLIC;
 
-CREATE DOMAIN "checks"."gate_grade" AS smallint CONSTRAINT "check" CHECK (VALUE IS NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 16 THEN "pg_catalog"."get_bit"("checks"."__gate_grade_live_ecget4gpxy"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
+CREATE DOMAIN "checks"."gate_grade" AS smallint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 16 THEN "pg_catalog"."get_bit"("checks"."__gate_grade_live_ecget4gpxy"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
-CREATE DOMAIN "checks"."pull_kind" AS smallint CONSTRAINT "check" CHECK (VALUE IS NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("checks"."__pull_kind_live_7ukl653eoy"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
+CREATE DOMAIN "checks"."pull_kind" AS smallint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("checks"."__pull_kind_live_7ukl653eoy"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
-CREATE DOMAIN "checks"."record_refusal" AS smallint CONSTRAINT "check" CHECK (VALUE IS NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("checks"."__record_refusal_live_anmys5y4zp"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
+CREATE DOMAIN "checks"."record_refusal" AS smallint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("checks"."__record_refusal_live_anmys5y4zp"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
-CREATE FUNCTION "checks"."__row_2qrg5vvd6w"("p1" "pg_catalog"."text") RETURNS "checks"."record_refusal"
+CREATE FUNCTION "checks"."__row_2s4rcf7ifg"("p1" "pg_catalog"."text") RETURNS "checks"."record_refusal"
 LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
 AS $$
 BEGIN
@@ -175,17 +175,17 @@ BEGIN
 END
 $$;
 
-REVOKE ALL ON FUNCTION "checks"."__row_2qrg5vvd6w"("pg_catalog"."text") FROM PUBLIC;
+REVOKE ALL ON FUNCTION "checks"."__row_2s4rcf7ifg"("pg_catalog"."text") FROM PUBLIC;
 
-CREATE DOMAIN "checks"."__domain_azhscbpabj" AS bigint CONSTRAINT "check" CHECK (VALUE IS NULL OR (VALUE >= 0::bigint) IS TRUE);
+CREATE DOMAIN "checks"."__domain_4rhue24ldm" AS bigint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (VALUE >= 0::bigint) IS TRUE);
 
-CREATE DOMAIN "checks"."__text_4f7z5e2bd6" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NULL OR (VALUE ~ '\A[\u0001-\U0010FFFF]+\Z'::"pg_catalog"."text") IS TRUE);
+CREATE DOMAIN "checks"."__text_lkuubpsre4" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 256 AND VALUE ~ '\A[\-\.0-9A-Z\_a-z]+\Z'::"pg_catalog"."text") IS TRUE);
 
-CREATE DOMAIN "checks"."__text_dnkyev2flm" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NULL OR ("pg_catalog"."octet_length"(VALUE) <= 256 AND VALUE ~ '\A[\-\.0-9A-Z\_a-z]+\Z'::"pg_catalog"."text") IS TRUE);
+CREATE DOMAIN "checks"."__text_xj2abuvygr" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (VALUE ~ '\A[a-z][\-0-9a-z]{0,62}\Z'::"pg_catalog"."text") IS TRUE);
 
-CREATE DOMAIN "checks"."__text_sg6rzm6gb5" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NULL OR (VALUE ~ '\A[a-z][\-0-9a-z]{0,62}\Z'::"pg_catalog"."text") IS TRUE);
+CREATE DOMAIN "checks"."__text_kdbckepoph" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 256 AND VALUE ~ '\A[\--9A-\[\]a-z]*\Z'::"pg_catalog"."text") IS TRUE);
 
-CREATE DOMAIN "checks"."__text_ptbuuwsap2" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NULL OR ("pg_catalog"."octet_length"(VALUE) <= 256 AND VALUE ~ '\A[\--9A-\[\]a-z]*\Z'::"pg_catalog"."text") IS TRUE);
+CREATE DOMAIN "checks"."__text_ugniunhv2k" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (VALUE ~ '\A[\u0001-\U0010FFFF]+\Z'::"pg_catalog"."text") IS TRUE);
 
 CREATE TYPE "checks"."__delta_news_canonical_0631_b_953083033_b_5_jb4nkobylw" AS ("source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
@@ -370,7 +370,7 @@ COMMENT ON FUNCTION "checks"."__constant_jkeig6pe6u"() IS 'closed constant 9a85b
 
 COMMENT ON FUNCTION "checks"."__constant_gstvxrlpel"() IS 'closed constant c427fae09b7804097d31fb93b1e70b8257e07cf67f56230c04504aa3309c9488';
 
-COMMENT ON FUNCTION "checks"."__text_digest_2x5x4iwe4m"("pg_catalog"."text") IS 'library function textDigest (da364432aaff69eb9ff03bb55dd710826331c1394522123ddfb92b1e3d7c5ba7)';
+COMMENT ON FUNCTION "checks"."__text_digest_t4dd2q37je"("pg_catalog"."text") IS 'library function textDigest (5b799d45e1e1dfe16d79af784d61db69c85462f75c00d450340f92fd5f14b049)';
 
 COMMENT ON FUNCTION "checks"."__check_names_ketpnmcchy"() IS 'names of roster Check (a684384818c45f4b1f563d748be0e18776480e090776087d231376dbd8803859)';
 
@@ -392,21 +392,21 @@ COMMENT ON FUNCTION "checks"."__pull_kind_live_7ukl653eoy"() IS 'live codes of r
 
 COMMENT ON FUNCTION "checks"."__record_refusal_live_anmys5y4zp"() IS 'live codes of roster RecordRefusal (172efd8b2eef24193d3dce248edca3d8416daad89c20bd6348c3a5d0e86d4d5b)';
 
-COMMENT ON FUNCTION "checks"."__row_4kaaiqgyvv"("pg_catalog"."text") IS 'row function ebd85bd6685341a45296d0e1bf0313159d9a696ae8ac78a12b363a711e3aaf0b';
+COMMENT ON FUNCTION "checks"."__row_ejux5no6ku"("pg_catalog"."text") IS 'row function 7a437f13027adbc1150c95177bef50af309e9184121db4efcb9f6fbe68253762';
 
-COMMENT ON FUNCTION "checks"."__row_mz2kenomjq"("checks"."check", "checks"."code") IS 'row function e6df92bb73ef0f83b84cd19a8d1691324293ac8e88f9473c3a947f3c8e08ca3f';
+COMMENT ON FUNCTION "checks"."__row_w2wghk2wf5"("checks"."check", "checks"."code") IS 'row function 5e18bc50221e3ef424ba6861a0cd068fdab96ec25fb30d772671889caf3378be';
 
-COMMENT ON FUNCTION "checks"."__row_2qrg5vvd6w"("pg_catalog"."text") IS 'row function 0dd0159b7686e563bb841d49811456b9abf29d1d2d54abc516c563308e61f15d';
+COMMENT ON FUNCTION "checks"."__row_2s4rcf7ifg"("pg_catalog"."text") IS 'row function 280aec5c8d867eebbb2923bd6b66a8be7611327ea5a2e22af6482f8bc9a8e5c2';
 
-COMMENT ON DOMAIN "checks"."__domain_azhscbpabj" IS 'domain of definition 39922592cedecf769d6df372d6df99e0b82206b0bf6dacd9722d0490f83cc782';
+COMMENT ON DOMAIN "checks"."__domain_4rhue24ldm" IS 'domain of definition 61283aac928bbb8d77b28ebcd8f7209b7bcd7ae09df73f712c3056eb0104d4dd';
 
-COMMENT ON DOMAIN "checks"."__text_4f7z5e2bd6" IS 'text domain of definition 0f9fedc090782d30b6e3be7fc8368fa4f1752c27eaba3fd84e93b77454a35c07';
+COMMENT ON DOMAIN "checks"."__text_lkuubpsre4" IS 'text domain of definition 62b6536f69038d627ff5f8c3adcb4f3e2b8281a7aa97e17d7b251592e3850e35';
 
-COMMENT ON DOMAIN "checks"."__text_dnkyev2flm" IS 'text domain of definition 3baa06dd82d23abb9d6e7f460956960508d934110a3dc677d57744ab17b1c122';
+COMMENT ON DOMAIN "checks"."__text_xj2abuvygr" IS 'text domain of definition 6d93639fabd94cb603d076ca1268c8c6f2f446b106c51edd22d495fa7e71bd18';
 
-COMMENT ON DOMAIN "checks"."__text_sg6rzm6gb5" IS 'text domain of definition 8796a4f519eea31c758b558ac227f0e23ae17fed7ca557738d408f95b7a338b6';
+COMMENT ON DOMAIN "checks"."__text_kdbckepoph" IS 'text domain of definition c94286ab6f31114474778f18de5052296b3319766efbf7835f2e98d49af29dac';
 
-COMMENT ON DOMAIN "checks"."__text_ptbuuwsap2" IS 'text domain of definition ece49a89bc409a189bda33a6cb35eada597be269b9a42e9f3fc53b9120704c59';
+COMMENT ON DOMAIN "checks"."__text_ugniunhv2k" IS 'text domain of definition f2db715a6fcaf62fc93450eb347b260171a02759e68fc95a607f3ed95be91138';
 
 COMMENT ON TYPE "checks"."__delta_news_canonical_0631_b_953083033_b_5_jb4nkobylw" IS 'delta of news of __canonical_0631b953083033b5';
 

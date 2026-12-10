@@ -22,19 +22,19 @@ import type { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
  * A sitting's key as a parent row carries it: its child and its stage.
  */
 export type SittingTerms = Readonly<{
-  child: g.TermOf<typeof LearnerId>;
-  stage: g.TermOf<typeof SittingKey>;
+  child: g.TermOf<typeof LearnerId, unknown, g.InputOrigin>;
+  stage: g.TermOf<typeof SittingKey, unknown, g.InputOrigin>;
 }>;
 
 /**
  * A save's key as a parent row carries it: its item session's and its instant.
  */
 type SaveKey = Readonly<{
-  at: g.TermOf<typeof g.instant>;
-  child: g.TermOf<typeof LearnerId>;
-  package: g.TermOf<typeof PackageName>;
-  path: g.TermOf<typeof EntryPath>;
-  stage: g.TermOf<typeof SittingKey>;
+  at: g.TermOf<typeof g.instant, unknown, g.InputOrigin>;
+  child: g.TermOf<typeof LearnerId, unknown, g.InputOrigin>;
+  package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
+  path: g.TermOf<typeof EntryPath, unknown, g.InputOrigin>;
+  stage: g.TermOf<typeof SittingKey, unknown, g.InputOrigin>;
 }>;
 
 /**

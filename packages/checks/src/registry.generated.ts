@@ -29,11 +29,13 @@ export const rulesFiles = [
   "packages/plate/src/alpha/record-keys.ts",
   "packages/plate/src/alpha/test-part-modes.ts",
   "packages/plate/src/xs-boolean.ts",
+  "vendor/grizzle/packages/text/src/base/invariant.ts",
+  "vendor/grizzle/packages/text/src/base/nonempty.ts",
+  "vendor/grizzle/packages/text/src/base/result.ts",
   "vendor/grizzle/packages/text/src/decode.ts",
   "vendor/grizzle/packages/text/src/lower.generated.ts",
   "vendor/grizzle/packages/text/src/text.ts",
   "vendor/grizzle/packages/text/src/uri.ts",
-  "vendor/grizzle/packages/text/src/utf8.ts",
 ] as const;
 
 /**
@@ -50,6 +52,6 @@ export const rulesPackages = [
  * The closure's hash, 32 bytes: its files, packages, built-ins and Node runtime.
  */
 export const rulesDigest: readonly number[] = [
-  46, 5, 107, 180, 128, 10, 254, 220, 175, 248, 59, 124, 116, 0, 4, 251, 205, 126, 150, 66, 184,
-  169, 115, 173, 40, 125, 217, 53, 71, 31, 72, 148,
+  77, 89, 212, 78, 141, 162, 118, 217, 55, 142, 11, 16, 227, 121, 147, 180, 143, 228, 214, 95, 82,
+  113, 63, 219, 64, 184, 200, 0, 186, 60, 16, 10,
 ];

@@ -116,6 +116,7 @@
  * @see {@link https://www.rfc-editor.org/rfc/rfc5646#section-2.1.1 | RFC 5646, §2.1.1 Formatting of Language Tags}
  */
 import * as g from "@bjornpagen/grizzle";
+import type { Identity } from "#pantry/grammar/install.ts";
 import { NodeKind, TextDomain, ValueIdentity, natural } from "#pantry/grammar/install.ts";
 import { Attribute, attributesOf, identityIn, namedOn } from "#pantry/qti/attributes.ts";
 import { Document } from "#pantry/qti/chardata.ts";
@@ -222,7 +223,7 @@ export const PlacedId = g.law(
     },
     ["package", "assembly", "instance", "start"],
     (p) => ({
-      idDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(p.id))),
+      idDigest: g.generated(g.sha256, g.Crypto.sha256(p.id)),
     }),
   ),
 );
@@ -251,16 +252,34 @@ export const identityRelations = [DocumentId, PlacedId, ShareFragment] as const;
 type AttributeRow = g.RowScalars<typeof Attribute>;
 
 /**
- * Read the identity type of an element's text: its governor's `TextDomain`'s `ValueIdentity`. It
- * is absent where the governor has no simple content or its domain no
- * identity: a selection leaves such an element out, and a check refuses it. Exported for the view
- * of an IDREF text's tokens (`TextIdref`, `#pantry/qti/names.ts`).
+ * State that an element's text is of one of `identities`: its governor's `TextDomain` has a
+ * `ValueIdentity` naming one of them. It is false where the governor has no simple content or its
+ * domain no identity, so a selection leaves such an element out. Exported for the view of an IDREF
+ * text's tokens (`TextIdref`, `#pantry/qti/names.ts`).
  *
  * @param governor - The element's governor.
- * @returns The closed read.
+ * @param identities - The identity types.
+ * @returns The predicate.
  */
-export const textIdentityOf = (governor: Parameters<typeof TextDomain.at>[1]) =>
-  ValueIdentity.at("identity", TextDomain.at("domain", governor));
+export const textIdentityIn = (
+  governor: Parameters<typeof TextDomain.at>[1],
+  identities: readonly (typeof Identity.handles)[number][],
+) =>
+  g.Logic.whenHolds(
+    TextDomain.has(governor),
+    () =>
+      g.Logic.whenHolds(
+        ValueIdentity.has(TextDomain.at("domain", governor)),
+        () =>
+          g.Logic.or(
+            identities.map((identity) =>
+              g.Logic.eq(ValueIdentity.at("identity", TextDomain.at("domain", governor)), identity),
+            ),
+          ),
+        false,
+      ),
+    false,
+  );
 
 /**
  * State that an attribute is ID-typed: its domain is an `xs:ID` one, or it is one of
@@ -293,7 +312,7 @@ export const idAttributes = g.select(Attribute, idTyped);
  * of an `xs:ID` domain, bound to their parent. TextDomain holds the text to an NCName once
  * collapsed (spec readings `ncname-names` and `id-is-ncname`), as AL1 holds an attribute's form.
  */
-const idTextNodes = g.select(Node, (n) => n.in(textIdentityOf(n.governor), ["ID"]));
+const idTextNodes = g.select(Node, (n) => textIdentityIn(n.governor, ["ID"]));
 
 /**
  * The IDs an attribute carries: those whose owner is their own element.

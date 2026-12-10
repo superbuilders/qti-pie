@@ -57,7 +57,7 @@ const fixtures = inject("fixtures");
 const deadlock: gRuntime.CallError = {
   _tag: "transient",
   message: "deadlock detected",
-  reason: "Deadlock",
+  reason: { _tag: "Deadlock" },
   retry: "safe",
 };
 
@@ -76,7 +76,7 @@ const commitUnknown: gRuntime.CallError = {
  * session sets, and the logins', which sign in, each a NOINHERIT member of its one role.
  */
 const installedRoles = Effect.gen(function* installedRolesOf() {
-  const space = gRuntime.roleSpace((yield* installationConnection).rolePrefix);
+  const space = (yield* installationConnection).roleSpace;
 
   return {
     author: gRuntime.roleNameOf(Author, space),
@@ -134,7 +134,7 @@ const refusalAs = (login: string, statements: readonly string[]) =>
   Effect.gen(function* refusedAs() {
     const connection = yield* installationConnection;
     const { transport } = yield* migrationConnection;
-    const secret = yield* connection.password(login);
+    const secret = yield* connection.transport.credential.password(login);
     const client = new Client({
       database: connection.database,
       host: transport.host,

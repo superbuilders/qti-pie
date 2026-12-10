@@ -85,7 +85,7 @@ export const DataSsmlMember = g.law(
     { at: natural, member: Chars, package: PackageName, path: EntryPath, start: natural },
     ["package", "path", "start", "at"],
     (m) => ({
-      memberDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(m.member))),
+      memberDigest: g.generated(g.sha256, g.Crypto.sha256(m.member)),
     }),
   ),
 );
@@ -112,11 +112,8 @@ export const DataSsmlProperty = g.law(
     },
     ["package", "path", "start", "member", "at"],
     (p) => ({
-      memberNameDigest: g.law(
-        entryOf("E1 derived"),
-        g.generated(g.sha256, g.Crypto.sha256(p.memberName)),
-      ),
-      nameDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(p.name))),
+      memberNameDigest: g.generated(g.sha256, g.Crypto.sha256(p.memberName)),
+      nameDigest: g.generated(g.sha256, g.Crypto.sha256(p.name)),
     }),
   ),
 );

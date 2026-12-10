@@ -813,10 +813,6 @@ export const ledgerLaws = {
       "src/rubrics.ts RubricUse: a package's use of a version carries the version's digest, so a version published again with other content is refused",
   },
 
-  "Value digest": {
-    source:
-      "src/ledger.ts imaged: a multiple's member is keyed by `image`, the SHA-256 of its cell's identity (`QtiValue.digest`: its tag and each field's image, a float by its IEEE 754 bits with every NaN one, a text by its length-prefixed UTF-8), which PostgreSQL generates from the value, so a value too wide for a B-tree entry is keyed by its 32 bytes and two members are one exactly where the cell's equality holds them one",
-  },
   "Value in its header": {
     source:
       "src/ledger.ts: a value's row is in the relation of its declared cardinality beside its header ('Snapshot<Single|Multiple|Ordered|Record>' and TestOutcome's alike), so a value's row has its header's",
@@ -848,14 +844,26 @@ export const ledgerLaws = {
 export type LedgerLawName = keyof typeof ledgerLaws;
 
 /**
+ * A declaration `g.law` takes, which it holds to state a law of its own.
+ */
+type LawDeclaration = Parameters<typeof g.law>[1];
+
+/**
+ * A declaration `S` as `g.law` takes it, read off `g.law`'s own parameter so the declaration keeps
+ * its own type through {@link named}.
+ */
+type Filed<S extends LawDeclaration> = Parameters<typeof g.law<string, S>>[1];
+
+/**
  * A declaration with its law's catalog entry, grizzle's `law` of the name and its source: a
- * statement, a relation (its primary key's law), a generated field or a text type (its pattern's).
+ * statement, a relation (its primary key's law), a sealed unit, a domain or a text type (its
+ * pattern's).
  *
  * @param name The law's name in {@link ledgerLaws}.
  * @param declaration The declaration the law comes from.
  * @returns The declaration's copy, carrying the entry, which the level declares and reads.
  */
-export const named = <const S extends Parameters<typeof g.law>[1]>(
+export const named = <const S extends LawDeclaration>(
   name: LedgerLawName,
-  declaration: S,
-): S => g.law({ name, source: ledgerLaws[name].source }, declaration);
+  declaration: Filed<S>,
+): S => g.law<string, S>({ name, source: ledgerLaws[name].source }, declaration);

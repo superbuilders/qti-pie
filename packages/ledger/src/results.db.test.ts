@@ -1330,16 +1330,16 @@ const signRelations: ReadonlySet<string> = new Set([
 const signedAlone = (
   outcome: Readonly<{
     _tag: string;
-    counts?: Iterable<Readonly<{ added: bigint; deleted: bigint; put: bigint; relation: string }>>;
+    counts?: Readonly<Record<string, Readonly<{ added: bigint; deleted: bigint; put: bigint }>>>;
   }>,
 ) => {
-  const counts = Arr.fromIterable(outcome.counts ?? []);
+  const counts = Object.entries(outcome.counts ?? {});
 
   return (
     outcome._tag === "accepted" &&
-    counts.some(({ added, put, relation }) => relation === "Presence" && added + put > 0n) &&
+    counts.some(([relation, { added, put }]) => relation === "Presence" && added + put > 0n) &&
     counts.every(
-      ({ added, deleted, put, relation }) =>
+      ([relation, { added, deleted, put }]) =>
         signRelations.has(relation) || added + deleted + put === 0n,
     )
   );
@@ -7808,13 +7808,11 @@ const holdClockBudget = Effect.gen(function* clockBudget() {
     }),
   );
   assert.isTrue(
-    largeClocks.some((plan) =>
-      readRelationsOf(plan.plan).some((relation) => relation.startsWith(canonicalLead)),
-    ),
+    readRelationsOf(largeClocks.plan).some((relation) => relation.startsWith(canonicalLead)),
     "the part clocks' read reads some canonical relation, by its plan",
   );
   assert.deepStrictEqual(
-    largeClocks.flatMap((plan) => wholeReadsOf(plan.plan)),
+    wholeReadsOf(largeClocks.plan),
     [],
     "the part clocks' read reads no relation whole at fifty stretches a part",
   );

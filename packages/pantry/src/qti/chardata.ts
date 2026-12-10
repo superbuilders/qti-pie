@@ -287,7 +287,7 @@ export const NamespaceUri = g.law(
  */
 export const ForeignNamespace = g.law(
   entryOf("Key text bound"),
-  g.str.bytes(foreignNameBytes, Chars),
+  g.str.and(g.str.bytes(foreignNameBytes), Chars),
 );
 
 /**
@@ -302,7 +302,7 @@ export const ForeignNamespace = g.law(
  */
 const ForeignLocal = g.law(
   entryOf("Key text bound"),
-  g.str.bytes(foreignNameBytes, g.str.regex(`^${ncName}$`)),
+  g.str.and(g.str.bytes(foreignNameBytes), g.str.regex(`^${ncName}$`)),
 );
 
 /**
@@ -314,7 +314,7 @@ const ForeignLocal = g.law(
  */
 export const ExpandedName = g.law(
   entryOf("Key text bound"),
-  g.str.bytes(foreignNameBytes + 1 + foreignNameBytes, Chars),
+  g.str.and(g.str.bytes(foreignNameBytes + 1 + foreignNameBytes), Chars),
 );
 
 /**
@@ -526,7 +526,7 @@ export const Namespace = g.law(
     },
     ["package", "path", "start", "at"],
     (n) => ({
-      prefixDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(n.prefix))),
+      prefixDigest: g.generated(g.sha256, g.Crypto.sha256(n.prefix)),
     }),
   ),
 );
@@ -554,10 +554,7 @@ export const OpenElementName = g.law(
     },
     ["package", "path", "start"],
     (o) => ({
-      expanded: g.law(
-        entryOf("E1 derived"),
-        g.generated(ExpandedName, g.Text.concat(g.Text.concat(o.namespace, "}"), o.local)),
-      ),
+      expanded: g.generated(ExpandedName, g.Text.concat(g.Text.concat(o.namespace, "}"), o.local)),
     }),
   ),
 );

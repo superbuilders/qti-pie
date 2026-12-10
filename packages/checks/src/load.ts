@@ -9,6 +9,7 @@
  *
  * @module
  */
+import { checksConnections } from "#checks/connections.ts";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { installationConnection } from "@qti-pie/pantry/db/connection.ts";
@@ -45,9 +46,10 @@ export class LoadRefused extends Schema.TaggedError<LoadRefused>()("LoadRefused"
 }
 
 /**
- * One session: a host's calls on either login run one after another.
+ * The command line's pool of each login: its whole connection limit, since it is the one process
+ * that opens the installation's logins (`#checks/connections.ts`).
  */
-const onePool = { max: 1 } as const;
+const loginPool = { kind: "kept", max: checksConnections } as const;
 
 /**
  * The served loader login its layer was built over.
@@ -71,7 +73,7 @@ export const LoaderLayer = Layer.unwrap(
     const connection = yield* installationConnection;
 
     return Layer.merge(
-      gRuntime.DbLayer.make({ ...connection, login: checkLoader, pool: onePool }),
+      gRuntime.DbLayer.make({ ...connection, login: checkLoader, pool: loginPool }),
       Layer.succeed(LoaderServed, checkLoader),
     );
   }),
@@ -85,7 +87,7 @@ export const ReaderLayer = Layer.unwrap(
     const connection = yield* installationConnection;
 
     return Layer.merge(
-      gRuntime.DbLayer.make({ ...connection, login: checkReader, pool: onePool }),
+      gRuntime.DbLayer.make({ ...connection, login: checkReader, pool: loginPool }),
       Layer.succeed(ReaderServed, checkReader),
     );
   }),

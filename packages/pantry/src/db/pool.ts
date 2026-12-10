@@ -1,0 +1,121 @@
+/**
+ * How many sessions of a login one process opens: its share of the login's connection limit.
+ *
+ * A login's connection limit (grizzle's `connections`, its role's CONNECTION LIMIT) is its
+ * installation's, the most sessions of it the server admits at once across every process that
+ * signs in as it, and a session past it is refused (53300, `loginConnectionLimit`). So each process
+ * holds a share of it: the limit divided by the processes that open the login at once,
+ * `QTI_PIE_PG_PROCESSES`, rounded down. Their pools together never pass the limit, and a process
+ * count the limit cannot give one session each is refused before any connects.
+ *
+ * @module
+ */
+import type * as gRuntime from "@bjornpagen/grizzle/runtime";
+import { Config, Effect, Schema } from "effect";
+
+/**
+ * The most sessions node-postgres's pool holds where its caller gives no max: the pool of a process
+ * that is the only one opening its logins, the command line's.
+ *
+ * @limitKind published
+ * @owner pg-pool 3.14.0 (node-postgres's Pool, which grizzle's session pool is)
+ * @unit sessions
+ * @scope one pool's sessions, pg-pool's default where its caller gives no max
+ * @constraint configurable default
+ * @source https://github.com/brianc/node-postgres/blob/pg-pool%403.14.0/packages/pg-pool/index.js#L89
+ * @quote this.options.max = this.options.max || this.options.poolSize || 10
+ * @verified 2026-11-16
+ */
+export const pgPoolMaxDefault = 10;
+
+/**
+ * The sessions of each of its logins pantry's own installation admits at once: its command line,
+ * one process whose pool holds node-postgres's default ({@link pgPoolMaxDefault}), 1 x 10. A test
+ * run of pantry's suite opens this installation too, its processes within it
+ * (`#pantry/test/database-workers.ts`), each holding its share ({@link poolShareOf}).
+ */
+export const pantryConnections = pgPoolMaxDefault;
+
+/**
+ * How many processes open an installation's logins at once: a positive safe integer, the one
+ * type a process's share is divided by, so no share is of none or of a part of a process.
+ */
+export const Processes = Schema.Number.check(
+  Schema.makeFilter((processes: number) => Number.isSafeInteger(processes) && processes >= 1, {
+    message:
+      "Set QTI_PIE_PG_PROCESSES to the number of processes that open this installation's logins at once, a positive integer: 1 for the command line",
+  }),
+).pipe(Schema.brand("Processes"));
+
+/**
+ * A count of processes ({@link Processes}).
+ */
+export type Processes = typeof Processes.Type;
+
+/**
+ * The processes that open an installation's logins at once, `QTI_PIE_PG_PROCESSES`
+ * ({@link Processes}): 1 for the command line, one per worker for a test run.
+ */
+export const sharingProcesses = Config.schema(
+  Schema.NumberFromString.pipe(Schema.decodeTo(Processes)),
+  "QTI_PIE_PG_PROCESSES",
+);
+
+/**
+ * The processes `QTI_PIE_PG_PROCESSES` names are more than a login's connection limit, so no share
+ * of it holds a session.
+ */
+export class PoolShareRefused extends Schema.TaggedError<PoolShareRefused>()("PoolShareRefused", {
+  connections: Schema.Number,
+  login: Schema.String,
+  processes: Schema.Number,
+}) {
+  /**
+   * The login, its limit, the processes, and how to bring them within it.
+   */
+  override get message(): string {
+    return `The login ${this.login} admits ${String(this.connections)} sessions at once, fewer than the ${String(this.processes)} processes QTI_PIE_PG_PROCESSES says open it, so no process has a session of its own. Run at most ${String(this.connections)} processes against this installation and set QTI_PIE_PG_PROCESSES to their number, or install the login with a larger connection limit.`;
+  }
+}
+
+/**
+ * A pool of at most `max` sessions, each kept open once opened: grizzle's `PoolBounds` of kind
+ * `kept`, whose `max` a process's own concurrency reads.
+ */
+export type KeptPool = Extract<gRuntime.PoolBounds, { readonly kind: "kept" }>;
+
+/**
+ * The pool of a login in this process: the login's connection limit divided by the processes
+ * that open it at once, rounded down, kept open once opened, since grizzle closes no session for
+ * being idle.
+ *
+ * @param login - The login, its name and its connection limit.
+ * @param login.connections - Its connection limit.
+ * @param login.name - Its name.
+ * @param processes - The processes that open it at once.
+ * @returns The pool, or the refusal where the processes are more than the limit.
+ */
+export const poolShareOf = (
+  login: { readonly connections: number; readonly name: string },
+  processes: Processes,
+): Effect.Effect<KeptPool, PoolShareRefused> => {
+  const max = Math.floor(login.connections / processes);
+
+  return max >= 1
+    ? Effect.succeed<KeptPool>({ kind: "kept", max })
+    : Effect.fail(
+        new PoolShareRefused({ connections: login.connections, login: login.name, processes }),
+      );
+};
+
+/**
+ * The pool of a login in this process, its share of the login's limit by
+ * `QTI_PIE_PG_PROCESSES` ({@link poolShareOf}).
+ *
+ * @param login - The login, its name and its connection limit.
+ * @param login.connections - Its connection limit.
+ * @param login.name - Its name.
+ * @returns The pool.
+ */
+export const loginPoolOf = (login: { readonly connections: number; readonly name: string }) =>
+  Effect.flatMap(sharingProcesses, (processes) => poolShareOf(login, processes));

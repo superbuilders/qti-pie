@@ -28,7 +28,7 @@ import { onePool, SuiteLogin } from "#ledger/test/result-suite.ts";
 /**
  * The clocked login served from its file compiled for a moved clock.
  */
-type MovedLogin = gRuntime.ServedLogin<typeof ResultSuite>;
+type MovedLogin = gRuntime.ServedLogin<typeof ResultSuite, "moved">;
 
 /**
  * The database layer of the moved login over the file's copy, one session, as the suite's own.

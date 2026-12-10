@@ -11,6 +11,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { runDatabaseSetup } from "@qti-pie/pantry/test/run-database.ts";
+import { resultWorkers } from "#ledger/test/result-connections.ts";
 import { resultSettingsOf } from "#ledger/test/result-database.ts";
 
 /**
@@ -21,9 +22,10 @@ const ledger = path.resolve(import.meta.dirname, "..", "..");
 /**
  * The run's database, the result composition installed in its result database.
  */
-const runOpened = runDatabaseSetup([
-  { config: path.join(ledger, "grizzle.result.config.ts"), settingsOf: resultSettingsOf },
-]);
+const runOpened = runDatabaseSetup(
+  [{ config: path.join(ledger, "grizzle.result.config.ts"), settingsOf: resultSettingsOf }],
+  resultWorkers,
+);
 
 /**
  * Generates the result composition's migrations, then opens the run's database with them installed.

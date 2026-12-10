@@ -3,14 +3,14 @@
  * lists that say whether a graded write claims its keys (catStrataWrites): a session's claims
  * (catClaims), a sitting's (sittingClaims), the latest feeds it puts (catPuts), or unclaimed, keyed
  * by the write's own instant (catUnclaimed). The strata's writes are read from their own type, the
- * union of the relation names their members write (grizzle's ChangeSet `Writes`), so a relation the
+ * union of the stored relations their outcome counts (grizzle's `OutcomeOf`), so a relation the
  * strata come to write that no list names fails the typecheck, and so does one a list names that
  * the strata do not write: no claim a racing write makes is ever left out of what the shell answers
  * as stale (`#ledger/grading/shell.ts`).
  *
  * @module
  */
-import type * as g from "@bjornpagen/grizzle";
+import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assert, describe, expectTypeOf, it } from "@effect/vitest";
 import {
   catClaims,
@@ -22,9 +22,10 @@ import {
 import type { catStrataOf } from "#ledger/cat-writes.ts";
 
 /**
- * The relations a ChangeSet writes, its type's `Writes`.
+ * The stored relations a ChangeSet writes, the keys of its accepted outcome's counts (grizzle's
+ * `OutcomeOf`), one per relation it writes.
  */
-type WritesOf<C> = C extends g.ChangeSet<infer _S, infer _P, infer W, infer _R> ? W : never;
+type WritesOf<C> = keyof Extract<gRuntime.OutcomeOf<C>, { readonly _tag: "accepted" }>["counts"];
 
 /**
  * The CAT strata, over the Delivery level.

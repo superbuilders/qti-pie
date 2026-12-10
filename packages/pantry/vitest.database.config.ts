@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { databaseWorkers } from "#pantry/test/database-workers.ts";
 
 /**
  * Pantry's database suites, the test modules named `*.db.test.ts` or `*.packaging.test.ts`, which
@@ -26,6 +27,11 @@ export default defineConfig({
     ],
     hookTimeout: 0,
     include: ["src/**/*.db.test.ts", "src/**/*.packaging.test.ts"],
+    /**
+     * As many workers as the installation's connection limit leaves each, and the one child it
+     * may spawn, a session of every login (`#pantry/test/database-workers.ts`).
+     */
+    maxWorkers: databaseWorkers,
     reporters: [
       "default",
       ["@bjornpagen/testing/vitest/reporter", { examples: { kind: "allowed" } }],

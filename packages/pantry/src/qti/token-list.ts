@@ -67,14 +67,8 @@ type TokenRow = g.RowScalars<g.Relation<string, typeof tokenFields, readonly ["a
  * @returns Its generated digests.
  */
 export const piecesDigests = (t: Pick<TokenRow, "piecesAfter" | "piecesWas">) => ({
-  piecesAfterDigest: g.law(
-    entryOf("E1 derived"),
-    g.generated(g.sha256, g.Crypto.sha256(t.piecesAfter)),
-  ),
-  piecesWasDigest: g.law(
-    entryOf("E1 derived"),
-    g.generated(g.sha256, g.Crypto.sha256(t.piecesWas)),
-  ),
+  piecesAfterDigest: g.generated(g.sha256, g.Crypto.sha256(t.piecesAfter)),
+  piecesWasDigest: g.generated(g.sha256, g.Crypto.sha256(t.piecesWas)),
 });
 
 /**
@@ -94,10 +88,7 @@ type OwnerRow = g.RowScalars<
  * @returns Its generated digest.
  */
 export const tokenTextDigest = (o: OwnerRow) => ({
-  tokenTextDigest: g.law(
-    entryOf("E1 derived"),
-    g.generated(g.sha256, g.Crypto.sha256(o.tokenText)),
-  ),
+  tokenTextDigest: g.generated(g.sha256, g.Crypto.sha256(o.tokenText)),
 });
 
 /**

@@ -152,17 +152,38 @@ export const statedLaws = (): readonly (readonly [g.Law, LawName])[] => statedIn
 
 /**
  * The law `Qti` states that a law's shape spells, as grizzle's `lawsOf` names it, its catalog entry
- * included: the one grizzle's `sameLaw` holds to be the shape read with that law's own entry, since
- * a shape, a test's or a statement's spelling of the law, carries none.
+ * included: the one whose id (grizzle's `lawIdOf`, which reads what a law states and no entry) is
+ * the shape's, since a shape, a test's or a statement's spelling of the law, carries no entry.
  *
  * @param spelled - The law as its sides spell it.
  * @returns The stated law, or none where `Qti` states no such law.
  */
 export const schemaLawOf = (spelled: g.StatedLaw): Option.Option<g.Law> =>
-  Arr.findFirst(
-    schemaLawsOf(Qti),
-    (law) => law.kind !== "above" && g.sameLaw(law, { ...spelled, entry: law.entry }),
+  Option.fromUndefinedOr(qtiLawIdOf(spelled)).pipe(
+    Option.flatMap((id) => Arr.findFirst(gCompile.lawsOf(Qti), (stated) => stated.id === id)),
+    Option.map(({ law }) => law),
   );
+
+/**
+ * Whether two laws are one law `Qti` states: the same value, or two whose ids grizzle's `lawIdOf`
+ * gives alike, a law's one identity, which reads what it states and no catalog entry. A law `Qti`
+ * does not state, or one of the levels above, is one only with itself.
+ *
+ * @param left - A law.
+ * @param right - Another.
+ * @returns Whether they are one.
+ */
+export const oneQtiLaw = (left: g.Law | g.StatedLaw, right: g.Law | g.StatedLaw): boolean => {
+  if (left === right) {
+    return true;
+  }
+  if (left.kind === "above" || right.kind === "above") {
+    return false;
+  }
+  const id = qtiLawIdOf(left);
+
+  return id !== undefined && id === qtiLawIdOf(right);
+};
 
 /**
  * Build a law as a refusal of it carries it: the law, and its id, the one `lawIdOf(Qti)` gives the

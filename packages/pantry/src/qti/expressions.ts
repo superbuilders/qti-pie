@@ -145,14 +145,8 @@ export const PlacedExpression = g.law(
     },
     ["package", "assembly", "instance", "path", "start"],
     (r) => ({
-      baseTypeBit: g.law(
-        entryOf("E1 derived"),
-        g.generated(g.bit(ValueBase), ValueBaseBit.row(r.baseType)),
-      ),
-      cardinalityBit: g.law(
-        entryOf("E1 derived"),
-        g.generated(g.bit(ValueCardinality), ValueCardinalityBit.row(r.cardinality)),
-      ),
+      baseTypeBit: g.generated(g.bit(ValueBase), ValueBaseBit.row(r.baseType)),
+      cardinalityBit: g.generated(g.bit(ValueCardinality), ValueCardinalityBit.row(r.cardinality)),
     }),
   ),
 );
@@ -282,10 +276,7 @@ export const LiteralTyped = g.law(
     },
     ["package", "path", "start"],
     (l) => ({
-      baseType: g.law(
-        entryOf("E1 derived"),
-        g.generated(g.closedId(ValueBase), ValueBaseOf.at("value", l.typeCode)),
-      ),
+      baseType: g.generated(g.closedId(ValueBase), ValueBaseOf.at("value", l.typeCode)),
     }),
   ),
 );
@@ -343,21 +334,25 @@ const referringKinds = [...new Set(processingReferences.map(({ kind }) => kind))
 const references = g.select(Attribute, (a) =>
   a.and([
     a.in(a.kind, referringKinds),
-    g.Bit.subset(g.Bit.singleton(a.name), VariableReference.row(a.kind)),
-    a.or([
-      a.and([
-        a.eq(VariableReference.at("spelling", a.kind, a.name), "bare"),
-        g.Text.matches(a.lexical, namingPattern),
+    g.Logic.whenHolds(
+      VariableReference.has(a.kind, a.name),
+      () =>
         a.or([
-          a.not(a.in(a.kind, floatReferenceKinds)),
-          a.not(g.Text.matches(a.lexical, floatName)),
+          a.and([
+            a.eq(VariableReference.at("spelling", a.kind, a.name), "bare"),
+            g.Text.matches(a.lexical, namingPattern),
+            a.or([
+              a.not(a.in(a.kind, floatReferenceKinds)),
+              a.not(g.Text.matches(a.lexical, floatName)),
+            ]),
+          ]),
+          a.and([
+            a.eq(VariableReference.at("spelling", a.kind, a.name), "braced"),
+            g.Text.matches(a.lexical, bracedReference),
+          ]),
         ]),
-      ]),
-      a.and([
-        a.eq(VariableReference.at("spelling", a.kind, a.name), "braced"),
-        g.Text.matches(a.lexical, bracedReference),
-      ]),
-    ]),
+      false,
+    ),
   ]),
 );
 
