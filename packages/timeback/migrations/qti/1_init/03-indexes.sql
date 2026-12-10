@@ -42,21 +42,21 @@ CREATE INDEX "__typed_declaration_name_ix_package_path_base_type_raayld66ck" ON 
 
 CREATE INDEX "__item_ref_trait_item_ix_document_item_package_tsenwf24z2" ON "qti_traits"."__stored_777g3rfdw5" USING btree ("document", "item_package", "trait");
 
+CREATE INDEX "__current_change_ix_identifier_kind_standing_mbtu6tv56b" ON "timeback"."__stored_npv2t3dbbn" USING btree ("identifier", "kind", "standing");
+
 CREATE INDEX "__body_slot_ix_after_body_digest_pred_place_py_3_ks_xltimif3um" ON "timeback_stored"."body_slot" USING btree ("after", "body_digest", "__pred_place_py3ks2odc7");
 
 CREATE INDEX "__body_slot_ix_slots_units_body_digest_wifin4fb45" ON "timeback_stored"."body_slot" USING btree ("slots", "units", "body_digest");
 
+CREATE INDEX "__document_change_ix_source_bofs_2_gckm_7_vfudsctees" ON "timeback_stored"."document_change" USING btree ("__source_bofs2gckm7");
+
 CREATE INDEX "__document_change_ix_identifier_kind_pred_seq_jrs_f4q3uirwbl" ON "timeback_stored"."document_change" USING btree ("identifier", "kind", "__pred_seq_jrs27cqvku");
-
-CREATE INDEX "__document_change_ix_identifier_kind_created_bams3dratj" ON "timeback_stored"."document_change" USING btree ("identifier", "kind", "created");
-
-CREATE INDEX "__document_change_ix_identifier_kind_metadata_seq_vn3t6lii5s" ON "timeback_stored"."document_change" USING btree ("identifier", "kind", "metadata_seq");
-
-CREATE INDEX "__document_change_ix_identifier_kind_owner_seq_bxlebjvfkh" ON "timeback_stored"."document_change" USING btree ("identifier", "kind", "owner_seq");
 
 CREATE INDEX "__document_change_ix_identifier_kind_version_csk355milm" ON "timeback_stored"."document_change" USING btree ("identifier", "kind", "version");
 
 CREATE INDEX "__document_version_ix_identifier_kind_pred_number_alpdhpbycb" ON "timeback_stored"."document_version" USING btree ("identifier", "kind", "__pred_number_paviinjjsj");
+
+CREATE INDEX "__document_version_ix_identifier_kind_seq_ak6y7al6il" ON "timeback_stored"."document_version" USING btree ("identifier", "kind", "seq");
 
 CREATE INDEX "__json_slot_ix_after_extractor_xml_pred_place_py_3_muxwwevlez" ON "timeback_stored"."json_slot" USING btree ("after", "extractor", "xml", "__pred_place_py3ks2odc7");
 
@@ -64,7 +64,7 @@ CREATE INDEX "__json_slot_ix_slots_units_extractor_xml_7vxpvodoz4" ON "timeback_
 
 CREATE INDEX "__json_slot_ix_target_extractor_xml_73cdc7fdho" ON "timeback_stored"."json_slot" USING btree ("target", "extractor", "xml");
 
-CREATE INDEX "__reference_target_ix_identifier_kind_42e6mmayxa" ON "timeback_stored"."reference_target" USING btree ("identifier", "kind");
+CREATE INDEX "__reference_target_ix_kind_package_path_iova4aa3jj" ON "timeback_stored"."reference_target" USING btree ("kind", "package", "path");
 
 CREATE INDEX "__version_body_ix_body_digest_6tbrvs6cx2" ON "timeback_stored"."version_body" USING btree ("body_digest");
 
@@ -126,17 +126,15 @@ COMMENT ON INDEX "qti"."__typed_declaration_name_ix_package_path_base_type_raayl
 
 COMMENT ON INDEX "qti_traits"."__item_ref_trait_item_ix_document_item_package_tsenwf24z2" IS 'btree index ItemRefTraitItem(document, itemPackage, trait)';
 
+COMMENT ON INDEX "timeback"."__current_change_ix_identifier_kind_standing_mbtu6tv56b" IS 'btree index CurrentChange(identifier, kind, standing)';
+
 COMMENT ON INDEX "timeback_stored"."__body_slot_ix_after_body_digest_pred_place_py_3_ks_xltimif3um" IS 'btree index BodySlot(after, bodyDigest, __pred_place_py3ks2odc7)';
 
 COMMENT ON INDEX "timeback_stored"."__body_slot_ix_slots_units_body_digest_wifin4fb45" IS 'btree index BodySlot(slots, units, bodyDigest)';
 
+COMMENT ON INDEX "timeback_stored"."__document_change_ix_source_bofs_2_gckm_7_vfudsctees" IS 'btree index DocumentChange(__source_bofs2gckm7)';
+
 COMMENT ON INDEX "timeback_stored"."__document_change_ix_identifier_kind_pred_seq_jrs_f4q3uirwbl" IS 'btree index DocumentChange(identifier, kind, __pred_seq_jrs27cqvku)';
-
-COMMENT ON INDEX "timeback_stored"."__document_change_ix_identifier_kind_created_bams3dratj" IS 'btree index DocumentChange(identifier, kind, created)';
-
-COMMENT ON INDEX "timeback_stored"."__document_change_ix_identifier_kind_metadata_seq_vn3t6lii5s" IS 'btree index DocumentChange(identifier, kind, metadataSeq)';
-
-COMMENT ON INDEX "timeback_stored"."__document_change_ix_identifier_kind_owner_seq_bxlebjvfkh" IS 'btree index DocumentChange(identifier, kind, ownerSeq)';
 
 COMMENT ON INDEX "timeback_stored"."__document_change_ix_identifier_kind_prior_5e23kd4khf" IS 'btree index DocumentChange(identifier, kind, prior)';
 
@@ -144,13 +142,15 @@ COMMENT ON INDEX "timeback_stored"."__document_change_ix_identifier_kind_version
 
 COMMENT ON INDEX "timeback_stored"."__document_version_ix_identifier_kind_pred_number_alpdhpbycb" IS 'btree index DocumentVersion(identifier, kind, __pred_number_paviinjjsj)';
 
+COMMENT ON INDEX "timeback_stored"."__document_version_ix_identifier_kind_seq_ak6y7al6il" IS 'btree index DocumentVersion(identifier, kind, seq)';
+
 COMMENT ON INDEX "timeback_stored"."__json_slot_ix_after_extractor_xml_pred_place_py_3_muxwwevlez" IS 'btree index JsonSlot(after, extractor, xml, __pred_place_py3ks2odc7)';
 
 COMMENT ON INDEX "timeback_stored"."__json_slot_ix_slots_units_extractor_xml_7vxpvodoz4" IS 'btree index JsonSlot(slots, units, extractor, xml)';
 
 COMMENT ON INDEX "timeback_stored"."__json_slot_ix_target_extractor_xml_73cdc7fdho" IS 'btree index JsonSlot(target, extractor, xml)';
 
-COMMENT ON INDEX "timeback_stored"."__reference_target_ix_identifier_kind_42e6mmayxa" IS 'btree index ReferenceTarget(identifier, kind)';
+COMMENT ON INDEX "timeback_stored"."__reference_target_ix_kind_package_path_iova4aa3jj" IS 'btree index ReferenceTarget(kind, package, path)';
 
 COMMENT ON INDEX "timeback_stored"."__version_body_ix_body_digest_6tbrvs6cx2" IS 'btree index VersionBody(bodyDigest)';
 
