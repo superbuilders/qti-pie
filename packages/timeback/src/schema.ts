@@ -54,9 +54,10 @@ import { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 
 /**
- * pantry's document relation, which a kept version names.
+ * pantry's document relation, which a kept version names, and its references, which a test's item
+ * refs and an item's stimulus refs are.
  */
-const { Document } = Qti.relations;
+const { Document, Reference } = Qti.relations;
 
 /**
  * An NCName (Namespaces in XML 1.0, §3), the pattern pantry's `limits.ts` holds a package's name
@@ -96,6 +97,10 @@ export const documentLaws = {
   },
   "Current change": {
     source: "every key has a latest change, derived and stored",
+  },
+  "Reference target": {
+    source:
+      "plan §3 (tests across packages) and QTI-service's Neon round: each outside reference names a stored key, typed by kind, keyed by pantry's reference row",
   },
   "Repair of a version": {
     source:
@@ -305,6 +310,27 @@ export const VersionRepair = named(
 );
 
 /**
+ * The key each outside reference of a published document names: a test's item ref, an item's
+ * stimulus ref, keyed by pantry's reference row (its element and attribute), so the target is a
+ * typed key, in document order, with no href parsed at read time and none dangling.
+ */
+export const ReferenceTarget = named(
+  "Reference target",
+  g.relation(
+    "ReferenceTarget",
+    {
+      identifier: DocumentIdentifier,
+      kind: g.closedId(DocumentKind),
+      name: Reference.fields.name,
+      package: PackageName,
+      path: EntryPath,
+      start: g.natural,
+    },
+    ["package", "path", "start", "name"],
+  ),
+);
+
+/**
  * The stored level: every relation above, the key's unit, and the laws over stored fields.
  */
 export const TimebackStored = g.schema.extend(
@@ -323,6 +349,7 @@ export const TimebackStored = g.schema.extend(
     DocumentMetadata,
     ChoiceRename,
     VersionRepair,
+    ReferenceTarget,
   ],
   [
     named(
@@ -459,6 +486,20 @@ export const TimebackStored = g.schema.extend(
           "identifier",
           "number",
         ),
+      ),
+    ),
+    named(
+      "Reference target",
+      g.contained(
+        g.on(ReferenceTarget, "package", "path", "start", "name"),
+        g.on(Reference, "package", "path", "start", "name"),
+      ),
+    ),
+    named(
+      "Reference target",
+      g.contained(
+        g.on(ReferenceTarget, "kind", "identifier"),
+        g.on(DocumentKey, "kind", "identifier"),
       ),
     ),
     named(

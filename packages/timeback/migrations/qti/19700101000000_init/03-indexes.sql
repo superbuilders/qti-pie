@@ -286,6 +286,8 @@ CREATE INDEX "__document_change_ix_identifier_kind_owner_seq_bxlebjvfkh" ON "tim
 
 CREATE INDEX "__document_version_ix_identifier_kind_6_vhk_4_vfunz_zvkuiqxgfy" ON "timeback_stored"."document_version" USING btree ("identifier", "__kind_6vhk4vfunz", "__pred_number_paviinjjsj");
 
+CREATE INDEX "__reference_target_ix_identifier_kind_42e6mmayxa" ON "timeback_stored"."reference_target" USING btree ("identifier", "kind");
+
 CREATE INDEX "__version_document_ix_package_path_root_7g5yj74wcw" ON "timeback_stored"."version_document" USING btree ("package", "path", "root");
 
 COMMENT ON INDEX "qti"."__attribute_ix_name_path_start_package_a_4_p_2_u_7_hk4lma32u7" IS 'btree index Attribute(name, path, start, __package_a4p2u7pv6l)';
@@ -627,5 +629,7 @@ COMMENT ON INDEX "timeback_stored"."__document_change_ix_identifier_kind_prior_5
 COMMENT ON INDEX "timeback_stored"."__document_version_ix_identifier_kind_6_vhk_4_vfunz_zvkuiqxgfy" IS 'btree index DocumentVersion(identifier, __kind_6vhk4vfunz, __pred_number_paviinjjsj)';
 
 COMMENT ON INDEX "timeback_stored"."__document_version_ix_identifier_kind_prior_eqpzgltfby" IS 'btree index DocumentVersion(identifier, kind, prior)';
+
+COMMENT ON INDEX "timeback_stored"."__reference_target_ix_identifier_kind_42e6mmayxa" IS 'btree index ReferenceTarget(identifier, kind)';
 
 COMMENT ON INDEX "timeback_stored"."__version_document_ix_package_path_root_7g5yj74wcw" IS 'btree index VersionDocument(package, path, root)';

@@ -1306,6 +1306,16 @@ CREATE TABLE "timeback_stored"."document_version" (
   CONSTRAINT "__document_version_pk_7rubs2chdj" PRIMARY KEY ("kind", "identifier", "number")
 );
 
+CREATE TABLE "timeback_stored"."reference_target" (
+  "identifier" "qti"."__text_gn5qhl6zrz" NOT NULL,
+  "kind" "timeback_stored"."document_kind" NOT NULL,
+  "name" "qti"."attribute_name" NOT NULL,
+  "package" "qti"."__text_aqc6inemva" NOT NULL,
+  "path" "qti"."__text_fcefjjlxtl" NOT NULL,
+  "start" "qti"."__domain_azhscbpabj" NOT NULL,
+  CONSTRAINT "__reference_target_pk_4y26a62n73" PRIMARY KEY ("package", "path", "start", "name")
+);
+
 CREATE TABLE "timeback_stored"."version_document" (
   "identifier" "qti"."__text_gn5qhl6zrz" NOT NULL,
   "kind" "timeback_stored"."document_kind" NOT NULL,
@@ -8039,6 +8049,10 @@ ALTER TABLE "timeback_stored"."document_version"
   ADD CONSTRAINT "__document_version_fk_kind_identifier_swzgqbjztu" FOREIGN KEY ("kind", "identifier") REFERENCES "timeback_stored"."document_key" ("kind", "identifier") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__document_version_fk_kind_identifier_pred_number_bwmvgqwe2f" FOREIGN KEY ("__kind_6vhk4vfunz", "identifier", "__pred_number_paviinjjsj") REFERENCES "timeback_stored"."document_version" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
+ALTER TABLE "timeback_stored"."reference_target"
+  ADD CONSTRAINT "__reference_target_fk_kind_identifier_cyylbii47i" FOREIGN KEY ("kind", "identifier") REFERENCES "timeback_stored"."document_key" ("kind", "identifier") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT "__reference_target_fk_package_path_start_name_4euzl3jj5a" FOREIGN KEY ("package", "path", "start", "name") REFERENCES "qti"."reference" ("package", "path", "start", "name") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
+
 ALTER TABLE "timeback_stored"."version_document" ADD CONSTRAINT "__version_document_fk_package_path_root_fn7k32suma" FOREIGN KEY ("package", "path", "root") REFERENCES "qti"."document" ("package", "path", "root_kind") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "timeback_stored"."version_repair" ADD CONSTRAINT "__version_repair_fk_kind_identifier_number_yksr3jhtp3" FOREIGN KEY ("kind", "identifier", "number") REFERENCES "timeback_stored"."version_document" ("kind", "identifier", "number") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
@@ -8310,6 +8324,8 @@ COMMENT ON CONSTRAINT "__document_metadata_pk_e4n5xzsmzw" ON "timeback_stored"."
 COMMENT ON CONSTRAINT "__document_owner_pk_z7vugvv2qr" ON "timeback_stored"."document_owner" IS 'primary key of DocumentOwner';
 
 COMMENT ON CONSTRAINT "__document_version_pk_7rubs2chdj" ON "timeback_stored"."document_version" IS 'primary key of DocumentVersion';
+
+COMMENT ON CONSTRAINT "__reference_target_pk_4y26a62n73" ON "timeback_stored"."reference_target" IS 'primary key of ReferenceTarget';
 
 COMMENT ON CONSTRAINT "__version_document_pk_4uybhwznhe" ON "timeback_stored"."version_document" IS 'primary key of VersionDocument';
 
@@ -9226,6 +9242,10 @@ COMMENT ON CONSTRAINT "__document_owner_fk_kind_identifier_seq_au47tyyph4" ON "t
 COMMENT ON CONSTRAINT "__document_version_fk_kind_identifier_swzgqbjztu" ON "timeback_stored"."document_version" IS 'foreign key DocumentVersion(kind, identifier) to DocumentKey(kind, identifier)';
 
 COMMENT ON CONSTRAINT "__document_version_fk_kind_identifier_pred_number_bwmvgqwe2f" ON "timeback_stored"."document_version" IS 'foreign key DocumentVersion(kind where Logic.gt(number, 0n), identifier, pred(number)) to DocumentVersion(kind, identifier, number)';
+
+COMMENT ON CONSTRAINT "__reference_target_fk_kind_identifier_cyylbii47i" ON "timeback_stored"."reference_target" IS 'foreign key ReferenceTarget(kind, identifier) to DocumentKey(kind, identifier)';
+
+COMMENT ON CONSTRAINT "__reference_target_fk_package_path_start_name_4euzl3jj5a" ON "timeback_stored"."reference_target" IS 'foreign key ReferenceTarget(package, path, start, name) to Reference(package, path, start, name)';
 
 COMMENT ON CONSTRAINT "__version_document_fk_package_path_root_fn7k32suma" ON "timeback_stored"."version_document" IS 'foreign key VersionDocument(package, path, root) to Document(package, path, rootKind)';
 

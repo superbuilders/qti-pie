@@ -10873,6 +10873,18 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__sealed_reference_path_lb5zcmswuw"() FROM PUBLIC;
 
+CREATE OR REPLACE FUNCTION "qti"."__sealed_reference_target_4nyuf744f7"() RETURNS "pg_catalog"."trigger"
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'JOIN_ORDER(r3@r2 r4@r2) HASH_JOIN(r4@r2) NO_GATHER(r4@r2)'
+AS $$
+BEGIN
+  INSERT INTO "qti"."__package_founding_uhrajutine" ("package", "__founder") SELECT DISTINCT "r1"."package", "pg_catalog"."pg_current_xact_id"() FROM "news" AS "r1" ON CONFLICT ("package") DO NOTHING ;
+  IF EXISTS (SELECT FROM (SELECT FROM "news" AS "r3" CROSS JOIN "qti"."__package_founding_uhrajutine" AS "r4" WHERE "r4"."package" = "r3"."package" AND "r4"."__founder" <> "pg_catalog"."pg_current_xact_id"() OFFSET 0) AS "r2") THEN RAISE EXCEPTION 'a row of sealed unit Package is inserted at a key another transaction founded' USING ERRCODE = 'foreign_key_violation'::"pg_catalog"."text", CONSTRAINT = '__sealed'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'insert every row of unit Package at a key in the transaction that inserts the first of them'::"pg_catalog"."text"; END IF;
+  RETURN NEW;
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION "qti"."__sealed_reference_target_4nyuf744f7"() FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION "qti"."__sealed_referring_document_75ywvpiwz4"() RETURNS "pg_catalog"."trigger"
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'JOIN_ORDER(r3@r2 r4@r2) HASH_JOIN(r4@r2) NO_GATHER(r4@r2)'
 AS $$
@@ -51709,6 +51721,11 @@ CREATE TRIGGER "__capture_update"
   REFERENCING OLD TABLE AS "olds" NEW TABLE AS "news"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__capture_document_version_update_imly7mqn2r"('"qti"."__held_document_version_update_evbtwje6d7"');
 
+CREATE TRIGGER "__sealed"
+  AFTER INSERT ON "timeback_stored"."reference_target"
+  REFERENCING NEW TABLE AS "news"
+  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__sealed_reference_target_4nyuf744f7"();
+
 CREATE TRIGGER "__capture_delete"
   AFTER DELETE ON "timeback_stored"."version_document"
   REFERENCING OLD TABLE AS "olds"
@@ -52503,6 +52520,18 @@ END
 $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__immutable_reference_path_xk54lts3jv"() FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION "qti"."__immutable_reference_target_huvrk3rdpy"() RETURNS "pg_catalog"."trigger"
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
+AS $$
+BEGIN
+  IF TG_OP = 'TRUNCATE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a TRUNCATE of an immutable relation removes its rows' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(ReferenceTarget) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; ELSIF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(ReferenceTarget) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
+  IF "pg_catalog"."record_image_ne"((OLD."identifier", OLD."kind", OLD."name", OLD."package", OLD."path", OLD."start"), (NEW."identifier", NEW."kind", NEW."name", NEW."package", NEW."path", NEW."start")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(ReferenceTarget) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
+  RETURN NEW;
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION "qti"."__immutable_reference_target_huvrk3rdpy"() FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "qti"."__immutable_referring_document_e43vk5nhbr"() RETURNS "pg_catalog"."trigger"
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
@@ -53347,6 +53376,14 @@ CREATE TRIGGER "__immutable"
 CREATE TRIGGER "__immutable_truncate"
   BEFORE TRUNCATE ON "timeback_stored"."document_version"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__immutable_document_version_pijoqqym56"();
+
+CREATE TRIGGER "__immutable"
+  BEFORE UPDATE OR DELETE ON "timeback_stored"."reference_target"
+  FOR EACH ROW EXECUTE FUNCTION "qti"."__immutable_reference_target_huvrk3rdpy"();
+
+CREATE TRIGGER "__immutable_truncate"
+  BEFORE TRUNCATE ON "timeback_stored"."reference_target"
+  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__immutable_reference_target_huvrk3rdpy"();
 
 CREATE TRIGGER "__immutable"
   BEFORE UPDATE OR DELETE ON "timeback_stored"."version_document"
@@ -55873,6 +55910,8 @@ COMMENT ON FUNCTION "qti"."__sealed_placed_variable_ref_xiezoplh7d"() IS 'seal g
 COMMENT ON FUNCTION "qti"."__sealed_reference_sjbbfqqmeb"() IS 'seal guard of Reference under unit Package';
 
 COMMENT ON FUNCTION "qti"."__sealed_reference_path_lb5zcmswuw"() IS 'seal guard of ReferencePath under unit Package';
+
+COMMENT ON FUNCTION "qti"."__sealed_reference_target_4nyuf744f7"() IS 'seal guard of ReferenceTarget under unit Package';
 
 COMMENT ON FUNCTION "qti"."__sealed_referring_document_75ywvpiwz4"() IS 'seal guard of ReferringDocument under unit Package';
 
@@ -60757,6 +60796,8 @@ COMMENT ON FUNCTION "qti"."__immutable_placed_variable_ref_yhwmfwrnu6"() IS 'imm
 COMMENT ON FUNCTION "qti"."__immutable_reference_h3zs7x3j4q"() IS 'immutability guard of Reference';
 
 COMMENT ON FUNCTION "qti"."__immutable_reference_path_xk54lts3jv"() IS 'immutability guard of ReferencePath';
+
+COMMENT ON FUNCTION "qti"."__immutable_reference_target_huvrk3rdpy"() IS 'immutability guard of ReferenceTarget';
 
 COMMENT ON FUNCTION "qti"."__immutable_referring_document_e43vk5nhbr"() IS 'immutability guard of ReferringDocument';
 

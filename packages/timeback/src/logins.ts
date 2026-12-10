@@ -245,14 +245,22 @@ export const restartWrite = g.ChangeSet.empty(Timeback)
   .insertAll(changeFacts);
 
 /**
- * {@link continueWrite} with pantry's publish of the new content's package.
+ * {@link continueWrite} with pantry's publish of the new content's package and the keys its
+ * outside references name.
  */
-export const continuePublished = g.ChangeSet.union(insertWrite, continueWrite);
+export const continuePublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertWrite, continueWrite),
+  g.ChangeSet.empty(Timeback).insertAll({ ReferenceTarget: [] }),
+);
 
 /**
- * {@link restartWrite} with pantry's publish of the new content's package.
+ * {@link restartWrite} with pantry's publish of the new content's package and the keys its
+ * outside references name.
  */
-export const restartPublished = g.ChangeSet.union(insertWrite, restartWrite);
+export const restartPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertWrite, restartWrite),
+  g.ChangeSet.empty(Timeback).insertAll({ ReferenceTarget: [] }),
+);
 
 /**
  * Whether pantry holds a package of a name: a content whose digest names a stored package is a
