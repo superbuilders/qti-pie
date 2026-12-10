@@ -1,14 +1,18 @@
 /**
- * The said sentences of a document from its bytes: the one entry a host without plate's source
- * view calls (a backend that stores an item's XML), reading the bytes with plate's reader
- * (`readSource`, `#plate/document/read.ts`) and judging them with `saidSentences`
- * (`#plate/speech/voiced.ts`). The reading is the only effect: it fails where the bytes are no
+ * What a document says, from its bytes: the entries a host without plate's source view calls (a
+ * backend that stores an item's XML, metis's voice producer), each reading the bytes with plate's
+ * one reader (`readSource`, `#plate/document/read.ts`) and judging the source with one of
+ * plate's speech functions: `saidSentences` (`#plate/speech/voiced.ts`), `saidOf`
+ * (`#plate/speech/said.ts`) or `spokenCardsOf` (`#plate/speech/spoken.ts`). The reading is the
+ * only effect: it fails where the location names no file of a package or the bytes are no
  * well-formed document.
  *
  * @module
  */
 import { Effect } from "effect";
 import { readSource } from "#plate/document/read.ts";
+import { saidOf } from "#plate/speech/said.ts";
+import { spokenCardsOf } from "#plate/speech/spoken.ts";
 import { saidSentences } from "#plate/speech/voiced.ts";
 
 /**
@@ -20,3 +24,25 @@ import { saidSentences } from "#plate/speech/voiced.ts";
  */
 export const saidSentencesOfXml = (location: string, bytes: Uint8Array) =>
   Effect.map(readSource(location, bytes), saidSentences);
+
+/**
+ * Read a document's bytes and give every part it says, carded or not, with what keeps any of them
+ * from being read by its card: an uncarded draft's parts too, which {@link saidSentencesOfXml}
+ * gives only as Carded refusals.
+ *
+ * @param location The document's location as the host names it, which its source carries.
+ * @param bytes The document's bytes.
+ * @returns Its parts and findings; the reader's failure where the bytes are no document.
+ */
+export const saidOfXml = (location: string, bytes: Uint8Array) =>
+  Effect.map(readSource(location, bytes), saidOf);
+
+/**
+ * Read a document's bytes and give its recorded `spoken` cards and their recordings.
+ *
+ * @param location The document's location as the host names it, which its source carries.
+ * @param bytes The document's bytes.
+ * @returns Its cards; the reader's failure where the bytes are no document.
+ */
+export const spokenCardsOfXml = (location: string, bytes: Uint8Array) =>
+  Effect.map(readSource(location, bytes), spokenCardsOf);
