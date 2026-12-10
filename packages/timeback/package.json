@@ -1,7 +1,7 @@
 {
   "name": "@qti-pie/timeback",
   "private": true,
-  "description": "Timeback's QTI API store as a grizzle level above pantry's, its own installation: each document key (kind, identifier) Timeback's callers name, its gapless versions, each a one-document package pantry admitted whole, the current version derived and stored, its revision and times (the ETag), its withdrawal, its owner and its metadata. Pantry's packages stay insert-only and its schema is untouched.",
+  "description": "Timeback's QTI API store as a grizzle level above pantry's, its own installation: each document key (kind, identifier) Timeback's callers name, its gapless versions, each a one-document package pantry admitted whole, reused by its bundle, the current version named by the latest change, its revision and times (the ETag), its withdrawal, its owner and its metadata, and each version's reply texts stored once by digest. Pantry's packages stay insert-only and its schema is untouched.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,

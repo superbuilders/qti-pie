@@ -2,10 +2,10 @@
  * Timeback's package names (`ContentPackageName` of `#timeback/schema.ts`): `p` and seven base-36
  * digits, lowercase and zero-padded, so every name is 8 bytes and text order is number order. A
  * writer mints a new package's name as the successor of the greatest stored one (the writer login's
- * `lastPackage`), after `contentOf` found its content unstored; a bulk load mints a whole batch of
+ * `lastPackage`), after `bundleOf` found its bundle unstored; a bulk load mints a whole batch of
  * successive names from one such read, each writer a disjoint ascending range. Names are
- * increasing and unique, never gapless: a race to one name meets `StoredContent`'s key on
- * `package`, and the loser reads again.
+ * increasing and unique, never gapless: a race to one name meets `Package`'s key, or
+ * `PackageBundle`'s,, and the loser reads again.
  *
  * @module
  */
