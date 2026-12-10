@@ -27,7 +27,7 @@ import type * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
-import { AuthorApp, UploaderApp } from "#pantry/qti/logins.ts";
+import { logins } from "#pantry/installations.ts";
 
 /**
  * The package's `migrations` folder, which `grizzle.config.ts` names and grizzle lays out as
@@ -43,8 +43,7 @@ const migrationsDirectory = path.resolve(import.meta.dirname, "..", "..", "migra
  * installations' `logins`, and the folder scan holds the committed served files to it.
  */
 const configured: readonly { readonly login: g.AnyLogin; readonly schema: string }[] = [
-  { login: UploaderApp, schema: "qti" },
-  { login: AuthorApp, schema: "qti" },
+  ...logins.map((login) => ({ login, schema: "qti" })),
 ];
 
 /**

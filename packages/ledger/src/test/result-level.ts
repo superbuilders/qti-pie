@@ -91,6 +91,7 @@ import { customOperators } from "#ledger/registry/operators.ts";
 import { sessionControlOf } from "#ledger/session-control.ts";
 import { presenceWrites, sittingProgramsOf, sittingWrites } from "#ledger/sitting-programs.ts";
 import { publisherOf } from "#ledger/publication.ts";
+import { resultConnections } from "#ledger/test/result-connections.ts";
 import { attemptRowsOf } from "#ledger/attempt-rows.ts";
 import { partClockOf } from "#ledger/part-clock.ts";
 import { savedRowsOf } from "#ledger/saved-rows.ts";
@@ -194,7 +195,9 @@ const Suite = g.role(ResultLevel, "result_runner", g.wholeEntriesOf(ResultLevel)
  * through, as every installation of the ledger publishes
  * (`#ledger/publication.ts` publisherOf): its login, `publisher_app`.
  */
-export const ResultPublisher = publisherOf(ResultLevel).PublisherApp;
+export const ResultPublisher = publisherOf(ResultLevel, {
+  connections: resultConnections,
+}).PublisherApp;
 
 /**
  * The suite's presence role, a role of its own: every relation to read, and the ledger's presence
@@ -1086,6 +1089,7 @@ export const presenceWorkload = g.workload(PresenceRunner, {
  * and a sitting's latest window deleted.
  */
 export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, PresenceRunner], {
+  connections: resultConnections,
   workload: [
     g.workload(Suite, {
       answerEnding,
@@ -1261,6 +1265,7 @@ const seatedSuspend = sittingPrograms.suspendTest.bind({ sittings: seatedSitting
  * {@link seatedStartWorkload}.
  */
 export const SeatedLogin = g.login(Seating, "seated", [SeatRunner], {
+  connections: resultConnections,
   workload: [g.workload(SeatRunner, { seatOf, suspendTest: seatedSuspend })],
 });
 

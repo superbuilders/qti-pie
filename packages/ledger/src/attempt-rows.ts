@@ -39,21 +39,21 @@ import type { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
  * An attempt's key as a parent row carries it: its item session's and its instant.
  */
 export type AttemptKey = Readonly<{
-  at: g.TermOf<typeof g.instant>;
-  child: g.TermOf<typeof LearnerId>;
-  package: g.TermOf<typeof PackageName>;
-  path: g.TermOf<typeof EntryPath>;
-  stage: g.TermOf<typeof SittingKey>;
+  at: g.TermOf<typeof g.instant, unknown, g.InputOrigin>;
+  child: g.TermOf<typeof LearnerId, unknown, g.InputOrigin>;
+  package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
+  path: g.TermOf<typeof EntryPath, unknown, g.InputOrigin>;
+  stage: g.TermOf<typeof SittingKey, unknown, g.InputOrigin>;
 }>;
 
 /**
  * An item session's key as a parent row carries it.
  */
 export type SessionTerms = Readonly<{
-  child: g.TermOf<typeof LearnerId>;
-  package: g.TermOf<typeof PackageName>;
-  path: g.TermOf<typeof EntryPath>;
-  stage: g.TermOf<typeof SittingKey>;
+  child: g.TermOf<typeof LearnerId, unknown, g.InputOrigin>;
+  package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
+  path: g.TermOf<typeof EntryPath, unknown, g.InputOrigin>;
+  stage: g.TermOf<typeof SittingKey, unknown, g.InputOrigin>;
 }>;
 
 /**

@@ -21,10 +21,10 @@ import { Qti } from "#pantry/qti/schema.ts";
  * grizzle's `program/workload/value.ts` `workloadProgram`; access.md, "A full role"). A role
  * holding only the relations it writes is refused there. So it may read every whole view of
  * `Qti`, as grizzle offers no write-only role (an insert reads its rows back; access.md, "Not
- * offered"), but its login serves no read: `UploaderApp`'s one workload is the publish.
+ * offered"), but its login serves no read: `uploaderAppOf`'s login's one workload is the publish.
  *
  * Grizzle puts a role in one login only: the uploader login holds this one (`#pantry/qti/logins.ts`
- * `UploaderApp`).
+ * `uploaderAppOf`).
  *
  * @see https://github.com/bjornpagen/grizzle/blob/ba267d2a60aa526167e00b2395cbe17d9dc12b68/packages/engine/src/program/workload/value.ts#L405-L413
  * @see https://github.com/bjornpagen/grizzle/blob/ba267d2a60aa526167e00b2395cbe17d9dc12b68/docs/access.md#permissions
@@ -51,7 +51,7 @@ export type UploaderRole = typeof Uploader;
  * `OutsideRole`.
  *
  * Grizzle puts a role in one login only: the author login holds this one (`#pantry/qti/logins.ts`
- * `AuthorApp`).
+ * `authorAppOf`).
  */
 export const Author = g.role(Qti, "author", g.wholeEntriesOf(Qti), {
   contexts: [],

@@ -16,6 +16,7 @@
  */
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import * as g from "@bjornpagen/grizzle";
+import { pantryConnections } from "#pantry/db/pool.ts";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import path from "node:path";
@@ -389,6 +390,7 @@ const packageRows = {
  * `compileServed`), never committed.
  */
 const ViewReader = g.login(Qti, "author_app", [Author], {
+  connections: pantryConnections,
   workload: [g.workload(Author, packageRows)],
 });
 

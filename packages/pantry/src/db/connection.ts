@@ -582,6 +582,7 @@ const connectionAt = (
       kind: "directTls",
       open: () => new net.Socket(),
       port: settings.port,
+      routing: { kind: "direct" },
       servername: settings.host,
     };
     const connection: PantryConnection = {

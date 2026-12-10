@@ -436,7 +436,7 @@ export const publishedRubricRowsOf = Effect.fn("publication.rubrics")(
  * @returns The read.
  */
 export const rubricRowsOf = (document: {
-  readonly package: g.Term<string, unknown, g.InputOrigin, "text">;
+  readonly package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
 }) =>
   g
     .query(Rubrics)

@@ -19,7 +19,7 @@
 import { regex } from "arkregex";
 import { Array as Arr, Option, Result, Schema } from "effect";
 import * as g from "@bjornpagen/grizzle";
-import { Chars } from "#pantry/grammar/install.ts";
+import { anyText, Chars } from "#pantry/grammar/install.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 import { publishedTemplates, urisOf } from "#pantry/qti/templates.ts";
 
@@ -242,7 +242,7 @@ export const parsePackagePath = (text: string): Result.Result<PackagePath, strin
  * A text a query reads where it stands, as a view casts it into a key text: a plain text term of
  * any origin, an attribute's value or a node's string value as a rule reads it.
  */
-type TextTerm = g.Term<string, unknown, unknown, "text", string, g.Facts, string>;
+type TextTerm = g.TermOf<typeof anyText, unknown, unknown>;
 
 /**
  * The most UTF-8 bytes a QTI identifier holds in a key: what one B-tree entry leaves each

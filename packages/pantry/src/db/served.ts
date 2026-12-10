@@ -5,6 +5,7 @@
  * name, imported by the layers (`#pantry/db/layer.ts`), so a layer and every `Db.open` on it hold
  * one value and no schema module is evaluated.
  */
+import type { KeptPool } from "#pantry/db/pool.ts";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Context } from "effect";
 import type { AuthorAppLogin, UploaderAppLogin } from "#pantry/qti/logins.ts";
@@ -30,3 +31,10 @@ export class AuthorLogin extends Context.Service<
   AuthorLogin,
   gRuntime.ServedLogin<AuthorAppLogin, "transaction">
 >()("pantry/db/AuthorLogin") {}
+
+/**
+ * The author login's pool in this process, its share of the login's connection limit
+ * (`#pantry/db/pool.ts` `loginPoolOf`), which `#pantry/db/layer.ts` builds the author `DbLayer` over
+ * and provides beside it: an export scans as many documents at once as it holds sessions.
+ */
+export class AuthorPool extends Context.Service<AuthorPool, KeptPool>()("pantry/db/AuthorPool") {}

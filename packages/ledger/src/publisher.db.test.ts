@@ -20,7 +20,7 @@ import { foreignTraitsOf, importRowsOf } from "@qti-pie/pantry/import/program.ts
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
-import { UploaderApp } from "@qti-pie/pantry/qti/logins.ts";
+import { resultUploader } from "#ledger/test/result-installations.ts";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import { Array as Arr, ConfigProvider, Effect, FileSystem, Option, Result, Schema } from "effect";
 import { publishInputOf } from "#ledger/publication.ts";
@@ -159,7 +159,7 @@ const uploaderServed = Effect.gen(function* uploader() {
     yield* fs.readFileString(`${resultMigrations}/qti/snapshot.json`),
   );
 
-  return yield* gCompile.compileServed(UploaderApp, snapshot, UploaderApp.workload);
+  return yield* gCompile.compileServed(resultUploader, snapshot, resultUploader.workload);
 });
 
 describe("the publisher's login, the one door", () => {

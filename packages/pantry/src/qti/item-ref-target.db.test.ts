@@ -26,6 +26,7 @@
  * and none is adaptive, holds an upload interaction or declares a file.
  */
 import * as g from "@bjornpagen/grizzle";
+import { pantryConnections } from "#pantry/db/pool.ts";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import { assertThat, multisetOf, setOf } from "@bjornpagen/testing/matcher";
@@ -295,7 +296,10 @@ const reads = {
  * The author login with this file's reads in place of its own workload, compiled here (grizzle's
  * `compileServed`), never committed.
  */
-const Reader = g.login(Qti, "author_app", [Author], { workload: [g.workload(Author, reads)] });
+const Reader = g.login(Qti, "author_app", [Author], {
+  connections: pantryConnections,
+  workload: [g.workload(Author, reads)],
+});
 
 /**
  * The reader, served from its compile.

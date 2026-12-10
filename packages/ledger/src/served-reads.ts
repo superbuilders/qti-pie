@@ -32,8 +32,8 @@ const {
  * A document's key as parent variables: its package's name and its path.
  */
 export interface DocumentInput {
-  readonly package: g.TermOf<typeof PackageName>;
-  readonly path: g.TermOf<typeof EntryPath>;
+  readonly package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
+  readonly path: g.TermOf<typeof EntryPath, unknown, g.InputOrigin>;
 }
 
 /**

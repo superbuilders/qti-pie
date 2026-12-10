@@ -23,6 +23,7 @@
  */
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import * as g from "@bjornpagen/grizzle";
+import { pantryConnections } from "#pantry/db/pool.ts";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import { regex } from "arkregex";
@@ -345,6 +346,7 @@ const packageRows = {
  * lane's installation holds, its reads compiled here (grizzle's `compileServed`), never committed.
  */
 const ViewReader = g.login(Qti, "author_app", [Author], {
+  connections: pantryConnections,
   workload: [g.workload(Author, packageRows)],
 });
 

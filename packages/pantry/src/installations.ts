@@ -6,7 +6,8 @@
  *
  * @module
  */
-import { AuthorApp, UploaderApp } from "#pantry/qti/logins.ts";
+import { pantryConnections } from "#pantry/db/pool.ts";
+import { authorAppOf, uploaderAppOf } from "#pantry/qti/logins.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 
 /**
@@ -16,6 +17,10 @@ export const schemas = [Qti] as const;
 
 /**
  * The configuration's logins: the uploader's, whose one workload is the import's write, and the
- * author's, whose workloads are reads.
+ * author's, whose workloads are reads, each admitting `pantryConnections` sessions at once
+ * (`#pantry/db/pool.ts`).
  */
-export const logins = [UploaderApp, AuthorApp] as const;
+export const logins = [
+  uploaderAppOf({ connections: pantryConnections }),
+  authorAppOf({ connections: pantryConnections }),
+] as const;

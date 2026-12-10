@@ -250,10 +250,10 @@ type DeliveryLevel = ReturnType<typeof deliveryOf>;
  * An item session's key as a parent row carries it: its child, its sitting and its item.
  */
 export type SessionKey = Readonly<{
-  child: g.TermOf<typeof LearnerId>;
-  package: g.TermOf<typeof PackageName>;
-  path: g.TermOf<typeof EntryPath>;
-  stage: g.TermOf<typeof SittingKey>;
+  child: g.TermOf<typeof LearnerId, unknown, g.InputOrigin>;
+  package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
+  path: g.TermOf<typeof EntryPath, unknown, g.InputOrigin>;
+  stage: g.TermOf<typeof SittingKey, unknown, g.InputOrigin>;
 }>;
 
 /**

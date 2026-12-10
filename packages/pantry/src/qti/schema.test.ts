@@ -39,7 +39,7 @@ import * as pkg from "#pantry/qti/package.ts";
 import { packageLaws } from "#pantry/qti/package.ts";
 import { queryLawsByName } from "#pantry/qti/queries.ts";
 import { Qti } from "#pantry/qti/schema.ts";
-import { AuthorApp, UploaderApp } from "#pantry/qti/logins.ts";
+import { logins } from "#pantry/installations.ts";
 import { Author, Uploader } from "#pantry/qti/roles.ts";
 import * as tests from "#pantry/qti/tests.ts";
 import { testLaws } from "#pantry/qti/tests.ts";
@@ -230,14 +230,19 @@ describe("qti/roles.ts, the writes", () => {
   });
 });
 
+/**
+ * pantry's own installation's two logins, as its configuration lists them.
+ */
+const [uploaderApp, authorApp] = logins;
+
 describe("qti/logins.ts, the applications", () => {
   it("the uploader application opens the uploader role, and only it", () => {
-    assert.sameMembers(Object.keys(UploaderApp.roles), ["uploader"]);
-    assert.strictEqual(UploaderApp.roles.uploader.role, Uploader);
+    assert.sameMembers(Object.keys(uploaderApp.roles), ["uploader"]);
+    assert.strictEqual(uploaderApp.roles.uploader.role, Uploader);
   });
 
   it("the author application opens the author role, and only it", () => {
-    assert.sameMembers(Object.keys(AuthorApp.roles), ["author"]);
-    assert.strictEqual(AuthorApp.roles.author.role, Author);
+    assert.sameMembers(Object.keys(authorApp.roles), ["author"]);
+    assert.strictEqual(authorApp.roles.author.role, Author);
   });
 });

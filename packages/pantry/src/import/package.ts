@@ -11,7 +11,7 @@
  * written by the uploader login's `insertWrite` member, the one ChangeSet step
  * (`#pantry/qti/logins.ts`) that `grizzle generate` compiled into the login's served file, applied
  * once to those rows. The caller passes its own `Db`'s workload, of any login whose workload serves
- * `insertWrite` (grizzle's `MemberHandle`), `UploaderApp`'s over `Qti` or an application's own.
+ * `insertWrite` (grizzle's `MemberHandle`), `uploaderAppOf`'s login over `Qti` or an application's own.
  * This module is a convenience over that one apply, made once: it names a refusal's QTI rules, and
  * every other failure is the call's own typed `CallError`.
  *
