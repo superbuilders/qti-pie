@@ -1,21 +1,20 @@
 /**
- * The read half of export, without a database: the rows one document's scan delivers (fin.md §4.6,
+ * The read half of export, without a database: the row one document's scan delivers (fin.md §4.6,
  * trees.md §3), folded into the rows `assemble` rebuilds the document from.
  *
- * `#pantry/export/scan.ts` states the scan: `Node` at one document's key, its package and path,
- * ordered by `start`, each row with its own characters, its comment, instruction, doctype and
- * foreign element's name at most once each, the document node with the document's `Document` row,
- * its XML declaration and the declaration's encoding and standalone at most once each, and its
- * attributes and open attributes, each with its entity references, and its namespace declarations.
- * The export reads them in one answered read, one statement and one snapshot.
+ * `#pantry/export/scan.ts` states the scan: one row, the document's, its `Document` row's charsets
+ * and its XML declaration as one value of the form it takes, with the document's `Node` rows
+ * attached in document order, each with its own characters, its attributes and open attributes,
+ * each with its entity references, and its namespace declarations, and each node-keyed relation of
+ * the document attached as a set: its comments, instructions, doctypes, foreign elements' names
+ * and governing types. The export reads it in one answered read, one statement and one snapshot.
  *
- * Every row is folded by its own key, never by where it arrives: a node by its `start`, an
- * attribute by its element's `start` and its name, an open attribute by its element's `start` and
- * its expanded name, a namespace declaration by its element's `start` and its prefix, an entity
- * reference by its attribute's key and its offset, as the read (`readDocument` of
- * `#pantry/model/assemble.ts`) places them. Attributes and namespace declarations are sets, so no
- * order of theirs is read either. So paging is invisible: the same rows cut into any pages give the
- * same document.
+ * Every row is folded by its own key, never by where it arrives: a node by its `start`, a comment,
+ * instruction, doctype, foreign name or governing type by its node's `start`, an attribute by its
+ * element's `start` and its name, an open attribute by its element's `start` and its expanded
+ * name, a namespace declaration by its element's `start` and its prefix, an entity reference by
+ * its attribute's key and its offset, as the read (`readDocument` of `#pantry/model/assemble.ts`)
+ * places them. Sets are sets, so no order of theirs is read either.
  */
 import { Array as Arr, Option } from "effect";
 import type { Place } from "#pantry/qti/schema.ts";
@@ -71,62 +70,70 @@ interface ScannedOpenAttribute extends Omit<OpenAttributeRow, "class" | "start">
 }
 
 /**
- * A document's `XmlDecl` row as the scan delivers it under the `Document` row: its fields as
- * `assemble` reads them, its version the `VersionNum` grizzle types `XmlDecl.version` as (the text
- * type `XmlVersion` of `#pantry/qti/chardata.ts`, whose host type is `1.${string}`), with its
- * `EncodingDecl` and `SdDecl` rows attached, each at most once, keyed by the document.
+ * A document's XML declaration as the scan delivers it (`XmlDeclaration` of
+ * `#pantry/qti/chardata.ts`): the form it takes, each arm carrying exactly the parts that form
+ * writes, its version the `VersionNum` grizzle types `XmlDecl.version` as.
  */
-interface ScannedDeclaration extends XmlDeclRow {
-  readonly encoding: Option.Option<EncodingDeclRow>;
-  readonly standalone: Option.Option<SdDeclRow>;
-}
+type ScannedDeclaration =
+  | { readonly tag: "undeclared" }
+  | { readonly tag: "version"; readonly version: XmlDeclRow["version"] }
+  | {
+      readonly encoding: EncodingDeclRow["encoding"];
+      readonly tag: "encoding";
+      readonly version: XmlDeclRow["version"];
+    }
+  | {
+      readonly standalone: SdDeclRow["standalone"];
+      readonly tag: "standalone";
+      readonly version: XmlDeclRow["version"];
+    }
+  | {
+      readonly encoding: EncodingDeclRow["encoding"];
+      readonly standalone: SdDeclRow["standalone"];
+      readonly tag: "full";
+      readonly version: XmlDeclRow["version"];
+    };
 
 /**
- * A document's `Document` row as the scan delivers it on the document node: its fields as
- * `assemble` reads them, with its `XmlDecl` row attached, none where the document writes no
- * declaration.
- */
-interface ScannedDocument extends DocumentRow {
-  readonly declaration: Option.Option<ScannedDeclaration>;
-}
-
-/**
- * One row of a document's scan: a `Node` row of the document, with what the node owns attached.
+ * One `Node` row of a document's scan, with the families its node owns attached.
  *
- * The node's own fields are those `assemble` reads but its governing type, and `chars`: a text or
- * whitespace node's characters and an entity reference's `&name;`, empty for every other kind
- * (`Node.chars`, whose row checks in `#pantry/qti/chardata.ts` hold each arm's characters to that
- * form). A comment, an instruction, the doctype, a foreign element's expanded name and an element's
- * governing type are rows keyed by the node, so each is there at most once, and exactly for the
- * nodes of its kind by the mirror laws; the `Document` row is the document's, there on the document
- * node alone; the attributes, the open attributes and the namespace declarations are the node's
+ * The node's own fields are those `assemble` reads but its governing type, which the scan delivers
+ * as a set of its own ({@link ScanRow}'s `elementTypes` and `openElementTypes`), and `chars`: a
+ * text or whitespace node's characters and an entity reference's `&name;`, empty for every other
+ * kind (`Node.chars`, whose row checks in `#pantry/qti/chardata.ts` hold each arm's characters to
+ * that form). The attributes, the open attributes and the namespace declarations are the node's
  * families, sets.
  */
-export interface ScanRow<V extends XdmVocabulary> extends Omit<NodeRow<V>, "governs"> {
+interface ScannedNode<V extends XdmVocabulary> extends Omit<NodeRow<V>, "governs"> {
   readonly attributes: readonly ScannedAttribute<V>[];
   readonly chars: string;
-  readonly comment: Option.Option<Pick<CharacterRow, "value">>;
-  readonly doctype: Option.Option<Pick<CharacterRow, "value">>;
-  /**
-   * The document's `Document` row on the document node; none on every other node. Its
-   * declaration's version is the `VersionNum` the `XmlDecl` row holds, which {@link assembleScan}
-   * reads.
-   */
-  readonly documentRow: Option.Option<ScannedDocument>;
-  /**
-   * A vocabulary element's named governing type (`ElementType`); none on every other node, and on
-   * an element no named type governs.
-   */
-  readonly elementType: Option.Option<{ readonly type: string }>;
   readonly namespaces: readonly Omit<NamespaceRow, "start">[];
   readonly openAttributes: readonly ScannedOpenAttribute[];
-  readonly openElementName: Option.Option<Omit<OpenElementNameRow, "start">>;
-  /**
-   * A foreign element's governing type (`OpenElementType`); none on every other node, and on a
-   * foreign element no type governs.
-   */
-  readonly openElementType: Option.Option<{ readonly type: string }>;
-  readonly pi: Option.Option<Omit<PiRow, "start">>;
+}
+
+/**
+ * A governing type as the scan delivers it: its element's `start` and the type's name.
+ */
+interface ScannedType {
+  readonly start: bigint;
+  readonly type: string;
+}
+
+/**
+ * The one row of a document's scan: its `Document` row's charsets and its declaration, with its
+ * nodes and each node-keyed relation of the document, sets keyed by their nodes' `start`. A
+ * comment, an instruction, a doctype and a foreign element's name stand for exactly the nodes of
+ * their kinds by the mirror laws; an element's governing type stands where a type governs it.
+ */
+export interface ScanRow<V extends XdmVocabulary> extends DocumentRow {
+  readonly comments: readonly CharacterRow[];
+  readonly declaration: ScannedDeclaration;
+  readonly doctypes: readonly CharacterRow[];
+  readonly elementTypes: readonly ScannedType[];
+  readonly nodes: readonly ScannedNode<V>[];
+  readonly openElementNames: readonly OpenElementNameRow[];
+  readonly openElementTypes: readonly ScannedType[];
+  readonly pis: readonly PiRow[];
 }
 
 /**
@@ -183,53 +190,95 @@ export const emptyScan = <V extends XdmVocabulary>(): Scan<V> => ({
 });
 
 /**
- * Append a row keyed by its node, when the scan delivered one.
+ * Fold one document's scanned row into the rows of its document.
  *
- * @param start - The node's `start`, the row's key within the document.
- * @param fields - The row's other fields, none when the node has no such row.
- * @param into - The list the row belongs in, appended to in place.
- */
-const keyedAt = <Fields extends object>(
-  start: bigint,
-  fields: Option.Option<Fields>,
-  into: (Fields & { readonly start: bigint })[],
-): void => {
-  if (Option.isSome(fields)) {
-    into.push({ ...fields.value, start });
-  }
-};
-
-/**
- * Fold one scanned row into the rows of its document.
- *
- * The node's row goes in as it is, and a text, whitespace or entity reference node's characters
- * as the row of its kind, the reference's name inside its `&` and `;`. Each attached row goes in
- * keyed by the node's `start`, the `Document` row and its declaration's as the document's, and an
- * attribute's entity references by the attribute's key. Nothing is read from the order rows arrive
- * in.
+ * The `Document` row goes in, and its declaration as the rows of the parts its form writes. Each
+ * node goes in with its governing type, the element's `ElementType` or `OpenElementType` row at
+ * its `start` where one stands, and a text, whitespace or entity reference node's characters as the
+ * row of its kind, the reference's name inside its `&` and `;`. Each node-keyed row goes in as it
+ * is, and each attribute's entity references by the attribute's key. Nothing is read from the
+ * order rows arrive in.
  *
  * @param scan - The rows folded so far, appended to in place.
- * @param row - The scanned row.
+ * @param row - The document's scanned row.
  * @returns The same accumulator, now holding the row's rows.
  */
 export const addRow = <V extends XdmVocabulary>(scan: Scan<V>, row: ScanRow<V>): Scan<V> => {
-  const { at, end, kind, parent, prefix, start } = row;
-  const governs = Option.map(
-    Option.orElse(row.elementType, () => row.openElementType),
-    ({ type }) => type,
+  scan.documents.push({ charset: row.charset, exportCharset: row.exportCharset });
+  const { declaration } = row;
+  switch (declaration.tag) {
+    case "undeclared": {
+      break;
+    }
+    case "version": {
+      scan.xmlDecls.push({ version: declaration.version });
+      break;
+    }
+    case "encoding": {
+      scan.xmlDecls.push({ version: declaration.version });
+      scan.encodingDecls.push({ encoding: declaration.encoding });
+      break;
+    }
+    case "standalone": {
+      scan.xmlDecls.push({ version: declaration.version });
+      scan.sdDecls.push({ standalone: declaration.standalone });
+      break;
+    }
+    case "full": {
+      scan.xmlDecls.push({ version: declaration.version });
+      scan.encodingDecls.push({ encoding: declaration.encoding });
+      scan.sdDecls.push({ standalone: declaration.standalone });
+      break;
+    }
+  }
+  for (const each of row.comments) {
+    scan.comments.push(each);
+  }
+  for (const each of row.pis) {
+    scan.pis.push(each);
+  }
+  for (const each of row.doctypes) {
+    scan.doctypes.push(each);
+  }
+  for (const each of row.openElementNames) {
+    scan.openElementNames.push(each);
+  }
+
+  const governing = new Map(
+    [...row.elementTypes, ...row.openElementTypes].map(({ start, type }) => [start, type] as const),
   );
+  for (const node of row.nodes) {
+    addNode(scan, node, Option.fromUndefinedOr(governing.get(node.start)));
+  }
+
+  return scan;
+};
+
+/**
+ * Fold one scanned node into the rows of its document.
+ *
+ * @param scan - The rows folded so far, appended to in place.
+ * @param node - The scanned node.
+ * @param governs - The node's governing type, where one governs it.
+ */
+const addNode = <V extends XdmVocabulary>(
+  scan: Scan<V>,
+  node: ScannedNode<V>,
+  governs: Option.Option<string>,
+): void => {
+  const { at, end, kind, parent, prefix, start } = node;
   scan.nodes.push({ at, end, governs, kind, parent, prefix, start });
   switch (kind) {
     case "text": {
-      scan.texts.push({ start, value: row.chars });
+      scan.texts.push({ start, value: node.chars });
       break;
     }
     case "ws": {
-      scan.whitespace.push({ start, value: row.chars });
+      scan.whitespace.push({ start, value: node.chars });
       break;
     }
     case "entityRef": {
-      scan.entityRefs.push({ name: row.chars.slice(1, -1), start });
+      scan.entityRefs.push({ name: node.chars.slice(1, -1), start });
       break;
     }
     default: {
@@ -237,24 +286,7 @@ export const addRow = <V extends XdmVocabulary>(scan: Scan<V>, row: ScanRow<V>):
     }
   }
 
-  keyedAt(start, row.comment, scan.comments);
-  keyedAt(start, row.pi, scan.pis);
-  keyedAt(start, row.doctype, scan.doctypes);
-  keyedAt(start, row.openElementName, scan.openElementNames);
-  for (const { charset, declaration, exportCharset } of Option.toArray(row.documentRow)) {
-    scan.documents.push({ charset, exportCharset });
-    for (const { encoding, standalone, version: declared } of Option.toArray(declaration)) {
-      scan.xmlDecls.push({ version: declared });
-      for (const each of Option.toArray(encoding)) {
-        scan.encodingDecls.push(each);
-      }
-      for (const each of Option.toArray(standalone)) {
-        scan.sdDecls.push(each);
-      }
-    }
-  }
-
-  for (const { entities, lexical, name, prefix: written } of row.attributes) {
+  for (const { entities, lexical, name, prefix: written } of node.attributes) {
     scan.attributes.push({ lexical, name, prefix: written, start });
     for (const { entity, offset } of entities) {
       scan.attributeEntities.push({ entity, name, offset, start });
@@ -268,7 +300,7 @@ export const addRow = <V extends XdmVocabulary>(scan: Scan<V>, row: ScanRow<V>):
     local,
     prefix: written,
     uri,
-  } of row.openAttributes) {
+  } of node.openAttributes) {
     scan.openAttributes.push({
       class: open,
       lexical,
@@ -282,11 +314,9 @@ export const addRow = <V extends XdmVocabulary>(scan: Scan<V>, row: ScanRow<V>):
     }
   }
 
-  for (const { prefix: declared, uri } of row.namespaces) {
+  for (const { prefix: declared, uri } of node.namespaces) {
     scan.namespaces.push({ prefix: declared, start, uri });
   }
-
-  return scan;
 };
 
 /**
@@ -311,7 +341,7 @@ export const assembleScan = <V extends XdmVocabulary>(
     Arr.head(scan.documents),
     () =>
       new Error(
-        `The scan of document ${document.path} of package ${document.package} held no Document row, though the laws give every document node one. Scan every page of the document, as the scan's cursors give them.`,
+        `The scan of document ${document.path} of package ${document.package} held no Document row, though the laws give every document node one.`,
       ),
   );
 

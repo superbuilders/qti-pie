@@ -1,25 +1,25 @@
 /**
- * The export's reads (fin.md §4.6, trees.md §3, plan N11; the W5 amendment's C20): one ordered
- * scan per document, and a package's entries, each with its media digest where it is media: plain
- * grizzle queries over `Qti`, which any role holding `Qti`'s relations whole runs. The author
- * login's workload (`#pantry/qti/logins.ts` `AuthorApp`) holds both, so `grizzle generate`
- * compiles each into the login's served file and plans its indexes; an application's own login may
- * hold them, or read `Qti`'s relations with queries of its own.
+ * The export's reads (fin.md §4.6, trees.md §3, plan N11; the W5 amendment's C20): one scan per
+ * document, and a package's entries, each with what its kind carries: plain grizzle queries over
+ * `Qti`, which any role holding `Qti`'s relations whole runs. The author login's workload
+ * (`#pantry/qti/logins.ts` `AuthorApp`) holds both, so `grizzle generate` compiles each into the
+ * login's served file and plans its indexes; an application's own login may hold them, or read
+ * `Qti`'s relations with queries of its own.
  *
- * A document is named by its key, its package's name and its path, and a node by its
- * document's key and its `start`, its pre-order position there. `documentScan` reads one document's
- * `Node` rows by T1's key, `(package, path, start)`: filtered by `package` and `path` and ordered
- * by `start`, it is one index range in document order, with no sort and no recursion, and its
- * workload handle's `page` pages it by that key. Each row carries its own characters (`Node.chars`:
- * a text or whitespace run's, an entity reference's `&name;`) and what its node owns, each as its
- * own attachment: its comment, instruction, doctype, foreign element's name and governing type (an
- * `ElementType` or an `OpenElementType`) at most once (each keyed by its node's key), the
- * document's `Document` row on the document node alone, with its XML declaration at most once and
- * the declaration's encoding and standalone at most once each (each keyed by the document's key),
- * and its attributes, open attributes and namespace declarations, sets, each delivered in its key's
- * order, which carries no meaning: the export writes them in Canonical XML's
- * (`#pantry/model/unshred.ts`). The arms stay apart, never a union, because an attachment over a
- * union is never paged.
+ * A document is named by its key, its package's name and its path, and a node by its document's
+ * key and its `start`, its pre-order position there. A document's scan is one row, the document's
+ * own: its `Document` row's charsets and its XML declaration as one {@link XmlDeclaration} value,
+ * the arm its form selects, with every fact of its nodes attached as a set at the document's key,
+ * each relation read where it holds: its `Node` rows by T1's key, `(package, path, start)`, in
+ * document order, one index range with no sort and no recursion, each with its own characters
+ * (`Node.chars`: a text or whitespace run's, an entity reference's `&name;`) and its attributes,
+ * open attributes and namespace declarations, sets; and the comments, instructions, doctypes,
+ * foreign elements' names and governing types (`ElementType`, `OpenElementType`) of the document,
+ * each a set keyed by its node's `start`. No fact is a maybe of a node: a node holds a comment
+ * exactly where the comment relation holds one at its key, which the export reads as that
+ * relation's rows (`#pantry/export/pages.ts` folds each by its own key). Sets are delivered in
+ * their key's order, which carries no meaning: the export writes attributes in Canonical XML's
+ * (`#pantry/model/unshred.ts`).
  */
 import * as g from "@bjornpagen/grizzle";
 import {
@@ -39,20 +39,21 @@ import {
   Pi,
   SdDecl,
   XmlDecl,
+  XmlDeclaration,
 } from "#pantry/qti/chardata.ts";
 import { natural } from "#pantry/grammar/install.ts";
 import { EntryPath, PackageName } from "#pantry/qti/limits.ts";
 import { ElementType, Node } from "#pantry/qti/node.ts";
-import { Entry, Media } from "#pantry/qti/package.ts";
+import { Entry, EntryBody, Media } from "#pantry/qti/package.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 
 /**
- * A document's key as parent variables: its package's name and its path, each the input term
- * `attach` mints of its field (`g.TermOf`), never a type parameter, so a match on it fixes its
- * field in the evidence the attachments read and each `"option"` arm's child is proved at most one
- * per parent.
+ * A document's key as parent variables, each the input term `attach` mints of its field
+ * (`g.TermOf`), never a type parameter, so a match on it fixes its field in the evidence the
+ * attachments read: what an application's read passes {@link documentScanOf}, and what each of
+ * the scan's own attachments reads of the scan's row.
  */
-interface DocumentInput {
+interface DocumentTerms {
   readonly package: g.TermOf<typeof PackageName>;
   readonly path: g.TermOf<typeof EntryPath>;
 }
@@ -60,179 +61,110 @@ interface DocumentInput {
 /**
  * A node's key as parent variables: its document's key and its `start`.
  */
-interface NodeInput extends DocumentInput {
+interface NodeInput extends DocumentTerms {
   readonly start: g.TermOf<typeof natural>;
 }
 
 /**
- * Build a node's comment, at most one (`Comment` is keyed by its node's key).
+ * Build a document's comments, a set keyed by their nodes' `start` (`Comment` is keyed by its
+ * node's key; "comment arm" mirrors the comment nodes).
  *
- * @param node - The node's key.
- * @returns The comment's text.
+ * @param document - The document's key.
+ * @returns Each comment's node and text.
  */
-const commentOf = (node: NodeInput) =>
+const commentsOf = (document: DocumentTerms) =>
   g.query(Qti).rule((r) => {
-    const { value } = g.v(Comment, "comment");
+    const { start, value } = g.v(Comment, "comment");
 
     return r
-      .match(Comment, { package: node.package, path: node.path, start: node.start, value })
-      .find({ value });
+      .match(Comment, { package: document.package, path: document.path, start, value })
+      .find({ start, value });
   });
 
 /**
- * Build a node's processing instruction, at most one (`Pi` is keyed by its node's key).
+ * Build a document's processing instructions, a set keyed by their nodes' `start` (`Pi`, "pi
+ * arm").
  *
- * @param node - The node's key.
- * @returns The instruction's target and data.
+ * @param document - The document's key.
+ * @returns Each instruction's node, target and data.
  */
-const piOf = (node: NodeInput) =>
+const pisOf = (document: DocumentTerms) =>
   g.query(Qti).rule((r) => {
-    const { data, target } = g.v(Pi, "pi");
+    const { data, start, target } = g.v(Pi, "pi");
 
     return r
-      .match(Pi, { data, package: node.package, path: node.path, start: node.start, target })
-      .find({ data, target });
+      .match(Pi, { data, package: document.package, path: document.path, start, target })
+      .find({ data, start, target });
   });
 
 /**
- * Build a node's doctype, at most one (`Doctype` is keyed by its node's key).
+ * Build a document's doctypes, a set keyed by their nodes' `start` (`Doctype`, "doctype arm").
  *
- * @param node - The node's key.
- * @returns The doctype's text.
+ * @param document - The document's key.
+ * @returns Each doctype's node and text.
  */
-const doctypeOf = (node: NodeInput) =>
+const doctypesOf = (document: DocumentTerms) =>
   g.query(Qti).rule((r) => {
-    const { value } = g.v(Doctype, "doctype");
+    const { start, value } = g.v(Doctype, "doctype");
 
     return r
-      .match(Doctype, { package: node.package, path: node.path, start: node.start, value })
-      .find({ value });
+      .match(Doctype, { package: document.package, path: document.path, start, value })
+      .find({ start, value });
   });
 
 /**
- * Build an element's governing type, at most one (`ElementType` is keyed by its node's key).
+ * Build the named governing types of a document's vocabulary elements, a set keyed by their nodes'
+ * `start` (`ElementType`): an element no named type governs has no row.
  *
- * @param node - The element's key.
- * @returns The type.
+ * @param document - The document's key.
+ * @returns Each typed element's node and type.
  */
-const elementTypeOf = (node: NodeInput) =>
+const elementTypesOf = (document: DocumentTerms) =>
   g.query(Qti).rule((r) => {
-    const { type } = g.v(ElementType, "elementType");
+    const { start, type } = g.v(ElementType, "elementType");
 
     return r
-      .match(ElementType, { package: node.package, path: node.path, start: node.start, type })
-      .find({ type });
+      .match(ElementType, { package: document.package, path: document.path, start, type })
+      .find({ start, type });
   });
 
 /**
- * Build a foreign element's governing open type, at most one (`OpenElementType` is keyed by its
- * node's key).
+ * Build the governing types of a document's foreign elements, a set keyed by their nodes' `start`
+ * (`OpenElementType`): a foreign element no type governs has no row.
  *
- * @param node - The element's key.
- * @returns The open type.
+ * @param document - The document's key.
+ * @returns Each typed foreign element's node and type.
  */
-const openElementTypeOf = (node: NodeInput) =>
+const openElementTypesOf = (document: DocumentTerms) =>
   g.query(Qti).rule((r) => {
-    const { type } = g.v(OpenElementType, "openElementType");
+    const { start, type } = g.v(OpenElementType, "openElementType");
 
     return r
-      .match(OpenElementType, { package: node.package, path: node.path, start: node.start, type })
-      .find({ type });
+      .match(OpenElementType, { package: document.package, path: document.path, start, type })
+      .find({ start, type });
   });
 
 /**
- * Build a foreign element's name, at most one (`OpenElementName` is keyed by its node's key).
+ * Build the names of a document's foreign elements, a set keyed by their nodes' `start`
+ * (`OpenElementName`, one for each foreign element by "OpenElementName").
  *
- * @param node - The element's key.
- * @returns The name's local part and namespace.
+ * @param document - The document's key.
+ * @returns Each foreign element's node, local part and namespace.
  */
-const openElementNameOf = (node: NodeInput) =>
+const openElementNamesOf = (document: DocumentTerms) =>
   g.query(Qti).rule((r) => {
-    const { local, namespace } = g.v(OpenElementName, "openElementName");
+    const { local, namespace, start } = g.v(OpenElementName, "openElementName");
 
     return r
       .match(OpenElementName, {
         local,
         namespace,
-        package: node.package,
-        path: node.path,
-        start: node.start,
+        package: document.package,
+        path: document.path,
+        start,
       })
-      .find({ local, namespace });
+      .find({ local, namespace, start });
   });
-
-/**
- * Build a declaration's encoding, at most one (`EncodingDecl` is keyed by its document's key).
- *
- * @param document - The document's key.
- * @returns The encoding name.
- */
-const encodingOf = (document: DocumentInput) =>
-  g.query(Qti).rule((r) => {
-    const { encoding } = g.v(EncodingDecl, "encodingDecl");
-
-    return r
-      .match(EncodingDecl, { encoding, package: document.package, path: document.path })
-      .find({ encoding });
-  });
-
-/**
- * Build a declaration's standalone, at most one (`SdDecl` is keyed by its document's key).
- *
- * @param document - The document's key.
- * @returns The standalone value.
- */
-const standaloneOf = (document: DocumentInput) =>
-  g.query(Qti).rule((r) => {
-    const { standalone } = g.v(SdDecl, "sdDecl");
-
-    return r
-      .match(SdDecl, { package: document.package, path: document.path, standalone })
-      .find({ standalone });
-  });
-
-/**
- * Build a document's XML declaration, at most one (`XmlDecl` is keyed by its document's key), with
- * its encoding and its standalone, at most one each. The key is in the head, so each attachment
- * correlates to it, its own parent's variables.
- *
- * @param document - The document's key.
- * @returns The declaration's version, with `encoding` and `standalone` attached.
- */
-const declarationOf = (document: DocumentInput) =>
-  g
-    .query(Qti)
-    .rule((r) => {
-      const { version } = g.v(XmlDecl, "xmlDecl");
-
-      return r
-        .match(XmlDecl, { package: document.package, path: document.path, version })
-        .find({ package: document.package, path: document.path, version });
-    })
-    .attach("encoding", (declaration) => encodingOf(declaration), "option")
-    .attach("standalone", (declaration) => standaloneOf(declaration), "option");
-
-/**
- * Build the `Document` row of a node's document on the document node alone, at most one
- * (`Document` is keyed by the document's key), with its XML declaration attached. Every node of a
- * document shares that key, so the row is the document node's, the one node at `start` 0 (N1),
- * and every other node has none. The key is in the head, so the declaration correlates to it.
- *
- * @param node - The node's key.
- * @returns The document's charsets, with `declaration` attached.
- */
-const documentRowOf = (node: NodeInput) =>
-  g
-    .query(Qti)
-    .rule((r) => {
-      const { charset, exportCharset } = g.v(Document, "documentRow");
-
-      return r
-        .match(Document, { charset, exportCharset, package: node.package, path: node.path })
-        .where(r.eq(node.start, 0n))
-        .find({ charset, exportCharset, package: node.package, path: node.path });
-    })
-    .attach("declaration", (document) => declarationOf(document), "option");
 
 /**
  * Build an element's attributes of closed names, a set keyed by name, each with its entity
@@ -386,53 +318,14 @@ const namespacesOf = (node: NodeInput) =>
   });
 
 /**
- * The scan of one document: its `Node` rows where `package = $package` and `path = $path`, ordered
- * by `start`, each with what its node owns attached (`#pantry/export/pages.ts` `ScanRow`), the arms
- * {@link documentScanOf} attaches.
+ * Build a document's nodes: its `Node` rows at its key, ordered by `start`, each with its
+ * attributes, open attributes and namespace declarations attached. `package` and `path` are in the
+ * head so that the order completes to T1's key and each attachment correlates to its node's key.
  *
- * `package` and `path` are in the head so that the order completes to T1's key: fixed by their
- * parameters, they leave `start` alone as the order, a total one, which `WHERE package = $1 AND
- * path = $2 ORDER BY start` reads off T1's index (the engine's `logical/order.ts`,
- * `completeOrder`: a key's class fixed by a parameter needs no column of its own).
+ * @param document - The document's key.
+ * @returns The nodes in document order.
  */
-export const documentScan = g
-  .query(Qti)
-  .rule((r) => {
-    const { at, chars, end, kind, package: owner, parent, path, prefix, start } = g.v(Node, "node");
-
-    return r
-      .match(Node, { at, chars, end, kind, package: owner, parent, path, prefix, start })
-      .where(r.eq(owner, r.param("package", PackageName)))
-      .where(r.eq(path, r.param("path", EntryPath)))
-      .find({ at, chars, end, kind, package: owner, parent, path, prefix, start });
-  })
-  .attach("comment", (node) => commentOf(node), "option")
-  .attach("pi", (node) => piOf(node), "option")
-  .attach("doctype", (node) => doctypeOf(node), "option")
-  .attach("elementType", (node) => elementTypeOf(node), "option")
-  .attach("openElementType", (node) => openElementTypeOf(node), "option")
-  .attach("openElementName", (node) => openElementNameOf(node), "option")
-  .attach("documentRow", (node) => documentRowOf(node), "option")
-  .attach("attributes", (node) => attributesOf(node), "array")
-  .attach("openAttributes", (node) => openAttributesOf(node), "array")
-  .attach("namespaces", (node) => namespacesOf(node), "array")
-  .orderBy(["start", "asc"]);
-
-/**
- * Build the whole scan of the document `document` names, unpaged: its `Node` rows at that key,
- * ordered by `start`, with {@link documentScan}'s arms attached, so each row is a
- * `#pantry/export/pages.ts` `ScanRow`. An application attaches it inside its own read's
- * attachment, where the key's terms are in scope: `.attach("document", (served) =>
- * documentScanOf({ package: served.package, path: served.item }), "array")`.
- *
- * It is built in the attachment's callback, never imported whole: a parent variable reaches only
- * the top-level rules of its own attachment's child (`runAttach`), an ordered query has no `bind`,
- * and a bound query is a match source, which carries no attachment (`query/build/query.ts`).
- *
- * @param document - The document's key, parent variables of the read the scan attaches to.
- * @returns The ordered scan, which an attachment delivers as an `"array"`.
- */
-export const documentScanOf = (document: DocumentInput) =>
+const nodesOf = (document: DocumentTerms) =>
   g
     .query(Qti)
     .rule((r) => {
@@ -462,50 +355,211 @@ export const documentScanOf = (document: DocumentInput) =>
           start,
         });
     })
-    .attach("comment", (node) => commentOf(node), "option")
-    .attach("pi", (node) => piOf(node), "option")
-    .attach("doctype", (node) => doctypeOf(node), "option")
-    .attach("elementType", (node) => elementTypeOf(node), "option")
-    .attach("openElementType", (node) => openElementTypeOf(node), "option")
-    .attach("openElementName", (node) => openElementNameOf(node), "option")
-    .attach("documentRow", (node) => documentRowOf(node), "option")
     .attach("attributes", (node) => attributesOf(node), "array")
     .attach("openAttributes", (node) => openAttributesOf(node), "array")
     .attach("namespaces", (node) => namespacesOf(node), "array")
     .orderBy(["start", "asc"]);
 
 /**
- * A package's entries: every entry's path and kind, a set keyed by path, delivered in no order (IMS
- * Content Packaging gives a package's entries none, so no index orders by a path, which a key holds
- * as itself, within `entryPathBytes`; the export orders them on the host, by path in UTF-16 code
- * units, as the package readers list them: `exportEntries` of `#pantry/export/package.ts`), each
- * media entry with its `Media` row's digest, the name its bytes have in the content-addressed
- * store, attached at the entry's key, at most one, since Media's key is Entry's, and one exactly
- * where its kind is `media` ("Entry kind": Media mirrors the media entries). A `document` entry is
- * the `Document` at its package and path, the parameter of its {@link documentScan}.
+ * Each document's `Document` row with its XML declaration as an {@link XmlDeclaration}, one row a
+ * document, made by five rules apart by their negations, one for each form the declaration takes
+ * ("Document" contains every `EncodingDecl` and `SdDecl` in the `XmlDecl` and every `XmlDecl` in
+ * the `Document`, so the rules cover every document): what a scan's root matches at its
+ * document's key.
+ */
+const declarations = g
+  .query(Qti)
+  .rule((r) => {
+    const { charset, exportCharset, package: pkg, path } = g.v(Document, "undeclared");
+
+    return r
+      .match(Document, { charset, exportCharset, package: pkg, path })
+      .where(r.not(XmlDecl, { package: pkg, path }))
+      .find({
+        charset,
+        declaration: XmlDeclaration.make("undeclared", {}),
+        exportCharset,
+        package: pkg,
+        path,
+      });
+  })
+  .rule((r) => {
+    const { charset, exportCharset, package: pkg, path } = g.v(Document, "versionDocument");
+    const { version } = g.v(XmlDecl, "versionDecl");
+
+    return r
+      .match(Document, { charset, exportCharset, package: pkg, path })
+      .match(XmlDecl, { package: pkg, path, version })
+      .where(r.not(EncodingDecl, { package: pkg, path }), r.not(SdDecl, { package: pkg, path }))
+      .find({
+        charset,
+        declaration: XmlDeclaration.make("version", { version }),
+        exportCharset,
+        package: pkg,
+        path,
+      });
+  })
+  .rule((r) => {
+    const { charset, exportCharset, package: pkg, path } = g.v(Document, "encodingDocument");
+    const { version } = g.v(XmlDecl, "encodingDecl");
+    const { encoding } = g.v(EncodingDecl, "encodingEncoding");
+
+    return r
+      .match(Document, { charset, exportCharset, package: pkg, path })
+      .match(XmlDecl, { package: pkg, path, version })
+      .match(EncodingDecl, { encoding, package: pkg, path })
+      .where(r.not(SdDecl, { package: pkg, path }))
+      .find({
+        charset,
+        declaration: XmlDeclaration.make("encoding", { encoding, version }),
+        exportCharset,
+        package: pkg,
+        path,
+      });
+  })
+  .rule((r) => {
+    const { charset, exportCharset, package: pkg, path } = g.v(Document, "standaloneDocument");
+    const { version } = g.v(XmlDecl, "standaloneDecl");
+    const { standalone } = g.v(SdDecl, "standaloneSd");
+
+    return r
+      .match(Document, { charset, exportCharset, package: pkg, path })
+      .match(XmlDecl, { package: pkg, path, version })
+      .match(SdDecl, { package: pkg, path, standalone })
+      .where(r.not(EncodingDecl, { package: pkg, path }))
+      .find({
+        charset,
+        declaration: XmlDeclaration.make("standalone", { standalone, version }),
+        exportCharset,
+        package: pkg,
+        path,
+      });
+  })
+  .rule((r) => {
+    const { charset, exportCharset, package: pkg, path } = g.v(Document, "fullDocument");
+    const { version } = g.v(XmlDecl, "fullDecl");
+    const { encoding } = g.v(EncodingDecl, "fullEncoding");
+    const { standalone } = g.v(SdDecl, "fullSd");
+
+    return r
+      .match(Document, { charset, exportCharset, package: pkg, path })
+      .match(XmlDecl, { package: pkg, path, version })
+      .match(EncodingDecl, { encoding, package: pkg, path })
+      .match(SdDecl, { package: pkg, path, standalone })
+      .find({
+        charset,
+        declaration: XmlDeclaration.make("full", { encoding, standalone, version }),
+        exportCharset,
+        package: pkg,
+        path,
+      });
+  });
+
+/**
+ * Build the scan of the document `document` names: one row, its `Document` row's charsets and its
+ * XML declaration as an {@link XmlDeclaration}, made by five rules apart by their negations, one
+ * for each form the declaration takes ("Document" contains every `EncodingDecl` and `SdDecl` in
+ * the `XmlDecl` and every `XmlDecl` in the `Document`, so the rules cover the document), with the
+ * document's nodes and each node-keyed relation attached as sets (`#pantry/export/pages.ts`
+ * `ScanRow`). The author login's workload holds it over its parameters ({@link documentScan}); an
+ * application attaches it inside its own read's attachment, where the key's terms are in scope:
+ * `.attach("document", (served) => documentScanOf({ package: served.package, path: served.item }),
+ * "array")`.
  *
- * `package` is in the head, fixed by its parameter, so the attachment correlates to it, as
- * {@link documentScan}'s `package` is.
+ * It is built in the attachment's callback, never imported whole: a parent variable reaches only
+ * the top-level rules of its own attachment's child (`runAttach`), and a bound query is a match
+ * source, which carries no attachment (`query/build/query.ts`).
+ *
+ * @param document - The document's key, parent variables of the read the scan attaches to.
+ * @returns The document's scan, one row.
+ */
+export const documentScanOf = (document: DocumentTerms) =>
+  g
+    .query(Qti)
+    .rule((r) => {
+      const { charset, declaration, exportCharset } = g.v(declarations, "scanned");
+
+      return r
+        .match(declarations, {
+          charset,
+          declaration,
+          exportCharset,
+          package: document.package,
+          path: document.path,
+        })
+        .find({
+          charset,
+          declaration,
+          exportCharset,
+          package: document.package,
+          path: document.path,
+        });
+    })
+    .attach("nodes", (scanned) => nodesOf(scanned), "array")
+    .attach("comments", (scanned) => commentsOf(scanned), "array")
+    .attach("pis", (scanned) => pisOf(scanned), "array")
+    .attach("doctypes", (scanned) => doctypesOf(scanned), "array")
+    .attach("elementTypes", (scanned) => elementTypesOf(scanned), "array")
+    .attach("openElementTypes", (scanned) => openElementTypesOf(scanned), "array")
+    .attach("openElementNames", (scanned) => openElementNamesOf(scanned), "array");
+
+/**
+ * The scan of one document where `package = $package` and `path = $path`, the author login's read:
+ * {@link documentScanOf}'s root at the parameters, with the same sets attached. Each root is one
+ * rule of its own over {@link declarations}, so the parameters stay this read's alone and a read
+ * that attaches {@link documentScanOf} over its terms keeps its own (`scan.test.ts`).
+ */
+export const documentScan = g
+  .query(Qti)
+  .rule((r) => {
+    const {
+      charset,
+      declaration,
+      exportCharset,
+      package: pkg,
+      path,
+    } = g.v(declarations, "scannedAt");
+
+    return r
+      .match(declarations, { charset, declaration, exportCharset, package: pkg, path })
+      .where(r.eq(pkg, r.param("package", PackageName)), r.eq(path, r.param("path", EntryPath)))
+      .find({ charset, declaration, exportCharset, package: pkg, path });
+  })
+  .attach("nodes", (scanned) => nodesOf(scanned), "array")
+  .attach("comments", (scanned) => commentsOf(scanned), "array")
+  .attach("pis", (scanned) => pisOf(scanned), "array")
+  .attach("doctypes", (scanned) => doctypesOf(scanned), "array")
+  .attach("elementTypes", (scanned) => elementTypesOf(scanned), "array")
+  .attach("openElementTypes", (scanned) => openElementTypesOf(scanned), "array")
+  .attach("openElementNames", (scanned) => openElementNamesOf(scanned), "array");
+
+/**
+ * A package's entries: every entry's path and what its kind carries (`EntryBody`), a set keyed by
+ * path, delivered in no order (IMS Content Packaging gives a package's entries none, so no index
+ * orders by a path, which a key holds as itself, within `entryPathBytes`; the export orders them on
+ * the host, by path in UTF-16 code units, as the package readers list them: `exportEntries` of
+ * `#pantry/export/package.ts`). Two rules, one per kind: a `document` entry carries nothing, its
+ * tree read by its key ({@link documentScan}); a `media` entry carries its `Media` row's digest,
+ * the name its bytes have in the content-addressed store, matched at the entry's key, where "Entry
+ * kind" gives every media entry exactly one.
  */
 export const entriesOf = g
   .query(Qti)
   .rule((r) => {
-    const { kind, package: owner, path } = g.v(Entry, "entry");
+    const { package: owner, path } = g.v(Entry, "documentEntry");
 
     return r
-      .match(Entry, { kind, package: owner, path })
+      .match(Entry, { kind: "document", package: owner, path })
       .where(r.eq(owner, r.param("package", PackageName)))
-      .find({ kind, package: owner, path });
+      .find({ body: EntryBody.make("document", {}), package: owner, path });
   })
-  .attach(
-    "media",
-    (entry) =>
-      g.query(Qti).rule((r) => {
-        const { digest } = g.v(Media, "entryMedia");
+  .rule((r) => {
+    const { package: owner, path } = g.v(Entry, "mediaEntry");
+    const { digest } = g.v(Media, "entryMedia");
 
-        return r
-          .match(Media, { digest, package: entry.package, path: entry.path })
-          .find({ digest });
-      }),
-    "option",
-  );
+    return r
+      .match(Entry, { kind: "media", package: owner, path })
+      .match(Media, { digest, package: owner, path })
+      .where(r.eq(owner, r.param("package", PackageName)))
+      .find({ body: EntryBody.make("media", { digest }), package: owner, path });
+  });

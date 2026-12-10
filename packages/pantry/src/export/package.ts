@@ -13,7 +13,7 @@
  * (`#pantry/package/media.ts`) holds under its digest. No tree is walked and no query recurses.
  */
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { Effect, FileSystem, Option, Path, Result, Schema } from "effect";
+import { Effect, FileSystem, Path, Result, Schema } from "effect";
 import type { PlatformError } from "effect";
 import { pantryPool } from "#pantry/db/layer.ts";
 import { AuthorLogin } from "#pantry/db/served.ts";
@@ -125,17 +125,9 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
     (entry): Effect.Effect<ZipEntry, EntriesError> => {
       const path = storedPathOf(entry.path);
 
-      switch (entry.kind) {
+      switch (entry.body.tag) {
         case "media":
-          return Option.match(entry.media, {
-            onNone: () =>
-              Effect.die(
-                new Error(
-                  `The store holds the media entry ${path} of ${name} with no Media row, which "Entry kind" refuses: Media mirrors the media entries.`,
-                ),
-              ),
-            onSome: ({ digest }) => Effect.map(store.get(digest), (bytes) => ({ bytes, path })),
-          });
+          return Effect.map(store.get(entry.body.digest), (bytes) => ({ bytes, path }));
         case "document":
           return db.workload.documentScan.once({ facts: {}, params: { package: name, path } }).pipe(
             Effect.map((rows) => [...rows].reduce(addRow, emptyScan<Composed>())),
@@ -148,7 +140,7 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
     { concurrency: pantryPool.max },
   );
   yield* Effect.annotateCurrentSpan({
-    documents: listed.filter(({ kind }) => kind === "document").length,
+    documents: listed.filter(({ body }) => body.tag === "document").length,
     entries: entries.length,
   });
 

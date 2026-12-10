@@ -467,6 +467,35 @@ export const SdDecl = g.law(
 );
 
 /**
+ * The forms an XML declaration takes (XML 1.0 §2.8, `XMLDecl ::= '<?xml' VersionInfo EncodingDecl?
+ * SDDecl? S? '?>'`), the tags of {@link XmlDeclaration}: none written, or a version alone, with an
+ * encoding, with a standalone, or with both.
+ */
+export const XmlDeclarationForm = g.closed.ordered("XmlDeclarationForm", [
+  "undeclared",
+  "version",
+  "encoding",
+  "standalone",
+  "full",
+]);
+
+/**
+ * A document's XML declaration as one value, the export's read of {@link XmlDecl},
+ * {@link EncodingDecl} and {@link SdDecl} at the document's key (`#pantry/export/scan.ts`): one arm
+ * a form, each carrying exactly the parts that form writes, so no part is a maybe. No relation
+ * stores it; a query's head makes it, each arm by its own rule, which the three relations' rows (or
+ * their absence) at the document's key select. A flat sum, since an arm's field is never itself a
+ * variant.
+ */
+export const XmlDeclaration = g.variant("XmlDeclaration", XmlDeclarationForm, {
+  encoding: { encoding: EncName, version: XmlVersion },
+  full: { encoding: EncName, standalone: g.closedId(XmlStandalone), version: XmlVersion },
+  standalone: { standalone: g.closedId(XmlStandalone), version: XmlVersion },
+  undeclared: {},
+  version: { version: XmlVersion },
+});
+
+/**
  * A namespace declaration on an element (`XdmNamespace`), keyed by its element and its place among
  * the element's declarations as written, `at`, from 0: a set, since an element's namespace
  * attributes are one (Infoset [namespace attributes]), and a prefix is declared once on an element
@@ -777,5 +806,7 @@ export const chardataRelations = [
   Pi,
   SdDecl,
   XmlDecl,
+  XmlDeclaration,
+  XmlDeclarationForm,
   XmlStandalone,
 ] as const;
