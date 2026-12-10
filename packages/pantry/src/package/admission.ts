@@ -1,11 +1,11 @@
 /**
- * An admission package: a document written as a package of its own, so the database judges it
- * alone. The package holds the document at its own path, every file it names as the import
- * resolves its references (its `ReferencePath`, `TextReferencePath` and `CandidatePath` rows),
- * copied from the document's own package where that holds it and a placeholder of the file's kind
- * where it does not, and the manifest that lists them; so a document is judged by the laws over it,
- * never refused for a test or a document it sits beside. The admission run (`scripts/admit.ts`)
- * and qti-pie's specimen database suite write documents so, and specimen's floor its floor package
+ * An admission package: a document written as a package of its own, so admission judges it alone.
+ * The package holds the document at its own path, every file it names as the import resolves its
+ * references (`fileReferencesOf` of `#pantry/import/references.ts`), copied from the document's own
+ * package where that holds it and a placeholder of the file's kind where it does not, and the
+ * manifest that lists them; so a document is judged by the laws over it, never refused for a test
+ * or a document it sits beside. The admission run (`scripts/admit.ts`) and qti-pie's specimen
+ * database suite write documents so, and specimen's floor its floor package
  * (`tools/specimen-floor.ts`); the judging is `#pantry/test/admission.ts`'s.
  *
  * A placeholder knows nothing of the file it stands for but its kind: an XML file a document names
@@ -17,9 +17,9 @@
  */
 import { Effect, FileSystem, Option, Path } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
-import { readProgram } from "#pantry/import/program.ts";
-import { StoredName } from "#pantry/qti/limits.ts";
-import { PackageLocation } from "#pantry/package/read.ts";
+import { canonicalOf } from "#pantry/import/admit.ts";
+import { fileReferencesOf } from "#pantry/import/references.ts";
+import { PackagePath } from "#pantry/qti/limits.ts";
 import { asiPackageRoots, fragmentType } from "#pantry/vocab/terms/package.ts";
 
 /**
@@ -213,9 +213,9 @@ export interface AdmissionDocument {
 /**
  * Write a package of several documents, each a resource of its own, as an admission package is
  * written ({@link writeAdmissionPackage}): every document at its own path, then, round by round,
- * every file the package's documents name as the import resolves their references (the targets of
- * `readProgram`'s `ReferencePath`, `TextReferencePath` and `CandidatePath` rows), each copied from
- * its document's own package where that holds it
+ * every file the package's documents name as the import resolves their references
+ * (`fileReferencesOf` of `#pantry/import/references.ts` over each document's canonical tree), each
+ * copied from its document's own package where that holds it
  * and a placeholder of its kind where it does not, until the documents name no file the package
  * lacks. Specimen's floor package, the floor's cases the lab plays through the database, is
  * written so.
@@ -270,23 +270,18 @@ export const writePackageOf = Effect.fn("admission.packageOf")(function* writePa
     yield* writeEntries(out, [main, ...documents], plain);
 
     const listed = new Set([main, ...documents, ...plain].map(({ file }) => file));
-    const read = yield* Effect.option(
-      readProgram(PackageLocation.Directory({ path: out }), StoredName.make("admission")),
+    const named = yield* Effect.forEach([main, ...documents], ({ bytes, file }) =>
+      Effect.option(canonicalOf({ bytes, path: PackagePath.make(file) })),
     );
-    const missing = Option.match(read, {
-      onNone: (): readonly string[] => [],
-      onSome: ({ inputs }): readonly string[] => [
-        ...new Set(
-          [
-            ...inputs.ReferencePath.values(),
-            ...inputs.TextReferencePath.values(),
-            ...inputs.CandidatePath.values(),
-          ]
-            .map(({ target }) => target)
-            .filter((file) => !listed.has(file)),
-        ),
-      ],
-    });
+    const missing = [
+      ...new Set(
+        named
+          .flatMap((document) => Option.toArray(document))
+          .flatMap((document) => fileReferencesOf(document))
+          .flatMap(({ resolution }) => (resolution.scope === "entry" ? [resolution.path] : []))
+          .filter((file) => !listed.has(file)),
+      ),
+    ];
     const added = yield* Effect.forEach(missing, (file) => entryOf(file));
 
     more = added.length > 0;
@@ -296,9 +291,8 @@ export const writePackageOf = Effect.fn("admission.packageOf")(function* writePa
 
 /**
  * Write one document's admission package: its document, then, round by round, every file the
- * package's documents name as the import resolves their references (the targets of its
- * `ReferencePath`, `TextReferencePath` and `CandidatePath` rows), each copied from the candidate's
- * own package where it holds the file and a
+ * package's documents name as the import resolves their references (`fileReferencesOf`), each
+ * copied from the candidate's own package where it holds the file and a
  * placeholder of its kind where it does not, until the documents name no file the package lacks
  * ({@link writePackageOf} of the one document).
  *

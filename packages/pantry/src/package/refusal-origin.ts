@@ -104,6 +104,7 @@ export const RefusedLaw = Schema.Union([
  */
 export const RefusalOrigin = Schema.Union([
   Schema.TaggedStruct("Reader", { entry: Schema.String }),
+  Schema.TaggedStruct("Judge", { entry: Schema.String, laws: Schema.Array(Schema.String) }),
   Schema.TaggedStruct("Database", {
     kind: RefusedKind,
     laws: Schema.NonEmptyArray(RefusedLaw),
@@ -122,3 +123,17 @@ export const readerOriginOf = (entry: string): typeof RefusalOrigin.Type => ({
   _tag: "Reader",
   entry,
 });
+
+/**
+ * The origin of a refusal admission's host judge made (`#pantry/grammar/judge.ts`,
+ * `#pantry/import/admit.ts`): the entry it judged and the laws it found broken there, by the law
+ * table's names, none for a package law that names no law of the table.
+ *
+ * @param entry - The entry's path in its package.
+ * @param laws - The laws broken.
+ * @returns The origin.
+ */
+export const judgeOriginOf = (
+  entry: string,
+  laws: readonly string[],
+): typeof RefusalOrigin.Type => ({ _tag: "Judge", entry, laws });

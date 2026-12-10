@@ -28,12 +28,36 @@ const codecRules = [
   "manifest-root",
   "href-path",
   "package-budget",
+  "media-policy-type",
+  "digital-material-mime-type",
+  "pci-entry-module",
+  "pci-module-location",
+  "pci-configuration-location",
+  "xi-include",
 ] as const satisfies readonly DisjointFromLaws<CodecRule>[];
 
 /**
- * The names {@link codecRules} lists.
+ * The names {@link codecRules} lists: the reader's, the container's and the package reader's, and
+ * the strict subset admission holds a package to (design T, "strict-subset census"), each refusing
+ * valid QTI the store keeps no fact for, adopted only where a census found it refuses nothing a
+ * reader needs: a referenced media file the player's media policy serves no type of
+ * (`media-policy-type`), a digital material with no `mime-type` (`digital-material-mime-type`), a
+ * PCI's entry module, module and configuration paths each an entry of the package
+ * (`pci-entry-module`, `pci-module-location`, `pci-configuration-location`), and an `xi:include`
+ * element (`xi-include`: 0 of 3,474,331 TimeBack items hold one).
  */
-type CodecRule = "href-path" | "manifest-root" | "package-budget" | "reader-refusal" | "zip-format";
+type CodecRule =
+  | "digital-material-mime-type"
+  | "href-path"
+  | "manifest-root"
+  | "media-policy-type"
+  | "package-budget"
+  | "pci-configuration-location"
+  | "pci-entry-module"
+  | "pci-module-location"
+  | "reader-refusal"
+  | "xi-include"
+  | "zip-format";
 
 /**
  * `Rules` where none of them is a law's rule ({@link precedence}), and `never` where one is, so
@@ -68,6 +92,20 @@ export const limitRules = [
   "href-form",
   "data-ssml-text",
 ] as const satisfies readonly (typeof precedence)[number][];
+
+/**
+ * The rules of the strict subset admission keeps (`strictSubset` of `#pantry/import/admit.ts`):
+ * valid QTI the store refuses by Bjorn's ruling (2026-12-10, "refusing valid QTI is fine"), so a
+ * refusal under these alone is the subset's, never a law's.
+ */
+export const subsetRules: ReadonlySet<string> = new Set<(typeof codecRules)[number]>([
+  "digital-material-mime-type",
+  "media-policy-type",
+  "pci-configuration-location",
+  "pci-entry-module",
+  "pci-module-location",
+  "xi-include",
+]);
 
 /**
  * Every name a refused import may carry: the laws' rules, the codec's, the reader's and the
