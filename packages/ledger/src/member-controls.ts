@@ -1,9 +1,9 @@
 /**
  * The item-session control each member of a delivered test is delivered under, read from pantry's
- * test views (`SessionControl`, `MaxAttempts`, `TestMember`, `ItemRefSection`), each a query over
- * them alone, a test's content, which the Ledger stores at publication (`#ledger/ledger.ts`
- * MemberControl, IndividualRef, ValidatedMember, UnlimitedMember) for the delivery level's laws and
- * programs to read by the member's key:
+ * test facts (`SessionControl`, `MaxAttempts`, `UnlimitedAttempts`, `TestMember`,
+ * `ItemRefSection`), each a query over them alone, a test's content, which the Ledger stores at
+ * publication (`#ledger/ledger.ts` MemberControl, ValidatedMember, UnlimitedMember) for the
+ * delivery level's laws and programs to read by the member's key:
  *
  * - **Settings in force**: each setting a member's item session is delivered under is the nearest
  *   scope's that writes it, the item ref's own control, then each section that holds it, innermost
@@ -50,8 +50,15 @@ import type { RegistryLevel } from "#ledger/registry/levels.ts";
  *   item ref's place, `start`, with its identifier, `item`.
  */
 export const memberControlsOf = (qti: RegistryLevel) => {
-  const { ItemRefSection, MaxAttempts, SessionControl, SubmissionMode, TestMember, TestPart } =
-    qti.relations;
+  const {
+    ItemRefSection,
+    MaxAttempts,
+    SessionControl,
+    SubmissionMode,
+    TestMember,
+    TestPart,
+    UnlimitedAttempts,
+  } = qti.relations;
 
   /**
    * Each scope of an item ref, by the ref's place and the scope's: the ref itself, each section
@@ -129,16 +136,27 @@ export const memberControlsOf = (qti: RegistryLevel) => {
   });
 
   /**
-   * Each scope of an item ref that writes a `max-attempts`, by the ref and the scope.
+   * Each scope of an item ref that writes a `max-attempts`, by the ref and the scope: a limit
+   * (pantry's `MaxAttempts`, at least 1) or none (`UnlimitedAttempts`, `max-attempts="0"`).
    */
-  const attemptScopes = g.query(qti).rule((r) => {
-    const { package: pkg, path, scope, start } = g.v(refScopes, "attemptScope");
+  const attemptScopes = g
+    .query(qti)
+    .rule((r) => {
+      const { package: pkg, path, scope, start } = g.v(refScopes, "attemptScope");
 
-    return r
-      .match(refScopes, { package: pkg, path, scope, start })
-      .match(MaxAttempts, { package: pkg, path, scope })
-      .find({ package: pkg, path, scope, start });
-  });
+      return r
+        .match(refScopes, { package: pkg, path, scope, start })
+        .match(MaxAttempts, { package: pkg, path, scope })
+        .find({ package: pkg, path, scope, start });
+    })
+    .rule((r) => {
+      const { package: pkg, path, scope, start } = g.v(refScopes, "unlimitedScope");
+
+      return r
+        .match(refScopes, { package: pkg, path, scope, start })
+        .match(UnlimitedAttempts, { package: pkg, path, scope })
+        .find({ package: pkg, path, scope, start });
+    });
 
   /**
    * The nearest scope of an item ref that writes a `max-attempts`, the one that starts last.
@@ -152,7 +170,8 @@ export const memberControlsOf = (qti: RegistryLevel) => {
   });
 
   /**
-   * Each member's `max-attempts` in force, a bigint: the nearest scope's, else QTI's 1.
+   * Each member's `max-attempts` in force, a bigint: the nearest scope's, 0 where it writes no
+   * limit ("A value of 0 indicates no limit", Table 7.19.1), else QTI's 1.
    */
   const attemptsInForce = g
     .query(qti)
@@ -164,6 +183,14 @@ export const memberControlsOf = (qti: RegistryLevel) => {
         .match(nearestAttempts, { package: pkg, path, scope, start })
         .match(MaxAttempts, { attempts, package: pkg, path, scope })
         .find({ maxAttempts: g.Type.cast(attempts, g.int8), package: pkg, path, start });
+    })
+    .rule((r) => {
+      const { package: pkg, path, scope, start } = g.v(nearestAttempts, "statedUnlimited");
+
+      return r
+        .match(nearestAttempts, { package: pkg, path, scope, start })
+        .match(UnlimitedAttempts, { package: pkg, path, scope })
+        .find({ maxAttempts: g.Type.literal(g.int8, 0n), package: pkg, path, start });
     })
     .rule((r) => {
       const { package: pkg, path, start } = g.v(TestMember, "defaultAttempts");

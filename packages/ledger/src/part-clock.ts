@@ -23,7 +23,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
-import { Chars } from "@qti-pie/pantry/grammar/install.ts";
+import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { asMicros, Micros, PartEndedBy, toMicros } from "#ledger/sittings.ts";
@@ -35,10 +35,11 @@ export const PartTitleKind = g.closed.unordered("PartTitleKind", ["untitled", "t
 
 /**
  * A part's title as its reader gives it: `titled` with the `title` its `qti-test-part` states, or
- * `untitled` where it states none (the attribute is optional, Table 7.19.1).
+ * `untitled` where it states none (the attribute is optional, Table 7.19.1), typed as pantry's
+ * `TestPartTitle` holds it.
  */
 export const PartTitle = g.variant("PartTitle", PartTitleKind, {
-  titled: { title: Chars },
+  titled: { title: Qti.relations.TestPartTitle.fields.title },
   untitled: {},
 });
 
@@ -166,7 +167,6 @@ export const PartStanding = g.variant("PartStanding", PartStandingKind, {
  */
 export const partClockOf = (delivery: DeliveryLevel) => {
   const {
-    Attribute,
     PartBudget,
     PartClock,
     PartEnd,
@@ -178,6 +178,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
     PartUnlimited,
     PriorPart,
     TestPart,
+    TestPartTitle,
     TestSession,
     TestVisit,
   } = delivery.relations;
@@ -535,40 +536,26 @@ export const partClockOf = (delivery: DeliveryLevel) => {
     });
 
   /**
-   * Each test part's title, two rules apart by the negation of its `title` attribute.
+   * Each test part's title, two rules apart by the negation of its `TestPartTitle` (pantry's, a
+   * row only for a part that writes `title`).
    */
   const titles = g
     .query(delivery)
     .rule((r) => {
       const { package: pkg, path, start: part } = g.v(TestPart, "titledPart");
-      const { value } = g.v(Attribute, "partTitle");
+      const { title } = g.v(TestPartTitle, "partTitle");
 
       return r
         .match(TestPart, { package: pkg, path, start: part })
-        .match(Attribute, {
-          kind: "qti-test-part",
-          name: "title",
-          package: pkg,
-          path,
-          start: part,
-          value,
-        })
-        .find({ package: pkg, part, path, title: PartTitle.make("titled", { title: value }) });
+        .match(TestPartTitle, { package: pkg, path, start: part, title })
+        .find({ package: pkg, part, path, title: PartTitle.make("titled", { title }) });
     })
     .rule((r) => {
       const { package: pkg, path, start: part } = g.v(TestPart, "untitledPart");
 
       return r
         .match(TestPart, { package: pkg, path, start: part })
-        .where(
-          r.not(Attribute, {
-            kind: "qti-test-part",
-            name: "title",
-            package: pkg,
-            path,
-            start: part,
-          }),
-        )
+        .where(r.not(TestPartTitle, { package: pkg, path, start: part }))
         .find({ package: pkg, part, path, title: PartTitle.make("untitled", {}) });
     });
 

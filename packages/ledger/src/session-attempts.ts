@@ -21,47 +21,31 @@
  *   completion-status built-in outcome variable" (Table 7.19.1).
  */
 import * as g from "@bjornpagen/grizzle";
-import { booleanFalse } from "@qti-pie/pantry/grammar/domains.ts";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { QtiValue } from "#ledger/scalars.ts";
 
 /**
  * The responses an End Attempt binds whose `count-attempt` is false, by their item's package and
  * document and the response's identifier: the item's `qti-end-attempt-interaction` binds it
- * (`response-identifier`, Table 5.45.1) and its `count-attempt` spells false (xs:boolean's `false`
- * or `0`, the attribute's value collapsed). An attempt that holds such a response `true` is one the
- * candidate ended through that button, which `numAttempts` does not count; grading reads this query
- * beside the attempt it is given, and {@link countedAttemptsOf} beside the stored ones.
+ * (`response-identifier`, Table 5.45.1, pantry's `Interaction`) and its `count-attempt` spells
+ * false (pantry's `UncountingEndAttempt`, a row only there, xs:boolean's `false` or `0` read by
+ * the extractor). An attempt that holds such a response `true` is one the candidate ended through
+ * that button, which `numAttempts` does not count; grading reads this query beside the attempt it
+ * is given, and {@link countedAttemptsOf} beside the stored ones.
  *
  * @param ledger - The ledger level.
  * @returns The query.
  */
 export const uncountingResponsesOf = (ledger: LedgerLevel) => {
-  const { Attribute, BoundVariable, Node } = ledger.relations;
+  const { Interaction, UncountingEndAttempt } = ledger.relations;
 
   return g.query(ledger).rule((r) => {
-    const { package: pkg, path, start, identifier } = g.v(BoundVariable, "endAttempt");
-    const { value: countAttempt } = g.v(Attribute, "countAttempt");
+    const { package: pkg, path, start, responseIdentifier } = g.v(Interaction, "endAttempt");
 
     return r
-      .match(Node, { kind: "qti-end-attempt-interaction", package: pkg, path, start })
-      .match(BoundVariable, {
-        attribute: "response-identifier",
-        identifier,
-        package: pkg,
-        path,
-        start,
-      })
-      .match(Attribute, {
-        kind: "qti-end-attempt-interaction",
-        name: "count-attempt",
-        package: pkg,
-        path,
-        start,
-        value: countAttempt,
-      })
-      .where(r.in(countAttempt, booleanFalse))
-      .find({ identifier, package: pkg, path });
+      .match(UncountingEndAttempt, { package: pkg, path, start })
+      .match(Interaction, { package: pkg, path, responseIdentifier, start })
+      .find({ identifier: responseIdentifier, package: pkg, path });
   });
 };
 

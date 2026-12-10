@@ -624,7 +624,6 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           path: test,
           section: placed.section,
           start: placed.start,
-          test: placed.test,
         })
         .match(f.TestMember, {
           document: earlier.document,
@@ -635,7 +634,6 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           path: test,
           section: earlier.section,
           start: earlier.start,
-          test: placed.test,
         })
         .where(
           r.not(f.SectionShuffle, { package: pkg, path: test, section: placed.section }),

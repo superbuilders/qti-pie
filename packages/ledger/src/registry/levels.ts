@@ -36,20 +36,25 @@ export const promptDigestOf = (version: Pick<GraderVersion, "criteria" | "instru
   );
 
 /**
- * The elements a registered operand's form is written as: a literal a `qti-base-value`, a
- * `qti-multiple` or `qti-ordered` of base values, or a `qti-null` where the item states none (ASI
- * §2.11.1.4: its value "is treated as if it is of any desired base-type"); a default a
- * `qti-default`; an essay a `qti-variable`. `any` writes
- * any expression and is no row.
+ * The operand kinds a registered operand's form is written as (pantry's `OperandKind`): a literal a
+ * `qti-base-value`, a `qti-multiple` or `qti-ordered` of base values, or a `qti-null` where the
+ * item states none (ASI §2.11.1.4: its value "is treated as if it is of any desired base-type"); a
+ * default a `qti-default`; an essay a `qti-variable`. `any` writes any expression and is no row.
  */
 const formKinds = [
-  { form: "literal", kind: "qti-base-value" },
-  { form: "literal", kind: "qti-null" },
-  { form: "literal", kind: "qti-multiple" },
-  { form: "literal", kind: "qti-ordered" },
-  { form: "default", kind: "qti-default" },
-  { form: "essay", kind: "qti-variable" },
+  { form: "literal", kind: "baseValue" },
+  { form: "literal", kind: "null" },
+  { form: "literal", kind: "multiple" },
+  { form: "literal", kind: "ordered" },
+  { form: "default", kind: "default" },
+  { form: "essay", kind: "variable" },
 ] as const;
+
+/**
+ * The operand kinds that hold members: a `qti-multiple` and a `qti-ordered`, whose literal form
+ * holds only base values (`literalOperand`).
+ */
+const containerKinds = ["multiple", "ordered"] as const;
 
 /**
  * The registry over an installation's QTI levels: two levels of grizzle's, each a PostgreSQL schema
@@ -92,7 +97,7 @@ const formKinds = [
  * student path. That replaces the earlier choice between refusing such an operator at admission and
  * evaluating it as NULL, both of which treated valid QTI as invalid or scored it silently.
  *
- * @param qti - The levels the registry is built over: pantry's, up to its LOM level (`QtiLom`), and
+ * @param qti - The levels the registry is built over: pantry's (`Qti`), and
  *   the rubric versions above it (`Rubrics`, `#ledger/rubrics.ts`), as the installation composes
  *   them.
  * @param roster - The deployment's roster: its operators, grader versions and CAT engines. The
@@ -103,20 +108,18 @@ const formKinds = [
 export const registryOf = (qti: RubricsLevel, roster: Roster) => {
   const {
     AdaptiveSection,
-    Attribute,
     BaseType,
-    BoundVariable,
     Cardinality,
+    CustomOperatorCall,
+    CustomOperatorDefinition,
+    CustomOperatorOperand,
     DeclarationName,
-    Expression,
-    Literal,
-    Node,
-    NodeKind,
-    OpenAttribute,
-    OperandOf,
+    Interaction,
+    OperandKind,
+    OperandLiteral,
+    OperandVariable,
     ValueBase,
     ValueCardinality,
-    VariableRef,
   } = qti.relations;
 
   /**
@@ -465,10 +468,10 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
 
   /**
    * The expression base types an operand of each registered base type may have: its own, pantry's
-   * `ValueBaseOf` image, and `unknown`, the type pantry gives a value no declaration of its
+   * `ValueBase` image of it; `unknown`, the type pantry gives a value no declaration of its
    * document types (a record's field, a template's parameter), which a record-bound response's
-   * `stringValue` is. `any`, `qti-null`'s, sets no bit (`ValueBaseBit`), so it fits every slot. A
-   * slot of base `any` admits every expression and has no row.
+   * `stringValue` is; and `any`, `qti-null`'s, which fits every slot. A slot of base `any` admits
+   * every expression and has no row.
    */
   const FitBase = g.closed.relation(
     "FitBase",
@@ -478,30 +481,37 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
       baseTypes,
       Arr.flatMap((baseType) => [
         { baseType, value: baseType },
+        { baseType, value: "any" as const },
         { baseType, value: "unknown" as const },
       ]),
     ),
   );
 
   /**
-   * The expression cardinality an operand of each registered cardinality may have: its own;
-   * `unknown` sets no bit. A slot of cardinality `any` admits every expression and has no row.
+   * The expression cardinality an operand of each registered cardinality may have: its own, and
+   * `unknown`, `qti-null`'s and an untyped value's, which fits every slot. A slot of cardinality
+   * `any` admits every expression and has no row.
    */
   const FitCardinality = g.closed.relation(
     "FitCardinality",
     { cardinality: g.closedId(SlotCardinality), value: g.closedId(ValueCardinality) },
     ["cardinality", "value"],
-    operandCardinalities
-      .filter((cardinality) => cardinality !== "any")
-      .map((cardinality) => ({ cardinality, value: cardinality })),
+    pipe(
+      operandCardinalities,
+      Arr.filter((cardinality) => cardinality !== "any"),
+      Arr.flatMap((cardinality) => [
+        { cardinality, value: cardinality },
+        { cardinality, value: "unknown" as const },
+      ]),
+    ),
   );
 
   /**
-   * The element each written form is.
+   * The operand kind each written form is.
    */
   const FormKind = g.closed.relation(
     "FormKind",
-    { form: g.closedId(OperandForm), kind: g.closedId(NodeKind) },
+    { form: g.closedId(OperandForm), kind: g.closedId(OperandKind) },
     ["form", "kind"],
     formKinds,
   );
@@ -539,49 +549,40 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
 
   /**
    * Each `qti-custom-operator` whose `definition` is a registered URI, by its place, with that
-   * URI's class.
+   * URI's class: pantry's `CustomOperatorDefinition`, the attribute as written, a row only where
+   * the operator writes one.
    */
   const operatorDefinitions = g.query(RegistryRoster).rule((r) => {
-    const { package: pkg, path, start, value } = g.v(Attribute, "definition");
+    const { package: pkg, path, start, definition } = g.v(CustomOperatorDefinition, "definition");
     const { class: operatorClass } = g.v(CustomOperator, "registered");
 
     return r
-      .match(Attribute, {
-        kind: "qti-custom-operator",
-        name: "definition",
-        package: pkg,
-        path,
-        start,
-        value,
-      })
-      .match(CustomOperator, { class: operatorClass, definition: value })
+      .match(CustomOperatorDefinition, { definition, package: pkg, path, start })
+      .match(CustomOperator, { class: operatorClass, definition })
       .find({ class: operatorClass, package: pkg, path, start });
   });
 
   /**
    * Each bound operator, by its place: its `definition` a registered URI and its `class` that URI's
    * class's name; with its class, how its value arises, the processing language it is written in,
-   * and its element children's count.
+   * and its element children's count, each pantry's `CustomOperatorCall`'s.
    */
   const boundOperators = g.query(RegistryRoster).rule((r) => {
     const { class: operatorClass, package: pkg, path, start } = g.v(operatorDefinitions, "bound");
     const { name, source } = g.v(CustomOperator, "registered");
-    const { elementChildren } = g.v(Node, "operator");
-    const { language } = g.v(Expression, "expression");
+    const { elementChildren, language } = g.v(CustomOperatorCall, "operator");
 
     return r
       .match(operatorDefinitions, { class: operatorClass, package: pkg, path, start })
       .match(CustomOperator, { class: operatorClass, name, source })
-      .match(Attribute, {
-        kind: "qti-custom-operator",
-        name: "class",
+      .match(CustomOperatorCall, {
+        className: name,
+        elementChildren,
+        language,
         package: pkg,
         path,
         start,
-        value: name,
       })
-      .match(Node, { elementChildren, package: pkg, path, start })
-      .match(Expression, { language, package: pkg, path, start })
       .find({ class: operatorClass, elementChildren, language, package: pkg, path, source, start });
   });
 
@@ -610,12 +611,11 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
   });
 
   /**
-   * Each operand slot whose operand misfits under some placement of the operator's document
-   * (pantry's `placedDocuments`, each with its `OperandOf` row): its type there outside the slot's
-   * ({@link FitBase}, {@link FitCardinality}) where the slot's is not `any`, or its element not the
-   * slot's form's ({@link FormKind}), by the operator's place and the rank: the negation of the fit
-   * {@link fittedOperands} states. A document two assemblies place is typed in each, so an operand
-   * that fits one and not the other misfits.
+   * Each operand slot whose operand misfits: the operator's expression child of the slot's rank
+   * (pantry's `CustomOperatorOperand`), its type outside the slot's ({@link FitBase},
+   * {@link FitCardinality}) where the slot's is not `any`, or its kind not the slot's form's
+   * ({@link FormKind}), by the operator's place and the rank: the negation of the fit
+   * {@link fittedOperands} states.
    */
   const misfitOperands = g.query(RegistryRoster).rule((r) => {
     const {
@@ -627,30 +627,29 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
       rank,
       start,
     } = g.v(operandSlots, "slot");
-    const { baseTypeBit, cardinalityBit, start: operand } = g.v(OperandOf, "operand");
-    const { kind } = g.v(Node, "operandNode");
+    const {
+      baseType: valueBase,
+      cardinality: valueCardinality,
+      kind,
+    } = g.v(CustomOperatorOperand, "operand");
 
     return r
       .match(operandSlots, { baseType, cardinality, form, package: pkg, path, rank, start })
-      .match(OperandOf, {
-        baseTypeBit,
-        cardinalityBit,
+      .match(CustomOperatorOperand, {
+        baseType: valueBase,
+        cardinality: valueCardinality,
+        kind,
         operator: start,
         package: pkg,
         path,
         rank,
-        start: operand,
       })
-      .match(Node, { kind, package: pkg, path, start: operand })
       .where(
         r.or([
-          r.and([
-            r.ne(baseType, "any"),
-            g.Logic.not(g.Bit.subset(baseTypeBit, FitBase.row(baseType))),
-          ]),
+          r.and([r.ne(baseType, "any"), g.Logic.not(FitBase.has(baseType, valueBase))]),
           r.and([
             r.ne(cardinality, "any"),
-            g.Logic.not(g.Bit.subset(cardinalityBit, FitCardinality.row(cardinality))),
+            g.Logic.not(FitCardinality.has(cardinality, valueCardinality)),
           ]),
           r.and([r.ne(form, "any"), g.Logic.not(FormKind.has(form, kind))]),
         ]),
@@ -659,11 +658,9 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
   });
 
   /**
-   * Each operand slot's operand where it fits under every placement of the operator's document: the
-   * operator's expression child of the slot's rank, its type fitting the slot's ({@link FitBase},
-   * {@link FitCardinality}) under a placement and misfitting under none ({@link misfitOperands}),
-   * its element the slot's form's ({@link FormKind}), by the operator's place and the rank, with
-   * the operand's own place.
+   * Each operand slot's operand where it fits: the operator's expression child of the slot's rank,
+   * its type fitting the slot's ({@link FitBase}, {@link FitCardinality}), its kind the slot's
+   * form's ({@link FormKind}), by the operator's place and the rank, with the operand's own place.
    */
   const fittedOperands = g.query(RegistryRoster).rule((r) => {
     const {
@@ -675,93 +672,74 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
       rank,
       start,
     } = g.v(operandSlots, "slot");
-    const { baseTypeBit, cardinalityBit, start: operand } = g.v(OperandOf, "operand");
-    const { kind } = g.v(Node, "operandNode");
+    const {
+      baseType: valueBase,
+      cardinality: valueCardinality,
+      kind,
+      start: operand,
+    } = g.v(CustomOperatorOperand, "operand");
 
     return r
       .match(operandSlots, { baseType, cardinality, form, package: pkg, path, rank, start })
-      .match(OperandOf, {
-        baseTypeBit,
-        cardinalityBit,
+      .match(CustomOperatorOperand, {
+        baseType: valueBase,
+        cardinality: valueCardinality,
+        kind,
         operator: start,
         package: pkg,
         path,
         rank,
         start: operand,
       })
-      .match(Node, { kind, package: pkg, path, start: operand })
       .where(
-        r.or([r.eq(baseType, "any"), g.Bit.subset(baseTypeBit, FitBase.row(baseType))]),
-        r.or([
-          r.eq(cardinality, "any"),
-          g.Bit.subset(cardinalityBit, FitCardinality.row(cardinality)),
-        ]),
+        r.or([r.eq(baseType, "any"), FitBase.has(baseType, valueBase)]),
+        r.or([r.eq(cardinality, "any"), FitCardinality.has(cardinality, valueCardinality)]),
         r.or([r.eq(form, "any"), FormKind.has(form, kind)]),
       )
-      .where(r.not(misfitOperands, { operator: start, package: pkg, path, rank }))
       .find({ form, operand, operator: start, package: pkg, path, rank });
   });
 
   /**
    * Each `essay` operand that names the response an extended-text interaction of its item binds: a
-   * `qti-variable` whose identifier names a response declaration of the document, which an
-   * extended-text interaction's `response-identifier` binds.
+   * `qti-variable` (pantry's `OperandVariable`) whose identifier names a response declaration of
+   * the document, which an extended-text interaction's `response-identifier` binds
+   * (`Interaction`).
    */
   const essayOperands = g.query(RegistryRoster).rule((r) => {
-    const { operand, operator, package: pkg, path, rank } = g.v(fittedOperands, "fitted");
-    const { identifier } = g.v(VariableRef, "reference");
-    const { start: interaction } = g.v(BoundVariable, "binding");
+    const { operator, package: pkg, path, rank } = g.v(fittedOperands, "fitted");
+    const { identifier } = g.v(OperandVariable, "reference");
 
     return r
-      .match(fittedOperands, { form: "essay", operand, operator, package: pkg, path, rank })
-      .match(VariableRef, {
-        attribute: "identifier",
-        identifier,
-        package: pkg,
-        path,
-        start: operand,
-      })
+      .match(fittedOperands, { form: "essay", operator, package: pkg, path, rank })
+      .match(OperandVariable, { identifier, operator, package: pkg, path, rank })
       .match(DeclarationName, {
-        declarationKind: "qti-response-declaration",
+        declarationKind: "response",
         identifier,
         package: pkg,
         path,
       })
-      .match(BoundVariable, {
-        attribute: "response-identifier",
-        identifier,
-        package: pkg,
-        path,
-        start: interaction,
-      })
-      .match(Node, {
+      .match(Interaction, {
         kind: "qti-extended-text-interaction",
         package: pkg,
         path,
-        start: interaction,
+        responseIdentifier: identifier,
       })
       .find({ operator, package: pkg, path, rank });
   });
 
   /**
-   * Each `default` operand that names an outcome declaration of its document: a `qti-default` of
-   * one.
+   * Each `default` operand that names an outcome declaration of its document: a `qti-default`
+   * (pantry's `OperandVariable`) of one.
    */
   const defaultOperands = g.query(RegistryRoster).rule((r) => {
-    const { operand, operator, package: pkg, path, rank } = g.v(fittedOperands, "fitted");
-    const { identifier } = g.v(VariableRef, "reference");
+    const { operator, package: pkg, path, rank } = g.v(fittedOperands, "fitted");
+    const { identifier } = g.v(OperandVariable, "reference");
 
     return r
-      .match(fittedOperands, { form: "default", operand, operator, package: pkg, path, rank })
-      .match(VariableRef, {
-        attribute: "identifier",
-        identifier,
-        package: pkg,
-        path,
-        start: operand,
-      })
+      .match(fittedOperands, { form: "default", operator, package: pkg, path, rank })
+      .match(OperandVariable, { identifier, operator, package: pkg, path, rank })
       .match(DeclarationName, {
-        declarationKind: "qti-outcome-declaration",
+        declarationKind: "outcome",
         identifier,
         package: pkg,
         path,
@@ -806,10 +784,9 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
    *   "sub-classes may add any number of characteristics of their own", which no registered class
    *   reads).
    * - `operandType`: an operand slot of its class whose operand, the expression of its rank, is
-   *   missing, or under some placement of its document of a type the slot does not admit (its base
-   *   type the slot's, or `unknown` or `any`, or any where the slot's is `any`; its cardinality the
-   *   slot's, or `unknown`, or any where the slot's is `any`), or written otherwise than the slot's
-   *   form.
+   *   missing, or of a type the slot does not admit (its base type the slot's, or `unknown` or
+   *   `any`, or any where the slot's is `any`; its cardinality the slot's, or `unknown`, or any
+   *   where the slot's is `any`), or written otherwise than the slot's form.
    * - `essayOperand`, `defaultOperand`: an operand of that form that names no response an
    *   extended-text interaction of its item binds, or no outcome declaration.
    * - `literalOperand`: a literal operand written as a `qti-multiple` or `qti-ordered` with a member
@@ -818,7 +795,7 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
    *   exists.
    *
    * A portable custom interaction is in the profile: its module is a file of its own package, which
-   * the delivery level's "Module held" holds at its publish (`#ledger/module-held.ts`), not a
+   * pantry holds at admission (rules `pci-entry-module` and `pci-module-location`), not a
    * registered extension.
    */
   const OutsideProfile = g.derived(
@@ -826,10 +803,10 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
     g
       .query(RegistryRoster)
       .rule((r) => {
-        const { package: pkg, path, start } = g.v(Node, "operator");
+        const { package: pkg, path, start } = g.v(CustomOperatorCall, "operator");
 
         return r
-          .match(Node, { kind: "qti-custom-operator", package: pkg, path, start })
+          .match(CustomOperatorCall, { package: pkg, path, start })
           .where(r.not(operatorDefinitions, { package: pkg, path, start }))
           .find({
             package: pkg,
@@ -867,10 +844,10 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
           .find({ package: pkg, path, reason: ProfileReason.handle("operatorArity"), start });
       })
       .rule((r) => {
-        const { package: pkg, path, start } = g.v(OpenAttribute, "attribute");
+        const { package: pkg, path, start } = g.v(CustomOperatorCall, "attribute");
 
         return r
-          .match(OpenAttribute, { kind: "qti-custom-operator", package: pkg, path, start })
+          .match(CustomOperatorCall, { hasOpenAttribute: true, package: pkg, path, start })
           .find({ package: pkg, path, reason: ProfileReason.handle("operatorAttribute"), start });
       })
       .rule((r) => {
@@ -885,7 +862,7 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
 
         return r
           .match(operandSlots, { package: pkg, path, rank, start })
-          .where(r.not(OperandOf, { operator: start, package: pkg, path, rank }))
+          .where(r.not(CustomOperatorOperand, { operator: start, package: pkg, path, rank }))
           .find({ package: pkg, path, reason: ProfileReason.handle("operandType"), start });
       })
       .rule((r) => {
@@ -923,14 +900,20 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
           .find({ package: pkg, path, reason, start });
       })
       .rule((r) => {
-        const { operand, operator, package: pkg, path } = g.v(fittedOperands, "fitted");
-        const { kind, start: member } = g.v(Node, "member");
+        const { operator, package: pkg, path, rank } = g.v(fittedOperands, "fitted");
+        const { kind } = g.v(CustomOperatorOperand, "container");
 
         return r
-          .match(fittedOperands, { form: "literal", operand, operator, package: pkg, path })
-          .match(Node, { kind, package: pkg, parent: operand, path, start: member })
-          .match(Expression, { package: pkg, path, start: member })
-          .where(r.ne(kind, "qti-base-value"))
+          .match(fittedOperands, { form: "literal", operator, package: pkg, path, rank })
+          .match(CustomOperatorOperand, {
+            allMembersBaseValue: false,
+            kind,
+            operator,
+            package: pkg,
+            path,
+            rank,
+          })
+          .where(r.in(kind, containerKinds))
           .find({
             package: pkg,
             path,
@@ -991,19 +974,11 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
     "ApplicationResponse",
     g.query(RegistryRoster).rule((r) => {
       const { operator, package: pkg, path, rank } = g.v(essayOperands, "essay");
-      const { operand } = g.v(fittedOperands, "essayOperand");
-      const { identifier } = g.v(VariableRef, "essayReference");
+      const { identifier } = g.v(OperandVariable, "essayReference");
 
       return r
         .match(essayOperands, { operator, package: pkg, path, rank })
-        .match(fittedOperands, { form: "essay", operand, operator, package: pkg, path, rank })
-        .match(VariableRef, {
-          attribute: "identifier",
-          identifier,
-          package: pkg,
-          path,
-          start: operand,
-        })
+        .match(OperandVariable, { identifier, operator, package: pkg, path, rank })
         .match(boundOperators, { package: pkg, path, source: "recorded", start: operator })
         .find({ identifier, package: pkg, path, start: operator });
     }),
@@ -1019,38 +994,30 @@ export const registryOf = (qti: RubricsLevel, roster: Roster) => {
     "ApplicationDefault",
     g.query(RegistryRoster).rule((r) => {
       const { operator, package: pkg, path, rank } = g.v(defaultOperands, "default");
-      const { operand } = g.v(fittedOperands, "defaultOperand");
-      const { identifier } = g.v(VariableRef, "defaultReference");
+      const { identifier } = g.v(OperandVariable, "defaultReference");
 
       return r
         .match(defaultOperands, { operator, package: pkg, path, rank })
-        .match(fittedOperands, { form: "default", operand, operator, package: pkg, path, rank })
-        .match(VariableRef, {
-          attribute: "identifier",
-          identifier,
-          package: pkg,
-          path,
-          start: operand,
-        })
+        .match(OperandVariable, { identifier, operator, package: pkg, path, rank })
         .find({ identifier, operator, package: pkg, path, rank });
     }),
   );
 
   /**
    * Each bound operator's `literal` operands written as a `qti-base-value`, by the operator's place
-   * and the operand's rank, with the value's text, pantry's `Literal`, which its base type's
+   * and the operand's rank, with the value's text, pantry's `OperandLiteral`, which its base type's
    * lexical space holds (a `qti-null` literal has no row: NULL). A literal is a fact of the
    * content, so it is read here once, never per attempt.
    */
   const ApplicationLiteral = g.derived(
     "ApplicationLiteral",
     g.query(RegistryRoster).rule((r) => {
-      const { operand, operator, package: pkg, path, rank } = g.v(fittedOperands, "literalOperand");
-      const { text } = g.v(Literal, "literalText");
+      const { operator, package: pkg, path, rank } = g.v(fittedOperands, "literalOperand");
+      const { text } = g.v(OperandLiteral, "literalText");
 
       return r
-        .match(fittedOperands, { form: "literal", operand, operator, package: pkg, path, rank })
-        .match(Literal, { package: pkg, path, start: operand, text })
+        .match(fittedOperands, { form: "literal", operator, package: pkg, path, rank })
+        .match(OperandLiteral, { operator, package: pkg, path, rank, text })
         .find({ operator, package: pkg, path, rank, text });
     }),
   );
