@@ -27,7 +27,9 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Schema } from "effect";
+import { AttemptProcessing } from "#ledger/ledger.ts";
+import type { AttemptProcessingValue } from "#ledger/ledger.ts";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import type { LearnerId, SittingKey } from "#ledger/keys.ts";
@@ -69,9 +71,62 @@ const keyOf = (key: AttemptKey) => ({
 });
 
 /**
+ * Where each attempt's response processing stands (`AttemptProcessing`, `#ledger/ledger.ts`), one
+ * row an attempt, by its key, its two rules apart by a negation: `pending` where no
+ * `ProcessedAttempt` holds the attempt's key, `processed` with its completion status where one
+ * does. A read of an attempt matches it at the attempt's key and puts `state` in its head, so no
+ * attempt's processing is a maybe.
+ *
+ * @param delivery The Delivery level.
+ * @returns The read, its fields the attempt's key and `state`.
+ */
+export const processingOf = (delivery: DeliveryLevel) => {
+  const { ProcessedAttempt, ResponseSnapshot } = delivery.relations;
+
+  return g
+    .query(delivery)
+    .rule((r) => {
+      const { at, child, package: pkg, path, stage } = g.v(ResponseSnapshot, "pendingAttempt");
+
+      return r
+        .match(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
+        .where(r.not(ProcessedAttempt, { at, child, package: pkg, path, stage }))
+        .find({
+          at,
+          child,
+          package: pkg,
+          path,
+          stage,
+          state: AttemptProcessing.make("pending", {}),
+        });
+    })
+    .rule((r) => {
+      const {
+        at,
+        child,
+        completionStatus,
+        package: pkg,
+        path,
+        stage,
+      } = g.v(ProcessedAttempt, "processedAttempt");
+
+      return r
+        .match(ProcessedAttempt, { at, child, completionStatus, package: pkg, path, stage })
+        .find({
+          at,
+          child,
+          package: pkg,
+          path,
+          stage,
+          state: AttemptProcessing.make("processed", { completionStatus }),
+        });
+    });
+};
+
+/**
  * Give the reads of an attempt's rows over the Delivery level: `attempt`, each a read to attach
  * under a row that carries an attempt's key and its sitting's stage, by its attachment's name (the
- * completion status its processing left, every value it holds as it stands by cardinality, its
+ * every value it holds as it stands by cardinality, its
  * credit and its marks), which every reader of an attempt's rows attaches as they stand; and
  * `sitting`, a read to attach under an application's read of a sitting, by the sitting's key its
  * parent row carries: each item session of it that has an attempt, by its key, at its latest
@@ -80,7 +135,7 @@ const keyOf = (key: AttemptKey) => ({
  * @param delivery The Delivery level.
  * @returns `attempt`, the reads of one attempt's rows, and `sitting`, the sitting's attempts, an
  *   `"array"` attachment, each row's `single`, `multiple`, `ordered` and `record` its value rows,
- *   `processed` its completion status where its response processing has run (an `"option"`),
+ *   `processing` where its response processing stands ({@link processingOf}, in the head),
  *   `credit` its credit and `marks` its mark rows.
  */
 export const attemptRowsOf = (delivery: DeliveryLevel) => {
@@ -92,7 +147,6 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
     LatestAttempt,
     OperatorDecline,
     OperatorEvaluation,
-    ProcessedAttempt,
     SnapshotMultiple,
     SnapshotOrdered,
     SnapshotRecord,
@@ -133,15 +187,6 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
       return r
         .match(SnapshotRecord, { ...keyOf(attempt), field, value, variable })
         .find({ field, value, variable });
-    });
-
-  const processedOf = (attempt: AttemptKey) =>
-    g.query(delivery).rule((r) => {
-      const { completionStatus } = g.v(ProcessedAttempt, "processed");
-
-      return r
-        .match(ProcessedAttempt, { ...keyOf(attempt), completionStatus })
-        .find({ completionStatus });
     });
 
   const creditOf = (attempt: AttemptKey) =>
@@ -192,6 +237,8 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
         .find({ operator, reason });
     });
 
+  const processing = processingOf(delivery);
+
   const attempt = {
     credit: creditOf,
     declines: declinesOf,
@@ -199,7 +246,6 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
     marks: marksOf,
     multiple: multiplesOf,
     ordered: orderedsOf,
-    processed: processedOf,
     record: recordsOf,
     replies: repliesOf,
     single: singlesOf,
@@ -213,13 +259,14 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
         .query(delivery)
         .rule((r) => {
           const { at, child, package: pkg, path, stage } = g.v(LatestAttempt, "evaluated");
+          const { state } = g.v(processing, "evaluatedProcessing");
 
           return r
             .match(LatestAttempt, { at, child, package: pkg, path, stage })
+            .match(processing, { at, child, package: pkg, path, stage, state })
             .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
-            .find({ at, child, package: pkg, path, stage });
+            .find({ at, child, package: pkg, path, processing: state, stage });
         })
-        .attach("processed", attempt.processed, "option")
         .attach("unscored", attempt.unscored, "array")
         .attach("demands", attempt.demands, "array")
         .attach("replies", attempt.replies, "array")
@@ -229,18 +276,19 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
         .query(delivery)
         .rule((r) => {
           const { at, child, package: pkg, path, stage } = g.v(LatestAttempt, "latest");
+          const { state } = g.v(processing, "latestProcessing");
 
           return r
             .match(LatestAttempt, { at, child, package: pkg, path, stage })
+            .match(processing, { at, child, package: pkg, path, stage, state })
             .where(
               r.eq(child, session.child),
               r.eq(stage, session.stage),
               r.eq(pkg, session.package),
               r.eq(path, session.path),
             )
-            .find({ at, child, package: pkg, path, stage });
+            .find({ at, child, package: pkg, path, processing: state, stage });
         })
-        .attach("processed", attempt.processed, "option")
         .attach("single", attempt.single, "array")
         .attach("multiple", attempt.multiple, "array")
         .attach("ordered", attempt.ordered, "array")
@@ -252,13 +300,14 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
         .query(delivery)
         .rule((r) => {
           const { at, child, package: pkg, path, stage } = g.v(LatestAttempt, "latest");
+          const { state } = g.v(processing, "latestProcessing");
 
           return r
             .match(LatestAttempt, { at, child, package: pkg, path, stage })
+            .match(processing, { at, child, package: pkg, path, stage, state })
             .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
-            .find({ at, child, package: pkg, path, stage });
+            .find({ at, child, package: pkg, path, processing: state, stage });
         })
-        .attach("processed", attempt.processed, "option")
         .attach("single", attempt.single, "array")
         .attach("multiple", attempt.multiple, "array")
         .attach("ordered", attempt.ordered, "array")
@@ -317,7 +366,7 @@ export const evaluationOf = (row: {
   readonly declines: readonly { readonly operator: bigint; readonly reason: string }[];
   readonly demands: readonly { readonly operator: bigint }[];
   readonly path: string;
-  readonly processed: Option.Option<unknown>;
+  readonly processing: AttemptProcessingValue;
   readonly replies: readonly { readonly operator: bigint }[];
   readonly unscored: readonly unknown[];
 }): Effect.Effect<AttemptEvaluation> => {
@@ -329,7 +378,7 @@ export const evaluationOf = (row: {
     });
   }
 
-  if (Option.isSome(row.processed)) {
+  if (row.processing.tag === "processed") {
     return Effect.succeed({ _tag: "scored" });
   }
 

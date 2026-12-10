@@ -19,7 +19,7 @@ import { gradeAnswer, processingSeed } from "@qti-pie/processing";
 import type { CompiledItem, CompiledTest, ItemResult } from "@qti-pie/processing";
 import { numbered } from "@qti-pie/processing/testing.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { digestOf as gradeDigestOf, gradeParamsOf } from "#ledger/grading/params.ts";
 import { digestOf, programCache } from "#ledger/grading/programs.ts";
 import type { DocumentKey } from "#ledger/grading/programs.ts";
@@ -90,23 +90,32 @@ const attemptRows = Effect.map(
     at: 10n,
     count: [],
     declines: [],
-    defaulted: Option.none(),
     demands: [],
+    duration: 0n,
     ends: [],
     evaluations: [],
     feedbacks: [],
+    inputDigest: new Uint8Array(32),
     maximums: [],
     multiple: cells.multiples,
     ordered: cells.ordereds,
     package: "package",
     path: "essay.xml",
     pendingIn: [],
-    prior: Option.none(),
-    processed: Option.none(),
-    read: Option.some({ duration: 0n, inputDigest: new Uint8Array(32), readAt: 10n }),
+    prior: { tag: "first" },
+    priorMultiple: [],
+    priorOrdered: [],
+    priorRecord: [],
+    priorSingle: [],
+    processing: { tag: "pending" },
+    readAt: 10n,
     record: [],
-    save: Option.none(),
+    savedMultiple: [],
+    savedOrdered: [],
+    savedRecord: [],
+    savedSingle: [],
     single: cells.singles,
+    submission: { tag: "posted" },
   }),
 );
 

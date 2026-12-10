@@ -46,17 +46,35 @@ import type { DocumentKey } from "#ledger/grading/programs.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
 import { valueOf, valuesOf } from "#ledger/value-cells.ts";
 import type { ValueRows } from "#ledger/value-cells.ts";
+import type { AttemptProcessingValue, PriorGradeValue, SubmissionValue } from "#ledger/ledger.ts";
 import { itemKeyOf, sameItem } from "#ledger/item-of.ts";
 import type { ItemOf } from "#ledger/item-of.ts";
 
 /**
- * The submission an attempt names: the save it submitted, with the save's values, or its default
- * submission (`#ledger/grading/reads.ts` submissionOf).
+ * What an attempt submitted (`#ledger/grading/reads.ts` submissionOf): its `submission`, a save, a
+ * default submission or the values posted with it, and the submitted save's values by cardinality,
+ * empty where it submitted no save.
  */
 export interface SubmissionRows {
-  readonly defaulted: Option.Option<unknown>;
-  readonly save: Option.Option<ValueRows & { readonly at: bigint }>;
+  readonly savedMultiple: ValueRows["multiple"];
+  readonly savedOrdered: ValueRows["ordered"];
+  readonly savedRecord: ValueRows["record"];
+  readonly savedSingle: ValueRows["single"];
+  readonly submission: SubmissionValue;
 }
+
+/**
+ * The submitted save's values of an attempt's rows, as {@link valuesOf} reads value rows.
+ *
+ * @param rows - The attempt's submission rows.
+ * @returns The save's value rows.
+ */
+const savedRowsOf = (rows: SubmissionRows): ValueRows => ({
+  multiple: rows.savedMultiple,
+  ordered: rows.savedOrdered,
+  record: rows.savedRecord,
+  single: rows.savedSingle,
+});
 
 /**
  * A variable a CAT 1.0 engine fed, as a sitting's read attaches it (`#ledger/grading/reads.ts`
@@ -79,7 +97,7 @@ export interface SubmitRows {
       readonly at: bigint;
       readonly package: string;
       readonly path: string;
-      readonly processed: Option.Option<{ readonly completionStatus: string }>;
+      readonly processing: AttemptProcessingValue;
     })[];
   readonly child: string;
   readonly closing: readonly ItemOf[];
@@ -148,23 +166,20 @@ export interface PendingRows extends ValueRows, SubmissionRows {
   readonly package: string;
   readonly path: string;
   readonly pendingIn: readonly { readonly part: bigint }[];
-  readonly processed: Option.Option<{ readonly completionStatus: string }>;
-  readonly prior: Option.Option<
-    ValueRows & {
-      readonly at: bigint;
-      readonly processed: Option.Option<{ readonly completionStatus: string }>;
-    }
-  >;
-  readonly read: Option.Option<{
-    readonly duration: bigint;
-    readonly inputDigest: Uint8Array;
-    readonly readAt: bigint;
-  }>;
+  readonly prior: PriorGradeValue;
+  readonly priorMultiple: ValueRows["multiple"];
+  readonly priorOrdered: ValueRows["ordered"];
+  readonly priorRecord: ValueRows["record"];
+  readonly priorSingle: ValueRows["single"];
+  readonly processing: AttemptProcessingValue;
+  readonly duration: bigint;
+  readonly inputDigest: Uint8Array;
+  readonly readAt: bigint;
 }
 
 /**
- * A graded attempt the ledger holds no read of, or a sitting's member whose latest attempt waits
- * on a demand the read did not give: a broken contract ("Graded on a read").
+ * A sitting's member whose latest attempt waits on a demand the read did not give: a broken
+ * contract.
  */
 class UnreadAttempt extends Schema.TaggedError<UnreadAttempt>()("UnreadAttempt", {
   package: Schema.String,
@@ -465,22 +480,17 @@ export const builtInStatus = "completionStatus";
  *
  * @param item - The item's program.
  * @param values - Its values.
- * @param processed - Its completion status, where its processing ran, its built-in outcome.
- * @returns Those of its outcome variables., and its completion status
+ * @param completionStatus - The completion status its processing left, its built-in outcome.
+ * @returns Its outcome variables and its completion status.
  */
 export const outcomesOf = (
   item: CompiledItem,
   values: ReadonlyMap<string, Value>,
-  processed: Option.Option<{ readonly completionStatus: string }>,
+  completionStatus: string,
 ): ReadonlyMap<string, Value> =>
   new Map([
     ...[...values].filter(([variable]) => item.declarations.get(variable)?.role === "outcome"),
-    ...Option.match(processed, {
-      onNone: () => [],
-      onSome: ({ completionStatus }) => [
-        [builtInStatus, textValue("identifier", completionStatus)] as const,
-      ],
-    }),
+    [builtInStatus, textValue("identifier", completionStatus)] as const,
   ]);
 
 /**
@@ -501,20 +511,23 @@ export const carriedResponsesOf = (
   attempt: SubmissionRows,
   values: ReadonlyMap<string, Value>,
   take: Take,
-): Effect.Effect<ReadonlyMap<string, Value>> =>
-  Option.match(attempt.save, {
-    onNone: () =>
-      Effect.succeed(
-        Option.isSome(attempt.defaulted)
-          ? everyResponse(item, new Map(), Option.none(), take)
-          : new Map(
-              [...values].filter(
-                ([variable]) => item.declarations.get(variable)?.role === "response",
-              ),
-            ),
-      ),
-    onSome: (save) => valuesOf(declaredOf(item, ["response"]), save),
-  });
+): Effect.Effect<ReadonlyMap<string, Value>> => {
+  switch (attempt.submission.tag) {
+    case "default": {
+      return Effect.succeed(everyResponse(item, new Map(), Option.none(), take));
+    }
+    case "posted": {
+      return Effect.succeed(
+        new Map(
+          [...values].filter(([variable]) => item.declarations.get(variable)?.role === "response"),
+        ),
+      );
+    }
+    case "save": {
+      return valuesOf(declaredOf(item, ["response"]), savedRowsOf(attempt));
+    }
+  }
+};
 
 /**
  * A closing member's responses as its end submitted them, what a carried member of a part already
@@ -557,38 +570,39 @@ export const pendingMemberOf = Effect.fnUntraced(function* pendingMemberOf(
   pending: PendingRows,
   scope: { readonly context: ReadonlyMap<string, Value>; readonly test: CompiledTest },
 ) {
-  const read = yield* Option.match(pending.read, {
-    onNone: () => Effect.die(new UnreadAttempt({ package: pending.package, path: pending.path })),
-    onSome: Effect.succeed,
-  });
   const responsesDeclared = declaredOf(item, ["response"]);
-  const responses: Submitted = yield* Option.match(pending.save, {
-    onNone: () =>
-      Option.isSome(pending.defaulted)
-        ? Effect.succeed<Submitted>({ kind: "default" })
-        : Effect.map(valuesOf(responsesDeclared, pending), (values): Submitted => ({
-            kind: "posted",
-            values,
-          })),
-    onSome: (save) =>
-      Effect.map(valuesOf(responsesDeclared, save), (values): Submitted => ({
-        at: { microseconds: save.at },
-        kind: "save",
-        values,
-      })),
-  });
-  const prior: Prior = yield* Option.match(pending.prior, {
-    onNone: () => Effect.succeed<Prior>({ kind: "none" }),
-    onSome: (attempt) =>
-      Effect.map(valuesOf(declaredOf(item, ["response", "outcome"]), attempt), (values): Prior => ({
-        at: { microseconds: attempt.at },
-        kind: "processed",
-        outcomes: outcomesOf(item, values, attempt.processed),
-      })),
-  });
+  const { submission } = pending;
+  const responses: Submitted = yield* submission.tag === "default"
+    ? Effect.succeed<Submitted>({ kind: "default" })
+    : submission.tag === "posted"
+      ? Effect.map(valuesOf(responsesDeclared, pending), (values): Submitted => ({
+          kind: "posted",
+          values,
+        }))
+      : Effect.map(valuesOf(responsesDeclared, savedRowsOf(pending)), (values): Submitted => ({
+          at: { microseconds: submission.at },
+          kind: "save",
+          values,
+        }));
+  const { prior: graded } = pending;
+  const prior: Prior = yield* graded.tag === "first"
+    ? Effect.succeed<Prior>({ kind: "none" })
+    : Effect.map(
+        valuesOf(declaredOf(item, ["response", "outcome"]), {
+          multiple: pending.priorMultiple,
+          ordered: pending.priorOrdered,
+          record: pending.priorRecord,
+          single: pending.priorSingle,
+        }),
+        (values): Prior => ({
+          at: { microseconds: graded.at },
+          kind: "processed",
+          outcomes: outcomesOf(item, values, graded.completionStatus),
+        }),
+      );
 
   const session = {
-    duration: Number(read.duration) / 1_000_000,
+    duration: Number(pending.duration) / 1_000_000,
     numAttempts: pending.count[0]?.count ?? 0n,
     prior,
     seed,
@@ -598,7 +612,7 @@ export const pendingMemberOf = Effect.fnUntraced(function* pendingMemberOf(
     answered: { kind: "member", ref: ref.identifier, test: scope.test },
     context: scope.context,
     evaluations: new Map(),
-    readAt: { microseconds: read.readAt },
+    readAt: { microseconds: pending.readAt },
     responses,
     session,
   });
@@ -764,12 +778,12 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
     if (closing.has(itemKeyOf(member))) {
       const prior: Prior = Option.match(latest, {
         onNone: () => ({ kind: "none" }),
-        onSome: (attempt) =>
-          Option.isSome(attempt.processed)
+        onSome: ({ at, processing }) =>
+          processing.tag === "processed"
             ? {
-                at: { microseconds: attempt.at },
+                at: { microseconds: at },
                 kind: "processed",
-                outcomes: outcomesOf(item, latestValues, attempt.processed),
+                outcomes: outcomesOf(item, latestValues, processing.completionStatus),
               }
             : { kind: "none" },
       });
@@ -791,12 +805,12 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
         responses,
         session,
       });
-    } else if (Option.isSome(latest) && Option.isSome(latest.value.processed)) {
+    } else if (Option.isSome(latest) && latest.value.processing.tag === "processed") {
       carried.push({
         duration,
         item,
         numAttempts,
-        outcomes: outcomesOf(item, latestValues, latest.value.processed),
+        outcomes: outcomesOf(item, latestValues, latest.value.processing.completionStatus),
         ref,
         responses: yield* carriedResponsesOf(item, latest.value, latestValues, take),
         take,

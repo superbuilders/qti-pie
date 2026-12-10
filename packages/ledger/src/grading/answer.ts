@@ -52,6 +52,7 @@ import {
 import type { Programs, SubmitRows } from "#ledger/grading/sitting-input.ts";
 import { rowsOf, valuesOf } from "#ledger/value-cells.ts";
 import type { CellRows, ValueRows } from "#ledger/value-cells.ts";
+import type { AttemptProcessingValue } from "#ledger/ledger.ts";
 import { sameItem } from "#ledger/item-of.ts";
 import type { ItemOf } from "#ledger/item-of.ts";
 
@@ -65,7 +66,7 @@ export interface AnswerRows extends Pick<
   readonly attempts: readonly (ValueRows & {
     readonly at: bigint;
     readonly path: string;
-    readonly processed: Option.Option<{ readonly completionStatus: string }>;
+    readonly processing: AttemptProcessingValue;
   })[];
   readonly count: readonly { readonly count: bigint }[];
   readonly duration: readonly { readonly micros: bigint }[];
@@ -169,12 +170,12 @@ const sessionOf = Effect.fnUntraced(function* sessionOf(
   });
   const prior: Prior = Option.match(latest, {
     onNone: () => ({ kind: "none" }),
-    onSome: (attempt) =>
-      Option.isSome(attempt.processed)
+    onSome: ({ at, processing }) =>
+      processing.tag === "processed"
         ? {
-            at: { microseconds: attempt.at },
+            at: { microseconds: at },
             kind: "processed",
-            outcomes: outcomesOf(item, values, attempt.processed),
+            outcomes: outcomesOf(item, values, processing.completionStatus),
           }
         : { kind: "none" },
   });

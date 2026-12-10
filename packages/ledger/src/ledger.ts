@@ -39,6 +39,75 @@ export const CompletionStatus = g.closed.ordered("CompletionStatus", [
 ]);
 
 /**
+ * Where an attempt's response processing stands, the arms of {@link AttemptProcessing}: pending, or
+ * processed.
+ */
+export const ProcessingKind = g.closed.unordered("ProcessingKind", ["pending", "processed"]);
+
+/**
+ * Where an attempt's response processing stands, made in a read's head by two rules apart by a
+ * negation, never stored: `pending` where no `ProcessedAttempt` holds its key (QTI Results
+ * Reporting, Table 2.7.7, `pendingResponseProcessing`: a custom operator awaits its evaluation, or
+ * a rubric group a person's value), `processed` with the completion status its processing left
+ * (QTI 3.0.1 §2.2.2.3) where one does.
+ */
+export const AttemptProcessing = g.variant("AttemptProcessing", ProcessingKind, {
+  pending: {},
+  processed: { completionStatus: g.closedId(CompletionStatus) },
+});
+
+/**
+ * An {@link AttemptProcessing} as a read gives it: `{ tag: "pending" }` or `{ tag: "processed",
+ * completionStatus }`.
+ */
+export type AttemptProcessingValue = g.VariantValueOf<typeof AttemptProcessing.arms>;
+
+/**
+ * What an attempt submitted, the arms of {@link Submission}: a save, every response at its
+ * default, or the values posted with it.
+ */
+export const SubmissionKind = g.closed.unordered("SubmissionKind", ["default", "posted", "save"]);
+
+/**
+ * What an attempt submitted, made in a read's head by three rules, never stored: `save`, the
+ * instant of the save it submitted (`SubmittedSave`), whose values are its responses; `default`, a
+ * default submission (`DefaultSubmission`, QTI 3.0.1 Table 7.19.6); `posted`, neither, its own
+ * snapshot holding the responses posted with it.
+ */
+export const Submission = g.variant("Submission", SubmissionKind, {
+  default: {},
+  posted: {},
+  save: { at: g.instant },
+});
+
+/**
+ * A {@link Submission} as a read gives it.
+ */
+export type SubmissionValue = g.VariantValueOf<typeof Submission.arms>;
+
+/**
+ * The processed attempt an attempt's grade followed, the arms of {@link PriorGrade}: none, its
+ * first, or a processed predecessor.
+ */
+export const PriorKind = g.closed.unordered("PriorKind", ["after", "first"]);
+
+/**
+ * The processed attempt an attempt's grade followed, made in a read's head by two rules, never
+ * stored: `first` where `GradedFirst` holds its key, `after` with the predecessor's instant
+ * (`GradedOn`'s `prior`) and the completion status its processing left where `GradedOn` does
+ * ("One prior an attempt" holds exactly one of the two at a graded attempt).
+ */
+export const PriorGrade = g.variant("PriorGrade", PriorKind, {
+  after: { at: g.instant, completionStatus: g.closedId(CompletionStatus) },
+  first: {},
+});
+
+/**
+ * A {@link PriorGrade} as a read gives it.
+ */
+export type PriorGradeValue = g.VariantValueOf<typeof PriorGrade.arms>;
+
+/**
  * The roots of the documents `@qti-pie/processing` compiles: an item's (information model §4.1,
  * AssessmentItem) and a test's (§3.1, AssessmentTest).
  */
@@ -1293,6 +1362,12 @@ export const ledgerOf = (qti: RegistryLevel) => {
     [
       QtiValue,
       CompletionStatus,
+      ProcessingKind,
+      AttemptProcessing,
+      SubmissionKind,
+      Submission,
+      PriorKind,
+      PriorGrade,
       SnapshotKind,
       CreditKind,
       MarkKind,

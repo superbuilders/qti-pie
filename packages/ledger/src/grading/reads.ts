@@ -37,7 +37,8 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
-import { attemptRowsOf } from "#ledger/attempt-rows.ts";
+import { attemptRowsOf, processingOf } from "#ledger/attempt-rows.ts";
+import { PriorGrade, Submission } from "#ledger/ledger.ts";
 import type { AttemptKey as AttemptTerms, SessionTerms } from "#ledger/attempt-rows.ts";
 import { savedRowsOf } from "#ledger/saved-rows.ts";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
@@ -318,59 +319,214 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
 };
 
 /**
- * The submission an attempt names, attached under a row that carries the attempt's key: the save it
- * submitted (`save`, `SubmittedSave`, with the save's values) and its default submission
- * (`defaulted`, `DefaultSubmission`), what its responses were as its grade read them, since an
- * attempt a part's end writes copies none of its save's values.
+ * An attempt's key as a match states it.
+ *
+ * @param attempt - The attempt's key, its parent row's terms.
+ * @returns Its fields.
+ */
+const keyOf = (attempt: AttemptTerms) => ({
+  at: attempt.at,
+  child: attempt.child,
+  package: attempt.package,
+  path: attempt.path,
+  stage: attempt.stage,
+});
+
+/**
+ * What an attempt submitted, what its responses were as its grade read them, since an attempt a
+ * part's end writes copies none of its save's values: `state`, one row an attempt, by its key, a
+ * {@link Submission} (`#ledger/ledger.ts`) its three rules make, `save` with the instant of the save
+ * it submitted (`SubmittedSave`), `default` where it is a default submission (`DefaultSubmission`),
+ * `posted` where it is neither, its own snapshot holding the responses posted with it; a read
+ * matches it at the attempt's key and puts it in its head. `saved` reads the submitted save's
+ * values by cardinality, each a set to attach under a row that carries the attempt's key, empty
+ * where it submitted no save.
  *
  * @param delivery - The Delivery level.
- * @returns The two attachments' reads.
+ * @returns The state's read and the saved values' reads.
  */
 const submissionOf = (delivery: DeliveryLevel) => {
-  const { DefaultSubmission, SubmittedSave } = delivery.relations;
-  const { attempt } = attemptRowsOf(delivery);
+  const {
+    DefaultSubmission,
+    ResponseSnapshot,
+    SnapshotMultiple,
+    SnapshotOrdered,
+    SnapshotRecord,
+    SnapshotSingle,
+    SubmittedSave,
+  } = delivery.relations;
 
-  return {
-    defaulted: (submitted: AttemptTerms) =>
-      g.query(delivery).rule((r) =>
-        r
-          .match(DefaultSubmission, {
-            at: submitted.at,
-            child: submitted.child,
-            package: submitted.package,
-            path: submitted.path,
-            stage: submitted.stage,
-          })
-          .find({}),
-      ),
-    save: (submitted: AttemptTerms) =>
-      g
-        .query(delivery)
-        .rule((r) => {
-          const { saved } = g.v(SubmittedSave, "submittedSave");
+  const state = g
+    .query(delivery)
+    .rule((r) => {
+      const { at, child, package: pkg, path, saved, stage } = g.v(SubmittedSave, "savedAttempt");
 
-          return r
-            .match(SubmittedSave, {
-              at: submitted.at,
-              child: submitted.child,
-              package: submitted.package,
-              path: submitted.path,
-              saved,
-              stage: submitted.stage,
-            })
-            .find({
-              at: saved,
-              child: submitted.child,
-              package: submitted.package,
-              path: submitted.path,
-              stage: submitted.stage,
-            });
-        })
-        .attach("single", attempt.single, "array")
-        .attach("multiple", attempt.multiple, "array")
-        .attach("ordered", attempt.ordered, "array")
-        .attach("record", attempt.record, "array"),
+      return r.match(SubmittedSave, { at, child, package: pkg, path, saved, stage }).find({
+        at,
+        child,
+        package: pkg,
+        path,
+        stage,
+        state: Submission.make("save", { at: saved }),
+      });
+    })
+    .rule((r) => {
+      const { at, child, package: pkg, path, stage } = g.v(DefaultSubmission, "defaultAttempt");
+
+      return r
+        .match(DefaultSubmission, { at, child, package: pkg, path, stage })
+        .find({ at, child, package: pkg, path, stage, state: Submission.make("default", {}) });
+    })
+    .rule((r) => {
+      const { at, child, package: pkg, path, stage } = g.v(ResponseSnapshot, "postedAttempt");
+
+      return r
+        .match(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
+        .where(
+          r.not(SubmittedSave, { at, child, package: pkg, path, stage }),
+          r.not(DefaultSubmission, { at, child, package: pkg, path, stage }),
+        )
+        .find({ at, child, package: pkg, path, stage, state: Submission.make("posted", {}) });
+    });
+
+  const savedValues = {
+    multiple: (attempt: AttemptTerms) =>
+      g.query(delivery).rule((r) => {
+        const { saved } = g.v(SubmittedSave, "savedMultipleOf");
+        const { count, value, variable } = g.v(SnapshotMultiple, "savedMultiple");
+
+        return r
+          .match(SubmittedSave, { ...keyOf(attempt), saved })
+          .match(SnapshotMultiple, { ...keyOf(attempt), at: saved, count, value, variable })
+          .find({ count, value, variable });
+      }),
+    ordered: (attempt: AttemptTerms) =>
+      g.query(delivery).rule((r) => {
+        const { saved } = g.v(SubmittedSave, "savedOrderedOf");
+        const { place, value, variable } = g.v(SnapshotOrdered, "savedOrdered");
+
+        return r
+          .match(SubmittedSave, { ...keyOf(attempt), saved })
+          .match(SnapshotOrdered, { ...keyOf(attempt), at: saved, place, value, variable })
+          .find({ place, value, variable });
+      }),
+    record: (attempt: AttemptTerms) =>
+      g.query(delivery).rule((r) => {
+        const { saved } = g.v(SubmittedSave, "savedRecordOf");
+        const { field, value, variable } = g.v(SnapshotRecord, "savedRecord");
+
+        return r
+          .match(SubmittedSave, { ...keyOf(attempt), saved })
+          .match(SnapshotRecord, { ...keyOf(attempt), at: saved, field, value, variable })
+          .find({ field, value, variable });
+      }),
+    single: (attempt: AttemptTerms) =>
+      g.query(delivery).rule((r) => {
+        const { saved } = g.v(SubmittedSave, "savedSingleOf");
+        const { value, variable } = g.v(SnapshotSingle, "savedSingle");
+
+        return r
+          .match(SubmittedSave, { ...keyOf(attempt), saved })
+          .match(SnapshotSingle, { ...keyOf(attempt), at: saved, value, variable })
+          .find({ value, variable });
+      }),
   } as const;
+
+  return { saved: savedValues, state } as const;
+};
+
+/**
+ * The processed attempt an attempt's grade followed: `state`, one row a graded attempt, by its
+ * key, a {@link PriorGrade} (`#ledger/ledger.ts`) its two rules make, `first` where `GradedFirst`
+ * holds its key, `after` with the predecessor's instant and its completion status where `GradedOn`
+ * does ("One prior an attempt"); a read matches it at the attempt's key and puts it in its head.
+ * `values` reads the predecessor's values by cardinality, each a set to attach under a row that
+ * carries the attempt's key, empty for a first.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The state's read and the predecessor's values' reads.
+ */
+const priorOf = (delivery: DeliveryLevel) => {
+  const {
+    GradedFirst,
+    GradedOn,
+    ProcessedAttempt,
+    SnapshotMultiple,
+    SnapshotOrdered,
+    SnapshotRecord,
+    SnapshotSingle,
+  } = delivery.relations;
+
+  const state = g
+    .query(delivery)
+    .rule((r) => {
+      const { at, child, package: pkg, path, stage } = g.v(GradedFirst, "firstGraded");
+
+      return r
+        .match(GradedFirst, { at, child, package: pkg, path, stage })
+        .find({ at, child, package: pkg, path, stage, state: PriorGrade.make("first", {}) });
+    })
+    .rule((r) => {
+      const { at, child, package: pkg, path, prior, stage } = g.v(GradedOn, "laterGraded");
+      const { completionStatus } = g.v(ProcessedAttempt, "priorProcessed");
+
+      return r
+        .match(GradedOn, { at, child, package: pkg, path, prior, stage })
+        .match(ProcessedAttempt, { at: prior, child, completionStatus, package: pkg, path, stage })
+        .find({
+          at,
+          child,
+          package: pkg,
+          path,
+          stage,
+          state: PriorGrade.make("after", { at: prior, completionStatus }),
+        });
+    });
+
+  const values = {
+    multiple: (attempt: AttemptTerms) =>
+      g.query(delivery).rule((r) => {
+        const { prior } = g.v(GradedOn, "priorMultipleOf");
+        const { count, value, variable } = g.v(SnapshotMultiple, "priorMultiple");
+
+        return r
+          .match(GradedOn, { ...keyOf(attempt), prior })
+          .match(SnapshotMultiple, { ...keyOf(attempt), at: prior, count, value, variable })
+          .find({ count, value, variable });
+      }),
+    ordered: (attempt: AttemptTerms) =>
+      g.query(delivery).rule((r) => {
+        const { prior } = g.v(GradedOn, "priorOrderedOf");
+        const { place, value, variable } = g.v(SnapshotOrdered, "priorOrdered");
+
+        return r
+          .match(GradedOn, { ...keyOf(attempt), prior })
+          .match(SnapshotOrdered, { ...keyOf(attempt), at: prior, place, value, variable })
+          .find({ place, value, variable });
+      }),
+    record: (attempt: AttemptTerms) =>
+      g.query(delivery).rule((r) => {
+        const { prior } = g.v(GradedOn, "priorRecordOf");
+        const { field, value, variable } = g.v(SnapshotRecord, "priorRecord");
+
+        return r
+          .match(GradedOn, { ...keyOf(attempt), prior })
+          .match(SnapshotRecord, { ...keyOf(attempt), at: prior, field, value, variable })
+          .find({ field, value, variable });
+      }),
+    single: (attempt: AttemptTerms) =>
+      g.query(delivery).rule((r) => {
+        const { prior } = g.v(GradedOn, "priorSingleOf");
+        const { value, variable } = g.v(SnapshotSingle, "priorSingle");
+
+        return r
+          .match(GradedOn, { ...keyOf(attempt), prior })
+          .match(SnapshotSingle, { ...keyOf(attempt), at: prior, value, variable })
+          .find({ value, variable });
+      }),
+  } as const;
+
+  return { state, values } as const;
 };
 
 /**
@@ -380,12 +536,16 @@ const submissionOf = (delivery: DeliveryLevel) => {
  * since that a part's end wrote (an attempt at the instant of its own part's end, `PartEnd`) or
  * read as pending (`EndPending`). Each by its key, with the end of its own part at its instant
  * (`ends`, the part's place: an attempt that end wrote, or the answer whose move ended it), the
- * ends that read it as pending (`pendingIn`, each the part's place), its processing (`processed`)
- * and the applications its grade demanded (`demands`, kept once it completes),
- * what its grade read (`read`: `GradedRead`, its read's instant, presented time and input's
- * digest, which tells the grade it was of: its answer's, or a part's end's, by that end's
- * `EndRead`), the processed attempt it followed (`prior`, with that attempt's values), the save it
- * submitted (`save`, with the save's values) or its default submission (`defaulted`), its own
+ * ends that read it as pending (`pendingIn`, each the part's place), where its processing stands
+ * (`processing`, `#ledger/attempt-rows.ts` processingOf, in the head) and the applications its
+ * grade demanded (`demands`, kept once it completes),
+ * what its grade read (its `GradedRead`, matched at its key, every graded attempt holding one,
+ * "Graded on a read": its read's instant `readAt`, presented time `duration` and input's digest
+ * `inputDigest`, which tells the grade it was of: its answer's, or a part's end's, by that end's
+ * `EndRead`), the processed attempt it followed or none (`prior`, in the head, {@link priorOf},
+ * with that attempt's values attached as `priorSingle` and its kin), what it submitted
+ * (`submission`, in the head, {@link submissionOf}, a save's values attached as `savedSingle` and
+ * its kin), its own
  * values (an answer's responses as graded), the attempts `numAttempts` counted before it (`count`)
  * and the replies recorded of its applications (`evaluations`), each with its instant, the
  * feedback recorded with each (`feedbacks`), the operators a decline was recorded of (`declines`),
@@ -402,7 +562,6 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
     Attribute,
     CountedAttempt,
     EndPending,
-    GradedOn,
     GradedRead,
     OperatorDecline,
     OperatorEvaluation,
@@ -414,27 +573,62 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
     TestSession,
   } = delivery.relations;
   const { attempt } = attemptRowsOf(delivery);
+  const processing = processingOf(delivery);
   const submission = submissionOf(delivery);
+  const priors = priorOf(delivery);
 
   return (sitting: SittingTerms) =>
     g
       .query(delivery)
       .rule((r) => {
         const { at, child, package: pkg, path, stage } = g.v(ApplicationDemand, "pending");
+        const { duration, inputDigest, readAt } = g.v(GradedRead, "pendingRead");
+        const { state: processed } = g.v(processing, "pendingProcessing");
+        const { state: submitted } = g.v(submission.state, "pendingSubmission");
+        const { state: prior } = g.v(priors.state, "pendingPrior");
 
         return r
           .match(ApplicationDemand, { at, child, package: pkg, path, stage })
+          .match(GradedRead, {
+            at,
+            child,
+            duration,
+            inputDigest,
+            package: pkg,
+            path,
+            readAt,
+            stage,
+          })
+          .match(processing, { at, child, package: pkg, path, stage, state: processed })
+          .match(submission.state, { at, child, package: pkg, path, stage, state: submitted })
+          .match(priors.state, { at, child, package: pkg, path, stage, state: prior })
           .where(
             r.eq(child, sitting.child),
             r.eq(stage, sitting.stage),
             r.not(ProcessedAttempt, { at, child, package: pkg, path, stage }),
           )
-          .find({ at, child, package: pkg, path, stage });
+          .find({
+            at,
+            child,
+            duration,
+            inputDigest,
+            package: pkg,
+            path,
+            prior,
+            processing: processed,
+            readAt,
+            stage,
+            submission: submitted,
+          });
       })
       .rule((r) => {
         const { at, child, stage, part } = g.v(PartEnd, "ending");
         const { package: pkg, path } = g.v(ResponseSnapshot, "endAttempt");
         const { package: testPackage, path: test } = g.v(TestSession, "endTest");
+        const { duration, inputDigest, readAt } = g.v(GradedRead, "endRead");
+        const { state: processed } = g.v(processing, "endProcessing");
+        const { state: submitted } = g.v(submission.state, "endSubmission");
+        const { state: prior } = g.v(priors.state, "endPrior");
 
         return r
           .match(PartEnd, { at, child, part, stage })
@@ -448,17 +642,71 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
             path: test,
           })
           .match(ProcessedAttempt, { at, child, package: pkg, path, stage })
+          .match(GradedRead, {
+            at,
+            child,
+            duration,
+            inputDigest,
+            package: pkg,
+            path,
+            readAt,
+            stage,
+          })
+          .match(processing, { at, child, package: pkg, path, stage, state: processed })
+          .match(submission.state, { at, child, package: pkg, path, stage, state: submitted })
+          .match(priors.state, { at, child, package: pkg, path, stage, state: prior })
           .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
-          .find({ at, child, package: pkg, path, stage });
+          .find({
+            at,
+            child,
+            duration,
+            inputDigest,
+            package: pkg,
+            path,
+            prior,
+            processing: processed,
+            readAt,
+            stage,
+            submission: submitted,
+          });
       })
       .rule((r) => {
         const { at, child, package: pkg, path, stage } = g.v(EndPending, "endPending");
+        const { duration, inputDigest, readAt } = g.v(GradedRead, "endPendingRead");
+        const { state: processed } = g.v(processing, "endPendingProcessing");
+        const { state: submitted } = g.v(submission.state, "endPendingSubmission");
+        const { state: prior } = g.v(priors.state, "endPendingPrior");
 
         return r
           .match(EndPending, { at, child, package: pkg, path, stage })
           .match(ProcessedAttempt, { at, child, package: pkg, path, stage })
+          .match(GradedRead, {
+            at,
+            child,
+            duration,
+            inputDigest,
+            package: pkg,
+            path,
+            readAt,
+            stage,
+          })
+          .match(processing, { at, child, package: pkg, path, stage, state: processed })
+          .match(submission.state, { at, child, package: pkg, path, stage, state: submitted })
+          .match(priors.state, { at, child, package: pkg, path, stage, state: prior })
           .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
-          .find({ at, child, package: pkg, path, stage });
+          .find({
+            at,
+            child,
+            duration,
+            inputDigest,
+            package: pkg,
+            path,
+            prior,
+            processing: processed,
+            readAt,
+            stage,
+            submission: submitted,
+          });
       })
       .attach(
         "ends",
@@ -510,63 +758,15 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
           }),
         "array",
       )
-      .attach("processed", attempt.processed, "option")
       .attach("demands", attempt.demands, "array")
-      .attach(
-        "read",
-        (pending) =>
-          g.query(delivery).rule((r) => {
-            const { duration, inputDigest, readAt } = g.v(GradedRead, "pendingRead");
-
-            return r
-              .match(GradedRead, {
-                at: pending.at,
-                child: pending.child,
-                duration,
-                inputDigest,
-                package: pending.package,
-                path: pending.path,
-                readAt,
-                stage: pending.stage,
-              })
-              .find({ duration, inputDigest, readAt });
-          }),
-        "option",
-      )
-      .attach(
-        "prior",
-        (pending) =>
-          g
-            .query(delivery)
-            .rule((r) => {
-              const { prior } = g.v(GradedOn, "pendingPrior");
-
-              return r
-                .match(GradedOn, {
-                  at: pending.at,
-                  child: pending.child,
-                  package: pending.package,
-                  path: pending.path,
-                  prior,
-                  stage: pending.stage,
-                })
-                .find({
-                  at: prior,
-                  child: pending.child,
-                  package: pending.package,
-                  path: pending.path,
-                  stage: pending.stage,
-                });
-            })
-            .attach("processed", attempt.processed, "option")
-            .attach("single", attempt.single, "array")
-            .attach("multiple", attempt.multiple, "array")
-            .attach("ordered", attempt.ordered, "array")
-            .attach("record", attempt.record, "array"),
-        "option",
-      )
-      .attach("save", submission.save, "option")
-      .attach("defaulted", submission.defaulted, "option")
+      .attach("priorSingle", priors.values.single, "array")
+      .attach("priorMultiple", priors.values.multiple, "array")
+      .attach("priorOrdered", priors.values.ordered, "array")
+      .attach("priorRecord", priors.values.record, "array")
+      .attach("savedSingle", submission.saved.single, "array")
+      .attach("savedMultiple", submission.saved.multiple, "array")
+      .attach("savedOrdered", submission.saved.ordered, "array")
+      .attach("savedRecord", submission.saved.record, "array")
       .attach("single", attempt.single, "array")
       .attach("multiple", attempt.multiple, "array")
       .attach("ordered", attempt.ordered, "array")
@@ -686,14 +886,18 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
  * The reads an end's read attaches beside its parts: the members, the save, attempt, count,
  * duration, context and pending rows of the sitting its row carries, which the CAT read attaches
  * too, for the run of the test's outcome processing a submission's report carries
- * (`#ledger/cat-reads.ts`).
+ * (`#ledger/cat-reads.ts`), each member's latest attempt with where its processing stands and
+ * what it submitted in its head (`processing`, `submission`) and its own and its submitted
+ * save's values attached.
  *
  * @param delivery - The Delivery level.
  * @returns Each attachment's read, by its name.
  */
 export const endReadsOf = (delivery: DeliveryLevel) => {
+  const { LatestAttempt } = delivery.relations;
   const { closing } = closeReadsOf(delivery);
-  const attempts = attemptRowsOf(delivery);
+  const { attempt } = attemptRowsOf(delivery);
+  const processing = processingOf(delivery);
   const submission = submissionOf(delivery);
   const {
     contextsOf,
@@ -709,10 +913,36 @@ export const endReadsOf = (delivery: DeliveryLevel) => {
 
   return {
     attempts: (sitting: SittingTerms) =>
-      attempts
-        .sitting(sitting)
-        .attach("save", submission.save, "option")
-        .attach("defaulted", submission.defaulted, "option"),
+      g
+        .query(delivery)
+        .rule((r) => {
+          const { at, child, package: pkg, path, stage } = g.v(LatestAttempt, "endLatest");
+          const { state: processed } = g.v(processing, "endLatestProcessing");
+          const { state: submitted } = g.v(submission.state, "endLatestSubmission");
+
+          return r
+            .match(LatestAttempt, { at, child, package: pkg, path, stage })
+            .match(processing, { at, child, package: pkg, path, stage, state: processed })
+            .match(submission.state, { at, child, package: pkg, path, stage, state: submitted })
+            .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
+            .find({
+              at,
+              child,
+              package: pkg,
+              path,
+              processing: processed,
+              stage,
+              submission: submitted,
+            });
+        })
+        .attach("single", attempt.single, "array")
+        .attach("multiple", attempt.multiple, "array")
+        .attach("ordered", attempt.ordered, "array")
+        .attach("record", attempt.record, "array")
+        .attach("savedSingle", submission.saved.single, "array")
+        .attach("savedMultiple", submission.saved.multiple, "array")
+        .attach("savedOrdered", submission.saved.ordered, "array")
+        .attach("savedRecord", submission.saved.record, "array"),
     closing,
     contextsOf,
     countsOf,
@@ -1194,6 +1424,7 @@ export const evaluationInputsOf = (delivery: DeliveryLevel) => {
     CountedAttempt,
     EndDuration,
     EndRead,
+    LatestProcessed,
     PartEnd,
     ProcessedAttempt,
     TestSession,
@@ -1268,16 +1499,29 @@ export const evaluationInputsOf = (delivery: DeliveryLevel) => {
         g
           .query(delivery)
           .rule((r) => {
-            const { at, child, package: pkg, path, stage } = g.v(ProcessedAttempt, "carried");
+            const { at, child, package: pkg, path, stage } = g.v(LatestProcessed, "carried");
+            const { completionStatus } = g.v(ProcessedAttempt, "carriedProcessed");
+            const { state: submitted } = g.v(submission.state, "carriedSubmission");
 
             return r
-              .match(ProcessedAttempt, { at, child, package: pkg, path, stage })
+              .match(LatestProcessed, { at, child, package: pkg, path, stage })
+              .match(ProcessedAttempt, { at, child, completionStatus, package: pkg, path, stage })
+              .match(submission.state, { at, child, package: pkg, path, stage, state: submitted })
               .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
-              .find({ at: r.max(at), child, package: pkg, path, stage });
+              .find({
+                at,
+                child,
+                completionStatus,
+                package: pkg,
+                path,
+                stage,
+                submission: submitted,
+              });
           })
-          .attach("processed", attempt.processed, "option")
-          .attach("save", submission.save, "option")
-          .attach("defaulted", submission.defaulted, "option")
+          .attach("savedSingle", submission.saved.single, "array")
+          .attach("savedMultiple", submission.saved.multiple, "array")
+          .attach("savedOrdered", submission.saved.ordered, "array")
+          .attach("savedRecord", submission.saved.record, "array")
           .attach("single", attempt.single, "array")
           .attach("multiple", attempt.multiple, "array")
           .attach("ordered", attempt.ordered, "array")
