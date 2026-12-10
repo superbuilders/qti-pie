@@ -50,6 +50,6 @@ export const rulesPackages = [
  * The closure's hash, 32 bytes: its files, packages, built-ins and Node runtime.
  */
 export const rulesDigest: readonly number[] = [
-  136, 48, 118, 197, 114, 40, 97, 185, 212, 242, 63, 241, 184, 211, 6, 208, 215, 123, 118, 148, 183,
-  130, 39, 24, 7, 145, 220, 32, 152, 57, 187, 46,
+  46, 5, 107, 180, 128, 10, 254, 220, 175, 248, 59, 124, 116, 0, 4, 251, 205, 126, 150, 66, 184,
+  169, 115, 173, 40, 125, 217, 53, 71, 31, 72, 148,
 ];
