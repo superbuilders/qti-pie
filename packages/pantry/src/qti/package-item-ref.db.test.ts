@@ -13,7 +13,12 @@
  * can name no item of another package is refused by the database under its one law: a path the pool
  * lacks, a document of the pool that is no item, a package never published and the test's own
  * package under "Package item ref target", an identifier other than the item's under "Item ref
- * identifier", and a name that is no package name under "Href form".
+ * identifier", and a name that is no package name under "Href form"; and each variable mapping and
+ * template default under such an item ref is held to the declarations of the item in its own
+ * package, as one under a relative href is: a mapping from a variable the item does not declare
+ * under "Variable mapping source", one onto a variable it declares under "Variable mapping target"
+ * and a default of a variable that is no template under "Template default target" (§7.48,
+ * §5.152.1).
  */
 import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
@@ -42,13 +47,15 @@ import { itemRefRefusals } from "#pantry/test/package-item-refs.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
 /**
- * An item of one text entry bound to a single string response, under an identifier.
+ * An item of one text entry bound to a single string response, under an identifier, beside the
+ * outcome `SCORE` and the template `N`: the variables an item ref's mapping and template default
+ * name (§7.48, §5.152).
  *
  * @param identifier - Its identifier.
  * @returns Its text.
  */
 const itemText = (identifier: string): string =>
-  `<?xml version="1.0" encoding="UTF-8"?>\n<qti-assessment-item xmlns="${asi}" identifier="${identifier}" title="Item ${identifier}" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-item-body><p>Name it: <qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body></qti-assessment-item>\n`;
+  `<?xml version="1.0" encoding="UTF-8"?>\n<qti-assessment-item xmlns="${asi}" identifier="${identifier}" title="Item ${identifier}" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-template-declaration identifier="N" cardinality="single" base-type="integer"/><qti-item-body><p>Name it: <qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body></qti-assessment-item>\n`;
 
 /**
  * A package's entries from their texts, by path.
@@ -73,9 +80,11 @@ const poolEntries = entriesOf({
 });
 
 /**
- * One item ref of a test: its identifier and its `href`, as written.
+ * One item ref of a test: its identifier, its `href` and its content, its variable mappings and
+ * template defaults, as written.
  */
 interface ItemRef {
+  readonly content?: string;
   readonly href: string;
   readonly identifier: string;
 }
@@ -100,8 +109,8 @@ const testEntriesOf = (refs: readonly ItemRef[]): ReadonlyMap<string, Uint8Array
       '    <qti-assessment-section identifier="s1" title="A section" visible="true">',
       '      <qti-assessment-item-ref identifier="own" href="items/own.xml"/>',
       ...refs.map(
-        ({ href, identifier }) =>
-          `      <qti-assessment-item-ref identifier="${identifier}" href="${href}"/>`,
+        ({ content = "", href, identifier }) =>
+          `      <qti-assessment-item-ref identifier="${identifier}" href="${href}">${content}</qti-assessment-item-ref>`,
       ),
       "    </qti-assessment-section>",
       "  </qti-test-part>",
@@ -117,12 +126,25 @@ const pool = StoredName.make("pkgref_pool");
 
 /**
  * The accepted test's item refs into the pool, after its own item's: `i` in lower case as written,
- * and `j` with its scheme in mixed case, its package's `_` percent-encoded and a dot segment in
- * its path, each with the item's path in the pool that the reading resolves it to.
+ * mapping its item's outcome `SCORE` to `MAPPED` and setting its template `N`, each a variable the
+ * item declares in the pool (§7.48, §5.152.1), and `j` with its scheme in mixed case, its
+ * package's `_` percent-encoded and a dot segment in its path, each with the item's path in the
+ * pool that the reading resolves it to.
  */
 const poolRefs = [
-  { href: `qti-package:${pool}/items/i.xml`, identifier: "i", itemPath: "items/i.xml" },
-  { href: "QTI-Package:pkgref%5Fpool/items/./j.xml", identifier: "j", itemPath: "items/j.xml" },
+  {
+    content:
+      '<qti-variable-mapping source-identifier="SCORE" target-identifier="MAPPED"/><qti-template-default template-identifier="N"><qti-base-value base-type="integer">1</qti-base-value></qti-template-default>',
+    href: `qti-package:${pool}/items/i.xml`,
+    identifier: "i",
+    itemPath: "items/i.xml",
+  },
+  {
+    content: "",
+    href: "QTI-Package:pkgref%5Fpool/items/./j.xml",
+    identifier: "j",
+    itemPath: "items/j.xml",
+  },
 ] as const;
 
 /**
@@ -259,7 +281,9 @@ describe("qti/package-item-ref.db.test.ts, on the run's database", () => {
         Effect.gen(function* resolvedAndExported() {
           const fs = yield* FileSystem.FileSystem;
           const dir = yield* scopedPackage(
-            testEntriesOf(poolRefs.map(({ href, identifier }) => ({ href, identifier }))),
+            testEntriesOf(
+              poolRefs.map(({ content, href, identifier }) => ({ content, href, identifier })),
+            ),
           );
           const early = refusalOf(
             yield* Effect.flip(importDir(dir, StoredName.make("pkgref_test"))),

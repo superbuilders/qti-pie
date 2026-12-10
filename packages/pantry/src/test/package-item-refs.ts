@@ -4,7 +4,8 @@
  */
 
 /**
- * Each way an item ref can fail to name an item of another package: its label, the package it is
+ * Each way an item ref can fail to name an item of another package, or name one with a variable
+ * mapping or a template default its item's declarations refuse: its label, the package it is
  * imported as, its item ref, written beside a pool published under the package's name and `_pool`
  * as its `href` names it, and the one law the database refuses it under, with that law's rule.
  */
@@ -46,6 +47,40 @@ export const itemRefRefusals = [
     name: "pkgref_identifier",
     ref: (held: string) => ({ href: `qti-package:${held}/items/i.xml`, identifier: "other" }),
     rule: "item-ref-identifier",
+  },
+  {
+    label: "the pool's item, mapping a variable the item does not declare",
+    law: "Variable mapping source",
+    name: "pkgref_mapsource",
+    ref: (held: string) => ({
+      content: '<qti-variable-mapping source-identifier="MISSING" target-identifier="MAPPED"/>',
+      href: `qti-package:${held}/items/i.xml`,
+      identifier: "i",
+    }),
+    rule: "variable-mapping-source",
+  },
+  {
+    label: "the pool's item, mapping onto a variable the item declares",
+    law: "Variable mapping target",
+    name: "pkgref_maptarget",
+    ref: (held: string) => ({
+      content: '<qti-variable-mapping source-identifier="SCORE" target-identifier="RESPONSE"/>',
+      href: `qti-package:${held}/items/i.xml`,
+      identifier: "i",
+    }),
+    rule: "variable-mapping-target",
+  },
+  {
+    label: "the pool's item, with a template default of its outcome",
+    law: "Template default target",
+    name: "pkgref_default",
+    ref: (held: string) => ({
+      content:
+        '<qti-template-default template-identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-template-default>',
+      href: `qti-package:${held}/items/i.xml`,
+      identifier: "i",
+    }),
+    rule: "template-default-target",
   },
   {
     label: "a name that is no package name, an NCName that starts with a digit",

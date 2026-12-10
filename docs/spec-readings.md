@@ -2312,7 +2312,9 @@ against it. A reading that is not an information-model-over-XSD case says which 
   under such an item ref, under `template-default-target`, as a template its item does not declare is: an LTI link
   is no QTI item and has no template variables to override, whatever outcomes it reports. A variable mapping under
   an item ref that names an item is still refused under `variable-mapping-source` where its source is a variable the
-  item does not declare, and never as a derived field. The corpus's LTI item refs (testWithLti) hold neither, so no
+  item does not declare, and never as a derived field. The item is the one the item ref names wherever it is held,
+  its own package's for a relative `href` or another package's for a `qti-package:` one (reading
+  `package-item-ref`), so both laws read the declarations of the item in its own package. The corpus's LTI item refs (testWithLti) hold neither, so no
   verdict moves. This binds pantry and plate alike. This is not a case of documents in conflict. (Decided 2026-11-06
   by W5 seat PE under Bjorn's standing ruling of 2026-11-05 that the spec wins; amended by decision 321 (6).)
   (Proposed in phase 15, 2026-11-06, for the operator; decision 321.) (Restored 2026-11-20 by lane IMPL-TESTS: the

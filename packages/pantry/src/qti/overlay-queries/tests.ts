@@ -153,6 +153,11 @@ const mappingSources = attributeValues("source-identifier", [mappingKind]);
 const mappingTargets = attributeValues("target-identifier", [mappingKind]);
 
 /**
+ * Each template default's `template-identifier`, by its place.
+ */
+const templateDefaultTargets = attributeValues("template-identifier", [templateDefaultKind]);
+
+/**
  * Each branch rule's `target`, by the rule's place, with its value.
  */
 const branchTargets = attributeValues("target", [branchRuleKind]);
@@ -167,7 +172,9 @@ const categoryValues = attributeValues("category", [itemRefKind]);
  * place: a test's `identifier`, the text {@link testRootRows} keys, each token of an item ref's
  * `category`, the text {@link ItemRefCategory} keys, each variable mapping's `target-identifier`,
  * the name an item ref's tables and readings key an item variable by ({@link VariableMapping},
- * `ItemRefTable`, `PrefixedMapResponse`, `#pantry/qti/overlay-queries/readings.ts`), and each
+ * `ItemRefTable`, `PrefixedMapResponse`, `#pantry/qti/overlay-queries/readings.ts`), and its
+ * `source-identifier`, and each template default's `template-identifier`, the names its laws seek
+ * in the item's declarations by, the item's package another for a `qti-package:` item ref, and each
  * branch rule's `target`, the name a placed rule keys the element it jumps to by ({@link
  * BranchResolution}), each a `QtiIdentifier` under grizzle's byte guard, which "Key text bound"
  * holds within `identifierBytes`. It holds each text's length, the one fact its law reads, never
@@ -199,6 +206,20 @@ const TestIdentifierBytes = g.derived(
 
       return r
         .match(mappingTargets, { package: pkg, path, start, value })
+        .find({ bytes: g.Text.octetLength(value), package: pkg, path, start });
+    })
+    .rule((r) => {
+      const { package: pkg, path, start, value } = g.v(mappingSources, "source");
+
+      return r
+        .match(mappingSources, { package: pkg, path, start, value })
+        .find({ bytes: g.Text.octetLength(value), package: pkg, path, start });
+    })
+    .rule((r) => {
+      const { package: pkg, path, start, value } = g.v(templateDefaultTargets, "template");
+
+      return r
+        .match(templateDefaultTargets, { package: pkg, path, start, value })
         .find({ bytes: g.Text.octetLength(value), package: pkg, path, start });
     })
     .rule((r) => {
@@ -2430,9 +2451,10 @@ const WeightedBaseType = g.derived("WeightedBaseType", weightedBaseTypeRows);
  * (§7.48: "Variable mappings allow outcome variables declared with the name source-identifier in
  * the corresponding item to be treated as if they were declared with the name target-identifier
  * during outcome processing"). Both attributes are required, so a mapping that omits one has no
- * row, and AL3 refuses it. Its `target` is a `QtiIdentifier` cast under grizzle's byte guard, whose
- * other arm, the empty text, never stands in a committed state ("Key text bound" refuses a longer
- * one at import over {@link TestIdentifierBytes}), since the readings read a mapping by it.
+ * row, and AL3 refuses it. Its `source` and `target` are each a `QtiIdentifier` cast under
+ * grizzle's byte guard, whose other arm, the empty text, never stands in a committed state ("Key
+ * text bound" refuses a longer one at import over {@link TestIdentifierBytes}), since the readings
+ * read a mapping by its target and its laws seek the item's declarations by its source.
  */
 export const variableMappingRows = g.query(QtiBase).rule((r) => {
   const { package: pkg, path, start, value: source } = g.v(mappingSources, "source");
@@ -2443,7 +2465,14 @@ export const variableMappingRows = g.query(QtiBase).rule((r) => {
     .match(mappingSources, { package: pkg, path, start, value: source })
     .match(mappingTargets, { package: pkg, path, start, value: target })
     .match(Node, { kind: mappingKind, package: pkg, parent: ref, path, start })
-    .find({ package: pkg, path, ref, source, start, target: keyedIdentifier(target) });
+    .find({
+      package: pkg,
+      path,
+      ref,
+      source: keyedIdentifier(source),
+      start,
+      target: keyedIdentifier(target),
+    });
 });
 
 /**
@@ -2452,18 +2481,23 @@ export const variableMappingRows = g.query(QtiBase).rule((r) => {
 export const VariableMapping = g.derived("VariableMapping", variableMappingRows);
 
 /**
- * Each variable mapping of an item ref that names an item, with the item's document, `item`
- * (`ItemRefDocument`). A mapping under an item ref that names an LTI link names no item, and is
- * accepted unchecked (spec reading `mapping-and-default-names`).
+ * Each variable mapping of an item ref that names an item, with the item's package and document,
+ * `itemPackage` and `item` (`ItemRefTarget`, the one resolution every reader of a test's items
+ * reads): the test's own package for a relative `href`, the package a `qti-package:` `href` names
+ * otherwise (spec reading `package-item-ref`), so a mapping is held to its item's declarations
+ * whichever package holds the item. A mapping under an item ref that names an LTI link names no
+ * item, and is accepted unchecked (spec reading `mapping-and-default-names`). It reads the item's
+ * package, another than the mapping's for a `qti-package:` ref, at the COMMIT of the write that
+ * founds the mapping's package, after the publish's second stratum writes its `ItemRefTarget`.
  */
 const itemMappingRows = g.query(QtiBase).rule((r) => {
   const { package: pkg, path, ref, source, start, target } = g.v(variableMappingRows, "mapping");
-  const { target: item } = g.v(ItemRefDocument, "item");
+  const { itemPackage, itemPath: item } = g.v(ItemRefTarget, "item");
 
   return r
     .match(variableMappingRows, { package: pkg, path, ref, source, start, target })
-    .match(ItemRefDocument, { package: pkg, path, start: ref, target: item })
-    .find({ item, package: pkg, path, ref, source, start, target });
+    .match(ItemRefTarget, { itemPackage, itemPath: item, package: pkg, path, start: ref })
+    .find({ item, itemPackage, package: pkg, path, ref, source, start, target });
 });
 
 /**
@@ -2493,18 +2527,25 @@ const templateNames = g.select(NamedDeclaration, (d) =>
 const freeMappingTargetRows = g
   .query(QtiViews)
   .rule((r) => {
-    const { item, package: pkg, path, source, start } = g.v(itemMappingRows, "mapping");
+    const { package: pkg, path, source, start } = g.v(itemMappingRows, "mapping");
 
     return r
-      .match(itemMappingRows, { item, package: pkg, path, source, start, target: source })
+      .match(itemMappingRows, { package: pkg, path, source, start, target: source })
       .find({ package: pkg, path, start });
   })
   .rule((r) => {
-    const { item, package: pkg, path, start, target } = g.v(itemMappingRows, "mapping");
+    const {
+      item,
+      itemPackage,
+      package: pkg,
+      path,
+      start,
+      target,
+    } = g.v(itemMappingRows, "mapping");
 
     return r
-      .match(itemMappingRows, { item, package: pkg, path, start, target })
-      .where(r.not(NamedDeclaration, { identifier: target, package: pkg, path: item }))
+      .match(itemMappingRows, { item, itemPackage, package: pkg, path, start, target })
+      .where(r.not(NamedDeclaration, { identifier: target, package: itemPackage, path: item }))
       .find({ package: pkg, path, start });
   });
 
@@ -2514,13 +2555,10 @@ const freeMappingTargetRows = g
 const FreeMappingTarget = g.derived("FreeMappingTarget", freeMappingTargetRows);
 
 /**
- * Each template default's `template-identifier`, by its place.
- */
-const templateDefaultTargets = attributeValues("template-identifier", [templateDefaultKind]);
-
-/**
  * Each template default, by its place, with its item ref, `ref`, and the template variable it
- * names, `template` (§5.152.1: "The identifier of the template variable affected").
+ * names, `template` (§5.152.1: "The identifier of the template variable affected"), a
+ * `QtiIdentifier` cast under grizzle's byte guard ("Key text bound" refuses a longer one at import
+ * over {@link TestIdentifierBytes}), since its law seeks the item's declarations by it.
  */
 const templateDefaultRows = g.query(QtiBase).rule((r) => {
   const { package: pkg, path, start, value: template } = g.v(templateDefaultTargets, "default");
@@ -2529,7 +2567,7 @@ const templateDefaultRows = g.query(QtiBase).rule((r) => {
   return r
     .match(templateDefaultTargets, { package: pkg, path, start, value: template })
     .match(Node, { kind: templateDefaultKind, package: pkg, parent: ref, path, start })
-    .find({ package: pkg, path, ref, start, template });
+    .find({ package: pkg, path, ref, start, template: keyedIdentifier(template) });
 });
 
 /**
@@ -2553,16 +2591,18 @@ const PackagedTemplateDefault = g.derived(
 );
 
 /**
- * Each template default whose item ref names an item, with the item's document, `item`.
+ * Each template default whose item ref names an item, with the item's package and document,
+ * `itemPackage` and `item` (`ItemRefTarget`), so a default is held to its item's template
+ * declarations whichever package holds the item, as {@link itemMappingRows} holds a mapping.
  */
 const itemTemplateDefaultRows = g.query(QtiBase).rule((r) => {
   const { package: pkg, path, ref, start, template } = g.v(templateDefaultRows, "default");
-  const { target: item } = g.v(ItemRefDocument, "item");
+  const { itemPackage, itemPath: item } = g.v(ItemRefTarget, "item");
 
   return r
     .match(templateDefaultRows, { package: pkg, path, ref, start, template })
-    .match(ItemRefDocument, { package: pkg, path, start: ref, target: item })
-    .find({ item, package: pkg, path, ref, start, template });
+    .match(ItemRefTarget, { itemPackage, itemPath: item, package: pkg, path, start: ref })
+    .find({ item, itemPackage, package: pkg, path, ref, start, template });
 });
 
 /**
@@ -3429,7 +3469,7 @@ export const testOverlayLawsByName = {
       g.on(ItemRefDocument, "package", "path", "start"),
     ),
     g.contained(
-      g.on(ItemTemplateDefault, "package", "item", "template"),
+      g.on(ItemTemplateDefault, "itemPackage", "item", "template"),
       g.on(templateNames, "package", "path", "identifier"),
     ),
   ]),
@@ -3445,7 +3485,7 @@ export const testOverlayLawsByName = {
   ]),
   "Variable mapping source": declared("Variable mapping source", [
     g.contained(
-      g.on(ItemMapping, "package", "item", "source"),
+      g.on(ItemMapping, "itemPackage", "item", "source"),
       g.on(outcomeNames, "package", "path", "identifier"),
     ),
   ]),

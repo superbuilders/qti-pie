@@ -1020,7 +1020,7 @@ export const lawTable = {
   "Template default target": {
     rule: "template-default-target",
     source:
-      "the UP audit's A37 and reading `template-default`: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_TemplateDefault.Attr_template-identifier (§5.152.1: 'The identifier of the template variable affected'; §5.152: 'The default value of a template variable in an item can be overridden based on the test context'): a template default's item ref names an item, and the default names a template declaration of that item, compared collapsed (overlay-queries/tests.ts TemplateDefault, ItemTemplateDefault); an item ref that names an LTI link names no item, so a template default under it is refused (reading `mapping-and-default-names`); one whose href lies outside the package names an item the package does not hold, and its template default is stored unchecked (SV-LAW-02)",
+      "the UP audit's A37 and reading `template-default`: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_TemplateDefault.Attr_template-identifier (§5.152.1: 'The identifier of the template variable affected'; §5.152: 'The default value of a template variable in an item can be overridden based on the test context'): a template default's item ref names an item, and the default names a template declaration of that item in the item's own package, the test's or the one a qti-package: href names (reading `package-item-ref`), compared collapsed (overlay-queries/tests.ts TemplateDefault, ItemTemplateDefault); an item ref that names an LTI link names no item, so a template default under it is refused (reading `mapping-and-default-names`); one whose href lies outside the package names an item the package does not hold, and its template default is stored unchecked (SV-LAW-02)",
   },
   "Template needs": {
     rule: "template-variables",
@@ -1100,7 +1100,7 @@ export const lawTable = {
   "Variable mapping source": {
     rule: "variable-mapping-source",
     source:
-      "the UP audit's A34: https://www.imsglobal.org/spec/qti/v3p0/info#DerivedCharacteristic_VariableMapping.Attr_source-identifier (§7.48.1: 'The identifier of the outcome variable to identify the name of the source identifier during outcome processing variable mapping'): a mapping's source names an outcome declaration of the item its item ref names, compared collapsed (overlay-queries/tests.ts ItemMapping); an item ref that names an LTI link names no item, so a mapping under it is accepted unchecked (reading `mapping-and-default-names`)",
+      "the UP audit's A34: https://www.imsglobal.org/spec/qti/v3p0/info#DerivedCharacteristic_VariableMapping.Attr_source-identifier (§7.48.1: 'The identifier of the outcome variable to identify the name of the source identifier during outcome processing variable mapping'): a mapping's source names an outcome declaration of the item its item ref names, in the item's own package, the test's or the one a qti-package: href names (reading `package-item-ref`), compared collapsed (overlay-queries/tests.ts ItemMapping); an item ref that names an LTI link names no item, so a mapping under it is accepted unchecked (reading `mapping-and-default-names`)",
   },
   "Variable mapping target": {
     rule: "variable-mapping-target",
