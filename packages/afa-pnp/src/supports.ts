@@ -13,7 +13,7 @@
  * from a testing program's choice for every candidate, or by hand.
  *
  * {@link PnpSupports} is everything a PNP asks for, as {@link pnpSupportsOf} reads it from the
- * profile `read.ts` reads (reading `pnp-sets`): each of the 38 features in one state, absent,
+ * profile `read.ts` reads (reading `pnp-sets`): each of the 38 features in one state, unstated,
  * available to the candidate, prohibited, or active with the settings its class gives
  * ({@link FeatureState}, {@link ToggleState}); whether breaks are allowed; the hazards to avoid;
  * and the extension elements no field reads. A state holds exactly its own fields, so a prohibited
@@ -57,7 +57,7 @@ import {
   TestingTimeAllowance,
   Volume,
   XsdFloat,
-  assignedOf,
+  assignmentOf,
   brailleTypes,
   calculatorTypes,
   deliveryModes,
@@ -317,13 +317,14 @@ const spokenPreferences = Schema.Struct({
 });
 
 /**
- * The states of a feature the profile does not turn on (reading `pnp-sets`): `absent`, which the
- * profile neither assigns nor names in a set; `available`, which `activate-as-option-set` names and
+ * The states of a feature the profile does not turn on (reading `pnp-sets`): `unstated`, which the
+ * profile states nothing of, neither assigning it nor naming it in a set (reading
+ * `afa-pnp-unstated`); `available`, which `activate-as-option-set` names and
  * `activate-at-initialization-set` does not, so the candidate may turn it on and it is off at
  * start; and `prohibited`, which `prohibit-set` names (IG §5.3.3).
  */
 const off = [
-  Schema.TaggedStruct("absent", {}),
+  Schema.TaggedStruct("unstated", {}),
   Schema.TaggedStruct("available", {}),
   Schema.TaggedStruct("prohibited", {}),
 ] as const;
@@ -336,7 +337,7 @@ const toggle = Schema.Union([...off, Schema.TaggedStruct("active", { asOption: S
 /**
  * The state of a feature whose element holds nothing a reader of supports reads, one of the
  * fifteen ReplacesAccessMode supports (their `replace-access-mode-*` children unread) or the nine
- * Empty tools: absent, available, prohibited, or `active`, which the profile turns on, and
+ * Empty tools: unstated, available, prohibited, or `active`, which the profile turns on, and
  * `asOption` whether `activate-as-option-set` names it too.
  */
 export type ToggleState = typeof toggle.Type;
@@ -351,13 +352,13 @@ const configured = <S extends Schema.Top>(settings: S) =>
   Schema.Union([...off, Schema.TaggedStruct("active", { asOption: Schema.Boolean, settings })]);
 
 /**
- * The state of a feature whose element holds settings: absent, available, prohibited, or `active`,
- * which the profile turns on, `asOption` whether `activate-as-option-set` names it too, and
- * `settings` the settings its element gives, read with the guide's defaults where the profile
+ * The state of a feature whose element holds settings: unstated, available, prohibited, or
+ * `active`, which the profile turns on, `asOption` whether `activate-as-option-set` names it too,
+ * and `settings` the settings its element gives, read with the guide's defaults where the profile
  * gives no element of its own.
  */
 export type FeatureState<Settings> =
-  | { readonly _tag: "absent" }
+  | { readonly _tag: "unstated" }
   | { readonly _tag: "available" }
   | { readonly _tag: "prohibited" }
   | { readonly _tag: "active"; readonly asOption: boolean; readonly settings: Settings };
@@ -372,7 +373,7 @@ export const activeSettings = <Settings>(
   state: FeatureState<Settings>,
 ): Option.Option<Settings> => {
   switch (state._tag) {
-    case "absent":
+    case "unstated":
     case "available":
     case "prohibited": {
       return Option.none();
@@ -474,15 +475,20 @@ export type PnpSupports = typeof PnpSupportsSchema.Type;
 /**
  * The state a profile's listing of a feature gives it (reading `pnp-sets`): a feature
  * `activate-at-initialization-set` names is active, with or without an element of its own; one
- * `activate-as-option-set` names and the at-initialization set does not is available, its
- * element's settings unread; one the profile assigns and no set names is active; and one
- * `prohibit-set` names is prohibited, which the reader holds is its only listing (IG §5.3.3).
+ * `activate-as-option-set` names and the at-initialization set does not is available, its element's
+ * settings unread; one the profile assigns and no set names is active, which is every other
+ * permitted listing (`Permitted`, `#afa-pnp/model.ts`); one `prohibit-set` names is prohibited,
+ * which the reader holds is its only listing (IG §5.3.3); and one the profile states nothing of is
+ * unstated.
  *
  * @param listing The listing.
  * @returns The state.
  */
 const toggleOf = <Held>(listing: Listing<Held>): ToggleState => {
   switch (listing._tag) {
+    case "unstated": {
+      return { _tag: "unstated" };
+    }
     case "prohibited": {
       return { _tag: "prohibited" };
     }
@@ -495,9 +501,7 @@ const toggleOf = <Held>(listing: Listing<Held>): ToggleState => {
         return { _tag: "available" };
       }
 
-      return Option.isSome(listing.assigned)
-        ? { _tag: "active", asOption: false }
-        : { _tag: "absent" };
+      return { _tag: "active", asOption: false };
     }
   }
 };
@@ -517,13 +521,20 @@ const configuredOf = <Held, Settings>(
   const state = toggleOf(listing);
 
   switch (state._tag) {
-    case "absent":
+    case "unstated":
     case "available":
     case "prohibited": {
       return state;
     }
     case "active": {
-      return { ...state, settings: settingsOf(assignedOf(listing)) };
+      const assignment = assignmentOf(listing);
+
+      return {
+        ...state,
+        settings: settingsOf(
+          assignment._tag === "assigned" ? Option.some(assignment.element) : Option.none(),
+        ),
+      };
     }
   }
 };

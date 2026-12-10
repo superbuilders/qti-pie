@@ -7,6 +7,7 @@
  * @module
  */
 import { pnpNamespace } from "#afa-pnp/model.ts";
+import type { Feature } from "#afa-pnp/model.ts";
 import type { InvalidPnpRule } from "#afa-pnp/read.ts";
 import { extensionNamespace } from "#afa-pnp/test/xsd.ts";
 
@@ -18,6 +19,107 @@ import { extensionNamespace } from "#afa-pnp/test/xsd.ts";
  */
 export const profile = (children: string): string =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<access-for-all-pnp xmlns="${pnpNamespace}" xmlns:e="${extensionNamespace}">${children}</access-for-all-pnp>\n`;
+
+/**
+ * The least element that assigns a feature: the empty element, or the one child or attribute its
+ * class requires.
+ *
+ * @param feature The feature.
+ * @returns Its markup.
+ */
+export const leastAssignment = (feature: Feature): string => {
+  if (
+    feature === "keyword-translation" ||
+    feature === "item-translation" ||
+    feature === "sign-language" ||
+    feature === "language-of-interface"
+  ) {
+    return `<${feature} xml:lang="es"/>`;
+  }
+
+  if (feature === "additional-testing-time") {
+    return "<additional-testing-time><unlimited/></additional-testing-time>";
+  }
+
+  if (feature === "spoken") {
+    return "<spoken><reading-type>screen-reader</reading-type><link-indication>none</link-indication><typing-echo>none</typing-echo></spoken>";
+  }
+
+  return feature === "input-requirements"
+    ? "<input-requirements>full-mouse-control</input-requirements>"
+    : `<${feature}/>`;
+};
+
+/**
+ * A shape a profile can list a feature in, as markup states it: whether the profile writes the
+ * feature's element, and which of the three sets name it.
+ */
+export interface ListingShape {
+  readonly asOption: boolean;
+  readonly atInitialization: boolean;
+  readonly element: boolean;
+  readonly name: string;
+  readonly prohibit: boolean;
+}
+
+/**
+ * Every shape a reader accepts (IG §5.3; IG §5.3.3, a prohibited feature listed in `prohibit-set`
+ * alone): nothing written, prohibited, the element with each of the four combinations of the two
+ * activating sets, and no element with at least one activating set.
+ */
+export const listingShapes: readonly ListingShape[] = [
+  { asOption: false, atInitialization: false, element: false, name: "unstated", prohibit: false },
+  { asOption: false, atInitialization: false, element: false, name: "prohibited", prohibit: true },
+  { asOption: false, atInitialization: false, element: true, name: "assigned", prohibit: false },
+  {
+    asOption: true,
+    atInitialization: false,
+    element: true,
+    name: "assigned, as option",
+    prohibit: false,
+  },
+  {
+    asOption: false,
+    atInitialization: true,
+    element: true,
+    name: "assigned, at initialization",
+    prohibit: false,
+  },
+  {
+    asOption: true,
+    atInitialization: true,
+    element: true,
+    name: "assigned, both",
+    prohibit: false,
+  },
+  {
+    asOption: false,
+    atInitialization: true,
+    element: false,
+    name: "at initialization",
+    prohibit: false,
+  },
+  { asOption: true, atInitialization: true, element: false, name: "both sets", prohibit: false },
+  { asOption: true, atInitialization: false, element: false, name: "as option", prohibit: false },
+];
+
+/**
+ * The children of a profile that lists one feature in a shape: its least element where the shape
+ * writes one, then each set that names it.
+ *
+ * @param feature The feature.
+ * @param shape The shape.
+ * @returns The children's markup.
+ */
+export const listedIn = (feature: Feature, shape: ListingShape): string =>
+  [
+    shape.element ? leastAssignment(feature) : "",
+    shape.atInitialization
+      ? `<activate-at-initialization-set><${feature}/></activate-at-initialization-set>`
+      : "",
+    shape.asOption ? `<activate-as-option-set><${feature}/></activate-as-option-set>` : "",
+    shape.prohibit ? `<prohibit-set><${feature}/></prohibit-set>` : "",
+  ].join("");
 
 /**
  * A records document around some records.

@@ -68,7 +68,7 @@ import { element, finite } from "@bjornpagen/testing/gen";
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
-import { featuresFrom } from "@qti-pie/afa-pnp/model.ts";
+import { profileStating } from "@qti-pie/afa-pnp/model.ts";
 import type { AccessForAllPnp } from "@qti-pie/afa-pnp/model.ts";
 import { writePnpDocument } from "@qti-pie/afa-pnp/write.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
@@ -926,18 +926,11 @@ const testReportOf = (input: unknown, names: readonly string[]) =>
 const openedAs = (identifier: string) => openedOf(identifier, ["a"], "st-0");
 
 /**
- * A child's PNP: flashing content avoided, the glossary prohibited, every other feature unlisted.
+ * A child's PNP: flashing content avoided, the glossary prohibited, every other feature unstated.
  */
 const profile: AccessForAllPnp = {
-  environment: Option.none(),
-  extensions: [],
-  features: featuresFrom((feature) =>
-    feature === "glossary-on-screen"
-      ? { _tag: "prohibited" }
-      : { _tag: "permitted", asOption: false, assigned: Option.none(), atInitialization: false },
-  ),
+  ...profileStating({ "glossary-on-screen": { _tag: "prohibited" } }),
   hazardAvoidance: ["flashing"],
-  setExtensions: { activateAsOption: [], activateAtInitialization: [], prohibit: [] },
 };
 
 /**

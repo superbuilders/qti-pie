@@ -373,6 +373,7 @@ export const readingSlugs = [
   "baked-audio-only",
   "hottext-take-back",
   "media-starts-at-a-press",
+  "afa-pnp-unstated",
 ] as const;
 
 /**

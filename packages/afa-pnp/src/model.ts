@@ -728,25 +728,85 @@ export const Empty = Schema.TaggedStruct("empty", {});
 export type Empty = typeof Empty.Type;
 
 /**
- * How a profile lists one feature (IM §4.1.12 to §4.1.51):
- *
- * - `prohibited`: `prohibit-set` names it, which is its only listing (IG §5.3.3: "the support SHOULD
- *   NOT be included in the PNP as assigned to the candidate. The only listing of the support MUST
- *   be in the prohibit-set"), so it holds nothing else;
- * - `permitted`: `assigned`, the feature's element if the profile holds one (IG §5.3.3's "assigned to
- *   the candidate"), and whether `activate-at-initialization-set` names it ("MUST be activated
- *   during initalization", IM §4.1.49) and whether `activate-as-option-set` does ("MAY be activated
- *   during the learning activity by the user", IM §4.1.50). One with no element that no set names
- *   is a feature the profile does not list.
+ * Whether a profile assigns a feature's element (IG §5.3.3's "assigned to the candidate"; IG §5.3,
+ * "Any candidate preferences for a particular support should be supplied in the assignment portion
+ * of the PNP"): `assigned`, its element, or `unassigned`, where no element of the feature is
+ * written and only a set names it.
  */
-export type Listing<Held> =
-  | { readonly _tag: "prohibited" }
+export type Assignment<Held> =
+  | { readonly _tag: "assigned"; readonly element: Held }
+  | { readonly _tag: "unassigned" };
+
+/**
+ * A feature's listing that names it permitted, as one of three shapes, so a permitted feature
+ * always states something: an assigned element with any sets, or no element and at least one of
+ * the two activating sets. A feature with no element that no set names is
+ * {@link Listing}'s `unstated`.
+ *
+ * - `assigned`: the feature's element, or none ({@link Assignment});
+ * - `atInitialization`: whether `activate-at-initialization-set` names it ("MUST be activated during
+ *   initalization", IM §4.1.49);
+ * - `asOption`: whether `activate-as-option-set` names it ("MAY be activated during the learning
+ *   activity by the user", IM §4.1.50).
+ */
+export type Permitted<Held> =
   | {
       readonly _tag: "permitted";
       readonly asOption: boolean;
-      readonly assigned: Option.Option<Held>;
+      readonly assigned: { readonly _tag: "assigned"; readonly element: Held };
       readonly atInitialization: boolean;
+    }
+  | {
+      readonly _tag: "permitted";
+      readonly asOption: boolean;
+      readonly assigned: { readonly _tag: "unassigned" };
+      readonly atInitialization: true;
+    }
+  | {
+      readonly _tag: "permitted";
+      readonly asOption: true;
+      readonly assigned: { readonly _tag: "unassigned" };
+      readonly atInitialization: false;
     };
+
+/**
+ * How a profile lists one feature (IM §4.1.12 to §4.1.51; IG §5.3):
+ *
+ * - `unstated`: the profile writes no element of the feature and no set names it, so it states
+ *   nothing of it. Every feature is [0..1] in AccessForAllPNP (XSD `AccessForAllPNPDType`, each
+ *   `minOccurs="0"`), and a set "list[s] which supports are part of the set" (IG §5.3): a support
+ *   is "specifically NOT available to the candidate" only where `prohibit-set` lists it (IG
+ *   §5.3.3), so an unlisted one is neither prohibited nor permitted;
+ * - `prohibited`: `prohibit-set` names it, which is its only listing (IG §5.3.3: "the support SHOULD
+ *   NOT be included in the PNP as assigned to the candidate. The only listing of the support MUST
+ *   be in the prohibit-set"), so it holds nothing else;
+ * - `permitted`: the profile assigns its element, or an activating set names it, or both
+ *   ({@link Permitted}).
+ */
+export type Listing<Held> =
+  | { readonly _tag: "unstated" }
+  | { readonly _tag: "prohibited" }
+  | Permitted<Held>;
+
+/**
+ * A listing that states something of its feature: every {@link Listing} but `unstated`.
+ */
+export type Stated<Held> = Exclude<Listing<Held>, { readonly _tag: "unstated" }>;
+
+/**
+ * The listing of a feature the profile states nothing of.
+ */
+export const unstated: { readonly _tag: "unstated" } = { _tag: "unstated" };
+
+/**
+ * Whether a listing assigns its feature's element: a permitted feature's {@link Assignment}, and
+ * `unassigned` for one the profile states nothing of or prohibits.
+ *
+ * @param held The listing.
+ * @returns The assignment.
+ */
+export const assignmentOf = <Held>(held: Listing<Held>): Assignment<Held> =>
+  held._tag === "permitted" ? held.assigned : { _tag: "unassigned" };
 
 /**
  * The Schema of a {@link Listing} of a feature whose element is of a class.
@@ -754,25 +814,29 @@ export type Listing<Held> =
  * @param element The class's Schema.
  * @returns The listing's Schema.
  */
-const listing = <S extends Schema.Top>(element: S) =>
-  Schema.Union([
+const listing = <S extends Schema.Top>(element: S) => {
+  const unassigned = Schema.TaggedStruct("unassigned", {});
+
+  return Schema.Union([
+    Schema.TaggedStruct("unstated", {}),
     Schema.TaggedStruct("prohibited", {}),
     Schema.TaggedStruct("permitted", {
       asOption: Schema.Boolean,
-      assigned: Schema.Option(element),
+      assigned: Schema.TaggedStruct("assigned", { element }),
       atInitialization: Schema.Boolean,
     }),
+    Schema.TaggedStruct("permitted", {
+      asOption: Schema.Boolean,
+      assigned: unassigned,
+      atInitialization: Schema.Literal(true),
+    }),
+    Schema.TaggedStruct("permitted", {
+      asOption: Schema.Literal(true),
+      assigned: unassigned,
+      atInitialization: Schema.Literal(false),
+    }),
   ]);
-
-/**
- * The element a listing assigns, none for a prohibited feature or one the profile holds no element
- * of.
- *
- * @param held The listing.
- * @returns The element.
- */
-export const assignedOf = <Held>(held: Listing<Held>): Option.Option<Held> =>
-  held._tag === "permitted" ? held.assigned : Option.none();
+};
 
 /**
  * How a profile lists each feature, by its name, each feature's element of its class (IM §4.1.8,
@@ -880,6 +944,52 @@ export const featuresFrom = (
   transcript: listingOf("transcript"),
   "visual-organizer-on-screen": listingOf("visual-organizer-on-screen"),
 });
+
+/**
+ * A profile that states exactly the features a host gives and nothing else: each given feature
+ * listed as given, every other feature `unstated`, no environment, no hazard to avoid and no
+ * extension. A host that knows only some of a candidate's needs states those alone, and the
+ * canonical writer writes no element and no set entry for the rest (IG §5.3: a set lists "which
+ * supports are part of the set"; IG §5.3.3: only `prohibit-set` makes a support "specifically NOT
+ * available").
+ *
+ * The features are the keys of one object, so each is given once, and a key that is no feature is
+ * a type error.
+ *
+ * @example
+ *   profileStating({
+ *     "additional-testing-time": {
+ *       _tag: "permitted",
+ *       asOption: false,
+ *       assigned: { _tag: "assigned", element: { allowance, replacesAccessModes: new Set() } },
+ *       atInitialization: false,
+ *     },
+ *     spoken: {
+ *       _tag: "permitted",
+ *       asOption: false,
+ *       assigned: { _tag: "assigned", element: spoken },
+ *       atInitialization: true,
+ *     },
+ *   });
+ *
+ * @param stated How the profile lists each feature it states.
+ * @returns The profile.
+ */
+export const profileStating = <const Given extends Feature>(stated: {
+  readonly [F in Given]: Stated<ElementOf<F>>;
+}): AccessForAllPnp => {
+  const given: { readonly [F in Feature]?: Stated<ElementOf<F>> } = stated;
+
+  return {
+    environment: Option.none(),
+    extensions: [],
+    features: featuresFrom(<F extends Feature>(feature: F): Listing<ElementOf<F>> =>
+      Object.hasOwn(given, feature) ? (given[feature] ?? unstated) : unstated,
+    ),
+    hazardAvoidance: [],
+    setExtensions: { activateAsOption: [], activateAtInitialization: [], prohibit: [] },
+  };
+};
 
 /**
  * An attribute of an element of another namespace, as written: its namespace (empty for none),
@@ -1013,8 +1123,9 @@ export type SetExtensions = typeof SetExtensions.Type;
  * - `hazardAvoidance` (IM §4.1.5, [0..unbounded], in document order);
  * - `environment` (IM §4.1.32, [0..1]);
  * - `features`, how the profile lists each feature a set can name (IM §4.1.6, §4.1.8, §4.1.12 to
- *   §4.1.48): its element, assigned or not, and the sets that name it (IM §4.1.49 to §4.1.51), a
- *   prohibited feature listed in `prohibit-set` alone (IG §5.3.3);
+ *   §4.1.48): unstated, prohibited (listed in `prohibit-set` alone, IG §5.3.3), or permitted, with
+ *   its element assigned or not and the sets that name it (IM §4.1.49 to §4.1.51)
+ *   ({@link Listing});
  * - `setExtensions`, the extensions of the three sets (IM §5.9.39);
  * - `extensions` (IM §4.1.52), in document order.
  *

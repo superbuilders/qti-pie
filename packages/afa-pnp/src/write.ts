@@ -18,7 +18,7 @@ import type { Attribute, Child, Element, XmlDocument } from "@qti-pie/crust/tree
 import { XML_NAMESPACE, XMLNS_NAMESPACE } from "@qti-pie/crust/tree.ts";
 import { writeXmlText } from "@qti-pie/crust/write.ts";
 import { floatText } from "#afa-pnp/float.ts";
-import { accessModes, assignedOf, features, pnpNamespace } from "#afa-pnp/model.ts";
+import { accessModes, features, pnpNamespace } from "#afa-pnp/model.ts";
 import type {
   AccessForAllPnp,
   AccessForAllPnpRecords,
@@ -115,6 +115,22 @@ const valued = (local: string, value: string): Element => element(local, [], [te
  */
 const optional = <A>(value: Option.Option<A>, write: (held: A) => Element): readonly Element[] =>
   Option.match(value, { onNone: () => [], onSome: (held) => [write(held)] });
+
+/**
+ * The element of a feature a listing assigns, written; none for a feature the profile states
+ * nothing of, prohibits, or names in a set alone.
+ *
+ * @param listing The feature's listing.
+ * @param write The element's writer.
+ * @returns The written element, or none.
+ */
+const assignedElement = <Held>(
+  listing: Listing<Held>,
+  write: (held: Held) => readonly Element[] | Element,
+): readonly Element[] =>
+  listing._tag === "permitted" && listing.assigned._tag === "assigned"
+    ? [write(listing.assigned.element)].flat()
+    : [];
 
 /**
  * The `replace-access-mode-*` children of a support, in the IM's order (IM §5.16.1 to §5.16.10).
@@ -328,9 +344,7 @@ type EmptyFeature = {
 const support =
   (name: ReplacingFeature) =>
   (listing: Listing<ReplacesAccessMode>): readonly Element[] =>
-    optional(assignedOf(listing), (value) =>
-      element(name, [], replacing(value.replacesAccessModes)),
-    );
+    assignedElement(listing, (value) => element(name, [], replacing(value.replacesAccessModes)));
 
 /**
  * A support whose element is one LanguageMode.
@@ -341,7 +355,7 @@ const support =
 const language =
   (name: "item-translation" | "keyword-translation" | "sign-language") =>
   (listing: Listing<LanguageMode>): readonly Element[] =>
-    optional(assignedOf(listing), (value) => languageMode(name, value));
+    assignedElement(listing, (value) => languageMode(name, value));
 
 /**
  * An on-screen tool, whose element is Empty.
@@ -352,7 +366,7 @@ const language =
 const tool =
   (name: EmptyFeature) =>
   (listing: Listing<unknown>): readonly Element[] =>
-    optional(assignedOf(listing), () => element(name, [], []));
+    assignedElement(listing, () => element(name, [], []));
 
 /**
  * Each feature's writer: its elements from how the profile lists it, none unless it assigns the
@@ -361,7 +375,7 @@ const tool =
 const featureWriters: { readonly [F in Feature]: (listing: Features[F]) => readonly Element[] } = {
   "additional-directions": support("additional-directions"),
   "additional-testing-time": (listing) =>
-    optional(assignedOf(listing), (value) =>
+    assignedElement(listing, (value) =>
       element(
         "additional-testing-time",
         [],
@@ -372,7 +386,7 @@ const featureWriters: { readonly [F in Feature]: (listing: Features[F]) => reado
   "answer-masking": support("answer-masking"),
   "audio-description": support("audio-description"),
   braille: (listing) =>
-    optional(assignedOf(listing), (value) =>
+    assignedElement(listing, (value) =>
       element(
         "braille",
         Option.match(value.language, { onNone: () => [], onSome: (tag) => [lang(tag)] }),
@@ -386,7 +400,7 @@ const featureWriters: { readonly [F in Feature]: (listing: Features[F]) => reado
       ),
     ),
   "calculator-on-screen": (listing) =>
-    optional(assignedOf(listing), (value) =>
+    assignedElement(listing, (value) =>
       element(
         "calculator-on-screen",
         optionalAttribute("calculator-type", value.calculatorType),
@@ -400,9 +414,9 @@ const featureWriters: { readonly [F in Feature]: (listing: Features[F]) => reado
   "high-contrast": support("high-contrast"),
   "homophone-checker-on-screen": tool("homophone-checker-on-screen"),
   "input-requirements": (listing) =>
-    optional(assignedOf(listing), (value) => valued("input-requirements", value)),
+    assignedElement(listing, (value) => valued("input-requirements", value)),
   "invert-display-polarity": (listing) =>
-    optional(assignedOf(listing), (value) =>
+    assignedElement(listing, (value) =>
       element(
         "invert-display-polarity",
         [
@@ -417,13 +431,12 @@ const featureWriters: { readonly [F in Feature]: (listing: Features[F]) => reado
   "keyword-emphasis": support("keyword-emphasis"),
   "keyword-translation": language("keyword-translation"),
   "language-of-interface": (listing) =>
-    Option.match(assignedOf(listing), {
-      onNone: () => [],
-      onSome: (modes) => modes.map((mode) => languageMode("language-of-interface", mode)),
-    }),
+    assignedElement(listing, (modes) =>
+      modes.map((mode) => languageMode("language-of-interface", mode)),
+    ),
   "layout-single-column": support("layout-single-column"),
   "line-reader": (listing) =>
-    optional(assignedOf(listing), (value) =>
+    assignedElement(listing, (value) =>
       element(
         "line-reader",
         optionalAttribute("highlight-color", value.highlightColor),
@@ -432,7 +445,7 @@ const featureWriters: { readonly [F in Feature]: (listing: Features[F]) => reado
     ),
   "linguistic-guidance": support("linguistic-guidance"),
   "long-description": (listing) =>
-    optional(assignedOf(listing), (value) =>
+    assignedElement(listing, (value) =>
       element(
         "long-description",
         value.hideVisually ? [] : [attribute("hide-visually", "false")],
@@ -440,7 +453,7 @@ const featureWriters: { readonly [F in Feature]: (listing: Features[F]) => reado
       ),
     ),
   magnification: (listing) =>
-    optional(assignedOf(listing), (value) =>
+    assignedElement(listing, (value) =>
       element(
         "magnification",
         [],
@@ -458,7 +471,7 @@ const featureWriters: { readonly [F in Feature]: (listing: Features[F]) => reado
   "simplified-language-portions": support("simplified-language-portions"),
   "spell-checker-on-screen": tool("spell-checker-on-screen"),
   spoken: (listing) =>
-    optional(assignedOf(listing), (value) =>
+    assignedElement(listing, (value) =>
       element(
         "spoken",
         [],
@@ -476,7 +489,7 @@ const featureWriters: { readonly [F in Feature]: (listing: Features[F]) => reado
     ),
   tactile: support("tactile"),
   "text-appearance": (listing) =>
-    optional(assignedOf(listing), (value) =>
+    assignedElement(listing, (value) =>
       element(
         "text-appearance",
         [],

@@ -162,6 +162,11 @@ const readingEntries = {
       "`@qti-pie/afa-pnp`'s reader refuses an integer past ±(2^53 − 1) under `safe-integer` (`packages/afa-pnp/src/read.ts`); pantry reads no PNP document",
     status: "G",
   },
+  "afa-pnp-unstated": {
+    owner:
+      "`@qti-pie/afa-pnp`'s model, each feature's `Listing` `unstated`, `prohibited` or `permitted`, a permitted one's assignment `assigned` or `unassigned` (`packages/afa-pnp/src/model.ts`), and `profileStating`; the reader reads an unlisted feature as unstated and the writer writes nothing for it, held over every feature in every listing shape against the profile XSD (`src/read.xsd.test.ts`) and the guide's §5.3.2 and §5.3.3 examples (`src/sets.test.ts`); pantry reads no PNP document",
+    status: "G",
+  },
   "any-n-empty-range": {
     owner:
       "`@qti-pie/processing`'s `qti-any-n`, false with `min` above `max` (`src/operators/logic.ts`); pantry stores `min` and `max` as written",

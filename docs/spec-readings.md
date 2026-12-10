@@ -4060,7 +4060,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
      the guide's defaults or none where the profile gives it no element of its own; a feature the option set names and
      the at-initialization set does not is `available` to the candidate and off at start, its element's settings
      unread; a feature the profile assigns and no set names is `active`; a feature `prohibit-set` names is
-     `prohibited`, with no settings; and any other is `absent`. A feature both activating sets name is `active`, as an
+     `prohibited`, with no settings; and any other is `unstated` (reading `afa-pnp-unstated`). A feature both activating sets name is `active`, as an
      option too (`asOption`). The model says nothing of a feature two sets name; that a prohibition wins is this
      reading, since a feature that "will not be available" cannot be activated. This binds `@qti-pie/afa-pnp`, which
      reads a PNP for plate; pantry reads none. This is not a case of documents in conflict. (Decided 2026-11-14, ruling
@@ -8092,3 +8092,19 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      Gemini 4 Neon at the coordinator's direction over a refusal at upload, with Bjorn asleep. This binds plate, which
      delivers; pantry stores `autoplay` and `autostart` as written. This is not a case of documents in conflict. (Stated
      2026-12-10 by lane PLATE-UX.)
+
+## AfA PNP features a profile does not state
+
+371. [`afa-pnp-unstated`] **A feature a PNP neither assigns nor names in a set is unstated: neither prohibited nor
+     permitted, and written as nothing.** The profile XSD makes every feature of `AccessForAllPNPDType` optional
+     (`minOccurs="0"`), and the guide says the sets "are containers that list which supports are part of the set" (IG
+     §5.3) and that `prohibit-set` is "a set of supports that are specifically NOT available to the candidate" (IG
+     §5.3.3). So a support is prohibited only where `prohibit-set` lists it, and one the profile writes no element of
+     and no set lists is a support the profile says nothing about. `@qti-pie/afa-pnp` models each feature's listing
+     as `unstated`, `prohibited` or `permitted` (`Listing`, `packages/afa-pnp/src/model.ts`), a permitted one always
+     stating something: its element assigned, or an activating set naming it, or both (`Permitted`, its `assigned`
+     the closed union `assigned` or `unassigned`). The reader reads an unlisted feature as `unstated`, the canonical
+     writer writes no element and no set entry for it, `pnpSupportsOf` gives it the state `unstated`, and
+     `profileStating` builds a profile from only the features a host states, every other one `unstated`. This binds
+     `@qti-pie/afa-pnp` and every host that builds a profile. This is not a case of documents in conflict. (Stated
+     2026-12-09, lane AFA-STATED.)

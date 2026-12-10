@@ -49,6 +49,7 @@ import {
   readingTypes,
   restrictionTypes,
   typingEchoes,
+  unstated,
 } from "#afa-pnp/model.ts";
 import type {
   AccessForAllPnp,
@@ -1916,15 +1917,32 @@ const profileOf = (element: Element, path: string): Read<AccessForAllPnp> =>
       }
     }
 
-    const listingOf = <F extends Feature>(feature: F): Listing<ElementOf<F>> =>
-      sets["prohibit-set"].features.has(feature)
-        ? { _tag: "prohibited" }
-        : {
-            _tag: "permitted",
-            asOption: sets["activate-as-option-set"].features.has(feature),
-            assigned: Option.fromNullishOr(assigned[feature]),
-            atInitialization: sets["activate-at-initialization-set"].features.has(feature),
-          };
+    const listingOf = <F extends Feature>(feature: F): Listing<ElementOf<F>> => {
+      const asOption = sets["activate-as-option-set"].features.has(feature);
+      const atInitialization = sets["activate-at-initialization-set"].features.has(feature);
+      const held = assigned[feature];
+
+      if (sets["prohibit-set"].features.has(feature)) {
+        return { _tag: "prohibited" };
+      }
+
+      if (held !== undefined) {
+        return {
+          _tag: "permitted",
+          asOption,
+          assigned: { _tag: "assigned", element: held },
+          atInitialization,
+        };
+      }
+
+      if (atInitialization) {
+        return { _tag: "permitted", asOption, assigned: { _tag: "unassigned" }, atInitialization };
+      }
+
+      return asOption
+        ? { _tag: "permitted", asOption, assigned: { _tag: "unassigned" }, atInitialization }
+        : unstated;
+    };
 
     return {
       environment,

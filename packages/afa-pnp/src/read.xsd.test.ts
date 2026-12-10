@@ -17,10 +17,17 @@ import type { Attribute, Element } from "@qti-pie/crust/tree.ts";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
 import { writeXmlText } from "@qti-pie/crust/write.ts";
 import { Effect, Result, Schema } from "effect";
-import { PnpDocument, pnpNamespace } from "#afa-pnp/model.ts";
+import { PnpDocument, features, pnpNamespace } from "#afa-pnp/model.ts";
 import { readPnpDocument } from "#afa-pnp/read.ts";
 import type { InvalidPnpRule } from "#afa-pnp/read.ts";
-import { everyClass, everyRecord, fixtures } from "#afa-pnp/test/fixtures.ts";
+import {
+  everyClass,
+  everyRecord,
+  fixtures,
+  listedIn,
+  listingShapes,
+  profile,
+} from "#afa-pnp/test/fixtures.ts";
 import { cacheProblem, extensionNamespace, validate, writeOracle } from "#afa-pnp/test/xsd.ts";
 import type { Verdict } from "#afa-pnp/test/xsd.ts";
 import { writePnpDocument } from "#afa-pnp/write.ts";
@@ -588,6 +595,79 @@ describe("readPnpDocument against the XSD", () => {
       assert.deepStrictEqual(again.success, document);
       assert.strictEqual(writePnpDocument(again.success), text);
       assert.deepStrictEqual(Schema.decodeUnknownSync(PnpDocument)(document), document);
+    });
+  });
+  it("reads, writes and validates every feature in every listing shape, an unstated one written as nothing (IG §5.3, §5.3.3)", () => {
+    const cases = features.flatMap((feature) =>
+      listingShapes.map((shape) => ({ feature, shape, text: profile(listedIn(feature, shape)) })),
+    );
+    const read = cases.map(({ feature, shape, text }) => {
+      const verdict = verdictOf(text);
+
+      return Result.isSuccess(verdict) && verdict.success._tag === "access-for-all-pnp"
+        ? verdict.success
+        : assert.fail(`${feature} ${shape.name} does not read as a profile:\n${text}`);
+    });
+    const written = read.map((document) => writePnpDocument(document));
+    const verdicts = judge("listings", [...cases.map(({ text }) => text), ...written]);
+    const nothing = writePnpDocument(
+      Result.getOrElse(verdictOf(profile("")), () => assert.fail("the empty profile reads")),
+    );
+
+    assert.strictEqual(cases.length, features.length * listingShapes.length);
+    cases.forEach(({ feature, shape, text }, at) => {
+      const label = `${feature} ${shape.name}`;
+      const document = read[at] ?? assert.fail(label);
+      const listing = document.profile.features[feature];
+      const writing = written[at] ?? "";
+      const again = verdictOf(writing);
+      const named = writing
+        .split(`<${feature}`)
+        .slice(1)
+        .filter((rest) => [" ", "/", ">"].includes(rest.charAt(0))).length;
+
+      assert.isTrue(verdicts[at]?.valid, `${label}: the XSD refuses the markup:\n${text}`);
+      assert.isTrue(
+        verdicts[cases.length + at]?.valid,
+        `${label}: the XSD refuses the writing:\n${writing}`,
+      );
+      assert.deepStrictEqual(
+        listing._tag === "permitted"
+          ? {
+              asOption: listing.asOption,
+              atInitialization: listing.atInitialization,
+              element: listing.assigned._tag === "assigned",
+              tag: "permitted",
+            }
+          : { tag: listing._tag },
+        shape.name === "unstated" || shape.name === "prohibited"
+          ? { tag: shape.name }
+          : {
+              asOption: shape.asOption,
+              atInitialization: shape.atInitialization,
+              element: shape.element,
+              tag: "permitted",
+            },
+        label,
+      );
+      assert.deepStrictEqual(
+        features.filter(
+          (other) => other !== feature && document.profile.features[other]._tag !== "unstated",
+        ),
+        [],
+        `${label}: every other feature is unstated`,
+      );
+      assert.strictEqual(
+        named,
+        [shape.element, shape.atInitialization, shape.asOption, shape.prohibit].filter(Boolean)
+          .length,
+        `${label}: the writing names the feature once for its element and once for each set:\n${writing}`,
+      );
+      assert.isTrue(
+        shape.name !== "unstated" || writing === nothing,
+        `${label}: an unstated feature is written as nothing:\n${writing}`,
+      );
+      assert.deepStrictEqual(Result.getOrUndefined(again), document, `${label}: reads back`);
     });
   });
 });

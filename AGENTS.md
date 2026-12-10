@@ -13,7 +13,8 @@ metis). Every qti-pie change is committed here and pushed to `main`; edullm then
   primitives and RFC 3986 resolution it re-exports for plate (`@qti-pie/crust/regex.ts`, `@qti-pie/crust/text.ts`,
   `@qti-pie/crust/uri.ts`), so the rest of grizzle stays out of anything that depends on it.
 - `afa-pnp` (`@qti-pie/afa-pnp`) is 1EdTech AfA PNP 3.0 as QTI 3.0.1 carries it: the typed model of every class of
-  the QTI 3.0 profile (`model.ts`, Effect Schemas), the strict reader whose judge is the profile XSD (`read.ts`), the
+  the QTI 3.0 profile (`model.ts`, Effect Schemas, each feature `unstated`, `prohibited` or `permitted`, and
+  `profileStating`, the profile a host builds from only the features it knows), the strict reader whose judge is the profile XSD (`read.ts`), the
   canonical writer (`write.ts`), the profile in force for a person and an appointment (`profile.ts`, IG §5.5), the
   supports a profile asks for with their one JSON form (`supports.ts`: `Supports`, `PnpSupports`, `pnpSupportsOf`,
   `supportsOf`, `pnpSupportsJson` and `pnpSupportsFromJson`) and a max-time with additional testing time applied

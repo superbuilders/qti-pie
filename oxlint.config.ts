@@ -1081,6 +1081,17 @@ export default defineConfig(
         rules: active({ "typescript/consistent-type-assertions": "off" }),
       },
       {
+        files: ["packages/afa-pnp/src/model.ts"],
+        /**
+         * `profileStating` takes the features a host states as the keys of one object, typed by a
+         * type parameter of the keys given: each key required, a key that is no feature a type
+         * error. The parameter's one use is that mapped type, and the rule's alternative, a
+         * parameter of all 38 features each optional, would put `?:` in the public API, which
+         * Bjorn's ban on optionals forbids (lane AFA-STATED, 2026-12-09).
+         */
+        rules: active({ "typescript/no-unnecessary-type-parameters": "off" }),
+      },
+      {
         files: ["packages/pantry/src/grammar/stored.ts"],
         /**
          * The stored composition's decoder states the data it decodes at the composition's type

@@ -8,7 +8,7 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
-import { assignedOf } from "#afa-pnp/model.ts";
+import { assignmentOf } from "#afa-pnp/model.ts";
 import type { AccessForAllPnp, AccessForAllPnpRecords } from "#afa-pnp/model.ts";
 import { profileFor } from "#afa-pnp/profile.ts";
 import { readPnpDocument } from "#afa-pnp/read.ts";
@@ -46,7 +46,7 @@ const assigned = (profile: Option.Option<AccessForAllPnp>): readonly string[] =>
           "spoken",
           "answer-masking",
         ] as const
-      ).filter((feature) => Option.isSome(assignedOf(held.features[feature]))),
+      ).filter((feature) => assignmentOf(held.features[feature])._tag === "assigned"),
   });
 
 describe("profileFor", () => {

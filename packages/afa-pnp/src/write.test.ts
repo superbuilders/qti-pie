@@ -13,7 +13,7 @@ import {
   AccessForAllPnp,
   AccessForAllPnpRecords,
   PnpDocument,
-  assignedOf,
+  assignmentOf,
 } from "#afa-pnp/model.ts";
 import type { Features, ForeignElementEncoded, Listing } from "#afa-pnp/model.ts";
 import { readPnpDocument } from "#afa-pnp/read.ts";
@@ -61,9 +61,21 @@ const baseRecords = (): typeof AccessForAllPnpRecords.Encoded => {
 const assignedTo = <Held>(held: Held): Listing<Held> => ({
   _tag: "permitted",
   asOption: false,
-  assigned: Option.some(held),
+  assigned: { _tag: "assigned", element: held },
   atInitialization: false,
 });
+
+/**
+ * The element a listing assigns; a listing that assigns none fails the test.
+ *
+ * @param listing The listing.
+ * @returns Its element.
+ */
+const elementOf = <Held>(listing: Listing<Held>): Held => {
+  const assignment = assignmentOf(listing);
+
+  return assignment._tag === "assigned" ? assignment.element : assert.fail("no element assigned");
+};
 
 /**
  * An extension element in the fixtures' extension namespace, with some of its parts given.
@@ -89,8 +101,8 @@ const extension = (fields: Partial<ForeignElementEncoded>): ForeignElementEncode
 const brokenProfiles = (
   pnp: typeof AccessForAllPnp.Encoded,
 ): Readonly<Record<string, typeof AccessForAllPnp.Encoded>> => {
-  const spoken = Option.getOrThrow(assignedOf(pnp.features.spoken));
-  const text = Option.getOrThrow(assignedOf(pnp.features["text-appearance"]));
+  const spoken = elementOf(pnp.features.spoken);
+  const text = elementOf(pnp.features["text-appearance"]);
   const withFeatures = (
     features: Partial<typeof Features.Encoded>,
   ): typeof AccessForAllPnp.Encoded => ({

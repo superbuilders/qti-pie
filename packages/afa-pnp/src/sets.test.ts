@@ -13,40 +13,11 @@ import { boolean, element, finite } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Option, Result } from "effect";
-import { assignedOf, features } from "#afa-pnp/model.ts";
-import type { AccessForAllPnp, Feature } from "#afa-pnp/model.ts";
+import { assignmentOf, features, profileStating } from "#afa-pnp/model.ts";
+import type { AccessForAllPnp, Listing } from "#afa-pnp/model.ts";
 import { readPnpDocument } from "#afa-pnp/read.ts";
-import { profile } from "#afa-pnp/test/fixtures.ts";
-
-/**
- * The least element that assigns a feature: the empty element, or the one child or attribute its
- * class requires.
- *
- * @param feature The feature.
- * @returns Its markup.
- */
-const leastAssignment = (feature: Feature): string => {
-  if (
-    feature === "keyword-translation" ||
-    feature === "item-translation" ||
-    feature === "sign-language" ||
-    feature === "language-of-interface"
-  ) {
-    return `<${feature} xml:lang="es"/>`;
-  }
-
-  if (feature === "additional-testing-time") {
-    return "<additional-testing-time><unlimited/></additional-testing-time>";
-  }
-
-  if (feature === "spoken") {
-    return "<spoken><reading-type>screen-reader</reading-type><link-indication>none</link-indication><typing-echo>none</typing-echo></spoken>";
-  }
-
-  return feature === "input-requirements"
-    ? "<input-requirements>full-mouse-control</input-requirements>"
-    : `<${feature}/>`;
-};
+import { writePnpDocument } from "#afa-pnp/write.ts";
+import { leastAssignment, profile } from "#afa-pnp/test/fixtures.ts";
 
 /**
  * Read a profile's children to the profile or the rule it breaks.
@@ -149,6 +120,18 @@ describe("a set that names nothing", () => {
   );
 });
 
+/**
+ * The element a listing assigns; a listing that assigns none fails the test.
+ *
+ * @param listing The listing.
+ * @returns Its element.
+ */
+const elementOf = <Held>(listing: Listing<Held>): Held => {
+  const assignment = assignmentOf(listing);
+
+  return assignment._tag === "assigned" ? assignment.element : assert.fail("no element assigned");
+};
+
 describe("an empty element with an XSD default", () => {
   it("reads as the default, and an absent one as none", () => {
     const spoken = read(
@@ -162,13 +145,13 @@ describe("an empty element with an XSD default", () => {
     }
 
     const held = spoken.success;
-    const voice = Option.getOrThrow(assignedOf(held.features.spoken));
-    const braille = Option.getOrThrow(assignedOf(held.features.braille));
+    const voice = elementOf(held.features.spoken);
+    const braille = elementOf(held.features.braille);
     const plain = read(
       "<spoken><reading-type>screen-reader</reading-type><link-indication>none</link-indication><typing-echo>none</typing-echo></spoken>",
     );
     const bare = Result.isSuccess(plain)
-      ? Option.getOrThrow(assignedOf(plain.success.features.spoken))
+      ? elementOf(plain.success.features.spoken)
       : assert.fail("no spoken");
 
     assert.strictEqual(voice.readingType, "screen-reader");
@@ -178,13 +161,92 @@ describe("an empty element with an XSD default", () => {
     assert.deepStrictEqual(voice.volume, Option.some(0.5));
     assert.deepStrictEqual(braille.deliveryMode, Option.some("refreshable"));
     assert.deepStrictEqual(braille.grade, Option.some(2));
-    assert.deepStrictEqual(
-      Option.flatMap(assignedOf(held.features["text-appearance"]), (value) => value.fontSize),
-      Option.some(12),
-    );
+    assert.deepStrictEqual(elementOf(held.features["text-appearance"]).fontSize, Option.some(12));
     assert.deepStrictEqual(bare.speechRate, Option.none());
     assert.deepStrictEqual(bare.pitch, Option.none());
     assert.deepStrictEqual(bare.volume, Option.none());
     assert.deepStrictEqual(bare.restrictionTypes, []);
+  });
+});
+
+/**
+ * A profile's children read, or the test fails.
+ *
+ * @param children The children.
+ * @returns The profile.
+ */
+const profileOf = (children: string): AccessForAllPnp =>
+  Result.getOrElse(read(children), (rule) => assert.fail(`refused under ${rule}`));
+
+describe("profileStating", () => {
+  it("states nothing when given nothing: the empty profile", () => {
+    assert.deepStrictEqual(profileStating({}), profileOf(""));
+  });
+
+  it("states the guide's at-initialization example and nothing else (IG §5.3.2)", () => {
+    const children =
+      "<spoken><reading-type>computer-read-aloud</reading-type><link-indication>none</link-indication><typing-echo>none</typing-echo></spoken><additional-testing-time><unlimited/></additional-testing-time><activate-at-initialization-set><spoken/></activate-at-initialization-set>";
+    const held = profileOf(children);
+    const stated = profileStating({
+      "additional-testing-time": {
+        _tag: "permitted",
+        asOption: false,
+        assigned: {
+          _tag: "assigned",
+          element: elementOf(held.features["additional-testing-time"]),
+        },
+        atInitialization: false,
+      },
+      spoken: {
+        _tag: "permitted",
+        asOption: false,
+        assigned: { _tag: "assigned", element: elementOf(held.features.spoken) },
+        atInitialization: true,
+      },
+    });
+
+    assert.deepStrictEqual(stated, held);
+    assert.strictEqual(
+      writePnpDocument({ _tag: "access-for-all-pnp", profile: stated }),
+      writePnpDocument({ _tag: "access-for-all-pnp", profile: held }),
+    );
+  });
+
+  it("states the guide's prohibit-set example and nothing else (IG §5.3.3)", () => {
+    const children =
+      "<additional-testing-time><unlimited/></additional-testing-time><prohibit-set><magnification/><answer-masking/><text-appearance/></prohibit-set>";
+    const held = profileOf(children);
+
+    assert.deepStrictEqual(
+      profileStating({
+        "additional-testing-time": {
+          _tag: "permitted",
+          asOption: false,
+          assigned: {
+            _tag: "assigned",
+            element: elementOf(held.features["additional-testing-time"]),
+          },
+          atInitialization: false,
+        },
+        "answer-masking": { _tag: "prohibited" },
+        magnification: { _tag: "prohibited" },
+        "text-appearance": { _tag: "prohibited" },
+      }),
+      held,
+    );
+  });
+
+  it("states a feature a set names with no element of its own", () => {
+    assert.deepStrictEqual(
+      profileStating({
+        "glossary-on-screen": {
+          _tag: "permitted",
+          asOption: true,
+          assigned: { _tag: "unassigned" },
+          atInitialization: false,
+        },
+      }),
+      profileOf("<activate-as-option-set><glossary-on-screen/></activate-as-option-set>"),
+    );
   });
 });

@@ -84,9 +84,9 @@ const refusalOf = (children: string): InvalidPnp =>
 const refused = (json: unknown): boolean => Result.isFailure(pnpSupportsFromJson(json));
 
 /**
- * The JSON form of an absent feature.
+ * The JSON form of a feature the profile states nothing of.
  */
-const absent = { _tag: "absent" } as const;
+const unstated = { _tag: "unstated" } as const;
 
 /**
  * The JSON form of an available feature.
@@ -112,47 +112,47 @@ const active = { _tag: "active", asOption: false } as const;
 const activeWith = <Settings>(settings: Settings) => ({ ...active, settings });
 
 /**
- * Every feature absent, in JSON form: the features of a profile that asks for nothing.
+ * Every feature unstated, in JSON form: the features of a profile that asks for nothing.
  */
 const emptyFeatures = {
-  "additional-directions": absent,
-  "additional-testing-time": absent,
-  "alternative-text": absent,
-  "answer-masking": absent,
-  "audio-description": absent,
-  braille: absent,
-  "calculator-on-screen": absent,
-  captions: absent,
-  "dictionary-on-screen": absent,
-  encouragement: absent,
-  "glossary-on-screen": absent,
-  "high-contrast": absent,
-  "homophone-checker-on-screen": absent,
-  "input-requirements": absent,
-  "invert-display-polarity": absent,
-  "item-translation": absent,
-  "keyboard-directions": absent,
-  "keyword-emphasis": absent,
-  "keyword-translation": absent,
-  "language-of-interface": absent,
-  "layout-single-column": absent,
-  "line-reader": absent,
-  "linguistic-guidance": absent,
-  "long-description": absent,
-  magnification: absent,
-  "note-taking-on-screen": absent,
-  "outliner-on-screen": absent,
-  "peer-interaction-on-screen": absent,
-  "sign-language": absent,
-  "simplified-graphics": absent,
-  "simplified-language-portions": absent,
-  "spell-checker-on-screen": absent,
-  spoken: absent,
-  tactile: absent,
-  "text-appearance": absent,
-  "thesaurus-on-screen": absent,
-  transcript: absent,
-  "visual-organizer-on-screen": absent,
+  "additional-directions": unstated,
+  "additional-testing-time": unstated,
+  "alternative-text": unstated,
+  "answer-masking": unstated,
+  "audio-description": unstated,
+  braille: unstated,
+  "calculator-on-screen": unstated,
+  captions: unstated,
+  "dictionary-on-screen": unstated,
+  encouragement: unstated,
+  "glossary-on-screen": unstated,
+  "high-contrast": unstated,
+  "homophone-checker-on-screen": unstated,
+  "input-requirements": unstated,
+  "invert-display-polarity": unstated,
+  "item-translation": unstated,
+  "keyboard-directions": unstated,
+  "keyword-emphasis": unstated,
+  "keyword-translation": unstated,
+  "language-of-interface": unstated,
+  "layout-single-column": unstated,
+  "line-reader": unstated,
+  "linguistic-guidance": unstated,
+  "long-description": unstated,
+  magnification: unstated,
+  "note-taking-on-screen": unstated,
+  "outliner-on-screen": unstated,
+  "peer-interaction-on-screen": unstated,
+  "sign-language": unstated,
+  "simplified-graphics": unstated,
+  "simplified-language-portions": unstated,
+  "spell-checker-on-screen": unstated,
+  spoken: unstated,
+  tactile: unstated,
+  "text-appearance": unstated,
+  "thesaurus-on-screen": unstated,
+  transcript: unstated,
+  "visual-organizer-on-screen": unstated,
 } as const;
 
 /**
@@ -374,7 +374,7 @@ describe("pnpSupportsOf", () => {
         children: `${atInitialization}${asOption}`,
         state: { ...active, asOption: true },
       },
-      neither: { children: "", state: absent },
+      neither: { children: "", state: unstated },
       prohibited: { children: "<prohibit-set><tactile/></prohibit-set>", state: prohibited },
     };
 
@@ -383,7 +383,7 @@ describe("pnpSupportsOf", () => {
     }
   });
 
-  it("reads a profile that asks for nothing as every feature absent", () => {
+  it("reads a profile that asks for nothing as every feature unstated", () => {
     assert.deepStrictEqual(wireOf(""), emptyJson);
   });
 
@@ -558,9 +558,8 @@ describe("pnpSupportsOf's additional testing time, AfA PNP 3.0's AdditionalTesti
     }
   });
 
-  it("gives no allowance where the feature is absent, prohibited, available, or active with no element of its own", () => {
+  it("gives no allowance where the feature is unstated, prohibited, available, or active with no element of its own", () => {
     const listings = {
-      absent: { children: "", state: absent },
       "active without an element": {
         children:
           "<activate-at-initialization-set><additional-testing-time/></activate-at-initialization-set>",
@@ -574,6 +573,7 @@ describe("pnpSupportsOf's additional testing time, AfA PNP 3.0's AdditionalTesti
         children: "<prohibit-set><additional-testing-time/></prohibit-set>",
         state: prohibited,
       },
+      unstated: { children: "", state: unstated },
     };
 
     for (const [listing, { children, state }] of Object.entries(listings)) {
@@ -732,12 +732,12 @@ describe("the one JSON form of PnpSupports", () => {
 
     assert.isTrue(refused({ ...gateJson, unknown: true }), "a property the form does not name");
     assert.isTrue(
-      refused(jsonWith({ tactile: { ...absent, on: true } }, {})),
+      refused(jsonWith({ tactile: { ...unstated, on: true } }, {})),
       "a property a state does not name",
     );
     assert.isTrue(refused(spokenWith({ rate: 1 })), "a property the settings do not name");
     assert.isTrue(
-      refused(jsonWith({ "spell-checker": absent }, {})),
+      refused(jsonWith({ "spell-checker": unstated }, {})),
       "a property that names no feature",
     );
     assert.isTrue(refused({ ...emptyJson, features: withoutTactile }), "a feature left out");
@@ -760,7 +760,7 @@ describe("the one JSON form of PnpSupports", () => {
       "an option neither its value nor null",
     );
     assert.isTrue(refused(jsonWith({ tactile: { _tag: "on" } }, {})), "a state no feature takes");
-    assert.isTrue(refused(jsonWith({ tactile: "absent" }, {})), "a state that is no object");
+    assert.isTrue(refused(jsonWith({ tactile: "unstated" }, {})), "a state that is no object");
   });
 
   it("refuses a state with fields not its own, as no profile reads into", () => {
