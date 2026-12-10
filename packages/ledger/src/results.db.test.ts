@@ -141,6 +141,7 @@ import { rowsOf as cellRowsOf, valuesOf } from "#ledger/value-cells.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
+import type { PartFloor, PartLimit, PartStanding } from "#ledger/part-clock.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
 import { inFlightGraceMicros, presenceGraceMicros } from "#ledger/delivery.ts";
 import { TestingTimeAllowance } from "@qti-pie/afa-pnp/model.ts";
@@ -5324,10 +5325,10 @@ const holdClock = (c: ClockCase, child: string, note: (situation: ClockSituation
     assert.deepStrictEqual<unknown>(
       read.map((row) => ({
         counted: String(row.counted),
-        endedBy: Arr.fromIterable(row.endedBy).map((by) => by.by),
+        endedBy: endedByOf(row.standing),
         identifier: row.identifier,
-        ranOut: Option.map(row.ranOutAt, (out) => String(out.at)),
-        state: row.state,
+        ranOut: ranOutOf(row.limit),
+        state: stateOf(row.standing),
       })),
       threeParts.map(({ identifier }, place) => {
         const clock = Option.getOrThrow(Arr.get(want, place));
@@ -5553,14 +5554,14 @@ const holdTimeLimit = (offset: bigint, child: string) =>
     ).flatMap((row) => Arr.fromIterable(row.parts));
     assert.deepStrictEqual<unknown>(
       read.map((row) => ({
-        budget: Option.map(row.budget, (budget) => String(budget.micros)),
+        budget: appliedLimitOf(row.limit),
         counted: String(row.counted),
-        endedAt: Option.map(row.endedAt, (end) => end.at),
-        endedBy: Arr.fromIterable(row.endedBy).map((by) => by.by),
+        endedAt: endedAtOf(row.standing),
+        endedBy: endedByOf(row.standing),
         identifier: row.identifier,
-        ranOut: Option.map(row.ranOutAt, (out) => String(out.at)),
-        state: row.state,
-        unlimited: Option.isSome(row.unlimited),
+        ranOut: ranOutOf(row.limit),
+        state: stateOf(row.standing),
+        unlimited: row.limit.tag === "unlimited",
       })),
       [
         {
@@ -5589,6 +5590,75 @@ const holdTimeLimit = (offset: bigint, child: string) =>
   });
 
 /**
+ * Where a part clock row's standing places it, as the reference states it: `entry`, `ended`, or
+ * `open` for every open arm.
+ *
+ * @param standing - The row's standing.
+ * @returns Its state.
+ */
+const stateOf = (standing: g.Infer<typeof PartStanding>): "entry" | "open" | "ended" =>
+  standing.tag === "entry" || standing.tag === "ended" ? standing.tag : "open";
+
+/**
+ * Who or what ended a part, as the reference lists it: its end's `by`, none for a part not ended.
+ *
+ * @param standing - The row's standing.
+ * @returns The end's `by`, or nothing.
+ */
+const endedByOf = (standing: g.Infer<typeof PartStanding>): readonly string[] =>
+  standing.tag === "ended" ? [standing.by] : [];
+
+/**
+ * The instant a part's end, as the reference states it.
+ *
+ * @param standing - The row's standing.
+ * @returns The end's instant, or none for a part not ended.
+ */
+const endedAtOf = (standing: g.Infer<typeof PartStanding>) =>
+  standing.tag === "ended" ? Option.some(standing.at) : Option.none();
+
+/**
+ * The instant a part unlocks, as the reference states it: an open part's with a clock and a
+ * minimum.
+ *
+ * @param standing - The row's standing.
+ * @returns The unlock, or none where the standing projects none.
+ */
+const unlockAtOf = (standing: g.Infer<typeof PartStanding>): Option.Option<string> =>
+  standing.tag === "openFloored" || standing.tag === "openTimedFloored"
+    ? Option.some(String(standing.unlockAt))
+    : Option.none();
+
+/**
+ * A part's run-out, as the reference states it.
+ *
+ * @param limit - The row's limit.
+ * @returns The run-out's instant, or none where its time has not run out.
+ */
+const ranOutOf = (limit: g.Infer<typeof PartLimit>): Option.Option<string> =>
+  limit.tag === "ranOut" ? Option.some(String(limit.at)) : Option.none();
+
+/**
+ * A part's applied limit, as the reference states it.
+ *
+ * @param limit - The row's limit.
+ * @returns The applied limit, or none for an untimed or unlimited part.
+ */
+const appliedLimitOf = (limit: g.Infer<typeof PartLimit>): Option.Option<string> =>
+  limit.tag === "budgeted" || limit.tag === "ranOut"
+    ? Option.some(String(limit.micros))
+    : Option.none();
+
+/**
+ * A part's minimum time, as the reference states it.
+ *
+ * @param minimum - The row's minimum.
+ * @returns The minimum, or none for a part with no `min-time`.
+ */
+const minimumOf = (minimum: g.Infer<typeof PartFloor>): Option.Option<string> =>
+  minimum.tag === "floored" ? Option.some(String(minimum.micros)) : Option.none();
+
+/**
  * A sitting's parts as every application reads them (`partClockOf`), each by its identifier: its
  * state, its counted time, its run-out and who ended it.
  *
@@ -5604,10 +5674,10 @@ const clocksOf = (
       .flatMap((row) => Arr.fromIterable(row.parts))
       .map((row) => ({
         counted: String(row.counted),
-        endedBy: Arr.fromIterable(row.endedBy).map((by) => by.by),
+        endedBy: endedByOf(row.standing),
         identifier: row.identifier,
-        ranOut: Option.map(row.ranOutAt, (out) => String(out.at)),
-        state: row.state,
+        ranOut: ranOutOf(row.limit),
+        state: stateOf(row.standing),
       })),
   );
 
@@ -5944,7 +6014,7 @@ const holdMinimum = Effect.gen(function* minimum() {
     assert.deepStrictEqual<unknown>(
       Arr.fromIterable(unlock)
         .flatMap((row) => Arr.fromIterable(row.parts))
-        .map((row) => Option.map(row.unlockAt, (reached) => String(reached.at))),
+        .map((row) => unlockAtOf(row.standing)),
       [Option.some(String(began + floor))],
       `${name}: the part unlocks at its entry and its minimum`,
     );
@@ -6034,8 +6104,8 @@ const holdMinimum = Effect.gen(function* minimum() {
       Arr.fromIterable(yield* db.workload.partClocksOf.once({ facts: {}, params: sitting }))
         .flatMap((row) => Arr.fromIterable(row.parts))
         .map((row) => ({
-          minimum: Option.map(row.minimum, (held) => String(held.micros)),
-          unlockAt: Option.map(row.unlockAt, (reached) => String(reached.at)),
+          minimum: minimumOf(row.minimum),
+          unlockAt: unlockAtOf(row.standing),
         })),
       [
         {
@@ -6067,9 +6137,9 @@ const holdMinimum = Effect.gen(function* minimum() {
       Arr.fromIterable(yield* db.workload.partClocksOf.once({ facts: {}, params: sitting }))
         .flatMap((row) => Arr.fromIterable(row.parts))
         .map((row) => ({
-          budget: Option.map(row.budget, (budget) => String(budget.micros)),
-          minimum: Option.map(row.minimum, (held) => String(held.micros)),
-          unlockAt: Option.map(row.unlockAt, (reached) => String(reached.at)),
+          budget: appliedLimitOf(row.limit),
+          minimum: minimumOf(row.minimum),
+          unlockAt: unlockAtOf(row.standing),
         })),
       [
         {
@@ -6195,7 +6265,7 @@ const holdMinimum = Effect.gen(function* minimum() {
     assert.deepStrictEqual<unknown>(
       Arr.fromIterable(yield* db.workload.partClocksOf.once({ facts: {}, params: sitting }))
         .flatMap((row) => Arr.fromIterable(row.parts))
-        .map((row) => Arr.fromIterable(row.endedBy).map((by) => by.by)),
+        .map((row) => endedByOf(row.standing)),
       [["time"], []],
       `${name}: the first part ended by time`,
     );

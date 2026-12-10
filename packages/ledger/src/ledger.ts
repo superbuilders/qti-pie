@@ -17,7 +17,6 @@ import {
   BrowserReading,
   PartEndBy,
   PartEndedBy,
-  PartState,
   SittingStanding,
   sittingTablesOf,
 } from "#ledger/sittings.ts";
@@ -1362,7 +1361,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
       SittingStanding,
       PartEndBy,
       PartEndedBy,
-      PartState,
       ItemVariable,
       ItemSessionVariable,
       ItemRecordVariable,
