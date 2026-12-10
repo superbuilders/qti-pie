@@ -1,8 +1,8 @@
 CREATE INDEX "__attribute_ix_package_name_kind_u2xozvw2wa" ON "qti"."attribute" USING btree ("package", "name", "kind");
 
-CREATE INDEX "__attribute_ix_package_path_pg_catalog_width_bucket_2itjx63kgi" ON "qti"."attribute" USING btree ("package", "path", ("pg_catalog"."width_bucket"((NULLIF(("qti"."__constant_avqhrp3tsd"())["pg_catalog"."width_bucket"(NULLIF(("qti"."__constant_6gx6gcwuul"())["pg_catalog"."width_bucket"("governor", "qti"."__constant_2uzzffsgon"())], (-1)::bigint)::smallint * 413::bigint + "name", "qti"."__constant_jcrhrb7n2a"())], (-1)::bigint) / 220::bigint)::smallint, "qti"."__constant_hl4rygxb6u"()) % 2), (NULLIF(("qti"."__constant_knqq7teaua"())["pg_catalog"."width_bucket"((NULLIF(("qti"."__constant_avqhrp3tsd"())["pg_catalog"."width_bucket"(NULLIF(("qti"."__constant_6gx6gcwuul"())["pg_catalog"."width_bucket"("governor", "qti"."__constant_2uzzffsgon"())], (-1)::bigint)::smallint * 413::bigint + "name", "qti"."__constant_jcrhrb7n2a"())], (-1)::bigint) / 220::bigint)::smallint, "qti"."__constant_hl4rygxb6u"())], (-1)::bigint)::smallint), "start");
-
 CREATE INDEX "__attribute_ix_package_path_name_kind_value_digest_nuvl7i75vd" ON "qti"."attribute" USING btree ("package", "path", "name", "kind", "value_digest");
+
+CREATE INDEX "__attribute_ix_package_path_start_pg_catalog_width_mnsci6lkua" ON "qti"."attribute" USING btree ("package", "path", "start", ("pg_catalog"."width_bucket"((NULLIF(("qti"."__constant_avqhrp3tsd"())["pg_catalog"."width_bucket"(NULLIF(("qti"."__constant_6gx6gcwuul"())["pg_catalog"."width_bucket"("governor", "qti"."__constant_2uzzffsgon"())], (-1)::bigint)::smallint * 413::bigint + "name", "qti"."__constant_jcrhrb7n2a"())], (-1)::bigint) / 220::bigint)::smallint, "qti"."__constant_hl4rygxb6u"()) % 2), (NULLIF(("qti"."__constant_knqq7teaua"())["pg_catalog"."width_bucket"((NULLIF(("qti"."__constant_avqhrp3tsd"())["pg_catalog"."width_bucket"(NULLIF(("qti"."__constant_6gx6gcwuul"())["pg_catalog"."width_bucket"("governor", "qti"."__constant_2uzzffsgon"())], (-1)::bigint)::smallint * 413::bigint + "name", "qti"."__constant_jcrhrb7n2a"())], (-1)::bigint) / 220::bigint)::smallint, "qti"."__constant_hl4rygxb6u"())], (-1)::bigint)::smallint));
 
 CREATE INDEX "__candidate_path_ix_package_target_6vqzdz37df" ON "qti"."candidate_path" USING btree ("package", "target");
 
@@ -58,8 +58,6 @@ CREATE INDEX "__node_ix_kind_package_parent_parent_kind_path_ar6egz75ui" ON "qti
 
 CREATE INDEX "__node_ix_package_kind_element_children_parent_kind_4sdvqk7tjq" ON "qti"."node" USING btree ("package", "kind", "element_children", "parent_kind");
 
-CREATE INDEX "__node_ix_package_nearest_kind_kind_te7fjbqd36" ON "qti"."node" USING btree ("package", "nearest_kind", "kind");
-
 CREATE INDEX "__node_ix_package_path_at_parent_rafmcwol76" ON "qti"."node" USING btree ("package", "path", "at", "parent");
 
 CREATE INDEX "__node_ix_package_path_kind_end_7lds4y6b42" ON "qti"."node" USING btree ("package", "path", "kind", "end");
@@ -68,7 +66,7 @@ CREATE INDEX "__node_ix_package_path_kind_parent_kind_element_4i3tlpu47i" ON "qt
 
 CREATE INDEX "__node_ix_package_path_kind_parent_kind_elements_joehbu4lt4" ON "qti"."node" USING btree ("package", "path", "kind", "parent_kind", "elements");
 
-CREATE INDEX "__node_ix_package_path_nearest_kind_we2626dvsv" ON "qti"."node" USING btree ("package", "path", "nearest_kind");
+CREATE INDEX "__node_ix_package_path_nearest_kind_kind_7ikpcpnn4d" ON "qti"."node" USING btree ("package", "path", "nearest_kind", "kind");
 
 CREATE INDEX "__node_ix_package_path_parent_kind_elements_t2d3kq2wm4" ON "qti"."node" USING btree ("package", "path", "parent_kind", "elements");
 
@@ -280,9 +278,9 @@ COMMENT ON INDEX "qti"."__attribute_ix_name_path_start_package_a_4_p_2_u_7_hk4lm
 
 COMMENT ON INDEX "qti"."__attribute_ix_package_name_kind_u2xozvw2wa" IS 'btree index Attribute(package, name, kind)';
 
-COMMENT ON INDEX "qti"."__attribute_ix_package_path_pg_catalog_width_bucket_2itjx63kgi" IS 'btree index Attribute(package, path, ("pg_catalog"."width_bucket"((NULLIF((""."__constant_avqhrp3tsd"())["pg_catalog"."width_bucket"(NULLIF((""."__constant_6gx6gcwuul"())["pg_catalog"."width_bucket"("governor", ""."__constant_2uzzffsgon"())], (-1)::bigint)::smallint * 413::bigint + "name", ""."__constant_jcrhrb7n2a"())], (-1)::bigint) / 220::bigint)::smallint, ""."__constant_hl4rygxb6u"()) % 2), (NULLIF((""."__constant_knqq7teaua"())["pg_catalog"."width_bucket"((NULLIF((""."__constant_avqhrp3tsd"())["pg_catalog"."width_bucket"(NULLIF((""."__constant_6gx6gcwuul"())["pg_catalog"."width_bucket"("governor", ""."__constant_2uzzffsgon"())], (-1)::bigint)::smallint * 413::bigint + "name", ""."__constant_jcrhrb7n2a"())], (-1)::bigint) / 220::bigint)::smallint, ""."__constant_hl4rygxb6u"())], (-1)::bigint)::smallint), start)';
-
 COMMENT ON INDEX "qti"."__attribute_ix_package_path_name_kind_value_digest_nuvl7i75vd" IS 'btree index Attribute(package, path, name, kind, valueDigest), value filtered beside it, not indexed: no byte bound fits the entry';
+
+COMMENT ON INDEX "qti"."__attribute_ix_package_path_start_pg_catalog_width_mnsci6lkua" IS 'btree index Attribute(package, path, start, ("pg_catalog"."width_bucket"((NULLIF((""."__constant_avqhrp3tsd"())["pg_catalog"."width_bucket"(NULLIF((""."__constant_6gx6gcwuul"())["pg_catalog"."width_bucket"("governor", ""."__constant_2uzzffsgon"())], (-1)::bigint)::smallint * 413::bigint + "name", ""."__constant_jcrhrb7n2a"())], (-1)::bigint) / 220::bigint)::smallint, ""."__constant_hl4rygxb6u"()) % 2), (NULLIF((""."__constant_knqq7teaua"())["pg_catalog"."width_bucket"((NULLIF((""."__constant_avqhrp3tsd"())["pg_catalog"."width_bucket"(NULLIF((""."__constant_6gx6gcwuul"())["pg_catalog"."width_bucket"("governor", ""."__constant_2uzzffsgon"())], (-1)::bigint)::smallint * 413::bigint + "name", ""."__constant_jcrhrb7n2a"())], (-1)::bigint) / 220::bigint)::smallint, ""."__constant_hl4rygxb6u"())], (-1)::bigint)::smallint))';
 
 COMMENT ON INDEX "qti"."__candidate_path_ix_package_target_6vqzdz37df" IS 'btree index CandidatePath(package, target)';
 
@@ -342,8 +340,6 @@ COMMENT ON INDEX "qti"."__node_ix_kind_package_parent_parent_kind_path_ar6egz75u
 
 COMMENT ON INDEX "qti"."__node_ix_package_kind_element_children_parent_kind_4sdvqk7tjq" IS 'btree index Node(package, kind, elementChildren, parentKind)';
 
-COMMENT ON INDEX "qti"."__node_ix_package_nearest_kind_kind_te7fjbqd36" IS 'btree index Node(package, nearestKind, kind)';
-
 COMMENT ON INDEX "qti"."__node_ix_package_path_at_parent_rafmcwol76" IS 'btree index Node(package, path, at, parent)';
 
 COMMENT ON INDEX "qti"."__node_ix_package_path_kind_elements_parent_oopomodnbu" IS 'btree index Node(package, path, kind, elements, parent)';
@@ -356,7 +352,7 @@ COMMENT ON INDEX "qti"."__node_ix_package_path_kind_parent_kind_element_4i3tlpu4
 
 COMMENT ON INDEX "qti"."__node_ix_package_path_kind_parent_kind_elements_joehbu4lt4" IS 'btree index Node(package, path, kind, parentKind, elements)';
 
-COMMENT ON INDEX "qti"."__node_ix_package_path_nearest_kind_we2626dvsv" IS 'btree index Node(package, path, nearestKind)';
+COMMENT ON INDEX "qti"."__node_ix_package_path_nearest_kind_kind_7ikpcpnn4d" IS 'btree index Node(package, path, nearestKind, kind)';
 
 COMMENT ON INDEX "qti"."__node_ix_package_path_parent_elements_ibadvh3ktx" IS 'btree index Node(package, path, parent, elements), ("at"::numeric + (1::bigint)::numeric), ("at"::numeric) filtered beside it, not indexed: no byte bound fits the entry';
 
@@ -489,6 +485,8 @@ COMMENT ON INDEX "qti_queries"."__bound_variable_ix_package_path_adaptive_attrib
 COMMENT ON INDEX "qti_queries"."__branch_resolution_ix_package_assembly_instance_lu6qdzh2z2" IS 'btree index BranchResolution(package, assembly, instance, path)';
 
 COMMENT ON INDEX "qti_queries"."__branch_resolution_ix_package_assembly_target_uhmlax6am2" IS 'btree index BranchResolution(package, assembly, target, instance)';
+
+COMMENT ON INDEX "qti_queries"."__choice_interaction_ix_package_interaction_sfyshep6dr" IS 'btree index ChoiceInteraction(package, interaction, interactionPath)';
 
 COMMENT ON INDEX "qti_queries"."__choice_interaction_ix_package_path_start_6s6lbj54x4" IS 'btree index ChoiceInteraction(package, path, start)';
 

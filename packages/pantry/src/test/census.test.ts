@@ -345,7 +345,6 @@ const modelOf = (statements: readonly Statement[]): Census => {
         tables,
         (table) => table.columns.length === 2 && table.columns.includes("value"),
       ),
-      total: tables.length,
     },
     uniques: {
       /**

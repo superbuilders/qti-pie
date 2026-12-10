@@ -39,7 +39,8 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import type { deliveryOf, LedgerLevel } from "#ledger/delivery.ts";
-import type { SittingKey } from "#ledger/keys.ts";
+import type { LearnerId, SittingKey } from "#ledger/keys.ts";
+import type { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
 import { named } from "#ledger/laws.ts";
 import { endedMembersOf } from "#ledger/part-ends.ts";
 import { completedSessionsOf, countedAttemptsOf } from "#ledger/session-attempts.ts";
@@ -245,33 +246,13 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
 type DeliveryLevel = ReturnType<typeof deliveryOf>;
 
 /**
- * A text field as a parent row carries it to the reads attached to it: of the parent's head
- * (`g.InputOrigin`), so an equality of a child's key with it proves the child's `"option"`
- * delivery (grizzle's reads-and-writes, "grizzle knows each result's keys").
- */
-type TextTerm = g.Term<string, unknown, g.InputOrigin, "text", unknown, g.Facts, unknown>;
-
-/**
- * A sitting's stage as a parent row carries it.
- */
-type SittingKeyTerm = g.Term<
-  g.DomainOf<typeof SittingKey>,
-  unknown,
-  g.InputOrigin,
-  "int8",
-  unknown,
-  g.Facts,
-  unknown
->;
-
-/**
  * An item session's key as a parent row carries it: its child, its sitting and its item.
  */
 export type SessionKey = Readonly<{
-  child: TextTerm;
-  package: TextTerm;
-  path: TextTerm;
-  stage: SittingKeyTerm;
+  child: g.TermOf<typeof LearnerId>;
+  package: g.TermOf<typeof PackageName>;
+  path: g.TermOf<typeof EntryPath>;
+  stage: g.TermOf<typeof SittingKey>;
 }>;
 
 /**

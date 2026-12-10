@@ -4142,3 +4142,31 @@ one rule `match(U, { k }).find({ k })`; a founding write that inserts rows of `A
 Here: `MapKeyType` reads `mapKeys` and `LookupValueType` `lookupValues`, each one rule, which `TableKeyText` unites
 for "Key text bound" alone; the views' rows and laws are unchanged. Asked of grizzle: read a required match of a
 query of several rules as one need met by any of its rules' holders.
+
+Still open at the pin `86ace909` (lane REPIN-2, 2026-12-09): the grizzle session places the fix after that pin, so
+`MapKeyType` and `LookupValueType` keep their one-rule reads.
+
+## The deploy entry's database lifecycle makes databases its migrate refuses, and drops none under autovacuum (grizzle defect; at the pin `86ace909`, lane REPIN-2, 2026-12-09)
+
+`@bjornpagen/grizzle/deploy` gained `ensureDatabase`, `copyDatabase` and `dropDatabase` (grizzle `353c070f`), and its
+consumer handoff asks qti-pie to replace `scripts/db.sh`'s create and drop, `src/test/file-database.ts`'s template
+copy and `src/test/run-database.ts`'s drops with them. Two defects block that, so qti-pie keeps its own lifecycle:
+
+1. `ensureDatabase` and `copyDatabase` send `CREATE DATABASE` alone (`databaseEnsured` and `databaseCopied`,
+   `vendor/grizzle/packages/grizzle/src/adapter/migrate/database.ts`). The database they make has no
+   `session_preload_libraries = 'pg_plan_advice'`, which no `CREATE DATABASE ... TEMPLATE` copies, so grizzle's own
+   migrate refuses it (`AdviceUnloaded`, `adapter/migrate/apply.ts`'s survey step) unless the server preloads the
+   library cluster-wide, which the shared server does not. qti-pie sets it on each database it makes, right after
+   `CREATE DATABASE` (`@qti-pie/plan-budget/database.ts` `createDatabaseStatements`).
+2. `dropDatabase` prints `DROP DATABASE ... WITH (FORCE)` (`vendor/grizzle/packages/engine/src/sql/print.ts:3462`).
+   For a migration identity that is not superuser and holds no `pg_signal_backend` (qti-pie's owner role, `LOGIN
+   CREATEDB CREATEROLE`), PostgreSQL refuses the whole drop with 42501 while an autovacuum worker stands in the
+   database. `src/test/file-database.db.test.ts` ("is dropped while an autovacuum worker stands in it") witnesses
+   this. qti-pie closes the database to connections, terminates its roles' backends and runs a plain `DROP DATABASE`,
+   which ends the worker itself.
+
+Reproduction, needing nothing of this repository: (1) on a cluster with no server-wide preload, `ensureDatabase`, then
+`migrate` the same deployment: refused, `AdviceUnloaded`. (2) As a `CREATEDB` role that is not superuser, make a
+database, write enough rows to start autovacuum in it, then `dropDatabase` while the worker runs: 42501. Asked of
+grizzle: set the preload on every database it makes or copies, and drop without `FORCE` (close to connections,
+terminate the installation's roles' backends, plain `DROP DATABASE`). Reported to the grizzle session.

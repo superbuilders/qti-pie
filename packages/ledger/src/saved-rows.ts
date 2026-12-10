@@ -16,44 +16,25 @@ import * as g from "@bjornpagen/grizzle";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { latestSavesOf } from "#ledger/sitting-queries.ts";
 import { LearnerId, SittingKey } from "#ledger/keys.ts";
-
-/**
- * A text field as a parent row carries it to the reads attached to it.
- */
-type TextTerm = g.Term<string, unknown, unknown, "text", unknown, g.Facts, unknown>;
-
-/**
- * A sitting's stage as a parent row carries it.
- */
-type SittingKeyTerm = g.Term<
-  g.DomainOf<typeof SittingKey>,
-  unknown,
-  unknown,
-  "int8",
-  unknown,
-  g.Facts,
-  unknown
->;
-
-/**
- * An instant as a parent row carries it.
- */
-type InstantTerm = g.Term<g.InstantDomain, unknown, unknown, "int8", unknown, g.Facts, unknown>;
+import type { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
 
 /**
  * A sitting's key as a parent row carries it: its child and its stage.
  */
-export type SittingTerms = Readonly<{ child: TextTerm; stage: SittingKeyTerm }>;
+export type SittingTerms = Readonly<{
+  child: g.TermOf<typeof LearnerId>;
+  stage: g.TermOf<typeof SittingKey>;
+}>;
 
 /**
  * A save's key as a parent row carries it: its item session's and its instant.
  */
 type SaveKey = Readonly<{
-  at: InstantTerm;
-  child: TextTerm;
-  package: TextTerm;
-  path: TextTerm;
-  stage: SittingKeyTerm;
+  at: g.TermOf<typeof g.instant>;
+  child: g.TermOf<typeof LearnerId>;
+  package: g.TermOf<typeof PackageName>;
+  path: g.TermOf<typeof EntryPath>;
+  stage: g.TermOf<typeof SittingKey>;
 }>;
 
 /**

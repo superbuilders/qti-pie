@@ -23,6 +23,7 @@
  * @module
  */
 import path from "node:path";
+import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { assert } from "@effect/vitest";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import { actionsOf } from "@qti-pie/plan-budget/served.ts";
@@ -220,6 +221,15 @@ const head = (relid: string) => commented(relid, "head table of");
 const judgeLog = (relid: string) => commented(relid, "the rule judge''s log of");
 
 /**
+ * The SQL condition that the table `relid` names is one of the rule judge's rows tables, one a
+ * judged table, which holds that table's sides of each capture (grizzle `95ce51b1`).
+ *
+ * @param relid - The column naming the table's oid.
+ * @returns The SQL condition.
+ */
+const judgeRows = (relid: string) => commented(relid, "the rule judge''s rows of");
+
+/**
  * The SQL condition that the index `indexrelid` names is the windows' primary key,
  * `ledger.presence` at `(child, stage, n)`.
  *
@@ -391,11 +401,13 @@ const countsOf = async (client: Client) => {
 };
 
 /**
- * The tables of the copy {@link judgeLog} takes for the rule judge's log, and its unlogged tables,
- * each by its name: grizzle keeps one log an installation, an UNLOGGED table (grizzle
- * `core/identity.ts` ruleLog, `sql/ast.ts` CreateJudgeLog), so the two are one table, and a
- * comment grizzle words otherwise leaves the first empty and fails the measurement, never counting
- * the log's reads as `rest`'s.
+ * The tables of the copy {@link judgeLog} takes for the rule judge's log, those {@link judgeRows}
+ * takes for its rows tables, and its unlogged tables, each by its name: grizzle keeps one log an
+ * installation and one rows table a judged table, each an UNLOGGED table (grizzle
+ * `core/identity.ts` ruleLog and ruleRows, `sql/ast.ts` CreateJudgeLog), so the log and the rows
+ * tables are together the unlogged tables, and a comment grizzle words otherwise leaves one of them
+ * out and fails the measurement, never counting the log's reads as `rest`'s. The rows tables'
+ * reads are `rest`'s: each capture writes and the judge reads only the call's own sides.
  *
  * @param client - A migration client of the copy.
  * @returns Both, each sorted.
@@ -403,6 +415,7 @@ const countsOf = async (client: Client) => {
 const judgeLogsOf = async (client: Client) => {
   const { rows } = await client.query<QueryResultRow>(
     `SELECT coalesce(array_agg(c.oid::regclass::text ORDER BY 1) FILTER (WHERE ${judgeLog("c.oid")}), '{}') AS "commented",
+            coalesce(array_agg(c.oid::regclass::text ORDER BY 1) FILTER (WHERE ${judgeRows("c.oid")}), '{}') AS "rows",
             coalesce(array_agg(c.oid::regclass::text ORDER BY 1) FILTER (WHERE c.relpersistence = 'u'), '{}') AS "unlogged"
        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema')`,
@@ -416,6 +429,7 @@ const judgeLogsOf = async (client: Client) => {
  */
 const JudgeLogsRow = Schema.Struct({
   commented: Schema.Array(Schema.String),
+  rows: Schema.Array(Schema.String),
   unlogged: Schema.Array(Schema.String),
 });
 
@@ -557,10 +571,10 @@ export const callTuplesOf = <A, E, R>(file: string, call: Effect.Effect<A, E, R>
         1,
         "the measurer finds the installation's one rule judge's log by its comment",
       );
-      assert.deepStrictEqual(
-        logs.commented,
+      assertThat(
         logs.unlogged,
-        "the table the measurer counts as the rule judge's log is the copy's one unlogged table",
+        setOf([...logs.commented, ...logs.rows]),
+        "the tables the measurer counts as the rule judge's log and rows tables are the copy's unlogged tables",
       );
       yield* Effect.promise(() => aloneOn(client, "before"));
       assert.strictEqual(

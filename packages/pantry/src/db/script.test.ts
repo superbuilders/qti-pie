@@ -34,9 +34,10 @@ printf 'PGPASSWORD=%s %s\\n' "$PGPASSWORD" "$6" >> "$(dirname "$0")/../psql.log"
 `;
 
 /**
- * A grizzle config with grizzle.config.ts's connection and installations, written beside a case's
- * stub psql (`work/` is inside the package, so its `#pantry/` imports resolve): grizzle migrate
- * builds the connection before it reads a migration, and imports no installation.
+ * A grizzle config with grizzle.config.ts's connection, installations and committed migrations,
+ * written beside a case's stub psql (`work/` is inside the package, so its `#pantry/` imports
+ * resolve): grizzle migrate reads the migrations directory first, connects only where it commits an
+ * installation, and imports no installation.
  */
 const probeConfig = `import * as g from "@bjornpagen/grizzle";
 import { grizzleConnection } from "#pantry/db/connection.ts";
@@ -44,7 +45,7 @@ import { grizzleConnection } from "#pantry/db/connection.ts";
 export default g.defineConfig({
   connection: grizzleConnection,
   installations: () => import("#pantry/installations.ts"),
-  migrations: "migrations",
+  migrations: ${JSON.stringify(path.join(packageRoot, "migrations"))},
   rolePrefixBytes: 23,
 });
 `;

@@ -1219,6 +1219,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
     [qti],
     "Ledger",
     [
+      QtiValue,
       CompletionStatus,
       SnapshotKind,
       CreditKind,

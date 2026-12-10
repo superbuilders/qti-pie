@@ -112,7 +112,11 @@ describe("the committed migration", () => {
         seededRelations: 0,
       },
     );
-    assert.strictEqual(held.tables.total, membersOf("relation"), "a table per stored relation");
+    assert.strictEqual(
+      map.tables.filter((table) => table.kind === "table").length,
+      membersOf("relation"),
+      "a table per stored relation, as grizzle's installation map states each relation's table",
+    );
     assert.strictEqual(
       functionsOf(map, "rosterConstant"),
       membersOf("closed"),

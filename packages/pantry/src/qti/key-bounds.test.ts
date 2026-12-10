@@ -4,9 +4,12 @@
  * text of that key, by grizzle's `keyTextBytes`, the check its compile makes when it refuses a key
  * whose B-tree entry a text could outgrow (`UnrepresentableKey`). A key the ledger or the QTI
  * database binds a bound by (the identifier's, the base value's) is held where it is declared.
+ * `TaxonEntry`'s heading of three LOM texts at `lomTextBytes` is held by the schema's own compile,
+ * which refuses a key whose fields do not fit, naming every fault (`UnrepresentableKey`).
+ * `keyTextBytes` weighs a text beside fields at their worst order and padding, so it allows a
+ * LOM text fewer bytes (797) than that compile's judgment of the one heading admits.
  */
 import * as g from "@bjornpagen/grizzle";
-import { Chars } from "#pantry/grammar/install.ts";
 import { assert, describe, it } from "@effect/vitest";
 import {
   EntryPath,
@@ -14,8 +17,6 @@ import {
   identifierBytes,
   langTextBytes,
   literalTextBytes,
-  LomText,
-  lomTextBytes,
   PackageName,
 } from "#pantry/qti/limits.ts";
 
@@ -40,17 +41,6 @@ describe("qti/key-bounds", () => {
       literalTextBytes,
       g.keyTextBytes([PackageName, EntryPath, g.natural, code]),
       "Literal's reference target (package, path, start, text, baseType)",
-    );
-    assert.isTrue(
-      g.keyFits([PackageName, LomText, LomText, LomText]),
-      "TaxonEntry's whole heading (package, source, id, entry): three LOM texts at once, each at the bound, which keyFits judges as the compile does a stored view's key",
-    );
-    assert.isFalse(
-      g.keyFits([
-        PackageName,
-        ...Array.from({ length: 3 }, () => g.str.bytes(lomTextBytes + 1, Chars)),
-      ]),
-      "and no byte more",
     );
     assert.isAtMost(
       langTextBytes,

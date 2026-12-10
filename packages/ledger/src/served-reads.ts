@@ -15,6 +15,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { documentScanOf } from "@qti-pie/pantry/export/scan.ts";
+import type { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
 import { QtiMedia } from "@qti-pie/pantry/qti/media.ts";
 import { QtiSpeech } from "#ledger/speech.ts";
 
@@ -32,18 +33,11 @@ const {
 const { SaidSentence, SpeechRecording } = QtiSpeech.relations;
 
 /**
- * A parent variable of a text field: a document key's `package` or `path`, as `attach` mints it
- * from a parent's head. It is concrete, never a type parameter, as pantry's `documentScanOf` takes
- * it, so a match on it fixes its field in the evidence the attachments read.
- */
-type TextInput = g.Term<string, unknown, g.InputOrigin, "text">;
-
-/**
  * A document's key as parent variables: its package's name and its path.
  */
 export interface DocumentInput {
-  readonly package: TextInput;
-  readonly path: TextInput;
+  readonly package: g.TermOf<typeof PackageName>;
+  readonly path: g.TermOf<typeof EntryPath>;
 }
 
 /**

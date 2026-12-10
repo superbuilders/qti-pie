@@ -40,41 +40,28 @@ import {
   SdDecl,
   XmlDecl,
 } from "#pantry/qti/chardata.ts";
+import { natural } from "#pantry/grammar/install.ts";
 import { EntryPath, PackageName } from "#pantry/qti/limits.ts";
 import { ElementType, Node } from "#pantry/qti/node.ts";
 import { Entry, Media } from "#pantry/qti/package.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 
 /**
- * A parent variable of a text field: a document key's `package` or `path`, as `attach` mints it
- * from a parent's head (grizzle's `InputOrigin`).
- *
- * Each input type is concrete, never a type parameter, so a match or an equality on it fixes its
- * field in the evidence the attachments read, and each `"option"` arm's child is proved at most one
- * per parent. Over a type parameter that proof stays an unresolved conditional (the vendored
- * engine's `types/evidence/evidence.ts`, `DeliveryClaim`), and every `"option"` arm is refused.
- */
-type TextInput = g.Term<string, unknown, g.InputOrigin, "text">;
-
-/**
- * A parent variable of a `natural` field: a node's `start`, as `attach` mints it from a parent's
- * head, concrete for the reason {@link TextInput} is.
- */
-type PositionInput = g.Term<g.NaturalDomain, unknown, g.InputOrigin, "int8", bigint>;
-
-/**
- * A document's key as parent variables: its package's name and its path.
+ * A document's key as parent variables: its package's name and its path, each the input term
+ * `attach` mints of its field (`g.TermOf`), never a type parameter, so a match on it fixes its
+ * field in the evidence the attachments read and each `"option"` arm's child is proved at most one
+ * per parent.
  */
 interface DocumentInput {
-  readonly package: TextInput;
-  readonly path: TextInput;
+  readonly package: g.TermOf<typeof PackageName>;
+  readonly path: g.TermOf<typeof EntryPath>;
 }
 
 /**
  * A node's key as parent variables: its document's key and its `start`.
  */
 interface NodeInput extends DocumentInput {
-  readonly start: PositionInput;
+  readonly start: g.TermOf<typeof natural>;
 }
 
 /**

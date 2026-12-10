@@ -30,60 +30,28 @@ import * as g from "@bjornpagen/grizzle";
 import { Effect, Option, Schema } from "effect";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
-import type { SittingKey } from "#ledger/keys.ts";
-
-/**
- * A text field as a parent row carries it to the reads attached to it, an input of theirs: a read
- * that matches a relation's whole key at inputs holds at most one row of it, which an `"option"`
- * attachment needs proved.
- */
-type TextTerm = g.Term<string, unknown, g.InputOrigin, "text", unknown, g.Facts, unknown>;
-
-/**
- * A sitting's stage as a parent row carries it.
- */
-type SittingKeyTerm = g.Term<
-  g.DomainOf<typeof SittingKey>,
-  unknown,
-  g.InputOrigin,
-  "int8",
-  unknown,
-  g.Facts,
-  unknown
->;
-
-/**
- * An instant as a parent row carries it.
- */
-type InstantTerm = g.Term<
-  g.InstantDomain,
-  unknown,
-  g.InputOrigin,
-  "int8",
-  unknown,
-  g.Facts,
-  unknown
->;
+import type { LearnerId, SittingKey } from "#ledger/keys.ts";
+import type { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
 
 /**
  * An attempt's key as a parent row carries it: its item session's and its instant.
  */
 export type AttemptKey = Readonly<{
-  at: InstantTerm;
-  child: TextTerm;
-  package: TextTerm;
-  path: TextTerm;
-  stage: SittingKeyTerm;
+  at: g.TermOf<typeof g.instant>;
+  child: g.TermOf<typeof LearnerId>;
+  package: g.TermOf<typeof PackageName>;
+  path: g.TermOf<typeof EntryPath>;
+  stage: g.TermOf<typeof SittingKey>;
 }>;
 
 /**
  * An item session's key as a parent row carries it.
  */
 export type SessionTerms = Readonly<{
-  child: TextTerm;
-  package: TextTerm;
-  path: TextTerm;
-  stage: SittingKeyTerm;
+  child: g.TermOf<typeof LearnerId>;
+  package: g.TermOf<typeof PackageName>;
+  path: g.TermOf<typeof EntryPath>;
+  stage: g.TermOf<typeof SittingKey>;
 }>;
 
 /**

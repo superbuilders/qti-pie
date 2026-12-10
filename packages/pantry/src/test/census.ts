@@ -34,8 +34,8 @@ export type LawFamily = "alternatives" | "capacity" | "mirror" | "other" | "sele
 
 /**
  * What a schema's migrations create, counted from their SQL: the objects each representation
- * choice costs. The installed functions are no part of it: `installationMapOf` states each with
- * its kind (`census.migration.test.ts`).
+ * choice costs. How many tables and installed functions it holds is no part of it:
+ * `installationMapOf` states each with its kind (`census.migration.test.ts`).
  *
  * The counts add up the `CREATE` and `INSERT` statements of every migration, so they describe the
  * installed schema while every migration only adds, which holds for one `_init` folder. Statements
@@ -147,10 +147,6 @@ export interface Census {
      * Two-column tables with a `value` column: an optional value of its owner.
      */
     readonly optionalValues: number;
-    /**
-     * The schema's tables; grizzle's own `__`-prefixed bookkeeping table is not one.
-     */
-    readonly total: number;
   };
   readonly uniques: {
     /**
@@ -176,10 +172,6 @@ const installed = `"${RegExp.escape(g.schemaNameOf(QtiBase))}"`;
 /**
  * A `CREATE TABLE` in `Qti`'s schema with a column list: its name and the body between its
  * parentheses, one column or constraint to a line, from the line after `(` to the line `);`.
- *
- * GRIZZLE-PENDING: L-PLANAPI3. `installationMapOf` gives nine of `Qti`'s relation tables the kind
- * of a field or a check that shares the table's name, so the tables are counted here until its map
- * names each relation's table `table`.
  *
  * The opening `(` ends its line. That leaves out a `CREATE TABLE … ("secret") AS SELECT …`, the
  * installation's live secret, whose parenthesis is a name list on the statement's one line and
@@ -465,7 +457,6 @@ const countTables = (sql: string): Pick<Census, "tables" | "uniques"> => {
       optionalValues: tables.filter(
         (table) => table.columns.length === 2 && table.columns.includes("value"),
       ).length,
-      total: tables.length,
     },
     uniques: {
       superkeys: superkeys.length,
