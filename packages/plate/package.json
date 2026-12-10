@@ -27,6 +27,7 @@
     "./alpha/read-aloud-recorded": "./src/alpha/read-aloud-recorded.ts",
     "./alpha/math-entry": "./src/alpha/math-entry/field.ts",
     "./alpha/math-entry/island": "./src/alpha/math-entry/math-entry.tsx",
+    "./alpha/math-entry/statics": "./src/alpha/math-entry/statics.ts",
     "./alpha/pci-modules": "./src/alpha/pci-modules.ts",
     "./alpha/route": "./src/alpha/route.ts",
     "./alpha/styles/base.css": "./src/alpha/styles/base.css",
@@ -65,7 +66,7 @@
     "generate:alpha-pci-modules": "node src/alpha/generate-pci-modules.ts && oxfmt src/alpha/pci-module-pins.generated.ts",
     "generate": "node src/test/emit-modules.ts",
     "generate:check": "node src/test/emit-modules.ts --check",
-    "typecheck": "toolchain-typecheck -p src/tsconfig.json -p tsconfig.json",
+    "typecheck": "toolchain-typecheck -p src/tsconfig.json -p tsconfig.json -p tsconfig.node.json",
     "test": "mkdir -p work/.vp-tmp && TMPDIR=\"$PWD/work/.vp-tmp\" NODE_OPTIONS=\"$NODE_OPTIONS --disable-proto=delete --disable-sigusr1\" vitest run"
   },
   "dependencies": {
