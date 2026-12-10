@@ -338,11 +338,12 @@ export interface Heard {
  * MathLive and sets it up for the page as Alpha sets it up once a page
  * (`#plate/alpha/math-entry/mathlive.ts`), by plate's own `setUpElement` and `countKeycaps`:
  * loading neither fonts nor sounds itself, making no sound and saying nothing, and its keyboard's
- * keys given counted ids. Its import map gives the module plate's field module, this package's
- * setups and MathLive where the server serves them. Every setup's field runs in such a page,
- * AlphaTest's player's among them: the ids MathLive draws at random gave two keys one id about one
- * keyboard in 300, a defect AlphaTest's player had and plate does not keep, so ME3 holds plate to
- * AlphaTest's keys without it, and no draw decides a run.
+ * keys given counted ids. Its import map gives the module plate's field module, plate's statics
+ * module (`silenceStatics`), this package's setups and MathLive where the server serves them.
+ * Every setup's field runs in such a page, AlphaTest's player's among them: the ids MathLive draws
+ * at random gave two keys one id about one keyboard in 300, a defect AlphaTest's player had and
+ * plate does not keep, so ME3 holds plate to AlphaTest's keys without it, and no draw decides a
+ * run.
  */
 const pageHtml = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>math entry</title>
@@ -351,6 +352,7 @@ const pageHtml = `<!doctype html>
   imports: {
     "#specimen/alpha/math-entry-setups.ts": "/setups.js",
     "@qti-pie/plate/alpha/math-entry": "/field.js",
+    "@qti-pie/plate/alpha/math-entry/statics": "/statics.js",
     mathlive: "/mathlive/mathlive.min.mjs",
   },
 })}</script>
@@ -400,7 +402,8 @@ const mathliveFiles: Effect.Effect<ReadonlyMap<string, Served>, HarnessFailure> 
 
 /**
  * The page's server on a loopback port, closed with its scope: the page, its module, the setups,
- * plate's field module, and MathLive's files, each read before the server listens.
+ * plate's field module, its statics module, and MathLive's files, each read before the server
+ * listens.
  */
 const pageServer: Effect.Effect<string, HarnessFailure, Scope.Scope> = Effect.gen(
   function* pageServer() {
@@ -417,6 +420,13 @@ const pageServer: Effect.Effect<string, HarnessFailure, Scope.Scope> = Effect.ge
         yield* browserModule(
           harness,
           new URL(import.meta.resolve("@qti-pie/plate/alpha/math-entry")),
+        ),
+      ],
+      [
+        "/statics.js",
+        yield* browserModule(
+          harness,
+          new URL(import.meta.resolve("@qti-pie/plate/alpha/math-entry/statics")),
         ),
       ],
       ...(yield* mathliveFiles),
