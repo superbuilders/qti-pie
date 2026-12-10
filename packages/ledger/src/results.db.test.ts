@@ -7404,81 +7404,151 @@ const planShapeOf = (plan: gRuntime.StatementPlan["plan"]): string =>
   `${plan.node}${targetOf(plan.on)}(${plan.children.map(planShapeOf).join(", ")})`;
 
 /**
- * Where a Db's explaining member calls append their plans ({@link explainingOf}).
+ * Where a Db's explaining member calls append what they read of each call ({@link explainingOf}):
+ * `plans`, every statement's plan, as grizzle's explain plans it; and `scans`, each sequential scan
+ * grizzle's measure of the call counted, COMMIT's deferred work included, as
+ * `<member>: <schema>.<table> × <scans>` ({@link sequentialScansOf}).
  */
-type PlanSink = Ref.Ref<readonly gRuntime.StatementPlan[]>;
+type PlanSink = Readonly<{
+  plans: Ref.Ref<readonly gRuntime.StatementPlan[]>;
+  scans: Ref.Ref<readonly string[]>;
+}>;
 
 /**
- * Whether an explain's answer is its statements' plans, as grizzle's `explain` answers them: a list
- * of a statement's name beside its plan's root.
+ * An empty {@link PlanSink}.
+ */
+const planSink = Effect.all({
+  plans: Ref.make<readonly gRuntime.StatementPlan[]>([]),
+  scans: Ref.make<readonly string[]>([]),
+});
+
+/**
+ * Whether a value is one statement's plan, as grizzle's `explain` answers it: a statement's name
+ * beside its plan's root.
+ *
+ * @param value - What an explain answered, or one item of it.
+ * @returns True for a statement plan.
+ */
+const isStatementPlan = (value: unknown): value is gRuntime.StatementPlan =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof Reflect.get(value, "statement") === "string" &&
+  typeof Reflect.get(value, "plan") === "object";
+
+/**
+ * An explain's answer as its statements' plans: a read's one plan, a ChangeSet's list of them
+ * (grizzle `adapter/types/db.ts` ReadExplain, ChangeExplain).
  *
  * @param value - What an explain answered.
- * @returns True for a list of statement plans.
+ * @returns Its plans, none where it answered neither.
  */
-const isStatementPlans = (value: unknown): value is readonly gRuntime.StatementPlan[] =>
-  Array.isArray(value) &&
-  value.every(
-    (each: unknown) =>
-      typeof each === "object" &&
-      each !== null &&
-      typeof Reflect.get(each, "statement") === "string" &&
-      typeof Reflect.get(each, "plan") === "object",
-  );
+const statementPlansOf = (value: unknown): Option.Option<readonly gRuntime.StatementPlan[]> =>
+  isStatementPlan(value)
+    ? Option.some([value])
+    : Array.isArray(value) && value.every(isStatementPlan)
+      ? Option.some(value)
+      : Option.none();
 
 /**
- * A served member's handle whose `once` explains its call first: grizzle's explain of the same
- * input, every statement that once sends planned by PostgreSQL under the member's own plan advice
- * in a transaction rolled back (a ChangeSet's write statements and its read-backs, a read's one
- * statement; grizzle `adapter/served/explain.ts`), its plans appended to `plans`, then the call
- * itself. Every other member of the handle is the handle's own. The proxy's target is a copy of
- * the handle, so a frozen handle's properties bind none of what the proxy answers.
+ * Whether a value is grizzle's measure of a call: the tables it touched.
  *
- * @param member - A member's handle, as a Db's `workload` holds it.
- * @param plans - Where its plans go.
- * @returns The handle, explaining each call it makes.
+ * @param value - What a measure answered.
+ * @returns True for a call's measure.
  */
-const explainedMemberOf = (member: object, plans: PlanSink): object =>
+const isCallMeasure = (value: unknown): value is gRuntime.CallMeasure =>
+  typeof value === "object" && value !== null && Array.isArray(Reflect.get(value, "tables"));
+
+/**
+ * The sequential scans a measured call made, each as `<member>: <schema>.<table> × <scans>`: every
+ * table its one transaction read whole at least once, its flight's statements and COMMIT's deferred
+ * work (the rule judge's, the captures' and the deferred foreign keys') alike, which grizzle's
+ * measure counts from PostgreSQL's cumulative statistics (`TableMeasure.scans`).
+ *
+ * @param member - The member's name.
+ * @param measured - Its measure.
+ * @returns Each table it scanned whole.
+ */
+const sequentialScansOf = (member: string, measured: gRuntime.CallMeasure): readonly string[] =>
+  measured.tables
+    .filter(({ scans }) => scans > 0)
+    .map(({ scans, schema, table }) => `${member}: ${schema}.${table} × ${String(scans)}`);
+
+/**
+ * A served member's handle whose `once` explains and measures its call first: grizzle's explain of
+ * the same input, every statement that once sends planned by PostgreSQL under the member's own plan
+ * advice in a transaction rolled back (a ChangeSet's write statements and its read-backs, a read's
+ * one statement; grizzle `adapter/served/explain.ts`), its plans appended to the sink's `plans`;
+ * then grizzle's measure of it, the call run in a transaction rolled back, COMMIT's deferred work
+ * fired, its sequential scans appended to the sink's `scans` ({@link sequentialScansOf}); then the
+ * call itself. Every other member of the handle is the handle's own. The proxy's target is a copy
+ * of the handle, so a frozen handle's properties bind none of what the proxy answers.
+ *
+ * @param name - The member's name, as its Db's `workload` holds it.
+ * @param member - A member's handle, as a Db's `workload` holds it.
+ * @param sink - Where its plans and scans go.
+ * @returns The handle, explaining and measuring each call it makes.
+ */
+const explainedMemberOf = (name: string, member: object, sink: PlanSink): object =>
   new Proxy(
     { ...member },
     {
       get: (_copy, property): unknown => {
         const own: unknown = Reflect.get(member, property);
         const explain: unknown = Reflect.get(member, "explain");
+        const measure: unknown = Reflect.get(member, "measure");
 
-        if (property !== "once" || typeof own !== "function" || typeof explain !== "function") {
+        if (
+          property !== "once" ||
+          typeof own !== "function" ||
+          typeof explain !== "function" ||
+          typeof measure !== "function"
+        ) {
           return own;
         }
 
         return (input: unknown) => {
           const explained: unknown = Reflect.apply(explain, member, [input]);
+          const measured: unknown = Reflect.apply(measure, member, [input]);
           const called: unknown = Reflect.apply(own, member, [input]);
 
-          return Effect.isEffect(explained) && Effect.isEffect(called)
+          return Effect.isEffect(explained) && Effect.isEffect(measured) && Effect.isEffect(called)
             ? Effect.andThen(
                 Effect.flatMap(explained, (planned) =>
-                  isStatementPlans(planned)
-                    ? Ref.update(plans, (all) => [...all, ...planned])
-                    : Effect.die("a member's explain answers its statements' plans"),
+                  Option.match(statementPlansOf(planned), {
+                    onNone: () => Effect.die("a member's explain answers its statements' plans"),
+                    onSome: (each) => Ref.update(sink.plans, (all) => [...all, ...each]),
+                  }),
                 ),
-                called,
+                Effect.andThen(
+                  Effect.flatMap(measured, (counted) =>
+                    isCallMeasure(counted)
+                      ? Ref.update(sink.scans, (all) => [
+                          ...all,
+                          ...sequentialScansOf(name, counted),
+                        ])
+                      : Effect.die("a member's measure answers the tables its call touched"),
+                  ),
+                  called,
+                ),
               )
-            : Effect.die("a member's explain and once each answer an Effect");
+            : Effect.die("a member's explain, measure and once each answer an Effect");
         };
       },
     },
   );
 
 /**
- * A case's moved Db whose every member call explains itself before it runs
+ * A case's moved Db whose every member call explains and measures itself before it runs
  * ({@link explainedMemberOf}): each member its `workload` holds, so whatever a call reaches
- * through the Db, a read before its write among them, is planned, and no statement of it escapes
- * `plans`. The proxy's target is a copy of the Db, as {@link explainedMemberOf}'s is.
+ * through the Db, a read before its write among them, is planned and measured, and no statement
+ * of it escapes the sink. The proxy's target is a copy of the Db, as {@link explainedMemberOf}'s
+ * is.
  *
  * @param db - A case's moved Db.
- * @param plans - Where the plans go.
- * @returns The Db, explaining every call made through it.
+ * @param sink - Where the plans and scans go.
+ * @returns The Db, explaining and measuring every call made through it.
  */
-const explainingOf = <D extends object>(db: D, plans: PlanSink): D =>
+const explainingOf = <D extends object>(db: D, sink: PlanSink): D =>
   new Proxy(
     { ...db },
     {
@@ -7492,8 +7562,8 @@ const explainingOf = <D extends object>(db: D, plans: PlanSink): D =>
                 get: (_members, name): unknown => {
                   const member: unknown = Reflect.get(own, name);
 
-                  return typeof member === "object" && member !== null
-                    ? explainedMemberOf(member, plans)
+                  return typeof member === "object" && member !== null && typeof name === "string"
+                    ? explainedMemberOf(name, member, sink)
                     : member;
                 },
               },
@@ -7517,7 +7587,11 @@ const unkeyedReadsOf = (plans: readonly gRuntime.StatementPlan[]): readonly stri
  * A sign of presence explained at a history ({@link signPlansOf}): its name and the plans of every
  * statement its member calls send, in the order it sends them.
  */
-type SignPlans = Readonly<{ plans: readonly gRuntime.StatementPlan[]; sign: string }>;
+type SignPlans = Readonly<{
+  plans: readonly gRuntime.StatementPlan[];
+  scans: readonly string[];
+  sign: string;
+}>;
 
 /**
  * One sign of presence a history is held to ({@link signsOf}): its name, what its refusal names,
@@ -7622,19 +7696,23 @@ const signPlansOf = (history: Effect.Success<ReturnType<typeof clockHistoryOf>>)
   Effect.forEach(signsOf(history), ({ at, call, sign, what }) =>
     onMovedClock(
       Effect.gen(function* explained() {
-        const plans: PlanSink = yield* Ref.make<readonly gRuntime.StatementPlan[]>([]);
+        const sink = yield* planSink;
         const clocked = yield* clockedDb;
         const outcome = yield* clocked.at(
           at,
           call({
             at: clocked.at,
-            db: explainingOf(clocked.db, plans),
-            presence: explainingOf(clocked.presence, plans),
+            db: explainingOf(clocked.db, sink),
+            presence: explainingOf(clocked.presence, sink),
           }),
         );
         assert.strictEqual(outcome._tag, "accepted", `${history.sitting.child}: ${what}`);
 
-        return { plans: yield* Ref.get(plans), sign } satisfies SignPlans;
+        return {
+          plans: yield* Ref.get(sink.plans),
+          scans: yield* Ref.get(sink.scans),
+          sign,
+        } satisfies SignPlans;
       }),
     ),
   );
@@ -7672,6 +7750,11 @@ const assertSignsProbed = ({
       `the ${held.sign} reads every relation through its indexes or at the rows its plan names ${history}`,
     );
     assert.deepStrictEqual(
+      held.scans,
+      [],
+      `the ${held.sign}'s whole transaction, COMMIT's laws included, scans no table whole ${history}, by grizzle's measure`,
+    );
+    assert.deepStrictEqual(
       held.plans.map(({ plan, statement }) => [statement, planShapeOf(plan)]),
       bound.plans.map(({ plan, statement }) => [statement, planShapeOf(plan)]),
       `the ${held.sign} sends the same statements by the same plans ${history} as ${first}`,
@@ -7702,8 +7785,10 @@ const assertSignsProbed = ({
  *   for a child with twenty earlier ended sittings: at each, every statement each sign sends reads
  *   every relation, authored, stored and canonical alike, through its indexes or at the rows its
  *   plan names, never whole ({@link unkeyedReadsOf}), and sends the same statements by the same
- *   plans as at the first ({@link assertSignsProbed}). Two stretches, not one: the open part's
- *   clock then stands past its first stretch at every history ({@link clockHistoryOf}), so a banked
+ *   plans as at the first ({@link assertSignsProbed}); and each sign's whole transaction, its
+ *   COMMIT's laws, captures and deferred keys included, scans no table whole, by grizzle's measure
+ *   of each member call ({@link sequentialScansOf}). Two stretches, not one: the open part's clock
+ *   then stands past its first stretch at every history ({@link clockHistoryOf}), so a banked
  *   stretch's statements are planned on both sides of each comparison.
  * - A sitting's part clocks read as every application reads them (`partClocksOf`) and a sign's reads
  *   (`signOf`), each by the sitting's child and stage, at the instant of its history's last step,
@@ -7715,12 +7800,13 @@ const assertSignsProbed = ({
  *   ({@link wholeReadsOf}), by grizzle's explain of it.
  *
  * Grizzle's explain reaches the flight: the statements a call sends and their read-backs, planned
- * and never run, so a write's law checks and stored upkeep at its COMMIT are out of its reach. A
- * plan names each node's type and target and drops its index condition (grizzle
- * `adapter/types/db.ts` Plan, `adapter/explain/plan.ts`), so a full scan of an index reads as a
- * keyed probe of it here: that waits on grizzle's explain of a whole transaction that keeps each
- * scan's index condition (`docs/grizzle-findings.md`, "An explain reaches neither a write's COMMIT
- * nor an index's condition").
+ * and never run, so a write's law checks and stored upkeep at its COMMIT are out of its reach;
+ * grizzle's measure reaches them, as counts of each table's scans and no plan. A plan names each
+ * node's type and target and drops its index condition (grizzle `adapter/types/db.ts` Plan,
+ * `adapter/explain/plan.ts`), so a full scan of an index reads as a keyed probe of it here: that
+ * waits on grizzle's explain of a whole transaction that keeps each scan's index condition
+ * (`docs/grizzle-findings.md`, "An explain reaches neither a write's COMMIT nor an index's
+ * condition").
  */
 const holdClockBudget = Effect.gen(function* clockBudget() {
   const atTwo = (stage: bigint, entry: bigint): HistoryPlace => ({
@@ -7836,17 +7922,18 @@ const minimumHistory: HistoryTest = {
  * for a child with twenty earlier ended sittings of the min-time test, each with its own minimums:
  * at each, every statement it sends reads every relation through its indexes or at the rows its
  * plan names ({@link unkeyedReadsOf}), never the sitting's windows nor the child's other sittings
- * whole.
+ * whole, and its whole transaction, COMMIT's laws included, scans no table whole, by grizzle's
+ * measure ({@link sequentialScansOf}).
  */
 const holdMinimumBudget = Effect.gen(function* minimumBudget() {
   const endOf = (history: Effect.Success<ReturnType<typeof clockHistoryOf>>, label: string) =>
     onMovedClock(
       Effect.gen(function* ended() {
-        const plans: PlanSink = yield* Ref.make<readonly gRuntime.StatementPlan[]>([]);
+        const sink = yield* planSink;
         const { at, db } = yield* clockedDb;
         const outcome = yield* at(
           history.now + oneSecond,
-          movedEndPart(explainingOf(db, plans), history.programs, {
+          movedEndPart(explainingOf(db, sink), history.programs, {
             ...history.sitting,
             by: "candidate",
             part: "second",
@@ -7857,12 +7944,17 @@ const holdMinimumBudget = Effect.gen(function* minimumBudget() {
           "accepted",
           `${history.sitting.child}: the candidate's end through the last part, each minimum met`,
         );
-        const planned = yield* Ref.get(plans);
+        const planned = yield* Ref.get(sink.plans);
         assert.isAbove(planned.length, 0, `the end write's explain plans its statements ${label}`);
         assert.deepStrictEqual(
           unkeyedReadsOf(planned),
           [],
           `the end write on a test with min-times reads every relation through its indexes or at the rows its plan names ${label}`,
+        );
+        assert.deepStrictEqual(
+          yield* Ref.get(sink.scans),
+          [],
+          `the end write on a test with min-times, COMMIT's laws included, scans no table whole ${label}, by grizzle's measure`,
         );
       }),
     );
