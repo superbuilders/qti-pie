@@ -30,7 +30,8 @@ export type WritingFile =
   | "sites"
   | "data_ssml"
   | "item_refs"
-  | "item_ref_target";
+  | "item_ref_target"
+  | "cli_refusal";
 
 /**
  * A pantry database test file's own database, for every connection its layer and its effects build

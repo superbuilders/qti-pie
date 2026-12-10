@@ -21,6 +21,7 @@ import type {
   FoldedOpenAttribute,
   FoldedRows,
 } from "#pantry/model/folds.ts";
+import { nodeChainOf, nodePathOf } from "#pantry/model/node-path.ts";
 import type { ClosedName } from "#pantry/model/xdm.ts";
 import {
   comparedPath,
@@ -398,47 +399,15 @@ export const elementsOf = (view: View, node: bigint): readonly Row[] =>
   (view.childrenOf.get(node) ?? []).filter(isElement).toSorted(bySlotOrder);
 
 /**
- * Follow parent links up from a node: the node, then each parent in turn, ending after the first
- * node at start 0, the document node. The walk stops before a node it has already met, so a cycle
- * of parent links, which T3 and T4 refuse, ends rather than growing without bound.
- *
- * @param view - The document.
- * @param start - The node to start at, none for no chain.
- * @param met - The positions the walk is not to enter again.
- * @returns The chain, nearest first.
- */
-const chainFrom = (
-  view: View,
-  start: Row | undefined,
-  met: ReadonlySet<bigint>,
-): readonly Row[] => {
-  const chain: Row[] = [];
-  const seen = new Set(met);
-  let at = start;
-  while (at !== undefined && !seen.has(at.start)) {
-    seen.add(at.start);
-    chain.push(at);
-    at = at.start > 0n ? view.byStart.get(at.parent) : undefined;
-  }
-
-  return chain;
-};
-
-/**
  * Write where a node sits in its document: each step from the document node down, as
- * `kind[at]`.
+ * `kind[at]` (`nodePathOf`, the one path a refusal and a breach name a node by).
  *
  * @param view - The document.
  * @param start - The node's `start`.
  * @returns The path, `/` for the document node; on a cycle of parent links, the steps up to the
  *   first node met twice.
  */
-export const pathOf = (view: View, start: bigint): string =>
-  `/${chainFrom(view, view.byStart.get(start), new Set())
-    .filter((at) => at.start > 0n)
-    .map((at) => `${at.kind}[${String(at.at)}]`)
-    .toReversed()
-    .join("/")}`;
+export const pathOf = (view: View, start: bigint): string => nodePathOf(view.byStart, start);
 
 /**
  * The ancestors of a node, nearest first, the document node last.
@@ -448,7 +417,9 @@ export const pathOf = (view: View, start: bigint): string =>
  * @returns Its ancestors; on a cycle of parent links, those up to the first node met twice.
  */
 export const ancestorsOf = (view: View, node: Row): readonly Row[] =>
-  node.start > 0n ? chainFrom(view, view.byStart.get(node.parent), new Set([node.start])) : [];
+  node.start > 0n
+    ? nodeChainOf(view.byStart, view.byStart.get(node.parent), new Set([node.start]))
+    : [];
 
 /**
  * Make a producer's breach of a node: its document, its node's path and kind, and the
@@ -490,7 +461,7 @@ export interface ResolvedHref {
  * @returns The bases, the root's first.
  */
 const basesAt = (view: View, node: bigint): readonly string[] =>
-  chainFrom(view, view.byStart.get(node), new Set())
+  nodeChainOf(view.byStart, view.byStart.get(node), new Set())
     .toReversed()
     .flatMap(({ start }) => Option.toArray(valueOf(view, start, "xml:base")));
 

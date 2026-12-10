@@ -97,7 +97,7 @@ import {
   mathHeadQualifiers,
   mathQualifiers,
 } from "#pantry/grammar/expression.ts";
-import { booleanOf, compile, enumerationKept, patternFlags } from "#pantry/grammar/domains.ts";
+import { booleanOf, compile, patternFlags } from "#pantry/grammar/domains.ts";
 import type { DoubleBound } from "#pantry/grammar/domains.ts";
 import { foreignKinds, isForeignKind, openClasses } from "#pantry/grammar/kinds.ts";
 import { textReferenceKinds } from "#pantry/grammar/references.ts";
@@ -170,6 +170,7 @@ import { testKinds } from "#pantry/test/oracle-laws/assembly.ts";
 import { publishedTemplateOf } from "#pantry/test/oracle-laws/documents.ts";
 import { placedBreachesOf, rootScopeOf } from "#pantry/test/oracle-laws/expressions.ts";
 import type { PlacementScope } from "#pantry/test/oracle-laws/expressions.ts";
+import { breachLine, domainExplained, textExplained } from "#pantry/grammar/explained.ts";
 import { lawTable, precedence } from "#pantry/vocab/laws.ts";
 import { mathmlNamespace, namespaceNameOf, xsNamespace } from "#pantry/vocab/namespaces.ts";
 import { oracleSrcsetOf, oracleValueOf, resolveAttribute } from "#pantry/test/resolution.ts";
@@ -7433,47 +7434,6 @@ const kindsAt = (grammar: ComposedGrammar, parent: string, position: string): re
 ];
 
 /**
- * Explain a value against the domain it is read under: the values an enumeration admits where it
- * is outside them, the pattern it misses, or the bound its typed value lies outside.
- *
- * @param grammar - The composed grammar.
- * @param handle - The domain's handle, none when no cell gives one.
- * @param form - The lexical form as written.
- * @param where - What the value is read for, as `cp:resource@type`.
- * @returns The explanation.
- */
-const domainExplained = (
-  grammar: ComposedGrammar,
-  handle: Option.Option<string>,
-  form: string,
-  where: string,
-): string =>
-  Option.match(
-    handle.pipe(
-      Option.flatMap((held) =>
-        Option.fromNullishOr(grammar.attributes.domains.find((domain) => domain.handle === held)),
-      ),
-    ),
-    {
-      onNone: () => `${JSON.stringify(form)} is read under no value domain`,
-      onSome: (domain) => {
-        if (arkregex.as(domain.pattern, patternFlags).test(form)) {
-          return `${JSON.stringify(form)} is outside ${domain.handle}'s ${Option.match(
-            boundBroken(domain, form),
-            { onNone: () => "", onSome: ({ facet, value }) => `${facet} ${String(value)}` },
-          )}`;
-        }
-
-        const kept = enumerationKept(domain.definition, domain.pattern);
-
-        return kept.length > 0
-          ? `${JSON.stringify(form)} is not among the ${String(kept.length)} values of ${where}: ${kept.join(", ")}`
-          : `${JSON.stringify(form)} is outside ${domain.handle}, whose pattern is ${domain.pattern}`;
-      },
-    },
-  );
-
-/**
  * The attributes a breach's kind admits under its governing type, by position.
  *
  * @param keys - The breach's keys, `kind` and `governs` among them.
@@ -8314,14 +8274,11 @@ const ownLaws = {
   },
   TextDomain: {
     explain: (keys, grammar) =>
-      domainExplained(
+      textExplained(
         grammar,
-        textDomainOf(grammar.attributes, {
-          governs: Option.fromNullishOr(keys["governs"]),
-          kind: field(keys, "kind"),
-        }),
+        { governs: Option.fromNullishOr(keys["governs"]), kind: field(keys, "kind") },
         field(keys, "value"),
-        `${field(keys, "kind")}'s text`,
+        boundBroken,
       ),
   },
   "Track srclang": {
@@ -8425,6 +8382,7 @@ const ownLaws = {
         ),
         field(keys, "lexical"),
         `${field(keys, "kind")}@${field(keys, "name")}`,
+        boundBroken,
       )}`,
   },
   "ws arm": {
@@ -8539,4 +8497,10 @@ export const explain = (law: LawName, keys: Keys, grammar: ComposedGrammar): str
  * @returns One line.
  */
 export const shownBreach = (breach: Breach, grammar: ComposedGrammar): string =>
-  `${breach.law} (${ruleOf(breach.law)}) at ${breach.document}${field(breach.keys, "node")}: ${explain(breach.law, breach.keys, grammar)}`;
+  breachLine({
+    document: breach.document,
+    explanation: explain(breach.law, breach.keys, grammar),
+    law: breach.law,
+    node: field(breach.keys, "node"),
+    rule: ruleOf(breach.law),
+  });

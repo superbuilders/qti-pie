@@ -721,7 +721,11 @@ describe("the merged axes and the laws no row states", () => {
       kind: "contained",
       to: sideOf("Node", "path", "start"),
     });
-    const refused = refusalOf({ kind: "every", laws: [refusedOf(law)] }, { kind: "unreported" });
+    const refused = refusalOf(
+      { kind: "every", laws: [refusedOf(law)] },
+      { kind: "unreported" },
+      Option.none(),
+    );
 
     assert.deepStrictEqual(refused.rules, []);
     assert.deepStrictEqual(refused.origin, {

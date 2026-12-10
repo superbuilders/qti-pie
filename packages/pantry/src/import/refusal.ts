@@ -17,14 +17,21 @@
  *   every containment and fold merged into it, and its violation names them all. The refusal
  *   carries how grizzle decided them, every law it named and the set of their rules
  *   ({@link rulesOf}), listed by one fixed order (`ruleOrder` of `#pantry/import/rules.ts`) for
- *   display. It singles out no law where grizzle's outcome does not, and reads no row of the
- *   import's.
+ *   display. It singles out no law where grizzle's outcome does not, and judges no row of the
+ *   import's: it reads only the place the import gives grizzle's witness.
  * - **Explanations are the outcome's.** {@link explain} writes each law as grizzle reports it, with
  *   its rule, and the witness grizzle gives, its key or none. There is no catalog of messages.
+ *   Where the witness is an element whose text the law judges ("TextDomain", at a `Node` key), the
+ *   import gives the element's place in its document as it read it ({@link WitnessPlace}), and the
+ *   law is worded as the law oracle words its breach (`#pantry/grammar/explained.ts`): the
+ *   document, the element's path, its text and the values or the pattern its domain admits.
  */
 
 import type * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Formatter, Option, pipe, Predicate } from "effect";
+
+import { breachLine, noBound, textExplained } from "#pantry/grammar/explained.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 
 import type { RefusedLaw, RefusalDecision } from "#pantry/package/refusal-origin.ts";
 
@@ -240,34 +247,87 @@ const witnessText = (witness: g.Witness): string => {
 };
 
 /**
+ * An element a refusal's witness names, as the import read it: its document's path, its path in
+ * the document (each step a kind and its place among its siblings, as the law oracle writes one),
+ * its kind and governing type, and its string value, the text "TextDomain" judges.
+ */
+export interface WitnessPlace {
+  readonly document: string;
+  readonly governs: Option.Option<string>;
+  readonly kind: string;
+  readonly node: string;
+  readonly text: string;
+}
+
+/**
+ * Write a law of a refusal where the import placed its witness: a "TextDomain" breach as the law
+ * oracle words one ({@link breachLine}, {@link textExplained}), its document, its element's path,
+ * its text and what the element's domain admits. Every other law, and a law whose witness the
+ * import could not place, is none, and is written as grizzle reports it.
+ *
+ * @param name - The law's name.
+ * @param place - Where the import placed the witness, none where it placed none.
+ * @returns The line, or none.
+ */
+const placedLine = (name: LawName, place: Option.Option<WitnessPlace>): Option.Option<string> =>
+  name === "TextDomain"
+    ? Option.map(place, ({ document, governs, kind, node, text }) =>
+        breachLine({
+          document,
+          explanation: textExplained(grammar, { governs, kind }, text, noBound),
+          law: name,
+          node,
+          rule: lawTable[name].rule,
+        }),
+      )
+    : Option.none();
+
+/**
  * Explain a refusal from its laws and its witness, as a pure function: each law named with its rule
- * and shown as grizzle reports it (Effect's `Formatter.format`), the witness's row, and each law's
- * spec source in `sources`.
+ * and shown as grizzle reports it (Effect's `Formatter.format`), or, where the import placed the
+ * witness and the law judges an element's text, as its breach there ({@link placedLine}); the
+ * witness's row where some law is shown as grizzle reports it; and each law's spec source in
+ * `sources`.
  *
  * @param laws - The `laws` of an `invariant-rejected` outcome.
  * @param witness - Its `witness`.
+ * @param place - Where the import placed the witness, none where it placed none.
  * @returns The explanation.
  */
 export const explain = (
   laws: Arr.NonEmptyReadonlyArray<RefusalLaw>,
   witness: g.Witness,
+  place: Option.Option<WitnessPlace>,
 ): Explanation => {
   const named = laws.map(({ law }) => ({ law, name: lawNameOf(law) }));
-  const lawText = named
-    .map(({ law, name }) =>
-      Option.match(name, {
-        onNone: () => `${Formatter.format(law)}, which no rule of the law table owns`,
-        onSome: (held) => `${held} (rule ${lawTable[held].rule}): ${Formatter.format(law)}`,
+  const lines = named.map(({ law, name }) =>
+    Option.match(name, {
+      onNone: () => Option.none<string>(),
+      onSome: (held) => placedLine(held, place),
+    }).pipe(
+      Option.match({
+        onNone: () => ({
+          placed: false,
+          text: Option.match(name, {
+            onNone: () => `${Formatter.format(law)}, which no rule of the law table owns`,
+            onSome: (held) => `${held} (rule ${lawTable[held].rule}): ${Formatter.format(law)}`,
+          }),
+        }),
+        onSome: (text) => ({ placed: true, text }),
       }),
-    )
-    .join("; ");
+    ),
+  );
+  const lawText = lines.map(({ text }) => text).join("; ");
   const sources = Arr.dedupe(
     named.flatMap(({ name }) =>
       Option.toArray(name.pipe(Option.map((law) => lawTable[law].source))),
     ),
   );
 
-  return { detail: `${lawText}, ${witnessText(witness)}`, sources };
+  return {
+    detail: lines.every(({ placed }) => placed) ? lawText : `${lawText}, ${witnessText(witness)}`,
+    sources,
+  };
 };
 
 /**
@@ -289,19 +349,25 @@ const lawFactOf = (refused: RefusalLaw): typeof RefusedLaw.Type => {
 /**
  * Build the refusal of an `invariant-rejected` outcome from the outcome alone: how grizzle decided
  * its laws, each law's facts ({@link lawFactOf}) in the outcome's order, the set of their rules
- * ({@link rulesOf}), and its explanation ({@link explain}). It reads no row and judges no law, so
- * a `some` or `first` refusal stays as undecided as grizzle left it.
+ * ({@link rulesOf}), and its explanation ({@link explain}), which reads the place the import gave
+ * the witness and no other row. It judges no law, so a `some` or `first` refusal stays as
+ * undecided as grizzle left it.
  *
  * A host-side key conflict, two facts of one key that grizzle refuses before any SQL, names its
  * key law and the submitted key as its witness, and is refused the same way, with no SQLSTATE.
  *
  * @param refused - The outcome's `refused`.
  * @param witness - Its `witness`.
+ * @param place - Where the import placed the witness, none where it placed none.
  * @returns The refusal.
  */
-export const refusalOf = (refused: RefusalOf, witness: g.Witness): ImportRefused => {
+export const refusalOf = (
+  refused: RefusalOf,
+  witness: g.Witness,
+  place: Option.Option<WitnessPlace>,
+): ImportRefused => {
   const laws = lawsOfRefusal(refused);
-  const { detail, sources } = explain(laws, witness);
+  const { detail, sources } = explain(laws, witness, place);
 
   return new ImportRefused({
     detail,

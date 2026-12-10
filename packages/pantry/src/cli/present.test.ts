@@ -598,7 +598,7 @@ const printedOf = (origin: OriginCase) =>
       },
       help: helpByOrigin[witness],
       printed: [al1.source],
-      refusal: refusalOf(refusalsByDecision[kind].refused, witnessesByKind[witness]),
+      refusal: refusalOf(refusalsByDecision[kind].refused, witnessesByKind[witness], Option.none()),
     }),
   });
 

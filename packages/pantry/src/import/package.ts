@@ -28,12 +28,20 @@
  * Bind message through a carrier, a temporary table of the write's own (README, "Sizes"; grizzle
  * `164aeb06`), so no transport bound splits the write.
  */
+import type * as g from "@bjornpagen/grizzle";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { availableParallelism } from "node:os";
-import { Duration, Effect } from "effect";
-import { foreignTraitsOf, importRowsOf } from "#pantry/import/program.ts";
+import { Duration, Effect, Option } from "effect";
+import { foreignTraitsOf, programOf } from "#pantry/import/program.ts";
 import type { QtiPackage } from "#pantry/import/read.ts";
 import { lawsOfRefusal, refusalOf } from "#pantry/import/refusal.ts";
+import type { WitnessPlace } from "#pantry/import/refusal.ts";
+import { writtenFactsOf } from "#pantry/import/write.ts";
+import type { PlacedDocument } from "#pantry/import/write.ts";
+import type { Composed } from "#pantry/model/composed.ts";
+import { nodePathOf } from "#pantry/model/node-path.ts";
+import { nodeCharactersOf } from "#pantry/model/characters.ts";
+import type { FlatRows } from "#pantry/model/xdm.ts";
 import type { ImportRefused } from "#pantry/import/rules.ts";
 import { MediaStore } from "#pantry/package/media.ts";
 import type { MediaUnstored } from "#pantry/package/media.ts";
@@ -51,6 +59,66 @@ const PUT_CONCURRENCY = availableParallelism();
 export type UnrefusedCallError = Exclude<gRuntime.CallError, { readonly _tag: "refused" }>;
 
 /**
+ * An element's string value from its document's rows: its children's characters in slot order, a
+ * text, whitespace or entity reference child's `Node.chars` (`nodeCharactersOf`) and every other
+ * child's none.
+ *
+ * @param rows - The document's rows.
+ * @param start - The element's position.
+ * @returns Its string value.
+ */
+const textOf = (rows: FlatRows<Composed>, start: bigint): string => {
+  const characters = nodeCharactersOf(rows);
+
+  return rows.nodes
+    .filter((child) => child.parent === start && child.start !== start)
+    .toSorted((left, right) => (left.at < right.at ? -1 : left.at > right.at ? 1 : 0))
+    .map((child) => characters.get(child.start) ?? "")
+    .join("");
+};
+
+/**
+ * Place a refusal's witness in the package as the import read it: an element grizzle names by its
+ * `Node` key, `(package, path, start)`, as its document's path, its path in the document, its kind
+ * and governing type, and its string value: its children's characters in order, as the import
+ * writes each child's `Node.chars` (`nodeCharactersOf`), the text the database's
+ * `Node.stringValue` folds from them. Any other witness, and a key of a node no document read
+ * holds, is placed nowhere.
+ *
+ * @param documents - The package's documents, as the import placed and read them.
+ * @param witness - The refusal's witness.
+ * @returns Where it stands, or none.
+ */
+const witnessPlaceOf = (
+  documents: readonly PlacedDocument[],
+  witness: g.Witness,
+): Option.Option<WitnessPlace> => {
+  if (witness.kind !== "key" || witness.relation !== "Node") {
+    return Option.none();
+  }
+
+  const { path, start } = witness.values;
+
+  return Option.flatMap(
+    Option.fromUndefinedOr(documents.find(({ ids }) => ids.path === path)),
+    ({ ids, view }) => {
+      const byStart = new Map(view.rows.nodes.map((node) => [node.start, node] as const));
+
+      return Option.map(
+        Option.fromUndefinedOr(typeof start === "bigint" ? byStart.get(start) : undefined),
+        (node) => ({
+          document: ids.path,
+          governs: node.governs,
+          kind: node.kind,
+          node: nodePathOf(byStart, node.start),
+          text: textOf(view.rows, node.start),
+        }),
+      );
+    },
+  );
+};
+
+/**
  * The refusal a `refused` call error names, read from it alone (`refusalOf`): how grizzle decided
  * its laws (`refused.kind`), every law it names with the set of their rules, and grizzle's witness.
  * `every` names the laws grizzle judged broken; `first` the laws of the CHECK PostgreSQL tried
@@ -61,19 +129,18 @@ export type UnrefusedCallError = Exclude<gRuntime.CallError, { readonly _tag: "r
  * law, or `unreported` for a foreign key and for a law no stated row breaks as grizzle's host
  * judges it. A law no row of the law table names still prints its text, and carries no rule.
  * Naming the laws reads the entries the laws carry alone, which compiles nothing, and that step has
- * a span of its own, which records the laws it named and their rules.
+ * a span of its own, which records the laws it named and their rules. Where the witness is an
+ * element the import read ({@link witnessPlaceOf}), a law over its text is worded at its place.
  *
  * @param error - The apply's `refused` call error.
+ * @param documents - The package's documents, as the import placed and read them.
  * @returns Fails with the `ImportRefused` it names.
  */
-const nameRefusal = ({
-  refused,
-  witness,
-}: Extract<gRuntime.CallError, { readonly _tag: "refused" }>): Effect.Effect<
-  never,
-  ImportRefused
-> =>
-  Effect.sync(() => refusalOf(refused, witness)).pipe(
+const nameRefusal = (
+  { refused, witness }: Extract<gRuntime.CallError, { readonly _tag: "refused" }>,
+  documents: readonly PlacedDocument[],
+): Effect.Effect<never, ImportRefused> =>
+  Effect.sync(() => refusalOf(refused, witness, witnessPlaceOf(documents, witness))).pipe(
     Effect.tap((built) =>
       Effect.annotateCurrentSpan({
         lawsNamed: lawsOfRefusal(refused).length,
@@ -129,7 +196,12 @@ export const importPackage = Effect.fn("import.importPackage")(function* importP
   pkg: QtiPackage,
 ): Effect.fn.Return<Imported, ImportRefused | UnrefusedCallError | MediaUnstored, MediaStore> {
   const store = yield* MediaStore;
-  const rows = yield* importRowsOf(pkg);
+  const program = yield* programOf(pkg);
+  const rows = {
+    insert: writtenFactsOf(program.inputs),
+    media: program.media,
+    package: program.package,
+  };
   const name = rows.package;
   const distinct = new Map(rows.media.map((file) => [file.digest.toHex(), file.bytes] as const));
 
@@ -142,7 +214,7 @@ export const importPackage = Effect.fn("import.importPackage")(function* importP
     workload.itemTraitsOf.once({ facts: {}, params: { package: itemPackage } }),
   ).pipe(
     Effect.catch((error): Effect.Effect<never, ImportRefused | UnrefusedCallError> =>
-      error._tag === "refused" ? nameRefusal(error) : Effect.fail(error),
+      error._tag === "refused" ? nameRefusal(error, program.documents) : Effect.fail(error),
     ),
   );
   const [elapsed, outcome] = yield* workload.insertWrite
@@ -152,7 +224,7 @@ export const importPackage = Effect.fn("import.importPackage")(function* importP
     })
     .pipe(
       Effect.catch((error): Effect.Effect<never, ImportRefused | UnrefusedCallError> =>
-        error._tag === "refused" ? nameRefusal(error) : Effect.fail(error),
+        error._tag === "refused" ? nameRefusal(error, program.documents) : Effect.fail(error),
       ),
       Effect.timed,
     );

@@ -946,6 +946,7 @@ const loneRefusal = (breaches: readonly Breach[], host: HostVerdict): readonly D
       laws: [refusedOf(planted), ...host.brokenLaws.map((law) => refusedOf(law))],
     },
     unreported,
+    Option.none(),
   );
   const importRule = Option.getOrElse(Arr.head(refused.rules), () => "none");
 
