@@ -184,6 +184,7 @@ const itemRefReads = {
  * committed.
  */
 const ItemRefReader = g.login(Qti, "author_app", [Author], {
+  connections: 200,
   workload: [g.workload(Author, itemRefReads)],
 });
 

@@ -28,7 +28,7 @@ import { digestOf } from "#pantry/package/media.ts";
 import type { MediaFile } from "#pantry/import/record.ts";
 import { documentLayer } from "#pantry/import/roster.ts";
 import type { ImportRefused } from "#pantry/import/rules.ts";
-import { documentRowsOf, nodeIdsOf, rootInsertOf, writtenFactsOf } from "#pantry/import/write.ts";
+import { documentRowsOf, nodeIdsOf, packageFactsOf, rootInsertOf } from "#pantry/import/write.ts";
 import type { NodeRoot, PackageInputs, PlacedDocument } from "#pantry/import/write.ts";
 import type { PackageLocation } from "#pantry/package/read.ts";
 import type { StoredName } from "#pantry/qti/limits.ts";
@@ -105,7 +105,7 @@ export const programOf = Effect.fn("import.programOf")(function* programOf(
  * stored row names bytes the store lacks; and `package`, the name its `Package` row is keyed by.
  */
 export interface ImportRows {
-  readonly insert: ReturnType<typeof writtenFactsOf>;
+  readonly insert: ReturnType<typeof packageFactsOf>;
   readonly media: readonly MediaFile[];
   readonly package: QtiPackage["name"];
 }
@@ -121,8 +121,8 @@ export interface ImportRows {
  * const outcome =
  *   yield *
  *   db.workload.insertWrite.once({
- *     facts: { insert: rows.insert },
- *     params: { package: rows.package },
+ *     facts: { insert: { ...rows.insert, ItemRefTrait: [] } },
+ *     params: { packages: [{ package: rows.package }] },
  *   });
  * ```
  *
@@ -140,7 +140,7 @@ export const importRowsOf = Effect.fn("import.importRowsOf")(function* importRow
   const program = yield* programOf(pkg);
 
   return {
-    insert: writtenFactsOf(program.inputs),
+    insert: packageFactsOf(program.inputs),
     media: program.media,
     package: program.package,
   };
@@ -231,12 +231,13 @@ export const rowCountsOf = (program: ImportProgram): ReadonlyMap<string, number>
 
 /**
  * An item ref that names another package's item, as the import writes it (`PackageItemRef`,
- * `#pantry/qti/package.ts`, without its `package`): its element, `(path, start)`, and the item's
- * package and path.
+ * `#pantry/qti/package.ts`): its element, `(package, path, start)`, and the item's package and
+ * path.
  */
 interface ForeignItemRef {
   readonly itemPackage: string;
   readonly itemPath: string;
+  readonly package: string;
   readonly path: string;
   readonly start: bigint;
 }
@@ -251,33 +252,44 @@ interface ForeignItemRef {
  * the write's COMMIT: a trait read wrongly refuses the publish, never stands.
  *
  * Each package is read once, however many item refs name its items, one after another: a package
- * names few.
+ * names few. An item of a package the same call founds is no caller's to read, since it is not yet
+ * stored: the publish's resolution derives its traits from the rows the call writes, so `written`
+ * names those packages and no trait of their items is read here.
  *
- * @param refs - The package's item refs that name another package's item (its `PackageItemRef`
- *   rows).
+ * @param refs - The item refs that name another package's item (`PackageItemRef` rows).
+ * @param written - The names of the packages the publish founds.
  * @param traitsOf - Read the traits of one package's items, by the package's name: each item's
  *   path and trait.
  * @returns Each item ref's traits, at its element.
  */
 export const foreignTraitsOf = <Ref extends ForeignItemRef, Trait, E, R>(
   refs: Iterable<Ref>,
+  written: ReadonlySet<string>,
   traitsOf: (
     itemPackage: Ref["itemPackage"],
   ) => Effect.Effect<Iterable<{ readonly path: string; readonly trait: Trait }>, E, R>,
 ): Effect.Effect<
-  readonly { readonly path: Ref["path"]; readonly start: Ref["start"]; readonly trait: Trait }[],
+  readonly {
+    readonly package: Ref["package"];
+    readonly path: Ref["path"];
+    readonly start: Ref["start"];
+    readonly trait: Trait;
+  }[],
   E,
   R
 > =>
   Effect.map(
     Effect.forEach(
-      Map.groupBy(refs, ({ itemPackage }) => itemPackage),
+      Map.groupBy(
+        Array.from(refs).filter(({ itemPackage }) => !written.has(itemPackage)),
+        ({ itemPackage }) => itemPackage,
+      ),
       ([itemPackage, named]) =>
         Effect.map(traitsOf(itemPackage), (traits) => {
           const byItem = Map.groupBy(traits, ({ path }) => path);
 
-          return named.flatMap(({ itemPath, path, start }) =>
-            (byItem.get(itemPath) ?? []).map(({ trait }) => ({ path, start, trait })),
+          return named.flatMap(({ itemPath, package: pkg, path, start }) =>
+            (byItem.get(itemPath) ?? []).map(({ trait }) => ({ package: pkg, path, start, trait })),
           );
         }),
     ),

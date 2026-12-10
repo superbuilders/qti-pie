@@ -778,6 +778,7 @@ const refusedRecords = g.query(Reader).rule((r) => {
  * The ETL's login: a pull opened, its pages loaded, and closed.
  */
 export const CheckLoaderLogin = g.login(Checks, "check_loader", [Loader], {
+  connections: 200,
   workload: [g.workload(Loader, { closePull, loadPullPage, openPull })],
 });
 
@@ -786,6 +787,7 @@ export const CheckLoaderLogin = g.login(Checks, "check_loader", [Loader], {
  * at its call's instant and never live, so the login needs no live source.
  */
 export const CheckReaderLogin = g.login(Checks, "check_reader", [Reader], {
+  connections: 200,
   workload: [
     g.workload(Reader, {
       currentPassCounts: g.answered(currentPassCounts),

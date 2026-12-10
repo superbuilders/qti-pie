@@ -3,7 +3,7 @@
  * bytes live in, under the SHA-256 its `Media` row states (`#pantry/qti/package.ts`). The database
  * is no document store: it holds a document as its tree alone and a media file as its digest
  * alone, so the import puts each media file's bytes here before it writes the package's rows
- * (`importPackage` of `#pantry/import/package.ts`), and the export reads them back by digest
+ * (`importPackages` of `#pantry/import/package.ts`), and the export reads them back by digest
  * (`exportEntries` of `#pantry/export/package.ts`).
  *
  * A digest names one sequence of bytes, so a store never holds two files under one name, a put of

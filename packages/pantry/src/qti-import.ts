@@ -13,7 +13,7 @@ import { ImportData, importDefinition, reportImported } from "#pantry/cli/import
 import { emitSuccess, OutputModeOfRun } from "#pantry/cli/output.ts";
 import { asProgram, runMain } from "#pantry/cli/run.ts";
 import { uploaderDb } from "#pantry/db/layer.ts";
-import { importPackage } from "#pantry/import/package.ts";
+import { importPackages } from "#pantry/import/package.ts";
 import { previewPackage } from "#pantry/import/preview.ts";
 import { readPackage } from "#pantry/import/read.ts";
 import { locatePackage } from "#pantry/package/read.ts";
@@ -57,7 +57,10 @@ const handleImport = Effect.fn("cli.import")(function* importHandler({
     Effect.gen(function* importOnPool() {
       const db = yield* uploaderDb;
 
-      return yield* importPackage(db.workload, pkg);
+      return yield* importPackages(db.workload, [pkg]).pipe(
+        Effect.map(([imported]) => imported),
+        Effect.catchTag("PackagesRefused", ({ refusal }) => Effect.fail(refusal)),
+      );
     }),
   );
 

@@ -295,7 +295,10 @@ const reads = {
  * The author login with this file's reads in place of its own workload, compiled here (grizzle's
  * `compileServed`), never committed.
  */
-const Reader = g.login(Qti, "author_app", [Author], { workload: [g.workload(Author, reads)] });
+const Reader = g.login(Qti, "author_app", [Author], {
+  connections: 200,
+  workload: [g.workload(Author, reads)],
+});
 
 /**
  * The reader, served from its compile.

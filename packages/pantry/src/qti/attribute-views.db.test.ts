@@ -345,6 +345,7 @@ const packageRows = {
  * lane's installation holds, its reads compiled here (grizzle's `compileServed`), never committed.
  */
 const ViewReader = g.login(Qti, "author_app", [Author], {
+  connections: 200,
   workload: [g.workload(Author, packageRows)],
 });
 

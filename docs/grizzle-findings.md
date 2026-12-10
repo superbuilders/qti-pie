@@ -4468,3 +4468,27 @@ const Code = g.str.bytes(4, g.str.regex("^a+$") as never); // admits any text of
 Reported to grizzle; its lane BUILDER-ARITY makes every builder refuse an argument list its types forbid. qti-pie
 restated every `str.bytes(n, x)` as `str.and(str.bytes(n), x)` (and `str.bytes(n, anyText)` as `str.bytes(n)`) in
 pantry, checks and the ledger, so it carries no workaround.
+
+## A relation parameter binds no unit key through a derived relation it is matched against (grizzle defect; at `c4722b8e`, lane BATCH-IMPORT, 2026-12-10)
+
+pantry's publish (`insertWrite`, `src/qti/logins.ts`) founds any number of packages in one call, its resolution
+keyed by the relation parameter `r.relation("packages", { package: PackageName })` where it took the scalar
+`param("package")`. Its resolution of an item ref's target, which matches the parameter and then `ItemRefDocument`
+and `PackageItemRef` (stored relations) at its `package`, compiles. Its resolution of an item's traits, which matches
+the parameter and then `ItemTrait`, a derived relation grizzle inlines over `Attribute`, `Node` and `AssembledDocument`,
+is refused by `grizzle generate`:
+
+```text
+BorrowRefused at the installation's served writes: change member insertWrite of login uploader_app, role uploader runs READ COMMITTED with sites no borrow proves: statement 74, Attribute: a read or write of unit Package's rows that binds no key of it, its fields package unbound: bind them to the call's parameters, input or context; statement 74, Attribute: a read of sealed unit Package's rows at no key of it, which change member insertWrite of login uploader_app, role uploader founds while it reads AssembledDocument, which this member writes, so a founding the read misses follows the call in no serial order: bind the unit's key, or found the unit with no read of AssembledDocument
+```
+
+The same rule over the scalar parameter compiles. The cause is in the borrow proof
+(`packages/engine/src/analysis/isolation/borrows.ts`, `keyOf` and `fieldAts`): a relation parameter's field keys a
+direct match of a stored relation, but not the reads inside an inlined derived relation matched at that field, which
+fall to `key` and, for a sealed unit, to `sweep`. Reproduction, with nothing of qti-pie's: a sealed unit `U` over `k`;
+a stored `R` keyed `(k, …)`; a derived `D`, a query over `R`; a ChangeSet that founds `U` and, in a later stratum,
+inserts `query.rule((r) => { const p = r.relation("ps", { k }); … r.match(p, { k }).match(D, { k, … }) … })`:
+`BorrowRefused`; with `r.param("k", …)` in the relation parameter's place, it compiles.
+
+Reported to grizzle, which took the fix (lane RELPARAM-BORROW). pantry carries no workaround: the batch publish waits
+on the fix at the pin.

@@ -15,7 +15,7 @@
  * kept, by its path, for the import to digest and store each one no document is.
  *
  * {@link readPackage} judges no law: what it refuses is what the reader, the container and the codec
- * refuse, and every law is the database's, met when `importPackage` (`#pantry/import/package.ts`)
+ * refuse, and every law is the database's, met when `importPackages` (`#pantry/import/package.ts`)
  * writes the package. Nothing here reaches the author login (`#pantry/qti/logins.ts`), whose
  * workload grizzle builds when that module is evaluated.
  */
@@ -178,7 +178,7 @@ const listDocuments = Effect.fn("import.listDocuments")(function* listDocuments(
 /**
  * Read the package at `location` under the name its caller gives it, as the import writes it: every
  * entry read once, and the manifest and each document its resources name shredded once
- * ({@link QtiPackage}). `importPackage` (`#pantry/import/package.ts`) writes the
+ * ({@link QtiPackage}). `importPackages` (`#pantry/import/package.ts`) writes the
  * value it returns under that name, and reads nothing of the package again.
  *
  * @param location - The package's directory or `.zip` file, as its boundary parsed it.

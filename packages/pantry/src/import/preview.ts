@@ -1,6 +1,6 @@
 /**
  * What an import would write, without the database: the package read, shredded and built into its
- * rows as `importPackage` builds them, and nothing written (plan W5, Q5.15).
+ * rows as `importPackages` builds them, and nothing written (plan W5, Q5.15).
  *
  * The dry run is the import's own read and build ({@link readProgram} of
  * `#pantry/import/program.ts`, `readPackage` then `programOf`): the read, the shred and the overlay
@@ -34,7 +34,7 @@ export interface Preview {
 }
 
 /**
- * Read the package at `location` under `name` as `importPackage` does and count what it would
+ * Read the package at `location` under `name` as `importPackages` does and count what it would
  * write, without opening the database.
  *
  * @param location - The package's directory or `.zip` file.

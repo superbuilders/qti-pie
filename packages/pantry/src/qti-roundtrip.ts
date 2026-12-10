@@ -23,7 +23,7 @@ import { uploaderDb } from "#pantry/db/layer.ts";
 import { byPath, compareSource, renderReport } from "#pantry/export/compare.ts";
 import type { Report } from "#pantry/export/compare.ts";
 import { exportEntries, writePackage } from "#pantry/export/package.ts";
-import { importPackage } from "#pantry/import/package.ts";
+import { importPackages } from "#pantry/import/package.ts";
 import { previewPackage } from "#pantry/import/preview.ts";
 import { readPackage } from "#pantry/import/read.ts";
 import { locatePackage } from "#pantry/package/read.ts";
@@ -120,7 +120,9 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
   const { report, stored } = yield* withUploaderAndAuthorApps(
     Effect.gen(function* roundtripOnPool() {
       const db = yield* uploaderDb;
-      const imported = yield* importPackage(db.workload, pkg);
+      const [imported] = yield* importPackages(db.workload, [pkg]).pipe(
+        Effect.catchTag("PackagesRefused", ({ refusal }) => Effect.fail(refusal)),
+      );
       const entries = yield* exportEntries(imported.package);
       const compared = yield* replaceWith(target, (staged) =>
         Effect.flatMap(writePackage(entries, staged), (written) =>

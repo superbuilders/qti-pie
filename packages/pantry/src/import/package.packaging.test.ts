@@ -31,7 +31,7 @@ describe("import/package.packaging.test.ts, on the run's database", () => {
     {
       excludeTestServices: true,
     },
-  )("importPackage of the packaging fixtures on the run's database", (it) => {
+  )("importPackages of the packaging fixtures on the run's database", (it) => {
     it.effect("gives each drawn packaging fixture the law oracle's verdict", (ctx) =>
       searched(
         ctx,

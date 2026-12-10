@@ -60,9 +60,18 @@ const ProbeRoot = g.schema("ConnectionProbe", [g.relation("Probe", { id: g.natur
 /**
  * The scratch installation's login, whose connection the cases build.
  */
-const rootLogin = g.login(ProbeRoot, "app", [
-  g.role(ProbeRoot, "reader", g.wholeEntriesOf(ProbeRoot), { contexts: [], scope: {}, writes: {} }),
-]);
+const rootLogin = g.login(
+  ProbeRoot,
+  "app",
+  [
+    g.role(ProbeRoot, "reader", g.wholeEntriesOf(ProbeRoot), {
+      contexts: [],
+      scope: {},
+      writes: {},
+    }),
+  ],
+  { connections: 200, workload: [] },
+);
 
 /**
  * The role space of the installation a database's name prefixes, as a connection pantry builds

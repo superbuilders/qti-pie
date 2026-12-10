@@ -1086,6 +1086,7 @@ export const presenceWorkload = g.workload(PresenceRunner, {
  * and a sitting's latest window deleted.
  */
 export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, PresenceRunner], {
+  connections: 200,
   workload: [
     g.workload(Suite, {
       answerEnding,
@@ -1261,6 +1262,7 @@ const seatedSuspend = sittingPrograms.suspendTest.bind({ sittings: seatedSitting
  * {@link seatedStartWorkload}.
  */
 export const SeatedLogin = g.login(Seating, "seated", [SeatRunner], {
+  connections: 200,
   workload: [g.workload(SeatRunner, { seatOf, suspendTest: seatedSuspend })],
 });
 

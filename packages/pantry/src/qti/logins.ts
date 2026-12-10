@@ -51,7 +51,7 @@
 import * as g from "@bjornpagen/grizzle";
 import { pipe, Record as Rec, Struct } from "effect";
 import { documentScan, entriesOf } from "#pantry/export/scan.ts";
-import { writtenFactsOf } from "#pantry/import/write.ts";
+import { packageFactsOf } from "#pantry/import/write.ts";
 import { EntryPath, PackageName } from "#pantry/qti/limits.ts";
 import { CnPartText } from "#pantry/qti/overlay-queries/mathml-cn.ts";
 import { ItemTrait } from "#pantry/qti/overlay-queries/tests.ts";
@@ -79,7 +79,7 @@ const resolvedRelations = ["ItemRefTarget", "ItemRefTrait"] as const;
  * GRIZZLE-PENDING: Q2: the rowless ChangeSet builder declares these inserts by relation name with
  * no rows.
  */
-const packageInserts = writtenFactsOf(
+const packageInserts = packageFactsOf(
   pipe(
     Struct.pick(Qti.relations, g.insertableNamesOf(Qti)),
     Struct.omit(resolvedRelations),
@@ -88,86 +88,117 @@ const packageInserts = writtenFactsOf(
 );
 
 /**
- * The package being written, the publish's one parameter.
+ * The packages a publish founds, its one parameter: a relation parameter of one field, each
+ * package's name, so one call founds any number of packages, each its own unit. Its caller states
+ * exactly the names its rows are keyed by (`importPackages` of `#pantry/import/package.ts`): a name
+ * it leaves out has no resolution, which "Own item ref resolved" and "Every trait stated" refuse at
+ * the COMMIT, and a name it adds that no row of the call founds is a stored package, whose sealed
+ * unit refuses the resolution's rows ("Package sealed"), so no list but the right one commits.
  */
-const writtenPackage = g.param("package", PackageName);
+const writtenPackagesHeading = { package: PackageName } as const;
 
 /**
- * The item each item ref of the package names (`ItemRefTarget`, `#pantry/qti/tests.ts`), read
- * from the rows the publish's first stratum wrote: an item document of the package itself, by the
- * item ref's `ItemRefDocument`, the item's package the package being written; or one of another
- * package, by its `PackageItemRef` (spec reading `package-item-ref`).
+ * The item each item ref of the packages written names (`ItemRefTarget`, `#pantry/qti/tests.ts`),
+ * read from the rows the publish's first stratum wrote: an item document of the item ref's own
+ * package, by the item ref's `ItemRefDocument`, the item's package the item ref's; or one of
+ * another package, by its `PackageItemRef` (spec reading `package-item-ref`).
  */
 const resolvedTargets = g
   .query(Qti)
   .rule((r) => {
-    const pkg = r.param("package", PackageName);
+    const written = r.relation("packages", writtenPackagesHeading);
+    const { package: pkg } = g.v(written, "ownWritten");
     const { path, start, target } = g.v(ItemRefDocument, "ownTarget");
 
-    return r.match(ItemRefDocument, { package: pkg, path, start, target }).find({
-      itemPackage: pkg,
-      itemPath: target,
-      package: pkg,
-      path,
-      start,
-    });
+    return r
+      .match(written, { package: pkg })
+      .match(ItemRefDocument, { package: pkg, path, start, target })
+      .find({ itemPackage: pkg, itemPath: target, package: pkg, path, start });
   })
   .rule((r) => {
-    const pkg = r.param("package", PackageName);
+    const written = r.relation("packages", writtenPackagesHeading);
+    const { package: pkg } = g.v(written, "otherWritten");
     const { itemPackage, itemPath, path, start } = g.v(PackageItemRef, "otherTarget");
 
     return r
+      .match(written, { package: pkg })
       .match(PackageItemRef, { itemPackage, itemPath, package: pkg, path, start })
       .find({ itemPackage, itemPath, package: pkg, path, start });
   });
 
 /**
- * Each trait of the item each item ref of the package names that is an item document of the
- * package itself (`ItemRefTrait`, `#pantry/qti/tests.ts`): the item's `ItemTrait`
- * (`#pantry/qti/overlay-queries/tests.ts`), read from the rows the first stratum wrote. An item of
- * another package is the caller's to state ({@link itemTraitsOf}): a write that founds a package
- * reads no other package's rows, whose key it binds to nothing it holds, so a founding it missed
- * could follow it in no serial order (grizzle's `BorrowRefused`).
+ * Each trait of the item each item ref of the packages written names, where that item is a
+ * document of a package the same call writes (`ItemRefTrait`, `#pantry/qti/tests.ts`): the item's
+ * `ItemTrait` (`#pantry/qti/overlay-queries/tests.ts`), read from the rows the first stratum wrote,
+ * of the item ref's own package by its `ItemRefDocument`, or of another package of the call by its
+ * `PackageItemRef`. An item of a package the call does not write is the caller's to state
+ * ({@link itemTraitsOf}): a write that founds a package reads no package it does not hold, whose
+ * key it binds to nothing it holds, so a founding it missed could follow it in no serial order
+ * (grizzle's `BorrowRefused`).
  */
-const resolvedTraits = g.query(Qti).rule((r) => {
-  const pkg = r.param("package", PackageName);
-  const { path, start, target } = g.v(ItemRefDocument, "ownTraits");
-  const { trait } = g.v(ItemTrait, "ownTrait");
+const resolvedTraits = g
+  .query(Qti)
+  .rule((r) => {
+    const written = r.relation("packages", writtenPackagesHeading);
+    const { package: pkg } = g.v(written, "traitWritten");
+    const { path, start, target } = g.v(ItemRefDocument, "ownTraits");
+    const { trait } = g.v(ItemTrait, "ownTrait");
 
-  return r
-    .match(ItemRefDocument, { package: pkg, path, start, target })
-    .match(ItemTrait, { package: pkg, path: target, trait })
-    .find({ package: pkg, path, start, trait });
-});
+    return r
+      .match(written, { package: pkg })
+      .match(ItemRefDocument, { package: pkg, path, start, target })
+      .match(ItemTrait, { package: pkg, path: target, trait })
+      .find({ package: pkg, path, start, trait });
+  })
+  .rule((r) => {
+    const written = r.relation("packages", writtenPackagesHeading);
+    const { package: pkg } = g.v(written, "refWritten");
+    const { package: itemPackage } = g.v(written, "itemWritten");
+    const { itemPath, path, start } = g.v(PackageItemRef, "writtenRef");
+    const { trait } = g.v(ItemTrait, "writtenTrait");
+
+    return r
+      .match(written, { package: pkg })
+      .match(PackageItemRef, { itemPackage, itemPath, package: pkg, path, start })
+      .match(written, { package: itemPackage })
+      .match(ItemTrait, { package: itemPackage, path: itemPath, trait })
+      .find({ package: pkg, path, start, trait });
+  });
 
 /**
- * The publish of one package under its name, the import's write program, insert-only:
+ * The publish of packages under their names, the import's write program, insert-only:
  * {@link packageInserts} and no delete, so a role that holds only INSERT on `Qti` (grizzle's
- * `insert` option) runs it, and a package's name is one revision forever. Each import applies it to
- * its own package's rows, `db.workload.insertWrite.once({ facts: { insert: rows.insert }, params:
- * { package: name } })`, the rows `importRowsOf` builds (`#pantry/import/program.ts`).
+ * `insert` option) runs it, and a package's name is one revision forever. An import applies it to
+ * the rows of any number of packages in one transaction, `db.workload.insertWrite.once({ facts: {
+ * insert: rows }, params: { packages } })`, the rows `importRowsOf` builds for each
+ * (`#pantry/import/program.ts`), concatenated relation by relation, and `packages` their names
+ * ({@link writtenPackagesHeading}); `importPackages` of `#pantry/import/package.ts` is that call.
  *
- * It is two strata of one transaction, which founds the package. The first inserts the rows the
- * importer built; the second, its resolution, inserts what the database derives of them and
- * stores: each item ref's item ({@link resolvedTargets}), and the traits of an item of the package
- * itself ({@link resolvedTraits}), each a query over the state the first stratum left; and the
- * traits of an item of another package, which its caller read before the write through
- * {@link itemTraitsOf} and states as `facts.insert.ItemRefTrait` (`foreignTraitsOf` of
- * `#pantry/import/program.ts`), since a write that founds a package reads no other's rows. No
- * reader derives either again: a reader of a test reads its members' items and traits
- * at the test's own package, never by a read of another package (grizzle's sealed-reference
- * limit, `docs/grizzle-findings.md`). Their laws hold the stored rows sound and complete:
- * "Foreign item ref resolved", "Own item ref resolved", "Item ref target named", "Trait of its
- * item" and "Every trait stated".
+ * It is two strata of one transaction, which founds every package of the call, each its own
+ * sealed unit. The first inserts the rows the importer built; the second, its resolution, inserts
+ * what the database derives of them and stores: each item ref's item ({@link resolvedTargets}),
+ * and the traits of an item of a package the call writes ({@link resolvedTraits}), each a query
+ * over the state the first stratum left; and the traits of an item of a package it does not
+ * write, which its caller read before the write through {@link itemTraitsOf} and states as
+ * `facts.insert.ItemRefTrait` (`foreignTraitsOf` of `#pantry/import/program.ts`), since a write
+ * that founds a package reads no package it does not hold. So a test and the items it names by
+ * `qti-package:` publish in one call as in two. No reader derives either again: a reader of a test
+ * reads its members' items and traits at the test's own package, never by a read of another
+ * package (grizzle's sealed-reference limit, `docs/grizzle-findings.md`). Their laws hold the
+ * stored rows sound and complete: "Foreign item ref resolved", "Own item ref resolved", "Item ref
+ * target named", "Trait of its item" and "Every trait stated".
  *
- * Every row is keyed by the package's name, which its caller gives it, and the paths and positions
- * in it, and every relation of `Qti` is closed. A package under a name no package holds is
- * inserted whole (`accepted`); the same package again under its name is `unchanged`, so a write
- * whose commit got no answer is settled by running it again; and another package under a stored
- * name meets `Package`'s key and the keys the two share, and is refused, so nothing stored is ever
- * replaced in place: a replace in one transaction that kept an item's identifier would pass a
- * ledger's containment, deferred to COMMIT, and change the tree under a session it recorded. Two
- * packages that share a manifest identifier under two names are two packages.
+ * Every row is keyed by its package's name, which its caller gives it, and the paths and
+ * positions in it, and every relation of `Qti` is closed. A package under a name no package holds
+ * is inserted whole; the same package again under its name inserts nothing; and another package
+ * under a stored name meets `Package`'s key and the keys the two share, and is refused, so nothing
+ * stored is ever replaced in place: a replace in one transaction that kept an item's identifier
+ * would pass a ledger's containment, deferred to COMMIT, and change the tree under a session it
+ * recorded. Two packages that share a manifest identifier under two names are two packages. The
+ * read-back `founded` names each package whose `Package` row the call added, so the outcome says
+ * of each package whether the call founded it or found it stored, and a write whose commit got no
+ * answer is settled by running it again. The call is one transaction: a refusal of any package
+ * refuses every one.
  *
  * It is over the schema, so a workload of any role that holds `Qti` whole and inserts every
  * relation of it holds it: the uploader role's ({@link UploaderApp}), where no ledger is installed,
@@ -175,11 +206,17 @@ const resolvedTraits = g.query(Qti).rule((r) => {
  * (`@qti-pie/ledger/publication.ts` publisherOf), where one is.
  */
 export const insertWrite = g.ChangeSet.sequence(
-  g.ChangeSet.empty(Qti).insertAllComputed(packageInserts, { package: writtenPackage }),
+  g.ChangeSet.empty(Qti).insertAll(packageInserts),
   g.ChangeSet.empty(Qti)
     .insert(Qti.relations.ItemRefTarget, resolvedTargets)
     .insert(Qti.relations.ItemRefTrait, resolvedTraits)
-    .insertAllComputed({ ItemRefTrait: [] }, { package: writtenPackage }),
+    .insertAll({ ItemRefTrait: [] }),
+).read("founded", (delta) =>
+  g.query(Qti).rule((r) => {
+    const { package: pkg } = g.v(delta.added(Qti.relations.Package), "founded");
+
+    return r.match(delta.added(Qti.relations.Package), { package: pkg }).find({ package: pkg });
+  }),
 );
 
 /**
@@ -285,6 +322,7 @@ export const cnPartsOf = g.answered(
  * @see https://github.com/bjornpagen/grizzle/blob/ba267d2a60aa526167e00b2395cbe17d9dc12b68/docs/access.md#security-model
  */
 export const UploaderApp = g.login(Qti, "uploader_app", [Uploader], {
+  connections: 200,
   workload: [g.workload(Uploader, { insertWrite, itemTraitsOf })],
 });
 
@@ -316,6 +354,7 @@ export type UploaderAppLogin = typeof UploaderApp;
  * @see https://github.com/bjornpagen/grizzle/blob/eb56d58bb3191b6645f1334dc55f63c7a73c2dc4/packages/engine/src/program/names.ts#L61-L76
  */
 export const AuthorApp = g.login(Qti, "author_app", [Author], {
+  connections: 200,
   workload: [g.workload(Author, authorReads), g.workload(Author, { cnParts: cnPartsOf })],
 });
 

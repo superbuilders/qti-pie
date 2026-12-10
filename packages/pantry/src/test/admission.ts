@@ -9,7 +9,8 @@
 import { availableParallelism } from "node:os";
 import { getHeapStatistics } from "node:v8";
 import { Effect, FileSystem, Path, Schema, Semaphore } from "effect";
-import { importPackage } from "#pantry/import/package.ts";
+import { importPackages } from "#pantry/import/package.ts";
+import type { ImportWorkload } from "#pantry/import/package.ts";
 import { readPackage } from "#pantry/import/read.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
 import { PackageLocation } from "#pantry/package/read.ts";
@@ -49,13 +50,14 @@ export const AdmissionVerdict = Schema.Union([
  * @returns The verdict; it never fails.
  */
 const importOnce = Effect.fn("admission.importOnce")(function* importOnce(
-  workload: Parameters<typeof importPackage>[0],
+  workload: ImportWorkload,
   folder: string,
   name: StoredName,
 ) {
   return yield* readPackage(PackageLocation.Directory({ path: folder }), name).pipe(
-    Effect.flatMap((pkg) => importPackage(workload, pkg)),
+    Effect.flatMap((pkg) => importPackages(workload, [pkg])),
     Effect.as<typeof AdmissionVerdict.Type>({ _tag: "Admitted", name }),
+    Effect.catchTag("PackagesRefused", ({ refusal }) => Effect.fail(refusal)),
     Effect.catchTag("ImportRefused", (refused) =>
       Effect.succeed<typeof AdmissionVerdict.Type>({
         _tag: "Refused",
@@ -203,7 +205,7 @@ const reserved = <A, E, R>(reservation: Reservation, effect: Effect.Effect<A, E,
  * @returns The verdict; it never fails.
  */
 export const admitPackage = Effect.fn("admission.admit")(function* admitPackage(
-  workload: Parameters<typeof importPackage>[0],
+  workload: ImportWorkload,
   folder: string,
   name: StoredName,
 ) {

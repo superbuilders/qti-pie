@@ -1,16 +1,15 @@
 import { Schema, Struct } from "effect";
-import type { Effect } from "effect";
 import { Argument, Command } from "effect/cli";
 import { dryRunFlag } from "#pantry/cli/args.ts";
 import { emitSuccess } from "#pantry/cli/output.ts";
 import type { OutputMode } from "#pantry/cli/output.ts";
-import type { Imported, importPackage } from "#pantry/import/package.ts";
+import type { Imported } from "#pantry/import/package.ts";
 
 /**
  * What an import's write did: stored the package under its name, or found it stored already, the
- * same package under its name (`#pantry/import/package.ts` `importPackage`).
+ * same package under its name (`#pantry/import/package.ts` `importPackages`).
  */
-type ImportOutcome = Effect.Success<ReturnType<typeof importPackage>>["outcome"];
+type ImportOutcome = Imported["outcome"];
 
 /**
  * The text each outcome prints after the package's name, checked against the importer's
@@ -88,7 +87,7 @@ export const reportImported = (mode: OutputMode, stored: Imported) =>
  * witness names one; where it names none, as for a foreign key, the refusal says so.
  *
  * The import reads the package once (`readPackage`), a zip as it reads a directory, then writes
- * what it read (`importPackage`); the dry run reads it the same way. The definition holds no
+ * what it read (`importPackages`); the dry run reads it the same way. The definition holds no
  * handler: `qti-import` (`#pantry/qti-import.ts`) runs it on the engine, and `qti` holds it only
  * for its help and completions, so `qti` never loads the engine.
  *

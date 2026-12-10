@@ -212,7 +212,10 @@ describe("Node's declarations", () => {
     );
 
     assert.strictEqual(built.name, "NodeScratch");
-    assert.strictEqual(g.login(built, "scratch_app", [author]).name, "scratch_app");
+    assert.strictEqual(
+      g.login(built, "scratch_app", [author], { connections: 200, workload: [] }).name,
+      "scratch_app",
+    );
   });
 
   it("names every check by an oracle law, each mapped to a rule, and states each law once on each relation", () => {

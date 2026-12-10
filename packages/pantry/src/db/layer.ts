@@ -105,12 +105,12 @@ export const AuthorAppLayer = Layer.unwrap(
  * Everything an import in this process runs on, one layer that needs nothing: Node's file system,
  * which the package's read (`readPackage` of `#pantry/import/read.ts`) reads the package through,
  * and {@link UploaderAppLayer}, the uploader login and its `DbLayer`, which its write
- * (`importPackage` of `#pantry/import/package.ts`) applies through. So
+ * (`importPackages` of `#pantry/import/package.ts`) applies through. So
  * `importDir(dir).pipe(Effect.provide(ImportLive))` (`#pantry/test/import-dir.ts`) imports a
  * package into this package's own install, and the command line's import runs on it
  * (`#pantry/cli/engine.ts` `withUploaderApp`). It is the command line's and the tests' own, since
  * `package.json`'s `"exports"` map does not list this module: an application builds its own
- * uploader `DbLayer`, opens its `Db` and passes `db.workload` to `importPackage`.
+ * uploader `DbLayer`, opens its `Db` and passes `db.workload` to `importPackages`.
  *
  * It is built from the process's settings, read through Effect `Config`: the cluster's
  * (`QTI_PIE_PG_HOST`, `QTI_PIE_PG_PORT`, `QTI_PIE_PG_DATABASE`, `QTI_PIE_PG_CA`,
@@ -140,8 +140,8 @@ export const RoundtripLive = ExportLive.pipe(Layer.provideMerge(ImportLive));
 /**
  * The uploader role's `Db` over {@link UploaderAppLayer}: the served uploader login's `uploader`
  * role, opened with no token, the `Db` whose workload the command line imports through
- * (`importPackage(db.workload, pkg)` of `#pantry/import/package.ts`). It is here, in the database
- * layer, so the command line opens it without reading `#pantry/db/served.ts` itself.
+ * (`importPackages(db.workload, [pkg])` of `#pantry/import/package.ts`). It is here, in the
+ * database layer, so the command line opens it without reading `#pantry/db/served.ts` itself.
  *
  * `Db.open` contacts nothing of the database; it fails with grizzle's `OpenError` only where the
  * host refuses the role.
