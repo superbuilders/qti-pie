@@ -648,7 +648,7 @@ describe("an adaptive section of another package's items", () => {
             assert.deepStrictEqual(
               refusedLawsOf(unpooled.take),
               ["Scored by its engine"],
-              "static-machine.xml: its take, which places m, a static member no engine scores, refused",
+              "static-machine.xml: its take, whose place of m holds m's item session, a static member no engine scores, refused",
             );
 
             const { suite } = yield* SuiteLogin;

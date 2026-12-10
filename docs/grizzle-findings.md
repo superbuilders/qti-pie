@@ -4325,3 +4325,9 @@ stored Package unit breaks the reach. The fix in grizzle is to honour a containm
 whose rows are drawn from an ordinary one (or to credit a reach through a live relation over sealed content). qti-pie
 keeps the reach by construction: no Package definition reads another package, and an ordinary Learner relation states
 the reach to the item's package (`MemberPlace (package, path) ⊆ Document`); neither closes this finding.
+
+Closed at the pin `86ace909` (lane ADAPTIVE-2, 2026-12-09): grizzle's U-REACH fixes count a containment stated on a
+derived relation as reach, so the ledger's `EngineScoredSession` reads `ItemSession` again, one rule, and "Scored by
+its engine" holds every session of an engine-scored item from its item session, not from the row that serves it
+(`packages/ledger/src/servable.ts`). `MemberPlace (package, path) ⊆ Document` ("Placed item of its package") stays, a
+model fact of its own.

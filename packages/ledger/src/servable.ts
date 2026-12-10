@@ -78,8 +78,6 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
     Document,
     Instance,
     ItemSession,
-    ItemStage,
-    MemberPlace,
     OutsideProfile,
     Reference,
   } = ledger.relations;
@@ -304,39 +302,18 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
 
   /**
    * Each item session of an item that declares an `externalMachine` outcome
-   * ({@link itemExternallyScored}), by the session, where it is served: an item stage's one item,
-   * or a sitting's placed member (`MemberPlace`), what only its pool's engine scores.
-   *
-   * It reads a session by the row that serves it, never by `ItemSession`, a derived relation: a
-   * sitting's member names its item's own package, another than its test's for a `qti-package:`
-   * item ref, and a stored relation of the learner reaches a sealed package's rows only through a
-   * containment an ordinary relation states into it (grizzle's sealed reference;
-   * `docs/grizzle-findings.md`, the last entry): an item stage's ("Item of the content") and a
-   * place's ("Placed item of its package", `#ledger/sittings.ts`). So a static member's session
-   * is held here from its place, which the take writes for every member before the test's first
-   * adaptive section and the end of that section's session for those after it: a static member
-   * that declares one is refused by the write that places it.
+   * ({@link itemExternallyScored}), by the session: what only its pool's engine scores.
    */
   const EngineScoredSession = g.derived(
     "EngineScoredSession",
-    g
-      .query(ledger)
-      .rule((r) => {
-        const { child, stage, package: pkg, path } = g.v(ItemStage, "engineScoredStage");
+    g.query(ledger).rule((r) => {
+      const { child, stage, package: pkg, path } = g.v(ItemSession, "engineScored");
 
-        return r
-          .match(ItemStage, { child, package: pkg, path, stage })
-          .match(itemExternallyScored, { item: path, package: pkg, scoredBy: "externalMachine" })
-          .find({ child, package: pkg, path, stage });
-      })
-      .rule((r) => {
-        const { child, stage, package: pkg, path } = g.v(MemberPlace, "engineScoredPlace");
-
-        return r
-          .match(MemberPlace, { child, package: pkg, path, stage })
-          .match(itemExternallyScored, { item: path, package: pkg, scoredBy: "externalMachine" })
-          .find({ child, package: pkg, path, stage });
-      }),
+      return r
+        .match(ItemSession, { child, package: pkg, path, stage })
+        .match(itemExternallyScored, { item: path, package: pkg, scoredBy: "externalMachine" })
+        .find({ child, package: pkg, path, stage });
+    }),
   );
 
   /**
