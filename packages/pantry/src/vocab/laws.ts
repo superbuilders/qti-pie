@@ -488,7 +488,7 @@ export const lawTable = {
   "Every trait stated": {
     rule: "derived",
     source:
-      "reading `package-item-ref`: every trait of the item an item ref names (overlay-queries/tests.ts ItemTrait at its ItemRefTarget's itemPackage and itemPath, ItemRefItemTrait) is stated at the item ref's own package (tests.ts ItemRefTrait), so a reader of a test reads its members' traits (adaptive, template processing, upload, a file declaration, no SCORE) in the test's package, written by logins.ts insertWrite's resolution",
+      "reading `package-item-ref`: every trait of the item a test member names (traits.ts ItemTrait at its TestMember's itemPackage and document, ItemRefItemTrait) is stated at the test's own package (tests.ts ItemRefTrait), so a reader of a test reads its members' traits (adaptive, template processing, upload, a file declaration, no SCORE) in the test's package, written by the test's publish",
   },
   "Fact position": {
     rule: "stored-fact",
@@ -1121,7 +1121,7 @@ export const lawTable = {
   "Trait of its item": {
     rule: "derived",
     source:
-      "reading `package-item-ref`: every trait an item ref states (tests.ts ItemRefTrait) is of an item ref that names an item (its ItemRefTarget) and is a trait of that item in the item's own package (overlay-queries/tests.ts ItemRefTraitItem into ItemTrait), each trait an item document's fact: its mode adaptive, a qti-template-processing, a qti-upload-interaction, a declaration of base type file, or no SCORE outcome of cardinality single and base type float (reading `cat-score-declared`)",
+      "reading `package-item-ref`: every trait a test member states (tests.ts ItemRefTrait, contained in TestMember) is a trait of the item it names in the item's own package (traits.ts ItemRefTraitItem into ItemTrait), each trait an item document's fact: its ItemMode adaptive or with template processing, a qti-upload-interaction, a declaration of base type file, or no SCORE outcome of cardinality single and base type float (reading `cat-score-declared`)",
   },
   "Typed attribute value": {
     rule: "attribute-lexical",
