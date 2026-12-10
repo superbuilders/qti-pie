@@ -19,7 +19,7 @@ import { gradedWrite } from "#ledger/grading/shell.ts";
 const transient: gRuntime.CallError = {
   _tag: "transient",
   message: "deadlock detected",
-  reason: "Deadlock",
+  reason: { _tag: "Deadlock" },
   retry: "safe",
 };
 

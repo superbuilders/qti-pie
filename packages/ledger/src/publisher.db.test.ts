@@ -303,7 +303,7 @@ describe("the publisher's login, the one door", () => {
       () =>
         Effect.gen(function* privileges() {
           const { connection, publisher } = yield* SuiteLogin;
-          const space = gRuntime.roleSpace(connection.rolePrefix);
+          const space = connection.roleSpace;
           const role = gRuntime.roleNameOf(ResultPublisher.roles.publisher.role, space);
           const login = gRuntime.roleNameOf(publisher, space);
           const control = gRuntime.roleNameOf(ResultSuite.roles.result_runner.role, space);

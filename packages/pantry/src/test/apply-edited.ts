@@ -24,7 +24,7 @@ import { PackageLocation } from "#pantry/package/read.ts";
  * schema's laws refused it with.
  */
 export type Applied =
-  | gRuntime.WriteOutcome<unknown>
+  | gRuntime.WriteOutcome<unknown, string>
   | Extract<gRuntime.CallError<g.LawNameOf<typeof Qti>>, { readonly _tag: "refused" }>;
 
 /**

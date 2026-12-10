@@ -14,13 +14,28 @@ import { entryOf } from "#pantry/vocab/laws.ts";
 import type { lawTable } from "#pantry/vocab/laws.ts";
 
 /**
+ * A statement that states a law of its own, which `g.law` files under an entry: any statement but a
+ * `mutable`, a `race` and a unit, whose law is its seal's (`g.law(entry, g.unit.sealed(...))`).
+ */
+type LawStatement = Exclude<
+  g.Statement,
+  g.Mutable<unknown> | g.Race<unknown> | g.Unit<string, unknown, boolean>
+>;
+
+/**
+ * A statement `S` as `g.law` takes it, which it holds to state a law of its own, read off `g.law`'s
+ * own parameter so a module's statements keep their own types through {@link declared}.
+ */
+type Filed<S extends LawStatement> = Parameters<typeof g.law<string, S>>[1];
+
+/**
  * The statements a module files under one law, each declaring that law's entry.
  *
  * @param name - The law's name, its row of the law table.
- * @param statements - The statements that state it, each one a law states (no `mutable` or `race`).
+ * @param statements - The statements that state it, each one a law states ({@link LawStatement}).
  * @returns The statements, each with the law's entry.
  */
-export const declared = <S extends Extract<Parameters<typeof g.law>[1], g.Statement>>(
+export const declared = <S extends LawStatement>(
   name: keyof typeof lawTable,
-  statements: readonly S[],
-): readonly S[] => statements.map((statement) => g.law(entryOf(name), statement));
+  statements: readonly Filed<S>[],
+): readonly S[] => statements.map((statement) => g.law<string, S>(entryOf(name), statement));

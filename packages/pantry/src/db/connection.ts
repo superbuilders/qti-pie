@@ -218,7 +218,12 @@ export const DatabaseName = Schema.String.check(
       ? true
       : `${name} names the installation's role prefix, which grizzle admits only with ${gRuntime.rolePrefixFaultText(prefix.failure)}`;
   }),
-).pipe(Schema.brand("DatabaseName"));
+).pipe(
+  Schema.refine((name): name is gRuntime.RolePrefix =>
+    Result.isSuccess(gRuntime.rolePrefixOf(name)),
+  ),
+  Schema.brand("DatabaseName"),
+);
 
 /**
  * A name {@link DatabaseName} has judged.
@@ -480,7 +485,7 @@ const primedPassword = Effect.fnUntraced(function* primedPassword(
   primed: { readonly password: Redacted.Redacted; readonly role: string },
 ) {
   const waiting = yield* Ref.make(Option.some(primed.password));
-  const password: gRuntime.ConnectionPassword = (role) =>
+  const password: gRuntime.RoleSecret = (role) =>
     role === primed.role
       ? Ref.getAndSet(waiting, Option.none()).pipe(
           Effect.flatMap((first) =>
@@ -552,16 +557,14 @@ export const FileDatabase = Context.Reference<Option.Option<DatabaseCopyName>>(
  * @param settings.database - The database, which is the installation's role prefix too.
  * @param settings.host - The server's host.
  * @param settings.port - The server's port.
- * @returns The connection, without its password.
+ * @param password - Each role's password, at each connection attempt.
+ * @returns The connection.
  * @see https://github.com/bjornpagen/grizzle/blob/dcde2643547fdff6b3ad79fb7661765c15c4099f/packages/grizzle/src/adapter/types/layer.ts#L62-L77
  */
 const connectionAt = (
   settings: ServerSettings,
-): Effect.Effect<
-  Omit<gRuntime.PasswordConnection, "password">,
-  ClusterConfigError,
-  FileSystem.FileSystem
-> =>
+  password: gRuntime.RoleSecret,
+): Effect.Effect<PantryConnection, ClusterConfigError, FileSystem.FileSystem> =>
   Effect.gen(function* connectedAt() {
     const fs = yield* FileSystem.FileSystem;
     const fileDatabase = yield* FileDatabase;
@@ -572,23 +575,40 @@ const connectionAt = (
           (failure) => new ClusterConfigError({ path: settings.ca, reason: failure.message }),
         ),
       );
-    const transport: gRuntime.DirectTlsTransport = {
+    const transport: PasswordTransport = {
       ca: text,
+      credential: { kind: "password", password },
       host: settings.host,
       kind: "directTls",
       open: () => new net.Socket(),
       port: settings.port,
       servername: settings.host,
     };
-    const connection: Omit<gRuntime.PasswordConnection, "password"> = {
+    const connection: PantryConnection = {
       database: Option.getOrElse(fileDatabase, () => settings.database),
       driver: pg,
-      rolePrefix: settings.database,
+      roleSpace: { kind: "prefixed", prefix: settings.database },
       transport,
     };
 
     return connection;
   });
+
+/**
+ * The one transport pantry connects by: grizzle's verify-full TLS transport, signed in by each
+ * role's password.
+ */
+export interface PasswordTransport extends gRuntime.DirectTlsTransport {
+  readonly credential: { readonly kind: "password"; readonly password: gRuntime.RoleSecret };
+}
+
+/**
+ * A connection pantry builds ({@link connectionAt}): grizzle's, over {@link PasswordTransport}, so
+ * a caller that opens a session of its own reads the server and each role's password off it.
+ */
+export interface PantryConnection extends gRuntime.DbConnection {
+  readonly transport: PasswordTransport;
+}
 
 /**
  * The password of a connection attempt for a role where no password command is set: the one
@@ -664,14 +684,12 @@ const connectionWith = Effect.fnUntraced(function* connectionWith(
   passwords: LoginPasswords,
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const connection = yield* connectionAt(settings);
-  const password: gRuntime.ConnectionPassword = (role) =>
+  const password: gRuntime.RoleSecret = (role) =>
     passwords._tag === "files"
       ? filePassword(fs, passwords.secrets, role)
       : attemptPassword(passwords.command, role);
-  const result: gRuntime.PasswordConnection = { ...connection, password };
 
-  return result;
+  return yield* connectionAt(settings, password);
 });
 
 /**
@@ -709,7 +727,7 @@ export const installationConnection = Effect.gen(function* installationConnectio
  * command line prints.
  *
  * The login's role is the one grizzle installs for it in this connection's installation,
- * `roleNameOf(login, roleSpace(connection.rolePrefix))`, the one `grizzle migrate` signs in by:
+ * `roleNameOf(login, connection.roleSpace)`, the one `grizzle migrate` signs in by:
  * grizzle throws its `CompileError` for a role prefix it refuses and for a role the prefix takes
  * past PostgreSQL's 63 bytes, which fails the build as a `CredentialRefused`, with grizzle's error
  * as its cause.
@@ -718,32 +736,32 @@ export const installationConnection = Effect.gen(function* installationConnectio
  * @returns The connection; fails as {@link installationConnection} does, and as the password
  *   command's first run does.
  */
-export const primedConnection = <L>(login: g.AnyLogin | gRuntime.ServedLogin<L>) =>
+export const primedConnection = <L, C extends gRuntime.ServedClock>(
+  login: g.AnyLogin | gRuntime.ServedLogin<L, C>,
+) =>
   Effect.gen(function* primedConnectionOf() {
     const settings = yield* clusterSettings;
     const passwords = yield* loginPasswordsSetting;
-    const connection = yield* connectionWith(settings, passwords);
 
     if (passwords._tag === "files") {
-      return connection;
+      return yield* connectionWith(settings, passwords);
     }
 
     const role = yield* Effect.try({
       catch: (cause) => new g.CredentialRefused({ cause }),
-      try: () => gRuntime.roleNameOf(login, gRuntime.roleSpace(connection.rolePrefix)),
+      try: () => gRuntime.roleNameOf(login, { kind: "prefixed", prefix: settings.database }),
     });
     const first = yield* runPasswordCommand(passwords.command, role);
     const password = yield* primedPassword(passwords.command, { password: first, role });
-    const result: gRuntime.PasswordConnection = { ...connection, password };
 
-    return result;
+    return yield* connectionAt(settings, password);
   }).pipe(Effect.withSpan("db.primedConnection"));
 
 /**
  * The migration identity's connection: grizzle's migration connection over verify-full TLS, the
  * one transport pantry connects by ({@link connectionAt}), with the migration role.
  */
-export type MigrationConnection = gRuntime.PasswordConnection & {
+export type MigrationConnection = PantryConnection & {
   readonly role: string;
   readonly signIn: g.LoginSignIn;
 };
@@ -772,8 +790,7 @@ export const migrationConnection = Effect.gen(function* migrationConnection() {
   const settings = yield* clusterSettings;
   const passwords = yield* migrationPasswordsSetting;
   const role = yield* migrationRoleSetting;
-  const connection = yield* connectionAt(settings);
-  const password: gRuntime.ConnectionPassword = (signedInAs) =>
+  const password: gRuntime.RoleSecret = (signedInAs) =>
     passwords._tag === "variable"
       ? Effect.succeed(passwords.password)
       : attemptPassword(passwords.command, signedInAs);
@@ -788,7 +805,8 @@ export const migrationConnection = Effect.gen(function* migrationConnection() {
       ),
       Effect.map((secret): g.SignIn => ({ kind: "password", password: secret })),
     );
-  const result: MigrationConnection = { ...connection, password, role, signIn };
+  const connection = yield* connectionAt(settings, password);
+  const result: MigrationConnection = { ...connection, role, signIn };
 
   return result;
 }).pipe(Effect.withSpan("db.migrationConnection"));
@@ -798,10 +816,7 @@ export const migrationConnection = Effect.gen(function* migrationConnection() {
  * grizzle.config.ts, checks' and the ledger's result composition's): {@link migrationConnection},
  * which grizzle runs under the command line's `FileSystem` and `Path` only for `grizzle migrate`,
  * `drift`, `roles` and `uninstall`, so `generate`, `check` and `names` read no setting of the
- * cluster's and no CA. A config's connection fails only with a `ConfigError` or a `PlatformError`,
- * so an unreadable CA, the {@link ClusterConfigError} naming the file, is its defect, which grizzle
- * refuses as `ConnectionFailed`, printing it.
+ * cluster's and no CA. Its failure, a `ConfigError` or an unreadable CA's
+ * {@link ClusterConfigError} naming the file, grizzle refuses as `ConnectionFailed`, printing it.
  */
-export const grizzleConnection = migrationConnection.pipe(
-  Effect.catchTag("ClusterConfigError", (error) => Effect.die(error)),
-);
+export const grizzleConnection = migrationConnection;

@@ -47,7 +47,7 @@ export class LoadRefused extends Schema.TaggedError<LoadRefused>()("LoadRefused"
 /**
  * One session: a host's calls on either login run one after another.
  */
-const onePool = { max: 1 } as const;
+const onePool = { kind: "kept", max: 1 } as const;
 
 /**
  * The served loader login its layer was built over.
