@@ -379,6 +379,21 @@ list holds.
 
 ## Typed values
 
+- [`text-nfc`] **Every text value is in Unicode Normalization Form C: a learner's answer, a grader's feedback
+  and a CAT engine's free text are read as their NFC, and an identifier or a LUID in another form is refused.**
+  QTI says nothing of normalization; grizzle's CHECK on every stored text column refuses a text in no NFC, so a
+  text from outside is either normalized where it is decoded or refused there. processing's `Text`, the type of
+  every string, identifier and URI value, is NFC by construction (`textOf`), plate's `PostedResponses`
+  normalizes each posted text, and the ledger's `feedbackOf` and CAT's free text readers normalize theirs, so a
+  response typed or pasted in another form (a decomposed accent, as macOS pastes it) is scored, matched,
+  measured and stored as its NFC, which can be shorter or longer than what was posted; a case-insensitive
+  comparison compares folds normalized again. A response identifier, a record's field name, a CAT QTI
+  identifier and an engine's LUID are opaque, so one in another form is refused, never rewritten. Known gap: an
+  `xhtml` Extended Text answer is normalized as one string, so a text node whose first character is U+0338
+  COMBINING LONG SOLIDUS OVERLAY composes with the `>` before it into U+226F, and the markup no longer reads;
+  closing it needs plate's XHTML escaping and reader to carry a numeric reference for a leading combining mark.
+  (Lane REPIN-5, 2026-12-11, on the coordinator's ruling.)
+
 - [`typed-value-whitespace`] **A typed value in element text is trimmed; in an attribute it is collapsed; a string is read in its own type's
   whitespace class.** A typed value written
   as element content (`qti-value`, `qti-base-value` and the like) has its outer whitespace read as formatting,

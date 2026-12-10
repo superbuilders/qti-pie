@@ -20,7 +20,7 @@
 import { regex } from "arkregex";
 import { xsdPattern } from "@bjornpagen/grizzle-text/regex/xsd";
 import { charsOf } from "#processing/alpha/text.ts";
-import { isText, container } from "#processing/value.ts";
+import { container, textOf } from "#processing/value.ts";
 import type { Text, Value } from "#processing/value.ts";
 import { alphaDefinitionPrefix, inlineOperator } from "#processing/operator.ts";
 
@@ -198,7 +198,7 @@ export const separatorOf = (pattern: string): Separator | undefined => {
  *
  * @param text - The text.
  * @param separator - The separator.
- * @returns The pieces in order; none where any piece is empty.
+ * @returns The pieces in order, each its NFC; none where any piece is empty.
  */
 export const tokenize = (text: string, separator: Separator): readonly Text[] => {
   const pieces: string[] = [];
@@ -208,8 +208,9 @@ export const tokenize = (text: string, separator: Separator): readonly Text[] =>
     at = match.index + match[0].length;
   }
   pieces.push(text.slice(at));
+  const texts = pieces.map(textOf);
 
-  return pieces.every(isText) ? pieces : [];
+  return texts.every((piece): piece is Text => piece !== undefined) ? texts : [];
 };
 
 /**

@@ -6,7 +6,7 @@
  *
  * @module
  */
-import { container, isText, nullOf, single } from "@qti-pie/processing/value.ts";
+import { container, nullOf, single, textOf } from "@qti-pie/processing/value.ts";
 import type {
   BaseType,
   ContainerCardinality,
@@ -14,6 +14,7 @@ import type {
   Null,
   Scalars,
   SingleOf,
+  Text,
   Value,
 } from "@qti-pie/processing/value.ts";
 import type { Responses } from "@qti-pie/plate";
@@ -47,6 +48,19 @@ const valueOf = <B extends BaseType, C extends ContainerCardinality>(
 };
 
 /**
+ * The texts the strings say, each its NFC, the empty ones left out, as a value's members.
+ *
+ * @param strings The strings, in order.
+ * @returns The texts, in order.
+ */
+const textsOf = (strings: readonly string[]): Text[] =>
+  strings.flatMap((string) => {
+    const text = textOf(string);
+
+    return text === undefined ? [] : [text];
+  });
+
+/**
  * A value of identifiers, as a Choice, a Hotspot, a Hot Text, an Inline Choice, an Order or a
  * Graphic Order holds one.
  *
@@ -55,7 +69,7 @@ const valueOf = <B extends BaseType, C extends ContainerCardinality>(
  * @returns The value.
  */
 export const identifierValue = (cardinality: Cardinality, identifiers: readonly string[]): Value =>
-  valueOf("identifier", cardinality, identifiers.filter(isText));
+  valueOf("identifier", cardinality, textsOf(identifiers));
 
 /**
  * A value of pairs, as an Associate or a Graphic Associate holds one: each pair's two identifiers
@@ -72,9 +86,12 @@ export const pairValue = (
   valueOf(
     "pair",
     cardinality,
-    pairs.flatMap(([first, second]) =>
-      isText(first) && isText(second) ? [{ first, second }] : [],
-    ),
+    pairs.flatMap(([one, other]) => {
+      const first = textOf(one);
+      const second = textOf(other);
+
+      return first === undefined || second === undefined ? [] : [{ first, second }];
+    }),
   );
 
 /**
@@ -92,9 +109,12 @@ export const directedPairValue = (
   valueOf(
     "directedPair",
     cardinality,
-    pairs.flatMap(([source, target]) =>
-      isText(source) && isText(target) ? [{ source, target }] : [],
-    ),
+    pairs.flatMap(([from, to]) => {
+      const source = textOf(from);
+      const target = textOf(to);
+
+      return source === undefined || target === undefined ? [] : [{ source, target }];
+    }),
   );
 
 /**
@@ -124,7 +144,7 @@ export const pointValue = (
  * @returns The value.
  */
 export const stringValue = (cardinality: Cardinality, texts: readonly string[]): Value =>
-  valueOf("string", cardinality, texts.filter(isText));
+  valueOf("string", cardinality, textsOf(texts));
 
 /**
  * A single integer, as a Media's count of plays or a Portable Custom Interaction's answer holds

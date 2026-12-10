@@ -23,7 +23,7 @@
  *
  * @module
  */
-import { cellOf } from "#ledger/evaluation-programs.ts";
+import { cellOf, feedbackOf } from "#ledger/evaluation-programs.ts";
 import type { RubricReply } from "#ledger/evaluation-programs.ts";
 import type { SittingKeyValue } from "#ledger/keys.ts";
 import { gradeAnswer, gradePart, gradeSitting, processingSeed, proofOf } from "@qti-pie/processing";
@@ -206,9 +206,11 @@ export const withReplies = (
     ],
     feedbacks: [
       ...pending.feedbacks,
-      ...own.flatMap(({ operator, reply }) =>
-        reply.feedback === "" ? [] : [{ evaluated: later, feedback: reply.feedback, operator }],
-      ),
+      ...own.flatMap(({ operator, reply }) => {
+        const feedback = feedbackOf(reply);
+
+        return feedback === undefined ? [] : [{ evaluated: later, feedback, operator }];
+      }),
     ],
     levels: [
       ...pending.levels,
