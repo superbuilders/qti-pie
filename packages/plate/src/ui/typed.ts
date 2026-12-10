@@ -229,7 +229,10 @@ const layoutOf = (
  * as Alpha's math field does, and takes nothing else from outside.
  *
  * A box takes a keystroke only where it leaves a text the box takes (`typedEntry` in
- * `#plate/model/typed-text.ts`): `write` refuses any other, and the box keeps its text. The entry
+ * `#plate/model/typed-text.ts`): `write` refuses any other, and the box keeps its text. A box's
+ * text is kept in Unicode Normalization Form C, as the response's value is (processing's
+ * `textOf`), so its entry, its hint and its value read one text whatever form it was typed or
+ * pasted in. The entry
  * is built once for each radix, base type and `pattern-mask`, the base kept by the radix it holds,
  * since an island makes its reading afresh at each render. A box's hint waits for the child to
  * finish: it shows once the box loses focus holding text that fails the `pattern-mask`, so a child
@@ -290,7 +293,8 @@ export const useBoxes = (options: {
     setLayout(current);
   }
 
-  const write = (index: number, text: string): boolean => {
+  const write = (index: number, entered: string): boolean => {
+    const text = entered.normalize("NFC");
     if (!takesTyped(entry, text)) {
       return false;
     }

@@ -53,7 +53,7 @@ import { Array as Arr, Duration, Effect, Formatter, Predicate } from "effect";
 import { readValue } from "@qti-pie/processing/lexical.ts";
 
 import { baseTypeTerms, catOperationTerms } from "#ledger/cat/seam.ts";
-import type { BaseTypeTerm, CatOperationTerm } from "#ledger/cat/seam.ts";
+import type { BaseTypeTerm, CatOperationTerm, GetSectionOut } from "#ledger/cat/seam.ts";
 import { effectiveStage, stageCount } from "#ledger/cat/stage.ts";
 import {
   checkCreateSection,
@@ -2421,6 +2421,28 @@ const stampText = (stamp: Stamp): string =>
  */
 const hundredthsOf = (stamp: Stamp): number =>
   (stamp.second - (stamp.east ? 3600 : 0)) * 100 + (fractionHundredths[stamp.fraction] ?? 0);
+
+describe("an engine's texts, in NFC", () => {
+  it("reads a free text as its NFC and refuses a QTI identifier in another form, café's é written U+00E9 or e then U+0301 (UAX #15): a text is kept in the one form every text column holds, and an identifier is never rewritten", () => {
+    const composed = "caf\u00E9";
+    const decomposed = "cafe\u0301";
+    const toolOf = (checked: Checked<GetSectionOut>) =>
+      checked.outcome === "success" ? checked.out.section.qtiMetadata : checked.outcome;
+    const itemOutcome = (item: string) => checkGetSection(itemsAnswer(item, "tool")).outcome;
+
+    assert.deepStrictEqual(
+      {
+        decomposedTool: toolOf(checkGetSection(itemsAnswer("a", decomposed))),
+        items: { composed: itemOutcome(composed), decomposed: itemOutcome(decomposed) },
+      },
+      {
+        decomposedTool: toolOf(checkGetSection(itemsAnswer("a", composed))),
+        items: { composed: "success", decomposed: "invalid" },
+      },
+    );
+    assert.strictEqual(checkGetSection(itemsAnswer("a", composed)).outcome, "success");
+  });
+});
 
 describe("a DateTime", () => {
   it.effect("is read as xs:dateTime, the instant JavaScript's calendar names", (ctx) =>

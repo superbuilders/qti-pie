@@ -1673,6 +1673,11 @@ const readingEntries = {
       "PI's `IdBinding` (`src/qti/overlay-queries/identity.ts`): each `DocumentId`'s value (`IdValue`, `src/qti/names.ts`) bound to its `owner`, an attribute's element or an ID-typed text's parent, the key (document, id) over the bindings, and Idref target over attribute and text tokens (`Idref` and `TextIdref`, `src/qti/names.ts`, grizzle's `r.tokens`); the oracle's `DocumentId key` and `Idref target`",
     status: "G",
   },
+  "text-nfc": {
+    owner:
+      "processing's `Text` and `textOf` (`packages/processing/src/value.ts`), plate's `PostedResponses` (`packages/plate/src/codec/values.ts`), the ledger's `feedbackOf` (`packages/ledger/src/evaluation-programs.ts`) and CAT's text readers (`packages/ledger/src/cat/validate.ts`); grizzle's NFC CHECK on every stored text column refuses the rest",
+    status: "reading",
+  },
   "timeback-overfull": {
     owner:
       "`@qti-pie/processing/alpha/timeback.ts`'s `timeBackResponses` (`src/alpha/timeback-responses.ts`), which refuses several different texts for a single response on TimeBack's entry alone; pantry stores items as written",

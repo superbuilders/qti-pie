@@ -30,11 +30,11 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import {
   container,
-  isText,
   nullOf,
   sameScalar,
   sameValueType,
   single,
+  textOf,
   valueTypeOf,
 } from "@qti-pie/processing/value.ts";
 import type {
@@ -110,7 +110,7 @@ type Situation = (typeof situations)[number];
  */
 const text: Gen<Text> = map(
   string(characterOf(["a", "B", "é", "\u{1F600}", "�", "́"]), { max: 3, min: 1 }),
-  (written) => (isText(written) ? written : assert.fail("a generated text is empty")),
+  (written) => textOf(written) ?? assert.fail("a generated text is empty"),
 );
 
 /**

@@ -197,6 +197,13 @@ describe("the strings family's laws", () => {
 });
 
 describe("the strings family's stated values", () => {
+  it("case-insensitive string-match reads each fold in NFC, so ΐ (U+0390) matches its own upper case Ϊ́ (U+03AA U+0301), both texts in NFC (§2.11.3.45; Unicode's SpecialCasing uppers U+0390 to U+0399 U+0308 U+0301, whose NFC is U+03AA U+0301, UAX #15)", () => {
+    assert.deepStrictEqual(
+      stringMatch(false, false, "\u0390", "\u03AA\u0301"),
+      single("boolean", true),
+    );
+  });
+
   it("string-match's deprecated substring holds the second in the first, substring the first in the second (§5.138.2, §2.11.3.46)", () => {
     assert.deepStrictEqual(
       stringMatch(true, true, "hello world", "world"),

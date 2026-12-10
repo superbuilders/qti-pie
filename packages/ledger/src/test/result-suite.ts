@@ -56,7 +56,8 @@ export type ResultFile =
   | "cat_registrations"
   | "cat_sessions"
   | "cat_items"
-  | "media_kind";
+  | "media_kind"
+  | "nfc_response";
 
 /**
  * The suite's login and the publisher's, compiled from the run's snapshot, and the file's
