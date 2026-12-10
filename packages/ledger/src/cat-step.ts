@@ -252,14 +252,23 @@ export interface SectionRef {
 
 /**
  * What a step reads beside its row, each a call of the application's: whether an engine returned
- * an identifier before (`#ledger/cat-reads.ts` catLuidOf), the child's PNP, one profile (AfA PNP
- * IM §3.1), none where the application holds none for the child (reading
- * `cat-pnp-demographics-prior`), the compiled programs, and the `Section` a registration sent
- * (`#ledger/cat/registrations.ts` catSectionOf of its files).
+ * an identifier before (`#ledger/cat-reads.ts` catLuidOf), the child's PNP ({@link ChildPnp}:
+ * `stated`, one profile, AfA PNP IM §3.1, or `unstated` where the application holds none for the
+ * child, reading `cat-pnp-demographics-prior`), the compiled programs, and the `Section` a
+ * registration sent (`#ledger/cat/registrations.ts` catSectionOf of its files).
  */
+/**
+ * A child's PNP as the application holds it, where it enters a CAT section's request: `stated`,
+ * one profile (AfA PNP IM §3.1), sent as the request's `personalNeedsAndPreferences` and recorded
+ * by its digest, or `unstated`, the application holding none for the child, which sends none.
+ */
+export type ChildPnp =
+  | { readonly kind: "stated"; readonly pnp: AccessForAllPnp }
+  | { readonly kind: "unstated" };
+
 export interface CatEnv<E, R> {
   readonly luidTaken: (engine: string, luid: string) => Effect.Effect<boolean, E, R>;
-  readonly pnpOf: (child: string) => Effect.Effect<Option.Option<AccessForAllPnp>, E, R>;
+  readonly pnpOf: (child: string) => Effect.Effect<ChildPnp, E, R>;
   readonly programs: Programs<E, R>;
   readonly sectionOf: (registration: SectionRef) => Effect.Effect<Section, E, R>;
 }
@@ -943,9 +952,10 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         });
       }
 
-      const pnp = Option.map(yield* env.pnpOf(rows.child), sentPnpOf);
-      if (Option.isSome(pnp)) {
-        params.catPnps.push({ digest: pnp.value.digest, section });
+      const childPnp = yield* env.pnpOf(rows.child);
+      const sent = childPnp.kind === "stated" ? sentPnpOf(childPnp.pnp) : childPnp;
+      if ("digest" in sent) {
+        params.catPnps.push({ digest: sent.digest, section });
       }
 
       const engine = yield* engineOf(registration.engine);
@@ -953,7 +963,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         section: yield* env.sectionOf(registration),
         sectionIdentifier: registration.identifier,
         session: {
-          ...(Option.isSome(pnp) ? { personalNeedsAndPreferences: pnp.value.text } : {}),
+          ...("text" in sent ? { personalNeedsAndPreferences: sent.text } : {}),
           ...(prior.length === 0
             ? {}
             : { priorData: prior.map(({ key, value }) => ({ key, value })) }),
