@@ -5,9 +5,10 @@
  * An entry's bytes are compared first, and byte equality is reported as `byte-identical`. Where the
  * bytes differ, the entry is held to canonical equality: an entry that is well-formed XML on both
  * sides is equal when its Canonical XML 1.0 forms, comments kept, are (`canonical-equal`), which is
- * what an export of a rebuilt document promises; an entry that is not XML on either side has its
- * bytes as its canonical form, so it differs. The source and the export are each a set of entries
- * keyed by path ({@link Entries}), so an entry only the export writes differs too.
+ * what an export of a stored canonical text promises where its source was NFC text; an entry that
+ * is not XML on either side has its bytes as its canonical form, so it differs. The source and the
+ * export are each a set of entries keyed by path ({@link Entries}), so an entry only the export
+ * writes differs too.
  */
 import { Array as Arr, Effect, Option } from "effect";
 import type { FileSystem, PlatformError } from "effect";
@@ -17,6 +18,7 @@ import type { PackageTooLarge, ZipEntry, ZipRefusal } from "#pantry/package/zip.
 import { canonicalize } from "@qti-pie/crust/canonical.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { CanonicalLine, Difference, Outcome } from "#pantry/export/outcome.ts";
+import { manifestPath } from "#pantry/vocab/terms/package.ts";
 
 /**
  * The comparison of an export with its source: one outcome per path of the source, in the order
@@ -28,8 +30,8 @@ export type Report = readonly { path: string; outcome: Outcome }[];
  * A package's entries, a set keyed by path: each path's bytes, listed in the order they were read,
  * which carries no meaning (IMS Content Packaging gives none to a zip's order, and the database
  * keeps none). A path is the key of a package's entries, so neither side of a comparison holds one
- * twice: the export writes one entry per `Entry` row, keyed by package and path
- * (`#pantry/qti/package.ts`, "Entry family"), a directory holds one file at a path, and a zip that
+ * twice: the export writes one entry per stored document, media entry and manifest, each keyed by
+ * package and path (`#pantry/qti/package.ts`), a directory holds one file at a path, and a zip that
  * holds two entries with one name is refused before it is read (`#pantry/package/zip.ts`).
  */
 export type Entries = ReadonlyMap<string, Uint8Array>;
@@ -268,3 +270,18 @@ export const renderReport = (report: Report): string => {
   const differing = report.filter(({ outcome }) => outcome.kind === "differs").length;
   return [...lines, differing === 0 ? "all equal" : `${String(differing)} differ`].join("\n");
 };
+
+/**
+ * The entries a round trip compares: every one, but the manifest of a one-document package, which
+ * design T stores none of and derives on export from what it stores (`derivedManifestOf` of
+ * `#pantry/export/package.ts`), so it is compared by nothing but the entries it lists.
+ *
+ * @param documents - How many documents the package stores.
+ * @param entries - The source's or the export's entries.
+ * @returns The entries compared.
+ */
+export const comparedEntriesOf = <Entry extends { readonly path: string }>(
+  documents: number,
+  entries: readonly Entry[],
+): readonly Entry[] =>
+  documents === 1 ? entries.filter(({ path }) => path !== manifestPath) : entries;
