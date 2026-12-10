@@ -499,6 +499,48 @@ CREATE TABLE "qti"."__sessions" (
 
 REVOKE ALL ON TABLE "qti"."__sessions" FROM PUBLIC;
 
+CREATE TABLE "qti"."__stored_wyciv4xk6w" ("package", "path") AS
+SELECT "r9"."c23" AS "package", "r9"."c24" AS "path"
+FROM (SELECT DISTINCT "r1"."package", "r1"."path" FROM "qti"."typed_declaration_name" AS "r1" WHERE "r1"."base_type" = 2::smallint AND EXISTS (SELECT 1 FROM (SELECT "r4"."package" FROM "qti"."declaration_name" AS "r4" WHERE "r4"."cardinality" = 0::smallint AND "r4"."declaration_kind" = 3::smallint AND "r4"."identifier" = 'SCORE'::"pg_catalog"."text" AND "r4"."package" = "r1"."package" AND "r4"."path" = "r1"."path" AND "r4"."start" = "r1"."start" OFFSET 0) AS "r7"("c17"))) AS "r9"("c23", "c24")
+WITH NO DATA;
+
+ALTER TABLE "qti"."__stored_wyciv4xk6w" ADD CONSTRAINT "__canonical_232_fa_50_baa_3182_ee_key_package_path_g5nsr2c26n" PRIMARY KEY ("package", "path");
+
+REVOKE ALL ON TABLE "qti"."__stored_wyciv4xk6w" FROM PUBLIC;
+
+CREATE TABLE "qti_traits"."__stored_gtia2e2bzi" ("document", "item_package", "package", "path", "start", "trait") AS
+SELECT "r4"."c5" AS "document", "r4"."c6" AS "itemPackage", "r1"."package" AS "package", "r1"."path" AS "path", "r1"."start" AS "start", "r1"."trait" AS "trait"
+FROM "qti"."item_ref_trait" AS "r1", LATERAL (SELECT "r3"."document", "r3"."item_package" FROM "qti"."test_member" AS "r3" WHERE "r1"."package" = "r3"."package" AND "r1"."path" = "r3"."path" AND "r1"."start" = "r3"."start" OFFSET 0) AS "r4"("c5", "c6")
+WITH NO DATA;
+
+ALTER TABLE "qti_traits"."__stored_gtia2e2bzi"
+  ADD CONSTRAINT "__item_ref_trait_item_key_package_path_start_trait_s53loiagoa" PRIMARY KEY ("package", "path", "start", "trait"),
+  ALTER COLUMN "document" SET NOT NULL,
+  ALTER COLUMN "item_package" SET NOT NULL;
+
+REVOKE ALL ON TABLE "qti_traits"."__stored_gtia2e2bzi" FROM PUBLIC;
+
+CREATE TABLE "qti_traits"."__stored_zhqhixrj6e" ("package", "path", "trait") AS
+SELECT "r26"."c52" AS "package", "r26"."c53" AS "path", "r26"."c54"::"qti"."item_trait_kind" AS "trait"
+FROM ((SELECT "r1"."package" AS "c52", "r1"."path" AS "c53", 0::smallint AS "c54" FROM "qti"."item_mode" AS "r1" WHERE "r1"."adaptive" = true UNION SELECT "r5"."package" AS "c52", "r5"."path" AS "c53", 2::smallint AS "c54" FROM "qti"."item_mode" AS "r5" WHERE "r5"."has_template_processing" = true UNION SELECT "r9"."package" AS "c52", "r9"."path" AS "c53", 4::smallint AS "c54" FROM "qti"."interaction" AS "r9" WHERE "r9"."kind" = 21::smallint UNION SELECT "r13"."package" AS "c52", "r13"."path" AS "c53", 1::smallint AS "c54" FROM "qti"."typed_declaration_name" AS "r13" WHERE "r13"."base_type" = 10::smallint UNION SELECT "r17"."package" AS "c52", "r17"."path" AS "c53", 3::smallint AS "c54" FROM "qti"."document" AS "r17" WHERE "r17"."root" = 0::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r21"."package" FROM "qti"."__stored_wyciv4xk6w" AS "r21" WHERE "r21"."package" = "r17"."package" AND "r21"."path" = "r17"."path" OFFSET 0) AS "r24"("c47")))) AS "r26"("c52", "c53", "c54")
+WITH NO DATA;
+
+ALTER TABLE "qti_traits"."__stored_zhqhixrj6e" ADD CONSTRAINT "__item_trait_key_package_path_trait_qvktrb5y3u" PRIMARY KEY ("package", "path", "trait");
+
+REVOKE ALL ON TABLE "qti_traits"."__stored_zhqhixrj6e" FROM PUBLIC;
+
+INSERT INTO "qti"."__stored_wyciv4xk6w" ("package", "path")
+SELECT "r1"."c23" AS "package", "r1"."c24" AS "path"
+FROM (SELECT DISTINCT "r2"."package", "r2"."path" FROM "qti"."typed_declaration_name" AS "r2" WHERE "r2"."base_type" = 2::smallint AND EXISTS (SELECT 1 FROM (SELECT "r4"."package" FROM "qti"."declaration_name" AS "r4" WHERE "r4"."cardinality" = 0::smallint AND "r4"."declaration_kind" = 3::smallint AND "r4"."identifier" = 'SCORE'::"pg_catalog"."text" AND "r4"."package" = "r2"."package" AND "r4"."path" = "r2"."path" AND "r4"."start" = "r2"."start" OFFSET 0) AS "r3"("c17"))) AS "r1"("c23", "c24");
+
+INSERT INTO "qti_traits"."__stored_gtia2e2bzi" ("document", "item_package", "package", "path", "start", "trait")
+SELECT "r6"."c5" AS "document", "r6"."c6" AS "itemPackage", "r5"."package" AS "package", "r5"."path" AS "path", "r5"."start" AS "start", "r5"."trait" AS "trait"
+FROM "qti"."item_ref_trait" AS "r5" CROSS JOIN LATERAL (SELECT "r7"."document", "r7"."item_package" FROM "qti"."test_member" AS "r7" WHERE "r5"."package" = "r7"."package" AND "r5"."path" = "r7"."path" AND "r5"."start" = "r7"."start" OFFSET 0) AS "r6"("c5", "c6");
+
+INSERT INTO "qti_traits"."__stored_zhqhixrj6e" ("package", "path", "trait")
+SELECT "r8"."c52" AS "package", "r8"."c53" AS "path", "r8"."c54"::"qti"."item_trait_kind" AS "trait"
+FROM ((SELECT "r9"."c52", "r9"."c53", "r9"."c54" FROM (SELECT "r10"."package", "r10"."path", 0::smallint FROM "qti"."item_mode" AS "r10" WHERE "r10"."adaptive" = true OFFSET 0) AS "r9"("c52", "c53", "c54") UNION SELECT "r11"."c52", "r11"."c53", "r11"."c54" FROM (SELECT "r12"."package", "r12"."path", 2::smallint FROM "qti"."item_mode" AS "r12" WHERE "r12"."has_template_processing" = true OFFSET 0) AS "r11"("c52", "c53", "c54") UNION SELECT "r13"."c52", "r13"."c53", "r13"."c54" FROM (SELECT "r14"."package", "r14"."path", 4::smallint FROM "qti"."interaction" AS "r14" WHERE "r14"."kind" = 21::smallint OFFSET 0) AS "r13"("c52", "c53", "c54") UNION SELECT "r15"."c52", "r15"."c53", "r15"."c54" FROM (SELECT "r16"."package", "r16"."path", 1::smallint FROM "qti"."typed_declaration_name" AS "r16" WHERE "r16"."base_type" = 10::smallint OFFSET 0) AS "r15"("c52", "c53", "c54") UNION SELECT "r17"."c52", "r17"."c53", "r17"."c54" FROM (SELECT "r18"."package", "r18"."path", 3::smallint FROM "qti"."document" AS "r18" WHERE "r18"."root" = 0::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r20"."package" FROM "qti"."__stored_wyciv4xk6w" AS "r20" WHERE "r20"."package" = "r18"."package" AND "r20"."path" = "r18"."path" OFFSET 0) AS "r19"("c47")) OFFSET 0) AS "r17"("c52", "c53", "c54"))) AS "r8"("c52", "c53", "c54");
+
 CREATE TABLE "qti"."__package_founding_uhrajutine" (
   "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
   "__founder" "pg_catalog"."xid8" NOT NULL,
@@ -939,6 +981,18 @@ COMMENT ON CONSTRAINT "__typed_declaration_name_fk_package_path_start_uqqdbhbjbn
 COMMENT ON CONSTRAINT "__uncounting_end_attempt_fk_package_path_start_kind_7opmnzn4zb" ON "qti"."uncounting_end_attempt" IS 'foreign key UncountingEndAttempt(package, path, start, kind) to Interaction(package, path, start, kind)';
 
 COMMENT ON CONSTRAINT "__undeliverable_test_fk_package_path_mfoa63pqjc" ON "qti"."undeliverable_test" IS 'foreign key UndeliverableTest(package, path) to TestRoot(package, path)';
+
+COMMENT ON TABLE "qti"."__stored_wyciv4xk6w" IS 'stored canonical relation 232fa50baa3182ee8c6cd6c5d4230e871595edcfac6e02b97a8ffb85bd39e295';
+
+COMMENT ON CONSTRAINT "__canonical_232_fa_50_baa_3182_ee_key_package_path_g5nsr2c26n" ON "qti"."__stored_wyciv4xk6w" IS 'key __canonical_232fa50baa3182ee(package, path)';
+
+COMMENT ON TABLE "qti_traits"."__stored_gtia2e2bzi" IS 'stored canonical relation 7220ddb11b94171f92568ebc11937488872b5e26993ae44c587674cc912d0ed5';
+
+COMMENT ON CONSTRAINT "__item_ref_trait_item_key_package_path_start_trait_s53loiagoa" ON "qti_traits"."__stored_gtia2e2bzi" IS 'key ItemRefTraitItem(package, path, start, trait)';
+
+COMMENT ON TABLE "qti_traits"."__stored_zhqhixrj6e" IS 'stored canonical relation c96db4cc0c259f7e70e3b1dccd9a0ceb00c6854e6b590717211423abc914a97f';
+
+COMMENT ON CONSTRAINT "__item_trait_key_package_path_trait_qvktrb5y3u" ON "qti_traits"."__stored_zhqhixrj6e" IS 'key ItemTrait(package, path, trait)';
 
 COMMENT ON TABLE "qti"."__package_founding_uhrajutine" IS 'founding of unit Package';
 
