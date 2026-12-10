@@ -74,6 +74,7 @@ import * as g from "@bjornpagen/grizzle";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import type { AccessForAllPnp } from "@qti-pie/afa-pnp/model.ts";
 import { writePnpDocument } from "@qti-pie/afa-pnp/write.ts";
+import { choiceSequences, shuffleSeed } from "@qti-pie/plate";
 import { Effect, Option, Schema } from "effect";
 import { Base64 } from "effect/encoding";
 import { CatEngineUnbound } from "#ledger/cat/registrations.ts";
@@ -270,6 +271,12 @@ const sentPnpOf = (
   const bytes = new TextEncoder().encode(writePnpDocument({ _tag: "access-for-all-pnp", profile }));
   return { digest: g.Sha256.ofBytes(bytes), text: Base64.encode(bytes) };
 };
+
+/**
+ * An item a submission reports as its close leaves it, before the report adds what its page showed
+ * (its choice sequences, `#ledger/cat-report.ts` ReportedItem).
+ */
+type ClosedItem = Omit<ReportedItem, "choiceSequences">;
 
 /**
  * An answer's result, admitted.
@@ -1065,7 +1072,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         takenAt: graded.readAt,
         undeclared: [],
         values,
-      } satisfies ReportedItem;
+      } satisfies ClosedItem;
     });
 
   /**
@@ -1488,15 +1495,19 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
     });
 
   /**
-   * An item a submission reports with what its engine fed it (reading `cat-maximal-report`): each
-   * outcome it declares that its engine fed at the engine's latest value, and each it declares none
-   * of, as the engine gave it.
+   * An item a submission reports with what its engine fed it and what its page showed (reading
+   * `cat-maximal-report`): each outcome it declares that its engine fed at the engine's latest
+   * value, and each it declares none of, as the engine gave it; and the choice sequence of each
+   * response its shuffled interaction binds, the order plate presents its choices in under the
+   * item session's shuffle seed as the served opening draws it (`#ledger/served-item.ts`
+   * openSessionItem: `shuffleSeed` of the decision's seed, the item document's package and the
+   * item's identifier), none for an item plate leaves unchecked, which no page shows.
    *
    * @param reported - The item, as its closing attempt holds it.
    * @param of - Its item, by its package and document.
    * @returns The item.
    */
-  const withKept = (reported: ReportedItem, of: ItemOf) =>
+  const withKept = (reported: ClosedItem, of: ItemOf) =>
     Effect.gen(function* kept() {
       const values = new Map(reported.values);
       const undeclared: OutcomeVariable[] = [];
@@ -1509,7 +1520,17 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         }
       }
 
-      return { ...reported, undeclared, values } satisfies ReportedItem;
+      const opened = yield* env.programs.accepted({ package: of.package, path: of.path });
+      const sequences = Option.match(opened, {
+        onNone: (): ReadonlyMap<string, readonly string[]> => new Map(),
+        onSome: (accepted) =>
+          choiceSequences(
+            accepted,
+            shuffleSeed(rows.seed, { identifier: reported.item.identifier, package: of.package }),
+          ),
+      });
+
+      return { ...reported, choiceSequences: sequences, undeclared, values } satisfies ReportedItem;
     });
 
   /**
@@ -1678,7 +1699,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
     section: bigint,
     session: { readonly engine: string; readonly identifier: string },
     at: { readonly s: bigint; readonly shown: ReadonlySet<string> },
-    items: readonly ReportedItem[],
+    items: readonly ClosedItem[],
     claim: { readonly closing: boolean; readonly now: bigint },
   ) =>
     Effect.gen(function* submitting() {
@@ -1827,7 +1848,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         responses: answered.responses,
         result,
       });
-      const items: ReportedItem[] = [];
+      const items: ClosedItem[] = [];
       for (const each of presentedOf(section)) {
         if (sameItem(each.member, member)) {
           const [completion] = catValuesOf(result.completionStatus);
@@ -1913,7 +1934,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
           continue;
         }
 
-        const items: ReportedItem[] = [];
+        const items: ClosedItem[] = [];
         for (const each of presented) {
           const closed = closedBy.get(itemKeyOf(each.member));
           if (closed === undefined) {

@@ -165,9 +165,9 @@ type is text:
     same at every submission (reading `cat-datestamps`), status `final`, and its declared and built-in response,
     template and outcome variables at the claim, typed as their declarations (reading `cat-builtins`), and the
     undeclared outcomes this session's engine set on it, at their values in force; `choiceSequence` where its
-    interaction shuffles, no `correctResponse`, no `candidateComment`, no context variable (reading
-    `cat-context-variables`); a skipped item's with no declared response variable and no `SCORE` (reading
-    `cat-skipped-item`);
+    interaction shuffles, the order plate presented its choices in under the item session's shuffle seed, derived and
+    never stored; no `correctResponse`, no `candidateComment`, no context variable (reading `cat-context-variables`);
+    a skipped item's with no declared response variable and no `SCORE` (reading `cat-skipped-item`);
   - a `TestResult` with the test's identifier, the instant the claim's step read the sitting, the test's declared
     outcomes at one run of its outcome processing at the claim, and the undeclared outcomes this session's engine
     set, at their values in force;

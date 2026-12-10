@@ -14,9 +14,11 @@ import { treeElementOf, xmlElementOf } from "@qti-pie/pantry/export/element.ts";
 import { addRow, emptyScan } from "@qti-pie/pantry/export/pages.ts";
 import { documentXml, treeXml } from "@qti-pie/pantry/export/render.ts";
 import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
+import { acceptedItem, openAdmitted } from "@qti-pie/plate";
+import type { Accepted } from "@qti-pie/plate";
 import { compileItem, compileTest } from "@qti-pie/processing";
 import type { CompiledItem, CompiledTest, Digest, XmlElement } from "@qti-pie/processing";
-import { Array as Arr, Effect, Schema } from "effect";
+import { Array as Arr, Effect, Option, Schema } from "effect";
 
 /**
  * A published document by its key.
@@ -33,10 +35,12 @@ export interface DocumentKey {
 export type DocumentRows = Parameters<typeof documentXml>[1];
 
 /**
- * A document as the compiler reads it: its root element, each element at its `start`, and the
- * SHA-256 of the bytes the export writes it as, which its program's proof names.
+ * A document as the compiler reads it: its root element, each element at its `start`, the bytes
+ * the export writes it as, which plate opens it from, and their SHA-256, which its program's proof
+ * names.
  */
 export interface ProgramInput {
+  readonly bytes: Uint8Array;
   readonly digest: Digest;
   readonly root: XmlElement;
 }
@@ -83,6 +87,7 @@ export const scannedInputOf = (
   const scanned = Arr.fromIterable(rows);
 
   return Effect.map(documentXml(key, scanned), (bytes) => ({
+    bytes,
     digest: digestOf(bytes),
     root: xmlElementOf(Arr.reduce(scanned, emptyScan(), addRow)),
   }));
@@ -99,7 +104,11 @@ export const scannedInputOf = (
 export const treeInputOf = (
   tree: QtiPackage["documents"][number]["tree"],
 ): Effect.Effect<ProgramInput, EncodeError> =>
-  Effect.map(treeXml(tree), (bytes) => ({ digest: digestOf(bytes), root: treeElementOf(tree) }));
+  Effect.map(treeXml(tree), (bytes) => ({
+    bytes,
+    digest: digestOf(bytes),
+    root: treeElementOf(tree),
+  }));
 
 /**
  * A process's compiled programs, one cache a process: each document compiled once, whichever
@@ -107,9 +116,12 @@ export const treeInputOf = (
  *
  * @returns The cache: `over` reads through one reader, a call's own (its login's read of a
  *   published document, {@link scannedInputOf} over its scan's rows), and gives the item and test
- *   programs by document key.
+ *   programs by document key, and each item as plate accepts it (`openAdmitted` of the bytes the
+ *   export writes, `acceptedItem`), none where plate leaves it unchecked: what a CAT 1.0 report
+ *   reads a shuffled interaction's presented order from (`#ledger/cat-step.ts`).
  */
 export const programCache = () => {
+  const accepted = new Map<string, Option.Option<Accepted>>();
   const items = new Map<string, CompiledItem>();
   const tests = new Map<string, CompiledTest>();
 
@@ -153,7 +165,22 @@ export const programCache = () => {
         : Effect.succeed(cached);
     };
 
-    return { item, test } as const;
+    const acceptedOf = (key: DocumentKey): Effect.Effect<Option.Option<Accepted>, E, R> => {
+      const cached = accepted.get(cacheKeyOf(key));
+
+      return cached === undefined
+        ? Effect.flatMap(inputOf(key), ({ bytes }) =>
+            Effect.map(openAdmitted(key.path, bytes), (verdict) => {
+              const opened = acceptedItem(verdict);
+              accepted.set(cacheKeyOf(key), opened);
+
+              return opened;
+            }),
+          )
+        : Effect.succeed(cached);
+    };
+
+    return { accepted: acceptedOf, item, test } as const;
   };
 
   return { over } as const;

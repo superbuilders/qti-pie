@@ -41,6 +41,7 @@ import type {
 import { textValue } from "@qti-pie/processing/value.ts";
 import type { Value, ValueType } from "@qti-pie/processing/value.ts";
 import { Effect, Option, Schema } from "effect";
+import type { Accepted } from "@qti-pie/plate";
 import type { DocumentKey } from "#ledger/grading/programs.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
 import { valueOf, valuesOf } from "#ledger/value-cells.ts";
@@ -187,9 +188,11 @@ class TakeFailed extends Schema.TaggedError<TakeFailed>()("TakeFailed", {
 }) {}
 
 /**
- * The compiled programs a grade reads, by document key.
+ * The compiled programs a grade reads, by document key, and each item as plate accepts it, none
+ * where plate leaves it unchecked (`#ledger/grading/programs.ts` programCache).
  */
 export interface Programs<E, R> {
+  readonly accepted: (key: DocumentKey) => Effect.Effect<Option.Option<Accepted>, E, R>;
   readonly item: (key: DocumentKey) => Effect.Effect<CompiledItem, E, R>;
   readonly test: (
     key: DocumentKey,

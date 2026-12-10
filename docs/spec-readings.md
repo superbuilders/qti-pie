@@ -7505,9 +7505,12 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
        variables carry `choiceSequence` where the bound interaction has `shuffle="true"` (IM §7.1.12.4, "should be
        reported"): one sequence of identifiers, sent as one `IdentifierList` (the attribute is [0..*], IM §7.1.12.4, and
        one list holds the sequence), every choice of the interaction in the order the candidate was shown it, a match
-       interaction's two sets one after the other in document order; they carry no `correctResponse` (optional,
-       IM §7.1.12.5, and no current value); `candidateComment` is never sent (the delivery level holds `allow-comment`
-       false);
+       interaction's two sets one after the other in document order: plate's presented order of the item (its
+       `choiceSequences`), under the item session's shuffle seed as the served opening draws it (`shuffleSeed` of the
+       decision's seed, the item's package and its identifier), derived at each report and never stored, since the
+       seed and the document fix it; a response is the first interaction's that binds it; they carry no
+       `correctResponse` (optional, IM §7.1.12.5, and no current value); `candidateComment` is never sent (the delivery
+       level holds `allow-comment` false);
      - every variable sent carries its declaration's cardinality and base type, no base type for a record (IM §7.1.9.3,
        §7.1.12.3, §7.1.17.3), and its value in the form reading `cat-value-forms` gives; an outcome carries its
        declaration's views ("must be copied to the report", IM §7.1.9.4) and its interpretation, long interpretation,

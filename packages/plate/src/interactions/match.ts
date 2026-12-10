@@ -227,7 +227,7 @@ interface MatchPayload {
  * @param seed The configuration's `seed`.
  * @returns The set's choices, in presented order.
  */
-const presented = <C extends { readonly fixed: boolean; readonly identifier: string }>(
+export const presented = <C extends { readonly fixed: boolean; readonly identifier: string }>(
   interaction: Pick<MatchInteraction, "response" | "shuffle">,
   set: { readonly choices: readonly C[]; readonly name: "sources" | "targets" },
   seed: string,

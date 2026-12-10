@@ -57,7 +57,7 @@
  *
  * @module
  */
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -125,7 +125,8 @@ const DECISION = toDecisionSeed("5c2e8a71-3f94-4d06-b1e7-9a4c0d6f2b58");
 const asi = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 
 /**
- * A choice item of identifier `identifier`, correct at `A`, its `SCORE` by `match_correct`.
+ * A choice item of identifier `identifier`, correct at `A`, its `SCORE` by `match_correct`, its
+ * interaction shuffling `A`, `B` and `C`, `D` fixed last.
  *
  * @param identifier - The item's identifier.
  * @returns Its text.
@@ -138,9 +139,11 @@ const itemOf = (identifier: string): string =>
     "</qti-response-declaration>",
     '<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>',
     "<qti-item-body>",
-    '<qti-choice-interaction response-identifier="RESPONSE" max-choices="1">',
+    '<qti-choice-interaction response-identifier="RESPONSE" max-choices="1" shuffle="true">',
     '<qti-simple-choice identifier="A">A</qti-simple-choice>',
     '<qti-simple-choice identifier="B">B</qti-simple-choice>',
+    '<qti-simple-choice identifier="C">C</qti-simple-choice>',
+    '<qti-simple-choice identifier="D" fixed="true">D</qti-simple-choice>',
     "</qti-choice-interaction>",
     "</qti-item-body>",
     '<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/>',
@@ -663,6 +666,69 @@ const datestampsOf = (input: unknown) =>
   }));
 
 /**
+ * What a `submitResults` call reports of each item's choices: each item result's identifier and
+ * each response variable's `choiceSequence`.
+ */
+const Sequenced = Schema.Struct({
+  resultSet: Schema.Struct({
+    assessmentResult: Schema.Struct({
+      itemResult: Schema.Array(
+        Schema.Struct({
+          identifier: Schema.String,
+          responseVariables: Schema.Array(
+            Schema.Struct({
+              choiceSequence: Schema.optional(Schema.Array(Schema.String)),
+              identifier: Schema.String,
+            }),
+          ),
+        }),
+      ),
+    }),
+  }),
+});
+
+/**
+ * A `submitResults` call's choice sequences: each item's, by its identifier, each by the response
+ * variable that carries one.
+ *
+ * @param input - The call's in parameters.
+ * @returns The sequences.
+ */
+const sequencesOf = (input: unknown) =>
+  Effect.map(Schema.decodeUnknownEffect(Sequenced)(input), ({ resultSet }) =>
+    resultSet.assessmentResult.itemResult.map((each) => ({
+      identifier: each.identifier,
+      sequences: each.responseVariables.flatMap(({ choiceSequence, identifier }) =>
+        choiceSequence === undefined ? [] : [{ choiceSequence, identifier }],
+      ),
+    })),
+  );
+
+/**
+ * The order the candidate is shown a choice item's choices in (reading `cat-maximal-report`), from
+ * the definition of a served item's shuffle alone, none of plate's or the ledger's code: the
+ * item's shuffle seed, HMAC-SHA-256 keyed by the decision's seed over `shuffle`, the package and
+ * the item's identifier, written in hex; `A`, `B` and `C` ranked by HMAC-SHA-256 keyed by that
+ * seed over the response's identifier and the choice's, in ascending hex; then `D`, fixed at its
+ * document position, last. Fields are joined by U+001F.
+ *
+ * @param identifier - The item's identifier.
+ * @returns The order, as the one `IdentifierList` a report sends.
+ */
+const shownOrderOf = (identifier: string): string => {
+  const keyed = (key: string, fields: readonly string[]) =>
+    createHmac("sha256", key).update(fields.join("\u001F")).digest("hex");
+  const seed = keyed(DECISION, ["shuffle", testPackage, identifier]);
+  const ranked = ["A", "B", "C"].toSorted((x, y) => {
+    const [a, b] = [keyed(seed, ["RESPONSE", x]), keyed(seed, ["RESPONSE", y])];
+
+    return a < b ? -1 : a > b ? 1 : 0;
+  });
+
+  return [...ranked, "D"].join(" ");
+};
+
+/**
  * An item the oracle states a submission reports: answered `A`, so `SCORE` 1, closed, at `place`.
  *
  * @param identifier - The item's identifier.
@@ -972,6 +1038,20 @@ describe("CAT 1.0's candidate sessions", () => {
                 sessionState: "st-1",
               },
               "submission 2 reports a and b, every pool item presented, with stage 1's state",
+            );
+            assert.deepStrictEqual(
+              yield* sequencesOf(scripted.calls[2]?.input),
+              [
+                {
+                  identifier: "a",
+                  sequences: [{ choiceSequence: [shownOrderOf("a")], identifier: "RESPONSE" }],
+                },
+                {
+                  identifier: "b",
+                  sequences: [{ choiceSequence: [shownOrderOf("b")], identifier: "RESPONSE" }],
+                },
+              ],
+              "each item's RESPONSE carries its choices in the order the candidate was shown them, one IdentifierList, and no built-in carries one (IM §7.1.12.4; reading cat-maximal-report)",
             );
             const dated = [
               yield* datestampsOf(scripted.calls[1]?.input),

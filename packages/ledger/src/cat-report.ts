@@ -24,9 +24,10 @@
  *   the test declares none of, as the engine gave it.
  *
  * A delivered test holds no templated item (`#ledger/delivery.ts` "Delivered shape"), so no item
- * reports a template variable; the render's shuffle is the plate's, so no response reports a
- * `choiceSequence`; and a value of base type `file` has no lexical form here, so a file variable
- * reports its declaration and no value.
+ * reports a template variable; a response its shuffled interaction binds carries its
+ * `choiceSequence`, the order plate presented its choices in under the item session's shuffle seed
+ * (`#ledger/cat-step.ts`); and a value of base type `file` has no lexical form here, so a file
+ * variable reports its declaration and no value.
  *
  * A skip (a `DefaultSubmission`) is reported as any closed item, its declared responses and
  * `SCORE` with it, which reading `cat-skipped-item` leaves out, a gap the census records.
@@ -49,15 +50,17 @@ import type {
 } from "#ledger/cat/seam.ts";
 
 /**
- * An item a submission reports: its item ref's identifier, its place in the sitting, the instant,
- * in microseconds on the database's clock, of the read its closing attempt's grade was computed
- * from (`takenAt`, its datestamp), its item's program, and what its closing attempt holds: its
- * responses and outcomes (an outcome its engine fed at the engine's latest value, the value in
- * force, since no processing of the item runs after its close), its completion status, its
- * presented time in seconds and its attempts; and the outcomes its engine set on it that it
- * declares none of, as the engine gave them, at their values in force.
+ * An item a submission reports: the choice sequence of each response its shuffled interaction binds
+ * (plate's `choiceSequences`), its item ref's identifier, its place in the sitting, the instant, in
+ * microseconds on the database's clock, of the read its closing attempt's grade was computed from
+ * (`takenAt`, its datestamp), its item's program, and what its closing attempt holds: its responses
+ * and outcomes (an outcome its engine fed at the engine's latest value, the value in force, since
+ * no processing of the item runs after its close), its completion status, its presented time in
+ * seconds and its attempts; and the outcomes its engine set on it that it declares none of, as the
+ * engine gave them, at their values in force.
  */
 export interface ReportedItem {
+  readonly choiceSequences: ReadonlyMap<string, readonly string[]>;
   readonly completionStatus: string;
   readonly duration: number;
   readonly identifier: string;
@@ -170,7 +173,9 @@ const heldOf = (declaration: Declaration, values: ReadonlyMap<string, Value>) =>
   catValuesOf(values.get(declaration.identifier) ?? { kind: "null", type: declaration.type });
 
 /**
- * Each response variable an item reports: its declared responses, in declaration order, then the
+ * Each response variable an item reports: its declared responses, in declaration order, each bound
+ * to a shuffled interaction with its choice sequence, one `IdentifierList` of the choices in the
+ * order the candidate was shown them (IM §7.1.12.4, reading `cat-maximal-report`), then the
  * built-in `duration` and `numAttempts`.
  *
  * @param reported - The item.
@@ -182,9 +187,12 @@ const responsesOf = (reported: ReportedItem): readonly ResponseVariable[] => [
     .map((declaration) => {
       const values = heldOf(declaration, reported.values);
 
+      const sequence = reported.choiceSequences.get(declaration.identifier);
+
       return {
         ...typeOf(declaration.type),
         candidateResponse: values.length === 0 ? {} : { value: values },
+        ...(sequence === undefined ? {} : { choiceSequence: [sequence.join(" ")] }),
         identifier: declaration.identifier,
       };
     }),

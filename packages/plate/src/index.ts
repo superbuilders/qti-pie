@@ -5,7 +5,9 @@
  *
  * `openAdmitted` opens a document the database admitted, and `acceptedItem` takes the accepted item
  * from its verdict. `configure` decodes the host's settings. `shuffleSeed` derives a served item's
- * shuffle seed from its decision's one seed, and `stageOrder` the order a stage's items show in.
+ * shuffle seed from its decision's one seed, and `stageOrder` the order a stage's items show in;
+ * `choiceSequences` gives the order each shuffled interaction presents its choices in under that
+ * seed, which a CAT 1.0 report sends as `choiceSequence`.
  * Plate grades nothing: the QTI database runs template processing at the take, and response
  * processing, openness and credit in the statement that records an attempt, and the host hands
  * plate the values that statement returns, as an {@link ItemRecord} and a review's `graded`.
@@ -76,6 +78,8 @@ export type { Locale } from "#plate/messages.ts";
 export type { Configuration, ConfigurationInput } from "#plate/configuration.ts";
 
 export { configure, InvalidConfiguration } from "#plate/configuration.ts";
+
+export { choiceSequences } from "#plate/choice-sequence.ts";
 
 export { blockElements, textOfXhtml } from "#plate/interactions/xhtml-text.ts";
 

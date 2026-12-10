@@ -363,8 +363,8 @@ const readingEntries = {
   },
   "cat-maximal-report": {
     owner:
-      "lane ADAPTIVE: `itemResultOf` and `testResultOf` (`src/cat-report.ts`) over the step's read (`src/cat-step.ts`) report every presented pool item with its declared and built-in responses and outcomes and its engine's, and the test's outcomes no other engine owns with its engine's; no response carries its `choiceSequence`, the render's shuffle being the plate's",
-    status: "P",
+      "the ledger's `itemResultOf` and `testResultOf` (`src/cat-report.ts`) over the step's read (`src/cat-step.ts`): every presented pool item with its declared and built-in responses and outcomes and its engine's, each response its shuffled interaction binds with its `choiceSequence`, plate's `choiceSequences` (`src/choice-sequence.ts`) of the item as `programCache` accepts it (`src/grading/programs.ts`) under its session's `shuffleSeed`, and the test's outcomes no other engine owns with its engine's; held by `src/cat-sessions.db.test.ts`",
+    status: "G",
   },
   "cat-metadata-file": {
     owner:

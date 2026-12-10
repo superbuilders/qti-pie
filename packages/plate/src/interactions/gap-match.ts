@@ -285,7 +285,7 @@ const gapsIn = (nodes: readonly BodyNode[]): readonly Gap[] =>
  * @param seed The configuration's `seed`.
  * @returns The choices, in presented order.
  */
-const presented = <L extends Level>(
+export const presented = <L extends Level>(
   interaction: Pick<GapMatchInteraction<L>, "choices" | "response" | "shuffle">,
   seed: string,
 ): readonly GapMatchChoice<L>[] =>

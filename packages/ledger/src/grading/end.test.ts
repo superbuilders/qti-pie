@@ -99,6 +99,7 @@ const programs = programCache().over(({ path }: DocumentKey) => {
   const bytes = new TextEncoder().encode(text);
 
   return Effect.map(Effect.orDie(readXml(bytes)), (document) => ({
+    bytes,
     digest: digestOf(bytes),
     root: numbered(document.root),
   }));
