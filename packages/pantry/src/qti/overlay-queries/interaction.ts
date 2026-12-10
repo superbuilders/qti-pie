@@ -34,7 +34,6 @@ import {
   PlacedBinding,
 } from "#pantry/qti/interactions.ts";
 import { doublesInOrder } from "#pantry/qti/declarations.ts";
-import { parsedNumericBytes } from "#pantry/qti/limits.ts";
 import { VariableRef } from "#pantry/qti/expressions.ts";
 import {
   attributeValues,
@@ -841,13 +840,21 @@ const OutsideFeedback = g.derived(
 );
 
 /**
+ * Every decimal text, `numericText`'s language with no byte bound: a match of `numericText` is
+ * one within the bytes `Text.parseNumeric` reads, so a match of this and not of that is a decimal
+ * past them ("Key text bound").
+ */
+const decimalText = g.Text.pattern(g.numericText.source);
+
+/**
  * The interaction overlays' rules over their node, each named by its oracle law:
  *
  * - **"Aria value range"** (§5.2.31, reading `no-advisory-reading`) and **"Slider bounds"** (reading
  *   `schematron-intent`) over each element's two read bounds; and **"Key text bound"** over a
  *   pair's ARIA bound that is an `xs:decimal` past the bytes `Text.parseNumeric` reads
- *   (`parsedNumericBytes`), which can name a decimal PostgreSQL's numeric does not hold: a stated
- *   limit of the representation, where "Aria value range" holds by its own arm.
+ *   (`numericText`'s bound, `parsedNumericBytes`), which can name a decimal PostgreSQL's numeric
+ *   does not hold: a stated limit of the representation, where "Aria value range" holds by its own
+ *   arm.
  * - **"Binding cardinality"** (reading `binding-and-count-sentences`): a single response bound by an
  *   interaction whose most count decides its cardinality takes a most of 1, where that most has a
  *   value; and a gap match bound to a single response encloses at most one gap (spec reading
@@ -909,29 +916,9 @@ export const interactionOverlayLawsByName = {
       r.or([
         r.not(g.Text.matches(r.min, g.numericText)),
         r.not(g.Text.matches(r.max, g.numericText)),
-        r.gt(g.Text.octetLength(r.min), parsedNumericBytes),
-        r.gt(g.Text.octetLength(r.max), parsedNumericBytes),
         r.le(
-          g.Logic.when(
-            g.Text.matches(r.min, g.numericText),
-            (min) =>
-              g.Logic.when(
-                g.Num.within(g.Text.octetLength(min), 0, parsedNumericBytes),
-                () => g.Text.parseNumeric(min),
-                0n,
-              ),
-            0n,
-          ),
-          g.Logic.when(
-            g.Text.matches(r.max, g.numericText),
-            (max) =>
-              g.Logic.when(
-                g.Num.within(g.Text.octetLength(max), 0, parsedNumericBytes),
-                () => g.Text.parseNumeric(max),
-                0n,
-              ),
-            0n,
-          ),
+          g.Logic.when(g.Text.matches(r.min, g.numericText), (min) => g.Text.parseNumeric(min), 0n),
+          g.Logic.when(g.Text.matches(r.max, g.numericText), (max) => g.Text.parseNumeric(max), 0n),
         ),
       ]),
     ),
@@ -1013,14 +1000,8 @@ export const interactionOverlayLawsByName = {
   "Key text bound": declared("Key text bound", [
     g.check("Key_text_bound", AriaBounds, (r) =>
       r.and([
-        r.or([
-          r.not(g.Text.matches(r.min, g.numericText)),
-          r.le(g.Text.octetLength(r.min), parsedNumericBytes),
-        ]),
-        r.or([
-          r.not(g.Text.matches(r.max, g.numericText)),
-          r.le(g.Text.octetLength(r.max), parsedNumericBytes),
-        ]),
+        r.or([r.not(g.Text.matches(r.min, decimalText)), g.Text.matches(r.min, g.numericText)]),
+        r.or([r.not(g.Text.matches(r.max, decimalText)), g.Text.matches(r.max, g.numericText)]),
       ]),
     ),
   ]),

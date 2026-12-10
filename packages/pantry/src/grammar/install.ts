@@ -7,7 +7,7 @@
  * `closed.ordered(name, handles)` or `closed.relation(name, fields, key, rows)`. grizzle packs each
  * into a content-addressed constant when a law or a generated field reads it, and installs nothing
  * for one no statement reads. This is the one module under `src/grammar/` that builds with grizzle
- * (`purity.test.ts`; `domains.ts` reads only its published `regexMaxRepeat`), so the generators
+ * (`purity.test.ts`), so the generators
  * stay pure and each schema module imports its rosters and relations from here.
  *
  * The migration states each constant as one hex literal under its row count and digest, which
@@ -1034,7 +1034,7 @@ const kindNamespaceBytes = grammar.installRows.kindNamespaceBytes;
  */
 export const KindNamespace = g.closed.relation(
   "KindNamespace",
-  { kind: g.closedId(NodeKind), namespace: g.str.bytes(kindNamespaceBytes, anyText) },
+  { kind: g.closedId(NodeKind), namespace: g.str.bytes(kindNamespaceBytes) },
   ["kind"],
   grammar.kinds.elementName.rows.map(({ kind, namespace }) => ({ kind, namespace })),
 );

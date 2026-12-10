@@ -697,8 +697,7 @@ const signOf = g.clocked(
       .match(clocks, { banked, child, during, n, part, stage, window })
       .find({ banked, child, during, n, part, stage, window });
   }),
-  { now: "micros" },
-  { now: readingKey },
+  { now: { keys: [readingKey], unit: "micros" } },
 );
 
 /**
@@ -950,11 +949,9 @@ const deliveredTestsOf = g.query(ResultLevel).rule((r) => {
 /**
  * The open candidate session's presence beacon on the database's clock.
  */
-const beaconTest = g.clocked(
-  sittingPrograms.beaconTest.bind({ sittings: namedSitting }),
-  { now: "micros" },
-  { now: readingKey },
-);
+const beaconTest = g.clocked(sittingPrograms.beaconTest.bind({ sittings: namedSitting }), {
+  now: { keys: [readingKey], unit: "micros" },
+});
 
 /**
  * An end's read, served clocked: the sitting the call names as the grade of its end through the
@@ -1018,29 +1015,23 @@ const runAfterFinal = g.ChangeSet.empty(ResultLevel).insert(
  * A presentation's write, graded: the presentation of the member the call names and the ends of
  * every part it leaves, over the sitting the call names.
  */
-const presentGraded = g.clocked(
-  presentGradedOf(ResultLevel).bind({ sittings: namedSitting }),
-  { now: "micros" },
-  { now: readingKey },
-);
+const presentGraded = g.clocked(presentGradedOf(ResultLevel).bind({ sittings: namedSitting }), {
+  now: { keys: [readingKey], unit: "micros" },
+});
 
 /**
  * A start at the member the call names.
  */
-const startTest = g.clocked(
-  namedStart.bind({ sittings: namedSitting }),
-  { now: "micros" },
-  { now: readingKey },
-);
+const startTest = g.clocked(namedStart.bind({ sittings: namedSitting }), {
+  now: { keys: [readingKey], unit: "micros" },
+});
 
 /**
  * A resumption at the member the call names.
  */
-const resumeTest = g.clocked(
-  namedResume.bind({ sittings: namedSitting }),
-  { now: "micros" },
-  { now: readingKey },
-);
+const resumeTest = g.clocked(namedResume.bind({ sittings: namedSitting }), {
+  now: { keys: [readingKey], unit: "micros" },
+});
 
 /**
  * A pause: a beacon, then a suspension, in one transaction, on the database's clock.
@@ -1049,18 +1040,15 @@ const pauseTest = g.clocked(
   g.ChangeSet.sequence(sittingPrograms.beaconTest, sittingPrograms.suspendTest).bind({
     sittings: namedSitting,
   }),
-  { now: "micros" },
-  { now: readingKey },
+  { now: { keys: [readingKey], unit: "micros" } },
 );
 
 /**
  * A save of the member the call names.
  */
-const saveTestItem = g.clocked(
-  sittingPrograms.saveTestItem.bind({ sittings: namedSitting }),
-  { now: "micros" },
-  { now: readingKey },
-);
+const saveTestItem = g.clocked(sittingPrograms.saveTestItem.bind({ sittings: namedSitting }), {
+  now: { keys: [readingKey], unit: "micros" },
+});
 
 /**
  * The suspension of the sitting the call names.
@@ -1101,22 +1089,18 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
   workload: [
     g.workload(Suite, {
       answerEnding,
-      answerGraded: g.clocked(
-        answerGradedOf(ResultLevel).bind({ sittings: namedSitting }),
-        { now: "micros" },
-        { now: readingKey },
-      ),
+      answerGraded: g.clocked(answerGradedOf(ResultLevel).bind({ sittings: namedSitting }), {
+        now: { keys: [readingKey], unit: "micros" },
+      }),
       answerInputs,
       applicationRubricsOf,
       applicationsOf,
       attemptsOf,
       awaitingEvaluationsOf,
       catAbortsOf,
-      catAnswerGraded: g.clocked(
-        catAnswerGradedOf(ResultLevel).bind({ sittings: namedSitting }),
-        { now: "micros" },
-        { now: readingKey },
-      ),
+      catAnswerGraded: g.clocked(catAnswerGradedOf(ResultLevel).bind({ sittings: namedSitting }), {
+        now: { keys: [readingKey], unit: "micros" },
+      }),
       catEndPartGraded: catEndPartGradedOf(ResultLevel).bind({ sittings: namedSitting }),
       catInputs: g.clocked(catInputsOf(ResultLevel), { readAt: "micros" }),
       catLuid: catLuidOf(ResultLevel),
@@ -1125,8 +1109,7 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
           takeSitting,
           catStartGradedOf(ResultLevel).bind({ sittings: namedSitting }),
         ),
-        { now: "micros" },
-        { now: readingKey },
+        { now: { keys: [readingKey], unit: "micros" } },
       ),
       catOpenInputs: g.clocked(catOpenInputsOf(ResultLevel), { readAt: "micros" }),
       catPnpsOf,
@@ -1136,11 +1119,9 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       catSectionFilesOf: catSectionFilesOf(ResultLevel),
       catSectionMediaOf: catSectionMediaOf(ResultLevel),
       catSectionsUsableOf: catSectionsUsableOf(ResultLevel),
-      catStart: g.clocked(
-        catStartGradedOf(ResultLevel).bind({ sittings: namedSitting }),
-        { now: "micros" },
-        { now: readingKey },
-      ),
+      catStart: g.clocked(catStartGradedOf(ResultLevel).bind({ sittings: namedSitting }), {
+        now: { keys: [readingKey], unit: "micros" },
+      }),
       catUnknownSections: catUnknownSectionsOf(ResultLevel),
       completionsOf,
       creditsOf,
@@ -1166,11 +1147,9 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       presentGraded,
       presentTimesOf,
       presentationsOf,
-      resumeLastTest: g.clocked(
-        lastResume.bind({ sittings: namedSitting }),
-        { now: "micros" },
-        { now: readingKey },
-      ),
+      resumeLastTest: g.clocked(lastResume.bind({ sittings: namedSitting }), {
+        now: { keys: [readingKey], unit: "micros" },
+      }),
       resumeTest,
       reviewOf,
       runAfterFinal,
@@ -1184,11 +1163,9 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       snapshotMultiplesOf,
       snapshotSinglesOf,
       stageFacts,
-      startFirstTest: g.clocked(
-        firstStart.bind({ sittings: namedSitting }),
-        { now: "micros" },
-        { now: readingKey },
-      ),
+      startFirstTest: g.clocked(firstStart.bind({ sittings: namedSitting }), {
+        now: { keys: [readingKey], unit: "micros" },
+      }),
       startTest,
       statusesOf,
       storedDocumentOf,
@@ -1299,11 +1276,7 @@ export const seatedSuspendWorkload = g.workload(SeatRunner, { suspendTest: seate
  * row, as metis's entry learns it.
  */
 export const seatedStartWorkload = g.workload(SeatRunner, {
-  startTest: g.clocked(
-    namedStart.bind({ sittings: seatedSitting }),
-    { now: "micros" },
-    {
-      now: readingKey,
-    },
-  ),
+  startTest: g.clocked(namedStart.bind({ sittings: seatedSitting }), {
+    now: { keys: [readingKey], unit: "micros" },
+  }),
 });

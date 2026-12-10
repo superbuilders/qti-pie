@@ -38,7 +38,7 @@ import {
 } from "#pantry/test/host-judge.ts";
 import type { RowReading } from "#pantry/test/host-judge.ts";
 import { identityOf, keyTextBounds } from "#pantry/test/key-copies.ts";
-import { statedLaws, statementLawsOf } from "#pantry/test/law-namer.ts";
+import { oneQtiLaw, statedLaws, statementLawsOf } from "#pantry/test/law-namer.ts";
 
 /**
  * Each statement of `Qti` with its laws, as grizzle's `lawsByStatement` names them
@@ -187,9 +187,9 @@ const patternLaws: readonly PatternLaw[] = writtenLaws.flatMap(([law]) =>
 
 /**
  * Each pattern law's field, as `[relation, field]`: the field of a stored relation whose own
- * pattern law, grizzle's one per field, `sameLaw` holds to be the law. A law of a field the host
- * reads no pattern of here (a generated or accumulated one, whose descriptor carries its type's) is
- * left out, so its verdict is unknown.
+ * pattern law, grizzle's one per field, is the law by its id (`oneQtiLaw`). A law of a field the
+ * host reads no pattern of here (a generated or accumulated one, whose descriptor carries its
+ * type's) is left out, so its verdict is unknown.
  */
 const patternFields: ReadonlyMap<PatternLaw, readonly (readonly [string, string])[]> = (() => {
   const byLaw = new Map<PatternLaw, (readonly [string, string])[]>();
@@ -198,7 +198,7 @@ const patternFields: ReadonlyMap<PatternLaw, readonly (readonly [string, string]
       const law =
         kind === "relation" && patterns !== undefined
           ? patternLaws.find((stated) =>
-              g.sameLaw(stated, {
+              oneQtiLaw(stated, {
                 entry: stated.entry,
                 field,
                 kind: "pattern",
@@ -395,7 +395,7 @@ const refusedVerdicts = (
     }
     case "KeyConflict":
     case "OwnerAbsent": {
-      const law = statedLaws().find(([stated]) => g.sameLaw(stated, refusal.law))?.[0];
+      const law = statedLaws().find(([stated]) => oneQtiLaw(stated, refusal.law))?.[0];
 
       return new Map(
         Option.toArray(Option.fromUndefinedOr(law)).map(

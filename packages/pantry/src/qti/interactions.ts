@@ -1251,9 +1251,9 @@ export const feedbackCardinalities = ["single", "multiple"] as const;
  *   §3.3.3.1), so a value past 256 integer or 255 fraction digits is ordered as any other. A pair
  *   with a value that is no `xs:decimal` holds the law by its own arm, since its value domain alone
  *   refuses it; each parse's otherwise is never read, since that arm holds wherever its guard
- *   fails. The parse reads a text of at most grizzle's `numericTextMaxBytes`, 16,384 (grizzle's
- *   README, "Parsing text", `Text.parseNumeric`), each value a `matchedText` of any length, so the
- *   parse stands under its own byte guard, and an ARIA bound past it, which names a decimal
+ *   fails. The parse reads a match of grizzle's `numericText`, a decimal within its byte bound
+ *   (grizzle's README, "Parsing text", `Text.parseNumeric`), each value a `matchedText` of any
+ *   length, so the match is the parse's one guard, and an ARIA bound past it, which names a decimal
  *   PostgreSQL's numeric may not hold, holds "Aria value range" by its own arm and is refused under
  *   "Key text bound", a stated limit of the representation.
  * - **fragments' references:** each one's row, counted per document and class; one placement row per

@@ -68,7 +68,7 @@ export const CriterionRole = g.closed.ordered("CriterionRole", ["required", "opt
 /**
  * A grader model's id, as the rubric version names it: some text of at most 255 bytes.
  */
-const ModelId = g.str.bytes(255, g.str.regex("^.+$", "su"));
+const ModelId = g.str.and(g.str.bytes(255), g.str.regex("^.+$", "su"));
 
 /**
  * The fields a version's part is keyed under.

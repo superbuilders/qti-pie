@@ -786,7 +786,7 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
               .where(r.lt(at, pending.at))
               .find({ count: r.count() });
           }),
-        "array",
+        "one",
       )
       .attach(
         "evaluations",
@@ -1351,7 +1351,7 @@ export const answerInputsOf = (delivery: DeliveryLevel) => {
     })
     .attach("members", membersOf, "array")
     .attach("attempts", attempts.session, "array")
-    .attach("count", session.countOf, "array")
+    .attach("count", session.countOf, "one")
     .attach("duration", session.durationOf, "array")
     .attach("contexts", contextsOf, "array");
 };
@@ -1390,7 +1390,7 @@ export const itemAnswerInputsOf = (delivery: DeliveryLevel) => {
         .find({ child, package: pkg, path, readAt: r.param("readAt", g.int8), seed, stage });
     })
     .attach("attempts", attempts.session, "array")
-    .attach("count", session.countOf, "array")
+    .attach("count", session.countOf, "one")
     .attach("duration", session.durationOf, "array")
     .attach("contexts", contextsOf, "array");
 };
@@ -1534,7 +1534,7 @@ export const evaluationInputsOf = (delivery: DeliveryLevel) => {
                   .where(r.le(at, carried.at))
                   .find({ count: r.count() });
               }),
-            "array",
+            "one",
           ),
       "array",
     );

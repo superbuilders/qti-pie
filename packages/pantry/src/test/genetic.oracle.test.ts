@@ -17,9 +17,9 @@
  *   keyed by the stated limit it falls under (`#pantry/test/gen/genetic/judge.ts` `limitOf`), so
  *   the fixed entry keeps guarding the cause it closed;
  * - Each known and fixed entry's signature is a class some package can show: a law the host judges
- *   (grizzle's `sameLaw` holds it one of them, its selections included, and an oracle-only law is
- *   one some judged law bears the name of), since a law no statement states or a law the host never
- *   judges can never show, and a fixed entry keyed by it guards nothing;
+ *   (its id, grizzle's `lawIdOf`, is one of theirs, its selections included, and an oracle-only law
+ *   is one some judged law bears the name of), since a law no statement states or a law the host
+ *   never judges can never show, and a fixed entry keyed by it guards nothing;
  * - Each planted value-domain case (`#pantry/test/gen/genetic/planted.dictionary.ts`) lies inside its
  *   domain's lexical space and outside its facets, which the oracle refuses and today's database
  *   does not, so the two disagree on it while it waits on its owner's fix, and must agree on it
@@ -46,7 +46,6 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { boundedShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Option } from "effect";
-import * as g from "@bjornpagen/grizzle";
 import { grammar } from "#pantry/grammar/production.ts";
 import { lawTable } from "#pantry/vocab/laws.ts";
 import { corpusOf } from "#pantry/test/gen/genetic/corpus.ts";
@@ -55,6 +54,7 @@ import type { Budget } from "#pantry/test/gen/genetic/engine.ts";
 import { genomeOf } from "#pantry/test/gen/genetic/genome.ts";
 import { judgedLaws } from "#pantry/test/gen/genetic/host-laws.ts";
 import { noised } from "#pantry/test/gen/genetic/noise.ts";
+import { oneQtiLaw } from "#pantry/test/law-namer.ts";
 import {
   familyOf,
   judgeOne,
@@ -307,7 +307,7 @@ const judgedNames: ReadonlySet<string> = new Set(
 
 /**
  * Whether some package can show a signature's class: for a law the rows break, a law the host
- * judges, which grizzle's `sameLaw` holds one of {@link judgedLaws}, its selections included; for
+ * judges, one of {@link judgedLaws} by its id (`oneQtiLaw`), its selections included; for
  * a law the oracle alone raises, a law some judged law bears the name of, since the disagreement
  * needs the host to hold every statement of the law, and the host never holds a law it does not
  * judge (a law stated only over queries, or a check over one, is never judged). A class that
@@ -322,8 +322,7 @@ const canShow = (signature: Signature): boolean => {
   switch (signature.kind) {
     case "import-only-law": {
       return judgedLaws.some(
-        (law) =>
-          law.kind === signature.law.kind && g.sameLaw(classLawOf(law), classLawOf(signature.law)),
+        (law) => law.kind === signature.law.kind && oneQtiLaw(law, signature.law),
       );
     }
     case "oracle-only-law": {
@@ -676,7 +675,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
     it.effect("keys no signature in both the known and the fixed table", () => oneTable);
 
     /**
-     * Oracle: grizzle's sameLaw against the laws the host judges. Bound: every known and fixed
+     * Oracle: grizzle's lawIdOf against the laws the host judges. Bound: every known and fixed
      * entry's signature, and one unshowable signature of each shape.
      */
     const showable = Effect.sync(() => {

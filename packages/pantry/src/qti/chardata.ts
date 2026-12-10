@@ -279,7 +279,7 @@ export const NamespaceUri = g.law(entryOf("Namespace name"), g.str.regex(`^${uri
  */
 export const ForeignNamespace = g.law(
   entryOf("Key text bound"),
-  g.str.bytes(foreignNameBytes, Chars),
+  g.str.and(g.str.bytes(foreignNameBytes), Chars),
 );
 
 /**
@@ -294,7 +294,7 @@ export const ForeignNamespace = g.law(
  */
 const ForeignLocal = g.law(
   entryOf("Key text bound"),
-  g.str.bytes(foreignNameBytes, g.str.regex(`^${ncName}$`)),
+  g.str.and(g.str.bytes(foreignNameBytes), g.str.regex(`^${ncName}$`)),
 );
 
 /**
@@ -306,7 +306,7 @@ const ForeignLocal = g.law(
  */
 export const ExpandedName = g.law(
   entryOf("Key text bound"),
-  g.str.bytes(foreignNameBytes + 1 + foreignNameBytes, Chars),
+  g.str.and(g.str.bytes(foreignNameBytes + 1 + foreignNameBytes), Chars),
 );
 
 /**

@@ -1,6 +1,7 @@
 /**
  * A package applied through the uploader login as the database tests apply one: its import program
- * read, one edit of its inputs, and the login's `insertWrite` member called on its facts, its
+ * read, one edit of its inputs, and the login's `insertWrite` member called on its facts and its
+ * item refs' traits as the import states them (`foreignTraitsOf`), its
  * refusal by the schema's laws an answer beside its outcome; and the laws a refusal is matched
  * against, read back through the author login. A test judges its own package by its manifest
  * identifier ({@link packageStored}), never by a count of every stored package, so it holds beside
@@ -11,7 +12,7 @@ import type * as g from "@bjornpagen/grizzle";
 import { Duration, Effect } from "effect";
 import { AuthorLogin, UploaderLogin } from "#pantry/db/served.ts";
 import type { Qti } from "#pantry/qti/schema.ts";
-import { readProgram } from "#pantry/import/program.ts";
+import { foreignTraitsOf, readProgram } from "#pantry/import/program.ts";
 import { lawsOfRefusal } from "#pantry/import/refusal.ts";
 import { writtenFactsOf } from "#pantry/import/write.ts";
 import type { PackageInputs } from "#pantry/import/write.ts";
@@ -40,10 +41,14 @@ export const applyEdited = (dir: string, edit: (inputs: PackageInputs) => Packag
     const name = nameOf(dir);
     const program = yield* readProgram(PackageLocation.Directory({ path: dir }), name);
     const db = yield* gRuntime.Db.open((yield* UploaderLogin).roles.uploader, {});
+    const written = writtenFactsOf(edit(program.inputs));
+    const foreign = yield* foreignTraitsOf(written.PackageItemRef, (itemPackage) =>
+      db.workload.itemTraitsOf.once({ facts: {}, params: { package: itemPackage } }),
+    );
     const [applied, outcome] = yield* Effect.timed(
       db.workload.insertWrite
         .once({
-          facts: { insert: writtenFactsOf(edit(program.inputs)) },
+          facts: { insert: { ...written, ItemRefTrait: foreign } },
           params: { package: name },
         })
         .pipe(

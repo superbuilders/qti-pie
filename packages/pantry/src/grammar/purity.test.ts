@@ -283,7 +283,7 @@ describe("the pure layers", () => {
         readFileSync(path.join(sourceRoot, file), "utf-8"),
       ),
       [],
-      "domains.ts reads grizzle's regexMaxRepeat from grizzle-text's regex parser, which no pure layer is kept from",
+      "a pure layer imports grizzle",
     );
   });
 
