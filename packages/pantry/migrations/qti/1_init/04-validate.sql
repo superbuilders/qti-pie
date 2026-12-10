@@ -521,20 +521,6 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__sealed_package_xrwvwh75cj"() FROM PUBLIC;
 
-CREATE OR REPLACE FUNCTION "qti"."__sealed_package_bundle_5svxtemnfw"() RETURNS "pg_catalog"."trigger"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
-AS $$
-DECLARE
-  "__foreign" "pg_catalog"."xid8";
-BEGIN
-  WITH "r1"("c1") AS ( INSERT INTO "qti"."__package_founding_uhrajutine" AS "r2" ("package", "__founder") SELECT DISTINCT "r3"."package", "pg_catalog"."pg_current_xact_id"() FROM "news" AS "r3" ON CONFLICT ("package") DO SELECT RETURNING "r2"."__founder" AS "c1" ) SELECT "r4"."c1" FROM "r1" AS "r4" WHERE "r4"."c1" <> "pg_catalog"."pg_current_xact_id"() INTO "__foreign";
-  IF "pg_catalog"."num_nonnulls"("__foreign") > 0 THEN RAISE EXCEPTION 'a row of sealed unit Package is inserted at a key another transaction founded' USING ERRCODE = 'foreign_key_violation'::"pg_catalog"."text", CONSTRAINT = '__sealed'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'insert every row of unit Package at a key in the transaction that inserts the first of them'::"pg_catalog"."text"; END IF;
-  RETURN NEW;
-END
-$$;
-
-REVOKE EXECUTE ON FUNCTION "qti"."__sealed_package_bundle_5svxtemnfw"() FROM PUBLIC;
-
 CREATE OR REPLACE FUNCTION "qti"."__sealed_package_manifest_g57jhw4aia"() RETURNS "pg_catalog"."trigger"
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
 AS $$
@@ -1142,11 +1128,6 @@ CREATE TRIGGER "__sealed"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__sealed_package_xrwvwh75cj"();
 
 CREATE TRIGGER "__sealed"
-  AFTER INSERT ON "qti"."package_bundle"
-  REFERENCING NEW TABLE AS "news"
-  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__sealed_package_bundle_5svxtemnfw"();
-
-CREATE TRIGGER "__sealed"
   AFTER INSERT ON "qti"."package_manifest"
   REFERENCING NEW TABLE AS "news"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__sealed_package_manifest_g57jhw4aia"();
@@ -1609,18 +1590,6 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__immutable_package_ywso4xifpb"() FROM PUBLIC;
 
-CREATE OR REPLACE FUNCTION "qti"."__immutable_package_bundle_2cvbzh6l76"() RETURNS "pg_catalog"."trigger"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
-AS $$
-BEGIN
-  IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(PackageBundle) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
-  IF "pg_catalog"."record_image_ne"((OLD."bundle", OLD."package"), (NEW."bundle", NEW."package")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(PackageBundle) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
-  RETURN NEW;
-END
-$$;
-
-REVOKE EXECUTE ON FUNCTION "qti"."__immutable_package_bundle_2cvbzh6l76"() FROM PUBLIC;
-
 CREATE OR REPLACE FUNCTION "qti"."__immutable_package_manifest_yjkfranoen"() RETURNS "pg_catalog"."trigger"
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
 AS $$
@@ -2062,14 +2031,6 @@ CREATE TRIGGER "__truncate"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 CREATE TRIGGER "__immutable"
-  BEFORE UPDATE OR DELETE ON "qti"."package_bundle"
-  FOR EACH ROW EXECUTE FUNCTION "qti"."__immutable_package_bundle_2cvbzh6l76"();
-
-CREATE TRIGGER "__truncate"
-  BEFORE TRUNCATE ON "qti"."package_bundle"
-  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
-
-CREATE TRIGGER "__immutable"
   BEFORE UPDATE OR DELETE ON "qti"."package_manifest"
   FOR EACH ROW EXECUTE FUNCTION "qti"."__immutable_package_manifest_yjkfranoen"();
 
@@ -2271,8 +2232,6 @@ COMMENT ON FUNCTION "qti"."__sealed_outcome_hidden_from_candidate_oyekiitlau"() 
 
 COMMENT ON FUNCTION "qti"."__sealed_package_xrwvwh75cj"() IS 'seal guard of Package under unit Package';
 
-COMMENT ON FUNCTION "qti"."__sealed_package_bundle_5svxtemnfw"() IS 'seal guard of PackageBundle under unit Package';
-
 COMMENT ON FUNCTION "qti"."__sealed_package_manifest_g57jhw4aia"() IS 'seal guard of PackageManifest under unit Package';
 
 COMMENT ON FUNCTION "qti"."__sealed_packaged_reference_ptobs6e2u3"() IS 'seal guard of PackagedReference under unit Package';
@@ -2390,8 +2349,6 @@ COMMENT ON FUNCTION "qti"."__immutable_outcome_external_scored_r3suexa4u4"() IS 
 COMMENT ON FUNCTION "qti"."__immutable_outcome_hidden_from_candidate_jqg4agncbs"() IS 'immutability guard of OutcomeHiddenFromCandidate';
 
 COMMENT ON FUNCTION "qti"."__immutable_package_ywso4xifpb"() IS 'immutability guard of Package';
-
-COMMENT ON FUNCTION "qti"."__immutable_package_bundle_2cvbzh6l76"() IS 'immutability guard of PackageBundle';
 
 COMMENT ON FUNCTION "qti"."__immutable_package_manifest_yjkfranoen"() IS 'immutability guard of PackageManifest';
 

@@ -1022,7 +1022,7 @@ export const lawTable = {
   "Stored manifest": {
     rule: "stored-fact",
     source:
-      "design T (~/.cache/qti-pie/schema-audit/design.md §(a)): a multi-document package's manifest is one stored text; a one-document package stores none, its manifest derived on export (package.ts PackageManifest, PackageBundle)",
+      "design T (~/.cache/qti-pie/schema-audit/design.md §(a)): a multi-document package's manifest is one stored text; a one-document package stores none, its manifest derived on export (package.ts PackageManifest)",
   },
   "Stored media": {
     rule: "stored-fact",
