@@ -56,7 +56,7 @@
     "generate:grammar": "node src/grammar/production.generate.ts",
     "grizzle": "grizzle",
     "grizzle:check": "grizzle check grizzle.config.ts",
-    "test": "mkdir -p work/.vp-tmp && TMPDIR=\"$PWD/work/.vp-tmp\" NODE_OPTIONS=\"$NODE_OPTIONS --disable-proto=delete --disable-sigusr1\" vitest run",
+    "test": "mkdir -p work/.vp-tmp && TMPDIR=\"$PWD/work/.vp-tmp\" NODE_OPTIONS=\"$NODE_OPTIONS --disable-proto=delete --disable-sigusr1\" vitest run && TMPDIR=\"$PWD/work/.vp-tmp\" NODE_OPTIONS=\"$NODE_OPTIONS --disable-proto=delete --disable-sigusr1\" vitest run --config vitest.database.config.ts",
     "plan-budget": "plan-budget",
     "plan-budget:memory": "node --disable-proto=delete --disable-sigusr1 scripts/plan-budget-memory.ts"
   },
