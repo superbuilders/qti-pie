@@ -976,6 +976,42 @@ describe("text entry and extended text", () => {
     ]);
   });
 
+  it("refuses at compile an item whose pattern-mask is no Appendix F expression or passes the matcher's bound, naming which (reading `pattern-mask-braces`)", () => {
+    const maskRefusalOf = (mask: string): string => {
+      const compiled = compileItemWith(
+        element("qti-assessment-item", { adaptive: "false", identifier: "q" }, [
+          declared("R", "single", "string"),
+          element("qti-item-body", {}, [
+            element(
+              "qti-text-entry-interaction",
+              { "pattern-mask": mask, "response-identifier": "R" },
+              [],
+            ),
+          ]),
+          element(
+            "qti-outcome-declaration",
+            { "base-type": "float", cardinality: "single", identifier: "SCORE" },
+            [],
+          ),
+          element("qti-response-processing", {}, [
+            element("qti-set-outcome-value", { identifier: "SCORE" }, [
+              element("qti-base-value", { "base-type": "float" }, [text("1")]),
+            ]),
+          ]),
+        ]),
+        { sha256: "3".repeat(64) },
+        table,
+        noRubrics,
+      );
+
+      return compiled.ok ? "compiled" : compiled.refusal.detail;
+    };
+
+    assert.include(maskRefusalOf("a{"), "as an XML Schema regular expression");
+    assert.include(maskRefusalOf(String.raw`((\S+\s+){1,50}){1,50}`), "within the matcher's bound");
+    assert.strictEqual(maskRefusalOf("[a-z]+"), "compiled");
+  });
+
   it("matches a float's mask against the one lexical form writeValue writes, the text plate's typed box matches too: INF, -INF, NaN and -0 by name (GC-MASKS, §5.162.5, XSD xs:double)", () => {
     const floats = [
       0,
@@ -1063,20 +1099,6 @@ describe("text entry and extended text", () => {
       ],
     );
     assert.deepStrictEqual(codes(xhtml, posted(single("string", word("<p>abc</p>"))), true), []);
-  });
-
-  it("gives no reason for a mask that is no Appendix F expression, which QTI gives no meaning", () => {
-    const item = itemOf(
-      [declared("R", "single", "string")],
-      [
-        element(
-          "qti-text-entry-interaction",
-          { "pattern-mask": "(", "response-identifier": "R" },
-          [],
-        ),
-      ],
-    );
-    assert.deepStrictEqual(codes(item, posted(single("string", word("x"))), true), []);
   });
 });
 

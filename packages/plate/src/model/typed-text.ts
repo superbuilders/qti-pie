@@ -29,7 +29,7 @@ import {
   set,
 } from "@qti-pie/crust/regex.ts";
 import type { Typed } from "#plate/held.ts";
-import type { Matcher, RegexNode } from "@qti-pie/crust/regex.ts";
+import type { RegexNode, WholeMatcher } from "@qti-pie/crust/regex.ts";
 import { compileLanguage, languageOf, prefixesOf } from "#plate/model/regex.ts";
 import { nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
 import { readDouble, readInteger, writeValue } from "@qti-pie/processing/lexical.ts";
@@ -479,7 +479,7 @@ const writtenIntegers = (radix: TypedReading["base"]): RegexNode => {
  * The texts a box takes, the text a keystroke would leave in it: those every one of its matchers
  * matches, or every text where it has none ({@link typedEntry}).
  */
-export type TypedEntry = Option.Option<Array.NonEmptyReadonlyArray<Matcher>>;
+export type TypedEntry = Option.Option<Array.NonEmptyReadonlyArray<WholeMatcher>>;
 
 /**
  * Give the texts a box takes ({@link takesTyped}): for an `integer` box, the texts that begin an
@@ -498,11 +498,12 @@ export type TypedEntry = Option.Option<Array.NonEmptyReadonlyArray<Matcher>>;
  * the mask matches, so every text the box holds is on the way to an answer; under a mask some of
  * whose texts are no such integer (a leading zero, a sign), the box may hold a text that begins
  * both and completes to neither, which the mask judges once the child leaves the box. Each is its
- * own matcher, built from the language's shape and run once over a text, so no mask, however great
- * its counts, makes a box's entry costly to build or to check: no automaton of the two is ever
- * made. In any other base the mask matches the value's decimal digits, no text the box shows, so it
- * narrows nothing here. A box whose mask matches no text, or whose mask's texts begin no integer,
- * takes the empty text alone, which {@link takesTyped} takes in every box.
+ * own whole matcher, built within the text analysis's bounds where the entry is made and run once
+ * over a text, so no mask makes a box's entry costly to check, and a language past the bounds has
+ * no matcher and narrows nothing (a mask past them compiles no item). In any other base the mask
+ * matches the value's decimal digits, no text the box shows, so it narrows nothing here. A box
+ * whose mask matches no text, or whose mask's texts begin no integer, takes the empty text alone,
+ * which {@link takesTyped} takes in every box.
  *
  * @param reading How the box's text is read: its base type, and the base an integer is typed in.
  * @param patternMask The interaction's `pattern-mask`, none where the author wrote none; one outside
@@ -522,11 +523,12 @@ export const typedEntry = (
     ? Option.flatMap(Option.fromUndefinedOr(patternMask), languageOf)
     : Option.none();
 
-  return Option.some(
-    Option.match(mask, {
-      onNone: () => [integers] as const,
-      onSome: (language) => [integers, compileLanguage(prefixesOf(language))] as const,
-    }),
+  return Array.match(
+    Array.getSomes([
+      integers,
+      Option.flatMap(mask, (language) => compileLanguage(prefixesOf(language))),
+    ]),
+    { onEmpty: () => Option.none(), onNonEmpty: (matchers) => Option.some(matchers) },
   );
 };
 
@@ -536,9 +538,10 @@ export const typedEntry = (
  * (mastery-track-player 941a86a, `FluencyInteraction.tsx` lines 1326–1327), so a keystroke of any
  * other character is refused, the keyboard's and a keypad's alike, and the box keeps its text.
  */
-export const digitsEntry: TypedEntry = Option.some([
+export const digitsEntry: TypedEntry = Option.map(
   compileLanguage(new RegexBuilder().repeat(set(runsOf("0-9")), 0, "unbounded")),
-]);
+  (digits) => [digits] as const,
+);
 
 /**
  * Decide whether a box takes the text a keystroke would leave in it, a key of a keypad or of the

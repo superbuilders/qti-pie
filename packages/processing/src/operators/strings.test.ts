@@ -7,8 +7,9 @@ import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Formatter } from "effect";
 import type { Expression, VariableRef, VariableRole } from "#processing/ir.ts";
 import { singleBoolean } from "#processing/operators/operator.ts";
-import { Matcher } from "@bjornpagen/grizzle-text/regex/match";
-import { foldCase, matcherOf, stringsOperators } from "#processing/operators/strings.ts";
+import { WholeMatcher } from "@bjornpagen/grizzle-text/regex/whole";
+import { foldCase, stringsOperators } from "#processing/operators/strings.ts";
+import { patternRead } from "#processing/pattern.ts";
 import { valuesOperators } from "#processing/operators/values.ts";
 import {
   element,
@@ -42,6 +43,7 @@ const { run } = testRun(
   {
     broken: { value: textValue("string", "a{") },
     digits: { value: textValue("string", "[0-9]+") },
+    exhausting: { value: textValue("string", String.raw`((\S+\s+){1,50}){1,50}`) },
   },
   {},
 );
@@ -92,6 +94,18 @@ const substring = (caseSensitive: boolean, left: string, right: string): Value =
   );
 
 /**
+ * A pattern's matcher, where the pattern is admitted.
+ *
+ * @param pattern - The pattern.
+ * @returns Its matcher.
+ */
+const admitted = (pattern: string): WholeMatcher => {
+  const read = patternRead(pattern);
+
+  return read.kind === "admitted" ? read.matcher : assert.fail(`${pattern}: ${read.kind}`);
+};
+
+/**
  * A `qti-pattern-match`'s value over a literal pattern.
  *
  * @param pattern - The pattern.
@@ -103,7 +117,7 @@ const patternMatch = (pattern: string, text: string): Value =>
     nodeOf(
       "pattern-match",
       [string(text)],
-      { pattern: { kind: "literal", value: matcherOf(pattern) ?? assert.fail(pattern) } },
+      { pattern: { kind: "literal", value: admitted(pattern) } },
       singleBoolean,
     ),
   );
@@ -266,6 +280,10 @@ describe("the strings family's stated values", () => {
     assert.deepStrictEqual(named("broken", "a{"), booleanNull);
     assert.deepStrictEqual(named("missing", "a"), booleanNull);
   });
+
+  it("pattern-match gives NULL for a {NAME} pattern past the matcher's bound, whose automaton nested overlapping counts multiply, however long the answer: QTI's outcome for a pattern that is none", () => {
+    assert.deepStrictEqual(named("exhausting", "word ".repeat(1000)), booleanNull);
+  });
 });
 
 describe("the strings family's attributes", () => {
@@ -293,6 +311,15 @@ describe("the strings family's attributes", () => {
         0,
       ).ok,
     );
+    const bounded = stringsOperators["pattern-match"].read(
+      element("qti-pattern-match", { pattern: String.raw`((\S+\s+){1,50}){1,50}` }, []),
+      context,
+      0,
+    );
+    assert.isTrue(
+      !bounded.ok && bounded.refusal.detail.includes("within the matcher's bound"),
+      "a literal pattern past the matcher's bound is refused at compile, naming the bound",
+    );
 
     const compiled = stringsOperators["pattern-match"].read(
       element("qti-pattern-match", { pattern: "[0-9]+" }, []),
@@ -302,7 +329,7 @@ describe("the strings family's attributes", () => {
     assert.isTrue(
       compiled.ok &&
         compiled.value.pattern.kind === "literal" &&
-        compiled.value.pattern.value instanceof Matcher,
+        compiled.value.pattern.value instanceof WholeMatcher,
       "a literal pattern's matcher is built once, when the document is compiled, never at a grading",
     );
 

@@ -6,6 +6,7 @@
  *
  * @module
  */
+import type { PatternRead } from "#processing/pattern.ts";
 import type { Digest } from "#processing/graded.ts";
 import type { Rubric } from "#processing/rubric.ts";
 import type { Expression, ItemFilter, LiteralOr, VariableRef } from "#processing/ir.ts";
@@ -225,6 +226,12 @@ export interface Run {
    * compiles an expression that reads them.
    */
   readonly members: (filter: ItemFilter) => readonly MemberState[];
+  /**
+   * The read of a pattern a variable holds at run time (`#processing/pattern.ts`), each distinct
+   * text read once a run: a read is bounded, but a run that matches against one text many times
+   * builds its matcher once.
+   */
+  readonly patternOf: (pattern: string) => PatternRead;
   /**
    * The variable's value: its current value, NULL of its declared type where the run holds none,
    * and for a member's integer or float read with a weight, the value times the weight, a float

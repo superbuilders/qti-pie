@@ -19,7 +19,7 @@
 import { Option, Result } from "effect";
 import { useMemo, useState } from "react";
 import { compile } from "#plate/model/regex.ts";
-import type { Matcher } from "@qti-pie/crust/regex.ts";
+import type { WholeMatcher } from "@qti-pie/crust/regex.ts";
 import {
   readingOf,
   readTyped,
@@ -66,7 +66,7 @@ const posts = (text: string, reading: TypedReading): boolean =>
  * @param reading How the box's text is read.
  * @returns Whether the text is an answer the mask refuses.
  */
-const fails = (matcher: Matcher, text: string, reading: TypedReading): boolean =>
+const fails = (matcher: WholeMatcher, text: string, reading: TypedReading): boolean =>
   posts(text, reading) &&
   Result.match(readTyped(text, { ...reading, blankIsEmpty: false }), {
     onFailure: () => true,
