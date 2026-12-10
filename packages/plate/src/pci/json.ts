@@ -57,7 +57,7 @@
 import { regex } from "arkregex";
 import { isNcName } from "@qti-pie/crust/text.ts";
 import { Option, Result } from "effect";
-import { isText, nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
+import { nullOf, recordOf, single, textOf, textValue } from "@qti-pie/processing/value.ts";
 import { readValue, writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
 import type {
@@ -512,10 +512,13 @@ const readText = (
  * @param path Its path.
  * @returns The identifier, or `malformed` for a node that is no string or no NCName.
  */
-const readIdentifier = (payload: unknown, path: string): Read<Text> =>
-  isString(payload) && isNcName(payload) && isText(payload)
-    ? Result.succeed(payload)
+const readIdentifier = (payload: unknown, path: string): Read<Text> => {
+  const identifier = isString(payload) ? textOf(payload) : undefined;
+
+  return identifier !== undefined && isNcName(identifier)
+    ? Result.succeed(identifier)
     : refuse("malformed", path);
+};
 
 /**
  * Read a JSON array of exactly two elements, each by one reader.

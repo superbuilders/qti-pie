@@ -377,6 +377,17 @@ const isXmlText = (text: string, normalized: boolean): boolean => {
 };
 
 /**
+ * Whether a text is in Unicode Normalization Form C (UAX #15), the form every text column the
+ * ledger writes holds. An identifier or a LUID is opaque, so one in another form is refused, never
+ * rewritten: two engine identifiers that differ only in form stay two, and the one the ledger
+ * stores is the one the engine sent. A free text is read as its NFC ({@link normalText}).
+ *
+ * @param text - The text.
+ * @returns Whether it is in NFC.
+ */
+const isNfc = (text: string): boolean => text.normalize("NFC") === text;
+
+/**
  * A `String` (and an `AnyURI`): `xs:string`, a run of XML characters.
  *
  * @param value - The value.
@@ -405,26 +416,29 @@ const isString256 = (value: unknown): value is string =>
   isText(value) && codePoints(value).length <= string256Points;
 
 /**
- * A QTI identifier, the LUID of a QTI object (reading `cat-luid`): an NCName of at most 503
- * UTF-8 bytes, the bound a key holds one to (reading `key-text-length`). The NCName is XML Schema
- * 1.0's, as the package reader's: XML Namespaces 1.0 (1999) over XML 1.0 Second Edition's Appendix
- * B `Letter`, so a character past the Basic Multilingual Plane starts none.
+ * A QTI identifier, the LUID of a QTI object (reading `cat-luid`): an NCName in NFC ({@link isNfc})
+ * of at most 503 UTF-8 bytes, the bound a key holds one to (reading `key-text-length`). The NCName
+ * is XML Schema 1.0's, as the package reader's: XML Namespaces 1.0 (1999) over XML 1.0 Second
+ * Edition's Appendix B `Letter`, so a character past the Basic Multilingual Plane starts none.
  *
  * @param value - The value.
  * @returns Whether it is one.
  */
 const isQtiIdentifier = (value: unknown): value is string =>
-  Predicate.isString(value) && isNcName(value) && utf8Length(value) <= identifierBytes;
+  Predicate.isString(value) &&
+  isNcName(value) &&
+  isNfc(value) &&
+  utf8Length(value) <= identifierBytes;
 
 /**
- * A LUID an engine mints (reading `cat-luid`): a non-empty `String` of at most 503 UTF-8 bytes,
- * never parsed.
+ * A LUID an engine mints (reading `cat-luid`): a non-empty `String` in NFC ({@link isNfc}) of at
+ * most 503 UTF-8 bytes, never parsed.
  *
  * @param value - The value.
  * @returns Whether it is one.
  */
 const isLuid = (value: unknown): value is string =>
-  isText(value) && value.length > 0 && utf8Length(value) <= identifierBytes;
+  isText(value) && value.length > 0 && isNfc(value) && utf8Length(value) <= identifierBytes;
 
 /**
  * A `NonNegativeInteger`: an integral number of 0 or more.
@@ -436,14 +450,14 @@ const isNonNegativeInteger = (value: unknown): value is number =>
   Predicate.isNumber(value) && Number.isInteger(value) && value >= 0;
 
 /**
- * An `IdentifierList` (IM §7.2.1; reading `cat-clerical`): a `NormalizedString` of identifiers
- * separated by spaces, each an NCName.
+ * An `IdentifierList` (IM §7.2.1; reading `cat-clerical`): a `NormalizedString` in NFC
+ * ({@link isNfc}) of identifiers separated by spaces, each an NCName.
  *
  * @param value - The value.
  * @returns Whether it is one.
  */
 const isIdentifierList = (value: unknown): value is string =>
-  isNormalized(value) && tokens(value).every(isNcName);
+  isNormalized(value) && isNfc(value) && tokens(value).every(isNcName);
 
 /**
  * A term of a vocabulary.
@@ -467,14 +481,30 @@ const primitive =
   (value: unknown): T | undefined =>
     guard(value) ? value : undefined;
 
-const readText = primitive(isText);
-const readNormalized = primitive(isNormalized);
+/**
+ * A reader of a free text type from its guard: the text in NFC ({@link isNfc}) where the guard
+ * holds of that, else `undefined`. The text is normalized before it is judged, so a bound in code
+ * points or bytes is the stored text's, which NFC can shorten or lengthen.
+ *
+ * @param guard - The type's guard.
+ * @returns The reader.
+ */
+const normalText =
+  (guard: (value: unknown) => value is string) =>
+  (value: unknown): string | undefined => {
+    const text = Predicate.isString(value) ? value.normalize("NFC") : value;
+
+    return guard(text) ? text : undefined;
+  };
+
+const readText = normalText(isText);
+const readNormalized = normalText(isNormalized);
 const readQtiIdentifier = primitive(isQtiIdentifier);
 const readLuid = primitive(isLuid);
 const readNonNegativeInteger = primitive(isNonNegativeInteger);
 const readDouble = primitive(Predicate.isNumber);
 const readBoolean = primitive(Predicate.isBoolean);
-const readString256 = primitive(isString256);
+const readString256 = normalText(isString256);
 const readIdentifierList = primitive(isIdentifierList);
 const readBaseType = termOf(baseTypeTerms);
 const readCardinality = termOf(cardinalityTerms);

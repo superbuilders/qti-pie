@@ -41,5 +41,6 @@ export {
   valueTypeOf,
   single,
   singlesOf,
+  textOf,
   textValue,
 } from "#processing/value.ts";

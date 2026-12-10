@@ -66,6 +66,20 @@ export const cellOf = (reply: RubricReply): GraderReplyValue =>
   reply.kind === "levels" ? { tag: "levels" } : { check: reply.check, tag: "zero-check" };
 
 /**
+ * A reply's feedback as the ledger stores it: its text in NFC (UAX #15), the form every text column
+ * holds, whatever form the grader wrote it in, or none where it wrote none, since an empty string
+ * is QTI's NULL. The one reading of a reply's feedback every write of one goes through.
+ *
+ * @param reply - The reply.
+ * @returns The feedback, or `undefined`.
+ */
+export const feedbackOf = (reply: { readonly feedback: string }): string | undefined => {
+  const feedback = reply.feedback.normalize("NFC");
+
+  return feedback === "" ? undefined : feedback;
+};
+
+/**
  * The rows `record` takes of an evaluator's replies, each reply's application, the grader version
  * whose prompt it sent and the SHA-256 of its request: each reply's evaluation, a levels reply's
  * levels, and each reply's feedback where it wrote any, so a reply's rows are written whole or
@@ -83,9 +97,11 @@ export const evaluationRowsOf = <const A extends object>(
     readonly request: g.Sha256;
   }[],
 ) => ({
-  feedbacks: replies.flatMap(({ application, reply }) =>
-    reply.feedback === "" ? [] : [{ ...application, feedback: reply.feedback }],
-  ),
+  feedbacks: replies.flatMap(({ application, reply }) => {
+    const feedback = feedbackOf(reply);
+
+    return feedback === undefined ? [] : [{ ...application, feedback }];
+  }),
   levels: replies.flatMap(({ application, reply }) =>
     reply.kind === "levels"
       ? reply.levels.map(({ criterion, level }) => ({

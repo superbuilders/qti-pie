@@ -13,7 +13,7 @@
 import { Option } from "effect";
 import { createContext, use, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { isText, sameValueType, single, valueTypeOf } from "@qti-pie/processing/value.ts";
+import { sameValueType, single, textOf, valueTypeOf } from "@qti-pie/processing/value.ts";
 import type { Single, Value } from "@qti-pie/processing/value.ts";
 import { deliveredOf, fromSingles, singlesIn } from "#plate/model/values.ts";
 import type {
@@ -164,7 +164,11 @@ export interface SingleCodec<out B extends DeliveredBaseType, V> {
  */
 export const identifierSingles: SingleCodec<"identifier", string> = {
   read: (held) => (held.base === "identifier" ? Option.some(held.value) : Option.none()),
-  write: (value) => (isText(value) ? [single("identifier", value)] : []),
+  write: (value) => {
+    const identifier = textOf(value);
+
+    return identifier === undefined ? [] : [single("identifier", identifier)];
+  },
 };
 
 /**
@@ -173,8 +177,12 @@ export const identifierSingles: SingleCodec<"identifier", string> = {
 export const pairSingles: SingleCodec<"pair", readonly [string, string]> = {
   read: (held) =>
     held.base === "pair" ? Option.some([held.value.first, held.value.second]) : Option.none(),
-  write: ([first, second]) =>
-    isText(first) && isText(second) ? [single("pair", { first, second })] : [],
+  write: ([one, other]) => {
+    const first = textOf(one);
+    const second = textOf(other);
+
+    return first === undefined || second === undefined ? [] : [single("pair", { first, second })];
+  },
 };
 
 /**
@@ -186,8 +194,14 @@ export const directedPairSingles: SingleCodec<"directedPair", readonly [string, 
     held.base === "directedPair"
       ? Option.some([held.value.source, held.value.target])
       : Option.none(),
-  write: ([source, target]) =>
-    isText(source) && isText(target) ? [single("directedPair", { source, target })] : [],
+  write: ([from, to]) => {
+    const source = textOf(from);
+    const target = textOf(to);
+
+    return source === undefined || target === undefined
+      ? []
+      : [single("directedPair", { source, target })];
+  },
 };
 
 /**

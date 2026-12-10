@@ -43,12 +43,15 @@ import type { XmlElement } from "#processing/xml.ts";
 const singleString: OperandRule = { bases: ["string"], cardinalities: ["single"] };
 
 /**
- * A string's case fold: its upper case's lower case, so `ß` meets `SS` and `ſ` meets `s`.
+ * A string's case fold: its upper case's lower case, so `ß` meets `SS` and `ſ` meets `s`, in NFC.
+ * Case mapping does not keep a text in NFC (ΐ, U+0390, lowers through its upper case to ι and two
+ * combining marks, which compose back), so the fold is normalized again, and two texts in NFC that
+ * differ only in case fold to one text.
  *
- * @param text - The string.
- * @returns Its fold.
+ * @param text - The string, in NFC.
+ * @returns Its fold, in NFC.
  */
-export const foldCase = (text: string): string => text.toUpperCase().toLowerCase();
+export const foldCase = (text: string): string => text.toUpperCase().toLowerCase().normalize("NFC");
 
 /**
  * A single string's text.
