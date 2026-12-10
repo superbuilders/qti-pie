@@ -574,7 +574,7 @@ const sittingEndOf = (sitting: SittingCall) =>
       aborts: Arr.fromIterable(aborts).map((each) => each.section),
       endedBy: Arr.fromIterable(clocks)
         .flatMap((row) => Arr.fromIterable(row.parts))
-        .flatMap((part) => Arr.fromIterable(part.endedBy).map((each) => each.by)),
+        .flatMap((part) => (part.standing.tag === "ended" ? [part.standing.by] : [])),
       final: Arr.fromIterable(finals).some((each) => each.stage === sitting.stage),
       run: Arr.fromIterable(runs).some((each) => each.stage === sitting.stage),
     } as const;

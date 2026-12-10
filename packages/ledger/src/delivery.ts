@@ -88,6 +88,18 @@ import { itemSessionsOf } from "#ledger/item-sessions.ts";
 import { named } from "#ledger/laws.ts";
 import type { ledgerOf } from "#ledger/ledger.ts";
 import { moduleHeldOf } from "#ledger/module-held.ts";
+import {
+  PartFloor,
+  PartFloorKind,
+  PartLimit,
+  PartLimitKind,
+  PartQuestions,
+  PartQuestionsKind,
+  PartStanding,
+  PartStandingKind,
+  PartTitle,
+  PartTitleKind,
+} from "#ledger/part-clock.ts";
 import { openPresentationsOf, partEndsOf } from "#ledger/part-ends.ts";
 import { applicationOperandRelationsOf } from "#ledger/operands.ts";
 import { resultRelationsOf } from "#ledger/results.ts";
@@ -2451,6 +2463,16 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     TimedResponse,
     PresentTime,
     LastPresence,
+    PartTitleKind,
+    PartTitle,
+    PartQuestionsKind,
+    PartQuestions,
+    PartLimitKind,
+    PartLimit,
+    PartFloorKind,
+    PartFloor,
+    PartStandingKind,
+    PartStanding,
     ...parts.relations,
     ...testLaws.relations,
     ...catLaws.relations,

@@ -190,14 +190,6 @@ export const PartEndBy = g.closed.ordered("PartEndBy", ["candidate", "event"]);
 export const PartEndedBy = g.closed.ordered("PartEndedBy", ["candidate", "event", "time"]);
 
 /**
- * Where a sitting's part stands, in the order a part moves through them: `entry` before the
- * sitting entered it, `open` from its start (the sitting's first candidate session for the first
- * part, the end of the part before it for a later one) to its end, and `ended` once it ended
- * (`PartEnd`).
- */
-export const PartState = g.closed.ordered("PartState", ["entry", "open", "ended"]);
-
-/**
  * A sitting's standing, in the order a sitting moves through them (§2.2.1, the item session's
  * states as its candidate sessions take them): `unstarted` before its first candidate session,
  * `open` in one, `suspended` between two, `ended` once its last part has ended, and `final` once
