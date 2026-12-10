@@ -92,7 +92,7 @@ const standing = (name: string) =>
 const loginClientOf = (login: string, database: string) =>
   Effect.gen(function* loginClient() {
     const { transport } = yield* migrationConnection;
-    const { password } = yield* installationConnection;
+    const { password } = (yield* installationConnection).transport.credential;
     const secret = yield* password(login);
 
     return new Client({

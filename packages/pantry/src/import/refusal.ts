@@ -52,9 +52,8 @@ export const lawNames: readonly LawName[] = Object.keys(lawTable).filter((name) 
 
 /**
  * One law of a refusal, as the importer names it: the law as the schema states it, the login's own
- * law or a law of a level above the login's, and its id. The id is a LawId for a law of the theory
- * or a text pattern, and a GeneratedLawId for a generated field's law. grizzle's `RefusedLaw` is
- * one, its id a branded text; a test plants one with a text of its own.
+ * law or a law of a level above the login's, and its id, a LawId. grizzle's `RefusedLaw` is one,
+ * its id a branded text; a test plants one with a text of its own.
  */
 export interface RefusalLaw {
   readonly id: string;

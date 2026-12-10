@@ -17,7 +17,7 @@ import type { AuthorAppLogin, UploaderAppLogin } from "#pantry/qti/logins.ts";
  */
 export class UploaderLogin extends Context.Service<
   UploaderLogin,
-  gRuntime.ServedLogin<UploaderAppLogin>
+  gRuntime.ServedLogin<UploaderAppLogin, "transaction">
 >()("pantry/db/UploaderLogin") {}
 
 /**
@@ -28,5 +28,5 @@ export class UploaderLogin extends Context.Service<
  */
 export class AuthorLogin extends Context.Service<
   AuthorLogin,
-  gRuntime.ServedLogin<AuthorAppLogin>
+  gRuntime.ServedLogin<AuthorAppLogin, "transaction">
 >()("pantry/db/AuthorLogin") {}

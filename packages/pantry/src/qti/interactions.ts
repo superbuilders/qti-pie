@@ -278,12 +278,9 @@ export const InteractionAttribute = g.law(
       const value = g.Text.collapse(v.lexical);
 
       return {
-        lexicalDigest: g.law(
-          entryOf("E1 derived"),
-          g.generated(g.sha256, g.Crypto.sha256(v.lexical)),
-        ),
-        value: g.law(entryOf("E1 derived"), g.generated(matchedText, value)),
-        valueDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(value))),
+        lexicalDigest: g.generated(g.sha256, g.Crypto.sha256(v.lexical)),
+        value: g.generated(matchedText, value),
+        valueDigest: g.generated(g.sha256, g.Crypto.sha256(value)),
       };
     },
   ),

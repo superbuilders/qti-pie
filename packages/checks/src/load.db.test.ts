@@ -439,7 +439,13 @@ describe("the Checks level, pull after pull", () => {
     "holds a close to the pull's pages: an empty pull closes with 0, a miscounted close is refused, and a page after the close is refused",
     () =>
       Effect.gen(function* closed() {
-        const lawsOf = (write: ReturnType<typeof closePull>) =>
+        const lawsOf = <A>(
+          write: Effect.Effect<
+            A,
+            Effect.Error<ReturnType<typeof closePull>>,
+            Effect.Services<ReturnType<typeof closePull>>
+          >,
+        ) =>
           Effect.flip(write).pipe(
             Effect.map((refused) =>
               refused instanceof LoadRefused ? lawNamesOf(refused.laws) : new Set([refused._tag]),
