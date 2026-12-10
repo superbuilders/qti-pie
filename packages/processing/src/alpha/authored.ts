@@ -798,6 +798,42 @@ const equationProbes = (
 };
 
 /**
+ * The probes of a solutions arm: the key, its sides reversed, both sides doubled and the equation
+ * moved to one side; a blank, a wrong value, one side alone and a wrong variable.
+ *
+ * @param domain - The arm.
+ * @param key - The key's text.
+ * @returns The probes.
+ */
+const solutionsProbes = (
+  domain: Extract<ResponseDomain, { readonly kind: "solutions" }>,
+  key: string,
+): readonly Probe[] => {
+  const normal = texNormal(key);
+  const [left = "", right = ""] = normal.split("=");
+  const read = readMath(key);
+  const [first] = read === undefined ? [] : namesOf(read, { euler: false });
+  const spare = spareLetter(normal, first === undefined ? [] : [first]);
+
+  return probesFrom(
+    [
+      ["the key", key],
+      ["the sides reversed", `${right}=${left}`],
+      ["both sides doubled", `2\\left(${left}\\right)=2\\left(${right}\\right)`],
+      ["one side", `${left}-\\left(${right}\\right)=0`],
+    ],
+    [
+      ["a blank", ""],
+      ["one side alone", left],
+      ...wrongValues(domain, key, [["a wrong value", `${left}=\\left(${right}\\right)+1`]]),
+      ...(first === undefined || spare === undefined
+        ? []
+        : [["a wrong variable", renamed(normal, first, spare)] as const]),
+    ],
+  );
+};
+
+/**
  * The probes of a number arm: the key, and in brackets; a blank, a value past the tolerance, and
  * the key's value in another form where the arm asks for one.
  *
@@ -1077,6 +1113,9 @@ export const probesOf = (domain: ResponseDomain, key: string): readonly Probe[] 
     }
     case "equation": {
       return equationProbes(domain, key);
+    }
+    case "solutions": {
+      return solutionsProbes(domain, key);
     }
     case "tuple":
     case "interval": {

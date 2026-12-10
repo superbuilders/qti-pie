@@ -8,7 +8,14 @@
  * it holds wherever the two readings agree, and every pair where they differ is listed with the
  * arm's verdict and why, so the old table decides nothing the declared arm decides otherwise.
  */
+import { drawn, explore } from "@bjornpagen/testing/explore";
+import { noCoverage } from "@bjornpagen/testing/features";
+import { int } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
+import { completeShrink } from "@bjornpagen/testing/shrink";
+import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
+import { Duration, Effect, Formatter } from "effect";
 import { equivalent, equivalentOperator } from "#processing/alpha/operators/equivalent.ts";
 import { domainOf, equivalentDefinition } from "#processing/alpha/response-domain.ts";
 import type { ResponseDomain } from "#processing/alpha/response-domain.ts";
@@ -163,6 +170,62 @@ describe("equivalent", () => {
     );
   });
 
+  it("holds an equation to its solution set: one point, none, or a ray, each by its canonical intervals", () => {
+    verdicts(
+      "solutions",
+      "|x - 72| = 8",
+      ["|72-x|=8", "8=|x-72|", "|2x-144|=16", "|x-72|-8=0", "|x-72|=|-8|", "|x-72|=|x-x-8|"],
+      ["|x-72|=8.5", "x=64", "(x-64)(x-80)=0", "x=64 \\text{ or } x=80", "|y-72|=8", "|x-72|"],
+    );
+    verdicts(
+      "solutions",
+      "|x-72|=0",
+      ["x=72", "|x-72|+|72-x|=0", "|x-72|-|72-x|+x=72"],
+      ["x=73", "|x-72|=x-72"],
+    );
+    verdicts("solutions", "|x-72|=x-72", ["|72-x|=x-72", "|x-72|-x=-72"], ["x=72", "x-72=0"]);
+    verdicts("solutions", "|x-72|=-8", ["|x|=-1", "x=x+1", "|x-72|-|72-x|=1"], ["x=72", "x=x"]);
+    verdicts("solutions", "|x-72|=x+8", ["x=32"], ["x=-32"]);
+  });
+
+  it("decides a trigonometric function of a variable modulo sin² v + cos² v = 1, and nothing else of trigonometry", () => {
+    verdicts(
+      "expression e-variable",
+      "P\\cos\\theta-Q\\sin\\phi",
+      [
+        "-Q\\sin\\phi+P\\cos\\theta",
+        "P\\cos\\theta-Q\\tan\\phi\\cos\\phi",
+        "P\\cos\\theta-Q\\sin\\phi\\left(\\sin^2\\theta+\\cos^2\\theta\\right)",
+      ],
+      ["P\\cos\\theta+Q\\sin\\phi", "P\\cos\\phi-Q\\sin\\theta", "P\\cos(2\\theta)-Q\\sin\\phi"],
+    );
+    verdicts(
+      "expression e-variable",
+      "1",
+      ["\\sin^2\\theta+\\cos^2\\theta", "x-x+1"],
+      ["\\sin\\theta"],
+    );
+    verdicts(
+      "expression e-variable",
+      "\\sin^2 x",
+      ["1-\\cos^2 x", "\\tan x\\sin x\\cos x", "\\left(\\sin x\\right)^{2}"],
+      ["\\sin(x^2)", "\\cos^2 x"],
+    );
+    verdicts(
+      "expression e-variable",
+      "\\sec^2 x",
+      ["1+\\tan^2 x", "\\frac{1}{\\cos^2 x}"],
+      ["\\tan^2 x"],
+    );
+    verdicts(
+      "expression e-variable",
+      "\\csc x",
+      ["\\frac{1}{\\sin x}"],
+      ["\\sin^{-1}x", "\\arcsin x"],
+    );
+    verdicts("expression e-variable", "x", [], ["\\frac{x}{\\sin^2 y+\\cos^2 y-1}"]);
+  });
+
   it("reads e as the arm declares it, key and answer alike", () => {
     verdicts(
       "expression e-euler",
@@ -198,11 +261,14 @@ describe("equivalent", () => {
       everyMember(
         ctx,
         {
-          box: "a logarithm, a trigonometric function, an absolute value or root of a variable, π or a variable in an exponent, a constant power of Euler's number, a negative under a root, a numeral binary64 does not hold",
+          box: "a logarithm, a trigonometric function of anything but a variable, an inverse one, an absolute value or root of a variable, π or a variable in an exponent, a constant power of Euler's number, a negative under a root, a numeral binary64 does not hold",
           members: [
             "\\log(x)",
             "\\ln(x)",
-            "\\sin(x)",
+            "\\sin(2x)",
+            "\\sin\\pi",
+            "\\sin(x+y)",
+            "\\arcsin(x)",
             "\\left|x\\right|",
             "x^{\\frac{1}{2}}",
             "\\sqrt{x}",
@@ -306,6 +372,160 @@ describe("equivalent", () => {
     const compiled = compiledFrom(item);
     assert.isFalse(compiled.ok);
   });
+});
+
+/**
+ * The atoms a random polynomial over trigonometric atoms draws from, each as TeX writes it.
+ */
+const trigAtoms = ["P", "Q", "\\sin\\theta", "\\cos\\theta", "\\sin\\phi", "\\cos\\phi"] as const;
+
+/**
+ * A monomial over the atoms: each atom's exponent, in {@link trigAtoms}' order.
+ */
+type TrigMonomial = readonly number[];
+
+/**
+ * A polynomial over the atoms: each monomial by its exponents' key, with its integer coefficient.
+ */
+type TrigPolynomial = ReadonlyMap<
+  string,
+  { readonly coefficient: bigint; readonly powers: TrigMonomial }
+>;
+
+/**
+ * A factor drawn from a source: one to three terms, each a non-zero coefficient and exponents 0 to 2.
+ *
+ * @param source - The source.
+ * @returns The factor's terms.
+ */
+const trigFactor: Gen<readonly (readonly [number, TrigMonomial])[]> = (source) =>
+  Array.from({ length: int(1, 3)(source) }, () => {
+    const coefficient = int(1, 4)(source) * (int(0, 1)(source) === 0 ? 1 : -1);
+
+    return [coefficient, trigAtoms.map(() => int(0, 2)(source))] as const;
+  });
+
+/**
+ * A term as TeX writes it: its coefficient in brackets, then each atom to its power.
+ *
+ * @param coefficient - The coefficient.
+ * @param powers - The exponents.
+ * @returns Its text.
+ */
+const trigTermTex = (coefficient: bigint | number, powers: TrigMonomial): string =>
+  [
+    `(${String(coefficient)})`,
+    ...powers.flatMap((power, at) => {
+      const atom = trigAtoms[at] ?? "";
+      if (power === 0) {
+        return [];
+      }
+
+      return [
+        atom.startsWith("\\")
+          ? `${atom.slice(0, 4)}^{${String(power)}}${atom.slice(4)}`
+          : `${atom}^{${String(power)}}`,
+      ];
+    }),
+  ].join("\\cdot ");
+
+/**
+ * The expansion of a product of factors, the oracle's: every choice of one term from each factor,
+ * coefficients multiplied and exponents added, like monomials collected.
+ *
+ * @param factors - The factors.
+ * @returns The expansion.
+ */
+const expanded = (
+  factors: readonly (readonly (readonly [number, TrigMonomial])[])[],
+): TrigPolynomial => {
+  let product: TrigPolynomial = new Map([
+    ["", { coefficient: 1n, powers: trigAtoms.map(() => 0) }],
+  ]);
+  for (const factor of factors) {
+    const next = new Map<string, { readonly coefficient: bigint; readonly powers: TrigMonomial }>();
+    for (const { coefficient, powers } of product.values()) {
+      for (const [c, p] of factor) {
+        const sum = powers.map((power, at) => power + (p[at] ?? 0));
+        const key = sum.join(",");
+        const total = (next.get(key)?.coefficient ?? 0n) + coefficient * BigInt(c);
+        if (total === 0n) {
+          next.delete(key);
+        } else {
+          next.set(key, { coefficient: total, powers: sum });
+        }
+      }
+    }
+
+    product = next;
+  }
+
+  return product;
+};
+
+describe("equivalent over trigonometric atoms", () => {
+  it.effect(
+    "credits a product of sums against its expansion, and against it with sin² θ + cos² θ for a 1, and refuses it moved by a monomial",
+    (ctx) =>
+      searched(
+        ctx,
+        explore(
+          {
+            caseHang: Duration.seconds(30),
+            coverage: noCoverage,
+            draw: drawn((source) =>
+              Array.from({ length: int(1, 3)(source) }, () => trigFactor(source)),
+            ),
+            floor: 250,
+            kept: [],
+            literal: (row) => Formatter.format(row),
+            oracle: {
+              kind: "second-implementation",
+              name: "the expansion of a product of sums, and sin² θ + cos² θ = 1",
+            },
+            shrink: completeShrink,
+            steerEvery: 16,
+            suite: "processing/alpha/equivalent-trig-expansion",
+          },
+          (factors) =>
+            Effect.sync(() => {
+              const expression = arm("expression e-variable");
+              const product = factors
+                .map(
+                  (factor) =>
+                    `\\left(${factor.map(([c, p]) => trigTermTex(c, p)).join("+")}\\right)`,
+                )
+                .join("\\cdot ");
+              const terms = [...expanded(factors).values()];
+              const expansion = terms
+                .map(({ coefficient, powers }) => trigTermTex(coefficient, powers))
+                .join("+");
+              if (terms.length === 0) {
+                return;
+              }
+
+              assert.isTrue(
+                equivalent(expression, expansion, product),
+                `${expansion} against ${product}`,
+              );
+              const [first, ...rest] = terms;
+              if (first !== undefined && expansion.includes("\\theta")) {
+                const pythagorean = [
+                  `${trigTermTex(first.coefficient, first.powers)}\\cdot\\left(\\sin^{2}\\theta+\\cos^{2}\\theta\\right)`,
+                  ...rest.map(({ coefficient, powers }) => trigTermTex(coefficient, powers)),
+                ].join("+");
+                assert.isTrue(
+                  equivalent(expression, pythagorean, product),
+                  `${pythagorean} against ${product}`,
+                );
+              }
+
+              const moved = `${expansion}+${trigTermTex(1, first?.powers ?? [])}`;
+              assert.isFalse(equivalent(expression, moved, product), `${moved} against ${product}`);
+            }),
+        ),
+      ),
+  );
 });
 
 /**
@@ -444,10 +664,6 @@ const listedDifferences: readonly [
       verdict: false,
       why: "e is a variable, so 2.4e-9 is 2.4e − 9; the entry writes 2.4\\times10^{-9}, which the arm credits",
     },
-  ],
-  [
-    "0x^2+5y+6\u00005y+6",
-    { verdict: false, why: "an answer naming a variable its key does not is a wrong variable" },
   ],
   [
     "true\u0000true",

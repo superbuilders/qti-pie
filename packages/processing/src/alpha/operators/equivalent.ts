@@ -24,6 +24,7 @@ import {
   distance,
   formOfTree,
   rationalOf,
+  unbounded,
 } from "#processing/alpha/exact-math.ts";
 import type { Rational, Reading } from "#processing/alpha/exact-math.ts";
 import {
@@ -35,6 +36,7 @@ import {
 } from "#processing/alpha/math-reading.ts";
 import type { MathTree } from "#processing/alpha/math-reading.ts";
 import { normalizeSpace } from "#processing/alpha/operators/normalize-space.ts";
+import { bitsOf, sameSolutions, solutionSetOf } from "#processing/alpha/solution-set.ts";
 import { quantity } from "#processing/alpha/operators/quantity.ts";
 import { texNormal } from "#processing/alpha/operators/tex-normal.ts";
 import { domainOf, equivalentDefinition } from "#processing/alpha/response-domain.ts";
@@ -286,6 +288,39 @@ const equationEquivalent = (
 };
 
 /**
+ * Whether an answer is a solutions arm's key's equivalent: an equation in the key's one variable,
+ * both piecewise affine (`#processing/alpha/solution-set.ts`), whose solution set is the key's,
+ * exactly; the answer's constants held to the key's roots' bits for its length.
+ *
+ * @param answer - The answer's text.
+ * @param length - The answer's length, its budget's.
+ * @param key - The key's text.
+ * @returns Whether it is.
+ */
+const solutionsEquivalent = (answer: string, length: number, key: string): boolean => {
+  const keyTree = readMath(key);
+  const [variable, ...others] = keyTree === undefined ? [] : namesOf(keyTree, variableE);
+  const keyed =
+    keyTree === undefined || variable === undefined || others.length > 0
+      ? undefined
+      : solutionSetOf(keyTree, variable, unbounded);
+  const answerTree = readMath(answer);
+  const names = answerTree === undefined ? [] : namesOf(answerTree, variableE);
+  const answered =
+    keyed === undefined ||
+    answerTree === undefined ||
+    names.length !== 1 ||
+    names[0] !== keyed.variable
+      ? undefined
+      : solutionSetOf(answerTree, keyed.variable, {
+          bits: bitsOf(keyed) + length,
+          degree: length,
+        });
+
+  return keyed !== undefined && answered !== undefined && sameSolutions(answered, keyed);
+};
+
+/**
  * A tuple's bracket kinds and members, as G reads it.
  *
  * @param text - The text.
@@ -515,6 +550,9 @@ export const equivalent = (domain: ResponseDomain, answer: string, key: string):
     }
     case "equation": {
       return equationEquivalent(domain, answer, length, key);
+    }
+    case "solutions": {
+      return solutionsEquivalent(answer, length, key);
     }
     case "tuple": {
       return tupleEquivalent(answer, length, key);

@@ -8,11 +8,14 @@
  * · ln b)`: `c` rational, `k` and each `a_x` an integer, `p` a prime and `f_p` a rational in (0, 1)
  * (a radical), and each `E_b` a polynomial of the variables with rational coefficients and no
  * constant term, of a base `b` that is a prime or Euler's number (written `\exp`, or `e^{X}` where
- * the arm reads `e` as Euler's number, {@link Reading}). Everything else is outside it, and an
- * expression outside it is never an equivalent: a logarithm, a trigonometric function, an absolute
- * value or factorial of anything but a constant, a root or non-integer power of anything but a
- * constant positive term, a variable or π in an exponent's base, π in an exponent, a constant power
- * of Euler's number, and a negative constant under a non-integer power.
+ * the arm reads `e` as Euler's number, {@link Reading}), times the circular atoms `sin v` and `cos
+ * v` of single variables `v` (`tan`, `cot`, `sec` and `csc` of `v` their quotients), kept in the
+ * normal form modulo `sin² v + cos² v − 1` (spec reading `trigonometry-of-a-variable`). Everything
+ * else is outside it, and an expression outside it is never an equivalent: a logarithm, a
+ * trigonometric function of anything but one variable, an inverse one or a negative power of one,
+ * an absolute value or factorial of anything but a constant, a root or non-integer power of
+ * anything but a constant positive term, a variable or π in an exponent's base, π in an exponent, a
+ * constant power of Euler's number, and a negative constant under a non-integer power.
  *
  * **Why the form is canonical.** Terms with equal atoms are collected, so a sum is zero exactly
  * where it has no term, by three facts:
@@ -27,6 +30,9 @@
  *   is transcendental over the algebraic numbers (Lindemann), and products of rational powers of
  *   distinct primes with exponents reduced into [0, 1) are linearly independent over the rationals
  *   (Besicovitch 1940; Mordell 1953).
+ * - The circular monomials `sin^ε v · cos^k v`, ε in {0, 1}, are `e^{±iv}`'s combinations mapped one
+ *   to one onto Laurent polynomials in `e^{iv}`, so with the rest they are exponential polynomials
+ *   with distinct exponents, independent as the first fact says.
  *
  * A quotient `N/D` equals `N'/D'` as a function, wherever both are defined, exactly where `N·D' −
  * N'·D` is zero: the class is an integral domain of analytic functions. So `(x^2-1)/(x-1)` is
@@ -98,7 +104,7 @@ export const rational = (n: bigint, d: bigint): Rational => {
 /**
  * Zero.
  */
-const zero = rational(0n, 1n);
+export const zero = rational(0n, 1n);
 
 /**
  * One.
@@ -112,7 +118,8 @@ const one = rational(1n, 1n);
  * @param b - The other.
  * @returns Their sum.
  */
-const plus = (a: Rational, b: Rational): Rational => rational(a.n * b.d + b.n * a.d, a.d * b.d);
+export const plus = (a: Rational, b: Rational): Rational =>
+  rational(a.n * b.d + b.n * a.d, a.d * b.d);
 
 /**
  * The product of two rationals.
@@ -121,7 +128,7 @@ const plus = (a: Rational, b: Rational): Rational => rational(a.n * b.d + b.n * 
  * @param b - The other.
  * @returns Their product.
  */
-const times = (a: Rational, b: Rational): Rational => rational(a.n * b.n, a.d * b.d);
+export const times = (a: Rational, b: Rational): Rational => rational(a.n * b.n, a.d * b.d);
 
 /**
  * A rational's reciprocal: none of zero.
@@ -129,7 +136,7 @@ const times = (a: Rational, b: Rational): Rational => rational(a.n * b.n, a.d * 
  * @param a - The rational.
  * @returns Its reciprocal.
  */
-const reciprocal = (a: Rational): Rational | undefined =>
+export const reciprocal = (a: Rational): Rational | undefined =>
   a.n === 0n ? undefined : rational(a.d, a.n);
 
 /**
@@ -138,7 +145,7 @@ const reciprocal = (a: Rational): Rational | undefined =>
  * @param a - The rational.
  * @returns Its negation.
  */
-const negated = (a: Rational): Rational => ({ d: a.d, n: -a.n });
+export const negated = (a: Rational): Rational => ({ d: a.d, n: -a.n });
 
 /**
  * Whether a rational is an integer.
@@ -558,9 +565,12 @@ const splitConstant = (
 
 /**
  * A term's atoms: each variable's integer exponent, π's, each prime's radical exponent in (0, 1),
- * and each exponential base's exponent polynomial, none constant.
+ * each exponential base's exponent polynomial, none constant, and the circular atoms' exponents
+ * ({@link circularKey}): `sin v` at most 1, `cos v` any, both at least 1, the normal form modulo
+ * `sin² v + cos² v − 1` ({@link reducedOf}).
  */
 interface Atoms {
+  readonly circular: Monomial;
   readonly exps: ReadonlyMap<string, Polynomial>;
   readonly pi: bigint;
   readonly radicals: ReadonlyMap<bigint, Rational>;
@@ -591,7 +601,13 @@ export interface Form {
 /**
  * The atoms of a constant rational.
  */
-const noAtoms: Atoms = { exps: new Map(), pi: 0n, radicals: new Map(), variables: new Map() };
+const noAtoms: Atoms = {
+  circular: new Map(),
+  exps: new Map(),
+  pi: 0n,
+  radicals: new Map(),
+  variables: new Map(),
+};
 
 /**
  * Atoms' key.
@@ -611,6 +627,7 @@ const atomsKey = (atoms: Atoms): string =>
       .toSorted()
       .map((base) => `${base}:${polynomialKey(atoms.exps.get(base) ?? new Map())}`)
       .join(";"),
+    monomialKey(atoms.circular),
   ].join("|");
 
 /**
@@ -621,6 +638,78 @@ const atomsKey = (atoms: Atoms): string =>
  */
 const sumOf = (term: Term): Sum =>
   term.coefficient.n === 0n ? new Map() : new Map([[atomsKey(term.atoms), term]]);
+
+/**
+ * A circular atom's key: the function's name and its variable, a space between, which no name G
+ * prints holds.
+ *
+ * @param fn - `sin` or `cos`.
+ * @param variable - The variable.
+ * @returns The key.
+ */
+const circularKey = (fn: "cos" | "sin", variable: string): string => `${fn} ${variable}`;
+
+/**
+ * The circular atoms' prefix of a sine.
+ */
+const sinePrefix = circularKey("sin", "");
+
+/**
+ * A term in the normal form modulo `sin² v + cos² v − 1` for each variable `v`: each `sin^k v`, `k`
+ * at least 2, written `sin^(k mod 2) v · (1 − cos² v)^(k div 2)` and expanded by the binomial
+ * theorem, so every term keeps `sin v` to degree at most 1. The terms `sin^ε v · cos^k v`, ε in
+ * {0, 1}, are linearly independent over the rest of the class: through `e^{±iv}` they are
+ * independent exponential polynomials (spec reading `response-domain`), so a sum in this form is
+ * zero exactly where it has no term.
+ *
+ * @param term - The term, its circular exponents not negative.
+ * @returns Its normal form.
+ */
+const reducedOf = (term: Term): Sum => {
+  let reduced = sumOf(term);
+  for (const [name, power] of term.atoms.circular) {
+    if (!name.startsWith(sinePrefix) || power < 2n) {
+      continue;
+    }
+
+    const cosine = circularKey("cos", name.slice(sinePrefix.length));
+    const half = power / 2n;
+    let next: Sum = new Map();
+    for (const each of reduced.values()) {
+      const kept = new Map(each.atoms.circular);
+      if (power % 2n === 0n) {
+        kept.delete(name);
+      } else {
+        kept.set(name, 1n);
+      }
+
+      let binomial = 1n;
+      for (let j = 0n; j <= half; j += 1n) {
+        const circular = new Map(kept);
+        const cosinePower = (circular.get(cosine) ?? 0n) + 2n * j;
+        if (cosinePower !== 0n) {
+          circular.set(cosine, cosinePower);
+        }
+
+        next = sumPlus(
+          next,
+          sumOf({
+            atoms: { ...each.atoms, circular },
+            coefficient: times(
+              each.coefficient,
+              rational(j % 2n === 0n ? binomial : -binomial, 1n),
+            ),
+          }),
+        );
+        binomial = (binomial * (half - j)) / (j + 1n);
+      }
+    }
+
+    reduced = next;
+  }
+
+  return reduced;
+};
 
 /**
  * The sum of two sums.
@@ -716,6 +805,7 @@ const termTimes = (a: Term, b: Term): Term => {
 
   return {
     atoms: {
+      circular: monomialTimes(a.atoms.circular, b.atoms.circular),
       exps,
       pi: a.atoms.pi + b.atoms.pi,
       radicals,
@@ -736,7 +826,7 @@ const sumTimes = (a: Sum, b: Sum): Sum => {
   let product: Sum = new Map();
   for (const left of a.values()) {
     for (const right of b.values()) {
-      product = sumPlus(product, sumOf(termTimes(left, right)));
+      product = sumPlus(product, reducedOf(termTimes(left, right)));
     }
   }
 
@@ -758,6 +848,7 @@ const termReciprocal = (a: Term): Term | undefined => {
 
   let term: Term = {
     atoms: {
+      circular: new Map([...a.atoms.circular].map(([name, power]) => [name, -power])),
       exps: new Map(
         [...a.atoms.exps].map(([base, exponent]) => [
           base,
@@ -807,7 +898,8 @@ const formOf = (num: Sum, den: Sum): Form => {
   }
 
   const divisor = onlyTerm(den);
-  const inverse = divisor === undefined ? undefined : termReciprocal(divisor);
+  const inverse =
+    divisor === undefined || divisor.atoms.circular.size > 0 ? undefined : termReciprocal(divisor);
 
   return inverse === undefined ? { den, num } : { den: unit, num: sumTimes(num, sumOf(inverse)) };
 };
@@ -818,7 +910,7 @@ const formOf = (num: Sum, den: Sum): Form => {
  * @param value - The rational.
  * @returns Its form.
  */
-const constantForm = (value: Rational): Form =>
+export const constantForm = (value: Rational): Form =>
   formOf(sumOf({ atoms: noAtoms, coefficient: value }), unit);
 
 /**
@@ -909,6 +1001,7 @@ const polynomialOf = (a: Form): Polynomial | undefined => {
       atoms.pi !== 0n ||
       atoms.radicals.size > 0 ||
       atoms.exps.size > 0 ||
+      atoms.circular.size > 0 ||
       [...atoms.variables.values()].some((power) => power < 0n)
     ) {
       return undefined;
@@ -959,7 +1052,12 @@ const primeTo = (p: bigint, power: Polynomial): Term => {
  * @returns The term.
  */
 const termTo = (base: Term, power: Polynomial): Term | undefined => {
-  if (base.atoms.variables.size > 0 || base.atoms.pi !== 0n || base.coefficient.n <= 0n) {
+  if (
+    base.atoms.variables.size > 0 ||
+    base.atoms.circular.size > 0 ||
+    base.atoms.pi !== 0n ||
+    base.coefficient.n <= 0n
+  ) {
     return undefined;
   }
 
@@ -1008,7 +1106,7 @@ export interface Budget {
  */
 const termDegree = (term: Term): number => {
   let degree = Math.abs(Number(term.atoms.pi));
-  for (const power of term.atoms.variables.values()) {
+  for (const power of [...term.atoms.variables.values(), ...term.atoms.circular.values()]) {
     degree += Math.abs(Number(power));
   }
 
@@ -1289,7 +1387,12 @@ const absoluteOf = (a: Form): Form | undefined => {
   }
 
   const term = termOf(a);
-  if (term === undefined || term.atoms.variables.size > 0 || term.atoms.exps.size > 0) {
+  if (
+    term === undefined ||
+    term.atoms.variables.size > 0 ||
+    term.atoms.exps.size > 0 ||
+    term.atoms.circular.size > 0
+  ) {
     return undefined;
   }
 
@@ -1428,6 +1531,35 @@ const heads: ReadonlyMap<string, HeadForm> = new Map<string, HeadForm>([
 ]);
 
 /**
+ * A circular atom's form.
+ *
+ * @param fn - `sin` or `cos`.
+ * @param variable - Its variable.
+ * @returns Its form.
+ */
+const circularSum = (fn: "cos" | "sin", variable: string): Sum =>
+  sumOf({
+    atoms: { ...noAtoms, circular: new Map([[circularKey(fn, variable), 1n]]) },
+    coefficient: one,
+  });
+
+/**
+ * Every trigonometric function of the class, applied to a variable alone: sine and cosine are its
+ * atoms, and the rest their quotients, so `tan v` is `sin v / cos v` wherever both are defined.
+ */
+const circularHeads: ReadonlyMap<string, (variable: string) => Form> = new Map<
+  string,
+  (variable: string) => Form
+>([
+  ["sin", (v) => formOf(circularSum("sin", v), unit)],
+  ["cos", (v) => formOf(circularSum("cos", v), unit)],
+  ["tan", (v) => formOf(circularSum("sin", v), circularSum("cos", v))],
+  ["cot", (v) => formOf(circularSum("cos", v), circularSum("sin", v))],
+  ["sec", (v) => formOf(unit, circularSum("cos", v))],
+  ["csc", (v) => formOf(unit, circularSum("sin", v))],
+]);
+
+/**
  * What a math arm reads the letter `e` as, the arm's declaration (`letterE`): with `euler`, `e` is
  * Euler's number, so `e^{X}` is `\exp(X)`, its exponent held to `\exp`'s (no constant term), and
  * `e` anywhere but a power's base is outside the class (a constant power of Euler's number);
@@ -1497,6 +1629,27 @@ const formDescent = function* formDescent(
         const exponent = yield* descend(formDescent(power, budget, reading));
 
         return exponent === undefined ? undefined : expOf(exponent);
+      }
+
+      if (
+        tree.head === "^" &&
+        base?.kind === "apply" &&
+        circularHeads.has(base.head) &&
+        (power?.kind !== "number" || power.text.startsWith("-"))
+      ) {
+        return undefined;
+      }
+
+      const circular = circularHeads.get(tree.head);
+      if (circular !== undefined) {
+        const [argument, ...rest] = tree.args;
+
+        return argument?.kind === "name" &&
+          rest.length === 0 &&
+          argument.name !== "π" &&
+          !(reading.euler && argument.name === "e")
+          ? circular(argument.name)
+          : undefined;
       }
 
       if (!heads.has(tree.head)) {

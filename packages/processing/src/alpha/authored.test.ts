@@ -139,6 +139,8 @@ const armedCases: readonly [readonly [string, string], ...(readonly [string, str
   ["equation B|b either optional e-variable", "B=100\\left(2\\right)^{\\frac{t}{30}}"],
   ["equation y as-keyed required e-variable", "y=2x-5"],
   ["equation y either required e-variable", "2x-5=y"],
+  ["solutions", "|x - 72| = 8"],
+  ["expression e-variable", "P\\cos\\theta-Q\\sin\\phi"],
   ["tuple", "(3,-2)"],
   ["interval", "[1,5)"],
   ["quantity 0", "5 cm"],
@@ -223,6 +225,104 @@ describe("the grading proof", () => {
       "uncompiled",
     );
   });
+});
+
+/**
+ * The six live AlphaTest keys C1-DOMAIN refused at publish (metis's census of 93,858 items, lane
+ * EQUIV-CLASSES's brief): each with the arm it is armed by, the answers due full marks (its own
+ * key, its reorderings and its equivalent forms) and the answers not due them.
+ */
+const censusKeys: readonly {
+  readonly credited: readonly string[];
+  readonly key: string;
+  readonly literal: string;
+  readonly refused: readonly string[];
+}[] = [
+  {
+    credited: [
+      "|x - 72| = 8",
+      "|x-72|=8",
+      "8=|x-72|",
+      "|72-x|=8",
+      "\\left|x-72\\right|=8",
+      "|2x-144|=16",
+      "\\frac{\\left|x-72\\right|}{2}=4",
+      "|x-72|-8=0",
+      "|-x+72|=8",
+    ],
+    key: "|x - 72| = 8",
+    literal: "solutions",
+    refused: [
+      "",
+      "|x-72|=9",
+      "|x+72|=8",
+      "|x-72|=-8",
+      "x=64",
+      "x=80",
+      "|y-72|=8",
+      "|x-72|",
+      "x-72=8",
+      "|x-80|=8",
+    ],
+  },
+  ...(["expression e-variable", "expression e-euler"] as const).map((literal) => ({
+    credited: [
+      "P\\cos\\theta-Q\\sin\\phi",
+      "-Q\\sin\\phi+P\\cos\\theta",
+      "\\cos\\theta P-\\sin\\phi Q",
+      "P\\cos(\\theta)-Q\\sin(\\phi)",
+      "P\\cos\\left(\\theta\\right)-Q\\sin\\left(\\phi\\right)",
+      "-(Q\\sin\\phi-P\\cos\\theta)",
+      "P\\cos\\theta-Q\\tan\\phi\\cos\\phi",
+    ],
+    key: "P\\cos\\theta-Q\\sin\\phi",
+    literal,
+    refused: [
+      "",
+      "P\\cos\\theta+Q\\sin\\phi",
+      "P\\sin\\theta-Q\\cos\\phi",
+      "P\\cos\\phi-Q\\sin\\theta",
+      "Q\\cos\\theta-P\\sin\\phi",
+      "P\\cos\\theta-Q\\sin\\theta",
+      "P\\cos\\theta",
+      "P\\cos(2\\theta)-Q\\sin\\phi",
+    ],
+  })),
+];
+
+/**
+ * Every answer the census's keys are probed with: the key, its arm, the answer and whether it is
+ * due full marks.
+ */
+const censusAnswers = censusKeys.flatMap(({ credited, key, literal, refused }) => [
+  ...credited.map((answer) => [literal, key, answer, true] as const),
+  ...refused.map((answer) => [literal, key, answer, false] as const),
+]);
+
+describe("the census's six refused keys", () => {
+  it.effect(
+    "each admits, grades its key, its reorderings and its equivalent forms 1, and its wrong forms 0",
+    (ctx) =>
+      everyMember(
+        ctx,
+        {
+          box: "|x - 72| = 8 under solutions, P\\cos\\theta-Q\\sin\\phi under either reading of e, each with its answers",
+          members: [censusAnswers[0] ?? assert.fail("an answer"), ...censusAnswers.slice(1)],
+          oracle:
+            "the solution set {64, 80} and the identity of functions of P, Q, θ and φ, worked by hand",
+          suite: "processing/alpha/authored-census-keys",
+        },
+        ([literal, key, answer, credit]) => {
+          const xml = armedItem(key, literal);
+          assert.deepStrictEqual(refusalsOf(xml), [], `${literal} keyed ${key}`);
+          assert.deepStrictEqual(
+            scoreOf(xml, answer),
+            { base: "float", kind: "single", value: credit ? 1 : 0 },
+            `${literal}: ${answer}`,
+          );
+        },
+      ),
+  );
 });
 
 /**

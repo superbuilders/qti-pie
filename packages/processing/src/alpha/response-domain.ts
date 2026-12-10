@@ -91,6 +91,7 @@ export type ResponseDomain =
       readonly letterE: LetterE;
       readonly sides: EquationSides;
     }
+  | { readonly kind: "solutions" }
   | { readonly kind: "tuple" }
   | { readonly kind: "interval" }
   | { readonly kind: "quantity"; readonly tolerance: number }
@@ -103,6 +104,7 @@ export const domainKinds = [
   "number",
   "expression",
   "equation",
+  "solutions",
   "tuple",
   "interval",
   "quantity",
@@ -212,6 +214,7 @@ export const domainLiteral = (domain: ResponseDomain): string => {
       return `expression ${domain.letterE}`;
     }
     case "interval":
+    case "solutions":
     case "tuple": {
       return domain.kind;
     }
@@ -270,6 +273,7 @@ const parameterReaders: {
       ? undefined
       : { kind: "quantity", tolerance };
   },
+  solutions: (parameters) => (parameters.length === 0 ? { kind: "solutions" } : undefined),
   tuple: (parameters) => (parameters.length === 0 ? { kind: "tuple" } : undefined),
 };
 

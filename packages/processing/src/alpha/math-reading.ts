@@ -209,8 +209,10 @@ export const keyForm = (tree: MathTree, reading: Reading): Form | undefined =>
   isExpression(tree) ? formOfTree(tree, unbounded, reading) : undefined;
 
 /**
- * Whether an answer is the same function as its key: the same free variables, both in the class,
- * their forms equal; the answer held to the key's budget for its length.
+ * Whether an answer is the same function as its key: both in the class, their forms equal, the
+ * answer held to the key's budget for its length. Equal forms hold the same atoms, so they depend
+ * on the same variables; a variable written and cancelled (`x - x + 1`, `\sin^2\theta +
+ * \cos^2\theta`) is none the function depends on.
  *
  * @param answer - The answer's expression.
  * @param answerLength - The answer's length in code points.
@@ -224,12 +226,6 @@ export const sameFunction = (
   key: MathTree,
   reading: Reading,
 ): boolean => {
-  const names = namesOf(answer, reading);
-  const keyNames = namesOf(key, reading);
-  if (names.length !== keyNames.length || names.some((name, at) => keyNames[at] !== name)) {
-    return false;
-  }
-
   const keyed = keyForm(key, reading);
   const answered =
     keyed === undefined || !isExpression(answer)

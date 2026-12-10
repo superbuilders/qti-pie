@@ -7847,13 +7847,25 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
        numeral of an integer value), `decimal` (a numeral), `fraction` (a quotient of two integer numerals) or
        `mixed-number` (a whole number and such a fraction). A value outside the rationals (`\sqrt{2}`, `\pi`) is
        outside the arm;
-     - `expression <e>`: an answer that is the key's function, exactly (below), naming the same free variables, by name
-       and case;
+     - `expression <e>`: an answer that is the key's function, exactly (below): equal forms depend on the same
+       variables, by name and case, and a variable written and cancelled (`x - x + 1`, `\sin^2\theta+\cos^2\theta`)
+       is none the answer depends on;
      - `equation <dependent> <sides> <left> <e>`: the key is `V = E` (or `E = V`) with `V` one of `dependent`'s spellings,
        one ASCII letter each, joined by `|` (`B|b`); an answer is `V = E'`, with `V` any declared spelling, written as
        a name or in function notation over exactly `E`'s free variables (`B(t)`), and `E'` the function `E` is; its
        sides reversed only where `sides` is `either` (`as-keyed` keeps the key's order), and `E'` alone only where
        `left` is `optional` (`required` asks for the left side); `dependent` holds no `e` where `e` is `e-euler`;
+     - `solutions`: the key is an equation in one free variable, an answer one in the same variable, and the answer
+       is the key's equivalent exactly where their solution sets are equal. Each side is piecewise affine: rationals,
+       the variable, sums, products by a constant, quotients by a constant that is not zero, and absolute values of
+       affine terms (`|p·x + q|` is `|p|·|x + q/p|`, and `|q|` a constant); a product or quotient of two terms naming
+       the variable, a power of it, an absolute value of a term that is not affine and every function are outside the
+       class, and so are π, roots past the rationals and Euler's number, the constants of the number arm. Split at
+       the breakpoints, the difference of the sides is affine on each closed piece, so it is zero at one point,
+       nowhere or on the whole piece, and the solution set is a finite union of closed intervals with rational or
+       infinite ends, written in one canonical form (sorted, those that meet merged): `|x - 72| = 8` is {64, 80}, as
+       are `|72-x|=8`, `8=|x-72|` and `|2x-144|=16`; `|x-72|=-8` is empty, as `x=x+1` is; `|x-72|=x-72` is
+       [72, ∞). `(x-64)(x-80)=0` is outside the class, and `x=64 \text{ or } x=80` is no equation;
      - `<e>`, of the expression and equation arms: what the letter `e` names, declared once for the entry and read
        the same way in its key and its answer: `e-euler`, Euler's number, so `e^{rt}`, `e^{r t}` and `\exp(rt)` are one
        form, as the math entry, whose students type `e^{…}`, needs; or `e-variable`, a letter like any other. No arm
@@ -7888,9 +7900,18 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      exponents in [0, 1), Besicovitch 1940 and Mordell 1953). Two quotients are equal wherever both are defined
      exactly where their cross products are, so `\frac{x^2-1}{x-1}` is `x+1`. The class holds every polynomial,
      rational function, radical of a rational, `π r^2` and exponential growth and decay (`100(2)^{t/30}`,
-     `100(2^{1/30})^t` and `100\cdot4^{t/60}` are one form). What it cannot decide exactly it refuses, at the arm, as
-     no equivalent whoever writes it: a logarithm, a trigonometric function, an absolute value or factorial of
-     anything but a constant, a root or non-integer power of a variable (`\sqrt{x}`: its sign), a variable or π in an
+     `100(2^{1/30})^t` and `100\cdot4^{t/60}` are one form). A trigonometric function of one variable alone is in
+     the class: `\sin v` and `\cos v` are atoms, and `\tan`, `\cot`, `\sec` and `\csc` of `v` their quotients;
+     each `\sin^k v` with `k` at least 2 is written `\sin^{k mod 2} v (1 - \cos^2 v)^{k div 2}`, so a form keeps
+     `\sin v` to degree at most 1, the normal form modulo `\sin^2 v + \cos^2 v - 1` (reading
+     `trigonometry-of-a-variable`), and a divisor holding a trigonometric atom is kept a divisor. Through
+     `e^{\pm iv}` the terms `\sin^\varepsilon v \cos^k v` are independent exponential polynomials, so such a sum,
+     collected, is zero exactly where it has no term: `P\cos\theta-Q\sin\phi` is `-Q\sin\phi+P\cos\theta`,
+     `1-\cos^2x` is `\sin^2x`, `1+\tan^2x` is `\sec^2x`. What it cannot decide exactly it refuses, at the arm, as
+     no equivalent whoever writes it: a logarithm, a trigonometric function of anything but one variable
+     (`\sin(2x)`, `\sin(x+y)`, `\sin\pi`) and an inverse one, a negative or unwritten power of one (`\sin^{-1}x`,
+     which G reads as a reciprocal and a child writes for the arcsine), a trigonometric function in an exponent, an
+     absolute value (outside the `solutions` arm) or factorial of anything but a constant, a root or non-integer power of a variable (`\sqrt{x}`: its sign), a variable or π in an
      exponential's base, π in an exponent, a constant power of Euler's number (`e` alone, `e^{2}` or `e^{rt+1}` under
      `e-euler`, `\exp(1)` under either: whether `e^r` and π are algebraically
      independent is open), a negative constant under a non-integer power, and a radical of an integer past
@@ -7945,7 +7966,9 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
        them: each entry probed with every other entry at its key, through the item's own compiled processing. Under
        `e-euler` the equivalents include each power of `e` written as `\exp` and each `\exp` as a power of `e`, and the
        wrong forms include `e` read as a variable (another letter in its place) and as a decimal; an item that
-       declares `e` wrongly fails sooner, since its own key is then outside the class and earns nothing.
+       declares `e` wrongly fails sooner, since its own key is then outside the class and earns nothing. Under
+       `solutions` the equivalents are the sides reversed, both sides doubled and the equation moved to one side, and
+       the wrong forms a wrong value, one side alone and a wrong variable.
 
      (Stated 2026-12-09 by lane C1-DOMAIN, from the content-cutover plan's L3 and Bjorn's ruling of 2026-11-20.)
 
@@ -7974,3 +7997,33 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      declares. (Stated 2026-12-10 by lane LITERAL-CARD, from metis's math items, whose `phrase-distance` and
      `unit-near` word lists had no admissible spelling while a literal was read only as a `qti-base-value` or a
      `qti-null`.)
+
+## Keyed text entry's classes
+
+366. [`trigonometry-of-a-variable`] **The expression and equation arms decide a trigonometric function of one variable
+     exactly, modulo `\sin^2 v + \cos^2 v = 1`, and an equation of absolute values of affine terms is armed by
+     `solutions`, decided by its solution set.** metis's census of 93,858 live AlphaTest items found six keys the
+     class of reading `response-domain` refused at publish: four `|x - 72| = 8`, two `P\cos\theta-Q\sin\phi`. Three
+     statements of the trigonometric class were weighed: uninterpreted atoms with no identity, which admits
+     `1-\cos^2\theta` against `\sin^2\theta` and decides it unequal, marking a correct answer wrong inside the class;
+     uninterpreted atoms with the class cut narrow where an identity could matter, which scores those answers false
+     all the same, since the operator has no third outcome; and the normal form modulo the one relation. The arm
+     takes the last. For arguments that are one variable it is complete: `\sin v` and `\cos v` are `e^{\pm iv}`'s
+     combinations, the normal forms of degree at most 1 in `\sin v` map one to one onto Laurent polynomials in
+     `e^{iv}`, and exponential polynomials with distinct exponents are independent, so no other relation holds
+     among them, the variables, π, the radicals and the exponentials. Every other argument (`2\theta`,
+     `\theta+\phi`, `-\theta`, a constant), where the double-angle, sum and parity identities live, is outside the
+     class, and so are `\sin^{-1}x` (an arcsine to the child who writes it), a trigonometric function in an exponent,
+     and a divisor that reduces to zero. A variable that cancels is none the answer depends on, so
+     `\sin^2\theta+\cos^2\theta` is `1`, as `x - x + 1` is.
+
+     An equation such as `|x - 72| = 8` has no dependent variable and means no function, so it is armed by its own arm,
+     `solutions`, never by `equation`, whose parameters only fit `V = E`. Its class is piecewise affine: no affine
+     equation has two solutions, so every equivalent of `|x - 72| = 8` in it writes an absolute value, its roots and
+     breakpoints are rational as the number arm's constants are, and a polynomial piece (`(x-64)(x-80)=0`, `x^2=2`)
+     would ask for real-root isolation. `x=64 \text{ or } x=80` is a solved disjunction, no equation, and outside it.
+     A solution set is a finite union of closed intervals in one canonical form, an isolated root `[r, r]` and no
+     root the empty union, so `|x-72|=-8`, `x=x+1` and `|x-72|=x-72` are each decided, not refused. (Stated
+     2026-12-10 by lane EQUIV-CLASSES, on Gemini 4 Neon's verdicts, which the lane's brief adopts: statement C of the
+     three for trigonometry, and a new parameterless arm, piecewise-affine sides and interval unions for absolute
+     value.)
