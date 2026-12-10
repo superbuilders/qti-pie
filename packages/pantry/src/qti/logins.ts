@@ -13,9 +13,9 @@
  *
  * A package is published whole and never changed or removed: every relation of `Qti` is closed, so
  * its name is one revision forever. A write is declared with no rows, an empty array for each
- * relation it inserts, so each insert is an array member that takes a package's rows with each
- * call; grizzle compiles it into the login's served file, and a process serves that file and
- * compiles nothing.
+ * relation it inserts, so each insert is an array member that takes the packages' rows with each
+ * call, each row stating its package; grizzle compiles it into the login's served file, and a
+ * process serves that file and compiles nothing.
  *
  * One program per root kind (design.md §(a), "Writes", Neon r2 A-8): a statement over an empty
  * input still locks its table and the indexes it reads until grizzle's F-LOCKS, so an item's
@@ -29,14 +29,10 @@ import { Author, Uploader } from "#pantry/qti/roles.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 
 /**
- * The package being written, every write's one parameter.
- */
-const writtenPackage = g.param("package", PackageName);
-
-/**
  * A package's name, its stored texts, its documents and its media, which every write inserts.
  */
 const packageRelations = {
+  Content: [],
   DigitalMaterial: [],
   Document: [],
   Media: [],
@@ -103,51 +99,53 @@ const testRelations = {
 } as const;
 
 /**
- * The texts of a publish, one statement: the caller sorts them by digest, so two concurrent calls
- * never deadlock on texts, and an exact repeat of a stored text resolves to `unchanged` (design.md,
- * grizzle's DESIGN-T-REVIEW).
+ * A publish of the named relations: an insert of each, its rows the call's
+ * `facts.insert.<Relation>`, every row stating its own `package`, so one call founds any number of
+ * packages, each its own unit, which the call borrows exclusively by the names its rows state (a
+ * TimeBack bulk load founds a batch a call). Every text of a call is one statement, `Content`'s,
+ * whose rows the caller sorts by digest: two concurrent calls never deadlock on texts, and an exact
+ * repeat of a stored text resolves to `unchanged` (design.md, grizzle's DESIGN-T-REVIEW). It takes
+ * no parameter: nothing is resolved in the database; the caller states every fact, and the laws
+ * hold them.
  */
-const publishedTexts = g.ChangeSet.empty(Qti).insertAll({ Content: [] });
+const publishOf = g.ChangeSet.empty(Qti);
 
 /**
  * The publish of a one-item package: its name, its text, its document and media, and the item's
  * declaration, processing and interaction facts.
  */
-export const insertItemWrite = publishedTexts.insertAllComputed(
-  { ...packageRelations, ...processingRelations, ...itemRelations },
-  { package: writtenPackage },
-);
+export const insertItemWrite = publishOf.insertAll({
+  ...packageRelations,
+  ...processingRelations,
+  ...itemRelations,
+});
 
 /**
  * The publish of a one-stimulus package: its name, its text, its document and media.
  */
-export const insertStimulusWrite = publishedTexts.insertAllComputed(packageRelations, {
-  package: writtenPackage,
-});
+export const insertStimulusWrite = publishOf.insertAll(packageRelations);
 
 /**
  * The publish of a one-test package: its name, its text, its document and media, and the test's
  * declaration, processing and test facts.
  */
-export const insertTestWrite = publishedTexts.insertAllComputed(
-  { ...packageRelations, ...processingRelations, ...testRelations },
-  { package: writtenPackage },
-);
+export const insertTestWrite = publishOf.insertAll({
+  ...packageRelations,
+  ...processingRelations,
+  ...testRelations,
+});
 
 /**
  * The publish of a multi-document package, metis's: every relation, its manifest's text among
  * them.
  */
-export const insertPackageWrite = publishedTexts.insertAllComputed(
-  {
-    ...packageRelations,
-    PackageManifest: [],
-    ...processingRelations,
-    ...itemRelations,
-    ...testRelations,
-  },
-  { package: writtenPackage },
-);
+export const insertPackageWrite = publishOf.insertAll({
+  ...packageRelations,
+  PackageManifest: [],
+  ...processingRelations,
+  ...itemRelations,
+  ...testRelations,
+});
 
 /**
  * The relations the uploader role writes, by the mode it writes each by: every stored relation of
