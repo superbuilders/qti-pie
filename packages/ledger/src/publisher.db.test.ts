@@ -16,7 +16,7 @@ import { randomBytes } from "node:crypto";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
-import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
+import { foreignTraitsOf, importRowsOf } from "@qti-pie/pantry/import/program.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
@@ -267,10 +267,16 @@ describe("the publisher's login, the one door", () => {
             const rows = yield* importRowsOf(yield* readOf(pkg));
             const outcome = yield* Effect.result(
               Effect.flatMap(gRuntime.Db.open(uploader.roles.uploader, {}), (db) =>
-                db.workload.insertWrite.once({
-                  facts: { insert: rows.insert },
-                  params: { package: rows.package },
-                }),
+                Effect.flatMap(
+                  foreignTraitsOf(rows.insert.PackageItemRef, (itemPackage) =>
+                    db.workload.itemTraitsOf.once({ facts: {}, params: { package: itemPackage } }),
+                  ),
+                  (foreign) =>
+                    db.workload.insertWrite.once({
+                      facts: { insert: { ...rows.insert, ItemRefTrait: foreign } },
+                      params: { package: rows.package },
+                    }),
+                ),
               ).pipe(
                 Effect.provide(
                   gRuntime.DbLayer.make({ ...connection, login: uploader, pool: onePool }),

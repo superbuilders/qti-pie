@@ -250,7 +250,7 @@ export const SrcsetUrl = g.str.regex(srcsetUrlPattern);
  */
 const SrcsetCandidateUrl = g.law(
   entryOf("Key text bound"),
-  g.str.bytes(matchedTextBytes, SrcsetUrl),
+  g.str.and(g.str.bytes(matchedTextBytes), SrcsetUrl),
 );
 
 /**

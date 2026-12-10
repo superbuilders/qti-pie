@@ -50,7 +50,7 @@ import { identifierMaxBytes, identifierPattern, storePattern } from "#checks/ide
 /**
  * A test identifier, as the column admits it.
  */
-const TestIdentifier = g.str.bytes(identifierMaxBytes, g.str.regex(identifierPattern));
+const TestIdentifier = g.str.and(g.str.bytes(identifierMaxBytes), g.str.regex(identifierPattern));
 
 /**
  * Any text, an identifier the test column refused among them.
@@ -118,7 +118,7 @@ const CheckCode = g.closed.relation(
  * Where in a subject a refusal points: empty for the whole document, else a path the registry
  * writes (`qti-test-part[0]/section[0]/item-ref[3]`, `metadata.notepad`).
  */
-const PathField = g.str.bytes(256, g.str.regex("^[A-Za-z0-9.\\[\\]/-]*$"));
+const PathField = g.str.and(g.str.bytes(256), g.str.regex("^[A-Za-z0-9.\\[\\]/-]*$"));
 
 /**
  * Why, in words, as the registry writes it.

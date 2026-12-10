@@ -19,7 +19,7 @@
 import { regex } from "arkregex";
 import { Array as Arr, Option, Result, Schema } from "effect";
 import * as g from "@bjornpagen/grizzle";
-import { anyText, Chars } from "#pantry/grammar/install.ts";
+import { Chars } from "#pantry/grammar/install.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 import { publishedTemplates, urisOf } from "#pantry/qti/templates.ts";
 
@@ -74,7 +74,7 @@ export const nameMaxBytes = 255;
  */
 export const PackageName = g.law(
   entryOf("Package key"),
-  g.str.bytes(nameMaxBytes, g.str.regex(`^${ncName}$`)),
+  g.str.and(g.str.bytes(nameMaxBytes), g.str.regex(`^${ncName}$`)),
 );
 
 /**
@@ -141,7 +141,7 @@ const entryPathSource = `^${firstSegment}(?:/${laterSegment})*$`;
  */
 export const EntryPath = g.law(
   entryOf("Key text bound"),
-  g.str.bytes(entryPathBytes, g.str.regex(entryPathSource, "u")),
+  g.str.and(g.str.bytes(entryPathBytes), g.str.regex(entryPathSource, "u")),
 );
 
 /**
@@ -274,7 +274,10 @@ export const identifierBytes = 503;
  * A QTI identifier as a key holds it, of at most {@link identifierBytes} UTF-8 bytes: a
  * declaration's, a choice's, a reference's or an item variable's name.
  */
-export const QtiIdentifier = g.law(entryOf("Key text bound"), g.str.bytes(identifierBytes, Chars));
+export const QtiIdentifier = g.law(
+  entryOf("Key text bound"),
+  g.str.and(g.str.bytes(identifierBytes), Chars),
+);
 
 /**
  * The most UTF-8 bytes a LOM text holds where a view keys it (`#pantry/qti/lom.ts`): a
@@ -303,7 +306,10 @@ export const lomTextBytes = 804;
 /**
  * A LOM text as a key holds it, of at most {@link lomTextBytes} UTF-8 bytes.
  */
-export const LomText = g.law(entryOf("Key text bound"), g.str.bytes(lomTextBytes, Chars));
+export const LomText = g.law(
+  entryOf("Key text bound"),
+  g.str.and(g.str.bytes(lomTextBytes), Chars),
+);
 
 /**
  * The most UTF-8 bytes a language tag holds where a view keys it, case-folded: a language a
@@ -330,7 +336,10 @@ export const langTextBytes = 1607;
 /**
  * A language tag as a key holds it, of at most {@link langTextBytes} UTF-8 bytes.
  */
-export const LangText = g.law(entryOf("Key text bound"), g.str.bytes(langTextBytes, Chars));
+export const LangText = g.law(
+  entryOf("Key text bound"),
+  g.str.and(g.str.bytes(langTextBytes), Chars),
+);
 
 /**
  * Cast a text a view keys into a bounded key text's type, under grizzle's byte guard (README, "A
@@ -409,10 +418,7 @@ export const namespaceNameBytes = 1604;
  * An element's namespace name as an open attribute's key holds it, of at most
  * {@link namespaceNameBytes} UTF-8 bytes, empty for none.
  */
-export const ElementNamespace = g.law(
-  entryOf("Key text bound"),
-  g.str.bytes(namespaceNameBytes, anyText),
-);
+export const ElementNamespace = g.law(entryOf("Key text bound"), g.str.bytes(namespaceNameBytes));
 
 /**
  * The most UTF-8 bytes a base value's text holds: what one B-tree entry leaves it in the ledger's
@@ -440,7 +446,10 @@ export const literalTextBytes = 1501;
 /**
  * A base value's text as a key holds it, of at most {@link literalTextBytes} UTF-8 bytes.
  */
-export const LiteralText = g.law(entryOf("Key text bound"), g.str.bytes(literalTextBytes, Chars));
+export const LiteralText = g.law(
+  entryOf("Key text bound"),
+  g.str.and(g.str.bytes(literalTextBytes), Chars),
+);
 
 /**
  * Cast a lexical form a view keys into {@link LiteralText} ({@link keyedAs}): a map key or a lookup
@@ -462,16 +471,21 @@ export const matchedTextBytes = g.regexTextMaxBytes;
  * The type of {@link matchedTextBytes}' texts: a run of XML `Char`s ({@link Chars}, a node's
  * characters folded or an attribute's value) of at most that many UTF-8 bytes.
  */
-export const matchedText = g.law(entryOf("Key text bound"), g.str.bytes(matchedTextBytes, Chars));
+export const matchedText = g.law(
+  entryOf("Key text bound"),
+  g.str.and(g.str.bytes(matchedTextBytes), Chars),
+);
 
 /**
  * The most UTF-8 bytes of a decimal text a query reads by a parse, `Text.parseNumeric`:
- * grizzle's `numericTextMaxBytes`, within which every decimal text names a value PostgreSQL's
- * numeric holds. A parse guards its own operand by it where it reads one ("Aria value range",
- * `#pantry/qti/overlay-queries/interaction.ts`), and a decimal it would read past it is refused, a
- * stated limit of the representation; no field's type is bounded by it.
+ * the byte bound of grizzle's `numericText`, within which every decimal text names a value
+ * PostgreSQL's numeric holds. A match of `numericText` proves its text within it, so a parse's
+ * guard is that match alone ("Aria value range", `#pantry/qti/overlay-queries/interaction.ts`),
+ * and a decimal past it is refused ("Key text bound"), a stated limit of the representation; no
+ * field's type is bounded by it. A form of no bound would be read as no limit at all.
  */
-export const parsedNumericBytes = g.numericTextMaxBytes;
+export const parsedNumericBytes: number =
+  g.numericText.bytes.kind === "within" ? g.numericText.bytes.octets : Number.POSITIVE_INFINITY;
 
 /**
  * The most UTF-8 bytes a foreign element's namespace name and its local name each hold: what
@@ -517,7 +531,10 @@ const templateUriBytes = Arr.reduce(
  * A published response processing template's URI as a key holds it, of at most
  * {@link templateUriBytes} UTF-8 bytes.
  */
-export const TemplateUri = g.law(entryOf("Key text bound"), g.str.bytes(templateUriBytes, Chars));
+export const TemplateUri = g.law(
+  entryOf("Key text bound"),
+  g.str.and(g.str.bytes(templateUriBytes), Chars),
+);
 
 /**
  * Cast a response processing's `template` a view keys into {@link TemplateUri} ({@link keyedAs}).

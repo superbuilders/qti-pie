@@ -77,38 +77,38 @@ CREATE TABLE "checks"."__sessions" (
 
 REVOKE ALL ON TABLE "checks"."__sessions" FROM PUBLIC;
 
-CREATE TABLE "check_pulls"."__stored_yfcrf6su3c" ("digest", "n") AS
-SELECT "r14"."c22" AS "digest", "r14"."c23"::"checks"."__domain_4rhue24ldm" AS "n"
-FROM ((SELECT "r4"."c9" AS "c22", "r4"."c10"::bigint AS "c23" FROM (SELECT "r1"."digest", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."refusal" AS "r1" GROUP BY "r1"."digest") AS "r4"("c9", "c10") UNION SELECT "r5"."digest" AS "c22", (0::bigint)::bigint AS "c23" FROM "checks"."subject" AS "r5" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r8"."digest" FROM "checks"."refusal" AS "r8" WHERE "r8"."digest" = "r5"."digest" OFFSET 0) AS "r11"("c18")))) AS "r14"("c22", "c23")
-WITH NO DATA;
-
-ALTER TABLE "check_pulls"."__stored_yfcrf6su3c"
-  ADD CONSTRAINT "__subject_refusal_tally_key_digest_ixbvjqddc2" PRIMARY KEY ("digest"),
-  ALTER COLUMN "n" SET NOT NULL;
-
-REVOKE ALL ON TABLE "check_pulls"."__stored_yfcrf6su3c" FROM PUBLIC;
-
-CREATE TABLE "check_pulls"."__stored_44zaafi6lc" ("source", "store", "n") AS
-SELECT "r14"."c26" AS "source", "r14"."c27" AS "store", "r14"."c28"::"checks"."__domain_4rhue24ldm" AS "n"
-FROM ((SELECT "r4"."c7" AS "c26", "r4"."c8" AS "c27", "r4"."c9"::bigint AS "c28" FROM (SELECT "r1"."source", "r1"."store", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."pull_test" AS "r1" GROUP BY "r1"."source", "r1"."store") AS "r4"("c7", "c8", "c9") UNION SELECT "r5"."source" AS "c26", "r5"."store" AS "c27", (0::bigint)::bigint AS "c28" FROM "checks"."pull" AS "r5" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r8"."source" FROM "checks"."pull_test" AS "r8" WHERE "r8"."source" = "r5"."source" AND "r8"."store" = "r5"."store" OFFSET 0) AS "r11"("c19")))) AS "r14"("c26", "c27", "c28")
-WITH NO DATA;
-
-ALTER TABLE "check_pulls"."__stored_44zaafi6lc"
-  ADD CONSTRAINT "__test_tally_key_source_store_oqyagtkdsr" PRIMARY KEY ("store", "source"),
-  ALTER COLUMN "n" SET NOT NULL;
-
-REVOKE ALL ON TABLE "check_pulls"."__stored_44zaafi6lc" FROM PUBLIC;
-
-CREATE TABLE "check_pulls"."__stored_wde5og75gp" ("digest", "n") AS
+CREATE TABLE "check_pulls"."__stored_s5a2oxz5d2" ("digest", "n") AS
 SELECT "r14"."c15" AS "digest", "r14"."c16"::"checks"."__domain_4rhue24ldm" AS "n"
 FROM ((SELECT "r4"."c5" AS "c15", "r4"."c6"::bigint AS "c16" FROM (SELECT "r1"."digest", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."subject_gate" AS "r1" GROUP BY "r1"."digest") AS "r4"("c5", "c6") UNION SELECT "r5"."digest" AS "c15", (0::bigint)::bigint AS "c16" FROM "checks"."subject" AS "r5" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r8"."digest" FROM "checks"."subject_gate" AS "r8" WHERE "r8"."digest" = "r5"."digest" OFFSET 0) AS "r11"("c11")))) AS "r14"("c15", "c16")
 WITH NO DATA;
 
-ALTER TABLE "check_pulls"."__stored_wde5og75gp"
-  ADD CONSTRAINT "__subject_gate_tally_key_digest_fb44vk437j" PRIMARY KEY ("digest"),
+ALTER TABLE "check_pulls"."__stored_s5a2oxz5d2"
+  ADD CONSTRAINT "__subject_gate_tally_key_digest_nipma3ij67" PRIMARY KEY ("digest"),
   ALTER COLUMN "n" SET NOT NULL;
 
-REVOKE ALL ON TABLE "check_pulls"."__stored_wde5og75gp" FROM PUBLIC;
+REVOKE ALL ON TABLE "check_pulls"."__stored_s5a2oxz5d2" FROM PUBLIC;
+
+CREATE TABLE "check_pulls"."__stored_rdvee62xwf" ("digest", "n") AS
+SELECT "r14"."c22" AS "digest", "r14"."c23"::"checks"."__domain_4rhue24ldm" AS "n"
+FROM ((SELECT "r4"."c9" AS "c22", "r4"."c10"::bigint AS "c23" FROM (SELECT "r1"."digest", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."refusal" AS "r1" GROUP BY "r1"."digest") AS "r4"("c9", "c10") UNION SELECT "r5"."digest" AS "c22", (0::bigint)::bigint AS "c23" FROM "checks"."subject" AS "r5" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r8"."digest" FROM "checks"."refusal" AS "r8" WHERE "r8"."digest" = "r5"."digest" OFFSET 0) AS "r11"("c18")))) AS "r14"("c22", "c23")
+WITH NO DATA;
+
+ALTER TABLE "check_pulls"."__stored_rdvee62xwf"
+  ADD CONSTRAINT "__subject_refusal_tally_key_digest_ilvg7onjtz" PRIMARY KEY ("digest"),
+  ALTER COLUMN "n" SET NOT NULL;
+
+REVOKE ALL ON TABLE "check_pulls"."__stored_rdvee62xwf" FROM PUBLIC;
+
+CREATE TABLE "check_pulls"."__stored_wbziovqxhw" ("source", "store", "n") AS
+SELECT "r14"."c26" AS "source", "r14"."c27" AS "store", "r14"."c28"::"checks"."__domain_4rhue24ldm" AS "n"
+FROM ((SELECT "r4"."c7" AS "c26", "r4"."c8" AS "c27", "r4"."c9"::bigint AS "c28" FROM (SELECT "r1"."source", "r1"."store", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."pull_test" AS "r1" GROUP BY "r1"."source", "r1"."store") AS "r4"("c7", "c8", "c9") UNION SELECT "r5"."source" AS "c26", "r5"."store" AS "c27", (0::bigint)::bigint AS "c28" FROM "checks"."pull" AS "r5" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r8"."source" FROM "checks"."pull_test" AS "r8" WHERE "r8"."source" = "r5"."source" AND "r8"."store" = "r5"."store" OFFSET 0) AS "r11"("c19")))) AS "r14"("c26", "c27", "c28")
+WITH NO DATA;
+
+ALTER TABLE "check_pulls"."__stored_wbziovqxhw"
+  ADD CONSTRAINT "__test_tally_key_source_store_i4jm47v7g7" PRIMARY KEY ("store", "source"),
+  ALTER COLUMN "n" SET NOT NULL;
+
+REVOKE ALL ON TABLE "check_pulls"."__stored_wbziovqxhw" FROM PUBLIC;
 
 CREATE TABLE "check_pulls"."__stored_woa4twhhcv" ("source", "store", "n") AS
 SELECT "r14"."c26" AS "source", "r14"."c27" AS "store", "r14"."c28"::"checks"."__domain_4rhue24ldm" AS "n"
@@ -151,31 +151,31 @@ ALTER TABLE "checks"."__stored_x62if4urh7" ADD CONSTRAINT "__canonical_13_dbdca_
 
 REVOKE ALL ON TABLE "checks"."__stored_x62if4urh7" FROM PUBLIC;
 
-CREATE TABLE "checks"."__stored_wvthm5aghp" ("check", "digest") AS
+CREATE TABLE "checks"."__stored_4buqg2mj2c" ("check", "digest") AS
 SELECT "r1"."check" AS "check", "r1"."digest" AS "digest"
 FROM "checks"."ran" AS "r1"
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r4"."check" FROM "checks"."refusal" AS "r4" WHERE "r4"."check" = "r1"."check" AND "r4"."digest" = "r1"."digest" OFFSET 0) AS "r7"("c11"))
 WITH NO DATA;
 
-ALTER TABLE "checks"."__stored_wvthm5aghp" ADD CONSTRAINT "__canonical_e_09_fb_4_d_762_edddf_5_key_check_sizxf7rcyb" PRIMARY KEY ("digest", "check");
+ALTER TABLE "checks"."__stored_4buqg2mj2c" ADD CONSTRAINT "__canonical_dd_56_f_56889185591_key_check_digest_s63kh6gyp5" PRIMARY KEY ("digest", "check");
 
-REVOKE ALL ON TABLE "checks"."__stored_wvthm5aghp" FROM PUBLIC;
+REVOKE ALL ON TABLE "checks"."__stored_4buqg2mj2c" FROM PUBLIC;
 
-INSERT INTO "check_pulls"."__stored_yfcrf6su3c" ("digest", "n")
-SELECT "r1"."c22" AS "digest", "r1"."c23"::"checks"."__domain_4rhue24ldm" AS "n"
-FROM ((SELECT "r2"."c9" AS "c22", "r2"."c10"::bigint AS "c23" FROM (SELECT "r3"."digest", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."refusal" AS "r3" GROUP BY "r3"."digest") AS "r2"("c9", "c10") UNION SELECT "r4"."c1" AS "c22", "r4"."c2" AS "c23" FROM (SELECT "r5"."digest", (0::bigint)::bigint FROM "checks"."subject" AS "r5" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r7"."digest" FROM "checks"."refusal" AS "r7" WHERE "r7"."digest" = "r5"."digest" OFFSET 0) AS "r6"("c18")) OFFSET 0) AS "r4"("c1", "c2"))) AS "r1"("c22", "c23");
+INSERT INTO "check_pulls"."__stored_s5a2oxz5d2" ("digest", "n")
+SELECT "r1"."c15" AS "digest", "r1"."c16"::"checks"."__domain_4rhue24ldm" AS "n"
+FROM ((SELECT "r2"."c5" AS "c15", "r2"."c6"::bigint AS "c16" FROM (SELECT "r3"."digest", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."subject_gate" AS "r3" GROUP BY "r3"."digest") AS "r2"("c5", "c6") UNION SELECT "r4"."c15", "r4"."c16" FROM (SELECT "r5"."digest", (0::bigint)::bigint FROM "checks"."subject" AS "r5" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r7"."digest" FROM "checks"."subject_gate" AS "r7" WHERE "r7"."digest" = "r5"."digest" OFFSET 0) AS "r6"("c11")) OFFSET 0) AS "r4"("c15", "c16"))) AS "r1"("c15", "c16");
 
-INSERT INTO "check_pulls"."__stored_44zaafi6lc" ("source", "store", "n")
-SELECT "r8"."c26" AS "source", "r8"."c27" AS "store", "r8"."c28"::"checks"."__domain_4rhue24ldm" AS "n"
-FROM ((SELECT "r9"."c7" AS "c26", "r9"."c8" AS "c27", "r9"."c9"::bigint AS "c28" FROM (SELECT "r10"."source", "r10"."store", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."pull_test" AS "r10" GROUP BY "r10"."source", "r10"."store") AS "r9"("c7", "c8", "c9") UNION SELECT "r11"."c1" AS "c26", "r11"."c2" AS "c27", "r11"."c3" AS "c28" FROM (SELECT "r12"."source", "r12"."store", (0::bigint)::bigint FROM "checks"."pull" AS "r12" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r14"."source" FROM "checks"."pull_test" AS "r14" WHERE "r14"."source" = "r12"."source" AND "r14"."store" = "r12"."store" OFFSET 0) AS "r13"("c19")) OFFSET 0) AS "r11"("c1", "c2", "c3"))) AS "r8"("c26", "c27", "c28");
+INSERT INTO "check_pulls"."__stored_rdvee62xwf" ("digest", "n")
+SELECT "r8"."c22" AS "digest", "r8"."c23"::"checks"."__domain_4rhue24ldm" AS "n"
+FROM ((SELECT "r9"."c9" AS "c22", "r9"."c10"::bigint AS "c23" FROM (SELECT "r10"."digest", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."refusal" AS "r10" GROUP BY "r10"."digest") AS "r9"("c9", "c10") UNION SELECT "r11"."c22", "r11"."c23" FROM (SELECT "r12"."digest", (0::bigint)::bigint FROM "checks"."subject" AS "r12" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r14"."digest" FROM "checks"."refusal" AS "r14" WHERE "r14"."digest" = "r12"."digest" OFFSET 0) AS "r13"("c18")) OFFSET 0) AS "r11"("c22", "c23"))) AS "r8"("c22", "c23");
 
-INSERT INTO "check_pulls"."__stored_wde5og75gp" ("digest", "n")
-SELECT "r15"."c15" AS "digest", "r15"."c16"::"checks"."__domain_4rhue24ldm" AS "n"
-FROM ((SELECT "r16"."c5" AS "c15", "r16"."c6"::bigint AS "c16" FROM (SELECT "r17"."digest", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."subject_gate" AS "r17" GROUP BY "r17"."digest") AS "r16"("c5", "c6") UNION SELECT "r18"."c1" AS "c15", "r18"."c2" AS "c16" FROM (SELECT "r19"."digest", (0::bigint)::bigint FROM "checks"."subject" AS "r19" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r21"."digest" FROM "checks"."subject_gate" AS "r21" WHERE "r21"."digest" = "r19"."digest" OFFSET 0) AS "r20"("c11")) OFFSET 0) AS "r18"("c1", "c2"))) AS "r15"("c15", "c16");
+INSERT INTO "check_pulls"."__stored_wbziovqxhw" ("source", "store", "n")
+SELECT "r15"."c26" AS "source", "r15"."c27" AS "store", "r15"."c28"::"checks"."__domain_4rhue24ldm" AS "n"
+FROM ((SELECT "r16"."c7" AS "c26", "r16"."c8" AS "c27", "r16"."c9"::bigint AS "c28" FROM (SELECT "r17"."source", "r17"."store", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."pull_test" AS "r17" GROUP BY "r17"."source", "r17"."store") AS "r16"("c7", "c8", "c9") UNION SELECT "r18"."c26", "r18"."c27", "r18"."c28" FROM (SELECT "r19"."source", "r19"."store", (0::bigint)::bigint FROM "checks"."pull" AS "r19" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r21"."source" FROM "checks"."pull_test" AS "r21" WHERE "r21"."source" = "r19"."source" AND "r21"."store" = "r19"."store" OFFSET 0) AS "r20"("c19")) OFFSET 0) AS "r18"("c26", "c27", "c28"))) AS "r15"("c26", "c27", "c28");
 
 INSERT INTO "check_pulls"."__stored_woa4twhhcv" ("source", "store", "n")
 SELECT "r22"."c26" AS "source", "r22"."c27" AS "store", "r22"."c28"::"checks"."__domain_4rhue24ldm" AS "n"
-FROM ((SELECT "r23"."c7" AS "c26", "r23"."c8" AS "c27", "r23"."c9"::bigint AS "c28" FROM (SELECT "r24"."source", "r24"."store", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."refused_record" AS "r24" GROUP BY "r24"."source", "r24"."store") AS "r23"("c7", "c8", "c9") UNION SELECT "r25"."c1" AS "c26", "r25"."c2" AS "c27", "r25"."c3" AS "c28" FROM (SELECT "r26"."source", "r26"."store", (0::bigint)::bigint FROM "checks"."pull" AS "r26" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r28"."source" FROM "checks"."refused_record" AS "r28" WHERE "r28"."source" = "r26"."source" AND "r28"."store" = "r26"."store" OFFSET 0) AS "r27"("c19")) OFFSET 0) AS "r25"("c1", "c2", "c3"))) AS "r22"("c26", "c27", "c28");
+FROM ((SELECT "r23"."c7" AS "c26", "r23"."c8" AS "c27", "r23"."c9"::bigint AS "c28" FROM (SELECT "r24"."source", "r24"."store", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24ldm" FROM "checks"."refused_record" AS "r24" GROUP BY "r24"."source", "r24"."store") AS "r23"("c7", "c8", "c9") UNION SELECT "r25"."c26", "r25"."c27", "r25"."c28" FROM (SELECT "r26"."source", "r26"."store", (0::bigint)::bigint FROM "checks"."pull" AS "r26" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r28"."source" FROM "checks"."refused_record" AS "r28" WHERE "r28"."source" = "r26"."source" AND "r28"."store" = "r26"."store" OFFSET 0) AS "r27"("c19")) OFFSET 0) AS "r25"("c26", "c27", "c28"))) AS "r22"("c26", "c27", "c28");
 
 INSERT INTO "check_pulls"."__stored_orjelfr7bu" ("digest", "n")
 SELECT "r29"."c5" AS "digest", "r29"."c6" AS "n"
@@ -183,14 +183,14 @@ FROM (SELECT "r30"."digest", "pg_catalog"."count"(*)::"checks"."__domain_4rhue24
 
 INSERT INTO "checks"."__stored_rhlvzxu36g" ("source", "store")
 SELECT "r31"."c27" AS "source", "r31"."c28" AS "store"
-FROM ((SELECT "r32"."c1" AS "c27", "r32"."c2" AS "c28" FROM (SELECT "r33"."source", "r33"."store" FROM "checks"."pull_done" AS "r33" WHERE EXISTS (SELECT 1 FROM (SELECT "r35"."source" FROM "checks"."pull" AS "r35" WHERE "r35"."kind" = 2::smallint AND "r35"."source" = "r33"."source" AND "r35"."store" = "r33"."store" OFFSET 0) AS "r34"("c10")) OFFSET 0) AS "r32"("c1", "c2") UNION SELECT "r36"."c1" AS "c27", "r36"."c2" AS "c28" FROM (SELECT "r37"."source", "r37"."store" FROM "checks"."pull_done" AS "r37" WHERE EXISTS (SELECT 1 FROM (SELECT "r39"."source" FROM "checks"."pull" AS "r39" WHERE "r39"."kind" = 1::smallint AND "r39"."source" = "r37"."source" AND "r39"."store" = "r37"."store" OFFSET 0) AS "r38"("c23")) OFFSET 0) AS "r36"("c1", "c2"))) AS "r31"("c27", "c28");
+FROM ((SELECT "r32"."c27", "r32"."c28" FROM (SELECT "r33"."source", "r33"."store" FROM "checks"."pull_done" AS "r33" WHERE EXISTS (SELECT 1 FROM (SELECT "r35"."source" FROM "checks"."pull" AS "r35" WHERE "r35"."kind" = 2::smallint AND "r35"."source" = "r33"."source" AND "r35"."store" = "r33"."store" OFFSET 0) AS "r34"("c10")) OFFSET 0) AS "r32"("c27", "c28") UNION SELECT "r36"."c27", "r36"."c28" FROM (SELECT "r37"."source", "r37"."store" FROM "checks"."pull_done" AS "r37" WHERE EXISTS (SELECT 1 FROM (SELECT "r39"."source" FROM "checks"."pull" AS "r39" WHERE "r39"."kind" = 1::smallint AND "r39"."source" = "r37"."source" AND "r39"."store" = "r37"."store" OFFSET 0) AS "r38"("c23")) OFFSET 0) AS "r36"("c27", "c28"))) AS "r31"("c27", "c28");
 
 INSERT INTO "checks"."__stored_x62if4urh7" ("source", "store")
 SELECT "r40"."source" AS "source", "r40"."store" AS "store"
 FROM "checks"."pull" AS "r40"
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r42"."source" FROM "checks"."__stored_rhlvzxu36g" AS "r42" WHERE "r42"."source" = "r40"."source" AND "r42"."store" = "r40"."store" OFFSET 0) AS "r41"("c9"));
 
-INSERT INTO "checks"."__stored_wvthm5aghp" ("check", "digest")
+INSERT INTO "checks"."__stored_4buqg2mj2c" ("check", "digest")
 SELECT "r43"."check" AS "check", "r43"."digest" AS "digest"
 FROM "checks"."ran" AS "r43"
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r45"."check" FROM "checks"."refusal" AS "r45" WHERE "r45"."check" = "r43"."check" AND "r45"."digest" = "r43"."digest" OFFSET 0) AS "r44"("c11"));
@@ -245,17 +245,17 @@ COMMENT ON CONSTRAINT "__refused_record_fk_store_source_j4zacjx3rl" ON "checks".
 
 COMMENT ON CONSTRAINT "__subject_gate_fk_digest_uphsomfkue" ON "checks"."subject_gate" IS 'foreign key SubjectGate(digest) to Subject(digest)';
 
-COMMENT ON TABLE "check_pulls"."__stored_yfcrf6su3c" IS 'stored canonical relation 3d65c51b9bfd7121d154a666805304d340118a1981f6a442765a6297743caeb0';
+COMMENT ON TABLE "check_pulls"."__stored_s5a2oxz5d2" IS 'stored canonical relation 1670f7ac7c40ae4286eb3efad153d3309c7917505291072a4a44d711a36c0f74';
 
-COMMENT ON CONSTRAINT "__subject_refusal_tally_key_digest_ixbvjqddc2" ON "check_pulls"."__stored_yfcrf6su3c" IS 'key SubjectRefusalTally(digest)';
+COMMENT ON CONSTRAINT "__subject_gate_tally_key_digest_nipma3ij67" ON "check_pulls"."__stored_s5a2oxz5d2" IS 'key SubjectGateTally(digest)';
 
-COMMENT ON TABLE "check_pulls"."__stored_44zaafi6lc" IS 'stored canonical relation 4bd3796fe689e33e19e4d019b4aced6ff8441b77336c8219c2829f5634c8f6ad';
+COMMENT ON TABLE "check_pulls"."__stored_rdvee62xwf" IS 'stored canonical relation 3b1a55bc1f2a6c86bd157f15def8ffadb6fcc53a727a47fce7babdefba3c5fa5';
 
-COMMENT ON CONSTRAINT "__test_tally_key_source_store_oqyagtkdsr" ON "check_pulls"."__stored_44zaafi6lc" IS 'key TestTally(source, store)';
+COMMENT ON CONSTRAINT "__subject_refusal_tally_key_digest_ilvg7onjtz" ON "check_pulls"."__stored_rdvee62xwf" IS 'key SubjectRefusalTally(digest)';
 
-COMMENT ON TABLE "check_pulls"."__stored_wde5og75gp" IS 'stored canonical relation c95e97b2b9b31da936af57ac01c9f8336db4b3aa5c2b4bb711e993a92f116e90';
+COMMENT ON TABLE "check_pulls"."__stored_wbziovqxhw" IS 'stored canonical relation b828ea33711ced8c21c33d667f3260087d08dec95e04a197e0a7265d374c93c8';
 
-COMMENT ON CONSTRAINT "__subject_gate_tally_key_digest_fb44vk437j" ON "check_pulls"."__stored_wde5og75gp" IS 'key SubjectGateTally(digest)';
+COMMENT ON CONSTRAINT "__test_tally_key_source_store_i4jm47v7g7" ON "check_pulls"."__stored_wbziovqxhw" IS 'key TestTally(source, store)';
 
 COMMENT ON TABLE "check_pulls"."__stored_woa4twhhcv" IS 'stored canonical relation e7a209945acc086d7cf1abc079ee136398831b8237afd27e211e5e4429e19309';
 
@@ -273,6 +273,6 @@ COMMENT ON TABLE "checks"."__stored_x62if4urh7" IS 'stored canonical relation 13
 
 COMMENT ON CONSTRAINT "__canonical_13_dbdca_2_da_8_f_176_d_key_source_a3idbc5lay" ON "checks"."__stored_x62if4urh7" IS 'key __canonical_13dbdca2da8f176d(source, store)';
 
-COMMENT ON TABLE "checks"."__stored_wvthm5aghp" IS 'stored canonical relation e09fb4d762edddf59719605a689c338332bdadad44e0f259240a1d60bb7ef7ef';
+COMMENT ON TABLE "checks"."__stored_4buqg2mj2c" IS 'stored canonical relation dd56f568891855918d14d0215450952354e8000afd2e52fdbedc3d28aabb05db';
 
-COMMENT ON CONSTRAINT "__canonical_e_09_fb_4_d_762_edddf_5_key_check_sizxf7rcyb" ON "checks"."__stored_wvthm5aghp" IS 'key __canonical_e09fb4d762edddf5(check, digest)';
+COMMENT ON CONSTRAINT "__canonical_dd_56_f_56889185591_key_check_digest_s63kh6gyp5" ON "checks"."__stored_4buqg2mj2c" IS 'key __canonical_dd56f56889185591(check, digest)';

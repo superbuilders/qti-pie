@@ -27,7 +27,7 @@ import {
   limitRules,
 } from "#pantry/import/rules.ts";
 import type { ReadRefusal, Rule } from "#pantry/import/rules.ts";
-import { refusedOf, schemaLawsOf, statedLaws } from "#pantry/test/law-namer.ts";
+import { oneQtiLaw, refusedOf, schemaLawsOf, statedLaws } from "#pantry/test/law-namer.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
 import { boxHolds } from "#pantry/test/box.ts";
 import { readerRules } from "#pantry/import/refusal.dictionary.ts";
@@ -1593,7 +1593,7 @@ describe("the pattern laws, one per field", () => {
     const namespace = statedPatternLaw("OpenElementName", "namespace");
 
     assert.deepStrictEqual(chars.patterns, namespace.patterns, "the two fields spell one pattern");
-    assert.isFalse(g.sameLaw(chars, namespace));
+    assert.isFalse(oneQtiLaw(chars, namespace));
     assert.deepStrictEqual(
       [lawNameOf(chars), lawNameOf(namespace)],
       [Option.some("XML production"), Option.some("Key text bound")],

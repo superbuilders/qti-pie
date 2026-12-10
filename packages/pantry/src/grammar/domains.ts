@@ -28,19 +28,18 @@
  *
  * The pattern is written in the syntax PostgreSQL's advanced regular expressions, JavaScript's
  * `u`-flag regular expressions and grizzle's `str.regex` grammar share: bracket expressions of code
- * points, non-capturing groups, alternation and bounded quantifiers of at most grizzle's
- * `regexMaxRepeat` (PostgreSQL's `RE_DUP_MAX`), and no lookaround, which grizzle's admission
- * refuses (`scalar/regex/parse.ts`). So where a type's constraints intersect, the pattern is their
- * product, and a collapsed core that may not begin or end with whitespace has its first and last
- * characters narrowed, never asserted. XSD's own regex dialect (`\i`, `\c`, block and category
- * escapes, class subtraction) is translated, never passed through.
+ * points, non-capturing groups, alternation and quantifiers of any whole-number count (grizzle's
+ * ARE printer spells one past PostgreSQL's `RE_DUP_MAX` as pieces), and no lookaround, which
+ * grizzle's admission refuses (`scalar/regex/parse.ts`). So where a type's constraints intersect,
+ * the pattern is their product, and a collapsed core that may not begin or end with whitespace has
+ * its first and last characters narrowed, never asserted. XSD's own regex dialect (`\i`, `\c`,
+ * block and category escapes, class subtraction) is translated, never passed through.
  *
  * @see {@link https://www.w3.org/TR/xmlschema-2/#rf-whiteSpace | XML Schema Part 2, 4.3.6 whiteSpace}
  * @see {@link https://www.w3.org/TR/xmlschema-2/#regexs | XML Schema Part 2, Appendix F, Regular Expressions}
  * @see {@link https://www.postgresql.org/docs/current/functions-matching.html#POSIX-SYNTAX-DETAILS | PostgreSQL, Regular Expression Details}
  */
 import { regex } from "arkregex";
-import { regexMaxRepeat } from "@bjornpagen/grizzle-text/regex/parse";
 import { isNcName, nameChar, nameStart, xmlChar } from "@bjornpagen/grizzle-text/regex/xml";
 import { collapsed, replaced } from "@bjornpagen/grizzle-text/text";
 import { Array as Arr, Option, Result, Schema } from "effect";
@@ -3349,21 +3348,16 @@ const spellSet = (set: CodeSet): string => {
 const isAtom = (tree: Regex): boolean => tree._tag === "chars";
 
 /**
- * Write a repetition's quantifier, splitting a bound above grizzle's `regexMaxRepeat`, the largest
- * count PostgreSQL's regex compiler takes (`RE_DUP_MAX`), into several repetitions.
+ * Write a repetition's quantifier: grizzle's grammar takes a count of any whole number, as XML
+ * Schema's does, and its ARE printer spells one past PostgreSQL's `RE_DUP_MAX` as pieces.
  *
  * @param body - The written body, an atom or a group.
  * @param min - The fewest times.
  * @param max - The most, none for unbounded.
  * @returns The pattern.
  */
-const spellRepeat = (body: string, min: number, max: Option.Option<number>): string => {
-  const limit = regexMaxRepeat;
-  if (min > limit) {
-    return `${body}{${limit}}${spellRepeat(body, min - limit, max.pipe(Option.map((most) => most - limit)))}`;
-  }
-
-  return Option.match(max, {
+const spellRepeat = (body: string, min: number, max: Option.Option<number>): string =>
+  Option.match(max, {
     onNone: () => {
       if (min === 0) {
         return `${body}*`;
@@ -3372,10 +3366,6 @@ const spellRepeat = (body: string, min: number, max: Option.Option<number>): str
       return min === 1 ? `${body}+` : `${body}{${min},}`;
     },
     onSome: (most) => {
-      if (most > limit) {
-        return `${body}{${min},${limit}}${spellRepeat(body, 0, Option.some(most - limit))}`;
-      }
-
       if (min === 0 && most === 1) {
         return `${body}?`;
       }
@@ -3383,7 +3373,6 @@ const spellRepeat = (body: string, min: number, max: Option.Option<number>): str
       return min === most ? `${body}{${min}}` : `${body}{${min},${most}}`;
     },
   });
-};
 
 /**
  * Write a tree as a pattern: a set as one character or a bracket expression, a sequence part by
