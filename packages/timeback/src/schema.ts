@@ -1,13 +1,14 @@
 /**
  * Timeback's level, `Timeback` (DRAFT, lane DOC-LEVEL, for Bjorn's approval), its own installation
  * over pantry's `Qti`, whose packages stay insert-only and whose schema it leaves as it is: QTI
- * documents addressed by a key that outlives each of their contents. A key is `(kind, identifier)`, the identifier its callers name it by (Timeback's, in
- * every URL). Each content a key ever had is a version, numbered from 0 with no gap, and each kept
- * version names one admitted document, `(package, path)`, of a one-document package named by the
- * converted document's digest, which pantry's admission judged whole. A change of content never
- * touches a package: it publishes another and adds a version. The key's changing facts (its
- * revision, its times, its owner, its withdrawal and whether it holds metadata) are open rows in the
- * key's own unit, so a write holds that key alone and every check it makes is a probe of it.
+ * documents addressed by a key that outlives each of their contents. A key is `(kind, identifier)`,
+ * the identifier its callers name it by (Timeback's, in every URL). Each content a key ever had is
+ * a version, numbered from 0 with no gap, and each kept version names one admitted document,
+ * `(package, path)`, of a one-document package named by the converted document's digest, which
+ * pantry's admission judged whole. A change of content never touches a package: it publishes
+ * another and adds a version. The key's changing facts (its revision, its times, its owner, its
+ * withdrawal and whether it holds metadata) are open rows in the key's own unit, so a write holds
+ * that key alone and every check it makes is a probe of it.
  *
  * - **{@link DocumentKey}** `(kind, identifier) → name, floor`: the key, kept for good once written,
  *   so no revision of it repeats. `name` is the NCName every version's document carries as its
@@ -20,29 +21,31 @@
  *   revival, owner), its `at` the database's clock, stamped, strictly rising within the key. Its
  *   `seq` is gapless from 0 and a key of the key's changes ("Changes gapless"): a write states the
  *   seq after the one it read, so a write that read a change another write has since followed meets
- *   that write's row at `(kind, identifier, seq)` and is refused whole, its package with it, which is
- *   If-Match's 412 and a lost race alike. Its `revision` (the ETag) is unique within the key, so no
- *   tag repeats. `created` is the instant of the change that created or revived the key, a reference
- *   into the key's own changes; `updatedAt` is `at`. {@link CurrentChange}, derived and stored, is
- *   its latest.
+ *   that write's row at `(kind, identifier, seq)` and is refused whole, its package with it, which
+ *   is If-Match's 412 and a lost race alike. Its `revision` (the ETag) is unique within the key, so
+ *   no tag repeats. `created` is the instant of the change that created or revived the key, a
+ *   reference into the key's own changes; `updatedAt` is `at`. {@link CurrentChange}, derived and
+ *   stored, is its latest.
  * - **{@link DocumentVersion}** `(kind, identifier, number) → content`: every number the key's
  *   history holds, gapless from 0 ("Versions gapless"), `kept` or `lost` (a version the source
  *   store never kept, or whose content no conversion admits: `?version=` answers 404 there, as
- *   Timeback does). Its `prior` is generated, the number before it, which the current version's negation reads.
- * - **{@link VersionDocument}** `(kind, identifier, number) → package, path, root`: the kept arm,
- *   the pantry document a kept version is, whose root is the element of its kind.
+ *   Timeback does). Its `prior` is generated, the number before it, which the current version's
+ *   negation reads.
+ * - **{@link VersionDocument}** `(kind, identifier, number) → package, path, root`: the kept arm, the
+ *   pantry document a kept version is, whose root is the element of its kind.
  * - **{@link CurrentVersion}**, derived and stored: each key's greatest version, the one no version
  *   follows. grizzle keeps it at every COMMIT under the key's borrow, so the current pointer is
- *   never written by hand and never disagrees with the versions; it is always kept ("Current version
- *   kept").
- * - **{@link DocumentOwner}** `(kind, identifier, seq) → owner`: closed, the owner a change set,
- *   a row only where that change left the key owned; each change names the change whose owner holds
+ *   never written by hand and never disagrees with the versions; it is always kept ("Current
+ *   version kept").
+ * - **{@link DocumentOwner}** `(kind, identifier, seq) → owner`: closed, the owner a change set, a
+ *   row only where that change left the key owned; each change names the change whose owner holds
  *   (`ownerSeq`), so an owner read at a change is immutable.
  * - **{@link DocumentMetadata}** `(kind, identifier, seq)`: closed, a row only where that change
- *   wrote a metadata object, `{}` included, so absent and empty stay two facts; each change names the
- *   change whose metadata holds (`metadataSeq`). Each metadata key the census finds is a relation of
- *   its own keyed `(kind, identifier, seq)` beside it (Decision 10), added with the census; none is
- *   guessed here. A read of a change's metadata is immutable, so a GET never tears.
+ *   wrote a metadata object, `{}` included, so absent and empty stay two facts; each change names
+ *   the change whose metadata holds (`metadataSeq`). Each metadata key the census finds is a
+ *   relation of its own keyed `(kind, identifier, seq)` beside it (Decision 10), added with the
+ *   census; none is guessed here. A read of a change's metadata is immutable, so a GET never
+ *   tears.
  * - **{@link ChoiceRename}** `(kind, identifier, number, response, old) → new`: the conversion's
  *   renamed choice identifiers of one kept item version, injective per response.
  *
@@ -54,7 +57,7 @@ import { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 
 /**
- * pantry's document relation, which a kept version names, and its references, which a test's item
+ * Pantry's document relation, which a kept version names, and its references, which a test's item
  * refs and an item's stimulus refs are.
  */
 const { Document, Reference } = Qti.relations;
@@ -72,9 +75,20 @@ const ncName =
  * The document level's laws, by name, each with where it comes from.
  */
 export const documentLaws = {
+  "Changes gapless": {
+    source:
+      "plan §4 (ETag, If-Match) and Neon DOC-LEVEL review 1 and 3: every change of a key is a row at the next seq, so a stale writer meets the key",
+  },
   "Choice rename": {
     source:
       "timeback-qti-merge plan §2 (choice identifiers that are not identifiers) and Neon round (c) 11: one rename per (item, version, response, old), injective, never the identity",
+  },
+  "Created at a change": {
+    source:
+      "plan §3 (QtiTimes): createdAt is the instant of the create or revival, on the database's clock",
+  },
+  "Current change": {
+    source: "every key has a latest change, derived and stored",
   },
   "Current version kept": {
     source:
@@ -88,15 +102,9 @@ export const documentLaws = {
     source:
       "plan §3 and Neon round (d) 8: a kept version is a pantry document whose root element is its kind's",
   },
-  "Changes gapless": {
+  "Fact of a change": {
     source:
-      "plan §4 (ETag, If-Match) and Neon DOC-LEVEL review 1 and 3: every change of a key is a row at the next seq, so a stale writer meets the key",
-  },
-  "Created at a change": {
-    source: "plan §3 (QtiTimes): createdAt is the instant of the create or revival, on the database's clock",
-  },
-  "Current change": {
-    source: "every key has a latest change, derived and stored",
+      "Neon DOC-LEVEL review 2: an owner and a metadata object are facts a change set, named by the key's changes, immutable once read",
   },
   "Reference target": {
     source:
@@ -109,20 +117,12 @@ export const documentLaws = {
   "Revision once": {
     source: "plan §3: no tag of a key repeats",
   },
-  "Document unit": {
-    source:
-      "grizzle Units: every write of a key's facts holds that key alone, so no write waits on another key's",
-  },
-  "Fact of a change": {
-    source:
-      "Neon DOC-LEVEL review 2: an owner and a metadata object are facts a change set, named by the key's changes, immutable once read",
+  "Version kind": {
+    source: "Neon round (d) 8: a version is kept or lost, and a kept one names its document",
   },
   "Versions gapless": {
     source:
       "beyond-qti-2 0019: no writer moves a version back or skips one; Timeback's numbers kept as they are",
-  },
-  "Version kind": {
-    source: "Neon round (d) 8: a version is kept or lost, and a kept one names its document",
   },
 } as const;
 
@@ -135,8 +135,8 @@ export const documentLaws = {
  */
 const named = <const S extends Parameters<typeof g.law>[1]>(
   name: keyof typeof documentLaws,
-  declaration: S,
-): S => g.law({ name, source: documentLaws[name].source }, declaration);
+  declaration: Parameters<typeof g.law<string, S>>[1],
+): S => g.law<string, S>({ name, source: documentLaws[name].source }, declaration);
 
 /**
  * The kinds of document a key names: Timeback's three collections, each one root element.
@@ -172,26 +172,40 @@ export const identifierMaxBytes = 512;
  * A document's identifier as its callers name it: any nonempty text of no control character,
  * within {@link identifierMaxBytes}.
  */
-export const DocumentIdentifier = g.str.bytes(
-  identifierMaxBytes,
+export const DocumentIdentifier = g.str.and(
+  g.str.bytes(identifierMaxBytes),
   g.str.regex("^[^\\u{1}-\\u{1F}\\u{7F}]+$", "u"),
 );
 
 /**
+ * The unit of a document's key: every write of a key's facts holds that key alone, so no write
+ * waits on another key's (grizzle Units). A unit states no law of its own; only a sealed one does.
+ * Its heading is in its clocked relations' key order, `kind` then `identifier`: grizzle c4722b8e
+ * refuses any other (docs/grizzle-findings.md, the lint's override in oxlint.config.ts).
+ */
+const timebackKey = g.unit("TimebackKey", {
+  kind: g.closedId(DocumentKind),
+  identifier: DocumentIdentifier,
+});
+
+/**
  * The NCName a key's documents carry as their `identifier`.
  */
-export const DocumentName = g.str.bytes(255, g.str.regex(`^${ncName}$`, "u"));
+export const DocumentName = g.str.and(g.str.bytes(255), g.str.regex(`^${ncName}$`, "u"));
 
 /**
  * Who owns a key: the `sub` of the token that created or claimed it (a Cognito user's id, or a
  * client's id under client credentials), printable ASCII. DRAFT bound, set from the census.
  */
-export const OwnerSub = g.str.bytes(256, g.str.regex("^[!-~]+$", "u"));
+export const OwnerSub = g.str.and(g.str.bytes(256), g.str.regex("^[!-~]+$", "u"));
 
 /**
  * A choice identifier as the source wrote it, before the conversion renamed it. DRAFT bound.
  */
-export const SourceChoice = g.str.bytes(255, g.str.regex("^[^\\u{1}-\\u{1F}\\u{7F}]*$", "u"));
+export const SourceChoice = g.str.and(
+  g.str.bytes(255),
+  g.str.regex("^[^\\u{1}-\\u{1F}\\u{7F}]*$", "u"),
+);
 
 /**
  * A document key's fields: every relation of the level leads its key with them.
@@ -200,11 +214,10 @@ const keyed = { identifier: DocumentIdentifier, kind: g.closedId(DocumentKind) }
 
 export const DocumentKey = named(
   "Document key",
-  g.relation(
-    "DocumentKey",
-    { ...keyed, floor: g.natural, name: DocumentName },
-    ["kind", "identifier"],
-  ),
+  g.relation("DocumentKey", { ...keyed, floor: g.natural, name: DocumentName }, [
+    "kind",
+    "identifier",
+  ]),
 );
 
 /**
@@ -293,7 +306,7 @@ export const ChoiceRename = named(
  * A repair's id, as the converter names it: a STORE-DECLARE content rule's (`fired`), a tree
  * fallback's, or a shim's, written into content at conversion.
  */
-export const RepairId = g.str.bytes(64, g.str.regex("^[a-z][a-z0-9-]*$", "u"));
+export const RepairId = g.str.and(g.str.bytes(64), g.str.regex("^[a-z][a-z0-9-]*$", "u"));
 
 /**
  * Each repair the conversion made to one kept version: the record that replaces every grading-time
@@ -352,13 +365,7 @@ export const TimebackStored = g.schema.extend(
     ReferenceTarget,
   ],
   [
-    named(
-      "Document unit",
-      // GRIZZLE-FINDING: a unit whose heading lists its fields in another order than the key of a
-      // clock's relation is a grizzle internal invariant (instants.ts headOf); stated in key order.
-      // eslint-disable-next-line sort-keys
-      g.unit("TimebackKey", { kind: g.closedId(DocumentKind), identifier: DocumentIdentifier }),
-    ),
+    timebackKey,
     named("Document key", g.key(g.on(DocumentKey, "kind", "name"))),
     named(
       "Changes gapless",

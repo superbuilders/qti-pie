@@ -1,24 +1,24 @@
 /**
  * Timeback's two logins over its level (DRAFT, lane DOC-LEVEL) and their programs: the reader's,
- * which serves every GET's keyed reads, and the writer's, which serves every write as one keyed read
- * of the key's latest change, then one ChangeSet. The login is the trust boundary, so a process that
- * serves reads holds no write.
+ * which serves every GET's keyed reads, and the writer's, which serves every write as one keyed
+ * read of the key's latest change, then one ChangeSet. The login is the trust boundary, so a
+ * process that serves reads holds no write.
  *
  * **Every write is one call of one member** after one keyed read ({@link documentOf}, then the
  * owner its change names): the API decides 404, 403 and 412 from what it read, in RFC 9110's order,
- * then writes. Every write inserts the key's next {@link DocumentChange}, at the seq after the one it
- * read, stamped by the database's clock; a write that read a change another write has since
- * followed meets that write's row at `(kind, identifier, seq)` and is refused whole, its package with
- * it: a stale If-Match, or a lost race the API reads again. Every fact the read returns is a closed
- * row, so nothing it read changes under it.
+ * then writes. Every write inserts the key's next {@link DocumentChange}, at the seq after the one
+ * it read, stamped by the database's clock; a write that read a change another write has since
+ * followed meets that write's row at `(kind, identifier, seq)` and is refused whole, its package
+ * with it: a stale If-Match, or a lost race the API reads again. Every fact the read returns is a
+ * closed row, so nothing it read changes under it.
  *
  * - {@link continueWrite}: a change of a live key (a PUT, a metadata edit, an owner's claim, a
  *   withdrawal), its `created` carried from the change it read.
  * - {@link restartWrite}: a create, or the revival of a withdrawn key, its `created` stamped now.
  * - {@link continuePublished} and {@link restartPublished}: each with pantry's `insertWrite` of the
- *   one-document package of a new content, named by the converted document's digest. A content whose
- *   package pantry already holds ({@link packageOf}; a revert, or AlphaTest's copy) is a version of
- *   that package with no publish.
+ *   one-document package of a new content, named by the converted document's digest. A content
+ *   whose package pantry already holds ({@link packageOf}; a revert, or AlphaTest's copy) is a
+ *   version of that package with no publish.
  *
  * @module
  */
@@ -142,7 +142,9 @@ export const versionsOf = g.answered(
     const identifier = r.param("identifier", DocumentIdentifier);
     const { content, number } = g.v(DocumentVersion, "version");
 
-    return r.match(DocumentVersion, { content, identifier, kind, number }).find({ content, number });
+    return r
+      .match(DocumentVersion, { content, identifier, kind, number })
+      .find({ content, number });
   }),
 );
 
@@ -195,7 +197,7 @@ const changeFacts = {
   DocumentVersion: [],
   VersionDocument: [],
   VersionRepair: [],
-};
+} as const;
 
 /**
  * A change of a live key: its next change at `seq`, `created` carried from the change it read at
@@ -209,16 +211,18 @@ export const continueWrite = g.ChangeSet.empty(Timeback)
       const kind = r.param("kind", g.closedId(DocumentKind));
       const { created } = g.v(DocumentChange, "read");
 
-      return r.match(DocumentChange, { created, identifier, kind, seq: r.param("read", g.natural) }).find({
-        created,
-        identifier,
-        kind,
-        metadataSeq: r.param("metadataSeq", g.natural),
-        ownerSeq: r.param("ownerSeq", g.natural),
-        revision: r.param("revision", g.natural),
-        seq: r.param("seq", g.natural),
-        standing: r.param("standing", g.closedId(Standing)),
-      });
+      return r
+        .match(DocumentChange, { created, identifier, kind, seq: r.param("read", g.natural) })
+        .find({
+          created,
+          identifier,
+          kind,
+          metadataSeq: r.param("metadataSeq", g.natural),
+          ownerSeq: r.param("ownerSeq", g.natural),
+          revision: r.param("revision", g.natural),
+          seq: r.param("seq", g.natural),
+          standing: r.param("standing", g.closedId(Standing)),
+        });
     }),
   )
   .insertAll(changeFacts);

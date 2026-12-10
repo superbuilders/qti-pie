@@ -832,6 +832,7 @@ const frameworkImports = [
     specifier: "#ledger/test/result-installations.ts",
   },
   { file: "packages/pantry/grizzle.config.ts", specifier: "#pantry/installations.ts" },
+  { file: "packages/timeback/grizzle.config.ts", specifier: "#timeback/installations.ts" },
 ] as const;
 
 /**
@@ -896,6 +897,17 @@ export default defineConfig(
             },
           ],
         }),
+      },
+      {
+        files: ["packages/timeback/src/schema.ts"],
+        /**
+         * GRIZZLE-FINDING (docs/grizzle-findings.md, "A unit's heading is admitted in any order and
+         * then read in its own order"): at grizzle c4722b8e a unit whose heading lists its fields
+         * in another order than the key of a relation that carries a clock is a grizzle internal
+         * invariant (instants.ts headOf), so `TimebackKey` states `kind` before `identifier`.
+         * grizzle 8e161478 fixes it; this block goes with the repin onto it.
+         */
+        rules: active({ "eslint/sort-keys": "off" }),
       },
       {
         files: ["packages/plate/src/**/*.ts", "packages/plate/src/**/*.tsx"],
