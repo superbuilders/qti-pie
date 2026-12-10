@@ -17,7 +17,7 @@
 import { collapsed, trimmed } from "@bjornpagen/grizzle-text/text";
 import { regex } from "arkregex";
 
-import { isText, single, textValue } from "#processing/value.ts";
+import { single, textOf, textValue } from "#processing/value.ts";
 import type { BaseType, Null, Single, SingleOf } from "#processing/value.ts";
 
 /**
@@ -113,13 +113,15 @@ const readTuple = (
     return x === undefined || y === undefined ? undefined : single("point", { x, y });
   }
 
-  if (!isText(first) || !isText(second)) {
+  const one = textOf(first);
+  const other = textOf(second);
+  if (one === undefined || other === undefined) {
     return undefined;
   }
 
   return base === "pair"
-    ? single("pair", { first, second })
-    : single("directedPair", { source: first, target: second });
+    ? single("pair", { first: one, second: other })
+    : single("directedPair", { source: one, target: other });
 };
 
 /**
@@ -157,7 +159,9 @@ export const readSingle = (base: BaseType, text: string): Null | Single | undefi
     }
     case "identifier":
     case "uri": {
-      return isText(lexical) ? single(base, lexical) : undefined;
+      const value = textOf(lexical);
+
+      return value === undefined ? undefined : single(base, value);
     }
     case "pair":
     case "directedPair":

@@ -1165,3 +1165,110 @@ describe("PostedResponses", () => {
       ),
   );
 });
+
+/**
+ * The letters a normalization case spells, each with its two canonically equivalent spellings,
+ * composed (its NFC) and decomposed (its NFD), from UAX #15 (Unicode Normalization Forms, section
+ * 1.1 and Figure 3, and the Hangul syllable composition of section 3.12 of the Unicode Standard):
+ * é, U+00E9 or "e" then U+0301 COMBINING ACUTE ACCENT; Å, U+00C5 or "A" then U+030A COMBINING RING
+ * ABOVE; and 가, U+AC00 or the jamo U+1100 U+1161.
+ */
+const NORMAL_LETTERS = [
+  { composed: "é", decomposed: "é" },
+  { composed: "Å", decomposed: "Å" },
+  { composed: "가", decomposed: "가" },
+] as const;
+
+/**
+ * One letter of a normalization case: which of {@link NORMAL_LETTERS}, spelled which way.
+ */
+interface NormalLetter {
+  readonly letter: (typeof NORMAL_LETTERS)[number];
+  readonly spelled: "composed" | "decomposed";
+}
+
+/**
+ * A normalization case: a word of one to three letters, each spelled either way, posted as a
+ * response of each text base type.
+ */
+interface NormalCase {
+  readonly base: "identifier" | "string" | "uri";
+  readonly word: readonly NormalLetter[];
+}
+
+/**
+ * Draw a normalization case: every word of one to three of {@link NORMAL_LETTERS}, each spelled
+ * either way, by every text base type.
+ */
+const normalCase: Gen<NormalCase> = (source) => ({
+  base: source.draw(element(["identifier", "string", "uri"] as const)),
+  word: source.draw(
+    array(
+      (letters): NormalLetter => ({
+        letter: letters.draw(element(NORMAL_LETTERS)),
+        spelled: letters.draw(element(["composed", "decomposed"] as const)),
+      }),
+      { max: 3, min: 1 },
+    ),
+  ),
+});
+
+/**
+ * How many cases {@link normalCase} draws: 3 base types by the words of one to three letters of six
+ * spellings.
+ */
+const NORMAL_CASES = 3 * (6 + 6 ** 2 + 6 ** 3);
+
+/**
+ * Whether a normalization case posts a decomposed letter.
+ */
+type Spelled = "all composed" | "some letter decomposed";
+
+describe("PostedResponses' text", () => {
+  it.effect(
+    `decodes a posted identifier, string or URI as its NFC, one value for every canonically equivalent spelling, over every word of one to three letters each spelled composed or decomposed by every text base type: ${String(NORMAL_CASES)} bodies`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(normalCase, NORMAL_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "every word of 1 to 3 of é, Å and 가, each spelled composed or decomposed, posted as a single identifier, string or URI",
+              caseHang,
+              coverage: requiredInSpace<Spelled>(["all composed", "some letter decomposed"]),
+              generator: normalCase,
+              literal: Formatter.format,
+              oracle: {
+                kind: "specification",
+                name: "UAX #15: each letter's composed spelling is its NFC and its decomposed spelling canonically equivalent to it, by hand; so the decoded text is the word with every letter composed",
+              },
+              suite: "plate/value-codec/posted-nfc",
+            },
+            (posting, c) =>
+              Effect.sync(() => {
+                c.note(
+                  posting.word.some(({ spelled }) => spelled === "decomposed")
+                    ? "some letter decomposed"
+                    : "all composed",
+                );
+                const spelling = posting.word
+                  .map(({ letter, spelled }) => letter[spelled])
+                  .join("");
+                const composed = posting.word.map(({ letter }) => letter.composed).join("");
+
+                assert.deepStrictEqual(
+                  Result.getSuccess(
+                    Schema.decodeUnknownResult(PostedResponses)({
+                      RESPONSE: { base: posting.base, kind: "single", value: spelling },
+                    }),
+                  ),
+                  Option.some<Responses>({ RESPONSE: single(posting.base, textOf(composed)) }),
+                  Formatter.format(posting),
+                );
+              }),
+          ),
+        ),
+      ),
+  );
+});

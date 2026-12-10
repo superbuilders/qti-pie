@@ -5,7 +5,11 @@
  * "Empty containers and empty strings are always treated as NULL values" (§2.2.2): neither is
  * representable here. A container's members are a non-empty tuple, and a string, identifier or URI
  * is a {@link Text}, a string no code can make empty, so the constructors give NULL where QTI does
- * and no operator meets an empty value it would have to defend against.
+ * and no operator meets an empty value it would have to defend against. A `Text` is also in Unicode
+ * Normalization Form C, made so where it is made ({@link textOf}), so a value's text is one
+ * spelling of what it says: a response typed or pasted in another form (a decomposed accent, as
+ * macOS pastes it) is scored, matched, measured and stored as its NFC, which is the form every text
+ * column of the ledger and pantry holds and checks.
  *
  * - An integer is an exact `bigint` at any size (reading `integer-unbounded`); a float and a
  *   duration's seconds are IEEE 754 binary64 doubles (reading `float-binary64`), compared by `===`,
@@ -47,23 +51,43 @@ export type NonEmpty<T> = readonly [T, ...T[]];
 
 /**
  * The key of the {@link Text} brand. It is declared and never defined, so no module can name it,
- * and a `Text` comes only from {@link isText}, which holds it to its one invariant.
+ * and a `Text` comes only from {@link textOf}, which makes one from any string, or {@link isText},
+ * which admits a string already held to the invariant.
  */
 declare const nonEmptyText: unique symbol;
 
 /**
- * A string of at least one character: the text of a string, identifier or URI value, since an
- * empty one is NULL (§2.2.2).
+ * A string of at least one character in Unicode Normalization Form C (UAX #15): the text of a
+ * string, identifier or URI value, since an empty one is NULL (§2.2.2), in the one form of its
+ * canonical equivalents that every text column the ledger and pantry write holds.
  */
 export type Text = string & { readonly [nonEmptyText]: true };
 
 /**
- * Whether a string is a {@link Text}: it holds a character.
+ * Whether a string is a {@link Text} as it stands: it holds a character and is in NFC. It judges a
+ * string already held to the form, a stored cell or a member a codec has normalized; a string from
+ * a person or an outside program is made a `Text` by {@link textOf}, which normalizes it, so its
+ * answer is never refused for the form it was typed in.
  *
  * @param text - The string.
- * @returns Whether it is not empty.
+ * @returns Whether it is not empty and in NFC.
  */
-export const isText = (text: string): text is Text => text.length > 0;
+export const isText = (text: string): text is Text =>
+  text.length > 0 && text.normalize("NFC") === text;
+
+/**
+ * The {@link Text} a string says: its NFC, or none where it is empty. NFC can shorten a string (a
+ * letter and its combining accent compose into one code point), so what is measured or matched of
+ * a text is measured of this, never of the string as it came.
+ *
+ * @param text - The string, in any normalization form.
+ * @returns The text, or `undefined` for the empty string.
+ */
+export const textOf = (text: string): Text | undefined => {
+  const normal = text.normalize("NFC");
+
+  return isText(normal) ? normal : undefined;
+};
 
 /**
  * A pair of identifiers, unordered: {@link sameScalar} compares its members as a set of two.
@@ -253,17 +277,23 @@ export const single = <B extends BaseType>(base: B, value: Scalars[B]): SingleOf
 });
 
 /**
- * The single value of a text base type, or its NULL when the text is empty (§2.2.2).
+ * The single value of a text base type, its text in NFC ({@link textOf}), or its NULL when the text
+ * is empty (§2.2.2).
  *
  * @param base - `string`, `identifier` or `uri`.
- * @param text - The text.
+ * @param text - The text, in any normalization form.
  * @returns The value.
  */
 export const textValue = <B extends "identifier" | "string" | "uri">(
   base: B,
   text: string,
-): Null | SingleOf<B> =>
-  isText(text) ? { base, kind: "single", value: text } : nullOf({ base, cardinality: "single" });
+): Null | SingleOf<B> => {
+  const value = textOf(text);
+
+  return value === undefined
+    ? nullOf({ base, cardinality: "single" })
+    : { base, kind: "single", value };
+};
 
 /**
  * A container of members, or its NULL when it has none (§2.2.2).

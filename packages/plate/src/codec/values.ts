@@ -21,20 +21,36 @@ import { deliveredBaseTypes, isXmlText } from "#plate/model/values.ts";
 import type { DeliveredBaseType, Responses } from "#plate/model/values.ts";
 
 /**
- * An identifier as a Schema: a string that is an NCName, so a processing `Text`.
+ * A posted string in Unicode Normalization Form C (UAX #15): the decode normalizes the string as it
+ * was posted, so a text a candidate typed or pasted in another form (a decomposed accent, as macOS
+ * pastes it) decodes as the one form processing scores and every text column stores, and its
+ * answer is never refused for its form; the encode writes a value's text, already NFC, as it is.
  */
-const IdentifierText = Schema.String.check(
+const NormalString = Schema.String.pipe(
+  Schema.decodeTo(
+    Schema.String,
+    SchemaTransformation.transform({
+      decode: (text: string) => text.normalize("NFC"),
+      encode: (text: string) => text,
+    }),
+  ),
+);
+
+/**
+ * An identifier as a Schema: a string that is an NCName in NFC, so a processing `Text`.
+ */
+const IdentifierText = NormalString.check(
   Schema.makeFilter((text: string) =>
     isNcName(text) ? undefined : "an identifier must be an NCName; start it with a letter or _",
   ),
 ).pipe(Schema.refine(isText));
 
 /**
- * A string or a URI as a Schema: a processing `Text`, which holds a character, since an empty
- * string is NULL, and whose every character XML can carry, since a stored value may be written into
- * a result. It refuses what `decode` refuses of a posted string.
+ * A string or a URI as a Schema: a processing `Text`, in NFC ({@link NormalString}), which holds a
+ * character, since an empty string is NULL, and whose every character XML can carry, since a stored
+ * value may be written into a result. It refuses what `decode` refuses of a posted string.
  */
-const XmlText = Schema.String.check(
+const XmlText = NormalString.check(
   Schema.makeFilter((text: string) =>
     isText(text) ? undefined : "an empty string is NULL, not a value; post NULL in its place",
   ),
