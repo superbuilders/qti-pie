@@ -2,10 +2,10 @@
 # The QTI package's database for one lane on the machine's shared PostgreSQL 19 (`systemctl --user start postgres`),
 # which this script never starts or makes: a lane takes a database and an owner role of its own there, never a server.
 #
-#   scripts/db.sh create    create the database from QTI_PIE_PG_TEMPLATE, owned by the migration identity
+#   scripts/db.sh create    create the database through grizzle's deploy entry, owned by the migration identity
 #   scripts/db.sh migrate   grizzle migrate, which signs each of this package's logins in by its password
-#   scripts/db.sh reset     grizzle uninstall where the database exists, drop it, then create and migrate
-#   scripts/db.sh drop      grizzle uninstall where the database exists, then drop it and the password directory
+#   scripts/db.sh reset     drop the database and the installation's roles, then create and migrate
+#   scripts/db.sh drop      drop the database, the installation's roles and the password directory
 #   scripts/db.sh check-clear  list the installation's roles and the database left on the server, read from the
 #                              server's catalog without connecting to the database; exit 1 if any, 2 if it cannot
 #                              list them, else 0
@@ -15,7 +15,7 @@
 # QTI_PIE_PG_DATABASE (the lane's database), QTI_PIE_PG_MIGRATION_ROLE (the lane's owner role, which owns the database
 # and every schema grizzle migrate installs), QTI_PIE_PG_MIGRATION_PASSWORD_FILE (the owner's password, a mode-600
 # file) and QTI_PIE_PG_SECRETS (the folder of the logins' password files) unless QTI_PIE_PG_PASSWORD_COMMAND gives
-# every password, and, for create, QTI_PIE_PG_TEMPLATE.
+# every password.
 #
 # The database's name is its installation's role prefix (src/db/connection.ts), so grizzle names every role here.
 # QTI_PIE_PG_DATABASE must be a role prefix grizzle admits (rolePrefixOf, scripts/role-prefix.ts), or every command
@@ -97,14 +97,7 @@ as_owner() {
 		"host=$QTI_PIE_PG_HOST port=$QTI_PIE_PG_PORT dbname=$db user=$owner sslmode=verify-full sslrootcert=$QTI_PIE_PG_CA" "$@"
 }
 
-# Exits 1 where the database is missing; stops the script where the server cannot be read.
-exists() {
-	local found
-	found="$(as_owner postgres -c "SELECT 1 FROM pg_database WHERE datname = '$QTI_PIE_PG_DATABASE'")" || exit
-	[[ -n "$found" ]]
-}
-
-# Usage: as_migration migrate|uninstall. Only this is given the migration identity's password, unless
+# Usage: as_migration migrate. Only this is given the migration identity's password, unless
 # QTI_PIE_PG_PASSWORD_COMMAND gives every role its own. It reads the password first either way, so a password command
 # that gives none is refused here, by owner_password's message, before any grizzle command runs; grizzle then runs
 # the command again for each connection it opens. grizzle is the package's own bin, which starts node on grizzle's
@@ -119,21 +112,24 @@ as_migration() {
 	fi
 }
 
-# The template is QTI_PIE_PG_TEMPLATE, read by create alone: one that carries what the schema needs of it, no extension
-# (template0 does).
-create() {
-	required QTI_PIE_PG_TEMPLATE
-	if exists; then
-		echo "$QTI_PIE_PG_DATABASE: exists"
-		return
+# Usage: lifecycle ensure|drop. The database's lifecycle through grizzle's deploy entry, the config run as a command
+# (src/db/lifecycle.ts, the one implementation every creation, copy and drop goes through): ensure makes the database
+# from template0 under grizzle's locale where it does not stand, owned by the migration identity, its sessions
+# preloading pg_plan_advice, which the identity's SET on session_preload_libraries allows; drop closes the database,
+# ends its sessions, drops it without FORCE and then drops every role of the installation nothing depends on any
+# longer. Given the migration identity's password as as_migration gives it.
+lifecycle() {
+	local password
+	password="$(owner_password)" || return
+	if [[ -n "${QTI_PIE_PG_PASSWORD_COMMAND:-}" ]]; then
+		node "$config" "$1"
+	else
+		QTI_PIE_PG_MIGRATION_PASSWORD="$password" node "$config" "$1"
 	fi
-	# The one creation of a database (plan-budget's src/database.ts): CREATE DATABASE, then the libraries every session
-	# preloads, which grizzle refuses a session without and CREATE … TEMPLATE never copies; each statement on its own.
-	local create preload
-	{ read -r create && read -r preload; } < <(node node_modules/@qti-pie/plan-budget/src/database.ts "$QTI_PIE_PG_DATABASE" "$owner" "$QTI_PIE_PG_TEMPLATE")
-	[ -n "$create" ] && [ -n "$preload" ] || { echo "$QTI_PIE_PG_DATABASE: the creation's statements were not given" >&2; exit 1; }
-	as_owner postgres -c "$create" -c "$preload"
-	echo "$QTI_PIE_PG_DATABASE: created"
+}
+
+create() {
+	lifecycle ensure
 }
 
 # grizzle reads no environment variable for where to connect: the config's connection (src/db/connection.ts) reads
@@ -144,8 +140,8 @@ create() {
 # Before any role is made, the owner's sessions are set to grant each role they create to the owner WITH INHERIT
 # (`createrole_self_grant = 'inherit'`, a default of the owner's own, ALTER ROLE ... SET), so the owner holds the
 # privileges of every role it makes the moment that role exists: grizzle's installation's roles and logins, a test's
-# role made after the reset, any. A drop (dropped below, pantry's src/test/file-database.ts databaseDropped, which the
-# ledger's result install runs too) terminates each backend of a role still in the database (pg_terminate_backend),
+# role made after the reset, any. A drop (dropped below, and each test file's copy's, grizzle's dropDatabase both)
+# terminates each backend of a role still in the database (pg_terminate_backend),
 # and PostgreSQL lets a role terminate only a backend of a role whose privileges it has (42501 otherwise). A backend
 # outlives its client's close by an exit PostgreSQL announces by no event, so a role's backend may still stand at the
 # drop (FORM-AUDIO's t4941 at 55006, CORE's t5075 and R1's t5169 at 42501, 2026-11-28). Since PostgreSQL 16 the role
@@ -161,25 +157,8 @@ migrate() {
 	as_migration migrate
 }
 
-# The installation uninstalled where the database stands, then the database dropped, its sessions ended, as pantry's
-# src/test/file-database.ts databaseDropped drops a copy: closed to new sessions where it stands, each backend of a
-# role in it terminated, then dropped. The drop waits up to 5 s for the backends it meets to exit, as every drop does,
-# and sends an autovacuum worker there, a backend of no role, SIGTERM itself; `WITH (FORCE)` would refuse the whole
-# drop (42501) while one stands, since the owner holds no pg_signal_backend (ISEE-PARTS, 2026-12-05). A drop that
-# fails past the close (a backend that outlived the terminate and the drop's wait, 55006) leaves the database closed,
-# which grizzle uninstall cannot connect to, so a run that finds it closed opens it again first: the uninstall then
-# connects and finds what the failed run left installed, nothing where it got past its own, and every run goes
-# through the same steps to the drop.
 dropped() {
-	local open
-	open="$(as_owner postgres -c "SELECT datallowconn FROM pg_database WHERE datname = '$QTI_PIE_PG_DATABASE'")" || exit
-	if [[ -n "$open" ]]; then
-		[[ "$open" == t ]] || as_owner postgres -c "ALTER DATABASE $QTI_PIE_PG_DATABASE WITH ALLOW_CONNECTIONS true"
-		as_migration uninstall
-		as_owner postgres -c "ALTER DATABASE $QTI_PIE_PG_DATABASE WITH ALLOW_CONNECTIONS false"
-	fi
-	as_owner postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$QTI_PIE_PG_DATABASE' AND usesysid IS NOT NULL AND pid <> pg_backend_pid()" >/dev/null
-	as_owner postgres -c "DROP DATABASE IF EXISTS $QTI_PIE_PG_DATABASE"
+	lifecycle drop
 }
 
 drop() {

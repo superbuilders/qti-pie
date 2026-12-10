@@ -22,7 +22,6 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Effect, Record as Rec, Schema } from "effect";
 import { Client } from "pg";
-import { createDatabaseStatements } from "#plan-budget/database.ts";
 import { rowsOf } from "#plan-budget/rows.ts";
 
 /**
@@ -293,7 +292,12 @@ export const installFresh = (install: Installation) =>
     yield* Effect.forEach(
       left,
       (name) =>
-        runAsSuperuser(install, "postgres", "drop role", `DROP ROLE IF EXISTS ${quoted(name)}`),
+        runAsSuperuser(
+          install,
+          "postgres",
+          "drop role",
+          `DROP OWNED BY ${quoted(name)}; DROP ROLE ${quoted(name)}`,
+        ),
       {
         discard: true,
       },
@@ -302,16 +306,21 @@ export const installFresh = (install: Installation) =>
       install,
       "postgres",
       "owner",
-      `CREATE ROLE ${quoted(owner)} LOGIN CREATEROLE REPLICATION PASSWORD '${password}'`,
+      `CREATE ROLE ${quoted(owner)} LOGIN CREATEDB CREATEROLE REPLICATION PASSWORD '${password}'; GRANT SET ON PARAMETER session_preload_libraries TO ${quoted(owner)}`,
     );
-    yield* Effect.forEach(
-      createDatabaseStatements(quoted(install.database), {
-        owner: quoted(owner),
-        template: "template0",
-      }),
-      (statement) => runAsSuperuser(install, "postgres", "database", statement),
-      { discard: true },
-    );
+    yield* Effect.try({
+      catch: (cause) => new InstallFailed({ detail: String(cause), step: "database" }),
+      try: () =>
+        execFileSync(
+          process.execPath,
+          ["--disable-proto=delete", "--disable-sigusr1", install.config, "ensure"],
+          {
+            cwd: install.packageDir,
+            env: migrationEnvOf(process.env, install, owner, password),
+            stdio: "inherit",
+          },
+        ),
+    });
     yield* secretWritten(install, "owner.password", password);
     yield* Effect.forEach(
       install.extensions,

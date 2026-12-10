@@ -76,25 +76,29 @@ psql -h localhost -d postgres -c "CREATE ROLE ${db}_owner LOGIN CREATEDB CREATER
 psql -h localhost -d postgres -c "GRANT SET ON PARAMETER session_preload_libraries TO ${db}_owner"
 ```
 
-The grant lets the owner set `session_preload_libraries = 'pg_plan_advice'` on each database `scripts/db.sh create`
-makes: every session grizzle serves loads pg_plan_advice, and its migrate refuses a database that does not.
+Every database is made, copied and dropped through grizzle's deploy entry (`gDeploy.ensureDatabase`, `copyDatabase`,
+`dropDatabase`, called by pantry's `src/db/lifecycle.ts`, which each grizzle config runs as `node <config>
+ensure|drop`): `scripts/db.sh create` and `drop`, and each test file's copy. grizzle makes and copies a database as the
+owner, so the owner needs CREATEDB and SET on `session_preload_libraries`: grizzle sets `session_preload_libraries =
+'pg_plan_advice'` on each database it makes or copies, since every session it serves loads pg_plan_advice and its
+migrate refuses a database that does not.
 
 Every setting is required, and a missing one is refused, naming it:
 
 ```sh
 export QTI_PIE_PG_HOST=localhost QTI_PIE_PG_PORT=5432 QTI_PIE_PG_CA="$PGSSLROOTCERT"
 export QTI_PIE_PG_DATABASE=$db QTI_PIE_PG_MIGRATION_ROLE=${db}_owner
-export QTI_PIE_PG_MIGRATION_PASSWORD_FILE=$secrets/owner.password QTI_PIE_PG_TEMPLATE=template0
+export QTI_PIE_PG_MIGRATION_PASSWORD_FILE=$secrets/owner.password
 export QTI_PIE_PG_SECRETS=$secrets QTI_PIE_MEDIA=$secrets/media-store
 ```
 
 From `packages/qti-pie/packages/pantry`:
 
 ```sh
-scripts/db.sh create    # the database, from QTI_PIE_PG_TEMPLATE, owned by the owner role
+scripts/db.sh create    # the database, from template0 under grizzle's locale, owned by the owner role
 scripts/db.sh migrate   # grizzle migrate, which signs each login in by its password
-scripts/db.sh reset     # grizzle uninstall (or create, where the database is missing), then migrate
-scripts/db.sh drop      # grizzle uninstall, then drop the database and its password folder
+scripts/db.sh reset     # drop the database and the installation's roles, then create and migrate
+scripts/db.sh drop      # drop the database, the installation's roles and its password folder
 scripts/db.sh check-clear  # list this installation's roles (the catalog's ${db}__ role space) and database left on the server
 ```
 

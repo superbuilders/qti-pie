@@ -9,7 +9,7 @@ import { dictionary } from "@bjornpagen/testing/dictionary";
 /**
  * The settings scripts/db.sh requires, and a subcommand that requires it: every subcommand the
  * host, the port, the CA, the database, the migration identity and, with no password command, its
- * password file and the logins' password folder, and `create` alone the template.
+ * password file and the logins' password folder.
  */
 export const requiredSettings = dictionary<{
   readonly setting: string;
@@ -22,5 +22,4 @@ export const requiredSettings = dictionary<{
   { setting: "QTI_PIE_PG_MIGRATION_ROLE", subcommand: "check-clear" },
   { setting: "QTI_PIE_PG_MIGRATION_PASSWORD_FILE", subcommand: "check-clear" },
   { setting: "QTI_PIE_PG_SECRETS", subcommand: "check-clear" },
-  { setting: "QTI_PIE_PG_TEMPLATE", subcommand: "create" },
 ]);
