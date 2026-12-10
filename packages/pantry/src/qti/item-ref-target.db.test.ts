@@ -300,9 +300,10 @@ const Reader = g.login(Qti, "author_app", [Author], { workload: [g.workload(Auth
 /**
  * The reader, served from its compile.
  */
-class ReaderLogin extends Context.Service<ReaderLogin, gRuntime.ServedLogin<typeof Reader>>()(
-  "@qti-pie/pantry/item-ref-target.db.test/ReaderLogin",
-) {}
+class ReaderLogin extends Context.Service<
+  ReaderLogin,
+  gRuntime.ServedLogin<typeof Reader, "transaction">
+>()("@qti-pie/pantry/item-ref-target.db.test/ReaderLogin") {}
 
 /**
  * The package's `migrations` folder, whose snapshot the run's installation was migrated to.
@@ -322,7 +323,7 @@ const ReaderLayer = Layer.unwrap(
     const connection = yield* primedConnection(reader);
 
     return Layer.merge(
-      gRuntime.DbLayer.make({ ...connection, login: reader, pool: { max: 1 } }),
+      gRuntime.DbLayer.make({ ...connection, login: reader, pool: { kind: "kept", max: 1 } }),
       Layer.succeed(ReaderLogin, reader),
     );
   }),

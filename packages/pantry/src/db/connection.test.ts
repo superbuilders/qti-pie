@@ -39,7 +39,11 @@ import {
   PasswordFileEmpty,
   primedConnection,
 } from "#pantry/db/connection.ts";
-import type { MigrationConnection, PasswordCommandError } from "#pantry/db/connection.ts";
+import type {
+  MigrationConnection,
+  PantryConnection,
+  PasswordCommandError,
+} from "#pantry/db/connection.ts";
 import { describeFailure } from "#pantry/cli/errors.ts";
 
 /**
@@ -61,10 +65,22 @@ const rootLogin = g.login(ProbeRoot, "app", [
 ]);
 
 /**
+ * The role space of the installation a database's name prefixes, as a connection pantry builds
+ * states it.
+ *
+ * @param database - The database, which grizzle admits as a role prefix.
+ * @returns Its role space.
+ */
+const spaceOf = (database: string): gRuntime.RoleSpace => ({
+  kind: "prefixed",
+  prefix: Result.getOrThrow(gRuntime.rolePrefixOf(database)),
+});
+
+/**
  * The scratch login's installed role on the default database, which names the password file its
  * connection reads.
  */
-const loginRole = gRuntime.roleNameOf(rootLogin, gRuntime.roleSpace("qti_pie"));
+const loginRole = gRuntime.roleNameOf(rootLogin, spaceOf("qti_pie"));
 
 /**
  * The scratch login's connection, built from the settings a case provides.
@@ -89,7 +105,7 @@ const commandSides = ["migration", "login", "primed login"] as const;
  * the services any of them reads.
  */
 type SideBuild = Effect.Effect<
-  gRuntime.PasswordConnection,
+  PantryConnection,
   Effect.Error<typeof migrationConnection | typeof primedRootConnection | typeof rootConnection>,
   Effect.Services<typeof migrationConnection | typeof primedRootConnection | typeof rootConnection>
 >;
@@ -351,7 +367,7 @@ const passwordFileWritten = Effect.fnUntraced(function* passwordFileWritten(
   database: string,
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const role = gRuntime.roleNameOf(rootLogin, gRuntime.roleSpace(database));
+  const role = gRuntime.roleNameOf(rootLogin, spaceOf(database));
 
   yield* fs.writeFileString(`${secrets}/${role}.password`, `  ${secretsPassword}  \n`);
 });
@@ -376,7 +392,7 @@ const scratchFolders = Effect.gen(function* scratchFolders() {
   yield* fs.makeDirectory(scratch.empty, { recursive: true });
   yield* fs.makeDirectory(scratch.blank, { recursive: true });
   yield* fs.writeFileString(
-    `${scratch.blank}/${gRuntime.roleNameOf(rootLogin, gRuntime.roleSpace(serverSettings.QTI_PIE_PG_DATABASE))}.password`,
+    `${scratch.blank}/${gRuntime.roleNameOf(rootLogin, spaceOf(serverSettings.QTI_PIE_PG_DATABASE))}.password`,
     "  \n",
   );
   yield* fs.writeFileString(scratch.caFile, namedCa);
@@ -484,18 +500,15 @@ type CommandReached = "command" | "exited" | "local" | "not run" | "silent";
 /**
  * The password a connection authenticates with, as grizzle reads it for one attempt as the role it
  * signs in as: the migration role for the migration identity's connection, else the scratch login's
- * role in the connection's installation, `roleNameOf(rootLogin,
- * roleSpace(connection.rolePrefix))`.
+ * role in the connection's installation, `roleNameOf(rootLogin, connection.roleSpace)`.
  *
  * @param connection - The connection.
  * @returns The password's text.
  */
-const passwordText = (connection: gRuntime.PasswordConnection | MigrationConnection) =>
-  connection
+const passwordText = (connection: PantryConnection | MigrationConnection) =>
+  connection.transport.credential
     .password(
-      "role" in connection
-        ? connection.role
-        : gRuntime.roleNameOf(rootLogin, gRuntime.roleSpace(connection.rolePrefix)),
+      "role" in connection ? connection.role : gRuntime.roleNameOf(rootLogin, connection.roleSpace),
     )
     .pipe(Effect.map(Redacted.value));
 
@@ -543,7 +556,7 @@ const lingeringCases = [
  * @param connection - The connection.
  * @returns The password's text.
  */
-const firstAttempt = (connection: gRuntime.PasswordConnection | MigrationConnection) =>
+const firstAttempt = (connection: PantryConnection | MigrationConnection) =>
   passwordText(connection).pipe(Effect.map((text) => ({ password: text })));
 
 /**
@@ -637,13 +650,10 @@ interface Expected {
  * @param connection - The connection.
  * @param expected - Where it must be.
  */
-const assertAt = (
-  connection: Omit<gRuntime.PasswordConnection, "password">,
-  expected: Expected,
-): void => {
+const assertAt = (connection: PantryConnection, expected: Expected): void => {
   assert.strictEqual(connection.driver, pg);
   assert.strictEqual(connection.database, expected.database);
-  assert.strictEqual(connection.rolePrefix, expected.database);
+  assert.deepStrictEqual(connection.roleSpace, spaceOf(expected.database));
   assert.strictEqual(connection.transport.kind, "directTls");
   assert.strictEqual(connection.transport.host, expected.host);
   assert.strictEqual(connection.transport.servername, expected.host);
@@ -706,7 +716,7 @@ const assertMissingCa = (built: Result.Result<unknown, unknown>, scratch: Scratc
 const loginReached = Effect.fnUntraced(function* loginReached(
   settings: Settings,
   scratch: Scratch,
-  built: Result.Result<gRuntime.PasswordConnection, unknown>,
+  built: Result.Result<PantryConnection, unknown>,
   provider: Layer.Layer<never>,
 ) {
   const database = Option.getOrThrow(settings.database.value);

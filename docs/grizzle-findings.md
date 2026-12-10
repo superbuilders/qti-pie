@@ -4421,3 +4421,23 @@ compared cumulative entry counts, which move with the page layout, so it is dele
 regression is now held by grizzle's own proof that fixes the probe's plan. The ask stands as in "An explain reaches
 neither a write's COMMIT nor an index's condition": an explain of the served generic plan of every statement a
 transaction runs, COMMIT's included, that keeps each scan's index condition.
+
+## `law(entry, natural)` is refused by law's types though natural states a law at run time (grizzle defect; at `41899e53`, fixed at the pin `5be20ee2`, lane REPIN-4, 2026-12-10)
+
+pantry files grizzle's `natural` under its catalog entry, `natural = g.law(entryOf("E1 derived"), g.natural)`
+(`packages/pantry/src/grammar/install.ts`), so a refusal by natural's nonnegative law names "E1 derived". grizzle
+`19a75cd9` narrowed `law`'s declaration to `LawDeclaration`, the declarations that state a law of their own
+(`packages/engine/src/schema/api.ts` `LawDeclaration`: a statement but a mutable and a race, a relation, a text, a
+domain), and natural's type, `NaturalField` (`packages/engine/src/types/fields/field.ts`), is none of them, so the call
+is TS2345. Yet the run time admits it: `scalar/registry.ts` `statesLaw` counts a descriptor whose desc is a domain as
+stating a law, "grizzle's own (natural) as any other", and natural's descriptor is the builtin domain. Types and run
+time disagree. Reproduction, in any project over grizzle `41899e53`:
+
+```ts
+import * as g from "@bjornpagen/grizzle";
+export const natural = g.law({ name: "N", source: "s" }, g.natural); // TS2345: NaturalField is not LawDeclaration
+```
+
+Fixed at joint pin 4.1, grizzle `5be20ee2` (lane L-NATURAL): `law`'s types take exactly what `statesLaw` admits,
+natural and `instant.stored` among them, and both refuse a place and the clock's instant. pantry kept the law as it
+stands and carried no workaround.

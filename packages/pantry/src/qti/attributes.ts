@@ -237,15 +237,8 @@ export const Attribute = g.law(
     },
     ["package", "path", "start", "name"],
     (a) => {
-      const domain = AttributeGrammar.at(
-        "domain",
-        AttributeModelOf.at("model", a.governor),
-        a.name,
-      );
-      const leading = g.Logic.and([
-        LeadingMembers.has(domain),
-        g.Text.matches(a.lexical, LeadingMembers.at("pattern", domain)),
-      ]);
+      const model = AttributeModelOf.at("model", a.governor);
+      const domain = AttributeGrammar.at("domain", model, a.name);
       const leadingClass = LeadingMembers.at("whiteSpace", domain);
       const normalized = (whiteSpace: typeof leadingClass) =>
         g.Logic.cond(
@@ -258,23 +251,35 @@ export const Attribute = g.law(
           ),
         );
 
-      const value = g.Logic.cond(
-        leading,
-        normalized(leadingClass),
-        g.Logic.cond(
-          ValueDomainOf.has(domain),
-          normalized(ValueDomainOf.at("whiteSpace", domain)),
-          a.lexical,
-        ),
+      const declaredValue = g.Logic.when(
+        ValueDomainOf.has(domain),
+        () => normalized(ValueDomainOf.at("whiteSpace", domain)),
+        a.lexical,
+      );
+      /**
+       * An unadmitted name's otherwise, its lexical form, is dead by law AL1 admission, which
+       * refuses its row.
+       */
+      const value = g.Logic.when(
+        AttributeGrammar.has(model, a.name),
+        () =>
+          g.Logic.when(
+            LeadingMembers.has(domain),
+            () =>
+              g.Logic.cond(
+                g.Text.matches(a.lexical, LeadingMembers.at("pattern", domain)),
+                normalized(leadingClass),
+                declaredValue,
+              ),
+            declaredValue,
+          ),
+        a.lexical,
       );
 
       return {
-        lexicalDigest: g.law(
-          entryOf("E1 derived"),
-          g.generated(g.sha256, g.Crypto.sha256(a.lexical)),
-        ),
-        value: g.law(entryOf("E1 derived"), g.generated(Chars, value)),
-        valueDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(value))),
+        lexicalDigest: g.generated(g.sha256, g.Crypto.sha256(a.lexical)),
+        value: g.generated(Chars, value),
+        valueDigest: g.generated(g.sha256, g.Crypto.sha256(value)),
       };
     },
   ),
@@ -318,8 +323,8 @@ export const OpenAttribute = g.law(
     },
     ["package", "path", "start", "at"],
     (o) => ({
-      localDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(o.local))),
-      uriDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(o.uri))),
+      localDigest: g.generated(g.sha256, g.Crypto.sha256(o.local)),
+      uriDigest: g.generated(g.sha256, g.Crypto.sha256(o.uri)),
     }),
   ),
 );
@@ -411,9 +416,16 @@ export const carries = (
   n: g.RowScalars<typeof Node>,
   name: (typeof AttributeName.handles)[number],
 ) =>
-  g.Bit.subset(
-    g.Bit.singleton(AttributeGrammar.at("slot", AttributeModelOf.at("model", n.governor), name)),
-    n.attrs,
+  g.Logic.whenHolds(
+    AttributeGrammar.has(AttributeModelOf.at("model", n.governor), name),
+    () =>
+      g.Bit.subset(
+        g.Bit.singleton(
+          AttributeGrammar.at("slot", AttributeModelOf.at("model", n.governor), name),
+        ),
+        n.attrs,
+      ),
+    false,
   );
 
 /**
@@ -512,6 +524,23 @@ const admitted = (a: AttributeRow) =>
   g.Bit.subset(g.Bit.singleton(a.name), AttributeGrammar.row(attributeModelOf(a)));
 
 /**
+ * The guard of a read at an attribute's `AttributeGrammar` key: whether its element's governor's
+ * model admits its name, {@link admitted} as the key's own `has`.
+ *
+ * @param a - The row.
+ * @returns The guard.
+ */
+const admits = (a: NamedRow) => AttributeGrammar.has(attributeModelOf(a), a.name);
+
+/**
+ * The guard of a read at an open attribute's `AttributeGrammar` key, as {@link admits}.
+ *
+ * @param o - The row.
+ * @returns The guard.
+ */
+const openAdmits = (o: OpenAttributeRow) => AttributeGrammar.has(openModelOf(o), o.class);
+
+/**
  * State that an open attribute's class is one its element's governor admits, as {@link admitted}
  * states it of a closed name.
  *
@@ -551,10 +580,16 @@ export const identityIn = (
   a: AttributeRow,
   identities: readonly (typeof Identity.handles)[number][],
 ) =>
-  a.and([
-    ValueIdentity.has(domainOf(a)),
-    a.in(ValueIdentity.at("identity", domainOf(a)), identities),
-  ]);
+  g.Logic.whenHolds(
+    admits(a),
+    () =>
+      g.Logic.whenHolds(
+        ValueIdentity.has(domainOf(a)),
+        () => a.in(ValueIdentity.at("identity", domainOf(a)), identities),
+        false,
+      ),
+    false,
+  );
 
 /**
  * The closed `AttributeName` handles whose names are in a namespace with a handle prefix
@@ -698,13 +733,15 @@ export const attributeLawsByName = {
         g.Bit.difference(n.attrs, g.Bit.difference(n.attrs, CountedSlot.row(model))),
       );
 
-      return n.or([
-        n.not(AttributeCountOf.has(model)),
-        n.and([
-          n.ge(held, AttributeCountOf.at("min", model)),
-          n.le(held, AttributeCountOf.at("max", model)),
-        ]),
-      ]);
+      return g.Logic.whenHolds(
+        AttributeCountOf.has(model),
+        () =>
+          n.and([
+            n.ge(held, AttributeCountOf.at("min", model)),
+            n.le(held, AttributeCountOf.at("max", model)),
+          ]),
+        true,
+      );
     }),
   ]),
   "Attribute prefix": declared("Attribute prefix", [
@@ -742,28 +779,32 @@ export const attributeLawsByName = {
         0,
       );
 
-      return a.or([
-        a.not(
-          a.and([
-            admitted(a),
+      return g.Logic.whenHolds(
+        admits(a),
+        () =>
+          g.Logic.whenHolds(
             DoubleBound.has(domain),
-            g.Text.matches(a.lexical, ValueDomainOf.at("pattern", domain)),
-          ]),
-        ),
-        a.and([
-          g.Text.matches(form, g.float8Text),
-          a.or([
-            a.and([
-              a.eq(DoubleBound.at("facet", domain), "minInclusive"),
-              a.ge(value, DoubleBound.at("value", domain)),
-            ]),
-            a.and([
-              a.eq(DoubleBound.at("facet", domain), "minExclusive"),
-              a.gt(value, DoubleBound.at("value", domain)),
-            ]),
-          ]),
-        ]),
-      ]);
+            () =>
+              a.or([
+                a.not(g.Text.matches(a.lexical, ValueDomainOf.at("pattern", domain))),
+                a.and([
+                  g.Text.matches(form, g.float8Text),
+                  a.or([
+                    a.and([
+                      a.eq(DoubleBound.at("facet", domain), "minInclusive"),
+                      a.ge(value, DoubleBound.at("value", domain)),
+                    ]),
+                    a.and([
+                      a.eq(DoubleBound.at("facet", domain), "minExclusive"),
+                      a.gt(value, DoubleBound.at("value", domain)),
+                    ]),
+                  ]),
+                ]),
+              ]),
+            true,
+          ),
+        true,
+      );
     }),
     g.check("Double_bound", OpenAttribute, (o) => {
       const domain = openDomainOf(o);
@@ -774,28 +815,32 @@ export const attributeLawsByName = {
         0,
       );
 
-      return o.or([
-        o.not(
-          o.and([
-            openAdmitted(o),
+      return g.Logic.whenHolds(
+        openAdmits(o),
+        () =>
+          g.Logic.whenHolds(
             DoubleBound.has(domain),
-            g.Text.matches(o.lexical, ValueDomainOf.at("pattern", domain)),
-          ]),
-        ),
-        o.and([
-          g.Text.matches(form, g.float8Text),
-          o.or([
-            o.and([
-              o.eq(DoubleBound.at("facet", domain), "minInclusive"),
-              o.ge(value, DoubleBound.at("value", domain)),
-            ]),
-            o.and([
-              o.eq(DoubleBound.at("facet", domain), "minExclusive"),
-              o.gt(value, DoubleBound.at("value", domain)),
-            ]),
-          ]),
-        ]),
-      ]);
+            () =>
+              o.or([
+                o.not(g.Text.matches(o.lexical, ValueDomainOf.at("pattern", domain))),
+                o.and([
+                  g.Text.matches(form, g.float8Text),
+                  o.or([
+                    o.and([
+                      o.eq(DoubleBound.at("facet", domain), "minInclusive"),
+                      o.ge(value, DoubleBound.at("value", domain)),
+                    ]),
+                    o.and([
+                      o.eq(DoubleBound.at("facet", domain), "minExclusive"),
+                      o.gt(value, DoubleBound.at("value", domain)),
+                    ]),
+                  ]),
+                ]),
+              ]),
+            true,
+          ),
+        true,
+      );
     }),
     g.check("Double_bound", Node, (n) => {
       const domain = textDomainOf(n);
@@ -806,28 +851,37 @@ export const attributeLawsByName = {
         0,
       );
 
-      return n.or([
-        n.not(
-          n.and([
-            holdsCheckedText(n),
+      return g.Logic.whenHolds(
+        TextDomain.has(n.governor),
+        () =>
+          g.Logic.whenHolds(
             DoubleBound.has(domain),
-            g.Text.matches(n.stringValue, ValueDomainOf.at("pattern", domain)),
-          ]),
-        ),
-        n.and([
-          g.Text.matches(form, g.float8Text),
-          n.or([
-            n.and([
-              n.eq(DoubleBound.at("facet", domain), "minInclusive"),
-              n.ge(value, DoubleBound.at("value", domain)),
-            ]),
-            n.and([
-              n.eq(DoubleBound.at("facet", domain), "minExclusive"),
-              n.gt(value, DoubleBound.at("value", domain)),
-            ]),
-          ]),
-        ]),
-      ]);
+            () =>
+              n.or([
+                n.not(
+                  n.and([
+                    holdsCheckedText(n),
+                    g.Text.matches(n.stringValue, ValueDomainOf.at("pattern", domain)),
+                  ]),
+                ),
+                n.and([
+                  g.Text.matches(form, g.float8Text),
+                  n.or([
+                    n.and([
+                      n.eq(DoubleBound.at("facet", domain), "minInclusive"),
+                      n.ge(value, DoubleBound.at("value", domain)),
+                    ]),
+                    n.and([
+                      n.eq(DoubleBound.at("facet", domain), "minExclusive"),
+                      n.gt(value, DoubleBound.at("value", domain)),
+                    ]),
+                  ]),
+                ]),
+              ]),
+            true,
+          ),
+        true,
+      );
     }),
   ]),
   "E1 derived": declared("E1 derived", [
@@ -836,13 +890,14 @@ export const attributeLawsByName = {
       g.on(Node, "package", "path", "start", "parent"),
     ),
     g.check("E1_derived", Attribute, (a) =>
-      a.or([a.not(admitted(a)), a.eq(a.slot, g.Bit.singleton(slotOf(a)))]),
+      g.Logic.whenHolds(admits(a), () => a.eq(a.slot, g.Bit.singleton(slotOf(a))), true),
     ),
     g.check("E1_derived", OpenAttribute, (o) =>
-      o.or([
-        o.not(openAdmitted(o)),
-        o.eq(o.slot, g.Bit.singleton(AttributeGrammar.at("slot", openModelOf(o), o.class))),
-      ]),
+      g.Logic.whenHolds(
+        openAdmits(o),
+        () => o.eq(o.slot, g.Bit.singleton(AttributeGrammar.at("slot", openModelOf(o), o.class))),
+        true,
+      ),
     ),
   ]),
   "Foreign attribute class": declared("Foreign attribute class", [
@@ -855,7 +910,11 @@ export const attributeLawsByName = {
         ]),
         o.or([
           o.in(o.kind, openElementClasses),
-          o.eq(o.elementNamespace, KindNamespace.at("namespace", o.kind)),
+          g.Logic.whenHolds(
+            KindNamespace.has(o.kind),
+            () => o.eq(o.elementNamespace, KindNamespace.at("namespace", o.kind)),
+            false,
+          ),
         ]),
       ]),
     ),
@@ -872,26 +931,39 @@ export const attributeLawsByName = {
   ]),
   TextDomain: declared("TextDomain", [
     g.check("TextDomain", Node, (n) =>
-      n.or([
-        n.not(holdsCheckedText(n)),
-        g.Text.matches(n.stringValue, ValueDomainOf.at("pattern", textDomainOf(n))),
-      ]),
+      g.Logic.whenHolds(
+        TextDomain.has(n.governor),
+        () =>
+          n.or([
+            n.not(holdsCheckedText(n)),
+            g.Text.matches(n.stringValue, ValueDomainOf.at("pattern", textDomainOf(n))),
+          ]),
+        true,
+      ),
     ),
   ]),
   "value domain": declared("value domain", [
     g.check("value_domain", Attribute, (a) =>
-      a.or([
-        a.not(admitted(a)),
-        a.in(domainOf(a), universalDomains),
-        g.Text.matches(a.lexical, ValueDomainOf.at("pattern", domainOf(a))),
-      ]),
+      g.Logic.whenHolds(
+        admits(a),
+        () =>
+          a.or([
+            a.in(domainOf(a), universalDomains),
+            g.Text.matches(a.lexical, ValueDomainOf.at("pattern", domainOf(a))),
+          ]),
+        true,
+      ),
     ),
     g.check("value_domain", OpenAttribute, (o) =>
-      o.or([
-        o.not(openAdmitted(o)),
-        o.in(openDomainOf(o), universalDomains),
-        g.Text.matches(o.lexical, ValueDomainOf.at("pattern", openDomainOf(o))),
-      ]),
+      g.Logic.whenHolds(
+        openAdmits(o),
+        () =>
+          o.or([
+            o.in(openDomainOf(o), universalDomains),
+            g.Text.matches(o.lexical, ValueDomainOf.at("pattern", openDomainOf(o))),
+          ]),
+        true,
+      ),
     ),
   ]),
 } as const;

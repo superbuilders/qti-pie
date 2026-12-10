@@ -715,7 +715,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const imaged = (row: { readonly value: Parameters<typeof QtiValue.digest>[0] }) => ({
     ...tagged(row),
-    image: named("Value digest", g.generated(g.sha256, QtiValue.digest(row.value))),
+    image: g.generated(g.sha256, QtiValue.digest(row.value)),
   });
 
   /**
