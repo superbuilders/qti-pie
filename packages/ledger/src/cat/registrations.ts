@@ -1010,7 +1010,7 @@ export const catSectionMediaOf = (level: DeliveryLevel) => {
   return g.query(level).rule((r) => {
     const testPackage = r.param("testPackage", Package.fields.package);
     const { role, section, target } = g.v(AdaptiveRefTarget, "mediaFile");
-    const { digest } = g.v(Media, "media");
+    const { mediaDigest } = g.v(Media, "media");
 
     return r
       .match(AdaptiveRefTarget, {
@@ -1020,8 +1020,8 @@ export const catSectionMediaOf = (level: DeliveryLevel) => {
         section,
         target,
       })
-      .match(Media, { digest, package: testPackage, path: target })
-      .find({ digest, role, section, target });
+      .match(Media, { mediaDigest, package: testPackage, path: target })
+      .find({ digest: mediaDigest, role, section, target });
   });
 };
 

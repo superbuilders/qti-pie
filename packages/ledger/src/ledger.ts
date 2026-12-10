@@ -1,5 +1,4 @@
 import * as g from "@bjornpagen/grizzle";
-import type { BuiltIn } from "@qti-pie/pantry/grammar/install.ts";
 import type { RefusalCode } from "@qti-pie/processing";
 import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 import { catRegistrationsOf } from "#ledger/cat/registrations.ts";
@@ -26,6 +25,12 @@ import {
   SittingStanding,
   sittingTablesOf,
 } from "#ledger/sittings.ts";
+
+/**
+ * QTI 3.0.1's built-in session variables: the responses `numAttempts` and `duration` (information
+ * model §2.2.2.2) and the outcome `completionStatus` (§2.2.2.3), each of cardinality single.
+ */
+type BuiltIn = "completionStatus" | "duration" | "numAttempts";
 
 /**
  * QTI's built-in `completionStatus` outcome, which no item declares (QTI 3.0 information model,
@@ -114,10 +119,10 @@ export const PriorGrade = g.variant("PriorGrade", PriorKind, {
 export type PriorGradeValue = g.VariantValueOf<typeof PriorGrade.arms>;
 
 /**
- * The roots of the documents `@qti-pie/processing` compiles: an item's (information model §4.1,
- * AssessmentItem) and a test's (§3.1, AssessmentTest).
+ * The roots of the documents `@qti-pie/processing` compiles, as pantry's `DocumentRoot` names them:
+ * an item's (information model §4.1, AssessmentItem) and a test's (§3.1, AssessmentTest).
  */
-export const compiledRoots = ["qti-assessment-item", "qti-assessment-test"] as const;
+export const compiledRoots = ["item", "test"] as const;
 
 /**
  * The compile's refusals, every `RefusalCode` of `@qti-pie/processing` once: `compiledOutcomeOf`
@@ -301,25 +306,23 @@ export const sessionContextWrites = {
 
 export const ledgerOf = (qti: RegistryLevel) => {
   const {
-    Attribute,
     BaseType,
-    BuiltInVariable,
+    Cardinality,
+    DeclarationKind,
     DeclarationName,
     Document,
     Grader,
     GraderVersion,
-    ItemRefTarget,
-    NamedDeclaration,
     NormalMaximum,
-    ObjectIdentifier,
     OperatorClass,
+    OutcomeHiddenFromCandidate,
     Package,
     RecordedApplication,
     RubricUse,
     RubricVersion,
     TypedDeclarationName,
   } = qti.relations;
-  const { ItemMode, LateSubmission, MaxTime, TestPart, TestRoot } = qti.relations;
+  const { ItemMode, LateSubmission, MaxTime, TestMember, TestPart, TestRoot } = qti.relations;
 
   /**
    * QTI's typed item variables (§2.2.2): every variable an item declares with a base type, by its
@@ -331,12 +334,16 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * its root's, and a declared name is one per item (pantry's Item key and Declaration key).
    */
   const declaredVariables = g.query(qti).rule((r) => {
-    const { package: pkg, path } = g.v(ObjectIdentifier, "item");
-    const { identifier, cardinality, declarationKind } = g.v(DeclarationName, "declaration");
+    const {
+      package: pkg,
+      path,
+      identifier,
+      cardinality,
+      declarationKind,
+    } = g.v(DeclarationName, "declaration");
     const { baseType } = g.v(TypedDeclarationName, "typed");
 
     return r
-      .match(ObjectIdentifier, { package: pkg, path })
       .match(DeclarationName, { cardinality, declarationKind, identifier, package: pkg, path })
       .match(TypedDeclarationName, { baseType, identifier, package: pkg, path })
       .find({ baseType, cardinality, declarationKind, identifier, package: pkg, path });
@@ -345,32 +352,70 @@ export const ledgerOf = (qti: RegistryLevel) => {
   const ItemVariable = g.derived("ItemVariable", declaredVariables);
 
   /**
-   * An item's built-in session variable, by its name among QTI's (pantry's `BuiltIn` roster), as a
-   * declaration of its kind stands (spec reading `processing-identifier-kind`, "a processing
-   * element's `identifier` names a variable of the kind the element reads or sets"): its
-   * declaration kind and cardinality pantry's installed `BuiltInVariable` gives under the item
-   * root, read where the rule runs, so a name pantry holds no row of there names nothing; and its
-   * base type, which pantry holds on the host alone (`builtInBaseTypes`), never in a relation a
-   * query reads, so the rule states it.
+   * Each member of a test as a sitting's laws read it, by its item ref's place: its item's package
+   * and document, its part, and its test's identifier, a stored relation of the sealed Package
+   * unit, written at the package's founding by grizzle's upkeep. "Response in time", "Presented in
+   * time", "Linear never back" and "Closed answer never rewritten" read a sitting's member here,
+   * never pantry's `TestMember`, which the founding write states itself: grizzle's borrow proof
+   * refuses a law that joins a founded base fact to a learner's rows at that write (`law`,
+   * docs/grizzle-findings.md, "A law over a sealed unit's base fact is refused at its founding
+   * write", a defect grizzle fixes for PIN5), and accepts the same join over a stored derived
+   * relation of the unit. It goes at the PIN5 repin, the four laws then matching `TestMember`.
    */
-  const builtInVariable =
-    (variable: (typeof BuiltIn.handles)[number], baseType: (typeof BaseType.handles)[number]) =>
-    (r: g.Rule<typeof qti>) => {
-      const { package: pkg, path } = g.v(ObjectIdentifier, "item");
-      const { cardinality, declaration } = g.v(BuiltInVariable, "builtIn");
+  const SittingMember = g.derived(
+    "SittingMember",
+    g.query(qti).rule((r) => {
+      const { document, itemPackage, package: pkg, part, path, start } = g.v(TestMember, "member");
+      const { test } = g.v(TestRoot, "memberTest");
 
       return r
-        .match(ObjectIdentifier, { package: pkg, path })
-        .match(Document, { package: pkg, path, rootKind: "qti-assessment-item" })
-        .match(BuiltInVariable, { cardinality, declaration, root: "qti-assessment-item", variable })
-        .find({
-          baseType: BaseType.handle(baseType),
-          cardinality,
-          declarationKind: declaration,
-          identifier: g.Type.literal(QtiIdentifier, variable),
-          package: pkg,
-          path,
-        });
+        .match(TestMember, { document, itemPackage, package: pkg, part, path, start })
+        .match(TestRoot, { package: pkg, path, test })
+        .find({ document, itemPackage, package: pkg, part, path, start, test });
+    }),
+  );
+
+  /**
+   * Each part of a test as "Linear never back" reads it, by its place, with its navigation mode
+   * and its test's identifier: stored at founding, as {@link SittingMember} is and for its reason.
+   */
+  const SittingPart = g.derived(
+    "SittingPart",
+    g.query(qti).rule((r) => {
+      const { navigation, package: pkg, path, start } = g.v(TestPart, "part");
+      const { test } = g.v(TestRoot, "partTest");
+
+      return r
+        .match(TestPart, { navigation, package: pkg, path, start })
+        .match(TestRoot, { package: pkg, path, test })
+        .find({ navigation, package: pkg, path, start, test });
+    }),
+  );
+
+  /**
+   * An item's built-in session variable, by its name among QTI's ({@link BuiltIn}), as a
+   * declaration of its kind stands (spec reading `processing-identifier-kind`, "a processing
+   * element's `identifier` names a variable of the kind the element reads or sets"), under every
+   * item document: its declaration kind, its cardinality, single for each of the three, and its
+   * base type, each QTI's (information model §2.2.2.2 and §2.2.2.3), stated by the rule.
+   */
+  const builtInVariable =
+    (
+      variable: BuiltIn,
+      declarationKind: (typeof DeclarationKind.handles)[number],
+      baseType: (typeof BaseType.handles)[number],
+    ) =>
+    (r: g.Rule<typeof qti>) => {
+      const { package: pkg, path } = g.v(Document, "item");
+
+      return r.match(Document, { package: pkg, path, root: "item" }).find({
+        baseType: BaseType.handle(baseType),
+        cardinality: Cardinality.handle("single"),
+        declarationKind: DeclarationKind.handle(declarationKind),
+        identifier: g.Type.literal(QtiIdentifier, variable),
+        package: pkg,
+        path,
+      });
     };
 
   /**
@@ -389,9 +434,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * holds, so a variable is one row.
    */
   const sessionVariables = declaredVariables
-    .rule(builtInVariable("numAttempts", "integer"))
-    .rule(builtInVariable("duration", "float"))
-    .rule(builtInVariable("completionStatus", "identifier"));
+    .rule(builtInVariable("numAttempts", "response", "integer"))
+    .rule(builtInVariable("duration", "response", "float"))
+    .rule(builtInVariable("completionStatus", "outcome", "identifier"));
   const ItemSessionVariable = g.derived("ItemSessionVariable", sessionVariables);
 
   /**
@@ -402,11 +447,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * `record`.
    */
   const recordVariables = g.query(qti).rule((r) => {
-    const { package: pkg, path } = g.v(ObjectIdentifier, "item");
-    const { identifier, declarationKind } = g.v(DeclarationName, "declaration");
+    const { package: pkg, path, identifier, declarationKind } = g.v(DeclarationName, "declaration");
 
     return r
-      .match(ObjectIdentifier, { package: pkg, path })
       .match(DeclarationName, {
         cardinality: "record",
         declarationKind,
@@ -443,32 +486,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
           .find({ declarationKind, identifier, package: pkg, path });
       }),
   );
-
-  /**
-   * The elements a delivered test's time limits may stand on, by their place: its root, and its one
-   * part (Table 7.40, "Parents: AssessmentItemRef, AssessmentSection, AssessmentTest, TestPart"). A
-   * delivered test times at most one of the two, and for a test of one part the two scopes time the
-   * same span: "the time limits relate to the durations of all the item sessions plus any other
-   * time spent navigating that part of the test" (§2.8.5).
-   */
-  const timingScopes = g
-    .query(qti)
-    .rule((r) => {
-      const { package: pkg, path, start } = g.v(TestRoot, "timingRoot");
-
-      return r
-        .match(TestRoot, { package: pkg, path, start })
-        .find({ package: pkg, path, scope: start });
-    })
-    .rule((r) => {
-      const { package: pkg, path, start } = g.v(TestPart, "timingPart");
-
-      return r
-        .match(TestPart, { package: pkg, path, start })
-        .find({ package: pkg, path, scope: start });
-    });
-
-  const TimingScope = g.derived("TimingScope", timingScopes);
 
   /**
    * The timed parts whose time limits allow late submission, by their test and their place: the
@@ -517,8 +534,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
    *   `allow-review` in force, beside its item's package and document, what an item session is
    *   delivered under, read by its test and that item (`#ledger/session-control.ts`
    *   ItemSessionControl).
-   * - **IndividualRef**: each item ref of a part whose submission mode is individual, the only refs
-   *   whose own control a delivered test admits (`#ledger/delivery.ts` undeliveredTests).
    * - **ValidatedMember**: each individual ref whose `validate-responses` in force is true, whose
    *   answer the grade admits under it (`@qti-pie/processing` gradeAnswer's `validate`, read by
    *   `#ledger/grading/reads.ts`).
@@ -527,7 +542,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const controls = memberControlsOf(qti);
   const MemberControl = g.derived("MemberControl", controls.memberControls);
-  const IndividualRef = g.derived("IndividualRef", controls.individualRefs);
   const ValidatedMember = g.derived("ValidatedMember", controls.validatedMembers);
   const UnlimitedMember = g.derived("UnlimitedMember", controls.unlimitedMembers);
 
@@ -538,55 +552,31 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * outcome variable can be set with the view attribute. If no view is specified the outcome is
    * treated as relevant to all views." (QTI 3.0.1 information model, Table 4.5.4); its value space
    * is "A list from an enumerated value set of: { author | candidate | proctor | scorer |
-   * testConstructor | tutor }", the XSD's `xs:list` of `ViewEnumDType`, so its tokens are its
-   * audiences (`r.tokens`). The two rules are disjoint by whether the declaration writes a `view`.
+   * testConstructor | tutor }", the XSD's `xs:list` of `ViewEnumDType`. pantry's
+   * `OutcomeHiddenFromCandidate` holds a row exactly for one whose `view` is written and lists no
+   * `candidate`, so a candidate sees every other.
    */
-  const candidateOutcomes = g
-    .query(qti)
-    .rule((r) => {
-      const {
+  const candidateOutcomes = g.query(qti).rule((r) => {
+    const {
+      package: pkg,
+      path,
+      start,
+      identifier,
+      cardinality,
+    } = g.v(DeclarationName, "declaration");
+
+    return r
+      .match(DeclarationName, {
+        cardinality,
+        declarationKind: "outcome",
+        identifier,
         package: pkg,
         path,
         start,
-        identifier,
-        cardinality,
-      } = g.v(DeclarationName, "declaration");
-
-      return r
-        .match(DeclarationName, {
-          cardinality,
-          declarationKind: "qti-outcome-declaration",
-          identifier,
-          package: pkg,
-          path,
-          start,
-        })
-        .where(r.not(Attribute, { name: "view", package: pkg, path, start }))
-        .find({ cardinality, identifier, package: pkg, path, start });
-    })
-    .rule((r) => {
-      const {
-        package: pkg,
-        path,
-        start,
-        identifier,
-        cardinality,
-      } = g.v(DeclarationName, "declaration");
-      const { value: view } = g.v(Attribute, "view");
-
-      return r
-        .match(DeclarationName, {
-          cardinality,
-          declarationKind: "qti-outcome-declaration",
-          identifier,
-          package: pkg,
-          path,
-          start,
-        })
-        .match(Attribute, { name: "view", package: pkg, path, start, value: view })
-        .match(r.tokens(view), { token: "candidate" })
-        .find({ cardinality, identifier, package: pkg, path, start });
-    });
+      })
+      .where(r.not(OutcomeHiddenFromCandidate, { package: pkg, path, start }))
+      .find({ cardinality, identifier, package: pkg, path, start });
+  });
 
   /**
    * The documents whose score a credit reads, by `(package, path)`, with the place of the score's
@@ -666,8 +656,8 @@ export const ledgerOf = (qti: RegistryLevel) => {
         .match(scoreDeclared, { package: pkg, path, start })
         .match(NormalMaximum, { package: pkg, path, start, value: maximum })
         .where(
-          r.not(NamedDeclaration, {
-            declarationKind: "qti-outcome-declaration",
+          r.not(DeclarationName, {
+            declarationKind: "outcome",
             identifier: "MAXSCORE",
             package: pkg,
             path,
@@ -792,11 +782,11 @@ export const ledgerOf = (qti: RegistryLevel) => {
   const CompiledDocument = g.derived(
     "CompiledDocument",
     g.query(qti).rule((r) => {
-      const { package: pkg, path, rootKind } = g.v(Document, "compiled");
+      const { package: pkg, path, root } = g.v(Document, "compiled");
 
       return r
-        .match(Document, { package: pkg, path, rootKind })
-        .where(r.in(rootKind, compiledRoots))
+        .match(Document, { package: pkg, path, root })
+        .where(r.in(root, compiledRoots))
         .find({ package: pkg, path });
     }),
   );
@@ -820,7 +810,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
   /**
    * Each item ref whose item holds an application of a recorded class (the registry's
    * `RecordedApplication`), by the item ref's element, `(package, path, start)`, in the item ref's
-   * own package, whichever package holds its item (pantry's `ItemRefTarget`, spec reading
+   * own package, whichever package holds its item (pantry's `TestMember`, spec reading
    * `package-item-ref`). The publish writes it in the transaction that founds the item ref's
    * package (`#ledger/publication.ts`): of an item of the package itself, by a query over the rows
    * its first stratum wrote; of one of another package, as the publish's caller read it before the
@@ -857,11 +847,11 @@ export const ledgerOf = (qti: RegistryLevel) => {
   const RefRecordedItem = g.derived(
     "RefRecordedItem",
     g.query(qti).rule((r) => {
-      const { itemPackage, itemPath, package: pkg, path, start } = g.v(ItemRefTarget, "refItem");
+      const { document, itemPackage, package: pkg, path, start } = g.v(TestMember, "refItem");
 
       return r
-        .match(ItemRefTarget, { itemPackage, itemPath, package: pkg, path, start })
-        .match(recordedItems, { package: itemPackage, path: itemPath })
+        .match(TestMember, { document, itemPackage, package: pkg, path, start })
+        .match(recordedItems, { package: itemPackage, path: document })
         .find({ package: pkg, path, start });
     }),
   );
@@ -1351,7 +1341,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
   /**
    * The variables a snapshot records: its responses and its outcomes.
    */
-  const recorded = ["qti-response-declaration", "qti-outcome-declaration"] as const;
+  const recorded = ["response", "outcome"] as const;
 
   type CardinalityName = "single" | "multiple" | "ordered";
 
@@ -1402,10 +1392,10 @@ export const ledgerOf = (qti: RegistryLevel) => {
       CreditKind,
       MarkKind,
       ItemStage,
-      TimingScope,
+      SittingMember,
+      SittingPart,
       LatePart,
       MemberControl,
-      IndividualRef,
       ValidatedMember,
       UnlimitedMember,
       StageControl,
@@ -1546,7 +1536,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
         "Recorded at its item",
         g.contained(
           g.on(RecordedItemRef, "package", "path", "start"),
-          g.on(ItemRefTarget, "package", "path", "start"),
+          g.on(TestMember, "package", "path", "start"),
         ),
       ),
       named(
@@ -1569,7 +1559,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
       ),
       named(
         "Item of the content",
-        g.contained(g.on(ItemStage, "package", "path"), g.on(ObjectIdentifier, "package", "path")),
+        g.contained(g.on(ItemStage, "package", "path"), g.on(Document, "package", "path")),
       ),
       named(
         "Attempt of an item's mode",

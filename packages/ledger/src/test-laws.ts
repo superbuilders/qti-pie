@@ -52,8 +52,9 @@
  *   presentation, its predecessor where both are of one linear part: the places are one chain
  *   through every part, and a part's first member is held to the part before it by "Parts in turn"
  *   (`#ledger/part-ends.ts`) alone. Sound while a delivered test holds no qti-selection,
- *   qti-pre-condition or qti-branch-rule (`#ledger/delivery.ts` undeliveredKinds; a pre-condition
- *   skips an item and a branch rule jumps, §5.159.7, §5.23).
+ *   qti-pre-condition or qti-branch-rule (pantry's `UndeliverableTest`, rule
+ *   `test-undelivered-element`; a pre-condition skips an item and a branch rule jumps, §5.159.7,
+ *   §5.23).
  * - **Members placed** and **Placed at its item ref**: a sitting's places are exactly its placed
  *   members, one each, each place's item ref and section its member's, held by the test's own rows'
  *   keys so no law over places reads a test's members by document. A member is owed its place once
@@ -96,10 +97,8 @@ export const testLawsOf = (ledger: LedgerLevel) => {
     AdaptivePoolItem,
     AdaptiveSection,
     CatSessionEnd,
-    ItemRefTarget,
     MemberPlace,
     NavigationMode,
-    Node,
     PartEnd,
     ResponseSnapshot,
     SectionShuffle,
@@ -110,6 +109,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
     TestPresented,
     TestSession,
     UnlimitedMember,
+    SittingMember,
   } = ledger.relations;
 
   /**
@@ -302,13 +302,13 @@ export const testLawsOf = (ledger: LedgerLevel) => {
       const { child, package: pkg, path, stage, at } = g.v(ResponseSnapshot, "closedSnapshot");
       const { at: attempted } = g.v(testAttempts, "closingAttempt");
       const { package: testPackage, path: test } = g.v(TestSession, "closedSitting");
-      const { start } = g.v(TestMember, "closedMember");
+      const { start } = g.v(SittingMember, "closedMember");
 
       return r
         .match(ResponseSnapshot, { at, child, package: pkg, path, stage })
         .match(testAttempts, { at: attempted, child, package: pkg, path, stage })
         .match(TestSession, { child, package: testPackage, path: test, stage })
-        .match(TestMember, {
+        .match(SittingMember, {
           document: path,
           itemPackage: pkg,
           package: testPackage,
@@ -865,23 +865,23 @@ export const testLawsOf = (ledger: LedgerLevel) => {
 
   /**
    * Placed at its item ref: a sitting's place is of an item ref of its test, `ref`, whose item, its
-   * package and its document, is the place's and whose section is `section` (pantry's ItemRefTarget
-   * and Node, each by its key, the item ref's element), so a place is of a member of its test, and
-   * its `ref` and `section` are its member's, one key probe each. The item's package is the test's,
+   * package and its document, is the place's and whose section is `section` (pantry's
+   * `TestMember`, by its key, the item ref's element), so a place is of a member of its test, and
+   * its `ref` and `section` are its member's, one key probe. The item's package is the test's,
    * or the one a `qti-package:` item ref names (spec reading `package-item-ref`).
    */
   const placedAtRefDocument = named(
     "Placed at its item ref",
     g.contained(
       g.on(PlacedRef, "testPackage", "test", "ref", "package", "path"),
-      g.on(ItemRefTarget, "package", "path", "start", "itemPackage", "itemPath"),
+      g.on(TestMember, "package", "path", "start", "itemPackage", "document"),
     ),
   );
   const placedAtRefSection = named(
     "Placed at its item ref",
     g.contained(
       g.on(PlacedRef, "testPackage", "test", "ref", "section"),
-      g.on(Node, "package", "path", "start", "parent"),
+      g.on(TestMember, "package", "path", "start", "section"),
     ),
   );
 

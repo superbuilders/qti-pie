@@ -12,9 +12,9 @@
  *   sub-classes to be named. The definition of a sub-class is tool specific" (Table 5.37.1), must
  *   agree with it.
  * - **Portable custom interactions** (`qti-portable-custom-interaction`, ASI §5.106) are no extension
- *   of the roster: a PCI's module travels with its content, a file of its own package, which the
- *   delivery level's "Module held" holds (`#ledger/module-held.ts`), and its response is graded by
- *   its item's own response processing.
+ *   of the roster: a PCI's module travels with its content, a file of its own package, which pantry
+ *   holds at admission (rules `pci-entry-module` and `pci-module-location`), and its response is
+ *   graded by its item's own response processing.
  * - **Machine graders**: who produced a recorded operator's value, at a version.
  *
  * A roster is a profile of QTI 3.0.1 (ASI §10.2: "a profile must only increase the constraints"):

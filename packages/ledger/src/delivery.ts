@@ -5,41 +5,41 @@
  * "Levels"). The test runtime's own (`#sittings.ts`):
  *
  * - **DeliveredTest**: the tests this runtime delivers, exactly to QTI 3.0.1, and the one stated
- *   limit of what it delivers: IMPL-TESTS' DeliverableTest (no section ref, include under a
- *   section, with-replacement selection, adaptive section CAT 1.0 does not admit, or item ref
- *   naming no item of the package), and beyond it a test of one part or of several taken in
- *   document order (§5.98: "The sequence starts with the first item of the first section of the
- *   first test part and continues through to the last item of the last section of the last test
- *   part"), each part ended in turn (`#ledger/part-ends.ts`), which neither selects, branches nor
- *   conditions, orders only by a section's shuffle, of a section of item refs none of which is
- *   fixed, its ordering extended by no element (each sitting's ranks and places,
- *   `#ledger/sittings.ts` ShuffleRank and MemberPlace; QTI's OrderingDType admits a foreign
- *   attribute only as its declaration validates it strictly, and pantry holds no such declaration,
- *   so it admits none), and controls item sessions only as `#ledger/member-controls.ts` reads them
- *   (each setting inherited from the nearest scope that writes it, its part, its sections, its item
- *   ref; show-feedback and show-solution at any scope, what a served item shows of them
- *   `#ledger/session-control.ts`'s; an item ref of an individual part may set `validate-responses`
- *   true and `max-attempts` 0 on its own control; allow-comment stays false, allow-skipping true
- *   and max-attempts at most 1), holds a rubric block only on the test and its parts, never on a
- *   section, and prints no variable in one (reading `test-rubric-on-entry`: the candidate's are
- *   shown on entering their structure, `#ledger/served-item.ts` openTestRubrics), holds no test
- *   feedback, stylesheet or template default, times only with a positive `max-time`, and a
- *   `min-time` at most {@link longestMaxTime} and at most its scope's `max-time`, on a test's parts
- *   or on the root of a test of one part (spec readings `root-limit-multi-part`, `max-time-zero`,
- *   `min-time-floor`), and refers to no adaptive item and no item with template processing (whose
- *   template values the take would draw: §2.7.3, "Template processing consists of one or more
- *   TemplateRules that are followed by the cloning engine or delivery system in order to assign
- *   values to the template variables"), and no item that holds a `qti-upload-interaction` or
- *   declares a variable of base-type `file`: this runtime's page posts no file and AlphaTest's
- *   served tests hold none, so no file value reaches a delivered session (authoring still admits
- *   them), and no pool item of an adaptive section whose response processing can await an
- *   evaluation (reading `cat-processed-before-submit`). Every other valid test is content pantry
- *   admits and this runtime does not open: "Delivered shape" holds every sitting's test to a key of
- *   DeliveredTest, which the sealed Package stores at publication, so no test is ever delivered
- *   half to its rules and no write of a sitting re-derives its test's clauses. Each construct it
- *   leaves out has no form in AlphaTest's 2,825 served tests (`qti-port/registry/tests.md`,
- *   T-ABSENT and T-FORM-01; 0 of 2,825 refused, QP-CONVERTER's count), and each is lifted by the
- *   runtime that delivers it.
+ *   limit of what it delivers, every test pantry wrote no `UndeliverableTest` row of (no section
+ *   ref, include under a section, with-replacement selection, adaptive section CAT 1.0 does not
+ *   admit, or item ref naming no item, beside the clauses below that are the test's own text), and
+ *   beyond it a test of one part or of several taken in document order (§5.98: "The sequence starts
+ *   with the first item of the first section of the first test part and continues through to the
+ *   last item of the last section of the last test part"), each part ended in turn
+ *   (`#ledger/part-ends.ts`), which neither selects, branches nor conditions, orders only by a
+ *   section's shuffle, of a section of item refs none of which is fixed, its ordering extended by
+ *   no element (each sitting's ranks and places, `#ledger/sittings.ts` ShuffleRank and MemberPlace;
+ *   QTI's OrderingDType admits a foreign attribute only as its declaration validates it strictly,
+ *   and pantry holds no such declaration, so it admits none), and controls item sessions only as
+ *   `#ledger/member-controls.ts` reads them (each setting inherited from the nearest scope that
+ *   writes it, its part, its sections, its item ref; show-feedback and show-solution at any scope,
+ *   what a served item shows of them `#ledger/session-control.ts`'s; an item ref of an individual
+ *   part may set `validate-responses` true and `max-attempts` 0 on its own control; allow-comment
+ *   stays false, allow-skipping true and max-attempts at most 1), holds a rubric block only on the
+ *   test and its parts, never on a section, and prints no variable in one (reading
+ *   `test-rubric-on-entry`: the candidate's are shown on entering their structure,
+ *   `#ledger/served-item.ts` openTestRubrics), holds no test feedback, stylesheet or template
+ *   default, times only with a positive `max-time`, and a `min-time` at most pantry's longest
+ *   `max-time` and at most its scope's `max-time`, on a test's parts or on the root of a test of
+ *   one part (spec readings `root-limit-multi-part`, `max-time-zero`, `min-time-floor`), and refers
+ *   to no adaptive item and no item with template processing (whose template values the take would
+ *   draw: §2.7.3, "Template processing consists of one or more TemplateRules that are followed by
+ *   the cloning engine or delivery system in order to assign values to the template variables"),
+ *   and no item that holds a `qti-upload-interaction` or declares a variable of base-type `file`:
+ *   this runtime's page posts no file and AlphaTest's served tests hold none, so no file value
+ *   reaches a delivered session (authoring still admits them), and no pool item of an adaptive
+ *   section whose response processing can await an evaluation (reading
+ *   `cat-processed-before-submit`). Every other valid test is content pantry admits and this
+ *   runtime does not open: "Delivered shape" holds every sitting's test to a key of DeliveredTest,
+ *   which the sealed Package stores at publication, so no test is ever delivered half to its rules
+ *   and no write of a sitting re-derives its test's clauses. Each construct it leaves out has no
+ *   form in AlphaTest's 2,825 served tests (`qti-port/registry/tests.md`, T-ABSENT and T-FORM-01; 0
+ *   of 2,825 refused, QP-CONVERTER's count), and each is lifted by the runtime that delivers it.
  * - The laws of a sitting's candidate sessions and parts: nothing of the sitting follows its end (its
  *   last part's, `SittingEnd`), its end falls in an open candidate session, every presentation
  *   falls in its candidate session, and a linear part's presentations never go back (Table
@@ -80,8 +80,6 @@
  * of the sitting's clock, read as the bigint it is (`Type.base`).
  */
 import * as g from "@bjornpagen/grizzle";
-import { booleanTrue } from "@qti-pie/pantry/grammar/domains.ts";
-import { nonElementKinds } from "@qti-pie/pantry/grammar/kinds.ts";
 import { catSessionLawsOf } from "#ledger/cat-session-laws.ts";
 import { gradedLawsOf } from "#ledger/graded-laws.ts";
 import { itemSessionsOf } from "#ledger/item-sessions.ts";
@@ -101,7 +99,6 @@ import {
   OutcomeNormalMinimum,
   OutcomeNormalMinimumKind,
 } from "#ledger/cat-sessions.ts";
-import { moduleHeldOf } from "#ledger/module-held.ts";
 import {
   PartFloor,
   PartFloorKind,
@@ -128,37 +125,6 @@ import { testLawsOf } from "#ledger/test-laws.ts";
  * item sessions (`#ledger/item-sessions.ts`).
  */
 export type LedgerLevel = ReturnType<typeof itemSessionsOf>;
-
-/**
- * The elements a delivered test holds none of: what this runtime does not deliver, each a construct
- * of QTI 3.0.1's test whose rules it would have to keep (§2.8.1 selection, §2.8.3 pre-conditions
- * and branching, Table 7.19 item session control, Table 5.6 an item ref's template defaults, Table
- * 5.157 test feedback, a stylesheet anywhere in the test, the test's own or a rubric block's, and a
- * section ref or include whose sections the test does not hold itself). A test's and a part's
- * rubric blocks are delivered; a section's, and a printed variable in any, are refused by rules of
- * their own ({@link undeliveredTests}).
- */
-const undeliveredKinds = [
-  "qti-selection",
-  "qti-pre-condition",
-  "qti-branch-rule",
-  "qti-template-default",
-  "qti-test-feedback",
-  "qti-stylesheet",
-] as const;
-
-/**
- * The greatest `max-time` a delivered test states, in seconds: its applied limit, at most four
- * times it, stays a bigint of microseconds. A test that states more is no test this runtime times,
- * a stated limit, never a cap of QTI's NonNegativeDouble: about 31,700 years.
- *
- * @limitKind derived
- * @owner the test runtime
- * @unit seconds
- * @scope a delivered test's root `max-time`
- * @derivation a bigint's 9.2e18 microseconds over the largest multiplier, 4, rounded down to a power of ten
- */
-export const longestMaxTime = 1e12;
 
 /**
  * InFlightGrace: how long after a timed part's run-out a response may still arrive, by the
@@ -258,15 +224,12 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   const {
     AdaptivePoolItem,
     AdaptiveSection,
-    Attribute,
-    DeliverableTest,
     CatSectionRequest,
-    MaxAttempts,
+    ItemRefTrait,
     MaxTime,
-    MinTime,
     MemberPlace,
+    MinTime,
     NavigationMode,
-    Node,
     PartBudget,
     PartClock,
     PartEnd,
@@ -274,15 +237,10 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     PartStretch,
     PartUnlimited,
     ResponseSnapshot,
-    SectionShuffle,
-    SessionControl,
     SnapshotGiven,
-    SubmissionMode,
     Presence,
     PresenceLatest,
     PresenceSessionLast,
-    ItemRefTarget,
-    ItemRefTrait,
     RecordedItem,
     RecordedItemRef,
     TestMember,
@@ -290,57 +248,16 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     TestPart,
     TestPresented,
     TestRoot,
+    UndeliverableTest,
     TestSession,
     TestSuspension,
     TestVisit,
   } = ledger.relations;
 
   /**
-   * The test documents this runtime does not deliver, by their document: one holds an element of
-   * {@link undeliveredKinds}, a time limit on a section or item ref, a `min-time` past
-   * {@link longestMaxTime} or past its scope's `max-time` (a minimum no candidate standard time
-   * could reach), a time limit on the root of a test of more than one part (spec reading
-   * `root-limit-multi-part`: a root limit would cap the total its parts' extended limits add to), a
-   * `max-time` of 0 (spec reading `max-time-zero`) or past {@link longestMaxTime}, an item ref to an
-   * adaptive item, to one with template processing, or to one that holds a `qti-upload-interaction`
-   * or declares a variable of base-type `file` (this runtime's page posts no file, and AlphaTest's
-   * served tests hold none, so no file value ever reaches a delivered item's session; authoring
-   * still admits them), each read as the member's item ref's trait at the test's own package
-   * (pantry's `ItemRefTrait`, stored at the package's founding, whichever package holds the item),
-   * a rubric block of a section (no page shows one: a test's and a part's are served to a renderer
-   * by `openTestRubrics`, reading `section-rubric-display`), a `qti-printed-variable` anywhere in
-   * the test (one stands only in a rubric block or test feedback there, and prints a test outcome
-   * during the test, which outcome processing run once at the sitting's end does not serve: reading
-   * `outcome-once-at-sitting-end`), an ordering extended by an element of any namespace or none
-   * (§5.98.3: its character data, comments and instructions extend nothing), a shuffling section
-   * that holds a section or a fixed item ref (§5.98.1, §5.6.3: a fixed one's place, a section's
-   * visibility and keep-together, which the sitting's ranks do not keep), an adaptive section
-   * (`AdaptiveSection`) in a part whose navigation mode is not `linear` or whose submission mode is
-   * not `individual` (reading `cat-linear-individual`, "Adaptive only where delivered": the IG
-   * allows both, CAT 1.0 IG §2.3, §2.4, and qti-pie delivers the recommended form alone), or a pool
-   * item of an adaptive section (`AdaptivePoolItem`) whose response processing can await an
-   * evaluation: one holding an application of a recorded class (`RecordedApplication`, every
-   * `ApplicationDemand`'s, a handoff's among them), read as its pool ref's `RecordedItemRef` at the
-   * test's own package. So every clause reads the test's package alone, and `DeliveredTest` is a
-   * stored relation of the sealed Package unit with exactly its test-level meaning. A submission
-   * reports an item only once its attempt is processed, and no write yet claims the submission when
-   * the evaluation arrives, so the candidate would wait at the section for good (reading
-   * `cat-processed-before-submit`; the lift, the evaluation's write taking the engine's step, is
-   * docs/cat/open-questions.md's). The refusal keys on what the processing can await, never on an
-   * interaction's kind: a pool item that is machine-scored by its own processing is delivered
-   * whatever it holds.
+   * The timed parts that allow late submission, the Ledger's (`LatePart`).
    */
-  /**
-   * The elements a delivered test's time limits may stand on, and the timed parts that allow late
-   * submission, the Ledger's (`TimingScope`, `LatePart`).
-   */
-  const { LatePart, TimingScope } = ledger.relations;
-
-  /**
-   * The item refs whose own item-session-control a delivered test admits, the Ledger's
-   * (`IndividualRef`, `#ledger/member-controls.ts`).
-   */
-  const { IndividualRef } = ledger.relations;
+  const { LatePart, SittingMember, SittingPart } = ledger.relations;
 
   /**
    * A sitting's parts in turn and their ends, and the sitting's end, its last part's
@@ -361,305 +278,74 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    */
   const sessionControls = sessionControlsOf(ledger);
 
+  /**
+   * The test documents this runtime does not deliver, by their document. pantry judges every clause
+   * that is its test's own text from the text at admission, one `UndeliverableTest` row a clause it
+   * meets (pantry's `UndeliveredRule`): an undelivered element (selection, a pre-condition or
+   * branch rule, a template default, test feedback, a stylesheet), a section ref or a section's
+   * include, selection with replacement, an item ref that names no item, an adaptive section CAT
+   * 1.0 does not admit or one in a part that is not linear and individual (reading
+   * `cat-linear-individual`), a rubric block of a section (no page shows one: a test's and a part's
+   * are served to a renderer by `openTestRubrics`, reading `section-rubric-display`), a
+   * `qti-printed-variable` anywhere in the test (reading `outcome-once-at-sitting-end`), a time
+   * limit on a section or item ref, a `min-time` or `max-time` out of its bounds (spec readings
+   * `root-limit-multi-part`, `max-time-zero`, `min-time-floor`), an item-session control this
+   * runtime does not keep (allow-skipping false, allow-comment true, max-attempts other than 0 or
+   * 1, or validate-responses or unlimited attempts outside an individual part's item ref), an
+   * ordering extended by an element, and a shuffling section that holds a section or a fixed item
+   * ref (§5.98.1, §5.6.3). What reads another document stays here, each read at the test's own
+   * package as its member's item ref's trait (pantry's `ItemRefTrait`, stored at the package's
+   * founding, whichever package holds the item), so `DeliveredTest` stays a stored relation of the
+   * sealed Package unit:
+   *
+   * - An item ref to an adaptive item, or to one with template processing, whose template values the
+   *   take would draw;
+   * - An item ref to one that holds a `qti-upload-interaction` or declares a variable of base-type
+   *   `file`: this runtime's page posts no file, and AlphaTest's served tests hold none, so no file
+   *   value ever reaches a delivered item's session (authoring still admits them);
+   * - A pool item of an adaptive section (`AdaptivePoolItem`) whose response processing can await an
+   *   evaluation: one holding an application of a recorded class (`RecordedApplication`, every
+   *   `ApplicationDemand`'s, a handoff's among them), read as its pool ref's `RecordedItemRef` at
+   *   the test's own package. A submission reports an item only once its attempt is processed, and
+   *   no write yet claims the submission when the evaluation arrives, so the candidate would wait
+   *   at the section for good (reading `cat-processed-before-submit`; the lift, the evaluation's
+   *   write taking the engine's step, is docs/cat/open-questions.md's). The refusal keys on what
+   *   the processing can await, never on an interaction's kind: a pool item that is machine-scored
+   *   by its own processing is delivered whatever it holds.
+   */
   const undeliveredTests = g
     .query(ledger)
     .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { kind } = g.v(Node, "undeliveredNode");
+      const { package: pkg, path } = g.v(UndeliverableTest, "undeliveredTest");
+
+      return r.match(UndeliverableTest, { package: pkg, path }).find({ package: pkg, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path } = g.v(ItemRefTrait, "adaptiveRef");
 
       return r
-        .match(TestRoot, { package: pkg, path })
-        .match(Node, { kind, package: pkg, path })
-        .where(r.in(kind, undeliveredKinds))
+        .match(ItemRefTrait, { package: pkg, path, trait: "adaptive" })
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { package: pkg, path } = g.v(ItemRefTrait, "templatedRef");
 
       return r
-        .match(TestRoot, { package: pkg, path })
-        .match(Node, {
-          kind: "qti-rubric-block.test",
-          package: pkg,
-          parentKind: "qti-assessment-section",
-          path,
-        })
+        .match(ItemRefTrait, { package: pkg, path, trait: "templateProcessing" })
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { package: pkg, path } = g.v(ItemRefTrait, "uploadRef");
 
       return r
-        .match(TestRoot, { package: pkg, path })
-        .match(Node, { kind: "qti-printed-variable", package: pkg, path })
+        .match(ItemRefTrait, { package: pkg, path, trait: "upload" })
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { parentKind } = g.v(Node, "undeliveredLimits");
+      const { package: pkg, path } = g.v(ItemRefTrait, "fileRef");
 
       return r
-        .match(TestRoot, { package: pkg, path })
-        .match(Node, { kind: "qti-time-limits", package: pkg, parentKind, path })
-        .where(r.ne(parentKind, "qti-assessment-test"), r.ne(parentKind, "qti-test-part"))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path, scope: start } = g.v(TimingScope, "undeliveredMinimumScope");
-      const { seconds } = g.v(MinTime, "undeliveredMinimum");
-
-      return r
-        .match(TimingScope, { package: pkg, path, scope: start })
-        .match(MinTime, { package: pkg, path, scope: start, seconds })
-        .where(r.gt(seconds, longestMaxTime))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path, scope: start } = g.v(TimingScope, "undeliveredOverScope");
-      const { seconds: minimum } = g.v(MinTime, "undeliveredOverMinimum");
-      const { seconds: maximum } = g.v(MaxTime, "undeliveredOverMaximum");
-
-      return r
-        .match(TimingScope, { package: pkg, path, scope: start })
-        .match(MinTime, { package: pkg, path, scope: start, seconds: minimum })
-        .match(MaxTime, { package: pkg, path, scope: start, seconds: maximum })
-        .where(r.gt(minimum, maximum))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const first = g.v(TestPart, "undeliveredFirst");
-      const second = g.v(TestPart, "undeliveredSecond");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(TestPart, { package: pkg, path, start: first.start })
-        .match(TestPart, { package: pkg, path, start: second.start })
-        .match(Node, {
-          kind: "qti-time-limits",
-          package: pkg,
-          parentKind: "qti-assessment-test",
-          path,
-        })
-        .where(r.lt(first.start, second.start))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path, scope: start } = g.v(TimingScope, "undeliveredScope");
-      const { seconds } = g.v(MaxTime, "undeliveredLimit");
-
-      return r
-        .match(TimingScope, { package: pkg, path, scope: start })
-        .match(MaxTime, { package: pkg, path, scope: start, seconds })
-        .where(r.or([r.le(seconds, 0), r.gt(seconds, longestMaxTime)]))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { start } = g.v(TestMember, "undeliveredRef");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(TestMember, { package: pkg, path, start })
-        .match(ItemRefTrait, { package: pkg, path, start, trait: "adaptive" })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { start } = g.v(TestMember, "undeliveredRef");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(TestMember, { package: pkg, path, start })
-        .match(ItemRefTrait, { package: pkg, path, start, trait: "templateProcessing" })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { start } = g.v(TestMember, "uploadRef");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(TestMember, { package: pkg, path, start })
-        .match(ItemRefTrait, { package: pkg, path, start, trait: "upload" })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { start } = g.v(TestMember, "fileRef");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(TestMember, { package: pkg, path, start })
-        .match(ItemRefTrait, { package: pkg, path, start, trait: "fileDeclaration" })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { start: limits } = g.v(Node, "undeliveredRootLimits");
-      const { start: partLimits } = g.v(Node, "undeliveredPartLimits");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(Node, {
-          kind: "qti-time-limits",
-          package: pkg,
-          parentKind: "qti-assessment-test",
-          path,
-          start: limits,
-        })
-        .match(Node, {
-          kind: "qti-time-limits",
-          package: pkg,
-          parentKind: "qti-test-part",
-          path,
-          start: partLimits,
-        })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { parent: ref } = g.v(Node, "undeliveredRefControl");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(Node, {
-          kind: "qti-item-session-control",
-          package: pkg,
-          parent: ref,
-          parentKind: "qti-assessment-item-ref",
-          path,
-        })
-        .where(r.not(IndividualRef, { package: pkg, path, start: ref }))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(SessionControl, { package: pkg, path, setting: "allow-skipping", value: false })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(SessionControl, { package: pkg, path, setting: "allow-comment", value: true })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { scope } = g.v(SessionControl, "undeliveredValidation");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(SessionControl, {
-          package: pkg,
-          path,
-          scope,
-          setting: "validate-responses",
-          value: true,
-        })
-        .where(r.not(IndividualRef, { package: pkg, path, start: scope }))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { attempts } = g.v(MaxAttempts, "undeliveredAttempts");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(MaxAttempts, { attempts, package: pkg, path })
-        .where(r.ne(attempts, 1), r.ne(attempts, 0))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { scope } = g.v(MaxAttempts, "undeliveredNoLimit");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(MaxAttempts, { attempts: 0, package: pkg, path, scope })
-        .where(r.not(IndividualRef, { package: pkg, path, start: scope }))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { kind } = g.v(Node, "orderingExtension");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(Node, { kind, package: pkg, parentKind: "qti-ordering", path })
-        .where(g.Logic.not(r.in(kind, nonElementKinds)))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { section } = g.v(SectionShuffle, "undeliveredShuffle");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(SectionShuffle, { package: pkg, path, section })
-        .match(Node, { kind: "qti-assessment-section", package: pkg, parent: section, path })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { section } = g.v(SectionShuffle, "undeliveredShuffle");
-      const { start: ref } = g.v(Node, "undeliveredFixedRef");
-      const { value } = g.v(Attribute, "undeliveredFixed");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(SectionShuffle, { package: pkg, path, section })
-        .match(Node, {
-          kind: "qti-assessment-item-ref",
-          package: pkg,
-          parent: section,
-          path,
-          start: ref,
-        })
-        .match(Attribute, {
-          kind: "qti-assessment-item-ref",
-          name: "fixed",
-          package: pkg,
-          path,
-          start: ref,
-          value,
-        })
-        .where(r.in(value, booleanTrue))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { part } = g.v(AdaptiveSection, "nonlinearAdaptive");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(AdaptiveSection, { package: pkg, part, path })
-        .match(TestPart, {
-          navigation: NavigationMode.handle("nonlinear"),
-          package: pkg,
-          path,
-          start: part,
-        })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { part } = g.v(AdaptiveSection, "simultaneousAdaptive");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(AdaptiveSection, { package: pkg, part, path })
-        .match(TestPart, {
-          package: pkg,
-          path,
-          start: part,
-          submission: SubmissionMode.handle("simultaneous"),
-        })
+        .match(ItemRefTrait, { package: pkg, path, trait: "fileDeclaration" })
         .find({ package: pkg, path });
     })
     .rule((r) => {
@@ -675,29 +361,29 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
 
   /**
    * Each `RecordedItemRef` (`#ledger/ledger.ts`) with the item its item ref names (pantry's
-   * `ItemRefTarget`): what "Recorded at its item" holds to an item that holds an application of a
+   * `TestMember`): what "Recorded at its item" holds to an item that holds an application of a
    * recorded class (`RecordedItem`).
    */
   const RecordedRefItem = g.derived(
     "RecordedRefItem",
     g.query(ledger).rule((r) => {
       const { package: pkg, path, start } = g.v(RecordedItemRef, "statedRecorded");
-      const { itemPackage, itemPath } = g.v(ItemRefTarget, "statedRecordedItem");
+      const { document, itemPackage } = g.v(TestMember, "statedRecordedItem");
 
       return r
         .match(RecordedItemRef, { package: pkg, path, start })
-        .match(ItemRefTarget, { itemPackage, itemPath, package: pkg, path, start })
-        .find({ itemPackage, itemPath, package: pkg, path, start });
+        .match(TestMember, { document, itemPackage, package: pkg, path, start })
+        .find({ itemPackage, itemPath: document, package: pkg, path, start });
     }),
   );
 
   const DeliveredTest = g.derived(
     "DeliveredTest",
     g.query(ledger).rule((r) => {
-      const { package: pkg, path } = g.v(DeliverableTest, "test");
+      const { package: pkg, path } = g.v(TestRoot, "test");
 
       return r
-        .match(DeliverableTest, { package: pkg, path })
+        .match(TestRoot, { package: pkg, path })
         .where(r.not(undeliveredTests, { package: pkg, path }))
         .find({ package: pkg, path });
     }),
@@ -829,7 +515,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * which a fold binds whole: a test names an item once (pantry's TestMember).
    */
   const memberParts = g.query(ledger).rule((r) => {
-    const { document, itemPackage, package: pkg, part, path } = g.v(TestMember, "memberPart");
+    const { document, itemPackage, package: pkg, part, path } = g.v(SittingMember, "memberPart");
 
     return r
       .match(TestMember, { document, itemPackage, package: pkg, part, path })
@@ -1862,14 +1548,14 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     g.query(ledger).rule((r) => {
       const { child, stage, package: pkg, path, at } = g.v(testSnapshots, "timed");
       const { package: testPackage, path: test } = g.v(TestSession, "timedSitting");
-      const { part } = g.v(TestMember, "timedMember");
+      const { part } = g.v(SittingMember, "timedMember");
       const { at: ranOut } = g.v(clockRunOuts, "timedRunOut");
 
       return r
         .match(testSnapshots, { at, child, package: pkg, path, stage })
         .match(SnapshotGiven, { at, child, package: pkg, path, stage })
         .match(TestSession, { child, package: testPackage, path: test, stage })
-        .match(TestMember, {
+        .match(SittingMember, {
           document: path,
           itemPackage: pkg,
           package: testPackage,
@@ -1903,13 +1589,13 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     g.query(ledger).rule((r) => {
       const { child, stage, package: pkg, path, at } = g.v(TestPresented, "timedPresented");
       const { package: testPackage, path: test } = g.v(TestSession, "timedPresentedSitting");
-      const { part } = g.v(TestMember, "timedPresentedMember");
+      const { part } = g.v(SittingMember, "timedPresentedMember");
       const { at: ranOut } = g.v(clockRunOuts, "timedPresentedRunOut");
 
       return r
         .match(TestPresented, { at, child, package: pkg, path, stage })
         .match(TestSession, { child, package: testPackage, path: test, stage })
-        .match(TestMember, {
+        .match(SittingMember, {
           document: path,
           itemPackage: pkg,
           package: testPackage,
@@ -2353,27 +2039,27 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
       const after = g.v(openPresented, "after");
       const { place } = g.v(MemberPlace, "memberPlace");
       const { prior } = g.v(MemberPlace, "afterPlace");
-      const { part } = g.v(TestMember, "memberPart");
+      const { part } = g.v(SittingMember, "memberPart");
 
       return r
         .match(TestSession, { child, package: pkg, path, stage })
         .match(MemberPlace, { child, package: member.package, path: member.path, place, stage })
         .match(MemberPlace, { child, package: after.package, path: after.path, prior, stage })
-        .match(TestMember, {
+        .match(SittingMember, {
           document: member.path,
           itemPackage: member.package,
           package: pkg,
           part,
           path,
         })
-        .match(TestMember, {
+        .match(SittingMember, {
           document: after.path,
           itemPackage: after.package,
           package: pkg,
           part,
           path,
         })
-        .match(TestPart, {
+        .match(SittingPart, {
           navigation: NavigationMode.handle("linear"),
           package: pkg,
           path,
@@ -2427,12 +2113,6 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * engine-scored one in its pool alone.
    */
   const servable = servableOf(ledger, testLaws.PoolPlace);
-
-  /**
-   * The modules a package holds for its portable custom interactions: every one a PCI names is a
-   * file of its package ("Module held").
-   */
-  const modules = moduleHeldOf(ledger);
 
   const graded = gradedLawsOf(ledger);
 
@@ -2499,7 +2179,6 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     ...testLaws.relations,
     ...catLaws.relations,
     ...servable.relations,
-    ...modules.relations,
     ...results.relations,
     ...sessionAttemptsOf(ledger),
     ...sessionControls.relations,
@@ -2682,7 +2361,6 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     ...testLaws.laws,
     ...catLaws.laws,
     ...servable.laws,
-    ...modules.laws,
     ...results.laws,
     ...sessionControls.laws,
     ...operands.laws,

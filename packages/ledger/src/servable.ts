@@ -13,15 +13,16 @@
  * features/data, the applications must be able to ignore or remove the unsupported data"; §4.4:
  * "Applications that do not support specific features can leave the exchangeable materials
  * unaltered, but not implement the unsupported features". So an item the evaluator does not run
- * whole is never served for credit: neither refused at admission (pantry refuses no valid QTI
- * 3.0.1; the delivery's one law over content, "Module held", refuses only a publish whose PCI's
- * modules are not files the delivery serves, `#ledger/module-held.ts`) nor scored with a part of it
- * left out, which would report outcomes the item's rules never compute (SPEC-AUDIT SV-APP-05).
+ * whole is never served for credit: neither refused at admission (pantry refuses only what its
+ * strict subset names, a PCI whose modules are not files of its package among them: rules
+ * `pci-entry-module`, `pci-module-location` and `pci-configuration-location`) nor scored with a
+ * part of it left out, which would report outcomes the item's rules never compute (SPEC-AUDIT
+ * SV-APP-05).
  *
  * An item is {@link servableOf}'s `Servable` where its compile's verdict, stored at its publication
  * (`CompileVerdict`, `#ledger/publication.ts`), is `compiled`: `@qti-pie/processing`'s
- * `compileItem` gave its program, the one the grade runs, and refused none of it; and where no
- * document of its assembly holds a row of:
+ * `compileItem` gave its program, the one the grade runs, and refused none of it; and where its
+ * document holds no row of:
  *
  * - `UnpackagedStimulus`: a stimulus ref whose href names no stimulus of the item's package;
  * - `ExternallyScored`: an outcome declared `external-scored` `human`, whose score no scorer records
@@ -34,7 +35,7 @@
  *   item-level exception for pool items served;
  * - The registry's `OutsideProfile`: an element outside this deployment's profile, among them every
  *   custom operator no registered class defines. A portable custom interaction is none: its package
- *   holds its module, or it is refused at its publish ("Module held").
+ *   holds its module, or pantry refuses it at admission.
  *
  * One verdict decides what runs: the compile's, never a second statement of it here. An item with
  * no verdict (a package published without its verdicts, which "Compiled at publication" refuses) is
@@ -55,11 +56,6 @@ import type { testLawsOf } from "#ledger/test-laws.ts";
 type TestLaws = ReturnType<typeof testLawsOf>;
 
 /**
- * An item's document's root: `qti-assessment-item` (information model §4.1, AssessmentItem).
- */
-const itemRoot = "qti-assessment-item";
-
-/**
  * The relations of the delivery level that state which items are served for credit, and the queries
  * they are made of, which the level's own rules and statements match inline (a derived relation
  * reads only the levels below its own).
@@ -72,76 +68,45 @@ const itemRoot = "qti-assessment-item";
  */
 export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]) => {
   const {
-    Attribute,
     CompileVerdict,
     DeclarationName,
     Document,
-    Instance,
+    DocumentReference,
     ItemSession,
+    OutcomeExternalScored,
     OutsideProfile,
-    Reference,
   } = ledger.relations;
 
   /**
-   * Each outcome a document declares `external-scored`, with its identifier and `scoredBy`, its
-   * token as written: `human` or `externalMachine` (`ExternalScoredEnum`, an `xs:string`
-   * enumeration, `whiteSpace` preserve, so a valid value is one of them exactly).
+   * Each outcome a document declares `external-scored`, by its declaration's place, with its token
+   * (`scoredBy`): `human` or `externalMachine` (`ExternalScoredEnum`, an `xs:string` enumeration,
+   * `whiteSpace` preserve, so a valid value is one of them exactly), pantry's
+   * `OutcomeExternalScored`.
    */
   const externallyScored = g.query(ledger).rule((r) => {
-    const { package: pkg, path, start, identifier } = g.v(DeclarationName, "declaration");
-    const { value } = g.v(Attribute, "scoredBy");
+    const { package: pkg, path, start, scoredBy } = g.v(OutcomeExternalScored, "declaration");
 
     return r
-      .match(DeclarationName, {
-        declarationKind: "qti-outcome-declaration",
-        identifier,
-        package: pkg,
-        path,
-        start,
-      })
-      .match(Attribute, {
-        kind: "qti-outcome-declaration",
-        name: "external-scored",
-        package: pkg,
-        path,
-        start,
-        value,
-      })
-      .find({ identifier, package: pkg, path, scoredBy: value });
+      .match(OutcomeExternalScored, { package: pkg, path, scoredBy, start })
+      .find({ package: pkg, path, scoredBy, start });
   });
 
   /**
-   * Every document of each item's assembly, by the item's document (`item`) and the document
-   * (`path`): the item's own, and each document an include of the item places in it (pantry's
-   * `Instance`, an assembly named by its head document's path; information model §2.12 and spec
-   * reading `fragment-placement`: an included fragment is judged in place, as its merged document
-   * holds it). What any of them holds is the item's.
+   * Every item document, by itself: what an item's own document holds is the item's. pantry
+   * refuses an `xi:include` at admission (rule `xi-include`), so an item is one document.
    */
-  const itemDocuments = g
-    .query(ledger)
-    .rule((r) => {
-      const { package: pkg, path } = g.v(Document, "item");
+  const itemDocuments = g.query(ledger).rule((r) => {
+    const { package: pkg, path } = g.v(Document, "item");
 
-      return r
-        .match(Document, { package: pkg, path, rootKind: itemRoot })
-        .find({ item: path, package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path: item } = g.v(Document, "item");
-      const { document } = g.v(Instance, "placed");
-
-      return r
-        .match(Document, { package: pkg, path: item, rootKind: itemRoot })
-        .match(Instance, { assembly: item, document, package: pkg })
-        .find({ item, package: pkg, path: document });
-    });
+    return r.match(Document, { package: pkg, path, root: "item" }).find({ package: pkg, path });
+  });
 
   /**
-   * Each stimulus ref of an item whose href names no stimulus of its package, by the item, its
-   * document and its place: its `href`'s `Reference` row is not scoped `entry`, so it resolves
-   * outside the package (`external`) or to the item's own document (`document`, an empty or
-   * fragment-only href). An entry-scoped one names a stimulus document of the package by pantry's
-   * law "Stimulus ref target".
+   * Each stimulus ref of an item whose href names no stimulus of its package, by the item's
+   * document and the ref's place: its `href`'s `DocumentReference` row is not scoped `entry`, so it
+   * resolves outside the package (`external`) or to the item's own document (`document`, an empty
+   * or fragment-only href). An entry-scoped one names a stimulus document of the package by
+   * pantry's `PackagedReference`.
    *
    * Information model Table 4.1.15 (`qti-assessment-stimulus-ref`): "Each identifier must resolve
    * to some AssessmentStimulus object that has been associated with the Item"; Table 7.6
@@ -152,13 +117,13 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
    * it without its passage, so it is not served (IMPL-STIMULUS's clause, SPEC-AUDIT J1).
    */
   const unpackagedStimuli = g.query(ledger).rule((r) => {
-    const { item, package: pkg, path } = g.v(itemDocuments, "document");
-    const { scope, start } = g.v(Reference, "href");
+    const { package: pkg, path } = g.v(itemDocuments, "document");
+    const { scope, start } = g.v(DocumentReference, "href");
 
     return r
-      .match(itemDocuments, { item, package: pkg, path })
-      .match(Reference, {
-        kind: "qti-assessment-stimulus-ref",
+      .match(itemDocuments, { package: pkg, path })
+      .match(DocumentReference, {
+        kind: "stimulusRef",
         name: "href",
         package: pkg,
         path,
@@ -166,27 +131,29 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
         start,
       })
       .where(r.ne(scope, "entry"))
-      .find({ item, package: pkg, path, start });
+      .find({ package: pkg, path, start });
   });
 
   /**
-   * Each outcome of an item declared `external-scored`, by the item, its document, the outcome's
+   * Each outcome of an item declared `external-scored`, by the item's document, the outcome's
    * identifier and its token (`scoredBy`). Information model Table 4.5.10 (`external-scored`):
    * "This identifies whether or not the value for this outcome is produced by human or by machine
    * scoring".
    */
   const itemExternallyScored = g.query(ledger).rule((r) => {
-    const { item, package: pkg, path } = g.v(itemDocuments, "document");
-    const { identifier, scoredBy } = g.v(externallyScored, "outcome");
+    const { package: pkg, path } = g.v(itemDocuments, "document");
+    const { scoredBy, start } = g.v(externallyScored, "outcome");
+    const { identifier } = g.v(DeclarationName, "declaration");
 
     return r
-      .match(itemDocuments, { item, package: pkg, path })
-      .match(externallyScored, { identifier, package: pkg, path, scoredBy })
-      .find({ identifier, item, package: pkg, path, scoredBy });
+      .match(itemDocuments, { package: pkg, path })
+      .match(externallyScored, { package: pkg, path, scoredBy, start })
+      .match(DeclarationName, { identifier, package: pkg, path, start })
+      .find({ identifier, package: pkg, path, scoredBy });
   });
 
   /**
-   * Each external-scored outcome of an item whose score no scorer records here, by the item, its
+   * Each external-scored outcome of an item whose score no scorer records here, by the item's
    * document and the outcome's identifier, so the item is not served for credit: neither refused
    * nor left waiting for a score nobody can record. That is every `human` one (D9: no person
    * scores).
@@ -203,39 +170,37 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
    * same as when the item stood barred but for a pool item: a pool place's alone.
    */
   const externallyScoredOutcomes = g.query(ledger).rule((r) => {
-    const { identifier, item, package: pkg, path } = g.v(itemExternallyScored, "human");
+    const { identifier, package: pkg, path } = g.v(itemExternallyScored, "human");
 
     return r
-      .match(itemExternallyScored, { identifier, item, package: pkg, path, scoredBy: "human" })
-      .find({ identifier, item, package: pkg, path });
+      .match(itemExternallyScored, { identifier, package: pkg, path, scoredBy: "human" })
+      .find({ identifier, package: pkg, path });
   });
 
   /**
-   * Each item that holds a reason it is not served for credit, by its document: an element of its
-   * assembly that is {@link unpackagedStimuli}', {@link externallyScoredOutcomes}' or the
-   * registry's `OutsideProfile`'s.
+   * Each item that holds a reason it is not served for credit, by its document: an element of it
+   * that is {@link unpackagedStimuli}', {@link externallyScoredOutcomes}' or the registry's
+   * `OutsideProfile`'s.
    */
   const unservableItems = g
     .query(ledger)
     .rule((r) => {
-      const { item, package: pkg } = g.v(unpackagedStimuli, "stimulus");
+      const { package: pkg, path } = g.v(unpackagedStimuli, "stimulus");
 
-      return r.match(unpackagedStimuli, { item, package: pkg }).find({ package: pkg, path: item });
+      return r.match(unpackagedStimuli, { package: pkg, path }).find({ package: pkg, path });
     })
     .rule((r) => {
-      const { item, package: pkg } = g.v(externallyScoredOutcomes, "outcome");
+      const { package: pkg, path } = g.v(externallyScoredOutcomes, "outcome");
 
-      return r
-        .match(externallyScoredOutcomes, { item, package: pkg })
-        .find({ package: pkg, path: item });
+      return r.match(externallyScoredOutcomes, { package: pkg, path }).find({ package: pkg, path });
     })
     .rule((r) => {
-      const { item, package: pkg, path } = g.v(itemDocuments, "document");
+      const { package: pkg, path } = g.v(itemDocuments, "document");
 
       return r
-        .match(itemDocuments, { item, package: pkg, path })
+        .match(itemDocuments, { package: pkg, path })
         .match(OutsideProfile, { package: pkg, path })
-        .find({ package: pkg, path: item });
+        .find({ package: pkg, path });
     });
 
   /**
@@ -243,10 +208,10 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
    * says compiled, of no {@link unservableItems} row.
    */
   const servableItems = g.query(ledger).rule((r) => {
-    const { package: pkg, path } = g.v(Document, "item");
+    const { package: pkg, path } = g.v(itemDocuments, "item");
 
     return r
-      .match(Document, { package: pkg, path, rootKind: itemRoot })
+      .match(itemDocuments, { package: pkg, path })
       .match(CompileVerdict, { package: pkg, path, verdict: "compiled" })
       .where(r.not(unservableItems, { package: pkg, path }))
       .find({ package: pkg, path });
@@ -311,7 +276,7 @@ export const servableOf = (ledger: LedgerLevel, poolPlace: TestLaws["PoolPlace"]
 
       return r
         .match(ItemSession, { child, package: pkg, path, stage })
-        .match(itemExternallyScored, { item: path, package: pkg, scoredBy: "externalMachine" })
+        .match(itemExternallyScored, { package: pkg, path, scoredBy: "externalMachine" })
         .find({ child, package: pkg, path, stage });
     }),
   );

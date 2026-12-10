@@ -192,7 +192,7 @@ export const ledgerLaws = {
   },
   "Every recorded item stated": {
     source:
-      "src/ledger.ts RecordedItemRef: every item ref whose item, in its own package (pantry's ItemRefTarget, spec reading package-item-ref), holds an application of a recorded class (the registry's RecordedApplication) is stated at the item ref's own package (RefRecordedItem into RecordedItemRef), so the delivery's A8 reads a test's own package alone",
+      "src/ledger.ts RecordedItemRef: every item ref whose item, in its own package (pantry's TestMember, spec reading package-item-ref), holds an application of a recorded class (the registry's RecordedApplication) is stated at the item ref's own package (RefRecordedItem into RecordedItemRef), so the delivery's A8 reads a test's own package alone",
   },
   "Feeds its scope": {
     source: `${catIg} §4.3.2 (the platform 'must process the result reported by the CAT engine by merging' it with the declared and built-in variables and other engines'): each kept outcome feeds the variables of its scope the merge gives it, each once, or is ignored for one cause, never both, its answer's write storing the merge's answer beside it (spec reading cat-outcome-merge; src/cat-merge.ts mergedOf; src/cat-sessions.ts CatOutcomeFeeds, CatOutcomeIgnored; src/cat-session-laws.ts FedAndIgnored, UnmergedOutcome)`,
@@ -315,9 +315,6 @@ export const ledgerLaws = {
   Micros: {
     source:
       "src/sittings.ts Micros: 'A span of time in microseconds, the resolution of the database's instants, exactly, a whole numeric', twenty digits",
-  },
-  "Module held": {
-    source: `${info}#DataCharacteristic_PortableCustomInteraction.Attr_module (§5.106.2: 'the Module Id which would be passed at runtime to the PCI API to dynamically load the Javascript module'), ${info}#DerivedCharacteristic_InteractionModule.Attr_primary-path (§7.17.2: 'provides the primary location from which to load the Javascript module') and ${info}#DerivedCharacteristic_InteractionModule.Attr_fallback-path (§7.17.3: 'the location from which to load the Javascript module if the module can't be loaded from the primary location'); implementation guide §3.7.12 (§3.7.12.1: 'a high stakes secure browser context where access is permitted only to files included in the QTI content package'; §3.7.12.2: 'A delivery engine MAY ignore any package relative locations which are not defined in the manifest of the QTI content package. A delivery engine MAY apply security rules to the URLs from which it will load Javascript files'): this delivery loads an item's PCI modules only from files the item names that its media policy serves, so every PCI of an item document names its module by its module attribute and lists it among its qti-interaction-modules by its id, and every module it lists has a primary-path or fallback-path in its package whose file is one of the item's ServedFile rows; a module a configuration file alone resolves, and a PCI with no module attribute, are refused; and ${info}#DataCharacteristic_InteractionModules.Attr_primary-configuration (§5.77.1-2: 'a JSON configuration file which describes the PCI module configuration to use for this interaction instance'): a configuration gives no location (reading \`pci-configuration-waits\`), the primary one the wait before a module's fallback (reading \`pci-wait-before-fallback\`), and the delivery reads every configuration a PCI writes, for that wait and for its validity, so every primary-configuration and secondary-configuration a PCI of an item writes is one of the item's ServedFile rows (src/module-held.ts ItemPci, ItemModule, PciEntryModule, LocatedModule, ItemConfiguration, ServedConfiguration)`,
   },
   Moment: {
     source:
@@ -540,7 +537,7 @@ export const ledgerLaws = {
   },
   "Placed at its item ref": {
     source:
-      "src/sittings.ts MemberPlace: 'ref and section, its item ref's place in the test and its section's': a sitting's place is of an item ref of its test whose item, its package and its document, is the place's (pantry's ItemRefTarget, stored at the test package's founding: the test's own package or the one a qti-package: ref names, spec reading package-item-ref) and whose section is the place's (pantry's Node), each by its key (src/test-laws.ts PlacedRef)",
+      "src/sittings.ts MemberPlace: 'ref and section, its item ref's place in the test and its section's': a sitting's place is of an item ref of its test whose item, its package and its document, is the place's (pantry's TestMember, stored at the test package's founding: the test's own package or the one a qti-package: ref names, spec reading package-item-ref) and whose section is the place's (pantry's TestMember), each by its key (src/test-laws.ts PlacedRef)",
   },
   "Placed from the first": {
     source:
@@ -610,7 +607,7 @@ export const ledgerLaws = {
   },
   "Recorded at its item": {
     source:
-      "src/ledger.ts RecordedItemRef: every item ref stated to name an item that holds an application of a recorded class is an item ref that names an item (pantry's ItemRefTarget) whose item, in its own package, holds one (the registry's RecordedApplication; RecordedRefItem into RecordedItem)",
+      "src/ledger.ts RecordedItemRef: every item ref stated to name an item that holds an application of a recorded class is an item ref that names an item (pantry's TestMember) whose item, in its own package, holds one (the registry's RecordedApplication; RecordedRefItem into RecordedItem)",
   },
   "Registered delivered": {
     source: `${catIg} §2, §2.2 ('When a QTI assessment test containing adaptive sections is registered'): a registration is of an adaptive section of a delivered test (spec reading cat-registration; src/delivery.ts)`,
