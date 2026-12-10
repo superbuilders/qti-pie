@@ -76,7 +76,7 @@ export const lookupEntryKinds = ["qti-interpolation-table-entry", "qti-match-tab
  * of it. The base type it is read in is its mapping's declaration's, its node's grandparent's, read
  * through `Node` (`MapKeyType`, `#pantry/qti/overlay-queries/declaration.ts`).
  */
-export const mapKeys = g.query(QtiBase).rule((r) => {
+const mapKeys = g.query(QtiBase).rule((r) => {
   const { package: pkg, path, start, value } = g.v(Attribute, "attribute");
 
   return r
@@ -110,7 +110,7 @@ export const MapKey = g.derived(
  * entry's target, and the base type it is read in the table's declaration's, read through `Node`
  * (`LookupValueType`, `#pantry/qti/overlay-queries/declaration.ts`).
  */
-export const lookupValues = g.query(QtiBase).rule((r) => {
+const lookupValues = g.query(QtiBase).rule((r) => {
   const { kind, lexical, name, package: pkg, path, start } = g.v(Attribute, "attribute");
 
   return r
