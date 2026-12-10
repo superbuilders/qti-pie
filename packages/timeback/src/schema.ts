@@ -48,6 +48,19 @@
  *   tears.
  * - **{@link ChoiceRename}** `(kind, identifier, number, response, old) → new`: the conversion's
  *   renamed choice identifiers of one kept item version, injective per response.
+ * - **{@link StoredContent}** `package → path, xml, content, digest`: each package's one document and
+ *   the texts a GET returns of it, stored once: its canonical XML and QTI-service's JSON of its
+ *   content, the XML's SHA-256 generated, so a content is named by its own bytes. A package is
+ *   named `p` and seven base-36 digits from one increasing counter (`#timeback/package-name.ts`).
+ * - **{@link VersionBody}** `(kind, identifier, number) → body`: the JSON body a GET returns of a
+ *   kept version, which carries write-time fields beside the document's.
+ * - **{@link ContentSlot}** and **{@link BodySlot}**: each media reference of those texts, by its
+ *   UTF-16 range, in text order, so a GET fills each signed address in without parsing a text.
+ * - **{@link VersionSource}** `(kind, identifier, number) → digest`: the digest of the source each
+ *   kept version was written from, which a write compares to tell whether its content changed.
+ *
+ * A GET is one statement of key probes (`replyOf` of `#timeback/logins.ts`): the key's latest
+ * change, its current version, the content and the body, stored whole, with their slots.
  *
  * @module
  */
@@ -60,7 +73,7 @@ import { Qti } from "@qti-pie/pantry/qti/schema.ts";
  * Pantry's document relation, which a kept version names, and its references, which a test's item
  * refs and an item's stimulus refs are.
  */
-const { Document, Package, Reference } = Qti.relations;
+const { Document, Media, Package, Reference } = Qti.relations;
 
 /**
  * An NCName (Namespaces in XML 1.0, §3), the pattern pantry's `limits.ts` holds a package's name
@@ -117,9 +130,17 @@ export const documentLaws = {
   "Revision once": {
     source: "plan §3: no tag of a key repeats",
   },
+  "Media slot": {
+    source:
+      "lane READ-PATH with SCHEMA-AUDIT (Bjorn: derived facts stored): each media reference of a reply's text is a slot of its UTF-16 range, in text order, within its text, naming a media file of its package, so a read fills each address without parsing the text",
+  },
   "Stored content": {
     source:
-      "lane READ-PATH (Neon: digest names cost 2.2x index bytes and random inserts): a package is named p and 7 base-36 digits, increasing; a stored content is keyed by its digest, so the same content is one package, and every version's package is one",
+      "lane READ-PATH (Neon: digest names cost 2.2x index bytes and random inserts): a package is named p and 7 base-36 digits, increasing; a stored content is its texts, named by its XML's digest, which PostgreSQL computes, so the same content is one package, and every version's package is one",
+  },
+  "Version body": {
+    source:
+      "lane READ-PATH (QTI-service: the body carries write-time fields): every kept version stores its body, and nothing else does",
   },
   "Version source": {
     source:
@@ -361,20 +382,138 @@ export const ReferenceTarget = named(
 export const ContentPackageName = g.str.regex("^p[0-9a-z]{7}$");
 
 /**
- * A stored content: the converted document's digest, which QTI-service names its content by,
- * raw (32 bytes), and the package that holds it, so a write of a content already stored points
- * at its package and publishes nothing. Each package holds one content.
+ * A reply's text: any text whose UTF-16 length a law can read, within the bytes PostgreSQL's
+ * regex engine reads ({@link g.regexTextMaxBytes}), which `Text.utf16Length` needs proved.
+ */
+export const ReplyText = g.str.bytes(g.regexTextMaxBytes);
+
+/**
+ * A stored content: the one document of its package (`path`), and its texts, each stored once:
+ * `xml`, the converted document's canonical XML with each media reference as the document writes
+ * it, and `content`, QTI-service's JSON of its content tree, derived from that XML alone. `digest`
+ * is the XML's SHA-256, raw, which PostgreSQL computes, so a content is named by its own bytes. A
+ * write whose XML is stored, in a package of the same media ({@link contentOf}: the media bytes are
+ * no part of the XML), is a version of that package, with no publish. Each text's UTF-16 length is
+ * generated beside it, and each states how many media slots it holds (`xmlSlots`,
+ * `contentSlots`), so its slots are exactly `0` to that count less one, written with it.
  */
 export const StoredContent = named(
   "Stored content",
-  g.relation("StoredContent", { digest: g.sha256, package: ContentPackageName }, ["digest"]),
+  g.relation.generated(
+    "StoredContent",
+    {
+      content: ReplyText,
+      contentSlots: g.natural,
+      package: ContentPackageName,
+      path: EntryPath,
+      xml: ReplyText,
+      xmlSlots: g.natural,
+    },
+    ["package"],
+    (c) => ({
+      contentUnits: g.generated(g.int8, g.Type.cast(g.Text.utf16Length(c.content), g.int8)),
+      digest: g.generated(g.sha256, g.Crypto.sha256(c.xml)),
+      xmlUnits: g.generated(g.int8, g.Type.cast(g.Text.utf16Length(c.xml), g.int8)),
+    }),
+  ),
 );
 
 /**
- * The digest of the source a version was written from, as its writer sent it, raw: what a write
- * compares with its own source's to answer "unchanged" without a new version, whatever the
- * converter now makes of it. A version has one where the store saw its source; one written before
- * the store, of a source it never read, has none.
+ * The texts of a content that carry media references, each a column of {@link StoredContent}.
+ */
+export const ContentForm = g.closed.unordered("ContentForm", ["xml", "content"]);
+
+/**
+ * How a media address is written into its slot's text, which the host's one function applies to the
+ * address it makes: as an XML attribute's value (`&`, `<`, `"` and `'` as references, `'` as
+ * `&#39;`, so a single-quoted attribute holds it too), as a JSON string's characters, or as an XML
+ * or HTML attribute's value inside a JSON string (the first, then the second). A signed address
+ * holds `&`, so no one writing serves every text: the XML's slots are written as attributes, a
+ * JSON text's never are.
+ */
+export const SlotEncoding = g.closed.unordered("SlotEncoding", [
+  "xmlAttribute",
+  "jsonString",
+  "jsonXmlAttribute",
+]);
+
+/**
+ * The fields of a media slot: where in its text the reference stands, in UTF-16 code units from
+ * `from` up to `to` (JavaScript's own string positions, so a reader splices the address there and
+ * parses nothing), how the address is written there (`encoding`), the end of the slot before it
+ * (`after`, 0 for the first; a slot starts past it, and ends before its text does, since an
+ * address stands inside quotes), the text's length and its count of slots (`units` and `slots`, its
+ * text's own, held equal by a containment), and the media file: the entry of the
+ * content's package, by its path and its digest, the name its bytes have in the media store. The
+ * address itself (a signed grant, or a public path) is the host's, made at the read.
+ */
+const slotFields = {
+  after: g.natural,
+  digest: g.sha256,
+  encoding: g.closedId(SlotEncoding),
+  from: g.natural,
+  path: EntryPath,
+  place: g.natural,
+  slots: g.natural,
+  to: g.natural,
+  units: g.int8,
+} as const;
+
+/**
+ * Each media reference of a stored content's text, numbered from 0 in text order: keyed by the
+ * content, never by a version, so a content shared by versions holds its slots once.
+ */
+export const ContentSlot = named(
+  "Media slot",
+  g.relation.generated(
+    "ContentSlot",
+    { ...slotFields, form: g.closedId(ContentForm), package: ContentPackageName },
+    ["package", "form", "place"],
+    (s) => ({
+      prior: g.generated(g.int8, g.Type.cast(g.Num.sub(g.Type.base(s.place), 1n), g.int8)),
+    }),
+  ),
+);
+
+/**
+ * A kept version's body: QTI-service's JSON of what the API returns beside the content, derived
+ * from the write (its `toolsEnabled`, `timeLimit`, `maxAttempts`, `catalogInfo` and the like) as
+ * well as the document, so it is the version's own, where the XML and the content are the
+ * content's. Its UTF-16 length is generated beside it.
+ */
+export const VersionBody = named(
+  "Version body",
+  g.relation.generated(
+    "VersionBody",
+    { ...keyed, body: ReplyText, bodySlots: g.natural, number: g.natural },
+    ["kind", "identifier", "number"],
+    (b) => ({ bodyUnits: g.generated(g.int8, g.Type.cast(g.Text.utf16Length(b.body), g.int8)) }),
+  ),
+);
+
+/**
+ * Each media reference of a version's body, numbered from 0 in text order, a file of the
+ * version's own package.
+ */
+export const BodySlot = named(
+  "Media slot",
+  g.relation.generated(
+    "BodySlot",
+    { ...keyed, ...slotFields, number: g.natural, package: ContentPackageName },
+    ["kind", "identifier", "number", "place"],
+    (s) => ({
+      prior: g.generated(g.int8, g.Type.cast(g.Num.sub(g.Type.base(s.place), 1n), g.int8)),
+    }),
+  ),
+);
+
+/**
+ * The digest of the source a kept version was written from, as its writer sent it, raw: what a
+ * write compares with its own source's to tell whether its content changed, whatever the converter
+ * now makes of it. Every kept version has one, written with it (a revert copies its target's), and
+ * no lost version has one. Equal digests decide no new version alone: a write still decides its
+ * preconditions, standing, owner and metadata against the key's state first, and changes those
+ * with a change of no new version.
  */
 export const VersionSource = named(
   "Version source",
@@ -406,6 +545,11 @@ export const TimebackStored = g.schema.extend(
     VersionRepair,
     ReferenceTarget,
     StoredContent,
+    ContentForm,
+    SlotEncoding,
+    ContentSlot,
+    VersionBody,
+    BodySlot,
     VersionSource,
   ],
   [
@@ -568,17 +712,213 @@ export const TimebackStored = g.schema.extend(
       "Choice rename",
       g.check("Choice_rename_renames", ChoiceRename, (c) => c.ne(c.old, c.fresh)),
     ),
-    named("Stored content", g.key(g.on(StoredContent, "package"))),
-    named("Stored content", g.contained(g.on(StoredContent, "package"), g.on(Package, "package"))),
+    named(
+      "Version body",
+      g.contained(
+        g.on(VersionDocument, "kind", "identifier", "number"),
+        g.on(VersionBody, "kind", "identifier", "number"),
+      ),
+    ),
+    named(
+      "Version body",
+      g.contained(
+        g.on(VersionBody, "kind", "identifier", "number"),
+        g.on(VersionDocument, "kind", "identifier", "number"),
+      ),
+    ),
+    ...ContentForm.handles.map((form) =>
+      named(
+        "Media slot",
+        g.contained(
+          g.on(
+            g.select(ContentSlot, (s) => s.eq(s.form, form)),
+            "package",
+            "units",
+            "slots",
+          ),
+          form === "xml"
+            ? g.on(StoredContent, "package", "xmlUnits", "xmlSlots")
+            : g.on(StoredContent, "package", "contentUnits", "contentSlots"),
+        ),
+      ),
+    ),
+    named(
+      "Media slot",
+      g.contained(
+        g.on(
+          g.select(StoredContent, (c) => c.gt(c.xmlSlots, 0n)),
+          "package",
+          g.pred("xmlSlots"),
+        ),
+        g.on(
+          g.select(ContentSlot, (s) => s.eq(s.form, "xml")),
+          "package",
+          "place",
+        ),
+      ),
+    ),
+    named(
+      "Media slot",
+      g.contained(
+        g.on(
+          g.select(StoredContent, (c) => c.gt(c.contentSlots, 0n)),
+          "package",
+          g.pred("contentSlots"),
+        ),
+        g.on(
+          g.select(ContentSlot, (s) => s.eq(s.form, "content")),
+          "package",
+          "place",
+        ),
+      ),
+    ),
+    named(
+      "Media slot",
+      g.contained(
+        g.on(
+          g.select(ContentSlot, (s) => s.gt(s.place, 0n)),
+          "package",
+          "form",
+          g.pred("place"),
+          "after",
+        ),
+        g.on(ContentSlot, "package", "form", "place", "to"),
+      ),
+    ),
+    named(
+      "Media slot",
+      g.check("Content_slot_encoding", ContentSlot, (s) =>
+        s.or([
+          s.and([s.eq(s.form, "xml"), s.eq(s.encoding, "xmlAttribute")]),
+          s.and([s.eq(s.form, "content"), s.ne(s.encoding, "xmlAttribute")]),
+        ]),
+      ),
+    ),
+    named(
+      "Media slot",
+      g.check("Content_slot_within", ContentSlot, (s) =>
+        s.and([
+          s.lt(s.after, s.from),
+          s.lt(s.from, s.to),
+          s.lt(g.Type.base(s.to), s.units),
+          s.lt(s.place, s.slots),
+          s.or([s.gt(s.place, 0n), s.eq(s.after, 0n)]),
+        ]),
+      ),
+    ),
+    named(
+      "Media slot",
+      g.contained(
+        g.on(ContentSlot, "package", "path", "digest"),
+        g.on(Media, "package", "path", "digest"),
+      ),
+    ),
+    named(
+      "Media slot",
+      g.contained(
+        g.on(BodySlot, "kind", "identifier", "number", "units", "slots"),
+        g.on(VersionBody, "kind", "identifier", "number", "bodyUnits", "bodySlots"),
+      ),
+    ),
+    named(
+      "Media slot",
+      g.contained(
+        g.on(
+          g.select(VersionBody, (b) => b.gt(b.bodySlots, 0n)),
+          "kind",
+          "identifier",
+          "number",
+          g.pred("bodySlots"),
+        ),
+        g.on(BodySlot, "kind", "identifier", "number", "place"),
+      ),
+    ),
+    named(
+      "Media slot",
+      g.contained(
+        g.on(
+          g.select(BodySlot, (s) => s.gt(s.place, 0n)),
+          "kind",
+          "identifier",
+          "number",
+          g.pred("place"),
+          "after",
+        ),
+        g.on(BodySlot, "kind", "identifier", "number", "place", "to"),
+      ),
+    ),
+    named(
+      "Media slot",
+      g.check("Body_slot_encoding", BodySlot, (s) => s.ne(s.encoding, "xmlAttribute")),
+    ),
+    named(
+      "Media slot",
+      g.check("Body_slot_within", BodySlot, (s) =>
+        s.and([
+          s.lt(s.after, s.from),
+          s.lt(s.from, s.to),
+          s.lt(g.Type.base(s.to), s.units),
+          s.lt(s.place, s.slots),
+          s.or([s.gt(s.place, 0n), s.eq(s.after, 0n)]),
+        ]),
+      ),
+    ),
+    named(
+      "Media slot",
+      g.contained(
+        g.on(BodySlot, "kind", "identifier", "number", "package"),
+        g.on(VersionDocument, "kind", "identifier", "number", "package"),
+      ),
+    ),
+    named(
+      "Media slot",
+      g.contained(
+        g.on(BodySlot, "package", "path", "digest"),
+        g.on(Media, "package", "path", "digest"),
+      ),
+    ),
     named(
       "Stored content",
-      g.contained(g.on(VersionDocument, "package"), g.on(StoredContent, "package")),
+      g.contained(g.on(StoredContent, "package", "path"), g.on(Document, "package", "path")),
+    ),
+    named(
+      "Stored content",
+      g.contained(
+        g.on(
+          g.select(Document, (d) => d.ne(d.documentType, "manifest")),
+          "package",
+          "path",
+        ),
+        g.on(StoredContent, "package", "path"),
+      ),
+    ),
+    named(
+      "Stored content",
+      g.check("Stored_texts", StoredContent, (c) =>
+        c.and([c.gt(c.xmlUnits, 0n), c.gt(c.contentUnits, 0n)]),
+      ),
+    ),
+    named(
+      "Version body",
+      g.check("Body_text", VersionBody, (b) => b.gt(b.bodyUnits, 0n)),
+    ),
+    named("Stored content", g.contained(g.on(Package, "package"), g.on(StoredContent, "package"))),
+    named(
+      "Stored content",
+      g.contained(g.on(VersionDocument, "package", "path"), g.on(StoredContent, "package", "path")),
     ),
     named(
       "Version source",
       g.contained(
         g.on(VersionSource, "kind", "identifier", "number"),
-        g.on(DocumentVersion, "kind", "identifier", "number"),
+        g.on(VersionDocument, "kind", "identifier", "number"),
+      ),
+    ),
+    named(
+      "Version source",
+      g.contained(
+        g.on(VersionDocument, "kind", "identifier", "number"),
+        g.on(VersionSource, "kind", "identifier", "number"),
       ),
     ),
   ],
@@ -601,17 +941,32 @@ export const CurrentVersion = g.derived(
 );
 
 /**
- * Each key's latest change: the one no change follows. Derived and stored.
+ * Each key's latest change, the one no change follows, with every fact it states: derived and
+ * stored, so a read of a key's state is one probe of this relation's key, whatever the length of
+ * the key's history, and never a range over its changes.
  */
 export const CurrentChange = g.derived(
   "CurrentChange",
   g.query(TimebackStored).rule((r) => {
-    const { at, identifier, kind, seq } = g.v(DocumentChange, "currentChange");
+    const { at, created, identifier, kind, metadataSeq, ownerSeq, revision, seq, standing } = g.v(
+      DocumentChange,
+      "currentChange",
+    );
 
     return r
-      .match(DocumentChange, { at, identifier, kind, seq })
+      .match(DocumentChange, {
+        at,
+        created,
+        identifier,
+        kind,
+        metadataSeq,
+        ownerSeq,
+        revision,
+        seq,
+        standing,
+      })
       .where(r.not(DocumentChange, { identifier, kind, prior: g.Type.base(seq) }))
-      .find({ at, identifier, kind, seq });
+      .find({ at, created, identifier, kind, metadataSeq, ownerSeq, revision, seq, standing });
   }),
 );
 

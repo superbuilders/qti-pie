@@ -13,9 +13,10 @@
     "./*": "./src/*"
   },
   "scripts": {
-    "typecheck": "toolchain-typecheck",
     "grizzle": "grizzle",
-    "grizzle:check": "grizzle check grizzle.config.ts"
+    "grizzle:check": "grizzle check grizzle.config.ts",
+    "test": "mkdir -p work/.vp-tmp && TMPDIR=\"$PWD/work/.vp-tmp\" NODE_OPTIONS=\"$NODE_OPTIONS --disable-proto=delete --disable-sigusr1\" vitest run",
+    "typecheck": "toolchain-typecheck"
   },
   "dependencies": {
     "@bjornpagen/grizzle": "workspace:*",
@@ -25,7 +26,11 @@
   },
   "devDependencies": {
     "@bjornpagen/devtools": "workspace:*",
+    "@bjornpagen/testing": "workspace:*",
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
-    "@types/pg": "catalog:"
+    "@types/pg": "catalog:",
+    "vitest": "catalog:"
   }
 }
