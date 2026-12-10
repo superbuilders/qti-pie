@@ -96,6 +96,7 @@ const testRelations = {
   TestPartTitle: [],
   TestRoot: [],
   UndeliverableTest: [],
+  UnlimitedAttempts: [],
 } as const;
 
 /**
