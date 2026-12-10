@@ -1,29 +1,38 @@
 /**
- * Timeback's two logins over its level and their programs: the reader's, which serves every GET as
- * one statement of key probes over the texts each write stores ({@link replyOf}, {@link replyAt}),
- * and the writer's, which serves every write as one keyed read of the key's latest change, then
- * one ChangeSet. The login is the trust boundary, so a process that serves reads holds no write.
+ * Timeback's three logins over its level and their programs: the reader's, which serves every GET
+ * as one statement of key probes over the texts each write stores ({@link replyOf},
+ * {@link replyAt}, {@link testItemsOf}); the writer's, which serves every live write as one keyed
+ * read, then one ChangeSet; and the loader's, which states TimeBack's history as it was, its times
+ * and revisions included, and writes the revision floor at the freeze. The login is the trust
+ * boundary: a process that serves reads holds no write, and a live writer states no time, no
+ * revision and no source, which its members compute from the database's clock, the change they
+ * follow and the floor. The loader's login is dropped once the freeze's last delta is loaded.
  *
- * **Every write is one call of one member** after one keyed read ({@link documentOf}, with the
- * owner, the metadata and the source digest its row names): the API decides 404, 403 and 412 from
- * what it read, in RFC 9110's order, then writes. Every write inserts the key's next
- * {@link DocumentChange}, at the seq after the one it read, stamped by the database's clock, naming
- * the version the key serves after it; a write that read a change another write has since followed
- * meets that write's row at `(kind, identifier, seq)` and is refused whole, its package with it: a
- * stale If-Match, or a lost race the API reads again. Every fact the read returns is a closed row,
- * so nothing it read changes under it.
+ * **Every write is one call of one member** after one keyed read ({@link documentOf}, or
+ * {@link documentsOf} for many keys): the API decides 404, 403 and 412 from what it read, in RFC
+ * 9110's order, then writes, naming the change it read (`read`) and the seq after it (`seq`). A
+ * live write's change follows that change: it is inserted only where the change at `read` stands
+ * as the member continues it (live, or withdrawn for a revival), with `createdAt` carried or set,
+ * `updatedAt` the database's clock never below the change it follows, and its revision one past
+ * the greater of the revision it follows and the floor. A write that read a change another write
+ * has since followed meets that write's row at `(kind, identifier, seq)`, whose stamped `at` makes
+ * it another row, and is refused whole, its package with it: a stale If-Match, or a lost race the
+ * API reads again. A write whose `read` names no change so standing inserts no change: its facts,
+ * which no change of their own names, are refused by the laws, and a write of no facts answers
+ * `unchanged`, which the API answers as the conflict it is, since every live write adds a change.
  *
- * - {@link continueWrite}: a change of a live key (a PUT, a metadata edit, an owner's claim, a
- *   withdrawal), its `created` carried from the change it read.
- * - {@link restartWrite}: a create, or the revival of a withdrawn key, its `created` stamped now.
- * - The six published writes, {@link continueItemPublished} and its kin, one per root kind (an item
- *   publish names no test relation, design T): each with pantry's write of its root kind's
+ * - {@link createWrite}, {@link continueWrite} and {@link reviveWrite}: a create; a change of a live
+ *   key (a PUT, a metadata or tools edit, an owner's claim, a withdrawal); a revival.
+ * - The nine published writes, {@link createItemPublished} and its kin, one per root kind and step
+ *   (an item publish names no test relation, design T): each with pantry's write of its root kind's
  *   one-document package, named by the successor of the greatest stored name ({@link lastPackage},
  *   `#timeback/package-name.ts`), with the package's {@link PackageBundle}, its text's JSON and
  *   slots, and the keys its external references name. A package already stored with the same bundle
  *   ({@link bundleOf}: a revert, or AlphaTest's copy) is a version of that package with no publish.
- *   A write whose source digest is the current version's (`documentOf`'s `source`) is unchanged and
- *   writes nothing.
+ *   A write whose source digest is the current version's (`documentOf`'s `source`) adds no
+ *   version.
+ * - {@link itemsMetadataWrite}: `POST /api/assessment-items/metadata`, one change of each of many
+ *   live items, atomically.
  *
  * @module
  */
@@ -40,6 +49,7 @@ import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import {
   BodyContent,
   BodySlot,
+  ChangeSource,
   ChoiceRename,
   ContentJson,
   CurrentChange,
@@ -48,15 +58,22 @@ import {
   DocumentKey,
   DocumentMetadata,
   DocumentOwner,
+  DocumentTime,
   DocumentVersion,
   JsonSlot,
+  MetadataJson,
   PackageBundle,
+  ReferenceTarget,
+  RevisionFloor,
   Standing,
+  TestTool,
+  TestTools,
   Timeback,
   VersionBody,
   VersionDocument,
   VersionSource,
   XmlSlot,
+  documentTimeKey,
 } from "#timeback/schema.ts";
 
 /**
@@ -71,6 +88,15 @@ const { Content, Document, Media } = Qti.relations;
  * and never updates or deletes.
  */
 export const Writer = g.role(Timeback, "writer", g.wholeEntriesOf(Timeback), {
+  contexts: [],
+  scope: {},
+  writes: g.wholeWritesOf(Timeback),
+});
+
+/**
+ * The loader role: as the writer's, for the bulk load's own login.
+ */
+export const Loader = g.role(Timeback, "loader", g.wholeEntriesOf(Timeback), {
   contexts: [],
   scope: {},
   writes: g.wholeWritesOf(Timeback),
@@ -95,14 +121,21 @@ type KindTerm = g.TermOf<
 >;
 
 /**
- * A key's row, as parent variables of its attachments: the key and the changes whose owner and
- * metadata hold.
+ * A key and the change whose metadata holds, as parent variables of an attachment.
  */
-interface KeyTerms {
+interface MetadataTerms {
   readonly identifier: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOrigin>;
   readonly kind: KindTerm;
   readonly metadataSeq: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
+}
+
+/**
+ * A key's row, as parent variables of its attachments: the key and the changes whose owner,
+ * metadata and tools hold.
+ */
+interface KeyTerms extends MetadataTerms {
   readonly ownerSeq: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
+  readonly toolsSeq: g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
 }
 
 /**
@@ -137,20 +170,59 @@ const ownerOf = (at: KeyTerms) =>
   });
 
 /**
- * Build the metadata object the key's latest change names: one row, or none where it holds none.
+ * Build the metadata value the key's latest change names: one row, or none where it holds none.
  *
  * @param at - The key's row.
- * @returns The change that wrote the object.
+ * @returns The value, as its JCS text.
  */
-const metadataOf = (at: KeyTerms) =>
+const metadataOf = (at: MetadataTerms) =>
   g.query(Timeback).rule((r) => {
-    const { seq } = g.v(DocumentMetadata, "metadata");
+    const { seq, value } = g.v(DocumentMetadata, "metadata");
 
     return r
-      .match(DocumentMetadata, { identifier: at.identifier, kind: at.kind, seq })
+      .match(DocumentMetadata, { identifier: at.identifier, kind: at.kind, seq, value })
       .where(r.eq(seq, at.metadataSeq))
-      .find({ seq });
+      .find({ seq, value });
   });
+
+/**
+ * Build a test's `toolsEnabled` the key's latest change names: one row, or none where it holds
+ * none, its tools nested (an empty `toolsEnabled` is a row of no tool).
+ *
+ * @param at - The key's row.
+ * @returns The tools.
+ */
+const toolsOf = (at: KeyTerms) =>
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const { identifier, kind, seq } = g.v(TestTools, "tools");
+
+      return r
+        .match(TestTools, { identifier, kind, seq })
+        .where(
+          r.and([r.eq(identifier, at.identifier), r.eq(kind, at.kind), r.eq(seq, at.toolsSeq)]),
+        )
+        .find({ identifier, kind, seq });
+    })
+    .attach(
+      "enabled",
+      (tools) =>
+        g.query(Timeback).rule((r) => {
+          const { enabled, tool } = g.v(TestTool, "tool");
+
+          return r
+            .match(TestTool, {
+              enabled,
+              identifier: tools.identifier,
+              kind: tools.kind,
+              seq: tools.seq,
+              tool,
+            })
+            .find({ enabled, tool });
+        }),
+      "array",
+    );
 
 /**
  * Build the source digest of a key's version: one row, or none where the store never read its
@@ -178,9 +250,9 @@ const sourceOf = (at: {
   });
 
 /**
- * One key as a write needs it, by `(kind, identifier)`: its name and floor; its latest change
- * (seq, revision, `created`, `at` as `updatedAt`, standing, its version, and the changes whose
- * owner and metadata hold); that version's document; and that version's source digest, which a
+ * One key as a write needs it, by `(kind, identifier)`: its name; its latest change (seq, revision,
+ * `createdAt`, `updatedAt`, standing, its version, and the changes whose owner, metadata and tools
+ * hold, with their presence); that version's document; and that version's source digest, which a
  * write compares its own source's with to tell whether its content changed; and the owner and the
  * metadata object the latest change names, each a set of one row or none. A write decides its
  * preconditions (If-Match, If-None-Match), standing, owner and metadata against this row first; an
@@ -193,18 +265,32 @@ export const documentOf = g.answered(
     .rule((r) => {
       const kind = r.param("kind", g.closedId(DocumentRoot));
       const identifier = r.param("identifier", DocumentIdentifier);
-      const { floor, name } = g.v(DocumentKey, "key");
-      const { at, created, metadataSeq, ownerSeq, revision, seq, standing, version } = g.v(
-        CurrentChange,
-        "latest",
-      );
+      const { name } = g.v(DocumentKey, "key");
+      const {
+        at,
+        createdAt,
+        hasMetadata,
+        hasOwner,
+        hasTools,
+        metadataSeq,
+        ownerSeq,
+        revision,
+        seq,
+        standing,
+        toolsSeq,
+        updatedAt,
+        version,
+      } = g.v(CurrentChange, "latest");
       const { digest, package: pkg, path } = g.v(VersionDocument, "document");
 
       return r
-        .match(DocumentKey, { floor, identifier, kind, name })
+        .match(DocumentKey, { identifier, kind, name })
         .match(CurrentChange, {
           at,
-          created,
+          createdAt,
+          hasMetadata,
+          hasOwner,
+          hasTools,
           identifier,
           kind,
           metadataSeq,
@@ -212,14 +298,18 @@ export const documentOf = g.answered(
           revision,
           seq,
           standing,
+          toolsSeq,
+          updatedAt,
           version,
         })
         .match(VersionDocument, { digest, identifier, kind, number: version, package: pkg, path })
         .find({
           at,
-          created,
+          createdAt,
           digest,
-          floor,
+          hasMetadata,
+          hasOwner,
+          hasTools,
           identifier,
           kind,
           metadataSeq,
@@ -230,12 +320,15 @@ export const documentOf = g.answered(
           revision,
           seq,
           standing,
+          toolsSeq,
+          updatedAt,
           version,
         });
     })
     .attach("source", (key) => sourceOf(key), "array")
     .attach("owner", (key) => ownerOf(key), "array")
-    .attach("metadata", (key) => metadataOf(key), "array"),
+    .attach("metadata", (key) => metadataOf(key), "array")
+    .attach("tools", (key) => toolsOf(key), "array"),
 );
 
 /**
@@ -291,7 +384,7 @@ const bodySlotsOf = (at: ReplyTerms) =>
   });
 
 /**
- * A GET of a key's current document, one statement: the key's state (its name, floor, latest
+ * A GET of a key's current document, one statement: the key's state (its name, latest
  * change with its revision, times, standing, version, and the changes whose owner and metadata
  * hold) and its current version's reply: the canonical XML, its JSON content and the version's
  * body, each stored whole, and each text's media slots with each slot's media digest, with the
@@ -308,15 +401,19 @@ export const replyOf = g.answered(
     .rule((r) => {
       const kind = r.param("kind", g.closedId(DocumentRoot));
       const identifier = r.param("identifier", DocumentIdentifier);
-      const { floor, name } = g.v(DocumentKey, "replyKey");
+      const { name } = g.v(DocumentKey, "replyKey");
       const {
-        at: changed,
-        created,
+        createdAt,
+        hasMetadata,
+        hasOwner,
+        hasTools,
         metadataSeq,
         ownerSeq,
         revision,
         seq,
         standing,
+        toolsSeq,
+        updatedAt,
         version,
       } = g.v(CurrentChange, "replyLatest");
       const { digest, extractor, package: pkg } = g.v(VersionDocument, "replyDocument");
@@ -326,10 +423,12 @@ export const replyOf = g.answered(
       const { body } = g.v(BodyContent, "replyBodyText");
 
       return r
-        .match(DocumentKey, { floor, identifier, kind, name })
+        .match(DocumentKey, { identifier, kind, name })
         .match(CurrentChange, {
-          at: changed,
-          created,
+          createdAt,
+          hasMetadata,
+          hasOwner,
+          hasTools,
           identifier,
           kind,
           metadataSeq,
@@ -337,6 +436,8 @@ export const replyOf = g.answered(
           revision,
           seq,
           standing,
+          toolsSeq,
+          updatedAt,
           version,
         })
         .match(VersionDocument, {
@@ -352,14 +453,15 @@ export const replyOf = g.answered(
         .match(VersionBody, { bodyDigest, identifier, kind, number: version })
         .match(BodyContent, { body, bodyDigest })
         .find({
-          at: changed,
           body,
           bodyDigest,
           content,
-          created,
+          createdAt,
           digest,
           extractor,
-          floor,
+          hasMetadata,
+          hasOwner,
+          hasTools,
           identifier,
           kind,
           metadataSeq,
@@ -370,6 +472,8 @@ export const replyOf = g.answered(
           revision,
           seq,
           standing,
+          toolsSeq,
+          updatedAt,
           xml,
         });
     })
@@ -377,7 +481,8 @@ export const replyOf = g.answered(
     .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
     .attach("bodySlots", (row) => bodySlotsOf(row), "array")
     .attach("owner", (row) => ownerOf(row), "array")
-    .attach("metadata", (row) => metadataOf(row), "array"),
+    .attach("metadata", (row) => metadataOf(row), "array")
+    .attach("tools", (row) => toolsOf(row), "array"),
 );
 
 /**
@@ -390,15 +495,19 @@ export const replyAt = g.answered(
     .rule((r) => {
       const kind = r.param("kind", g.closedId(DocumentRoot));
       const identifier = r.param("identifier", DocumentIdentifier);
-      const { floor, name } = g.v(DocumentKey, "replyKey");
+      const { name } = g.v(DocumentKey, "replyKey");
       const {
-        at: changed,
-        created,
+        createdAt,
+        hasMetadata,
+        hasOwner,
+        hasTools,
         metadataSeq,
         ownerSeq,
         revision,
         seq,
         standing,
+        toolsSeq,
+        updatedAt,
         version,
       } = g.v(CurrentChange, "replyLatest");
       const number = r.param("number", g.natural);
@@ -409,10 +518,12 @@ export const replyAt = g.answered(
       const { body } = g.v(BodyContent, "replyBodyText");
 
       return r
-        .match(DocumentKey, { floor, identifier, kind, name })
+        .match(DocumentKey, { identifier, kind, name })
         .match(CurrentChange, {
-          at: changed,
-          created,
+          createdAt,
+          hasMetadata,
+          hasOwner,
+          hasTools,
           identifier,
           kind,
           metadataSeq,
@@ -420,6 +531,8 @@ export const replyAt = g.answered(
           revision,
           seq,
           standing,
+          toolsSeq,
+          updatedAt,
           version,
         })
         .match(VersionDocument, { digest, extractor, identifier, kind, number, package: pkg })
@@ -428,14 +541,15 @@ export const replyAt = g.answered(
         .match(VersionBody, { bodyDigest, identifier, kind, number })
         .match(BodyContent, { body, bodyDigest })
         .find({
-          at: changed,
           body,
           bodyDigest,
           content,
-          created,
+          createdAt,
           digest,
           extractor,
-          floor,
+          hasMetadata,
+          hasOwner,
+          hasTools,
           identifier,
           kind,
           metadataSeq,
@@ -446,6 +560,8 @@ export const replyAt = g.answered(
           revision,
           seq,
           standing,
+          toolsSeq,
+          updatedAt,
           xml,
         });
     })
@@ -453,7 +569,8 @@ export const replyAt = g.answered(
     .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
     .attach("bodySlots", (row) => bodySlotsOf(row), "array")
     .attach("owner", (row) => ownerOf(row), "array")
-    .attach("metadata", (row) => metadataOf(row), "array"),
+    .attach("metadata", (row) => metadataOf(row), "array")
+    .attach("tools", (row) => toolsOf(row), "array"),
 );
 
 /**
@@ -513,18 +630,21 @@ const keyReads = {
 } as const;
 
 /**
- * The facts a change states beside its change row, each an array: a create's key, the versions a
- * change adds with each kept one's document, body and choice renames, and the owner and metadata
- * object the change sets. A body already stored is an exact repeat, which inserts nothing.
+ * The facts a change states beside its change row, each an array: the versions a change adds with
+ * each kept one's document, body, source, choice renames and repairs, and the owner, metadata value
+ * and a test's tools the change sets. A body already stored is an exact repeat, which inserts
+ * nothing. Every fact names its change's key and seq, and the laws of `#timeback/schema.ts` hold
+ * each to the change that writes it: a fact no change of this call names is refused.
  */
 const changeFacts = {
   BodyContent: [],
   BodySlot: [],
   ChoiceRename: [],
-  DocumentKey: [],
   DocumentMetadata: [],
   DocumentOwner: [],
   DocumentVersion: [],
+  TestTool: [],
+  TestTools: [],
   VersionBody: [],
   VersionDocument: [],
   VersionRepair: [],
@@ -532,8 +652,84 @@ const changeFacts = {
 } as const;
 
 /**
- * A change of a live key: its next change at `seq`, `created` carried from the change it read at
- * `read`, and its facts.
+ * The greatest `natural`, PostgreSQL's greatest bigint.
+ */
+const naturalTop = 9_223_372_036_854_775_807n;
+
+/**
+ * The change a write names as the one it read.
+ */
+const read = g.param("read", g.natural);
+
+/**
+ * The seq of the change a write inserts: the one after the change it read, which its change row's
+ * query holds it to.
+ */
+const next = g.param("seq", g.natural);
+
+/**
+ * The first change's seq.
+ */
+const first = g.Type.literal(g.natural, 0n);
+
+/**
+ * A key's row, inserted by a create and stated again, unchanged, by the loader.
+ */
+const keyRow = g.query(Timeback).rule((r) =>
+  r.find({
+    identifier: r.param("identifier", DocumentIdentifier),
+    kind: r.param("kind", g.closedId(DocumentRoot)),
+    name: r.param("name", QtiIdentifier),
+  }),
+);
+
+/**
+ * A create: change 0 of a new key, both times the database's clock, its revision one above the
+ * floor (past the greatest bigint, which the floor's own law keeps out of reach, the floor itself,
+ * which `Revision_rises` cannot hold and nothing reaches), with its key. Before the freeze no floor
+ * stands, so it inserts no change, and its key, which no change names, is refused ("Current
+ * change").
+ */
+export const createWrite = g.ChangeSet.empty(Timeback)
+  .insert(
+    DocumentChange,
+    g.query(Timeback).rule((r) => {
+      const { floor } = g.v(RevisionFloor, "createFloor");
+      const now = r.param("now", DocumentTime);
+
+      return r.match(RevisionFloor, { floor, source: "store" }).find({
+        createdAt: now,
+        hasMetadata: r.param("hasMetadata", g.bool),
+        hasOwner: r.param("hasOwner", g.bool),
+        hasTools: r.param("hasTools", g.bool),
+        identifier: r.param("identifier", DocumentIdentifier),
+        kind: r.param("kind", g.closedId(DocumentRoot)),
+        metadataSeq: first,
+        ownerSeq: first,
+        revision: g.Logic.when(
+          g.Num.within(g.Num.add(g.Type.base(floor), 1n), 0n, naturalTop),
+          (y) => g.Type.cast(y, g.natural),
+          floor,
+        ),
+        seq: first,
+        source: ChangeSource.handle("store"),
+        standing: Standing.handle("live"),
+        toolsSeq: first,
+        updatedAt: now,
+        version: r.param("version", g.natural),
+      });
+    }),
+  )
+  .insertAll(changeFacts)
+  .insert(DocumentKey, keyRow);
+
+/**
+ * A change of a live key: inserted only where the change it read (`read`, with `seq` the one after)
+ * is live; its `createdAt` carried, its `updatedAt` the database's clock never below the change it
+ * follows, its revision one past the greater of that change's and the floor, and its standing
+ * (live, or withdrawn for a delete) as stated. Each of owner, metadata and tools it either sets
+ * (`setsOwner`, its presence `hasOwner`, its row among the facts) or keeps with the presence the
+ * change it follows names, so no pointer names another change.
  */
 export const continueWrite = g.ChangeSet.empty(Timeback)
   .insert(
@@ -541,19 +737,58 @@ export const continueWrite = g.ChangeSet.empty(Timeback)
     g.query(Timeback).rule((r) => {
       const identifier = r.param("identifier", DocumentIdentifier);
       const kind = r.param("kind", g.closedId(DocumentRoot));
-      const { created } = g.v(DocumentChange, "read");
+      const before = g.v(DocumentChange, "continued");
+      const { floor } = g.v(RevisionFloor, "continueFloor");
+      const now = r.param("now", DocumentTime);
+      const setsMetadata = r.param("setsMetadata", g.bool);
+      const setsOwner = r.param("setsOwner", g.bool);
+      const setsTools = r.param("setsTools", g.bool);
 
       return r
-        .match(DocumentChange, { created, identifier, kind, seq: r.param("read", g.natural) })
-        .find({
-          created,
+        .match(DocumentChange, {
+          createdAt: before.createdAt,
+          hasMetadata: before.hasMetadata,
+          hasOwner: before.hasOwner,
+          hasTools: before.hasTools,
           identifier,
           kind,
-          metadataSeq: r.param("metadataSeq", g.natural),
-          ownerSeq: r.param("ownerSeq", g.natural),
-          revision: r.param("revision", g.natural),
-          seq: r.param("seq", g.natural),
+          metadataSeq: before.metadataSeq,
+          ownerSeq: before.ownerSeq,
+          revision: before.revision,
+          seq: read,
+          standing: "live",
+          toolsSeq: before.toolsSeq,
+          updatedAt: before.updatedAt,
+        })
+        .match(RevisionFloor, { floor, source: "store" })
+        .where(r.eq(g.Num.sub(g.Type.base(next), 1n), g.Type.base(read)))
+        .find({
+          createdAt: before.createdAt,
+          hasMetadata: g.Logic.cond(
+            setsMetadata,
+            r.param("hasMetadata", g.bool),
+            before.hasMetadata,
+          ),
+          hasOwner: g.Logic.cond(setsOwner, r.param("hasOwner", g.bool), before.hasOwner),
+          hasTools: g.Logic.cond(setsTools, r.param("hasTools", g.bool), before.hasTools),
+          identifier,
+          kind,
+          metadataSeq: g.Logic.cond(setsMetadata, next, before.metadataSeq),
+          ownerSeq: g.Logic.cond(setsOwner, next, before.ownerSeq),
+          revision: g.Logic.when(
+            g.Num.within(
+              g.Num.add(g.Logic.greatest(g.Type.base(before.revision), g.Type.base(floor)), 1n),
+              0n,
+              naturalTop,
+            ),
+            (y) => g.Type.cast(y, g.natural),
+            before.revision,
+          ),
+          seq: next,
+          source: ChangeSource.handle("store"),
           standing: r.param("standing", g.closedId(Standing)),
+          toolsSeq: g.Logic.cond(setsTools, next, before.toolsSeq),
+          updatedAt: g.Logic.greatest(now, before.updatedAt, before.createdAt),
           version: r.param("version", g.natural),
         });
     }),
@@ -561,26 +796,209 @@ export const continueWrite = g.ChangeSet.empty(Timeback)
   .insertAll(changeFacts);
 
 /**
- * A create (seq 0) or a revival: its change, `created` stamped with the change's own instant, and
- * its facts.
+ * A revival of a withdrawn key: inserted only where the change it read is withdrawn; live again,
+ * both times the database's clock never below the change it follows, its revision one past the
+ * greater of that change's and the floor, and its owner, metadata and a test's tools all set by it.
  */
-export const restartWrite = g.ChangeSet.empty(Timeback)
+export const reviveWrite = g.ChangeSet.empty(Timeback)
+  .insert(
+    DocumentChange,
+    g.query(Timeback).rule((r) => {
+      const identifier = r.param("identifier", DocumentIdentifier);
+      const kind = r.param("kind", g.closedId(DocumentRoot));
+      const before = g.v(DocumentChange, "revived");
+      const { floor } = g.v(RevisionFloor, "reviveFloor");
+      const now = r.param("now", DocumentTime);
+      const stamp = g.Logic.greatest(now, before.updatedAt, before.createdAt);
+
+      return r
+        .match(DocumentChange, {
+          createdAt: before.createdAt,
+          identifier,
+          kind,
+          revision: before.revision,
+          seq: read,
+          standing: "withdrawn",
+          updatedAt: before.updatedAt,
+        })
+        .match(RevisionFloor, { floor, source: "store" })
+        .where(r.eq(g.Num.sub(g.Type.base(next), 1n), g.Type.base(read)))
+        .find({
+          createdAt: stamp,
+          hasMetadata: r.param("hasMetadata", g.bool),
+          hasOwner: r.param("hasOwner", g.bool),
+          hasTools: r.param("hasTools", g.bool),
+          identifier,
+          kind,
+          metadataSeq: next,
+          ownerSeq: next,
+          revision: g.Logic.when(
+            g.Num.within(
+              g.Num.add(g.Logic.greatest(g.Type.base(before.revision), g.Type.base(floor)), 1n),
+              0n,
+              naturalTop,
+            ),
+            (y) => g.Type.cast(y, g.natural),
+            before.revision,
+          ),
+          seq: next,
+          source: ChangeSource.handle("store"),
+          standing: Standing.handle("live"),
+          toolsSeq: g.Logic.cond(r.eq(kind, "test"), next, first),
+          updatedAt: stamp,
+          version: r.param("version", g.natural),
+        });
+    }),
+  )
+  .insertAll(changeFacts);
+
+/**
+ * A change of TimeBack's history as it was, for the bulk load: its seq, times, revision, standing
+ * and facts stated, whatever step it is (the laws decide), with its key stated again.
+ */
+export const loadWrite = g.ChangeSet.empty(Timeback)
   .insert(
     DocumentChange,
     g.query(Timeback).rule((r) =>
       r.find({
+        createdAt: r.param("createdAt", DocumentTime),
+        hasMetadata: r.param("hasMetadata", g.bool),
+        hasOwner: r.param("hasOwner", g.bool),
+        hasTools: r.param("hasTools", g.bool),
         identifier: r.param("identifier", DocumentIdentifier),
         kind: r.param("kind", g.closedId(DocumentRoot)),
         metadataSeq: r.param("metadataSeq", g.natural),
         ownerSeq: r.param("ownerSeq", g.natural),
         revision: r.param("revision", g.natural),
         seq: r.param("seq", g.natural),
+        source: ChangeSource.handle("timeback"),
         standing: r.param("standing", g.closedId(Standing)),
+        toolsSeq: r.param("toolsSeq", g.natural),
+        updatedAt: r.param("updatedAt", DocumentTime),
         version: r.param("version", g.natural),
       }),
     ),
   )
-  .insertAll(changeFacts);
+  .insertAll(changeFacts)
+  .insert(DocumentKey, keyRow);
+
+/**
+ * The revision floor, written once at the freeze, after TimeBack takes its last write.
+ */
+export const floorWrite = g.ChangeSet.empty(Timeback).insert(
+  RevisionFloor,
+  g
+    .query(Timeback)
+    .rule((r) =>
+      r.find({ floor: r.param("floor", g.natural), source: ChangeSource.handle("store") }),
+    ),
+);
+
+/**
+ * The most items one {@link itemsMetadataWrite} call changes: TimeBack's own request limit (its
+ * `request-limits.ts`, `questionIds`), so the route's contract stands. Each item is one advisory
+ * lock of the call's transaction, so the server's lock table (`max_locks_per_transaction` times its
+ * connections) must hold it beside every other call's: a setting of the deployment, measured
+ * before the route is served (OPEN for Bjorn: size the server, or cut the contract).
+ *
+ * @limitKind contract
+ * @owner the API's `POST /api/assessment-items/metadata`
+ * @from TimeBack's `REQUEST_LIMITS.questionIds`
+ */
+export const itemsMetadataMax = 850_000;
+
+/**
+ * An edit of {@link itemsMetadataWrite}: an item, the change the API read of it, and its new
+ * metadata value, which the API patched from the one it read.
+ */
+const itemEdit = { identifier: DocumentIdentifier, read: g.natural, value: MetadataJson } as const;
+
+/**
+ * `POST /api/assessment-items/metadata`: one change of each of many live items, atomically, each
+ * setting the item's metadata and keeping every other fact of the change it follows. Each change
+ * follows the change its edit names only where that change is live; each edit's metadata row is
+ * inserted whatever it follows, at the seq after it, so an edit whose item is missing, withdrawn or
+ * not at the change it names leaves a metadata row no change of its own names, which "Fact of a
+ * change" refuses, and a stale edit meets its item's next change: either refuses the whole call.
+ * Its caller holds it to {@link itemsMetadataMax} items.
+ */
+export const itemsMetadataWrite = g.ChangeSet.empty(Timeback)
+  .insert(
+    DocumentChange,
+    g.query(Timeback).rule((r) => {
+      const edits = r.relation("edits", itemEdit);
+      const { identifier, read: edited } = g.v(edits, "edit");
+      const before = g.v(DocumentChange, "edited");
+      const { floor } = g.v(RevisionFloor, "editFloor");
+      const now = r.param("now", DocumentTime);
+      const seq = g.Logic.when(
+        g.Num.within(g.Num.add(g.Type.base(edited), 1n), 0n, naturalTop),
+        (y) => g.Type.cast(y, g.natural),
+        edited,
+      );
+
+      return r
+        .match(edits, { identifier, read: edited })
+        .match(DocumentChange, {
+          createdAt: before.createdAt,
+          hasOwner: before.hasOwner,
+          hasTools: before.hasTools,
+          identifier,
+          kind: "item",
+          ownerSeq: before.ownerSeq,
+          revision: before.revision,
+          seq: edited,
+          standing: "live",
+          toolsSeq: before.toolsSeq,
+          updatedAt: before.updatedAt,
+          version: before.version,
+        })
+        .match(RevisionFloor, { floor, source: "store" })
+        .find({
+          createdAt: before.createdAt,
+          hasMetadata: g.Type.literal(g.bool, true),
+          hasOwner: before.hasOwner,
+          hasTools: before.hasTools,
+          identifier,
+          kind: DocumentRoot.handle("item"),
+          metadataSeq: seq,
+          ownerSeq: before.ownerSeq,
+          revision: g.Logic.when(
+            g.Num.within(
+              g.Num.add(g.Logic.greatest(g.Type.base(before.revision), g.Type.base(floor)), 1n),
+              0n,
+              naturalTop,
+            ),
+            (y) => g.Type.cast(y, g.natural),
+            before.revision,
+          ),
+          seq,
+          source: ChangeSource.handle("store"),
+          standing: Standing.handle("live"),
+          toolsSeq: before.toolsSeq,
+          updatedAt: g.Logic.greatest(now, before.updatedAt, before.createdAt),
+          version: before.version,
+        });
+    }),
+  )
+  .insert(
+    DocumentMetadata,
+    g.query(Timeback).rule((r) => {
+      const edits = r.relation("edits", itemEdit);
+      const { identifier, read: edited, value } = g.v(edits, "valueEdit");
+
+      return r.match(edits, { identifier, read: edited, value }).find({
+        identifier,
+        kind: DocumentRoot.handle("item"),
+        seq: g.Logic.when(
+          g.Num.within(g.Num.add(g.Type.base(edited), 1n), 0n, naturalTop),
+          (y) => g.Type.cast(y, g.natural),
+          edited,
+        ),
+        value,
+      });
+    }),
+  );
 
 /**
  * The facts a publish states beside pantry's package: the package's bundle, its text's JSON, the
@@ -596,8 +1014,31 @@ const publishFacts = g.ChangeSet.empty(Timeback).insertAll({
 });
 
 /**
- * A change of a live key that publishes a new item package: {@link continueWrite} with pantry's
- * item write and {@link publishFacts}.
+ * A create that publishes a new item package.
+ */
+export const createItemPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertItemWrite, createWrite),
+  publishFacts,
+);
+
+/**
+ * A create that publishes a new stimulus package.
+ */
+export const createStimulusPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertStimulusWrite, createWrite),
+  publishFacts,
+);
+
+/**
+ * A create that publishes a new test package.
+ */
+export const createTestPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertTestWrite, createWrite),
+  publishFacts,
+);
+
+/**
+ * A change of a live key that publishes a new item package.
  */
 export const continueItemPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertItemWrite, continueWrite),
@@ -605,7 +1046,7 @@ export const continueItemPublished = g.ChangeSet.union(
 );
 
 /**
- * {@link continueItemPublished} for a stimulus.
+ * A change of a live key that publishes a new stimulus package.
  */
 export const continueStimulusPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertStimulusWrite, continueWrite),
@@ -613,7 +1054,7 @@ export const continueStimulusPublished = g.ChangeSet.union(
 );
 
 /**
- * {@link continueItemPublished} for a test.
+ * A change of a live key that publishes a new test package.
  */
 export const continueTestPublished = g.ChangeSet.union(
   g.ChangeSet.union(insertTestWrite, continueWrite),
@@ -621,28 +1062,240 @@ export const continueTestPublished = g.ChangeSet.union(
 );
 
 /**
- * A create or a revival that publishes a new item package: {@link restartWrite} with pantry's
- * item write and {@link publishFacts}.
+ * A revival that publishes a new item package.
  */
-export const restartItemPublished = g.ChangeSet.union(
-  g.ChangeSet.union(insertItemWrite, restartWrite),
+export const reviveItemPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertItemWrite, reviveWrite),
   publishFacts,
 );
 
 /**
- * {@link restartItemPublished} for a stimulus.
+ * A revival that publishes a new stimulus package.
  */
-export const restartStimulusPublished = g.ChangeSet.union(
-  g.ChangeSet.union(insertStimulusWrite, restartWrite),
+export const reviveStimulusPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertStimulusWrite, reviveWrite),
   publishFacts,
 );
 
 /**
- * {@link restartItemPublished} for a test.
+ * A revival that publishes a new test package.
  */
-export const restartTestPublished = g.ChangeSet.union(
-  g.ChangeSet.union(insertTestWrite, restartWrite),
+export const reviveTestPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertTestWrite, reviveWrite),
   publishFacts,
+);
+
+/**
+ * A loaded change that publishes a new item package.
+ */
+export const loadItemPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertItemWrite, loadWrite),
+  publishFacts,
+);
+
+/**
+ * A loaded change that publishes a new stimulus package.
+ */
+export const loadStimulusPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertStimulusWrite, loadWrite),
+  publishFacts,
+);
+
+/**
+ * A loaded change that publishes a new test package.
+ */
+export const loadTestPublished = g.ChangeSet.union(
+  g.ChangeSet.union(insertTestWrite, loadWrite),
+  publishFacts,
+);
+
+/**
+ * The one revision floor, which every live write's revision is computed above. Absent until the
+ * freeze.
+ */
+export const revisionFloor = g.answered(
+  g.query(Timeback).rule((r) => {
+    const { floor } = g.v(RevisionFloor, "theFloor");
+
+    return r.match(RevisionFloor, { floor, source: "store" }).find({ floor });
+  }),
+);
+
+/**
+ * Many keys of one kind as a batch write decides by them, one statement in one snapshot: each
+ * key's latest change, and nested the owner and the metadata value in force. A key with no row is
+ * missing.
+ */
+export const documentsOf = g.answered(
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const kind = r.param("kind", g.closedId(DocumentRoot));
+      const keys = r.relation("keys", { identifier: DocumentIdentifier });
+      const { identifier } = g.v(keys, "batchKey");
+      const { metadataSeq, ownerSeq, revision, seq, standing, toolsSeq } = g.v(
+        CurrentChange,
+        "batchLatest",
+      );
+
+      return r
+        .match(keys, { identifier })
+        .match(CurrentChange, {
+          identifier,
+          kind,
+          metadataSeq,
+          ownerSeq,
+          revision,
+          seq,
+          standing,
+          toolsSeq,
+        })
+        .find({ identifier, kind, metadataSeq, ownerSeq, revision, seq, standing, toolsSeq });
+    })
+    .attach("owner", (key) => ownerOf(key), "array")
+    .attach("metadata", (key) => metadataOf(key), "array"),
+);
+
+/**
+ * The standing of each of several keys of one kind, one statement: an item write's check that each
+ * stimulus it names is live (TimeBack's 422), and a section edit's that each item it adds is.
+ */
+export const standingsOf = g.answered(
+  g.query(Timeback).rule((r) => {
+    const kind = r.param("kind", g.closedId(DocumentRoot));
+    const keys = r.relation("keys", { identifier: DocumentIdentifier });
+    const { identifier } = g.v(keys, "askedKey");
+    const { standing } = g.v(CurrentChange, "askedLatest");
+
+    return r
+      .match(keys, { identifier })
+      .match(CurrentChange, { identifier, kind, standing })
+      .find({ identifier, standing });
+  }),
+);
+
+/**
+ * A live item a test's ref names, as {@link replyOf} gives it: its current change's fields, its
+ * version's texts and body with their slots, and its metadata. No row where the item is missing or
+ * withdrawn.
+ *
+ * @param item - The item's identifier.
+ * @returns At most one row.
+ */
+const liveItemOf = (item: g.TermOf<typeof DocumentIdentifier, unknown, g.InputOrigin>) =>
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const {
+        createdAt,
+        identifier,
+        kind,
+        metadataSeq,
+        ownerSeq,
+        revision,
+        toolsSeq,
+        updatedAt,
+        version,
+      } = g.v(CurrentChange, "itemLatest");
+      const { digest, extractor, package: pkg } = g.v(VersionDocument, "itemDocument");
+      const { text: xml } = g.v(Content, "itemText");
+      const { text: content } = g.v(ContentJson, "itemJson");
+      const { bodyDigest } = g.v(VersionBody, "itemBody");
+      const { body } = g.v(BodyContent, "itemBodyText");
+
+      return r
+        .match(CurrentChange, {
+          createdAt,
+          identifier,
+          kind,
+          metadataSeq,
+          ownerSeq,
+          revision,
+          standing: "live",
+          toolsSeq,
+          updatedAt,
+          version,
+        })
+        .where(r.and([r.eq(identifier, item), r.eq(kind, "item")]))
+        .match(VersionDocument, {
+          digest,
+          extractor,
+          identifier,
+          kind,
+          number: version,
+          package: pkg,
+        })
+        .match(Content, { digest, text: xml })
+        .match(ContentJson, { extractor, text: content, xml: digest })
+        .match(VersionBody, { bodyDigest, identifier, kind, number: version })
+        .match(BodyContent, { body, bodyDigest })
+        .find({
+          body,
+          bodyDigest,
+          content,
+          createdAt,
+          digest,
+          extractor,
+          identifier,
+          kind,
+          metadataSeq,
+          number: version,
+          ownerSeq,
+          package: pkg,
+          revision,
+          toolsSeq,
+          updatedAt,
+          xml,
+        });
+    })
+    .attach("xmlSlots", (row) => xmlSlotsOf(row), "array")
+    .attach("jsonSlots", (row) => jsonSlotsOf(row), "array")
+    .attach("bodySlots", (row) => bodySlotsOf(row), "array")
+    .attach("metadata", (row) => metadataOf(row), "array");
+
+/**
+ * `/questions`' read in one statement: the test's current change (its standing, revision and
+ * document), and nested, each item ref of that document in document order with the key it names
+ * and, where that item is live, its current reply as {@link replyOf} gives it (its texts, body and
+ * slots, its metadata). No row: no such test. A ref whose item is missing or withdrawn has no
+ * item, and TimeBack's `/questions` drops it.
+ */
+export const testItemsOf = g.answered(
+  g
+    .query(Timeback)
+    .rule((r) => {
+      const identifier = r.param("identifier", DocumentIdentifier);
+      const { revision, standing, version } = g.v(CurrentChange, "testLatest");
+      const { package: pkg, path } = g.v(VersionDocument, "testDocument");
+
+      return r
+        .match(CurrentChange, { identifier, kind: "test", revision, standing, version })
+        .match(VersionDocument, { identifier, kind: "test", number: version, package: pkg, path })
+        .find({ package: pkg, path, revision, standing, version });
+    })
+    .attach(
+      "refs",
+      (test) =>
+        g
+          .query(Timeback)
+          .rule((r) => {
+            const { identifier, name, start } = g.v(ReferenceTarget, "itemRef");
+
+            return r
+              .match(ReferenceTarget, {
+                identifier,
+                kind: "item",
+                name,
+                package: test.package,
+                path: test.path,
+                start,
+              })
+              .find({ item: identifier, start });
+          })
+          .attach("current", (ref) => liveItemOf(ref.item), "array")
+          .orderBy(["start", "asc"]),
+      "array",
+    ),
 );
 
 /**
@@ -683,6 +1336,11 @@ export const lastPackage = g.answered(
 );
 
 /**
+ * The database's clock as the times' domain, in microseconds.
+ */
+const clock = { now: { keys: [documentTimeKey], unit: "micros" } } as const;
+
+/**
  * The reader's login: every GET's keyed reads, at the connection limit its installation states
  * (pantry's `LoginLimit`).
  *
@@ -692,12 +1350,23 @@ export const lastPackage = g.answered(
 export const timebackReaderOf = (limit: LoginLimit) =>
   g.login(Timeback, "timeback_reader_app", [Reader], {
     connections: limit.connections,
-    workload: [g.workload(Reader, { choiceRenamesOf, replyAt, replyOf, versionsOf, ...keyReads })],
+    workload: [
+      g.workload(Reader, {
+        choiceRenamesOf,
+        replyAt,
+        replyOf,
+        standingsOf,
+        testItemsOf,
+        versionsOf,
+        ...keyReads,
+      }),
+    ],
   });
 
 /**
- * The writer's login: every write, and the reads a write decides by, at the connection limit its
- * installation states (pantry's `LoginLimit`).
+ * The writer's login: every live write, and the reads a write decides by, at the connection limit
+ * its installation states. Every write it serves takes its times from the database's clock and
+ * names this store: it states no time, no revision and no source.
  *
  * @param limit - The installation's connection limit for the login.
  * @returns The login.
@@ -709,18 +1378,52 @@ export const timebackWriterOf = (limit: LoginLimit) =>
       g.workload(Writer, {
         bundleOf,
         choiceRenamesOf,
-        continueItemPublished,
-        continueStimulusPublished,
-        continueTestPublished,
-        continueWrite,
+        continueItemPublished: g.clocked(continueItemPublished, clock),
+        continueStimulusPublished: g.clocked(continueStimulusPublished, clock),
+        continueTestPublished: g.clocked(continueTestPublished, clock),
+        continueWrite: g.clocked(continueWrite, clock),
+        createItemPublished: g.clocked(createItemPublished, clock),
+        createStimulusPublished: g.clocked(createStimulusPublished, clock),
+        createTestPublished: g.clocked(createTestPublished, clock),
+        createWrite: g.clocked(createWrite, clock),
         documentOf,
+        documentsOf,
+        itemsMetadataWrite: g.clocked(itemsMetadataWrite, clock),
         keyOfName,
         lastPackage,
-        restartItemPublished,
-        restartStimulusPublished,
-        restartTestPublished,
-        restartWrite,
+        revisionFloor,
+        reviveItemPublished: g.clocked(reviveItemPublished, clock),
+        reviveStimulusPublished: g.clocked(reviveStimulusPublished, clock),
+        reviveTestPublished: g.clocked(reviveTestPublished, clock),
+        reviveWrite: g.clocked(reviveWrite, clock),
+        standingsOf,
         ...keyReads,
+      }),
+    ],
+  });
+
+/**
+ * The loader's login: TimeBack's history as it was, its times and revisions stated, and the floor
+ * at the freeze. Dropped from the installation once the freeze's last delta is loaded, so no loaded
+ * change follows the store's.
+ *
+ * @param limit - The installation's connection limit for the login.
+ * @returns The login.
+ */
+export const timebackLoaderOf = (limit: LoginLimit) =>
+  g.login(Timeback, "timeback_loader_app", [Loader], {
+    connections: limit.connections,
+    workload: [
+      g.workload(Loader, {
+        bundleOf,
+        documentOf,
+        floorWrite,
+        keyOfName,
+        lastPackage,
+        loadItemPublished,
+        loadStimulusPublished,
+        loadTestPublished,
+        loadWrite,
       }),
     ],
   });
@@ -734,3 +1437,8 @@ export type TimebackReaderAppLogin = ReturnType<typeof timebackReaderOf>;
  * The type of the writer's login.
  */
 export type TimebackWriterAppLogin = ReturnType<typeof timebackWriterOf>;
+
+/**
+ * The type of the loader's login.
+ */
+export type TimebackLoaderAppLogin = ReturnType<typeof timebackLoaderOf>;
