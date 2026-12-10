@@ -31,7 +31,9 @@ export type WritingFile =
   | "data_ssml"
   | "item_refs"
   | "item_ref_target"
-  | "cli_refusal";
+  | "cli_refusal"
+  | "batch"
+  | "batch_alone";
 
 /**
  * A pantry database test file's own database, for every connection its layer and its effects build

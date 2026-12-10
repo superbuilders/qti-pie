@@ -3246,6 +3246,8 @@ CREATE DOMAIN "qti"."__text_dt5qikb4qs" AS "pg_catalog"."text" COLLATE "pg_catal
 
 CREATE DOMAIN "qti"."__text_223td4tbse" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR ("pg_catalog"."octet_length"(VALUE) <= 255 AND VALUE ~ '\A[A-Z\_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\U00010000-\U000EFFFF][\-\.0-9A-Z\_a-z\u00B7\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u037D\u037F-\u1FFF\u200C\u200D\u203F\u2040\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\U00010000-\U000EFFFF]*\Z'::"pg_catalog"."text") IS TRUE);
 
+CREATE DOMAIN "qti"."__param_packages_package_7wuhnwttlx" AS "qti"."__text_223td4tbse";
+
 CREATE DOMAIN "qti"."__param_name_hkt3umcwir" AS "qti"."__text_223td4tbse";
 
 CREATE DOMAIN "qti"."__param_package_x2q2rnio65" AS "qti"."__text_223td4tbse";
@@ -7762,6 +7764,8 @@ COMMENT ON DOMAIN "qti"."__text_tsfpjmgf3u" IS 'text domain of definition a8d111
 COMMENT ON DOMAIN "qti"."__text_dt5qikb4qs" IS 'text domain of definition ad8937b5f1d6b0b97cb2db719e58f29b47b851abda5c2b3f9e4444004650f3ef';
 
 COMMENT ON DOMAIN "qti"."__text_223td4tbse" IS 'text domain of definition ba04f095da1df4db7cd25e9d769ee58812327c7b80e2e46dab38d1125bfb0aef';
+
+COMMENT ON DOMAIN "qti"."__param_packages_package_7wuhnwttlx" IS 'pattern domain of parameter packages.package of definition 3c233056251bbb99f7d216c76194ed13b0b21816013896d02a9eb4cf71152900';
 
 COMMENT ON DOMAIN "qti"."__param_name_hkt3umcwir" IS 'pattern domain of parameter name of definition 3c233056251bbb99f7d216c76194ed13b0b21816013896d02a9eb4cf71152900';
 

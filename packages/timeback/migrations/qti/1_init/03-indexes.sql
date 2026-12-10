@@ -38,6 +38,8 @@ CREATE INDEX "__instance_ix_package_assembly_kind_start_52zlp5kksp" ON "qti"."in
 
 CREATE INDEX "__instance_ix_package_start_document_ywontbbqhm" ON "qti"."instance" USING btree ("package", "start", "document");
 
+CREATE INDEX "__interaction_attribute_ix_kind_name_package_value_pzuy7nfttt" ON "qti"."interaction_attribute" USING btree ("kind", "name", "package", "value_digest");
+
 CREATE INDEX "__interaction_attribute_ix_kind_name_path_start_l2s7ywszoy" ON "qti"."interaction_attribute" USING btree ("kind", "name", "path", "start", "__package_em5smlkv7y");
 
 CREATE INDEX "__interaction_attribute_ix_kind_name_path_start_7udfl4bz3c" ON "qti"."interaction_attribute" USING btree ("kind", "name", "path", "start", "__package_ml42oesjn5");
@@ -73,6 +75,8 @@ CREATE INDEX "__node_ix_package_path_nearest_kind_kind_7ikpcpnn4d" ON "qti"."nod
 CREATE INDEX "__node_ix_package_path_parent_kind_elements_t2d3kq2wm4" ON "qti"."node" USING btree ("package", "path", "parent_kind", "elements");
 
 CREATE INDEX "__package_item_ref_ix_item_package_item_path_qskr2ugxdi" ON "qti"."package_item_ref" USING btree ("item_package", "item_path");
+
+CREATE INDEX "__package_item_ref_ix_item_package_package_ga5ljet4ev" ON "qti"."package_item_ref" USING btree ("item_package", "package");
 
 CREATE INDEX "__placed_binding_ix_package_adaptive_attribute_4akdt6r3aj" ON "qti"."placed_binding" USING btree ("package", "adaptive", "attribute");
 
@@ -350,6 +354,8 @@ COMMENT ON INDEX "qti"."__instance_ix_package_start_document_ywontbbqhm" IS 'btr
 
 COMMENT ON INDEX "qti"."__instance_ix_start_package_capwbknxpj_i3wmes3nbl" IS 'btree index Instance(start, __package_capwbknxpj)';
 
+COMMENT ON INDEX "qti"."__interaction_attribute_ix_kind_name_package_value_pzuy7nfttt" IS 'btree index InteractionAttribute(kind, name, package, valueDigest), value filtered beside it, not indexed: no byte bound fits the entry';
+
 COMMENT ON INDEX "qti"."__interaction_attribute_ix_kind_name_path_start_l2s7ywszoy" IS 'btree index InteractionAttribute(kind, name, path, start, __package_em5smlkv7y)';
 
 COMMENT ON INDEX "qti"."__interaction_attribute_ix_kind_name_path_start_7udfl4bz3c" IS 'btree index InteractionAttribute(kind, name, path, start, __package_ml42oesjn5)';
@@ -393,6 +399,8 @@ COMMENT ON INDEX "qti"."__node_ix_package_path_parent_elements_ibadvh3ktx" IS 'b
 COMMENT ON INDEX "qti"."__node_ix_package_path_parent_kind_elements_t2d3kq2wm4" IS 'btree index Node(package, path, parentKind, elements)';
 
 COMMENT ON INDEX "qti"."__package_item_ref_ix_item_package_item_path_qskr2ugxdi" IS 'btree index PackageItemRef(itemPackage, itemPath)';
+
+COMMENT ON INDEX "qti"."__package_item_ref_ix_item_package_package_ga5ljet4ev" IS 'btree index PackageItemRef(itemPackage, package)';
 
 COMMENT ON INDEX "qti"."__placed_binding_ix_package_adaptive_attribute_4akdt6r3aj" IS 'btree index PlacedBinding(package, adaptive, attribute)';
 

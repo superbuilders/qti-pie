@@ -14,7 +14,7 @@ import { AuthorLogin, UploaderLogin } from "#pantry/db/served.ts";
 import type { Qti } from "#pantry/qti/schema.ts";
 import { foreignTraitsOf, readProgram } from "#pantry/import/program.ts";
 import { lawsOfRefusal } from "#pantry/import/refusal.ts";
-import { writtenFactsOf } from "#pantry/import/write.ts";
+import { packageFactsOf } from "#pantry/import/write.ts";
 import type { PackageInputs } from "#pantry/import/write.ts";
 import type { QtiPackage } from "#pantry/import/read.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
@@ -41,15 +41,15 @@ export const applyEdited = (dir: string, edit: (inputs: PackageInputs) => Packag
     const name = nameOf(dir);
     const program = yield* readProgram(PackageLocation.Directory({ path: dir }), name);
     const db = yield* gRuntime.Db.open((yield* UploaderLogin).roles.uploader, {});
-    const written = writtenFactsOf(edit(program.inputs));
-    const foreign = yield* foreignTraitsOf(written.PackageItemRef, (itemPackage) =>
+    const written = packageFactsOf(edit(program.inputs));
+    const foreign = yield* foreignTraitsOf(written.PackageItemRef, new Set([name]), (itemPackage) =>
       db.workload.itemTraitsOf.once({ facts: {}, params: { package: itemPackage } }),
     );
     const [applied, outcome] = yield* Effect.timed(
       db.workload.insertWrite
         .once({
           facts: { insert: { ...written, ItemRefTrait: foreign } },
-          params: { package: name },
+          params: { packages: [{ package: name }] },
         })
         .pipe(
           Effect.catchIf(

@@ -190,7 +190,7 @@ describe("import/package.db.test.ts, on the run's database", () => {
     {
       excludeTestServices: true,
     },
-  )("importPackage on the run's database", (it) => {
+  )("importPackages on the run's database", (it) => {
     it.effect(
       "puts two media files of one content in the content-addressed store once, under their one digest",
       () =>

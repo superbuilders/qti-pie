@@ -106709,6 +106709,73 @@
 					"keys": [
 						{
 							"column": {
+								"field": "kind",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "name",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "package",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "valueDigest",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						}
+					],
+					"method": "btree",
+					"ref": {
+						"method": "btree",
+						"name": {
+							"name": "__interaction_attribute_ix_kind_name_package_value_pzuy7nfttt",
+							"schema": "qti"
+						},
+						"returns": true,
+						"stores": [
+							"kind",
+							"name",
+							"package",
+							"value_digest"
+						]
+					},
+					"relation": "InteractionAttribute",
+					"rows": {
+						"kind": "every"
+					},
+					"standing": {
+						"kind": "created"
+					},
+					"unique": false
+				},
+				{
+					"keys": [
+						{
+							"column": {
 								"field": "name",
 								"kind": "field"
 							},
@@ -115607,6 +115674,51 @@
 						"stores": [
 							"item_package",
 							"item_path"
+						]
+					},
+					"relation": "PackageItemRef",
+					"rows": {
+						"kind": "every"
+					},
+					"standing": {
+						"kind": "created"
+					},
+					"unique": false
+				},
+				{
+					"keys": [
+						{
+							"column": {
+								"field": "itemPackage",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "package",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						}
+					],
+					"method": "btree",
+					"ref": {
+						"method": "btree",
+						"name": {
+							"name": "__package_item_ref_ix_item_package_package_ga5ljet4ev",
+							"schema": "qti"
+						},
+						"returns": true,
+						"stores": [
+							"item_package",
+							"package"
 						]
 					},
 					"relation": "PackageItemRef",
@@ -167648,7 +167760,8 @@
 			"patternDomains": [
 				"__param_identifier_dthpwtwmrz",
 				"__param_name_hkt3umcwir",
-				"__param_package_x2q2rnio65"
+				"__param_package_x2q2rnio65",
+				"__param_packages_package_7wuhnwttlx"
 			]
 		},
 		"planned": {
@@ -167661,6 +167774,7 @@
 				"\"qti\".\"__param_identifier_dthpwtwmrz\"": "snm2prbzpi",
 				"\"qti\".\"__param_name_hkt3umcwir\"": "itstdwtukq",
 				"\"qti\".\"__param_package_x2q2rnio65\"": "itstdwtukq",
+				"\"qti\".\"__param_packages_package_7wuhnwttlx\"": "itstdwtukq",
 				"\"qti\".\"__position_bits_312_cnr3fptmz4\"": "dutqyuc66y",
 				"\"qti\".\"__sha256\"": "ganlb7x56d",
 				"\"qti\".\"__text_223td4tbse\"": "ganlb7x56d",
@@ -185027,9 +185141,6 @@
 							"kind": "ordered",
 							"reasons": [
 								{
-									"kind": "access"
-								},
-								{
 									"kind": "enforcement",
 									"of": "derived relation PlacedWeightedVariable"
 								},
@@ -185072,6 +185183,9 @@
 								{
 									"kind": "enforcement",
 									"of": "derived relation SessionControl"
+								},
+								{
+									"kind": "access"
 								},
 								{
 									"kind": "enforcement",
@@ -191239,6 +191353,36 @@
 				},
 				"interaction_attribute": {
 					"indexes": {
+						"__interaction_attribute_ix_kind_name_package_value_pzuy7nfttt": {
+							"keys": [
+								{
+									"direction": "asc",
+									"field": "kind",
+									"kind": "field"
+								},
+								{
+									"direction": "asc",
+									"field": "name",
+									"kind": "field"
+								},
+								{
+									"direction": "asc",
+									"field": "package",
+									"kind": "field"
+								},
+								{
+									"direction": "asc",
+									"field": "valueDigest",
+									"kind": "field"
+								}
+							],
+							"kind": "ordered",
+							"reasons": [
+								{
+									"kind": "access"
+								}
+							]
+						},
 						"__interaction_attribute_ix_kind_name_path_start_6ekwrewu4j": {
 							"keys": [
 								{
@@ -191474,9 +191618,6 @@
 							],
 							"kind": "ordered",
 							"reasons": [
-								{
-									"kind": "access"
-								},
 								{
 									"kind": "enforcement",
 									"of": "derived relation __canonical_67f3d53461f62914"
@@ -194489,6 +194630,26 @@
 								{
 									"kind": "law",
 									"law": "__package_item_ref_in_document_uaoxvxprel"
+								}
+							]
+						},
+						"__package_item_ref_ix_item_package_package_ga5ljet4ev": {
+							"keys": [
+								{
+									"direction": "asc",
+									"field": "itemPackage",
+									"kind": "field"
+								},
+								{
+									"direction": "asc",
+									"field": "package",
+									"kind": "field"
+								}
+							],
+							"kind": "ordered",
+							"reasons": [
+								{
+									"kind": "access"
 								}
 							]
 						},
@@ -213205,7 +213366,7 @@
 			"fa90810d9401bf0a81bfec203c004cd0f8847433ed32c3733b3f55991eea413d": "890e43c583a4598b0e2a2aa1bbb4888fba5d148892c0d30c29c60fea7f592068"
 		}
 	},
-	"fingerprint": "b509782619fac7ca6229d56ba36a537a08c023c90425bacd0b948f5dcf888dc3",
+	"fingerprint": "337c9a95a8ca57518197a73e94d5809db1af2385203bfefd1d2a3fe05ef89ef8",
 	"format": "14:06285ee56272112fa223c5b1f66c6a22b41a244181b3c88d3709af0766cd6e39",
 	"levels": [
 		{

@@ -13,7 +13,7 @@ import { ConflictingOutputModes } from "#pantry/cli/output.ts";
 import type { Kind } from "#pantry/cli/output.ts";
 import { ConflictingVerbosity } from "#pantry/cli/verbosity.ts";
 import type { OverlayConflict } from "#pantry/import/overlays/index.ts";
-import type { importPackage } from "#pantry/import/package.ts";
+import type { importPackages } from "#pantry/import/package.ts";
 import { NoPackageAt } from "#pantry/package/read.ts";
 import { RefusalOrigin } from "#pantry/package/refusal-origin.ts";
 import type { qtiExport } from "#pantry/qti-export.ts";
@@ -267,13 +267,20 @@ type TagOf<E> = Extract<E, { readonly _tag: string }>["_tag"];
 
 /**
  * Every other way the import ends (`#pantry/import/package.ts`), besides a refusal
- * ({@link ImportRefusedFields}), a kinded tag, a media failure and a call error: the defect it dies
- * with, two builders that disagree on a row. It is a defect of qti, never of the package; the codec
+ * ({@link ImportRefusedFields}), a kinded tag, a media failure, a call error and a batch's own
+ * failures (`PackagesRefused`, which the command line reads as its one package's refusal, and
+ * `RepeatedPackageNames`, which a batch of one never meets): the defect it dies with, two builders
+ * that disagree on a row. It is a defect of qti, never of the package; the codec
  * refusing a value the builders wrote is grizzle's `input` call error, `internal` by its kind.
  */
 export type ImportDefectTag = Exclude<
-  TagOf<Effect.Error<ReturnType<typeof importPackage>> | OverlayConflict>,
-  KindedTag | MediaTag | (typeof ImportRefusedFields.Type)["_tag"] | gRuntime.CallErrorKind
+  TagOf<Effect.Error<ReturnType<typeof importPackages>> | OverlayConflict>,
+  | KindedTag
+  | MediaTag
+  | (typeof ImportRefusedFields.Type)["_tag"]
+  | "PackagesRefused"
+  | "RepeatedPackageNames"
+  | gRuntime.CallErrorKind
 >;
 
 /**

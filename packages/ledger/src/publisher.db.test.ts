@@ -268,13 +268,19 @@ describe("the publisher's login, the one door", () => {
             const outcome = yield* Effect.result(
               Effect.flatMap(gRuntime.Db.open(uploader.roles.uploader, {}), (db) =>
                 Effect.flatMap(
-                  foreignTraitsOf(rows.insert.PackageItemRef, (itemPackage) =>
-                    db.workload.itemTraitsOf.once({ facts: {}, params: { package: itemPackage } }),
+                  foreignTraitsOf(
+                    rows.insert.PackageItemRef,
+                    new Set([rows.package]),
+                    (itemPackage) =>
+                      db.workload.itemTraitsOf.once({
+                        facts: {},
+                        params: { package: itemPackage },
+                      }),
                   ),
                   (foreign) =>
                     db.workload.insertWrite.once({
                       facts: { insert: { ...rows.insert, ItemRefTrait: foreign } },
-                      params: { package: rows.package },
+                      params: { packages: [{ package: rows.package }] },
                     }),
                 ),
               ).pipe(
