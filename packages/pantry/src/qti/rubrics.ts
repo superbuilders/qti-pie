@@ -6,8 +6,8 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { declared } from "#pantry/qti/law-entries.ts";
-import { EntryPath, PackageName } from "#pantry/qti/limits.ts";
-import { Document } from "#pantry/qti/package.ts";
+import { EntryPath, PackageName, QtiIdentifier } from "#pantry/qti/limits.ts";
+import { Scope } from "#pantry/qti/tests.ts";
 import { Chars, natural, RubricView } from "#pantry/qti/rosters.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 
@@ -35,21 +35,22 @@ export const RubricBlockView = g.law(
 
 /**
  * Each scorer rubric block, by its position: its `id` as written, unique in its document (an
- * `xs:ID`), that id's SHA-256, which a reader binds it by, and its `use`.
+ * `xs:ID`), bounded as a QTI identifier is in a key ({@link QtiIdentifier}, a longer one refused at
+ * admission under "Key text bound"), and its `use`.
  */
 export const ScorerRubric = g.law(
   entryOf("Rubric facts"),
-  g.relation.generated(
+  g.relation(
     "ScorerRubric",
     {
-      id: Chars,
+      id: QtiIdentifier,
       package: PackageName,
       path: EntryPath,
       start: natural,
       use: g.str.and(g.str.bytes(128), Chars),
+      view: g.closedId(RubricView, { only: ["scorer"] }),
     },
     ["package", "path", "start"],
-    (s) => ({ idDigest: g.generated(g.sha256, g.Crypto.sha256(s.id)) }),
   ),
 );
 
@@ -62,7 +63,13 @@ export const rubricRelations = [RubricBlockView, ScorerRubric] as const;
  * Every law of this module.
  */
 export const rubricLaws = declared("Rubric facts", [
-  g.contained(g.on(RubricBlockView, "package", "path"), g.on(Document, "package", "path")),
-  g.contained(g.on(ScorerRubric, "package", "path"), g.on(Document, "package", "path")),
-  g.key(g.on(ScorerRubric, "package", "path", "idDigest")),
+  g.contained(
+    g.on(RubricBlockView, "package", "path", "scope"),
+    g.on(Scope, "package", "path", "start"),
+  ),
+  g.contained(
+    g.on(ScorerRubric, "package", "path", "start", "view"),
+    g.on(RubricBlockView, "package", "path", "start", "view"),
+  ),
+  g.key(g.on(ScorerRubric, "package", "path", "id")),
 ]);

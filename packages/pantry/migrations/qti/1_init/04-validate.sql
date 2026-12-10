@@ -1,8 +1,8 @@
 CREATE OR REPLACE FUNCTION "qti"."__recheck"() RETURNS "pg_catalog"."void"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'INDEX_SCAN(r5@r4 qti.__declaration_name_pk_dn7lm6didd) SEQ_SCAN(r3@r2) JOIN_ORDER(r6 r1) HASH_JOIN(r1) SEQ_SCAN(r6) SEQ_SCAN(r10@r9) SEQ_SCAN(r12@r11) SEQ_SCAN(r14@r13) SEQ_SCAN(r16@r15) INDEX_ONLY_SCAN(r20@r19 qti.__canonical_232_fa_50_baa_3182_ee_key_package_path_g5nsr2c26n) SEQ_SCAN(r18@r17) JOIN_ORDER(r21 r7) HASH_JOIN(r7) SEQ_SCAN(r21) INDEX_SCAN(r25@r24 qti.__test_member_pk_wet4lmmyby) JOIN_ORDER(r23@r22 r24@r22) NESTED_LOOP_PLAIN(r24@r22) SEQ_SCAN(r23@r22) JOIN_ORDER(r26 r22) HASH_JOIN(r22) SEQ_SCAN(r26) INDEX_ONLY_SCAN(r30@r29 qti.__test_root_pk_vsvtyf23xf) NO_GATHER(r30@r29) SEQ_SCAN(r28@r27) NO_GATHER(r28@r27) NO_GATHER(r27) INDEX_ONLY_SCAN(r34@r33 qti.__typed_declaration_name_pk_eu2ynlgh72) NO_GATHER(r34@r33) SEQ_SCAN(r32@r31) NO_GATHER(r32@r31) NO_GATHER(r31) INDEX_ONLY_SCAN(r38@r37 qti.__item_mode_pk_rmbrjefggb) NO_GATHER(r38@r37) SEQ_SCAN(r36@r35) NO_GATHER(r36@r35) NO_GATHER(r35) SEQ_SCAN(r43@r42) NO_GATHER(r43@r42) NO_GATHER(r42@r41) INDEX_ONLY_SCAN(r45@r44 qti_traits.__item_trait_key_package_path_trait_qvktrb5y3u) NO_GATHER(r45@r44) JOIN_ORDER(r41@r40 r44@r40) NESTED_LOOP_PLAIN(r44@r40) NO_GATHER(r41@r40) NO_GATHER(r44@r40) INDEX_ONLY_SCAN(r47@r46 qti.__item_ref_trait_pk_cxyxdyjh2o) NO_GATHER(r47@r46) NO_GATHER(r40@r39) NO_GATHER(r39)'
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'INDEX_SCAN(r5@r4 qti.__declaration_name_pk_dn7lm6didd) SEQ_SCAN(r3@r2) JOIN_ORDER(r6 r1) HASH_JOIN(r1) SEQ_SCAN(r6) SEQ_SCAN(r10@r9) SEQ_SCAN(r12@r11) SEQ_SCAN(r14@r13) SEQ_SCAN(r16@r15) INDEX_ONLY_SCAN(r20@r19 qti.__canonical_232_fa_50_baa_3182_ee_key_package_path_g5nsr2c26n) SEQ_SCAN(r18@r17) JOIN_ORDER(r21 r7) HASH_JOIN(r7) SEQ_SCAN(r21) INDEX_SCAN(r25@r24 qti.__test_member_pk_wet4lmmyby) JOIN_ORDER(r23@r22 r24@r22) NESTED_LOOP_PLAIN(r24@r22) SEQ_SCAN(r23@r22) JOIN_ORDER(r26 r22) HASH_JOIN(r22) SEQ_SCAN(r26) INDEX_ONLY_SCAN(r30@r29 qti.__test_root_pk_vsvtyf23xf) NO_GATHER(r30@r29) SEQ_SCAN(r28@r27) NO_GATHER(r28@r27) NO_GATHER(r27) INDEX_ONLY_SCAN(r34@r33 qti.__typed_declaration_name_pk_eu2ynlgh72) NO_GATHER(r34@r33) SEQ_SCAN(r32@r31) NO_GATHER(r32@r31) NO_GATHER(r31) INDEX_ONLY_SCAN(r38@r37 qti.__item_mode_pk_rmbrjefggb) NO_GATHER(r38@r37) SEQ_SCAN(r36@r35) NO_GATHER(r36@r35) NO_GATHER(r35) SEQ_SCAN(r43@r42) NO_GATHER(r43@r42) NO_GATHER(r42@r41) INDEX_ONLY_SCAN(r45@r44 qti_traits.__item_trait_key_package_path_trait_yw2zdrcbbq) NO_GATHER(r45@r44) JOIN_ORDER(r41@r40 r44@r40) NESTED_LOOP_PLAIN(r44@r40) NO_GATHER(r41@r40) NO_GATHER(r44@r40) INDEX_ONLY_SCAN(r47@r46 qti.__item_ref_trait_pk_cxyxdyjh2o) NO_GATHER(r47@r46) NO_GATHER(r40@r39) NO_GATHER(r39)'
 AS $$
 BEGIN
-  MERGE INTO "qti"."__stored_wyciv4xk6w" AS "r6" USING (SELECT "r2"."c23", "r2"."c24" FROM (SELECT DISTINCT "r3"."package", "r3"."path" FROM "qti"."typed_declaration_name" AS "r3" WHERE "r3"."base_type" = 2::smallint AND EXISTS (SELECT 1 FROM (SELECT "r5"."package" FROM "qti"."declaration_name" AS "r5" WHERE "r5"."cardinality" = 0::smallint AND "r5"."declaration_kind" = 3::smallint AND "r5"."identifier" = 'SCORE'::"pg_catalog"."text" AND "r5"."package" = "r3"."package" AND "r5"."path" = "r3"."path" AND "r5"."start" = "r3"."start" OFFSET 0) AS "r4"("c17"))) AS "r2"("c23", "c24") OFFSET 0) AS "r1"("c1", "c2") ON "r6"."package" = "r1"."c1" AND "r6"."path" = "r1"."c2" WHEN NOT MATCHED THEN INSERT ("package", "path") VALUES ("r1"."c1", "r1"."c2") WHEN NOT MATCHED BY SOURCE THEN DELETE ; MERGE INTO "qti_traits"."__stored_zhqhixrj6e" AS "r21" USING (SELECT "r8"."c52", "r8"."c53", "r8"."c54"::"qti"."item_trait_kind" FROM ((SELECT "r9"."c52", "r9"."c53", "r9"."c54" FROM (SELECT "r10"."package", "r10"."path", 0::smallint FROM "qti"."item_mode" AS "r10" WHERE "r10"."adaptive" = true OFFSET 0) AS "r9"("c52", "c53", "c54") UNION SELECT "r11"."c52", "r11"."c53", "r11"."c54" FROM (SELECT "r12"."package", "r12"."path", 2::smallint FROM "qti"."item_mode" AS "r12" WHERE "r12"."has_template_processing" = true OFFSET 0) AS "r11"("c52", "c53", "c54") UNION SELECT "r13"."c52", "r13"."c53", "r13"."c54" FROM (SELECT "r14"."package", "r14"."path", 4::smallint FROM "qti"."interaction" AS "r14" WHERE "r14"."kind" = 21::smallint OFFSET 0) AS "r13"("c52", "c53", "c54") UNION SELECT "r15"."c52", "r15"."c53", "r15"."c54" FROM (SELECT "r16"."package", "r16"."path", 1::smallint FROM "qti"."typed_declaration_name" AS "r16" WHERE "r16"."base_type" = 10::smallint OFFSET 0) AS "r15"("c52", "c53", "c54") UNION SELECT "r17"."c52", "r17"."c53", "r17"."c54" FROM (SELECT "r18"."package", "r18"."path", 3::smallint FROM "qti"."document" AS "r18" WHERE "r18"."root" = 0::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r20"."package" FROM "qti"."__stored_wyciv4xk6w" AS "r20" WHERE "r20"."package" = "r18"."package" AND "r20"."path" = "r18"."path" OFFSET 0) AS "r19"("c47")) OFFSET 0) AS "r17"("c52", "c53", "c54"))) AS "r8"("c52", "c53", "c54") OFFSET 0) AS "r7"("c1", "c2", "c3") ON "r21"."package" = "r7"."c1" AND "r21"."path" = "r7"."c2" AND "r21"."trait" = "r7"."c3" WHEN NOT MATCHED THEN INSERT ("package", "path", "trait") VALUES ("r7"."c1", "r7"."c2", "r7"."c3") WHEN NOT MATCHED BY SOURCE THEN DELETE ; MERGE INTO "qti_traits"."__stored_gtia2e2bzi" AS "r26" USING (SELECT "r24"."c5", "r24"."c6", "r23"."package", "r23"."path", "r23"."start", "r23"."trait" FROM "qti"."item_ref_trait" AS "r23" CROSS JOIN LATERAL (SELECT "r25"."document", "r25"."item_package" FROM "qti"."test_member" AS "r25" WHERE "r23"."package" = "r25"."package" AND "r23"."path" = "r25"."path" AND "r23"."start" = "r25"."start" OFFSET 0) AS "r24"("c5", "c6") OFFSET 0) AS "r22"("c1", "c2", "c3", "c4", "c5", "c6") ON "r26"."package" = "r22"."c3" AND "r26"."path" = "r22"."c4" AND "r26"."start" = "r22"."c5" AND "r26"."trait" = "r22"."c6" WHEN NOT MATCHED THEN INSERT ("document", "item_package", "package", "path", "start", "trait") VALUES ("r22"."c1", "r22"."c2", "r22"."c3", "r22"."c4", "r22"."c5", "r22"."c6") WHEN NOT MATCHED BY SOURCE THEN DELETE WHEN MATCHED AND "pg_catalog"."record_image_ne"(("r26"."document", "r26"."item_package"), ("r22"."c1", "r22"."c2")) THEN UPDATE SET "document" = "r22"."c1", "item_package" = "r22"."c2" ; PERFORM 1 FROM (SELECT "r27"."c18", "r27"."c19" FROM (SELECT DISTINCT "r28"."package", "r28"."path" FROM "qti"."document" AS "r28" WHERE "r28"."root" = 2::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r30"."package" FROM "qti"."test_root" AS "r30" WHERE "r30"."package" = "r28"."package" AND "r30"."path" = "r28"."path" OFFSET 0) AS "r29"("c16"))) AS "r27"("c18", "c19")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'law __document_root_in_test_root_br6fecwyq4 is violated by existing rows' USING ERRCODE = 'integrity_constraint_violation'::"pg_catalog"."text", CONSTRAINT = '__document_root_in_test_root_br6fecwyq4'::"pg_catalog"."text"; END IF; PERFORM 1 FROM (SELECT "r31"."c25", "r31"."c26", "r31"."c27" FROM (SELECT DISTINCT "r32"."package", "r32"."path", "r32"."start" FROM "qti"."declaration_name" AS "r32" WHERE "r32"."cardinality" <> 3::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r34"."package" FROM "qti"."typed_declaration_name" AS "r34" WHERE "r34"."package" = "r32"."package" AND "r34"."path" = "r32"."path" AND "r34"."start" = "r32"."start" OFFSET 0) AS "r33"("c22"))) AS "r31"("c25", "c26", "c27")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'law __declaration_name_cardinality_in_typed_declaration_dek3izloob is violated by existing rows' USING ERRCODE = 'integrity_constraint_violation'::"pg_catalog"."text", CONSTRAINT = '__declaration_name_cardinality_in_typed_declaration_dek3izloob'::"pg_catalog"."text"; END IF; PERFORM 1 FROM (SELECT "r35"."c18", "r35"."c19" FROM (SELECT DISTINCT "r36"."package", "r36"."path" FROM "qti"."document" AS "r36" WHERE "r36"."root" = 0::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r38"."package" FROM "qti"."item_mode" AS "r38" WHERE "r38"."package" = "r36"."package" AND "r38"."path" = "r36"."path" OFFSET 0) AS "r37"("c16"))) AS "r35"("c18", "c19")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'law __document_root_in_item_mode_sytij3f47c is violated by existing rows' USING ERRCODE = 'integrity_constraint_violation'::"pg_catalog"."text", CONSTRAINT = '__document_root_in_item_mode_sytij3f47c'::"pg_catalog"."text"; END IF; PERFORM 1 FROM (SELECT "r39"."c78", "r39"."c79", "r39"."c80", "r39"."c81" FROM (SELECT DISTINCT "r40"."c46", "r40"."c47", "r40"."c48", "r40"."c49" FROM (SELECT "r41"."c23", "r41"."c24", "r41"."c25", "r44"."c35" FROM (SELECT DISTINCT "r42"."c16", "r42"."c17", "r42"."c18", "r42"."c19", "r42"."c20" FROM (SELECT "r43"."document", "r43"."item_package", "r43"."package", "r43"."path", "r43"."start" FROM "qti"."test_member" AS "r43" OFFSET 0) AS "r42"("c16", "c17", "c18", "c19", "c20")) AS "r41"("c21", "c22", "c23", "c24", "c25") CROSS JOIN LATERAL (SELECT "r45"."trait" FROM "qti_traits"."__stored_zhqhixrj6e" AS "r45" WHERE "r45"."path" = "r41"."c21" AND "r45"."package" = "r41"."c22" OFFSET 0) AS "r44"("c35") OFFSET 0) AS "r40"("c46", "c47", "c48", "c49") WHERE NOT EXISTS (SELECT 1 FROM (SELECT true FROM "qti"."item_ref_trait" AS "r47" WHERE "r47"."package" = "r40"."c46" AND "r47"."path" = "r40"."c47" AND "r47"."start" = "r40"."c48" AND "r47"."trait" = "r40"."c49" LIMIT 1) AS "r46"("c67"))) AS "r39"("c78", "c79", "c80", "c81")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'law __item_ref_item_trait_in_item_ref_trait_uzvfxvgb7n is violated by existing rows' USING ERRCODE = 'integrity_constraint_violation'::"pg_catalog"."text", CONSTRAINT = '__item_ref_item_trait_in_item_ref_trait_uzvfxvgb7n'::"pg_catalog"."text"; END IF;
+  MERGE INTO "qti"."__stored_wyciv4xk6w" AS "r6" USING (SELECT "r2"."c23", "r2"."c24" FROM (SELECT DISTINCT "r3"."package", "r3"."path" FROM "qti"."typed_declaration_name" AS "r3" WHERE "r3"."base_type" = 2::smallint AND EXISTS (SELECT 1 FROM (SELECT "r5"."package" FROM "qti"."declaration_name" AS "r5" WHERE "r5"."cardinality" = 0::smallint AND "r5"."declaration_kind" = 3::smallint AND "r5"."identifier" = 'SCORE'::"pg_catalog"."text" AND "r5"."package" = "r3"."package" AND "r5"."path" = "r3"."path" AND "r5"."start" = "r3"."start" OFFSET 0) AS "r4"("c17"))) AS "r2"("c23", "c24") OFFSET 0) AS "r1"("c1", "c2") ON "r6"."package" = "r1"."c1" AND "r6"."path" = "r1"."c2" WHEN NOT MATCHED THEN INSERT ("package", "path") VALUES ("r1"."c1", "r1"."c2") WHEN NOT MATCHED BY SOURCE THEN DELETE ; MERGE INTO "qti_traits"."__stored_tptoirumbk" AS "r21" USING (SELECT "r8"."c52", "r8"."c53", "r8"."c54"::"qti"."item_trait_kind" FROM ((SELECT "r9"."c52", "r9"."c53", "r9"."c54" FROM (SELECT "r10"."package", "r10"."path", 0::smallint FROM "qti"."item_mode" AS "r10" WHERE "r10"."adaptive" = true OFFSET 0) AS "r9"("c52", "c53", "c54") UNION SELECT "r11"."c52", "r11"."c53", "r11"."c54" FROM (SELECT "r12"."package", "r12"."path", 2::smallint FROM "qti"."item_mode" AS "r12" WHERE "r12"."has_template_processing" = true OFFSET 0) AS "r11"("c52", "c53", "c54") UNION SELECT "r13"."c52", "r13"."c53", "r13"."c54" FROM (SELECT "r14"."package", "r14"."path", 4::smallint FROM "qti"."interaction" AS "r14" WHERE "r14"."kind" = 21::smallint OFFSET 0) AS "r13"("c52", "c53", "c54") UNION SELECT "r15"."c52", "r15"."c53", "r15"."c54" FROM (SELECT "r16"."package", "r16"."path", 1::smallint FROM "qti"."typed_declaration_name" AS "r16" WHERE "r16"."base_type" = 10::smallint OFFSET 0) AS "r15"("c52", "c53", "c54") UNION SELECT "r17"."c52", "r17"."c53", "r17"."c54" FROM (SELECT "r18"."package", "r18"."path", 3::smallint FROM "qti"."document" AS "r18" WHERE "r18"."root" = 0::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r20"."package" FROM "qti"."__stored_wyciv4xk6w" AS "r20" WHERE "r20"."package" = "r18"."package" AND "r20"."path" = "r18"."path" OFFSET 0) AS "r19"("c47")) OFFSET 0) AS "r17"("c52", "c53", "c54"))) AS "r8"("c52", "c53", "c54") OFFSET 0) AS "r7"("c1", "c2", "c3") ON "r21"."package" = "r7"."c1" AND "r21"."path" = "r7"."c2" AND "r21"."trait" = "r7"."c3" WHEN NOT MATCHED THEN INSERT ("package", "path", "trait") VALUES ("r7"."c1", "r7"."c2", "r7"."c3") WHEN NOT MATCHED BY SOURCE THEN DELETE ; MERGE INTO "qti_traits"."__stored_777g3rfdw5" AS "r26" USING (SELECT "r24"."c5", "r24"."c6", "r23"."package", "r23"."path", "r23"."start", "r23"."trait" FROM "qti"."item_ref_trait" AS "r23" CROSS JOIN LATERAL (SELECT "r25"."document", "r25"."item_package" FROM "qti"."test_member" AS "r25" WHERE "r23"."package" = "r25"."package" AND "r23"."path" = "r25"."path" AND "r23"."start" = "r25"."start" OFFSET 0) AS "r24"("c5", "c6") OFFSET 0) AS "r22"("c1", "c2", "c3", "c4", "c5", "c6") ON "r26"."package" = "r22"."c3" AND "r26"."path" = "r22"."c4" AND "r26"."start" = "r22"."c5" AND "r26"."trait" = "r22"."c6" WHEN NOT MATCHED THEN INSERT ("document", "item_package", "package", "path", "start", "trait") VALUES ("r22"."c1", "r22"."c2", "r22"."c3", "r22"."c4", "r22"."c5", "r22"."c6") WHEN NOT MATCHED BY SOURCE THEN DELETE WHEN MATCHED AND "pg_catalog"."record_image_ne"(("r26"."document", "r26"."item_package"), ("r22"."c1", "r22"."c2")) THEN UPDATE SET "document" = "r22"."c1", "item_package" = "r22"."c2" ; PERFORM 1 FROM (SELECT "r27"."c18", "r27"."c19" FROM (SELECT DISTINCT "r28"."package", "r28"."path" FROM "qti"."document" AS "r28" WHERE "r28"."root" = 2::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r30"."package" FROM "qti"."test_root" AS "r30" WHERE "r30"."package" = "r28"."package" AND "r30"."path" = "r28"."path" OFFSET 0) AS "r29"("c16"))) AS "r27"("c18", "c19")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'law __document_root_in_test_root_br6fecwyq4 is violated by existing rows' USING ERRCODE = 'integrity_constraint_violation'::"pg_catalog"."text", CONSTRAINT = '__document_root_in_test_root_br6fecwyq4'::"pg_catalog"."text"; END IF; PERFORM 1 FROM (SELECT "r31"."c25", "r31"."c26", "r31"."c27" FROM (SELECT DISTINCT "r32"."package", "r32"."path", "r32"."start" FROM "qti"."declaration_name" AS "r32" WHERE "r32"."cardinality" <> 3::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r34"."package" FROM "qti"."typed_declaration_name" AS "r34" WHERE "r34"."package" = "r32"."package" AND "r34"."path" = "r32"."path" AND "r34"."start" = "r32"."start" OFFSET 0) AS "r33"("c22"))) AS "r31"("c25", "c26", "c27")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'law __declaration_name_cardinality_in_typed_declaration_dek3izloob is violated by existing rows' USING ERRCODE = 'integrity_constraint_violation'::"pg_catalog"."text", CONSTRAINT = '__declaration_name_cardinality_in_typed_declaration_dek3izloob'::"pg_catalog"."text"; END IF; PERFORM 1 FROM (SELECT "r35"."c18", "r35"."c19" FROM (SELECT DISTINCT "r36"."package", "r36"."path" FROM "qti"."document" AS "r36" WHERE "r36"."root" = 0::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r38"."package" FROM "qti"."item_mode" AS "r38" WHERE "r38"."package" = "r36"."package" AND "r38"."path" = "r36"."path" OFFSET 0) AS "r37"("c16"))) AS "r35"("c18", "c19")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'law __document_root_in_item_mode_sytij3f47c is violated by existing rows' USING ERRCODE = 'integrity_constraint_violation'::"pg_catalog"."text", CONSTRAINT = '__document_root_in_item_mode_sytij3f47c'::"pg_catalog"."text"; END IF; PERFORM 1 FROM (SELECT "r39"."c78", "r39"."c79", "r39"."c80", "r39"."c81" FROM (SELECT DISTINCT "r40"."c46", "r40"."c47", "r40"."c48", "r40"."c49" FROM (SELECT "r41"."c23", "r41"."c24", "r41"."c25", "r44"."c35" FROM (SELECT DISTINCT "r42"."c16", "r42"."c17", "r42"."c18", "r42"."c19", "r42"."c20" FROM (SELECT "r43"."document", "r43"."item_package", "r43"."package", "r43"."path", "r43"."start" FROM "qti"."test_member" AS "r43" OFFSET 0) AS "r42"("c16", "c17", "c18", "c19", "c20")) AS "r41"("c21", "c22", "c23", "c24", "c25") CROSS JOIN LATERAL (SELECT "r45"."trait" FROM "qti_traits"."__stored_tptoirumbk" AS "r45" WHERE "r45"."path" = "r41"."c21" AND "r45"."package" = "r41"."c22" OFFSET 0) AS "r44"("c35") OFFSET 0) AS "r40"("c46", "c47", "c48", "c49") WHERE NOT EXISTS (SELECT 1 FROM (SELECT true FROM "qti"."item_ref_trait" AS "r47" WHERE "r47"."package" = "r40"."c46" AND "r47"."path" = "r40"."c47" AND "r47"."start" = "r40"."c48" AND "r47"."trait" = "r40"."c49" LIMIT 1) AS "r46"("c67"))) AS "r39"("c78", "c79", "c80", "c81")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'law __item_ref_item_trait_in_item_ref_trait_uzvfxvgb7n is violated by existing rows' USING ERRCODE = 'integrity_constraint_violation'::"pg_catalog"."text", CONSTRAINT = '__item_ref_item_trait_in_item_ref_trait_uzvfxvgb7n'::"pg_catalog"."text"; END IF;
 END
 $$;
 
@@ -42,37 +42,37 @@ CREATE OR REPLACE FUNCTION "qti"."__judge_item_ref_item_trait_in_item_ref_trait_
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'NO_GATHER(r4@r3) INDEX_SCAN(r7@r6 qti.__test_member_ix_document_item_package_root_kmuzhfjuf7) NO_GATHER(r7@r6) JOIN_ORDER(r3@r2 r6@r2) NESTED_LOOP_PLAIN(r6@r2) NO_GATHER(r3@r2) NO_GATHER(r6@r2) INDEX_ONLY_SCAN(r9@r8 qti.__item_ref_trait_pk_cxyxdyjh2o) NO_GATHER(r9@r8) NO_GATHER(r2@r1) NO_GATHER(r1)'
 AS $$
 BEGIN
-  PERFORM 1 FROM (SELECT "r1"."c76", "r1"."c77", "r1"."c78", "r1"."c79" FROM (SELECT DISTINCT "r2"."c45", "r2"."c46", "r2"."c47", "r2"."c44" FROM (SELECT "r3"."c15", "r6"."c31", "r6"."c32", "r6"."c33" FROM (SELECT DISTINCT "r4"."c10", "r4"."c11", "r4"."c12" FROM (SELECT "r5"."c1", "r5"."c2", "r5"."c3" FROM "pg_catalog"."unnest"("__delta_news_item_trait_56g4xjo4b4") AS "r5"("c1", "c2", "c3") OFFSET 0) AS "r4"("c10", "c11", "c12")) AS "r3"("c13", "c14", "c15") CROSS JOIN LATERAL (SELECT "r7"."package", "r7"."path", "r7"."start" FROM "qti"."test_member" AS "r7" WHERE "r7"."item_package" = "r3"."c13" AND "r7"."document" = "r3"."c14" OFFSET 0) AS "r6"("c31", "c32", "c33") OFFSET 0) AS "r2"("c44", "c45", "c46", "c47") WHERE NOT EXISTS (SELECT 1 FROM (SELECT true FROM "qti"."item_ref_trait" AS "r9" WHERE "r9"."package" = "r2"."c45" AND "r9"."path" = "r2"."c46" AND "r9"."start" = "r2"."c47" AND "r9"."trait" = "r2"."c44" LIMIT 1) AS "r8"("c65"))) AS "r1"("c76", "c77", "c78", "c79")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'a write breaks a rule over a query' USING ERRCODE = 'foreign_key_violation'::"pg_catalog"."text", CONSTRAINT = '__rule_item_ref_item_trait_in_item_ref_trait_aiz6gspjas'::"pg_catalog"."text", SCHEMA = 'qti_traits'::"pg_catalog"."text", TABLE = '__stored_zhqhixrj6e'::"pg_catalog"."text"; END IF;
+  PERFORM 1 FROM (SELECT "r1"."c76", "r1"."c77", "r1"."c78", "r1"."c79" FROM (SELECT DISTINCT "r2"."c45", "r2"."c46", "r2"."c47", "r2"."c44" FROM (SELECT "r3"."c15", "r6"."c31", "r6"."c32", "r6"."c33" FROM (SELECT DISTINCT "r4"."c10", "r4"."c11", "r4"."c12" FROM (SELECT "r5"."c1", "r5"."c2", "r5"."c3" FROM "pg_catalog"."unnest"("__delta_news_item_trait_56g4xjo4b4") AS "r5"("c1", "c2", "c3") OFFSET 0) AS "r4"("c10", "c11", "c12")) AS "r3"("c13", "c14", "c15") CROSS JOIN LATERAL (SELECT "r7"."package", "r7"."path", "r7"."start" FROM "qti"."test_member" AS "r7" WHERE "r7"."item_package" = "r3"."c13" AND "r7"."document" = "r3"."c14" OFFSET 0) AS "r6"("c31", "c32", "c33") OFFSET 0) AS "r2"("c44", "c45", "c46", "c47") WHERE NOT EXISTS (SELECT 1 FROM (SELECT true FROM "qti"."item_ref_trait" AS "r9" WHERE "r9"."package" = "r2"."c45" AND "r9"."path" = "r2"."c46" AND "r9"."start" = "r2"."c47" AND "r9"."trait" = "r2"."c44" LIMIT 1) AS "r8"("c65"))) AS "r1"("c76", "c77", "c78", "c79")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'a write breaks a rule over a query' USING ERRCODE = 'foreign_key_violation'::"pg_catalog"."text", CONSTRAINT = '__rule_item_ref_item_trait_in_item_ref_trait_aiz6gspjas'::"pg_catalog"."text", SCHEMA = 'qti_traits'::"pg_catalog"."text", TABLE = '__stored_tptoirumbk'::"pg_catalog"."text"; END IF;
 END
 $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__judge_item_ref_item_trait_in_item_ref_trait_wmfpln2q45"("qti"."__delta_news_item_trait_56g4xjo4b4"[]) FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "qti"."__judge_item_ref_item_trait_in_item_ref_trait_ke75xqo5cs"("__delta_news_test_member_eiedodkalk" "qti"."__delta_news_test_member_eiedodkalk"[]) RETURNS "pg_catalog"."void"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'NO_GATHER(r4@r3) INDEX_ONLY_SCAN(r7@r6 qti_traits.__item_trait_key_package_path_trait_qvktrb5y3u) NO_GATHER(r7@r6) JOIN_ORDER(r3@r2 r6@r2) NESTED_LOOP_PLAIN(r6@r2) NO_GATHER(r3@r2) NO_GATHER(r6@r2) INDEX_ONLY_SCAN(r9@r8 qti.__item_ref_trait_pk_cxyxdyjh2o) NO_GATHER(r9@r8) NO_GATHER(r2@r1) NO_GATHER(r1)'
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'NO_GATHER(r4@r3) INDEX_ONLY_SCAN(r7@r6 qti_traits.__item_trait_key_package_path_trait_yw2zdrcbbq) NO_GATHER(r7@r6) JOIN_ORDER(r3@r2 r6@r2) NESTED_LOOP_PLAIN(r6@r2) NO_GATHER(r3@r2) NO_GATHER(r6@r2) INDEX_ONLY_SCAN(r9@r8 qti.__item_ref_trait_pk_cxyxdyjh2o) NO_GATHER(r9@r8) NO_GATHER(r2@r1) NO_GATHER(r1)'
 AS $$
 BEGIN
-  PERFORM 1 FROM (SELECT "r1"."c78", "r1"."c79", "r1"."c80", "r1"."c81" FROM (SELECT DISTINCT "r2"."c46", "r2"."c47", "r2"."c48", "r2"."c49" FROM (SELECT "r3"."c23", "r3"."c24", "r3"."c25", "r6"."c35" FROM (SELECT DISTINCT "r4"."c16", "r4"."c17", "r4"."c18", "r4"."c19", "r4"."c20" FROM (SELECT "r5"."c1", "r5"."c3", "r5"."c7", "r5"."c9", "r5"."c13" FROM "pg_catalog"."unnest"("__delta_news_test_member_eiedodkalk") AS "r5"("c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12", "c13") OFFSET 0) AS "r4"("c16", "c17", "c18", "c19", "c20")) AS "r3"("c21", "c22", "c23", "c24", "c25") CROSS JOIN LATERAL (SELECT "r7"."trait" FROM "qti_traits"."__stored_zhqhixrj6e" AS "r7" WHERE "r7"."path" = "r3"."c21" AND "r7"."package" = "r3"."c22" OFFSET 0) AS "r6"("c35") OFFSET 0) AS "r2"("c46", "c47", "c48", "c49") WHERE NOT EXISTS (SELECT 1 FROM (SELECT true FROM "qti"."item_ref_trait" AS "r9" WHERE "r9"."package" = "r2"."c46" AND "r9"."path" = "r2"."c47" AND "r9"."start" = "r2"."c48" AND "r9"."trait" = "r2"."c49" LIMIT 1) AS "r8"("c67"))) AS "r1"("c78", "c79", "c80", "c81")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'a write breaks a rule over a query' USING ERRCODE = 'foreign_key_violation'::"pg_catalog"."text", CONSTRAINT = '__rule_item_ref_item_trait_in_item_ref_trait_aiz6gspjas'::"pg_catalog"."text", SCHEMA = 'qti'::"pg_catalog"."text", TABLE = 'test_member'::"pg_catalog"."text"; END IF;
+  PERFORM 1 FROM (SELECT "r1"."c78", "r1"."c79", "r1"."c80", "r1"."c81" FROM (SELECT DISTINCT "r2"."c46", "r2"."c47", "r2"."c48", "r2"."c49" FROM (SELECT "r3"."c23", "r3"."c24", "r3"."c25", "r6"."c35" FROM (SELECT DISTINCT "r4"."c16", "r4"."c17", "r4"."c18", "r4"."c19", "r4"."c20" FROM (SELECT "r5"."c1", "r5"."c3", "r5"."c7", "r5"."c9", "r5"."c13" FROM "pg_catalog"."unnest"("__delta_news_test_member_eiedodkalk") AS "r5"("c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12", "c13") OFFSET 0) AS "r4"("c16", "c17", "c18", "c19", "c20")) AS "r3"("c21", "c22", "c23", "c24", "c25") CROSS JOIN LATERAL (SELECT "r7"."trait" FROM "qti_traits"."__stored_tptoirumbk" AS "r7" WHERE "r7"."path" = "r3"."c21" AND "r7"."package" = "r3"."c22" OFFSET 0) AS "r6"("c35") OFFSET 0) AS "r2"("c46", "c47", "c48", "c49") WHERE NOT EXISTS (SELECT 1 FROM (SELECT true FROM "qti"."item_ref_trait" AS "r9" WHERE "r9"."package" = "r2"."c46" AND "r9"."path" = "r2"."c47" AND "r9"."start" = "r2"."c48" AND "r9"."trait" = "r2"."c49" LIMIT 1) AS "r8"("c67"))) AS "r1"("c78", "c79", "c80", "c81")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'a write breaks a rule over a query' USING ERRCODE = 'foreign_key_violation'::"pg_catalog"."text", CONSTRAINT = '__rule_item_ref_item_trait_in_item_ref_trait_aiz6gspjas'::"pg_catalog"."text", SCHEMA = 'qti'::"pg_catalog"."text", TABLE = 'test_member'::"pg_catalog"."text"; END IF;
 END
 $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__judge_item_ref_item_trait_in_item_ref_trait_ke75xqo5cs"("qti"."__delta_news_test_member_eiedodkalk"[]) FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "qti"."__judge_item_ref_trait_item_in_item_trait_kssey6emor"("__delta_news_item_ref_trait_item_wrht6dvezr" "qti"."__delta_news_item_ref_trait_item_wrht6dvezr"[]) RETURNS "pg_catalog"."void"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'INDEX_ONLY_SCAN(r4@r3 qti_traits.__item_trait_key_package_path_trait_qvktrb5y3u) NO_GATHER(r4@r3) NO_GATHER(r1)'
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'INDEX_ONLY_SCAN(r4@r3 qti_traits.__item_trait_key_package_path_trait_yw2zdrcbbq) NO_GATHER(r4@r3) NO_GATHER(r1)'
 AS $$
 BEGIN
-  PERFORM 1 FROM (SELECT "r1"."c19", "r1"."c20", "r1"."c21" FROM (SELECT DISTINCT "r2"."c2", "r2"."c1", "r2"."c6" FROM "pg_catalog"."unnest"("__delta_news_item_ref_trait_item_wrht6dvezr") AS "r2"("c1", "c2", "c3", "c4", "c5", "c6") WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r4"."package" FROM "qti_traits"."__stored_zhqhixrj6e" AS "r4" WHERE "r4"."package" = "r2"."c2" AND "r4"."path" = "r2"."c1" AND "r4"."trait" = "r2"."c6" OFFSET 0) AS "r3"("c16"))) AS "r1"("c19", "c20", "c21")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'a write breaks a rule over a query' USING ERRCODE = 'foreign_key_violation'::"pg_catalog"."text", CONSTRAINT = '__rule_item_ref_trait_item_in_item_trait_7syewoo5xi'::"pg_catalog"."text", SCHEMA = 'qti_traits'::"pg_catalog"."text", TABLE = '__stored_gtia2e2bzi'::"pg_catalog"."text"; END IF;
+  PERFORM 1 FROM (SELECT "r1"."c19", "r1"."c20", "r1"."c21" FROM (SELECT DISTINCT "r2"."c2", "r2"."c1", "r2"."c6" FROM "pg_catalog"."unnest"("__delta_news_item_ref_trait_item_wrht6dvezr") AS "r2"("c1", "c2", "c3", "c4", "c5", "c6") WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r4"."package" FROM "qti_traits"."__stored_tptoirumbk" AS "r4" WHERE "r4"."package" = "r2"."c2" AND "r4"."path" = "r2"."c1" AND "r4"."trait" = "r2"."c6" OFFSET 0) AS "r3"("c16"))) AS "r1"("c19", "c20", "c21")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'a write breaks a rule over a query' USING ERRCODE = 'foreign_key_violation'::"pg_catalog"."text", CONSTRAINT = '__rule_item_ref_trait_item_in_item_trait_7syewoo5xi'::"pg_catalog"."text", SCHEMA = 'qti_traits'::"pg_catalog"."text", TABLE = '__stored_777g3rfdw5'::"pg_catalog"."text"; END IF;
 END
 $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__judge_item_ref_trait_item_in_item_trait_kssey6emor"("qti"."__delta_news_item_ref_trait_item_wrht6dvezr"[]) FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "qti"."__judge_item_ref_trait_item_in_item_trait_57adpyaakj"("__delta_olds_item_trait_2i3rkyitnn" "qti"."__delta_olds_item_trait_2i3rkyitnn"[]) RETURNS "pg_catalog"."void"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'NO_GATHER(r4@r3) INDEX_ONLY_SCAN(r7@r6 qti_traits.__item_ref_trait_item_ix_document_item_package_tsenwf24z2) NO_GATHER(r7@r6) JOIN_ORDER(r3@r2 r6@r2) NESTED_LOOP_PLAIN(r6@r2) NO_GATHER(r3@r2) NO_GATHER(r6@r2) INDEX_ONLY_SCAN(r9@r8 qti_traits.__item_trait_key_package_path_trait_qvktrb5y3u) NO_GATHER(r9@r8) NO_GATHER(r2@r1) NO_GATHER(r1)'
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'NO_GATHER(r4@r3) INDEX_ONLY_SCAN(r7@r6 qti_traits.__item_ref_trait_item_ix_document_item_package_tsenwf24z2) NO_GATHER(r7@r6) JOIN_ORDER(r3@r2 r6@r2) NESTED_LOOP_PLAIN(r6@r2) NO_GATHER(r3@r2) NO_GATHER(r6@r2) INDEX_ONLY_SCAN(r9@r8 qti_traits.__item_trait_key_package_path_trait_yw2zdrcbbq) NO_GATHER(r9@r8) NO_GATHER(r2@r1) NO_GATHER(r1)'
 AS $$
 BEGIN
-  PERFORM 1 FROM (SELECT "r1"."c61", "r1"."c62", "r1"."c63" FROM (SELECT DISTINCT "r2"."c36", "r2"."c37", "r2"."c38" FROM (SELECT "r3"."c13", "r3"."c14", "r3"."c15" FROM (SELECT DISTINCT "r4"."c10", "r4"."c11", "r4"."c12" FROM (SELECT "r5"."c1", "r5"."c2", "r5"."c3" FROM "pg_catalog"."unnest"("__delta_olds_item_trait_2i3rkyitnn") AS "r5"("c1", "c2", "c3") OFFSET 0) AS "r4"("c10", "c11", "c12")) AS "r3"("c13", "c14", "c15") CROSS JOIN LATERAL (SELECT true FROM "qti_traits"."__stored_gtia2e2bzi" AS "r7" WHERE "r7"."item_package" = "r3"."c13" AND "r7"."document" = "r3"."c14" AND "r7"."trait" = "r3"."c15" LIMIT 1) AS "r6"("c29") OFFSET 0) AS "r2"("c36", "c37", "c38") WHERE NOT EXISTS (SELECT 1 FROM (SELECT true FROM "qti_traits"."__stored_zhqhixrj6e" AS "r9" WHERE "r9"."package" = "r2"."c36" AND "r9"."path" = "r2"."c37" AND "r9"."trait" = "r2"."c38" LIMIT 1) AS "r8"("c52"))) AS "r1"("c61", "c62", "c63")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'a write breaks a rule over a query' USING ERRCODE = 'foreign_key_violation'::"pg_catalog"."text", CONSTRAINT = '__rule_item_ref_trait_item_in_item_trait_7syewoo5xi'::"pg_catalog"."text", SCHEMA = 'qti_traits'::"pg_catalog"."text", TABLE = '__stored_zhqhixrj6e'::"pg_catalog"."text"; END IF;
+  PERFORM 1 FROM (SELECT "r1"."c61", "r1"."c62", "r1"."c63" FROM (SELECT DISTINCT "r2"."c36", "r2"."c37", "r2"."c38" FROM (SELECT "r3"."c13", "r3"."c14", "r3"."c15" FROM (SELECT DISTINCT "r4"."c10", "r4"."c11", "r4"."c12" FROM (SELECT "r5"."c1", "r5"."c2", "r5"."c3" FROM "pg_catalog"."unnest"("__delta_olds_item_trait_2i3rkyitnn") AS "r5"("c1", "c2", "c3") OFFSET 0) AS "r4"("c10", "c11", "c12")) AS "r3"("c13", "c14", "c15") CROSS JOIN LATERAL (SELECT true FROM "qti_traits"."__stored_777g3rfdw5" AS "r7" WHERE "r7"."item_package" = "r3"."c13" AND "r7"."document" = "r3"."c14" AND "r7"."trait" = "r3"."c15" LIMIT 1) AS "r6"("c29") OFFSET 0) AS "r2"("c36", "c37", "c38") WHERE NOT EXISTS (SELECT 1 FROM (SELECT true FROM "qti_traits"."__stored_tptoirumbk" AS "r9" WHERE "r9"."package" = "r2"."c36" AND "r9"."path" = "r2"."c37" AND "r9"."trait" = "r2"."c38" LIMIT 1) AS "r8"("c52"))) AS "r1"("c61", "c62", "c63")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'a write breaks a rule over a query' USING ERRCODE = 'foreign_key_violation'::"pg_catalog"."text", CONSTRAINT = '__rule_item_ref_trait_item_in_item_trait_7syewoo5xi'::"pg_catalog"."text", SCHEMA = 'qti_traits'::"pg_catalog"."text", TABLE = '__stored_tptoirumbk'::"pg_catalog"."text"; END IF;
 END
 $$;
 
@@ -401,6 +401,20 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__sealed_custom_operator_call_nxgijthvpa"() FROM PUBLIC;
 
+CREATE OR REPLACE FUNCTION "qti"."__sealed_custom_operator_definition_d2k6tu6yjo"() RETURNS "pg_catalog"."trigger"
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
+AS $$
+DECLARE
+  "__foreign" "pg_catalog"."xid8";
+BEGIN
+  WITH "r1"("c1") AS ( INSERT INTO "qti"."__package_founding_uhrajutine" AS "r2" ("package", "__founder") SELECT DISTINCT "r3"."package", "pg_catalog"."pg_current_xact_id"() FROM "news" AS "r3" ON CONFLICT ("package") DO SELECT RETURNING "r2"."__founder" AS "c1" ) SELECT "r4"."c1" FROM "r1" AS "r4" WHERE "r4"."c1" <> "pg_catalog"."pg_current_xact_id"() INTO "__foreign";
+  IF "pg_catalog"."num_nonnulls"("__foreign") > 0 THEN RAISE EXCEPTION 'a row of sealed unit Package is inserted at a key another transaction founded' USING ERRCODE = 'foreign_key_violation'::"pg_catalog"."text", CONSTRAINT = '__sealed'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'insert every row of unit Package at a key in the transaction that inserts the first of them'::"pg_catalog"."text"; END IF;
+  RETURN NEW;
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION "qti"."__sealed_custom_operator_definition_d2k6tu6yjo"() FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION "qti"."__sealed_custom_operator_operand_d4whmlk4qv"() RETURNS "pg_catalog"."trigger"
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
 AS $$
@@ -554,20 +568,6 @@ END
 $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__sealed_item_ref_trait_ueh2of27ay"() FROM PUBLIC;
-
-CREATE OR REPLACE FUNCTION "qti"."__sealed_last_part_tsf4ybbyzo"() RETURNS "pg_catalog"."trigger"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
-AS $$
-DECLARE
-  "__foreign" "pg_catalog"."xid8";
-BEGIN
-  WITH "r1"("c1") AS ( INSERT INTO "qti"."__package_founding_uhrajutine" AS "r2" ("package", "__founder") SELECT DISTINCT "r3"."package", "pg_catalog"."pg_current_xact_id"() FROM "news" AS "r3" ON CONFLICT ("package") DO SELECT RETURNING "r2"."__founder" AS "c1" ) SELECT "r4"."c1" FROM "r1" AS "r4" WHERE "r4"."c1" <> "pg_catalog"."pg_current_xact_id"() INTO "__foreign";
-  IF "pg_catalog"."num_nonnulls"("__foreign") > 0 THEN RAISE EXCEPTION 'a row of sealed unit Package is inserted at a key another transaction founded' USING ERRCODE = 'foreign_key_violation'::"pg_catalog"."text", CONSTRAINT = '__sealed'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'insert every row of unit Package at a key in the transaction that inserts the first of them'::"pg_catalog"."text"; END IF;
-  RETURN NEW;
-END
-$$;
-
-REVOKE EXECUTE ON FUNCTION "qti"."__sealed_last_part_tsf4ybbyzo"() FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "qti"."__sealed_late_submission_hf4g4nj3h7"() RETURNS "pg_catalog"."trigger"
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
@@ -779,6 +779,20 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__sealed_rubric_block_view_2bgrc4xtfm"() FROM PUBLIC;
 
+CREATE OR REPLACE FUNCTION "qti"."__sealed_scope_2plpyjy4yh"() RETURNS "pg_catalog"."trigger"
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
+AS $$
+DECLARE
+  "__foreign" "pg_catalog"."xid8";
+BEGIN
+  WITH "r1"("c1") AS ( INSERT INTO "qti"."__package_founding_uhrajutine" AS "r2" ("package", "__founder") SELECT DISTINCT "r3"."package", "pg_catalog"."pg_current_xact_id"() FROM "news" AS "r3" ON CONFLICT ("package") DO SELECT RETURNING "r2"."__founder" AS "c1" ) SELECT "r4"."c1" FROM "r1" AS "r4" WHERE "r4"."c1" <> "pg_catalog"."pg_current_xact_id"() INTO "__foreign";
+  IF "pg_catalog"."num_nonnulls"("__foreign") > 0 THEN RAISE EXCEPTION 'a row of sealed unit Package is inserted at a key another transaction founded' USING ERRCODE = 'foreign_key_violation'::"pg_catalog"."text", CONSTRAINT = '__sealed'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'insert every row of unit Package at a key in the transaction that inserts the first of them'::"pg_catalog"."text"; END IF;
+  RETURN NEW;
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION "qti"."__sealed_scope_2plpyjy4yh"() FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION "qti"."__sealed_scorer_rubric_4jrbxxyxht"() RETURNS "pg_catalog"."trigger"
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
 AS $$
@@ -905,20 +919,6 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__sealed_test_root_7u6puplt24"() FROM PUBLIC;
 
-CREATE OR REPLACE FUNCTION "qti"."__sealed_test_scope_h2wz6ifazm"() RETURNS "pg_catalog"."trigger"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
-AS $$
-DECLARE
-  "__foreign" "pg_catalog"."xid8";
-BEGIN
-  WITH "r1"("c1") AS ( INSERT INTO "qti"."__package_founding_uhrajutine" AS "r2" ("package", "__founder") SELECT DISTINCT "r3"."package", "pg_catalog"."pg_current_xact_id"() FROM "news" AS "r3" ON CONFLICT ("package") DO SELECT RETURNING "r2"."__founder" AS "c1" ) SELECT "r4"."c1" FROM "r1" AS "r4" WHERE "r4"."c1" <> "pg_catalog"."pg_current_xact_id"() INTO "__foreign";
-  IF "pg_catalog"."num_nonnulls"("__foreign") > 0 THEN RAISE EXCEPTION 'a row of sealed unit Package is inserted at a key another transaction founded' USING ERRCODE = 'foreign_key_violation'::"pg_catalog"."text", CONSTRAINT = '__sealed'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'insert every row of unit Package at a key in the transaction that inserts the first of them'::"pg_catalog"."text"; END IF;
-  RETURN NEW;
-END
-$$;
-
-REVOKE EXECUTE ON FUNCTION "qti"."__sealed_test_scope_h2wz6ifazm"() FROM PUBLIC;
-
 CREATE OR REPLACE FUNCTION "qti"."__sealed_typed_declaration_name_wxtlw26w74"() RETURNS "pg_catalog"."trigger"
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
 AS $$
@@ -990,7 +990,7 @@ CREATE OR REPLACE FUNCTION "qti"."__upkeep_item_ref_trait_item_kpeajrtogl"("__de
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'INDEX_SCAN(r7@r6 qti.__test_member_pk_wet4lmmyby) INDEX_ONLY_SCAN(r9@r8 qti.__item_ref_trait_pk_cxyxdyjh2o) JOIN_ORDER(r6@r5 r8@r5) NESTED_LOOP_PLAIN(r8@r5) JOIN_ORDER(r2@r1 r5@r1) NESTED_LOOP_PLAIN(r5@r1)'
 AS $$
 BEGIN
-  INSERT INTO "qti_traits"."__stored_gtia2e2bzi" ("document", "item_package", "package", "path", "start", "trait") SELECT "r1"."c1", "r1"."c2", "r1"."c3", "r1"."c4", "r1"."c5", "r1"."c6" FROM (SELECT "r5"."c46", "r5"."c47", "r5"."c48", "r5"."c49", "r5"."c50", "r5"."c51" FROM (SELECT DISTINCT "r3"."c10", "r3"."c11", "r3"."c12" FROM (SELECT "r4"."c1", "r4"."c2", "r4"."c3" FROM "pg_catalog"."unnest"("__delta_news_item_ref_trait_6tkjuswqfh") AS "r4"("c1", "c2", "c3", "c4") OFFSET 0) AS "r3"("c10", "c11", "c12")) AS "r2"("c13", "c14", "c15") CROSS JOIN LATERAL (SELECT "r6"."c25", "r6"."c26", "r2"."c13", "r2"."c14", "r2"."c15", "r8"."c33" FROM (SELECT "r7"."document", "r7"."item_package" FROM "qti"."test_member" AS "r7" WHERE "r7"."package" = "r2"."c13" AND "r7"."path" = "r2"."c14" AND "r7"."start" = "r2"."c15" OFFSET 0) AS "r6"("c25", "c26") CROSS JOIN (SELECT "r9"."trait" FROM "qti"."item_ref_trait" AS "r9" WHERE "r9"."package" = "r2"."c13" AND "r9"."path" = "r2"."c14" AND "r9"."start" = "r2"."c15" OFFSET 0) AS "r8"("c33") OFFSET 0) AS "r5"("c46", "c47", "c48", "c49", "c50", "c51") OFFSET 0) AS "r1"("c1", "c2", "c3", "c4", "c5", "c6") ON CONFLICT ("package", "path", "start", "trait") DO NOTHING ;
+  INSERT INTO "qti_traits"."__stored_777g3rfdw5" ("document", "item_package", "package", "path", "start", "trait") SELECT "r1"."c1", "r1"."c2", "r1"."c3", "r1"."c4", "r1"."c5", "r1"."c6" FROM (SELECT "r5"."c46", "r5"."c47", "r5"."c48", "r5"."c49", "r5"."c50", "r5"."c51" FROM (SELECT DISTINCT "r3"."c10", "r3"."c11", "r3"."c12" FROM (SELECT "r4"."c1", "r4"."c2", "r4"."c3" FROM "pg_catalog"."unnest"("__delta_news_item_ref_trait_6tkjuswqfh") AS "r4"("c1", "c2", "c3", "c4") OFFSET 0) AS "r3"("c10", "c11", "c12")) AS "r2"("c13", "c14", "c15") CROSS JOIN LATERAL (SELECT "r6"."c25", "r6"."c26", "r2"."c13", "r2"."c14", "r2"."c15", "r8"."c33" FROM (SELECT "r7"."document", "r7"."item_package" FROM "qti"."test_member" AS "r7" WHERE "r7"."package" = "r2"."c13" AND "r7"."path" = "r2"."c14" AND "r7"."start" = "r2"."c15" OFFSET 0) AS "r6"("c25", "c26") CROSS JOIN (SELECT "r9"."trait" FROM "qti"."item_ref_trait" AS "r9" WHERE "r9"."package" = "r2"."c13" AND "r9"."path" = "r2"."c14" AND "r9"."start" = "r2"."c15" OFFSET 0) AS "r8"("c33") OFFSET 0) AS "r5"("c46", "c47", "c48", "c49", "c50", "c51") OFFSET 0) AS "r1"("c1", "c2", "c3", "c4", "c5", "c6") ON CONFLICT ("package", "path", "start", "trait") DO NOTHING ;
 END
 $$;
 
@@ -1013,7 +1013,7 @@ CREATE OR REPLACE FUNCTION "qti"."__upkeep_item_trait_2f4kdgskqm"("__delta_news_
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'INDEX_SCAN(r17@r16 qti.__item_mode_pk_rmbrjefggb) JOIN_ORDER(r14@r13 r15@r13) NESTED_LOOP_PLAIN(r15@r13) INDEX_SCAN(r22@r21 qti.__item_mode_pk_rmbrjefggb) JOIN_ORDER(r19@r18 r20@r18) NESTED_LOOP_PLAIN(r20@r18) INDEX_ONLY_SCAN(r27@r26 qti.__interaction_ix_package_path_kind_tqw32oupgu) JOIN_ORDER(r24@r23 r25@r23) NESTED_LOOP_PLAIN(r25@r23) INDEX_ONLY_SCAN(r32@r31 qti.__typed_declaration_name_ix_package_path_base_type_raayld66ck) JOIN_ORDER(r29@r28 r30@r28) NESTED_LOOP_PLAIN(r30@r28) INDEX_ONLY_SCAN(r39@r38 qti.__canonical_232_fa_50_baa_3182_ee_key_package_path_g5nsr2c26n) INDEX_SCAN(r37@r36 qti.__document_pk_4kx3ps5ktb) JOIN_ORDER(r34@r33 r35@r33) NESTED_LOOP_PLAIN(r35@r33)'
 AS $$
 BEGIN
-  INSERT INTO "qti_traits"."__stored_zhqhixrj6e" ("package", "path", "trait") SELECT "r1"."c1", "r1"."c2", "r1"."c3" FROM (WITH "r2"("c68", "c69") AS MATERIALIZED ((SELECT "r4"."c3"::"pg_catalog"."text" AS "c68", "r4"."c4"::"pg_catalog"."text" AS "c69" FROM "pg_catalog"."unnest"("__selection_news_item_mode_s4gje7i2ju") AS "r4"("c1", "c2", "c3", "c4", "c5", "c6") UNION SELECT "r5"."c3"::"pg_catalog"."text" AS "c68", "r5"."c4"::"pg_catalog"."text" AS "c69" FROM "pg_catalog"."unnest"("__selection_news_item_mode_unpcmappkq") AS "r5"("c1", "c2", "c3", "c4", "c5", "c6") UNION SELECT "r6"."c3"::"pg_catalog"."text" AS "c68", "r6"."c4"::"pg_catalog"."text" AS "c69" FROM "pg_catalog"."unnest"("__selection_news_interaction_sanm5z4nlp") AS "r6"("c1", "c2", "c3", "c4", "c5", "c6") UNION SELECT "r7"."c5"::"pg_catalog"."text" AS "c68", "r7"."c6"::"pg_catalog"."text" AS "c69" FROM "pg_catalog"."unnest"("__selection_news_typed_declaration_name_ahla3hwejn") AS "r7"("c1", "c2", "c3", "c4", "c5", "c6", "c7") UNION SELECT "r8"."c4"::"pg_catalog"."text" AS "c68", "r8"."c5"::"pg_catalog"."text" AS "c69" FROM "pg_catalog"."unnest"("__selection_news_document_226zshumkx") AS "r8"("c1", "c2", "c3", "c4", "c5", "c6") UNION SELECT "r9"."c1"::"pg_catalog"."text" AS "c68", "r9"."c2"::"pg_catalog"."text" AS "c69" FROM "pg_catalog"."unnest"("__delta_news_canonical_232_fa_50_baa_3182_ee_ngzmr2szma") AS "r9"("c1", "c2") UNION SELECT "r10"."c1"::"pg_catalog"."text" AS "c68", "r10"."c2"::"pg_catalog"."text" AS "c69" FROM "pg_catalog"."unnest"("__delta_olds_canonical_232_fa_50_baa_3182_ee_kf536skpd7") AS "r10"("c1", "c2"))), "r3"("c72", "c73") AS MATERIALIZED (SELECT "r11"."c68", "r11"."c69" FROM "r2" AS "r11" OFFSET 0) SELECT "r12"."c205", "r12"."c206", "r12"."c207" FROM ((SELECT "r13"."c205", "r13"."c206", "r13"."c207" FROM (SELECT "r15"."c87"::"pg_catalog"."text", "r15"."c88"::"pg_catalog"."text", "r15"."c89" FROM "r3" AS "r14" CROSS JOIN LATERAL (SELECT "r16"."c84", "r16"."c85", "r16"."c86" FROM (SELECT "r14"."c72", "r14"."c73", 0::smallint FROM "qti"."item_mode" AS "r17" WHERE "r17"."adaptive" = true AND "r17"."package" = "r14"."c72" AND "r17"."path" = "r14"."c73" LIMIT 1::bigint) AS "r16"("c84", "c85", "c86") OFFSET 0) AS "r15"("c87", "c88", "c89") OFFSET 0) AS "r13"("c205", "c206", "c207") UNION ALL SELECT "r18"."c205", "r18"."c206", "r18"."c207" FROM (SELECT "r20"."c111"::"pg_catalog"."text", "r20"."c112"::"pg_catalog"."text", "r20"."c113" FROM "r3" AS "r19" CROSS JOIN LATERAL (SELECT "r21"."c108", "r21"."c109", "r21"."c110" FROM (SELECT "r19"."c72", "r19"."c73", 2::smallint FROM "qti"."item_mode" AS "r22" WHERE "r22"."has_template_processing" = true AND "r22"."package" = "r19"."c72" AND "r22"."path" = "r19"."c73" LIMIT 1::bigint) AS "r21"("c108", "c109", "c110") OFFSET 0) AS "r20"("c111", "c112", "c113") OFFSET 0) AS "r18"("c205", "c206", "c207") UNION ALL SELECT "r23"."c205", "r23"."c206", "r23"."c207" FROM (SELECT "r25"."c136"::"pg_catalog"."text", "r25"."c137"::"pg_catalog"."text", "r25"."c138" FROM "r3" AS "r24" CROSS JOIN LATERAL (SELECT "r26"."c133", "r26"."c134", "r26"."c135" FROM (SELECT "r24"."c72", "r24"."c73", 4::smallint FROM "qti"."interaction" AS "r27" WHERE "r27"."kind" = 21::smallint AND "r27"."package" = "r24"."c72" AND "r27"."path" = "r24"."c73" LIMIT 1::bigint) AS "r26"("c133", "c134", "c135") OFFSET 0) AS "r25"("c136", "c137", "c138") OFFSET 0) AS "r23"("c205", "c206", "c207") UNION ALL SELECT "r28"."c205", "r28"."c206", "r28"."c207" FROM (SELECT "r30"."c161"::"pg_catalog"."text", "r30"."c162"::"pg_catalog"."text", "r30"."c163" FROM "r3" AS "r29" CROSS JOIN LATERAL (SELECT "r31"."c158", "r31"."c159", "r31"."c160" FROM (SELECT "r29"."c72", "r29"."c73", 1::smallint FROM "qti"."typed_declaration_name" AS "r32" WHERE "r32"."base_type" = 10::smallint AND "r32"."package" = "r29"."c72" AND "r32"."path" = "r29"."c73" LIMIT 1::bigint) AS "r31"("c158", "c159", "c160") OFFSET 0) AS "r30"("c161", "c162", "c163") OFFSET 0) AS "r28"("c205", "c206", "c207") UNION ALL SELECT "r33"."c205", "r33"."c206", "r33"."c207" FROM (SELECT "r35"."c194"::"pg_catalog"."text", "r35"."c195"::"pg_catalog"."text", "r35"."c196" FROM "r3" AS "r34" CROSS JOIN LATERAL (SELECT "r36"."c191", "r36"."c192", "r36"."c193" FROM (SELECT "r34"."c72", "r34"."c73", 3::smallint FROM "qti"."document" AS "r37" WHERE "r37"."package" = "r34"."c72" AND "r37"."path" = "r34"."c73" AND "r37"."root" = 0::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r39"."package" FROM "qti"."__stored_wyciv4xk6w" AS "r39" WHERE "r39"."package" = "r34"."c72" AND "r39"."path" = "r34"."c73" OFFSET 0) AS "r38"("c186")) LIMIT 1::bigint) AS "r36"("c191", "c192", "c193") OFFSET 0) AS "r35"("c194", "c195", "c196") OFFSET 0) AS "r33"("c205", "c206", "c207"))) AS "r12"("c205", "c206", "c207")) AS "r1"("c1", "c2", "c3") ON CONFLICT ("package", "path", "trait") DO NOTHING ;
+  INSERT INTO "qti_traits"."__stored_tptoirumbk" ("package", "path", "trait") SELECT "r1"."c1", "r1"."c2", "r1"."c3" FROM (WITH "r2"("c68", "c69") AS MATERIALIZED ((SELECT "r4"."c3"::"pg_catalog"."text" AS "c68", "r4"."c4"::"pg_catalog"."text" AS "c69" FROM "pg_catalog"."unnest"("__selection_news_item_mode_s4gje7i2ju") AS "r4"("c1", "c2", "c3", "c4", "c5", "c6") UNION SELECT "r5"."c3"::"pg_catalog"."text" AS "c68", "r5"."c4"::"pg_catalog"."text" AS "c69" FROM "pg_catalog"."unnest"("__selection_news_item_mode_unpcmappkq") AS "r5"("c1", "c2", "c3", "c4", "c5", "c6") UNION SELECT "r6"."c3"::"pg_catalog"."text" AS "c68", "r6"."c4"::"pg_catalog"."text" AS "c69" FROM "pg_catalog"."unnest"("__selection_news_interaction_sanm5z4nlp") AS "r6"("c1", "c2", "c3", "c4", "c5", "c6") UNION SELECT "r7"."c5"::"pg_catalog"."text" AS "c68", "r7"."c6"::"pg_catalog"."text" AS "c69" FROM "pg_catalog"."unnest"("__selection_news_typed_declaration_name_ahla3hwejn") AS "r7"("c1", "c2", "c3", "c4", "c5", "c6", "c7") UNION SELECT "r8"."c4"::"pg_catalog"."text" AS "c68", "r8"."c5"::"pg_catalog"."text" AS "c69" FROM "pg_catalog"."unnest"("__selection_news_document_226zshumkx") AS "r8"("c1", "c2", "c3", "c4", "c5", "c6") UNION SELECT "r9"."c1"::"pg_catalog"."text" AS "c68", "r9"."c2"::"pg_catalog"."text" AS "c69" FROM "pg_catalog"."unnest"("__delta_news_canonical_232_fa_50_baa_3182_ee_ngzmr2szma") AS "r9"("c1", "c2") UNION SELECT "r10"."c1"::"pg_catalog"."text" AS "c68", "r10"."c2"::"pg_catalog"."text" AS "c69" FROM "pg_catalog"."unnest"("__delta_olds_canonical_232_fa_50_baa_3182_ee_kf536skpd7") AS "r10"("c1", "c2"))), "r3"("c72", "c73") AS MATERIALIZED (SELECT "r11"."c68", "r11"."c69" FROM "r2" AS "r11" OFFSET 0) SELECT "r12"."c205", "r12"."c206", "r12"."c207" FROM ((SELECT "r13"."c205", "r13"."c206", "r13"."c207" FROM (SELECT "r15"."c87"::"pg_catalog"."text", "r15"."c88"::"pg_catalog"."text", "r15"."c89" FROM "r3" AS "r14" CROSS JOIN LATERAL (SELECT "r16"."c84", "r16"."c85", "r16"."c86" FROM (SELECT "r14"."c72", "r14"."c73", 0::smallint FROM "qti"."item_mode" AS "r17" WHERE "r17"."adaptive" = true AND "r17"."package" = "r14"."c72" AND "r17"."path" = "r14"."c73" LIMIT 1::bigint) AS "r16"("c84", "c85", "c86") OFFSET 0) AS "r15"("c87", "c88", "c89") OFFSET 0) AS "r13"("c205", "c206", "c207") UNION ALL SELECT "r18"."c205", "r18"."c206", "r18"."c207" FROM (SELECT "r20"."c111"::"pg_catalog"."text", "r20"."c112"::"pg_catalog"."text", "r20"."c113" FROM "r3" AS "r19" CROSS JOIN LATERAL (SELECT "r21"."c108", "r21"."c109", "r21"."c110" FROM (SELECT "r19"."c72", "r19"."c73", 2::smallint FROM "qti"."item_mode" AS "r22" WHERE "r22"."has_template_processing" = true AND "r22"."package" = "r19"."c72" AND "r22"."path" = "r19"."c73" LIMIT 1::bigint) AS "r21"("c108", "c109", "c110") OFFSET 0) AS "r20"("c111", "c112", "c113") OFFSET 0) AS "r18"("c205", "c206", "c207") UNION ALL SELECT "r23"."c205", "r23"."c206", "r23"."c207" FROM (SELECT "r25"."c136"::"pg_catalog"."text", "r25"."c137"::"pg_catalog"."text", "r25"."c138" FROM "r3" AS "r24" CROSS JOIN LATERAL (SELECT "r26"."c133", "r26"."c134", "r26"."c135" FROM (SELECT "r24"."c72", "r24"."c73", 4::smallint FROM "qti"."interaction" AS "r27" WHERE "r27"."kind" = 21::smallint AND "r27"."package" = "r24"."c72" AND "r27"."path" = "r24"."c73" LIMIT 1::bigint) AS "r26"("c133", "c134", "c135") OFFSET 0) AS "r25"("c136", "c137", "c138") OFFSET 0) AS "r23"("c205", "c206", "c207") UNION ALL SELECT "r28"."c205", "r28"."c206", "r28"."c207" FROM (SELECT "r30"."c161"::"pg_catalog"."text", "r30"."c162"::"pg_catalog"."text", "r30"."c163" FROM "r3" AS "r29" CROSS JOIN LATERAL (SELECT "r31"."c158", "r31"."c159", "r31"."c160" FROM (SELECT "r29"."c72", "r29"."c73", 1::smallint FROM "qti"."typed_declaration_name" AS "r32" WHERE "r32"."base_type" = 10::smallint AND "r32"."package" = "r29"."c72" AND "r32"."path" = "r29"."c73" LIMIT 1::bigint) AS "r31"("c158", "c159", "c160") OFFSET 0) AS "r30"("c161", "c162", "c163") OFFSET 0) AS "r28"("c205", "c206", "c207") UNION ALL SELECT "r33"."c205", "r33"."c206", "r33"."c207" FROM (SELECT "r35"."c194"::"pg_catalog"."text", "r35"."c195"::"pg_catalog"."text", "r35"."c196" FROM "r3" AS "r34" CROSS JOIN LATERAL (SELECT "r36"."c191", "r36"."c192", "r36"."c193" FROM (SELECT "r34"."c72", "r34"."c73", 3::smallint FROM "qti"."document" AS "r37" WHERE "r37"."package" = "r34"."c72" AND "r37"."path" = "r34"."c73" AND "r37"."root" = 0::smallint AND NOT EXISTS (SELECT 1 FROM (SELECT "r39"."package" FROM "qti"."__stored_wyciv4xk6w" AS "r39" WHERE "r39"."package" = "r34"."c72" AND "r39"."path" = "r34"."c73" OFFSET 0) AS "r38"("c186")) LIMIT 1::bigint) AS "r36"("c191", "c192", "c193") OFFSET 0) AS "r35"("c194", "c195", "c196") OFFSET 0) AS "r33"("c205", "c206", "c207"))) AS "r12"("c205", "c206", "c207")) AS "r1"("c1", "c2", "c3") ON CONFLICT ("package", "path", "trait") DO NOTHING ;
 END
 $$;
 
@@ -2270,6 +2270,11 @@ CREATE TRIGGER "__sealed"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__sealed_custom_operator_call_nxgijthvpa"();
 
 CREATE TRIGGER "__sealed"
+  AFTER INSERT ON "qti"."custom_operator_definition"
+  REFERENCING NEW TABLE AS "news"
+  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__sealed_custom_operator_definition_d2k6tu6yjo"();
+
+CREATE TRIGGER "__sealed"
   AFTER INSERT ON "qti"."custom_operator_operand"
   REFERENCING NEW TABLE AS "news"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__sealed_custom_operator_operand_d4whmlk4qv"();
@@ -2400,11 +2405,6 @@ CREATE TRIGGER "__sealed"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__sealed_item_ref_trait_ueh2of27ay"();
 
 CREATE TRIGGER "__sealed"
-  AFTER INSERT ON "qti"."last_part"
-  REFERENCING NEW TABLE AS "news"
-  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__sealed_last_part_tsf4ybbyzo"();
-
-CREATE TRIGGER "__sealed"
   AFTER INSERT ON "qti"."late_submission"
   REFERENCING NEW TABLE AS "news"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__sealed_late_submission_hf4g4nj3h7"();
@@ -2480,6 +2480,11 @@ CREATE TRIGGER "__sealed"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__sealed_rubric_block_view_2bgrc4xtfm"();
 
 CREATE TRIGGER "__sealed"
+  AFTER INSERT ON "qti"."scope"
+  REFERENCING NEW TABLE AS "news"
+  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__sealed_scope_2plpyjy4yh"();
+
+CREATE TRIGGER "__sealed"
   AFTER INSERT ON "qti"."scorer_rubric"
   REFERENCING NEW TABLE AS "news"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__sealed_scorer_rubric_4jrbxxyxht"();
@@ -2539,11 +2544,6 @@ CREATE TRIGGER "__sealed"
   REFERENCING NEW TABLE AS "news"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__sealed_test_root_7u6puplt24"();
 
-CREATE TRIGGER "__sealed"
-  AFTER INSERT ON "qti"."test_scope"
-  REFERENCING NEW TABLE AS "news"
-  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__sealed_test_scope_h2wz6ifazm"();
-
 CREATE TRIGGER "__capture_delete"
   AFTER DELETE ON "qti"."typed_declaration_name"
   REFERENCING OLD TABLE AS "olds"
@@ -2590,32 +2590,32 @@ CREATE TRIGGER "__capture_update"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__capture_canonical_232_fa_50_baa_3182_ee_update_drkpka6n4u"();
 
 CREATE TRIGGER "__capture_delete"
-  AFTER DELETE ON "qti_traits"."__stored_gtia2e2bzi"
+  AFTER DELETE ON "qti_traits"."__stored_777g3rfdw5"
   REFERENCING OLD TABLE AS "olds"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__capture_item_ref_trait_item_delete_dptjrezrud"();
 
 CREATE TRIGGER "__capture_insert"
-  AFTER INSERT ON "qti_traits"."__stored_gtia2e2bzi"
+  AFTER INSERT ON "qti_traits"."__stored_777g3rfdw5"
   REFERENCING NEW TABLE AS "news"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__capture_item_ref_trait_item_insert_tdhhtsl74g"();
 
 CREATE TRIGGER "__capture_update"
-  AFTER UPDATE ON "qti_traits"."__stored_gtia2e2bzi"
+  AFTER UPDATE ON "qti_traits"."__stored_777g3rfdw5"
   REFERENCING OLD TABLE AS "olds" NEW TABLE AS "news"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__capture_item_ref_trait_item_update_xhscyxfi7k"();
 
 CREATE TRIGGER "__capture_delete"
-  AFTER DELETE ON "qti_traits"."__stored_zhqhixrj6e"
+  AFTER DELETE ON "qti_traits"."__stored_tptoirumbk"
   REFERENCING OLD TABLE AS "olds"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__capture_item_trait_delete_xbfjt3iduh"();
 
 CREATE TRIGGER "__capture_insert"
-  AFTER INSERT ON "qti_traits"."__stored_zhqhixrj6e"
+  AFTER INSERT ON "qti_traits"."__stored_tptoirumbk"
   REFERENCING NEW TABLE AS "news"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__capture_item_trait_insert_ql5kvtfauq"();
 
 CREATE TRIGGER "__capture_update"
-  AFTER UPDATE ON "qti_traits"."__stored_zhqhixrj6e"
+  AFTER UPDATE ON "qti_traits"."__stored_tptoirumbk"
   REFERENCING OLD TABLE AS "olds" NEW TABLE AS "news"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__capture_item_trait_update_rclrcf6ew7"();
 
@@ -2707,12 +2707,24 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_t
 AS $$
 BEGIN
   IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(CustomOperatorCall) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
-  IF "pg_catalog"."record_image_ne"((OLD."class_name", OLD."definition", OLD."element_children", OLD."has_open_attribute", OLD."language", OLD."package", OLD."path", OLD."start"), (NEW."class_name", NEW."definition", NEW."element_children", NEW."has_open_attribute", NEW."language", NEW."package", NEW."path", NEW."start")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(CustomOperatorCall) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
+  IF "pg_catalog"."record_image_ne"((OLD."class_name", OLD."element_children", OLD."has_open_attribute", OLD."language", OLD."package", OLD."path", OLD."start"), (NEW."class_name", NEW."element_children", NEW."has_open_attribute", NEW."language", NEW."package", NEW."path", NEW."start")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(CustomOperatorCall) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
   RETURN NEW;
 END
 $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__immutable_custom_operator_call_piypnnutei"() FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION "qti"."__immutable_custom_operator_definition_q6625nt2uf"() RETURNS "pg_catalog"."trigger"
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
+AS $$
+BEGIN
+  IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(CustomOperatorDefinition) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
+  IF "pg_catalog"."record_image_ne"((OLD."definition", OLD."package", OLD."path", OLD."start"), (NEW."definition", NEW."package", NEW."path", NEW."start")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(CustomOperatorDefinition) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
+  RETURN NEW;
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION "qti"."__immutable_custom_operator_definition_q6625nt2uf"() FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "qti"."__immutable_custom_operator_operand_cb6yunvw4m"() RETURNS "pg_catalog"."trigger"
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
@@ -2845,18 +2857,6 @@ END
 $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__immutable_item_ref_trait_o6iycu6iqi"() FROM PUBLIC;
-
-CREATE OR REPLACE FUNCTION "qti"."__immutable_last_part_pos44drx2m"() RETURNS "pg_catalog"."trigger"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
-AS $$
-BEGIN
-  IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(LastPart) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
-  IF "pg_catalog"."record_image_ne"((OLD."ordinal", OLD."package", OLD."path", OLD."start"), (NEW."ordinal", NEW."package", NEW."path", NEW."start")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(LastPart) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
-  RETURN NEW;
-END
-$$;
-
-REVOKE EXECUTE ON FUNCTION "qti"."__immutable_last_part_pos44drx2m"() FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "qti"."__immutable_late_submission_eypxgsmsej"() RETURNS "pg_catalog"."trigger"
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
@@ -3038,12 +3038,24 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__immutable_rubric_block_view_cj5lc7vpf4"() FROM PUBLIC;
 
+CREATE OR REPLACE FUNCTION "qti"."__immutable_scope_lhkh74zmoc"() RETURNS "pg_catalog"."trigger"
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
+AS $$
+BEGIN
+  IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Scope) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
+  IF "pg_catalog"."record_image_ne"((OLD."package", OLD."path", OLD."scope_kind", OLD."start"), (NEW."package", NEW."path", NEW."scope_kind", NEW."start")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Scope) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
+  RETURN NEW;
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION "qti"."__immutable_scope_lhkh74zmoc"() FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION "qti"."__immutable_scorer_rubric_gkxtbtcjj5"() RETURNS "pg_catalog"."trigger"
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
 AS $$
 BEGIN
   IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(ScorerRubric) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
-  IF "pg_catalog"."record_image_ne"((OLD."id", OLD."package", OLD."path", OLD."start", OLD."use"), (NEW."id", NEW."package", NEW."path", NEW."start", NEW."use")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(ScorerRubric) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
+  IF "pg_catalog"."record_image_ne"((OLD."id", OLD."package", OLD."path", OLD."start", OLD."use", OLD."view"), (NEW."id", NEW."package", NEW."path", NEW."start", NEW."use", NEW."view")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(ScorerRubric) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
   RETURN NEW;
 END
 $$;
@@ -3091,7 +3103,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_t
 AS $$
 BEGIN
   IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Subsection) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
-  IF "pg_catalog"."record_image_ne"((OLD."package", OLD."parent", OLD."part", OLD."path", OLD."section"), (NEW."package", NEW."parent", NEW."part", NEW."path", NEW."section")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Subsection) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
+  IF "pg_catalog"."record_image_ne"((OLD."package", OLD."parent", OLD."path", OLD."section"), (NEW."package", NEW."parent", NEW."path", NEW."section")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(Subsection) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
   RETURN NEW;
 END
 $$;
@@ -3139,24 +3151,12 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_t
 AS $$
 BEGIN
   IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(TestRoot) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
-  IF "pg_catalog"."record_image_ne"((OLD."package", OLD."path", OLD."root", OLD."start", OLD."test"), (NEW."package", NEW."path", NEW."root", NEW."start", NEW."test")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(TestRoot) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
+  IF "pg_catalog"."record_image_ne"((OLD."package", OLD."parts", OLD."path", OLD."root", OLD."start", OLD."test"), (NEW."package", NEW."parts", NEW."path", NEW."root", NEW."start", NEW."test")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(TestRoot) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
   RETURN NEW;
 END
 $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__immutable_test_root_75pnarnmqn"() FROM PUBLIC;
-
-CREATE OR REPLACE FUNCTION "qti"."__immutable_test_scope_3nrnrwdjj3"() RETURNS "pg_catalog"."trigger"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
-AS $$
-BEGIN
-  IF TG_OP = 'DELETE'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a DELETE of an immutable relation removes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(TestScope) among the schema''s rules: a closed relation''s facts are never removed'::"pg_catalog"."text"; END IF;
-  IF "pg_catalog"."record_image_ne"((OLD."package", OLD."path", OLD."scope_kind", OLD."start"), (NEW."package", NEW."path", NEW."scope_kind", NEW."start")) THEN RAISE EXCEPTION 'an UPDATE of an immutable relation changes its row' USING ERRCODE = 'insufficient_privilege'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'declare mutable(TestScope) among the schema''s rules, or insert a fact that supersedes it'::"pg_catalog"."text"; END IF;
-  RETURN NEW;
-END
-$$;
-
-REVOKE EXECUTE ON FUNCTION "qti"."__immutable_test_scope_3nrnrwdjj3"() FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "qti"."__immutable_typed_declaration_name_hagbl7l3ut"() RETURNS "pg_catalog"."trigger"
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
@@ -3251,6 +3251,14 @@ CREATE TRIGGER "__truncate"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 CREATE TRIGGER "__immutable"
+  BEFORE UPDATE OR DELETE ON "qti"."custom_operator_definition"
+  FOR EACH ROW EXECUTE FUNCTION "qti"."__immutable_custom_operator_definition_q6625nt2uf"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "qti"."custom_operator_definition"
+  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
+
+CREATE TRIGGER "__immutable"
   BEFORE UPDATE OR DELETE ON "qti"."custom_operator_operand"
   FOR EACH ROW EXECUTE FUNCTION "qti"."__immutable_custom_operator_operand_cb6yunvw4m"();
 
@@ -3336,14 +3344,6 @@ CREATE TRIGGER "__immutable"
 
 CREATE TRIGGER "__truncate"
   BEFORE TRUNCATE ON "qti"."item_ref_trait"
-  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
-
-CREATE TRIGGER "__immutable"
-  BEFORE UPDATE OR DELETE ON "qti"."last_part"
-  FOR EACH ROW EXECUTE FUNCTION "qti"."__immutable_last_part_pos44drx2m"();
-
-CREATE TRIGGER "__truncate"
-  BEFORE TRUNCATE ON "qti"."last_part"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 CREATE TRIGGER "__immutable"
@@ -3467,6 +3467,14 @@ CREATE TRIGGER "__truncate"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 CREATE TRIGGER "__immutable"
+  BEFORE UPDATE OR DELETE ON "qti"."scope"
+  FOR EACH ROW EXECUTE FUNCTION "qti"."__immutable_scope_lhkh74zmoc"();
+
+CREATE TRIGGER "__truncate"
+  BEFORE TRUNCATE ON "qti"."scope"
+  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
+
+CREATE TRIGGER "__immutable"
   BEFORE UPDATE OR DELETE ON "qti"."scorer_rubric"
   FOR EACH ROW EXECUTE FUNCTION "qti"."__immutable_scorer_rubric_gkxtbtcjj5"();
 
@@ -3539,14 +3547,6 @@ CREATE TRIGGER "__truncate"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 CREATE TRIGGER "__immutable"
-  BEFORE UPDATE OR DELETE ON "qti"."test_scope"
-  FOR EACH ROW EXECUTE FUNCTION "qti"."__immutable_test_scope_3nrnrwdjj3"();
-
-CREATE TRIGGER "__truncate"
-  BEFORE TRUNCATE ON "qti"."test_scope"
-  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
-
-CREATE TRIGGER "__immutable"
   BEFORE UPDATE OR DELETE ON "qti"."typed_declaration_name"
   FOR EACH ROW EXECUTE FUNCTION "qti"."__immutable_typed_declaration_name_hagbl7l3ut"();
 
@@ -3575,17 +3575,17 @@ CREATE TRIGGER "__truncate"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 CREATE TRIGGER "__truncate"
-  BEFORE TRUNCATE ON "qti_traits"."__stored_gtia2e2bzi"
+  BEFORE TRUNCATE ON "qti_traits"."__stored_777g3rfdw5"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 CREATE TRIGGER "__truncate"
-  BEFORE TRUNCATE ON "qti_traits"."__stored_zhqhixrj6e"
+  BEFORE TRUNCATE ON "qti_traits"."__stored_tptoirumbk"
   FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__truncate_guard"();
 
 -- The full violation query of law __item_ref_trait_item_in_item_trait_yhhgyu2655.
 DO $$
 BEGIN
-  PERFORM 1 FROM (SELECT "r1"."c19", "r1"."c20", "r1"."c21" FROM (SELECT DISTINCT "r2"."item_package", "r2"."document", "r2"."trait" FROM "qti_traits"."__stored_gtia2e2bzi" AS "r2" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r4"."package" FROM "qti_traits"."__stored_zhqhixrj6e" AS "r4" WHERE "r4"."package" = "r2"."item_package" AND "r4"."path" = "r2"."document" AND "r4"."trait" = "r2"."trait" OFFSET 0) AS "r3"("c16"))) AS "r1"("c19", "c20", "c21")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'law __item_ref_trait_item_in_item_trait_yhhgyu2655 is violated by existing rows' USING ERRCODE = 'integrity_constraint_violation'::"pg_catalog"."text", CONSTRAINT = '__item_ref_trait_item_in_item_trait_yhhgyu2655'::"pg_catalog"."text"; END IF;
+  PERFORM 1 FROM (SELECT "r1"."c19", "r1"."c20", "r1"."c21" FROM (SELECT DISTINCT "r2"."item_package", "r2"."document", "r2"."trait" FROM "qti_traits"."__stored_777g3rfdw5" AS "r2" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r4"."package" FROM "qti_traits"."__stored_tptoirumbk" AS "r4" WHERE "r4"."package" = "r2"."item_package" AND "r4"."path" = "r2"."document" AND "r4"."trait" = "r2"."trait" OFFSET 0) AS "r3"("c16"))) AS "r1"("c19", "c20", "c21")) AS "found"; IF FOUND THEN RAISE EXCEPTION 'law __item_ref_trait_item_in_item_trait_yhhgyu2655 is violated by existing rows' USING ERRCODE = 'integrity_constraint_violation'::"pg_catalog"."text", CONSTRAINT = '__item_ref_trait_item_in_item_trait_yhhgyu2655'::"pg_catalog"."text"; END IF;
 END
 $$;
 
@@ -3647,6 +3647,8 @@ COMMENT ON FUNCTION "qti"."__sealed_choice_z37ptomsgz"() IS 'seal guard of Choic
 
 COMMENT ON FUNCTION "qti"."__sealed_custom_operator_call_nxgijthvpa"() IS 'seal guard of CustomOperatorCall under unit Package';
 
+COMMENT ON FUNCTION "qti"."__sealed_custom_operator_definition_d2k6tu6yjo"() IS 'seal guard of CustomOperatorDefinition under unit Package';
+
 COMMENT ON FUNCTION "qti"."__sealed_custom_operator_operand_d4whmlk4qv"() IS 'seal guard of CustomOperatorOperand under unit Package';
 
 COMMENT ON FUNCTION "qti"."__sealed_declaration_name_6r2rx5ewnl"() IS 'seal guard of DeclarationName under unit Package';
@@ -3668,8 +3670,6 @@ COMMENT ON FUNCTION "qti"."__sealed_item_mode_4mj3rmwt3v"() IS 'seal guard of It
 COMMENT ON FUNCTION "qti"."__sealed_item_ref_section_ptaiipgavi"() IS 'seal guard of ItemRefSection under unit Package';
 
 COMMENT ON FUNCTION "qti"."__sealed_item_ref_trait_ueh2of27ay"() IS 'seal guard of ItemRefTrait under unit Package';
-
-COMMENT ON FUNCTION "qti"."__sealed_last_part_tsf4ybbyzo"() IS 'seal guard of LastPart under unit Package';
 
 COMMENT ON FUNCTION "qti"."__sealed_late_submission_hf4g4nj3h7"() IS 'seal guard of LateSubmission under unit Package';
 
@@ -3701,6 +3701,8 @@ COMMENT ON FUNCTION "qti"."__sealed_packaged_reference_ptobs6e2u3"() IS 'seal gu
 
 COMMENT ON FUNCTION "qti"."__sealed_rubric_block_view_2bgrc4xtfm"() IS 'seal guard of RubricBlockView under unit Package';
 
+COMMENT ON FUNCTION "qti"."__sealed_scope_2plpyjy4yh"() IS 'seal guard of Scope under unit Package';
+
 COMMENT ON FUNCTION "qti"."__sealed_scorer_rubric_4jrbxxyxht"() IS 'seal guard of ScorerRubric under unit Package';
 
 COMMENT ON FUNCTION "qti"."__sealed_section_vxgr6fzqmj"() IS 'seal guard of Section under unit Package';
@@ -3718,8 +3720,6 @@ COMMENT ON FUNCTION "qti"."__sealed_test_part_2mil3r7oxg"() IS 'seal guard of Te
 COMMENT ON FUNCTION "qti"."__sealed_test_part_title_ngphxkbsce"() IS 'seal guard of TestPartTitle under unit Package';
 
 COMMENT ON FUNCTION "qti"."__sealed_test_root_7u6puplt24"() IS 'seal guard of TestRoot under unit Package';
-
-COMMENT ON FUNCTION "qti"."__sealed_test_scope_h2wz6ifazm"() IS 'seal guard of TestScope under unit Package';
 
 COMMENT ON FUNCTION "qti"."__sealed_typed_declaration_name_wxtlw26w74"() IS 'seal guard of TypedDeclarationName under unit Package';
 
@@ -3899,6 +3899,8 @@ COMMENT ON FUNCTION "qti"."__immutable_content_trjrn7kzvd"() IS 'immutability gu
 
 COMMENT ON FUNCTION "qti"."__immutable_custom_operator_call_piypnnutei"() IS 'immutability guard of CustomOperatorCall';
 
+COMMENT ON FUNCTION "qti"."__immutable_custom_operator_definition_q6625nt2uf"() IS 'immutability guard of CustomOperatorDefinition';
+
 COMMENT ON FUNCTION "qti"."__immutable_custom_operator_operand_cb6yunvw4m"() IS 'immutability guard of CustomOperatorOperand';
 
 COMMENT ON FUNCTION "qti"."__immutable_declaration_name_on7hrafiqb"() IS 'immutability guard of DeclarationName';
@@ -3920,8 +3922,6 @@ COMMENT ON FUNCTION "qti"."__immutable_item_mode_67els2w5yt"() IS 'immutability 
 COMMENT ON FUNCTION "qti"."__immutable_item_ref_section_wrf7ymawk2"() IS 'immutability guard of ItemRefSection';
 
 COMMENT ON FUNCTION "qti"."__immutable_item_ref_trait_o6iycu6iqi"() IS 'immutability guard of ItemRefTrait';
-
-COMMENT ON FUNCTION "qti"."__immutable_last_part_pos44drx2m"() IS 'immutability guard of LastPart';
 
 COMMENT ON FUNCTION "qti"."__immutable_late_submission_eypxgsmsej"() IS 'immutability guard of LateSubmission';
 
@@ -3953,6 +3953,8 @@ COMMENT ON FUNCTION "qti"."__immutable_packaged_reference_aehxlwefpl"() IS 'immu
 
 COMMENT ON FUNCTION "qti"."__immutable_rubric_block_view_cj5lc7vpf4"() IS 'immutability guard of RubricBlockView';
 
+COMMENT ON FUNCTION "qti"."__immutable_scope_lhkh74zmoc"() IS 'immutability guard of Scope';
+
 COMMENT ON FUNCTION "qti"."__immutable_scorer_rubric_gkxtbtcjj5"() IS 'immutability guard of ScorerRubric';
 
 COMMENT ON FUNCTION "qti"."__immutable_section_p2ucvywijz"() IS 'immutability guard of Section';
@@ -3970,8 +3972,6 @@ COMMENT ON FUNCTION "qti"."__immutable_test_part_l6nr4dczyk"() IS 'immutability 
 COMMENT ON FUNCTION "qti"."__immutable_test_part_title_ytf2zuoxaj"() IS 'immutability guard of TestPartTitle';
 
 COMMENT ON FUNCTION "qti"."__immutable_test_root_75pnarnmqn"() IS 'immutability guard of TestRoot';
-
-COMMENT ON FUNCTION "qti"."__immutable_test_scope_3nrnrwdjj3"() IS 'immutability guard of TestScope';
 
 COMMENT ON FUNCTION "qti"."__immutable_typed_declaration_name_hagbl7l3ut"() IS 'immutability guard of TypedDeclarationName';
 

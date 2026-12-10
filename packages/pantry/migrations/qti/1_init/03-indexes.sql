@@ -18,9 +18,11 @@ CREATE INDEX "__package_manifest_ix_digest_dy6ktwxraf" ON "qti"."package_manifes
 
 CREATE INDEX "__packaged_reference_ix_package_target_target_root_d6o7xuvc6z" ON "qti"."packaged_reference" USING btree ("package", "target", "target_root");
 
+CREATE INDEX "__rubric_block_view_ix_package_path_scope_aujsqjmnic" ON "qti"."rubric_block_view" USING btree ("package", "path", "scope");
+
 CREATE INDEX "__section_ix_package_part_path_nbzxkdrpoe" ON "qti"."section" USING btree ("package", "part", "path");
 
-CREATE INDEX "__subsection_ix_package_parent_part_path_j4ehz7rhua" ON "qti"."subsection" USING btree ("package", "parent", "part", "path");
+CREATE INDEX "__subsection_ix_package_parent_path_rff2i7ozkp" ON "qti"."subsection" USING btree ("package", "parent", "path");
 
 CREATE INDEX "__test_member_ix_document_item_package_root_kmuzhfjuf7" ON "qti"."test_member" USING btree ("document", "item_package", "root");
 
@@ -32,7 +34,7 @@ CREATE INDEX "__test_part_ix_path_package_d_76_bdvvcwx_pred_wawwmr6nbr" ON "qti"
 
 CREATE INDEX "__typed_declaration_name_ix_package_path_base_type_raayld66ck" ON "qti"."typed_declaration_name" USING btree ("package", "path", "base_type");
 
-CREATE INDEX "__item_ref_trait_item_ix_document_item_package_tsenwf24z2" ON "qti_traits"."__stored_gtia2e2bzi" USING btree ("document", "item_package", "trait");
+CREATE INDEX "__item_ref_trait_item_ix_document_item_package_tsenwf24z2" ON "qti_traits"."__stored_777g3rfdw5" USING btree ("document", "item_package", "trait");
 
 COMMENT ON INDEX "qti"."__adaptive_pool_item_ix_package_path_section_qjl4n45qfj" IS 'btree index AdaptivePoolItem(package, path, section)';
 
@@ -54,9 +56,11 @@ COMMENT ON INDEX "qti"."__package_manifest_ix_digest_dy6ktwxraf" IS 'btree index
 
 COMMENT ON INDEX "qti"."__packaged_reference_ix_package_target_target_root_d6o7xuvc6z" IS 'btree index PackagedReference(package, target, targetRoot)';
 
+COMMENT ON INDEX "qti"."__rubric_block_view_ix_package_path_scope_aujsqjmnic" IS 'btree index RubricBlockView(package, path, scope)';
+
 COMMENT ON INDEX "qti"."__section_ix_package_part_path_nbzxkdrpoe" IS 'btree index Section(package, part, path)';
 
-COMMENT ON INDEX "qti"."__subsection_ix_package_parent_part_path_j4ehz7rhua" IS 'btree index Subsection(package, parent, part, path)';
+COMMENT ON INDEX "qti"."__subsection_ix_package_parent_path_rff2i7ozkp" IS 'btree index Subsection(package, parent, path)';
 
 COMMENT ON INDEX "qti"."__test_member_ix_document_item_package_root_kmuzhfjuf7" IS 'btree index TestMember(document, itemPackage, root)';
 
