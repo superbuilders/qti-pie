@@ -132,70 +132,48 @@ const siteNodes = g
 /**
  * Each site, by its element: its node's context within its document ({@link siteNodes}) and
  * `external`, whether its href resolves outside the package (its `href` {@link Reference}'s scope,
- * readings `absolute-hrefs` and `href-resolution`): an external include is stored as written and
- * never fetched, and an external section ref names no section of the package.
+ * readings `absolute-hrefs` and `href-resolution`), one `r.exists` probe at the reference's key:
+ * an external include is stored as written and never fetched, and an external section ref names no
+ * section of the package.
  */
-export const sites = g
-  .query(QtiBase)
-  .rule((r) => {
-    const s = g.v(siteNodes, "site");
+export const sites = g.query(QtiBase).rule((r) => {
+  const s = g.v(siteNodes, "site");
 
-    return r
-      .match(siteNodes, s)
-      .match(Reference, {
-        name: "href",
-        package: s.package,
-        path: s.path,
-        scope: "external",
-        start: s.start,
-      })
-      .find({ ...s, external: true });
-  })
-  .rule((r) => {
-    const s = g.v(siteNodes, "site");
-
-    return r
-      .match(siteNodes, s)
-      .where(
-        r.not(Reference, {
-          name: "href",
-          package: s.package,
-          path: s.path,
-          scope: "external",
-          start: s.start,
-        }),
-      )
-      .find({ ...s, external: false });
+  return r.match(siteNodes, s).find({
+    ...s,
+    external: r.exists(Reference, {
+      name: "href",
+      package: s.package,
+      path: s.path,
+      scope: "external",
+      start: s.start,
+    }),
   });
+});
 
 /**
  * Each site's href path, by the site's element, where its href resolves to a path of the package
- * (its `href` {@link ReferencePath}): its `target`, the site's `kind`, and `entry`, whether
- * the package holds an entry at that path, which "File exists" requires. A site that writes no
- * href, or whose href resolves outside the package, has none (spec reading `include-target`).
+ * (its `href` {@link ReferencePath}): its `target`, the site's `kind`, and `entry`, whether the
+ * package holds an entry at that path, one `r.exists` probe at the entry's key, which "File exists"
+ * requires. A site that writes no href, or whose href resolves outside the package, has none (spec
+ * reading `include-target`).
  */
-export const sitePaths = g
-  .query(QtiBase)
-  .rule((r) => {
-    const { kind, package: pkg, path, start } = g.v(siteNodes, "site");
-    const { target } = g.v(ReferencePath, "href");
+export const sitePaths = g.query(QtiBase).rule((r) => {
+  const { kind, package: pkg, path, start } = g.v(siteNodes, "site");
+  const { target } = g.v(ReferencePath, "href");
 
-    return r
-      .match(siteNodes, { kind, package: pkg, path, start })
-      .match(ReferencePath, { name: "href", package: pkg, path, start, target })
-      .match(Entry, { package: pkg, path: target })
-      .find({ entry: true, kind, package: pkg, path, start, target });
-  })
-  .rule((r) => {
-    const { kind, package: pkg, path, start } = g.v(siteNodes, "site");
-    const { target } = g.v(ReferencePath, "href");
-
-    return r
-      .match(siteNodes, { kind, package: pkg, path, start })
-      .match(ReferencePath, { name: "href", package: pkg, path, start, target })
-      .where(r.not(Entry, { package: pkg, path: target }))
-      .find({ entry: false, kind, package: pkg, path, start, target });
-  });
+  return r
+    .match(siteNodes, { kind, package: pkg, path, start })
+    .match(ReferencePath, { name: "href", package: pkg, path, start, target })
+    .find({
+      entry: r.exists(Entry, { package: pkg, path: target }),
+      kind,
+      package: pkg,
+      path,
+      start,
+      target,
+    });
+});
 
 /**
  * {@link sites} as a relation of `Qti`, which "Include target", "Section ref target" and "Test
