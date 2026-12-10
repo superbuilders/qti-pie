@@ -15,10 +15,12 @@
  *   declares, one of an item's built-ins (reading `prefixed-built-in-variables`) or a name a
  *   variable mapping of the item ref gives one of the item's outcomes (reading
  *   `variable-mapping-adds-name`), any name through an item ref that names no item document, an LTI
- *   link or an href outside the package, read unchecked (reading `mapping-and-default-names`); or a
- *   test part, a section or a section ref and its built-in `duration` (§2.8.5: "The values of these
- *   durations can be refered to during outcome-processing by using the variable name duration
- *   prefixed with the identifier of the part or section followed by the period character");
+ *   link or an href outside the package, read unchecked (reading `mapping-and-default-names`), save
+ *   through one that names another package's item by `qti-package:`, whose name "Variable declared"
+ *   holds to the item in its own package ({@link ForeignReading}); or a test part, a section or a
+ *   section ref and its built-in `duration` (§2.8.5: "The values of these durations can be refered
+ *   to during outcome-processing by using the variable name duration prefixed with the identifier
+ *   of the part or section followed by the period character");
  * - **numbered**, `SCOPE.N.VAR`: an item ref a selection with replacement can repeat, an instance
  *   number at least 1 and a variable of its item (reading `numbered-reference`), as the importer
  *   states it (`NumberedReading`).
@@ -59,6 +61,7 @@ import {
   testInstances,
   variableMappingRows,
 } from "#pantry/qti/overlay-queries/tests.ts";
+import { PackageItemRef } from "#pantry/qti/package.ts";
 import { ItemRefDocument } from "#pantry/qti/tests.ts";
 import { setterKinds } from "#pantry/vocab/terms/expression-types.ts";
 import {
@@ -1720,6 +1723,141 @@ const PrefixedMapResponsePoint = g.derived(
 );
 
 /**
+ * Each item ref of a test's assembly that names an item of another package by the scheme
+ * `qti-package:` (its `PackageItemRef`, spec reading `package-item-ref`), by the test and the item
+ * ref's placement, with its identifier and the item's package and document, `itemPackage` and
+ * `itemPath`. Such an item ref names no item document of the test's package, so the test's
+ * readings read a prefixed reference through it as through a link ({@link linkScopes}), unchecked;
+ * {@link ForeignPrefixedRead} and {@link ForeignReading} are where its name is checked. An item
+ * ref a selection with replacement can repeat is none of these: its numbered readings (reading
+ * `numbered-reference`) stay a link's.
+ */
+const foreignScopes = g.query(QtiViews).rule((r) => {
+  const { assembly, identifier, package: pkg, path, start } = g.v(assembledScopes, "scope");
+  const { itemPackage, itemPath } = g.v(PackageItemRef, "item");
+
+  return r
+    .match(assembledScopes, { assembly, identifier, kind: itemRefKind, package: pkg, path, start })
+    .match(PackageItemRef, { itemPackage, itemPath, package: pkg, path, start })
+    .where(r.not(assembledReplaceableRows, { assembly, package: pkg, path, start }))
+    .find({ assembly, identifier, itemPackage, itemPath, package: pkg, path, start });
+});
+
+/**
+ * Each placed reference that reads a prefix through an item ref of {@link foreignScopes}: its text
+ * the item ref's identifier, a period and more (§7.47, "the item identifier prefixing technique"),
+ * by the test and the reference. What "Variable declared" holds to a reading of the item in its own
+ * package ({@link ForeignReading}), as a reading through an item ref of the test's own package is
+ * held by {@link itemVariables}.
+ */
+const ForeignPrefixedRead = g.derived(
+  "ForeignPrefixedRead",
+  g.query(QtiViews).rule((r) => {
+    const {
+      assembly,
+      attribute,
+      identifier,
+      package: pkg,
+      path,
+      start,
+    } = g.v(prefixingReferences, "reference");
+    const { identifier: scopeName } = g.v(foreignScopes, "scope");
+
+    return r
+      .match(prefixingReferences, { assembly, attribute, identifier, package: pkg, path, start })
+      .match(foreignScopes, { assembly, identifier: scopeName, package: pkg })
+      .where(g.Text.startsWith(identifier, g.Text.concat(scopeName, ".")))
+      .find({ assembly, attribute, package: pkg, path, start });
+  }),
+);
+
+/**
+ * Each {@link ForeignPrefixedRead} whose name a variable of the item names in the item's own
+ * package, by the test and the reference: one the item declares (§7.47), one of an item's
+ * built-ins (reading `prefixed-built-in-variables`), or one a variable mapping of the item ref
+ * gives one of the item's outcomes (§7.48, reading `variable-mapping-adds-name`), whose source
+ * "Variable mapping source" holds to the item's declarations.
+ */
+const ForeignReading = g.derived(
+  "ForeignReading",
+  g
+    .query(QtiViews)
+    .rule((r) => {
+      const {
+        assembly,
+        attribute,
+        identifier,
+        package: pkg,
+        path,
+        start,
+      } = g.v(prefixingReferences, "reference");
+      const { identifier: scopeName, itemPackage, itemPath } = g.v(foreignScopes, "scope");
+      const { identifier: variable } = g.v(NamedDeclaration, "declared");
+
+      return r
+        .match(prefixingReferences, { assembly, attribute, identifier, package: pkg, path, start })
+        .match(foreignScopes, {
+          assembly,
+          identifier: scopeName,
+          itemPackage,
+          itemPath,
+          package: pkg,
+        })
+        .match(NamedDeclaration, { identifier: variable, package: itemPackage, path: itemPath })
+        .where(r.eq(identifier, g.Text.concat(g.Text.concat(scopeName, "."), variable)))
+        .find({ assembly, attribute, package: pkg, path, start });
+    })
+    .rule((r) => {
+      const {
+        assembly,
+        attribute,
+        identifier,
+        package: pkg,
+        path,
+        start,
+      } = g.v(prefixingReferences, "reference");
+      const { identifier: scopeName, path: scopePath, start: scope } = g.v(foreignScopes, "scope");
+      const { target: variable } = g.v(variableMappingRows, "mapping");
+
+      return r
+        .match(prefixingReferences, { assembly, attribute, identifier, package: pkg, path, start })
+        .match(foreignScopes, {
+          assembly,
+          identifier: scopeName,
+          package: pkg,
+          path: scopePath,
+          start: scope,
+        })
+        .match(variableMappingRows, { package: pkg, path: scopePath, ref: scope, target: variable })
+        .where(r.eq(identifier, g.Text.concat(g.Text.concat(scopeName, "."), variable)))
+        .find({ assembly, attribute, package: pkg, path, start });
+    })
+    .rule((r) => {
+      const {
+        assembly,
+        attribute,
+        identifier,
+        package: pkg,
+        path,
+        start,
+      } = g.v(prefixingReferences, "reference");
+      const { identifier: scopeName } = g.v(foreignScopes, "scope");
+
+      return r
+        .match(prefixingReferences, { assembly, attribute, identifier, package: pkg, path, start })
+        .match(foreignScopes, { assembly, identifier: scopeName, package: pkg })
+        .where(
+          g.Logic.or(
+            spelledItemBuiltIns.map((builtIn) =>
+              g.Logic.eq(identifier, g.Text.concat(g.Text.concat(scopeName, "."), builtIn)),
+            ),
+          ),
+        )
+        .find({ assembly, attribute, package: pkg, path, start });
+    }),
+);
+
+/**
  * The readings' laws, each named by its law:
  *
  * - **"Prefixed reference"** (reading `dotted-reference`): no placed reference has two readings that
@@ -1810,6 +1948,10 @@ export const readingLawsByName = {
       g.on(PlacedTestReference, "package", "assembly", "path", "start", "attribute"),
       g.on(TestReading, "package", "assembly", "path", "start", "attribute"),
     ),
+    g.contained(
+      g.on(ForeignPrefixedRead, "package", "assembly", "path", "start", "attribute"),
+      g.on(ForeignReading, "package", "assembly", "path", "start", "attribute"),
+    ),
   ]),
   "Variable kind": declared("Variable kind", [
     g.contained(
@@ -1841,6 +1983,8 @@ export const readingRelations = [
   PrefixedMapResponsePoint,
   ScopeDurationRead,
   SoleReading,
+  ForeignPrefixedRead,
+  ForeignReading,
   TestReading,
 ] as const;
 

@@ -1,6 +1,6 @@
 /**
- * The item refs `qti/package-item-ref.db.test.ts` imports beside a pool, with PostgreSQL as the
- * judge.
+ * The item refs `qti/package-item-ref.db.test.ts` imports beside a pool, and the reads its tests
+ * make through one of them, with PostgreSQL as the judge.
  */
 
 /**
@@ -88,5 +88,49 @@ export const itemRefRefusals = [
     name: "pkgref_malformed",
     ref: () => ({ href: "qti-package:1pool/items/i.xml", identifier: "i" }),
     rule: "href-form",
+  },
+] as const;
+
+/**
+ * Each read of the pool item `i`'s variables that a test's outcome processing makes through its
+ * item ref `i` by the scheme `qti-package:`, the item ref's content as written, judged as one
+ * through a relative href is: by the declarations of the item in its own package (§7.47, "the item
+ * identifier prefixing technique"; §6.9.40: a variable "that has been declared in a corresponding
+ * variableDeclaration or is one of the built-in variables"). Its label, the package it is imported
+ * as, its outcome processing, which sets the test's float `TOTAL`, and the laws the database
+ * refuses it under, none where it is accepted.
+ */
+export const outcomeReads = [
+  {
+    content: "",
+    label: "the item's float SCORE",
+    laws: [],
+    name: "pkgref_reads",
+    processing:
+      '<qti-set-outcome-value identifier="TOTAL"><qti-variable identifier="i.SCORE"/></qti-set-outcome-value>',
+  },
+  {
+    content: "",
+    label: "the item's built-in numAttempts",
+    laws: [],
+    name: "pkgref_builtin",
+    processing:
+      '<qti-set-outcome-value identifier="TOTAL"><qti-variable identifier="i.numAttempts"/></qti-set-outcome-value>',
+  },
+  {
+    content: "",
+    label: "a variable the item does not declare, i.SCORX",
+    laws: ["Variable declared"],
+    name: "pkgref_undeclared",
+    processing:
+      '<qti-set-outcome-value identifier="TOTAL"><qti-variable identifier="i.SCORX"/></qti-set-outcome-value>',
+  },
+  {
+    content: '<qti-variable-mapping source-identifier="SCORE" target-identifier="MAPPED"/>',
+    label: "the name MAPPED a variable mapping of the item ref gives the item's SCORE",
+    laws: [],
+    name: "pkgref_mapped",
+    processing:
+      '<qti-set-outcome-value identifier="TOTAL"><qti-variable identifier="i.MAPPED"/></qti-set-outcome-value>',
   },
 ] as const;

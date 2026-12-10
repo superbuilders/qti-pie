@@ -148,6 +148,10 @@ CREATE INDEX "__canonical_b_0308_b_4_e_9_a_96_fffe_ix_package_rckogb6ro7" ON "qt
 
 CREATE INDEX "__canonical_b_6608616028711_a_6_ix_package_path_q47poy6s4a" ON "qti"."__stored_3o4dv2qmn3" USING btree ("package", "path", "start");
 
+CREATE INDEX "__canonical_c_0_dd_0842568953_c_6_ix_item_package_fjrpoem4ly" ON "qti"."__stored_xhrwgducuy" USING btree ("item_package", "item_path");
+
+CREATE INDEX "__canonical_c_0_dd_0842568953_c_6_ix_package_path_kcmnmgtg4i" ON "qti"."__stored_xhrwgducuy" USING btree ("package", "path", "start");
+
 CREATE INDEX "__canonical_e_5_d_38_d_2_b_24_b_7_b_315_ix_package_uzy3gyyo3a" ON "qti"."__stored_iyuhvi77lj" USING btree ("package", "path", "value_digest");
 
 CREATE INDEX "__canonical_e_93896_a_5_fdd_581_f_7_ix_package_n3ddlzsdf4" ON "qti"."__stored_qckb3epsfw" USING btree ("package", "assembly", ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"('.QTI_CONTEXT'::"pg_catalog"."text")::bigint));
@@ -167,6 +171,8 @@ CREATE INDEX "__canonical_ef_66_a_91_fe_7_c_4_e_691_ix_package_ia5qa5wdbb" ON "q
 CREATE INDEX "__canonical_ef_66_a_91_fe_7_c_4_e_691_ix_package_fnfofr76nt" ON "qti"."__stored_tzwlrzappi" USING btree ("package", "path", "seps", "start") WHERE "seps" > 0::bigint;
 
 CREATE INDEX "__canonical_f_1_ad_44_ed_747_b_57_cf_ix_assembly_agj6dh5kjw" ON "qti"."__stored_xm6w56aax7" USING btree ("assembly", "package", "instance", "start", "part");
+
+CREATE INDEX "__canonical_fbfac_45909_aea_175_ix_assembly_pg_rcg5oomyff" ON "qti"."__stored_pacnxikngz" USING btree ("assembly", ("pg_catalog"."octet_length"("identifier")), "identifier", "package", "attribute", "path", "start");
 
 CREATE INDEX "__canonical_fdd_9_a_0_aebd_1_fd_9_dc_ix_package_x7gpxro5sp" ON "qti"."__stored_lxxfadqrtn" USING btree ("package", "path", "cn");
 
@@ -424,6 +430,8 @@ COMMENT ON INDEX "qti"."__canonical_1358_dc_7_fa_77_c_2_f_12_ix_package_phdb25cv
 
 COMMENT ON INDEX "qti"."__canonical_1_eb_62_e_46_d_2_d_50661_ix_assembly_qzjekbtgv3" IS 'btree index __canonical_1eb62e46d2d50661(assembly, package, instance, start)';
 
+COMMENT ON INDEX "qti"."__canonical_1_eb_62_e_46_d_2_d_50661_ix_package_sf4ll44ulx" IS 'btree index __canonical_1eb62e46d2d50661(package, assembly, path, start)';
+
 COMMENT ON INDEX "qti"."__canonical_2_ab_71_f_8_da_5_cdfa_9_b_ix_package_7u46cf32nu" IS 'btree index __canonical_2ab71f8da5cdfa9b(package, path, state)';
 
 COMMENT ON INDEX "qti"."__canonical_2_bc_89925068_fbd_14_ix_package_xzxhpjvuvd" IS 'btree index __canonical_2bc89925068fbd14(package, assembly, path, start)';
@@ -470,6 +478,10 @@ COMMENT ON INDEX "qti"."__canonical_b_0308_b_4_e_9_a_96_fffe_ix_package_rckogb6r
 
 COMMENT ON INDEX "qti"."__canonical_b_6608616028711_a_6_ix_package_path_q47poy6s4a" IS 'btree index __canonical_b6608616028711a6(package, path, start)';
 
+COMMENT ON INDEX "qti"."__canonical_c_0_dd_0842568953_c_6_ix_item_package_fjrpoem4ly" IS 'btree index __canonical_c0dd0842568953c6(itemPackage, itemPath)';
+
+COMMENT ON INDEX "qti"."__canonical_c_0_dd_0842568953_c_6_ix_package_path_kcmnmgtg4i" IS 'btree index __canonical_c0dd0842568953c6(package, path, start)';
+
 COMMENT ON INDEX "qti"."__canonical_d_00817_f_75_d_69_d_45_b_ix_package_nmizn35ey6" IS 'btree index __canonical_d00817f75d69d45b(package, path, section)';
 
 COMMENT ON INDEX "qti"."__canonical_e_5_d_38_d_2_b_24_b_7_b_315_ix_package_uzy3gyyo3a" IS 'btree index __canonical_e5d38d2b24b7b315(package, path, valueDigest)';
@@ -491,6 +503,8 @@ COMMENT ON INDEX "qti"."__canonical_ef_66_a_91_fe_7_c_4_e_691_ix_package_ia5qa5w
 COMMENT ON INDEX "qti"."__canonical_ef_66_a_91_fe_7_c_4_e_691_ix_package_fnfofr76nt" IS 'btree index __canonical_ef66a91fe7c4e691(package, path, seps, start) where "seps" > 0::bigint';
 
 COMMENT ON INDEX "qti"."__canonical_f_1_ad_44_ed_747_b_57_cf_ix_assembly_agj6dh5kjw" IS 'btree index __canonical_f1ad44ed747b57cf(assembly, package, instance, start, part)';
+
+COMMENT ON INDEX "qti"."__canonical_fbfac_45909_aea_175_ix_assembly_pg_rcg5oomyff" IS 'btree index __canonical_fbfac45909aea175(assembly, ("pg_catalog"."octet_length"("identifier")), identifier, package, attribute, path, start)';
 
 COMMENT ON INDEX "qti"."__canonical_fdd_9_a_0_aebd_1_fd_9_dc_ix_package_x7gpxro5sp" IS 'btree index __canonical_fdd9a0aebd1fd9dc(package, path, cn)';
 

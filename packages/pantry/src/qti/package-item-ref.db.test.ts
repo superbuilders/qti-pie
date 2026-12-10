@@ -26,7 +26,7 @@ import * as gCompile from "@bjornpagen/grizzle/compile";
 import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
-import { Context, Effect, FileSystem, Layer, Schema } from "effect";
+import { Context, Effect, FileSystem, Layer, Result, Schema } from "effect";
 import { describe } from "vitest";
 import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { primedConnection } from "#pantry/db/connection.ts";
@@ -43,7 +43,7 @@ import { Qti } from "#pantry/qti/schema.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { asi, manifestOf } from "#pantry/test/probe.ts";
-import { itemRefRefusals } from "#pantry/test/package-item-refs.ts";
+import { itemRefRefusals, outcomeReads } from "#pantry/test/package-item-refs.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
 /**
@@ -90,13 +90,31 @@ interface ItemRef {
 }
 
 /**
+ * A test's own outcome declarations and its outcome processing, as written: what its outcome
+ * processing reads of its members' items by a prefixed reference (§7.47).
+ */
+interface TestOutcome {
+  readonly declarations: string;
+  readonly processing: string;
+}
+
+/**
+ * No outcome declaration and no outcome processing.
+ */
+const noOutcome: TestOutcome = { declarations: "", processing: "" };
+
+/**
  * A test package: `test.xml`, one part of one section of `refs` after an item ref to its own item
  * `own` at `items/own.xml`, by a relative href, and that item.
  *
  * @param refs - The section's item refs after its own item's.
+ * @param outcome - Its outcome declarations and outcome processing.
  * @returns Its entries.
  */
-const testEntriesOf = (refs: readonly ItemRef[]): ReadonlyMap<string, Uint8Array> =>
+const testEntriesOf = (
+  refs: readonly ItemRef[],
+  outcome: TestOutcome,
+): ReadonlyMap<string, Uint8Array> =>
   entriesOf({
     "imsmanifest.xml": manifestOf(
       '<resource identifier="RT" type="imsqti_test_xmlv3p0" href="test.xml"><file href="test.xml"/><dependency identifierref="RO"/></resource><resource identifier="RO" type="imsqti_item_xmlv3p0" href="items/own.xml"><file href="items/own.xml"/></resource>',
@@ -104,7 +122,7 @@ const testEntriesOf = (refs: readonly ItemRef[]): ReadonlyMap<string, Uint8Array
     "items/own.xml": itemText("own"),
     "test.xml": [
       '<?xml version="1.0" encoding="UTF-8"?>',
-      `<qti-assessment-test xmlns="${asi}" identifier="t" title="A test across packages">`,
+      `<qti-assessment-test xmlns="${asi}" identifier="t" title="A test across packages">${outcome.declarations}`,
       '  <qti-test-part identifier="part1" navigation-mode="linear" submission-mode="individual">',
       '    <qti-assessment-section identifier="s1" title="A section" visible="true">',
       '      <qti-assessment-item-ref identifier="own" href="items/own.xml"/>',
@@ -114,6 +132,9 @@ const testEntriesOf = (refs: readonly ItemRef[]): ReadonlyMap<string, Uint8Array
       ),
       "    </qti-assessment-section>",
       "  </qti-test-part>",
+      outcome.processing === ""
+        ? ""
+        : `  <qti-outcome-processing>${outcome.processing}</qti-outcome-processing>`,
       "</qti-assessment-test>",
       "",
     ].join("\n"),
@@ -283,6 +304,7 @@ describe("qti/package-item-ref.db.test.ts, on the run's database", () => {
           const dir = yield* scopedPackage(
             testEntriesOf(
               poolRefs.map(({ content, href, identifier }) => ({ content, href, identifier })),
+              noOutcome,
             ),
           );
           const early = refusalOf(
@@ -341,6 +363,40 @@ describe("qti/package-item-ref.db.test.ts, on the run's database", () => {
         }).pipe(Effect.scoped),
     );
 
+    for (const { content, label, laws, name, processing } of outcomeReads) {
+      it.effect(
+        `${laws.length === 0 ? "accepts" : `refuses under ${laws.join(", ")}`} a test whose outcome processing reads ${label}`,
+        () =>
+          Effect.gen(function* outcomeRead() {
+            const held = StoredName.make(`${name}_pool`);
+            const published = yield* importDir(yield* scopedPackage(poolEntries), held);
+            assert.strictEqual(published.outcome, "accepted", `${label}: the pool`);
+
+            const imported = yield* Effect.result(
+              importDir(
+                yield* scopedPackage(
+                  testEntriesOf(
+                    [{ content, href: `qti-package:${held}/items/i.xml`, identifier: "i" }],
+                    {
+                      declarations:
+                        '<qti-outcome-declaration identifier="TOTAL" cardinality="single" base-type="float"/>',
+                      processing,
+                    },
+                  ),
+                ),
+                StoredName.make(name),
+              ),
+            );
+            const refusal = Result.match(imported, {
+              onFailure: refusalOf,
+              onSuccess: (): Refusal => ({ laws: [], message: "accepted", rules: [] }),
+            });
+
+            assert.deepStrictEqual(refusal.laws, laws, `${label}: ${refusal.message}`);
+          }).pipe(Effect.scoped),
+      );
+    }
+
     for (const { label, law, name, ref, rule } of itemRefRefusals) {
       it.effect(`refuses an item ref to ${label} under ${law} alone`, () =>
         Effect.gen(function* refused() {
@@ -350,7 +406,10 @@ describe("qti/package-item-ref.db.test.ts, on the run's database", () => {
 
           const refusal = refusalOf(
             yield* Effect.flip(
-              importDir(yield* scopedPackage(testEntriesOf([ref(held)])), StoredName.make(name)),
+              importDir(
+                yield* scopedPackage(testEntriesOf([ref(held)], noOutcome)),
+                StoredName.make(name),
+              ),
             ),
           );
 

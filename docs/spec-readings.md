@@ -2314,7 +2314,9 @@ against it. A reading that is not an information-model-over-XSD case says which 
   an item ref that names an item is still refused under `variable-mapping-source` where its source is a variable the
   item does not declare, and never as a derived field. The item is the one the item ref names wherever it is held,
   its own package's for a relative `href` or another package's for a `qti-package:` one (reading
-  `package-item-ref`), so both laws read the declarations of the item in its own package. The corpus's LTI item refs (testWithLti) hold neither, so no
+  `package-item-ref`), so both laws read the declarations of the item in its own package, and so does "Variable
+  declared" for a test's prefixed reference through such an item ref: its name is one the item declares in its own
+  package, one of an item's built-ins, or one a variable mapping of the ref gives. The corpus's LTI item refs (testWithLti) hold neither, so no
   verdict moves. This binds pantry and plate alike. This is not a case of documents in conflict. (Decided 2026-11-06
   by W5 seat PE under Bjorn's standing ruling of 2026-11-05 that the spec wins; amended by decision 321 (6).)
   (Proposed in phase 15, 2026-11-06, for the operator; decision 321.) (Restored 2026-11-20 by lane IMPL-TESTS: the
