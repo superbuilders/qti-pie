@@ -10,12 +10,11 @@
  *   its predicate leaves false or NULL, tables and derived relations alike;
  * - A pattern: every value of a field whose type states it inside its domain, as grizzle's evaluator
  *   admits a row (`rowEvaluator`'s `admit`), a row its domain refuses breaking it;
- * - A generated field's law: every row's generated value no NULL, as the evaluator computes it;
  * - A bounded text's bound: no field of a key text type holds more UTF-8 bytes than its type's bound
  *   (`#pantry/test/key-copies.ts` `keyTextBounds`), each declared in `#pantry/qti/limits.ts`.
  *
- * A write the preview refuses before any SQL breaks the law it names (a key's, a generated field's
- * or a counted family's), and leaves every other law unknown. A statement over a derived relation,
+ * A write the preview refuses before any SQL breaks the law it names (a key's or a counted
+ * family's), and leaves every other law unknown. A statement over a derived relation,
  * a rule over a query, is never judged here, since only the database evaluates the query: it is
  * unknown, so its law is never held on the host and never found broken, and the genetic search
  * counts it unjudged, never a disagreement.
@@ -39,7 +38,7 @@ import {
 } from "#pantry/test/host-judge.ts";
 import type { RowReading } from "#pantry/test/host-judge.ts";
 import { identityOf, keyTextBounds } from "#pantry/test/key-copies.ts";
-import { statedLaws, statementLawsOf } from "#pantry/test/law-namer.ts";
+import { oneQtiLaw, statedLaws, statementLawsOf } from "#pantry/test/law-namer.ts";
 
 /**
  * Each statement of `Qti` with its laws, as grizzle's `lawsByStatement` names them
@@ -87,14 +86,10 @@ const unreadChecks: ReadonlySet<LawName> = new Set(
 
 /**
  * The laws no statement states, as grizzle's `lawsOf` lists them, each with the name its entry
- * gives it (`statedLaws`): the primary keys, the domains, the patterns and the generated fields.
+ * gives it (`statedLaws`): the primary keys, the domains and the patterns.
  */
 const writtenLaws = statedLaws().filter(
-  ([law]) =>
-    law.kind === "domain" ||
-    law.kind === "generated" ||
-    law.kind === "pattern" ||
-    law.kind === "primaryKey",
+  ([law]) => law.kind === "domain" || law.kind === "pattern" || law.kind === "primaryKey",
 );
 
 /**
@@ -192,9 +187,9 @@ const patternLaws: readonly PatternLaw[] = writtenLaws.flatMap(([law]) =>
 
 /**
  * Each pattern law's field, as `[relation, field]`: the field of a stored relation whose own
- * pattern law, grizzle's one per field, `sameLaw` holds to be the law. A law of a field the host
- * reads no pattern of here (a generated or accumulated one, whose descriptor carries its type's) is
- * left out, so its verdict is unknown.
+ * pattern law, grizzle's one per field, is the law by its id (`oneQtiLaw`). A law of a field the
+ * host reads no pattern of here (a generated or accumulated one, whose descriptor carries its
+ * type's) is left out, so its verdict is unknown.
  */
 const patternFields: ReadonlyMap<PatternLaw, readonly (readonly [string, string])[]> = (() => {
   const byLaw = new Map<PatternLaw, (readonly [string, string])[]>();
@@ -203,7 +198,7 @@ const patternFields: ReadonlyMap<PatternLaw, readonly (readonly [string, string]
       const law =
         kind === "relation" && patterns !== undefined
           ? patternLaws.find((stated) =>
-              g.sameLaw(stated, {
+              oneQtiLaw(stated, {
                 entry: stated.entry,
                 field,
                 kind: "pattern",
@@ -279,12 +274,6 @@ const boundFields: ReadonlyMap<string, readonly BoundField[]> = new Map(
 );
 
 /**
- * Each generated field's law, with its relation and field.
- */
-const generatedLaws: readonly Extract<g.Law, { readonly kind: "generated" }>[] =
-  writtenLaws.flatMap(([law]) => (law.kind === "generated" ? [law] : []));
-
-/**
  * The verdict of one law over a program's rows.
  */
 type Verdict =
@@ -323,32 +312,6 @@ const patternVerdictOf = (
 };
 
 /**
- * Judge a generated field's law over the rows: broken where grizzle's evaluator computes the field
- * NULL at a row, which its NOT NULL refuses, held where it computes a value at every row, unknown
- * where a row is refused by its domain or its value is unevaluated.
- *
- * @param readings - Each relation's rows, as the evaluator reads them.
- * @param law - The generated field's law.
- * @returns Its verdict.
- */
-const generatedVerdictOf = (
-  readings: ReadonlyMap<string, readonly RowReading[]>,
-  law: Extract<g.Law, { readonly kind: "generated" }>,
-): Verdict => {
-  let unknown = false;
-  for (const { refused, values } of readings.get(law.relation) ?? []) {
-    const value = values[law.field];
-    if (value === null) {
-      return { kind: "broken", witness: `${law.relation}.${law.field} is NULL` };
-    }
-
-    unknown ||= Option.isSome(refused) || value === undefined;
-  }
-
-  return unknown ? { kind: "unknown" } : { kind: "held" };
-};
-
-/**
  * The first law of a name the rows break: the law, as an `invariant-rejected` outcome names it,
  * and the witness, the law as {@link shownOf} writes it and the row that breaks it.
  */
@@ -358,12 +321,11 @@ export interface Broken {
 }
 
 /**
- * Every law {@link hostVerdictOf} can find broken: each law of {@link evaluatedLaws}, each field's
- * pattern law and each generated field's law, that has a name. A law outside it the host never
- * finds broken.
+ * Every law {@link hostVerdictOf} can find broken: each law of {@link evaluatedLaws} and each
+ * field's pattern law, that has a name. A law outside it the host never finds broken.
  */
 export const judgedLaws: readonly g.Law[] = [
-  ...new Set([...evaluatedLaws, ...patternFields.keys(), ...generatedLaws]),
+  ...new Set([...evaluatedLaws, ...patternFields.keys()]),
 ].filter((law) => namesOf.has(law) || checkLaws.has(law));
 
 /**
@@ -390,8 +352,8 @@ export interface HostVerdict {
 }
 
 /**
- * Read each law's verdict over rows the preview gives: each law the host judge judges, each pattern
- * law and each generated field's law.
+ * Read each law's verdict over rows the preview gives: each law the host judge judges and each
+ * pattern law.
  *
  * @param rows - The rows.
  * @returns Each law's verdict, and the rows as grizzle's evaluator reads them.
@@ -409,15 +371,14 @@ const verdictsOver = (rows: Parameters<typeof judge>[0]) => {
     ...[...patternFields].map(
       ([law, fields]) => [law, patternVerdictOf(readings, fields)] as const,
     ),
-    ...generatedLaws.map((law) => [law, generatedVerdictOf(readings, law)] as const),
   ]);
 
   return { readings, verdicts };
 };
 
 /**
- * The verdicts of a write the preview refuses before any SQL: the law it names broken, a key's, a
- * generated field's or a counted family's, and every other law unknown. An insert that does not
+ * The verdicts of a write the preview refuses before any SQL: the law it names broken, a key's or
+ * a counted family's, and every other law unknown. An insert that does not
  * compile is the schema's defect, never a law's verdict, so it fails the case with its
  * CompileError.
  *
@@ -432,10 +393,9 @@ const refusedVerdicts = (
     case "InputRefused": {
       return new Map();
     }
-    case "GeneratedNull":
     case "KeyConflict":
     case "OwnerAbsent": {
-      const law = statedLaws().find(([stated]) => g.sameLaw(stated, refusal.law))?.[0];
+      const law = statedLaws().find(([stated]) => oneQtiLaw(stated, refusal.law))?.[0];
 
       return new Map(
         Option.toArray(Option.fromUndefinedOr(law)).map(

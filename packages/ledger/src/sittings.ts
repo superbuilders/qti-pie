@@ -89,7 +89,7 @@ const microsReach = 10n ** 19n;
 /**
  * A numeric a query computes, a span of microseconds.
  */
-type NumericTerm = g.Term<g.Numeric, unknown, unknown, "numeric", g.Numeric, g.Facts, g.Numeric>;
+type NumericTerm = g.TermOf<typeof g.numeric, unknown, unknown>;
 
 /**
  * Cast a span of microseconds a query computes into {@link Micros}, under grizzle's range guard

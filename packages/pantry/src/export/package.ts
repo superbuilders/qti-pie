@@ -15,8 +15,7 @@
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect, FileSystem, Path, Result, Schema } from "effect";
 import type { PlatformError } from "effect";
-import { pantryPool } from "#pantry/db/layer.ts";
-import { AuthorLogin } from "#pantry/db/served.ts";
+import { AuthorLogin, AuthorPool } from "#pantry/db/served.ts";
 
 import { addRow, emptyScan } from "#pantry/export/pages.ts";
 import { scanXml } from "#pantry/export/render.ts";
@@ -100,11 +99,12 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
 ): Effect.fn.Return<
   readonly ZipEntry[],
   EntriesError,
-  AuthorLogin | gRuntime.DbLayer<AuthorRole> | MediaStore
+  AuthorLogin | AuthorPool | gRuntime.DbLayer<AuthorRole, "transaction"> | MediaStore
 > {
   yield* Effect.annotateCurrentSpan({ package: name });
 
   const login = yield* AuthorLogin;
+  const pool = yield* AuthorPool;
   const store = yield* MediaStore;
   const db = yield* gRuntime.Db.open(login.roles.author, {});
   if ((yield* db.workload.packageOf.once({ facts: {}, params: { package: name } })).size === 0) {
@@ -137,7 +137,7 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
           );
       }
     },
-    { concurrency: pantryPool.max },
+    { concurrency: pool.max },
   );
   yield* Effect.annotateCurrentSpan({
     documents: listed.filter(({ body }) => body.tag === "document").length,

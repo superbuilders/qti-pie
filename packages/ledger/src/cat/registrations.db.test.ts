@@ -318,7 +318,31 @@ const usableOf = (path: TestPath) =>
   });
 
 /**
- * A write of rows as a host states them, through `catRecord`: its result.
+ * A registration's rows of no relation: each relation's facts, empty, which a write's facts state
+ * for every relation the rows a test gives leave out.
+ */
+const noRegistrationRows: CatRegistrationRows = {
+  CatSection: [],
+  CatSectionEnd: [],
+  CatSectionIncident: [],
+  CatSectionIncidentDescription: [],
+  CatSectionIncidentInvalid: [],
+  CatSectionIncidentMinor: [],
+  CatSectionIncidentStatus: [],
+  CatSectionMoment: [],
+  CatSectionRead: [],
+  CatSectionReadItem: [],
+  CatSectionReadMetadata: [],
+  CatSectionReadSection: [],
+  CatSectionReadUsagedata: [],
+  CatSectionRequest: [],
+  CatSectionRequestMetadata: [],
+  CatSectionRequestUsagedata: [],
+};
+
+/**
+ * A write of rows as a host states them, through `catRecord`: its result. Its facts are total
+ * over the write's members, each relation the rows leave out stated empty.
  *
  * @param insert - The rows, by relation.
  * @returns The write's result.
@@ -328,7 +352,12 @@ const recordOf = (insert: Partial<CatRegistrationRows>) =>
     const { suite } = yield* SuiteLogin;
     const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
 
-    return yield* Effect.result(db.workload.catRecord.once({ facts: { insert }, params: {} }));
+    return yield* Effect.result(
+      db.workload.catRecord.once({
+        facts: { insert: { ...noRegistrationRows, ...insert } },
+        params: {},
+      }),
+    );
   });
 
 /**

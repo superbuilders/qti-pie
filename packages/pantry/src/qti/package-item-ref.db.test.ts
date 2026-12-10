@@ -21,6 +21,7 @@
  * §5.152.1).
  */
 import * as g from "@bjornpagen/grizzle";
+import { pantryConnections } from "#pantry/db/pool.ts";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import path from "node:path";
@@ -205,6 +206,7 @@ const itemRefReads = {
  * committed.
  */
 const ItemRefReader = g.login(Qti, "author_app", [Author], {
+  connections: pantryConnections,
   workload: [g.workload(Author, itemRefReads)],
 });
 
@@ -213,7 +215,7 @@ const ItemRefReader = g.login(Qti, "author_app", [Author], {
  */
 class ItemRefLogin extends Context.Service<
   ItemRefLogin,
-  gRuntime.ServedLogin<typeof ItemRefReader>
+  gRuntime.ServedLogin<typeof ItemRefReader, "transaction">
 >()("@qti-pie/pantry/package-item-ref.db.test/ItemRefLogin") {}
 
 /**
@@ -235,7 +237,7 @@ const ItemRefReaderLayer = Layer.unwrap(
     const connection = yield* primedConnection(reader);
 
     return Layer.merge(
-      gRuntime.DbLayer.make({ ...connection, login: reader, pool: { max: 1 } }),
+      gRuntime.DbLayer.make({ ...connection, login: reader, pool: { kind: "kept", max: 1 } }),
       Layer.succeed(ItemRefLogin, reader),
     );
   }),

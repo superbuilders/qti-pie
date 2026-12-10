@@ -83,7 +83,7 @@ export const SubmissionKind = g.closed.unordered("SubmissionKind", ["default", "
 export const Submission = g.variant("Submission", SubmissionKind, {
   default: {},
   posted: {},
-  save: { at: g.instant },
+  save: { at: g.instant.stored },
 });
 
 /**
@@ -104,7 +104,7 @@ export const PriorKind = g.closed.unordered("PriorKind", ["after", "first"]);
  * ("One prior an attempt" holds exactly one of the two at a graded attempt).
  */
 export const PriorGrade = g.variant("PriorGrade", PriorKind, {
-  after: { at: g.instant, completionStatus: g.closedId(CompletionStatus) },
+  after: { at: g.instant.stored, completionStatus: g.closedId(CompletionStatus) },
   first: {},
 });
 
@@ -715,7 +715,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const imaged = (row: { readonly value: Parameters<typeof QtiValue.digest>[0] }) => ({
     ...tagged(row),
-    image: named("Value digest", g.generated(g.sha256, QtiValue.digest(row.value))),
+    image: g.generated(g.sha256, QtiValue.digest(row.value)),
   });
 
   /**

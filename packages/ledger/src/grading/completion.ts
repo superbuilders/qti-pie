@@ -84,7 +84,7 @@ export interface CompletionRows extends Pick<
     SubmissionRows & {
       readonly at: bigint;
       readonly completionStatus: string;
-      readonly count: readonly { readonly count: bigint }[];
+      readonly count: { readonly count: bigint };
       readonly package: string;
       readonly path: string;
     })[];
@@ -537,7 +537,7 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
               Number(rows.endDurations.find((one) => sameItem(one, each))?.micros ?? 0n) /
               1_000_000,
             item,
-            numAttempts: each.count[0]?.count ?? 0n,
+            numAttempts: each.count.count,
             outcomes: outcomesOf(item, values, each.completionStatus),
             ref: { identifier: member.item, occurrence: 1n },
             responses: yield* carriedResponsesOf(item, each, values, take),

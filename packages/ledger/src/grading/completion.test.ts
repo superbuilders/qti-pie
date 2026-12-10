@@ -29,7 +29,7 @@ import type { PendingRows } from "#ledger/grading/sitting-input.ts";
  */
 const attemptOf = (recorded: readonly Reply[]): PendingRows => ({
   at: 10n,
-  count: [],
+  count: { count: 0n },
   declines: [],
   demands: [],
   duration: 0n,

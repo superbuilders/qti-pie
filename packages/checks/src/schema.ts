@@ -43,6 +43,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
+import type { LoginLimit } from "@qti-pie/pantry/qti/logins.ts";
 import { checkCodes, checkIds } from "@qti-pie/plate/alpha/checks";
 import { gateGrades } from "@qti-pie/plate/alpha/mastery-gate";
 import { identifierMaxBytes, identifierPattern, storePattern } from "#checks/identifier.ts";
@@ -50,7 +51,7 @@ import { identifierMaxBytes, identifierPattern, storePattern } from "#checks/ide
 /**
  * A test identifier, as the column admits it.
  */
-const TestIdentifier = g.str.bytes(identifierMaxBytes, g.str.regex(identifierPattern));
+const TestIdentifier = g.str.and(g.str.bytes(identifierMaxBytes), g.str.regex(identifierPattern));
 
 /**
  * Any text, an identifier the test column refused among them.
@@ -118,7 +119,7 @@ const CheckCode = g.closed.relation(
  * Where in a subject a refusal points: empty for the whole document, else a path the registry
  * writes (`qti-test-part[0]/section[0]/item-ref[3]`, `metadata.notepad`).
  */
-const PathField = g.str.bytes(256, g.str.regex("^[A-Za-z0-9.\\[\\]/-]*$"));
+const PathField = g.str.and(g.str.bytes(256), g.str.regex("^[A-Za-z0-9.\\[\\]/-]*$"));
 
 /**
  * Why, in words, as the registry writes it.
@@ -775,31 +776,43 @@ const refusedRecords = g.query(Reader).rule((r) => {
 });
 
 /**
- * The ETL's login: a pull opened, its pages loaded, and closed.
+ * The ETL's login: a pull opened, its pages loaded, and closed, at the connection limit its
+ * installation states (pantry's `LoginLimit`).
+ *
+ * @param limit - The installation's connection limit for the login.
+ * @returns The login.
  */
-export const CheckLoaderLogin = g.login(Checks, "check_loader", [Loader], {
-  workload: [g.workload(Loader, { closePull, loadPullPage, openPull })],
-});
+export const checkLoaderOf = (limit: LoginLimit) =>
+  g.login(Checks, "check_loader", [Loader], {
+    connections: limit.connections,
+    workload: [g.workload(Loader, { closePull, loadPullPage, openPull })],
+  });
 
 /**
  * The readers' login: the current state, each pull as itself, and every pull, each read answered
- * at its call's instant and never live, so the login needs no live source.
+ * at its call's instant and never live, so the login needs no live source, at the connection limit
+ * its installation states (pantry's `LoginLimit`).
+ *
+ * @param limit - The installation's connection limit for the login.
+ * @returns The login.
  */
-export const CheckReaderLogin = g.login(Checks, "check_reader", [Reader], {
-  workload: [
-    g.workload(Reader, {
-      currentPassCounts: g.answered(currentPassCounts),
-      currentPasses: g.answered(currentPasses),
-      currentRefusals: g.answered(currentRefusals),
-      currentRefusedCounts: g.answered(currentRefusedCounts),
-      currentRefusedRecordCounts: g.answered(currentRefusedRecordCounts),
-      currentRefusedRecords: g.answered(currentRefusedRecords),
-      currentTestCounts: g.answered(currentTestCounts),
-      donePulls: g.answered(donePulls),
-      pullPassCounts: g.answered(pullPassCounts),
-      pullRefusedCounts: g.answered(pullRefusedCounts),
-      pulls: g.answered(pulls),
-      refusedRecords: g.answered(refusedRecords),
-    }),
-  ],
-});
+export const checkReaderOf = (limit: LoginLimit) =>
+  g.login(Checks, "check_reader", [Reader], {
+    connections: limit.connections,
+    workload: [
+      g.workload(Reader, {
+        currentPassCounts: g.answered(currentPassCounts),
+        currentPasses: g.answered(currentPasses),
+        currentRefusals: g.answered(currentRefusals),
+        currentRefusedCounts: g.answered(currentRefusedCounts),
+        currentRefusedRecordCounts: g.answered(currentRefusedRecordCounts),
+        currentRefusedRecords: g.answered(currentRefusedRecords),
+        currentTestCounts: g.answered(currentTestCounts),
+        donePulls: g.answered(donePulls),
+        pullPassCounts: g.answered(pullPassCounts),
+        pullRefusedCounts: g.answered(pullRefusedCounts),
+        pulls: g.answered(pulls),
+        refusedRecords: g.answered(refusedRecords),
+      }),
+    ],
+  });

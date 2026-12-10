@@ -37,6 +37,7 @@ import type { PackageInputs } from "#pantry/import/write.ts";
 import { boxHolds } from "#pantry/test/box.ts";
 import { writePackage } from "#pantry/test/gen/every-relation.ts";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
+import { oneQtiLaw } from "#pantry/test/law-namer.ts";
 import { hostVerdictOf } from "#pantry/test/gen/genetic/host-laws.ts";
 import { scratchDirectory } from "#pantry/test/scratch.ts";
 import { lawNameOf } from "#pantry/import/refusal.ts";
@@ -190,7 +191,7 @@ const newlyBroken = (planted: PackageInputs, own: PackageInputs): readonly strin
   const before = hostVerdictOf(own).brokenLaws;
 
   return hostVerdictOf(planted)
-    .brokenLaws.filter((law) => !before.some((held) => g.sameLaw(held, law)))
+    .brokenLaws.filter((law) => !before.some((held) => oneQtiLaw(held, law)))
     .map(describeLaw);
 };
 

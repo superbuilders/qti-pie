@@ -30,7 +30,7 @@ export const someText = named("Nonempty text", g.str.regex("^.+$", "su"));
  * nowhere (a candidate is the delivery system's own), of at most {@link learnerIdBytes} UTF-8 bytes.
  * An application's own level states what it is (edullm's Identity level: a Clerk user).
  */
-export const LearnerId = named("Learner id", g.str.bytes(learnerIdBytes, someText));
+export const LearnerId = named("Learner id", g.str.and(g.str.bytes(learnerIdBytes), someText));
 
 /**
  * A sitting's key: the opaque key the application assigns the sitting it serves a learner in (its

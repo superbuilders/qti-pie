@@ -29,7 +29,7 @@
  * application lists it in its grizzle config's `logins`, and publishes each package with
  * `db.workload.publish.once(input)`, `input` {@link publishInputOf}'s, after putting its media in
  * its store, and reports the read-aloud refusals beside it (`readAloudRefused`). pantry's
- * `UploaderApp` is the door only for an installation with no ledger: where the ledger is
+ * `uploaderAppOf`'s login is the door only for an installation with no ledger: where the ledger is
  * installed, its `insertWrite` alone founds a package with no verdict, which "Compiled at
  * publication" refuses as `refused` of kind `above` (`#ledger/publisher.db.test.ts`).
  *
@@ -42,6 +42,7 @@ import { foreignTraitsOf, importRowsOf } from "@qti-pie/pantry/import/program.ts
 import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
 import { PackageName } from "@qti-pie/pantry/qti/limits.ts";
 import { insertWrite, itemTraitsOf, uploaderWrites } from "@qti-pie/pantry/qti/logins.ts";
+import type { LoginLimit } from "@qti-pie/pantry/qti/logins.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import {
   acceptedItem,
@@ -482,10 +483,15 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
  * lists it in its config's `logins` as it is: grizzle installs a login over any level of a listed
  * schema, and a law of a level above it refuses its write as `refused` of kind `above`.
  *
+ * Its installation states its connection limit (pantry's `LoginLimit`): the sessions of the login
+ * its own processes open at once, each process's pool times the processes. No host's number is the
+ * ledger's.
+ *
  * @param delivery - The delivery level.
+ * @param limit - The installation's connection limit for the login.
  * @returns The role and the login.
  */
-export const publisherOf = (delivery: DeliveryLevel) => {
+export const publisherOf = (delivery: DeliveryLevel, limit: LoginLimit) => {
   const Publisher = g.role(
     delivery,
     "publisher",
@@ -556,6 +562,7 @@ export const publisherOf = (delivery: DeliveryLevel) => {
     ),
   );
   const PublisherApp = g.login(delivery, "publisher_app", [Publisher], {
+    connections: limit.connections,
     workload: [g.workload(Publisher, { itemTraitsOf, publish, recordedItemsOf })],
   });
 

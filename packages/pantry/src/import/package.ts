@@ -11,9 +11,9 @@
  * written by the uploader login's `insertWrite` member, the one ChangeSet step
  * (`#pantry/qti/logins.ts`) that `grizzle generate` compiled into the login's served file, applied
  * once to those rows. The caller passes its own `Db`'s workload, of any login whose workload serves
- * `insertWrite` (grizzle's `MemberHandle`), `UploaderApp`'s over `Qti` or an application's own.
- * This module is a convenience over that one apply, made once: it names a refusal's QTI rules, and
- * every other failure is the call's own typed `CallError`.
+ * `insertWrite` (grizzle's `MemberHandle`), `uploaderAppOf`'s login over `Qti` or an application's
+ * own. This module is a convenience over that one apply, made once: it names a refusal's QTI rules,
+ * and every other failure is the call's own typed `CallError`.
  *
  * The write only inserts, and every row is keyed by the package's name, so a package under a new
  * name is inserted whole, the same package again under its name is grizzle's `unchanged`, and
@@ -31,7 +31,7 @@
 import type * as g from "@bjornpagen/grizzle";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { availableParallelism } from "node:os";
-import { Duration, Effect, Option } from "effect";
+import { Duration, Effect, Option, Record as Rec } from "effect";
 import { foreignTraitsOf, programOf } from "#pantry/import/program.ts";
 import type { QtiPackage } from "#pantry/import/read.ts";
 import { lawsOfRefusal, refusalOf } from "#pantry/import/refusal.ts";
@@ -239,7 +239,7 @@ export const importPackage = Effect.fn("import.importPackage")(function* importP
   if (outcome._tag === "accepted") {
     yield* Effect.logDebug(
       "import applied",
-      Object.fromEntries(outcome.counts.map((c) => [c.relation, `+${c.added}`] as const)),
+      Rec.map(outcome.counts, (c) => `+${c.added}`),
     );
   }
 

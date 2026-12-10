@@ -61,7 +61,7 @@ import { filesOf } from "#pantry/test/oracle-complete/mutation.ts";
 import { boundBroken, judge, ruleOf } from "#pantry/test/oracle.ts";
 import type { Breach, LawName, Judgment as OracleJudgment, Laws } from "#pantry/test/oracle.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
-import { refusedOf } from "#pantry/test/law-namer.ts";
+import { oneQtiLaw, refusedOf } from "#pantry/test/law-namer.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { PackageLocation } from "#pantry/package/read.ts";
 
@@ -395,8 +395,8 @@ export const classLawOf = (law: g.Law | g.StatedLaw): g.Law =>
   law.kind === "above" ? law : { ...law, entry: classEntry };
 
 /**
- * Whether two signatures are one class: two of `import-only-law` when grizzle's `sameLaw` holds
- * them one law under one entry ({@link classLawOf}), as `#pantry/import/refusal.ts` matches a law
+ * Whether two signatures are one class: two of `import-only-law` when they are one law by its id
+ * (`oneQtiLaw`), which reads no catalog entry, as `#pantry/import/refusal.ts` matches a law
  * to the one `Qti` states, and they carry one stated limit or none, two of any other kind when
  * their kind and every field, the limit included, are the same.
  *
@@ -409,7 +409,7 @@ export const sameSignature: Equivalence.Equivalence<Signature> = (left, right) =
     ? left.kind === "import-only-law" &&
       right.kind === "import-only-law" &&
       left.limit === right.limit &&
-      (left.law === right.law || g.sameLaw(classLawOf(left.law), classLawOf(right.law)))
+      oneQtiLaw(left.law, right.law)
     : Equivalence.Record(Equivalence.strictEqual<unknown>())(left, right);
 
 /**

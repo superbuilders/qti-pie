@@ -127,7 +127,7 @@ export const Package = g.law(
  */
 export const PackageUnit = g.law(
   entryOf("Package sealed"),
-  g.sealed(g.unit("Package", { package: PackageName })),
+  g.unit.sealed("Package", { package: PackageName }),
 );
 
 /**
@@ -250,7 +250,7 @@ export const SrcsetUrl = g.str.regex(srcsetUrlPattern);
  */
 const SrcsetCandidateUrl = g.law(
   entryOf("Key text bound"),
-  g.str.bytes(matchedTextBytes, SrcsetUrl),
+  g.str.and(g.str.bytes(matchedTextBytes), SrcsetUrl),
 );
 
 /**
@@ -360,10 +360,7 @@ export const ResourceHrefOutside = g.law(
     { package: PackageName, path: EntryPath, start: natural, target: anyText },
     ["package", "path", "start"],
     (row) => ({
-      targetDigest: g.law(
-        entryOf("E1 derived"),
-        g.generated(g.sha256, g.Crypto.sha256(row.target)),
-      ),
+      targetDigest: g.generated(g.sha256, g.Crypto.sha256(row.target)),
     }),
   ),
 );
@@ -392,9 +389,9 @@ export const ResourceDocument = g.law(
     },
     ["package", "path"],
     (r) => ({
-      documentType: g.law(
-        entryOf("E1 derived"),
-        g.generated(g.closedId(DocumentType), ResourceDocumentType.at("documentType", r.type)),
+      documentType: g.generated(
+        g.closedId(DocumentType),
+        ResourceDocumentType.at("documentType", r.type),
       ),
     }),
   ),
@@ -443,10 +440,7 @@ export const FileOutside = g.law(
     { package: PackageName, path: EntryPath, start: natural, target: anyText },
     ["package", "path", "start"],
     (row) => ({
-      targetDigest: g.law(
-        entryOf("E1 derived"),
-        g.generated(g.sha256, g.Crypto.sha256(row.target)),
-      ),
+      targetDigest: g.generated(g.sha256, g.Crypto.sha256(row.target)),
     }),
   ),
 );
@@ -671,10 +665,7 @@ export const SrcsetCandidate = g.law(
     },
     ["package", "path", "start", "at"],
     (c) => ({
-      piece: g.law(
-        entryOf("E1 derived"),
-        g.generated(anyText, g.Text.concat(g.Text.concat(c.lead, c.url), c.descriptor)),
-      ),
+      piece: g.generated(anyText, g.Text.concat(g.Text.concat(c.lead, c.url), c.descriptor)),
       ...piecesDigests(c),
     }),
   ),
@@ -767,7 +758,11 @@ export const listedEntries = g.select(Entry, (e) => e.ne(e.path, manifestPath));
  * `Attribute`'s key.
  */
 const censusAttributes = g.select(Attribute, (a) =>
-  a.in(ReferenceAttribute.at("form", a.kind, a.name), ["uri", "package", "module"]),
+  g.Logic.whenHolds(
+    ReferenceAttribute.has(a.kind, a.name),
+    () => a.in(ReferenceAttribute.at("form", a.kind, a.name), ["uri", "package", "module"]),
+    false,
+  ),
 );
 
 /**

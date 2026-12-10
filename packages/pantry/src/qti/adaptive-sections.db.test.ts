@@ -16,6 +16,7 @@
  */
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import * as g from "@bjornpagen/grizzle";
+import { pantryConnections } from "#pantry/db/pool.ts";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import path from "node:path";
@@ -389,15 +390,17 @@ const packageRows = {
  * `compileServed`), never committed.
  */
 const ViewReader = g.login(Qti, "author_app", [Author], {
+  connections: pantryConnections,
   workload: [g.workload(Author, packageRows)],
 });
 
 /**
  * The views' reader, served from its compile.
  */
-class ViewLogin extends Context.Service<ViewLogin, gRuntime.ServedLogin<typeof ViewReader>>()(
-  "@qti-pie/pantry/adaptive-sections.db.test/ViewLogin",
-) {}
+class ViewLogin extends Context.Service<
+  ViewLogin,
+  gRuntime.ServedLogin<typeof ViewReader, "transaction">
+>()("@qti-pie/pantry/adaptive-sections.db.test/ViewLogin") {}
 
 /**
  * The package's `migrations` folder, whose snapshot the lane's installation was migrated to.
@@ -417,7 +420,7 @@ const ViewReaderLayer = Layer.unwrap(
     const connection = yield* primedConnection(reader);
 
     return Layer.merge(
-      gRuntime.DbLayer.make({ ...connection, login: reader, pool: { max: 1 } }),
+      gRuntime.DbLayer.make({ ...connection, login: reader, pool: { kind: "kept", max: 1 } }),
       Layer.succeed(ViewLogin, reader),
     );
   }),

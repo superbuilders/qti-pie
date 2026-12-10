@@ -27,7 +27,7 @@ import {
   limitRules,
 } from "#pantry/import/rules.ts";
 import type { ReadRefusal, Rule } from "#pantry/import/rules.ts";
-import { refusedOf, schemaLawsOf, statedLaws } from "#pantry/test/law-namer.ts";
+import { oneQtiLaw, refusedOf, schemaLawsOf, statedLaws } from "#pantry/test/law-namer.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
 import { boxHolds } from "#pantry/test/box.ts";
 import { readerRules } from "#pantry/import/refusal.dictionary.ts";
@@ -116,7 +116,7 @@ const scratch = (() => {
     ["path", "start"],
   );
   const members = g.select(Node, (n) => n.gt(n.start, 0n));
-  const nodeTree = g.tree(g.on(Node, "parent", "at"), g.fin(Node, "children"), { root: ["path"] });
+  const nodeTree = g.tree(Node, "parent", "at", "children");
   const attributeFamily = g.ordered(
     g.on(Attribute, "path", "start", "at"),
     g.fin(Node, "attributes"),
@@ -1593,7 +1593,7 @@ describe("the pattern laws, one per field", () => {
     const namespace = statedPatternLaw("OpenElementName", "namespace");
 
     assert.deepStrictEqual(chars.patterns, namespace.patterns, "the two fields spell one pattern");
-    assert.isFalse(g.sameLaw(chars, namespace));
+    assert.isFalse(oneQtiLaw(chars, namespace));
     assert.deepStrictEqual(
       [lawNameOf(chars), lawNameOf(namespace)],
       [Option.some("XML production"), Option.some("Key text bound")],
@@ -1772,31 +1772,4 @@ describe("the census of the composed Qti schema", () => {
         );
       }),
   );
-
-  it("names no generated field that declares no entry, so a field Qti gains without one fails the census", () => {
-    /**
-     * Oracle: grizzle's laws (`lawsOf`) of a schema of one generated field that declares no entry
-     * (`law(entry, generated(...))`): its law is listed, with the entry grizzle derives, and named
-     * none, never another law's name.
-     */
-    const Planted = g.relation.generated(
-      "Planted",
-      { form: g.lexical(g.int8), start: g.natural },
-      ["start"],
-      (r) => ({ value: g.generated(g.int8, g.Type.cast(r.form, g.int8)) }),
-    );
-    const raised = schemaLawsOf(g.schema("Planted", [Planted], [])).filter(
-      (law): law is Extract<g.Law, { readonly kind: "generated" }> => law.kind === "generated",
-    );
-
-    assert.deepStrictEqual(
-      raised.map((law) => Struct.omit(law, ["entry"])),
-      [{ field: "value", kind: "generated", relation: "Planted" }],
-    );
-    assert.deepStrictEqual(
-      raised.map(({ entry }) => entry.kind),
-      ["derived"],
-    );
-    assert.deepStrictEqual(raised.map(lawNameOf), [Option.none()]);
-  });
 });

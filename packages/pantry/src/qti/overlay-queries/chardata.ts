@@ -136,16 +136,23 @@ export const chardataOverlayLawsByName = {
       return o.or([
         o.in(o.parentKind, openElementClasses),
         o.and([o.eq(o.kind, "no-namespace-element"), o.eq(o.namespace, "")]),
-        o.and([
-          o.eq(o.kind, "own-namespace-element"),
-          o.ne(o.namespace, ""),
-          o.eq(o.namespace, parentNamespace),
-        ]),
-        o.and([
-          o.eq(o.kind, "foreign-element"),
-          o.ne(o.namespace, ""),
-          o.ne(o.namespace, parentNamespace),
-        ]),
+        g.Logic.whenHolds(
+          KindNamespace.has(o.parentKind),
+          () =>
+            o.or([
+              o.and([
+                o.eq(o.kind, "own-namespace-element"),
+                o.ne(o.namespace, ""),
+                o.eq(o.namespace, parentNamespace),
+              ]),
+              o.and([
+                o.eq(o.kind, "foreign-element"),
+                o.ne(o.namespace, ""),
+                o.ne(o.namespace, parentNamespace),
+              ]),
+            ]),
+          false,
+        ),
       ]);
     }),
     g.check("Foreign_element_class", OpenNameUnderForeign, (o) =>
@@ -174,7 +181,11 @@ export const chardataOverlayLawsByName = {
   ]),
   "OpenElementName canonical": declared("OpenElementName canonical", [
     g.check("OpenElementName_canonical", OpenNameNode, (o) =>
-      o.not(g.Text.matches(o.expanded, KindByNameUnder.at("names", o.parentKind))),
+      g.Logic.whenHolds(
+        KindByNameUnder.has(o.parentKind),
+        () => o.not(g.Text.matches(o.expanded, KindByNameUnder.at("names", o.parentKind))),
+        false,
+      ),
     ),
   ]),
   "Strictly held": declared("Strictly held", [
@@ -190,7 +201,11 @@ export const chardataOverlayLawsByName = {
                 ]),
               ),
             ),
-            o.not(g.Text.matches(o.expanded, HeldRootsUnder.at("names", o.parentKind))),
+            g.Logic.whenHolds(
+              HeldRootsUnder.has(o.parentKind),
+              () => o.not(g.Text.matches(o.expanded, HeldRootsUnder.at("names", o.parentKind))),
+              false,
+            ),
           ]),
         ),
         "package",
@@ -206,8 +221,15 @@ export const chardataOverlayLawsByName = {
 
       return t.or([
         t.in(t.parentKind, openElementClasses),
-        g.Text.matches(parentNamespace, TypeAvailable.at("namespaces", t.type)),
-        t.not(t.in(parentNamespace, vocabularyNamespaceNames)),
+        g.Logic.whenHolds(
+          KindNamespace.has(t.parentKind),
+          () =>
+            t.or([
+              g.Text.matches(parentNamespace, TypeAvailable.at("namespaces", t.type)),
+              t.not(t.in(parentNamespace, vocabularyNamespaceNames)),
+            ]),
+          false,
+        ),
       ]);
     }),
     g.check("XsiType_available", OpenTypeUnderForeign, (t) =>

@@ -95,7 +95,7 @@ const attemptRows = Effect.map(
   rowsOf(new Map([["RESPONSE", textValue("string", "Gravity pulls it down.")]])),
   (cells): PendingRows => ({
     at: 10n,
-    count: [],
+    count: { count: 0n },
     declines: [],
     demands: [],
     duration: 0n,

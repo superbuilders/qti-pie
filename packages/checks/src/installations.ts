@@ -4,7 +4,8 @@
  *
  * @module
  */
-import { CheckLoaderLogin, CheckReaderLogin, Checks } from "#checks/schema.ts";
+import { checksConnections } from "#checks/connections.ts";
+import { checkLoaderOf, checkReaderOf, Checks } from "#checks/schema.ts";
 
 /**
  * The schemas the configuration installs.
@@ -14,4 +15,8 @@ export const schemas = [Checks] as const;
 /**
  * The logins installed with them.
  */
-export const logins = [CheckLoaderLogin, CheckReaderLogin] as const;
+
+export const logins = [
+  checkLoaderOf({ connections: checksConnections }),
+  checkReaderOf({ connections: checksConnections }),
+] as const;

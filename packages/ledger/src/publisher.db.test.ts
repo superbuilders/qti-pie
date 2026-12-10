@@ -16,11 +16,11 @@ import { randomBytes } from "node:crypto";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
-import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
+import { foreignTraitsOf, importRowsOf } from "@qti-pie/pantry/import/program.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
-import { UploaderApp } from "@qti-pie/pantry/qti/logins.ts";
+import { resultUploader } from "#ledger/test/result-installations.ts";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import { Array as Arr, ConfigProvider, Effect, FileSystem, Option, Result, Schema } from "effect";
 import { publishInputOf } from "#ledger/publication.ts";
@@ -159,7 +159,7 @@ const uploaderServed = Effect.gen(function* uploader() {
     yield* fs.readFileString(`${resultMigrations}/qti/snapshot.json`),
   );
 
-  return yield* gCompile.compileServed(UploaderApp, snapshot, UploaderApp.workload);
+  return yield* gCompile.compileServed(resultUploader, snapshot, resultUploader.workload);
 });
 
 describe("the publisher's login, the one door", () => {
@@ -267,10 +267,16 @@ describe("the publisher's login, the one door", () => {
             const rows = yield* importRowsOf(yield* readOf(pkg));
             const outcome = yield* Effect.result(
               Effect.flatMap(gRuntime.Db.open(uploader.roles.uploader, {}), (db) =>
-                db.workload.insertWrite.once({
-                  facts: { insert: rows.insert },
-                  params: { package: rows.package },
-                }),
+                Effect.flatMap(
+                  foreignTraitsOf(rows.insert.PackageItemRef, (itemPackage) =>
+                    db.workload.itemTraitsOf.once({ facts: {}, params: { package: itemPackage } }),
+                  ),
+                  (foreign) =>
+                    db.workload.insertWrite.once({
+                      facts: { insert: { ...rows.insert, ItemRefTrait: foreign } },
+                      params: { package: rows.package },
+                    }),
+                ),
               ).pipe(
                 Effect.provide(
                   gRuntime.DbLayer.make({ ...connection, login: uploader, pool: onePool }),
@@ -303,7 +309,7 @@ describe("the publisher's login, the one door", () => {
       () =>
         Effect.gen(function* privileges() {
           const { connection, publisher } = yield* SuiteLogin;
-          const space = gRuntime.roleSpace(connection.rolePrefix);
+          const space = connection.roleSpace;
           const role = gRuntime.roleNameOf(ResultPublisher.roles.publisher.role, space);
           const login = gRuntime.roleNameOf(publisher, space);
           const control = gRuntime.roleNameOf(ResultSuite.roles.result_runner.role, space);

@@ -131,7 +131,7 @@ export const PartStandingKind = g.closed.ordered("PartStandingKind", [
  *   `time` where its time ran out by its end, else who ended it (`PartEnd.by`).
  */
 export const PartStanding = g.variant("PartStanding", PartStandingKind, {
-  ended: { at: g.instant, by: g.closedId(PartEndedBy) },
+  ended: { at: g.instant.stored, by: g.closedId(PartEndedBy) },
   entry: {},
   open: {},
   openFloored: { unlockAt: g.numeric },

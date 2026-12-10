@@ -103,42 +103,26 @@ export const catPriorDataHeading = {
  */
 type CatSittingTerms = SittingTerms &
   Readonly<{
-    package: g.TermOf<typeof PackageName>;
-    seed: g.TermOf<typeof DecisionSeed>;
-    test: g.TermOf<typeof EntryPath>;
+    package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
+    seed: g.TermOf<typeof DecisionSeed, unknown, g.InputOrigin>;
+    test: g.TermOf<typeof EntryPath, unknown, g.InputOrigin>;
   }>;
 
 /**
  * A natural number as a parent row carries it to the reads attached to it, an input of theirs.
  */
-type NaturalTerm = g.Term<
-  g.DomainOf<typeof g.natural>,
-  unknown,
-  g.InputOrigin,
-  "int8",
-  unknown,
-  g.Facts,
-  unknown
->;
+type NaturalTerm = g.TermOf<typeof g.natural, unknown, g.InputOrigin>;
 
 /**
  * A reported outcome's key as a parent row carries it, each field an input ({@link NaturalTerm}):
  * its session's sitting and section's place, its submission and its number.
  */
 type ReportedTerms = Readonly<{
-  child: g.Term<string, unknown, g.InputOrigin, "text", unknown, g.Facts, unknown>;
+  child: g.TermOf<typeof LearnerId, unknown, g.InputOrigin>;
   o: NaturalTerm;
   s: NaturalTerm;
   section: NaturalTerm;
-  stage: g.Term<
-    g.DomainOf<typeof SittingKey>,
-    unknown,
-    g.InputOrigin,
-    "int8",
-    unknown,
-    g.Facts,
-    unknown
-  >;
+  stage: g.TermOf<typeof SittingKey, unknown, g.InputOrigin>;
 }>;
 
 /**

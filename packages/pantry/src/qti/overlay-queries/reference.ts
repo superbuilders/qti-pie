@@ -717,7 +717,11 @@ const resolvedUnlessBraced = (n: ReferenceNodeRow) =>
   n.or([
     n.ne(n.rootKind, itemKind),
     n.ne(n.resolution, "unresolved"),
-    n.eq(VariableReference.at("spelling", n.kind, n.attribute), "braced"),
+    g.Logic.whenHolds(
+      VariableReference.has(n.kind, n.attribute),
+      () => n.eq(VariableReference.at("spelling", n.kind, n.attribute), "braced"),
+      false,
+    ),
   ]);
 
 /**
@@ -831,16 +835,21 @@ export const referenceOverlayLawsByName = {
             g.Type.base(n.after),
           ),
         ),
-        n.or([
-          n.and([
-            n.eq(VariableReference.at("spelling", n.kind, n.attribute), "bare"),
-            n.ne(n.before, "{"),
-          ]),
-          n.and([
-            n.eq(VariableReference.at("spelling", n.kind, n.attribute), "braced"),
-            n.eq(n.before, "{"),
-          ]),
-        ]),
+        g.Logic.whenHolds(
+          VariableReference.has(n.kind, n.attribute),
+          () =>
+            n.or([
+              n.and([
+                n.eq(VariableReference.at("spelling", n.kind, n.attribute), "bare"),
+                n.ne(n.before, "{"),
+              ]),
+              n.and([
+                n.eq(VariableReference.at("spelling", n.kind, n.attribute), "braced"),
+                n.eq(n.before, "{"),
+              ]),
+            ]),
+          false,
+        ),
       ]),
     ),
     g.contained(
@@ -948,7 +957,11 @@ export const referenceOverlayLawsByName = {
             ),
           ]),
           d.or([
-            d.eq(d.baseType, ReferenceBase.at("base", d.kind, d.attribute)),
+            g.Logic.whenHolds(
+              ReferenceBase.has(d.kind, d.attribute),
+              () => d.eq(d.baseType, ReferenceBase.at("base", d.kind, d.attribute)),
+              false,
+            ),
             d.in(d.baseType, silentBases),
           ]),
           d.in(d.cardinality, ["single", "unknown"]),

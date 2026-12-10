@@ -68,7 +68,7 @@ export const CriterionRole = g.closed.ordered("CriterionRole", ["required", "opt
 /**
  * A grader model's id, as the rubric version names it: some text of at most 255 bytes.
  */
-const ModelId = g.str.bytes(255, g.str.regex("^.+$", "su"));
+const ModelId = g.str.and(g.str.bytes(255), g.str.regex("^.+$", "su"));
 
 /**
  * The fields a version's part is keyed under.
@@ -247,7 +247,7 @@ export const Rubrics = g.schema.extend(
       ),
     ),
     named("Use of a package", g.contained(g.on(RubricUse, "package"), g.on(Package, "package"))),
-    g.sealed(g.unit("RubricVersion", versionFields)),
+    g.unit.sealed("RubricVersion", versionFields),
     named(
       "Use of its version",
       g.contained(
@@ -436,7 +436,7 @@ export const publishedRubricRowsOf = Effect.fn("publication.rubrics")(
  * @returns The read.
  */
 export const rubricRowsOf = (document: {
-  readonly package: g.Term<string, unknown, g.InputOrigin, "text">;
+  readonly package: g.TermOf<typeof PackageName, unknown, g.InputOrigin>;
 }) =>
   g
     .query(Rubrics)
