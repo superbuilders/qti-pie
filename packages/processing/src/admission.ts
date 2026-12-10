@@ -1329,7 +1329,7 @@ const mediaReasons = (
  * @returns Whether one fails to match.
  */
 const mismatches = (mask: PatternMask | undefined, texts: readonly string[]): boolean =>
-  mask?.matcher !== undefined && texts.some((text) => mask.matcher?.matches(text) === false);
+  mask !== undefined && texts.some((text) => !mask.matcher.matches(text));
 
 /**
  * A Text Entry's and an Extended Text's checks: an Extended Text's at most `max-strings` where

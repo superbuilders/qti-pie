@@ -13,7 +13,7 @@
  * @module
  */
 import type { Rubric } from "#processing/rubric.ts";
-import type { Matcher } from "@bjornpagen/grizzle-text/regex/match";
+import type { WholeMatcher } from "@bjornpagen/grizzle-text/regex/whole";
 import type { BoundOperator, InlineEntry, RecordedEntry } from "#processing/operator.ts";
 import type { OperatorSite } from "#processing/run.ts";
 import type { BaseType, Null, Single, Value, ValueType } from "#processing/value.ts";
@@ -490,7 +490,7 @@ export interface AttributesOf {
      * Its pattern: a literal's matcher, built once when the document is compiled, or the variable
      * whose string is read and matched at run time.
      */
-    readonly pattern: LiteralOr<Matcher>;
+    readonly pattern: LiteralOr<WholeMatcher>;
   };
   readonly power: object;
   readonly product: object;

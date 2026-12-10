@@ -16,9 +16,11 @@
  * A pattern is author content and the value it checks is the candidate's, so matching must not let
  * either stall its host. Grizzle's automaton counts a repetition with a counter, never a copy of
  * the repeated piece, so `[0-9]{0,300}` or `((a{255}){255}){255}` holds a handful of states; its
- * `Matcher` runs over a text once, its work linear in the text, no backtracking ever entering it.
- * So every pattern in Appendix F's language compiles, and each value matches it or does not: plate
- * keeps no bound of its own, and none of grizzle's refuses a pattern here.
+ * `WholeMatcher` runs over a text once, its work linear in the text, no backtracking ever entering
+ * it, its automaton built whole within the text analysis's bounds where it is made, so an author's
+ * pattern past them has no matcher. So every pattern in Appendix F's language compiles, and each
+ * value matches it or does not: plate keeps no bound of its own, and none of grizzle's refuses a
+ * pattern here.
  *
  * A language is also written over the IR, never as a pattern's text, or read from a pattern whole
  * ({@link languageOf}); its prefixes ({@link prefixesOf}), each matched alone and in linear time,
@@ -33,26 +35,40 @@ import {
   empty,
   end,
   folded,
-  Matcher,
   never as noText,
   RegexBuilder,
   seq,
   start,
+  WholeMatcher,
   xsdPattern,
 } from "@qti-pie/crust/regex.ts";
 import type { RegexNode } from "@qti-pie/crust/regex.ts";
+
+/**
+ * The whole matcher of an automaton, none where its construction passes the text analysis's
+ * bounds (grizzle-text's `WholeMatcher.of`).
+ *
+ * @param nfa The automaton.
+ * @returns Its matcher, or none.
+ */
+const matcherOf = (nfa: ReturnType<typeof buildNfa>): Option.Option<WholeMatcher> => {
+  const built = WholeMatcher.of(nfa);
+
+  return built.ok ? Option.some(built.value) : Option.none();
+};
 
 /**
  * Compile an XML Schema regular expression into its matcher.
  *
  * @param pattern The pattern as the item writes it.
  * @returns Its matcher, or none for a text outside Appendix F's grammar, which is no regular
- *   expression of QTI's at all.
+ *   expression of QTI's at all, or one whose automaton passes the text analysis's bounds, which
+ *   compiles no item (`@qti-pie/processing`).
  */
-export const compile = (pattern: string): Option.Option<Matcher> => {
+export const compile = (pattern: string): Option.Option<WholeMatcher> => {
   const read = xsdPattern(pattern);
 
-  return read.ok ? Option.some(Matcher.of(buildNfa(read.value))) : Option.none();
+  return read.ok ? matcherOf(buildNfa(read.value)) : Option.none();
 };
 
 /**
@@ -172,7 +188,7 @@ export const prefixesOf = (language: RegexNode): RegexNode => {
  * a text matches only whole.
  *
  * @param language The language.
- * @returns Its matcher.
+ * @returns Its matcher, or none where its automaton passes the text analysis's bounds.
  */
-export const compileLanguage = (language: RegexNode): Matcher =>
-  Matcher.of(buildNfa(seq([start, language, end])));
+export const compileLanguage = (language: RegexNode): Option.Option<WholeMatcher> =>
+  matcherOf(buildNfa(seq([start, language, end])));

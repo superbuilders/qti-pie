@@ -19,6 +19,7 @@
  *
  * @module
  */
+import { patternReader } from "#processing/pattern.ts";
 import type { Expression, ExpressionKind, Node, VariableRef } from "#processing/ir.ts";
 import { keeps } from "#processing/operators/test-level.ts";
 import type { Operator, OperatorTable } from "#processing/operators/operator.ts";
@@ -243,6 +244,7 @@ const runOver = <K extends ExpressionKind>(
       state.failure ??= failure;
     },
     members: (filter) => input.members.filter((each) => keeps(each, filter)),
+    patternOf: patternReader(),
     read: (variable) =>
       variable.scope === "member"
         ? memberValue(member(variable), variable, "value")
