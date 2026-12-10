@@ -239,7 +239,7 @@ const readingEntries = {
   },
   "braced-pattern-string": {
     owner:
-      "a braced `pattern` that names no declared variable is a string value, stored as written (`src/qti/overlay-queries/reference.ts`, `src/qti/expressions.ts`)",
+      "a braced `pattern` that names no declared variable is refused under Variable declared, in an item and a test (`src/qti/overlay-queries/reference.ts` resolvedInItem, `src/qti/overlay-queries/readings.ts` PlacedTestReference)",
     status: "reading",
   },
   "branch-rule-targets": {
@@ -1261,6 +1261,11 @@ const readingEntries = {
   "pattern-mask-numeric": {
     owner: "plate checks responses; pantry stores `pattern-mask` as written",
     status: "G",
+  },
+  "pattern-variable-kinds": {
+    owner:
+      "processing's `stringOrVariable` (`packages/processing/src/operators/attributes.ts`) reads a braced `pattern` as a template or outcome string single alone; pantry refuses a braced name of any other variable under `reference-type` (`src/qti/overlay-queries/reference.ts`)",
+    status: "reading",
   },
   "pci-configuration-waits": {
     owner:

@@ -5,7 +5,7 @@ import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Formatter } from "effect";
-import type { Expression } from "#processing/ir.ts";
+import type { Expression, VariableRef, VariableRole } from "#processing/ir.ts";
 import { singleBoolean } from "#processing/operators/operator.ts";
 import { Matcher } from "@bjornpagen/grizzle-text/regex/match";
 import { foldCase, matcherOf, stringsOperators } from "#processing/operators/strings.ts";
@@ -322,5 +322,64 @@ describe("the strings family's attributes", () => {
         },
       },
     );
+  });
+
+  it("reads a braced pattern as a reference only to a template or outcome variable of base type string and single cardinality, a member item's only where it is an outcome; any other variable's name, a response's among them, is literal text, refused as no Appendix F pattern (IM §9.3.4, reading `pattern-variable-kinds`)", () => {
+    const roles: readonly VariableRole[] = [
+      "built-in",
+      "completion-status",
+      "context",
+      "outcome",
+      "response",
+      "template",
+    ];
+    const types = [
+      { base: "string", cardinality: "single" },
+      { base: "string", cardinality: "multiple" },
+      { base: "identifier", cardinality: "single" },
+      { base: "integer", cardinality: "single" },
+    ] as const;
+    const own = roles.flatMap((role) =>
+      types.map((type) => ({
+        referable:
+          (role === "template" || role === "outcome") &&
+          type.base === "string" &&
+          type.cardinality === "single",
+        variable: { identifier: "NAMED", role, scope: "own", type } satisfies VariableRef,
+      })),
+    );
+    const member = roles.flatMap((role) =>
+      types.map((type) => ({
+        referable: role === "outcome" && type.base === "string" && type.cardinality === "single",
+        variable: {
+          item: "ITEM",
+          occurrence: undefined,
+          role,
+          scope: "member",
+          type,
+          variable: "NAMED",
+          weight: undefined,
+        } satisfies VariableRef,
+      })),
+    );
+    const cases = [...own, ...member];
+    const misread = cases.flatMap(({ referable, variable }) => {
+      const read = stringsOperators["pattern-match"].read(
+        element("qti-pattern-match", { pattern: "{NAMED}" }, []),
+        { ...context, variable: (identifier) => (identifier === "NAMED" ? variable : undefined) },
+        0,
+      );
+      const asReference = read.ok && read.value.pattern.kind === "variable";
+      const refused = !read.ok;
+
+      return (referable ? asReference : refused)
+        ? []
+        : [
+            `${variable.scope} ${variable.role} ${Formatter.format(variable.type)}: ${Formatter.format(read)}`,
+          ];
+    });
+
+    assert.strictEqual(cases.length, 48, "six roles by four types, own and a member item's");
+    assert.deepStrictEqual(misread, []);
   });
 });
