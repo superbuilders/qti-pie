@@ -351,14 +351,33 @@ const choicesPositions: ReadonlySet<string> = new Set([
 const classSeparator = regex("\\s+");
 
 /**
- * An interaction element the serve writes into a question, its kind captured: the kinds whose
- * mixture makes a composite. It is `regex.as`, as arkregex's type of its alternation is one
- * TypeScript instantiates without end.
+ * An interaction element's start tag the serve writes into a question, its kind and its attributes
+ * captured: the kinds a composite is made of. It reads the start tag alone (`<qti-…-interaction`),
+ * never an end tag or a field's name, so each element is read once in each copy of the markup. It
+ * is `regex.as`, as arkregex's type of its alternation is one TypeScript instantiates without end.
  */
-const interactionKinds = regex.as(
-  "qti-(choice|inline-choice|text-entry|gap-match|order|match|hottext)-interaction",
+const interactionTags = regex.as(
+  "<qti-(choice|inline-choice|text-entry|gap-match|order|match|hottext)-interaction\\b([^>]*)>",
   "g",
 );
+
+/**
+ * An interaction's `response-identifier` among a start tag's attributes, its value captured, quoted
+ * either way and read in the markup as written or as JSON writes it (each quote escaped). It stands
+ * after white space, so no other attribute ending in the name (`data-response-identifier`) is read
+ * as it.
+ */
+const responseIdentifier = regex.as(
+  "(?:^|\\s)response-identifier\\s*=\\s*\\\\?([\"'])(.*?)\\\\?\\1",
+);
+
+/**
+ * The kinds of interaction whose own renderer draws any number of them, each in its place in the
+ * prompt: NumericEntry every text entry, InlineChoiceInteraction every drop-down. An item of one of
+ * these kinds alone is drawn by that renderer, however many it holds; every other kind's renderer
+ * draws exactly one interaction.
+ */
+const manyDrawnKinds: ReadonlySet<string> = new Set(["text-entry", "inline-choice"]);
 
 /**
  * A field of a JSON value, or `undefined` where the value is not an object or has no such field.
@@ -419,14 +438,35 @@ export const titleOfType = (type: string): string =>
   titlesOfTypes.get(type) ?? MULTIPLE_CHOICE_TITLE;
 
 /**
- * Whether a text names two or more distinct kinds of interaction ({@link interactionKinds}): the
- * player draws such a question as a composite.
+ * Whether the interactions a text names need a composite, the one renderer that draws each part of
+ * an item in its place and posts a value for each ({@link interactionTags}): two or more
+ * interactions, unless they are all of one kind whose own renderer draws any number of them
+ * ({@link manyDrawnKinds}). Two choice interactions are a composite as a choice and a drop-down
+ * are: no single-interaction renderer can draw both parts or post both values.
+ *
+ * An interaction is counted by its `response-identifier`, which names the one response variable it
+ * is bound to, bound to no other interaction ("Each response variable declared may be bound to one
+ * and only one interaction", QTI 3.0.1 section 2.2.2.2), so markup a question carries twice (a
+ * numeric entry's prompt and its flow's `inline`, a prompt and the item's `rawXml`) counts each
+ * interaction once. Interactions that write none are told apart by their kind alone.
  *
  * @param text - The question as JSON, or a multiple choice's prompt.
- * @returns Whether it does.
+ * @returns Whether they do.
  */
-export const hasCompositeInteractions = (text: string): boolean =>
-  new Set([...text.matchAll(interactionKinds)].map((match) => match[1])).size >= 2;
+export const needsComposite = (text: string): boolean => {
+  const interactions = new Map(
+    [...text.matchAll(interactionTags)].flatMap(([, kind, attributes]) =>
+      kind === undefined
+        ? []
+        : [[attributes?.match(responseIdentifier)?.[2] ?? `#${kind}`, kind] as const],
+    ),
+  );
+  const [kind, ...others] = new Set(interactions.values());
+  return (
+    interactions.size >= 2 &&
+    !(others.length === 0 && kind !== undefined && manyDrawnKinds.has(kind))
+  );
+};
 
 /**
  * Whether a PCI is drawn in the player's frame host: its identifier stands under Alpha's namespace,
@@ -499,7 +539,7 @@ const titledRoute = (
 ): QuestionRoute => {
   const body = question["qti-item-body"];
   const attributes = fieldOf(body, "attributes");
-  const composite = hasCompositeInteractions(JSON.stringify(question));
+  const composite = needsComposite(JSON.stringify(question));
   if (delivered === "slider") {
     return "slider";
   }
@@ -560,10 +600,11 @@ const titledRoute = (
  * Name the renderer AlphaTest's player draws a served question with, as its question view decides
  * (`src/utils/test/question-route.ts`, `routeQuestion`, over `questionTitleAndContent`'s title and
  * content). A question of a type without a title is shown as multiple choice and routed by its
- * prompt alone: a fluency drill in a fluency test, a composite where its prompt names two kinds of
- * interaction, else multiple choice. Every other question is routed by its delivered type and its
- * item body, the whole question as JSON its content; an Order whose class names a choices-container
- * position ({@link namesChoicesPosition}) is drawn as choices and targets, `order-slots`.
+ * prompt alone: a fluency drill in a fluency test, a composite where the interactions its prompt
+ * names need one ({@link needsComposite}), else multiple choice. Every other question is routed by
+ * its delivered type and its item body, the whole question as JSON its content; an Order whose
+ * class names a choices-container position ({@link namesChoicesPosition}) is drawn as choices and
+ * targets, `order-slots`.
  *
  * The player reads a multiple choice's prompt as a question again where it parses as JSON; this
  * reads the served question as data, and routes a prompt holding a JSON object of a question's
@@ -586,7 +627,7 @@ export const questionRoute = (
   const prompt = fieldOf(question["qti-item-body"], "qti-prompt");
   return options.fluency
     ? "fluency"
-    : typeof prompt === "string" && hasCompositeInteractions(prompt)
+    : typeof prompt === "string" && needsComposite(prompt)
       ? "composite"
       : "multiple-choice";
 };
@@ -817,9 +858,8 @@ const promptRoutes: ReadonlySet<QuestionRoute> = new Set<QuestionRoute>([
  *   data, so it states that condition as the title: its delivered type ({@link deliveredType}) has
  *   a title ({@link titleOfType}). A prompt holding a JSON object of a question's fields is read as
  *   the multiple choice it was served as, as {@link questionRoute} reads it.
- * - It asks to be drawn as a composite (QuestionContent.tsx:301): its content names two kinds of
- *   interaction ({@link hasCompositeInteractions}), or its `qti-assessment-item-type` is
- *   `composite`.
+ * - It asks to be drawn as a composite (QuestionContent.tsx:301): the interactions its content names
+ *   need one ({@link needsComposite}), or its `qti-assessment-item-type` is `composite`.
  * - Its `rawXml` is a string (QuestionContent.tsx:303).
  * - That string's shown item body, trimmed, is not empty (QuestionContent.tsx:304-305,
  *   `extractCompositeItemBodyHtml`, `src/utils/test/is-composite.ts`:40-45): body-flow's
@@ -839,7 +879,7 @@ export const rebuiltFromXml = (question: ServedQuestion): boolean => {
   const rawXml = fieldOf(question, "rawXml");
   return (
     titleOfType(deliveredType(question)) !== MULTIPLE_CHOICE_TITLE &&
-    (hasCompositeInteractions(JSON.stringify(question)) ||
+    (needsComposite(JSON.stringify(question)) ||
       question["qti-assessment-item-type"] === "composite") &&
     typeof rawXml === "string" &&
     (shownItemBody(rawXml)?.trim() ?? "") !== ""

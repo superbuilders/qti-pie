@@ -42,7 +42,7 @@ import {
   playedKinds,
   playsBodyLabels,
   deliveredType,
-  hasCompositeInteractions,
+  needsComposite,
   MULTIPLE_CHOICE_TITLE,
   questionRoute,
   questionRoutes,
@@ -118,6 +118,14 @@ interface Served {
    */
   readonly played: ReadonlyArray<SaidPart>;
 }
+
+/**
+ * An item body of two parts, each a choice interaction of its own, as AlphaTest's live item
+ * `_feb38420-3fe0-4dd6-b747-eb5b1ce3f00d` is written: one interaction kind, two interactions, so
+ * two values to post.
+ */
+const twoChoiceParts =
+  '<div><p>Made up part A</p><qti-choice-interaction response-identifier="_partA" max-choices="1"><qti-simple-choice identifier="A1">Made up</qti-simple-choice><qti-simple-choice identifier="A2">Made up</qti-simple-choice></qti-choice-interaction><p>Made up part B</p><qti-choice-interaction response-identifier="_partB" max-choices="1"><qti-simple-choice identifier="B1">Made up</qti-simple-choice><qti-simple-choice identifier="B2">Made up</qti-simple-choice></qti-choice-interaction></div>';
 
 /**
  * A served question of a body type, with the body's attributes and other fields.
@@ -227,6 +235,20 @@ const servedFor: Readonly<Record<QuestionRoute, Arr.NonEmptyReadonlyArray<Served
       question: choiceOf(
         '<p>Made <qti-inline-choice-interaction response-identifier="A"></qti-inline-choice-interaction> up <qti-text-entry-interaction response-identifier="B"/></p>',
       ),
+    },
+    {
+      fluency: false,
+      name: "a multiple choice whose prompt holds two choice interactions, its parts A and B",
+      played: [
+        "stem",
+        "SimpleChoice",
+        "InlineChoice",
+        "GapText",
+        "FirstSetChoice",
+        "MatchChoice",
+        ...passageParts,
+      ],
+      question: choiceOf(twoChoiceParts),
     },
     {
       fluency: false,
@@ -411,10 +433,10 @@ const servedFor: Readonly<Record<QuestionRoute, Arr.NonEmptyReadonlyArray<Served
     },
     {
       fluency: false,
-      name: "a multiple choice whose prompt holds two choice interactions, one kind",
+      name: "a multiple choice whose prompt holds two text entries, a kind its renderer draws many of",
       played: ["stem", "SimpleChoice", ...passageParts],
       question: choiceOf(
-        "<p><qti-choice-interaction></qti-choice-interaction><qti-choice-interaction></qti-choice-interaction></p>",
+        '<p><qti-text-entry-interaction response-identifier="A"/> <qti-text-entry-interaction response-identifier="B"/></p>',
       ),
     },
     {
@@ -1987,7 +2009,7 @@ describe("a served question's fragments hold every markup field the player draws
           : undefined;
       const asked =
         titleOfType(deliveredType(question)) !== MULTIPLE_CHOICE_TITLE &&
-        (hasCompositeInteractions(JSON.stringify(question)) ||
+        (needsComposite(JSON.stringify(question)) ||
           question["qti-assessment-item-type"] === "composite");
       const drawn = shape === "an item with a body" && asked && contentDrawn.has(route);
       const sources = servedFragmentsOf(question, { fluency: served.fluency }).map(({ source }) =>
@@ -2428,6 +2450,89 @@ describe("a served question's fragments hold every markup field the player draws
           within: { card: true, interaction: "qti-order-interaction" },
         },
       ],
+    );
+  });
+});
+
+/**
+ * The kinds of interaction the routing tells apart ({@link needsComposite}), each as it writes one
+ * with its response identifier: a text entry's element empty, as an inline interaction's is.
+ */
+const writtenKinds = [
+  "choice",
+  "inline-choice",
+  "text-entry",
+  "gap-match",
+  "order",
+  "match",
+  "hottext",
+] as const;
+
+/**
+ * Every sequence of interaction kinds of a length, each kind drawn from {@link writtenKinds}.
+ *
+ * @param length - The length.
+ * @returns The sequences.
+ */
+const kindSequences = (
+  length: number,
+): ReadonlyArray<ReadonlyArray<(typeof writtenKinds)[number]>> =>
+  length === 0
+    ? [[]]
+    : kindSequences(length - 1).flatMap((head) => writtenKinds.map((kind) => [...head, kind]));
+
+describe("a question is a composite exactly where one renderer cannot draw its interactions", () => {
+  it("routes every mix of up to three interactions composite iff there are two or more, unless all are of one kind its renderer draws many of", () => {
+    const kindsDrawnMany: ReadonlySet<string> = new Set(["text-entry", "inline-choice"]);
+    const wrong = [0, 1, 2, 3].flatMap(kindSequences).flatMap((kinds) => {
+      const markup = kinds
+        .map((kind, at) =>
+          kind === "text-entry"
+            ? `<p>Made up <qti-text-entry-interaction response-identifier="R${at}"/></p>`
+            : `<qti-${kind}-interaction response-identifier="R${at}"><qti-prompt>Made up</qti-prompt></qti-${kind}-interaction>`,
+        )
+        .join("");
+      const composite =
+        kinds.length >= 2 &&
+        !(new Set(kinds).size === 1 && kinds.every((kind) => kindsDrawnMany.has(kind)));
+      const titled: ServedQuestion = servedOf("order", {}, { "qti-prompt": markup });
+      const routes = [
+        questionRoute(choiceOf(markup), { fluency: false }),
+        questionRoute(titled, { fluency: false }),
+        questionRoute(
+          { ...titled, rawXml: `<qti-item-body>${markup}</qti-item-body>` },
+          {
+            fluency: false,
+          },
+        ),
+      ];
+      const expected = [
+        composite ? "composite" : "multiple-choice",
+        composite ? "composite" : "order",
+        composite ? "composite" : "order",
+      ];
+      return needsComposite(markup) === composite &&
+        routes.every((route, at) => route === expected[at])
+        ? []
+        : [[kinds.join(" "), needsComposite(markup), ...routes]];
+    });
+
+    assert.deepStrictEqual(wrong, []);
+  });
+
+  it("routes an item of two choice interactions composite from its prompt, its body and its item's markup", () => {
+    const item = `<qti-assessment-item identifier="_feb38420" title="Made up"><qti-response-declaration identifier="_partA" cardinality="single" base-type="identifier"/><qti-response-declaration identifier="_partB" cardinality="single" base-type="identifier"/><qti-item-body>${twoChoiceParts}</qti-item-body></qti-assessment-item>`;
+
+    assert.deepStrictEqual(
+      [
+        needsComposite(item),
+        questionRoute(choiceOf(twoChoiceParts), { fluency: false }),
+        questionRoute(
+          { ...servedOf("composite", {}, { "qti-prompt": twoChoiceParts }), rawXml: item },
+          { fluency: false },
+        ),
+      ],
+      [true, "composite", "composite"],
     );
   });
 });
