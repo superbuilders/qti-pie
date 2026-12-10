@@ -99,17 +99,6 @@ export const Document = g.law(
 );
 
 /**
- * A TimeBack package's bundle: the SHA-256 of what everything it resolves to is, its documents'
- * digests, its extractor, each href's media digest and each external reference's target, in the
- * publisher's sorted form. Its key is a declared key too, so a revert or a copy finds the package
- * by its bundle and reuses it only where all of it is the same (Neon r2 A-3).
- */
-export const PackageBundle = g.law(
-  entryOf("Stored manifest"),
-  g.relation("PackageBundle", { bundle: g.sha256, package: PackageName }, ["package"]),
-);
-
-/**
  * Each media entry of a package, by its path: the SHA-256 of its bytes, which a content-addressed
  * bucket holds them under, and the type it is served as, which admission's media policy decided.
  */
@@ -194,7 +183,6 @@ export const packageRelations = [
   Package,
   Content,
   Document,
-  PackageBundle,
   Media,
   PackageManifest,
   MediaReference,
@@ -213,8 +201,6 @@ export const packageLawsByName = {
   "Stored manifest": declared("Stored manifest", [
     g.contained(g.on(PackageManifest, "package"), g.on(Package, "package")),
     g.contained(g.on(PackageManifest, "digest"), g.on(Content, "digest")),
-    g.contained(g.on(PackageBundle, "package"), g.on(Package, "package")),
-    g.key(g.on(PackageBundle, "bundle")),
   ]),
   "Stored media": declared("Stored media", [
     g.contained(g.on(Media, "package"), g.on(Package, "package")),

@@ -305,13 +305,6 @@ CREATE TABLE "qti"."package" (
   CONSTRAINT "__package_pk_sg2cyzxgtm" PRIMARY KEY ("package")
 );
 
-CREATE TABLE "qti"."package_bundle" (
-  "bundle" "qti"."__sha256" NOT NULL,
-  "package" "qti"."__text_223td4tbse" NOT NULL,
-  CONSTRAINT "__package_bundle_pk_75re54g7o6" PRIMARY KEY ("package"),
-  CONSTRAINT "__package_bundle_key_bundle_iquotfmdn4" UNIQUE NULLS DISTINCT ("bundle")
-);
-
 CREATE TABLE "qti"."package_manifest" (
   "digest" "qti"."__sha256" NOT NULL,
   "package" "qti"."__text_223td4tbse" NOT NULL,
@@ -584,8 +577,6 @@ ALTER TABLE "qti"."outcome_external_scored" ADD CONSTRAINT "__outcome_external_s
 
 ALTER TABLE "qti"."outcome_hidden_from_candidate" ADD CONSTRAINT "__outcome_hidden_from_candidate_fk_package_path_yciqoc74xo" FOREIGN KEY ("package", "path", "start", "declaration_kind") REFERENCES "qti"."declaration_name" ("package", "path", "start", "declaration_kind") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "qti"."package_bundle" ADD CONSTRAINT "__package_bundle_fk_package_ufdwieh7e7" FOREIGN KEY ("package") REFERENCES "qti"."package" ("package") MATCH SIMPLE;
-
 ALTER TABLE "qti"."package_manifest"
   ADD CONSTRAINT "__package_manifest_fk_digest_fy6dznzqcg" FOREIGN KEY ("digest") REFERENCES "qti"."content" ("digest") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__package_manifest_fk_package_fvbzpefegd" FOREIGN KEY ("package") REFERENCES "qti"."package" ("package") MATCH SIMPLE;
@@ -738,10 +729,6 @@ COMMENT ON CONSTRAINT "__outcome_hidden_from_candidate_pk_2ws2lbibvl" ON "qti"."
 COMMENT ON CONSTRAINT "__outcome_hidden_from_candidate_subset_declaration_zhwqzx6f2j" ON "qti"."outcome_hidden_from_candidate" IS 'closed id subset check of OutcomeHiddenFromCandidate.declarationKind';
 
 COMMENT ON CONSTRAINT "__package_pk_sg2cyzxgtm" ON "qti"."package" IS 'primary key of Package';
-
-COMMENT ON CONSTRAINT "__package_bundle_pk_75re54g7o6" ON "qti"."package_bundle" IS 'primary key of PackageBundle';
-
-COMMENT ON CONSTRAINT "__package_bundle_key_bundle_iquotfmdn4" ON "qti"."package_bundle" IS 'key PackageBundle(bundle)';
 
 COMMENT ON CONSTRAINT "__package_manifest_pk_afbn6uatbh" ON "qti"."package_manifest" IS 'primary key of PackageManifest';
 
@@ -900,8 +887,6 @@ COMMENT ON CONSTRAINT "__operand_variable_fk_package_path_operator_rank_2y4fsjzk
 COMMENT ON CONSTRAINT "__outcome_external_scored_fk_package_path_start_cawjyva4ab" ON "qti"."outcome_external_scored" IS 'foreign key OutcomeExternalScored(package, path, start, declarationKind) to DeclarationName(package, path, start, declarationKind)';
 
 COMMENT ON CONSTRAINT "__outcome_hidden_from_candidate_fk_package_path_yciqoc74xo" ON "qti"."outcome_hidden_from_candidate" IS 'foreign key OutcomeHiddenFromCandidate(package, path, start, declarationKind) to DeclarationName(package, path, start, declarationKind)';
-
-COMMENT ON CONSTRAINT "__package_bundle_fk_package_ufdwieh7e7" ON "qti"."package_bundle" IS 'foreign key PackageBundle(package) to Package(package)';
 
 COMMENT ON CONSTRAINT "__package_manifest_fk_digest_fy6dznzqcg" ON "qti"."package_manifest" IS 'foreign key PackageManifest(digest) to Content(digest)';
 
