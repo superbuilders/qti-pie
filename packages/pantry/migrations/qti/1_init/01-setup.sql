@@ -126,6 +126,12 @@ RETURN '{"author","candidate","proctor","scorer","testConstructor","tutor"}'::"p
 
 REVOKE ALL ON FUNCTION "qti"."__rubric_view_names_dyj7dabngc"() FROM PUBLIC;
 
+CREATE FUNCTION "qti"."__scope_kind_names_bcrdohbnnq"() RETURNS "pg_catalog"."name"[]
+LANGUAGE sql IMMUTABLE PARALLEL SAFE
+RETURN '{"item","test","part","section","member"}'::"pg_catalog"."name"[];
+
+REVOKE ALL ON FUNCTION "qti"."__scope_kind_names_bcrdohbnnq"() FROM PUBLIC;
+
 CREATE FUNCTION "qti"."__session_setting_names_xrazri4wsi"() RETURNS "pg_catalog"."name"[]
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
 RETURN '{"allow-comment","allow-review","allow-skipping","show-feedback","show-solution","validate-responses"}'::"pg_catalog"."name"[];
@@ -137,12 +143,6 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE
 RETURN '{"individual","simultaneous"}'::"pg_catalog"."name"[];
 
 REVOKE ALL ON FUNCTION "qti"."__submission_mode_names_ihmg3iyv22"() FROM PUBLIC;
-
-CREATE FUNCTION "qti"."__test_scope_kind_names_qixch445cb"() RETURNS "pg_catalog"."name"[]
-LANGUAGE sql IMMUTABLE PARALLEL SAFE
-RETURN '{"test","part","section","member"}'::"pg_catalog"."name"[];
-
-REVOKE ALL ON FUNCTION "qti"."__test_scope_kind_names_qixch445cb"() FROM PUBLIC;
 
 CREATE FUNCTION "qti"."__undelivered_rule_names_bany6vjikt"() RETURNS "pg_catalog"."name"[]
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
@@ -264,6 +264,12 @@ RETURN X'FC'::bit varying;
 
 REVOKE ALL ON FUNCTION "qti"."__rubric_view_live_nekyz6to46"() FROM PUBLIC;
 
+CREATE FUNCTION "qti"."__scope_kind_live_mil5cxoaxt"() RETURNS bit varying
+LANGUAGE sql IMMUTABLE PARALLEL SAFE
+RETURN X'F8'::bit varying;
+
+REVOKE ALL ON FUNCTION "qti"."__scope_kind_live_mil5cxoaxt"() FROM PUBLIC;
+
 CREATE FUNCTION "qti"."__session_setting_live_plcdv3jfbv"() RETURNS bit varying
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
 RETURN X'FC'::bit varying;
@@ -275,12 +281,6 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE
 RETURN X'C0'::bit varying;
 
 REVOKE ALL ON FUNCTION "qti"."__submission_mode_live_zjnwusihdh"() FROM PUBLIC;
-
-CREATE FUNCTION "qti"."__test_scope_kind_live_x7h62alm75"() RETURNS bit varying
-LANGUAGE sql IMMUTABLE PARALLEL SAFE
-RETURN X'F0'::bit varying;
-
-REVOKE ALL ON FUNCTION "qti"."__test_scope_kind_live_x7h62alm75"() FROM PUBLIC;
 
 CREATE FUNCTION "qti"."__undelivered_rule_live_7mqzpctou7"() RETURNS bit varying
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
@@ -397,11 +397,11 @@ CREATE DOMAIN "qti"."reference_scope" AS smallint CONSTRAINT "check" CHECK (VALU
 
 CREATE DOMAIN "qti"."rubric_view" AS smallint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("qti"."__rubric_view_live_nekyz6to46"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
+CREATE DOMAIN "qti"."scope_kind" AS smallint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("qti"."__scope_kind_live_mil5cxoaxt"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
+
 CREATE DOMAIN "qti"."session_setting" AS smallint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("qti"."__session_setting_live_plcdv3jfbv"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
 CREATE DOMAIN "qti"."submission_mode" AS smallint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("qti"."__submission_mode_live_zjnwusihdh"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
-
-CREATE DOMAIN "qti"."test_scope_kind" AS smallint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("qti"."__test_scope_kind_live_x7h62alm75"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
 CREATE DOMAIN "qti"."undelivered_rule" AS smallint CONSTRAINT "check" CHECK (VALUE IS NOT DISTINCT FROM NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 32 THEN "pg_catalog"."get_bit"("qti"."__undelivered_rule_live_7mqzpctou7"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
@@ -634,11 +634,11 @@ COMMENT ON FUNCTION "qti"."__reference_scope_names_dzxv6v5p64"() IS 'names of ro
 
 COMMENT ON FUNCTION "qti"."__rubric_view_names_dyj7dabngc"() IS 'names of roster RubricView (8102c883254d7de5e1f64a5a70a13dfecf81ea7841fa19fc6b98e59a78cf9af1)';
 
+COMMENT ON FUNCTION "qti"."__scope_kind_names_bcrdohbnnq"() IS 'names of roster ScopeKind (4ca5dabcf164db3abba531d205dbf676fe23f8cf2f32d6245bd7d0c7a5e14878)';
+
 COMMENT ON FUNCTION "qti"."__session_setting_names_xrazri4wsi"() IS 'names of roster SessionSetting (ee57e26207e624596de9f7ad4a84662c416840ceef756cca21be846bbfa62f24)';
 
 COMMENT ON FUNCTION "qti"."__submission_mode_names_ihmg3iyv22"() IS 'names of roster SubmissionMode (055cb5dcf6ded4650f9f9e0bebd108d2a7135890205ed2890477351fafbdedf0)';
-
-COMMENT ON FUNCTION "qti"."__test_scope_kind_names_qixch445cb"() IS 'names of roster TestScopeKind (bde60c97d4f5eb1ddb5e913ef1ca5406a2078b51b8d2b712c9b6b9eabc8d5d9d)';
 
 COMMENT ON FUNCTION "qti"."__undelivered_rule_names_bany6vjikt"() IS 'names of roster UndeliveredRule (cb799a706ed068d44c72bb19c0e3a2ef3c5456555ed7e1c3159b12db6261f114)';
 
@@ -680,11 +680,11 @@ COMMENT ON FUNCTION "qti"."__reference_scope_live_no5dokh3vj"() IS 'live codes o
 
 COMMENT ON FUNCTION "qti"."__rubric_view_live_nekyz6to46"() IS 'live codes of roster RubricView (ff25cb7ef936c9a259d64952fb881db2ec478880c026b52a90e1c8d8fa961147)';
 
+COMMENT ON FUNCTION "qti"."__scope_kind_live_mil5cxoaxt"() IS 'live codes of roster ScopeKind (591ae590686ec68aa03e699030fe62fdeae06b893d263428aab7d66397d0f1fe)';
+
 COMMENT ON FUNCTION "qti"."__session_setting_live_plcdv3jfbv"() IS 'live codes of roster SessionSetting (ff25cb7ef936c9a259d64952fb881db2ec478880c026b52a90e1c8d8fa961147)';
 
 COMMENT ON FUNCTION "qti"."__submission_mode_live_zjnwusihdh"() IS 'live codes of roster SubmissionMode (f80b6953419f9aa8ea93323a6d5e3f06182c57018d537842383ceca681622491)';
-
-COMMENT ON FUNCTION "qti"."__test_scope_kind_live_x7h62alm75"() IS 'live codes of roster TestScopeKind (b74579d3b64ecff081cab2731adb2464f839e99b2eed45d65b3c1547c74f2de1)';
 
 COMMENT ON FUNCTION "qti"."__undelivered_rule_live_7mqzpctou7"() IS 'live codes of roster UndeliveredRule (47d64fec5c90141889bd1894c36b38a3a7d21e0cf05af630bec3a4665d8f6e48)';
 

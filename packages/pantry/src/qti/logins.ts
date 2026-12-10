@@ -45,6 +45,7 @@ const packageRelations = {
  */
 const processingRelations = {
   CustomOperatorCall: [],
+  CustomOperatorDefinition: [],
   CustomOperatorOperand: [],
   DeclarationName: [],
   DocumentReference: [],
@@ -54,6 +55,7 @@ const processingRelations = {
   OutcomeExternalScored: [],
   OutcomeHiddenFromCandidate: [],
   RubricBlockView: [],
+  Scope: [],
   ScorerRubric: [],
   TypedDeclarationName: [],
 } as const;
@@ -80,7 +82,6 @@ const testRelations = {
   AdaptiveSection: [],
   ItemRefSection: [],
   ItemRefTrait: [],
-  LastPart: [],
   LateSubmission: [],
   MaxAttempts: [],
   MaxTime: [],
@@ -94,7 +95,6 @@ const testRelations = {
   TestPart: [],
   TestPartTitle: [],
   TestRoot: [],
-  TestScope: [],
   UndeliverableTest: [],
 } as const;
 
@@ -106,7 +106,8 @@ const testRelations = {
  * whose rows the caller sorts by digest: two concurrent calls never deadlock on texts, and an exact
  * repeat of a stored text resolves to `unchanged` (design.md, grizzle's DESIGN-T-REVIEW). It takes
  * no parameter: nothing is resolved in the database; the caller states every fact, and the laws
- * hold them.
+ * hold them. Each write reads back `founded`, the packages whose `Package` row the call added, so
+ * a caller tells each package of a batch accepted from unchanged.
  */
 const publishOf = g.ChangeSet.empty(Qti);
 
@@ -114,38 +115,68 @@ const publishOf = g.ChangeSet.empty(Qti);
  * The publish of a one-item package: its name, its text, its document and media, and the item's
  * declaration, processing and interaction facts.
  */
-export const insertItemWrite = publishOf.insertAll({
-  ...packageRelations,
-  ...processingRelations,
-  ...itemRelations,
-});
+export const insertItemWrite = publishOf
+  .insertAll({
+    ...packageRelations,
+    ...processingRelations,
+    ...itemRelations,
+  })
+  .read("founded", (delta) =>
+    g.query(Qti).rule((r) => {
+      const { package: pkg } = g.v(delta.added(Qti.relations.Package), "founded");
+
+      return r.match(delta.added(Qti.relations.Package), { package: pkg }).find({ package: pkg });
+    }),
+  );
 
 /**
  * The publish of a one-stimulus package: its name, its text, its document and media.
  */
-export const insertStimulusWrite = publishOf.insertAll(packageRelations);
+export const insertStimulusWrite = publishOf.insertAll(packageRelations).read("founded", (delta) =>
+  g.query(Qti).rule((r) => {
+    const { package: pkg } = g.v(delta.added(Qti.relations.Package), "founded");
+
+    return r.match(delta.added(Qti.relations.Package), { package: pkg }).find({ package: pkg });
+  }),
+);
 
 /**
  * The publish of a one-test package: its name, its text, its document and media, and the test's
  * declaration, processing and test facts.
  */
-export const insertTestWrite = publishOf.insertAll({
-  ...packageRelations,
-  ...processingRelations,
-  ...testRelations,
-});
+export const insertTestWrite = publishOf
+  .insertAll({
+    ...packageRelations,
+    ...processingRelations,
+    ...testRelations,
+  })
+  .read("founded", (delta) =>
+    g.query(Qti).rule((r) => {
+      const { package: pkg } = g.v(delta.added(Qti.relations.Package), "founded");
+
+      return r.match(delta.added(Qti.relations.Package), { package: pkg }).find({ package: pkg });
+    }),
+  );
 
 /**
  * The publish of a multi-document package, metis's: every relation, its manifest's text among
  * them.
  */
-export const insertPackageWrite = publishOf.insertAll({
-  ...packageRelations,
-  PackageManifest: [],
-  ...processingRelations,
-  ...itemRelations,
-  ...testRelations,
-});
+export const insertPackageWrite = publishOf
+  .insertAll({
+    ...packageRelations,
+    PackageManifest: [],
+    ...processingRelations,
+    ...itemRelations,
+    ...testRelations,
+  })
+  .read("founded", (delta) =>
+    g.query(Qti).rule((r) => {
+      const { package: pkg } = g.v(delta.added(Qti.relations.Package), "founded");
+
+      return r.match(delta.added(Qti.relations.Package), { package: pkg }).find({ package: pkg });
+    }),
+  );
 
 /**
  * The relations the uploader role writes, by the mode it writes each by: every stored relation of
@@ -153,6 +184,38 @@ export const insertPackageWrite = publishOf.insertAll({
  * rows of its own spreads each list into its list of the same mode.
  */
 export const qtiWrites = g.wholeWritesOf(Qti);
+
+/**
+ * Which of the given texts' digests the store already holds: a publisher sends no `Content` row
+ * for a stored text, since a repeated insert still computes the row's generated digest and UTF-16
+ * length and checks its domain before the key meets the stored row (grizzle's DESIGN-T-REVIEW).
+ * One key probe of `Content` a digest.
+ */
+export const storedContentOf = g.answered(
+  g.query(Qti).rule((r) => {
+    const asked = r.relation("digests", { digest: g.sha256 });
+    const { digest } = g.v(asked, "asked");
+
+    return r.match(asked, { digest }).match(Qti.relations.Content, { digest }).find({ digest });
+  }),
+);
+
+/**
+ * The traits of a package's item documents (`ItemTrait`, `#pantry/qti/traits.ts`), by the
+ * package's name: each item's path and trait. A publisher reads them, before its write, for each
+ * other package its test members name, and states them as those members' `ItemRefTrait` rows,
+ * which "Trait of its item" and "Every trait stated" hold equal to these at its COMMIT. The package
+ * read is sealed, so they stand as read.
+ */
+export const itemTraitsOf = g.answered(
+  g.query(Qti).rule((r) => {
+    const { path, trait } = g.v(Qti.relations.ItemTrait, "trait");
+
+    return r
+      .match(Qti.relations.ItemTrait, { package: r.param("package", PackageName), path, trait })
+      .find({ path, trait });
+  }),
+);
 
 /**
  * One document's canonical text, by its package and path: its `Document` row, then its `Content`
@@ -279,8 +342,10 @@ export interface LoginLimit {
 
 /**
  * The uploader application's login over `Qti`, over its uploader role (`#pantry/qti/roles.ts`
- * `Uploader`), whose one workload is the four publishes: whoever holds its password publishes
- * packages and reads nothing else through it. Where the ledger is installed, its publisher login is
+ * `Uploader`), whose one workload is the four publishes, {@link storedContentOf}, which texts a
+ * publish need not send, and {@link itemTraitsOf}, the traits of another package's items a test
+ * states: whoever holds its password publishes packages and reads nothing else
+ * through it. Where the ledger is installed, its publisher login is
  * the door instead.
  *
  * @param limit - The installation's connection limit for the login.
@@ -295,6 +360,8 @@ export const uploaderAppOf = (limit: LoginLimit) =>
         insertPackageWrite,
         insertStimulusWrite,
         insertTestWrite,
+        itemTraitsOf,
+        storedContentOf,
       }),
     ],
   });

@@ -22,9 +22,9 @@ import {
 import { entryOf } from "#pantry/vocab/laws.ts";
 
 /**
- * Each custom operator call, by its element's position (QTI 3.0.1 §7.29): its `class`, its
- * `definition` (`""` where it writes none), its count of element children, the processing it stands
- * in, and whether it writes an attribute of another namespace.
+ * Each custom operator call, by its element's position (QTI 3.0.1 §7.29): its `class`, its count
+ * of element children, the processing it stands in, and whether it writes an attribute of another
+ * namespace. Its `definition`, where it writes one, is a {@link CustomOperatorDefinition} row.
  */
 export const CustomOperatorCall = g.law(
   entryOf("Operator facts"),
@@ -32,10 +32,27 @@ export const CustomOperatorCall = g.law(
     "CustomOperatorCall",
     {
       className: g.str.and(g.str.bytes(128), Chars),
-      definition: g.str.and(g.str.bytes(512), Chars),
       elementChildren: natural,
       hasOpenAttribute: g.bool,
       language: g.closedId(ExpressionLanguage),
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "path", "start"],
+  ),
+);
+
+/**
+ * Each custom operator call's `definition` where it writes one (QTI 3.0.1 §7.29): the registry's
+ * pending applications read it.
+ */
+export const CustomOperatorDefinition = g.law(
+  entryOf("Operator facts"),
+  g.relation(
+    "CustomOperatorDefinition",
+    {
+      definition: g.str.and(g.str.bytes(512), Chars),
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -113,6 +130,7 @@ export const OperandLiteral = g.law(
  */
 export const operatorRelations = [
   CustomOperatorCall,
+  CustomOperatorDefinition,
   CustomOperatorOperand,
   OperandVariable,
   OperandLiteral,
@@ -123,6 +141,10 @@ export const operatorRelations = [
  */
 export const operatorLaws = declared("Operator facts", [
   g.contained(g.on(CustomOperatorCall, "package", "path"), g.on(Document, "package", "path")),
+  g.contained(
+    g.on(CustomOperatorDefinition, "package", "path", "start"),
+    g.on(CustomOperatorCall, "package", "path", "start"),
+  ),
   g.contained(
     g.on(CustomOperatorOperand, "package", "path", "operator"),
     g.on(CustomOperatorCall, "package", "path", "start"),
