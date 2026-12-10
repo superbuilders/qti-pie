@@ -50,6 +50,17 @@ const warmLockBudget = 63;
 const firstLockBudget = 96;
 
 /**
+ * The fast-path slots a PG19 backend holds at the default `max_locks_per_transaction` (128): 8
+ * groups of 16, a relation's group fixed by its OID. A server set lower spills a publish's locks
+ * onto the shared lock manager, so a deployment sets at least the default; the shared test server
+ * runs 1280, where `fastpath = false` cannot show a spill the default would make, so a first
+ * publish's count is held under the default's slots too. Within them a group can still overflow
+ * (grizzle's OID stride fills 4 of the 8 groups, DESIGN-T-REVIEW §4), which a server at the default
+ * shows as `fastpath = false`.
+ */
+const defaultFastPathSlots = 128;
+
+/**
  * The index searches one `documentTextOf` makes: `Document`'s key, `Content`'s key, and the TOAST
  * index's search for a text stored out of line (design.md §(e) step 1).
  */
@@ -396,6 +407,11 @@ describe("qti/publish-budget.db.test.ts, on a copy of the run's database", () =>
             `a session's first publish holds ${String(published.firstLocks.held)} relation locks, every one in the fast path`,
           );
           assert.isAtMost(published.firstLocks.held, firstLockBudget, "a first publish's locks");
+          assert.isAtMost(
+            published.firstLocks.held,
+            defaultFastPathSlots,
+            "a first publish's locks fit the fast-path slots of PG19's default max_locks_per_transaction",
+          );
           assert.isAbove(published.warmLocks.firings, 0, "the probe saw the warm publish");
           assert.strictEqual(
             published.warmLocks.slow,
