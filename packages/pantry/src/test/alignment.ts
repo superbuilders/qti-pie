@@ -1503,6 +1503,11 @@ const readingEntries = {
       "plate's `isAuthorData` keeps `data-qti-aria-*` and `data-qti-a11y-content-role` out of its reserved `data-qti-` prefix (`#plate/vocabulary.ts`), so securing keeps both on their element (`#plate/validate/verdict.ts`); pantry admits and stores every `data-*` the attribute wildcard admits",
     status: "G",
   },
+  "shown-attributes-said": {
+    owner:
+      "plate's AlphaTest activation check (`#plate/alpha/read-aloud-recorded.ts`): `saidAttributes` says a non-empty `data-prompt` and `data-first-column-header` in their interaction's part, silenced by `data-qti-suppress-tts`; `shownAttributes` refuses the four undeclared attributes the player shows; `data-ssml-written`, `attribute-double-quote` and `attribute-angle-bracket` name their rules and repairs; held by its suite over every declared attribute the player shows against the XSD's projection (`#plate/validate/tables.ts`); pantry stores both attributes as written",
+    status: "G",
+  },
   "single-figcaption": {
     owner:
       "N7 Counted: `figcaption` capped at one in `figure` (`figcaptionCap` of `src/grammar/facets.ts`)",

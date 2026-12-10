@@ -33,8 +33,12 @@
  * among them, is neither said nor shown, so it demands nothing and refuses its item for nothing;
  * the deployed serve drops it from the body it delivers too (AlphaTest's shown item body; reading
  * `test-rubric-on-entry`). A part is said when it holds non-whitespace text, an `img` with a
- * non-empty `alt`, a `math` with a non-empty `alttext` or an element with a non-empty `data-latex`
- * (whose formula the voicing pipeline says in words), once every subtree whose
+ * non-empty `alt`, a `math` with a non-empty `alttext`, an element with a non-empty `data-latex`
+ * (whose formula the voicing pipeline says in words), or an inline choice interaction's
+ * `data-prompt` or a match interaction's `data-first-column-header` holding more than white space
+ * (QTI's own attributes the player shows as a drop-down's placeholder and a match table's header
+ * cell, said in the part the interaction's words belong to, the stem's but where the interaction
+ * is itself a label: reading `shown-attributes-said`), once every subtree whose
  * `data-qti-suppress-tts` list names `computer-read-aloud` or `all` is dropped; a card element (a
  * `qti-simple-choice`, `qti-inline-choice`, `qti-gap-text` or `qti-simple-associable-choice`) is
  * silenced only by its own mark, as the player reads only the choice's own tag.
@@ -191,11 +195,17 @@
  *   control (`input`, `textarea`, `select`, `button`, `option`) stands in an item's body or a
  *   passage's; and in an item, every prompt, interaction, card element and match set stands inside
  *   its `qti-item-body`. An item carrying on any element, with a non-empty value, an attribute that
- *   is not QTI's whose text the player shows and no recording form carries
- *   ({@link shownAttributes}: a drop-down's placeholder, a match's column header, a histogram's
- *   axis labels, a graph's line and point names) is refused the same way, silenced or not. A
- *   document not in plain form is refused whole (`form-ambiguous`), the first place it leaves it
- *   named.
+ *   QTI 3.0.1 does not declare whose text the player shows and no recording form carries
+ *   ({@link shownAttributes}: a histogram's axis labels, a graph's line and point names) is refused
+ *   the same way, silenced or not. The two such attributes QTI declares, a drop-down's placeholder
+ *   (`data-prompt`) and a match's column header (`data-first-column-header`), are said, not refused
+ *   ({@link saidAttributes}). A document not in plain form is refused whole (`form-ambiguous`), the
+ *   first place it leaves it named, by its rule where it has one: a `<` or `>` in a value is
+ *   `attribute-angle-bracket`, and a `"` in a value, no markup but a character the player reads as
+ *   the value's end, is `attribute-double-quote`.
+ * - A document writing `data-ssml` anywhere, silenced or not, is refused whole before any rule of
+ *   form reads it (`data-ssml-written`, {@link ssmlWritten}): it is speech dialect, and its repair
+ *   is to remove it, the recorded card carrying the speech.
  * - A card's recording counts only where the markup it is read from (its tag, the tag naming the
  *   stem's catalog, and the catalog from its `qti-catalog` start tag to its file's end) is plain:
  *   unprefixed elements, every attribute `name="value"`, no CDATA, comment or instruction, and no
@@ -246,6 +256,7 @@ export const readAloudCodes = [
   "item-absent",
   "item-unreadable",
   "form-ambiguous",
+  "data-ssml-written",
   "stem-unrecorded",
   "part-unrecorded",
   "part-unplayable",
@@ -287,7 +298,8 @@ export interface ReadAloudRefusal {
    * The part refused: `"stem"`; a card's or labelled element's identifier (an End Attempt's
    * response identifier), or its element's name where it has none; a said label's catalog id, or
    * its element's name where that is empty; `"title"`; `"content"`; `"offset N"` for a document not
-   * in plain form (the offset of the first place it leaves it); `"markup"` for any other document
+   * in plain form (the offset of the first place it leaves it) or writing `data-ssml` (the offset
+   * of its first tag that does); `"markup"` for any other document
    * refused whole; or the reference that reaches an absent or unread one.
    */
   readonly where: string;
@@ -471,9 +483,27 @@ const silences = (work: Work, tag: TagPiece): boolean => {
 };
 
 /**
+ * The QTI 3.0.1 attributes whose text the player shows as part of their element, each with the one
+ * element the schema declares it on (`InlineChoiceInteractionDType`'s `data-prompt`, the
+ * drop-down's placeholder; `MatchInteractionDType`'s `data-first-column-header`, the match table's
+ * top-left header cell; both `xs:normalizedString`, pantry's attribute inventory citing the XSD's
+ * lines). QTI addresses a catalog to an element, never to one of its attributes ("A catalog is
+ * referenced from a specific portion of the content body", information model 5.28), and says "any
+ * text or alternative text" by default (implementation guide 5.2.1), so each is said as an `img`'s
+ * `alt` is: in the part its element's words belong to, which for an interaction that is not
+ * itself a label is the stem ({@link saidParts}), and silenced by a `data-qti-suppress-tts` mark on
+ * its element or an element around it (reading `shown-attributes-said`).
+ */
+const saidAttributes: ReadonlyMap<string, string> = new Map([
+  ["qti-inline-choice-interaction", "data-prompt"],
+  ["qti-match-interaction", "data-first-column-header"],
+]);
+
+/**
  * Whether a tag says something by itself: an `img` with a non-empty `alt`, a `math` with a
  * non-empty `alttext`, any element with a non-empty `data-latex` (a formula the voicing pipeline
- * says in words), or a label the player shows holding more than white space.
+ * says in words), an interaction whose QTI attribute the player shows ({@link saidAttributes})
+ * holding more than white space, or a label the player shows holding more than white space.
  *
  * @param tag - The tag.
  * @returns Whether it does.
@@ -482,6 +512,7 @@ const saysItself = (tag: TagPiece): boolean =>
   (tag.local === "img" && (tag.attributes.get("alt") ?? "") !== "") ||
   (tag.local === "math" && (tag.attributes.get("alttext") ?? "") !== "") ||
   (tag.attributes.get("data-latex") ?? "") !== "" ||
+  holdsText.test(tag.attributes.get(saidAttributes.get(tag.local) ?? "") ?? "") ||
   holdsText.test(tag.attributes.get(labelled.get(tag.local) ?? "") ?? "");
 
 /**
@@ -874,11 +905,33 @@ const quoted = (written: string): string =>
   JSON.stringify(written.length > 80 ? `${written.slice(0, 80)}…` : written);
 
 /**
- * A `<`, `>` or `"` in an attribute's value, as XML decodes it: written so or as a reference. The
- * deployed serve writes values back undecoded into the HTML it delivers, and its readers end a tag
- * at a `>`, so such a value can turn into shown text or cut a tag short.
+ * A `<` or `>` in an attribute's value, as XML decodes it: written so or as a reference. The
+ * deployed serve writes a passage's and a test's values, and an item body's own tag, into the HTML
+ * it delivers as XML decoded them, unescaped, and its readers end a tag at a `>`, so such a value
+ * can cut a tag short or turn into shown text (rule `attribute-angle-bracket`).
  */
-const markupInValue = regex('[<>"]');
+const angleInValue = regex("[<>]");
+
+/**
+ * A `"` in an attribute's value, as XML decodes it: written so (in a value XML quotes with `'`) or
+ * as a reference. It is no markup and valid in any QTI value of a string type, but the HTML the
+ * player reads holds it unescaped, so the player ends the value at it and reads the rest as further
+ * attributes, which may name a catalog, a silencing mark or a style (rule
+ * `attribute-double-quote`).
+ */
+const quoteInValue = regex('"');
+
+/**
+ * Why a `<` or `>` in an attribute value refuses its document, and the repair.
+ */
+const angleWhy =
+  "attribute-angle-bracket: an attribute value holds a < or >, written so or as a reference, which the deployed serve delivers unescaped, so it may end the tag or become shown text; write the value without < and > (in words, as a symbol such as ≤, or as \\lt and \\gt in a data-latex formula)";
+
+/**
+ * Why a `"` in an attribute value refuses its document, and the repair.
+ */
+const quoteWhy =
+  "attribute-double-quote: an attribute value holds a \", written so or as a reference, which the player reads as the value's end, reading the rest as further attributes; write the value without a straight double quote (“ ” or ″ in words, or rephrase)";
 
 /**
  * One of the references the player decodes a second time over the whole HTML it is delivered, case
@@ -1139,21 +1192,15 @@ function plainForm(
     }
     if (
       (valuesShown || piece.local === "qti-item-body") &&
-      [...piece.attributes.values()].some((value) => markupInValue.test(value))
+      [...piece.attributes.values()].some((value) => angleInValue.test(value))
     ) {
-      return {
-        at: piece.at,
-        why: `an attribute value holds markup the player would show or misread: ${quoted(piece.written)}`,
-      };
+      return { at: piece.at, why: `${angleWhy}: ${quoted(piece.written)}` };
     }
     if (
-      inside("qti-item-body") &&
-      [...piece.attributes.values()].some((value) => value.includes('"'))
+      (valuesShown || piece.local === "qti-item-body" || inside("qti-item-body")) &&
+      [...piece.attributes.values()].some((value) => quoteInValue.test(value))
     ) {
-      return {
-        at: piece.at,
-        why: `an attribute value holds a quote, which the player would read as the value's end: ${quoted(piece.written)}`,
-      };
+      return { at: piece.at, why: `${quoteWhy}: ${quoted(piece.written)}` };
     }
     if (
       (inside("qti-item-body") || valuesShown) &&
@@ -1344,32 +1391,32 @@ function passageShown(work: Work, pieces: ReadonlyArray<Piece>): Offence | undef
 }
 
 /**
- * The attributes, none of them QTI's, whose text the player shows and no recording form carries,
- * from the player renderers' attribute reads, checked exhaustively over the player's source files
- * as reviewed (QuestionContent.tsx and the renderers it routes to, among them
+ * The attributes, none of them declared by QTI 3.0.1's schema, whose text the player shows and no
+ * recording form carries, from the player renderers' attribute reads, checked exhaustively over the
+ * player's source files as reviewed (QuestionContent.tsx and the renderers it routes to, among them
  * InlineChoiceInteraction.tsx, CompositeItem.tsx, MatchInteraction.tsx,
  * AuthoredMatchInteraction.tsx, Histogram.tsx, GraphicGapMatchLines.tsx,
  * GraphicGapMatchQuadrants.tsx, NumberLineLabelledPoints.tsx and the slider's; the player is
- * private, so no lines or commits are cited); the text-rendering ones are these six plus the said
- * ones (`alt`, `alttext`, `data-latex`, `hotspot-label`, an End Attempt's `title`): an inline
- * choice interaction's `data-prompt` (its drop-down's placeholder), a match's
- * `data-first-column-header`, a histogram's `data-x-axis-label` and `data-y-axis-label`
+ * private, so no lines or commits are cited); the text-rendering ones are these four plus the said
+ * ones (`alt`, `alttext`, `data-latex`, `hotspot-label`, an End Attempt's `title`, and the two QTI
+ * declares, {@link saidAttributes}: an inline choice interaction's `data-prompt` and a match's
+ * `data-first-column-header`): a histogram's `data-x-axis-label` and `data-y-axis-label`
  * (Histogram.tsx), and a graph's or number line's names of its lines and points, `data-line-ids`
  * and `data-point-ids` (GraphicGapMatchLines.tsx, GraphicGapMatchQuadrants.tsx,
- * NumberLineLabelledPoints.tsx); `data-line-labels` and `data-point-labels` are flags those
+ * NumberLineLabelledPoints.tsx). None of the four is in QTI 3.0.1's schema (custom `data-`
+ * attributes a vendor may write, implementation guide 2.3.1), so QTI says nothing of how a catalog
+ * or a silencing mark governs them; `data-line-labels` and `data-point-labels` are flags those
  * renderers test against `"true"` and `"false"`, not text: a graph's names are drawn when its flag
  * is absent and the ids are present, and skipped only when it is `"false"`; a number line's point
  * names are drawn only when `data-point-labels` is exactly `"true"`. A graph's or number line's
  * line and point names are refused whatever that flag (`data-line-labels` for `data-line-ids`,
  * `data-point-labels` for `data-point-ids`) says, even where the renderer would not draw them, a
- * deliberate over-refusal. The check derives no said part from an attribute that is not QTI's, so
- * no take covers their words. The list applies on any element, an over-refusal by design, and
+ * deliberate over-refusal. The check derives no said part from an attribute QTI does not declare,
+ * so no take covers their words. The list applies on any element, an over-refusal by design, and
  * silencing does not exempt it, as the player's renderer draws the attribute's text outside the
  * said text a silencing mark governs.
  */
 const shownAttributes = [
-  "data-prompt",
-  "data-first-column-header",
   "data-x-axis-label",
   "data-y-axis-label",
   "data-line-ids",
@@ -1425,7 +1472,7 @@ function shownAttribute(work: Work, pieces: ReadonlyArray<Piece>): Offence | und
     if (opens(piece) && shown !== undefined) {
       return {
         at: piece.at,
-        why: `the player shows this attribute's text (${shown}) and no recording covers it: ${quoted(piece.written)}`,
+        why: `the player shows this attribute's text (${shown}), which QTI 3.0.1 does not declare, so no spoken card carries it and no data-qti-suppress-tts mark silences it; remove ${shown} and write its words in the content, where a recorded part says them: ${quoted(piece.written)}`,
       };
     }
   }
@@ -1451,6 +1498,55 @@ const ambiguousRefusal = (
   of,
   where: `offset ${String(offence.at)}`,
   why: `the player's reader may read its markup apart from this one: ${offence.why}`,
+});
+
+/**
+ * The first tag of a document writing a `data-ssml` attribute, its name in any case as the player's
+ * HTML reading reads it, whatever its value and whether silenced or not, or `undefined`. QTI's
+ * `data-ssml` is pronunciation guidance for a computer voice (implementation guide 5.2.1.8); no
+ * computer voices a document's text, a recorded spoken card carrying each said part's speech, so
+ * it is speech dialect, refused by name before any rule of form reads its value (reading
+ * `baked-audio-only`).
+ *
+ * @param work - The check's work.
+ * @param pieces - The document's pieces.
+ * @returns The offence, or `undefined`.
+ */
+function ssmlWritten(work: Work, pieces: ReadonlyArray<Piece>): Offence | undefined {
+  for (const piece of pieces) {
+    count(work, 1);
+    if (!opens(piece)) {
+      continue;
+    }
+    count(work, piece.attributes.size);
+    if ([...piece.attributes.keys()].some((name) => name.toLowerCase() === "data-ssml")) {
+      return {
+        at: piece.at,
+        why: `data-ssml: the document writes data-ssml, pronunciation guidance for a computer voice, which no player here uses; remove data-ssml; the recorded card carries the speech: ${quoted(piece.written)}`,
+      };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The refusal of a document writing `data-ssml` ({@link ssmlWritten}), at its first such tag.
+ *
+ * @param of - The kind of document.
+ * @param document - Its identifier.
+ * @param offence - Where and how.
+ * @returns The refusal.
+ */
+const ssmlRefusal = (
+  of: ReadAloudDocument,
+  document: string,
+  offence: Offence,
+): ReadAloudRefusal => ({
+  code: "data-ssml-written",
+  document,
+  of,
+  where: `offset ${String(offence.at)}`,
+  why: offence.why,
 });
 
 /**
@@ -2815,6 +2911,10 @@ function itemRead<H>(
     title: kinds.has("passage-title"),
   };
   const stimuli = identifiersOf(work, read.pieces, "qti-assessment-stimulus-ref");
+  const ssml = ssmlWritten(work, read.pieces);
+  if (ssml !== undefined) {
+    return { passages, refusals: [ssmlRefusal("item", identifier, ssml)], stimuli };
+  }
   const offence =
     plainForm(work, read.pieces, read.unread, "item") ??
     shownAttribute(work, candidatePieces(work, read.pieces));
@@ -2956,6 +3056,10 @@ function passageRefusals(
   if (read === undefined) {
     return [whole("stimulus-unreadable", "stimulus", identifier, notXml)];
   }
+  const ssml = ssmlWritten(work, read.pieces);
+  if (ssml !== undefined) {
+    return [ssmlRefusal("stimulus", identifier, ssml)];
+  }
   const offence =
     plainForm(work, read.pieces, read.unread, "stimulus") ?? passageShown(work, read.pieces);
   if (offence !== undefined) {
@@ -3056,6 +3160,10 @@ function refusalsOf<H>(
   }
   const root = test.pieces.find(opens);
   const testIdentifier = root?.attributes.get("identifier") ?? "";
+  const ssml = ssmlWritten(work, test.pieces);
+  if (ssml !== undefined) {
+    return [ssmlRefusal("test", testIdentifier, ssml)];
+  }
   const offence = plainForm(work, test.pieces, test.unread, "test");
   if (offence !== undefined) {
     return [ambiguousRefusal("test", testIdentifier, offence)];

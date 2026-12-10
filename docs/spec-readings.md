@@ -8108,3 +8108,39 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      `profileStating` builds a profile from only the features a host states, every other one `unstated`. This binds
      `@qti-pie/afa-pnp` and every host that builds a profile. This is not a case of documents in conflict. (Stated
      2026-12-09, lane AFA-STATED.)
+
+## Attributes the player shows
+
+372. [`shown-attributes-said`] **The text a player shows from an attribute QTI 3.0.1 declares is said: an inline
+     choice interaction's `data-prompt` and a match interaction's `data-first-column-header` are said as an `img`'s
+     `alt` is, in the part their interaction's words belong to, carried by that part's spoken card or silenced by
+     `data-qti-suppress-tts`; `data-ssml` is refused by name; and a `"` in a value is refused under its own rule, not as
+     markup.** The schema declares `data-prompt` (`xs:normalizedString`) on `InlineChoiceInteractionDType` and
+     `data-first-column-header` (`xs:normalizedString`) on `MatchInteractionDType` (pantry's attribute inventory cites
+     the lines), and QTI has no other markup for a drop-down's placeholder or a match table's header cell. QTI addresses
+     a catalog to an element, never to one of its attributes: "A reference is made to the catalog using the attribute
+     "data-catalog-idref" from within an element in the qti-item-body" (implementation guide 3.7.10.2), and "A catalog is
+     referenced from a specific portion of the content body" (information model 5.28); and "any text or alternative
+     text (including WAI-ARIA content) is by default expected to be read aloud" (implementation guide 5.2.1). So the
+     attribute's text is part of its element's portion: the activation check `#plate/alpha/read-aloud-recorded.ts`
+     reads a non-empty, unsilenced one as its interaction saying itself (`saidAttributes`), in the stem, recorded by
+     the `audio-stem` card, where the interaction is not itself a label (an interaction naming a catalog of its own is a
+     label the player draws no control for, refused as unplayable), and silenced by a `data-qti-suppress-tts` mark of
+     `computer-read-aloud` or `all` on the interaction or around it. A converter either says the words in the stem's
+     take or marks the interaction. The four attributes the player shows that QTI does not declare (a histogram's
+     `data-x-axis-label` and `data-y-axis-label`, a graph's `data-line-ids` and `data-point-ids`) stay refused on any
+     element, silenced or not, as `form-ambiguous` with the repair "remove it and write its words in the content":
+     QTI says nothing of how a catalog or a silencing mark governs them. `data-ssml`, speech dialect under reading
+     `baked-audio-only`, is refused before any rule of form reads its value, on any element of an item, a passage or
+     the test, silenced or not, with the code `data-ssml-written` and the repair "remove data-ssml; the recorded card
+     carries the speech". The rule that refused a `<`, `>` or `"` in a value as "markup" is split: a `"` is no markup
+     and valid in any QTI string value, but the deployed serve delivers values unescaped, so the player ends a value at
+     it and reads the rest as further attributes (rule `attribute-double-quote`: write the value without a straight
+     double quote, as `“ ”` or `″`, or rephrase), and a `<` or `>` may end the tag or become shown text (rule
+     `attribute-angle-bracket`: write it in words, as a symbol such as `≤`, or as `\lt` and `\gt` in a formula); both
+     refuse their document as `form-ambiguous`, their rule and repair named in its `why`. Chosen by Gemini 4 Neon at the
+     coordinator's direction, with Bjorn asleep, over a part kind addressed by the interaction's own catalog (which the
+     deployed player plays no control for) and over a refusal of the attribute as unrecorded (which no QTI form could
+     clear). This binds plate's AlphaTest activation check; plate's own said-part walk (`#plate/speech/said.ts`) is
+     not amended here. This is not a case of documents in conflict. (Stated 2026-12-10 by lane SHOWN-ATTRS, on lane
+     CARD-DERIVE's report.)

@@ -374,6 +374,7 @@ export const readingSlugs = [
   "hottext-take-back",
   "media-starts-at-a-press",
   "afa-pnp-unstated",
+  "shown-attributes-said",
 ] as const;
 
 /**

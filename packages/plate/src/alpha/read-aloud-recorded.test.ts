@@ -50,6 +50,7 @@ import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter } from "effect";
 import { shownItemBody } from "#plate/alpha/body-flow.ts";
+import { tables } from "#plate/validate/tables.ts";
 import type {
   SaidElement,
   PartKind,
@@ -3003,12 +3004,6 @@ const ambiguousItems: Readonly<Record<string, AmbiguousItem>> = {
   "a comment holding markup in the body": beyondChoice(
     '<!-- <qti-simple-choice identifier="K" data-qti-suppress-tts="all"> -->',
   ),
-  "a drop-down placeholder the player shows": {
-    after: "",
-    around: "",
-    body: '<p>Pick <qti-inline-choice-interaction response-identifier="R" data-prompt="Choose a bird"><qti-inline-choice identifier="I" data-catalog-idref="audio-K">kite</qti-inline-choice></qti-inline-choice-interaction></p>',
-    bodyTag: "<qti-item-body>",
-  },
   "a feedback block inside the prompt": {
     after: "",
     around: "",
@@ -3042,15 +3037,6 @@ const ambiguousItems: Readonly<Record<string, AmbiguousItem>> = {
   "a histogram's axis label the player shows": beyondChoice(
     '<qti-portable-custom-interaction response-identifier="H" custom-interaction-type-identifier="urn:x:histogram" data-x-axis-label="Apples picked"/>',
   ),
-  "a match column header the player shows": {
-    after: "",
-    around: "",
-    body: matchOf("<qti-simple-match-set>", "").replace(
-      'max-associations="1"',
-      'max-associations="1" data-first-column-header="Outcome"',
-    ),
-    bodyTag: "<qti-item-body>",
-  },
   "a match set in a match set": {
     after: "",
     around: "",
@@ -4017,4 +4003,393 @@ describe("saidPartsIn reads served fragments with work linear in their markup", 
         ),
       ),
   );
+});
+
+/**
+ * An attribute the player shows the text of, on its element: an item body carrying it, written
+ * with the value and its element's other attributes given and no other said words but recorded
+ * cards; the part that carries its words where the player plays one, `"stem"` where the stem's
+ * take says it, `"none"` where the player plays no recording for it, so only a silencing mark
+ * covers it; and whether a value says something (an `alt` of white space is said, as the voicing
+ * pipeline reads it; every other needs more than white space).
+ */
+interface ShownAttribute {
+  readonly element: string;
+  readonly attribute: string;
+  readonly carrier: "stem" | "none";
+  readonly says: (value: string) => boolean;
+  readonly body: (written: string, attributes: string) => string;
+}
+
+/**
+ * Every attribute QTI 3.0.1 declares whose text the player shows, as the review of the player's
+ * renderers found it: a picture's alternative, a hotspot's label, an End Attempt's title, a
+ * drop-down's placeholder and a match table's header cell.
+ */
+const shownDeclared: ReadonlyArray<ShownAttribute> = [
+  {
+    attribute: "alt",
+    body: (written, attributes) => `<p><img src="a.png"${written}${attributes}/></p>`,
+    carrier: "stem",
+    element: "img",
+    says: (value) => value !== "",
+  },
+  {
+    attribute: "hotspot-label",
+    body: (written, attributes) =>
+      `<qti-hotspot-interaction response-identifier="R" max-choices="1"><img src="map.png" alt=""/><qti-hotspot-choice identifier="H" shape="circle" coords="1,1,1"${written}${attributes}/></qti-hotspot-interaction>`,
+    carrier: "none",
+    element: "qti-hotspot-choice",
+    says: (value) => value.trim() !== "",
+  },
+  {
+    attribute: "hotspot-label",
+    body: (written, attributes) =>
+      `<qti-graphic-associate-interaction response-identifier="R" max-associations="1"><img src="map.png" alt=""/><qti-associable-hotspot identifier="H" shape="circle" coords="1,1,1" match-max="1"${written}${attributes}/></qti-graphic-associate-interaction>`,
+    carrier: "none",
+    element: "qti-associable-hotspot",
+    says: (value) => value.trim() !== "",
+  },
+  {
+    attribute: "title",
+    body: (written, attributes) =>
+      `<p><qti-end-attempt-interaction response-identifier="H"${written}${attributes}/></p>`,
+    carrier: "none",
+    element: "qti-end-attempt-interaction",
+    says: (value) => value.trim() !== "",
+  },
+  {
+    attribute: "data-prompt",
+    body: (written, attributes) =>
+      `<p><qti-inline-choice-interaction response-identifier="R"${written}${attributes}><qti-inline-choice identifier="I" data-catalog-idref="audio-K">kite</qti-inline-choice></qti-inline-choice-interaction></p>`,
+    carrier: "stem",
+    element: "qti-inline-choice-interaction",
+    says: (value) => value.trim() !== "",
+  },
+  {
+    attribute: "data-first-column-header",
+    body: (written, attributes) =>
+      matchOf("<qti-simple-match-set>", "").replace(
+        'max-associations="1"',
+        `max-associations="1" class="qti-match-tabular"${written}${attributes}`,
+      ),
+    carrier: "stem",
+    element: "qti-match-interaction",
+    says: (value) => value.trim() !== "",
+  },
+];
+
+/**
+ * The attributes the player shows the text of that QTI 3.0.1 does not declare, each on an element
+ * it is written on: a histogram's axis labels and a graph's line and point names.
+ */
+const shownUndeclared: ReadonlyArray<readonly [string, string]> = [
+  ["qti-portable-custom-interaction", "data-x-axis-label"],
+  ["qti-portable-custom-interaction", "data-y-axis-label"],
+  ["qti-graphic-gap-match-interaction", "data-line-ids"],
+  ["qti-graphic-gap-match-interaction", "data-point-ids"],
+];
+
+/**
+ * Whether QTI 3.0.1's schema declares an attribute, in no namespace, on an element (the XSD's
+ * projection plate keeps, `#plate/validate/tables.ts`).
+ *
+ * @param local - The element's local name.
+ * @param attribute - The attribute's local name.
+ * @returns Whether it does.
+ */
+const declares = (local: string, attribute: string): boolean =>
+  (tables.elements[local]?.attributes ?? []).some(
+    (declared) => declared.local === attribute && declared.namespace === "",
+  );
+
+/**
+ * The codes of a refusal of a said part: the stem's, a part's, unrecorded or unplayable.
+ */
+const saidPartCodes: ReadonlySet<string> = new Set([
+  "stem-unrecorded",
+  "part-unrecorded",
+  "part-unplayable",
+]);
+
+describe("every attribute QTI declares whose text the player shows is said: carried by a card or silenced", () => {
+  for (const [[[shown, value], mark], stem] of pairs(
+    pairs(pairs(shownDeclared, ["", "  ", "Phrase"]), [
+      "",
+      "computer-read-aloud",
+      "all",
+      "screen-reader",
+    ]),
+    booleans,
+  )) {
+    it(`${shown.element}'s ${shown.attribute} ${value === "" ? "absent" : value.trim() === "" ? "blank" : "written"}, marked ${mark === "" ? "nothing" : mark}, the stem ${stem ? "recorded" : "unnamed"}`, () => {
+      const written = value === "" ? "" : ` ${shown.attribute}="${value}"`;
+      const attributes = mark === "" ? "" : ` data-qti-suppress-tts="${mark}"`;
+      const refusals = readAloudRefusals(
+        oneItem(
+          itemOf(
+            "i",
+            `<div${stem ? ' data-catalog-idref="audio-stem"' : ""}>${shown.body(written, attributes)}</div>`,
+            `${stemCatalog}${recordedChoice.catalog}`,
+            "",
+          ),
+        ),
+        hostPlays,
+      );
+      const said = shown.says(value) && !silencesWith(mark);
+
+      assert.isTrue(declares(shown.element, shown.attribute), "QTI 3.0.1 declares it");
+
+      assert.isTrue(
+        refusals.every((refusal) => saidPartCodes.has(refusal.code)),
+        JSON.stringify(refusals),
+      );
+      assert.strictEqual(
+        refusals.length > 0,
+        said && (shown.carrier === "none" || !stem),
+        JSON.stringify(refusals),
+      );
+    });
+  }
+  for (const [[local, attribute], mark] of pairs(shownUndeclared, ["", "all"])) {
+    it(`${local}'s ${attribute}, which QTI does not declare, is refused whole, marked ${mark === "" ? "nothing" : mark}`, () => {
+      const refusals = readAloudRefusals(
+        oneItem(
+          itemOf(
+            "i",
+            `${recordedStem}<${local} response-identifier="G" ${attribute}="P"${mark === "" ? "" : ` data-qti-suppress-tts="${mark}"`}/>`,
+            stemCatalog,
+            "",
+          ),
+        ),
+        hostPlays,
+      );
+
+      assert.isFalse(declares(local, attribute), "QTI 3.0.1 declares it");
+      assert.deepStrictEqual(
+        refusals.map((refusal) => refusal.code),
+        ["form-ambiguous"],
+      );
+      assert.include(refusals[0]?.why ?? "", `remove ${attribute}`);
+    });
+  }
+});
+
+describe("a match table's header cell and a drop-down's placeholder, shaped as live forms write them", () => {
+  const tabular = (stem: string, header: string): ReadAloudInput<null> =>
+    oneItem(
+      itemOf(
+        "i",
+        `<div${stem}><qti-match-interaction response-identifier="R" max-associations="1" class="qti-match-tabular"${header}><qti-prompt>Match each phrase to its meaning.</qti-prompt><qti-simple-match-set><qti-simple-associable-choice identifier="L1" match-max="1" data-catalog-idref="audio-K">a piece of cake</qti-simple-associable-choice></qti-simple-match-set><qti-simple-match-set><qti-simple-associable-choice identifier="B1" match-max="1" data-catalog-idref="audio-K">easy</qti-simple-associable-choice></qti-simple-match-set></qti-match-interaction></div>`,
+        `${stemCatalog}${recordedChoice.catalog}`,
+        "",
+      ),
+    );
+
+  it("a tabular match with data-first-column-header passes where the stem's card is recorded", () => {
+    assert.deepStrictEqual(
+      keysOf(tabular(' data-catalog-idref="audio-stem"', ' data-first-column-header="Phrase"')),
+      [],
+    );
+  });
+  it("its header is the stem's words, so a stem naming no card is unrecorded", () => {
+    assert.deepStrictEqual(
+      keysOf(
+        oneItem(
+          itemOf(
+            "i",
+            `<qti-match-interaction response-identifier="R" max-associations="1" class="qti-match-tabular" data-first-column-header="Phrase"><qti-simple-match-set><qti-simple-associable-choice identifier="L1" match-max="1" data-catalog-idref="audio-K">a piece of cake</qti-simple-associable-choice></qti-simple-match-set><qti-simple-match-set><qti-simple-associable-choice identifier="B1" match-max="1" data-catalog-idref="audio-K">easy</qti-simple-associable-choice></qti-simple-match-set></qti-match-interaction>`,
+            `${stemCatalog}${recordedChoice.catalog}`,
+            "",
+          ),
+        ),
+      ),
+      ["stem-unrecorded i stem"],
+    );
+  });
+  it("a drop-down's placeholder in a recorded sentence passes", () => {
+    assert.deepStrictEqual(
+      keysOf(
+        oneItem(
+          itemOf(
+            "i",
+            '<p data-catalog-idref="audio-stem">Pick <qti-inline-choice-interaction response-identifier="R" data-prompt="Choose a bird"><qti-inline-choice identifier="I" data-catalog-idref="audio-K">kite</qti-inline-choice></qti-inline-choice-interaction></p>',
+            `${stemCatalog}${recordedChoice.catalog}`,
+            "",
+          ),
+        ),
+      ),
+      [],
+    );
+  });
+  it("an interaction naming a catalog of its own is no carrier of its placeholder: the label is unplayable", () => {
+    assert.deepStrictEqual(
+      keysOf(
+        oneItem(
+          itemOf(
+            "i",
+            '<p><qti-inline-choice-interaction response-identifier="R" data-catalog-idref="audio-K" data-prompt="Choose a bird"><qti-inline-choice identifier="I" data-catalog-idref="audio-K">kite</qti-inline-choice></qti-inline-choice-interaction></p>',
+            `${stemCatalog}${recordedChoice.catalog}`,
+            "",
+          ),
+        ),
+      ),
+      ["part-unplayable i audio-K"],
+    );
+  });
+});
+
+/**
+ * Documents writing `data-ssml`, each a test of one item, by name: the item, its passage or the
+ * test writes it, silenced or not, valued with JSON (a `"` in its value), plainly or not at all.
+ */
+const ssmlWriters: Readonly<Record<string, ReadAloudInput<null>>> = {
+  "a passage's paragraph": inputOf(
+    testOf(["i"]),
+    [
+      [
+        "i",
+        itemOf(
+          "i",
+          `${recordedStem}${recordedChoice.body}`,
+          `${stemCatalog}${recordedChoice.catalog}`,
+          '<qti-assessment-stimulus-ref identifier="S" href="S.xml"/>',
+        ),
+      ],
+    ],
+    [
+      [
+        "S",
+        {
+          xml: stimulusOf(
+            "S",
+            `<p data-ssml='{"sub":{"alias":"fox"}}' data-qti-suppress-tts="all">A fox ran home.</p>`,
+            "",
+            "",
+          ),
+        },
+      ],
+    ],
+  ),
+  "an item's span, its value QTI's JSON": oneItem(
+    itemOf(
+      "i",
+      `${recordedStem.replace("red?", `<span data-ssml='{"sub":{"alias":"red"}}'>red</span>?`)}${recordedChoice.body}`,
+      `${stemCatalog}${recordedChoice.catalog}`,
+      "",
+    ),
+  ),
+  "an item's span, silenced, its value plain": oneItem(
+    itemOf(
+      "i",
+      `${recordedStem.replace("red?", '<span data-ssml="x" data-qti-suppress-tts="all">red</span>?')}${recordedChoice.body}`,
+      `${stemCatalog}${recordedChoice.catalog}`,
+      "",
+    ),
+  ),
+  "an item's span, written in capitals, its value empty": oneItem(
+    itemOf(
+      "i",
+      `${recordedStem.replace("red?", '<span DATA-SSML="">red</span>?')}${recordedChoice.body}`,
+      `${stemCatalog}${recordedChoice.catalog}`,
+      "",
+    ),
+  ),
+  "the test's section": inputOf(
+    testOf(["i"]).replace(
+      '<qti-assessment-section identifier="s"',
+      '<qti-assessment-section data-ssml="x" identifier="s"',
+    ),
+    [["i", itemOf("i", recordedChoice.body, recordedChoice.catalog, "")]],
+    [],
+  ),
+};
+
+describe("a document writing data-ssml is refused by name, before any rule of form", () => {
+  for (const [name, input] of Object.entries(ssmlWriters)) {
+    it(`written on ${name}`, () => {
+      const refusals = readAloudRefusals(input, hostPlays);
+
+      assert.deepStrictEqual(
+        refusals.map((refusal) => refusal.code),
+        ["data-ssml-written"],
+      );
+      assert.include(
+        refusals[0]?.why ?? "",
+        "remove data-ssml; the recorded card carries the speech",
+      );
+    });
+  }
+});
+
+/**
+ * Documents holding a `"` in an attribute value, by name.
+ */
+const quotedValues: Readonly<Record<string, ReadAloudInput<null>>> = {
+  "a passage's title quoting a word": onePassage(
+    stimulusOf(
+      "S",
+      '<p title="say &quot;fox&quot;" data-qti-suppress-tts="all">A fox ran home.</p>',
+      "",
+      "",
+    ),
+  ),
+  "an item's alt quoting a word": oneItem(
+    itemOf(
+      "i",
+      `${recordedStem}<p><img src="a.png" alt="the word &quot;red&quot;" data-qti-suppress-tts="all"/></p>${recordedChoice.body}`,
+      `${stemCatalog}${recordedChoice.catalog}`,
+      "",
+    ),
+  ),
+};
+
+/**
+ * Documents holding a `<` or `>` in an attribute value, by name.
+ */
+const angledValues: Readonly<Record<string, ReadAloudInput<null>>> = {
+  "a passage's title comparing numbers": onePassage(
+    stimulusOf("S", '<p title="x &lt; 5" data-qti-suppress-tts="all">A fox ran home.</p>', "", ""),
+  ),
+  "an item body's own tag": oneItem(
+    itemOf(
+      "i",
+      `${recordedStem}${recordedChoice.body}`,
+      `${stemCatalog}${recordedChoice.catalog}`,
+      "",
+    ).replace("<qti-item-body>", '<qti-item-body data-note="a &gt; b">'),
+  ),
+};
+
+/**
+ * The one form refusal of a document, its `why`.
+ *
+ * @param input - The input.
+ * @returns The `why` of each form refusal.
+ */
+const formWhys = (input: ReadAloudInput<null>): ReadonlyArray<string> =>
+  readAloudRefusals(input, hostPlays)
+    .filter((refusal) => refusal.code === "form-ambiguous")
+    .map((refusal) => refusal.why);
+
+describe("a quote in a value is refused by its own rule, attribute-double-quote, not as markup", () => {
+  for (const [name, input] of Object.entries(quotedValues)) {
+    it(`in ${name}`, () => {
+      const whys = formWhys(input);
+
+      assert.strictEqual(whys.length, 1);
+      assert.include(whys[0] ?? "", ": attribute-double-quote: ");
+    });
+  }
+});
+
+describe("a < or > in a value is refused by its own rule, attribute-angle-bracket", () => {
+  for (const [name, input] of Object.entries(angledValues)) {
+    it(`in ${name}`, () => {
+      const whys = formWhys(input);
+
+      assert.strictEqual(whys.length, 1);
+      assert.include(whys[0] ?? "", ": attribute-angle-bracket: ");
+    });
+  }
 });
