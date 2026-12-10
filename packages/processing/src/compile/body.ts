@@ -16,13 +16,13 @@
  * @module
  */
 import { collapsed } from "@bjornpagen/grizzle-text/text";
-import { buildNfa } from "@bjornpagen/grizzle-text/regex/nfa";
-import { Matcher } from "@bjornpagen/grizzle-text/regex/match";
-import { xsdPattern } from "@bjornpagen/grizzle-text/regex/xsd";
+import type { WholeMatcher } from "@bjornpagen/grizzle-text/regex/whole";
 import { regex } from "arkregex";
 import { readBoolean, readDouble, readInteger } from "#processing/lexical.ts";
 import { checked } from "#processing/operators/operator.ts";
 import type { Checked, Refusal } from "#processing/operators/operator.ts";
+import { patternRepair } from "#processing/pattern.ts";
+import type { PatternRead } from "#processing/pattern.ts";
 import type { Declaration } from "#processing/program.ts";
 import type { BaseType } from "#processing/value.ts";
 import { attributeOf, qtiChildren } from "#processing/xml.ts";
@@ -72,11 +72,13 @@ export interface Size {
 
 /**
  * A text interaction's `pattern-mask`, as written, and its matcher: an XML Schema regular
- * expression (§5.48.4, §5.162.4; XML Schema Part 2 Appendix F), anchored at both ends; none where
- * the mask is no Appendix F expression, which QTI gives no meaning.
+ * expression (§5.48.4, §5.162.4; XML Schema Part 2 Appendix F), anchored at both ends, built within
+ * the matcher's bound. A mask that is no Appendix F expression, or passes the bound, refuses its
+ * item at compile (`#processing/pattern.ts`), as the importer refuses the first (reading
+ * `pattern-mask-braces`), so every compiled mask has its matcher.
  */
 export interface PatternMask {
-  readonly matcher: Matcher | undefined;
+  readonly matcher: WholeMatcher;
   readonly written: string;
 }
 
@@ -541,20 +543,23 @@ const sizeOf = (image: XmlElement | undefined): Size | undefined => {
 };
 
 /**
- * A text interaction's pattern mask, compiled.
+ * A text interaction's pattern mask, compiled by the document's pattern reader.
  *
- * @param element - The interaction.
- * @returns The mask, or `undefined` where it writes none.
+ * @param input - The interaction's read.
+ * @returns The mask, `undefined` where it writes none, or the refusal of one that is no Appendix F
+ *   expression or passes the matcher's bound, naming which.
  */
-const maskOf = (element: XmlElement): PatternMask | undefined => {
-  const mask = attributeOf(element, "pattern-mask");
+const maskOf = (input: ReadInput): Checked<PatternMask | undefined> => {
+  const mask = attributeOf(input.element, "pattern-mask");
   if (mask === undefined) {
-    return undefined;
+    return { ok: true, value: undefined };
   }
 
-  const pattern = xsdPattern(mask);
+  const read = input.reading.patternOf(mask);
 
-  return { matcher: pattern.ok ? Matcher.of(buildNfa(pattern.value)) : undefined, written: mask };
+  return read.kind === "admitted"
+    ? checked({ matcher: read.matcher, written: mask })
+    : { ok: false, refusal: refusal("attribute", input, patternRepair("pattern-mask", read)) };
 };
 
 /**
@@ -562,6 +567,7 @@ const maskOf = (element: XmlElement): PatternMask | undefined => {
  */
 interface Reading {
   readonly declarations: ReadonlyMap<string, Declaration>;
+  readonly patternOf: (pattern: string) => PatternRead;
   readonly placeOf: (element: XmlElement) => number;
 }
 
@@ -951,11 +957,11 @@ const readMedia: Reader = ({ common, element }) => ({
 /**
  * Read `qti-text-entry-interaction`.
  */
-const readTextEntry: Reader = ({ common, element }) => ({
-  ...common,
-  kind: "text-entry",
-  mask: maskOf(element),
-});
+const readTextEntry: Reader = (input) => {
+  const mask = maskOf(input);
+
+  return mask.ok ? { ...input.common, kind: "text-entry", mask: mask.value } : mask.refusal;
+};
 
 /**
  * Read `qti-extended-text-interaction`.
@@ -964,20 +970,25 @@ const readExtendedText: Reader = (input) => {
   const { common, element } = input;
   const format = written(element, "format") ?? "plain";
 
-  return format === "plain" || format === "preformatted" || format === "xhtml"
-    ? {
+  if (format !== "plain" && format !== "preformatted" && format !== "xhtml") {
+    return refusal(
+      "attribute",
+      input,
+      `write the extended text interaction's format as plain, preformatted or xhtml (QTI 3.0.1 §5.48.9); ${format} is none`,
+    );
+  }
+  const mask = maskOf(input);
+
+  return !mask.ok
+    ? mask.refusal
+    : {
         ...common,
         kind: "extended-text",
-        mask: maskOf(element),
+        mask: mask.value,
         maxStrings: optionalInteger(element, "max-strings"),
         minStrings: integerOf(element, "min-strings", 0n),
         xhtml: format === "xhtml",
-      }
-    : refusal(
-        "attribute",
-        input,
-        `write the extended text interaction's format as plain, preformatted or xhtml (QTI 3.0.1 §5.48.9); ${format} is none`,
-      );
+      };
 };
 
 /**
@@ -1206,11 +1217,16 @@ export const repeatedChoice = (root: XmlElement): Refusal | undefined => {
  * @param body - The `qti-item-body`, if the item has one.
  * @param declarations - The item's declarations.
  * @param placeOf - Where each element stands.
+ * @param patternOf - The document's pattern reader (`#processing/operators/strings.ts`
+ *   documentMatchers), which its literal patterns share.
  * @returns The interactions admission judges, in document order, or the first refusal.
  */
 export const interactionsOf = (
   body: XmlElement | undefined,
   declarations: ReadonlyMap<string, Declaration>,
   placeOf: (element: XmlElement) => number,
+  patternOf: (pattern: string) => PatternRead,
 ): Checked<readonly Interaction[]> =>
-  body === undefined ? checked([]) : walk(body, undefined, [], { declarations, placeOf });
+  body === undefined
+    ? checked([])
+    : walk(body, undefined, [], { declarations, patternOf, placeOf });

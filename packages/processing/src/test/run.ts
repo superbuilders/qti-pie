@@ -5,6 +5,7 @@
  *
  * @module
  */
+import { patternReader } from "#processing/pattern.ts";
 import { noRubrics } from "#processing/rubric.ts";
 import type {
   AttributesOf,
@@ -172,6 +173,7 @@ export const testRun = <K extends ExpressionKind>(
       recorder.failures.push(failure);
     },
     members: () => options.members ?? [],
+    patternOf: patternReader(),
     read: (variable) => lookup(variable)?.value ?? nullOf(variable.type),
     recorded: (place) => options.recorded?.get(place),
   };

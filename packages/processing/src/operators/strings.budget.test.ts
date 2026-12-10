@@ -2,9 +2,9 @@
  * The work budget of `qti-pattern-match` (operators/strings.ts): a literal pattern is read, its NFA
  * built and its matcher made once, where its document compiles, and none of it where an answer is
  * graded. Counted as work, never as time: V8's precise coverage counts each call of grizzle-text's
- * xsdPattern, buildNfa and Matcher.of while the item compiles and while answers are graded, and
- * each matcher's subset construction is read from its own count of the work it was charged
- * (Matcher.spent).
+ * xsdPattern, buildNfa and WholeMatcher.of while the item compiles and while answers are graded,
+ * and a whole matcher is built in full where it is made, so a grading charges its automaton no
+ * work.
  *
  * The item is synthetic, shaped as the typo-tolerant items TimeBack grades (12 literal patterns
  * over one text entry, one of them every one-edit misspelling of a made-up phrase, a class per
@@ -15,7 +15,7 @@
  */
 import type { Profiler } from "node:inspector";
 import { Session } from "node:inspector/promises";
-import { Matcher } from "@bjornpagen/grizzle-text/regex/match";
+import { WholeMatcher } from "@bjornpagen/grizzle-text/regex/whole";
 import { assert, describe, it } from "vitest";
 import { compiledFrom, gradedOnce } from "#processing/test/xml.ts";
 import { textValue } from "#processing/value.ts";
@@ -27,7 +27,7 @@ import { textValue } from "#processing/value.ts";
 const counted = [
   { file: "/regex/xsd.ts", name: "xsdPattern" },
   { file: "/regex/nfa.ts", name: "buildNfa" },
-  { file: "/regex/match.ts", name: "of" },
+  { file: "/regex/whole.ts", name: "of" },
 ] as const;
 
 /**
@@ -53,7 +53,7 @@ const callsIn = (
  *
  * @param session - An inspector session whose precise call counts are on.
  * @param work - The work.
- * @returns Its value, and the calls of xsdPattern, buildNfa and Matcher.of, in that order.
+ * @returns Its value, and the calls of xsdPattern, buildNfa and WholeMatcher.of, in that order.
  */
 const callsOf = async <A>(
   session: Session,
@@ -67,19 +67,19 @@ const callsOf = async <A>(
 };
 
 /**
- * The matchers a compiled item holds, each once: every `Matcher` its values reach, through its
+ * The matchers a compiled item holds, each once: every `WholeMatcher` its values reach, through its
  * arrays, maps, sets and objects, as grading reads them.
  *
  * @param compiled - The compiled item.
  * @returns Its matchers.
  */
-const matchersIn = (compiled: unknown): readonly Matcher[] => {
-  const found = new Set<Matcher>();
+const matchersIn = (compiled: unknown): readonly WholeMatcher[] => {
+  const found = new Set<WholeMatcher>();
   const seen = new Set<unknown>();
   const pending: unknown[] = [compiled];
   while (pending.length > 0) {
     const next = pending.pop();
-    if (next instanceof Matcher) {
+    if (next instanceof WholeMatcher) {
       found.add(next);
       continue;
     }
@@ -244,15 +244,8 @@ describe("qti-pattern-match's work budget", () => {
     const matchers = matchersIn(compiled.value);
     assert.strictEqual(matchers.length, once, "one matcher a pattern, each read at grading");
 
-    const spent = (): number => matchers.reduce((n, matcher) => n + matcher.spent, 0);
-    const warm = spent();
     const [, again] = await callsOf(session, () => answers.map(grade));
-    assert.strictEqual(
-      spent(),
-      warm,
-      "an answer graded again charges no automaton any work: each reads its table",
-    );
-    assert.deepStrictEqual(again, none, "and reads and builds nothing");
+    assert.deepStrictEqual(again, none, "an answer graded again reads and builds nothing");
 
     await session.post("Profiler.stopPreciseCoverage");
     session.disconnect();

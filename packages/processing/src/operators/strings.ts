@@ -10,10 +10,8 @@
  *
  * @module
  */
-import { Matcher } from "@bjornpagen/grizzle-text/regex/match";
-import { buildNfa } from "@bjornpagen/grizzle-text/regex/nfa";
-import { xsdPattern } from "@bjornpagen/grizzle-text/regex/xsd";
-import type { LiteralOr } from "#processing/ir.ts";
+import type { WholeMatcher } from "@bjornpagen/grizzle-text/regex/whole";
+import type { LiteralOr, Node } from "#processing/ir.ts";
 import { booleanAttribute, stringOrVariable } from "#processing/operators/attributes.ts";
 import {
   booleanNull,
@@ -30,6 +28,8 @@ import type {
   OperandRule,
   OperatorTable,
 } from "#processing/operators/operator.ts";
+import { patternReader, patternRepair } from "#processing/pattern.ts";
+import type { PatternRead } from "#processing/pattern.ts";
 import { stringAttribute } from "#processing/run.ts";
 import type { Run } from "#processing/run.ts";
 import { single } from "#processing/value.ts";
@@ -117,60 +117,29 @@ const substringOf = (caseSensitive: boolean, left: Value, right: Value): Value =
 };
 
 /**
- * A pattern's matcher.
- *
- * @param pattern - The pattern, XML Schema's syntax.
- * @returns Its matcher of whole strings; `undefined` for a text outside Appendix F's grammar.
- */
-export const matcherOf = (pattern: string): Matcher | undefined => {
-  const read = xsdPattern(pattern);
-
-  return read.ok ? Matcher.of(buildNfa(read.value)) : undefined;
-};
-
-/**
- * A document's matchers of its literal patterns, one for each distinct text however many elements
- * write it: a matcher is a pure function of its pattern, so one serves every element that writes
- * it, as it serves every grading.
+ * A document's reader of its literal patterns, each distinct text read once however many elements
+ * write it (`#processing/pattern.ts` `patternReader`): a matcher is a pure function of its pattern,
+ * so one serves every element that writes it, as it serves every grading.
  *
  * @returns The document's `CompileContext.matcher`.
  */
-export const documentMatchers = (): ((pattern: string) => Matcher | undefined) => {
-  const made = new Map<string, Matcher | undefined>();
-
-  return (pattern) => {
-    if (made.has(pattern)) {
-      return made.get(pattern);
-    }
-
-    const matcher = matcherOf(pattern);
-    made.set(pattern, matcher);
-
-    return matcher;
-  };
-};
+export const documentMatchers = (): ((pattern: string) => PatternRead) => patternReader();
 
 /**
  * The value of `qti-pattern-match`: whether the whole string is in the pattern's language.
  *
  * @param matcher - The pattern's matcher, or `undefined` where the variable it names holds no
- *   string or no XML Schema regular expression.
- * @param value - The operand's value.
- * @returns The truth; NULL where the operand is NULL or no single string, or the pattern is none or
- *   no XML Schema regular expression.
+ *   string, or one that is no XML Schema regular expression or passes the matcher's bound.
+ * @param text - The operand's string.
+ * @returns The truth; NULL where the pattern is none.
  */
-const patternMatchOf = (matcher: Matcher | undefined, value: Value): Value => {
-  const text = textOf(value);
-
-  return text === undefined || matcher === undefined
-    ? booleanNull
-    : single("boolean", matcher.matches(text));
-};
+const patternMatchOf = (matcher: WholeMatcher | undefined, text: string): Value =>
+  matcher === undefined ? booleanNull : single("boolean", matcher.matches(text));
 
 /**
  * A `qti-pattern-match`'s `pattern`: a literal, compiled to its matcher once, here, and refused
- * where it is no XML Schema regular expression; or `{NAME}`, a variable's value read at run time
- * (reading `pattern-mask-braces`).
+ * where it is no XML Schema regular expression or passes the matcher's bound, naming which; or
+ * `{NAME}`, a variable's value read at run time (reading `pattern-mask-braces`).
  *
  * @param element - The element.
  * @param context - The document's declarations.
@@ -181,7 +150,7 @@ const patternAttribute = (
   element: XmlElement,
   context: CompileContext,
   place: number,
-): Checked<{ readonly pattern: LiteralOr<Matcher> }> => {
+): Checked<{ readonly pattern: LiteralOr<WholeMatcher> }> => {
   const written = attributeOf(element, "pattern");
   if (written === undefined) {
     return refused("attribute", place, "write the required attribute pattern");
@@ -192,29 +161,45 @@ const patternAttribute = (
     return checked({ pattern });
   }
 
-  const matcher = context.matcher(pattern.value);
+  const read = context.matcher(pattern.value);
 
-  return matcher === undefined
-    ? refused("attribute", place, "write pattern as an XML Schema regular expression")
-    : checked({ pattern: { kind: "literal", value: matcher } });
+  return read.kind === "admitted"
+    ? checked({ pattern: { kind: "literal", value: read.matcher } })
+    : refused("attribute", place, patternRepair("pattern", read));
 };
 
 /**
  * A `qti-pattern-match`'s matcher at run time: a literal's, built when the document was compiled,
- * or the matcher of the string its variable holds.
+ * or the matcher of the string its variable holds, read once a run (`Run.patternOf`).
  *
  * @param run - The run.
  * @param pattern - The pattern.
- * @returns The matcher, or `undefined` where the variable holds no string or no pattern.
+ * @returns The matcher, or `undefined` where the variable holds no string, or one that is no XML
+ *   Schema regular expression or passes the matcher's bound: QTI's NULL for a pattern that is none.
  */
-const matcherAt = (run: Run, pattern: LiteralOr<Matcher>): Matcher | undefined => {
+const matcherAt = (run: Run, pattern: LiteralOr<WholeMatcher>): WholeMatcher | undefined => {
   if (pattern.kind === "literal") {
     return pattern.value;
   }
 
   const text = stringAttribute(run, pattern);
+  const read = text === undefined ? undefined : run.patternOf(text);
 
-  return text === undefined ? undefined : matcherOf(text);
+  return read?.kind === "admitted" ? read.matcher : undefined;
+};
+
+/**
+ * The value of `qti-pattern-match`: its operand first, so a NULL or no single string gives NULL
+ * with no pattern read, then the pattern's matcher over the string.
+ *
+ * @param node - The operator.
+ * @param run - The run.
+ * @returns The truth, or NULL.
+ */
+const evaluatePatternMatch = (node: Node<"pattern-match">, run: Run): Value => {
+  const text = textOf(run.evaluate(node.operands[0]));
+
+  return text === undefined ? booleanNull : patternMatchOf(matcherAt(run, node.pattern), text);
 };
 
 /**
@@ -223,8 +208,7 @@ const matcherAt = (run: Run, pattern: LiteralOr<Matcher>): Matcher | undefined =
 export const stringsOperators: OperatorTable<"pattern-match" | "string-match" | "substring"> = {
   "pattern-match": {
     arity: oneOperand,
-    evaluate: (node, run) =>
-      patternMatchOf(matcherAt(run, node.pattern), run.evaluate(node.operands[0])),
+    evaluate: evaluatePatternMatch,
     read: patternAttribute,
     typing: (operands, _attributes, place) =>
       operandsTaken(operands, singleString, place, singleBoolean),

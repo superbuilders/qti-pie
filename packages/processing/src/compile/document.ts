@@ -1118,7 +1118,13 @@ export const compileItemOver = <K extends ExpressionKind>(
     return typed;
   }
 
-  const interactions = interactionsOf(childNamed(root, "qti-item-body"), typed.value, placeOf);
+  const patterns = documentMatchers();
+  const interactions = interactionsOf(
+    childNamed(root, "qti-item-body"),
+    typed.value,
+    placeOf,
+    patterns,
+  );
   if (!interactions.ok) {
     return interactions;
   }
@@ -1203,7 +1209,7 @@ export const compileItemOver = <K extends ExpressionKind>(
     customOperator,
     document: "item",
     essay: (identifier) => essays.has(identifier),
-    matcher: documentMatchers(),
+    matcher: patterns,
     response: (identifier) => {
       const declaration = declared.get(identifier);
 
