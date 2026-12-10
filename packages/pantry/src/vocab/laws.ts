@@ -185,6 +185,7 @@ const documentLayerRules = [
   "unmodeled-vocabulary",
   "derived",
   "reachability",
+  "stored-fact",
 ] as const;
 
 /**
@@ -419,6 +420,11 @@ export const lawTable = {
     source:
       "https://www.imsglobal.org/spec/qti/v3p0/info#RootCharacteristic_OutcomeDeclaration.Attr_base-type (§4.5.3, and §5.34.3, §5.115.3, §5.151.3: 'The value space from which the variable's value can be drawn (or in the case of containers, from which the individual values are drawn) is identified with a base-type', 'Variables with record cardinality have no base-type'): a record declares no base type (no DeclarationBaseType beside its DeclarationCardinality, a rule over their join), and every other variable writes one, each judged from the declaration's DeclarationCardinality where its cardinality spells a code; a base-type written but spelling nothing is its value domain's alone (spec reading `unspelled-declaration`)",
   },
+  "Declaration facts": {
+    rule: "stored-fact",
+    source:
+      "design T (~/.cache/qti-pie/schema-audit/design.md §(a)): QTI 3.0.1 §4.5: each variable declaration of an item or a test is one DeclarationName by its position, its identifier unique in its document; a non-record one has its TypedDeclarationName; an outcome's normal-maximum is positive and finite; one ItemMode per item (declarations.ts)",
+  },
   "Declaration key": {
     rule: "declaration-key",
     source:
@@ -483,6 +489,11 @@ export const lawTable = {
     rule: "derived",
     source:
       "reading `package-item-ref`: every trait of the item an item ref names (overlay-queries/tests.ts ItemTrait at its ItemRefTarget's itemPackage and itemPath, ItemRefItemTrait) is stated at the item ref's own package (tests.ts ItemRefTrait), so a reader of a test reads its members' traits (adaptive, template processing, upload, a file declaration, no SCORE) in the test's package, written by logins.ts insertWrite's resolution",
+  },
+  "Fact position": {
+    rule: "stored-fact",
+    source:
+      "design T (~/.cache/qti-pie/schema-audit/design.md §(a)): every fact is keyed by its element's preorder position in its document, numbered as the shredded Node.start was, a natural (rosters.ts natural)",
   },
   "Feedback outcome type": {
     rule: "feedback-ref",
@@ -568,6 +579,11 @@ export const lawTable = {
     rule: "inclusion-cycle",
     source:
       "reading `inclusion-cycles`: https://www.w3.org/TR/xinclude-11/#loops (XInclude 1.1 §4.2.7: 'it is a fatal error to process another xi:include element with an include location and xpointer attribute value that have already been processed in the inclusion chain'), the XInclude https://www.imsglobal.org/spec/qti/v3p0/info#Imported_Include (§9.4.1) names: no chain of xi:include hrefs, over the documents the manifest lists, returns to a document already on it",
+  },
+  "Interaction facts": {
+    rule: "stored-fact",
+    source:
+      "design T (~/.cache/qti-pie/schema-audit/design.md §(a)): QTI 3.0.1 §5: each interaction binds a declared response variable, at most one interaction per response; each choice is its interaction's, its identifier unique within its response (interactions.ts)",
   },
   "Item ref identifier": {
     rule: "item-ref-identifier",
@@ -829,6 +845,11 @@ export const lawTable = {
     source:
       "https://www.imsglobal.org/spec/qti/v3p0/info#AbstractAttribute_ExpressionGroup_qti-member (§6.9, ExpressionGroup, normative: each operator's sub-expression base types and cardinalities, as §6.9.33 qti-member and §6.9.20 qti-delete say: 'The first sub-expression must have single cardinality and the second must be a multiple or ordered container'), a type no declaration says aside (reading `prefixed-variable-references`) (expression.ts expressionTypings, OperandBase, LeadCardinality and TailCardinality)",
   },
+  "Operator facts": {
+    rule: "stored-fact",
+    source:
+      "design T (~/.cache/qti-pie/schema-audit/design.md §(a)): QTI 3.0.1 §7.29 customOperator: each custom operator call with its class, definition and operands, ranked gaplessly from 0, each operand's variable or literal (operators.ts)",
+  },
   "Outcome only": {
     rule: "outcome-only",
     source:
@@ -899,6 +920,11 @@ export const lawTable = {
     source:
       "https://www.imsglobal.org/spec/qti/v3p0/info#Data_TextEntryInteraction (§5.162: 'The textEntryInteraction must be bound to a response variable with single or record cardinality only') and https://www.imsglobal.org/spec/qti/v3p0/info#Data_ExtendedTextInteraction (§5.48: 'The qti-extended-text-interaction must be bound to a response variable of single, multiple, ordered or record cardinality'); every other class's binding sentence names no record (§5.30 and BindingFit's others) (expression.ts RecordBindingFit)",
   },
+  "Reference facts": {
+    rule: "stored-fact",
+    source:
+      "design T (~/.cache/qti-pie/schema-audit/design.md §(a)): QTI 3.0.1 §5.6 and §5.7: each stimulus and item reference with its kind and scope; a packaged one names a document of its package whose root its kind admits (references.ts)",
+  },
   "Reference overlay": {
     rule: "reachability",
     source:
@@ -922,6 +948,11 @@ export const lawTable = {
     rule: "rounding-figures",
     source:
       "reading `rounding-figures`: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_EqualRounded.Attr_figures (§5.47.2: 'If roundingMode= 'significantFigures', the value of figures must be a non-zero positive integer. If roundingMode='decimalPlaces', the value of figures must be an integer greater than or equal to zero') and #DataCharacteristic_RoundTo.Attr_figures (§5.119.2, the same of rounding-mode), under the EqualRounded default significantFigures (§5.47.1): a figures whose collapsed form is an integer is at least 1 under significantFigures and at least 0 under decimalPlaces, a variable's name read at run time (overlay-queries/expression.ts RoundingModeFigures, Rounding_figures)",
+  },
+  "Rubric facts": {
+    rule: "stored-fact",
+    source:
+      "design T (~/.cache/qti-pie/schema-audit/design.md §(a)): QTI 3.0.1 §5.122 rubricBlock: each rubric block's views with its owning scope, and each scorer rubric's id unique in its document (rubrics.ts)",
   },
   "SSML lexicon reference": {
     rule: "ssml-fragment",
@@ -977,6 +1008,26 @@ export const lawTable = {
     rule: "stimulus-ref-target",
     source:
       "info.txt:74346 and :74420 (https://www.imsglobal.org/spec/qti/v3p0/info#Derived_AssessmentStimulusRef, §7.6: the stimulus ref 'enables reference to a 'qti-assessment-stimulus' instance', and its href is 'The uri used to refer to the stimulus file'): a stimulus ref's href that resolves in the package names a listed document whose root is a qti-assessment-stimulus; an external href is not resolved (reading `absolute-hrefs`'s reading of an absolute URI) (package.ts ReferencePath, the UP audit's B5)",
+  },
+  "Stored content": {
+    rule: "stored-fact",
+    source:
+      "design T (~/.cache/qti-pie/schema-audit/design.md §(a)): a document's canonical XML text is one Content row keyed by the SHA-256 of its UTF-8, which PostgreSQL generates from the text itself, so no writer files a text under another digest; units is its UTF-16 length, generated too (package.ts Content)",
+  },
+  "Stored document": {
+    rule: "stored-fact",
+    source:
+      "design T (~/.cache/qti-pie/schema-audit/design.md §(a)): a document is its package's name and its path pointing at one stored text, with its root kind, its root's identifier and the extractor version that wrote its facts; its digest names a Content row and its package a Package row (package.ts Document)",
+  },
+  "Stored manifest": {
+    rule: "stored-fact",
+    source:
+      "design T (~/.cache/qti-pie/schema-audit/design.md §(a)): a multi-document package's manifest is one stored text; a one-document package stores none, its manifest derived on export (package.ts PackageManifest, PackageBundle)",
+  },
+  "Stored media": {
+    rule: "stored-fact",
+    source:
+      "design T (~/.cache/qti-pie/schema-audit/design.md §(a)): a media entry is its package's name and its path with the SHA-256 of its bytes and its served type; a media reference, a digital material's target and a PCI module path name a media entry of the same package (package.ts Media, MediaReference, DigitalMaterial)",
   },
   "Strictly held": {
     rule: "unmodeled-vocabulary",
@@ -1042,6 +1093,11 @@ export const lawTable = {
     source:
       "reading `template-identifier-type`: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_TemplateBlock.Attr_template-identifier (§5.145.1, and §5.7.2, §5.67.2, §5.122.1, §5.124.1, §5.155.1: 'The identifier of a template variable that must have a base-type of identifier and be of either single or multiple cardinality') and #DataCharacteristic_SimpleChoice.Attr_template-identifier (§5.132.3, and §5.55.2, §5.56.2, §5.58.2, §5.65.2, §5.73.3, §5.131.3: the same rule, written 'be either single of multiple cardinality'); a portable custom interaction's template variable (§7.38.1) states no type (interactions.ts Template_variable_type)",
   },
+  "Test facts": {
+    rule: "stored-fact",
+    source:
+      "design T (~/.cache/qti-pie/schema-audit/design.md §(a)): QTI 3.0.1 §5.98, §5.129, §5.141, §5.159: a test's root, parts ordered gaplessly from 0, sections, nested sections, members ordered gaplessly from 0, time limits, attempts, late submission and item session control, each scope with one role (tests.ts)",
+  },
   "Test name key": {
     rule: "test-name-key",
     source:
@@ -1076,6 +1132,11 @@ export const lawTable = {
     rule: "typed-copy",
     source:
       "https://www.imsglobal.org/spec/qti/v3p0/info#Derived_Value (§7.46, Value: 'The base-type is defined by the 'base-type' attribute of the declaration except in the case of variables with record cardinality') and https://www.imsglobal.org/spec/qti/v3p0/info#Enumerated_BaseTypeEnum (§8.14, BaseTypeEnum, each base type's value set): a qti-value's text is a lexical form of its base type, outer whitespace formatting but for string (reading `typed-value-whitespace`): boolean xs:boolean's true, false, 1 or 0 (reading `boolean-lexical`: §8.14, 'the set of boolean values is the same as the set of values defined by the boolean primitiveType'), integer xs:integer unbounded (reading `integer-unbounded`), float xs:double (reading `double-overflow`) and duration xs:double (§8.13: 'Durations are represented using the 'xsd:double' datatype'), identifier IdentifierDType, uri xs:anyURI (reading `anyuri-lexical`), point two integers, pair and directedPair two identifiers; string and file any text",
+  },
+  "Undelivered test": {
+    rule: "stored-fact",
+    source:
+      "design T (~/.cache/qti-pie/schema-audit/design.md §(a)): a test-local rule the runtime does not deliver, judged at admission and stored as a sparse row, so DeliveredTest is one negation probe (tests.ts UndeliverableTest)",
   },
   "Usage typed value": {
     rule: "typed-copy",
