@@ -2,27 +2,29 @@ CREATE PUBLICATION "__live_lxch3umxkh"
   FOR TABLE "qti"."package" ("package"), "qti"."__ledger", "qti"."__ledger_files"
   WITH (publish_generated_columns = stored);
 
-CREATE ROLE :"qti__author" NOLOGIN;
+CREATE ROLE :"qti_traits__author" NOLOGIN;
 
-GRANT :"qti__author" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
+GRANT :"qti_traits__author" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 
-CREATE ROLE :"qti__author_app" LOGIN NOINHERIT CONNECTION LIMIT 10;
+CREATE ROLE :"qti_traits__author_app" LOGIN NOINHERIT CONNECTION LIMIT 10;
 
-GRANT :"qti__author_app" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
+GRANT :"qti_traits__author_app" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 
-CREATE ROLE :"qti__uploader" NOLOGIN;
+CREATE ROLE :"qti_traits__uploader" NOLOGIN;
 
-GRANT :"qti__uploader" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
+GRANT :"qti_traits__uploader" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 
-CREATE ROLE :"qti__uploader_app" LOGIN NOINHERIT CONNECTION LIMIT 10;
+CREATE ROLE :"qti_traits__uploader_app" LOGIN NOINHERIT CONNECTION LIMIT 10;
 
-GRANT :"qti__uploader_app" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
+GRANT :"qti_traits__uploader_app" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 
 CREATE ROLE :"__live_lxch3umxkh" LOGIN NOINHERIT CONNECTION LIMIT -1;
 
 GRANT :"__live_lxch3umxkh" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 
 CREATE SCHEMA "__qti_zik7jovgsm";
+
+CREATE SCHEMA "__qti_traits_o56tos3buk";
 
 CREATE VIEW "__qti_zik7jovgsm"."adaptive_pool_item" ("document", "item", "item_package", "package", "path", "section", "start") AS
 SELECT "ADAPTIVE_POOL_ITEM"."document", "ADAPTIVE_POOL_ITEM"."item", "ADAPTIVE_POOL_ITEM"."item_package", "ADAPTIVE_POOL_ITEM"."package", "ADAPTIVE_POOL_ITEM"."path", "ADAPTIVE_POOL_ITEM"."section", "ADAPTIVE_POOL_ITEM"."start"
@@ -212,183 +214,195 @@ CREATE VIEW "__qti_zik7jovgsm"."undeliverable_test" ("package", "path", "rule", 
 SELECT "UNDELIVERABLE_TEST"."package", "UNDELIVERABLE_TEST"."path", "UNDELIVERABLE_TEST"."rule", ("qti"."__undelivered_rule_names_bany6vjikt"())["UNDELIVERABLE_TEST"."rule" + 1]::"pg_catalog"."text"
 FROM "qti"."undeliverable_test" AS "UNDELIVERABLE_TEST";
 
-GRANT :"qti__author" TO :"qti__author_app" WITH INHERIT FALSE, SET TRUE;
+CREATE VIEW "__qti_zik7jovgsm"."__stored_o2jyc633ws" ("package", "path") AS
+SELECT "__STORED_WYCIV4XK6W"."package", "__STORED_WYCIV4XK6W"."path"
+FROM "qti"."__stored_wyciv4xk6w" AS "__STORED_WYCIV4XK6W";
 
-GRANT :"qti__uploader" TO :"qti__uploader_app" WITH INHERIT FALSE, SET TRUE;
+CREATE VIEW "__qti_traits_o56tos3buk"."item_ref_trait_item" ("document", "item_package", "package", "path", "start", "trait", "trait_name") AS
+SELECT "__STORED_GTIA2E2BZI"."document", "__STORED_GTIA2E2BZI"."item_package", "__STORED_GTIA2E2BZI"."package", "__STORED_GTIA2E2BZI"."path", "__STORED_GTIA2E2BZI"."start", "__STORED_GTIA2E2BZI"."trait", ("qti"."__item_trait_kind_names_l5hyo54wnx"())["__STORED_GTIA2E2BZI"."trait" + 1]::"pg_catalog"."text"
+FROM "qti_traits"."__stored_gtia2e2bzi" AS "__STORED_GTIA2E2BZI";
 
-SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
-GRANT USAGE ON SCHEMA "qti", "__qti_zik7jovgsm" TO :"qti__author";
+CREATE VIEW "__qti_traits_o56tos3buk"."item_trait" ("package", "path", "trait", "trait_name") AS
+SELECT "__STORED_ZHQHIXRJ6E"."package", "__STORED_ZHQHIXRJ6E"."path", "__STORED_ZHQHIXRJ6E"."trait", ("qti"."__item_trait_kind_names_l5hyo54wnx"())["__STORED_ZHQHIXRJ6E"."trait" + 1]::"pg_catalog"."text"
+FROM "qti_traits"."__stored_zhqhixrj6e" AS "__STORED_ZHQHIXRJ6E";
 
-GRANT SELECT ON TABLE "__qti_zik7jovgsm"."adaptive_pool_item", "__qti_zik7jovgsm"."adaptive_ref", "__qti_zik7jovgsm"."adaptive_ref_target", "__qti_zik7jovgsm"."adaptive_section", "__qti_zik7jovgsm"."choice", "__qti_zik7jovgsm"."content", "__qti_zik7jovgsm"."custom_operator_call", "__qti_zik7jovgsm"."custom_operator_operand", "__qti_zik7jovgsm"."declaration_name", "__qti_zik7jovgsm"."digital_material", "__qti_zik7jovgsm"."document", "__qti_zik7jovgsm"."document_reference", "__qti_zik7jovgsm"."interaction", "__qti_zik7jovgsm"."interaction_expected_length", "__qti_zik7jovgsm"."interaction_expected_lines", "__qti_zik7jovgsm"."item_mode", "__qti_zik7jovgsm"."item_ref_section", "__qti_zik7jovgsm"."item_ref_trait", "__qti_zik7jovgsm"."last_part", "__qti_zik7jovgsm"."late_submission", "__qti_zik7jovgsm"."max_attempts", "__qti_zik7jovgsm"."max_time", "__qti_zik7jovgsm"."media", "__qti_zik7jovgsm"."media_reference", "__qti_zik7jovgsm"."min_time", "__qti_zik7jovgsm"."normal_maximum", "__qti_zik7jovgsm"."operand_literal", "__qti_zik7jovgsm"."operand_variable", "__qti_zik7jovgsm"."outcome_external_scored", "__qti_zik7jovgsm"."outcome_hidden_from_candidate", "__qti_zik7jovgsm"."package", "__qti_zik7jovgsm"."package_manifest", "__qti_zik7jovgsm"."packaged_reference", "__qti_zik7jovgsm"."rubric_block_view", "__qti_zik7jovgsm"."scorer_rubric", "__qti_zik7jovgsm"."section", "__qti_zik7jovgsm"."section_shuffle", "__qti_zik7jovgsm"."session_control", "__qti_zik7jovgsm"."subsection", "__qti_zik7jovgsm"."test_member", "__qti_zik7jovgsm"."test_part", "__qti_zik7jovgsm"."test_part_title", "__qti_zik7jovgsm"."test_root", "__qti_zik7jovgsm"."test_scope", "__qti_zik7jovgsm"."typed_declaration_name", "__qti_zik7jovgsm"."uncounting_end_attempt", "__qti_zik7jovgsm"."undeliverable_test" TO :"qti__author";
+GRANT :"qti_traits__author" TO :"qti_traits__author_app" WITH INHERIT FALSE, SET TRUE;
 
-GRANT EXECUTE ON FUNCTION "qti"."__refuse"("pg_catalog"."text", "pg_catalog"."text", "pg_catalog"."text") TO :"qti__author";
-
-GRANT EXECUTE ON FUNCTION "qti"."__borrow"(bigint[], boolean[]) TO :"qti__author";
-
-GRANT EXECUTE ON FUNCTION "qti"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text"), "qti"."__claims"() TO :"qti__author";
-
-GRANT EXECUTE ON FUNCTION "qti"."__constant_623ogtd5je"(), "qti"."__constant_i5lxnnqky7"(), "qti"."__constant_r7o7uui5qg"(), "qti"."__text_digest_t4dd2q37je"("pg_catalog"."text"), "qti"."__adaptive_ref_role_names_pu7hhcukfx"(), "qti"."__base_type_names_ok3nu5nck4"(), "qti"."__cardinality_names_kqiairsoqa"(), "qti"."__declaration_kind_names_yiwglzlg2d"(), "qti"."__document_root_names_jdb4rqp27x"(), "qti"."__expression_language_names_zioejx5qtj"(), "qti"."__external_scored_names_xhglxmveve"(), "qti"."__extractor_version_names_pnqcma3e4l"(), "qti"."__interaction_kind_names_biernh5uq4"(), "qti"."__item_trait_kind_names_l5hyo54wnx"(), "qti"."__media_type_names_xu2kyebfvv"(), "qti"."__navigation_mode_names_uhf5rddglr"(), "qti"."__operand_kind_names_dn47h3wmpl"(), "qti"."__reference_attribute_names_hv7jsu36dr"(), "qti"."__reference_kind_names_yak4namoam"(), "qti"."__reference_scope_names_dzxv6v5p64"(), "qti"."__rubric_view_names_dyj7dabngc"(), "qti"."__session_setting_names_xrazri4wsi"(), "qti"."__submission_mode_names_ihmg3iyv22"(), "qti"."__test_scope_kind_names_qixch445cb"(), "qti"."__undelivered_rule_names_bany6vjikt"(), "qti"."__value_base_names_5tawyqpwn3"(), "qti"."__value_cardinality_names_3fmd3gwck2"(), "qti"."__adaptive_ref_role_live_s553yz2spr"(), "qti"."__base_type_live_y3pmvhj7zb"(), "qti"."__cardinality_live_qwvqhyiu3t"(), "qti"."__declaration_kind_live_uyajfwbwph"(), "qti"."__document_root_live_jlmhihohb4"(), "qti"."__expression_language_live_cgevljnuwm"(), "qti"."__external_scored_live_hkdona6cae"(), "qti"."__extractor_version_live_ibituntozj"(), "qti"."__interaction_kind_live_fjvhygyip3"(), "qti"."__item_trait_kind_live_len77senwg"(), "qti"."__media_type_live_e23aircilw"(), "qti"."__navigation_mode_live_6xkdepk5cz"(), "qti"."__operand_kind_live_ofyxr6g3yt"(), "qti"."__reference_attribute_live_fsy4vanfyf"(), "qti"."__reference_kind_live_riz4pvnlgm"(), "qti"."__reference_scope_live_no5dokh3vj"(), "qti"."__rubric_view_live_nekyz6to46"(), "qti"."__session_setting_live_plcdv3jfbv"(), "qti"."__submission_mode_live_zjnwusihdh"(), "qti"."__test_scope_kind_live_x7h62alm75"(), "qti"."__undelivered_rule_live_7mqzpctou7"(), "qti"."__value_base_live_pesuextzp2"(), "qti"."__value_cardinality_live_ibheqfa3cu"() TO :"qti__author";
-
-SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
-GRANT USAGE ON SCHEMA "qti" TO :"qti__author_app";
-
-GRANT EXECUTE ON FUNCTION "qti"."__snapshot_guard"("pg_catalog"."text"), "qti"."__seal_session"(), "qti"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text"), "qti"."__claims"() TO :"qti__author_app";
+GRANT :"qti_traits__uploader" TO :"qti_traits__uploader_app" WITH INHERIT FALSE, SET TRUE;
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
-GRANT USAGE ON SCHEMA "qti", "__qti_zik7jovgsm" TO :"qti__uploader";
+GRANT USAGE ON SCHEMA "qti", "qti_traits", "__qti_zik7jovgsm", "__qti_traits_o56tos3buk" TO :"qti_traits__author";
 
-GRANT SELECT ON TABLE "__qti_zik7jovgsm"."adaptive_pool_item", "__qti_zik7jovgsm"."adaptive_ref", "__qti_zik7jovgsm"."adaptive_ref_target", "__qti_zik7jovgsm"."adaptive_section", "__qti_zik7jovgsm"."choice", "__qti_zik7jovgsm"."content", "__qti_zik7jovgsm"."custom_operator_call", "__qti_zik7jovgsm"."custom_operator_operand", "__qti_zik7jovgsm"."declaration_name", "__qti_zik7jovgsm"."digital_material", "__qti_zik7jovgsm"."document", "__qti_zik7jovgsm"."document_reference", "__qti_zik7jovgsm"."interaction", "__qti_zik7jovgsm"."interaction_expected_length", "__qti_zik7jovgsm"."interaction_expected_lines", "__qti_zik7jovgsm"."item_mode", "__qti_zik7jovgsm"."item_ref_section", "__qti_zik7jovgsm"."item_ref_trait", "__qti_zik7jovgsm"."last_part", "__qti_zik7jovgsm"."late_submission", "__qti_zik7jovgsm"."max_attempts", "__qti_zik7jovgsm"."max_time", "__qti_zik7jovgsm"."media", "__qti_zik7jovgsm"."media_reference", "__qti_zik7jovgsm"."min_time", "__qti_zik7jovgsm"."normal_maximum", "__qti_zik7jovgsm"."operand_literal", "__qti_zik7jovgsm"."operand_variable", "__qti_zik7jovgsm"."outcome_external_scored", "__qti_zik7jovgsm"."outcome_hidden_from_candidate", "__qti_zik7jovgsm"."package", "__qti_zik7jovgsm"."package_manifest", "__qti_zik7jovgsm"."packaged_reference", "__qti_zik7jovgsm"."rubric_block_view", "__qti_zik7jovgsm"."scorer_rubric", "__qti_zik7jovgsm"."section", "__qti_zik7jovgsm"."section_shuffle", "__qti_zik7jovgsm"."session_control", "__qti_zik7jovgsm"."subsection", "__qti_zik7jovgsm"."test_member", "__qti_zik7jovgsm"."test_part", "__qti_zik7jovgsm"."test_part_title", "__qti_zik7jovgsm"."test_root", "__qti_zik7jovgsm"."test_scope", "__qti_zik7jovgsm"."typed_declaration_name", "__qti_zik7jovgsm"."uncounting_end_attempt", "__qti_zik7jovgsm"."undeliverable_test" TO :"qti__uploader";
+GRANT SELECT ON TABLE "__qti_zik7jovgsm"."adaptive_pool_item", "__qti_zik7jovgsm"."adaptive_ref", "__qti_zik7jovgsm"."adaptive_ref_target", "__qti_zik7jovgsm"."adaptive_section", "__qti_zik7jovgsm"."choice", "__qti_zik7jovgsm"."content", "__qti_zik7jovgsm"."custom_operator_call", "__qti_zik7jovgsm"."custom_operator_operand", "__qti_zik7jovgsm"."declaration_name", "__qti_zik7jovgsm"."digital_material", "__qti_zik7jovgsm"."document", "__qti_zik7jovgsm"."document_reference", "__qti_zik7jovgsm"."interaction", "__qti_zik7jovgsm"."interaction_expected_length", "__qti_zik7jovgsm"."interaction_expected_lines", "__qti_zik7jovgsm"."item_mode", "__qti_zik7jovgsm"."item_ref_section", "__qti_zik7jovgsm"."item_ref_trait", "__qti_traits_o56tos3buk"."item_ref_trait_item", "__qti_traits_o56tos3buk"."item_trait", "__qti_zik7jovgsm"."last_part", "__qti_zik7jovgsm"."late_submission", "__qti_zik7jovgsm"."max_attempts", "__qti_zik7jovgsm"."max_time", "__qti_zik7jovgsm"."media", "__qti_zik7jovgsm"."media_reference", "__qti_zik7jovgsm"."min_time", "__qti_zik7jovgsm"."normal_maximum", "__qti_zik7jovgsm"."operand_literal", "__qti_zik7jovgsm"."operand_variable", "__qti_zik7jovgsm"."outcome_external_scored", "__qti_zik7jovgsm"."outcome_hidden_from_candidate", "__qti_zik7jovgsm"."package", "__qti_zik7jovgsm"."package_manifest", "__qti_zik7jovgsm"."packaged_reference", "__qti_zik7jovgsm"."rubric_block_view", "__qti_zik7jovgsm"."scorer_rubric", "__qti_zik7jovgsm"."section", "__qti_zik7jovgsm"."section_shuffle", "__qti_zik7jovgsm"."session_control", "__qti_zik7jovgsm"."subsection", "__qti_zik7jovgsm"."test_member", "__qti_zik7jovgsm"."test_part", "__qti_zik7jovgsm"."test_part_title", "__qti_zik7jovgsm"."test_root", "__qti_zik7jovgsm"."test_scope", "__qti_zik7jovgsm"."typed_declaration_name", "__qti_zik7jovgsm"."uncounting_end_attempt", "__qti_zik7jovgsm"."undeliverable_test", "__qti_zik7jovgsm"."__stored_o2jyc633ws" TO :"qti_traits__author";
 
-GRANT SELECT, INSERT ON TABLE "qti"."adaptive_pool_item" TO :"qti__uploader";
+GRANT EXECUTE ON FUNCTION "qti"."__refuse"("pg_catalog"."text", "pg_catalog"."text", "pg_catalog"."text") TO :"qti_traits__author";
 
-GRANT SELECT, INSERT ON TABLE "qti"."adaptive_ref" TO :"qti__uploader";
+GRANT EXECUTE ON FUNCTION "qti"."__borrow"(bigint[], boolean[]) TO :"qti_traits__author";
 
-GRANT SELECT, INSERT ON TABLE "qti"."adaptive_ref_target" TO :"qti__uploader";
+GRANT EXECUTE ON FUNCTION "qti"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text"), "qti"."__claims"() TO :"qti_traits__author";
 
-GRANT SELECT, INSERT ON TABLE "qti"."adaptive_section" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."choice" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."content" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."custom_operator_call" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."custom_operator_operand" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."declaration_name" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."digital_material" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."document" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."document_reference" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."interaction" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."interaction_expected_length" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."interaction_expected_lines" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."item_mode" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."item_ref_section" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."item_ref_trait" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."last_part" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."late_submission" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."max_attempts" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."max_time" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."media" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."media_reference" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."min_time" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."normal_maximum" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."operand_literal" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."operand_variable" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."outcome_external_scored" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."outcome_hidden_from_candidate" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."package" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."package_manifest" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."packaged_reference" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."rubric_block_view" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."scorer_rubric" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."section" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."section_shuffle" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."session_control" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."subsection" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."test_member" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."test_part" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."test_part_title" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."test_root" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."test_scope" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."typed_declaration_name" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."uncounting_end_attempt" TO :"qti__uploader";
-
-GRANT SELECT, INSERT ON TABLE "qti"."undeliverable_test" TO :"qti__uploader";
-
-GRANT EXECUTE ON FUNCTION "qti"."__refuse"("pg_catalog"."text", "pg_catalog"."text", "pg_catalog"."text") TO :"qti__uploader";
-
-GRANT EXECUTE ON FUNCTION "qti"."__borrow"(bigint[], boolean[]) TO :"qti__uploader";
-
-GRANT EXECUTE ON FUNCTION "qti"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text"), "qti"."__claims"() TO :"qti__uploader";
-
-GRANT EXECUTE ON FUNCTION "qti"."__constant_623ogtd5je"(), "qti"."__constant_i5lxnnqky7"(), "qti"."__constant_r7o7uui5qg"(), "qti"."__text_digest_t4dd2q37je"("pg_catalog"."text"), "qti"."__adaptive_ref_role_names_pu7hhcukfx"(), "qti"."__base_type_names_ok3nu5nck4"(), "qti"."__cardinality_names_kqiairsoqa"(), "qti"."__declaration_kind_names_yiwglzlg2d"(), "qti"."__document_root_names_jdb4rqp27x"(), "qti"."__expression_language_names_zioejx5qtj"(), "qti"."__external_scored_names_xhglxmveve"(), "qti"."__extractor_version_names_pnqcma3e4l"(), "qti"."__interaction_kind_names_biernh5uq4"(), "qti"."__item_trait_kind_names_l5hyo54wnx"(), "qti"."__media_type_names_xu2kyebfvv"(), "qti"."__navigation_mode_names_uhf5rddglr"(), "qti"."__operand_kind_names_dn47h3wmpl"(), "qti"."__reference_attribute_names_hv7jsu36dr"(), "qti"."__reference_kind_names_yak4namoam"(), "qti"."__reference_scope_names_dzxv6v5p64"(), "qti"."__rubric_view_names_dyj7dabngc"(), "qti"."__session_setting_names_xrazri4wsi"(), "qti"."__submission_mode_names_ihmg3iyv22"(), "qti"."__test_scope_kind_names_qixch445cb"(), "qti"."__undelivered_rule_names_bany6vjikt"(), "qti"."__value_base_names_5tawyqpwn3"(), "qti"."__value_cardinality_names_3fmd3gwck2"(), "qti"."__adaptive_ref_role_live_s553yz2spr"(), "qti"."__base_type_live_y3pmvhj7zb"(), "qti"."__cardinality_live_qwvqhyiu3t"(), "qti"."__declaration_kind_live_uyajfwbwph"(), "qti"."__document_root_live_jlmhihohb4"(), "qti"."__expression_language_live_cgevljnuwm"(), "qti"."__external_scored_live_hkdona6cae"(), "qti"."__extractor_version_live_ibituntozj"(), "qti"."__interaction_kind_live_fjvhygyip3"(), "qti"."__item_trait_kind_live_len77senwg"(), "qti"."__media_type_live_e23aircilw"(), "qti"."__navigation_mode_live_6xkdepk5cz"(), "qti"."__operand_kind_live_ofyxr6g3yt"(), "qti"."__reference_attribute_live_fsy4vanfyf"(), "qti"."__reference_kind_live_riz4pvnlgm"(), "qti"."__reference_scope_live_no5dokh3vj"(), "qti"."__rubric_view_live_nekyz6to46"(), "qti"."__session_setting_live_plcdv3jfbv"(), "qti"."__submission_mode_live_zjnwusihdh"(), "qti"."__test_scope_kind_live_x7h62alm75"(), "qti"."__undelivered_rule_live_7mqzpctou7"(), "qti"."__value_base_live_pesuextzp2"(), "qti"."__value_cardinality_live_ibheqfa3cu"(), "qti"."__row_3nx2vz4m77"("qti"."__text_bjfxs3mdq2"), "qti"."__row_qmjnjzfxhg"("qti"."reference_kind", "qti"."document_root") TO :"qti__uploader";
+GRANT EXECUTE ON FUNCTION "qti"."__constant_623ogtd5je"(), "qti"."__constant_i5lxnnqky7"(), "qti"."__constant_r7o7uui5qg"(), "qti"."__text_digest_t4dd2q37je"("pg_catalog"."text"), "qti"."__adaptive_ref_role_names_pu7hhcukfx"(), "qti"."__base_type_names_ok3nu5nck4"(), "qti"."__cardinality_names_kqiairsoqa"(), "qti"."__declaration_kind_names_yiwglzlg2d"(), "qti"."__document_root_names_jdb4rqp27x"(), "qti"."__expression_language_names_zioejx5qtj"(), "qti"."__external_scored_names_xhglxmveve"(), "qti"."__extractor_version_names_pnqcma3e4l"(), "qti"."__interaction_kind_names_biernh5uq4"(), "qti"."__item_trait_kind_names_l5hyo54wnx"(), "qti"."__media_type_names_xu2kyebfvv"(), "qti"."__navigation_mode_names_uhf5rddglr"(), "qti"."__operand_kind_names_dn47h3wmpl"(), "qti"."__reference_attribute_names_hv7jsu36dr"(), "qti"."__reference_kind_names_yak4namoam"(), "qti"."__reference_scope_names_dzxv6v5p64"(), "qti"."__rubric_view_names_dyj7dabngc"(), "qti"."__session_setting_names_xrazri4wsi"(), "qti"."__submission_mode_names_ihmg3iyv22"(), "qti"."__test_scope_kind_names_qixch445cb"(), "qti"."__undelivered_rule_names_bany6vjikt"(), "qti"."__value_base_names_5tawyqpwn3"(), "qti"."__value_cardinality_names_3fmd3gwck2"(), "qti"."__adaptive_ref_role_live_s553yz2spr"(), "qti"."__base_type_live_y3pmvhj7zb"(), "qti"."__cardinality_live_qwvqhyiu3t"(), "qti"."__declaration_kind_live_uyajfwbwph"(), "qti"."__document_root_live_jlmhihohb4"(), "qti"."__expression_language_live_cgevljnuwm"(), "qti"."__external_scored_live_hkdona6cae"(), "qti"."__extractor_version_live_ibituntozj"(), "qti"."__interaction_kind_live_fjvhygyip3"(), "qti"."__item_trait_kind_live_len77senwg"(), "qti"."__media_type_live_e23aircilw"(), "qti"."__navigation_mode_live_6xkdepk5cz"(), "qti"."__operand_kind_live_ofyxr6g3yt"(), "qti"."__reference_attribute_live_fsy4vanfyf"(), "qti"."__reference_kind_live_riz4pvnlgm"(), "qti"."__reference_scope_live_no5dokh3vj"(), "qti"."__rubric_view_live_nekyz6to46"(), "qti"."__session_setting_live_plcdv3jfbv"(), "qti"."__submission_mode_live_zjnwusihdh"(), "qti"."__test_scope_kind_live_x7h62alm75"(), "qti"."__undelivered_rule_live_7mqzpctou7"(), "qti"."__value_base_live_pesuextzp2"(), "qti"."__value_cardinality_live_ibheqfa3cu"() TO :"qti_traits__author";
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
-GRANT USAGE ON SCHEMA "qti" TO :"qti__uploader_app";
+GRANT USAGE ON SCHEMA "qti" TO :"qti_traits__author_app";
 
-GRANT EXECUTE ON FUNCTION "qti"."__snapshot_guard"("pg_catalog"."text"), "qti"."__seal_session"(), "qti"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text"), "qti"."__claims"() TO :"qti__uploader_app";
+GRANT EXECUTE ON FUNCTION "qti"."__snapshot_guard"("pg_catalog"."text"), "qti"."__seal_session"(), "qti"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text"), "qti"."__claims"() TO :"qti_traits__author_app";
+
+SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
+GRANT USAGE ON SCHEMA "qti", "qti_traits", "__qti_zik7jovgsm", "__qti_traits_o56tos3buk" TO :"qti_traits__uploader";
+
+GRANT SELECT ON TABLE "__qti_zik7jovgsm"."adaptive_pool_item", "__qti_zik7jovgsm"."adaptive_ref", "__qti_zik7jovgsm"."adaptive_ref_target", "__qti_zik7jovgsm"."adaptive_section", "__qti_zik7jovgsm"."choice", "__qti_zik7jovgsm"."content", "__qti_zik7jovgsm"."custom_operator_call", "__qti_zik7jovgsm"."custom_operator_operand", "__qti_zik7jovgsm"."declaration_name", "__qti_zik7jovgsm"."digital_material", "__qti_zik7jovgsm"."document", "__qti_zik7jovgsm"."document_reference", "__qti_zik7jovgsm"."interaction", "__qti_zik7jovgsm"."interaction_expected_length", "__qti_zik7jovgsm"."interaction_expected_lines", "__qti_zik7jovgsm"."item_mode", "__qti_zik7jovgsm"."item_ref_section", "__qti_zik7jovgsm"."item_ref_trait", "__qti_traits_o56tos3buk"."item_ref_trait_item", "__qti_traits_o56tos3buk"."item_trait", "__qti_zik7jovgsm"."last_part", "__qti_zik7jovgsm"."late_submission", "__qti_zik7jovgsm"."max_attempts", "__qti_zik7jovgsm"."max_time", "__qti_zik7jovgsm"."media", "__qti_zik7jovgsm"."media_reference", "__qti_zik7jovgsm"."min_time", "__qti_zik7jovgsm"."normal_maximum", "__qti_zik7jovgsm"."operand_literal", "__qti_zik7jovgsm"."operand_variable", "__qti_zik7jovgsm"."outcome_external_scored", "__qti_zik7jovgsm"."outcome_hidden_from_candidate", "__qti_zik7jovgsm"."package", "__qti_zik7jovgsm"."package_manifest", "__qti_zik7jovgsm"."packaged_reference", "__qti_zik7jovgsm"."rubric_block_view", "__qti_zik7jovgsm"."scorer_rubric", "__qti_zik7jovgsm"."section", "__qti_zik7jovgsm"."section_shuffle", "__qti_zik7jovgsm"."session_control", "__qti_zik7jovgsm"."subsection", "__qti_zik7jovgsm"."test_member", "__qti_zik7jovgsm"."test_part", "__qti_zik7jovgsm"."test_part_title", "__qti_zik7jovgsm"."test_root", "__qti_zik7jovgsm"."test_scope", "__qti_zik7jovgsm"."typed_declaration_name", "__qti_zik7jovgsm"."uncounting_end_attempt", "__qti_zik7jovgsm"."undeliverable_test", "__qti_zik7jovgsm"."__stored_o2jyc633ws" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."adaptive_pool_item" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."adaptive_ref" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."adaptive_ref_target" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."adaptive_section" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."choice" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."content" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."custom_operator_call" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."custom_operator_operand" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."declaration_name" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."digital_material" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."document" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."document_reference" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."interaction" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."interaction_expected_length" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."interaction_expected_lines" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."item_mode" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."item_ref_section" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."item_ref_trait" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."last_part" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."late_submission" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."max_attempts" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."max_time" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."media" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."media_reference" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."min_time" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."normal_maximum" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."operand_literal" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."operand_variable" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."outcome_external_scored" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."outcome_hidden_from_candidate" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."package" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."package_manifest" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."packaged_reference" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."rubric_block_view" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."scorer_rubric" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."section" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."section_shuffle" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."session_control" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."subsection" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."test_member" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."test_part" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."test_part_title" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."test_root" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."test_scope" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."typed_declaration_name" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."uncounting_end_attempt" TO :"qti_traits__uploader";
+
+GRANT SELECT, INSERT ON TABLE "qti"."undeliverable_test" TO :"qti_traits__uploader";
+
+GRANT EXECUTE ON FUNCTION "qti"."__refuse"("pg_catalog"."text", "pg_catalog"."text", "pg_catalog"."text") TO :"qti_traits__uploader";
+
+GRANT EXECUTE ON FUNCTION "qti"."__borrow"(bigint[], boolean[]) TO :"qti_traits__uploader";
+
+GRANT EXECUTE ON FUNCTION "qti"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text"), "qti"."__claims"() TO :"qti_traits__uploader";
+
+GRANT EXECUTE ON FUNCTION "qti"."__constant_623ogtd5je"(), "qti"."__constant_i5lxnnqky7"(), "qti"."__constant_r7o7uui5qg"(), "qti"."__text_digest_t4dd2q37je"("pg_catalog"."text"), "qti"."__adaptive_ref_role_names_pu7hhcukfx"(), "qti"."__base_type_names_ok3nu5nck4"(), "qti"."__cardinality_names_kqiairsoqa"(), "qti"."__declaration_kind_names_yiwglzlg2d"(), "qti"."__document_root_names_jdb4rqp27x"(), "qti"."__expression_language_names_zioejx5qtj"(), "qti"."__external_scored_names_xhglxmveve"(), "qti"."__extractor_version_names_pnqcma3e4l"(), "qti"."__interaction_kind_names_biernh5uq4"(), "qti"."__item_trait_kind_names_l5hyo54wnx"(), "qti"."__media_type_names_xu2kyebfvv"(), "qti"."__navigation_mode_names_uhf5rddglr"(), "qti"."__operand_kind_names_dn47h3wmpl"(), "qti"."__reference_attribute_names_hv7jsu36dr"(), "qti"."__reference_kind_names_yak4namoam"(), "qti"."__reference_scope_names_dzxv6v5p64"(), "qti"."__rubric_view_names_dyj7dabngc"(), "qti"."__session_setting_names_xrazri4wsi"(), "qti"."__submission_mode_names_ihmg3iyv22"(), "qti"."__test_scope_kind_names_qixch445cb"(), "qti"."__undelivered_rule_names_bany6vjikt"(), "qti"."__value_base_names_5tawyqpwn3"(), "qti"."__value_cardinality_names_3fmd3gwck2"(), "qti"."__adaptive_ref_role_live_s553yz2spr"(), "qti"."__base_type_live_y3pmvhj7zb"(), "qti"."__cardinality_live_qwvqhyiu3t"(), "qti"."__declaration_kind_live_uyajfwbwph"(), "qti"."__document_root_live_jlmhihohb4"(), "qti"."__expression_language_live_cgevljnuwm"(), "qti"."__external_scored_live_hkdona6cae"(), "qti"."__extractor_version_live_ibituntozj"(), "qti"."__interaction_kind_live_fjvhygyip3"(), "qti"."__item_trait_kind_live_len77senwg"(), "qti"."__media_type_live_e23aircilw"(), "qti"."__navigation_mode_live_6xkdepk5cz"(), "qti"."__operand_kind_live_ofyxr6g3yt"(), "qti"."__reference_attribute_live_fsy4vanfyf"(), "qti"."__reference_kind_live_riz4pvnlgm"(), "qti"."__reference_scope_live_no5dokh3vj"(), "qti"."__rubric_view_live_nekyz6to46"(), "qti"."__session_setting_live_plcdv3jfbv"(), "qti"."__submission_mode_live_zjnwusihdh"(), "qti"."__test_scope_kind_live_x7h62alm75"(), "qti"."__undelivered_rule_live_7mqzpctou7"(), "qti"."__value_base_live_pesuextzp2"(), "qti"."__value_cardinality_live_ibheqfa3cu"(), "qti"."__row_3nx2vz4m77"("qti"."__text_bjfxs3mdq2"), "qti"."__row_qmjnjzfxhg"("qti"."reference_kind", "qti"."document_root") TO :"qti_traits__uploader";
+
+SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
+GRANT USAGE ON SCHEMA "qti" TO :"qti_traits__uploader_app";
+
+GRANT EXECUTE ON FUNCTION "qti"."__snapshot_guard"("pg_catalog"."text"), "qti"."__seal_session"(), "qti"."__enter_claims"("pg_catalog"."uuid", "pg_catalog"."text"), "qti"."__claims"() TO :"qti_traits__uploader_app";
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 GRANT USAGE ON SCHEMA "qti" TO :"__live_lxch3umxkh";
 
 GRANT SELECT ON TABLE "qti"."__live_secret" TO :"__live_lxch3umxkh";
 
-GRANT SELECT ON TABLE "qti"."__ledger" TO :"qti__author_app", :"qti__uploader_app";
+GRANT SELECT ON TABLE "qti"."__ledger" TO :"qti_traits__author_app", :"qti_traits__uploader_app";
 
-ALTER ROLE :"qti__author_app" SET search_path = "pg_catalog", "pg_temp";
+ALTER ROLE :"qti_traits__author_app" SET search_path = "pg_catalog", "pg_temp";
 
-ALTER ROLE :"qti__author_app" SET extra_float_digits = '1';
+ALTER ROLE :"qti_traits__author_app" SET extra_float_digits = '1';
 
-ALTER ROLE :"qti__author_app" SET DateStyle = 'ISO, YMD';
+ALTER ROLE :"qti_traits__author_app" SET DateStyle = 'ISO, YMD';
 
-ALTER ROLE :"qti__author_app" SET bytea_output = 'hex';
+ALTER ROLE :"qti_traits__author_app" SET bytea_output = 'hex';
 
-ALTER ROLE :"qti__author_app" SET lc_monetary = 'C.UTF-8';
+ALTER ROLE :"qti_traits__author_app" SET lc_monetary = 'C.UTF-8';
 
-ALTER ROLE :"qti__author_app" SET lc_numeric = 'C.UTF-8';
+ALTER ROLE :"qti_traits__author_app" SET lc_numeric = 'C.UTF-8';
 
-ALTER ROLE :"qti__author_app" SET lc_time = 'C.UTF-8';
+ALTER ROLE :"qti_traits__author_app" SET lc_time = 'C.UTF-8';
 
-ALTER ROLE :"qti__author_app" SET plan_cache_mode = 'force_generic_plan';
+ALTER ROLE :"qti_traits__author_app" SET plan_cache_mode = 'force_generic_plan';
 
-ALTER ROLE :"qti__uploader_app" SET search_path = "pg_catalog", "pg_temp";
+ALTER ROLE :"qti_traits__uploader_app" SET search_path = "pg_catalog", "pg_temp";
 
-ALTER ROLE :"qti__uploader_app" SET extra_float_digits = '1';
+ALTER ROLE :"qti_traits__uploader_app" SET extra_float_digits = '1';
 
-ALTER ROLE :"qti__uploader_app" SET DateStyle = 'ISO, YMD';
+ALTER ROLE :"qti_traits__uploader_app" SET DateStyle = 'ISO, YMD';
 
-ALTER ROLE :"qti__uploader_app" SET bytea_output = 'hex';
+ALTER ROLE :"qti_traits__uploader_app" SET bytea_output = 'hex';
 
-ALTER ROLE :"qti__uploader_app" SET lc_monetary = 'C.UTF-8';
+ALTER ROLE :"qti_traits__uploader_app" SET lc_monetary = 'C.UTF-8';
 
-ALTER ROLE :"qti__uploader_app" SET lc_numeric = 'C.UTF-8';
+ALTER ROLE :"qti_traits__uploader_app" SET lc_numeric = 'C.UTF-8';
 
-ALTER ROLE :"qti__uploader_app" SET lc_time = 'C.UTF-8';
+ALTER ROLE :"qti_traits__uploader_app" SET lc_time = 'C.UTF-8';
 
-ALTER ROLE :"qti__uploader_app" SET plan_cache_mode = 'force_generic_plan';
+ALTER ROLE :"qti_traits__uploader_app" SET plan_cache_mode = 'force_generic_plan';
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
-REVOKE ALL ON SCHEMA "qti", "__qti_zik7jovgsm" FROM PUBLIC;
+REVOKE ALL ON SCHEMA "qti", "qti_traits", "__qti_zik7jovgsm", "__qti_traits_o56tos3buk" FROM PUBLIC;
 
-REVOKE ALL ON TABLE "qti"."adaptive_pool_item", "qti"."adaptive_ref", "qti"."adaptive_ref_target", "qti"."adaptive_section", "qti"."choice", "qti"."content", "qti"."custom_operator_call", "qti"."custom_operator_operand", "qti"."declaration_name", "qti"."digital_material", "qti"."document", "qti"."document_reference", "qti"."interaction", "qti"."interaction_expected_length", "qti"."interaction_expected_lines", "qti"."item_mode", "qti"."item_ref_section", "qti"."item_ref_trait", "qti"."last_part", "qti"."late_submission", "qti"."max_attempts", "qti"."max_time", "qti"."media", "qti"."media_reference", "qti"."min_time", "qti"."normal_maximum", "qti"."operand_literal", "qti"."operand_variable", "qti"."outcome_external_scored", "qti"."outcome_hidden_from_candidate", "qti"."package", "qti"."package_manifest", "qti"."packaged_reference", "qti"."rubric_block_view", "qti"."scorer_rubric", "qti"."section", "qti"."section_shuffle", "qti"."session_control", "qti"."subsection", "qti"."test_member", "qti"."test_part", "qti"."test_part_title", "qti"."test_root", "qti"."test_scope", "qti"."typed_declaration_name", "qti"."uncounting_end_attempt", "qti"."undeliverable_test", "__qti_zik7jovgsm"."adaptive_pool_item", "__qti_zik7jovgsm"."adaptive_ref", "__qti_zik7jovgsm"."adaptive_ref_target", "__qti_zik7jovgsm"."adaptive_section", "__qti_zik7jovgsm"."choice", "__qti_zik7jovgsm"."content", "__qti_zik7jovgsm"."custom_operator_call", "__qti_zik7jovgsm"."custom_operator_operand", "__qti_zik7jovgsm"."declaration_name", "__qti_zik7jovgsm"."digital_material", "__qti_zik7jovgsm"."document", "__qti_zik7jovgsm"."document_reference", "__qti_zik7jovgsm"."interaction", "__qti_zik7jovgsm"."interaction_expected_length", "__qti_zik7jovgsm"."interaction_expected_lines", "__qti_zik7jovgsm"."item_mode", "__qti_zik7jovgsm"."item_ref_section", "__qti_zik7jovgsm"."item_ref_trait", "__qti_zik7jovgsm"."last_part", "__qti_zik7jovgsm"."late_submission", "__qti_zik7jovgsm"."max_attempts", "__qti_zik7jovgsm"."max_time", "__qti_zik7jovgsm"."media", "__qti_zik7jovgsm"."media_reference", "__qti_zik7jovgsm"."min_time", "__qti_zik7jovgsm"."normal_maximum", "__qti_zik7jovgsm"."operand_literal", "__qti_zik7jovgsm"."operand_variable", "__qti_zik7jovgsm"."outcome_external_scored", "__qti_zik7jovgsm"."outcome_hidden_from_candidate", "__qti_zik7jovgsm"."package", "__qti_zik7jovgsm"."package_manifest", "__qti_zik7jovgsm"."packaged_reference", "__qti_zik7jovgsm"."rubric_block_view", "__qti_zik7jovgsm"."scorer_rubric", "__qti_zik7jovgsm"."section", "__qti_zik7jovgsm"."section_shuffle", "__qti_zik7jovgsm"."session_control", "__qti_zik7jovgsm"."subsection", "__qti_zik7jovgsm"."test_member", "__qti_zik7jovgsm"."test_part", "__qti_zik7jovgsm"."test_part_title", "__qti_zik7jovgsm"."test_root", "__qti_zik7jovgsm"."test_scope", "__qti_zik7jovgsm"."typed_declaration_name", "__qti_zik7jovgsm"."uncounting_end_attempt", "__qti_zik7jovgsm"."undeliverable_test" FROM PUBLIC;
+REVOKE ALL ON TABLE "qti"."adaptive_pool_item", "qti"."adaptive_ref", "qti"."adaptive_ref_target", "qti"."adaptive_section", "qti"."choice", "qti"."content", "qti"."custom_operator_call", "qti"."custom_operator_operand", "qti"."declaration_name", "qti"."digital_material", "qti"."document", "qti"."document_reference", "qti"."interaction", "qti"."interaction_expected_length", "qti"."interaction_expected_lines", "qti"."item_mode", "qti"."item_ref_section", "qti"."item_ref_trait", "qti"."last_part", "qti"."late_submission", "qti"."max_attempts", "qti"."max_time", "qti"."media", "qti"."media_reference", "qti"."min_time", "qti"."normal_maximum", "qti"."operand_literal", "qti"."operand_variable", "qti"."outcome_external_scored", "qti"."outcome_hidden_from_candidate", "qti"."package", "qti"."package_manifest", "qti"."packaged_reference", "qti"."rubric_block_view", "qti"."scorer_rubric", "qti"."section", "qti"."section_shuffle", "qti"."session_control", "qti"."subsection", "qti"."test_member", "qti"."test_part", "qti"."test_part_title", "qti"."test_root", "qti"."test_scope", "qti"."typed_declaration_name", "qti"."uncounting_end_attempt", "qti"."undeliverable_test", "__qti_zik7jovgsm"."adaptive_pool_item", "__qti_zik7jovgsm"."adaptive_ref", "__qti_zik7jovgsm"."adaptive_ref_target", "__qti_zik7jovgsm"."adaptive_section", "__qti_zik7jovgsm"."choice", "__qti_zik7jovgsm"."content", "__qti_zik7jovgsm"."custom_operator_call", "__qti_zik7jovgsm"."custom_operator_operand", "__qti_zik7jovgsm"."declaration_name", "__qti_zik7jovgsm"."digital_material", "__qti_zik7jovgsm"."document", "__qti_zik7jovgsm"."document_reference", "__qti_zik7jovgsm"."interaction", "__qti_zik7jovgsm"."interaction_expected_length", "__qti_zik7jovgsm"."interaction_expected_lines", "__qti_zik7jovgsm"."item_mode", "__qti_zik7jovgsm"."item_ref_section", "__qti_zik7jovgsm"."item_ref_trait", "__qti_traits_o56tos3buk"."item_ref_trait_item", "__qti_traits_o56tos3buk"."item_trait", "__qti_zik7jovgsm"."last_part", "__qti_zik7jovgsm"."late_submission", "__qti_zik7jovgsm"."max_attempts", "__qti_zik7jovgsm"."max_time", "__qti_zik7jovgsm"."media", "__qti_zik7jovgsm"."media_reference", "__qti_zik7jovgsm"."min_time", "__qti_zik7jovgsm"."normal_maximum", "__qti_zik7jovgsm"."operand_literal", "__qti_zik7jovgsm"."operand_variable", "__qti_zik7jovgsm"."outcome_external_scored", "__qti_zik7jovgsm"."outcome_hidden_from_candidate", "__qti_zik7jovgsm"."package", "__qti_zik7jovgsm"."package_manifest", "__qti_zik7jovgsm"."packaged_reference", "__qti_zik7jovgsm"."rubric_block_view", "__qti_zik7jovgsm"."scorer_rubric", "__qti_zik7jovgsm"."section", "__qti_zik7jovgsm"."section_shuffle", "__qti_zik7jovgsm"."session_control", "__qti_zik7jovgsm"."subsection", "__qti_zik7jovgsm"."test_member", "__qti_zik7jovgsm"."test_part", "__qti_zik7jovgsm"."test_part_title", "__qti_zik7jovgsm"."test_root", "__qti_zik7jovgsm"."test_scope", "__qti_zik7jovgsm"."typed_declaration_name", "__qti_zik7jovgsm"."uncounting_end_attempt", "__qti_zik7jovgsm"."undeliverable_test", "__qti_zik7jovgsm"."__stored_o2jyc633ws" FROM PUBLIC;
 
 REVOKE ALL ON DOMAIN "qti"."__domain_4rhue24ldm", "qti"."__param_package_x2q2rnio65", "qti"."__param_path_zi2stbqwig", "qti"."__sha256", "qti"."__text_223td4tbse", "qti"."__text_bjfxs3mdq2", "qti"."__text_jxk56jn7en", "qti"."__text_m67ef6lq5w", "qti"."__text_r4xjke3ypi", "qti"."__text_r56z55hzo2", "qti"."__text_tyirqatj7j", "qti"."__text_viybvx6n34", "qti"."__text_wbzfh3hlph", "qti"."adaptive_ref_role", "qti"."base_type", "qti"."cardinality", "qti"."declaration_kind", "qti"."document_root", "qti"."expression_language", "qti"."external_scored", "qti"."extractor_version", "qti"."interaction_kind", "qti"."item_trait_kind", "qti"."media_type", "qti"."navigation_mode", "qti"."operand_kind", "qti"."reference_attribute", "qti"."reference_kind", "qti"."reference_scope", "qti"."rubric_view", "qti"."session_setting", "qti"."submission_mode", "qti"."test_scope_kind", "qti"."undelivered_rule", "qti"."value_base", "qti"."value_cardinality" FROM PUBLIC;
 
@@ -397,6 +411,12 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA "qti" REVOKE ALL ON TABLES FROM PUBLIC;
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 ALTER DEFAULT PRIVILEGES IN SCHEMA "qti" REVOKE ALL ON SEQUENCES FROM PUBLIC;
+
+SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
+ALTER DEFAULT PRIVILEGES IN SCHEMA "qti_traits" REVOKE ALL ON TABLES FROM PUBLIC;
+
+SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
+ALTER DEFAULT PRIVILEGES IN SCHEMA "qti_traits" REVOKE ALL ON SEQUENCES FROM PUBLIC;
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 ALTER DEFAULT PRIVILEGES REVOKE ALL ON FUNCTIONS FROM PUBLIC;
@@ -409,3 +429,7 @@ REVOKE ALL ON DOMAIN "qti"."__ledger_file_name" FROM PUBLIC;
 COMMENT ON ROLE :"__live_lxch3umxkh" IS 'live source of qti';
 
 COMMENT ON SCHEMA "__qti_zik7jovgsm" IS 'whole views of schema qti';
+
+COMMENT ON SCHEMA "__qti_traits_o56tos3buk" IS 'whole views of schema qti_traits';
+
+COMMENT ON VIEW "__qti_zik7jovgsm"."__stored_o2jyc633ws" IS 'whole view of stored canonical relation 232fa50baa3182ee8c6cd6c5d4230e871595edcfac6e02b97a8ffb85bd39e295';
