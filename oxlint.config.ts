@@ -832,6 +832,7 @@ const frameworkImports = [
     specifier: "#ledger/test/result-installations.ts",
   },
   { file: "packages/pantry/grizzle.config.ts", specifier: "#pantry/installations.ts" },
+  { file: "packages/timeback/grizzle.config.ts", specifier: "#timeback/installations.ts" },
 ] as const;
 
 /**

@@ -793,6 +793,31 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0))
 
+  packages/timeback:
+    dependencies:
+      '@bjornpagen/grizzle':
+        specifier: workspace:*
+        version: link:../../vendor/grizzle/packages/grizzle
+      '@qti-pie/pantry':
+        specifier: workspace:*
+        version: link:../pantry
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.7
+      pg:
+        specifier: 'catalog:'
+        version: 8.23.1
+    devDependencies:
+      '@bjornpagen/devtools':
+        specifier: workspace:*
+        version: link:../../vendor/toolchain/packages/devtools
+      '@types/node':
+        specifier: '>=26.6.11'
+        version: 26.6.11
+      '@types/pg':
+        specifier: 'catalog:'
+        version: 8.23.1
+
   vendor/grizzle/packages/engine:
     dependencies:
       '@bjornpagen/grizzle-text':

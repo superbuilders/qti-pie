@@ -1,0 +1,31 @@
+{
+  "name": "@qti-pie/timeback",
+  "private": true,
+  "description": "Timeback's QTI API store as a grizzle level above pantry's, its own installation: each document key (kind, identifier) Timeback's callers name, its gapless versions, each a one-document package pantry admitted whole, the current version derived and stored, its revision and times (the ETag), its withdrawal, its owner and its metadata. Pantry's packages stay insert-only and its schema is untouched.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#timeback/*": "./src/*",
+    "#migrations/*": "./migrations/*"
+  },
+  "exports": {
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "typecheck": "toolchain-typecheck",
+    "grizzle": "grizzle",
+    "grizzle:check": "grizzle check grizzle.config.ts"
+  },
+  "dependencies": {
+    "@bjornpagen/grizzle": "workspace:*",
+    "@qti-pie/pantry": "workspace:*",
+    "effect": "catalog:",
+    "pg": "catalog:"
+  },
+  "devDependencies": {
+    "@bjornpagen/devtools": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:"
+  }
+}
