@@ -1,4 +1,5 @@
 import * as g from "@bjornpagen/grizzle";
+import { databaseCommand } from "@qti-pie/pantry/db/lifecycle.ts";
 import { leaseNameBytes, grizzleConnection } from "@qti-pie/pantry/db/connection.ts";
 import { checksSuffix } from "#checks/database.ts";
 
@@ -10,7 +11,7 @@ import { checksSuffix } from "#checks/database.ts";
  * `grizzleConnection`). pantry's `scripts/db.sh` installs it, with `QTI_PIE_GRIZZLE_CONFIG`
  * naming this file.
  */
-export default g.defineConfig({
+const config = g.defineConfig({
   connection: grizzleConnection,
   installations: () => import("#checks/installations.ts"),
   migrations: "migrations",
@@ -20,3 +21,9 @@ export default g.defineConfig({
    */
   rolePrefixBytes: leaseNameBytes + checksSuffix.length,
 });
+
+export default config;
+
+if (import.meta.main) {
+  void databaseCommand(config, import.meta.dirname);
+}

@@ -1,7 +1,7 @@
 /**
- * `scripts/db.sh reset` makes its database afresh: it uninstalls the installation where the
- * database stands, drops the database, then creates it through the one creation
- * (`@qti-pie/plan-budget/database.ts`) and migrates. So a database made before a creation rule, as
+ * `scripts/db.sh reset` makes its database afresh: it drops the database and the installation's
+ * roles, then creates it through the one creation (`#pantry/db/lifecycle.ts`, grizzle's
+ * deploy entry) and migrates. So a database made before a creation rule, as
  * one made without the libraries every session must preload, is made again under it, and grizzle
  * migrate, which refuses any session without `pg_plan_advice` at its advice stage, passes. Before,
  * reset kept a standing database, `create` printed "exists", and migrate was refused on it.
@@ -17,7 +17,6 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { preloadedLibraries } from "@qti-pie/plan-budget/database.ts";
 import { Effect, FileSystem } from "effect";
 import { clusterDatabase, leaseNameBytes } from "#pantry/db/connection.ts";
 import { migrationClientOf } from "#pantry/test/file-database.ts";
@@ -41,13 +40,20 @@ const suffix = "_resetprobe";
  */
 const probeConfig = `import * as g from "@bjornpagen/grizzle";
 import { grizzleConnection } from "#pantry/db/connection.ts";
+import { databaseCommand } from "#pantry/db/lifecycle.ts";
 
-export default g.defineConfig({
+const config = g.defineConfig({
   connection: grizzleConnection,
   installations: () => import("./installations.ts"),
   migrations: "migrations",
   rolePrefixBytes: ${String(leaseNameBytes + suffix.length)},
 });
+
+export default config;
+
+if (import.meta.main) {
+  void databaseCommand(config, import.meta.dirname);
+}
 `;
 
 /**
@@ -125,7 +131,6 @@ describe("scripts/db.sh reset, on the run's database", () => {
             QTI_PIE_GRIZZLE_CONFIG: config,
             QTI_PIE_PG_DATABASE: database,
             QTI_PIE_PG_SECRETS: `${scratch}/secrets`,
-            QTI_PIE_PG_TEMPLATE: "template0",
           };
           yield* fs.writeFileString(config, probeConfig);
           yield* fs.writeFileString(`${scratch}/installations.ts`, probeInstallations);
@@ -151,7 +156,7 @@ describe("scripts/db.sh reset, on the run's database", () => {
 
           assert.strictEqual(
             yield* valueOn(database, ownSettings),
-            `session_preload_libraries=${preloadedLibraries}`,
+            "session_preload_libraries=pg_plan_advice",
             "reset made the database again through the one creation",
           );
         }),

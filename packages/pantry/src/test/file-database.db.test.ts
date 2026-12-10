@@ -1,10 +1,10 @@
 /**
  * A test file's database dropped while a login's session still stands in it: the drop
- * (`#pantry/test/file-database.ts` databaseDropped) terminates the session and succeeds, since the
- * owner that drops holds the privileges of every role it makes (`scripts/db.sh` sets its
- * `createrole_self_grant` to `inherit` before any role is made), the installation's logins and a
- * role made after the reset alike, as a test makes one. A backend outlives its client's close by an
- * exit PostgreSQL announces by no event, so the session the case leaves open stands for every
+ * (`#pantry/test/file-database.ts` copyDropped, grizzle's dropDatabase) terminates the session and
+ * succeeds, since the owner that drops holds the privileges of every role it makes (`scripts/db.sh`
+ * sets its `createrole_self_grant` to `inherit` before any role is made), the installation's logins
+ * and a role made after the reset alike, as a test makes one. A backend outlives its client's close
+ * by an exit PostgreSQL announces by no event, so the session the case leaves open stands for every
  * backend a released layer leaves behind; without the self-grant PostgreSQL refuses to end it,
  * 42501 (CORE's t5075 and R1's t5169, 2026-11-28), and left to the drop's wait alone it may outlast
  * the wait, 55006 (FORM-AUDIO's t4941). And dropped while an autovacuum worker stands in it, a
@@ -20,18 +20,13 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { Array as Arr, ConfigProvider, Effect, Function, Option, Redacted, Result } from "effect";
 import { Client, DatabaseError } from "pg";
-import { createDatabaseStatements, preloadedLibraries } from "@qti-pie/plan-budget/database.ts";
+import * as gDeploy from "@bjornpagen/grizzle/deploy";
 import {
   clusterDatabase,
   installationConnection,
   migrationConnection,
 } from "#pantry/db/connection.ts";
-import {
-  FileDatabaseRefused,
-  databaseDropped,
-  fileDatabase,
-  migrationClientOf,
-} from "#pantry/test/file-database.ts";
+import { fileDatabase, migrationClientOf } from "#pantry/test/file-database.ts";
 import type { WritingFile } from "#pantry/test/writing-files.ts";
 
 /**
@@ -328,7 +323,7 @@ describe("A test file's database, on the run's database", () => {
             (client) => Effect.promise(() => client.end()),
           );
 
-          assert.strictEqual(own, `session_preload_libraries=${preloadedLibraries}`);
+          assert.strictEqual(own, "session_preload_libraries=pg_plan_advice");
           assert.isTrue(loaded, "a fresh session of the copy has pg_plan_advice loaded");
         }),
       ).pipe(Effect.provide(NodeServices.layer)),
@@ -424,52 +419,44 @@ describe("A test file's database, on the run's database", () => {
         yield* asOwner(`DROP ROLE "${probe}"`, []);
       }).pipe(Effect.provide(NodeServices.layer)),
   );
-  it.effect(
-    "is refused while a session holds its template, the refusal naming that session's backend",
-    () =>
-      Effect.gen(function* heldTemplate() {
-        const lane = yield* clusterDatabase;
-        const template = `${lane}_held`;
-        yield* databaseDropped(template);
-        const [create] = createDatabaseStatements(`"${template}"`, { template: "template0" });
-        yield* asOwner(create, []);
+  it.effect("is refused while a session holds its template, by grizzle's copy", () =>
+    Effect.gen(function* heldTemplate() {
+      const lane = yield* clusterDatabase;
+      const template = `${lane}_held`;
+      yield* asOwner(`DROP DATABASE IF EXISTS "${template}"`, []);
+      yield* asOwner(`CREATE DATABASE "${template}" TEMPLATE template0`, []);
 
-        const refused = yield* Effect.scoped(
-          Effect.gen(function* hold() {
-            const holder = yield* Effect.acquireRelease(
-              migrationClientOf(template).pipe(
-                Effect.tap((client) => Effect.promise(() => client.connect())),
-              ),
-              (client) => Effect.promise(() => client.end()),
-            );
-            const { rows } = yield* Effect.promise(() =>
-              holder.query<{ pid: number }>("SELECT pg_backend_pid() AS pid"),
-            );
-            const copied = yield* Effect.result(
-              Effect.scoped(fileDatabase(file)).pipe(
-                Effect.provide(
-                  ConfigProvider.layer(
-                    ConfigProvider.fromUnknown({ ...process.env, QTI_PIE_PG_DATABASE: template }),
-                  ),
+      const refused = yield* Effect.scoped(
+        Effect.gen(function* hold() {
+          const holder = yield* Effect.acquireRelease(
+            migrationClientOf(template).pipe(
+              Effect.tap((client) => Effect.promise(() => client.connect())),
+            ),
+            (client) => Effect.promise(() => client.end()),
+          );
+          const { rows } = yield* Effect.promise(() =>
+            holder.query<{ pid: number }>("SELECT pg_backend_pid() AS pid"),
+          );
+          const copied = yield* Effect.result(
+            Effect.scoped(fileDatabase(file)).pipe(
+              Effect.provide(
+                ConfigProvider.layer(
+                  ConfigProvider.fromUnknown({ ...process.env, QTI_PIE_PG_DATABASE: template }),
                 ),
               ),
-            );
+            ),
+          );
 
-            return { copied, pid: rows[0]?.pid };
-          }),
-        );
-        yield* databaseDropped(template);
+          return { copied, pid: rows[0]?.pid };
+        }),
+      );
+      yield* asOwner(`DROP DATABASE IF EXISTS "${template}"`, []);
 
-        const connected =
-          Result.isFailure(refused.copied) && refused.copied.failure instanceof FileDatabaseRefused
-            ? refused.copied.failure.connected
-            : undefined;
-        assert.isDefined(connected, "the copy of a held template is refused");
-        assert.isTrue(
-          connected.some((backend) => backend.startsWith(`pid ${String(refused.pid)}, `)),
-          `the refusal names the holding session's backend, pid ${String(refused.pid)}: ${connected.join("; ")}`,
-        );
-      }).pipe(Effect.provide(NodeServices.layer)),
+      assert.isTrue(
+        Result.isFailure(refused.copied) && refused.copied.failure instanceof gDeploy.MigrateError,
+        `the copy of a held template, held by pid ${String(refused.pid)}, is refused by grizzle's copy: ${Result.isFailure(refused.copied) ? String(refused.copied.failure) : "copied"}`,
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
   it.effect(
     "is dropped while an autovacuum worker stands in it, a backend of no role the owner may not terminate: PostgreSQL ends it at the drop, where WITH (FORCE) is refused",

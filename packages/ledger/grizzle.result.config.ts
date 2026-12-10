@@ -9,10 +9,11 @@
  * commits it.
  */
 import * as g from "@bjornpagen/grizzle";
+import { databaseCommand } from "@qti-pie/pantry/db/lifecycle.ts";
 import { leaseNameBytes, grizzleConnection } from "@qti-pie/pantry/db/connection.ts";
 import { resultMigrations, resultSuffix } from "#ledger/test/result-database.ts";
 
-export default g.defineConfig({
+const config = g.defineConfig({
   connection: grizzleConnection,
   installations: () => import("#ledger/test/result-installations.ts"),
   migrations: resultMigrations,
@@ -22,3 +23,9 @@ export default g.defineConfig({
    */
   rolePrefixBytes: leaseNameBytes + resultSuffix.length,
 });
+
+export default config;
+
+if (import.meta.main) {
+  void databaseCommand(config, import.meta.dirname);
+}

@@ -1,4 +1,5 @@
 import * as g from "@bjornpagen/grizzle";
+import { databaseCommand } from "#pantry/db/lifecycle.ts";
 import { leaseNameBytes, grizzleConnection } from "#pantry/db/connection.ts";
 
 /**
@@ -8,7 +9,7 @@ import { leaseNameBytes, grizzleConnection } from "#pantry/db/connection.ts";
  * server its `QTI_PIE_PG_*` settings name, the Effect grizzle runs only where it connects
  * (`grizzleConnection`).
  */
-export default g.defineConfig({
+const config = g.defineConfig({
   connection: grizzleConnection,
   installations: () => import("#pantry/installations.ts"),
   migrations: "migrations",
@@ -18,3 +19,9 @@ export default g.defineConfig({
    */
   rolePrefixBytes: leaseNameBytes,
 });
+
+export default config;
+
+if (import.meta.main) {
+  void databaseCommand(config, import.meta.dirname);
+}

@@ -41,13 +41,20 @@ printf 'PGPASSWORD=%s %s\\n' "$PGPASSWORD" "$6" >> "$(dirname "$0")/../psql.log"
  */
 const probeConfig = `import * as g from "@bjornpagen/grizzle";
 import { grizzleConnection } from "#pantry/db/connection.ts";
+import { databaseCommand } from "#pantry/db/lifecycle.ts";
 
-export default g.defineConfig({
+const config = g.defineConfig({
   connection: grizzleConnection,
   installations: () => import("#pantry/installations.ts"),
   migrations: ${JSON.stringify(path.join(packageRoot, "migrations"))},
   rolePrefixBytes: 23,
 });
+
+export default config;
+
+if (import.meta.main) {
+  void databaseCommand(config, import.meta.dirname);
+}
 `;
 /**
  * The variables of the process the tests run in that scripts/db.sh or the grizzle config reads,
@@ -86,9 +93,9 @@ const refusedCase: Gen<RefusedCase> = (source) => ({
 });
 
 /**
- * How many cases {@link refusedCase} draws: 8 settings, each unset and empty.
+ * How many cases {@link refusedCase} draws: 7 settings, each unset and empty.
  */
-const REFUSED_CASES = 8 * 2;
+const REFUSED_CASES = 7 * 2;
 
 /**
  * A case's scratch folder, with the stub psql in `bin/`, a CA file that only exists, the migration
@@ -142,7 +149,6 @@ const scriptScratch = Effect.gen(function* scriptScratch() {
       QTI_PIE_PG_MIGRATION_ROLE: migrationRole,
       QTI_PIE_PG_PORT: "1",
       QTI_PIE_PG_SECRETS: `${root}/secrets`,
-      QTI_PIE_PG_TEMPLATE: "the_template",
     },
     psqlRuns,
     root,
@@ -256,17 +262,17 @@ layer(NodeServices.layer, { excludeTestServices: true })(
             "password.sh",
             `[ "$1" = ${migrationRole} ] || exit 9\nprintf '  the-password \\n'`,
           );
-          const run = yield* runScript("create", {
+          const run = yield* runScript("check-clear", {
             ...scratch.environment,
             QTI_PIE_PG_PASSWORD_COMMAND: command,
           });
 
           assert.strictEqual(run.code, 0, run.stderr);
-          assert.strictEqual(run.stdout, "qti_pie: created\n");
+          assert.strictEqual(run.stdout, "");
 
           const runs = yield* scratch.psqlRuns;
 
-          assert.lengthOf(runs, 2);
+          assert.lengthOf(runs, 1);
 
           for (const line of runs) {
             assert.isTrue(line.startsWith("PGPASSWORD=the-password "), line);
@@ -310,8 +316,9 @@ layer(NodeServices.layer, { excludeTestServices: true })(
     /**
      * Bound: one grizzle migrate of the probe config, whose connection, grizzle.config.ts's, reads
      * the CA from QTI_PIE_PG_CA alone, so the script must export it; the config's own reading of
-     * the variable is db/connection.test.ts's. psql runs three times: migrate's once, the owner's
-     * createrole_self_grant set before grizzle runs, and create's twice.
+     * the variable is db/connection.test.ts's. create runs the config as a command (grizzle's
+     * deploy entry), whose connection reads the same CA and names it. psql runs once: the owner's
+     * createrole_self_grant set before grizzle migrate runs.
      */
     const exportedCa = Effect.gen(function* exportedCa() {
       const fs = yield* FileSystem.FileSystem;
@@ -336,11 +343,17 @@ layer(NodeServices.layer, { excludeTestServices: true })(
         `Cannot read the database's CA certificate at ${missing}, the file QTI_PIE_PG_CA names: NotFound`,
       );
 
-      yield* runScript("create", environment);
+      const created = yield* runScript("create", environment);
+
+      assert.notStrictEqual(created.code, 0);
+      assert.include(
+        created.stderr,
+        `Cannot read the database's CA certificate at ${missing}, the file QTI_PIE_PG_CA names: NotFound`,
+      );
 
       const runs = yield* scratch.psqlRuns;
 
-      assert.lengthOf(runs, 3);
+      assert.lengthOf(runs, 1);
 
       for (const line of runs) {
         assert.include(line, `sslrootcert=${missing}`);
