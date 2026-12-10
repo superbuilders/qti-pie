@@ -239,7 +239,7 @@ const readingEntries = {
   },
   "braced-pattern-string": {
     owner:
-      "a braced `pattern` that names no declared variable is a string value, stored as written (`src/qti/overlay-queries/reference.ts`, `src/qti/expressions.ts`)",
+      "a braced `pattern` that names no declared variable is refused under Variable declared, in an item and a test (`src/qti/overlay-queries/reference.ts` resolvedInItem, `src/qti/overlay-queries/readings.ts` PlacedTestReference)",
     status: "reading",
   },
   "branch-rule-targets": {

@@ -11,7 +11,7 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Exit } from "effect";
-import { poolShareOf } from "#pantry/db/pool.ts";
+import { poolShareOf, Processes } from "#pantry/db/pool.ts";
 import { logins } from "#pantry/installations.ts";
 import { databaseProcesses, databaseWorkers } from "#pantry/test/database-workers.ts";
 
@@ -20,7 +20,9 @@ describe("db/pool.ts, a process's share of a login's connection limit", () => {
     const wrong: string[] = [];
     for (let connections = 1; connections <= 40; connections += 1) {
       for (let processes = 1; processes <= 40; processes += 1) {
-        const share = Effect.runSyncExit(poolShareOf({ connections, name: "app" }, processes));
+        const share = Effect.runSyncExit(
+          poolShareOf({ connections, name: "app" }, Processes.make(processes)),
+        );
         if (processes > connections) {
           if (Exit.isSuccess(share)) {
             wrong.push(`${String(processes)} of ${String(connections)}: a share past the limit`);

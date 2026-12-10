@@ -703,26 +703,16 @@ const mapsNoBuiltIn = (n: ReferenceNodeRow) =>
   ]);
 
 /**
- * State that an item's reference resolves, or is braced: a braced reference is a string
- * attribute's, and where it names no variable it is a string value, not a reference to one nothing
- * declares (reading `braced-pattern-string`; information model §9.3.4: "if a string appears to be a
- * reference to a template or outcome variable but there is no variable with the given name it
- * should be treated simply as string value"). A numeric attribute's stand-in is bare, and an
- * unresolved one stays refused. A placed reference's root is its assembly's.
+ * State that an item's reference resolves, bare or braced: a braced `pattern` that names no
+ * variable is refused as a bare reference is, since a `{` begins no pattern of Appendix F and the
+ * text could never be matched (reading `braced-pattern-string`), so every document the importer
+ * admits compiles. A placed reference's root is its assembly's.
  *
  * @param n - The row.
  * @returns The predicate.
  */
-const resolvedUnlessBraced = (n: ReferenceNodeRow) =>
-  n.or([
-    n.ne(n.rootKind, itemKind),
-    n.ne(n.resolution, "unresolved"),
-    g.Logic.whenHolds(
-      VariableReference.has(n.kind, n.attribute),
-      () => n.eq(VariableReference.at("spelling", n.kind, n.attribute), "braced"),
-      false,
-    ),
-  ]);
+const resolvedInItem = (n: ReferenceNodeRow) =>
+  n.or([n.ne(n.rootKind, itemKind), n.ne(n.resolution, "unresolved")]);
 
 /**
  * State that a reference by `identifier` to a built-in variable names one its element may: a kind
@@ -806,9 +796,9 @@ const referableLaws = ({ own, placed }: ContentReferenceOf) => [
  *   its element may name by `identifier`, a template expression's the context alone, and a declared
  *   placed reference's base type, cardinality and declaration kind, as its element reads it;
  * - **Variable declared**: a declared placed reference names a declaration of its assembly's root, by
- *   the key "Declaration key" holds (spec reading `binding-by-name`), and an item's unresolved
- *   placed reference is braced, a string value (reading `braced-pattern-string`), its own and a
- *   fragment's and a located template's alike (§4.6.1, §6.9.40).
+ *   the key "Declaration key" holds (spec reading `binding-by-name`), and an item's placed
+ *   reference resolves, bare or braced (reading `braced-pattern-string`), its own and a fragment's
+ *   and a located template's alike (§4.6.1, §6.9.40).
  */
 export const referenceOverlayLawsByName = {
   ...pipe(
@@ -1004,7 +994,7 @@ export const referenceOverlayLawsByName = {
       ),
       g.on(NamedDeclaration, "package", "path", "identifier"),
     ),
-    g.check("Variable_declared", PlacedVariableRefNode, resolvedUnlessBraced),
+    g.check("Variable_declared", PlacedVariableRefNode, resolvedInItem),
   ]),
   "Variable kind": declared("Variable kind", [
     g.check("Variable_kind", PlacedVariableRefNode, namesAllowedBuiltIn),

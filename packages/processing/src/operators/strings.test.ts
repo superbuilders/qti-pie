@@ -324,7 +324,7 @@ describe("the strings family's attributes", () => {
     );
   });
 
-  it("reads a braced pattern as a reference only to a template or outcome variable of base type string and single cardinality; any other variable's name, a response's among them, is literal text, refused as no Appendix F pattern (IM §9.3.4, reading `pattern-variable-kinds`)", () => {
+  it("reads a braced pattern as a reference only to a template or outcome variable of base type string and single cardinality, a member item's only where it is an outcome; any other variable's name, a response's among them, is literal text, refused as no Appendix F pattern (IM §9.3.4, reading `pattern-variable-kinds`)", () => {
     const roles: readonly VariableRole[] = [
       "built-in",
       "completion-status",
@@ -339,7 +339,7 @@ describe("the strings family's attributes", () => {
       { base: "identifier", cardinality: "single" },
       { base: "integer", cardinality: "single" },
     ] as const;
-    const cases = roles.flatMap((role) =>
+    const own = roles.flatMap((role) =>
       types.map((type) => ({
         referable:
           (role === "template" || role === "outcome") &&
@@ -348,6 +348,21 @@ describe("the strings family's attributes", () => {
         variable: { identifier: "NAMED", role, scope: "own", type } satisfies VariableRef,
       })),
     );
+    const member = roles.flatMap((role) =>
+      types.map((type) => ({
+        referable: role === "outcome" && type.base === "string" && type.cardinality === "single",
+        variable: {
+          item: "ITEM",
+          occurrence: undefined,
+          role,
+          scope: "member",
+          type,
+          variable: "NAMED",
+          weight: undefined,
+        } satisfies VariableRef,
+      })),
+    );
+    const cases = [...own, ...member];
     const misread = cases.flatMap(({ referable, variable }) => {
       const read = stringsOperators["pattern-match"].read(
         element("qti-pattern-match", { pattern: "{NAMED}" }, []),
@@ -359,10 +374,12 @@ describe("the strings family's attributes", () => {
 
       return (referable ? asReference : refused)
         ? []
-        : [`${variable.role} ${Formatter.format(variable.type)}: ${Formatter.format(read)}`];
+        : [
+            `${variable.scope} ${variable.role} ${Formatter.format(variable.type)}: ${Formatter.format(read)}`,
+          ];
     });
 
-    assert.strictEqual(cases.length, 24, "six roles by four types");
+    assert.strictEqual(cases.length, 48, "six roles by four types, own and a member item's");
     assert.deepStrictEqual(misread, []);
   });
 });

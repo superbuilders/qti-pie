@@ -26,7 +26,6 @@ import {
   CardinalityLexical,
   Declares,
   MappableBaseType,
-  VariableReference,
 } from "#pantry/grammar/install.ts";
 import {
   contextVariable,
@@ -376,19 +375,9 @@ const mappedHolds = (index: Index): boolean =>
   });
 
 /**
- * The references `VariableReference` spells braced, by `kind attribute`.
- */
-const bracedReferences: ReadonlySet<string> = new Set(
-  VariableReference.rows.flatMap(({ attribute, kind, spelling }) =>
-    spelling === "braced" ? [`${kind} ${attribute}`] : [],
-  ),
-);
-
-/**
- * State "Variable declared" over a query: an item's unresolved reference under any placement, its
- * own document's, a fragment's or a located template's, is braced by its element's kind and its
- * attribute, a string value (reading `braced-pattern-string`); the kind is its node's, as the view
- * `PlacedVariableRefNode` reads it.
+ * State "Variable declared" over a query: an item's reference under any placement, its own
+ * document's, a fragment's or a located template's, resolves, bare or braced (reading
+ * `braced-pattern-string`).
  *
  * @param index - The index.
  * @returns Whether it holds.
@@ -397,12 +386,7 @@ const variableDeclaredHolds = (index: Index): boolean =>
   index
     .all("PlacedVariableRef")
     .every(
-      (reference) =>
-        reference["rootKind"] !== itemKind ||
-        reference["resolution"] !== "unresolved" ||
-        bracedReferences.has(
-          `${textOfField("Node", "kind", index.kindAt(placeOf(reference)))} ${textOfField("PlacedVariableRef", "attribute", reference["attribute"])}`,
-        ),
+      (reference) => reference["rootKind"] !== itemKind || reference["resolution"] !== "unresolved",
     );
 
 /**

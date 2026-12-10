@@ -482,10 +482,21 @@ export const matchedText = g.law(
  * PostgreSQL's numeric holds. A match of `numericText` proves its text within it, so a parse's
  * guard is that match alone ("Aria value range", `#pantry/qti/overlay-queries/interaction.ts`),
  * and a decimal past it is refused ("Key text bound"), a stated limit of the representation; no
- * field's type is bounded by it. A form of no bound would be read as no limit at all.
+ * field's type is bounded by it. grizzle bounds every lexical form it parses by construction, so
+ * an unbounded `numericText` is a defect of the pin, refused where this module loads.
  */
-export const parsedNumericBytes: number =
-  g.numericText.bytes.kind === "within" ? g.numericText.bytes.octets : Number.POSITIVE_INFINITY;
+export const parsedNumericBytes: number = ((bytes): number => {
+  switch (bytes.kind) {
+    case "within": {
+      return bytes.octets;
+    }
+    case "unbounded": {
+      throw new Error(
+        "grizzle's numericText carries no byte bound, though Text.parseNumeric reads a bounded decimal: pin a grizzle whose numericText is bounded, as every lexical form is",
+      );
+    }
+  }
+})(g.numericText.bytes);
 
 /**
  * The most UTF-8 bytes a foreign element's namespace name and its local name each hold: what

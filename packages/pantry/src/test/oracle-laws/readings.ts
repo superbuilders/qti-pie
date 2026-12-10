@@ -25,8 +25,8 @@
  * `test-setter-scope`).
  *
  * - `Prefixed reference` (reading `dotted-reference`): no placed reference has two readings;
- * - `Variable declared` (`variable-declared`, over a test's assembly): every placed reference that is
- *   not braced, a string value where it names nothing (reading `braced-pattern-string`), has one;
+ * - `Variable declared` (`variable-declared`, over a test's assembly): every placed reference, bare
+ *   or braced (reading `braced-pattern-string`), has one;
  * - `Variable kind` (reading `test-prefixed-response-reads`): a prefixed reading by `identifier`
  *   names an item declaration of a kind its element may name;
  * - `Weighted variable` (§7.47.2: "Weights are defined only in the test context ... and only when the
@@ -405,14 +405,6 @@ const testReadingsOf = (
 ): readonly Breach[] => {
   const tables = readingsOf(input, test, instances, grammar);
   const testPath = test.listed.path;
-  const spellings = new Map(
-    grammar.references.variableReference.rows.map(
-      ({ attribute, kind, spelling }): readonly [string, string] => [
-        [kind, attribute].join(" "),
-        spelling,
-      ],
-    ),
-  );
   const documents = [
     ...new Map(instances.map(({ document }) => [document.listed.path, document] as const)).values(),
   ];
@@ -469,7 +461,7 @@ const testReadingsOf = (
               }),
             ]
           : []),
-        ...(readings.length === 0 && spellings.get(`${node.kind} ${attribute}`) !== "braced"
+        ...(readings.length === 0
           ? [breachAt(rows, node, "Variable declared", { identifier, kind: node.kind })]
           : []),
         ...kinds

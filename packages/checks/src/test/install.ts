@@ -10,7 +10,7 @@
 import path from "node:path";
 import { runDatabaseSetup } from "@qti-pie/pantry/test/run-database.ts";
 import { checksSuffix } from "#checks/database.ts";
-import { checksConnections } from "#checks/installations.ts";
+import { checksConnections } from "#checks/connections.ts";
 
 /**
  * The run's settings pointed at its Checks database: the database, and its logins' password

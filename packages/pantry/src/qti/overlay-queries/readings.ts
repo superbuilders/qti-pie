@@ -26,8 +26,8 @@
  * Each placement of a name's scope is a reading of its own, so a name a section document placed
  * twice supplies is read twice, and refused as ambiguous (reading `test-identifier-namespace`). A
  * setter's `identifier` names a variable of its own document alone, so its split and numbered
- * readings count for nothing (reading `test-setter-scope`). A braced reference that names no
- * variable is a string value (reading `braced-pattern-string`), and needs no reading.
+ * readings count for nothing (reading `test-setter-scope`). A braced reference needs a reading as
+ * a bare one does (reading `braced-pattern-string`).
  *
  * The laws: **"Prefixed reference"** (reading `dotted-reference`), at most one reading of each
  * placed reference; **"Variable declared"** (`variable-declared`) over a test's assembly, at least
@@ -143,25 +143,17 @@ const placedReferences = g.query(QtiViews).rule((r) => {
 });
 
 /**
- * The placed references that need a reading, by the test and the reference: every one but a braced
- * one, which names no variable where none of its name resolves and is then a string value (reading
- * reading `braced-pattern-string`).
+ * The placed references that need a reading, by the test and the reference: every one, bare or
+ * braced, since a braced `pattern` that names no variable is refused as a bare reference is
+ * (reading `braced-pattern-string`).
  */
 const PlacedTestReference = g.derived(
   "PlacedTestReference",
   g.query(QtiViews).rule((r) => {
-    const {
-      assembly,
-      attribute,
-      before,
-      package: pkg,
-      path,
-      start,
-    } = g.v(placedReferences, "reference");
+    const { assembly, attribute, package: pkg, path, start } = g.v(placedReferences, "reference");
 
     return r
-      .match(placedReferences, { assembly, attribute, before, package: pkg, path, start })
-      .where(r.ne(before, "{"))
+      .match(placedReferences, { assembly, attribute, package: pkg, path, start })
       .find({ assembly, attribute, package: pkg, path, start });
   }),
 );

@@ -9,7 +9,7 @@
  *
  * @module
  */
-import { pantryConnections } from "#pantry/db/pool.ts";
+import { pantryConnections, Processes } from "#pantry/db/pool.ts";
 
 /**
  * The processes that may open a login for each worker: the worker and one child it spawns.
@@ -26,4 +26,4 @@ export const databaseWorkers = Math.floor(pantryConnections / processesPerWorker
  * The processes that open the installation's logins at once in a run of the suite, its
  * `QTI_PIE_PG_PROCESSES`.
  */
-export const databaseProcesses = databaseWorkers * processesPerWorker;
+export const databaseProcesses = Processes.make(databaseWorkers * processesPerWorker);

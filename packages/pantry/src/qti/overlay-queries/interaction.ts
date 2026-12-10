@@ -1000,8 +1000,8 @@ export const interactionOverlayLawsByName = {
   "Key text bound": declared("Key text bound", [
     g.check("Key_text_bound", AriaBounds, (r) =>
       r.and([
-        r.or([r.not(g.Text.matches(r.min, decimalText)), g.Text.matches(r.min, g.numericText)]),
-        r.or([r.not(g.Text.matches(r.max, decimalText)), g.Text.matches(r.max, g.numericText)]),
+        r.or([g.Text.matches(r.min, g.numericText), r.not(g.Text.matches(r.min, decimalText))]),
+        r.or([g.Text.matches(r.max, g.numericText), r.not(g.Text.matches(r.max, decimalText))]),
       ]),
     ),
   ]),

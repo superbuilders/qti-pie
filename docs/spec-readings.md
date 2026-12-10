@@ -1011,7 +1011,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
   grizzle's `Xml.isPattern`), and the law oracle reads it with grizzle-text's own grammar (`xsdPattern`). A pattern
   match's `pattern` is a `StringOrVariableRef`: one that names a variable in braces, an NCName between `{` and `}`,
   is a reference, judged by the variable it names, and no pattern, where a declared variable bears that name; where
-  none does, it is a string value, stored as written and judged by no grammar (reading `braced-pattern-string`).
+  none does, the document is refused (reading `braced-pattern-string`).
   plate reads every pattern by the same grammar,
   so it never meets one outside it in stored content. (2026-11-05; restated 2026-11-21 by PANTRY-CONFORM for
   SV-PATTERN-03: a pattern outside the language was kept with a notice, which admitted invalid QTI.)
@@ -6963,16 +6963,18 @@ decision, and were added under their own slugs on 2026-12-08; the code that cite
   built-in operator (`apply`, `ci`, `csymbol`, `fn`, `semantics`, `lambda`) nothing is judged; `BvarQ` and `DomainQ`
   are the RelaxNG's on every `apply`. This binds pantry and plate alike.
 
-- [`braced-pattern-string`] **A braced `pattern` that names no declared variable is a string value, stored as
-  written.** The information model says of `StringOrVariableRef` that "if a string attribute appears to be a
+- [`braced-pattern-string`] **A braced `pattern` that names no declared variable is refused, under "Variable
+  declared".** The information model says of `StringOrVariableRef` that "if a string attribute appears to be a
   reference to a template or outcome variable but there is no variable with the given name it should be treated
-  simply as string value" (section 2.7.2; section 9.3.4 says it again). A `qti-pattern-match`'s `pattern` is the one
-  attribute of that type, so a `pattern` written `{name}` where no variable of that name is declared is a string
-  value, not a reference: pantry stores it as written and does not check it as a regular expression (reading
-  `pattern-mask-braces`'s brace rule is not applied to a value treated as a string), and what delivery matches
-  against it is plate's. A name that matches a declared variable of the wrong kind or base type, one that is no
-  template or outcome variable of base type string and single cardinality, is still refused (`reference-type`), as a name that
-  resolves more than one way in a test is. This binds pantry and plate alike. (Decision 331, 2026-11-06.)
+  simply as string value" (section 2.7.2; section 9.3.4 says it again). As a string value, a `pattern` written
+  `{name}` is a regular expression of Appendix F, in which a `{` that opens no repetition count is no pattern (reading
+  `pattern-mask-braces`), so the text could never be matched and the document would never compile. pantry admits a
+  strict subset of what compiles, so it refuses such a document by the law a bare unresolved reference breaks, in an
+  item and in a test alike, naming the reference. A name that matches a declared variable of the wrong kind or base
+  type, one that is no template or outcome variable of base type string and single cardinality, is refused
+  (`reference-type`), as a name that resolves more than one way in a test is. In a test, `{ITEMREF.VAR}` resolves
+  where `VAR` is a declared outcome of the member item, as every prefixed reference does. This binds pantry, processing
+  and plate alike. (Decision 331, 2026-11-06; restated 2026-12-10 by lane REPIN-5 on the coordinator's ruling.)
 
 - [`pattern-variable-kinds`] **A `qti-pattern-match`'s braced `pattern` reads a variable only where that variable is
   a template or outcome variable of base type string and single cardinality; a braced name of any other variable, a
@@ -6980,10 +6982,10 @@ decision, and were added under their own slugs on 2026-12-08; the code that cite
   5.104.1), "the type used for characteristics of string type that may be replaced with the value of a template or
   outcome variable of base type string and single cardinality" (section 9.3.4), and a string that only looks like
   such a reference "should be treated simply as string value". processing resolves a reference by that rule alone
-  (`stringOrVariable` of `packages/processing/src/operators/attributes.ts`), so no response's text is ever read as a
-  pattern, and a braced name of another variable is a literal its grammar judges, refused as no pattern of
-  Appendix F. pantry refuses the same document at import, under `reference-type` (reading
-  `braced-pattern-string`). An outcome that response processing sets from a response is legal QTI and is read as
+  (`stringOrVariable` of `packages/processing/src/operators/attributes.ts`), a member item's through its item ref in a
+  test only where it is an outcome the item declares, so no response's text is ever read as a pattern, and a braced
+  name of another variable is a literal its grammar judges, refused as no pattern of Appendix F. pantry refuses the
+  same document at import, under `reference-type` or `variable-declared` (reading `braced-pattern-string`). An outcome that response processing sets from a response is legal QTI and is read as
   the spec says; what bounds any pattern, whatever its source, is the matcher's own limit. (Lane REPIN-5,
   2026-12-10.)
 

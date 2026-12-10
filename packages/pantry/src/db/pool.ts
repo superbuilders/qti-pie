@@ -37,16 +37,27 @@ export const pgPoolMaxDefault = 10;
 export const pantryConnections = pgPoolMaxDefault;
 
 /**
- * The processes that open an installation's logins at once, `QTI_PIE_PG_PROCESSES`, a positive
- * integer: 1 for the command line, one per worker for a test run.
+ * How many processes open an installation's logins at once: a positive safe integer, the one
+ * type a process's share is divided by, so no share is of none or of a part of a process.
+ */
+export const Processes = Schema.Number.check(
+  Schema.makeFilter((processes: number) => Number.isSafeInteger(processes) && processes >= 1, {
+    message:
+      "Set QTI_PIE_PG_PROCESSES to the number of processes that open this installation's logins at once, a positive integer: 1 for the command line",
+  }),
+).pipe(Schema.brand("Processes"));
+
+/**
+ * A count of processes ({@link Processes}).
+ */
+export type Processes = typeof Processes.Type;
+
+/**
+ * The processes that open an installation's logins at once, `QTI_PIE_PG_PROCESSES`
+ * ({@link Processes}): 1 for the command line, one per worker for a test run.
  */
 export const sharingProcesses = Config.schema(
-  Schema.NumberFromString.check(
-    Schema.makeFilter((processes: number) => Number.isSafeInteger(processes) && processes >= 1, {
-      message:
-        "Set QTI_PIE_PG_PROCESSES to the number of processes that open this installation's logins at once, a positive integer: 1 for the command line",
-    }),
-  ),
+  Schema.NumberFromString.pipe(Schema.decodeTo(Processes)),
   "QTI_PIE_PG_PROCESSES",
 );
 
@@ -86,7 +97,7 @@ export type KeptPool = Extract<gRuntime.PoolBounds, { readonly kind: "kept" }>;
  */
 export const poolShareOf = (
   login: { readonly connections: number; readonly name: string },
-  processes: number,
+  processes: Processes,
 ): Effect.Effect<KeptPool, PoolShareRefused> => {
   const max = Math.floor(login.connections / processes);
 

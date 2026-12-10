@@ -615,10 +615,6 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
       ),
     ),
     named(
-      "Presented of a stored package",
-      g.contained(g.on(TestPresented, "package"), g.on(Package, "package")),
-    ),
-    named(
       "End of a visit",
       g.contained(g.on(PartEnd, "child", "stage", "k"), g.on(TestVisit, "child", "stage", "k")),
     ),

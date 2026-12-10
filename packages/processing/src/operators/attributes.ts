@@ -206,13 +206,17 @@ export const floatOrVariable = (
 /**
  * Whether a variable is one a `stringOrVariableRef` may be replaced with: a template or outcome
  * variable of base type string and single cardinality (IM §9.3.4, reading
- * `pattern-variable-kinds`). A response is none, so no response's text is ever read as a pattern.
+ * `pattern-variable-kinds`), the document's own; in a test, a member item's through its item ref
+ * (`ITEMREF.VAR`) only where it is an outcome the item declares, as every prefixed reference is
+ * read. A response is none, so no response's text is ever read as a pattern.
  *
  * @param variable - The variable a reference names.
  * @returns Whether the reference may read it.
  */
 const stringReferable = (variable: VariableRef): boolean =>
-  (variable.role === "template" || variable.role === "outcome") &&
+  (variable.scope === "own"
+    ? variable.role === "template" || variable.role === "outcome"
+    : variable.role === "outcome") &&
   variable.type.cardinality === "single" &&
   variable.type.base === "string";
 

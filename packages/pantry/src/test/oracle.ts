@@ -4394,17 +4394,15 @@ const writtenPattern: OverlayLaw = (node, overlay) =>
   });
 
 /**
- * O4's undeclared references: an item's bare reference that names no variable the item declares and
- * no built-in of its root breaks Variable declared. Reading `braced-pattern-string`: a braced
- * reference, a string attribute's, that names no variable is a string value (information model
- * §9.3.4), so nothing is undeclared.
+ * O4's undeclared references: an item's reference, bare or braced (reading
+ * `braced-pattern-string`), that names no variable the item declares and no built-in of its root
+ * breaks Variable declared.
  */
 const undeclaredVariables: OverlayLaw = (node, overlay) =>
   overlay.isItem
     ? namedBy(overlay, node)
         .filter(
-          ({ identifier, spelling, targets }) =>
-            spelling === "bare" &&
+          ({ identifier, targets }) =>
             targets.size === 0 &&
             !overlay.declared.has(identifier) &&
             Option.isNone(

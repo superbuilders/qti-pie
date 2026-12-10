@@ -973,8 +973,8 @@ const literalBreachesOf = (rows: View, grammar: ComposedGrammar): readonly Breac
 /**
  * Judge each reference of a typed document that names nothing in its placement (§6.9.40: "an
  * itemVariable that has been declared in a corresponding variableDeclaration or is one of the
- * built-in variables"): a braced one, a string attribute's, is a string value where it names
- * nothing (reading `braced-pattern-string`), so only a bare one breaks "Variable declared".
+ * built-in variables"): a braced one breaks "Variable declared" as a bare one does (reading
+ * `braced-pattern-string`).
  *
  * @param typed - The document.
  * @param grammar - The composed grammar.
@@ -984,7 +984,7 @@ const undeclaredBreachesOf = (typed: Typed, grammar: ComposedGrammar): readonly 
   typed.references.flatMap(({ attribute, identifier, node, resolution }): readonly Breach[] =>
     resolution === "unresolved" &&
     grammar.references.variableReference.rows.some(
-      (row) => row.kind === node.kind && row.attribute === attribute && row.spelling === "bare",
+      (row) => row.kind === node.kind && row.attribute === attribute,
     )
       ? [breachAt(typed.rows, node, "Variable declared", { identifier, kind: node.kind })]
       : [],
