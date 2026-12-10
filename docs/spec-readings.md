@@ -2852,14 +2852,18 @@ against it. A reading that is not an information-model-over-XSD case says which 
   `child-set`: `Counted` holds each cap as at most one child at the capped element's position, and in the database a
   key over each family's children at a capped position holds it. (Decided 2026-11-06 by RV seat K, on the review of
   PR #46, under Bjorn's standing ruling of 2026-11-05 that the spec wins.)
-- [`namespace-uri`] **A namespace declaration's value is an RFC 3986 URI reference, or empty.** Namespaces in XML 1.0 (Third Edition)
+- [`namespace-uri`] **A namespace declaration's value is an RFC 3986 URI reference, or empty; pantry admits a relative one nowhere.** Namespaces in XML 1.0 (Third Edition)
   says "The attribute's normalized value MUST be either a URI reference — the namespace name identifying the
   namespace — or an empty string" (section 3), and "An XML namespace is identified by a URI reference [RFC3986]"
   (section 2.1). The URI reference is RFC 3986's `URI-reference` (section 4.1, Appendix A), which this package
   reads off Appendix A's grammar, and not reading `anyuri-lexical`'s `xs:anyURI`, the RFC 2396 language that binds only values of
   that type. A relative reference is one: "The use of relative URI references, including same-document references,
-  in namespace declarations is deprecated" (section 2.2), and a deprecated form is still valid, so `a/b` is
-  admitted. The empty string is one, a `relative-ref` of an empty path, and stands only where the reader admits it,
+  in namespace declarations is deprecated" (section 2.2), and a deprecated form is still valid, but pantry refuses
+  it, a stated limit of its subset: Canonical XML 1.0 says "implementations of XML canonicalization MUST report an
+  operation failure on documents containing relative namespace URIs" (section 2.1), so a document that declares one
+  has no canonical form and its export could not be held canonical-equal to it. pantry admits a namespace name that
+  is empty or begins with a scheme (an RFC 3986 `URI`, section 3), so `a/b` is refused under `namespace-name`, by
+  crust's `uriScheme`, the one test canonicalization refuses such a name by. The empty string is one, a `relative-ref` of an empty path, and stands only where the reader admits it,
   where an unprefixed declaration undeclares the default namespace. The value is the attribute's normalized value
   (section 2.3), so a space the document writes is kept and refused, as are a `%` that two hex digits do not follow,
   a character beyond US-ASCII, an IP literal that is no IPv6 or IPvFuture address, and a port of anything but
@@ -2870,9 +2874,12 @@ against it. A reading that is not an information-model-over-XSD case says which 
   libxml2 2.9.13's `xmllint` reports `namespace error : xmlns:x: 'http://[bad' is not a valid URI` for each of the
   four refused names above, says nothing of `a/b`, and exits 0 for all five: it warns where this reading refuses,
   so its verdict is not this reading's. A foreign element's or attribute's namespace comes from a
-  declaration, so each holds a name this law has judged. This binds pantry and plate alike. This is not a case of
-  documents in conflict. (Decided 2026-11-06 by RV seat I, on the review of PR #46, under Bjorn's standing
-  ruling of 2026-11-05 that the spec wins.)
+  declaration, so each holds a name this law has judged. The grammar binds pantry and plate alike; the refusal of a
+  relative reference binds pantry, which exports what it stores, and plate, which exports nothing, reads one as
+  crust's reader does. This is not a case of documents in conflict. (Decided 2026-11-06 by RV seat I, on the review
+  of PR #46, under Bjorn's standing ruling of 2026-11-05 that the spec wins. Amended 2026-12-10 by lane PANTRY-FIX
+  under Bjorn's ruling that pantry admits a strict subset of QTI, refusing valid content by a named rule: a relative
+  reference is refused, since `qti-roundtrip` died on one.)
 - [`printed-variable-format`] **A printed variable's `format` is a printf format string of at most one conversion, over the information
   model's conversion codes.** The information model says "The syntax of the format attribute is based on the format
   conversion specifiers defined in the C programming language [ISO 9899] for use with printf and related functions.

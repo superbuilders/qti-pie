@@ -1132,7 +1132,7 @@ const readingEntries = {
   },
   "namespace-uri": {
     owner:
-      "chardata.ts `NamespaceUri`, RFC 3986's URI-reference over `Namespace.uri` (law Namespace name, rule `namespace-name`); the oracle's Namespace name over its own Appendix A recogniser (`#pantry/test/uri-reference.ts`)",
+      "chardata.ts `NamespaceUri`, RFC 3986's URI-reference that is empty or begins with a scheme over `Namespace.uri` (law Namespace name, rule `namespace-name`); the oracle's Namespace name over its own Appendix A recogniser of the empty text or a `URI` (`#pantry/test/uri-reference.ts` `isNamespaceName`)",
     status: "G",
   },
   "ncname-characters": {

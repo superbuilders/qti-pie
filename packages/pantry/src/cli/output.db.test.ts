@@ -1,11 +1,13 @@
 import { regex } from "arkregex";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
-import { Effect, Exit, Layer, Option, Schema } from "effect";
+import path from "node:path";
+import { Effect, Exit, FileSystem, Layer, Option, Schema } from "effect";
 import { describe, inject } from "vitest";
 import { ImportData } from "#pantry/cli/import.ts";
 import { RoundtripData } from "#pantry/cli/roundtrip.ts";
-import { successEnvelope } from "#pantry/cli/output.ts";
+import { ErrorObject, successEnvelope } from "#pantry/cli/output.ts";
+import { exitCodeOf } from "#pantry/cli/run.ts";
 import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
 import { byPath, compareSource } from "#pantry/export/compare.ts";
@@ -119,6 +121,38 @@ describe("output.db.test.ts, on the run's database", () => {
             { outcome: "unchanged", package: "simple" },
             "the contract's identity: a package is keyed by the name it is imported under and an import mints nothing, so a second import of the same bytes under that name names the same package and changes nothing, whatever the first found stored",
           );
+        }),
+    );
+
+    it.effect(
+      "--json roundtrip of a package whose item declares a relative namespace URI is refused under namespace-name, one error object, and dies on nothing",
+      () =>
+        Effect.gen(function* relativeNamespace() {
+          const fs = yield* FileSystem.FileSystem;
+          const copy = yield* packageCopy(fixtures.simple, "copy-output-relative-namespace");
+          const item = path.join(copy, "choice.xml");
+          const text = yield* fs.readFileString(item);
+          const declared = text.replace(
+            "<qti-assessment-item ",
+            '<qti-assessment-item xmlns:rel="a/b" ',
+          );
+          assert.notStrictEqual(declared, text, "the item's root declares the prefix rel");
+          yield* fs.writeFileString(item, declared);
+
+          const { exit, stderr } = yield* captureCli(
+            qtiRoundtrip,
+            ["--json", "--yes", copy, "copy-output-relative-namespace"],
+            Option.none(),
+          );
+          const error = Schema.decodeUnknownSync(Schema.fromJsonString(ErrorObject))(stderr);
+
+          assert.strictEqual(
+            exitCodeOf(exit),
+            1,
+            `Canonical XML 1.0 §2.1: "implementations of XML canonicalization MUST report an operation failure on documents containing relative namespace URIs", so no such document is admitted and its round trip is refused, never a defect: ${stderr}`,
+          );
+          assert.strictEqual(error.kind, "import-refused", error.message);
+          assert.deepStrictEqual(error.refusal?.rules, ["namespace-name"], error.message);
         }),
     );
 

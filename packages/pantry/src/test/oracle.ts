@@ -155,7 +155,7 @@ import {
 } from "#pantry/test/indexes.ts";
 import { keyCopies } from "#pantry/test/key-copies.ts";
 import type { DocumentRows, KeyCopy } from "#pantry/test/key-copies.ts";
-import { isUriReference } from "#pantry/test/uri-reference.ts";
+import { isNamespaceName } from "#pantry/test/uri-reference.ts";
 import {
   addedLaws,
   lawDocumentBreaches,
@@ -3422,17 +3422,18 @@ const wholeBreaches = (
   );
 
   /**
-   * The namespace names the document's declarations bind that are no RFC 3986 URI reference, each
-   * judged once however many declarations bind it.
+   * The namespace names the document's declarations bind that are neither empty nor an RFC 3986
+   * URI, each judged once however many declarations bind it.
    */
   const unnamed = new Set(
-    [...new Set(rows.namespaces.map(({ uri }) => uri))].filter((uri) => !isUriReference(uri)),
+    [...new Set(rows.namespaces.map(({ uri }) => uri))].filter((uri) => !isNamespaceName(uri)),
   );
 
   /**
    * Reading `namespace-uri`: a namespace declaration's normalized value is an RFC 3986 URI
-   * reference (Namespaces in XML 1.0 §3, §2.1), judged by the oracle's own reading of Appendix A's
-   * grammar.
+   * reference (Namespaces in XML 1.0 §3, §2.1), and pantry admits the empty one and a `URI`, never
+   * a relative reference, which Canonical XML 1.0 cannot canonicalize (§2.1), judged by the
+   * oracle's own reading of Appendix A's grammar.
    */
   const namespaceNames = rows.namespaces
     .filter(({ uri }) => unnamed.has(uri))

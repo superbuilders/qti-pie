@@ -26,7 +26,7 @@
  * @see {@link https://www.w3.org/TR/xml-names/ | Namespaces in XML 1.0 (Third Edition)}
  */
 import * as g from "@bjornpagen/grizzle";
-import { uriReference } from "@qti-pie/crust/uri.ts";
+import { uriReference, uriScheme } from "@qti-pie/crust/uri.ts";
 import { nonElementKinds, openElementClasses } from "#pantry/grammar/kinds.ts";
 import {
   Chars,
@@ -250,23 +250,31 @@ export const NamespacePrefix = g.law(
  * `URI-reference` (spec reading `namespace-uri`), which Namespaces in XML 1.0 (Third Edition) asks
  * of it ("The attribute's normalized value MUST be either a URI reference — the namespace name
  * identifying the namespace — or an empty string", §3; "An XML namespace is identified by a URI
- * reference [RFC3986]", §2.1). The empty string is one, a `relative-ref` of an empty path; the
- * reader admits it only where an unprefixed declaration undeclares the default namespace. A
- * relative reference is deprecated (§2.2), not refused. Its characters are US-ASCII, so a space, a
- * `%` with no two hex digits after it and any character beyond ASCII are refused, as is an IP
- * literal that is no IPv6 or IPvFuture address and a port that is not digits. The foreign names'
- * namespaces (`ForeignNamespace`, the open names' `uri`) come from these declarations, so they need
- * no pattern of their own. The pattern's source is crust's `uriReference`, the one crust's reader
- * holds an XML 1.0 namespace name to (`@qti-pie/crust/uri.ts`). `chardata.oracle.test.ts` judges
- * the pattern against the law oracle's own recogniser of Appendix A's grammar
- * (`#pantry/test/uri-reference.ts`).
+ * reference [RFC3986]", §2.1), and one that begins with a scheme, a `URI` (RFC 3986 §3), or the
+ * empty string. The empty string is a `relative-ref` of an empty path; the reader admits it only
+ * where an unprefixed declaration undeclares the default namespace. Any other relative reference,
+ * deprecated (§2.2), is refused here, a stated limit of pantry's subset: a document that declares
+ * one has no Canonical XML form ("implementations of XML canonicalization MUST report an operation
+ * failure on documents containing relative namespace URIs", Canonical XML 1.0 §2.1), so its export
+ * could not be held canonical-equal to it (`#pantry/export/compare.ts`). The scheme's pattern is
+ * crust's `uriScheme`, the one canonicalization refuses such a name by. Its characters are
+ * US-ASCII, so a space, a `%` with no two hex digits after it and any character beyond ASCII are
+ * refused, as is an IP literal that is no IPv6 or IPvFuture address and a port that is not digits.
+ * The foreign names' namespaces (`ForeignNamespace`, the open names' `uri`) come from these
+ * declarations, so they need no pattern of their own. The reference's pattern is crust's
+ * `uriReference`, the one crust's reader holds an XML 1.0 namespace name to
+ * (`@qti-pie/crust/uri.ts`). The law oracle judges the pattern by its own recogniser of Appendix
+ * A's grammar (`#pantry/test/uri-reference.ts` `isNamespaceName`).
  *
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  *
  * @see {@link https://www.w3.org/TR/xml-names/#ns-decl | Namespaces in XML 1.0, §3 Declaring Namespaces}
  * @see {@link https://www.rfc-editor.org/rfc/rfc3986#section-4.1 | RFC 3986, §4.1 URI Reference}
  */
-export const NamespaceUri = g.law(entryOf("Namespace name"), g.str.regex(`^${uriReference}$`));
+export const NamespaceUri = g.law(
+  entryOf("Namespace name"),
+  g.str.and(g.str.regex(`^${uriReference}$`), g.str.regex(`^(?:${uriScheme}[!-~]*)?$`)),
+);
 
 /**
  * A foreign element's namespace name, empty for none, of XML `Char`s and at most `foreignNameBytes`

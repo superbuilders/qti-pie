@@ -8,6 +8,7 @@ import { utf8Of } from "#crust/encode.ts";
 import { RelativeNamespace } from "#crust/errors.ts";
 import type { WriteRefusal } from "#crust/errors.ts";
 import { XML_NAMESPACE, XMLNS_NAMESPACE } from "#crust/tree.ts";
+import { uriScheme } from "#crust/uri.ts";
 import type { Attribute, Element, XmlDocument } from "#crust/tree.ts";
 
 /**
@@ -162,7 +163,7 @@ const canonicalText = (doc: XmlDocument): string => {
  * letters, digits, `+`, `-` and `.`, and a colon. Every URI reference that does not begin so is a
  * `relative-ref` (section 4.2).
  */
-const scheme = regex("^[A-Za-z][A-Za-z0-9+.-]*:", "u");
+const scheme = regex(`^${uriScheme}`, "u");
 
 /**
  * Find the first namespace declaration, by the root's {@link preorder} and each element's

@@ -1,11 +1,11 @@
 /**
- * The law oracle's own recogniser of RFC 3986's `URI-reference` (spec reading `namespace-uri`):
- * Appendix A's collected ABNF, rule by rule, run as a grammar, not as a regular expression.
- * Namespaces in XML 1.0 (Third Edition) §3 asks a namespace declaration's normalized value to be
- * "either a URI reference … or an empty string", and its §2.1 names RFC 3986, so the oracle's
- * "Namespace name" law reads this recogniser, and `NamespaceUri`'s pattern
- * (`#pantry/qti/chardata.ts`) is judged against it in `chardata.oracle.test.ts`, never against
- * itself.
+ * The law oracle's own recogniser of a namespace name pantry admits (spec reading `namespace-uri`):
+ * the empty text or RFC 3986's `URI`, by Appendix A's collected ABNF, rule by rule, run as a
+ * grammar, not as a regular expression. Namespaces in XML 1.0 (Third Edition) §3 asks a namespace
+ * declaration's normalized value to be "either a URI reference … or an empty string", and its §2.1
+ * names RFC 3986; pantry refuses the relative references among them, which Canonical XML 1.0
+ * cannot canonicalize (§2.1). The oracle's "Namespace name" law reads this recogniser, so
+ * `NamespaceUri`'s pattern (`#pantry/qti/chardata.ts`) is judged against it, never against itself.
  *
  * Each rule maps a text and a start offset to every offset one of its derivations ends at, so an
  * alternation keeps every branch and a repetition every count, as ABNF's own semantics does: no
@@ -302,15 +302,6 @@ const segment = repeat(pchar, 0, Number.POSITIVE_INFINITY);
 const segmentNz = repeat(pchar, 1, Number.POSITIVE_INFINITY);
 
 /**
- * `segment-nz-nc = 1*( unreserved / pct-encoded / sub-delims / "@" )`.
- */
-const segmentNzNc = repeat(
-  either([unreserved, pctEncoded, subDelims, quoted("@")]),
-  1,
-  Number.POSITIVE_INFINITY,
-);
-
-/**
  * `*( "/" segment )`, the tail every path but path-empty ends with.
  */
 const slashSegments = repeat(sequence([quoted("/"), segment]), 0, Number.POSITIVE_INFINITY);
@@ -324,11 +315,6 @@ const pathAbempty = slashSegments;
  * `path-absolute = "/" [ segment-nz *( "/" segment ) ]`.
  */
 const pathAbsolute = sequence([quoted("/"), optional([segmentNz, slashSegments])]);
-
-/**
- * `path-noscheme = segment-nz-nc *( "/" segment )`.
- */
-const pathNoscheme = sequence([segmentNzNc, slashSegments]);
 
 /**
  * `path-rootless = segment-nz *( "/" segment )`.
@@ -372,34 +358,14 @@ const uri = sequence([
 ]);
 
 /**
- * `relative-part = "//" authority path-abempty / path-absolute / path-noscheme / path-empty`.
- */
-const relativePart = either([
-  sequence([quoted("//"), authority, pathAbempty]),
-  pathAbsolute,
-  pathNoscheme,
-  pathEmpty,
-]);
-
-/**
- * `relative-ref = relative-part [ "?" query ] [ "#" fragment ]`.
- */
-const relativeRef = sequence([
-  relativePart,
-  optional([quoted("?"), query]),
-  optional([quoted("#"), fragment]),
-]);
-
-/**
- * `URI-reference = URI / relative-ref`.
- */
-const uriReference = either([uri, relativeRef]);
-
-/**
- * Decide whether a text is an RFC 3986 `URI-reference`, the whole text one derivation of it.
+ * Decide whether a text is a namespace name pantry admits (spec reading `namespace-uri`): the empty
+ * text, or an RFC 3986 `URI`, a reference that begins with a scheme, the whole text one derivation
+ * of it. A relative reference is refused, since Canonical XML 1.0 has no form of a document that
+ * declares one (§2.1: "implementations of XML canonicalization MUST report an operation failure on
+ * documents containing relative namespace URIs").
  *
  * @param text - The text, a namespace declaration's normalized value.
- * @returns Whether some derivation of `URI-reference` spans it; the empty text is one, a
- *   `relative-ref` of an empty path.
+ * @returns Whether it is empty or some derivation of `URI` spans it.
  */
-export const isUriReference = (text: string): boolean => uriReference(text, 0).has(text.length);
+export const isNamespaceName = (text: string): boolean =>
+  text === "" || uri(text, 0).has(text.length);

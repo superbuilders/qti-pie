@@ -108,7 +108,10 @@ const canonicalDifference = (
  *
  * An entry crust's reader refuses, for its charset, its prolog, an entity reference or its
  * well-formedness, is no XML document, and none is its canonical form. A tree crust's reader built
- * holds only characters XML allows, so canonicalization's refusal of one is a defect.
+ * holds only characters XML allows, and a document pantry admitted declares no relative namespace
+ * URI, which Canonical XML 1.0 cannot canonicalize (§2.1), since "Namespace name" refuses one at
+ * import (`NamespaceUri`, `#pantry/qti/chardata.ts`). So canonicalization's refusal of a source the
+ * import stored, or of its export, is a defect.
  *
  * @param bytes - The entry's bytes.
  * @returns Its Canonical XML 1.0 form with comments, or none for bytes that are not an XML

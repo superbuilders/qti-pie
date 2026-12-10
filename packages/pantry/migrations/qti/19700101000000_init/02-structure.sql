@@ -650,7 +650,7 @@ CREATE TABLE "qti"."namespace" (
   "path" "qti"."__text_fcefjjlxtl" NOT NULL,
   "prefix" "qti"."__text_phcitidkqs" NOT NULL,
   "start" "qti"."__domain_azhscbpabj" NOT NULL,
-  "uri" "qti"."__text_zij47sgley" NOT NULL,
+  "uri" "qti"."__text_ddv2gtbl6w" NOT NULL,
   "prefix_digest" "qti"."__sha256" GENERATED ALWAYS AS ("qti"."__text_digest_2x5x4iwe4m"("prefix")) STORED NOT NULL,
   CONSTRAINT "__namespace_pk_bossyr4mgg" PRIMARY KEY ("package", "path", "start", "at"),
   CONSTRAINT "__namespace_key_package_path_start_prefix_digest_yfyt5tqgoi" UNIQUE NULLS DISTINCT ("package", "path", "start", "prefix_digest")

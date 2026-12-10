@@ -107,6 +107,16 @@ const iprivate = "\\u{E000}-\\u{F8FF}\\u{F0000}-\\u{FFFFD}\\u{100000}-\\u{10FFFD
 export const uriReference = referenceOf(uriUnreserved, "");
 
 /**
+ * The start of RFC 3986's `absolute-URI` (section 4.3), unanchored: a `scheme` (section 3.1), a
+ * letter then letters, digits, `+`, `-` and `.`, and a colon. Every URI reference that does not
+ * begin so is a `relative-ref` (section 4.2), so a namespace name that does not is a relative
+ * namespace URI, which Canonical XML 1.0 cannot canonicalize (section 2.1): the one source of the
+ * test canonicalization refuses such a name by and of pantry's `NamespaceUri` column pattern, which
+ * refuses one at admission.
+ */
+export const uriScheme = "[A-Za-z][A-Za-z0-9+\\-.]*:" as const;
+
+/**
  * The namespace-name grammar of each edition of Namespaces in XML, anchored: RFC 3986's
  * `URI-reference` for 1.0 ("An XML namespace is identified by a URI reference [RFC3986]", section
  * 2.1), RFC 3987's `IRI-reference` for 1.1 ("The attribute's normalized value MUST be either an IRI
