@@ -3,8 +3,9 @@
  * `definition` URI, or by its `class` for the sub-classes the registry keys so. The compiler
  * refuses a definition the registry does not list (D10), an operand count other than the
  * operator's, an expression operand whose static type is not its declared one, and a literal
- * operand that is not a `qti-base-value` or `qti-null` or that the operator's `parse` refuses, so a
- * compiled call is well formed and well typed.
+ * operand not written in its declared type's spelling (a single's `qti-base-value`, a container's
+ * `qti-multiple` or `qti-ordered` of them, or a `qti-null`) or that the operator's `parse` refuses,
+ * so a compiled call is well formed and well typed.
  *
  * An inline operator's expression operands are evaluated in document order and handed to its bound
  * function (NULL law in `#processing/operator.ts`). A recorded operator's operands are evaluated in
@@ -21,42 +22,90 @@ import type { CustomCall, Expression } from "#processing/ir.ts";
 import { invariant } from "#processing/invariant.ts";
 import { readSingle } from "#processing/lexical.ts";
 import { nameAttribute, optionalName } from "#processing/operators/attributes.ts";
+import { membersOf, ofBase } from "#processing/operators/containers.ts";
 import { anyOperands, checked, refused, takes, typed } from "#processing/operators/operator.ts";
 import type { Checked, CompileContext, OperatorTable } from "#processing/operators/operator.ts";
-import type { EssayOperand, OperandSpec, RecordedEntry, TypeSpec } from "#processing/operator.ts";
+import type {
+  EssayOperand,
+  LiteralType,
+  OperandSpec,
+  RecordedEntry,
+  TypeSpec,
+} from "#processing/operator.ts";
 import { rubricKey, rubricMisfit } from "#processing/rubric.ts";
 import type { Rubric } from "#processing/rubric.ts";
-import { baseTypes, nullOf } from "#processing/value.ts";
-import type { Value } from "#processing/value.ts";
+import { nullOf } from "#processing/value.ts";
+import type { Null, Scalars, Single, Value } from "#processing/value.ts";
 import { attributeOf, qtiChildren, textOf } from "#processing/xml.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
 /**
- * The value a literal operand's element writes: a `qti-null`'s NULL, or a `qti-base-value`'s value.
+ * The value one `qti-base-value` of a literal writes: of the literal's base type, NULL for an empty
+ * string (§2.2.2).
+ *
+ * @param element - The element.
+ * @param base - The literal's base type.
+ * @returns The value, or `undefined` where the element is no `qti-base-value` of that base type or
+ *   its text is outside the base type's lexical space.
+ */
+const writtenMember = (element: XmlElement, base: LiteralType["base"]): Null | Single | undefined =>
+  element.local === "qti-base-value" && attributeOf(element, "base-type") === base
+    ? readSingle(base, textOf(element))
+    : undefined;
+
+/**
+ * The value a literal operand's element writes, in the one spelling its declared type has
+ * (docs/spec-readings.md, `literal-operands`): a `qti-null`'s NULL of that type; a single's
+ * `qti-base-value`; a multiple's `qti-multiple` or an ordered's `qti-ordered`, whose every child is
+ * a `qti-base-value` of the base type, read as QTI reads the container: its members in order, NULL
+ * members ignored, and NULL where none is present (§2.11.3.8, §2.11.3.9).
  *
  * @param child - The operand's element.
  * @param operand - The declared operand.
  * @returns The value, or `undefined` where the element is no literal of the operand's type.
  */
-const writtenLiteral = (child: XmlElement, operand: OperandSpec): Value | undefined => {
+export const writtenLiteral = (child: XmlElement, operand: OperandSpec): Value | undefined => {
   if (operand.form !== "literal") {
     return undefined;
   }
 
+  const { type } = operand;
   if (child.local === "qti-null") {
-    return nullOf(operand.type);
+    return nullOf(type);
   }
 
-  const { type } = operand;
-  const base = baseTypes.find((each) => each === attributeOf(child, "base-type"));
+  if (type.cardinality === "single") {
+    return writtenMember(child, type.base);
+  }
 
-  return child.local === "qti-base-value" &&
-    type.cardinality === "single" &&
-    base !== undefined &&
-    type.base === base
-    ? readSingle(base, textOf(child))
-    : undefined;
+  if (child.local !== `qti-${type.cardinality}`) {
+    return undefined;
+  }
+
+  const members: Scalars[LiteralType["base"]][] = [];
+  for (const each of qtiChildren(child)) {
+    const member = writtenMember(each, type.base);
+    if (member === undefined) {
+      return undefined;
+    }
+
+    for (const held of membersOf(type.base, member) ?? []) {
+      members.push(held);
+    }
+  }
+
+  return ofBase(type.base).container(type.cardinality, members);
 };
+
+/**
+ * Why an operator's literal operands are refused: one is not written in its declared type's
+ * spelling, or holds a value the operator's definition does not read.
+ *
+ * @param name - The operator's name.
+ * @returns The refusal's words.
+ */
+const literalRefusal = (name: string): string =>
+  `write each literal operand of ${name} in the spelling its declared type has (a single as a qti-base-value, a multiple as a qti-multiple and an ordered as a qti-ordered of qti-base-values, or a qti-null) and with a value its definition reads`;
 
 /**
  * Whether an operand's declared type takes a static type.
@@ -188,11 +237,7 @@ const recordedCall = (
   place: number,
 ): Checked<{ readonly call: CustomCall }> => {
   if (!entry.admits(written)) {
-    return refused(
-      "attribute",
-      place,
-      `write each literal operand of ${entry.name} as a qti-base-value or qti-null its definition reads`,
-    );
+    return refused("attribute", place, literalRefusal(entry.name));
   }
 
   const essay = essayRefusal(entry.name, entry.essay, qtiChildren(element), context.essay);
@@ -316,11 +361,7 @@ export const customOperators: OperatorTable<"custom-operator"> = {
       const bound = entry.bind(written);
 
       return bound === undefined
-        ? refused(
-            "attribute",
-            place,
-            `write each literal operand of ${entry.name} as a qti-base-value or qti-null its definition reads`,
-          )
+        ? refused("attribute", place, literalRefusal(entry.name))
         : checked({ call: { bound, computed, entry, kind: "inline" } });
     },
     typing: (operands, { call }, place) => {

@@ -933,6 +933,11 @@ const readingEntries = {
       'the ledger: "In turn" (a member of an individual linear part moved on from has its attempt, `src/test-laws.ts` MovedOn) and the close rule\'s linear arm, the member on screen submitted answered or not (`closingOf`, `src/sitting-queries.ts`; `src/finish.ts`); pantry stores the session control as written',
     status: "G",
   },
+  "literal-operands": {
+    owner:
+      "`@qti-pie/processing`'s custom-operator family (`writtenLiteral`, `src/operators/custom.ts`) reads each literal operand in the spelling its declared `LiteralType` (`src/operator.ts`) has; pantry stores the operands as written",
+    status: "G",
+  },
   "log-of-zero-null": {
     owner:
       "`@qti-pie/processing`'s `qti-math-operator` `ln` and `log`, NULL of 0 (`src/operators/functions.ts`); pantry runs no processing",

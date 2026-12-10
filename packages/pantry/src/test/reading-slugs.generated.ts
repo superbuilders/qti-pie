@@ -367,6 +367,7 @@ export const readingSlugs = [
   "cat-link-data",
   "cat-clerical",
   "response-domain",
+  "literal-operands",
 ] as const;
 
 /**

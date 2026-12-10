@@ -1,3 +1,4 @@
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import {
   alphaDefinitionPrefix,
@@ -5,7 +6,11 @@ import {
   inlineOperator,
   recordedOperator,
 } from "#processing/operator.ts";
-import { customOperators } from "#processing/operators/custom.ts";
+import { readSingle, writeValue } from "#processing/lexical.ts";
+import type { LiteralType, OperandSpec } from "#processing/operator.ts";
+import { customOperators, writtenLiteral } from "#processing/operators/custom.ts";
+import { ofBase } from "#processing/operators/containers.ts";
+import { registered } from "#processing/registry.ts";
 import { valuesOperators } from "#processing/operators/values.ts";
 import {
   element,
@@ -16,8 +21,9 @@ import {
   testRun,
   text,
 } from "#processing/test/run.ts";
-import { nullOf, single, textValue } from "#processing/value.ts";
+import { baseTypes, container, nullOf, single, singlesOf, textValue } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
+import type { XmlElement } from "#processing/xml.ts";
 
 /**
  * An inline operator of the tests': its text repeated as often as its literal count says, a NULL
@@ -263,5 +269,190 @@ describe("a recorded operator's essay operand (G40)", () => {
   it("is not checked where its entry declares none: an operator written with no operands compiles", () => {
     const call = read("urn:test:graded", []);
     assert.isTrue(call.ok, call.ok ? "" : call.refusal.detail);
+  });
+});
+
+/**
+ * Every base type a literal may be declared in: all but `file`, which has no lexical form.
+ */
+const literalBases: readonly LiteralType["base"][] = [
+  "boolean",
+  "directedPair",
+  "duration",
+  "float",
+  "identifier",
+  "integer",
+  "pair",
+  "point",
+  "string",
+  "uri",
+];
+
+/**
+ * Members of each literal base type, as their lexical forms, each in its base type's lexical space;
+ * `interval` is also `equivalent`'s parameterless response domain.
+ */
+const lexicalPool: Readonly<Record<LiteralType["base"], readonly string[]>> = {
+  boolean: ["true", "false"],
+  directedPair: ["A B", "B A"],
+  duration: ["1.5", "60"],
+  float: ["2.5", "-1e+21", "0"],
+  identifier: ["essay", "A_1"],
+  integer: ["1", "42", "-7"],
+  pair: ["A B", "C D"],
+  point: ["3 4", "0 10"],
+  string: ["cup servings", "out of", "how many", "café au lait", "interval"],
+  uri: ["https://example.org/rubric", "urn:example:a"],
+};
+
+/**
+ * The cardinalities a literal may be declared in.
+ */
+const literalCardinalities: readonly LiteralType["cardinality"][] = [
+  "single",
+  "multiple",
+  "ordered",
+];
+
+/**
+ * The present values of a literal type the pool spells: each member alone as a single; for a
+ * container, each member alone, and all of them in order and reversed.
+ *
+ * @param type - The literal type.
+ * @returns The values.
+ */
+const poolValues = ({ base, cardinality }: LiteralType): readonly Value[] => {
+  const members = lexicalPool[base].flatMap((lexical) => {
+    const member = readSingle(base, lexical);
+
+    return member?.kind === "single" ? [member] : [];
+  });
+  if (cardinality === "single") {
+    return members;
+  }
+
+  const build = (picked: readonly (typeof members)[number][]): Value =>
+    ofBase(base).container(
+      cardinality,
+      picked.flatMap((member) =>
+        singlesOf(member).flatMap((each) => (each.base === base ? [each.value] : [])),
+      ),
+    );
+
+  return [
+    ...members.map((member) => build([member])),
+    build(members),
+    build([...members].reverse()),
+  ];
+};
+
+/**
+ * A present value written as the document writes a literal of its type, by QTI's own grammar and
+ * independent of the reader: a single as a `qti-base-value` of its canonical lexical form, a
+ * container as a `qti-multiple` or `qti-ordered` of them.
+ *
+ * @param value - The value.
+ * @returns The element.
+ */
+const spelled = (value: Value): XmlElement => {
+  const baseValues = singlesOf(value).map((member) =>
+    member.base === "file"
+      ? assert.fail("a file has no lexical form")
+      : element("qti-base-value", { "base-type": member.base }, [text(writeValue(member))]),
+  );
+  switch (value.kind) {
+    case "single": {
+      return baseValues[0] ?? assert.fail("a single has its member");
+    }
+    case "multiple":
+    case "ordered": {
+      return element(`qti-${value.kind}`, {}, baseValues);
+    }
+    case "null":
+    case "record": {
+      return assert.fail("only a present single or container is spelled");
+    }
+  }
+};
+
+/**
+ * A literal operand of a type, parsing any value.
+ *
+ * @param type - Its type.
+ * @returns The operand.
+ */
+const literalOperand = (type: LiteralType): OperandSpec => ({
+  form: "literal",
+  name: "literal",
+  parse: (value: Value) => value,
+  type,
+});
+
+/**
+ * Every literal type.
+ */
+const literalTypes: readonly LiteralType[] = literalBases.flatMap((base) =>
+  literalCardinalities.map((cardinality) => ({ base, cardinality })),
+);
+
+describe("a literal operand's spelling follows its declared cardinality", () => {
+  it("is declared only in a base type that has a lexical form", () => {
+    assertThat(literalBases, multisetOf(baseTypes.filter((base) => base !== "file")));
+  });
+
+  it("reads back every present value of every literal type from its one spelling, and refuses the spelling of every other cardinality", () => {
+    for (const type of literalTypes) {
+      const operand = literalOperand(type);
+      for (const other of literalTypes) {
+        for (const value of poolValues(other)) {
+          const back = writtenLiteral(spelled(value), operand);
+          const label = `${type.cardinality} ${type.base} reading ${other.cardinality} ${other.base}`;
+          if (other.base === type.base && other.cardinality === type.cardinality) {
+            assert.deepStrictEqual(back, value, label);
+          } else {
+            assert.isUndefined(back, label);
+          }
+        }
+      }
+    }
+  });
+
+  it("reads a qti-null as the NULL of the declared type, and a container as QTI does: NULL members ignored, NULL where none is present (§2.11.3.8)", () => {
+    const words = literalOperand({ base: "string", cardinality: "multiple" });
+    const empty = element("qti-base-value", { "base-type": "string" }, []);
+    const ab = textValue("string", "ab");
+    assert.deepStrictEqual(
+      writtenLiteral(element("qti-null", {}, []), words),
+      nullOf({ base: "string", cardinality: "multiple" }),
+    );
+    assert.deepStrictEqual(
+      writtenLiteral(element("qti-multiple", {}, []), words),
+      nullOf({ base: "string", cardinality: "multiple" }),
+    );
+    assert.deepStrictEqual(
+      writtenLiteral(element("qti-multiple", {}, [empty, word, empty]), words),
+      ab.kind === "single" ? container("multiple", "string", [ab.value]) : assert.fail("ab"),
+    );
+    assert.isUndefined(
+      writtenLiteral(element("qti-multiple", {}, [word, element("qti-null", {}, [])]), words),
+    );
+  });
+
+  it("gives every literal operand of the registry, Alpha's included, a nonempty spelling its operator admits", () => {
+    const operands = registered.flatMap((entry) =>
+      entry.operands.flatMap((operand) =>
+        operand.form === "literal" ? [{ name: `${entry.name} ${operand.name}`, operand }] : [],
+      ),
+    );
+    assert.isAbove(operands.length, 0);
+    for (const { name, operand } of operands) {
+      const admitted = poolValues(operand.type).filter((value) => {
+        const back = writtenLiteral(spelled(value), operand);
+        assert.deepStrictEqual(back, value, name);
+
+        return back !== undefined && operand.parse(back) !== undefined;
+      });
+      assert.isAbove(admitted.length, 0, name);
+    }
   });
 });

@@ -7948,3 +7948,29 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
        declares `e` wrongly fails sooner, since its own key is then outside the class and earns nothing.
 
      (Stated 2026-12-09 by lane C1-DOMAIN, from the content-cutover plan's L3 and Bjorn's ruling of 2026-11-20.)
+
+## Custom operators' literals
+
+365. [`literal-operands`] **A custom operator's literal operand is spelled as its declared type is: a single as a `qti-base-value`, a
+     multiple as a `qti-multiple` and an ordered as a `qti-ordered` of `qti-base-value`s, and any of them as a
+     `qti-null`; a container's value is the one QTI gives it.** QTI 3.0.1 §5.37 gives `qti-custom-operator` no
+     semantics of its own: its operands are expressions, and its definition decides what it reads (reading
+     `class-keyed-operators`). An operator of `@qti-pie/processing`'s registry declares some operands literal, parsed
+     once when the document is compiled, so a document whose literal its operator does not read is refused at
+     publication. A literal is written as the constant expression QTI has for a value of its declared type: a
+     `qti-base-value` for a single; `qti-multiple`, "a container with multiple cardinality containing the values of the
+     sub-expressions ... All sub-expressions with NULL values are ignored. If no sub-expressions are given (or all are
+     NULL) then the result is NULL" (section 2.11.3.8), for a multiple; and `qti-ordered` (section 2.11.3.9) for an
+     ordered. So a container literal is a `qti-multiple` or `qti-ordered` whose every child is a `qti-base-value` of
+     its base type, and its value is the container QTI gives it: its members in order, a NULL member (an empty string,
+     section 2.2.2) ignored, NULL where none is present. A `qti-null` is the NULL of the declared type, which each
+     operator reads as its definition says (`phrase-distance`'s and `unit-near`'s empty word lists, `translate`'s empty
+     string). Any other spelling is refused, `attribute`: a single literal written as a `qti-multiple` of one member, a
+     multiple one written as a bare `qti-base-value` or a `qti-ordered`, a member of another base type, a child that is
+     no `qti-base-value`. This is the operators' definition, not a limit on QTI: what a custom operator accepts is its
+     definition's to say. A literal is declared only in a type a document can spell (`LiteralType`,
+     `src/operator.ts`): no record, which QTI writes as no constant expression, and no file, which has no lexical form;
+     so no operator declares a literal that cannot be written, and the registry's test spells every literal operand it
+     declares. (Stated 2026-12-10 by lane LITERAL-CARD, from metis's math items, whose `phrase-distance` and
+     `unit-near` word lists had no admissible spelling while a literal was read only as a `qti-base-value` or a
+     `qti-null`.)

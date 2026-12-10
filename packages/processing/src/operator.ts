@@ -17,11 +17,13 @@
  *
  * - **expression**: computed at run time, of a declared type. QTI's NULL law covers it: a NULL
  *   expression operand gives NULL of the declared result type, and the function never sees one.
- * - **literal**: written as a `qti-base-value` or a `qti-null` and parsed when the document is
- *   compiled, by the module's own `parse`, which reads NULL as the module defines it (a NULL
- *   literal may mean the empty string or the empty set). A literal its `parse` refuses refuses the
- *   document at publication. The compiled program holds the parsed value, and the function is
- *   handed it.
+ * - **literal**: written in the spelling its declared cardinality has ({@link LiteralType}): a single
+ *   as a `qti-base-value`, a multiple as a `qti-multiple` and an ordered as a `qti-ordered` of
+ *   `qti-base-value`s, or any of them as a `qti-null`, and parsed when the document is compiled, by
+ *   the module's own `parse`, which reads NULL as the module defines it (a NULL literal may mean
+ *   the empty string or the empty set). A literal its `parse` refuses refuses the document at
+ *   publication. The compiled program holds the parsed value, and the function is handed it
+ *   (docs/spec-readings.md, `literal-operands`).
  *
  * A module is written against its typed operands ({@link InlineOperator}); {@link inlineOperator}
  * turns it into the uniform {@link CustomOperator} entry the registry lists, which the compiler
@@ -61,6 +63,17 @@ export interface ExpressionOperand<T extends TypeSpec = TypeSpec> {
 }
 
 /**
+ * The type a literal operand is declared in: one a document can spell. A single is a
+ * `qti-base-value`; a multiple or an ordered is a `qti-multiple` or a `qti-ordered` of
+ * `qti-base-value`s (§2.11.3.8, §2.11.3.9). QTI writes no record as a constant expression, and a
+ * file has no lexical form (`#processing/lexical.ts`), so neither is a literal's type.
+ */
+export interface LiteralType {
+  readonly base: Exclude<BaseType, "file">;
+  readonly cardinality: "single" | ContainerCardinality;
+}
+
+/**
  * An operand the document writes as a literal, parsed when the document is compiled.
  */
 interface LiteralOperand<P = unknown> {
@@ -72,9 +85,9 @@ interface LiteralOperand<P = unknown> {
    */
   readonly parse: (value: Value) => P | undefined;
   /**
-   * The type the literal is written in.
+   * The type the literal is written in, which fixes its spelling.
    */
-  readonly type: ValueType;
+  readonly type: LiteralType;
 }
 
 /**
