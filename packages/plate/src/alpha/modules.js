@@ -16,12 +16,13 @@ import * as entry4 from "@qti-pie/plate/alpha/body-flow";
 import * as entry5 from "@qti-pie/plate/alpha/read-aloud-recorded";
 import * as entry6 from "@qti-pie/plate/alpha/math-entry";
 import * as entry7 from "@qti-pie/plate/alpha/math-entry/island";
-import * as entry8 from "@qti-pie/plate/alpha/pci-modules";
-import * as entry9 from "@qti-pie/plate/alpha/route";
-import * as entry10 from "@qti-pie/plate/alpha/checks";
-import * as entry11 from "@qti-pie/plate/alpha/mastery-gate";
-import * as entry12 from "@qti-pie/plate/alpha/record-keys";
-import * as entry13 from "@qti-pie/plate/alpha/test-part-modes";
+import * as entry8 from "@qti-pie/plate/alpha/math-entry/statics";
+import * as entry9 from "@qti-pie/plate/alpha/pci-modules";
+import * as entry10 from "@qti-pie/plate/alpha/route";
+import * as entry11 from "@qti-pie/plate/alpha/checks";
+import * as entry12 from "@qti-pie/plate/alpha/mastery-gate";
+import * as entry13 from "@qti-pie/plate/alpha/record-keys";
+import * as entry14 from "@qti-pie/plate/alpha/test-part-modes";
 
 /**
  * The table's script entries, each subpath with its module's exports, in the map's order.
@@ -35,12 +36,13 @@ export const entries = Object.freeze([
   ["./alpha/read-aloud-recorded", Object.entries(entry5)],
   ["./alpha/math-entry", Object.entries(entry6)],
   ["./alpha/math-entry/island", Object.entries(entry7)],
-  ["./alpha/pci-modules", Object.entries(entry8)],
-  ["./alpha/route", Object.entries(entry9)],
-  ["./alpha/checks", Object.entries(entry10)],
-  ["./alpha/mastery-gate", Object.entries(entry11)],
-  ["./alpha/record-keys", Object.entries(entry12)],
-  ["./alpha/test-part-modes", Object.entries(entry13)],
+  ["./alpha/math-entry/statics", Object.entries(entry8)],
+  ["./alpha/pci-modules", Object.entries(entry9)],
+  ["./alpha/route", Object.entries(entry10)],
+  ["./alpha/checks", Object.entries(entry11)],
+  ["./alpha/mastery-gate", Object.entries(entry12)],
+  ["./alpha/record-keys", Object.entries(entry13)],
+  ["./alpha/test-part-modes", Object.entries(entry14)],
 ]);
 
 /**

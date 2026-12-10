@@ -8,7 +8,7 @@
  *
  * @module
  */
-import { silenceStatics } from "@qti-pie/plate/alpha/math-entry";
+import { silenceStatics } from "@qti-pie/plate/alpha/math-entry/statics";
 
 /**
  * What MathLive asks Polly to say, of which the page's stand-in reads nothing.

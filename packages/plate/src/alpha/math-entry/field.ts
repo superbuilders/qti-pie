@@ -298,34 +298,6 @@ export const keyboardLayout: VirtualKeyboardLayout = calculatorOf(keyboardRows);
 export const alphaTestLayout: VirtualKeyboardLayout = calculatorOf(alphaTestRows);
 
 /**
- * Define MathLive's static math elements' names, `math-span` and `math-div`, as elements with no
- * behaviour, where none is defined by them yet, before MathLive loads. MathLive's browser build
- * defines both as its module evaluates (`registerStaticElements`, which defines each only where
- * `customElements.get` finds none), and each speaks its `aria-label` through the browser's speech
- * synthesis when it has a `tabindex` and takes Space or Enter (`MathStaticElement`'s keydown
- * handler: `speechSynthesis.speak(new SpeechSynthesisUtterance(description))`). Every sound a
- * candidate hears is a recording baked into the content (Bjorn's ruling of 2026-12-09: "No
- * just-in-time or real-time voiceover anywhere"), so these names are taken first, and MathLive's
- * registration skips them: no element of the page reaches that handler. Plate draws neither
- * element, but a host's own markup on the same page could. It touches nothing of MathLive's, so it
- * holds whatever MathLive's version; a release that registers a static element of another name is
- * caught by specimen's ME7 (`#specimen/alpha/math-entry.ts`), which presses every element MathLive
- * registers.
- *
- * The function reads nothing but its argument, so its own source runs where it is written out, as
- * {@link setUpElement}'s does.
- *
- * @param registry The page's custom element registry.
- */
-export const silenceStatics = (registry: CustomElementRegistry): void => {
-  for (const name of ["math-span", "math-div"]) {
-    if (registry.get(name) === undefined) {
-      registry.define(name, class extends HTMLElement {});
-    }
-  }
-};
-
-/**
  * Set MathLive's field element up for the page, once, before any field is made: it loads no fonts
  * of its own, makes no sound, and speaks nothing. Every sound MathLive makes goes through
  * `playSound`, a key's click and a refused command's plonk, which alone loads a sound file or makes

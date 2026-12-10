@@ -1,0 +1,43 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["esnext"],
+    "types": ["node"],
+    "module": "esnext",
+    "moduleResolution": "bundler"
+  },
+  "include": [],
+  "files": [
+    "src/index.ts",
+    "src/browser-floor.ts",
+    "src/alpha/answer-wire.ts",
+    "src/alpha/attributes.ts",
+    "src/alpha/authored.ts",
+    "src/alpha/body-flow.ts",
+    "src/alpha/read-aloud-recorded.ts",
+    "src/alpha/math-entry/field.ts",
+    "src/alpha/pci-modules.ts",
+    "src/alpha/route.ts",
+    "src/alpha/checks.ts",
+    "src/alpha/mastery-gate.ts",
+    "src/alpha/record-keys.ts",
+    "src/alpha/test-part-modes.ts",
+    "src/codec/values.ts",
+    "src/rich-text/xhtml.ts",
+    "src/speech/pictures.ts",
+    "src/speech/qc.ts",
+    "src/speech/said.ts",
+    "src/speech/spoken.ts",
+    "src/speech/voiced.ts",
+    "src/speech/xml.ts",
+    "src/ui/props.ts",
+    "src/test/admitted.ts",
+    "src/test/browser-floor.ts",
+    "src/test/catalog-shown.ts",
+    "src/test/coverage.ts",
+    "src/test/corpus.ts",
+    "src/test/records.ts",
+    "src/test/refusals.ts",
+    "src/words.ts"
+  ]
+}
