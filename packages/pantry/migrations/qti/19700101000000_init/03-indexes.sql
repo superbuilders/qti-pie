@@ -224,11 +224,7 @@ CREATE INDEX "__placed_variable_ref_declaration_ix_assembly_pjytxhyagh" ON "qti_
 
 CREATE INDEX "__section_selection_ix_package_path_select_nc7a35wnfu" ON "qti_queries"."__stored_q5aqzim3o6" USING btree ("package", "path", "select");
 
-CREATE INDEX "__site_ix_package_external_kind_cwpxvq4c67" ON "qti_queries"."__stored_5hp3elypqt" USING btree ("package", "external", "kind");
-
-CREATE INDEX "__site_path_ix_package_path_start_kind_jvzi5gy2sk" ON "qti_queries"."__stored_ps6khkkh7b" USING btree ("package", "path", "start", "kind");
-
-CREATE INDEX "__site_path_ix_package_path_start_target_7dzkwxd2iu" ON "qti_queries"."__stored_ps6khkkh7b" USING btree ("package", "path", "start", "target");
+CREATE INDEX "__site_ix_package_external_kind_cwpxvq4c67" ON "qti_queries"."__stored_r5s2ygt4u7" USING btree ("package", "external", "kind");
 
 CREATE INDEX "__structure_node_ix_package_identifier_path_kind_nttjut4uhn" ON "qti_queries"."__stored_2ko2oizrhd" USING btree ("package", "identifier", "path", "kind");
 
@@ -553,10 +549,6 @@ COMMENT ON INDEX "qti_queries"."__placed_variable_ref_declaration_ix_assembly_pj
 COMMENT ON INDEX "qti_queries"."__section_selection_ix_package_path_select_nc7a35wnfu" IS 'btree index SectionSelection(package, path, select)';
 
 COMMENT ON INDEX "qti_queries"."__site_ix_package_external_kind_cwpxvq4c67" IS 'btree index Site(package, external, kind)';
-
-COMMENT ON INDEX "qti_queries"."__site_path_ix_package_path_start_kind_jvzi5gy2sk" IS 'btree index SitePath(package, path, start, kind)';
-
-COMMENT ON INDEX "qti_queries"."__site_path_ix_package_path_start_target_7dzkwxd2iu" IS 'btree index SitePath(package, path, start, target)';
 
 COMMENT ON INDEX "qti_queries"."__structure_node_ix_package_identifier_path_kind_nttjut4uhn" IS 'btree index StructureNode(package, identifier, path, kind)';
 
