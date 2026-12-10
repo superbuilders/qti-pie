@@ -478,8 +478,8 @@ const readingEntries = {
   },
   "cat-skipped-item": {
     owner:
-      "lane ADAPTIVE: a skip is reported as any closed item (`itemResultOf`, `src/cat-report.ts`), its declared responses and `SCORE` with it; leaving them out of a `DefaultSubmission`'s report is to come",
-    status: "P",
+      "the ledger's `ReportedItem`, a union of `answered` and `skipped` (`src/cat-report.ts`), which the step builds from a closing attempt's `DefaultSubmission` or a skip's own answer (`src/cat-step.ts`); `itemResultOf` reports a skip `final` with `duration`, `numAttempts` and `completionStatus` and its other outcomes, no declared response and no `SCORE`, even one its engine set; held by `src/cat-sessions.db.test.ts`",
+    status: "G",
   },
   "cat-stage-length": {
     owner:

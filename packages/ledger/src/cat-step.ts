@@ -67,7 +67,7 @@
  * @module
  */
 import { declaredAs, gradeSitting, processingSeed, startOf } from "@qti-pie/processing";
-import type { AnswerGrade, CompiledTest, MemberRef } from "@qti-pie/processing";
+import type { AnswerGrade, CompiledTest, MemberRef, Submitted } from "@qti-pie/processing";
 import { readValue } from "@qti-pie/processing/lexical.ts";
 import type { Value, ValueType } from "@qti-pie/processing/value.ts";
 import * as g from "@bjornpagen/grizzle";
@@ -103,7 +103,7 @@ import type {
 import { mergedOf, mergedRowsOf } from "#ledger/cat-merge.ts";
 import type { MergedOutcome, MergeScope } from "#ledger/cat-merge.ts";
 import { catValuesOf, itemResultOf, testResultOf } from "#ledger/cat-report.ts";
-import type { ReportedItem } from "#ledger/cat-report.ts";
+import type { AnsweredItem, ReportedItem, SkippedItem } from "#ledger/cat-report.ts";
 import { noCat } from "#ledger/cat-writes.ts";
 import type { CatParams } from "#ledger/cat-writes.ts";
 import { endGradesOf, endGradesWith, noEnd } from "#ledger/grading/end.ts";
@@ -274,9 +274,35 @@ const sentPnpOf = (
 
 /**
  * An item a submission reports as its close leaves it, before the report adds what its page showed
- * (its choice sequences, `#ledger/cat-report.ts` ReportedItem).
+ * (an answered item's choice sequences, `#ledger/cat-report.ts` ReportedItem).
  */
-type ClosedItem = Omit<ReportedItem, "choiceSequences">;
+type ClosedItem = Omit<AnsweredItem, "choiceSequences"> | SkippedItem;
+
+/**
+ * An item a submission reports as its close leaves it, by what its closing attempt submitted
+ * (reading `cat-skipped-item`): skipped where it submitted its defaults (`DefaultSubmission`),
+ * answered, with its responses, where it submitted a save or posted responses.
+ *
+ * @param closed - What every reported item holds.
+ * @param submitted - What its closing attempt submitted.
+ * @param responses - Its responses, as its closing attempt holds them.
+ * @returns The item.
+ */
+const closedItemOf = (
+  closed: Omit<SkippedItem, "kind">,
+  submitted: Submitted["kind"],
+  responses: ReadonlyMap<string, Value>,
+): ClosedItem => {
+  switch (submitted) {
+    case "default": {
+      return { ...closed, kind: "skipped" };
+    }
+    case "posted":
+    case "save": {
+      return { ...closed, kind: "answered", responses };
+    }
+  }
+};
 
 /**
  * An answer's result, admitted.
@@ -285,8 +311,9 @@ export type Admitted = Exclude<AnswerGrade["result"], { readonly kind: "refused"
 
 /**
  * The answer a step follows, as its write records it: the answered member's item document, its
- * presented time in microseconds, the responses graded and the grade's result, the instant the
- * answer was read, and the member the candidate named next.
+ * presented time in microseconds, the responses graded and the grade's result, what the candidate
+ * submitted (`default`, a skip, reading `cat-skipped-item`, or `posted`), the instant the answer
+ * was read, and the member the candidate named next.
  */
 export interface CatAnswered extends ItemOf {
   readonly duration: bigint;
@@ -294,6 +321,7 @@ export interface CatAnswered extends ItemOf {
   readonly readAt: bigint;
   readonly responses: ReadonlyMap<string, Value>;
   readonly result: Admitted;
+  readonly submitted: Submitted["kind"];
 }
 
 /**
@@ -1033,7 +1061,8 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
 
   /**
    * The item a submission reports of a presented pool item other than the one answered: its
-   * stored closing attempt, processed, with its values, attempts and presented time, dated at the
+   * stored closing attempt, processed, answered or skipped by what it submitted (its
+   * `DefaultSubmission` a skip's), with its values, attempts and presented time, dated at the
    * read its grade was computed from (`GradedRead`; reading `cat-datestamps`). Every one is
    * processed: a delivered pool item's processing awaits no evaluation ("Delivered shape", reading
    * `cat-processed-before-submit`).
@@ -1059,20 +1088,30 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       }
 
       const item = yield* env.programs.item({ package: member.package, path: member.path });
-      const values = yield* valuesOf(declaredOf(item, ["response", "outcome"]), attempt);
+      const outcomes = yield* valuesOf(declaredOf(item, ["outcome"]), attempt);
+      const responses = yield* valuesOf(declaredOf(item, ["response"]), attempt);
       const micros = rows.durations.find((each) => sameItem(each, member))?.micros ?? 0n;
+      const submitted: Submitted["kind"] = Option.isSome(attempt.defaulted)
+        ? "default"
+        : Option.isSome(attempt.save)
+          ? "save"
+          : "posted";
 
-      return {
-        completionStatus: attempt.processed.value.completionStatus,
-        duration: Number(micros) / 1_000_000,
-        identifier: member.item,
-        item,
-        numAttempts: rows.counts.find((each) => sameItem(each, member))?.count ?? 0n,
-        place: at,
-        takenAt: graded.readAt,
-        undeclared: [],
-        values,
-      } satisfies ClosedItem;
+      return closedItemOf(
+        {
+          completionStatus: attempt.processed.value.completionStatus,
+          duration: Number(micros) / 1_000_000,
+          identifier: member.item,
+          item,
+          numAttempts: rows.counts.find((each) => sameItem(each, member))?.count ?? 0n,
+          outcomes,
+          place: at,
+          takenAt: graded.readAt,
+          undeclared: [],
+        },
+        submitted,
+        responses,
+      );
     });
 
   /**
@@ -1509,28 +1548,43 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
    */
   const withKept = (reported: ClosedItem, of: ItemOf) =>
     Effect.gen(function* kept() {
-      const values = new Map(reported.values);
+      const outcomes = new Map(reported.outcomes);
       const undeclared: OutcomeVariable[] = [];
       for (const each of (yield* keptItemNow(of)).toSorted((a, b) => byText(a.target, b.target))) {
         const declaration = reported.item.declarations.get(each.target);
         if (declaration === undefined) {
           undeclared.push(yield* undeclaredOf(each));
         } else if (declaration.role === "outcome") {
-          values.set(each.target, yield* fedValueOf(declaration.type, each));
+          outcomes.set(each.target, yield* fedValueOf(declaration.type, each));
         }
       }
 
-      const opened = yield* env.programs.accepted({ package: of.package, path: of.path });
-      const sequences = Option.match(opened, {
-        onNone: (): ReadonlyMap<string, readonly string[]> => new Map(),
-        onSome: (accepted) =>
-          choiceSequences(
-            accepted,
-            shuffleSeed(rows.seed, { identifier: reported.item.identifier, package: of.package }),
-          ),
-      });
+      switch (reported.kind) {
+        case "answered": {
+          const opened = yield* env.programs.accepted({ package: of.package, path: of.path });
+          const sequences = Option.match(opened, {
+            onNone: (): ReadonlyMap<string, readonly string[]> => new Map(),
+            onSome: (accepted) =>
+              choiceSequences(
+                accepted,
+                shuffleSeed(rows.seed, {
+                  identifier: reported.item.identifier,
+                  package: of.package,
+                }),
+              ),
+          });
 
-      return { ...reported, choiceSequences: sequences, undeclared, values } satisfies ReportedItem;
+          return {
+            ...reported,
+            choiceSequences: sequences,
+            outcomes,
+            undeclared,
+          } satisfies ReportedItem;
+        }
+        case "skipped": {
+          return { ...reported, outcomes, undeclared } satisfies ReportedItem;
+        }
+      }
     });
 
   /**
@@ -1847,6 +1901,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         readAt: answered.readAt,
         responses: answered.responses,
         result,
+        submitted: answered.submitted,
       });
       const items: ClosedItem[] = [];
       for (const each of presentedOf(section)) {
@@ -1856,17 +1911,23 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
             return yield* broken(`${member.path}'s grade holds no completion status`);
           }
 
-          items.push({
-            completionStatus: completion.value,
-            duration: Number(answered.duration) / 1_000_000,
-            identifier: member.item,
-            item,
-            numAttempts: result.numAttempts,
-            place: each.place,
-            takenAt: answered.readAt,
-            undeclared: [],
-            values: new Map([...answered.responses, ...result.outcomes]),
-          });
+          items.push(
+            closedItemOf(
+              {
+                completionStatus: completion.value,
+                duration: Number(answered.duration) / 1_000_000,
+                identifier: member.item,
+                item,
+                numAttempts: result.numAttempts,
+                outcomes: result.outcomes,
+                place: each.place,
+                takenAt: answered.readAt,
+                undeclared: [],
+              },
+              answered.submitted,
+              answered.responses,
+            ),
+          );
         } else {
           items.push(yield* storedOf(each.member, each.place));
         }
@@ -1952,17 +2013,23 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
             return yield* broken(`${closed.path}'s grade holds no completion status`);
           }
 
-          items.push({
-            completionStatus: completion.value,
-            duration: Number(closed.duration) / 1_000_000,
-            identifier: closed.identifier,
-            item: closed.item,
-            numAttempts: result.numAttempts,
-            place: each.place,
-            takenAt: closed.readAt,
-            undeclared: [],
-            values: new Map([...closed.responses, ...result.outcomes]),
-          });
+          items.push(
+            closedItemOf(
+              {
+                completionStatus: completion.value,
+                duration: Number(closed.duration) / 1_000_000,
+                identifier: closed.identifier,
+                item: closed.item,
+                numAttempts: result.numAttempts,
+                outcomes: result.outcomes,
+                place: each.place,
+                takenAt: closed.readAt,
+                undeclared: [],
+              },
+              closed.submitted,
+              closed.responses,
+            ),
+          );
         }
 
         yield* submit(section, session, at, items, { closing: true, now: partEnd.readAt });

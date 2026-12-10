@@ -40,8 +40,8 @@
  *
  * One package is published: four choice items, each correct at `A` and scored by `match_correct`,
  * an essay `e` whose `SCORE` is a `rubric-score` draw's, a settings file, a usage data document,
- * and nineteen tests ({@link tests}) of one linear, individual part `P` around an adaptive section
- * `S`, naming the scripted engine, each of a shape ({@link Shape}): eleven `followed`, a static
+ * and twenty tests ({@link tests}) of one linear, individual part `P` around an adaptive section
+ * `S`, naming the scripted engine, each of a shape ({@link Shape}): twelve `followed`, a static
  * section `T` of `s` after `S`; six `last`, `S` the test's last section; `merged.xml` `gated`, its
  * test outcome `GATE` its engine's; `pending.xml` `essayFirst`, `e` before `S`. Every test's `S`
  * pools `a`, `b` and `c` but `evaluated.xml`'s, which pools `a` and `e`, so its delivery is
@@ -51,9 +51,11 @@
  * Each call's rows are held to an oracle of its own, apart from the step: the script's answers and
  * the order of the calls state every stage, submission, report and place, written out by hand, and
  * `match_correct` states each item's `SCORE` (QTI 3.0.1 §5.113: 1 where the response matches the
- * correct response). Reading `cat-datestamps` states the datestamps: an item closed by a claim's
- * own write is dated as that claim's test result, an item keeps its datestamp at every later
- * submission, and each submission stores its test result's.
+ * correct response). Reading `cat-skipped-item` states a skip's report: its built-ins, `duration`,
+ * `numAttempts` 1 and `completionStatus`, status `final`, and no declared response and no `SCORE`,
+ * at every submission that reports it. Reading `cat-datestamps` states the datestamps: an item
+ * closed by a claim's own write is dated as that claim's test result, an item keeps its datestamp
+ * at every later submission, and each submission stores its test result's.
  *
  * @module
  */
@@ -209,6 +211,7 @@ const tests = [
   ["broken.xml", ["a", "b", "c"], "last"],
   ["merged.xml", ["a", "b", "c"], "gated"],
   ["pending.xml", ["a", "b", "c"], "essayFirst"],
+  ["skipped.xml", ["a", "b", "c"], "followed"],
 ] as const satisfies readonly (readonly [string, readonly string[], Shape])[];
 
 /**
@@ -635,6 +638,53 @@ const reportOf = (input: unknown) =>
     })),
     sessionState: resultSet.sessionState ?? "",
   }));
+
+/**
+ * What a `submitResults` call reports of each item's variables: each item result's identifier and
+ * status, and the names of its response and outcome variables, in report order.
+ */
+const Named = Schema.Struct({
+  resultSet: Schema.Struct({
+    assessmentResult: Schema.Struct({
+      itemResult: Schema.Array(
+        Schema.Struct({
+          identifier: Schema.String,
+          outcomeVariables: Schema.Array(Schema.Struct({ identifier: Schema.String })),
+          responseVariables: Schema.Array(
+            Schema.Struct({
+              candidateResponse: Schema.Struct({
+                value: Schema.optional(Schema.Array(Schema.Struct({ value: Schema.String }))),
+              }),
+              identifier: Schema.String,
+            }),
+          ),
+          sessionStatus: Schema.String,
+        }),
+      ),
+    }),
+  }),
+});
+
+/**
+ * A `submitResults` call's item results by their variables' names: each item's identifier, status,
+ * response and outcome variables' names, and its `numAttempts`.
+ *
+ * @param input - The call's in parameters.
+ * @returns The items.
+ */
+const variablesOf = (input: unknown) =>
+  Effect.map(Schema.decodeUnknownEffect(Named)(input), ({ resultSet }) =>
+    resultSet.assessmentResult.itemResult.map((each) => ({
+      identifier: each.identifier,
+      numAttempts: (
+        each.responseVariables.find(({ identifier }) => identifier === "numAttempts")
+          ?.candidateResponse.value ?? []
+      ).map(({ value }) => value),
+      outcomes: each.outcomeVariables.map(({ identifier }) => identifier),
+      responses: each.responseVariables.map(({ identifier }) => identifier),
+      sessionStatus: each.sessionStatus,
+    })),
+  );
 
 /**
  * What a `submitResults` call dates: each item result's identifier and datestamp, and the test
@@ -1112,6 +1162,74 @@ describe("CAT 1.0's candidate sessions", () => {
             const ended = yield* calls.endPart({ ...sitting, by: "candidate", part: "P" });
             assert.strictEqual(ended._tag, "accepted", "the part ends");
             assert.strictEqual(scripted.calls.length, 3, "no call after the session's end");
+          }),
+      );
+
+      it.effect(
+        "reports a skipped item final with its built-ins and no declared response and no SCORE, at every submission that reports it, beside an answered one",
+        () =>
+          Effect.gen(function* skipped() {
+            yield* publish;
+            yield* registered("skipped.xml", "sec-17");
+            const scripted = scriptedEngine({
+              createSession: [openedAs("ses-17")],
+              submitResults: [
+                {
+                  out: { nextItems: { itemIdentifiers: ["b"] }, sessionState: "st-1" },
+                  status: success,
+                },
+                {
+                  out: { nextItems: { itemIdentifiers: ["c"] }, sessionState: "st-2" },
+                  status: success,
+                },
+                { out: {}, status: success },
+              ],
+            });
+            const { calls, sitting } = yield* sittingOf("skipped.xml", scripted.engine);
+            const started = yield* calls.startCat(sitting);
+            assert.strictEqual(started._tag, "accepted", "the start enters the section");
+
+            const given = toBrowserReading(0n);
+            const first = yield* calls.answer({ ...sitting, given, item: "a", next: [] }, correct);
+            assert.strictEqual(first._tag, "accepted", "a's answer submits stage 0");
+            const skip = yield* calls.answer(
+              { ...sitting, given, item: "b", next: [] },
+              { kind: "default" },
+            );
+            assert.strictEqual(skip._tag, "accepted", "b's skip submits stage 1");
+            const last = yield* calls.answer({ ...sitting, given, item: "c", next: [] }, correct);
+            assert.strictEqual(last._tag, "accepted", "c's answer submits stage 2");
+            assert.deepStrictEqual(
+              scripted.calls.map(({ operation }) => operation),
+              ["createSession", "submitResults", "submitResults", "submitResults"],
+              "each stage's one submission",
+            );
+
+            const answered = {
+              identifier: "a",
+              numAttempts: ["1"],
+              outcomes: ["SCORE", "completionStatus"],
+              responses: ["RESPONSE", "duration", "numAttempts"],
+              sessionStatus: "final",
+            };
+            const skippedB = {
+              identifier: "b",
+              numAttempts: ["1"],
+              outcomes: ["completionStatus"],
+              responses: ["duration", "numAttempts"],
+              sessionStatus: "final",
+            };
+            assert.deepStrictEqual(
+              yield* variablesOf(scripted.calls[2]?.input),
+              [answered, skippedB],
+              "submission 2 reports a with its response and SCORE, and b, skipped, final with its built-ins, numAttempts 1, and no RESPONSE and no SCORE (IG §4.3.1; IM §7.3.6; reading cat-skipped-item)",
+            );
+            const reported = yield* variablesOf(scripted.calls[3]?.input);
+            assert.deepStrictEqual(
+              reported.slice(0, 2),
+              [answered, skippedB],
+              "submission 3 reports a and b again as submission 2 did, b still a skip",
+            );
           }),
       );
 
@@ -1722,7 +1840,7 @@ describe("CAT 1.0's candidate sessions", () => {
                   {
                     identifier: "b",
                     response: [],
-                    score: ["0"],
+                    score: [],
                     sequenceIndex: 2,
                     sessionStatus: "final",
                   },
@@ -1731,7 +1849,7 @@ describe("CAT 1.0's candidate sessions", () => {
                 sessionIdentifier: "ses-9",
                 sessionState: "st-0",
               },
-              "the closing submission reports a as its answer left it, and b as the end closed it, unanswered, its SCORE 0 by match_correct",
+              "the closing submission reports a as its answer left it, and b as the end closed it unanswered, a default submission and so a skip: final, no RESPONSE and no SCORE (reading cat-skipped-item)",
             );
             assert.deepStrictEqual(
               yield* catRowsOf(sitting),

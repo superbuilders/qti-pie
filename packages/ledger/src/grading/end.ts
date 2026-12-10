@@ -29,6 +29,7 @@ import type {
   ItemResult,
   MemberGrade,
   MemberRef,
+  Submitted,
 } from "@qti-pie/processing";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { Effect, Option, Schema } from "effect";
@@ -77,8 +78,9 @@ export interface EndParams extends GradeParams {
 
 /**
  * A member an end closes, as its grade left it: its item ref's identifier, its item's program and
- * document, the responses the end submitted, its result, and the instant and the presented time
- * its grade read, in microseconds. What a CAT 1.0 step reports of it at a part's end
+ * document, the responses the end submitted and what it submitted them from (`submitted`: its save,
+ * or its defaults, a skip's, reading `cat-skipped-item`), its result, and the instant and the
+ * presented time its grade read, in microseconds. What a CAT 1.0 step reports of it at a part's end
  * (`#ledger/cat-step.ts` catEndStep).
  */
 export interface EndClosed {
@@ -90,6 +92,7 @@ export interface EndClosed {
   readonly readAt: bigint;
   readonly responses: ReadonlyMap<string, Value>;
   readonly result: ItemResult;
+  readonly submitted: Submitted["kind"];
 }
 
 /**
@@ -336,6 +339,7 @@ export const endGradesWith = Effect.fnUntraced(function* endGradesWith<E, R>(
               readAt: attempt.readAt,
               responses: submittedResponsesOf(member),
               result: attempt.result,
+              submitted: member.responses.kind,
             },
           ];
     });

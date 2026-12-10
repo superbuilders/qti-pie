@@ -7544,7 +7544,12 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      the status is `final` (the values after response processing). The IG's "no response variables and no SCORE outcome
      variable" leaves out the item's declared response variables and `SCORE`; the built-ins stay, the minimal report
      requiring them of every presented item, and the item's other declared outcomes are sent at their values, as the
-     maximal report requires. Its datestamp is the instant of the skip.
+     maximal report requires. A `SCORE` its engine set on the item is left out too, whether the item declares it or
+     not: the IG's rule for skipped items is the particular one and yields to no general rule, so it governs the
+     maximal report's "outcome variables previously reported in the candidate session by the CAT engine in question",
+     whose other outcomes the skip still carries. A skip is told by its closing attempt's submission, its
+     `DefaultSubmission`, at the write that closes it and at every later report. Its datestamp is the instant of the
+     skip.
 
 347. [`cat-datestamps`] **An `ItemResult`'s datestamp is the instant the step that closed its item read the sitting;
      a `TestResult`'s is the instant its submission's step read it. Both are stored, so an item is dated the same at

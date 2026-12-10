@@ -29,8 +29,10 @@
  * (`#ledger/cat-step.ts`); and a value of base type `file` has no lexical form here, so a file
  * variable reports its declaration and no value.
  *
- * A skip (a `DefaultSubmission`) is reported as any closed item, its declared responses and
- * `SCORE` with it, which reading `cat-skipped-item` leaves out, a gap the census records.
+ * An item is reported answered or skipped (`ReportedItem`, reading `cat-skipped-item`): a skip, an
+ * item whose closing attempt submitted its defaults (`DefaultSubmission`), is `final` with its
+ * built-ins and its other outcomes, no declared response and no `SCORE`, not even one its engine
+ * set, at every submission that reports it.
  *
  * @module
  */
@@ -50,27 +52,50 @@ import type {
 } from "#ledger/cat/seam.ts";
 
 /**
- * An item a submission reports: the choice sequence of each response its shuffled interaction binds
- * (plate's `choiceSequences`), its item ref's identifier, its place in the sitting, the instant, in
- * microseconds on the database's clock, of the read its closing attempt's grade was computed from
- * (`takenAt`, its datestamp), its item's program, and what its closing attempt holds: its responses
- * and outcomes (an outcome its engine fed at the engine's latest value, the value in force, since
- * no processing of the item runs after its close), its completion status, its presented time in
- * seconds and its attempts; and the outcomes its engine set on it that it declares none of, as the
- * engine gave them, at their values in force.
+ * An item a submission reported skipped (reading `cat-skipped-item`): its closing attempt submitted
+ * its defaults (`DefaultSubmission`). Its item ref's identifier, its place in the sitting, the
+ * instant, in microseconds on the database's clock, of the read its closing attempt's grade was
+ * computed from (`takenAt`, its datestamp), its item's program, and what its closing attempt
+ * holds: its outcomes (an outcome its engine fed at the engine's latest value, the value in force,
+ * since no processing of the item runs after its close), its completion status, its presented time
+ * in seconds and its attempts; and the outcomes its engine set on it that it declares none of, as
+ * the engine gave them, at their values in force. It holds no response.
  */
-export interface ReportedItem {
-  readonly choiceSequences: ReadonlyMap<string, readonly string[]>;
+export interface SkippedItem {
   readonly completionStatus: string;
   readonly duration: number;
   readonly identifier: string;
   readonly item: CompiledItem;
+  readonly kind: "skipped";
   readonly numAttempts: bigint;
+  readonly outcomes: ReadonlyMap<string, Value>;
   readonly place: bigint;
   readonly takenAt: bigint;
   readonly undeclared: readonly OutcomeVariable[];
-  readonly values: ReadonlyMap<string, Value>;
 }
+
+/**
+ * An item a submission reported answered: its closing attempt submitted a save or posted
+ * responses. What a skip holds ({@link SkippedItem}), with the responses its closing attempt holds
+ * and the choice sequence of each response its shuffled interaction binds (plate's
+ * `choiceSequences`).
+ */
+export interface AnsweredItem extends Omit<SkippedItem, "kind"> {
+  readonly choiceSequences: ReadonlyMap<string, readonly string[]>;
+  readonly kind: "answered";
+  readonly responses: ReadonlyMap<string, Value>;
+}
+
+/**
+ * An item a submission reports, answered or skipped, by what its closing attempt submitted.
+ */
+export type ReportedItem = AnsweredItem | SkippedItem;
+
+/**
+ * The outcome a skip never reports (IG §4.3.1, "no response variables and no SCORE outcome
+ * variable"; reading `cat-skipped-item`).
+ */
+const score = "SCORE";
 
 /**
  * The test a submission reports (reading `cat-maximal-report`): its identifier, the instant its
@@ -173,20 +198,18 @@ const heldOf = (declaration: Declaration, values: ReadonlyMap<string, Value>) =>
   catValuesOf(values.get(declaration.identifier) ?? { kind: "null", type: declaration.type });
 
 /**
- * Each response variable an item reports: its declared responses, in declaration order, each bound
- * to a shuffled interaction with its choice sequence, one `IdentifierList` of the choices in the
- * order the candidate was shown them (IM §7.1.12.4, reading `cat-maximal-report`), then the
- * built-in `duration` and `numAttempts`.
+ * Each response variable an answered item declares, in declaration order, each bound to a shuffled
+ * interaction with its choice sequence, one `IdentifierList` of the choices in the order the
+ * candidate was shown them (IM §7.1.12.4, reading `cat-maximal-report`).
  *
  * @param reported - The item.
  * @returns The variables.
  */
-const responsesOf = (reported: ReportedItem): readonly ResponseVariable[] => [
-  ...[...reported.item.declarations.values()]
+const declaredResponsesOf = (reported: AnsweredItem): readonly ResponseVariable[] =>
+  [...reported.item.declarations.values()]
     .filter((declaration) => declaration.role === "response")
     .map((declaration) => {
-      const values = heldOf(declaration, reported.values);
-
+      const values = heldOf(declaration, reported.responses);
       const sequence = reported.choiceSequences.get(declaration.identifier);
 
       return {
@@ -195,7 +218,35 @@ const responsesOf = (reported: ReportedItem): readonly ResponseVariable[] => [
         ...(sequence === undefined ? {} : { choiceSequence: [sequence.join(" ")] }),
         identifier: declaration.identifier,
       };
-    }),
+    });
+
+/**
+ * The declared response variables an item reports: an answered item's, none of a skip's.
+ *
+ * @param reported - The item.
+ * @returns The variables.
+ */
+const declaredOf = (reported: ReportedItem): readonly ResponseVariable[] => {
+  switch (reported.kind) {
+    case "answered": {
+      return declaredResponsesOf(reported);
+    }
+    case "skipped": {
+      return [];
+    }
+  }
+};
+
+/**
+ * Each response variable an item reports: an answered item's declared responses
+ * ({@link declaredResponsesOf}), none of a skip's (reading `cat-skipped-item`), then the built-in
+ * `duration` and `numAttempts`.
+ *
+ * @param reported - The item.
+ * @returns The variables.
+ */
+const responsesOf = (reported: ReportedItem): readonly ResponseVariable[] => [
+  ...declaredOf(reported),
   {
     baseType: "float",
     candidateResponse: { value: textsOf([single("float", reported.duration)]) },
@@ -243,24 +294,44 @@ const declaredOutcomeOf = (
 };
 
 /**
+ * Whether an item reports an outcome of a name: an answered item every one, a skip every one but
+ * `SCORE`, declared or its engine's (reading `cat-skipped-item`).
+ *
+ * @param reported - The item.
+ * @param identifier - The outcome's name.
+ * @returns Whether it is reported.
+ */
+const reportsOutcome = (reported: ReportedItem, identifier: string): boolean => {
+  switch (reported.kind) {
+    case "answered": {
+      return true;
+    }
+    case "skipped": {
+      return identifier !== score;
+    }
+  }
+};
+
+/**
  * Each outcome variable an item reports: its declared outcomes, in declaration order, each with
  * what it declares of its audience and scale, then the built-in `completionStatus`, then the
- * outcomes its engine set that it declares none of.
+ * outcomes its engine set that it declares none of; a skip's without `SCORE`
+ * ({@link reportsOutcome}).
  *
  * @param reported - The item.
  * @returns The variables.
  */
 const outcomesOf = (reported: ReportedItem): readonly OutcomeVariable[] => [
-  ...declaredAs(reported.item.declarations, "outcome").map((declaration) =>
-    declaredOutcomeOf(declaration, reported.values),
-  ),
+  ...declaredAs(reported.item.declarations, "outcome")
+    .filter((declaration) => reportsOutcome(reported, declaration.identifier))
+    .map((declaration) => declaredOutcomeOf(declaration, reported.outcomes)),
   {
     baseType: "identifier",
     cardinality: "single",
     identifier: "completionStatus",
     value: [{ value: reported.completionStatus }],
   },
-  ...reported.undeclared,
+  ...reported.undeclared.filter((variable) => reportsOutcome(reported, variable.identifier)),
 ];
 
 /**

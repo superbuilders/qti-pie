@@ -95,7 +95,8 @@ the first, in order (reading `cat-stage-order`, reading `cat-stage-length` and r
     member of the part or, where the section is its part's last, as a move on from the part's last member goes; where
     nothing follows the section, no member and no part, the write ends the test (below).
 - **A skip** is a move on with a default submission (reading `linear-individual-move-on-closes`), reported as
-  reading `cat-skipped-item` says.
+  reading `cat-skipped-item` says: `final`, with `duration`, `numAttempts` and `completionStatus` and its other
+  outcomes, no declared response and no `SCORE`, at every submission that reports it.
 - **No item is presented twice**, and no item of the section is presented after its session's end ("No instancing",
   "Nothing after a session's end").
 

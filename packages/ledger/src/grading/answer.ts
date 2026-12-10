@@ -515,6 +515,7 @@ export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>
                   readAt: rows.readAt,
                   responses: grade.responses,
                   result,
+                  submitted: posted.kind,
                 })
               : Option.none();
             if (Option.isSome(step) && Option.isSome(step.value.finish)) {
