@@ -28,7 +28,7 @@ import { catSectionOf, retireSection } from "#ledger/cat/registrations.ts";
 import { CatEngines } from "#ledger/cat/seam.ts";
 import type { CatEngine } from "#ledger/cat/seam.ts";
 import { catEndPart, catOpen, catStart } from "#ledger/cat-step.ts";
-import type { CatEnv, SectionRef } from "#ledger/cat-step.ts";
+import type { CatEnv, ChildPnp, SectionRef } from "#ledger/cat-step.ts";
 import { answerItem, answerStageItem } from "#ledger/grading/answer.ts";
 import type { DeclineReason, ReplyScoreValue } from "#ledger/evaluations.ts";
 import { completeSitting } from "#ledger/grading/completion.ts";
@@ -267,7 +267,13 @@ const gradedCallsOver = (
           db.workload.catLuid.once({ facts: {}, params: { engine, identifier: luid } }),
           (holders) => Arr.fromIterable(holders).length > 0,
         ),
-      pnpOf: (child: string) => Effect.succeed(Option.fromNullishOr(pnps.get(child))),
+      pnpOf: (child: string) =>
+        Effect.succeed(
+          Option.match(Option.fromNullishOr(pnps.get(child)), {
+            onNone: (): ChildPnp => ({ kind: "unstated" }),
+            onSome: (pnp): ChildPnp => ({ kind: "stated", pnp }),
+          }),
+        ),
       programs,
       sectionOf,
     } satisfies CatEnv<unknown, unknown>;
