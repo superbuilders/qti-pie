@@ -731,4 +731,17 @@ export const oneEditCases = [
     laws: [checkNamed("FeedbackRef", "Key_text_bound")],
     name: "a feedback element whose outcome's name is past identifierBytes (Key text bound over a derived own content reference)",
   },
+  {
+    apply: () =>
+      Effect.flatMap(
+        editedSimple("field-past-key-bound", [
+          afterResponse(
+            `<qti-outcome-declaration identifier="REC" cardinality="record"><qti-default-value><qti-value field-identifier="${"F".repeat(identifierBytes + 1)}" base-type="integer">1</qti-value></qti-default-value></qti-outcome-declaration>`,
+          ),
+        ]),
+        (dir) => applyEdited(dir, asRead),
+      ),
+    laws: [checkNamed("FieldIdentifierBytes", "Key_text_bound")],
+    name: "a record value whose field-identifier is past identifierBytes (Key text bound over the field names a record's set keys, never the empty name)",
+  },
 ] as const;

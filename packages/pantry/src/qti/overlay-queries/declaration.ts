@@ -154,13 +154,33 @@ const FieldValueText = g.derived(
 );
 
 /**
+ * The UTF-8 bytes of each value's `field-identifier`, by the value's place: the texts
+ * {@link SetFieldName} keys, which "Key text bound" holds within `identifierBytes`, so a longer one
+ * is refused by that law's name and never keyed as the guard's other arm, the empty text. Every
+ * value's is held, a record's field or not: a name past the bound is refused wherever it is
+ * written, a stated limit of the representation (spec reading `key-text-length`). It holds each
+ * text's length, never the text, so no key holds a text of no byte bound.
+ */
+const FieldIdentifierBytes = g.derived(
+  "FieldIdentifierBytes",
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, value } = g.v(recordFields, "field");
+
+    return r
+      .match(recordFields, { package: pkg, path, start, value })
+      .find({ bytes: g.Text.octetLength(value), package: pkg, path, start });
+  }),
+);
+
+/**
  * Each record field's name beside its set, its node's parent, by the field's place: its
  * {@link recordFields} value, where the set is a value set of a declaration whose
  * {@link DeclarationCardinality} is `record`. "Record field key" holds a set's names distinct. A
  * `field-identifier` on a value of any other set names no field (information model §7.46.1: "only
  * used for specifying the field identifier for a value that forms part of a record"), so no law
  * reads it. The name is keyed by {@link keyedIdentifier}: a key is a text of bounded bytes, which a
- * B-tree holds whole.
+ * B-tree holds whole, the guard's other arm, the empty text, never standing in a committed state,
+ * since "Key text bound" refuses a longer name over {@link FieldIdentifierBytes}.
  */
 const SetFieldName = g.derived(
   "SetFieldName",
@@ -628,6 +648,7 @@ export const declarationOverlayLawsByName = {
     g.check("Key_text_bound", TableKeyText, (t) =>
       t.le(g.Text.octetLength(t.text), literalTextBytes),
     ),
+    g.check("Key_text_bound", FieldIdentifierBytes, (f) => f.le(f.bytes, identifierBytes)),
   ]),
   "Lookup table cardinality": declared("Lookup table cardinality", [
     g.check("Lookup_table_cardinality", LookupTableCardinality, (t) =>
@@ -730,6 +751,7 @@ export const declarationOverlayRelations = [
   AreaMappingCardinality,
   BaseTypeCardinality,
   DeclarationTable,
+  FieldIdentifierBytes,
   FieldValueText,
   LookupTableCardinality,
   LookupValueType,

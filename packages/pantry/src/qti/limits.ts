@@ -337,7 +337,9 @@ export const LangText = g.law(entryOf("Key text bound"), g.str.bytes(langTextByt
  * byte bound is a guard"). The guard's other arm, the empty text, is unreachable in every committed
  * state: each view that keys one states "Key text bound" over the very texts it casts, or their
  * UTF-8 bytes (`DeclaredIdentifierText` of `#pantry/qti/names.ts` for a declaration's identifier,
- * `TestIdentifierBytes` of `#pantry/qti/overlay-queries/tests.ts` for a test's, `LomKeyTextBytes`
+ * `TestIdentifierBytes` of `#pantry/qti/overlay-queries/tests.ts` for a test's,
+ * `FieldIdentifierBytes` of `#pantry/qti/overlay-queries/declaration.ts` for a record field's,
+ * `LomKeyTextBytes`
  * of `#pantry/qti/lom.ts` for the LOM texts, `LangValue` and `RecordNode` in place for language
  * tags (`#pantry/qti/queries.ts`), `TableKeyText` of `#pantry/qti/mapping.ts` for map keys and
  * lookup values), which refuses at its import a package that holds one past its bound, by name. A

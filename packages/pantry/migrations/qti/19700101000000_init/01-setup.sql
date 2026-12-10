@@ -5933,10 +5933,6 @@ CREATE TYPE "qti"."__judge_netted_canonical_9_d_7_f_17_e_5_f_0_d_598_c_6suznbmzu
 
 REVOKE ALL ON TYPE "qti"."__judge_netted_canonical_9_d_7_f_17_e_5_f_0_d_598_c_6suznbmzuh" FROM PUBLIC;
 
-CREATE TYPE "qti"."__judge_netted_canonical_9_fb_3_def_514470_ddd_mdauma5wec" AS ("__delta_news_canonical_9_fb_3_def_514470_ddd_fz5mei6uwe" "qti"."__delta_news_canonical_9_fb_3_def_514470_ddd_fz5mei6uwe"[], "__delta_olds_canonical_9_fb_3_def_514470_ddd_cddzodwmtb" "qti"."__delta_olds_canonical_9_fb_3_def_514470_ddd_cddzodwmtb"[]);
-
-REVOKE ALL ON TYPE "qti"."__judge_netted_canonical_9_fb_3_def_514470_ddd_mdauma5wec" FROM PUBLIC;
-
 CREATE TYPE "qti"."__judge_netted_canonical_a_019_e_474619_b_3_cd_1_fyyg2gpl54" AS ("__delta_news_canonical_a_019_e_474619_b_3_cd_1_zctgvgrh6h" "qti"."__delta_news_canonical_a_019_e_474619_b_3_cd_1_zctgvgrh6h"[], "__delta_olds_canonical_a_019_e_474619_b_3_cd_1_p6tmfl27ux" "qti"."__delta_olds_canonical_a_019_e_474619_b_3_cd_1_p6tmfl27ux"[]);
 
 REVOKE ALL ON TYPE "qti"."__judge_netted_canonical_a_019_e_474619_b_3_cd_1_fyyg2gpl54" FROM PUBLIC;
@@ -8961,8 +8957,6 @@ COMMENT ON TYPE "qti"."__judge_netted_canonical_99_e_0_a_9938784_e_84_a_pl7txbjm
 COMMENT ON TYPE "qti"."__judge_netted_canonical_9_c_6_cb_9516532_e_53_b_zrxyrqbqnh" IS 'the netted deltas of __canonical_9c6cb9516532e53b its netting returns to the one rule judge part that reads them';
 
 COMMENT ON TYPE "qti"."__judge_netted_canonical_9_d_7_f_17_e_5_f_0_d_598_c_6suznbmzuh" IS 'the netted deltas of __canonical_9d7f17e5f0d598c4 its netting returns to the one rule judge part that reads them';
-
-COMMENT ON TYPE "qti"."__judge_netted_canonical_9_fb_3_def_514470_ddd_mdauma5wec" IS 'the netted deltas of __canonical_9fb3def514470ddd its netting returns to the one rule judge part that reads them';
 
 COMMENT ON TYPE "qti"."__judge_netted_canonical_a_019_e_474619_b_3_cd_1_fyyg2gpl54" IS 'the netted deltas of __canonical_a019e474619b3cd1 its netting returns to the one rule judge part that reads them';
 
