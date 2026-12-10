@@ -210,7 +210,7 @@ import { dataName, typeAvailable } from "#pantry/vocab/open.ts";
  *
  * It holds the rules of an install's policy too, the LOM level's (`#pantry/qti/lom.ts`), which a
  * refusal of such an install names, and which the oracle, judging a package as this package's own
- * install does, never raises. The package-media level (`#pantry/qti/media.ts`) states no law.
+ * install does, never raises, and the package-media level's (`#pantry/qti/media.ts`), `media-kind`.
  */
 export const oracleRules = [
   "adaptive-feedback",
@@ -273,6 +273,7 @@ export const oracleRules = [
   "mastery-range",
   "math-arity",
   "max-strings-required",
+  "media-kind",
   "namespace-name",
   "one-head",
   "operand-type",

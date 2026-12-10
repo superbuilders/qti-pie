@@ -65,7 +65,8 @@ import { assert, describe, it } from "@effect/vitest";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { closuresAt, repoPathOf } from "@bjornpagen/testing/closure";
 import { Array as Arr, Duration, Effect, Formatter, Option, Result, Schema } from "effect";
-import { mediaPolicy } from "@qti-pie/pantry/qti/media-policy.ts";
+import { kindedMediaTypes } from "@qti-pie/pantry/qti/kinded-media-policy.ts";
+import { extensionMediaTypes } from "@qti-pie/pantry/qti/media-policy.ts";
 import type { Closure, ClosureUnread } from "#tools/module-graph.ts";
 import {
   dataLeafOf,
@@ -996,36 +997,63 @@ describe("MathLive's browser build, as a host's server builds and its page load 
 });
 
 /**
- * The file `@qti-pie/pantry/qti/media-policy.ts` names as an application resolves it: through
- * pantry's exports map, so a remap of the specifier to another module is the module read.
+ * Pantry's two media policy leaves, each by the file its specifier names as an application
+ * resolves it, through pantry's exports map, so a remap of the specifier to another module is the
+ * module read, with the record it exports: the extensions that fix their files' type, and the
+ * types of the extensions whose type the reference decides.
  */
-const mediaPolicyFile = fileURLToPath(import.meta.resolve("@qti-pie/pantry/qti/media-policy.ts"));
+const mediaPolicyLeaves = [
+  {
+    file: fileURLToPath(import.meta.resolve("@qti-pie/pantry/qti/media-policy.ts")),
+    name: "extensionMediaTypes",
+    record: extensionMediaTypes,
+  },
+  {
+    file: fileURLToPath(import.meta.resolve("@qti-pie/pantry/qti/kinded-media-policy.ts")),
+    name: "kindedMediaTypes",
+    record: kindedMediaTypes,
+  },
+] as const;
+
+/**
+ * Hold a media policy leaf to its shape: one exported const object of string keys and string
+ * literal values, as const, and nothing else, whose rows are the record it exports.
+ *
+ * @param leaf The leaf's file, its record's name and its record.
+ */
+const holdsLeaf = (leaf: (typeof mediaPolicyLeaves)[number]) => {
+  const read = dataLeafOf(readFileSync(leaf.file, "utf-8"));
+
+  assert.strictEqual(read.kind, "data", leaf.file);
+  assert.deepStrictEqual(read.kind === "data" ? read.name : read.reason, leaf.name);
+  assert.sameDeepMembers([...(read.kind === "data" ? read.rows : [])], Object.entries(leaf.record));
+};
 
 describe("pantry's media policy", () => {
-  it("is a leaf, so an application that reads the policy loads no level and runs nothing: the module @qti-pie/pantry/qti/media-policy.ts resolves to is one exported const object of string keys and string literal values, as const, and nothing else, so no spelling of a load can stand in it", () => {
-    const leaf = dataLeafOf(readFileSync(mediaPolicyFile, "utf-8"));
-
-    assert.strictEqual(leaf.kind, "data");
-    assert.deepStrictEqual(leaf.kind === "data" ? leaf.name : leaf.reason, "mediaPolicy");
-    assert.sameDeepMembers(
-      [...(leaf.kind === "data" ? leaf.rows : [])],
-      Object.entries(mediaPolicy),
-    );
+  it("is a leaf for the extensions that fix their type, so an application that reads it loads no level and runs nothing: @qti-pie/pantry/qti/media-policy.ts resolves to one exported const object of string keys and string literal values, as const, and nothing else, so no spelling of a load can stand in it", () => {
+    holdsLeaf(mediaPolicyLeaves[0]);
   });
 
-  it("has one home: no other module of pantry's src/ writes a row of it (an extension with the media type the policy gives it)", () => {
+  it("is a leaf for the extensions whose type the reference decides: @qti-pie/pantry/qti/kinded-media-policy.ts resolves to one exported const object of string keys and string literal values, as const, and nothing else", () => {
+    holdsLeaf(mediaPolicyLeaves[1]);
+  });
+
+  it("has one home: no other module of pantry's src/ writes a row of either record", () => {
     const pantrySrc = fileURLToPath(new URL("../packages/pantry/src/", import.meta.url));
+    const leafFiles: readonly string[] = mediaPolicyLeaves.map(({ file }) => file);
     const copies = readdirSync(pantrySrc, { encoding: "utf-8", recursive: true })
       .filter((file) => regex("\\.[cm]?tsx?$", "u").test(file))
       .map((file) => path.join(pantrySrc, file))
-      .filter((file) => file !== mediaPolicyFile)
-      .flatMap((file) => {
-        const read = recordRowsIn(readFileSync(file, "utf-8"), mediaPolicy);
+      .filter((file) => !leafFiles.includes(file))
+      .flatMap((file) =>
+        mediaPolicyLeaves.flatMap(({ record }) => {
+          const read = recordRowsIn(readFileSync(file, "utf-8"), record);
 
-        return read.kind === "unread"
-          ? [`${file}: unread`]
-          : read.rows.map((row) => `${file}: ${row}`);
-      });
+          return read.kind === "unread"
+            ? [`${file}: unread`]
+            : read.rows.map((row) => `${file}: ${row}`);
+        }),
+      );
 
     assert.deepStrictEqual(copies, []);
   });

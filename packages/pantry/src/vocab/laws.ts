@@ -168,6 +168,12 @@ const contentModelRules = [
 const lomValueSpaceRules = ["lom-vocabulary", "lom-vcard"] as const;
 
 /**
+ * The rules of the player's media policy, which an install that stacks the package-media level
+ * holds (`#pantry/qti/media.ts`): each file of a kinded extension fixed as one kind.
+ */
+const mediaPolicyRules = ["media-kind"] as const;
+
+/**
  * The document layer's rules: its stated limit, then its laws.
  */
 const documentLayerRules = [
@@ -222,6 +228,7 @@ export const precedence = [
   ...embeddedLanguageRules,
   ...schemaAssessmentRules,
   ...contentModelRules,
+  ...mediaPolicyRules,
   ...lomValueSpaceRules,
   ...documentLayerRules,
 ] as const;
@@ -692,10 +699,25 @@ export const lawTable = {
     source:
       "https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_ExtendedTextInteraction.Attr_max-strings (§5.48.6: 'The max-strings characteristic is required when the interaction is bound to a response variable that is a container'): an extended text interaction bound to a multiple or ordered response writes max-strings, select(BindingCardinalityNode, response-identifier, extended text, multiple or ordered)(node) contained in select(CountBound, maxWritten)(node), a rule over a query (overlay-queries/interaction.ts, Q5.09)",
   },
+  "Media kind fixed": {
+    rule: "media-kind",
+    source:
+      "the player's media policy (src/qti/media-policy.ts, src/qti/kinded-media-policy.ts): a WebM file holds sound alone or moving pictures, so its extension cannot tell audio/webm from video/webm (RFC 6838 §4.2.2, §4.2.5), and a file of such a kinded extension is served as the type of the kind its references fix: an audio or video element's src, a source's src as its parent media element's kind (https://html.spec.whatwg.org/multipage/embedded-content.html#the-source-element), or a declared type, a source's or an object's type or a card file's mime-type (QTI 3.0.1 MimeTypeDType, information model §6.6). Every entry of a kinded extension has such a kind (media.ts KindedFile contained in FileKind): a file named by none, by an img, an a or a calculator's file alone, or by nothing, is refused. Repair: name the file from an <audio> or a <video>, or declare its type (mime-type=\"audio/webm\" on a card file, type=\"audio/webm\" on a source)",
+  },
+  "Media kind one": {
+    rule: "media-kind",
+    source:
+      "the player's media policy (src/qti/kinded-media-policy.ts): a file is served as one type, so the references of a file of a kinded extension fix one kind (media.ts FileKind keyed by package and path): a WebM file an <audio> plays and a <video> plays, or whose declared type is audio/webm in one place and video/webm in another, is refused. Repair: refer to the file as one kind everywhere, or keep a sound and a film in two files",
+  },
   "Media source src": {
     rule: "source-src",
     source:
       "reading `source-attributes`: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_Source.Attr_src (§5.135.1: 'The value must be a valid non-empty URL potentially surrounded by spaces. This characteristic must be present'), read in a media element as the HTML Standard it restates splits it (https://html.spec.whatwg.org/multipage/embedded-content.html#the-source-element: where 'The source element's parent is a media element', 'This attribute must be present'; where it is a picture element, 'The src attribute must not be present'): a source whose parent is an audio or a video carries src (html.ts Media_source_src)",
+  },
+  "Media type declared": {
+    rule: "media-kind",
+    source:
+      "QTI 3.0.1's declared types, a source's and an object's type and a card file's mime-type (imsqti_asiv3p0p1_v1p0.xsd:32021, :29943, :34262, each a MimeTypeDType; information model §6.6), with the player's media policy (src/qti/kinded-media-policy.ts): a declared type of a file of a kinded extension is, in ASCII lower case (RFC 2045 §5.1), a type the policy serves that extension as (media.ts KindedDeclaration contained in AgreedDeclaration), so the type a player is served agrees with the declaration. Repair: declare audio/webm or video/webm for a .webm file, the one its references play it as",
   },
   "N1 one document node": {
     rule: "reachability",

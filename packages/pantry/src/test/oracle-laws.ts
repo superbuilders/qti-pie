@@ -215,14 +215,20 @@ export const statedInParts = {
  * The laws a level above `Qti` states, the LOM level's (`#pantry/qti/lom.ts`), each with why the
  * oracle declares none: the oracle judges a package as this package's own install does, which
  * states none of them, so a package the oracle accepts may break one. The database of an install
- * that stacks them is their judge. The package-media level (`#pantry/qti/media.ts`) states no law:
- * it refuses no package `Qti` admits.
+ * that stacks them is their judge. The package-media level's (`#pantry/qti/media.ts`) are the
+ * player's media policy, never QTI's: each file of a kinded extension (`webm`) fixed as one kind.
  */
 export const policyLaws = {
   "LOM vCard":
     "the LOM level holds every contribute's entity to a vCard 3.0 with its frame, its VERSION, its N and its FN, LOM 2.3.2's value space, which this package's own install keeps as text, as 1EdTech's own example, no normative text, writes it without N and VERSION",
   "LOM vocabulary":
     "the LOM level holds a status's, a role's, a relation kind's and a purpose's value of LOM's own vocabulary, its source LOMv1.0, empty or not written, to LOMv1.0's tokens (IEEE 1484.12.1-2002 §4.4), a term of any other source unread, which this package's own install does not hold, as 1EdTech's own examples write otherwise (Creator, Final)",
+  "Media kind fixed":
+    "the package-media level holds each file of a kinded extension (webm) to a kind its references fix, the player's media policy, which this package's own install, serving no file, does not hold",
+  "Media kind one":
+    "the package-media level holds each file of a kinded extension to one kind, so it is served as one type, the player's media policy, which this package's own install does not hold",
+  "Media type declared":
+    "the package-media level holds a declared type of a file of a kinded extension to a type the policy serves it as, the player's media policy, which this package's own install does not hold",
 } as const satisfies Readonly<Record<string, string>>;
 
 /**

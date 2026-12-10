@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased: a WebM file's type is the kind its references fix, never its extension
+
+- `qti/media-policy.ts` exports `extensionMediaTypes` in place of `mediaPolicy`, without `webm`: an extension that
+  cannot tell `audio/webm` from `video/webm` fixes no type. `qti/kinded-media-policy.ts` (a new export) holds
+  `kindedMediaTypes`, `{ "audio/webm": "webm", "video/webm": "webm" }`.
+- `qti/media.ts`: `QtiMediaPolicy` adds `KindedMediaType`, `KindedExtensionName`, `MediaElement` and `DeclaredType`;
+  `QtiMedia` adds `KindedFile`, `FileKind`, `KindedDeclaration` and `AgreedDeclaration` and states three laws
+  (`mediaLawsByName`, rule `media-kind`): Media kind fixed, Media kind one and Media type declared. `ServedFile.type`
+  of a `.webm` is `audio/webm` or `video/webm` by its references (an `<audio>` or `<video>` `src`, a `source` as its
+  parent, a declared `type` or `mime-type`); a `.webm` of no kind, of both, or declared otherwise is refused at
+  publish, naming the file.
+
 ## Unreleased: an item ref names an item of another package, and the database holds it published
 
 - An item ref's `href` of the scheme `qti-package:` (`qti-package:<name>/<path>`, spec reading `package-item-ref`)

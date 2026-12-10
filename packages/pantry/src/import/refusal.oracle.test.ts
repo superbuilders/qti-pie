@@ -1166,8 +1166,13 @@ const precedencePairs: readonly (readonly [Rule, Rule, string])[] = [
   ],
   [
     "admission",
+    "media-kind",
+    "the tiers: the content model before an install's media policy (media.ts), so content that is not valid QTI is named by the rule that says so",
+  ],
+  [
+    "media-kind",
     "lom-vocabulary",
-    "the tiers: the content model before an install's LOM policy (lom.ts), so content that is not valid QTI is named by the rule that says so",
+    "the tiers: an install's media policy (media.ts), the level below its LOM policy (lom.ts)",
   ],
   [
     "lom-vocabulary",

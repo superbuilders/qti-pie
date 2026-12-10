@@ -55,7 +55,8 @@ export type ResultFile =
   | "speech_served"
   | "cat_registrations"
   | "cat_sessions"
-  | "cat_items";
+  | "cat_items"
+  | "media_kind";
 
 /**
  * The suite's login and the publisher's, compiled from the run's snapshot, and the file's

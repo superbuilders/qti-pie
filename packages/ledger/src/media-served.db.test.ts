@@ -1,8 +1,8 @@
 /**
  * The files an item names that the delivery serves, on the run's result database: pantry's
- * `ServedFile` and `WithheldFile` (`#pantry/qti/media.ts` listedMedia) serve a named file exactly
+ * `ServedFile` and `WithheldFile` (`#pantry/qti/media.ts` typedMedia) serve a named file exactly
  * where its extension, as Node's `path.posix.extname` reads it, without its dot and in ASCII lower
- * case, is one the player's policy lists (`mediaPolicy`), and withhold every other; and the
+ * case, is one the player's policy lists (`extensionMediaTypes`), and withhold every other; and the
  * upkeep that keeps `ServedFile` reads the policy's verdict once a named file, by its key, never a
  * comparison of every file with every extension.
  *
@@ -49,7 +49,7 @@ import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
-import { mediaPolicy } from "@qti-pie/pantry/qti/media-policy.ts";
+import { extensionMediaTypes } from "@qti-pie/pantry/qti/media-policy.ts";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import { regex } from "arkregex";
 import {
@@ -103,7 +103,7 @@ type Situation = (typeof situations)[number];
 /**
  * The extensions the policy lists.
  */
-const policyExtensions: readonly string[] = Rec.keys(mediaPolicy);
+const policyExtensions: readonly string[] = Rec.keys(extensionMediaTypes);
 
 /**
  * The policy's rows, one an extension.
@@ -272,7 +272,7 @@ const ExplainRow = Schema.Struct({
 
 /**
  * The schema the policy's level (`QtiMediaPolicy`) stores its relations in, among them its verdict
- * on each media entry (`listedMedia`: the media type the policy serves it as, where its extension
+ * on each media entry (`typedMedia`: the media type the policy serves it as, where its extension
  * is one the policy lists).
  */
 const policySchema = "qti_media_policy";
@@ -551,7 +551,7 @@ describe("the files an item names that the delivery serves", () => {
                   literal: (entries) => JSON.stringify(entries),
                   oracle: {
                     kind: "second-implementation",
-                    name: "servedByOracle: Node's path.posix.extname without its dot, in ASCII lower case, a name of pantry's mediaPolicy",
+                    name: "servedByOracle: Node's path.posix.extname without its dot, in ASCII lower case, a name of pantry's extensionMediaTypes",
                   },
                   shrink: completeShrink,
                   steerEvery: 2,

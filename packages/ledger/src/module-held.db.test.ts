@@ -33,7 +33,7 @@
  * `urn:fdc:alpha.school:2026:<name>`, module id `<name>`, file `modules/<name>.js`), each writing
  * or leaving out every part the rule reads, published through the suite's login under a name of
  * this run's own and of the case's, since a package is closed and never published twice. The media
- * policy is the player's, pantry's closed `mediaPolicy`, which lists `js` and no `json`, so a
+ * policy is the player's, pantry's `extensionMediaTypes`, which lists `js` and no `json`, so a
  * configuration in a `.json` file is withheld.
  */
 import { createHash, randomBytes } from "node:crypto";
@@ -51,7 +51,7 @@ import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import { Digest as DigestService } from "effect/crypto";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { MediaStore, memoryMediaStore } from "@qti-pie/pantry/package/media.ts";
-import { mediaPolicy } from "@qti-pie/pantry/qti/media-policy.ts";
+import { extensionMediaTypes } from "@qti-pie/pantry/qti/media-policy.ts";
 import { Array as Arr, Duration, Effect, FileSystem, Formatter, Option, Result } from "effect";
 import { openServedItem, pciFactsOf } from "#ledger/served-item.ts";
 import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
@@ -684,7 +684,8 @@ const namesNoModule = (pci: DrawnPci) => Option.isNone(pci.written) && listingsO
 
 /**
  * The files of a case's package the delivery serves: those the package holds whose extension the
- * player's media policy lists (pantry's `mediaPolicy` and `ServedFile`), `js` and never `json`.
+ * player's media policy lists (pantry's `extensionMediaTypes` and `ServedFile`), `js` and never
+ * `json`.
  *
  * @param c The case.
  * @returns Whether a file is served.
@@ -693,7 +694,7 @@ const servedIn = (c: DrawnCase) => {
   const holding = new Set(filesOf(c).map(([file]) => file));
 
   return (file: string) =>
-    holding.has(file) && Object.hasOwn(mediaPolicy, file.slice(file.lastIndexOf(".") + 1));
+    holding.has(file) && Object.hasOwn(extensionMediaTypes, file.slice(file.lastIndexOf(".") + 1));
 };
 
 /**
@@ -1138,7 +1139,7 @@ describe("Module held, on the run's result database", () => {
                 literal: (c) => JSON.stringify(c),
                 oracle: {
                   kind: "specification",
-                  name: "verdictOf and fallbackWaitOf: the owner's rule over QTI 3.0.1 §5.106.2, §5.77.1–3 and §7.17.2–3, readings `typed-value-whitespace`, `pci-module-locations`, `pci-configuration-waits` and `pci-wait-before-fallback`, the implementation guide §3.7.12, IMS Content Packaging 1.2 InterchangePackage (d) and the player's media policy (pantry's mediaPolicy), in this module's header",
+                  name: "verdictOf and fallbackWaitOf: the owner's rule over QTI 3.0.1 §5.106.2, §5.77.1–3 and §7.17.2–3, readings `typed-value-whitespace`, `pci-module-locations`, `pci-configuration-waits` and `pci-wait-before-fallback`, the implementation guide §3.7.12, IMS Content Packaging 1.2 InterchangePackage (d) and the player's media policy (pantry's extensionMediaTypes), in this module's header",
                 },
                 shrink: completeShrink,
                 steerEvery: 16,

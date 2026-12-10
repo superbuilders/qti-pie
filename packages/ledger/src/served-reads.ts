@@ -37,26 +37,28 @@ export interface DocumentInput {
 }
 
 /**
- * Read each media file a document names that the application serves, by its path and the
- * SHA-256 of its bytes, which the application's content-addressed store and its address name it by:
- * pantry's `ServedFile`, every file a reference, an image candidate of a `srcset` or a text
- * reference of the document resolves to in the package, of an extension the media policy lists.
+ * Read each media file a document names that the application serves, by its path, with the
+ * SHA-256 of its bytes, which the application's content-addressed store and its address name it by,
+ * and the media type it is served as, its `Content-Type`: pantry's `ServedFile`, every file a
+ * reference, an image candidate of a `srcset` or a text reference of the document resolves to in
+ * the package that the media policy types, by its extension or, for a kinded one (`webm`), by the
+ * kind its references fix.
  *
  * @param document The document's key.
  * @returns The files, by path, an `"array"` attachment.
  */
 export const filesOf = (document: DocumentInput) =>
   g.query(QtiMedia).rule((r) => {
-    const { digest, target } = g.v(ServedFile, "served");
+    const { digest, target, type } = g.v(ServedFile, "served");
 
     return r
-      .match(ServedFile, { digest, package: document.package, path: document.path, target })
-      .find({ digest, path: target });
+      .match(ServedFile, { digest, package: document.package, path: document.path, target, type })
+      .find({ digest, path: target, type });
   });
 
 /**
  * Read each media file a document names that the application withholds, by its path: pantry's
- * `WithheldFile`, of an extension the media policy does not list. The store serves none of them,
+ * `WithheldFile`, of an extension the media policy does not type. The store serves none of them,
  * and plate renders the document without each (QTI 3.0 Conformance §3, "ignore or remove the
  * unsupported data").
  *

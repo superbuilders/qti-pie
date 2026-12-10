@@ -1,7 +1,8 @@
 /**
  * Every law of the catalog (`lawTable` of `#pantry/vocab/laws.ts`) is stated somewhere: by a module
  * that names its statements (`namedLaws`), by a level an install stacks over `Qti` (the LOM
- * level's `lomLawsByName` of `#pantry/qti/lom.ts`; the package-media level states none), by a law
+ * level's `lomLawsByName` of `#pantry/qti/lom.ts`, the package-media level's `mediaLawsByName` of
+ * `#pantry/qti/media.ts`), by a law
  * the importer writes out
  * (`statedLaws`: primary keys, patterns and generated fields, among them the stated limits'
  * bounds), by a part of a statement the oracle states in parts (`statedInParts`), or by a statement
@@ -13,6 +14,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { lawNames } from "#pantry/import/refusal.ts";
 import type { LawName } from "#pantry/import/refusal.ts";
 import { lomLawsByName } from "#pantry/qti/lom.ts";
+import { mediaLawsByName } from "#pantry/qti/media.ts";
 import { statedInParts } from "#pantry/test/oracle-laws.ts";
 import { namedLaws, statedLaws } from "#pantry/test/law-namer.ts";
 
@@ -57,7 +59,7 @@ const unstated = (stated: ReadonlySet<string>): readonly LawName[] =>
  */
 const statedByModules = (): ReadonlySet<string> =>
   new Set([
-    ...[...namedLaws, lomLawsByName].flatMap((byName) =>
+    ...[...namedLaws, lomLawsByName, mediaLawsByName].flatMap((byName) =>
       Object.entries(byName).flatMap(([name, statements]) => (statements.length > 0 ? [name] : [])),
     ),
     ...statedLaws().map(([, name]) => name),

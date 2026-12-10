@@ -1,24 +1,27 @@
 /**
- * The player's media policy as data alone: the record {@link mediaPolicy}, which pantry's
- * `MediaType` closed relation states as rows (`#pantry/qti/media.ts`). This module imports nothing
- * and declares no schema, so an application that reads the policy (to name an upload's
- * `Content-Type`, or a converter's packaged file) loads no level and compiles no declaration at
+ * The player's media policy for the extensions that fix a file's type alone, as data alone: the
+ * record {@link extensionMediaTypes}, which pantry's `MediaType` closed relation states as rows
+ * (`#pantry/qti/media.ts`). The extensions whose type the reference decides, `webm`, are the
+ * record of `#pantry/qti/kinded-media-policy.ts`. This module imports nothing and declares no
+ * schema, so an application that reads the policy loads no level and compiles no declaration at
  * import; `tools/module-graph.test.ts` holds it a leaf.
  *
  * @module
  */
 
 /**
- * The player's media policy, each extension whose files a player is served with the media type it
- * is served them as, the one policy of every installation: the file types the QTI player renders
- * and a browser runs, which no package and no application chooses. A media type may stand under
- * several extensions (`jpg` and `jpeg`). `js` is a Portable Custom Interaction's module, which QTI
- * 3.0.1's loader finds at a `.js` path (information model §7.17.2) and a browser runs only when it
- * is served as JavaScript (RFC 9239). An application that serves a package's files reads it here,
- * the rows pantry's `MediaType` holds, as each upload's `Content-Type`, and keeps no copy of its
- * own.
+ * Each extension whose files a player is served as one media type whatever refers to them, with
+ * that type: the file types the QTI player renders and a browser runs, which no package and no
+ * application chooses. A media type may stand under several extensions (`jpg` and `jpeg`). `js` is
+ * a Portable Custom Interaction's module, which QTI 3.0.1's loader finds at a `.js` path
+ * (information model §7.17.2) and a browser runs only when it is served as JavaScript (RFC 9239).
+ * `webm` is not here: a WebM file holds sound alone or moving pictures (the WebM container
+ * guidelines name both), so its extension cannot tell `audio/webm` from `video/webm`, and its type
+ * is the kind of the reference that names it (`kindedMediaTypes`,
+ * `#pantry/qti/kinded-media-policy.ts`). A file's served type is pantry's `ServedFile.type`, which
+ * an application reads as each upload's `Content-Type`, keeping no copy of its own.
  */
-export const mediaPolicy = {
+export const extensionMediaTypes = {
   gif: "image/gif",
   jpeg: "image/jpeg",
   jpg: "image/jpeg",
@@ -32,6 +35,5 @@ export const mediaPolicy = {
   svg: "image/svg+xml",
   vtt: "text/vtt",
   wav: "audio/wav",
-  webm: "video/webm",
   webp: "image/webp",
 } as const;

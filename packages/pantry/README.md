@@ -19,8 +19,9 @@ around them. There is no pantry runtime: the application opens its own connectio
 | Module | Values |
 | --- | --- |
 | `qti/schema.ts` | `Qti`, the one schema constant, every relation public and typed on `Qti.relations` |
-| `qti/media.ts` | `QtiMedia`, the package-media level to stack with `schema.extend`; its policy is `MediaType` rows |
-| `qti/media-policy.ts` | `mediaPolicy`, the player's media policy as data alone (each extension and its media type), importing nothing |
+| `qti/media.ts` | `QtiMedia`, the package-media level to stack with `schema.extend`; its policy is `MediaType` and `KindedMediaType` rows, and `ServedFile.type` is a served file's one media type |
+| `qti/media-policy.ts` | `extensionMediaTypes`, each extension that fixes its files' media type, as data alone, importing nothing |
+| `qti/kinded-media-policy.ts` | `kindedMediaTypes`, the media types of the extensions whose type the reference decides (`audio/webm`, `video/webm`), as data alone, importing nothing |
 | `qti/package.ts` | `PackageItemRef`, `(package, path, start) → itemPackage, itemPath`: each item ref of a test or a section document whose `href`, `qti-package:<name>/<path>`, names an item document of another package the database holds (spec reading `package-item-ref`), the pair a reader joins the item on in its own package |
 | `qti/roles.ts`, `qti/logins.ts` | `Uploader` and `UploaderApp`, whose one program is `insertWrite`, the import's insert-only publish (a package is never changed or removed), and `uploaderWrites`; `Author` and `AuthorApp`, which read and write nothing |
 | `package/read.ts` | `locatePackage(path)`: a path parsed once into a `PackageLocation`, a `Directory` or a `Zip`, which the reader and the export take |
@@ -31,7 +32,6 @@ around them. There is no pantry runtime: the application opens its own connectio
 | `package/media-laws.ts` | `mediaStoreBreaches(bytes)`: the laws every media store holds, for a host to run over its own |
 | `import/refusal.ts`, `vocab/laws.ts` | `lawNameOf`, `rulesOf` and `lawTable`: a refused law's QTI rule |
 | `export/scan.ts`, `export/render.ts` | `documentScan` and `entriesOf` (grizzle queries), `documentScanOf(document)`, and `documentXml(document, rows)` |
-| `db/install.ts` | `MediaPolicySchema`, which parses `policy.json`, `{ "media": { "<extension>": "<type>" } }` |
 | `test/package-judgment.ts` | `judgePackage(dir, samples)`: the law oracle's prediction, with no database, of what the import's laws refuse in a package |
 
 Uploading and reading are two logins, each a trust boundary of its own: `UploaderApp` (`uploader_app`) runs
@@ -141,16 +141,18 @@ item-prefixed names that pass through it, because the package declares nothing t
   password files (`QTI_PIE_PG_SECRETS`).
 
 Package-media mode is no setting of pantry's: an application lists `QtiMedia` (or a level of its own over it) in its
-grizzle config and writes its policy as `MediaType` rows, one per entry of its `policy.json`. Write them through a
-role of their own, one that writes nothing a READ COMMITTED reader reads: `ServedFile` reads `MediaType`, so a role
-that writes it beside relations a reader reads makes grizzle's certifier lift that reader to SERIALIZABLE. The level
-refuses nothing `Qti` admits (QTI 3.0 Conformance §3: an application must "ignore or remove the unsupported data", never
-refuse a valid package); it says which files a player is given. `ServedFile` is each media file a document names, in
-the package, whose extension a `MediaType` row lists (in any ASCII case), with its digest and media type;
-`WithheldFile` is each one whose extension none lists, stored and never served. An address outside the package, a
-`data:` one among them, is stored unresolved and names no file. Each media entry's `Media.digest`, the SHA-256 of its
-bytes that the import states and under which it put them in the application's content-addressed store, is what such an
-application serves the file by.
+grizzle config, and the schema states the policy, closed relations no program writes. `ServedFile` is each media file
+a document names, in the package, that the policy types, with its digest and its media type, the one place an
+application reads a file's `Content-Type`: by its extension where a `MediaType` row lists it (in any ASCII case), and
+for a `.webm`, which holds sound or film alike, by the kind its references fix (`KindedMediaType`): an `<audio>` or
+a `<video>`, a `source` as its parent, or a declared type (a `source`'s or an `object`'s `type`, a card file's
+`mime-type`), so a spoken card's recording is `audio/webm`. A `.webm` its references fix as no kind or as both, or
+whose declared type is neither `audio/webm` nor `video/webm`, is refused under Media kind fixed, Media kind one or
+Media type declared, naming the file. Nothing else `Qti` admits is refused (QTI 3.0 Conformance §3: an application must
+"ignore or remove the unsupported data"): `WithheldFile` is each named file the policy does not type, stored and never
+served. An address outside the package, a `data:` one among them, is stored unresolved and names no file. Each media
+entry's `Media.digest`, the SHA-256 of its bytes that the import states and under which it put them in the
+application's content-addressed store, is what such an application serves the file by.
 
 ## Limits
 
