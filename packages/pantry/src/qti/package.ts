@@ -170,6 +170,18 @@ export const Media = g.law(
 );
 
 /**
+ * What an entry is, with what its kind carries, as one value: the export's read of {@link Entry}
+ * and, for a media entry, its {@link Media} row (`#pantry/export/scan.ts` `entriesOf`). A `document`
+ * carries nothing (its tree is read by its key), a `media` entry its digest, which "Entry kind"
+ * gives every media entry exactly once. No relation stores it; a query's head makes it, each arm by
+ * its own rule.
+ */
+export const EntryBody = g.variant("EntryBody", EntryKind, {
+  document: {},
+  media: { digest: g.sha256 },
+});
+
+/**
  * The pattern of an href's `params` piece (reading `href-resolution`): empty, or a query or a
  * fragment, from the first `?` or `#` to the end (RFC 3986, §3.4 and §3.5, which end a path at
  * either). The `path` before it holds neither ({@link hrefPathPattern}), so the split of an href is
@@ -1141,6 +1153,7 @@ export const packageLaws = Object.values(packageLawsByName).flat();
 export const packageRelations = [
   CandidatePath,
   Entry,
+  EntryBody,
   EntryKind,
   File,
   FileOutside,

@@ -9,7 +9,7 @@
 		"files": [
 			{
 				"advice": "JOIN_ORDER(fk pk) HASH_JOIN(pk) SEQ_SCAN(fk) SEQ_SCAN(pk) NO_GATHER(fk) NO_GATHER(pk)",
-				"locks": 2554,
+				"locks": 2563,
 				"name": "01-setup.sql",
 				"steps": [
 					{
@@ -2889,6 +2889,14 @@
 						"kind": "digest"
 					},
 					{
+						"digest": "6bab0cf70cc0336733026cfacb845bbc288131a94c016b337c585afbde19a8c3",
+						"kind": "digest"
+					},
+					{
+						"digest": "bc600919b34a215369eaba7bb33910d06f4cf471ba4069f6b8332d092f34fbf5",
+						"kind": "digest"
+					},
+					{
 						"digest": "3815479788876509d7fbae667266db38a0e49886e1c70e096b7fa398f2a0d703",
 						"kind": "digest"
 					},
@@ -3313,6 +3321,14 @@
 						"kind": "digest"
 					},
 					{
+						"digest": "0aa5476bc7c00f27c22dfe1378c3663596b3e4cbf1743e42f9628451f27e8556",
+						"kind": "digest"
+					},
+					{
+						"digest": "ba89f52cdd13ee181c2324fcb00d46f5399ec275a527d84d22583c6122fd1927",
+						"kind": "digest"
+					},
+					{
 						"digest": "80c341def47cd979eebb8729bf4802775b51353468635a003a225aaa8f253eb0",
 						"kind": "digest"
 					},
@@ -3734,6 +3750,10 @@
 					},
 					{
 						"digest": "430922726d9d594871b38ce8c952a7e27b70e77584397e3b4a3b10d1a8605fee",
+						"kind": "digest"
+					},
+					{
+						"digest": "d8c9d80dd6e69cc93bc3fd7aeb046c4717c8cf58ed4ebb7ef573712f9ff905ec",
 						"kind": "digest"
 					},
 					{
@@ -10677,6 +10697,30 @@
 						"kind": "digest"
 					},
 					{
+						"digest": "a3bb73b3b928049a2752cf2037f30077ffc1e89ed391557a1e4fec6d76b93d27",
+						"kind": "digest"
+					},
+					{
+						"digest": "65308d6736d396d604c402eedc84520929bb11dc73fbc2b3dac8d20c868cc1c1",
+						"kind": "digest"
+					},
+					{
+						"digest": "4f3c8ac8c2de7f8e82e3296956387bbda09f3569fbe3067119b280ced85ea885",
+						"kind": "digest"
+					},
+					{
+						"digest": "e9dd0d5eeb826143b47514731b95458ff46eb7d3d8e0f4f1aa8725ca93e74d0d",
+						"kind": "digest"
+					},
+					{
+						"digest": "99d258f48dede71b35e568871fa50e86a0236bfbf1bd8018f70e938b72feea4a",
+						"kind": "digest"
+					},
+					{
+						"digest": "5c00904569e61fadc054edd3e2d3d7951ddb422e7c0c896394d564d5099c89b3",
+						"kind": "digest"
+					},
+					{
 						"digest": "d1dd57409cff2e4e132b6999935c0dfe4e42530f960ab5616ec98d420934e9bb",
 						"kind": "digest"
 					},
@@ -12157,6 +12201,10 @@
 						"kind": "digest"
 					},
 					{
+						"digest": "529c50e57261ccee234863b8862725863ae9fa5d21df5fe77b68af11760bbbeb",
+						"kind": "digest"
+					},
+					{
 						"digest": "eaf48234d20c6335876bb1fd3bffc0562d59caea6dfb6203f58c737faf991f29",
 						"kind": "digest"
 					},
@@ -12366,6 +12414,10 @@
 					},
 					{
 						"digest": "c34e33ad4030cfc11ef7836c3118a8b33035547a6b4a8bd3b18e06a07202dc21",
+						"kind": "digest"
+					},
+					{
+						"digest": "1376ddb120a189b209a39211450ce75bbe775c4f8a6b2fbbae7b1a0e93e48ecf",
 						"kind": "digest"
 					},
 					{
@@ -16006,6 +16058,14 @@
 					},
 					{
 						"digest": "1714a371d84bac97e9d37fd4fe2d715ec31996cc359d2d8cc6e169e460172ad6",
+						"kind": "digest"
+					},
+					{
+						"digest": "467344bee215d0134dbc18a1ec6f4b019e4762fed8bbad61dca73a0a3d208c1e",
+						"kind": "digest"
+					},
+					{
+						"digest": "fb7dfe1d9ca025b42f01ebdb0bc015d3f5a08cbd2385355b2caee29fa4bc54ed",
 						"kind": "digest"
 					}
 				]
@@ -28603,7 +28663,7 @@
 			},
 			{
 				"advice": "",
-				"locks": 275,
+				"locks": 277,
 				"name": "03-indexes.sql",
 				"steps": [
 					{
@@ -28632,6 +28692,10 @@
 					},
 					{
 						"digest": "18b6a08679a2dce7e691fc46b9ae34e3942632b80f7b6b0eaee0a9b158613368",
+						"kind": "digest"
+					},
+					{
+						"digest": "8352bb7504815471c1f47c21d21091f3a028e0312a6cf3b3eca96cbc774590a4",
 						"kind": "digest"
 					},
 					{
@@ -29208,6 +29272,10 @@
 					},
 					{
 						"digest": "83fd1666e2b9a45b6d54e00879b3af59a8d076808544f5d31e0b639627fb748e",
+						"kind": "digest"
+					},
+					{
+						"digest": "09db9e368bcc09aca9ca2573a1e465eadafb92029b123ee5a97eb1fbb5d915d2",
 						"kind": "digest"
 					},
 					{
@@ -29850,7 +29918,7 @@
 			},
 			{
 				"advice": "INDEX_ONLY_SCAN(r4@r3 qti_queries.__listed_lang_key_package_path_general_lang_adyebmerr5) NO_GATHER(r4@r3) SEQ_SCAN(r2@r1) NO_GATHER(r2@r1) NO_GATHER(r1) JOIN_ORDER(r6@r5 r7@r5) HASH_JOIN(r7@r5) SEQ_SCAN(r6@r5) NO_GATHER(r6@r5) NO_GATHER(r7@r5) NO_GATHER(r5) INDEX_ONLY_SCAN(r11@r10 qti.__canonical_b_0308_b_4_e_9_a_96_fffe_ix_package_rckogb6ro7) NO_GATHER(r11@r10) SEQ_SCAN(r9@r8) NO_GATHER(r9@r8) NO_GATHER(r8) INDEX_ONLY_SCAN(r15@r14 qti.__data_ssml_property_ix_member_package_path_start_3ibi7dhxxr) NO_GATHER(r15@r14) SEQ_SCAN(r13@r12) NO_GATHER(r13@r12) NO_GATHER(r12) INDEX_SCAN(r19@r18 qti_queries.__processing_key_package_path_start_5zraessial) NO_GATHER(r19@r18) SEQ_SCAN(r17@r16) NO_GATHER(r17@r16) NO_GATHER(r16) INDEX_ONLY_SCAN(r23@r22 qti_queries.__referable_name_key_package_path_attribute_p5se2qf55p) NO_GATHER(r23@r22) SEQ_SCAN(r21@r20) NO_GATHER(r21@r20) NO_GATHER(r20) INDEX_ONLY_SCAN(r27@r26 qti_queries.__count_bound_key_package_path_start_max_written_i6zcudrzav) NO_GATHER(r27@r26) SEQ_SCAN(r25@r24) NO_GATHER(r25@r24) NO_GATHER(r24) INDEX_ONLY_SCAN(r31@r30 qti_queries.__unclaimed_name_key_identifier_package_path_eyyaav3a6g) NO_GATHER(r31@r30) SEQ_SCAN(r29@r28) NO_GATHER(r29@r28) NO_GATHER(r28) SEQ_SCAN(r34@r33) NO_GATHER(r34@r33) NO_GATHER(r33@r32) NO_GATHER(r32) INDEX_SCAN(r38@r37 qti_queries.__interaction_node_key_package_path_start_sldx2enn5v) NO_GATHER(r38@r37) SEQ_SCAN(r36@r35) NO_GATHER(r36@r35) NO_GATHER(r35) SEQ_SCAN(r43@r42) NO_GATHER(r43@r42) NO_GATHER(r42@r41) INDEX_SCAN(r45@r44 qti.__package_item_ref_pk_nsxil5l733) NO_GATHER(r45@r44) INDEX_SCAN(r47@r46 qti.__document_pk_4kx3ps5ktb) NO_GATHER(r47@r46) JOIN_ORDER(r41@r40 r44@r40 r46@r40) NESTED_LOOP_PLAIN(r44@r40) NESTED_LOOP_PLAIN(r46@r40) NO_GATHER(r41@r40) NO_GATHER(r44@r40) NO_GATHER(r46@r40) INDEX_ONLY_SCAN(r49@r48 qti_queries.__object_identifier_ix_package_path_value_digest_wxzptkliri) NO_GATHER(r49@r48) NO_GATHER(r40@r39) NO_GATHER(r39) INDEX_SCAN(r53@r52 qti.__item_ref_document_pk_ylsc7bhhax) NO_GATHER(r53@r52) SEQ_SCAN(r51@r50) NO_GATHER(r51@r50) NO_GATHER(r50) INDEX_ONLY_SCAN(r57@r56 qti.__attribute_ix_package_path_name_kind_value_digest_nuvl7i75vd) NO_GATHER(r57@r56) SEQ_SCAN(r55@r54) NO_GATHER(r55@r54) NO_GATHER(r54) INDEX_ONLY_SCAN(r60@r59 qti_queries.__naming_item_ref_key_package_path_start_2lqyrwns4c) NO_GATHER(r60@r59) SEQ_SCAN(r58) NO_GATHER(r58) INDEX_SCAN(r64@r63 qti.__literal_pk_aelubxdbzj) NO_GATHER(r64@r63) SEQ_SCAN(r62@r61) NO_GATHER(r62@r61) NO_GATHER(r61) INDEX_ONLY_SCAN(r68@r67 qti_queries.__referable_name_key_package_path_attribute_p5se2qf55p) NO_GATHER(r68@r67) SEQ_SCAN(r66@r65) NO_GATHER(r66@r65) NO_GATHER(r65) INDEX_ONLY_SCAN(r72@r71 qti_queries.__referable_name_key_package_path_attribute_p5se2qf55p) NO_GATHER(r72@r71) SEQ_SCAN(r70@r69) NO_GATHER(r70@r69) NO_GATHER(r69) INDEX_SCAN(r76@r75 qti.__placed_expression_pk_22dfh4b4gx) NO_GATHER(r76@r75) SEQ_SCAN(r74@r73) NO_GATHER(r74@r73) NO_GATHER(r73) SEQ_SCAN(r80@r79) NO_GATHER(r80@r79) SEQ_SCAN(r84@r83) NO_GATHER(r84@r83) NO_GATHER(r83@r82) INDEX_ONLY_SCAN(r86@r85 qti.__canonical_ef_66_a_91_fe_7_c_4_e_691_key_package_7zguhv7x4f) NO_GATHER(r86@r85) JOIN_ORDER(r82@r81 r85@r81) NESTED_LOOP_MEMOIZE(r85@r81) NO_GATHER(r82@r81) NO_GATHER(r85@r81) INDEX_ONLY_SCAN(r93@r92 qti.__canonical_ef_66_a_91_fe_7_c_4_e_691_key_package_7zguhv7x4f) NO_GATHER(r93@r92) JOIN_ORDER(r88@r87 r89@r87 r90@r87) HASH_JOIN(r89@r87) NESTED_LOOP_MEMOIZE(r90@r87) SEQ_SCAN(r88@r87) SEQ_SCAN(r89@r87) NO_GATHER(r88@r87) NO_GATHER(r89@r87) NO_GATHER(r90@r87) JOIN_ORDER(r95@r94 r96@r94 r97@r94) HASH_JOIN(r96@r94) NESTED_LOOP_MEMOIZE(r97@r94) SEQ_SCAN(r95@r94) SEQ_SCAN(r96@r94) NO_GATHER(r95@r94) NO_GATHER(r96@r94) NO_GATHER(r97@r94) INDEX_ONLY_SCAN(r101@r100 qti.__canonical_ef_66_a_91_fe_7_c_4_e_691_key_package_7zguhv7x4f) NO_GATHER(r101@r100) NO_GATHER(r100@r99) NO_GATHER(r103@r102) NO_GATHER(r105@r104) JOIN_ORDER(r78@r77 r99@r77 r102@r77 r104@r77) NESTED_LOOP_PLAIN(r99@r77) NESTED_LOOP_MEMOIZE(r102@r77) NESTED_LOOP_MEMOIZE(r104@r77) NO_GATHER(r78@r77) NO_GATHER(r99@r77) NO_GATHER(r102@r77) NO_GATHER(r104@r77) NO_GATHER(r77) INDEX_ONLY_SCAN(r109@r108 qti.__canonical_b_0308_b_4_e_9_a_96_fffe_ix_package_rckogb6ro7) NO_GATHER(r109@r108) SEQ_SCAN(r107@r106) NO_GATHER(r107@r106) NO_GATHER(r106) INDEX_ONLY_SCAN(r113@r112 qti_queries.__matched_identifier_key_package_path_record_gizdrcdxvi) NO_GATHER(r113@r112) SEQ_SCAN(r111@r110) NO_GATHER(r111@r110) NO_GATHER(r110) INDEX_ONLY_SCAN(r117@r116 qti_queries.__id_binding_key_package_path_id_digest_3sljrxo4f7) NO_GATHER(r117@r116) SEQ_SCAN(r115@r114) NO_GATHER(r115@r114) NO_GATHER(r114) JOIN_ORDER(r119@r118 r120@r118) HASH_JOIN(r120@r118) SEQ_SCAN(r119@r118) NO_GATHER(r119@r118) NO_GATHER(r120@r118) NO_GATHER(r118) INDEX_ONLY_SCAN(r124@r123 qti_queries.__site_path_ix_package_path_start_kind_jvzi5gy2sk) NO_GATHER(r124@r123) SEQ_SCAN(r122@r121) NO_GATHER(r122@r121) NO_GATHER(r121) INDEX_ONLY_SCAN(r128@r127 qti.__site_target_pk_oj7kjo67zv) NO_GATHER(r128@r127) SEQ_SCAN(r126@r125) NO_GATHER(r126@r125) NO_GATHER(r125) INDEX_ONLY_SCAN(r132@r131 qti_queries.__unknown_tail_base_key_assembly_instance_operator_4dfpboobgl) NO_GATHER(r132@r131) SEQ_SCAN(r130@r129) NO_GATHER(r130@r129) NO_GATHER(r129) INDEX_ONLY_SCAN(r135@r134 qti_queries.__site_path_ix_package_path_start_target_7dzkwxd2iu) NO_GATHER(r135@r134) SEQ_SCAN(r133) NO_GATHER(r133) INDEX_ONLY_SCAN(r139@r138 qti_queries.__referable_name_key_package_path_attribute_p5se2qf55p) NO_GATHER(r139@r138) SEQ_SCAN(r137@r136) NO_GATHER(r137@r136) NO_GATHER(r136) INDEX_ONLY_SCAN(r143@r142 qti.__attribute_ix_package_path_name_kind_value_digest_nuvl7i75vd) NO_GATHER(r143@r142) SEQ_SCAN(r141@r140) NO_GATHER(r141@r140) NO_GATHER(r140) JOIN_ORDER(r145@r144 r146@r144) HASH_JOIN(r146@r144) SEQ_SCAN(r145@r144) NO_GATHER(r145@r144) NO_GATHER(r146@r144) NO_GATHER(r144) INDEX_ONLY_SCAN(r150@r149 qti.__canonical_b_0308_b_4_e_9_a_96_fffe_ix_package_rckogb6ro7) NO_GATHER(r150@r149) SEQ_SCAN(r148@r147) NO_GATHER(r148@r147) NO_GATHER(r147) INDEX_SCAN(r154@r153 qti_queries.__expression_key_package_path_start_6smi5xpkb4) NO_GATHER(r154@r153) SEQ_SCAN(r152@r151) NO_GATHER(r152@r151) NO_GATHER(r151) INDEX_ONLY_SCAN(r157@r156 qti_queries.__typed_path_ix_package_type_target_agpteqvglu) NO_GATHER(r157@r156) SEQ_SCAN(r155) NO_GATHER(r155) INDEX_ONLY_SCAN(r161@r160 qti.__placed_expression_pk_22dfh4b4gx) NO_GATHER(r161@r160) SEQ_SCAN(r159@r158) NO_GATHER(r159@r158) NO_GATHER(r158) INDEX_ONLY_SCAN(r165@r164 qti_views.__canonical_39_e_6_c_732589_cf_136_key_assembly_nh5i7qsaz6) NO_GATHER(r165@r164) SEQ_SCAN(r163@r162) NO_GATHER(r163@r162) NO_GATHER(r162) INDEX_ONLY_SCAN(r169@r168 qti_queries.__declaration_table_key_package_path_declaration_b2oewk2egn) NO_GATHER(r169@r168) SEQ_SCAN(r167@r166) NO_GATHER(r167@r166) NO_GATHER(r166) JOIN_ORDER(r171@r170 r172@r170) HASH_JOIN(r172@r170) SEQ_SCAN(r171@r170) NO_GATHER(r171@r170) NO_GATHER(r172@r170) NO_GATHER(r170) INDEX_SCAN(r175@r174 qti_queries.__placed_reference_site_key_assembly_attribute_va6fwluidf) NO_GATHER(r175@r174) SEQ_SCAN(r173) NO_GATHER(r173) INDEX_ONLY_SCAN(r179@r178 qti_queries.__outside_feedback_key_package_path_start_55g5vbt2q2) NO_GATHER(r179@r178) SEQ_SCAN(r177@r176) NO_GATHER(r177@r176) NO_GATHER(r176) INDEX_ONLY_SCAN(r183@r182 qti_queries.__assembled_id_key_assembly_instance_package_id_ic3asq6g3w) NO_GATHER(r183@r182) SEQ_SCAN(r181@r180) NO_GATHER(r181@r180) NO_GATHER(r180) INDEX_ONLY_SCAN(r187@r186 qti_queries.__declaration_table_key_package_path_declaration_b2oewk2egn) NO_GATHER(r187@r186) SEQ_SCAN(r185@r184) NO_GATHER(r185@r184) NO_GATHER(r184) INDEX_SCAN(r191@r190 qti.__interaction_attribute_pk_sbz3kmx43v) NO_GATHER(r191@r190) SEQ_SCAN(r189@r188) NO_GATHER(r189@r188) NO_GATHER(r188) INDEX_ONLY_SCAN(r195@r194 qti_queries.__referable_name_key_package_path_attribute_p5se2qf55p) NO_GATHER(r195@r194) SEQ_SCAN(r193@r192) NO_GATHER(r193@r192) NO_GATHER(r192) INDEX_ONLY_SCAN(r198@r197 qti_queries.__resource_file_document_key_package_path_resource_5kfzzhthx2) NO_GATHER(r198@r197) SEQ_SCAN(r196) NO_GATHER(r196) SEQ_SCAN(r201@r200) NO_GATHER(r201@r200) SEQ_SCAN(r203@r202) NO_GATHER(r203@r202) NO_GATHER(r199) INDEX_ONLY_SCAN(r207@r206 qti_queries.__requirement_met_key_package_path_section_2d3rppjcqx) NO_GATHER(r207@r206) SEQ_SCAN(r205@r204) NO_GATHER(r205@r204) NO_GATHER(r204) INDEX_ONLY_SCAN(r211@r210 qti_queries.__listed_lang_key_package_path_general_lang_adyebmerr5) NO_GATHER(r211@r210) SEQ_SCAN(r209@r208) NO_GATHER(r209@r208) NO_GATHER(r208) INDEX_SCAN(r215@r214 qti_queries.__operand_of_ix_assembly_instance_package_path_45rrdjiks3) NO_GATHER(r215@r214) SEQ_SCAN(r213@r212) NO_GATHER(r213@r212) NO_GATHER(r212) INDEX_ONLY_SCAN(r219@r218 qti.__literal_typed_pk_uqez5pzkc2) NO_GATHER(r219@r218) SEQ_SCAN(r217@r216) NO_GATHER(r217@r216) NO_GATHER(r216) SEQ_SCAN(r223@r222) NO_GATHER(r223@r222) INDEX_SCAN(r225@r224 qti.__canonical_1_e_6_fe_54_af_4_e_619_e_3_key_package_ov3dfpxyql) NO_GATHER(r225@r224) JOIN_ORDER(r222@r221 r224@r221) NESTED_LOOP_PLAIN(r224@r221) NO_GATHER(r222@r221) NO_GATHER(r224@r221) INDEX_ONLY_SCAN(r229@r228 qti.__attribute_pk_7dwyp2j4rn) NO_GATHER(r229@r228) SEQ_SCAN(r227@r226) NO_GATHER(r227@r226) NO_GATHER(r220) INDEX_ONLY_SCAN(r233@r232 qti_queries.__mapped_response_declaration_key_package_path_ydghrusdkh) NO_GATHER(r233@r232) SEQ_SCAN(r231@r230) NO_GATHER(r231@r230) NO_GATHER(r230) INDEX_ONLY_SCAN(r237@r236 qti_queries.__assembled_catalog_key_assembly_id_digest_package_3blxjixdwi) NO_GATHER(r237@r236) SEQ_SCAN(r235@r234) NO_GATHER(r235@r234) NO_GATHER(r234) SEQ_SCAN(r240@r239) NO_GATHER(r240@r239) NO_GATHER(r239@r238) NO_GATHER(r238) INDEX_ONLY_SCAN(r244@r243 qti_queries.__assembled_id_ix_assembly_package_id_digest_g7itlruxrs) NO_GATHER(r244@r243) SEQ_SCAN(r242@r241) NO_GATHER(r242@r241) NO_GATHER(r241) INDEX_ONLY_SCAN(r248@r247 qti_queries.__unknown_operand_base_key_assembly_instance_d6gmebabk4) NO_GATHER(r248@r247) SEQ_SCAN(r246@r245) NO_GATHER(r246@r245) NO_GATHER(r245) INDEX_ONLY_SCAN(r252@r251 qti_queries.__item_ref_table_key_package_path_start_table_umh6eg7pfl) NO_GATHER(r252@r251) SEQ_SCAN(r250@r249) NO_GATHER(r250@r249) NO_GATHER(r249) INDEX_ONLY_SCAN(r255@r254 qti_queries.__instance_document_key_package_document_x2gmtpztpf) NO_GATHER(r255@r254) SEQ_SCAN(r253) NO_GATHER(r253) INDEX_SCAN(r259@r258 qti.__attribute_pk_7dwyp2j4rn) NO_GATHER(r259@r258) SEQ_SCAN(r257@r256) NO_GATHER(r257@r256) NO_GATHER(r256) SEQ_SCAN(r262@r261) NO_GATHER(r262@r261) INDEX_ONLY_SCAN(r266@r265 qti.__variable_ref_pk_xysknydg4p) NO_GATHER(r266@r265) SEQ_SCAN(r264@r263) NO_GATHER(r264@r263) NO_GATHER(r260) INDEX_ONLY_SCAN(r269@r268 qti_queries.__placed_expression_site_key_assembly_instance_3bvrqexlxd) NO_GATHER(r269@r268) SEQ_SCAN(r267) NO_GATHER(r267) INDEX_ONLY_SCAN(r273@r272 qti_queries.__trimmed_mark_key_package_path_fragment_value_ph5yyec5ja) NO_GATHER(r273@r272) SEQ_SCAN(r271@r270) NO_GATHER(r271@r270) NO_GATHER(r270) INDEX_SCAN(r277@r276 qti.__attribute_pk_7dwyp2j4rn) NO_GATHER(r277@r276) SEQ_SCAN(r275@r274) NO_GATHER(r275@r274) NO_GATHER(r274) INDEX_ONLY_SCAN(r281@r280 qti.__canonical_b_0308_b_4_e_9_a_96_fffe_ix_package_rckogb6ro7) NO_GATHER(r281@r280) SEQ_SCAN(r279@r278) NO_GATHER(r279@r278) NO_GATHER(r278) INDEX_ONLY_SCAN(r285@r284 qti_queries.__forward_branch_rule_key_assembly_instance_package_hzgjxruiax) NO_GATHER(r285@r284) SEQ_SCAN(r283@r282) NO_GATHER(r283@r282) NO_GATHER(r282) INDEX_SCAN(r289@r288 qti_queries.__item_mode_key_package_path_7nhohbjuca) NO_GATHER(r289@r288) SEQ_SCAN(r287@r286) NO_GATHER(r287@r286) NO_GATHER(r286) INDEX_ONLY_SCAN(r293@r292 qti.__item_ref_document_pk_ylsc7bhhax) NO_GATHER(r293@r292) SEQ_SCAN(r291@r290) NO_GATHER(r291@r290) NO_GATHER(r290) INDEX_SCAN(r297@r296 qti.__resource_document_pk_rxwn2mdki3) NO_GATHER(r297@r296) SEQ_SCAN(r295@r294) NO_GATHER(r295@r294) NO_GATHER(r294) INDEX_ONLY_SCAN(r301@r300 qti_queries.__item_ref_table_key_package_path_start_table_umh6eg7pfl) NO_GATHER(r301@r300) SEQ_SCAN(r299@r298) NO_GATHER(r299@r298) NO_GATHER(r298) INDEX_ONLY_SCAN(r305@r304 qti_queries.__resolved_branch_rule_key_assembly_instance_icwmnzuzvk) NO_GATHER(r305@r304) SEQ_SCAN(r303@r302) NO_GATHER(r303@r302) NO_GATHER(r302) INDEX_ONLY_SCAN(r308@r307 qti_queries.__resource_file_path_key_package_path_resource_twei6wi334) NO_GATHER(r308@r307) SEQ_SCAN(r306) NO_GATHER(r306) INDEX_ONLY_SCAN(r311@r310 qti_queries.__share_source_key_package_path_start_uaqocfslil) NO_GATHER(r311@r310) SEQ_SCAN(r309) NO_GATHER(r309) SEQ_SCAN(r313@r312) NO_GATHER(r313@r312) NO_GATHER(r312) INDEX_ONLY_SCAN(r317@r316 qti.__canonical_b_0308_b_4_e_9_a_96_fffe_ix_package_rckogb6ro7) NO_GATHER(r317@r316) SEQ_SCAN(r315@r314) NO_GATHER(r315@r314) NO_GATHER(r314) INDEX_ONLY_SCAN(r321@r320 qti_queries.__other_vocabulary_type_key_package_path_type_vttl5qdgsn) NO_GATHER(r321@r320) SEQ_SCAN(r319@r318) NO_GATHER(r319@r318) NO_GATHER(r318) JOIN_ORDER(r323@r322 r324@r322) HASH_JOIN(r324@r322) SEQ_SCAN(r323@r322) NO_GATHER(r323@r322) NO_GATHER(r324@r322) NO_GATHER(r322) JOIN_ORDER(r327@r326 r328@r326 r329@r326 r330@r326 r331@r326 r333@r326) HASH_JOIN(r328@r326) HASH_JOIN(r329@r326) HASH_JOIN(r330@r326) NESTED_LOOP_MEMOIZE(r331@r326) NESTED_LOOP_PLAIN(r333@r326) SEQ_SCAN(r327@r326) SEQ_SCAN(r328@r326) SEQ_SCAN(r329@r326) SEQ_SCAN(r330@r326) NO_GATHER(r327@r326) NO_GATHER(r328@r326) NO_GATHER(r329@r326) NO_GATHER(r330@r326) NO_GATHER(r331@r326) NO_GATHER(r333@r326) INDEX_ONLY_SCAN(r344@r343 qti.__canonical_1_eb_62_e_46_d_2_d_50661_key_assembly_au7jfmjhdk) NO_GATHER(r344@r343) JOIN_ORDER(r336@r335 r337@r335 r338@r335 r339@r335 r341@r335) HASH_JOIN(r337@r335) HASH_JOIN(r338@r335) NESTED_LOOP_MEMOIZE(r339@r335) NESTED_LOOP_MEMOIZE(r341@r335) SEQ_SCAN(r336@r335) SEQ_SCAN(r337@r335) SEQ_SCAN(r338@r335) NO_GATHER(r336@r335) NO_GATHER(r337@r335) NO_GATHER(r338@r335) NO_GATHER(r339@r335) NO_GATHER(r341@r335) INDEX_ONLY_SCAN(r354@r353 qti.__canonical_1_eb_62_e_46_d_2_d_50661_key_assembly_au7jfmjhdk) NO_GATHER(r354@r353) JOIN_ORDER(r346@r345 r347@r345 r348@r345 r349@r345 r351@r345) HASH_JOIN(r347@r345) HASH_JOIN(r348@r345) NESTED_LOOP_MEMOIZE(r349@r345) NESTED_LOOP_MEMOIZE(r351@r345) SEQ_SCAN(r346@r345) SEQ_SCAN(r347@r345) SEQ_SCAN(r348@r345) NO_GATHER(r346@r345) NO_GATHER(r347@r345) NO_GATHER(r348@r345) NO_GATHER(r349@r345) NO_GATHER(r351@r345) INDEX_ONLY_SCAN(r356@r355 qti_queries.__placed_test_reference_key_assembly_attribute_xonynstbmv) NO_GATHER(r356@r355) NO_GATHER(r325) INDEX_SCAN(r360@r359 qti.__attribute_pk_7dwyp2j4rn) NO_GATHER(r360@r359) SEQ_SCAN(r358@r357) NO_GATHER(r358@r357) NO_GATHER(r357) INDEX_ONLY_SCAN(r364@r363 qti_queries.__filtered_section_key_package_assembly_path_start_k474ec3hxw) NO_GATHER(r364@r363) SEQ_SCAN(r362@r361) NO_GATHER(r362@r361) NO_GATHER(r361) INDEX_ONLY_SCAN(r368@r367 qti_queries.__referable_name_key_package_path_attribute_p5se2qf55p) NO_GATHER(r368@r367) SEQ_SCAN(r366@r365) NO_GATHER(r366@r365) NO_GATHER(r365) INDEX_SCAN(r372@r371 qti_queries.__operand_of_ix_assembly_instance_package_path_45rrdjiks3) NO_GATHER(r372@r371) SEQ_SCAN(r370@r369) NO_GATHER(r370@r369) NO_GATHER(r369) INDEX_ONLY_SCAN(r376@r375 qti_views.__typed_declaration_name_key_package_path_start_q5xbvw6hvw) NO_GATHER(r376@r375) SEQ_SCAN(r374@r373) NO_GATHER(r374@r373) NO_GATHER(r373) INDEX_ONLY_SCAN(r380@r379 qti_queries.__operand_of_ix_assembly_instance_package_path_base_bqj2di3a63) NO_GATHER(r380@r379) SEQ_SCAN(r378@r377) NO_GATHER(r378@r377) NO_GATHER(r377) INDEX_ONLY_SCAN(r384@r383 qti_views.__id_value_ix_package_id_digest_owner_path_start_t4p5ii5cos) NO_GATHER(r384@r383) SEQ_SCAN(r382@r381) NO_GATHER(r382@r381) NO_GATHER(r381) INDEX_ONLY_SCAN(r388@r387 qti.__open_element_type_pk_osb6ag24xx) NO_GATHER(r388@r387) SEQ_SCAN(r386@r385) NO_GATHER(r386@r385) NO_GATHER(r385) INDEX_ONLY_SCAN(r391@r390 qti.__canonical_b_0308_b_4_e_9_a_96_fffe_ix_package_rckogb6ro7) NO_GATHER(r391@r390) SEQ_SCAN(r389) NO_GATHER(r389) INDEX_ONLY_SCAN(r395@r394 qti_queries.__bounded_selection_key_package_path_section_itma52pkeo) NO_GATHER(r395@r394) SEQ_SCAN(r393@r392) NO_GATHER(r393@r392) NO_GATHER(r392) INDEX_ONLY_SCAN(r398@r397 qti_queries.__choice_interaction_ix_package_path_start_6s6lbj54x4) NO_GATHER(r398@r397) SEQ_SCAN(r396) NO_GATHER(r396) INDEX_ONLY_SCAN(r402@r401 qti_queries.__site_path_ix_package_path_start_kind_jvzi5gy2sk) NO_GATHER(r402@r401) SEQ_SCAN(r400@r399) NO_GATHER(r400@r399) NO_GATHER(r399) INDEX_ONLY_SCAN(r406@r405 qti_views.__ssml_value_ix_package_path_kind_fragment_value_ud2yipei5r) NO_GATHER(r406@r405) SEQ_SCAN(r404@r403) NO_GATHER(r404@r403) NO_GATHER(r403) INDEX_SCAN(r410@r409 qti.__placed_variable_ref_pk_raoqh7fl2q) NO_GATHER(r410@r409) SEQ_SCAN(r408@r407) NO_GATHER(r408@r407) NO_GATHER(r407) INDEX_ONLY_SCAN(r414@r413 qti_queries.__expression_operand_ix_package_path_operator_rank_5dcd54jhzg) NO_GATHER(r414@r413) SEQ_SCAN(r412@r411) NO_GATHER(r412@r411) NO_GATHER(r411) INDEX_ONLY_SCAN(r417@r416 qti_queries.__tolerance_token_key_package_path_start_at_boll5kqoiz) NO_GATHER(r417@r416) SEQ_SCAN(r415) NO_GATHER(r415) JOIN_ORDER(r419@r418 r420@r418) HASH_JOIN(r420@r418) SEQ_SCAN(r419@r418) NO_GATHER(r419@r418) NO_GATHER(r420@r418) NO_GATHER(r418) INDEX_ONLY_SCAN(r424@r423 qti_queries.__referable_name_key_package_path_attribute_p5se2qf55p) NO_GATHER(r424@r423) SEQ_SCAN(r422@r421) NO_GATHER(r422@r421) NO_GATHER(r421) INDEX_ONLY_SCAN(r428@r427 qti_queries.__head_document_key_package_path_ki44jgabyi) NO_GATHER(r428@r427) INDEX_SCAN(r426@r425 qti.__instance_ix_start_package_capwbknxpj_i3wmes3nbl) NO_GATHER(r426@r425) NO_GATHER(r425) INDEX_ONLY_SCAN(r432@r431 qti_queries.__apply_argument_pair_ix_package_path_apply_4rxx5lh4fp) NO_GATHER(r432@r431) SEQ_SCAN(r430@r429) NO_GATHER(r430@r429) NO_GATHER(r429) INDEX_ONLY_SCAN(r436@r435 qti_queries.__outside_feedback_key_package_path_start_55g5vbt2q2) NO_GATHER(r436@r435) SEQ_SCAN(r434@r433) NO_GATHER(r434@r433) NO_GATHER(r433) INDEX_ONLY_SCAN(r440@r439 qti_queries.__referable_name_key_package_path_attribute_p5se2qf55p) NO_GATHER(r440@r439) SEQ_SCAN(r438@r437) NO_GATHER(r438@r437) NO_GATHER(r437) INDEX_ONLY_SCAN(r444@r443 qti.__share_fragment_pk_w7lv43thb6) NO_GATHER(r444@r443) SEQ_SCAN(r442@r441) NO_GATHER(r442@r441) NO_GATHER(r441) INDEX_ONLY_SCAN(r448@r447 qti_queries.__item_trait_key_package_path_trait_owzcycghm3) NO_GATHER(r448@r447) SEQ_SCAN(r446@r445) NO_GATHER(r446@r445) NO_GATHER(r445) INDEX_SCAN(r452@r451 qti.__placed_variable_ref_pk_raoqh7fl2q) NO_GATHER(r452@r451) SEQ_SCAN(r450@r449) NO_GATHER(r450@r449) NO_GATHER(r449) JOIN_ORDER(r454@r453 r455@r453) HASH_JOIN(r455@r453) SEQ_SCAN(r454@r453) NO_GATHER(r454@r453) NO_GATHER(r455@r453) NO_GATHER(r453) INDEX_ONLY_SCAN(r459@r458 qti_queries.__count_bound_key_package_path_start_max_written_i6zcudrzav) NO_GATHER(r459@r458) SEQ_SCAN(r457@r456) NO_GATHER(r457@r456) NO_GATHER(r456) INDEX_ONLY_SCAN(r463@r462 qti_queries.__unread_type_href_ix_package_target_poe3n47uay) NO_GATHER(r463@r462) SEQ_SCAN(r461@r460) NO_GATHER(r461@r460) NO_GATHER(r460) INDEX_ONLY_SCAN(r467@r466 qti.__canonical_b_0308_b_4_e_9_a_96_fffe_ix_package_rckogb6ro7) NO_GATHER(r467@r466) SEQ_SCAN(r465@r464) NO_GATHER(r465@r464) NO_GATHER(r464) INDEX_ONLY_SCAN(r471@r470 qti_queries.__declaration_table_key_package_path_declaration_b2oewk2egn) NO_GATHER(r471@r470) SEQ_SCAN(r469@r468) NO_GATHER(r469@r468) NO_GATHER(r468) INDEX_ONLY_SCAN(r475@r474 qti_views.__catalog_id_key_package_path_id_digest_mciepy4knc) NO_GATHER(r475@r474) SEQ_SCAN(r473@r472) NO_GATHER(r473@r472) NO_GATHER(r472) INDEX_ONLY_SCAN(r478@r477 qti_queries.__resource_file_outside_key_package_path_resource_kkffj6zm4p) NO_GATHER(r478@r477) SEQ_SCAN(r476) NO_GATHER(r476) SEQ_SCAN(r480@r479) NO_GATHER(r480@r479) NO_GATHER(r479) INDEX_ONLY_SCAN(r484@r483 qti_queries.__placed_test_reference_key_assembly_attribute_xonynstbmv) NO_GATHER(r484@r483) SEQ_SCAN(r482@r481) NO_GATHER(r482@r481) NO_GATHER(r481) INDEX_ONLY_SCAN(r487@r486 qti_queries.__sole_reading_key_assembly_attribute_instance_okz5v52jao) NO_GATHER(r487@r486) SEQ_SCAN(r485) NO_GATHER(r485) INDEX_ONLY_SCAN(r491@r490 qti_queries.__unclaimed_name_key_identifier_package_path_eyyaav3a6g) NO_GATHER(r491@r490) SEQ_SCAN(r489@r488) NO_GATHER(r489@r488) NO_GATHER(r488) INDEX_ONLY_SCAN(r495@r494 qti_queries.__free_mapping_target_key_package_path_start_n55dhzi354) NO_GATHER(r495@r494) SEQ_SCAN(r493@r492) NO_GATHER(r493@r492) NO_GATHER(r492) INDEX_SCAN(r498@r497 qti_queries.__site_key_package_path_start_xrrx2loy23) NO_GATHER(r498@r497) SEQ_SCAN(r496) NO_GATHER(r496) INDEX_ONLY_SCAN(r502@r501 qti.__canonical_b_0308_b_4_e_9_a_96_fffe_ix_package_rckogb6ro7) NO_GATHER(r502@r501) SEQ_SCAN(r500@r499) NO_GATHER(r500@r499) NO_GATHER(r499) JOIN_ORDER(r504@r503 r505@r503) HASH_JOIN(r505@r503) SEQ_SCAN(r504@r503) NO_GATHER(r504@r503) NO_GATHER(r505@r503) NO_GATHER(r503) INDEX_ONLY_SCAN(r509@r508 qti_queries.__apply_argument_ix_package_path_apply_hcj67o6qdi) NO_GATHER(r509@r508) SEQ_SCAN(r507@r506) NO_GATHER(r507@r506) NO_GATHER(r506) INDEX_ONLY_SCAN(r512@r511 qti_queries.__entry_file_target_key_package_target_ivtdkee77u) NO_GATHER(r512@r511) SEQ_SCAN(r510) NO_GATHER(r510) INDEX_ONLY_SCAN(r516@r515 qti_queries.__matched_title_key_package_path_record_j3pkkohpnf) NO_GATHER(r516@r515) SEQ_SCAN(r514@r513) NO_GATHER(r514@r513) NO_GATHER(r513) INDEX_SCAN(r520@r519 qti_queries.__operand_of_ix_assembly_instance_package_path_45rrdjiks3) NO_GATHER(r520@r519) SEQ_SCAN(r518@r517) NO_GATHER(r518@r517) NO_GATHER(r517) INDEX_ONLY_SCAN(r524@r523 qti.__site_target_pk_oj7kjo67zv) NO_GATHER(r524@r523) SEQ_SCAN(r522@r521) NO_GATHER(r522@r521) NO_GATHER(r521) INDEX_ONLY_SCAN(r528@r527 qti_queries.__id_binding_key_id_digest_owner_package_path_cgwgzupabc) NO_GATHER(r528@r527) SEQ_SCAN(r526@r525) NO_GATHER(r526@r525) NO_GATHER(r525) INDEX_SCAN(r531@r530 qti_queries.__bound_variable_key_package_path_identifier_ngvq53wpd3) NO_GATHER(r531@r530) SEQ_SCAN(r529) NO_GATHER(r529) INDEX_ONLY_SCAN(r534@r533 qti.__canonical_b_0308_b_4_e_9_a_96_fffe_ix_package_rckogb6ro7) NO_GATHER(r534@r533) SEQ_SCAN(r532) NO_GATHER(r532) INDEX_ONLY_SCAN(r538@r537 qti_queries.__table_header_key_package_path_table_id_digest_ll7spl6q4s) NO_GATHER(r538@r537) SEQ_SCAN(r536@r535) NO_GATHER(r536@r535) NO_GATHER(r535) INDEX_ONLY_SCAN(r542@r541 qti_queries.__object_identifier_ix_package_path_value_digest_wxzptkliri) NO_GATHER(r542@r541) SEQ_SCAN(r540@r539) NO_GATHER(r540@r539) NO_GATHER(r539) INDEX_ONLY_SCAN(r546@r545 qti.__canonical_b_0308_b_4_e_9_a_96_fffe_ix_package_rckogb6ro7) NO_GATHER(r546@r545) SEQ_SCAN(r544@r543) NO_GATHER(r544@r543) NO_GATHER(r543) INDEX_ONLY_SCAN(r550@r549 qti_queries.__declaration_table_key_package_path_declaration_b2oewk2egn) NO_GATHER(r550@r549) SEQ_SCAN(r548@r547) NO_GATHER(r548@r547) NO_GATHER(r547) INDEX_ONLY_SCAN(r554@r553 qti.__instance_ix_package_start_document_ywontbbqhm) NO_GATHER(r554@r553) SEQ_SCAN(r552@r551) NO_GATHER(r552@r551) NO_GATHER(r551) JOIN_ORDER(r556@r555 r557@r555) HASH_JOIN(r557@r555) SEQ_SCAN(r556@r555) NO_GATHER(r556@r555) NO_GATHER(r557@r555) NO_GATHER(r555) INDEX_ONLY_SCAN(r561@r560 qti_queries.__operand_of_ix_assembly_instance_package_path_base_bqj2di3a63) NO_GATHER(r561@r560) SEQ_SCAN(r559@r558) NO_GATHER(r559@r558) NO_GATHER(r558) INDEX_ONLY_SCAN(r565@r564 qti_queries.__item_scoped_reading_key_assembly_package_path_css7qqtyxb) NO_GATHER(r565@r564) SEQ_SCAN(r563@r562) NO_GATHER(r563@r562) NO_GATHER(r562) INDEX_ONLY_SCAN(r569@r568 qti_queries.__dependency_resolved_key_package_start_target_37arqbbftn) NO_GATHER(r569@r568) SEQ_SCAN(r567@r566) NO_GATHER(r567@r566) NO_GATHER(r566) JOIN_ORDER(r571@r570 r572@r570) HASH_JOIN(r572@r570) SEQ_SCAN(r571@r570) NO_GATHER(r571@r570) NO_GATHER(r572@r570) NO_GATHER(r570) INDEX_ONLY_SCAN(r575@r574 qti_queries.__item_ref_resource_key_package_path_start_target_7y6k722gs5) NO_GATHER(r575@r574) SEQ_SCAN(r573) NO_GATHER(r573) JOIN_ORDER(r577@r576 r578@r576) HASH_JOIN(r578@r576) SEQ_SCAN(r577@r576) NO_GATHER(r577@r576) NO_GATHER(r578@r576) NO_GATHER(r576) INDEX_ONLY_SCAN(r582@r581 qti_queries.__expression_operand_ix_package_path_operator_rank_5dcd54jhzg) NO_GATHER(r582@r581) SEQ_SCAN(r580@r579) NO_GATHER(r580@r579) NO_GATHER(r579) INDEX_SCAN(r586@r585 qti_queries.__expression_key_package_path_start_6smi5xpkb4) NO_GATHER(r586@r585) SEQ_SCAN(r584@r583) NO_GATHER(r584@r583) NO_GATHER(r583)",
-				"locks": 6279,
+				"locks": 6280,
 				"name": "04-validate.sql",
 				"steps": [
 					{
@@ -73101,7 +73169,7 @@
 			},
 			{
 				"advice": "NO_GATHER(r1) NO_GATHER(r2)",
-				"locks": 1939,
+				"locks": 1943,
 				"name": "05-publish.sql",
 				"steps": [
 					{
@@ -75009,7 +75077,7 @@
 						"kind": "digest"
 					},
 					{
-						"digest": "d4c5dcba7d47cc3944e44997ce69c59773aaeaf30d149c41bafda3b2289cf0e8",
+						"digest": "b757cb99716f0064f64aea35868ed50bd9b8645387aaad6d56542e43dc4e76d1",
 						"kind": "digest"
 					},
 					{
@@ -75345,7 +75413,7 @@
 						"kind": "digest"
 					},
 					{
-						"digest": "52a6114e02f0db51cecee181ae916a9edc1ba12dd3e5d926e5d30d8cbcbeb067",
+						"digest": "abd13111924cb94da63119ba46b7e438c0e3b652074545b74f62f33a114cf744",
 						"kind": "digest"
 					},
 					{
@@ -75453,7 +75521,7 @@
 						"kind": "digest"
 					},
 					{
-						"digest": "8cd48b88e0906275d6949235ea04e42e95522477c4755bc2acbe0d8e15915e1b",
+						"digest": "6e40fb1048037a044b178946744aa195b477225950b503643528ac5e5c1e6940",
 						"kind": "digest"
 					},
 					{
@@ -80196,7 +80264,7 @@
 		"schema": "qti",
 		"schemaName": "Qti",
 		"source": "f9ad291b6fb76264456bfb9f9a7ac9ab3581ddbfc7f2181a3b6e22961ea38b1b",
-		"target": "9a287138f09ce3ddb803bbeb5504baed894ad04dad177d62c143e345eeca918b"
+		"target": "deb6fc59abe73e904b11d01d1fa1d33dad8f4f39bae00d23ab13afe7ae3fe8a5"
 	},
-	"seal": "b03458b642d1e22fe7a037e2488b1181a883a2698dc3ac0a1727cad08fd49a74"
+	"seal": "b7e8ddf169c5e02407c4893b47450052f4966182d7286887ca513281bb1ef016"
 }

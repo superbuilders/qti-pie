@@ -12,6 +12,8 @@ CREATE INDEX "__data_ssml_property_ix_member_package_path_start_3ibi7dhxxr" ON "
 
 CREATE INDEX "__document_ix_package_assembled_ha7ljzwdc5" ON "qti"."document" USING btree ("package", "assembled");
 
+CREATE INDEX "__entry_ix_kind_package_yhdhuojqmy" ON "qti"."entry" USING btree ("kind", "package");
+
 CREATE INDEX "__file_ix_package_path_scope_7xmywfgdth" ON "qti"."file" USING btree ("package", "path", "scope");
 
 CREATE INDEX "__file_path_ix_package_target_bcslhqdpz7" ON "qti"."file_path" USING btree ("package", "target");
@@ -299,6 +301,8 @@ COMMENT ON INDEX "qti"."__data_ssml_property_ix_member_package_path_start_yctyt4
 COMMENT ON INDEX "qti"."__data_ssml_property_ix_member_package_path_start_3ibi7dhxxr" IS 'btree index DataSsmlProperty(member, package, path, start, nameDigest)';
 
 COMMENT ON INDEX "qti"."__document_ix_package_assembled_ha7ljzwdc5" IS 'btree index Document(package, assembled)';
+
+COMMENT ON INDEX "qti"."__entry_ix_kind_package_yhdhuojqmy" IS 'btree index Entry(kind, package)';
 
 COMMENT ON INDEX "qti"."__file_ix_package_path_scope_7xmywfgdth" IS 'btree index File(package, path, scope)';
 

@@ -48581,6 +48581,24 @@
 							"triggerLaws": [],
 							"upkept": []
 						},
+						"name": "XmlDeclarationForm"
+					},
+					{
+						"facts": {
+							"containments": [],
+							"countedGroups": [],
+							"exclusions": [],
+							"families": [],
+							"generated": [],
+							"inserts": {
+								"kind": "repeatable"
+							},
+							"keys": [],
+							"primary": [],
+							"references": [],
+							"triggerLaws": [],
+							"upkept": []
+						},
 						"name": "XmlStandalone"
 					},
 					{
@@ -90704,6 +90722,48 @@
 						"kind": "primary"
 					},
 					"unique": true
+				},
+				{
+					"keys": [
+						{
+							"column": {
+								"field": "kind",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "package",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						}
+					],
+					"method": "btree",
+					"ref": {
+						"method": "btree",
+						"name": {
+							"name": "__entry_ix_kind_package_yhdhuojqmy",
+							"schema": "qti"
+						},
+						"returns": true,
+						"stores": [
+							"kind",
+							"package"
+						]
+					},
+					"relation": "Entry",
+					"standing": {
+						"kind": "created"
+					},
+					"unique": false
 				},
 				{
 					"keys": [
@@ -156425,6 +156485,7 @@
 				"\"qti\".\"declaration_kind\"": "ws4wy5oir5",
 				"\"qti\".\"document_type\"": "pl6qbfadrq",
 				"\"qti\".\"domain_primitive\"": "l4igyims6c",
+				"\"qti\".\"entry_body\"": "ys45fdzat7",
 				"\"qti\".\"entry_kind\"": "iaw7sbsa2f",
 				"\"qti\".\"flag\"": "7yzegpsyeg",
 				"\"qti\".\"follow_set\"": "xshwrh5cz4",
@@ -156453,6 +156514,8 @@
 				"\"qti\".\"value_cardinality\"": "pzk5p72c2m",
 				"\"qti\".\"value_domain\"": "xjdg5bodol",
 				"\"qti\".\"white_space\"": "syzwm2rvwc",
+				"\"qti\".\"xml_declaration\"": "c5n4y4v7zx",
+				"\"qti\".\"xml_declaration_form\"": "762oyrrf2x",
 				"\"qti\".\"xml_standalone\"": "moi662z3eq"
 			},
 			"functions": {
@@ -158276,6 +158339,8 @@
 				"\"qti\".\"__value_domain_names_snksn6omvh\"": {"kind":"invoker","reach":"ganlb7x56d"},
 				"\"qti\".\"__white_space_live_ywok3yue3q\"": {"kind":"invoker","reach":"ganlb7x56d"},
 				"\"qti\".\"__white_space_names_i54twzbo55\"": {"kind":"invoker","reach":"ganlb7x56d"},
+				"\"qti\".\"__xml_declaration_form_live_mpwuegcry6\"": {"kind":"invoker","reach":"ganlb7x56d"},
+				"\"qti\".\"__xml_declaration_form_names_nw6u2qwthn\"": {"kind":"invoker","reach":"ganlb7x56d"},
 				"\"qti\".\"__xml_standalone_live_ql62ubmw6y\"": {"kind":"invoker","reach":"ganlb7x56d"},
 				"\"qti\".\"__xml_standalone_names_psf7bszcug\"": {"kind":"invoker","reach":"ganlb7x56d"}
 			},
@@ -159308,6 +159373,7 @@
 				"75tetfsu7e": {"calls":[],"guarded":[{"reach":"r33bm4awhd","when":{"kind":"and","of":[{"kind":"rows","side":"added","table":"\"qti\".\"__stored_ckg5ogxqxc\""}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"rows","side":"added","table":"\"qti\".\"__stored_ckg5ogxqxc\""}}]}}],"queries":[5574],"raises":[],"reads":[],"types":["\"qti\".\"__delta_news_canonical_7129043_d_57781_d_9_a_mxdbqpv4dx\""],"writes":[]},
 				"75thburahn": {"calls":[],"guarded":[{"reach":"zjfjekrepc","when":{"kind":"and","of":[{"kind":"written","table":"\"qti_queries\".\"__stored_c5ykkik74s\""}]}},{"reach":"kyfxdj4dqe","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"written","table":"\"qti_queries\".\"__stored_c5ykkik74s\""}}]}},{"reach":"a7d4frxkl5","when":{"kind":"and","of":[{"kind":"written","table":"\"qti_queries\".\"__stored_327wep26ml\""}]}},{"reach":"f64etqrqmn","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"written","table":"\"qti_queries\".\"__stored_327wep26ml\""}}]}},{"reach":"hdy5dh3o4u","when":{"kind":"and","of":[{"kind":"or","of":[{"kind":"standing","side":"added","table":"\"qti_queries\".\"__stored_c5ykkik74s\""},{"kind":"standing","side":"removed","table":"\"qti_queries\".\"__stored_327wep26ml\""}]}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"or","of":[{"kind":"standing","side":"added","table":"\"qti_queries\".\"__stored_c5ykkik74s\""},{"kind":"standing","side":"removed","table":"\"qti_queries\".\"__stored_327wep26ml\""}]}}]}}],"queries":[],"raises":[],"reads":[],"types":[],"writes":[]},
 				"75whnspxll": {"calls":["\"qti\".\"__upkeep_named_item_ref_sxbvs7oelz\""],"guarded":[],"queries":[5023],"raises":[],"reads":[],"types":[],"writes":[]},
+				"762oyrrf2x": {"calls":["\"qti\".\"__xml_declaration_form_live_mpwuegcry6\""],"guarded":[],"queries":[],"raises":[],"reads":[],"types":[],"writes":[]},
 				"76326ectem": {"calls":[],"guarded":[],"queries":[288,3427,6092],"raises":[],"reads":["\"qti\".\"__judge_log_klwo2xt3mg\""],"types":[],"writes":[{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"qti\".\"__judge_log_klwo2xt3mg\""},{"event":{"kind":"insert"},"relation":"\"qti\".\"__judge_log_klwo2xt3mg\""}]},
 				"76cm3immvw": {"calls":["\"qti\".\"__judge_net_table_header_ma4nrcphan\""],"guarded":[],"queries":[274],"raises":[],"reads":[],"types":[],"writes":[]},
 				"76dkpjgv75": {"calls":[],"guarded":[{"reach":"mbtg57byub","when":{"kind":"and","of":[{"kind":"rows","side":"added","table":"\"qti_queries\".\"__stored_gne5g3nz3m\""}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"rows","side":"added","table":"\"qti_queries\".\"__stored_gne5g3nz3m\""}}]}}],"queries":[1824],"raises":[],"reads":[],"types":["\"qti\".\"__delta_news_untargeted_item_ref_yzcnpfciuq\""],"writes":[]},
@@ -159929,6 +159995,7 @@
 				"c42rnhflz3": {"calls":[],"guarded":[{"reach":"p4ebwpfzwd","when":{"kind":"and","of":[{"kind":"or","of":[{"kind":"rows","side":"added","table":"\"qti_views\".\"__stored_6uxwnaen2d\""},{"kind":"rows","side":"removed","table":"\"qti_views\".\"__stored_6uxwnaen2d\""}]}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"or","of":[{"kind":"rows","side":"added","table":"\"qti_views\".\"__stored_6uxwnaen2d\""},{"kind":"rows","side":"removed","table":"\"qti_views\".\"__stored_6uxwnaen2d\""}]}}]}}],"queries":[3083,4530,5931],"raises":[],"reads":[],"types":["\"qti\".\"__delta_news_canonical_2_b_3966_f_7_a_455583_f_gaxur63raz\"","\"qti\".\"__delta_olds_canonical_2_b_3966_f_7_a_455583_f_zocu6vttyp\""],"writes":[]},
 				"c4bu77ycmr": {"calls":[],"guarded":[{"reach":"qneuosaauc","when":{"kind":"and","of":[{"atLeast":3,"kind":"firing"}]}},{"reach":"vhlu5mfdlw","when":{"kind":"and","of":[{"kind":"not","of":{"atLeast":3,"kind":"firing"}},{"kind":"and","of":[{"atLeast":2,"kind":"firing"},{"kind":"not","of":{"atLeast":3,"kind":"firing"}}]}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"atLeast":3,"kind":"firing"}},{"kind":"not","of":{"kind":"and","of":[{"atLeast":2,"kind":"firing"},{"kind":"not","of":{"atLeast":3,"kind":"firing"}}]}}]}}],"queries":[554,7576],"raises":[],"reads":["\"qti\".\"__judge_log_klwo2xt3mg\"","\"qti\".\"__judge_rows_item_mode_fyxeagjcko\""],"types":[],"writes":[{"event":{"kind":"insert"},"relation":"\"qti\".\"__judge_log_klwo2xt3mg\""},{"event":{"kind":"insert"},"relation":"\"qti\".\"__judge_rows_item_mode_fyxeagjcko\""}]},
 				"c4xjdg7lmn": {"calls":[],"guarded":[{"reach":"qneuosaauc","when":{"kind":"and","of":[{"atLeast":3,"kind":"firing"}]}},{"reach":"vhlu5mfdlw","when":{"kind":"and","of":[{"kind":"not","of":{"atLeast":3,"kind":"firing"}},{"kind":"and","of":[{"atLeast":2,"kind":"firing"},{"kind":"not","of":{"atLeast":3,"kind":"firing"}}]}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"atLeast":3,"kind":"firing"}},{"kind":"not","of":{"kind":"and","of":[{"atLeast":2,"kind":"firing"},{"kind":"not","of":{"atLeast":3,"kind":"firing"}}]}}]}}],"queries":[1706,7576],"raises":[],"reads":["\"qti\".\"__judge_log_klwo2xt3mg\"","\"qti\".\"__judge_rows_canonical_a_4_dd_2_aa_3_e_03_b_6790_unapzsobbd\""],"types":[],"writes":[{"event":{"kind":"insert"},"relation":"\"qti\".\"__judge_log_klwo2xt3mg\""},{"event":{"kind":"insert"},"relation":"\"qti\".\"__judge_rows_canonical_a_4_dd_2_aa_3_e_03_b_6790_unapzsobbd\""}]},
+				"c5n4y4v7zx": {"calls":[],"guarded":[],"queries":[],"raises":[],"reads":[],"types":["\"qti\".\"__text_aezrarw5qb\"","\"qti\".\"__text_xey6ryorh5\"","\"qti\".\"__xml_declaration_row_nvg3wcs3m3\"","\"qti\".\"xml_standalone\""],"writes":[]},
 				"c5o5zfmcp2": {"calls":["\"qti\".\"__upkeep_weighted_variable_tshghaz3mh\""],"guarded":[],"queries":[2306],"raises":[],"reads":[],"types":[],"writes":[]},
 				"c5onr4i4kc": {"calls":[],"guarded":[],"queries":[],"raises":[],"reads":["\"qti_queries\".\"__stored_vebjqpxxhv\""],"types":[],"writes":[]},
 				"c5rh5k3thl": {"calls":[],"guarded":[],"queries":[3234,7293],"raises":[],"reads":["\"qti\".\"__judge_rows_unknown_tail_base_j2trffbogj\""],"types":["\"qti\".\"__delta_olds_unknown_tail_base_uxt6iusgzc\""],"writes":[]},
@@ -164384,6 +164451,7 @@
 				"yrmoocnsjn": {"calls":[],"guarded":[{"reach":"pu72wmlj4i","when":{"kind":"and","of":[{"atLeast":3,"kind":"firing"}]}},{"reach":"76326ectem","when":{"kind":"and","of":[{"kind":"not","of":{"atLeast":3,"kind":"firing"}},{"kind":"and","of":[{"atLeast":2,"kind":"firing"},{"kind":"not","of":{"atLeast":3,"kind":"firing"}}]}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"atLeast":3,"kind":"firing"}},{"kind":"not","of":{"kind":"and","of":[{"atLeast":2,"kind":"firing"},{"kind":"not","of":{"atLeast":3,"kind":"firing"}}]}}]}}],"queries":[2563,5788],"raises":[],"reads":["\"qti\".\"__judge_log_klwo2xt3mg\"","\"qti\".\"__judge_rows_binding_name_mu57eiemv6\""],"types":[],"writes":[{"event":{"kind":"insert"},"relation":"\"qti\".\"__judge_log_klwo2xt3mg\""},{"event":{"kind":"insert"},"relation":"\"qti\".\"__judge_rows_binding_name_mu57eiemv6\""}]},
 				"yruem45tqd": {"calls":[],"guarded":[],"queries":[],"raises":[],"reads":[],"types":["\"qti\".\"__delta_news_prefixed_map_response_ipfotnz3zy\""],"writes":[]},
 				"yryir3vbfw": {"calls":[],"guarded":[{"reach":"wevunk2s3r","when":{"kind":"and","of":[{"atLeast":3,"kind":"firing"}]}},{"reach":"la3xjpadci","when":{"kind":"and","of":[{"kind":"not","of":{"atLeast":3,"kind":"firing"}},{"kind":"and","of":[{"atLeast":2,"kind":"firing"},{"kind":"not","of":{"atLeast":3,"kind":"firing"}}]}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"atLeast":3,"kind":"firing"}},{"kind":"not","of":{"kind":"and","of":[{"atLeast":2,"kind":"firing"},{"kind":"not","of":{"atLeast":3,"kind":"firing"}}]}}]}}],"queries":[3994,6167],"raises":[],"reads":["\"qti\".\"__judge_log_klwo2xt3mg\"","\"qti\".\"__judge_rows_catalog_id_ezvuvf6c3h\""],"types":[],"writes":[{"event":{"kind":"insert"},"relation":"\"qti\".\"__judge_log_klwo2xt3mg\""},{"event":{"kind":"insert"},"relation":"\"qti\".\"__judge_rows_catalog_id_ezvuvf6c3h\""}]},
+				"ys45fdzat7": {"calls":[],"guarded":[],"queries":[],"raises":[],"reads":[],"types":["\"qti\".\"__entry_body_row_egqnekp3wy\"","\"qti\".\"__sha256\""],"writes":[]},
 				"ys553pd5xe": {"calls":[],"guarded":[],"queries":[1311,5373],"raises":[],"reads":[],"types":[],"writes":[]},
 				"ys5il3lyw5": {"calls":[],"guarded":[{"reach":"d6lf3yais3","when":{"kind":"and","of":[{"kind":"or","of":[{"kind":"rows","side":"added","table":"\"qti\".\"__stored_7sindsuy2e\""},{"kind":"rows","side":"removed","table":"\"qti\".\"__stored_7sindsuy2e\""}]}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"kind":"or","of":[{"kind":"rows","side":"added","table":"\"qti\".\"__stored_7sindsuy2e\""},{"kind":"rows","side":"removed","table":"\"qti\".\"__stored_7sindsuy2e\""}]}}]}}],"queries":[2069,6779],"raises":[],"reads":[],"types":["\"qti\".\"__delta_news_canonical_688_fdda_93_a_993432_pkgluwqpqt\"","\"qti\".\"__delta_olds_canonical_688_fdda_93_a_993432_rmlbxcb46j\""],"writes":[]},
 				"ys6j4r3ucw": {"calls":[],"guarded":[{"reach":"wevunk2s3r","when":{"kind":"and","of":[{"atLeast":3,"kind":"firing"}]}},{"reach":"la3xjpadci","when":{"kind":"and","of":[{"kind":"not","of":{"atLeast":3,"kind":"firing"}},{"kind":"and","of":[{"atLeast":2,"kind":"firing"},{"kind":"not","of":{"atLeast":3,"kind":"firing"}}]}]}},{"reach":"ganlb7x56d","when":{"kind":"and","of":[{"kind":"not","of":{"atLeast":3,"kind":"firing"}},{"kind":"not","of":{"kind":"and","of":[{"atLeast":2,"kind":"firing"},{"kind":"not","of":{"atLeast":3,"kind":"firing"}}]}}]}}],"queries":[4031,6167],"raises":[],"reads":["\"qti\".\"__judge_log_klwo2xt3mg\"","\"qti\".\"__judge_rows_canonical_a_4_fe_3_b_4969_d_2_b_36_b_sdg4t23rai\""],"types":[],"writes":[{"event":{"kind":"insert"},"relation":"\"qti\".\"__judge_log_klwo2xt3mg\""},{"event":{"kind":"insert"},"relation":"\"qti\".\"__judge_rows_canonical_a_4_fe_3_b_4969_d_2_b_36_b_sdg4t23rai\""}]},
@@ -175878,6 +175946,26 @@
 				},
 				"entry": {
 					"indexes": {
+						"__entry_ix_kind_package_yhdhuojqmy": {
+							"keys": [
+								{
+									"direction": "asc",
+									"field": "kind",
+									"kind": "field"
+								},
+								{
+									"direction": "asc",
+									"field": "package",
+									"kind": "field"
+								}
+							],
+							"kind": "ordered",
+							"reasons": [
+								{
+									"kind": "access"
+								}
+							]
+						},
 						"__entry_pk_pft7stbhq7": {
 							"keys": [
 								{
@@ -175916,9 +176004,6 @@
 								{
 									"kind": "law",
 									"law": "__entry_in_package_agsu7ogolb"
-								},
-								{
-									"kind": "access"
 								}
 							]
 						}
@@ -182651,11 +182736,11 @@
 									"law": "__open_name_node_expanded_parent_kind_kind_parent_fzbq34aczr"
 								},
 								{
-									"kind": "access"
-								},
-								{
 									"kind": "enforcement",
 									"of": "derived relation OpenTypeUnderForeign"
+								},
+								{
+									"kind": "access"
 								}
 							]
 						}
@@ -200510,11 +200595,11 @@
 			"fa90810d9401bf0a81bfec203c004cd0f8847433ed32c3733b3f55991eea413d": "3cd53cc0df2c42f1b44a53e1d672bc47fed1067e25cfaf7059cdd1021552f469"
 		}
 	},
-	"fingerprint": "9a287138f09ce3ddb803bbeb5504baed894ad04dad177d62c143e345eeca918b",
+	"fingerprint": "deb6fc59abe73e904b11d01d1fa1d33dad8f4f39bae00d23ab13afe7ae3fe8a5",
 	"format": "14:f61e9ce72c5cde9fafcaaef0e9a800c767325f31650a452ccfb33f448e8d1863",
 	"levels": [
 		{
-			"fingerprint": "990b9814fa76edec6929a6453fab3c41db4deb68c33262e420bdabb6b8ca002f",
+			"fingerprint": "121ad4825a0c9f3f1ca3f343014d491d2c488ed1446047fad2c584bb0ed67480",
 			"laws": [
 				{"described":{"entry":{"kind":"declared","name":"E1 derived","source":"fin.md §17, E1: the fields closed relations determine, and the string value (folds.ts)"},"from":{"relation":"AssembledDocument","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"}]},"kind":"contained","to":{"relation":"Document","selection":{"conjuncts":[{"kind":"compare","left":{"field":"assembled","kind":"field"},"op":"eq","right":{"kind":"literal","value":true}}]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"}]}},"law":"__assembled_document_in_document_h6jcxbzpb7"},
 				{"described":{"entry":{"kind":"declared","name":"Test overlay","source":"plan §1.7 O7 and the W5 amendment's C15, C18, under decision S3: each O7 overlay (AssembledDocument, Named, Site) is its element's row, keyed by its node, and holds its attributes' values, collapsed, each an identifier read where it stands (TestIdentifier, C18); AssembledDocument and Named hold no fact of their node or document, which their laws read through Node and Document (a document's root kind its Document's, at its (package, path)), while a Site holds its node's context (nodeContext: its kind, parent and parent's kind, ancestry, children, governor and nearest interaction), the copy routed with Document's context to the RULEREC follow-up; each exists exactly where its element does (Q5.13)"},"fields":["package","path"],"kind":"primaryKey","relation":"AssembledDocument"},"law":"__assembled_document_pk_package_path_cgour7hrfm"},
@@ -200869,13 +200954,13 @@
 			"schema": "qti"
 		},
 		{
-			"fingerprint": "259747567c5aa2e4a65e8d89f0834444dd632f651b593a7b23d5d7eabca35baa",
+			"fingerprint": "9ecf703a7c077bbf8bad594e8c0c324032708c7679f6bcc551542b4053523453",
 			"laws": [],
 			"name": "QtiViews",
 			"schema": "qti_views"
 		},
 		{
-			"fingerprint": "4d18db0bcd7503f7821e77aa197dda1f2029fafe53a0fb7e9104c79beadbd7c3",
+			"fingerprint": "c15b453cf18fd7bb0c0ff0acf0ffef8d492a583990e597606b01aa4249952ec5",
 			"laws": [
 				{"described":{"entry":{"kind":"declared","name":"MathML maction selection","source":"reading `mathml-validity`: https://www.w3.org/TR/MathML3/chapter3.html#presm.maction (MathML 3 §3.7.1.1: 'If the value specified is out of range, it is an error' and 'If no selected sub-expression exists, it is a MathML error'): an maction has at least one element child and its selection, 1 when absent, is at most their number"},"kind":"check","name":"MathML_maction_selection","relation":"ActionCount"},"law":"__action_count_check_math_ml_maction_selection_3pnz5vyo27"},
 				{"described":{"entry":{"kind":"declared","name":"MathML align placement","source":"reading `mathml-validity`: https://www.w3.org/TR/MathML3/chapter3.html#presm.malign.group (MathML 3 §3.5.5.2: an maligngroup in a table cell stands in the cell directly or inside an mrow or mstyle that changes no direction, mphantom, mfenced, the selected sub-expression of an maction, or semantics) and #presm.malign.mtable (§3.5.5.9); a group with no cell above it is ignored, only an maction's selected sub-expression is checked, and a change of direction is a dir other than the one the element inherits, so mrow dir='ltr' in a formula that reads left to right changes none (operator decision 321); m:math inherits none, since 'the dir attribute defaults to \"ltr\" on the math element' (MathML 3 §2.2.1, reading `mathml-direction`)"},"kind":"check","name":"MathML_align_placement","relation":"AlignScope"},"law":"__align_scope_check_math_ml_align_placement_r32kblhxet"},
@@ -220635,6 +220720,28 @@
 			},
 			{
 				"handle": "collapse",
+				"kind": "live"
+			}
+		],
+		"XmlDeclarationForm": [
+			{
+				"handle": "undeclared",
+				"kind": "live"
+			},
+			{
+				"handle": "version",
+				"kind": "live"
+			},
+			{
+				"handle": "encoding",
+				"kind": "live"
+			},
+			{
+				"handle": "standalone",
+				"kind": "live"
+			},
+			{
+				"handle": "full",
 				"kind": "live"
 			}
 		],
