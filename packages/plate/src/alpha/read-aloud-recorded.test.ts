@@ -43,6 +43,7 @@
  * @module
  */
 import { readFileSync } from "node:fs";
+import { regex } from "arkregex";
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
@@ -50,7 +51,9 @@ import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter } from "effect";
 import { shownItemBody } from "#plate/alpha/body-flow.ts";
+import { sharedVocabulary } from "#plate/test/inputs.ts";
 import { tables } from "#plate/validate/tables.ts";
+import { inCache } from "@qti-pie/inputs/cache.ts";
 import type {
   SaidElement,
   PartKind,
@@ -1338,9 +1341,9 @@ const labelHosts: Readonly<Record<string, LabelHost>> = {
     markup: (c) => `<span aria-hidden="true"${c}>A dog</span>`,
   },
   "a span hidden by qti-visually-hidden": {
-    body: "it carries, or stands inside an element carrying, the class qti-visually-hidden, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight",
+    body: "it carries, or stands inside an element carrying, the class qti-visually-hidden, which hides its element from sight, clipping it to one pixel, for assistive technology alone (1.1.1.2, 1.1.6.1), the play control the player draws with it",
     element: "span",
-    gap: "it carries, or stands inside an element carrying, the class qti-visually-hidden, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight",
+    gap: "it carries, or stands inside an element carrying, the class qti-visually-hidden, which hides its element from sight, clipping it to one pixel, for assistive technology alone (1.1.1.2, 1.1.6.1), the play control the player draws with it",
     markup: (c) => `<span class="qti-visually-hidden"${c}>A dog</span>`,
   },
   "a span inside a link": {
@@ -4392,4 +4395,149 @@ describe("a < or > in a value is refused by its own rule, attribute-angle-bracke
       assert.include(whys[0] ?? "", ": attribute-angle-bracket: ");
     });
   }
+});
+
+/**
+ * QTI 3's Standardized Shared Vocabulary and CSS Classes as its suite's setup fetched and rendered
+ * it (`#plate/test/inputs.ts`): its section 1, the shared interaction vocabulary, from its heading
+ * in the body to section 2's, the contents' own entries before it left out.
+ */
+const vocabularySection = ((): string => {
+  const text = readFileSync(
+    Effect.runSync(
+      Effect.gen(function* vocabularyPath() {
+        return yield* inCache(sharedVocabulary.rendering.path);
+      }),
+    ),
+    "utf-8",
+  );
+  const from = text.lastIndexOf("1. SECTION 1: Shared Interaction Vocabulary");
+  return text.slice(from, text.indexOf("2. SECTION 2: Shared CSS", from));
+})();
+
+/**
+ * A `qti-` name as the section writes one, standing alone (not the end of a `data-qti-` name).
+ */
+const qtiName = regex("(?<![\\w-])qti-[a-z0-9-]*[a-z0-9]", "gu");
+
+/**
+ * A heading naming a family of classes by its first and the ends of the others, as
+ * `Classes = qti-text-indent-1 | 2 | 3` or `Classes = qti-valign-top | -middle`.
+ */
+const familyHeading = regex("Classes = (qti-[a-z0-9-]+)((?:[ \\t]*\\|[ \\t]*-?[a-z0-9]+)+)", "gu");
+
+/**
+ * The `qti-` names section 1 writes that are no class, each with what it is: an element's name
+ * QTI's schema declares (read from the XSD's projection, {@link tables}) is none, and these.
+ */
+const vocabularyNonClasses: Readonly<Record<string, string>> = {
+  "qti-choice-interactionclass": "an element's name run into its class attribute in an example",
+  "qti-expected-length": "an example's misspelling of the attribute expected-length",
+  "qti-input-width": "the input width classes' common start, named in prose",
+  "qti-input-widths-1": "the input width classes named in prose",
+  "qti-layout-col": "the layout columns' common start, named by a heading",
+  "qti-layout-offset": "the layout offsets' common start, named by a heading",
+  "qti-media-player-pause-count": "a Media interaction's data attribute (1.2.11.4)",
+  "qti-media-player-pause-delay": "a Media interaction's data attribute (1.2.11.2)",
+  "qti-media-player-pause-duration": "a Media interaction's data attribute (1.2.11.3)",
+  "qti-text-entry-interactionclass": "an element's name run into its class attribute in an example",
+  "qti-text-entry-interactions": "the Text Entry element's name in the plural, in prose",
+};
+
+/**
+ * Every class QTI 3's shared vocabulary names in its section 1: each `qti-` name it writes that is
+ * no element's and none of {@link vocabularyNonClasses}, and each member of a family a heading
+ * names by its first.
+ */
+const vocabularyClasses: ReadonlyArray<string> = (() => {
+  const named = new Set(vocabularySection.match(qtiName) ?? []);
+  for (const [, first = "", rest = ""] of vocabularySection.matchAll(familyHeading)) {
+    const stem = first.slice(0, first.lastIndexOf("-") + 1);
+    for (const end of rest.split("|").slice(1)) {
+      named.add(`${stem}${end.trim().replace(regex("^-"), "")}`);
+    }
+  }
+  return [...named]
+    .filter(
+      (name) => tables.elements[name] === undefined && !Object.hasOwn(vocabularyNonClasses, name),
+    )
+    .toSorted();
+})();
+
+/**
+ * Every part kind played: the host's player plays a recording for each.
+ */
+const playsAll: PlayedParts<null> = () => new Set(allParts);
+
+/**
+ * The refusals of an item whose one label, recorded, stands in an element of the body carrying a
+ * class, every other part recorded.
+ *
+ * @param token - The class.
+ * @returns The refusals.
+ */
+const classedLabel = (token: string): ReadonlyArray<ReadAloudRefusal> =>
+  readAloudRefusals(
+    oneItem(
+      itemOf(
+        "i",
+        `${recordedStem}<div class="${token}"><p data-catalog-idref="audio-L">The lake is cold.</p></div>${recordedChoice.body}`,
+        `${stemCatalog}${recordedChoice.catalog}${catalogOf("audio-L", referenceOf.digest)}`,
+        "",
+      ),
+    ),
+    playsAll,
+  );
+
+describe("every class of QTI's shared vocabulary either keeps a label's play control drawn or is refused for what it hides", () => {
+  it("section 1 names the classes, among them a hot text's unselected-hidden", () => {
+    assert.isAtLeast(vocabularyClasses.length, 100);
+    assert.include(vocabularyClasses, "qti-unselected-hidden");
+    assert.include(vocabularyClasses, "qti-text-indent-8");
+  });
+  it("no class of the vocabulary is refused as outside it, and each it refuses says what it hides", () => {
+    const outcomes = vocabularyClasses.map((token) => {
+      const refusals = classedLabel(token);
+      return refusals.length === 0
+        ? "drawn"
+        : refusals.length === 1 &&
+            refusals[0]?.code === "part-unplayable" &&
+            refusals[0].why.includes(`the class ${token}, which hides `)
+          ? "hides"
+          : `${token}: ${JSON.stringify(refusals)}`;
+    });
+
+    assert.deepStrictEqual(
+      outcomes.filter((outcome) => outcome !== "drawn" && outcome !== "hides"),
+      [],
+    );
+  });
+  it("a class the vocabulary visually hides is refused for it", () => {
+    assert.deepStrictEqual(
+      classedLabel("qti-visually-hidden").map((refusal) => refusal.code),
+      ["part-unplayable"],
+    );
+  });
+  it("a hot text's unselected choices hidden keep a label in it drawn", () => {
+    assert.deepStrictEqual(
+      readAloudRefusals(
+        oneItem(
+          itemOf(
+            "i",
+            `${recordedStem}<qti-hottext-interaction response-identifier="R" max-choices="1" class="qti-unselected-hidden"><p data-catalog-idref="audio-L">The <qti-hottext identifier="H">lake</qti-hottext> is cold.</p></qti-hottext-interaction>`,
+            `${stemCatalog}${catalogOf("audio-L", referenceOf.digest)}`,
+            "",
+          ),
+        ),
+        playsAll,
+      ).map(keyOf),
+      [],
+    );
+  });
+  it("a class outside the vocabulary refuses the label as before", () => {
+    assert.include(
+      classedLabel("truncate")[0]?.why ?? "",
+      "not one of QTI's shared vocabulary classes",
+    );
+  });
 });

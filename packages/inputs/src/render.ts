@@ -50,22 +50,31 @@ export type RenderKind = (typeof renderKinds)[number];
 
 /**
  * The named entities the renderer decodes, and the character each stands for: those the cached IMS
- * specifications, XML Schema Part 2 and the QTI 3.0 implementation guide use, and no other. Of
- * these names `amp`, `copy`, `gt`, `laquo`, `lt`, `nbsp`, `quot`, `raquo` and `reg` are legacy
- * names, which {@link legacyNames} holds, and `apos` and `mdash` are not.
+ * specifications, XML Schema Part 2, the QTI 3.0 implementation guide and its shared vocabulary
+ * use, and no other. Of these names `amp`, `copy`, `gt`, `laquo`, `lt`, `nbsp`, `quot`, `raquo`,
+ * `reg` and `times` are legacy names, which {@link legacyNames} holds, and `apos`, `hellip`,
+ * `ldquo`, `mdash`, `ndash`, `rarr`, `rdquo`, `trade` and `uarr` are not.
  */
 const namedEntities: ReadonlyMap<string, string> = new Map([
   ["amp", "&"],
   ["apos", "'"],
   ["copy", "©"],
   ["gt", ">"],
+  ["hellip", "…"],
   ["laquo", "«"],
+  ["ldquo", "“"],
   ["lt", "<"],
   ["mdash", "—"],
   ["nbsp", "\u{A0}"],
+  ["ndash", "–"],
   ["quot", '"'],
   ["raquo", "»"],
+  ["rarr", "→"],
+  ["rdquo", "”"],
   ["reg", "®"],
+  ["times", "×"],
+  ["trade", "™"],
+  ["uarr", "↑"],
 ]);
 
 /**

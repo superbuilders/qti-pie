@@ -8146,3 +8146,24 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
   clear). This binds plate's AlphaTest activation check; plate's own said-part walk (`#plate/speech/said.ts`) is
   not amended here. This is not a case of documents in conflict. (Stated 2026-12-10 by lane SHOWN-ATTRS, on lane
   CARD-DERIVE's report.)
+
+- [`shared-vocabulary-drawn`] **Every class QTI 3's shared vocabulary names in its section 1 keeps a label's play
+  control drawn, but `qti-hidden`, `qti-visually-hidden` and `qti-header-hidden`, which hide content.** The
+  Standardized Shared Vocabulary and CSS Classes document's section 1 names the classes an author may write, the
+  general purpose ones (1.1) and every interaction's (1.2). Each lays content out or dresses it: alignment, indents,
+  underline and italics, the layout grid, vertical writing, floats, text orientation, borders and a well, list
+  styles, keyword emphasis, a choice's labels, orientation, stacking and hidden input control, input widths, an
+  extended text's height and counter, an interaction's choices position, selection theming, a hot text's hidden
+  input control and its unselected choices shown with "no visual indication" (1.2.6.3), which hides the selection
+  indicator alone, and a tabular match. Three hide content: `qti-hidden` (`display: none`, 1.1.6.1),
+  `qti-visually-hidden` (clipped to one pixel for assistive technology, 1.1.1.2), and `qti-header-hidden`, which
+  hides a tabular match's header row (1.2.8.2). So the activation check `#plate/alpha/read-aloud-recorded.ts` keeps a
+  label drawn under any class of the first kind (`vocabularyDrawn`), refuses one under a class of the second as
+  unplayable, its `why` saying what the class hides (`hidingClasses`), and refuses one under any other class as one
+  the player's own stylesheets may clip. Its suite walks every class section 1 names, read from the pinned rendering
+  of the document plate's suite fetches, and holds each to one kind or the other, so no class of the vocabulary is
+  refused as outside it. Section 2's utility classes (margins, padding, fixed heights and widths, display) are not
+  the vocabulary an author's classes are drawn from, and a fixed height may let the control overflow onto other
+  content, so they stay outside the list. This binds plate's AlphaTest activation check
+  alone. This is not a case of documents in conflict. (Stated 2026-12-10 by lane
+  SHOWN-ATTRS, on lane CARD-DERIVE's report of hot text held back by `qti-unselected-hidden`.)

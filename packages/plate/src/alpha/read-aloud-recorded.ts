@@ -81,8 +81,8 @@
  *   outside its place in a table; an element it stands in is neither such an element nor a table,
  *   row group, row, list, prompt or interaction; it or an element it stands in carries `inert`,
  *   `contenteditable`, `style`, `hidden`, `popover`, a body flow's slot, a `class` token outside
- *   QTI's shared vocabulary for alignment, borders, underline, italics, a well, the layout grid's
- *   rows, columns and offsets and an interaction's choices position, and Alpha's open number line
+ *   the classes of QTI's shared vocabulary that hide no content (every class its section 1 names
+ *   but `qti-hidden`, `qti-visually-hidden` and `qti-header-hidden`) and Alpha's open number line
  *   (any other may name a rule of the player's stylesheets that clips the control while the words
  *   show), an attribute outside QTI 3.0.1's XHTML attributes of text, lists, tables and media (any
  *   other `data-` one, `data-slot` above all, `aria-` and `role` among them; a QTI element's own
@@ -1834,32 +1834,31 @@ const hidingAttributes: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The class tokens a label, or an element it stands in, may carry and keep its play control
- * drawn: QTI 3.0.1's shared vocabulary for text alignment, vertical alignment, borders, underline,
- * italics and a well, and its layout grid's row, columns and offsets (`qti-layout-row`,
- * `qti-layout-col1`-`qti-layout-col12`, `qti-layout-offset1`-`qti-layout-offset12`), none of
- * which clips or hides content. Every rule on the grid's classes, in the player's stylesheets
- * (item-body-flow.css, order-slots.css) and plate's (theme.css), sets only `display: flex` and its
- * wrap and gap on a row, a column's flex basis, width or `max-inline-size`, and an offset's
- * `margin-left` or `margin-inline-start`: none sets an `overflow`, a height, a `clip`, a position
- * or a `display` that hides, so a column's content, its last child the play control, wraps inside
- * it and moves only with the words. An interaction's choices position (`qti-choices-top`,
- * `qti-choices-bottom`, `qti-choices-left`, `qti-choices-right`) only orders the cards' container
- * before, after or beside the content: the player's one use of it is an Order's flex direction
- * (OrderSlots.tsx, its choices positions), plate's a Gap Match's column order and its bank's dock
- * (base.css, theme.css), neither an `overflow`, a height or a `clip` on the content. Alpha's open
- * number line (`alpha-open-number-line`, Alpha's vocabulary, `#plate/alpha/vocabulary.ts`)
- * is drawn by the player only on a Gap Match of the number line form, its paragraph's first and
- * last elements the labels of the line's ends, each laid out with its play control after its words
- * in the room the line keeps under it (gap-match-layouts.css, the end labels), and names no rule
- * anywhere else. Any other token may name a rule of the player's own stylesheets (its utility
- * classes, `truncate`, `overflow-hidden`, `h-6` among them) that clips the play control the player
- * appends as the label's last child while the words still show, so it refuses the label; QTI's
- * `qti-visually-hidden` is left out.
+ * The classes of QTI 3.0.1's shared vocabulary (Standardized Shared Vocabulary and CSS Classes,
+ * section 1: its general purpose classes, 1.1, and every interaction's, 1.2) that hide no content,
+ * so a label carrying one, or standing in an element carrying one, keeps the play control the
+ * player draws as its last child in sight. Each lays content out or dresses it and nothing more:
+ * alignment, vertical alignment, full width and indents (1.1.4); underline and italics (1.1.2);
+ * the layout grid's row, columns and offsets (1.1.3), and inline-block display (1.1.3.4); vertical
+ * writing, floats and text orientation (1.1.5); borders and a well (1.1.6.2); list styles (1.1.7);
+ * keyword emphasis (1.1.1.1); a choice's labels, their suffixes, its orientation, its stacking and
+ * its input control hidden, which hides the radio or checkbox and never the choice's content
+ * (1.2.1); an input's width (1.2.2.1, 1.2.4.3, 1.2.7.1); an extended text's height in lines and its
+ * counter (1.2.3); an interaction's choices position (1.2.4.1, 1.2.8.1, 1.2.9.3, 1.2.10.1) and a
+ * gap's placement; hotspot selection theming (1.2.5.1, 1.2.10.3); a hot text's input control
+ * hidden and its unselected choices shown with no indication (1.2.6.1, 1.2.6.3: "no visual
+ * indication of the unselected choices", the selection indicator alone); and a tabular match
+ * (1.2.8.2), which lays the match out as a table. Every rule on the layout grid's classes, in the
+ * player's stylesheets (item-body-flow.css, order-slots.css) and plate's (theme.css), sets only
+ * `display: flex` and its wrap and gap on a row, a column's flex basis, width or
+ * `max-inline-size`, and an offset's `margin-left` or `margin-inline-start`: none sets an
+ * `overflow`, a height, a `clip`, a position or a `display` that hides. The suite walks every
+ * class section 1 names and holds each to this list or to {@link hidingClasses}. It holds
+ * `qti-align-justify` too, which section 1 does not name, as justified text hides nothing.
  *
- * @see https://www.imsglobal.org/spec/qti/v3p0/impl#h.shared-vocabulary
+ * @see https://www.imsglobal.org/spec/qti/v3p0/vocab
  */
-const drawnClasses: ReadonlySet<string> = new Set([
+const vocabularyDrawn: ReadonlyArray<string> = [
   "qti-align-left",
   "qti-align-center",
   "qti-align-right",
@@ -1868,19 +1867,144 @@ const drawnClasses: ReadonlySet<string> = new Set([
   "qti-valign-middle",
   "qti-valign-baseline",
   "qti-valign-bottom",
-  "qti-bordered",
+  "qti-fullwidth",
+  ...Array.from({ length: 8 }, (_, n) => `qti-text-indent-${String(n + 1)}`),
   "qti-underline",
   "qti-italic",
+  "qti-bordered",
   "qti-well",
+  "qti-keyword-emphasis",
   "qti-layout-row",
   ...Array.from({ length: 12 }, (_, n) => `qti-layout-col${String(n + 1)}`),
   ...Array.from({ length: 12 }, (_, n) => `qti-layout-offset${String(n + 1)}`),
+  "qti-display-inline-block",
+  "qti-writing-mode-vertical-lr",
+  "qti-writing-mode-vertical-rl",
+  "qti-writing-mode-vertical-tb",
+  "qti-writing-orientation-vertical-lr",
+  "qti-writing-orientation-vertical-rl",
+  "qti-text-orientation-upright",
+  "qti-text-combine-upright-all",
+  "qti-float-left",
+  "qti-float-right",
+  "qti-float-none",
+  "qti-float-clear-left",
+  "qti-float-clear-right",
+  "qti-float-clear-both",
+  "qti-float-clearfix",
+  ...[
+    "arabic-indic",
+    "armenian",
+    "bengali",
+    "cambodian",
+    "circle",
+    "cjk-earthly-branch",
+    "cjk-heavenly-stem",
+    "cjk-ideographic",
+    "decimal",
+    "decimal-leading-zero",
+    "devanagari",
+    "disc",
+    "georgian",
+    "gujarati",
+    "gurmukhi",
+    "hebrew",
+    "hiragana",
+    "hiragana-iroha",
+    "kannada",
+    "katakana",
+    "katakana-iroha",
+    "khmer",
+    "korean-hangul-formal",
+    "korean-hanja-formal",
+    "korean-hanja-informal",
+    "lao",
+    "lower-alpha",
+    "lower-armenian",
+    "lower-greek",
+    "lower-latin",
+    "lower-roman",
+    "malayalam",
+    "mongolian",
+    "myanmar",
+    "none",
+    "oriya",
+    "persian",
+    "simp-chinese-formal",
+    "simp-chinese-informal",
+    "square",
+    "telugu",
+    "thai",
+    "tibetan",
+    "trad-chinese-formal",
+    "trad-chinese-informal",
+    "upper-alpha",
+    "upper-armenian",
+    "upper-latin",
+    "upper-roman",
+  ].map((style) => `qti-list-style-type-${style}`),
+  "qti-labels-none",
+  "qti-labels-decimal",
+  "qti-labels-lower-alpha",
+  "qti-labels-upper-alpha",
+  "qti-labels-cjk-ideographic",
+  "qti-labels-suffix-none",
+  "qti-labels-suffix-period",
+  "qti-labels-suffix-parenthesis",
+  "qti-orientation-horizontal",
+  "qti-orientation-vertical",
+  ...Array.from({ length: 5 }, (_, n) => `qti-choices-stacking-${String(n + 1)}`),
+  "qti-input-control-hidden",
+  ...[1, 2, 3, 4, 6, 10, 15, 20, 25, 30, 35, 40, 45, 50, 72].map(
+    (width) => `qti-input-width-${String(width)}`,
+  ),
+  "qti-height-lines-3",
+  "qti-height-lines-6",
+  "qti-height-lines-15",
+  "qti-counter-up",
+  "qti-counter-down",
   "qti-choices-top",
   "qti-choices-bottom",
   "qti-choices-left",
   "qti-choices-right",
-  "alpha-open-number-line",
+  "qti-gap-placement",
+  "qti-selections-light",
+  "qti-selections-dark",
+  "qti-unselected-hidden",
+  "qti-match-tabular",
+];
+
+/**
+ * The classes of QTI 3.0.1's shared vocabulary, section 1, that hide content, each with what it
+ * hides: under any of them the play control the player draws as a label's last child may be out of
+ * sight while it is said, so a label carrying one, or standing in an element carrying one, is
+ * unplayable.
+ */
+const hidingClasses: ReadonlyMap<string, string> = new Map([
+  ["qti-hidden", "hides its element and all it holds (1.1.6.1, display: none)"],
+  [
+    "qti-visually-hidden",
+    "hides its element from sight, clipping it to one pixel, for assistive technology alone (1.1.1.2, 1.1.6.1)",
+  ],
+  [
+    "qti-header-hidden",
+    "hides a tabular match's header row, and the second set's choices it holds (1.2.8.2)",
+  ],
 ]);
+
+/**
+ * The class tokens a label, or an element it stands in, may carry and keep its play control
+ * drawn: QTI 3.0.1's shared vocabulary classes that hide no content ({@link vocabularyDrawn}),
+ * and Alpha's open number line (`alpha-open-number-line`, Alpha's vocabulary,
+ * `#plate/alpha/vocabulary.ts`), which the player draws only on a Gap Match of the number line
+ * form, its paragraph's first and last elements the labels of the line's ends, each laid out with
+ * its play control after its words in the room the line keeps under it (gap-match-layouts.css, the
+ * end labels), and which names no rule anywhere else. Any other token may name a rule of the
+ * player's own stylesheets (its utility classes, `truncate`, `overflow-hidden`, `h-6` among them)
+ * that clips the play control the player appends as the label's last child while the words still
+ * show, so it refuses the label, and so do the vocabulary's {@link hidingClasses}.
+ */
+const drawnClasses: ReadonlySet<string> = new Set([...vocabularyDrawn, "alpha-open-number-line"]);
 
 /**
  * The attributes, by name in lower case, a label or an element it stands in may carry, beside its
@@ -2121,8 +2245,12 @@ const hidingWhy = (name: string): string =>
  * @param token - The token.
  * @returns Why.
  */
-const classWhy = (token: string): string =>
-  `it carries, or stands inside an element carrying, the class ${token}, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight`;
+const classWhy = (token: string): string => {
+  const hides = hidingClasses.get(token);
+  return hides === undefined
+    ? `it carries, or stands inside an element carrying, the class ${token}, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight`
+    : `it carries, or stands inside an element carrying, the class ${token}, which ${hides}, the play control the player draws with it`;
+};
 
 /**
  * Why a label carrying, or standing inside an element carrying, an attribute that keeps no play
