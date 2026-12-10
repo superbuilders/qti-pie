@@ -144,7 +144,7 @@ export const traitLawsByName = {
       g.on(ItemTrait, "package", "path", "trait"),
     ),
   ]),
-};
+} as const;
 
 /**
  * Every law of the traits level, in one list.

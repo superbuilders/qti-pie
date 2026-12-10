@@ -585,7 +585,7 @@ export const testLawsByName = {
   "Undelivered test": declared("Undelivered test", [
     g.contained(g.on(UndeliverableTest, "package", "path"), g.on(TestRoot, "package", "path")),
   ]),
-};
+} as const;
 
 /**
  * Every law of this module, in one list.

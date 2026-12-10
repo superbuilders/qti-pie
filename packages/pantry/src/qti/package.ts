@@ -209,7 +209,7 @@ export const packageLawsByName = {
     g.contained(g.on(DigitalMaterial, "package", "path"), g.on(Document, "package", "path")),
     g.contained(g.on(DigitalMaterial, "package", "target"), g.on(Media, "package", "path")),
   ]),
-};
+} as const;
 
 /**
  * Every law of this module, in one list.
