@@ -20,10 +20,10 @@
  * counted play the count is the response's one integer; until the first, the island writes nothing,
  * and the response is NULL.
  *
- * - **Autostart.** The player writes no `autoplay`: with `autostart` the island starts the media
- *   itself once it is listening, so the play is counted, and only while the response counts no play
- *   yet, so a restored attempt does not spend a play by loading. A browser that refuses an unmuted
- *   start without a gesture leaves the media for the child's press.
+ * - **Only at a press.** The player has no way to start a media by itself: it writes no `autoplay`,
+ *   is handed no `autostart`, and calls `play()` only at the child's press of its control. An
+ *   author's `autostart="true"` is read as nothing, as a content media's `autoplay` is (spec
+ *   reading `media-starts-at-a-press`), so nothing sounds that the child did not ask for.
  * - **Loop.** The player writes the interaction's `loop` on the element, and each wrap round is a
  *   play. Once the plays reach `max-plays` the island turns the loop off, so the last play ends
  *   rather than wrapping into one more, and gives it back as rendered when it lets the media go.
@@ -32,21 +32,20 @@
  *   not keep playing; the plays so far stand, and the media resumes as a paused playback.
  * - **One voice.** The media joins the page's one voice (`#plate/ui/voice.ts`) while the island is
  *   mounted, as read-aloud's controls do, so it and a recording read aloud never sound together:
- *   its control's press, its `autostart` and any play the limit allows, its native controls' among
- *   them, take the voice, which pauses a recording read aloud or another media sounding; a play
- *   past the limit, refused, takes nothing. A read-aloud press or another media that starts to play
- *   pauses it: a playback that sounded keeps the play it counted, and the control's next press
- *   resumes it and spends none; one that never sounded is no play (spec reading
- *   `media-play-under-one-voice`).
+ *   its control's press and any play the limit allows, its native controls' among them, take the
+ *   voice, which pauses a recording read aloud or another media sounding; a play past the limit,
+ *   refused, takes nothing. A read-aloud press or another media that starts to play pauses it: a
+ *   playback that sounded keeps the play it counted, and the control's next press resumes it and
+ *   spends none; one that never sounded is no play (spec reading `media-play-under-one-voice`).
  * - **The control.** UI SDK's Button: Play, or Pause while the media plays or still loads, so media
- *   that starts by itself can always be paused, with or without the native controls (WCAG 1.4.2,
- *   2.2.2). Pressed, it calls the element's `play()` and announces `loading` politely where the
- *   media has yet to load; the button never waits on that `play()`, so its Pause stops a play still
- *   loading, before it sounded, which is no play: the media is at rest again and the count stands
- *   (spec reading `media-play-under-one-voice`). Once the plays reach `max-plays` and the media is
- *   at rest it is disabled, kept focusable so a child on it is not dropped, and described by the
- *   plays left. A play the native controls ask for past the limit is paused at once and announced
- *   assertively; the plays-left text beside the control shows the same.
+ *   that plays, a loop among it, can always be paused, with or without the native controls (WCAG
+ *   1.4.2, 2.2.2). Pressed, it calls the element's `play()` and announces `loading` politely where
+ *   the media has yet to load; the button never waits on that `play()`, so its Pause stops a play
+ *   still loading, before it sounded, which is no play: the media is at rest again and the count
+ *   stands (spec reading `media-play-under-one-voice`). Once the plays reach `max-plays` and the
+ *   media is at rest it is disabled, kept focusable so a child on it is not dropped, and described
+ *   by the plays left. A play the native controls ask for past the limit is paused at once and
+ *   announced assertively; the plays-left text beside the control shows the same.
  * - **A failure.** A media that cannot play, every `source` failed or a `MediaError` reached it, ends
  *   its playback at rest, counting what it counted (`failed` in `#plate/media/plays.ts`): the
  *   island pauses it, so the control is its Play again, and tells the child beside the control, an
@@ -75,14 +74,13 @@
  * - `plate-media-least`, the `least` sentence, while the plays are fewer than `min-plays`;
  * - In a replay, the count the response recorded, `plate-media-count`, as the server wrote it.
  *
- * A review and a solution replay the media through {@link MediaReplay}, the same parts and the
- * same controls, which count nothing and post nothing (Bjorn's ruling, 2026-11-18: "replay mode is
- * fine"; plate's UI suite's J1). QTI's rules for plays are the attempt's: `autostart` begins the
- * media "as soon as the candidate starts the attempt", `min-plays` asks it to be "played a minimum
- * number of times by the candidate", and `max-plays` makes it impossible "for the candidate to play
- * the media object more than max-play times" (5.92.1 to 5.92.3). A review is no attempt, so a
- * replay starts only when pressed, plays as often as anyone likes and asks for no play, and the
- * count its response recorded stays as recorded.
+ * A review and a solution replay the media through {@link MediaReplay}, the same parts and the same
+ * controls, which count nothing and post nothing (Bjorn's ruling, 2026-11-18: "replay mode is
+ * fine"; plate's UI suite's J1). QTI's rules for plays are the attempt's: `min-plays` asks the
+ * media to be "played a minimum number of times by the candidate", and `max-plays` makes it
+ * impossible "for the candidate to play the media object more than max-play times" (5.92.2,
+ * 5.92.3). A review is no attempt, so a replay starts only when pressed, plays as often as anyone
+ * likes and asks for no play, and the count its response recorded stays as recorded.
  *
  * @module
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Data_MediaInteraction
@@ -166,10 +164,6 @@ export const Played = ({ media }: { readonly media: PlayedMedia }) =>
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Data_MediaInteraction
  */
 export interface MediaProps extends Authored<Group> {
-  /**
-   * `autostart` (required, 5.92.1): the media begins as the attempt starts.
-   */
-  readonly autostart: boolean;
   /**
    * Whether the media is a `video` holding a captions or subtitles track, which the Captions toggle
    * turns on and off.
@@ -279,16 +273,6 @@ const describe = (track: TextTrack): void => {
 };
 
 /**
- * Leave a start the browser refused as it is: an unmuted playback the page begins without the
- * child's gesture is the browser's to refuse (its autoplay policy), and the media then waits for
- * the child's press.
- *
- * @returns Nothing.
- * @see https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Autoplay
- */
-const startRefused = (): undefined => undefined;
-
-/**
  * Tell whether an `error` event says the media cannot play: a `MediaError` at the element itself,
  * or, at its last `source`, every source failed, since the browser tries them in order and fires
  * `error` at each one that fails. An `error` at any other `source` leaves the next to try, and one
@@ -316,12 +300,10 @@ const failure = (event: Event, element: HTMLMediaElement): boolean =>
 const playEnded = (): undefined => undefined;
 
 /**
- * How a Media's plays count, the one thing its attempt and its replay differ in: whether the media
- * starts by itself, how many plays the response counts so far, how many it may count and asks for,
- * and where each new count goes.
+ * How a Media's plays count, the one thing its attempt and its replay differ in: how many plays the
+ * response counts so far, how many it may count and asks for, and where each new count goes.
  */
 interface Tally {
-  readonly autostart: boolean;
   readonly count: number;
   readonly least: Least;
   readonly maxPlays: Limit;
@@ -336,11 +318,10 @@ interface Tally {
 const keepNoPlay = (): void => {};
 
 /**
- * A replay's tally: it never starts by itself, counts from none, may play without limit, asks for
+ * A replay's tally: it counts from none, may play without limit, asks for
  * no play and keeps none of them.
  */
 const replayed: Tally = {
-  autostart: false,
   count: 0,
   least: { kind: "none" },
   maxPlays: { kind: "none" },
@@ -377,7 +358,7 @@ interface PlayerProps
  */
 const Player = (props: PlayerProps) => {
   const { captions, labels, media: played, naming, prompt, recorded, root, tally } = props;
-  const { autostart, count, least, maxPlays } = tally;
+  const { count, least, maxPlays } = tally;
   const [phase, setPhase] = useState<Phase>("rest");
   const [captioned, setCaptioned] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -453,10 +434,10 @@ const Player = (props: PlayerProps) => {
   });
 
   /**
-   * Take up a media the island has begun listening to: no loop past the limit; a playback already
-   * under way, which the child began from the native controls before the page hydrated, heard as
-   * begun ({@link begun}), so one past the limit is refused before it takes the page's voice; and
-   * `autostart`, while no play is counted yet.
+   * Take up a media the island has begun listening to: no loop past the limit, and a playback
+   * already under way, which the child began from the native controls before the page hydrated,
+   * heard as begun ({@link begun}), so one past the limit is refused before it takes the page's
+   * voice. It starts nothing.
    *
    * @param element The media element.
    */
@@ -471,13 +452,6 @@ const Player = (props: PlayerProps) => {
       if (element.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
         observe("playing", element);
       }
-
-      return;
-    }
-
-    if (autostart && plays.current.count === 0) {
-      speak(element);
-      element.play().catch(startRefused);
     }
   });
 
@@ -718,7 +692,7 @@ const Player = (props: PlayerProps) => {
  * @returns The Media, its media element's plays bound to the response.
  */
 export const Media = (props: MediaProps) => {
-  const { autostart, least, maxPlays, response, ...shown } = props;
+  const { least, maxPlays, response, ...shown } = props;
   const [values, set] = useResponse(response, integerSingles);
 
   return (
@@ -726,7 +700,6 @@ export const Media = (props: MediaProps) => {
       {...shown}
       recorded={null}
       tally={{
-        autostart,
         count: countIn(values),
         least,
         maxPlays,

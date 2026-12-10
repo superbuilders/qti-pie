@@ -4168,7 +4168,7 @@ against it. A reading that is not an information-model-over-XSD case says which 
 
 188. [`media-play-counting`] **A media interaction's play is a playback begun at rest, counted when it first sounds, or a return to the media's
      start from past it; the start is the media's first second, or the first half of a media shorter than two seconds;
-     and `autostart` starts the media once its plays are counted, never by the page alone.** The information model says
+     and only the candidate's press starts the media (reading `media-starts-at-a-press`).** The information model says
      of `max-plays` that "it must not be possible for the candidate to play the media object more than max-play times"
      (5.92.3), of `loop` that the media "should play continuously (subject to max-plays)" (5.92.4), and of `autostart`
      that the media "should begin as soon as the candidate starts the attempt" (5.92.1); it never says what one play is.
@@ -4180,13 +4180,13 @@ against it. A reading that is not an information-model-over-XSD case says which 
      media stays at rest. The start is the first second so that restarting a play just begun spends none, and half of a
      media shorter than two seconds so that every wrap of a short loop counts; a seek through the start costs a play
      even where it ends past it, since 5.92.3 forbids the extra play and allows none it cannot see. The page writes no
-     `autoplay`: the island calls `play()` once it listens, so the play is counted, a page React holds hidden starts
-     nothing, and only while the response counts no play, so a restored attempt has started already and spends no play
-     by loading; a browser that refuses an unmuted start leaves the media for the candidate's press. This binds plate,
+     `autoplay` and the island starts nothing by itself: `autostart` is read as nothing (reading
+     `media-starts-at-a-press`), so every play the island counts is one the candidate began. This binds plate,
      which delivers; pantry stores `autostart`, `loop`, `min-plays` and `max-plays` as written and counts no play. This
      is not a case of documents in conflict. (Decided 2026-11-14 by the Mind, lane U5's decisions 1 and 2. Amended
      2026-11-25 by lane FORM-AUDIO on edullm-bd's question (reading `media-play-under-one-voice`): a play is counted when it first sounds, since
-     the count is of the times the media object "was experienced" (5.92), so one paused while it still loads is none.)
+     the count is of the times the media object "was experienced" (5.92), so one paused while it still loads is none.
+     Amended 2026-12-10 by lane PLATE-UX: `autostart` no longer starts the media, reading `media-starts-at-a-press`.)
 
 189. [`index-and-delete-operands`] **A `qti-index` takes an ordered container, and neither operand of a `qti-delete` is a duration.** The
      information model says of Index "The index operator takes a sub-expression with an ordered container value
@@ -8040,7 +8040,7 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      - **One player** (`#plate/ui/player/player.tsx`) is the only module that draws an `audio` or a `video`: a
        Media's, handed to it as data (`PlayedMedia`, `#plate/ui/item/played.ts`), a said part's recorded card, and
        every other media element of the content, which the content walk hands it the same way (`Played`). It never
-       writes `autoplay`. The lint rule `workspace/one-player` holds every other module of plate to no sounding
+       writes `autoplay` and starts nothing by itself (reading `media-starts-at-a-press`). The lint rule `workspace/one-player` holds every other module of plate to no sounding
        global and no media element.
      - **Fail closed** (Bjorn's decision D5 of 2026-12-09: "always fail closed, because the silent fallbacks are the
        thing that kills everything else"): for a candidate who reads aloud, a document read-aloud refuses fails the
@@ -8068,3 +8068,27 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      processing that guards on it, or matches the correct response, or maps the response through a mapping whose
      `default-value` stands for no entry, scores the two alike. This binds plate's Hot Text island alone: pantry
      stores no response. This is not a case of documents in conflict. (Stated 2026-12-10 by lane PLATE-UX.)
+
+370. [`media-starts-at-a-press`] **A media plays only at the candidate's press: plate reads a content `audio`'s or
+     `video`'s `autoplay` and a Media interaction's `autostart="true"` as nothing, accepting both as valid QTI.** Bjorn
+     wants no sound a child did not ask for, and AlphaTest's player never starts a media by itself: its content audio
+     sounds only at "Play the recording". The XSD declares an optional `autoplay` on `audio` and `video`, and HTML says of
+     it that the user agent "will automatically begin playback", while urging authors to use it "rather than using
+     script to trigger automatic playback, as this allows the user to override the automatic playback when it is not
+     desired" and "to consider not using the automatic playback behavior at all"; a user agent may decline it (HTML's
+     "allowed to play"). The information model says `autostart` "determines if the media object should begin as soon as
+     the candidate starts the attempt (true) or if the media object should be started under the control of the
+     candidate (false)" (5.92.1), a "should", where of `max-plays` it says "must" (5.92.3). So plate's delivery
+     declines automatic playback, always: the one player (`#plate/ui/player/player.tsx`) has no way to start a media by
+     itself, no `autoplay` it writes, no `autostart` it is handed and no `play()` but at the candidate's press of its
+     control; plate's Media model holds no `autostart` (`#plate/interactions/media.ts`), the shell's HTML table holds no
+     `autoplay` (`#plate/ui/item/html.ts`), and the lint rule `workspace/no-autoplay` holds every module of plate, the
+     player among them, to no `autoplay` attribute, prop, key or property. Neither attribute is refused: each is valid
+     QTI that the store keeps as written and round-trips, and refusing it would be a limit reading `nothing-valid-refused`
+     does not license, since the store can hold it and only delivery declines it; nothing the author wrote is lost, as
+     the media still plays at a press, and every play `min-plays` and `max-plays` count is one the candidate began, so
+     no autostart spends a play before the child attends. This is a stated delivery behaviour that both documents
+     permit, not a fallback: no path of plate's ever starts a media by itself, whatever the browser allows. Chosen by
+     Gemini 4 Neon at the coordinator's direction over a refusal at upload, with Bjorn asleep. This binds plate, which
+     delivers; pantry stores `autoplay` and `autostart` as written. This is not a case of documents in conflict. (Stated
+     2026-12-10 by lane PLATE-UX.)

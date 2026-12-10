@@ -862,6 +862,7 @@ export default defineConfig(
           "unicorn/no-useless-undefined": "error",
           "unicorn/prefer-export-from": "error",
           "workspace/classes-live-in-styles": "off",
+          "workspace/no-autoplay": "off",
           "workspace/no-bare-error": "off",
           "workspace/one-player": "off",
         }),
@@ -922,6 +923,15 @@ export default defineConfig(
          * no other module of plate names a sounding global or draws a media element.
          */
         rules: active({ "workspace/one-player": "error" }),
+      },
+      {
+        files: ["packages/plate/src/**/*.ts", "packages/plate/src/**/*.tsx"],
+        /**
+         * No media starts by itself (spec reading `media-starts-at-a-press`): no module of plate,
+         * the one player and the tests among them, writes `autoplay` as an attribute, a prop, a key
+         * or a property.
+         */
+        rules: active({ "workspace/no-autoplay": "error" }),
       },
       {
         files: [

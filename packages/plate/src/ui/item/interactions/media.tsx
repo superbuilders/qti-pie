@@ -9,9 +9,9 @@
  * `#plate/speech/spoken.ts`), a file with no address failing the item, and its `controls`, `muted`
  * and each track's `default` as the author set them, a written `false` unset. QTI's rules for it
  * change two of its attributes (information model 5.92): `loop` is the interaction's, and
- * `autoplay` is never written, so the element never starts or repeats what the interaction did not
- * ask for. The island starts it for `autostart` once it counts the plays; a replay starts nothing,
- * as a review is no attempt.
+ * `autoplay` is never written, so the element never repeats what the interaction did not ask for
+ * and starts only at a press. The interaction's `autostart` is read as nothing, as `autoplay` is
+ * (spec reading `media-starts-at-a-press`): neither the island nor a replay starts by itself.
  *
  * The author's `track` children stay the element's, each `src` its address, and a `video` holding a
  * captions or subtitles track has the island's Captions toggle (WCAG 1.2.2).
@@ -173,7 +173,7 @@ const leastOf = (minPlays: bigint, locale: Locale): Least => {
  *
  * @param paired The Media and its payload node.
  * @param paired.payload Its payload node, as its module's `redact` gave it: the prompt, the media, the
- *   author's names, `autostart`, `loop`, `min-plays`, `max-plays` and the response's declaration.
+ *   author's names, `loop`, `min-plays`, `max-plays` and the response's declaration.
  * @param context What the page may know of the render.
  * @returns The island, or the markup.
  */
@@ -186,7 +186,6 @@ export const island = (paired: Paired<"media">, context: IslandContext): ReactNo
     markupOf(paired, context, Option.none())
   ) : (
     <Media
-      autostart={node.autostart}
       captions={hasCaptions(player)}
       labels={labelsOf(mediaKeys, context.locale, {})}
       least={leastOf(node.minPlays, context.locale)}

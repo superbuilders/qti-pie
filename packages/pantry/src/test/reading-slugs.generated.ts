@@ -372,6 +372,7 @@ export const readingSlugs = [
   "read-aloud-recorded-cards",
   "baked-audio-only",
   "hottext-take-back",
+  "media-starts-at-a-press",
 ] as const;
 
 /**

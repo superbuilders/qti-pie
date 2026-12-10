@@ -4,7 +4,7 @@
  *
  * {@link mediaModule}'s `redact` gives the page the Prompt, the author's own `audio`, `video` or
  * `object` with its `source` and `track` children (captions, descriptions and subtitles stay the
- * author's), `autostart`, `loop`, `min-plays` and `max-plays`, the declaration of the response the
+ * author's), `loop`, `min-plays` and `max-plays`, the declaration of the response the
  * count of plays writes, and the count to restore; the server shell renders it
  * (`#plate/ui/item/interactions/`), and the count of plays is the response.
  *
@@ -13,16 +13,17 @@
  * - The interaction binds a response of base type `integer` and cardinality `single`, the number of
  *   times the media was experienced; any other binding is the notice naming the one it breaks, as
  *   the shipped kinds give one.
- * - `autostart` (required) is the native `autoplay` of the media element, and `loop` the native
- *   `loop`; the interaction's two attributes decide, so a written `autoplay` or `loop` on the
- *   element itself never starts or repeats what the interaction did not ask for.
+ * - `autostart` (required) is read as nothing, as the media element's own `autoplay` is: the media
+ *   starts only at the candidate's press, so nothing sounds that a child did not ask for (spec
+ *   reading `media-starts-at-a-press`; 5.92.1 says the media "should begin", a recommendation, and
+ *   HTML leaves a user agent to decline automatic playback). The model holds no `autostart`, so no
+ *   page can be handed one. `loop` is the native `loop`, the interaction's deciding, so a written
+ *   `loop` on the element itself never repeats what the interaction did not ask for.
  * - The XSD spells the element's `controls`, `muted`, `autoplay` and `loop` as `true`, `false` or
  *   their own name, to bridge HTML's boolean attributes into XML, and a browser reads any value of
  *   a boolean attribute as set. So `controls` and `muted` are set only when the author did not
  *   write `false`: a `video` or `audio` written `controls="false"` has no controls, the operator's
- *   settled rule for media. The author's choice stands: when `autostart="true"` and the controls
- *   are gone, nothing pauses the media (WCAG 1.4.2, 2.2.2), which an item's verdict does not mark
- *   and a reviewer should.
+ *   settled rule for media; the island's own Play control plays it with or without them.
  * - `min-plays` and `max-plays` default to 0; `max-plays="0"` is no limit (reading
  *   `least-at-most-most`), and the Schematron's least-at-most rule is the database's. "Failure to
  *   play the media object the minimum number of times constitutes an invalid response" (information
@@ -89,11 +90,6 @@ const mediaElements: readonly string[] = ["audio", "object", "video"];
  */
 interface MediaInteraction<L extends Level = ModelLevel> extends ModuleInteraction<"media"> {
   /**
-   * `autostart`: the media starts as the attempt starts, which the server shell writes as the
-   * media element's native `autoplay`.
-   */
-  readonly autostart: boolean;
-  /**
    * The author's `class`, as written, none when absent.
    */
   readonly class: Option.Option<string>;
@@ -133,7 +129,6 @@ interface MediaByLevel extends ByLevel {
 interface MediaPayload {
   readonly ariaLabel: Option.Option<string>;
   readonly ariaLabelledby: Option.Option<string>;
-  readonly autostart: boolean;
   /**
    * The author's `class`, as written, none when absent.
    */
@@ -198,7 +193,6 @@ const parse = (source: SourceElement, context: ModuleParseContext): Parsed<Media
     read.mark(source, "coords");
   }
 
-  const autostart = read.xsBoolean(source, "autostart", false);
   const loop = read.xsBoolean(source, "loop", false);
   const maxPlays = read.countAttribute(source, "max-plays");
   const minPlays = read.countAttribute(source, "min-plays");
@@ -214,7 +208,6 @@ const parse = (source: SourceElement, context: ModuleParseContext): Parsed<Media
   return {
     ariaLabel: read.valueOf(source, "aria-label"),
     ariaLabelledby: read.valueOf(source, "aria-labelledby"),
-    autostart,
     class: read.valueOf(source, "class"),
     kind: "media",
     loop,
@@ -274,7 +267,6 @@ export const mediaModule: InteractionModule<"media", MediaByLevel, MediaPayload>
   redact: (interaction, kit) => ({
     ariaLabel: interaction.ariaLabel,
     ariaLabelledby: interaction.ariaLabelledby,
-    autostart: interaction.autostart,
     class: interaction.class,
     declared: { baseType: "integer", cardinality: "single", identifier: interaction.response },
     loop: interaction.loop,

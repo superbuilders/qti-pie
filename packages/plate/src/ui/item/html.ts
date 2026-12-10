@@ -131,11 +131,14 @@ const textual: readonly string[] = [...structural, "data-ssml", "xml:base"];
 const empty: readonly string[] = [...globalAttributes, keyShortcutsMisspelt];
 
 /**
- * The attributes of `audio`, which `video` extends.
+ * The attributes of `audio`, which `video` extends: the XSD's, but `autoplay`, which the shell
+ * never writes, so no media starts that a child did not ask for (spec reading
+ * `media-starts-at-a-press`). The shell writes no media element through this table, which only the
+ * one player draws (`Played`, `#plate/ui/player/player.tsx`), and the table holds no `autoplay` all
+ * the same.
  */
 const media: readonly string[] = [
   ...structural,
-  "autoplay",
   "controls",
   "crossorigin",
   "loop",
@@ -263,7 +266,8 @@ const subsetRows: readonly (readonly [tag: string, attributes: readonly string[]
  *
  * Transcribed by hand from the cached XSD, so the server shell carries no generated table. Every
  * name is lower case, as the XSD writes it; `xml:lang` and `xml:base` are named as the model names
- * attributes in the XML namespace.
+ * attributes in the XML namespace. One declared attribute is left out: `audio`'s and `video`'s
+ * `autoplay`, which the shell never writes.
  *
  * @see ~/.cache/qti-pie/qti3/xsd/imsqti_asiv3p0p1_v1p0.xsd (sha256 `bd82f6df…`), its 76 elements
  *   from `a` to `video`
@@ -291,7 +295,6 @@ export const writtenTag = (tag: string): boolean => htmlSubset.has(tag) || tag =
  * @see https://react.dev/reference/react-dom/components/common#common-props
  */
 const propNames: ReadonlyMap<string, string> = new Map([
-  ["autoplay", "autoPlay"],
   ["class", "className"],
   ["colspan", "colSpan"],
   ["crossorigin", "crossOrigin"],
@@ -310,7 +313,6 @@ const propNames: ReadonlyMap<string, string> = new Map([
  * @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#boolean-attributes
  */
 const booleanAttributes: ReadonlySet<string> = new Set([
-  "autoplay",
   "controls",
   "default",
   "loop",
@@ -321,7 +323,7 @@ const booleanAttributes: ReadonlySet<string> = new Set([
 /**
  * The values that make a boolean attribute of the subset or an ARIA state the XSD types
  * `xs:boolean` false, as the XSD types each: `false` of the enumeration it writes for `audio`'s and
- * `video`'s `autoplay`, `controls`, `loop` and `muted` and `track`'s `default`, `true`, `false` or
+ * `video`'s `controls`, `loop` and `muted` and `track`'s `default`, `true`, `false` or
  * the attribute's own name, which bridges HTML's present-or-absent reading into XML; and `false`
  * and `0`, `xs:boolean`'s lexical false, for `details`'s `open` and the ARIA states
  * ({@link ariaBooleans}). Every other value the XSD admits means true.

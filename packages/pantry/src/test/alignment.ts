@@ -1079,7 +1079,7 @@ const readingEntries = {
   },
   "media-play-counting": {
     owner:
-      "plate counts a media interaction's plays in its island (`#plate/media/plays.ts`, `#plate/ui/player/player.tsx`) and starts an `autostart` media there once it listens; pantry stores `autostart`, `loop`, `min-plays` and `max-plays` as written and counts no play",
+      "plate counts a media interaction's plays in its island (`#plate/media/plays.ts`, `#plate/ui/player/player.tsx`), each play one the candidate began; pantry stores `autostart`, `loop`, `min-plays` and `max-plays` as written and counts no play",
     status: "G",
   },
   "media-play-under-one-voice": {
@@ -1090,6 +1090,11 @@ const readingEntries = {
   "media-plays-non-negative": {
     owner:
       "plate's Media validation refuses a negative count of plays in tier (a) as malformed (`#plate/interactions/media.ts`); pantry stores no response",
+    status: "G",
+  },
+  "media-starts-at-a-press": {
+    owner:
+      "plate's one player, which has no way to start a media by itself (`#plate/ui/player/player.tsx`), plate's Media model, which holds no `autostart` (`#plate/interactions/media.ts`), the shell's HTML table, which holds no `autoplay` (`#plate/ui/item/html.ts`), and the lint rule `workspace/no-autoplay` over plate; pantry stores `autoplay` and `autostart` as written",
     status: "G",
   },
   "media-unplayed": {
