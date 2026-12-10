@@ -11,11 +11,11 @@
  *
  * When the run ends, everything under its name goes ({@link runCleared}): every database a test
  * made from an installation, a copy of a file's own (`#pantry/test/file-database.ts`) or a probe's;
- * each installation, by `scripts/db.sh drop` (grizzle uninstall, then its database and password
- * folder); every role and database still under the name, the owner last; and the folder. The
- * catalog is then read again, and a role or database left under the name fails the run, naming it.
- * A run killed before its teardown leaves what it made; AGENTS.md's "Local database" says how to
- * drop it.
+ * each installation, by `scripts/db.sh drop` (grizzle's dropDatabase: its database and its
+ * installation's roles, then its password folder); every role and database still under the name,
+ * the owner last; and the folder. The catalog is then read again, and a role or database left under
+ * the name fails the run, naming it. A run killed before its teardown leaves what it made;
+ * AGENTS.md's "Local database" says how to drop it.
  *
  * @module
  */
@@ -497,7 +497,6 @@ export const runOpened = Effect.fn("runDatabase.runOpened")(function* runOpened(
     QTI_PIE_PG_MIGRATION_ROLE: owner,
     QTI_PIE_PG_PORT: String(server.port),
     QTI_PIE_PG_SECRETS: secrets,
-    QTI_PIE_PG_TEMPLATE: "template0",
   };
   const installed = installations.map(({ config, settingsOf }) => ({
     config,

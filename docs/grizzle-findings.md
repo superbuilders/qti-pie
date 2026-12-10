@@ -4177,6 +4177,14 @@ database, write enough rows to start autovacuum in it, then `dropDatabase` while
 grizzle: set the preload on every database it makes or copies, and drop without `FORCE` (close to connections,
 terminate the installation's roles' backends, plain `DROP DATABASE`). Reported to the grizzle session.
 
+Closed at the pin `637e1533` (lane REPIN-3, 2026-12-09): grizzle `2e444999` sets the preload on every database
+`ensureDatabase` makes and `copyDatabase` copies, and `dropDatabase` closes the database, ends its client and WAL-sender
+sessions and drops it without `FORCE`. qti-pie's own creation, copy and drop are deleted: pantry's
+`src/db/lifecycle.ts`, which each grizzle config runs as `node <config> ensure|drop`, calls the deploy entry for
+`scripts/db.sh create` and `drop`, each test file's copy (`src/test/file-database.ts`) and the planning budget's
+install. A copy by grizzle's default strategy took 0.28 s of the installed QTI template against 0.32 s by `STRATEGY
+FILE_COPY` on the shared server, so no strategy is asked of grizzle.
+
 ## A unit's heading is admitted in any order and then read in its own order, an internal invariant (grizzle defect; at the pin `ba267d2a`, lane CAT-CODE, 2026-12-08)
 
 A unit admits a stored relation whose primary key leads with the unit's heading fields "by name and type in any

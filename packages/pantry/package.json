@@ -6,11 +6,13 @@
   "sideEffects": false,
   "imports": {
     "#pantry/*": "./src/*",
-    "#migrations/*": "./migrations/*"
+    "#migrations/*": "./migrations/*",
+    "#grizzle.config.ts": "./grizzle.config.ts"
   },
   "exports": {
     "./db/connection.ts": "./src/db/connection.ts",
     "./db/layer.ts": "./src/db/layer.ts",
+    "./db/lifecycle.ts": "./src/db/lifecycle.ts",
     "./db/served.ts": "./src/db/served.ts",
     "./export/element.ts": "./src/export/element.ts",
     "./export/pages.ts": "./src/export/pages.ts",
