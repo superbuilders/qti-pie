@@ -148,8 +148,7 @@ export const QtiSpeech = g.schema.extend(
  * recording, put, so a role's write list names it.
  */
 export const speechWrites = {
-  insert: [],
-  write: ["SpeechRecording"],
+  SpeechRecording: "write",
 } as const;
 
 /**

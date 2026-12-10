@@ -114,13 +114,13 @@ const callErrorHelp = {
 /**
  * The tags of grizzle's public errors (`adapter/public/errors.ts`), written out so the program
  * starts without loading grizzle. `run.test.ts` holds them to grizzle's classes. `OpenError` and
- * `TokenRefused` are `database`; a bare `CredentialError` is `config`: grizzle raises none itself
+ * `TokenRefused` are `database`; a bare `CredentialRefused` is `config`: grizzle raises none itself
  * (it is an `OpenError`'s reason), and the only one that reaches the command line is
  * `primedConnection`'s (`#pantry/db/connection.ts`), a role name the installation's prefix cannot
  * make, the local set-up's fault, never the server's.
  */
 const grizzleKinds = {
-  CredentialError: "config",
+  CredentialRefused: "config",
   OpenError: "database",
   TokenRefused: "database",
 } as const satisfies Readonly<Record<string, Kind>>;

@@ -452,7 +452,10 @@ export const catStrataWrites = [
  * each by, each closed, so a role's lists name them: the claims ({@link catClaims}) and each call's
  * own row it inserts, the latest feeds it puts ({@link catPuts}).
  */
-export const catWrites = { insert: [...catClaims, "CatSessionCall"], write: catPuts } as const;
+export const catWrites = Object.freeze({
+  ...g.writesUnder("insert", [...catClaims, "CatSessionCall"]),
+  ...g.writesUnder("write", catPuts),
+});
 
 /**
  * The CAT strata: every row {@link CatParams} carries, of the call's sitting, in two. `facts`, every

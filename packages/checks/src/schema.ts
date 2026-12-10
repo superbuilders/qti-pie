@@ -415,32 +415,39 @@ const Loader = g.role(
   "loader",
   { Pull, PullDone, PullTest, Ran, Refusal, RefusedRecord, Subject, SubjectGate },
   {
-    insert: [
+    contexts: [],
+    scope: {},
+    writes: g.writesUnder("insert", [
       "Pull",
       "PullDone",
-      "Subject",
-      "SubjectGate",
       "PullTest",
-      "RefusedRecord",
       "Ran",
       "Refusal",
-    ],
+      "RefusedRecord",
+      "Subject",
+      "SubjectGate",
+    ]),
   },
 );
 
 /**
  * The reader: every stored fact, read only.
  */
-const Reader = g.role(Checks, "reader", {
-  Pull,
-  PullDone,
-  PullTest,
-  Ran,
-  Refusal,
-  RefusedRecord,
-  Subject,
-  SubjectGate,
-});
+const Reader = g.role(
+  Checks,
+  "reader",
+  {
+    Pull,
+    PullDone,
+    PullTest,
+    Ran,
+    Refusal,
+    RefusedRecord,
+    Subject,
+    SubjectGate,
+  },
+  { contexts: [], scope: {}, writes: {} },
+);
 
 /**
  * A pull opened: its one row, given as the call's facts. The same pull opened again as given

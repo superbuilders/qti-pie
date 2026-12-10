@@ -29,7 +29,11 @@ import { Qti } from "#pantry/qti/schema.ts";
  * @see https://github.com/bjornpagen/grizzle/blob/ba267d2a60aa526167e00b2395cbe17d9dc12b68/packages/engine/src/program/workload/value.ts#L405-L413
  * @see https://github.com/bjornpagen/grizzle/blob/ba267d2a60aa526167e00b2395cbe17d9dc12b68/docs/access.md#permissions
  */
-export const Uploader = g.role(Qti, "uploader", g.wholeEntriesOf(Qti), g.wholeWritesOf(Qti));
+export const Uploader = g.role(Qti, "uploader", g.wholeEntriesOf(Qti), {
+  contexts: [],
+  scope: {},
+  writes: g.wholeWritesOf(Qti),
+});
 
 /**
  * The uploader role, the type of {@link Uploader}.
@@ -49,7 +53,11 @@ export type UploaderRole = typeof Uploader;
  * Grizzle puts a role in one login only: the author login holds this one (`#pantry/qti/logins.ts`
  * `AuthorApp`).
  */
-export const Author = g.role(Qti, "author", g.wholeEntriesOf(Qti));
+export const Author = g.role(Qti, "author", g.wholeEntriesOf(Qti), {
+  contexts: [],
+  scope: {},
+  writes: {},
+});
 
 /**
  * The author role, the type of {@link Author}.

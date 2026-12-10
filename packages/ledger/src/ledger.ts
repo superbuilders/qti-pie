@@ -278,8 +278,8 @@ export const SnapshotKind = g.closed.ordered("SnapshotKind", ["attempt", "save"]
  * gradeWrites), so no attempt is stored ungraded.
  */
 export const sessionWrites = {
-  insert: ["ItemStage", "StageControl"],
-  write: [],
+  ItemStage: "insert",
+  StageControl: "insert",
 } as const;
 
 /**
@@ -288,8 +288,7 @@ export const sessionWrites = {
  * closed, so a role's insert list names it.
  */
 export const sessionContextWrites = {
-  insert: ["SessionContext"],
-  write: [],
+  SessionContext: "insert",
 } as const;
 
 export const ledgerOf = (qti: RegistryLevel) => {

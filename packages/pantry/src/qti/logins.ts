@@ -206,7 +206,7 @@ export const itemTraitsOf = g.answered(
  * of its own, in one transaction ({@link insertWrite}), spreads each list into its list of the
  * same mode beside its own relations, as the ledger's publisher does.
  */
-export const uploaderWrites = { insert: Uploader.insert, write: Uploader.write } as const;
+export const uploaderWrites = g.wholeWritesOf(Qti);
 
 /**
  * The author login's reads, as its first workload holds them, the export's: one document's ordered

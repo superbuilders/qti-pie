@@ -158,24 +158,25 @@ import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
  * refused for it.
  */
 export const sittingWrites = {
-  insert: [
-    "TestSession",
-    "TestMoment",
-    "TestVisit",
-    "TestSuspension",
-    "PartBudget",
-    "PartUnlimited",
-    "TestPresented",
-    "PartEnd",
-    "SnapshotGiven",
-    "SubmittedSave",
-    "SavedOn",
-    "SavedFirst",
-    "ShuffleRank",
-    "MemberPlace",
-    "PartStretch",
-  ],
-  write: ["Presence", "PresenceLatest", "PresenceSessionLast", "PartClock"],
+  MemberPlace: "insert",
+  PartBudget: "insert",
+  PartClock: "write",
+  PartEnd: "insert",
+  PartStretch: "insert",
+  PartUnlimited: "insert",
+  Presence: "write",
+  PresenceLatest: "write",
+  PresenceSessionLast: "write",
+  SavedFirst: "insert",
+  SavedOn: "insert",
+  ShuffleRank: "insert",
+  SnapshotGiven: "insert",
+  SubmittedSave: "insert",
+  TestMoment: "insert",
+  TestPresented: "insert",
+  TestSession: "insert",
+  TestSuspension: "insert",
+  TestVisit: "insert",
 } as const;
 
 /**
@@ -186,8 +187,13 @@ export const sittingWrites = {
  * them. Every sign of presence takes one rule (`presenceAt`), a beacon's and a save's alike.
  */
 export const presenceWrites = {
-  insert: ["TestMoment", "TestSuspension", "PartStretch"],
-  write: ["Presence", "PresenceLatest", "PresenceSessionLast", "PartClock"],
+  PartClock: "write",
+  PartStretch: "insert",
+  Presence: "write",
+  PresenceLatest: "write",
+  PresenceSessionLast: "write",
+  TestMoment: "insert",
+  TestSuspension: "insert",
 } as const;
 
 /**
@@ -377,7 +383,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
 
     return r
       .match(latest, { child, during, n, stage })
-      .find({ child, reach: g.Range.upper(during, Moment), stage, window: n });
+      .find({ child, reach: g.Range.upper(during), stage, window: n });
   });
 
   /**
@@ -1262,7 +1268,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     return r
       .match(signed, { child, reading, stage })
       .match(latest, { child, during, stage })
-      .where(r.gt(g.Type.base(g.Range.upper(during, Moment)), g.Type.base(reading)))
+      .where(r.gt(g.Type.base(g.Range.upper(during)), g.Type.base(reading)))
       .find({ child, stage });
   });
 
@@ -1304,7 +1310,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         .match(f.TestVisit, { at: began, child, k, stage })
         .where(
           r.gt(
-            g.Num.add(g.Type.base(g.Range.upper(during, Moment)), presenceGraceMicros),
+            g.Num.add(g.Type.base(g.Range.upper(during)), presenceGraceMicros),
             g.Type.base(reading),
           ),
         )
@@ -1317,7 +1323,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           priorEnd,
           priorK,
           stage,
-          start: g.Range.lower(during, Moment),
+          start: g.Range.lower(during),
         });
     })
     .rule((r) => {
@@ -1336,7 +1342,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           r.or([
             r.ne(latestK, k),
             r.le(
-              g.Num.add(g.Type.base(g.Range.upper(during, Moment)), presenceGraceMicros),
+              g.Num.add(g.Type.base(g.Range.upper(during)), presenceGraceMicros),
               g.Type.base(reading),
             ),
           ]),
@@ -1351,7 +1357,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             (next) => g.Type.cast(next, f.Presence.fields.n),
             n,
           ),
-          priorEnd: g.Range.upper(during, Moment),
+          priorEnd: g.Range.upper(during),
           priorK: latestK,
           stage,
           start: g.Type.cast(g.Type.base(reading), Moment, momentKey),
@@ -1445,11 +1451,11 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         .match(windows, { child, end, n: window, stage })
         .match(readings, { child, part, stage })
         .match(f.PartClock, { banked, child, during, n, part, stage, window })
-        .where(r.gt(g.Type.base(end), g.Type.base(g.Range.upper(during, Moment))))
+        .where(r.gt(g.Type.base(end), g.Type.base(g.Range.upper(during))))
         .find({
           banked,
           child,
-          during: r.range(g.Range.lower(during, Moment), end),
+          during: r.range(g.Range.lower(during), end),
           n,
           part,
           stage,
@@ -1474,14 +1480,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           banked: asMicros(
             g.Num.add(
               g.Type.base(banked),
-              g.Num.numeric(
+              g.Type.cast(
                 g.Num.sub(
-                  g.Num.sub(
-                    g.Type.base(g.Range.upper(during, Moment)),
-                    g.Type.base(g.Range.lower(during, Moment)),
-                  ),
+                  g.Num.sub(g.Type.base(g.Range.upper(during)), g.Type.base(g.Range.lower(during))),
                   1n,
                 ),
+                g.numeric,
               ),
             ),
           ),
@@ -1516,12 +1520,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         .match(windows, { child, end, n: window, stage })
         .match(f.PartClock, { banked, child, during, n, part, stage, window })
         .match(f.PartStop, { at: stop, child, part, stage })
-        .where(r.lt(g.Type.base(g.Range.upper(during, Moment)), to))
+        .where(r.lt(g.Type.base(g.Range.upper(during)), to))
         .find({
           banked,
           child,
           during: r.range(
-            g.Range.lower(during, Moment),
+            g.Range.lower(during),
             g.Logic.when(
               g.Num.within(to, 0n, clockTop),
               (upper) => g.Type.cast(upper, Moment, momentKey),
@@ -1669,9 +1673,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
 
         return r.match(delta.added(f.Presence), { child, during, stage }).find({
           child,
-          end: g.Range.upper(during, Moment),
+          end: g.Range.upper(during),
           stage,
-          start: g.Range.lower(during, Moment),
+          start: g.Range.lower(during),
         });
       }),
     )

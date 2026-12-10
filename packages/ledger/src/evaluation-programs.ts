@@ -38,8 +38,9 @@ import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
  * insert list names it.
  */
 export const evaluationWrites = {
-  insert: ["OperatorEvaluation", "OperatorFeedback", "OperatorDecline"],
-  write: [],
+  OperatorDecline: "insert",
+  OperatorEvaluation: "insert",
+  OperatorFeedback: "insert",
 } as const;
 
 /**
