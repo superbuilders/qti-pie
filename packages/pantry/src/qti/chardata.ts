@@ -526,7 +526,7 @@ export const Namespace = g.law(
     },
     ["package", "path", "start", "at"],
     (n) => ({
-      prefixDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(n.prefix))),
+      prefixDigest: g.generated(g.sha256, g.Crypto.sha256(n.prefix)),
     }),
   ),
 );
@@ -554,10 +554,7 @@ export const OpenElementName = g.law(
     },
     ["package", "path", "start"],
     (o) => ({
-      expanded: g.law(
-        entryOf("E1 derived"),
-        g.generated(ExpandedName, g.Text.concat(g.Text.concat(o.namespace, "}"), o.local)),
-      ),
+      expanded: g.generated(ExpandedName, g.Text.concat(g.Text.concat(o.namespace, "}"), o.local)),
     }),
   ),
 );

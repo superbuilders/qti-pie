@@ -684,7 +684,11 @@ export const AriaBounds = g.derived(
  */
 const leastBounds = (l: g.RowScalars<typeof LeastChoiceBound>) =>
   l.or([
-    l.ne(ChoiceBound.at("zero", l.kind), "counted"),
+    g.Logic.whenHolds(
+      ChoiceBound.has(l.kind),
+      () => l.ne(ChoiceBound.at("zero", l.kind), "counted"),
+      false,
+    ),
     l.not(l.minWritten),
     l.not(l.in(l.kind, choiceCountKinds)),
     l.le(l.leastValue, g.Type.base(l.choices)),
@@ -700,7 +704,11 @@ const leastBounds = (l: g.RowScalars<typeof LeastChoiceBound>) =>
  */
 const mostBounds = (m: g.RowScalars<typeof MostChoiceBound>) =>
   m.or([
-    m.ne(ChoiceBound.at("zero", m.kind), "counted"),
+    g.Logic.whenHolds(
+      ChoiceBound.has(m.kind),
+      () => m.ne(ChoiceBound.at("zero", m.kind), "counted"),
+      false,
+    ),
     m.not(m.minWritten),
     m.not(m.in(m.kind, choiceCountKinds)),
     m.le(m.mostValue, g.Type.base(m.choices)),
@@ -722,16 +730,21 @@ const mostBounds = (m: g.RowScalars<typeof MostChoiceBound>) =>
  * @returns The predicate.
  */
 const rangeBounds = (r: g.RowScalars<typeof BoundRange>) =>
-  r.or([
-    r.and([
-      r.eq(ChoiceBound.at("zero", r.kind), "unbounded"),
-      r.or([r.eq(r.mostValue, 0n), r.le(r.leastValue, r.mostValue)]),
-    ]),
-    r.and([
-      r.eq(ChoiceBound.at("zero", r.kind), "counted"),
-      r.or([r.not(r.minWritten), r.le(r.leastValue, r.mostValue)]),
-    ]),
-  ]);
+  g.Logic.whenHolds(
+    ChoiceBound.has(r.kind),
+    () =>
+      r.or([
+        r.and([
+          r.eq(ChoiceBound.at("zero", r.kind), "unbounded"),
+          r.or([r.eq(r.mostValue, 0n), r.le(r.leastValue, r.mostValue)]),
+        ]),
+        r.and([
+          r.eq(ChoiceBound.at("zero", r.kind), "counted"),
+          r.or([r.not(r.minWritten), r.le(r.leastValue, r.mostValue)]),
+        ]),
+      ]),
+    false,
+  );
 
 /**
  * State the default-hotspot law of each `LastWhere` rule over `shape` (reading `default-hotspot`):

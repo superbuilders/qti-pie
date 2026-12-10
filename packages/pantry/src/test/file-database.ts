@@ -55,7 +55,7 @@ export const migrationClientOf = (database: string) =>
   Effect.gen(function* migrationClientAt() {
     const connection = yield* migrationConnection;
     const { ca, host, port, servername } = connection.transport;
-    const password = yield* connection.password(connection.role);
+    const password = yield* connection.transport.credential.password(connection.role);
 
     return new Client({
       database,
@@ -144,14 +144,13 @@ export const fileDatabaseLayer = (file: string) =>
  * the QTI database's do.
  *
  * @param file - The file, which names its database.
- * @returns The database, the run's role prefix, and the connection.
+ * @returns The database and the connection, whose role space is the run's role prefix.
  */
 export const fileConnections = (file: string) =>
   Effect.gen(function* fileConnectionsOf() {
-    const rolePrefix = yield* clusterDatabase;
     const database = yield* fileDatabase(file);
     const atFile = Effect.provideService(FileDatabase, Option.some(database));
     const connection = yield* atFile(installationConnection);
 
-    return { connection, database, rolePrefix };
+    return { connection, database };
   });

@@ -65,8 +65,8 @@ export type ResultFile =
  */
 type Logins = Readonly<{
   connection: gRuntime.DbConnection;
-  publisher: gRuntime.ServedLogin<typeof ResultPublisher>;
-  suite: gRuntime.ServedLogin<typeof ResultSuite>;
+  publisher: gRuntime.ServedLogin<typeof ResultPublisher, "transaction">;
+  suite: gRuntime.ServedLogin<typeof ResultSuite, "transaction">;
 }>;
 
 /**
@@ -79,7 +79,7 @@ export class SuiteLogin extends Context.Service<SuiteLogin, Logins>()(
 /**
  * One session: the suite's calls run one after another.
  */
-export const onePool = { max: 1 } as const;
+export const onePool = { kind: "kept", max: 1 } as const;
 
 /**
  * A file's served logins, the suite's and the publisher's, and its connection on its own copy of

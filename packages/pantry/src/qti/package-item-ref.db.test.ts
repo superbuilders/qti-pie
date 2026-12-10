@@ -192,7 +192,7 @@ const ItemRefReader = g.login(Qti, "author_app", [Author], {
  */
 class ItemRefLogin extends Context.Service<
   ItemRefLogin,
-  gRuntime.ServedLogin<typeof ItemRefReader>
+  gRuntime.ServedLogin<typeof ItemRefReader, "transaction">
 >()("@qti-pie/pantry/package-item-ref.db.test/ItemRefLogin") {}
 
 /**
@@ -214,7 +214,7 @@ const ItemRefReaderLayer = Layer.unwrap(
     const connection = yield* primedConnection(reader);
 
     return Layer.merge(
-      gRuntime.DbLayer.make({ ...connection, login: reader, pool: { max: 1 } }),
+      gRuntime.DbLayer.make({ ...connection, login: reader, pool: { kind: "kept", max: 1 } }),
       Layer.succeed(ItemRefLogin, reader),
     );
   }),

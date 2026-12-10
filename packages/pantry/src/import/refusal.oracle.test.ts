@@ -116,7 +116,7 @@ const scratch = (() => {
     ["path", "start"],
   );
   const members = g.select(Node, (n) => n.gt(n.start, 0n));
-  const nodeTree = g.tree(g.on(Node, "parent", "at"), g.fin(Node, "children"), { root: ["path"] });
+  const nodeTree = g.tree(Node, "parent", "at", "children");
   const attributeFamily = g.ordered(
     g.on(Attribute, "path", "start", "at"),
     g.fin(Node, "attributes"),
@@ -1772,31 +1772,4 @@ describe("the census of the composed Qti schema", () => {
         );
       }),
   );
-
-  it("names no generated field that declares no entry, so a field Qti gains without one fails the census", () => {
-    /**
-     * Oracle: grizzle's laws (`lawsOf`) of a schema of one generated field that declares no entry
-     * (`law(entry, generated(...))`): its law is listed, with the entry grizzle derives, and named
-     * none, never another law's name.
-     */
-    const Planted = g.relation.generated(
-      "Planted",
-      { form: g.lexical(g.int8), start: g.natural },
-      ["start"],
-      (r) => ({ value: g.generated(g.int8, g.Type.cast(r.form, g.int8)) }),
-    );
-    const raised = schemaLawsOf(g.schema("Planted", [Planted], [])).filter(
-      (law): law is Extract<g.Law, { readonly kind: "generated" }> => law.kind === "generated",
-    );
-
-    assert.deepStrictEqual(
-      raised.map((law) => Struct.omit(law, ["entry"])),
-      [{ field: "value", kind: "generated", relation: "Planted" }],
-    );
-    assert.deepStrictEqual(
-      raised.map(({ entry }) => entry.kind),
-      ["derived"],
-    );
-    assert.deepStrictEqual(raised.map(lawNameOf), [Option.none()]);
-  });
 });

@@ -351,9 +351,10 @@ const ViewReader = g.login(Qti, "author_app", [Author], {
 /**
  * The views' reader, served from its compile.
  */
-class ViewLogin extends Context.Service<ViewLogin, gRuntime.ServedLogin<typeof ViewReader>>()(
-  "@qti-pie/pantry/attribute-views.db.test/ViewLogin",
-) {}
+class ViewLogin extends Context.Service<
+  ViewLogin,
+  gRuntime.ServedLogin<typeof ViewReader, "transaction">
+>()("@qti-pie/pantry/attribute-views.db.test/ViewLogin") {}
 
 /**
  * The package's `migrations` folder, whose snapshot the lane's installation was migrated to.
@@ -363,7 +364,7 @@ const migrationsDirectory = path.resolve(import.meta.dirname, "..", "..", "migra
 /**
  * One session: the file's reads run one after another.
  */
-const onePool = { max: 1 } as const;
+const onePool = { kind: "kept", max: 1 } as const;
 
 /**
  * The reader's `DbLayer` and its served login: its reads compiled under the committed snapshot,
