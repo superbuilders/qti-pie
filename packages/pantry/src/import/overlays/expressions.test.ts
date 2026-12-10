@@ -823,17 +823,13 @@ const copies = (v: Reference, rows: Rows): boolean => {
 
 /**
  * Each reference law, judged over a reference. Under "Variable declared", reading
- * `braced-pattern-string`: a braced reference, a string attribute's, that names no variable is a
- * string value.
+ * `braced-pattern-string`: a reference names a variable, bare or braced.
  */
 const referenceLawsOnHost: readonly (readonly [Law, (v: Reference, rows: Rows) => boolean])[] = [
   ["E1_derived", (v, rows) => spells(v) && resolves(v, rows) && copies(v, rows)],
   [
     "Variable_declared",
-    (v) =>
-      v.rootKind !== "qti-assessment-item" ||
-      v.resolution !== "unresolved" ||
-      spellings.get(`${v.kind} ${v.attribute}`) === "braced",
+    (v) => v.rootKind !== "qti-assessment-item" || v.resolution !== "unresolved",
   ],
   [
     "Variable_kind",
@@ -1199,13 +1195,13 @@ const patternMatch = (pattern: string): string =>
 
 describe("import/overlays/expressions.ts, a braced pattern that names no variable (reading `braced-pattern-string`)", () => {
   it.effect(
-    "is a string value in an item, while a name of the wrong kind or base type and an unresolved bare reference stay refused",
+    "is refused in an item under Variable declared, as an unresolved bare reference is, and a name of the wrong kind or base type under Reference type",
     () =>
       Effect.gen(function* braced() {
         assert.deepStrictEqual(
           yield* breachesUnder(patternMatch("{NOSUCH}")),
-          [],
-          'no such variable: information model §9.3.4, "if a string appears to be a reference to a template or outcome variable but there is no variable with the given name it should be treated simply as string value"',
+          ["Variable_declared"],
+          "no such variable: a { begins no pattern of XML Schema's Appendix F, so the text could never be matched, and the importer admits only what compiles",
         );
         assert.deepStrictEqual(
           yield* breachesUnder(patternMatch("{RESPONSE}")),
