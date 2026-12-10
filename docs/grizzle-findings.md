@@ -4403,6 +4403,10 @@ servedFile, `ServedChange.program.ranks[].lock`), the one import of grizzle-engi
 P-BORROWS adds each change variant's borrowed locks, in rank order, to `CallStatements`; the module goes at the pin
 that carries it.
 
+Closed at joint pin 4 (grizzle `41899e53`, P-BORROWS `e192c260`): `cat-sessions.db.test.ts` reads each change call's
+`call.locks` off `statementsOf`, and `borrows.ts` and plan-budget's grizzle-engine dependency are deleted (lane
+REPIN-4).
+
 ## The result suite's budgets read grizzle's explain alone, and no explain states an index's condition (grizzle limit; at the pin `637e1533`, lane D-QTIPIE-BUDGET, 2026-12-10)
 
 The result suite's budgets are grizzle's own readings (`packages/ledger/src/test/scanned-rows.ts`): a read's rows by
