@@ -1536,6 +1536,10 @@ export const ledgerOf = (qti: RegistryLevel) => {
     [
       learnerUnit,
       named(
+        "Snapshot of a stored package",
+        g.contained(g.on(ResponseSnapshot, "package"), g.on(Package, "package")),
+      ),
+      named(
         "Compiled at publication",
         g.contained(
           g.on(CompiledDocument, "package", "path"),

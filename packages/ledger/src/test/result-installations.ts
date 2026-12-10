@@ -17,7 +17,7 @@ import { ResultPublisher, ResultSuite, SeatedLogin, Seating } from "#ledger/test
 export const schemas = [Seating] as const;
 
 /**
- * pantry's uploader in the composition's installation, at the suite's connection limit.
+ * Pantry's uploader in the composition's installation, at the suite's connection limit.
  */
 export const resultUploader = uploaderAppOf({ connections: resultConnections });
 

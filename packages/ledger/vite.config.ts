@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { resultWorkers } from "#ledger/test/result-connections.ts";
 
 export default defineConfig({
   test: {
@@ -17,6 +18,11 @@ export default defineConfig({
      */
     hookTimeout: 0,
     include: ["src/**/*.test.ts"],
+    /**
+     * As many workers as the result composition's connection limit gives one session each of every
+     * login (`#ledger/test/result-connections.ts`).
+     */
+    maxWorkers: resultWorkers,
     reporters: [
       "default",
       ["@bjornpagen/testing/vitest/reporter", { examples: { kind: "allowed" } }],

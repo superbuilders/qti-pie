@@ -2689,7 +2689,7 @@
 					"table:checks.subject"
 				],
 				"ddl": [
-					{"header":{"advice":"TID_SCAN(r6@r5) JOIN_ORDER(r8@r7 r9@r7) NESTED_LOOP_PLAIN(r9@r7) TID_SCAN(r9@r7) JOIN_ORDER(r15@r14 r16@r14 r17@r14) NESTED_LOOP_PLAIN(r16@r14) NESTED_LOOP_PLAIN(r17@r14) TID_SCAN(r16@r14) NO_GATHER(r14@r13) NO_GATHER(r13@r12) NO_GATHER(r12) TID_SCAN(r23@r22) JOIN_ORDER(r25@r24 r26@r24) NESTED_LOOP_PLAIN(r26@r24) TID_SCAN(r26@r24) JOIN_ORDER(r29 r30) NESTED_LOOP_PLAIN(r30) TID_SCAN(r30) NO_GATHER(r31)","kind":"createFunction","language":"plpgsql","name":{"name":"__judge","schema":"checks"},"parallel":"UNSAFE","params":[],"returns":"trigger","security":"DEFINER","volatility":"VOLATILE"},"kind":"recordedFunction","reach":{"functions":[{"name":"__judge_net_pull_zyyppx34e5","schema":"checks"},{"name":"__judge_net_pull_done_kvqxrsfiq6","schema":"checks"},{"name":"__judge_net_subject_hidhcsstfc","schema":"checks"},{"name":"__borrow","schema":"checks"},{"name":"__judge_pull_dw5e5d77xj","schema":"checks"},{"name":"__judge_ran_kfbg3xfolj","schema":"checks"},{"name":"__judge_pull_done_2kek3qejpq","schema":"checks"},{"name":"__judge_canonical_0631_b_953083033_b_5_6s7t3p3oe7","schema":"checks"},{"name":"__judge_pull_done_o3arrrwqi3","schema":"checks"},{"name":"__judge_subject_7i6hgq44d4","schema":"checks"},{"name":"__judge_net_pull_zyyppx34e5","schema":"checks"},{"name":"__judge_net_pull_done_kvqxrsfiq6","schema":"checks"},{"name":"__judge_net_subject_hidhcsstfc","schema":"checks"},{"name":"__judge_clear_pull_ivj5p5wk75","schema":"checks"},{"name":"__judge_clear_pull_done_gzhwihdos5","schema":"checks"},{"name":"__judge_clear_pull_test_d6osfgadkm","schema":"checks"},{"name":"__judge_clear_ran_727dtupqui","schema":"checks"},{"name":"__judge_clear_refusal_b24ugksj42","schema":"checks"},{"name":"__judge_clear_refusal_tally_mcpvvx5diu","schema":"checks"},{"name":"__judge_clear_refused_record_acxyn57xko","schema":"checks"},{"name":"__judge_clear_subject_56bwdszcta","schema":"checks"},{"name":"__judge_clear_subject_gate_b7w7rvdd7s","schema":"checks"},{"name":"__judge_clear_subject_gate_tally_nqhbqf4o3h","schema":"checks"},{"name":"__judge_clear_subject_ran_tally_qo75rttfns","schema":"checks"},{"name":"__judge_clear_subject_refusal_tally_c3bqjcnrzv","schema":"checks"},{"name":"__judge_clear_test_tally_yactf66n7p","schema":"checks"},{"name":"__judge_clear_canonical_0631_b_953083033_b_5_fxhqrrrgdt","schema":"checks"}],"reads":[{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"}],"writes":[{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"}]},"source":"c70d981765aba469dcbb41bd04a15611da0b41dc4eb6fb9e5d76cfd19af51a10"},
+					{"header":{"advice":"TID_SCAN(r6@r5) JOIN_ORDER(r8@r7 r9@r7) NESTED_LOOP_PLAIN(r9@r7) TID_SCAN(r9@r7) JOIN_ORDER(r15@r14 r16@r14 r17@r14) NESTED_LOOP_PLAIN(r16@r14) NESTED_LOOP_PLAIN(r17@r14) TID_SCAN(r16@r14) NO_GATHER(r14@r13) NO_GATHER(r13@r12) NO_GATHER(r12) TID_SCAN(r23@r22) JOIN_ORDER(r25@r24 r26@r24) NESTED_LOOP_PLAIN(r26@r24) TID_SCAN(r26@r24) JOIN_ORDER(r29 r30) NESTED_LOOP_PLAIN(r30) TID_SCAN(r30) NO_GATHER(r31)","kind":"createFunction","language":"plpgsql","name":{"name":"__judge","schema":"checks"},"parallel":"UNSAFE","params":[],"returns":"trigger","security":"DEFINER","volatility":"VOLATILE"},"kind":"recordedFunction","reach":{"functions":[{"name":"__judge_net_pull_zyyppx34e5","schema":"checks"},{"name":"__judge_net_pull_done_kvqxrsfiq6","schema":"checks"},{"name":"__judge_net_subject_hidhcsstfc","schema":"checks"},{"name":"__borrow","schema":"checks"},{"name":"__judge_pull_dw5e5d77xj","schema":"checks"},{"name":"__judge_ran_kfbg3xfolj","schema":"checks"},{"name":"__judge_pull_done_2kek3qejpq","schema":"checks"},{"name":"__judge_canonical_0631_b_953083033_b_5_6s7t3p3oe7","schema":"checks"},{"name":"__judge_pull_done_o3arrrwqi3","schema":"checks"},{"name":"__judge_subject_7i6hgq44d4","schema":"checks"},{"name":"__judge_net_pull_zyyppx34e5","schema":"checks"},{"name":"__judge_net_pull_done_kvqxrsfiq6","schema":"checks"},{"name":"__judge_net_subject_hidhcsstfc","schema":"checks"},{"name":"__judge_clear_pull_ivj5p5wk75","schema":"checks"},{"name":"__judge_clear_pull_done_gzhwihdos5","schema":"checks"},{"name":"__judge_clear_pull_test_d6osfgadkm","schema":"checks"},{"name":"__judge_clear_ran_727dtupqui","schema":"checks"},{"name":"__judge_clear_refusal_b24ugksj42","schema":"checks"},{"name":"__judge_clear_refusal_tally_mcpvvx5diu","schema":"checks"},{"name":"__judge_clear_refused_record_acxyn57xko","schema":"checks"},{"name":"__judge_clear_subject_56bwdszcta","schema":"checks"},{"name":"__judge_clear_subject_gate_b7w7rvdd7s","schema":"checks"},{"name":"__judge_clear_subject_gate_tally_nqhbqf4o3h","schema":"checks"},{"name":"__judge_clear_subject_ran_tally_qo75rttfns","schema":"checks"},{"name":"__judge_clear_subject_refusal_tally_c3bqjcnrzv","schema":"checks"},{"name":"__judge_clear_test_tally_yactf66n7p","schema":"checks"},{"name":"__judge_clear_canonical_0631_b_953083033_b_5_fxhqrrrgdt","schema":"checks"}],"reads":[{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"}],"writes":[{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"},{"name":"__judge_log_pr4b7zupbp","schema":"checks"}]},"source":"154170738b7237f7fcfa7f13d6d55c5510da816c7b18d360275ff541d658d486"},
 					{"from":[{"kind":"PUBLIC"}],"kind":"revoke","on":{"kind":"FUNCTION","names":[{"args":[],"name":"__judge","schema":"checks"}]},"privileges":["EXECUTE"]}
 				],
 				"ident": "function:checks.__judge",
@@ -4395,7 +4395,7 @@
 			{
 				"after": [],
 				"ddl": [
-					{"kind":"createRole","login":true,"name":"check_pulls__check_loader"},
+					{"attributes":{"connections":{"count":1,"kind":"sessions"},"kind":"login"},"kind":"createRole","name":"check_pulls__check_loader"},
 					{"kind":"adoptRole","role":"check_pulls__check_loader"}
 				],
 				"ident": "role:check_pulls__check_loader",
@@ -4404,7 +4404,7 @@
 			{
 				"after": [],
 				"ddl": [
-					{"kind":"createRole","login":true,"name":"check_pulls__check_reader"},
+					{"attributes":{"connections":{"count":1,"kind":"sessions"},"kind":"login"},"kind":"createRole","name":"check_pulls__check_reader"},
 					{"kind":"adoptRole","role":"check_pulls__check_reader"}
 				],
 				"ident": "role:check_pulls__check_reader",
@@ -4413,7 +4413,7 @@
 			{
 				"after": [],
 				"ddl": [
-					{"kind":"createRole","login":false,"name":"check_pulls__loader"},
+					{"attributes":{"kind":"nologin"},"kind":"createRole","name":"check_pulls__loader"},
 					{"kind":"adoptRole","role":"check_pulls__loader"}
 				],
 				"ident": "role:check_pulls__loader",
@@ -4422,7 +4422,7 @@
 			{
 				"after": [],
 				"ddl": [
-					{"kind":"createRole","login":false,"name":"check_pulls__reader"},
+					{"attributes":{"kind":"nologin"},"kind":"createRole","name":"check_pulls__reader"},
 					{"kind":"adoptRole","role":"check_pulls__reader"}
 				],
 				"ident": "role:check_pulls__reader",
@@ -4938,7 +4938,7 @@
 		"liveDerived": {},
 		"proved": {}
 	},
-	"seal": "4aedda757139bfd3c9217b504577e6a813f71abfec9b5cd5ac5af51798ea9e05",
+	"seal": "895c48436de706fcf28f21688481ea310db04aac5eb59024b858bb9315288c6d",
 	"theory": {
 		"laws": {
 			"__natural_gmmo37xygd": {

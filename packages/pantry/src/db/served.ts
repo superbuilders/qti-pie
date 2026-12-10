@@ -34,7 +34,7 @@ export class AuthorLogin extends Context.Service<
 
 /**
  * The author login's pool in this process, its share of the login's connection limit
- * (`#pantry/db/pool.ts` `loginPoolOf`), which `#pantry/db/layer.ts` builds the author `DbLayer` over
- * and provides beside it: an export scans as many documents at once as it holds sessions.
+ * (`#pantry/db/pool.ts` `loginPoolOf`), which `#pantry/db/layer.ts` builds the author `DbLayer`
+ * over and provides beside it: an export scans as many documents at once as it holds sessions.
  */
 export class AuthorPool extends Context.Service<AuthorPool, KeptPool>()("pantry/db/AuthorPool") {}

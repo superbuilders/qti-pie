@@ -180,12 +180,10 @@ export const DocumentIdentifier = g.str.and(
 /**
  * The unit of a document's key: every write of a key's facts holds that key alone, so no write
  * waits on another key's (grizzle Units). A unit states no law of its own; only a sealed one does.
- * Its heading is in its clocked relations' key order, `kind` then `identifier`: grizzle c4722b8e
- * refuses any other (docs/grizzle-findings.md, the lint's override in oxlint.config.ts).
  */
 const timebackKey = g.unit("TimebackKey", {
-  kind: g.closedId(DocumentKind),
   identifier: DocumentIdentifier,
+  kind: g.closedId(DocumentKind),
 });
 
 /**

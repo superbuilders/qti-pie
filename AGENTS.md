@@ -90,7 +90,7 @@ Every setting is required, and a missing one is refused, naming it:
 export QTI_PIE_PG_HOST=localhost QTI_PIE_PG_PORT=5432 QTI_PIE_PG_CA="$PGSSLROOTCERT"
 export QTI_PIE_PG_DATABASE=$db QTI_PIE_PG_MIGRATION_ROLE=${db}_owner
 export QTI_PIE_PG_MIGRATION_PASSWORD_FILE=$secrets/owner.password
-export QTI_PIE_PG_SECRETS=$secrets QTI_PIE_MEDIA=$secrets/media-store
+export QTI_PIE_PG_SECRETS=$secrets QTI_PIE_MEDIA=$secrets/media-store QTI_PIE_PG_PROCESSES=1
 ```
 
 From `packages/qti-pie/packages/pantry`:
@@ -106,7 +106,9 @@ scripts/db.sh check-clear  # list this installation's roles (the catalog's ${db}
 Run `grizzle migrate` through `scripts/db.sh`, which exports the settings and the owner's password for the config's
 migration connection; migrate sets each login's password (the config's `signIn`). Login passwords live in
 `QTI_PIE_PG_SECRETS` (`<role>.password` in that folder, written there by migrate where absent);
-`QTI_PIE_PG_PASSWORD_COMMAND` gives every role's password in their place. The command line's media store is the
+`QTI_PIE_PG_PASSWORD_COMMAND` gives every role's password in their place. `QTI_PIE_PG_PROCESSES` is how many processes open the installation's logins at once (1 for
+the command line); each takes that share of every login's connection limit as its pool (`src/db/pool.ts`), and a
+test run sets it for its workers. The command line's media store is the
 folder `QTI_PIE_MEDIA` names. When the lane is done, drop any other database under its name first, `${db}_*`, since
 one may hold grants of the installation's roles, then `scripts/db.sh drop`, then the owner, and remove its secrets
 folder:

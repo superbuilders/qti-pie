@@ -231,7 +231,7 @@ describe("qti/roles.ts, the writes", () => {
 });
 
 /**
- * pantry's own installation's two logins, as its configuration lists them.
+ * Pantry's own installation's two logins, as its configuration lists them.
  */
 const [uploaderApp, authorApp] = logins;
 

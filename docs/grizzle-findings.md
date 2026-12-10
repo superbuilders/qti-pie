@@ -4212,6 +4212,11 @@ Reproduction (grizzle `ba267d2a`, nothing of this repository): a schema of one r
 g.natural, at: g.instant }` keyed `["b", "a", "at"]` and `g.unit("U", { a: g.natural, b: g.natural })`; `grizzle
 generate` stops on the invariant. Keyed `["a", "b", "at"]`, it compiles.
 
+Fixed in grizzle `8e161478` (UNIT-ORDER): a clocked relation keyed in another order than its unit's heading compiles.
+Timeback's `TimebackKey`, which DOC-LEVEL had stated in its clocked relations' key order (`kind` then
+`identifier`) with a lint exemption for it, states its heading in sort-keys order at the repin onto it, and the
+exemption is deleted (lane REPIN-5).
+
 ## A test's deliverability read at QtiViews breaks the borrow proof of the part clock's reads (grizzle limit or defect, its cause untraced; at the pin `ba267d2a`, lane CAT-CODE, 2026-12-08)
 
 pantry's `DeliverableTest` was a QtiBase query (`packages/pantry/src/qti/overlay-queries/tests.ts`). The ledger's

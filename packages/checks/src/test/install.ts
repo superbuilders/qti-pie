@@ -10,6 +10,7 @@
 import path from "node:path";
 import { runDatabaseSetup } from "@qti-pie/pantry/test/run-database.ts";
 import { checksSuffix } from "#checks/database.ts";
+import { checksConnections } from "#checks/installations.ts";
 
 /**
  * The run's settings pointed at its Checks database: the database, and its logins' password
@@ -39,9 +40,12 @@ export const checksSettingsOf = (
       };
 };
 
-export default runDatabaseSetup([
-  {
-    config: path.resolve(import.meta.dirname, "..", "..", "grizzle.config.ts"),
-    settingsOf: checksSettingsOf,
-  },
-]);
+export default runDatabaseSetup(
+  [
+    {
+      config: path.resolve(import.meta.dirname, "..", "..", "grizzle.config.ts"),
+      settingsOf: checksSettingsOf,
+    },
+  ],
+  checksConnections,
+);

@@ -1586,7 +1586,7 @@
 						"kind": "digest"
 					},
 					{
-						"digest": "20d1cb211618b3455a5e999a468a0c26b81625ad0577afabb5f2568b25973a4c",
+						"digest": "7704448710ca0aca1a3b9e00fd941ce0bb26ab619cf5f8e76a98ed450af83057",
 						"kind": "digest"
 					},
 					{
@@ -2933,7 +2933,7 @@
 				"name": "05-publish.sql",
 				"steps": [
 					{
-						"digest": "81d72ca5e2168e6edfe4b0a721b4eeba0802cac79b6f2a1ae7d44e67174e88fb",
+						"digest": "0342cead16c841cfc4d5da794a529fcc5e159b91d59a9a103b5b75f15f166942",
 						"kind": "digest"
 					},
 					{
@@ -2941,7 +2941,7 @@
 						"kind": "digest"
 					},
 					{
-						"digest": "3ddfd20d9cb15cccc7dfc7dd29475a34ee9f3d3d3647c26021a98447b33d0277",
+						"digest": "f8c6b74609a49e301414418c32c57f50a0fc6b151103774f4bafafbcb01133f5",
 						"kind": "digest"
 					},
 					{
@@ -3473,7 +3473,7 @@
 		"schema": "checks",
 		"schemaName": "Checks",
 		"source": "cf2ea1f6c3e6f18403e389a5f603f70e34485d094efe1ba84533840c921f38c1",
-		"target": "3dbb0750b07fcbb3732035552f8b14ed583852eef0e09126ec7ee5ebf46eada7"
+		"target": "7be0a34e987b84e38db955a8a7b7edcf86a6300e49f916cca857a4ccabcd7ea7"
 	},
-	"seal": "cb6ce970a895a9e2fb3aec47f9571e2c343a562ad7ce1c4034f9265c53ef55d9"
+	"seal": "6174f6d178e151ed3e3445f75e75aa90b887a49241d9d55c0d3ec3bf63f91db5"
 }

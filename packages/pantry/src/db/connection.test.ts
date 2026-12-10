@@ -63,7 +63,13 @@ const ProbeRoot = g.schema("ConnectionProbe", [g.relation("Probe", { id: g.natur
 const rootLogin = g.login(
   ProbeRoot,
   "app",
-  [g.role(ProbeRoot, "reader", g.wholeEntriesOf(ProbeRoot), { contexts: [], scope: {}, writes: {} })],
+  [
+    g.role(ProbeRoot, "reader", g.wholeEntriesOf(ProbeRoot), {
+      contexts: [],
+      scope: {},
+      writes: {},
+    }),
+  ],
   { connections: 1, workload: [] },
 );
 

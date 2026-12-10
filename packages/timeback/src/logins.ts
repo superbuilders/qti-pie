@@ -23,6 +23,7 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
+import type { LoginLimit } from "@qti-pie/pantry/qti/logins.ts";
 import { insertWrite } from "@qti-pie/pantry/qti/logins.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import {
@@ -273,39 +274,51 @@ export const restartPublished = g.ChangeSet.union(
 export const packageOf = Qti.relations.Package;
 
 /**
- * The reader's login: every GET's keyed reads.
+ * The reader's login: every GET's keyed reads, at the connection limit its installation states
+ * (pantry's `LoginLimit`).
+ *
+ * @param limit - The installation's connection limit for the login.
+ * @returns The login.
  */
-export const TimebackReaderApp = g.login(Timeback, "timeback_reader_app", [Reader], {
-  workload: [
-    g.workload(Reader, { choiceRenamesOf, documentOf, versionOf, versionsOf, ...keyReads }),
-  ],
-});
+export const timebackReaderOf = (limit: LoginLimit) =>
+  g.login(Timeback, "timeback_reader_app", [Reader], {
+    connections: limit.connections,
+    workload: [
+      g.workload(Reader, { choiceRenamesOf, documentOf, versionOf, versionsOf, ...keyReads }),
+    ],
+  });
 
 /**
- * The writer's login: every write, and the reads a write decides by.
+ * The writer's login: every write, and the reads a write decides by, at the connection limit its
+ * installation states (pantry's `LoginLimit`).
+ *
+ * @param limit - The installation's connection limit for the login.
+ * @returns The login.
  */
-export const TimebackWriterApp = g.login(Timeback, "timeback_writer_app", [Writer], {
-  workload: [
-    g.workload(Writer, {
-      choiceRenamesOf,
-      continuePublished,
-      continueWrite,
-      documentOf,
-      keyOfName,
-      packageOf,
-      restartPublished,
-      restartWrite,
-      ...keyReads,
-    }),
-  ],
-});
+export const timebackWriterOf = (limit: LoginLimit) =>
+  g.login(Timeback, "timeback_writer_app", [Writer], {
+    connections: limit.connections,
+    workload: [
+      g.workload(Writer, {
+        choiceRenamesOf,
+        continuePublished,
+        continueWrite,
+        documentOf,
+        keyOfName,
+        packageOf,
+        restartPublished,
+        restartWrite,
+        ...keyReads,
+      }),
+    ],
+  });
 
 /**
  * The type of {@link TimebackReaderApp}, which the runtime serves its committed workload as.
  */
-export type TimebackReaderAppLogin = typeof TimebackReaderApp;
+export type TimebackReaderAppLogin = ReturnType<typeof timebackReaderOf>;
 
 /**
  * The type of {@link TimebackWriterApp}.
  */
-export type TimebackWriterAppLogin = typeof TimebackWriterApp;
+export type TimebackWriterAppLogin = ReturnType<typeof timebackWriterOf>;

@@ -580,6 +580,10 @@ export const ledgerLaws = {
     source:
       "src/sittings.ts TestPresented: 'the item session entering the interacting state', an item session of the sitting",
   },
+  "Presented of a stored package": {
+    source:
+      "src/sittings.ts TestPresented: an item presented is of a package the store holds, so a write of it borrows no lock of its package (grizzle F-SEALED, 9eb22973)",
+  },
   "Prior data in turn": {
     source: `${catIm} §7.1.7 (PriorData: key [1], value [1]): a session's prior data pairs run gapless from k = 1 in the order sent; none carries a glossaryURI, which the application provides none of (spec reading cat-pnp-demographics-prior; src/cat-sessions.ts CatPriorData)`,
   },
@@ -729,6 +733,10 @@ export const ledgerLaws = {
   "Snapshot instant": {
     source:
       "src/ledger.ts ResponseSnapshot: 'A snapshot's instant is its clock, stamped by the insert that adds it, greater than every instant of its session'; its facts and its values hold that instant",
+  },
+  "Snapshot of a stored package": {
+    source:
+      "src/ledger.ts ResponseSnapshot: a snapshot is of an item of a package the store holds, so a graded write borrows no lock of its package (grizzle F-SEALED, 9eb22973)",
   },
   "Snapshot of its session": {
     source:

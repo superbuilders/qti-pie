@@ -2,7 +2,7 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect, Layer } from "effect";
 import { primedConnection } from "#pantry/db/connection.ts";
-import { loginPoolOf } from "#pantry/db/pool.ts";
+import { loginPoolOf, pantryConnections } from "#pantry/db/pool.ts";
 import { AuthorLogin, AuthorPool, UploaderLogin } from "#pantry/db/served.ts";
 import authorLogin from "#migrations/qti/served/author_app.ts";
 import uploaderLogin from "#migrations/qti/served/uploader_app.ts";
@@ -10,11 +10,12 @@ import uploaderLogin from "#migrations/qti/served/uploader_app.ts";
 /**
  * The uploader application's pool on the server its `QTI_PIE_PG_*` settings name: the
  * installation's connection (`#pantry/db/connection.ts` `primedConnection`), with the password of
- * the role grizzle signs in as, its pool, its share of the login's connection limit
- * (`#pantry/db/pool.ts` `loginPoolOf`), and the committed served workload, the served module
- * grizzle generates for the login, which evaluates no schema module. Importing this module parses
- * the served files: only the command line and the tests import it, and an application builds its
- * own uploader `DbLayer`.
+ * the role grizzle signs in as, its pool, its share of the login's connection limit in pantry's own
+ * installation, the only one these layers serve (`#pantry/db/pool.ts` `pantryConnections` and
+ * `loginPoolOf`; a served login carries no limit of its own), and the committed served workload,
+ * the served module grizzle generates for the login, which evaluates no schema module. Importing
+ * this module parses the served files: only the command line and the tests import it, and an
+ * application builds its own uploader `DbLayer`.
  *
  * It provides the login's `DbLayer`, for the uploader role, and {@link UploaderLogin}, the served
  * login itself, whose `roles.uploader` every import's `Db.open` takes. The login serves no read,
@@ -22,8 +23,8 @@ import uploaderLogin from "#migrations/qti/served/uploader_app.ts";
  * nothing until an import runs.
  *
  * Building the layer fails with Effect's `ConfigError` for a missing or malformed setting, with
- * `PoolShareRefused` where `QTI_PIE_PG_PROCESSES` names more processes than the login admits, with a
- * `ClusterConfigError` (`#pantry/db/connection.ts`) when the CA is unreadable, with the command's
+ * `PoolShareRefused` where `QTI_PIE_PG_PROCESSES` names more processes than the login admits, with
+ * a `ClusterConfigError` (`#pantry/db/connection.ts`) when the CA is unreadable, with the command's
  * `PasswordCommandError` where `QTI_PIE_PG_PASSWORD_COMMAND` names one, which the build runs once
  * for the login's role before any connection attempt, and with grizzle's `OpenError` at stage
  * `config` for a file of another login. A missing password file is not found here: it fails each
@@ -32,7 +33,7 @@ import uploaderLogin from "#migrations/qti/served/uploader_app.ts";
 export const UploaderAppLayer = Layer.unwrap(
   Effect.gen(function* UploaderAppLayer() {
     const connection = yield* primedConnection(uploaderLogin);
-    const pool = yield* loginPoolOf(uploaderLogin);
+    const pool = yield* loginPoolOf({ connections: pantryConnections, name: uploaderLogin.name });
 
     return Layer.merge(
       gRuntime.DbLayer.make({ ...connection, login: uploaderLogin, pool }),
@@ -59,13 +60,11 @@ export const UploaderAppLayer = Layer.unwrap(
 export const AuthorAppLayer = Layer.unwrap(
   Effect.gen(function* AuthorAppLayer() {
     const connection = yield* primedConnection(authorLogin);
-    const pool = yield* loginPoolOf(authorLogin);
+    const pool = yield* loginPoolOf({ connections: pantryConnections, name: authorLogin.name });
     const live = gRuntime.LiveSource.layer({ ...connection, login: authorLogin });
 
     return Layer.mergeAll(
-      gRuntime.DbLayer.make({ ...connection, login: authorLogin, pool }).pipe(
-        Layer.provide(live),
-      ),
+      gRuntime.DbLayer.make({ ...connection, login: authorLogin, pool }).pipe(Layer.provide(live)),
       Layer.succeed(AuthorLogin, authorLogin),
       Layer.succeed(AuthorPool, pool),
     );

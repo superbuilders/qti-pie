@@ -1,8 +1,8 @@
-CREATE ROLE :"check_pulls__check_loader" LOGIN NOINHERIT;
+CREATE ROLE :"check_pulls__check_loader" LOGIN NOINHERIT CONNECTION LIMIT 1;
 
 GRANT :"check_pulls__check_loader" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 
-CREATE ROLE :"check_pulls__check_reader" LOGIN NOINHERIT;
+CREATE ROLE :"check_pulls__check_reader" LOGIN NOINHERIT CONNECTION LIMIT 1;
 
 GRANT :"check_pulls__check_reader" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 
