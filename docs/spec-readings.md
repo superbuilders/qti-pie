@@ -6974,6 +6974,19 @@ decision, and were added under their own slugs on 2026-12-08; the code that cite
   template or outcome variable of base type string and single cardinality, is still refused (`reference-type`), as a name that
   resolves more than one way in a test is. This binds pantry and plate alike. (Decision 331, 2026-11-06.)
 
+- [`pattern-variable-kinds`] **A `qti-pattern-match`'s braced `pattern` reads a variable only where that variable is
+  a template or outcome variable of base type string and single cardinality; a braced name of any other variable, a
+  response among them, is literal text.** The information model types `pattern` as `StringOrVariableRef` (section
+  5.104.1), "the type used for characteristics of string type that may be replaced with the value of a template or
+  outcome variable of base type string and single cardinality" (section 9.3.4), and a string that only looks like
+  such a reference "should be treated simply as string value". processing resolves a reference by that rule alone
+  (`stringOrVariable` of `packages/processing/src/operators/attributes.ts`), so no response's text is ever read as a
+  pattern, and a braced name of another variable is a literal its grammar judges, refused as no pattern of
+  Appendix F. pantry refuses the same document at import, under `reference-type` (reading
+  `braced-pattern-string`). An outcome that response processing sets from a response is legal QTI and is read as
+  the spec says; what bounds any pattern, whatever its source, is the matcher's own limit. (Lane REPIN-5,
+  2026-12-10.)
+
 - [`template-identifier-type`] **A template element or a choice names a template variable of base type identifier, of
   single or multiple cardinality.** The information model says of the template identifier of a template block
   (section 5.145.1), a template inline (section 5.155.1), their rubric forms (sections 5.122.1 and 5.124.1) and the

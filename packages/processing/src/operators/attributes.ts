@@ -8,7 +8,7 @@
  * @module
  */
 import { collapsed } from "@bjornpagen/grizzle-text/text";
-import type { LiteralOr } from "#processing/ir.ts";
+import type { LiteralOr, VariableRef } from "#processing/ir.ts";
 import { readBoolean, readDouble, readInteger } from "#processing/lexical.ts";
 import { checked, refused } from "#processing/operators/operator.ts";
 import type { Checked, CompileContext } from "#processing/operators/operator.ts";
@@ -204,9 +204,25 @@ export const floatOrVariable = (
 };
 
 /**
+ * Whether a variable is one a `stringOrVariableRef` may be replaced with: a template or outcome
+ * variable of base type string and single cardinality (IM §9.3.4, reading
+ * `pattern-variable-kinds`). A response is none, so no response's text is ever read as a pattern.
+ *
+ * @param variable - The variable a reference names.
+ * @returns Whether the reference may read it.
+ */
+const stringReferable = (variable: VariableRef): boolean =>
+  (variable.role === "template" || variable.role === "outcome") &&
+  variable.type.cardinality === "single" &&
+  variable.type.base === "string";
+
+/**
  * An attribute that is a string or names a variable (`stringOrVariableRef`): a value that is
- * exactly `{name}`, where `name` names a declared variable, is a reference; any other value is
- * literal text as written, braces kept (§2.7.2, reading `pattern-mask-braces`).
+ * exactly `{name}`, where `name` names a template or outcome variable of base type string and
+ * single cardinality, is a reference; any other value is literal text as written, braces kept,
+ * since a string that only looks like a reference to such a variable "should be treated simply
+ * as string value" (IM §9.3.4; §2.7.2, readings `pattern-mask-braces` and
+ * `pattern-variable-kinds`).
  *
  * @param written - The attribute's value.
  * @param context - The document's declarations.
@@ -216,7 +232,7 @@ export const stringOrVariable = (written: string, context: CompileContext): Lite
   const braced = written.startsWith("{") && written.endsWith("}");
   const variable = braced ? context.variable(written.slice(1, -1)) : undefined;
 
-  return variable === undefined
+  return variable === undefined || !stringReferable(variable)
     ? { kind: "literal", value: written }
     : { kind: "variable", variable };
 };

@@ -587,7 +587,8 @@ type Namings = {
 /**
  * Every attribute that may name a variable, naming a response: a piece where the expression reads
  * nothing else, opaque where it reads more (another response, a draw); a correct response and a
- * default no read of it.
+ * default no read of it. A pattern names no response (reading `pattern-variable-kinds`), so it
+ * reads one through a string outcome set from it.
  */
 const namings: Namings = {
   "any-n": {
@@ -672,10 +673,12 @@ const namings: Namings = {
     pattern: {
       pieces: "opaque",
       response: "R1",
-      rule: setXml(
-        "SEEN",
-        `<qti-pattern-match pattern="{R1}">${variableXml("R2")}</qti-pattern-match>`,
-      ),
+      rule:
+        setXml("PAT", variableXml("R1")) +
+        setXml(
+          "SEEN",
+          `<qti-pattern-match pattern="{PAT}">${variableXml("R2")}</qti-pattern-match>`,
+        ),
     },
   },
   "random-float": {
