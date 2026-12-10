@@ -1,10 +1,10 @@
 /**
  * Timeback's installation as grizzle's commands that compile it load it: its one schema, over
- * pantry's `Qti`, and its two logins (DRAFT, lane DOC-LEVEL).
+ * pantry's `Qti`, and its three logins (DRAFT, lane DOC-LEVEL).
  *
  * @module
  */
-import { timebackReaderOf, timebackWriterOf } from "#timeback/logins.ts";
+import { timebackLoaderOf, timebackReaderOf, timebackWriterOf } from "#timeback/logins.ts";
 import { Timeback } from "#timeback/schema.ts";
 
 /**
@@ -24,12 +24,15 @@ export const schemas = [Timeback] as const;
  *   service, a pool of 4 a task, 4 x 9 = 36;
  * - The writer: about 30 writes a second x 50 ms is about 2 sessions busy, a pool of 2 a task, 2 x 9
  *   = 18.
+ * - The loader: the bulk load's writers, at most 16 (PLANETSCALE's Friday plan measures 1, 4 and 16
+ *   writers).
  *
- * QTI-service derived them (2026-12-10).
+ * QTI-service derived the reader's and writer's (2026-12-10).
  */
-export const timebackConnections = { reader: 36, writer: 18 } as const;
+export const timebackConnections = { loader: 16, reader: 36, writer: 18 } as const;
 
 export const logins = [
   timebackReaderOf({ connections: timebackConnections.reader }),
   timebackWriterOf({ connections: timebackConnections.writer }),
+  timebackLoaderOf({ connections: timebackConnections.loader }),
 ] as const;

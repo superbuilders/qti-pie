@@ -27,6 +27,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { Config, Console, Effect } from "effect";
+import loaderLogin from "#migrations/qti/served/timeback_loader_app.ts";
 import readerLogin from "#migrations/qti/served/timeback_reader_app.ts";
 import writerLogin from "#migrations/qti/served/timeback_writer_app.ts";
 import { bundleDigestOf } from "#timeback/bundle.ts";
@@ -118,6 +119,8 @@ const readRelations = [
   "document_owner",
   "json_slot",
   "media",
+  "test_tool",
+  "test_tools",
   "version_body",
   "version_document",
   "xml_slot",
@@ -182,11 +185,10 @@ const createdItem = (name: string, pkg: string) => {
             root: "item",
           },
         ],
-        DocumentKey: [{ ...key, floor: 0n, name }],
         DocumentMetadata: [],
         DocumentOwner: [],
         DocumentReference: [],
-        DocumentVersion: [{ ...version, content: "kept" }],
+        DocumentVersion: [{ ...version, content: "kept", seq: 0n }],
         Interaction: [],
         InteractionExpectedLength: [],
         InteractionExpectedLines: [],
@@ -214,6 +216,8 @@ const createdItem = (name: string, pkg: string) => {
         RubricBlockView: [],
         Scope: [],
         ScorerRubric: [],
+        TestTool: [],
+        TestTools: [],
         TypedDeclarationName: [],
         UncountingEndAttempt: [],
         VersionBody: [{ ...version, bodyDigest }],
@@ -225,6 +229,7 @@ const createdItem = (name: string, pkg: string) => {
             name,
             package: pkg,
             path: itemPath,
+            seq: 0n,
           },
         ],
         VersionRepair: [],
@@ -234,11 +239,10 @@ const createdItem = (name: string, pkg: string) => {
     },
     params: {
       ...key,
-      metadataSeq: 0n,
-      ownerSeq: 0n,
-      revision: 1n,
-      seq: 0n,
-      standing: "live",
+      hasMetadata: false,
+      hasOwner: false,
+      hasTools: false,
+      name,
       version: 0n,
     },
   } as const;
@@ -274,6 +278,25 @@ describe("a TimeBack GET", () => {
           login: readerLogin,
           pool: { kind: "kept", max: 1 },
         });
+        const loader = gRuntime.DbLayer.make({
+          ...connection,
+          login: loaderLogin,
+          pool: { kind: "kept", max: 1 },
+        });
+
+        yield* Effect.provide(
+          Effect.gen(function* freeze() {
+            const db = yield* gRuntime.Db.open(loaderLogin.roles.loader, {});
+            const outcome = yield* db.workload.floorWrite.once({
+              facts: {},
+              params: { floor: 0n },
+            });
+
+            assert.strictEqual(outcome._tag, "accepted", "the floor is written");
+          }),
+          loader,
+          { local: true },
+        );
 
         yield* Effect.provide(
           Effect.gen(function* fill() {
@@ -284,7 +307,7 @@ describe("a TimeBack GET", () => {
               names,
               (identifier, k) =>
                 Effect.flatMap(
-                  db.workload.restartItemPublished.once(createdItem(identifier, packageNameOf(k))),
+                  db.workload.createItemPublished.once(createdItem(identifier, packageNameOf(k))),
                   (outcome) =>
                     Effect.sync(() =>
                       assert.strictEqual(outcome._tag, "accepted", `${identifier}: published`),
