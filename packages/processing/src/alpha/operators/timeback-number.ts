@@ -1,6 +1,6 @@
 /**
- * `timeback-number` (dated TimeBack fallback `string-number-comparison`, docs/spec-readings.md,
- * reading `dated-timeback-fallbacks`): a string read as a number the way TimeBack's old service
+ * `timeback-number` (TimeBack fallback `string-number-comparison`, docs/spec-readings.md, reading
+ * `census-retired-timeback-fallbacks`): a string read as a number the way TimeBack's old service
  * read a numeric comparison's string operand, JavaScript's `Number()` over the text, `INF` and
  * `-INF` the infinities, NaN NULL (beyond-qti-2 `values.ts:170-187`, `toNumberOrNull`). So 4.5
  * padded with spaces is 4.5, `0x10` is 16, `1e3` is 1000, `Infinity` an infinity, a text of white
@@ -9,8 +9,8 @@
  *
  * Only `alpha/timeback/string-number.ts` writes it, into TimeBack's in-memory tree, and only
  * `compileTimeBackItem` lists it: the core's registry does not, so every other compile
- * (AlphaTest's, pantry's admission) refuses it as an unknown operator. It goes with the other dated
- * fallbacks by `removeLegacyMaximumBy`. QTI 3.0.1 types a numeric comparison's operands single
+ * (AlphaTest's, pantry's admission) refuses it as an unknown operator. It goes with its fallback.
+ * QTI 3.0.1 types a numeric comparison's operands single
  * float or integer (IM 6.9.13-6.9.18), so the core never reads a string as a number.
  *
  * @module

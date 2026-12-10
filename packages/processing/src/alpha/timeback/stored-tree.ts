@@ -1,7 +1,9 @@
 /**
- * An item's tree as TimeBack's entry (`#processing/alpha/timeback.ts`) compiles it: the dated
- * fallbacks, in the order applied. Not in the package's exports map: a host reaches the tree only
- * through `compileTimeBackItem`, which refuses a hand-off to a grader the service does not know.
+ * An item's tree as TimeBack's entry (`#processing/alpha/timeback.ts`) compiles it: the TimeBack
+ * fallbacks of the tree (docs/spec-readings.md, reading `census-retired-timeback-fallbacks`), each
+ * by its id and its census row (`#processing/alpha/timeback/census.ts`), in the order applied. Not
+ * in the package's exports map: a host reaches the tree only through `compileTimeBackItem`, which
+ * refuses a hand-off to a grader the service does not know.
  *
  * @module
  */
@@ -12,10 +14,8 @@ import {
   outsideGraderUnreadDefault,
 } from "#processing/alpha/timeback/outside-grader-outcomes.ts";
 import { textEntryKeys } from "#processing/alpha/timeback/text-entry-keys.ts";
-import {
-  algebraicEquivalenceOperands,
-  asyncScoreHandoff,
-} from "#processing/alpha/timeback/class-keyed-operators.ts";
+import { algebraicEquivalenceOperands } from "#processing/alpha/timeback/class-keyed-operators.ts";
+import type { FallbackId } from "#processing/alpha/timeback/census.ts";
 import { valueLiterals } from "#processing/alpha/value-literals.ts";
 import { timeBackXml } from "#processing/alpha/timeback-xml.ts";
 import { gapCapacity } from "#processing/alpha/timeback/gap-capacity.ts";
@@ -29,7 +29,6 @@ import {
   fractionalPoint,
   laterResponseIf,
   matchContainerMember,
-  matchOperandRun,
   memberSingleContainer,
   numericMatchLiteral,
   singleIntoContainerOutcome,
@@ -63,35 +62,47 @@ const outsideGraderOperands = (root: XmlElement): XmlElement =>
   );
 
 /**
- * Every dated TimeBack fallback, in the order applied.
+ * A fallback of the tree: its id, its census row's, and its reading of the tree.
  */
-const fallbacks: readonly ((root: XmlElement) => XmlElement)[] = [
-  asyncScoreHandoff,
-  valueLiterals,
-  laterResponseIf,
-  fractionalPoint,
-  matchOperandRun,
-  numericMatchLiteral,
-  unreadableNumberLiteral,
-  matchContainerMember,
-  memberSingleContainer,
-  singleIntoContainerOutcome,
-  outsideGraderOperands,
-  outsideGraderRecordField,
-  outsideGraderUnreadDefault,
-  outsideGraderNullScore,
-  algebraicEquivalenceOperands,
-  stringNumberComparison,
-  textEntryKeys,
-  gapCapacity,
+export interface TreeFallback {
+  /**
+   * Its reading of an item's tree.
+   */
+  readonly apply: (root: XmlElement) => XmlElement;
+  /**
+   * Its id, the census row that counts the items it changes and the items that need it.
+   */
+  readonly id: FallbackId;
+}
+
+/**
+ * Every TimeBack fallback of the tree, in the order applied.
+ */
+export const treeFallbacks: readonly TreeFallback[] = [
+  { apply: valueLiterals, id: "value-literal" },
+  { apply: laterResponseIf, id: "later-response-if" },
+  { apply: fractionalPoint, id: "fractional-point" },
+  { apply: numericMatchLiteral, id: "numeric-match-literal" },
+  { apply: unreadableNumberLiteral, id: "unreadable-number-literal" },
+  { apply: matchContainerMember, id: "match-container-member" },
+  { apply: memberSingleContainer, id: "member-single-container" },
+  { apply: singleIntoContainerOutcome, id: "single-into-container-outcome" },
+  { apply: outsideGraderOperands, id: "outside-grader-operands" },
+  { apply: outsideGraderRecordField, id: "outside-grader-record-field" },
+  { apply: outsideGraderUnreadDefault, id: "outside-grader-unread-default" },
+  { apply: outsideGraderNullScore, id: "outside-grader-null-score" },
+  { apply: algebraicEquivalenceOperands, id: "algebraic-equivalence-operands" },
+  { apply: stringNumberComparison, id: "string-number-comparison" },
+  { apply: textEntryKeys, id: "text-entry-keys" },
+  { apply: gapCapacity, id: "gap-capacity" },
 ];
 
 /**
- * An item's tree as TimeBack's entry compiles it, from the text its store holds: the dated readings
- * of the text first (`timeBackXml`: STORE-DECLARE's content rules, then its shims, full marks the
+ * An item's tree as TimeBack's entry compiles it, from the text its store holds: the readings of
+ * the text first (`timeBackXml`: STORE-DECLARE's content rules, then its shims, full marks the
  * last), so no host can reach the tree without them; then the host's reading of that text into a
- * tree, and every dated fallback of the tree, in order. Full marks have one reading on this path:
- * the shim's, at the text.
+ * tree, and every fallback of the tree, in order. Full marks have one reading on this path: the
+ * shim's, at the text.
  *
  * @param stored - The item's text, as the store holds it.
  * @param read - The host's reading of a text into its `qti-assessment-item`, numbered; it throws
@@ -100,8 +111,8 @@ const fallbacks: readonly ((root: XmlElement) => XmlElement)[] = [
  */
 export const timeBackTree = (stored: string, read: (xml: string) => XmlElement): XmlElement => {
   let tree = read(timeBackXml(stored));
-  for (const fallback of fallbacks) {
-    tree = fallback(tree);
+  for (const fallback of treeFallbacks) {
+    tree = fallback.apply(tree);
   }
 
   return tree;

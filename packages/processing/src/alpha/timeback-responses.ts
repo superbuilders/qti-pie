@@ -1,8 +1,8 @@
 /**
  * TimeBack's posted responses, bound to an item's declarations: the binding TimeBack's QTI service
- * runs before grading, with two dated fallbacks (docs/spec-readings.md, reading
- * `dated-timeback-fallbacks`) that read what a child types as the old service read it (beyond-qti-2
- * 0f3d7b96), until the content's own declarations carry the leniency:
+ * runs before grading, with two TimeBack fallbacks (docs/spec-readings.md, reading
+ * `census-retired-timeback-fallbacks`) that read what a child types as the old service read it
+ * (beyond-qti-2 0f3d7b96), until the content's own declarations carry the leniency:
  *
  * - DR-F1 `text-entry-normalise` (DEV-RULINGS §1): a string response bound to a text-entry or
  *   extended-text interaction is read after the old service's `normalizeTextForComparison`

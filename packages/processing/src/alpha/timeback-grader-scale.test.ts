@@ -281,7 +281,7 @@ describe("the outside graders' scales", () => {
           [150, 100, 100],
         ],
         oracle:
-          "GRADER-FAMILY registry scale; reading dated-timeback-fallbacks (outside-grader-held-score)",
+          "GRADER-FAMILY registry scale; reading census-retired-timeback-fallbacks (outside-grader-held-score)",
         suite: "processing/alpha/timeback-grader-on-scale",
       },
       ([score, scale, read]) => {

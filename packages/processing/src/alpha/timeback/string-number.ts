@@ -1,6 +1,6 @@
 /**
- * Dated TimeBack fallback `string-number-comparison` (docs/spec-readings.md, reading
- * `dated-timeback-fallbacks`): a numeric comparison's string operand read as a number, as
+ * TimeBack fallback `string-number-comparison` (docs/spec-readings.md, reading
+ * `census-retired-timeback-fallbacks`): a numeric comparison's string operand read as a number, as
  * TimeBack's old service read it.
  *
  * QTI 3.0.1 types the operands of `qti-equal`, `qti-equal-rounded`, `qti-gt`, `qti-lt`, `qti-gte`

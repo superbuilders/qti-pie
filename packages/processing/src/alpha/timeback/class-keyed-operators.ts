@@ -1,11 +1,12 @@
 /**
- * The dated TimeBack fallbacks of the class-keyed operators TimeBack's old service graded itself:
- * AsyncScore's hand-off (`async-score-handoff`, with its grader URL refused at compile where the
- * old service refused it, {@link handoffRefusal}) and AlgebraicEquivalence's operands
- * (`algebraic-equivalence-operands`), each the old service's reading (beyond-qti-2 0f3d7b96,
- * `custom-operators/async-score.ts`, `custom-operators/algebraic-equivalence.ts`), recorded in
- * docs/spec-readings.md, reading `dated-timeback-fallbacks`. TimeBack's entry
- * (`#processing/alpha/timeback.ts`) applies them; nothing else reaches them.
+ * TimeBack's entry over the class-keyed operators TimeBack's old service graded itself:
+ * AsyncScore's grader URL refused at compile where the old service refused it ({@link
+ * handoffRefusal}; the core hands each attempt off before any rule runs, its entry's `handoff`),
+ * and the TimeBack fallback `algebraic-equivalence-operands`, AlgebraicEquivalence's operands read
+ * as the old service read them (beyond-qti-2 0f3d7b96, `custom-operators/async-score.ts`,
+ * `custom-operators/algebraic-equivalence.ts`), recorded in docs/spec-readings.md, reading
+ * `census-retired-timeback-fallbacks`. TimeBack's entry (`#processing/alpha/timeback.ts`) applies
+ * them; nothing else reaches them.
  *
  * @module
  */
@@ -154,47 +155,6 @@ export const handoffRefusal = (root: XmlElement, graderHosts: GraderHosts): Refu
         detail: `write the AsyncScore's definition as the https URL of a grader host the service hands off to, not ${JSON.stringify(definition)}`,
         place: operator.start,
       };
-};
-
-/**
- * Fallback `async-score-handoff`: an item holding an AsyncScore operator anywhere, reached or not,
- * is its hand-off and nothing else, as the old service graded it (async-score.ts,
- * `asyncScoreHandoff`, which `process.ts:87` runs before it reads the item's rules, binds a
- * response or checks anything else of it): its first AsyncScore in document order names the grader
- * by its `definition`, and every attempt is handed to it. So the item is its root, SCORE declared a
- * single float (the hand-off's reply holds SCORE NULL, whatever the item declares) and a response
- * processing that sets SCORE from that one operator, its `class` and `definition` as written,
- * without operands. An item the core would refuse for any other part of it hands off, as the old
- * one did; a grader URL the old service refused is refused at compile ({@link handoffRefusal}).
- *
- * @param root - The item.
- * @returns The item, only its hand-off where it holds an AsyncScore.
- */
-export const asyncScoreHandoff = (root: XmlElement): XmlElement => {
-  const operator = firstHeld(root, (element) => isOperatorOf(element, asyncScoreClasses));
-  if (operator === undefined) {
-    return root;
-  }
-
-  const places: Places = { next: placePast(root) };
-  const score = newElement(
-    places,
-    "qti-outcome-declaration",
-    { "base-type": "float", cardinality: "single", identifier: "SCORE" },
-    [],
-  );
-
-  return {
-    ...root,
-    children: [
-      score,
-      newElement(places, "qti-response-processing", {}, [
-        newElement(places, "qti-set-outcome-value", { identifier: "SCORE" }, [
-          { ...operator, children: [] },
-        ]),
-      ]),
-    ],
-  };
 };
 
 /**

@@ -1,5 +1,5 @@
 /**
- * The dated TimeBack fallbacks for the outcomes an outside grader's answer reaches
+ * The TimeBack fallbacks for the outcomes an outside grader's answer reaches
  * (`outside-grader-outcomes.ts`), through TimeBack's whole path: an item written as XML, its
  * fallbacks applied, compiled, its grader's demand answered by the reply decoder as the host
  * answers it, graded and summarised. The items are synthetic look-alikes of TimeBack's AP essays
@@ -504,7 +504,7 @@ describe("outside-grader-null-score and outside-grader-record-field on every pat
             literal: Formatter.format,
             oracle: {
               kind: "specification",
-              name: "reading dated-timeback-fallbacks (outside-grader-null-score): the rule is added only where SCORE is declared a single float or integer, a declaration with no cardinality single (QTI 3.0.1 outcome declaration, cardinality single by default)",
+              name: "reading census-retired-timeback-fallbacks (outside-grader-null-score): the rule is added only where SCORE is declared a single float or integer, a declaration with no cardinality single (QTI 3.0.1 outcome declaration, cardinality single by default)",
             },
             suite: "processing/alpha/timeback-null-score-declarations",
           },

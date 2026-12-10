@@ -1,31 +1,18 @@
 /**
- * The dated TimeBack fallbacks over response processing's operands
+ * The TimeBack fallbacks over response processing's operands
  * (`#processing/alpha/timeback/operand-readings.ts`), through TimeBack's entry point: each item the
  * core refuses compiles on TimeBack's path and grades every posted answer as beyond-qti-2 0f3d7b96
  * graded it (the `old` column, read from that service's code and confirmed on the store's real
- * answers by lane EDGE-4), or better where the author's own key says so (`match-operand-run`). The
- * items are synthetic look-alikes of the store's shapes, no stored item's text.
+ * answers by lane EDGE-4). The items are synthetic look-alikes of the store's shapes, no stored
+ * item's text.
  */
 import { noRubrics } from "#processing/rubric.ts";
 import { assert, describe, it } from "@effect/vitest";
 import { compileTimeBackItem, timeBackResponses } from "#processing/alpha/timeback.ts";
-import { timeBackTree } from "#processing/alpha/timeback/stored-tree.ts";
 import { compileItem } from "#processing/entries.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { gradedOnce, rootOf } from "#processing/test/xml.ts";
 import type { Value } from "#processing/value.ts";
-import type { XmlElement } from "#processing/xml.ts";
-
-/**
- * Every element's place in a tree, in document order.
- *
- * @param element - The tree's root.
- * @returns The places.
- */
-const placesOf = (element: XmlElement): readonly number[] => [
-  element.start,
-  ...element.children.flatMap((child) => (child.kind === "element" ? placesOf(child) : [])),
-];
 
 /**
  * QTI 3.0.1's namespace, as an item writes it.
@@ -186,7 +173,7 @@ const scoreOf = (
   posted: Readonly<Record<string, string | readonly string[]>>,
 ): string => outcomeOf(compiled, posted, "SCORE");
 
-describe("the dated fallbacks over response processing's operands", () => {
+describe("the TimeBack fallbacks over response processing's operands", () => {
   it("numeric-match-literal: a float response matched with a string literal compares numbers", () => {
     const compiled = timeBack(
       item(
@@ -252,50 +239,6 @@ describe("the dated fallbacks over response processing's operands", () => {
     assert.strictEqual(scoreOf(compiled, { RESPONSE: "39" }), "1");
     assert.strictEqual(scoreOf(compiled, { RESPONSE: "38" }), "0");
     assert.strictEqual(scoreOf(compiled, {}), "0");
-  });
-
-  it("match-operand-run: a match of several literals credits each spelling of the key", () => {
-    const compiled = timeBack(
-      item(
-        response("single", "string", ["-3", "-3.0"]),
-        textEntry,
-        scoredIf(
-          `<qti-match>${variable}${literal("string", "-3")}${literal("string", "-3.0")}${literal("string", "-3.00")}</qti-match>`,
-        ),
-      ),
-    );
-    assert.strictEqual(
-      scoreOf(compiled, { RESPONSE: "-3" }),
-      "1",
-      "old: -3 alone, the first two operands, credited",
-    );
-    assert.strictEqual(
-      scoreOf(compiled, { RESPONSE: "-3.00" }),
-      "1",
-      "the run's other spellings now earn it too",
-    );
-    assert.strictEqual(scoreOf(compiled, { RESPONSE: "3" }), "0");
-    assert.strictEqual(scoreOf(compiled, {}), "0");
-  });
-
-  it("match-operand-run: each match it writes holds its first operand at places of its own", () => {
-    const places = placesOf(
-      timeBackTree(
-        item(
-          response("single", "string", ["-3"]),
-          textEntry,
-          scoredIf(
-            `<qti-match>${variable}${literal("string", "-3")}${literal("string", "-3.0")}${literal("string", "-3.00")}</qti-match>`,
-          ),
-        ),
-        rootOf,
-      ),
-    );
-    assert.deepStrictEqual(
-      places.filter((place, index) => places.indexOf(place) !== index),
-      [],
-      "no two elements share a place",
-    );
   });
 
   it("match-container-member: a multiple response matched with one choice reads membership", () => {

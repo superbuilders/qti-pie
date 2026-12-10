@@ -1,12 +1,12 @@
 /**
- * Dated TimeBack fallback `gap-capacity` (docs/spec-readings.md, reading
- * `dated-timeback-fallbacks`): on TimeBack's entry alone, a Gap Match gap that writes `match-max`
- * and that the interaction's key fills more than once holds that many choices. QTI 3.0.1 fills a
- * gap with one choice (the ASI XSD's `GapDType` declares no `match-max`) and admission refuses a
- * second (`gapMatchGapFull`); TimeBack's store holds sorting items written as gap matches whose
- * gaps are bins (`<qti-gap identifier="g1" match-max="2"/>`, keyed `L2 g1`, `L3 g1`), and the old
- * service (beyond-qti-2 0f3d7b96) never read the body, so it graded their keys as written. No
- * content rule can give a gap a capacity, and the core holds every gap to one choice.
+ * TimeBack fallback `gap-capacity` (docs/spec-readings.md, reading
+ * `census-retired-timeback-fallbacks`): on TimeBack's entry alone, a Gap Match gap that writes
+ * `match-max` and that the interaction's key fills more than once holds that many choices. QTI
+ * 3.0.1 fills a gap with one choice (the ASI XSD's `GapDType` declares no `match-max`) and
+ * admission refuses a second (`gapMatchGapFull`); TimeBack's store holds sorting items written as
+ * gap matches whose gaps are bins (`<qti-gap identifier="g1" match-max="2"/>`, keyed `L2 g1`, `L3
+ * g1`), and the old service (beyond-qti-2 0f3d7b96) never read the body, so it graded their keys as
+ * written. No content rule can give a gap a capacity, and the core holds every gap to one choice.
  *
  * So the item is read, in memory, as QTI 3.0.1 can write it: such a gap `G` of capacity `n` is `n`
  * gaps, `G` and its slots `tbcap.G.2` .. `tbcap.G.n`, each holding one choice; the pairs naming `G`
@@ -15,8 +15,8 @@
  * service graded a way grades that way here, and an answer that fills `G` past `n` still overfills
  * it. Slots are given only where that reading is exact: the item scored by `match_correct`, by
  * `map_response` where no source can be placed twice, or by its own rules where the interaction
- * offers one source; elsewhere the item is left as written. It goes with the other dated fallbacks,
- * by `removeLegacyMaximumBy`.
+ * offers one source; elsewhere the item is left as written. It goes once a census of the store
+ * shows no item needs it (`#processing/alpha/timeback/census.ts`).
  *
  * @module
  */

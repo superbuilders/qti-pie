@@ -1,5 +1,5 @@
 /**
- * Three dated TimeBack fallbacks (docs/spec-readings.md, reading `dated-timeback-fallbacks`) for
+ * Three TimeBack fallbacks (docs/spec-readings.md, reading `census-retired-timeback-fallbacks`) for
  * the outcomes an outside grader's answer reaches, each read from TimeBack's QTI service
  * (beyond-qti-2 0f3d7b96) and applied by `timeBackTree` after `outside-grader-operands`:
  *

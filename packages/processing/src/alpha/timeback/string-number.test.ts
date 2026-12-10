@@ -1,5 +1,5 @@
 /**
- * The dated TimeBack fallback `string-number-comparison`
+ * The TimeBack fallback `string-number-comparison`
  * (`#processing/alpha/timeback/string-number.ts`) and its operator `timeback-number`, through
  * TimeBack's entry point: an item that compares a string response as a number, refused by the core,
  * compiles on TimeBack's path and grades as beyond-qti-2 graded it (`comparison.ts:233-248`,
@@ -260,7 +260,7 @@ const shapes: Gen<{
   second: source.draw(operandShapes),
 });
 
-describe("the dated fallback string-number-comparison", () => {
+describe("the TimeBack fallback string-number-comparison", () => {
   it.effect("reads a text as JavaScript's Number() did, INF the infinity, NaN none", (ctx) =>
     searched(
       ctx,
@@ -363,7 +363,7 @@ describe("the dated fallback string-number-comparison", () => {
           literal: Formatter.format,
           oracle: {
             kind: "specification",
-            name: "reading dated-timeback-fallbacks (string-number-comparison): only a numeric comparison's operands that are statically a single string are read, so a tree with none is returned as it is",
+            name: "reading census-retired-timeback-fallbacks (string-number-comparison): only a numeric comparison's operands that are statically a single string are read, so a tree with none is returned as it is",
           },
           suite: "processing/alpha/timeback-number-untouched",
         },

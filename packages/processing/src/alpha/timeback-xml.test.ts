@@ -1,5 +1,5 @@
 /**
- * TimeBack's dated content readings at the text of a stored item, over generated synthetic items of
+ * TimeBack's content readings at the text of a stored item, over generated synthetic items of
  * each class: the core refuses each as stored, and compiles it as `timeBackXml` reads it. The
  * readings are STORE-DECLARE's composed codemod, vendored: its bytes are the pinned build, it
  * imports nothing, it applies the rules in `compose.ts`'s order, content rules before the
@@ -318,7 +318,7 @@ const summaryForPicked = (compiled: CompiledItem, choices: readonly string[]) =>
     : summaryOf(compiled, graded.result, noGraderFeedback);
 };
 
-describe("TimeBack's dated content readings", () => {
+describe("TimeBack's content readings", () => {
   it("are STORE-DECLARE's build, byte for byte, and import nothing", () => {
     const bytes = readFileSync(new URL("timeback-codemod.js", import.meta.url));
     assert.strictEqual(createHash("sha256").update(bytes).digest("hex"), codemodSha256);
@@ -332,21 +332,25 @@ describe("TimeBack's dated content readings", () => {
     assert.notInclude(text, "require(");
   });
 
-  it("are each documented by a bullet of reading `dated-timeback-fallbacks`", () => {
+  it("are each documented by a bullet of reading `census-retired-timeback-fallbacks`", () => {
     const register = readFileSync(
       new URL("../../../../docs/spec-readings.md", import.meta.url),
       "utf8",
     );
-    const start = register.indexOf("[`dated-timeback-fallbacks`]");
-    assert.isAtLeast(start, 0, "docs/spec-readings.md holds reading `dated-timeback-fallbacks`");
+    const start = register.indexOf("[`census-retired-timeback-fallbacks`]");
+    assert.isAtLeast(
+      start,
+      0,
+      "docs/spec-readings.md holds reading `census-retired-timeback-fallbacks`",
+    );
 
     const end = register.indexOf("\n\n", start);
     const documented = new Set(
       register
         .slice(start, end === -1 ? register.length : end)
         .split("\n")
-        .filter((line) => line.startsWith("     - `"))
-        .map((line) => line.slice("     - `".length, line.indexOf("`", "     - `".length))),
+        .filter((line) => line.startsWith("  - `"))
+        .map((line) => line.slice("  - `".length, line.indexOf("`", "  - `".length))),
     );
     assert.deepStrictEqual(
       RULES.filter((rule) => !documented.has(rule.id)).map((rule) => rule.id),

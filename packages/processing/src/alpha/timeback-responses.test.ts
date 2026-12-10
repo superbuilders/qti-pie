@@ -1,5 +1,5 @@
 /**
- * TimeBack's posted-response binding with its dated fallbacks DR-F1 (`text-entry-normalise`) and
+ * TimeBack's posted-response binding with its TimeBack fallbacks DR-F1 (`text-entry-normalise`) and
  * DR-F2 (`typed-number-reading`), each against DEV-RULINGS' own cases (RULINGS §1-2) and the old
  * service's code they reproduce (beyond-qti-2 0f3d7b96, `normalize-text.ts`, `values.ts`
  * `canonicalNumeric`); and the overfull refusal (reading `timeback-overfull`), the old service's

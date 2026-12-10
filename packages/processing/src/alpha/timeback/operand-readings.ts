@@ -1,9 +1,10 @@
 /**
- * Dated TimeBack fallbacks over the operands of response processing (docs/spec-readings.md, reading
- * `dated-timeback-fallbacks`): shapes TimeBack's store holds that QTI 3.0.1 types otherwise, each
- * read as TimeBack's old service (beyond-qti-2 0f3d7b96) evaluated it, in memory, the stored item
- * never written. Every one of them was a live item a student answered that the old service graded
- * and qti-pie refused (TB-QTI-BACKTEST run b3ecde2c / c7e319ff, class `new-refused`, lane EDGE-4):
+ * TimeBack fallbacks over the operands of response processing (docs/spec-readings.md, reading
+ * `census-retired-timeback-fallbacks`): shapes TimeBack's store holds that QTI 3.0.1 types
+ * otherwise, each read as TimeBack's old service (beyond-qti-2 0f3d7b96) evaluated it, in memory,
+ * the stored item never written. Every one of them was a live item a student answered that the old
+ * service graded and qti-pie refused (TB-QTI-BACKTEST run b3ecde2c / c7e319ff, class `new-refused`,
+ * lane EDGE-4):
  *
  * - `numeric-match-literal`: a `qti-match` or `qti-string-match` (no `substring`) of a single float
  *   or integer variable and a string literal that reads as a number of the variable's type
@@ -16,11 +17,6 @@
  *   literal no number of its type spells (`$39` written as an integer) is dropped where a sibling
  *   matches the same variable. The old service compared texts, and no number's text is `$39`: false
  *   where the variable has a value, NULL where it has none, as the sibling is.
- * - `match-operand-run`: a `qti-match` of more than two operands reads as the `qti-or` of its first
- *   operand matched with each of the others. The old service read the first two alone
- *   (`comparison.ts:68-84`); the run lists the spellings of one key (`-3`, `-3.0`, `-3.00`), which
- *   its correct response lists too, so every spelling the author wrote earns the credit the first
- *   did (main's ruling of 2026-11-29: leniency within the author's own key is better).
  * - `match-container-member`: a `qti-match` of a multiple or ordered variable and a single expression
  *   reads as `qti-member` of the single in the container. The old service compared a single text
  *   with each of the container's (`comparison.ts:160-176`), membership.
@@ -40,14 +36,15 @@
  *   3.0.1's point is two integers (IM 6.1 baseType); the old service compared point values as text
  *   (`comparison.ts:203-215`), as a string response compares.
  *
- * They go with the other dated fallbacks, by `removeLegacyMaximumBy`; the permanent form of each is
- * content written as QTI 3.0.1 types it.
+ * Each goes once a census of the store shows no item needs it
+ * (`#processing/alpha/timeback/census.ts`); the permanent form of each is content written as QTI
+ * 3.0.1 types it.
  *
  * @module
  */
 import { regex } from "arkregex";
 import { typedNumber } from "#processing/alpha/timeback-responses.ts";
-import { copiedAt, isQti, mapped, placePast } from "#processing/alpha/timeback/tree.ts";
+import { isQti, mapped, placePast } from "#processing/alpha/timeback/tree.ts";
 import type { Places } from "#processing/alpha/timeback/tree.ts";
 import { readValue, writeValue } from "#processing/lexical.ts";
 import { attributeOf, qtiChildren, qtiNamespace, textOf } from "#processing/xml.ts";
@@ -348,43 +345,6 @@ export const unreadableNumberLiteral = (root: XmlElement): XmlElement => {
           children: element.children.filter(
             (child) => child.kind !== "element" || !dropped.has(child),
           ),
-        };
-  });
-};
-
-/**
- * Fallback `match-operand-run`: a match of more than two operands reads as the `qti-or` of its
- * first operand matched with each of the others, each match after the first holding a copy of
- * that operand at places of its own, so no place is held twice.
- *
- * @param root - The item.
- * @returns The item, those matches read.
- */
-export const matchOperandRun = (root: XmlElement): XmlElement => {
-  const places: Places = { next: placePast(root) };
-  const make = makerFor(places);
-
-  return mapped(root, (element) => {
-    const operands = qtiChildren(element);
-    if (
-      !isQti(element, "qti-match") ||
-      operands.length <= 2 ||
-      operands.length !== element.children.filter((child) => child.kind === "element").length
-    ) {
-      return element;
-    }
-
-    const [first, ...others] = operands;
-
-    return first === undefined
-      ? element
-      : {
-          ...element,
-          attributes: [],
-          children: others.map((other, index) =>
-            make("qti-match", [index === 0 ? first : copiedAt(first, places), other]),
-          ),
-          local: "qti-or",
         };
   });
 };

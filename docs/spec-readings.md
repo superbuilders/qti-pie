@@ -5881,16 +5881,29 @@ against it. A reading that is not an information-model-over-XSD case says which 
   marks. (Stated 2026-11-29 by lane QP-TB-OPS, on main's score contract of 2026-11-29 11:05Z and REV-QTI's A1, A3,
   A4.)
 
-## Dated TimeBack fallbacks
+## TimeBack fallbacks
 
-- [`dated-timeback-fallbacks`] **TimeBack's entry point reads, until 2026-12-31, what its store holds that its old
-  service tolerated and QTI 3.0.1 does not say; nothing else reads it.** `compileTimeBackItem`
-  (`@qti-pie/processing/alpha/timeback.ts`, in `alpha/`) takes the item's stored text, applies each fallback to the
-  text and then to the tree in memory, the stored item never written, then compiles it as the core does; AlphaTest
-  compiles through the core's `compileItem`, so no fallback reaches it. `removeLegacyMaximumBy` is the day they go:
-  from it a test fails until every fallback is removed and the store's content fixed in its place (Bjorn, 2026-11-29:
-  shim or content, at the lane's discretion, two weeks; Bjorn, 2026-12-04: moved from 2026-12-13 to 2026-12-31). The
-  fallbacks:
+- [`census-retired-timeback-fallbacks`] **TimeBack's entry point reads what its store holds that its old service
+  tolerated and QTI 3.0.1 does not say, each fallback until a count of the store shows no item needs it; nothing else
+  reads it.** `compileTimeBackItem` (`@qti-pie/processing/alpha/timeback.ts`, in `alpha/`) takes the item's stored
+  text, applies each fallback to the text and then to the tree in memory, the stored item never written, then compiles
+  it as the core does; AlphaTest compiles through the core's `compileItem`, so no fallback reaches it. A fallback is
+  deleted only by a lane that shows, over the store it serves, a count in which no item needs it (Bjorn, 2026-12-10:
+  "(a) Delete each workaround when a count of the store shows zero items need it. Then: each one goes as soon as
+  content is fixed; the two nothing needs go now; no child's answer goes ungradable."; it replaces his rulings of
+  2026-11-29 and 2026-12-04, which removed every fallback on 2026-12-31). No clock or date decides one: the package
+  reads none, and exports no removal day. Each fallback's count is a row of `fallbackCensus`
+  (`src/alpha/timeback/census.ts`), keyed by its id, which `src/alpha/timeback/census.test.ts` holds to exactly the
+  fallbacks the entry applies, so the lane that deletes a fallback deletes its row and cites its own count. A row holds
+  two numbers: the items the fallback changes, and the items it is needed for, which the entry compiles with every
+  fallback and refuses with that one skipped alone (refused, a child's answers to it go ungradable); a reading applied
+  as a response is bound or graded rather than to the item (`text-entry-normalise`, `typed-number-reading`,
+  `outside-grader-held-score`) refuses no item when skipped, so its second count is `unmeasured`. The rows are lane
+  DEC31's census of 2026-12-09 (alphatest, `tb-summary.txt`): 3,474,328 items of TimeBack's store, at this package's
+  vendored codemod build. It found two fallbacks that changed no item, `async-score-handoff` (an item holding an
+  AsyncScore was its hand-off alone, whatever else it held) and `match-operand-run` (a `qti-match` of more than two
+  operands read as the `qti-or` of its first matched with each other), and both went with the ruling: an item of
+  either shape now meets the core's compile as written. The fallbacks:
   - `value-literal`: a `qti-value` written in response processing where an expression stands, with its `base-type`,
     is read as the `qti-base-value` it spells (`src/alpha/value-literals.ts`); QTI 3.0.1's expression group has no
     `qti-value`, and the old service bound both names to one `baseValue` (`expressions/built-in.ts:31-32`), which
@@ -5971,8 +5984,8 @@ against it. A reading that is not an information-model-over-XSD case says which 
     a `read-number` of the text.
   - The operand readings (`src/alpha/timeback/operand-readings.ts`), each a shape of a live item students
     answered that the old service graded and qti-pie refused (TB-QTI-BACKTEST run b3ecde2c, class `new-refused`;
-    lane EDGE-4, 2026-11-29: 238 student gradings on 47 items, every verdict the old one's but `match-operand-run`'s,
-    which credits more):
+    lane EDGE-4, 2026-11-29: 238 student gradings on 47 items, every verdict the old one's but those of
+    `match-operand-run`, since deleted, which credited more):
     `numeric-match-literal`, a `qti-match` or `qti-string-match` (no `substring`) of a single float or integer
     variable and a string literal reads the literal as the variable's number (`typed-number-reading`'s reading,
     `21,952` 21952), and of a single string variable and a float or integer literal reads the literal as its
@@ -5981,10 +5994,6 @@ against it. A reading that is not an information-model-over-XSD case says which 
     `unreadable-number-literal`, inside a `qti-or`, a match of a single numeric variable and a literal of its type
     no number spells (`$39` as an integer) is dropped where a sibling matches the same variable: the old service's
     text comparison was false where the variable had a value and NULL where it had none, as the sibling is.
-    `match-operand-run`, a `qti-match` of more than two operands reads as the `qti-or` of its first operand matched
-    with each other; the old service read the first two alone (`comparison.ts:68-84`), and the run lists one key's
-    spellings (`-3`, `-3.0`), as the correct response does, so each earns the credit (better, by main's ruling
-    that leniency within the author's own key is better).
     `match-container-member`, a `qti-match` of a multiple or ordered variable and a single expression of its base
     type reads as `qti-member`; the old service compared the single text with each of the container's
     (`comparison.ts:160-176`).

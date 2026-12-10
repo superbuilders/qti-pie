@@ -1,13 +1,13 @@
 /**
- * Dated TimeBack fallback `text-entry-keys` (docs/spec-readings.md, reading
- * `dated-timeback-fallbacks`; DR-F1's key side, DEV-RULINGS §1): the keys a text-entry's text is
- * compared with are read as that text is. The old service normalised BOTH operands of a comparison
- * (`normalize-text.ts:18-40`, `:85-110`, at qti-match, string-match, member, contains, delete and
- * the mapping, `comparison.ts`, `containers.ts`, `assessment-item.ts:600-635`); TimeBack's binding
- * reads the posted text through {@link textEntryNormal} (`timeBackResponses`), so a key the store
- * writes with that leniency's slack (`(8 * 1) + (3 * 0.1)`, a line break inside a two-line answer,
- * a typographic minus) is read through the same function here, and a child who types the key as
- * written is right, as before.
+ * TimeBack fallback `text-entry-keys` (docs/spec-readings.md, reading
+ * `census-retired-timeback-fallbacks`; DR-F1's key side, DEV-RULINGS §1): the keys a text-entry's
+ * text is compared with are read as that text is. The old service normalised BOTH operands of a
+ * comparison (`normalize-text.ts:18-40`, `:85-110`, at qti-match, string-match, member, contains,
+ * delete and the mapping, `comparison.ts`, `containers.ts`, `assessment-item.ts:600-635`);
+ * TimeBack's binding reads the posted text through {@link textEntryNormal} (`timeBackResponses`),
+ * so a key the store writes with that leniency's slack (`(8 * 1) + (3 * 0.1)`, a line break inside
+ * a two-line answer, a typographic minus) is read through the same function here, and a child who
+ * types the key as written is right, as before.
  *
  * For each string response a text-entry or extended-text interaction binds (the responses the
  * binding normalises, and only those):

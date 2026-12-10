@@ -1,5 +1,5 @@
 /**
- * Dated TimeBack fallback `choice-identity-per-interaction`: an item whose interactions repeat one
+ * TimeBack fallback `choice-identity-per-interaction`: an item whose interactions repeat one
  * another's choice identifiers, as TimeBack's store holds them (`option_0`.. in each of several
  * Inline Choice interactions, each response matched against its own identifier literal), compiles
  * on TimeBack's entry and grades each response against its own interaction's choices, as the old

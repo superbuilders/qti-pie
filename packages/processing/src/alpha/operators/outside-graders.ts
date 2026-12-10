@@ -757,7 +757,7 @@ export const outsideGraders: readonly RecordedEntry[] = instances.map(([digest, 
 
 /**
  * ExternalApiScore's class, which its items write beside its URL; the family above is keyed by the
- * URL, so only TimeBack's dated fallbacks read the class.
+ * URL, so only the TimeBack fallbacks read the class.
  */
 export const externalApiScoreClass = "com.alpha-1edtech.ExternalApiScore";
 

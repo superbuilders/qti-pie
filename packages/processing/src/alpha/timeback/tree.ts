@@ -1,5 +1,5 @@
 /**
- * What the dated TimeBack fallbacks share of the tree they read: where a fallback's new elements
+ * What the TimeBack fallbacks share of the tree they read: where a fallback's new elements
  * stand, past every place of the tree, so no place the item names moves or is shared; a tree mapped
  * element by element; and which elements are an operator of some classes.
  *

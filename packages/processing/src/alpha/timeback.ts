@@ -3,13 +3,13 @@
  * compiles every item it grades here, and nothing else does: AlphaTest compiles through the core's
  * `compileItem`, so nothing below reaches its path.
  *
- * {@link compileTimeBackItem} compiles an item as the core compiles it, after the dated TimeBack
- * fallbacks (docs/spec-readings.md, reading `dated-timeback-fallbacks`): readings of what
+ * {@link compileTimeBackItem} compiles an item as the core compiles it, after the TimeBack
+ * fallbacks (docs/spec-readings.md, reading `census-retired-timeback-fallbacks`): readings of what
  * TimeBack's store holds that the old service tolerated and QTI 3.0.1 does not say, each applied in
- * memory to the item's text or tree, the stored item never written. They stand until
- * {@link removeLegacyMaximumBy}, when a test fails until they are removed and the store's content is
- * fixed in their place. The core stays strictly QTI 3.0.1: every fallback lives in `alpha/`,
- * applied here.
+ * memory to the item's text or tree, the stored item never written. Each stands until a census of
+ * the store shows no item needs it (`#processing/alpha/timeback/census.ts` holds each one's count),
+ * and no clock or date decides one. The core stays strictly QTI 3.0.1: every fallback lives in
+ * `alpha/`, applied here.
  *
  * Each is a pure function of the stored text, and the compile refuses a hand-off by the grader
  * hosts the service passes, so a host caches the compiled item by its document's identifier,
@@ -68,31 +68,7 @@ export { handoffRefusal } from "#processing/alpha/timeback/class-keyed-operators
 export type { GraderHosts } from "#processing/alpha/timeback/class-keyed-operators.ts";
 
 /**
- * The day the dated TimeBack fallbacks must be gone (Bjorn, 2026-11-29: two weeks, the constant
- * REMOVE_LEGACY_MAXIMUM_BY). No test of this package reads the clock (the toolchain's
- * `no-wall-clock-verdict`, and the gate keeps a verdict by its inputs), so the host's own suite,
- * which runs on its every build, holds the service to it with {@link legacyFallbacksExpired}.
- */
-export const removeLegacyMaximumBy = "2026-12-31";
-
-/**
- * The first instant of {@link removeLegacyMaximumBy}, UTC, in milliseconds since the epoch
- * (`Date.UTC(2026, 11, 31)`; this package reads no clock or calendar).
- */
-const removalInstant = 1_798_675_200_000;
-
-/**
- * Whether the dated fallbacks are past their day: true from the first UTC instant of
- * {@link removeLegacyMaximumBy} on, when every fallback of this module must be gone. The instant is
- * the caller's argument, so a host's suite reads it from its clock and fails once this is true.
- *
- * @param now - The instant, in milliseconds since the epoch (`Date.now()`'s).
- * @returns Whether they are past it.
- */
-export const legacyFallbacksExpired = (now: number): boolean => now >= removalInstant;
-
-/**
- * The custom operators TimeBack's items compile against: the core's registry and the dated
+ * The custom operators TimeBack's items compile against: the core's registry and the
  * fallbacks' own operator, `timeback-number`, which nothing else reaches (the core's registry does
  * not list it, so every other compile refuses it as an unknown operator).
  */
@@ -100,7 +76,7 @@ const timeBackOperator = customOperatorIn([...registered, timeBackNumberOperator
 
 /**
  * Compile an item TimeBack's service grades, from the text its store holds: the core's compile of
- * its tree with every dated fallback applied (`timeBackTree`), its
+ * its tree with every TimeBack fallback applied (`timeBackTree`), its
  * choice identifiers held to their interaction's law in place of the core entry's document-wide
  * one (`choice-identity-per-interaction`, `#processing/alpha/timeback/choice-scope.ts`); an item
  * whose hand-off names a grader URL the service does not hand off to is refused

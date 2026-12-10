@@ -1,5 +1,5 @@
 /**
- * Dated TimeBack fallback `gap-capacity`: a sorting item written as a Gap Match whose gaps are bins
+ * TimeBack fallback `gap-capacity`: a sorting item written as a Gap Match whose gaps are bins
  * (`<qti-gap match-max="2"/>`, the key filling each twice), as TimeBack's store holds it, grades on
  * TimeBack's entry as the old service (beyond-qti-2 0f3d7b96) graded it, while the core refuses
  * the item at compile, since its key puts a second choice in one gap (`unenterable-key`, its

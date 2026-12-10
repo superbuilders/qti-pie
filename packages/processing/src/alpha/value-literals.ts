@@ -1,9 +1,9 @@
 /**
- * Fallback `value-literal`, one of the dated TimeBack fallbacks (docs/spec-readings.md, reading
- * `dated-timeback-fallbacks`), applied by `#processing/alpha/timeback.ts` alone and removed with
- * them: a `qti-value` written where response processing takes an expression reads as the
- * `qti-base-value` it spells. QTI 3.0.1 has no `qti-value` expression (§5.113's expression group
- * names `qti-base-value`); TimeBack's old service read one as `qti-base-value` (beyond-qti-2
+ * Fallback `value-literal`, one of the TimeBack fallbacks (docs/spec-readings.md, reading
+ * `census-retired-timeback-fallbacks`), applied by `#processing/alpha/timeback.ts` alone and
+ * removed with them: a `qti-value` written where response processing takes an expression reads as
+ * the `qti-base-value` it spells. QTI 3.0.1 has no `qti-value` expression (§5.113's expression
+ * group names `qti-base-value`); TimeBack's old service read one as `qti-base-value` (beyond-qti-2
  * 0f3d7b96, `expressions/built-in.ts:31-32`, both bound to `baseValue`), its `base-type` required
  * (`baseValue` refuses one without it, which is left as written and refused here too). Inside
  * `qti-response-processing` no element holds a value list, so every `qti-value` there stands where

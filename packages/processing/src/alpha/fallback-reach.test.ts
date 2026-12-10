@@ -1,11 +1,11 @@
 /**
- * The dated TimeBack fallbacks reach TimeBack's entry alone (docs/spec-readings.md, reading
- * `dated-timeback-fallbacks`): no module that states itself one of them is in the static import
- * closure of any export of this package but `./alpha/timeback.ts`. So the core, and every host that
- * compiles through it (AlphaTest's graders, pantry's admission), reads none of them, whatever a
- * document writes, and their removal by `removeLegacyMaximumBy` is the removal of modules only
- * TimeBack's entry imports. A module states itself a dated fallback by citing the reading's id, as
- * each one's documentation does.
+ * The TimeBack fallbacks reach TimeBack's entry alone (docs/spec-readings.md, reading
+ * `census-retired-timeback-fallbacks`): no module that states itself one of them is in the static
+ * import closure of any export of this package but `./alpha/timeback.ts`. So the core, and every
+ * host that compiles through it (AlphaTest's graders, pantry's admission), reads none of them,
+ * whatever a document writes, and removing one, once a census shows no item needs it, removes
+ * modules only TimeBack's entry imports. A module states itself a TimeBack fallback by citing the
+ * reading's id, as each one's documentation does.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -20,9 +20,9 @@ import { Schema } from "effect";
 const packageRoot = fileURLToPath(new URL("../../", import.meta.url));
 
 /**
- * The id every dated fallback's module cites.
+ * The id every TimeBack fallback's module cites.
  */
-const datedReading = "dated-timeback-fallbacks";
+const fallbackReading = "census-retired-timeback-fallbacks";
 
 /**
  * A static import's or re-export's specifier.
@@ -86,7 +86,7 @@ const coreEntries = (): readonly string[] => {
   );
 };
 
-describe("the dated TimeBack fallbacks", () => {
+describe("the TimeBack fallbacks", () => {
   it("are reached from TimeBack's entry alone, never from the core's exports", () => {
     const entries = coreEntries();
     assert.isAbove(entries.length, 1, "the core's exports");
@@ -97,18 +97,18 @@ describe("the dated TimeBack fallbacks", () => {
       "the closure holds the registry",
     );
 
-    const dated = [...reached]
-      .filter(([, source]) => source.includes(datedReading))
+    const fallbacks = [...reached]
+      .filter(([, source]) => source.includes(fallbackReading))
       .map(([file]) => file.slice(packageRoot.length));
 
-    assert.deepStrictEqual(dated, [], "a dated fallback the core reaches");
+    assert.deepStrictEqual(fallbacks, [], "a TimeBack fallback the core reaches");
   });
 
   it("are found by the same closure from TimeBack's entry, so the check can see one", () => {
     const timeBack = closureOf([path.join(packageRoot, "src/alpha/timeback.ts")]);
     assert.isTrue(
-      [...timeBack.values()].some((source) => source.includes(datedReading)),
-      "TimeBack's entry reaches its dated fallbacks",
+      [...timeBack.values()].some((source) => source.includes(fallbackReading)),
+      "TimeBack's entry reaches its fallbacks",
     );
   });
 });

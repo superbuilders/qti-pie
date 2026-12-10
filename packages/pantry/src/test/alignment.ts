@@ -543,6 +543,11 @@ const readingEntries = {
       "H's views `HeaderToken` and `CellTable` (`src/qti/names.ts`) and `TableHeader` (`src/qti/overlay-queries/html.ts`), each of `Attribute` and `Node`: `CellToken`'s containment in `TableHeader` and `HeaderToken`'s key on (cell, token); held by `src/qti/attribute-views.db.test.ts`",
     status: "G",
   },
+  "census-retired-timeback-fallbacks": {
+    owner:
+      "`@qti-pie/processing/alpha/timeback.ts` (`compileTimeBackItem`), held by `src/alpha/timeback.test.ts`; each fallback's store count in `src/alpha/timeback/census.ts`, held to the fallbacks applied by `src/alpha/timeback/census.test.ts`; pantry stores items as written",
+    status: "G",
+  },
   "center-point": {
     owner:
       'AL1: a position object interaction\'s `center-point` domain, its `xs:int` list held to a `length` of 2 (`specReadings`, `src/grammar/attributes.ts`), refused under "value domain"',
@@ -611,11 +616,6 @@ const readingEntries = {
     owner:
       'the law "Data SSML" over the importer\'s rows (`src/qti/data-ssml.ts`, reading `data-ssml-judgement`)',
     status: "reading",
-  },
-  "dated-timeback-fallbacks": {
-    owner:
-      "`@qti-pie/processing/alpha/timeback.ts` (`compileTimeBackItem`, `removeLegacyMaximumBy`), held by `src/alpha/timeback.test.ts`; pantry stores items as written",
-    status: "G",
   },
   "declared-maximum": {
     owner:

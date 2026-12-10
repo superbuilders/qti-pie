@@ -1,5 +1,5 @@
 /**
- * TimeBack's entry point, through the package's whole path: an item written as XML, its dated
+ * TimeBack's entry point, through the package's whole path: an item written as XML, its TimeBack
  * fallbacks applied, compiled, graded as a stateless service grades an answer, its demands answered
  * by the reply decoders as the host answers them, and summarised. Each expectation is TimeBack's
  * QTI service's own behaviour (beyond-qti-2 0f3d7b96, `custom-operators/`, `process.ts`), or main's
@@ -8,7 +8,7 @@
  */
 import { noRubrics } from "#processing/rubric.ts";
 import { exhaust } from "@bjornpagen/testing/explore";
-import { noCoverage, requiredInSpace } from "@bjornpagen/testing/features";
+import { requiredInSpace } from "@bjornpagen/testing/features";
 import { boolean, constant, element, oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
@@ -22,13 +22,7 @@ import {
 import type { GraderReply } from "#processing/alpha/operators/grader-replies.ts";
 import { outsideGrader } from "#processing/alpha/operators/outside-graders.ts";
 import { valueLiterals } from "#processing/alpha/value-literals.ts";
-import {
-  compileTimeBackItem,
-  legacyFallbacksExpired,
-  refusalStatus,
-  removeLegacyMaximumBy,
-  timeBackSummary,
-} from "#processing/alpha/timeback.ts";
+import { compileTimeBackItem, refusalStatus, timeBackSummary } from "#processing/alpha/timeback.ts";
 import { timeBackTree } from "#processing/alpha/timeback/stored-tree.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
@@ -114,7 +108,7 @@ const recordItem = itemXml(
 );
 
 /**
- * An item TimeBack's service compiles, its dated fallbacks applied, against the registry and the
+ * An item TimeBack's service compiles, its TimeBack fallbacks applied, against the registry and the
  * synthetic graders; the test fails with its refusal.
  *
  * @param xml - The item's text.
@@ -204,42 +198,7 @@ const valued = (attributes: string, maximum: string): string =>
 const chosen = (sum: string, feedback: string): string =>
   `<qti-response-else-if><qti-equal><qti-map-response identifier="RESPONSE"/><qti-base-value base-type="float">${sum}</qti-base-value></qti-equal><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">${feedback}</qti-base-value></qti-set-outcome-value></qti-response-else-if>`;
 
-describe("the dated TimeBack fallbacks", () => {
-  it.effect("expire on their day and after, never before", (ctx) =>
-    everyMember(
-      ctx,
-      {
-        box: "the days around the removal day, and a year either side",
-        members: [
-          "2025-12-31",
-          "2026-11-29",
-          "2026-12-13",
-          "2026-12-30",
-          "2026-12-31",
-          "2027-01-01",
-          "2027-12-31",
-        ],
-        oracle:
-          "Bjorn's rulings of 2026-11-29 and 2026-12-04: the fallbacks go on 2026-12-31, choice-identity-per-interaction (repeatedChoiceInInteraction) among them",
-        suite: "processing/alpha/timeback-expiry",
-      },
-      (day) => {
-        assert.strictEqual(
-          legacyFallbacksExpired(Date.parse(`${day}T12:00:00Z`)),
-          day >= "2026-12-31",
-        );
-      },
-    ),
-  );
-
-  it("expire at the removal day's first UTC instant, whatever the offset the instant was written in", () => {
-    assert.isTrue(legacyFallbacksExpired(Date.parse(`${removeLegacyMaximumBy}T00:00:00Z`)));
-    assert.isFalse(legacyFallbacksExpired(Date.parse("2026-12-30T23:59:59.999Z")));
-    assert.isTrue(legacyFallbacksExpired(Date.parse("2026-12-31T00:00:00.000Z")));
-    assert.isTrue(legacyFallbacksExpired(Date.parse("2026-12-30T20:00:00-05:00")));
-    assert.isFalse(legacyFallbacksExpired(Date.parse("2026-12-31T00:30:00+01:00")));
-  });
-
+describe("the TimeBack fallbacks", () => {
   it("grade an item that declares its maximum by MAXSCORE's default alone out of it, as the core compiles it (reading `declared-maximum`)", () => {
     const xml = itemXml(
       `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>2</qti-value></qti-default-value></qti-outcome-declaration>`,
@@ -874,20 +833,6 @@ const handingOff = (
   );
 
 /**
- * A SCORE declaration of the hand-off box: none, or one of a cardinality and a base type.
- */
-const scoreDeclarations: Gen<
-  Option.Option<{ readonly base: string; readonly cardinality: string }>
-> = oneOf([
-  constant(Option.none()),
-  (source) =>
-    Option.some({
-      base: source.draw(element(["float", "integer", "string", "identifier", "boolean"])),
-      cardinality: source.draw(element(["single", "multiple", "ordered"])),
-    }),
-]);
-
-/**
  * A case of the grader-URL box: the first AsyncScore's definition, and whether the service hands
  * off to every host, so a refusal there is the URL's own, never the host list's.
  */
@@ -998,55 +943,6 @@ describe("the old service's reading of its own operators", () => {
     );
     assert.strictEqual(onlyDemand(frqItem).operator, "com.alpha-1edtech.FRQGraderScore");
   });
-
-  it("hands an AsyncScore item off to its first AsyncScore's grader, whatever else it holds", () => {
-    const first = "https://grader.example/first";
-    /**
-     * Rules the core refuses (no SCORE above 0 is ever set: undeclared-scoring), a second grader,
-     * and the hand-off unreachable: the old service handed off before it read any of them.
-     */
-    const xml = itemXml(
-      `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>`,
-      `<qti-response-condition><qti-response-if><qti-is-null><qti-base-value base-type="string">x</qti-base-value></qti-is-null><qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.AsyncScore" definition="${first}"><qti-variable identifier="RESPONSE"/></qti-custom-operator></qti-set-outcome-value></qti-response-if></qti-response-condition><qti-response-condition><qti-response-if><qti-not><qti-match><qti-custom-operator class="com.alpha-1edtech.AsyncScore" definition="https://grader.example/second"/><qti-variable identifier="UNDECLARED"/></qti-match></qti-not><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition>`,
-    );
-    const item = timeBack(xml);
-    const demand = onlyDemand(item);
-    assert.deepStrictEqual(demand, item.handoff);
-    assert.strictEqual(demand.site.definition, first);
-    assert.strictEqual(demand.operator, "com.alpha-1edtech.AsyncScore");
-  });
-
-  it.effect("hands off whatever SCORE the item declares, or none", (ctx) =>
-    searched(
-      ctx,
-      exhaust(
-        {
-          box: "SCORE undeclared, or declared of each cardinality (single, multiple, ordered) and each base type (float, integer, string, identifier, boolean)",
-          caseHang: Duration.seconds(30),
-          coverage: noCoverage,
-          generator: scoreDeclarations,
-          literal: Formatter.format,
-          oracle: {
-            kind: "specification",
-            name: "beyond-qti-2 async-score.ts `asyncScoreHandoff`: the old service handed off before it read any declaration, so every item holding an AsyncScore is handed off to its first AsyncScore's grader",
-          },
-          suite: "processing/alpha/timeback-handoff-declarations",
-        },
-        (declaration) =>
-          Effect.sync(() => {
-            const url = "https://grader.example/async";
-            const rules = `<qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.AsyncScore" definition="${url}"/></qti-set-outcome-value>`;
-            const declarations = Option.match(declaration, {
-              onNone: () => "",
-              onSome: ({ base, cardinality }) =>
-                `<qti-outcome-declaration identifier="SCORE" cardinality="${cardinality}" base-type="${base}"/>`,
-            });
-            const demand = onlyDemand(timeBack(itemXml(declarations, rules)));
-            assert.strictEqual(demand.site.definition, url);
-          }),
-      ),
-    ),
-  );
 
   it.effect(
     "refuses at compile each grader URL the old service refused before it handed off, and hands off to every other",
